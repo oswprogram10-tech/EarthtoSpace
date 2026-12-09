@@ -291,6 +291,7 @@ class SimulationCore:
         self.last_command_rejections: list[tuple[Command, str]] = []
         self.last_week_events: list[dict] = []
         self.last_tick_ms: float = 0.0
+        self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
 
     @classmethod
@@ -1189,6 +1190,8 @@ class SimulationCore:
         import time
 
         t0 = time.perf_counter()
+        _now = time.perf_counter
+        marks: list[tuple[str, float]] = []  # M4-0 stage profile: (stage, end time); state is not touched
         st = self.state
         st.tick_goods_produced.fill(0.0)
         st.tick_goods_consumed.fill(0.0)
@@ -1202,12 +1205,15 @@ class SimulationCore:
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
         treasury_ops_start = st.country_treasury.copy()
+        marks.append(("commands_capacity", _now()))
 
         # Stage 1: Inbound logistics & escrow clearance
         stage1_clear_escrows(st)
+        marks.append(("s1_escrow", _now()))
 
         # Stage 2: 4-tier infrastructure & thermal allocation
         stage2_tiered_infrastructure(st)
+        marks.append(("s2_infrastructure", _now()))
 
         # Stage 3: Pre-verified building cash reservation + pop 8-basket orders & construction material orders
         stage3_aggregate_orders(st)
@@ -1220,6 +1226,7 @@ class SimulationCore:
             cproj_escrow_cash,
             prep_meta,
         ) = self._prepare_construction_orders()
+        marks.append(("s3_orders", _now()))
 
         # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
         stage4_clear_markets_and_trade(
@@ -1230,10 +1237,12 @@ class SimulationCore:
             cproj_alloc_qty,
             cproj_escrow_cash,
         )
+        marks.append(("s4_market_trade", _now()))
 
         # Stage 5: Actual-input-constrained production finalization
         stage5_finalize_production(st)
         self._update_country_construction_capacity()
+        marks.append(("s5_production_capacity", _now()))
 
         # Stage 6: Life-support O2/H2O draw + unspent reservedCash release
         stage6_life_support_judgment(st)
@@ -1248,6 +1257,7 @@ class SimulationCore:
             prep_meta=prep_meta,
         )
         constr_delta = st.country_treasury - treasury_pre_constr
+        marks.append(("s6_life_support_construction", _now()))
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
         stage7_accounting_and_dividends(st)
@@ -1256,9 +1266,11 @@ class SimulationCore:
         self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
         # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
         stage7_public_spending(st)
+        marks.append(("s7_accounting", _now()))
 
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
         stage8_pops_lifecycle(st)
+        marks.append(("s8_pops", _now()))
 
         # Update country fiscal tracking & active research progress
         tech_costs = (
@@ -1310,7 +1322,15 @@ class SimulationCore:
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
         st.rng_state = int(new_rng)
         st.current_week += 1
-        self.last_tick_ms = (time.perf_counter() - t0) * 1000.0
+        t_end = _now()
+        marks.append(("research_space_politics", t_end))
+        self.last_tick_ms = (t_end - t0) * 1000.0
+        prev = t0
+        stage_ms: dict[str, float] = {}
+        for name, t_mark in marks:
+            stage_ms[name] = (t_mark - prev) * 1000.0
+            prev = t_mark
+        self.last_stage_ms = stage_ms
 
         produced = {GOOD_CODE_BY_ID[i]: float(st.tick_goods_produced[i]) for i in range(GOOD_COUNT)}
         consumed = {GOOD_CODE_BY_ID[i]: float(st.tick_goods_consumed[i]) for i in range(GOOD_COUNT)}
