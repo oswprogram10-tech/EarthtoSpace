@@ -434,12 +434,21 @@ class SimulationCore:
                 if st.bldg_is_bankrupt[target_b] != 0:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
-                if float(st.country_treasury[cid]) < spec.cash_cost:
+                inv_avail = (
+                    float(st.country_investment_pool[cid])
+                    if (st.country_laws.shape[1] > LAW_SLOT_SPACE and int(st.country_laws[cid, LAW_SLOT_SPACE]) != 0)
+                    else 0.0
+                )
+                inv_share = min(inv_avail, 0.5 * spec.cash_cost)
+                treas_share = spec.cash_cost - inv_share
+                if float(st.country_treasury[cid]) < treas_share:
                     _reject(cmd, "INSUFFICIENT_TREASURY")
                     continue
 
-                # Deduct upfront cash deposit into closed-loop construction escrow immediately
-                st.country_treasury[cid] -= spec.cash_cost
+                # Deduct upfront cash deposit (treasury + private investment pool share) into closed-loop escrow
+                st.country_treasury[cid] -= treas_share
+                if inv_share > 0.0:
+                    st.country_investment_pool[cid] -= inv_share
                 qid = int(st.construction_next_queue_id)
                 st.construction_next_queue_id = qid + 1
                 st.construction_queue.append(

@@ -399,6 +399,8 @@ def _check_smoke_assertions(res: dict) -> list[str]:
         )
     if res["prereq_violations"]:
         failures.append(f"Prerequisite violations: {res['prereq_violations'][:5]}")
+    if res["country_prereq_violations"]:
+        failures.append(f"Country prerequisite violations: {res['country_prereq_violations'][:5]}")
 
     n_base_countries = min(6, len(res["countries"]))
     if "1957" in scen:
@@ -413,6 +415,12 @@ def _check_smoke_assertions(res: dict) -> list[str]:
         if len(res["traded_good_codes"]) < 3:
             failures.append(
                 f"Expected >= 3 distinct traded goods, got {len(res['traded_good_codes'])}: {res['traded_good_codes']}"
+            )
+        if res["space_pop_end"] <= 0:
+            failures.append(f"Space population collapsed to {res['space_pop_end']}")
+        if res["space_colonies_extinct"] > 1:
+            failures.append(
+                f"Too many extinct space colonies ({res['space_colonies_extinct']}), alive={res['space_colonies_alive']}"
             )
         watch_goods = ["goods.propellants", "goods.spacecraft_modules", "goods.semiconductors", "goods.uranium"]
         pinned_all = [

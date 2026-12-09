@@ -535,6 +535,8 @@ def evaluate_l2_economy(
                     continue
                 if spec.earth_only and is_space:
                     continue
+                if canon_key == "building.construction_sector" and int(snapshot.bldg_level[b]) >= 8:
+                    continue
                 if treasury < max(cspec.cash_cost, 4.0 * spec.weekly_construction_cost):
                     continue
                 if snapshot.space_tech_gating and cspec.required_tech_idx >= 0:

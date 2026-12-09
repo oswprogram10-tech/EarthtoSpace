@@ -702,6 +702,20 @@ def stage4_clear_markets_and_trade_kernel(
                     if contract > 0.0:
                         country_treasury[r_owner] -= contract
                         bldg_revenue[b] += contract
+        elif region_has_atmosphere[r] == 1:
+            # National industrial power-grid utility contract so Earth power plants remain solvent while treasury permits
+            for b in range(n_buildings):
+                if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
+                    continue
+                if bldg_tier[b] == TIER_POWER and country_treasury[r_owner] > 50_000.0:
+                    eff = float(bldg_efficiency[b])
+                    if eff <= 0.0:
+                        continue
+                    grid_need = float(bldg_level[b]) * 1200.0 * eff * min(1.0, float(bldg_employment_ratio[b]))
+                    contract = min(grid_need, max(0.0, country_treasury[r_owner] - 50_000.0))
+                    if contract > 0.0:
+                        country_treasury[r_owner] -= contract
+                        bldg_revenue[b] += contract
 
     # 4) Strategic Stockpile Auto-Reorder Dispatch (direct + multi-hop within same market or owner)
     path_buf = np.full(MAX_ROUTE_HOPS, -1, dtype=np.int32)
