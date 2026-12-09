@@ -29,6 +29,17 @@ PUBLIC_SPEND_RATE = 0.05
 # Pops are topped up to this many weeks of their basket cost; richer pops get nothing.
 PUBLIC_CASH_TARGET_WEEKS = 4.0
 
+# TODO(balance): money recirculation (HANDOFF §2 #17). Space pops earn wages from treasury-paid utility
+# contracts but have little to buy, and the 30% dividend withholding only leaves the investment pool for
+# AI construction, so both piled up (AI off 1,000w: 75.6M and 80.6M) while Earth pops ran out of cash.
+# Space-pop savings above this many weeks of basket cost are levied back to the region owner's treasury
+# (Earth pops spend their cash on Earth markets and are left alone)...
+SAVINGS_CAP_WEEKS = 52.0
+# ...at this share of the excess per week.
+SAVINGS_LEVY_RATE = 0.05
+# Investment pool kept for construction deposits; the excess returns to the treasury at the same rate.
+INVESTMENT_POOL_KEEP = 250000.0
+
 
 @njit(fastmath=False, nogil=True, cache=True)
 def space_upkeep_contract_value(
@@ -152,6 +163,63 @@ def _public_spending_serial(
         pop_cash[p] += pay
         country_treasury[c] -= pay
         country_public_spent[c] += pay
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _recirculate_savings_serial(
+    n_pops: int,
+    n_countries: int,
+    region_owner_country_id: np.ndarray,
+    region_has_atmosphere: np.ndarray,
+    pop_region_id: np.ndarray,
+    pop_size: np.ndarray,
+    pop_cash: np.ndarray,
+    pop_basket_target_cost: np.ndarray,
+    country_investment_pool: np.ndarray,
+    country_treasury: np.ndarray,
+    levied: np.ndarray,
+) -> None:
+    for p in range(n_pops):
+        if pop_size[p] <= 0 or region_has_atmosphere[pop_region_id[p]] != 0:
+            continue
+        cap = SAVINGS_CAP_WEEKS * max(0.0, pop_basket_target_cost[p])
+        excess = pop_cash[p] - cap
+        if excess <= 0.0:
+            continue
+        c = region_owner_country_id[pop_region_id[p]]
+        if c < 0 or c >= n_countries:
+            continue
+        amt = SAVINGS_LEVY_RATE * excess
+        pop_cash[p] -= amt
+        country_treasury[c] += amt
+        levied[c] += amt
+    for c in range(n_countries):
+        excess_pool = country_investment_pool[c] - INVESTMENT_POOL_KEEP
+        if excess_pool > 0.0:
+            amt = SAVINGS_LEVY_RATE * excess_pool
+            country_investment_pool[c] -= amt
+            country_treasury[c] += amt
+            levied[c] += amt
+
+
+def stage7_recirculate_savings(state: SimState) -> np.ndarray:
+    """Stage 7a: return idle space-pop savings and investment-pool overflow to the treasury (money conserved)."""
+    n_countries = int(state.country_treasury.shape[0])
+    levied = np.zeros(n_countries, dtype=np.float64)
+    _recirculate_savings_serial(
+        int(state.pop_id.shape[0]),
+        n_countries,
+        state.region_owner_country_id,
+        state.region_has_atmosphere,
+        state.pop_region_id,
+        state.pop_size,
+        state.pop_cash,
+        state.pop_basket_target_cost,
+        state.country_investment_pool,
+        state.country_treasury,
+        levied,
+    )
+    return levied
 
 
 def stage7_public_spending(state: SimState) -> np.ndarray:

@@ -53,7 +53,11 @@ from game.core.loader import load_scenario_into_state
 from game.core.rng import splitmix64_next
 from game.core.snapshot import StateSnapshot
 from game.core.state import SimState
-from game.economy.accounting import stage7_accounting_and_dividends, stage7_public_spending
+from game.economy.accounting import (
+    stage7_accounting_and_dividends,
+    stage7_public_spending,
+    stage7_recirculate_savings,
+)
 from game.economy.escrow import stage1_clear_escrows, stage6_release_reserved_cash
 from game.economy.infrastructure import stage2_tiered_infrastructure
 from game.economy.logistics import find_market_connecting_path
@@ -1237,6 +1241,8 @@ class SimulationCore:
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
         stage7_accounting_and_dividends(st)
+        # Stage 7a: idle pop savings and investment-pool overflow return to the treasury (HANDOFF §2 #17)
+        stage7_recirculate_savings(st)
         self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
         # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
         stage7_public_spending(st)
