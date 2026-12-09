@@ -16,6 +16,7 @@ from game.core.constants import (
     STOCKPILE_OFFSET,
     TIER_LIFE_SUPPORT,
 )
+from game.core.indexes import build_edge_incidence
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
 
@@ -85,6 +86,8 @@ def stage3_aggregate_orders_kernel(
     escrow_qty: np.ndarray,
     region_supply_lead_weeks: np.ndarray,
     region_owner_country_id: np.ndarray,
+    reg_edge_ptr: np.ndarray,
+    reg_edge_idx: np.ndarray,
 ) -> None:
     """Validate spendable_cash, freeze reservedCash, scale buy orders, and queue strategic reorders."""
     market_buy_orders[:, :] = 0.0
@@ -178,7 +181,8 @@ def stage3_aggregate_orders_kernel(
         has_edge = False
         min_syn_gap = 0.0
         first_edge = True
-        for e in range(n_edges):
+        for _ix_e in range(reg_edge_ptr[r], reg_edge_ptr[r + 1]):  # M4-0: incident edges, ascending
+            e = reg_edge_idx[_ix_e]
             if edge_capacity_max[e] <= 0.0:
                 continue
             if edge_from_region[e] == r or edge_to_region[e] == r:
@@ -233,6 +237,7 @@ def stage3_aggregate_orders_kernel(
 
 def stage3_aggregate_orders(state: SimState) -> None:
     """Run Stage 3 building cash reservation & order aggregation."""
+    reg_edge_ptr, reg_edge_idx = build_edge_incidence(state.edge_from_region, state.edge_to_region, state.region_id.shape[0])
     stage3_aggregate_orders_kernel(
         state.current_week,
         state.region_id.shape[0],
@@ -273,4 +278,6 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.escrow_qty,
         build_region_supply_lead_weeks(state),
         state.region_owner_country_id,
+        reg_edge_ptr,
+        reg_edge_idx,
     )

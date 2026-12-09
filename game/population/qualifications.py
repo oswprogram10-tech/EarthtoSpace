@@ -10,6 +10,7 @@ from game.core.constants import (
     PROF_QUAL_MULT,
     PROF_UNEMPLOYED,
 )
+from game.core.indexes import SpatialIndex, build_csr
 from game.core.state import SimState
 
 
@@ -49,17 +50,18 @@ def stage8_qualifications_and_hiring_kernel(
     pop_size: np.ndarray,
     pop_literacy: np.ndarray,
     prof_qual_mult: np.ndarray,
+    reg_wage_ptr: np.ndarray,
+    reg_wage_idx: np.ndarray,
+    reg_bldg_ptr: np.ndarray,
+    reg_bldg_idx: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
 ) -> None:
-    """Strictly serial RegionNode.id barrier for qualification transitions & descending-wage hiring."""
-    # Sort building indices per region by descending wage_rate (tie-break ascending b_idx)
-    order = np.arange(n_buildings, dtype=np.int32)
-    for i in range(n_buildings):
-        for j in range(i + 1, n_buildings):
-            bi = order[i]
-            bj = order[j]
-            if bldg_wage_rate[bj] > bldg_wage_rate[bi]:
-                order[i] = bj
-                order[j] = bi
+    """Strictly serial RegionNode.id barrier for qualification transitions & descending-wage hiring.
+
+    reg_wage_*: buildings of each region by descending wage_rate, ties by ascending building index
+    (built by wage_order_by_region). reg_bldg_* / reg_pop_*: members of each region in index order.
+    """
 
     for r in range(n_regions):
         edu_lvl = region_edu_inst_lvl[r]
@@ -70,7 +72,8 @@ def stage8_qualifications_and_hiring_kernel(
         unemp_idx = -1
         lit_sum = 0.0
         pop_total = 0
-        for p in range(n_pops):
+        for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix]
             if pop_region_id[p] == r and pop_size[p] > 0:
                 pop_total += pop_size[p]
                 lit_sum += float(pop_size[p]) * float(pop_literacy[p])
@@ -81,8 +84,8 @@ def stage8_qualifications_and_hiring_kernel(
                     unemp_pop += pop_size[p]
 
         if pop_total <= 0:
-            for idx_b in range(n_buildings):
-                b = order[idx_b]
+            for idx_b in range(reg_wage_ptr[r], reg_wage_ptr[r + 1]):
+                b = reg_wage_idx[idx_b]
                 if bldg_region_id[b] == r:
                     for prof in range(1, PROFESSION_COUNT):
                         bldg_employed_by_prof[b, prof] = 0
@@ -92,8 +95,8 @@ def stage8_qualifications_and_hiring_kernel(
         # Prune excess employment if headcount exceeds regional population (prune Tier 3 industry before Tier 0..2 LS)
         reg_employed = 0
         tier3_employed = 0
-        for idx_b in range(n_buildings):
-            b = order[idx_b]
+        for idx_b in range(reg_wage_ptr[r], reg_wage_ptr[r + 1]):
+            b = reg_wage_idx[idx_b]
             if bldg_region_id[b] != r or bldg_level[b] <= 0:
                 continue
             b_emp = 0
@@ -110,8 +113,8 @@ def stage8_qualifications_and_hiring_kernel(
                 t3_keep = max(0, tier3_employed - excess)
                 t3_scale = float(t3_keep) / float(tier3_employed)
                 new_t3_tot = 0
-                for idx_b in range(n_buildings):
-                    b = order[idx_b]
+                for idx_b in range(reg_wage_ptr[r], reg_wage_ptr[r + 1]):
+                    b = reg_wage_idx[idx_b]
                     if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_tier[b] <= 2:
                         continue
                     tot_s = 0
@@ -131,8 +134,8 @@ def stage8_qualifications_and_hiring_kernel(
             # Pass 2: only if survival Tier 0..2 alone still exceeds pop_total, scale Tier 0..2 proportionally
             if reg_employed > pop_total and reg_employed > 0:
                 ls_scale = float(pop_total) / float(reg_employed)
-                for idx_b in range(n_buildings):
-                    b = order[idx_b]
+                for idx_b in range(reg_wage_ptr[r], reg_wage_ptr[r + 1]):
+                    b = reg_wage_idx[idx_b]
                     if bldg_region_id[b] != r or bldg_level[b] <= 0:
                         continue
                     tot_s = 0
@@ -156,12 +159,14 @@ def stage8_qualifications_and_hiring_kernel(
         have_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
         held_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
         vac_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
-        for p in range(n_pops):
+        for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix]
             if pop_region_id[p] == r and pop_size[p] > 0:
                 pf = pop_profession[p]
                 if 0 < pf < PROFESSION_COUNT:
                     have_p[pf] += pop_size[p]
-        for b in range(n_buildings):
+        for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            b = reg_bldg_idx[_ix]
             if bldg_region_id[b] != r or bldg_level[b] <= 0:
                 continue
             open_b = bldg_is_bankrupt[b] == 0 and float(bldg_throttle[b]) > 1e-6
@@ -183,7 +188,8 @@ def stage8_qualifications_and_hiring_kernel(
             room -= take
             left = take
             for pass_i in range(2):
-                for b in range(n_buildings):
+                for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                    b = reg_bldg_idx[_ix]
                     if left <= 0:
                         break
                     if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
@@ -202,7 +208,8 @@ def stage8_qualifications_and_hiring_kernel(
                         any_hire = True
             room += left
         if any_hire:
-            for b in range(n_buildings):
+            for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                b = reg_bldg_idx[_ix]
                 if bldg_region_id[b] != r or bldg_level[b] <= 0:
                     continue
                 ts = 0
@@ -224,8 +231,8 @@ def stage8_qualifications_and_hiring_kernel(
             qual_pool[prof] = int(cap)
 
         # Hire into buildings in descending wage order
-        for idx in range(n_buildings):
-            b = order[idx]
+        for idx in range(reg_wage_ptr[r], reg_wage_ptr[r + 1]):
+            b = reg_wage_idx[idx]
             if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or float(bldg_throttle[b]) <= 1e-6:
                 continue
             if unemp_pop <= 0:
@@ -250,7 +257,8 @@ def stage8_qualifications_and_hiring_kernel(
                             take_from_unemp = min(pop_size[unemp_idx], hire)
                             pop_size[unemp_idx] -= take_from_unemp
                             # Add hired workers to matching profession pop in region r if exists
-                            for p2 in range(n_pops):
+                            for _ix2 in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
+                                p2 = reg_pop_idx[_ix2]
                                 if pop_region_id[p2] == r and pop_profession[p2] == prof:
                                     pop_size[p2] += take_from_unemp
                                     break
@@ -261,8 +269,23 @@ def stage8_qualifications_and_hiring_kernel(
                 bldg_employment_ratio[b] = np.float32(min(1.0, float(total_emp) / float(total_slots)))
 
 
+def wage_order_by_region(state: SimState) -> tuple[np.ndarray, np.ndarray]:
+    """CSR of each region's buildings by descending wage_rate, ties by ascending building index.
+
+    M4-0: replaces the O(n^2) exchange sort that ran over every building each week. That sort did not
+    keep the documented tie rule (equal wages could come out in reverse index order); a stable sort does.
+    """
+    n_b = int(state.bldg_id.shape[0])
+    order = np.argsort(-state.bldg_wage_rate[:n_b].astype(np.float64), kind="stable")
+    keys = state.bldg_region_id[order]
+    ptr, pos = build_csr(keys, int(state.region_id.shape[0]))
+    return ptr, order[pos].astype(np.int64)
+
+
 def stage8_qualifications_and_hiring(state: SimState) -> None:
     """Execute qualification transitions and descending-wage hiring."""
+    wage_ptr, wage_idx = wage_order_by_region(state)
+    six = SpatialIndex(state)
     stage8_qualifications_and_hiring_kernel(
         state.region_id.shape[0],
         state.bldg_id.shape[0],
@@ -283,4 +306,10 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
         state.pop_size,
         state.pop_literacy,
         PROF_QUAL_MULT,
+        wage_ptr,
+        wage_idx,
+        six.reg_bldg_ptr,
+        six.reg_bldg_idx,
+        six.reg_pop_ptr,
+        six.reg_pop_idx,
     )

@@ -11,6 +11,7 @@ from game.core.constants import (
     LOCAL_GOOD_OFFSET,
     MARKET_GOOD_COUNT,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 
 # 8 baskets: (base_qty_per_1k, min_sol, items: tuple[(good_id, weight, min_sol_item, min_era_item)])
@@ -185,11 +186,14 @@ def _aggregate_pop_orders_to_markets_serial(
     pop_order_good_qty: np.ndarray,
     region_market_id: np.ndarray,
     market_buy_orders: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
 ) -> None:
     """Strictly serial RegionNode.id aggregation of pop orders into market_buy_orders."""
     for r in range(n_regions):
         m = region_market_id[r]
-        for p in range(n_pops):
+        for _ix_p in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix_p]
             if pop_region_id[p] != r:
                 continue
             for g in range(MARKET_GOOD_COUNT):
@@ -267,6 +271,7 @@ def stage3_compute_pop_orders(state: SimState) -> None:
         BASKET_ITEM_MIN_SOL,
         BASKET_ITEM_MIN_ERA,
     )
+    _six = SpatialIndex(state)
     _aggregate_pop_orders_to_markets_serial(
         n_regions,
         n_pops,
@@ -274,4 +279,6 @@ def stage3_compute_pop_orders(state: SimState) -> None:
         state.pop_order_good_qty,
         state.region_market_id,
         state.market_buy_orders,
+        _six.reg_pop_ptr,
+        _six.reg_pop_idx,
     )

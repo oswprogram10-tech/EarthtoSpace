@@ -19,6 +19,7 @@ from game.core.constants import (
     TIER_POWER,
     TIER_RADIATOR,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 
 # TODO(balance): public spending (government transfers to pops, HANDOFF §2 #1).
@@ -414,6 +415,10 @@ def _stage7_distribute_transfers_serial(
     bldg_out_good_ids: np.ndarray,
     bldg_lost_out: np.ndarray,
     tick_goods_lost: np.ndarray,
+    reg_bldg_ptr: np.ndarray,
+    reg_bldg_idx: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
 ) -> None:
     """Strictly serial RegionNode.id barrier distributing wages, taxes, and ownerEntityId dividends."""
     for r in range(n_regions):
@@ -421,12 +426,14 @@ def _stage7_distribute_transfers_serial(
 
         # Compute total employed population in region r for wage distribution
         reg_worker_pop = 0.0
-        for p in range(n_pops):
+        for _ix_p in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix_p]
             if pop_region_id[p] == r and pop_size[p] > 0 and pop_profession[p] != PROF_UNEMPLOYED:
                 reg_worker_pop += float(pop_size[p])
 
         reg_wages = 0.0
-        for b in range(n_buildings):
+        for _ix_b in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            b = reg_bldg_idx[_ix_b]
             if bldg_region_id[b] != r:
                 continue
 
@@ -472,7 +479,8 @@ def _stage7_distribute_transfers_serial(
 
         # Distribute region wages to employed pops proportionally to pop_size
         if reg_wages > 0.0 and reg_worker_pop > 0.0:
-            for p in range(n_pops):
+            for _ix_p in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                p = reg_pop_idx[_ix_p]
                 if pop_region_id[p] == r and pop_size[p] > 0 and pop_profession[p] != PROF_UNEMPLOYED:
                     pop_cash[p] += reg_wages * (float(pop_size[p]) / reg_worker_pop)
 
@@ -507,6 +515,7 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
         state.bldg_prev_tick_actual_output,
         bldg_lost_out,
     )
+    _six = SpatialIndex(state)
     _stage7_distribute_transfers_serial(
         state.region_id.shape[0],
         n_buildings,
@@ -529,6 +538,10 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
         state.bldg_out_good_ids,
         bldg_lost_out,
         state.tick_goods_lost,
+        _six.reg_bldg_ptr,
+        _six.reg_bldg_idx,
+        _six.reg_pop_ptr,
+        _six.reg_pop_idx,
     )
 
 

@@ -681,28 +681,34 @@ class SimulationCore:
             self.executed_commands_history.append((int(st.current_week), applied))
         return applied
 
+    def _construction_sector_indices(self) -> list[int]:
+        """Ascending building indices whose canonical key is building.construction_sector (M4-0 cache).
+
+        Derived from st.bldg_idx_to_key; recomputed whenever that list differs from the cached copy
+        (new building, load, independence), checked with one C-level list comparison per call.
+        """
+        keys = self.state.bldg_idx_to_key
+        cache = getattr(self, "_cs_cache", None)
+        if cache is None or cache[0] is not keys or cache[1] != keys:
+            idx = [
+                b for b in range(len(keys))
+                if canonical_building_key(str(keys[b])) == "building.construction_sector"
+            ]
+            self._cs_cache = (keys, list(keys), idx)
+            return idx
+        return cache[2]
+
     def _update_country_construction_capacity(self) -> None:
         """Couple country_construction_capacity dynamically to operating construction_sector facilities (P1-01)."""
         st = self.state
         n_bldgs = int(st.bldg_id.shape[0])
-        has_cs = False
-        for b in range(n_bldgs):
-            if (
-                b < len(st.bldg_idx_to_key)
-                and canonical_building_key(str(st.bldg_idx_to_key[b])) == "building.construction_sector"
-            ):
-                has_cs = True
-                break
-        if not has_cs:
+        cs_indices = [b for b in self._construction_sector_indices() if b < n_bldgs]
+        if not cs_indices:
             return
 
         n_countries = int(st.country_id.shape[0])
         new_cap = np.full(n_countries, 10.0, dtype=np.float64)
-        for b in range(n_bldgs):
-            if b >= len(st.bldg_idx_to_key):
-                continue
-            if canonical_building_key(str(st.bldg_idx_to_key[b])) != "building.construction_sector":
-                continue
+        for b in cs_indices:
             if st.bldg_is_bankrupt[b] != 0 or st.bldg_level[b] <= 0:
                 continue
             br = int(st.bldg_region_id[b])

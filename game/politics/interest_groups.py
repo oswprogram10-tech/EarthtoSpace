@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from numba import njit
 
 from game.core.constants import (
     LAW_SLOT_AI,
@@ -89,6 +90,36 @@ M3_IG_SPECS: tuple[InterestGroupSpec, ...] = (
 IG_INDEX_BY_ID: dict[str, int] = {ig.ig_id: ig.idx for ig in M3_IG_SPECS}
 
 
+@njit(cache=True, nogil=True)
+def _country_pop_sums(
+    n_c: int,
+    n_p: int,
+    pop_region_id: np.ndarray,
+    pop_size: np.ndarray,
+    pop_profession: np.ndarray,
+    pop_radical_ratio: np.ndarray,
+    region_owner_country_id: np.ndarray,
+    region_layer: np.ndarray,
+) -> np.ndarray:
+    """[country, (earth_pop, space_pop, tech_pop, space_radical_sum)] in ascending pop order per country."""
+    out = np.zeros((n_c, 4), dtype=np.float64)
+    for p in range(n_p):
+        r = int(pop_region_id[p])
+        c = int(region_owner_country_id[r])
+        if c < 0 or c >= n_c:
+            continue
+        sz = float(pop_size[p])
+        prof = int(pop_profession[p])
+        if int(region_layer[r]) == LAYER_EARTH:
+            out[c, 0] += sz
+        else:
+            out[c, 1] += sz
+            out[c, 3] += sz * float(pop_radical_ratio[p])
+        if prof == PROF_ENGINEER or prof == PROF_ACADEMIC:
+            out[c, 2] += sz
+    return out
+
+
 def update_interest_groups_week(state: SimState) -> None:
     """Update normalized IG clout, approval, ruling clout, and revolution risk per country."""
     if not (state.m2_politics_enabled or state.m3_politics_enabled):
@@ -96,25 +127,17 @@ def update_interest_groups_week(state: SimState) -> None:
 
     n_c = state.country_id.shape[0]
     n_p = state.pop_id.shape[0]
+    # M4-0: one pass over pops for every country (was countries x pops); per country the pops are still
+    # added in ascending index order, so the sums are bit-identical.
+    pop_sums = _country_pop_sums(
+        int(n_c), int(n_p), state.pop_region_id, state.pop_size, state.pop_profession, state.pop_radical_ratio,
+        state.region_owner_country_id, state.region_layer,
+    )
     for c in range(n_c):
-        earth_pop = 0.0
-        space_pop = 0.0
-        tech_pop = 0.0
-        space_rad_sum = 0.0
-
-        for p in range(n_p):
-            r = int(state.pop_region_id[p])
-            if int(state.region_owner_country_id[r]) != c:
-                continue
-            sz = float(state.pop_size[p])
-            prof = int(state.pop_profession[p])
-            if int(state.region_layer[r]) == LAYER_EARTH:
-                earth_pop += sz
-            else:
-                space_pop += sz
-                space_rad_sum += sz * float(state.pop_radical_ratio[p])
-            if prof in (PROF_ENGINEER, PROF_ACADEMIC):
-                tech_pop += sz
+        earth_pop = float(pop_sums[c, 0])
+        space_pop = float(pop_sums[c, 1])
+        tech_pop = float(pop_sums[c, 2])
+        space_rad_sum = float(pop_sums[c, 3])
 
         total_pop = max(1.0, earth_pop + space_pop)
         w_bureau = 0.25 + 0.45 * (earth_pop / total_pop)

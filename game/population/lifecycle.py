@@ -18,6 +18,7 @@ from game.core.constants import (
     PROF_LABORER,
     PROF_MACHINIST,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 from game.population.qualifications import stage8_qualifications_and_hiring
 
@@ -208,6 +209,8 @@ def _stage8_aggregate_regions_serial(
     pop_basket_fulfillment: np.ndarray,
     region_weekly_deaths: np.ndarray,
     region_turmoil: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
 ) -> None:
     """Strictly serial RegionNode.id aggregation of deaths and turmoil."""
     for r in range(n_regions):
@@ -215,7 +218,8 @@ def _stage8_aggregate_regions_serial(
         pop_sum = 0.0
         rad_weighted = 0.0
         unmet_weighted = 0.0
-        for p in range(n_pops):
+        for _ix_p in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix_p]
             if pop_region_id[p] != r:
                 continue
             deaths_sum += pop_weekly_deaths[p]
@@ -391,24 +395,29 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
     index_map: dict[tuple[int, int, int, int, int], int] = {}
     region_counts: dict[int, int] = {}
 
-    for p in range(n_p):
-        r = int(state.pop_region_id[p])
-        region_counts[r] = region_counts.get(r, 0) + 1
-        key = (
-            r,
-            int(state.pop_profession[p]),
-            int(state.pop_culture[p]),
-            int(state.pop_religion[p]),
-            int(state.pop_generation[p]),
+    # M4-0: read the key columns as Python lists once (same values, same first-occurrence insertion
+    # order) instead of converting one NumPy scalar at a time.
+    for p, key in enumerate(
+        zip(
+            state.pop_region_id[:n_p].tolist(),
+            state.pop_profession[:n_p].tolist(),
+            state.pop_culture[:n_p].tolist(),
+            state.pop_religion[:n_p].tolist(),
+            state.pop_generation[:n_p].tolist(),
         )
+    ):
+        r = key[0]
+        region_counts[r] = region_counts.get(r, 0) + 1
         if key not in index_map:
             index_map[key] = p
 
     # 1) Space birth child-generation split (never alter migrant's own generation)
-    for p in range(n_p):
+    # Candidates (births > 0 in an airless region) are fixed for the loop: merging never changes a pop's
+    # births, region or the region's atmosphere, and new pops have no births this week.
+    birth_cands = np.nonzero(state.pop_weekly_births[:n_p] > 0)[0]
+    for p_np in birth_cands:
+        p = int(p_np)
         births = int(state.pop_weekly_births[p])
-        if births <= 0:
-            continue
         r = int(state.pop_region_id[p])
         if int(state.region_has_atmosphere[r]) == 1:
             continue
@@ -452,6 +461,16 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             max_spare_edge_cap[rt] = spare
 
     pop_sum_by_r = np.bincount(state.pop_region_id, weights=state.pop_size, minlength=n_r) if n_p > 0 else np.zeros(n_r, dtype=np.float64)
+    # Earth worker pops per owner country, ascending pop index (membership cannot change in this loop:
+    # migrants only land in airless regions and new pops lie beyond n_p).
+    src_cands: dict[int, list[int]] = {}
+    for p in range(n_p):
+        pr = int(state.pop_region_id[p])
+        if int(state.region_has_atmosphere[pr]) != 1:
+            continue
+        if int(state.pop_profession[p]) not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
+            continue
+        src_cands.setdefault(int(state.region_owner_country_id[pr]), []).append(p)
     for r in range(n_r):
         if int(state.region_has_atmosphere[r]) == 1:
             continue
@@ -475,12 +494,7 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         # Find highest-population Earth origin pop of same owner in worker professions
         src_p = -1
         best_sz = 0
-        for p in range(n_p):
-            pr = int(state.pop_region_id[p])
-            if int(state.region_has_atmosphere[pr]) != 1 or int(state.region_owner_country_id[pr]) != oc:
-                continue
-            if int(state.pop_profession[p]) not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
-                continue
+        for p in src_cands.get(oc, ()):
             sz = int(state.pop_size[p])
             if sz > max(1000, best_sz):
                 best_sz = sz
@@ -534,6 +548,7 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.region_has_atmosphere,
         state.region_local_goods,
     )
+    _six = SpatialIndex(state)
     _stage8_aggregate_regions_serial(
         state.region_id.shape[0],
         state.pop_id.shape[0],
@@ -544,6 +559,8 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.pop_basket_fulfillment,
         state.region_weekly_deaths,
         state.region_turmoil,
+        _six.reg_pop_ptr,
+        _six.reg_pop_idx,
     )
     if enable_gen_split:
         _stage8_apply_generations_and_migration_serial(state)

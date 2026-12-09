@@ -12,6 +12,7 @@ from game.core.constants import (
     MARKET_GOOD_COUNT,
     STOCKPILE_OFFSET,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 
 
@@ -91,10 +92,13 @@ def _stage5_commit_outputs_serial(
     region_stockpile_max: np.ndarray,
     tick_goods_produced: np.ndarray,
     tick_goods_consumed: np.ndarray,
+    reg_bldg_ptr: np.ndarray,
+    reg_bldg_idx: np.ndarray,
 ) -> None:
     """Strictly serial RegionNode.id accumulation into stockpiles and mass-conservation metrics."""
     for r in range(n_regions):
-        for b in range(n_buildings):
+        for _ix_b in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            b = reg_bldg_idx[_ix_b]
             if bldg_region_id[b] != r:
                 continue
             for slot in range(4):
@@ -143,6 +147,7 @@ def stage5_finalize_production(state: SimState) -> None:
         state.bldg_is_bankrupt,
         state.bldg_throttle,
     )
+    _six = SpatialIndex(state)
     _stage5_commit_outputs_serial(
         state.region_id.shape[0],
         n_buildings,
@@ -153,4 +158,6 @@ def stage5_finalize_production(state: SimState) -> None:
         state.region_stockpile_max,
         state.tick_goods_produced,
         state.tick_goods_consumed,
+        _six.reg_bldg_ptr,
+        _six.reg_bldg_idx,
     )

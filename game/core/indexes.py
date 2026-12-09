@@ -61,6 +61,37 @@ def lookup_keys(outer_keys: np.ndarray, inner_map: np.ndarray) -> np.ndarray:
     return out
 
 
+@njit(cache=True, nogil=True)
+def build_edge_incidence(edge_from: np.ndarray, edge_to: np.ndarray, n_regions: int) -> tuple[np.ndarray, np.ndarray]:
+    """Edges touching each region (as either end), ascending edge index; a self-loop is listed once.
+
+    Equivalent to ``for e in range(n_edges): if edge_from[e] == r or edge_to[e] == r``.
+    """
+    n_e = edge_from.shape[0]
+    ptr = np.zeros(n_regions + 1, dtype=np.int64)
+    for e in range(n_e):
+        a = int(edge_from[e])
+        b = int(edge_to[e])
+        if 0 <= a < n_regions:
+            ptr[a + 1] += 1
+        if b != a and 0 <= b < n_regions:
+            ptr[b + 1] += 1
+    for r in range(n_regions):
+        ptr[r + 1] += ptr[r]
+    idx = np.empty(ptr[n_regions], dtype=np.int64)
+    fill = ptr[:n_regions].copy()
+    for e in range(n_e):
+        a = int(edge_from[e])
+        b = int(edge_to[e])
+        if 0 <= a < n_regions:
+            idx[fill[a]] = e
+            fill[a] += 1
+        if b != a and 0 <= b < n_regions:
+            idx[fill[b]] = e
+            fill[b] += 1
+    return ptr, idx
+
+
 def validate_csr(keys: np.ndarray, n_groups: int, ptr: np.ndarray, idx: np.ndarray) -> list[str]:
     """Return problems found when checking (ptr, idx) against the source keys (empty list = valid)."""
     errs: list[str] = []
