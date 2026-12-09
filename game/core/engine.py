@@ -12,6 +12,7 @@ from game.core.buildings import (
     BUILDING_KEY_ALIASES,
     canonical_building_key,
     candidate_building_keys,
+    estimate_construction_deposit,
     get_construction_spec,
 )
 from game.core.commands import (
@@ -434,13 +435,18 @@ class SimulationCore:
                 if st.bldg_is_bankrupt[target_b] != 0:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
+                mkt_b = int(st.region_market_id[r])
+                n_mkts_b = int(st.market_id.shape[0])
+                m_prices = st.market_current_price[mkt_b] if 0 <= mkt_b < n_mkts_b else None
+                deposit_cash = estimate_construction_deposit(spec, m_prices)
+
                 inv_avail = (
                     float(st.country_investment_pool[cid])
                     if (st.country_laws.shape[1] > LAW_SLOT_SPACE and int(st.country_laws[cid, LAW_SLOT_SPACE]) != 0)
                     else 0.0
                 )
-                inv_share = min(inv_avail, 0.5 * spec.cash_cost)
-                treas_share = spec.cash_cost - inv_share
+                inv_share = min(inv_avail, 0.5 * deposit_cash)
+                treas_share = deposit_cash - inv_share
                 if float(st.country_treasury[cid]) < treas_share:
                     _reject(cmd, "INSUFFICIENT_TREASURY")
                     continue
@@ -467,7 +473,9 @@ class SimulationCore:
                         "materials_remaining": {str(gid): float(qty) for gid, qty in spec.materials.items()},
                         "materials_buffered": {},
                         "init_cash_cost": float(spec.cash_cost),
-                        "escrow_cash": float(spec.cash_cost),
+                        "escrow_cash": float(deposit_cash),
+                        "funded_treasury": float(treas_share),
+                        "funded_investment_pool": float(inv_share),
                         "working_capital_grant": 0.0,
                         "stalled_reason": "",
                         "started_week": int(st.current_week),
@@ -937,6 +945,7 @@ class SimulationCore:
                 avail_ratio = 1.0
                 missing_reason = ""
                 mkt = int(st.region_market_id[r])
+                strat_cost_desired = 0.0
 
                 for gid_s in sorted(mats_rem.keys(), key=lambda x: int(x)):
                     mq = float(mats_rem[gid_s])
@@ -954,6 +963,8 @@ class SimulationCore:
                             missing_reason = f"MISSING_{GOOD_CODE_BY_ID[gid]}"
                             break
                         avail_ratio = min(avail_ratio, avail / need)
+                        p_unit = float(st.market_current_price[mkt, gid]) if 0 <= mkt < n_markets else 10.0
+                        strat_cost_desired += need * max(0.0, p_unit)
                     elif 0 <= gid < GENERAL_GOOD_END:
                         avail = float(mats_buf.get(gid_s, 0.0))
                         if avail <= 1e-9:
@@ -962,13 +973,32 @@ class SimulationCore:
                             break
                         avail_ratio = min(avail_ratio, avail / need)
 
+                init_cash = float(item.get("init_cash_cost", 0.0))
+                if init_cash <= 0.0 and "init_cash_cost" not in item:
+                    spec = get_construction_spec(str(item.get("canonical_key", item.get("module_key", ""))))
+                    init_cash = float(spec.cash_cost) if spec is not None else float(item.get("escrow_cash", 0.0))
+                svc_desired = max(0.0, 0.25 * init_cash * (desired_pts / max(1e-9, req_pts)))
+
+                # Validate joint affordability across ALL strategic materials + service fee BEFORE advancing (BUG-04)
+                escrow_avail = max(0.0, float(item.get("escrow_cash", 0.0)))
+                total_cash_needed = strat_cost_desired + svc_desired
+                if avail_ratio > 0.0 and total_cash_needed > escrow_avail + 1e-9:
+                    if escrow_avail <= 1e-9:
+                        avail_ratio = 0.0
+                        missing_reason = "INSUFFICIENT_ESCROW"
+                    else:
+                        cash_ratio = escrow_avail / total_cash_needed
+                        if cash_ratio < avail_ratio:
+                            avail_ratio = cash_ratio
+                            missing_reason = "INSUFFICIENT_ESCROW"
+
                 actual_pts = desired_pts * avail_ratio
                 if actual_pts <= 1e-9:
                     item["stalled_reason"] = missing_reason or "NO_MATERIALS"
                     remaining_queue.append(item)
                     continue
 
-                # Consume actually delivered general materials & region strategic stockpiles
+                # Consume actually delivered general materials & affordable region strategic stockpiles
                 item["stalled_reason"] = "" if avail_ratio >= 0.9999 else missing_reason
                 use_frac = min(1.0, actual_pts / rem_pts)
                 for gid_s in sorted(list(mats_rem.keys()), key=lambda x: int(x)):
@@ -981,12 +1011,15 @@ class SimulationCore:
                     if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
                         sp_idx = gid - STOCKPILE_OFFSET
                         used = min(used, float(st.region_stockpile[r, sp_idx]))
+                        p_unit = float(st.market_current_price[mkt, gid]) if 0 <= mkt < n_markets else 10.0
+                        rem_escrow = max(0.0, float(item.get("escrow_cash", 0.0)))
+                        if p_unit > 1e-9:
+                            used = min(used, rem_escrow / p_unit)
                         st.region_stockpile[r, sp_idx] -= used
                         st.tick_goods_consumed[gid] += used
-                        p_unit = float(st.market_current_price[mkt, gid]) if 0 <= mkt < n_markets else 10.0
-                        pay = min(float(item.get("escrow_cash", 0.0)), used * p_unit)
+                        pay = min(rem_escrow, used * max(0.0, p_unit))
                         if pay > 0.0:
-                            item["escrow_cash"] = float(item.get("escrow_cash", 0.0)) - pay
+                            item["escrow_cash"] = rem_escrow - pay
                             self._pay_strategic_material_suppliers(r, gid, pay)
                     elif 0 <= gid < GENERAL_GOOD_END:
                         buf_amt = float(mats_buf.get(gid_s, 0.0))
@@ -994,16 +1027,12 @@ class SimulationCore:
                         mats_buf[gid_s] = max(0.0, buf_amt - used)
                     mats_rem[gid_s] = max(0.0, mq - used)
 
-                init_cash = float(item.get("init_cash_cost", 0.0))
-                if init_cash <= 0.0:
-                    spec = get_construction_spec(str(item.get("canonical_key", item.get("module_key", ""))))
-                    init_cash = float(spec.cash_cost) if spec is not None else float(item.get("escrow_cash", 0.0))
                 svc_fee = min(
-                    float(item.get("escrow_cash", 0.0)),
+                    max(0.0, float(item.get("escrow_cash", 0.0))),
                     0.25 * init_cash * (actual_pts / max(1e-9, req_pts)),
                 )
                 if svc_fee > 0.0:
-                    item["escrow_cash"] = float(item.get("escrow_cash", 0.0)) - svc_fee
+                    item["escrow_cash"] = max(0.0, float(item.get("escrow_cash", 0.0)) - svc_fee)
                     self._credit_construction_service_fee(cid, svc_fee)
 
                 rem_cap_by_country[cid] = max(0.0, cap_avail - actual_pts)

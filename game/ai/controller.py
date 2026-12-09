@@ -19,7 +19,7 @@ from game.ai.layers import (
     evaluate_l3_policy,
 )
 from game.ai.profiles import get_country_profile
-from game.core.buildings import get_construction_spec
+from game.core.buildings import estimate_construction_deposit, get_construction_spec
 from game.core.commands import (
     BuildModuleCommand,
     CloseTradeRouteCommand,
@@ -181,12 +181,17 @@ def evaluate_all_ai_countries(
             free_global_slots -= 1
         elif isinstance(cmd, BuildModuleCommand):
             cspec = get_construction_spec(cmd.module_type_id)
-            cost = cspec.cash_cost if cspec is not None else 0.0
+            if cspec is not None:
+                sm = int(snapshot.region_market_id[cmd.site_id]) if 0 <= cmd.site_id < snapshot.region_market_id.shape[0] else -1
+                mp = snapshot.market_current_price[sm] if 0 <= sm < snapshot.market_current_price.shape[0] else None
+                cost = estimate_construction_deposit(cspec, mp)
+            else:
+                cost = 0.0
             cid_b = int(cmd.country_id)
             if int(cmd.priority) > PRIORITY_L1:
                 if cid_b not in essential_reserve_cache:
                     essential_reserve_cache[cid_b] = _estimate_essential_supply_budget(snapshot, cid_b)
-                floor_keep = 0.0 if cmd.module_type_id == "building.space_isru_plant" else essential_reserve_cache[cid_b]
+                floor_keep = essential_reserve_cache[cid_b]
                 if (rem_treasury.get(cid_b, 0.0) - cost) < floor_keep:
                     continue
             rem_treasury[cid_b] = max(0.0, rem_treasury.get(cid_b, 0.0) - cost)

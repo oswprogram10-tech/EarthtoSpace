@@ -971,3 +971,123 @@ def test_bug03_2035_no_country_id_mission_bias(tmp_path: pathlib.Path):
             assert "mission.mars_crewed_outpost" in done
         assert core_p.get_state_hash() == r_perm["state_hash"]
 
+
+def test_bug04_strategic_construction_material_affordability():
+    """BUG-04: Strategic construction materials enforce joint escrow affordability before progress & deduction."""
+    from game.core.constants import (
+        GOOD_ID_BY_CODE,
+        OWNER_COUNTRY,
+        STOCKPILE_OFFSET,
+        encode_owner_entity_id,
+    )
+    from game.core.engine import SimulationCore
+    from game.economy.accounting import stage7_accounting_and_dividends, verify_invariants
+
+    prop_id = GOOD_ID_BY_CODE["goods.propellants"]
+    mod_id = GOOD_ID_BY_CODE["goods.spacecraft_modules"]
+    prop_sp = prop_id - STOCKPILE_OFFSET
+    mod_sp = mod_id - STOCKPILE_OFFSET
+
+    def _make_build_state(escrow_cash: float, mats: dict[str, float], init_cash: float = 0.0, price: float = 10.0):
+        c = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+        s = c.state
+        leo = s.region_code_to_idx["earth_leo_hub"]
+        mkt = int(s.region_market_id[leo])
+        target_b = s.bldg_code_to_idx[(leo, "building.orbital_shipyard")]
+        s.country_construction_capacity[0] = 100.0
+        s.country_paused_check = getattr(s, "country_paused_check", None)
+        s.region_stockpile[leo, prop_sp] = 500.0
+        s.region_stockpile[leo, mod_sp] = 500.0
+        s.market_current_price[mkt, prop_id] = price
+        s.market_current_price[mkt, mod_id] = price
+        # Ensure supplier exists in leo for propellants revenue check
+        sup_b = next(b for b in range(s.bldg_id.shape[0]) if int(s.bldg_region_id[b]) == leo)
+        s.bldg_out_good_ids[sup_b, 0] = prop_id
+        s.bldg_out_qty_per_lvl[sup_b, 0] = 50.0
+        s.bldg_level[sup_b] = 2
+        s.bldg_employment_ratio[sup_b] = np.float32(1.0)
+        s.bldg_efficiency[sup_b] = np.float32(1.0)
+        s.bldg_is_bankrupt[sup_b] = 0
+        s.bldg_owner_entity_id[sup_b] = encode_owner_entity_id(OWNER_COUNTRY, 0)
+        s.construction_queue = [
+            {
+                "queue_id": 9001,
+                "country_id": 0,
+                "region_id": leo,
+                "building_id": target_b,
+                "module_key": "building.orbital_shipyard",
+                "canonical_key": "building.orbital_shipyard",
+                "priority_slot": 0,
+                "points_done": 0.0,
+                "required_points": 100.0,
+                "weeks_elapsed": 0,
+                "min_weeks": 1,
+                "materials_remaining": dict(mats),
+                "materials_buffered": {},
+                "init_cash_cost": init_cash,
+                "escrow_cash": escrow_cash,
+                "funded_treasury": escrow_cash,
+                "funded_investment_pool": 0.0,
+                "working_capital_grant": 0.0,
+                "stalled_reason": "",
+                "started_week": 0,
+            }
+        ]
+        return c, leo, mkt, sup_b
+
+    # 1) Budget 0 -> ZERO strategic material consumed, queue stalled with INSUFFICIENT_ESCROW
+    c0, leo0, _, _ = _make_build_state(escrow_cash=0.0, mats={str(prop_id): 100.0})
+    prop_before0 = float(c0.state.region_stockpile[leo0, prop_sp])
+    c0._advance_construction_queue()
+    assert float(c0.state.region_stockpile[leo0, prop_sp]) == pytest.approx(prop_before0, abs=1e-9)
+    assert c0.state.construction_queue[0]["points_done"] == pytest.approx(0.0, abs=1e-9)
+    assert c0.state.construction_queue[0]["stalled_reason"] == "INSUFFICIENT_ESCROW"
+
+    # 2) Budget 600 at price 10 requiring 100 -> consumes <= 60 units, pays 600 to supplier, cash -> 0
+    c1, leo1, _, sup1 = _make_build_state(escrow_cash=600.0, mats={str(prop_id): 100.0}, init_cash=0.0, price=10.0)
+    snap_g1 = c1.state.snapshot_all_goods()
+    m1 = c1.state.total_system_money()
+    rev_before1 = float(c1.state.bldg_revenue[sup1])
+    c1._advance_construction_queue()
+    consumed1 = float(c1.state.tick_goods_consumed[prop_id])
+    assert consumed1 == pytest.approx(60.0, abs=1e-6)
+    assert float(c1.state.region_stockpile[leo1, prop_sp]) == pytest.approx(440.0, abs=1e-6)
+    assert float(c1.state.construction_queue[0]["escrow_cash"]) == pytest.approx(0.0, abs=1e-6)
+    assert float(c1.state.bldg_revenue[sup1]) - rev_before1 == pytest.approx(600.0, abs=1e-4)
+    assert c1.state.construction_queue[0]["points_done"] == pytest.approx(60.0, abs=1e-6)
+    stage7_accounting_and_dividends(c1.state)
+    verify_invariants(c1.state, snap_g1, m1)
+
+    # 3) Two strategic materials competing for shared 1000 escrow (each wants 100 @ 10 + svc 200 -> tot 2200)
+    c2, leo2, mkt2, _ = _make_build_state(
+        escrow_cash=1000.0,
+        mats={str(prop_id): 100.0, str(mod_id): 100.0},
+        init_cash=800.0,
+        price=10.0,
+    )
+    m2 = c2.state.total_system_money()
+    snap_g2 = c2.state.snapshot_all_goods()
+    c2._advance_construction_queue()
+    item2 = c2.state.construction_queue[0]
+    expected_frac = 1000.0 / 2200.0
+    assert float(item2["points_done"]) == pytest.approx(100.0 * expected_frac, abs=1e-4)
+    assert float(item2["escrow_cash"]) >= -1e-9
+    assert 500.0 - float(c2.state.region_stockpile[leo2, prop_sp]) == pytest.approx(100.0 * expected_frac, abs=1e-4)
+    assert 500.0 - float(c2.state.region_stockpile[leo2, mod_sp]) == pytest.approx(100.0 * expected_frac, abs=1e-4)
+    stage7_accounting_and_dividends(c2.state)
+    verify_invariants(c2.state, snap_g2, m2)
+
+    # 4) Price spike (40.0 instead of 10.0) reduces progress proportionally instead of giving free goods
+    c3, leo3, mkt3, _ = _make_build_state(escrow_cash=600.0, mats={str(prop_id): 100.0}, init_cash=0.0, price=40.0)
+    c3._advance_construction_queue()
+    assert 500.0 - float(c3.state.region_stockpile[leo3, prop_sp]) == pytest.approx(15.0, abs=1e-6)
+    assert c3.state.construction_queue[0]["points_done"] == pytest.approx(15.0, abs=1e-6)
+
+    # 5) Already-buffered general steel requires no duplicate cash deduction for buffered amount
+    steel_id = GOOD_ID_BY_CODE["goods.steel"]
+    c4, _, _, _ = _make_build_state(escrow_cash=0.0, mats={str(steel_id): 20.0}, init_cash=0.0)
+    c4.state.construction_queue[0]["materials_buffered"] = {str(steel_id): 20.0}
+    c4._advance_construction_queue()
+    assert len(c4.state.construction_queue) == 0  # Completed without re-paying buffered steel
+
+

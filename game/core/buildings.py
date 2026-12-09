@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from game.core.constants import GOOD_ID_BY_CODE
+from game.core.constants import GOOD_BASE_PRICES, GOOD_ID_BY_CODE, MARKET_GOOD_COUNT
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,3 +204,17 @@ BUILDING_CONSTRUCTION_SPECS: dict[str, BuildingConstructionSpec] = {
 def get_construction_spec(module_key: str) -> BuildingConstructionSpec | None:
     """Look up construction cost spec by raw or canonical building key."""
     return BUILDING_CONSTRUCTION_SPECS.get(canonical_building_key(module_key))
+
+
+def estimate_construction_deposit(spec: BuildingConstructionSpec, market_prices=None) -> float:
+    """Compute required upfront construction escrow covering base service fee + local market materials."""
+    mat_est = 0.0
+    n_p = len(market_prices) if market_prices is not None else 0
+    for gid, qty in spec.materials.items():
+        if 0 <= gid < MARKET_GOOD_COUNT:
+            if market_prices is not None and gid < n_p:
+                p_m = float(market_prices[gid])
+            else:
+                p_m = float(GOOD_BASE_PRICES[gid])
+            mat_est += float(qty) * max(1.0, p_m)
+    return max(float(spec.cash_cost), mat_est * 1.10 + 0.25 * float(spec.cash_cost))

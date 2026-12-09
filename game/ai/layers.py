@@ -16,7 +16,7 @@ from game.ai.profiles import (
     get_module_spec,
     get_module_weight,
 )
-from game.core.buildings import canonical_building_key, get_construction_spec
+from game.core.buildings import canonical_building_key, estimate_construction_deposit, get_construction_spec
 from game.core.commands import (
     PRIORITY_L1,
     PRIORITY_L2,
@@ -694,6 +694,8 @@ def evaluate_l2_economy(
                     continue
                 if is_space and canon_key in ("building.space_hab_module", "building.radiation_shield_dome") and (space_ice_ratio < 0.35 or space_nf_ratio < 0.35):
                     continue
+                if is_space and canon_key == "building.space_isru_plant" and (space_nf_ratio < 0.45 or int(snapshot.bldg_level[b]) >= 4):
+                    continue
                 spec = get_module_spec(mod_key)
                 cspec = get_construction_spec(canon_key)
                 if spec is None or cspec is None or not cspec.ai_buildable:
@@ -704,8 +706,11 @@ def evaluate_l2_economy(
                     continue
                 if canon_key == "building.construction_sector" and int(snapshot.bldg_level[b]) >= 8:
                     continue
-                # Allow critical ISRU / production expansion if affordable, otherwise hold essential colony supply reserve
-                req_treas_floor = cspec.cash_cost if canon_key == "building.space_isru_plant" else (essential_reserve + max(cspec.cash_cost, 4.0 * spec.weekly_construction_cost))
+                # Respect essential colony supply reserve for ALL L2 discretionary builds
+                est_deposit = estimate_construction_deposit(
+                    cspec, snapshot.market_current_price[m] if 0 <= m < n_markets else None
+                )
+                req_treas_floor = essential_reserve + max(est_deposit, 4.0 * spec.weekly_construction_cost)
                 if treasury < req_treas_floor:
                     continue
                 if snapshot.space_tech_gating and cspec.required_tech_idx >= 0:
