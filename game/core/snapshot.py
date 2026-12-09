@@ -193,17 +193,18 @@ class StateSnapshot:
             else tuple(f"B{i}" for i in range(state.bldg_id.shape[0]))
         )
 
-        tr_idxs = np.flatnonzero(state.escrow_status == 1)
-        in_tr_tup = tuple(
-            (
-                int(state.escrow_dest_region[idx]),
-                int(state.escrow_good_id[idx]),
-                float(state.escrow_qty[idx]),
-                int(state.escrow_eta_week[idx]),
+        tr_idxs = np.flatnonzero((state.escrow_status == 1) & (state.escrow_qty > 0.0))
+        if tr_idxs.size > 0:
+            in_tr_tup = tuple(
+                zip(
+                    state.escrow_dest_region[tr_idxs].tolist(),
+                    state.escrow_good_id[tr_idxs].tolist(),
+                    state.escrow_qty[tr_idxs].tolist(),
+                    state.escrow_eta_week[tr_idxs].tolist(),
+                )
             )
-            for idx in tr_idxs.tolist()
-            if float(state.escrow_qty[idx]) > 0.0
-        )
+        else:
+            in_tr_tup = ()
 
         return cls(
             world_seed=int(state.seed),
