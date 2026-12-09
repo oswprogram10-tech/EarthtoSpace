@@ -75,6 +75,7 @@ class SimState:
     country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     country_subject_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_mission_exp: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int32))
     country_budget_cut_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     country_milestone_research_bonus_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     country_milestone_influence_bonus_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
@@ -272,6 +273,8 @@ class SimState:
     bldg_display_names: list[str] = field(default_factory=list)
     active_missions: list[dict] = field(default_factory=list)
     global_milestones: dict[str, list[str]] = field(default_factory=dict)
+    country_milestones: dict[str, list[str]] = field(default_factory=dict)
+    country_completed_missions: dict[str, list[str]] = field(default_factory=dict)
     construction_queue: list[dict] = field(default_factory=list)
     m2_politics_enabled: bool = False
     m2_space_enabled: bool = False
@@ -336,6 +339,7 @@ class SimState:
         state.country_subject_of = np.full(n_countries, -1, dtype=np.int32)
         state.country_subject_type = np.zeros(n_countries, dtype=np.int8)
         state.country_launch_experience = np.zeros(n_countries, dtype=np.int32)
+        state.country_mission_exp = np.zeros((n_countries, 6), dtype=np.int32)
         state.country_budget_cut_weeks = np.zeros(n_countries, dtype=np.int16)
         state.country_milestone_research_bonus_weeks = np.zeros(n_countries, dtype=np.int16)
         state.country_milestone_influence_bonus_weeks = np.zeros(n_countries, dtype=np.int16)
@@ -587,6 +591,7 @@ class SimState:
             self.country_subject_of,
             self.country_subject_type,
             self.country_launch_experience,
+            self.country_mission_exp,
             self.country_budget_cut_weeks,
             self.region_explored,
             self.region_owner_country_id,
@@ -660,6 +665,8 @@ class SimState:
         if (
             self.active_missions
             or self.global_milestones
+            or self.country_milestones
+            or self.country_completed_missions
             or self.lease_treaties
             or self.independence_crises
             or self.construction_queue
@@ -668,6 +675,8 @@ class SimState:
                 {
                     "missions": self.active_missions,
                     "milestones": self.global_milestones,
+                    "country_milestones": self.country_milestones,
+                    "country_completed_missions": self.country_completed_missions,
                     "leases": self.lease_treaties,
                     "crises": self.independence_crises,
                     "construction": self.construction_queue,

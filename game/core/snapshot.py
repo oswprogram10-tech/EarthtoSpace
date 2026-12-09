@@ -107,12 +107,15 @@ class StateSnapshot:
     country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_launchpad_mult: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_mission_exp: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int32))
     country_budget_cut_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     region_latitude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_turmoil: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     market_buy_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, 66), dtype=np.float64))
     market_sell_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, 66), dtype=np.float64))
     global_milestones: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    country_milestones: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    country_completed_missions: tuple[tuple[str, tuple[str, ...]], ...] = ()
     active_mission_countries: tuple[int, ...] = ()
     active_leases: tuple[tuple[int, int, int, float], ...] = ()
     independence_crises: tuple[tuple[int, int, float, float, int], ...] = ()
@@ -279,6 +282,7 @@ class StateSnapshot:
             country_launchpad_lat_deg=_ro_copy(state.country_launchpad_lat_deg),
             country_launchpad_mult=_ro_copy(state.country_launchpad_mult),
             country_launch_experience=_ro_copy(state.country_launch_experience),
+            country_mission_exp=_ro_copy(state.country_mission_exp),
             country_budget_cut_weeks=_ro_copy(state.country_budget_cut_weeks),
             region_latitude=_ro_copy(state.region_latitude),
             region_turmoil=_ro_copy(state.region_turmoil),
@@ -286,6 +290,12 @@ class StateSnapshot:
             market_sell_orders=_ro_copy(state.market_sell_orders),
             global_milestones=tuple(
                 sorted((str(k), tuple(str(h) for h in (v if isinstance(v, (list, tuple)) else (v,)))) for k, v in state.global_milestones.items())
+            ),
+            country_milestones=tuple(
+                sorted((str(k), tuple(str(m) for m in v)) for k, v in state.country_milestones.items())
+            ),
+            country_completed_missions=tuple(
+                sorted((str(k), tuple(str(m) for m in v)) for k, v in state.country_completed_missions.items())
             ),
             active_mission_countries=tuple(sorted(int(m["country_id"]) for m in state.active_missions)),
             active_leases=tuple(

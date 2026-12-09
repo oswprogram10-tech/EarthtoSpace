@@ -309,6 +309,15 @@ ESCROW_IN_TRANSIT = 0
 ESCROW_DELIVERED = 1
 ESCROW_LOST = 2
 
+# Country split space mission experience categories (P0-03)
+MISSION_EXP_COUNT = 6
+EXP_LAUNCH = 0
+EXP_SATELLITE = 1
+EXP_CREWED = 2
+EXP_DOCKING = 3
+EXP_DEEP_SPACE = 4
+EXP_LANDING = 5
+
 # 64-bit ownerEntityId types
 OWNER_COUNTRY = 0x01
 OWNER_POP = 0x02

@@ -8,6 +8,9 @@ from typing import Sequence
 from game.ai.determinism import should_run_layer
 from game.ai.l5_hook import IL5LongTermPlanner
 from game.ai.layers import (
+    PRIORITY_L4,
+    _select_best_tech_command,
+    _select_mission_command,
     evaluate_l1_emergency,
     evaluate_l2_economy,
     evaluate_l3_policy,
@@ -61,9 +64,19 @@ def evaluate_country_ai(
     if should_run_layer(week, cid, 12):
         cmds.extend(evaluate_l3_policy(snapshot, cid))
 
-    # L4: staggered every 52w
+    # L4: staggered every 52w (macro strategy baseline)
     if should_run_layer(week, cid, 52):
         cmds.extend(evaluate_l4_strategy(snapshot, cid, profile))
+
+    # P0-05: Symmetric (non-ID-staggered) Space Race tech & launch readiness evaluation
+    if int(snapshot.country_active_tech_id[cid]) < 0:
+        tech_cmd = _select_best_tech_command(snapshot, cid, profile, priority=PRIORITY_L4)
+        if tech_cmd is not None:
+            cmds.append(tech_cmd)
+    if snapshot.m3_space_race_enabled and (week % 4 == 0):
+        mission_cmd = _select_mission_command(snapshot, cid, priority=PRIORITY_L4)
+        if mission_cmd is not None:
+            cmds.append(mission_cmd)
 
     # L5: M3+ hook only
     if l5_planner is not None:

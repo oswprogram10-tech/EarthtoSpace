@@ -511,3 +511,153 @@ def test_p1_01_construction_capacity_coupled_to_construction_sector():
     core.step_week()
     cap_stopped = float(st.country_construction_capacity[0])
     assert cap_stopped < cap_lvl3 * 0.5
+
+
+def test_p0_04_country_mission_prereqs_separated_from_global_milestones(tmp_path: pathlib.Path):
+    """P0-04: Global milestones do NOT unlock advanced missions for countries lacking own prereqs/techs."""
+    from game.core.commands import LaunchMissionCommand
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+    from game.space.missions import can_country_launch_mission
+
+    core = SimulationCore.load_scenario("data/scenario_1957.json", seed=1000)
+    st = core.state
+    # Country 0 achieves global first_satellite
+    st.global_milestones["milestone.first_satellite"] = ["USA"]
+    if hasattr(st, "country_milestones"):
+        st.country_milestones["USA"] = ["milestone.first_satellite"]
+
+    # Country 5 (IDN) must NOT be able to launch crewed orbit purely off USA's global milestone
+    ok_idn, _reason = can_country_launch_mission(st, 5, "mission.first_crewed_orbit")
+    assert not ok_idn, "IDN launched crewed orbit using USA's global milestone!"
+
+    core.enqueue_commands([
+        LaunchMissionCommand(country_id=5, mission_id="mission.first_crewed_orbit", launch_site_id=5)
+    ])
+    applied = core.apply_pending_commands()
+    assert len(applied) == 0, "Engine accepted crewed orbit command without country prereqs"
+
+    # Once IDN unlocks required techs & achieves its own satellite milestone, crewed orbit unlocks
+    st.country_tech_owned[5, 0] = 1  # multistage_rockets
+    st.country_tech_owned[5, 1] = 1  # solid_state_semiconductors
+    if hasattr(st, "country_milestones"):
+        st.country_milestones["IDN"] = ["milestone.first_satellite"]
+    ok_after, reason_after = can_country_launch_mission(st, 5, "mission.first_crewed_orbit")
+    assert ok_after, f"Expected unlock after country tech + own milestone, got {reason_after}"
+
+    # Verify save/load preserves country-specific milestones cleanly
+    save_path = save_simulation(core, tmp_path / "m36_p0_04.zst")
+    loaded = load_simulation(save_path)
+    ok_loaded, _ = can_country_launch_mission(loaded.state, 5, "mission.first_crewed_orbit")
+    assert ok_loaded
+    ok_usa_blocked, _ = can_country_launch_mission(loaded.state, 1, "mission.first_crewed_orbit")
+    assert not ok_usa_blocked
+
+
+def test_p0_03_1957_pacing_tech_gating_and_split_experience():
+    """P0-03: Repeating satellite launches cannot cap lunar reliability; lunar requires multi-tech & heritage."""
+    from game.core.commands import SafetyMode
+    from game.core.engine import SimulationCore
+    from game.space.missions import can_country_launch_mission, preview_launch
+    from tools.run_headless import run_headless
+
+    core = SimulationCore.load_scenario("data/scenario_1957.json", seed=1000)
+    st = core.state
+
+    # Simulate 30 repeated satellite launches ONLY -> lunar landing reliability must NOT jump near 0.99!
+    if hasattr(st, "country_mission_exp"):
+        st.country_mission_exp[0, 0] = 30  # EXP_LAUNCH
+        st.country_mission_exp[0, 1] = 30  # EXP_SATELLITE
+    st.country_launch_experience[0] = 30
+    pv_lun = preview_launch(st, 0, "mission.first_lunar_landing", SafetyMode.STANDARD, 0)
+    assert pv_lun.reliability < 0.75, f"Satellite spam inflated lunar reliability to {pv_lun.reliability}"
+
+    # Even with crewed orbit done, lunar landing still needs station/deep_space heritage & techs
+    if hasattr(st, "country_milestones"):
+        st.country_milestones["USA"] = ["milestone.first_satellite", "milestone.first_crewed_orbit"]
+    ok_lun, _ = can_country_launch_mission(st, 0, "mission.first_lunar_landing")
+    assert not ok_lun, "Lunar landing unlocked prematurely without station/probe heritage & techs"
+
+    # Full 1957 260w AI smoke check: zero country prereq violations & lunar landing doesn't end < 100w
+    res = run_headless("data/scenario_1957.json", weeks=260, seed=1000, all_ai=True)
+    assert len(res["country_prereq_violations"]) == 0, f"Violations: {res['country_prereq_violations']}"
+    lun_wk = res["milestone_weeks"].get("milestone.first_lunar_landing")
+    if lun_wk is not None:
+        assert lun_wk >= 100, f"Lunar landing ended too fast at week {lun_wk}"
+
+
+def test_p0_05_ai_race_no_country_id_order_bias(tmp_path: pathlib.Path):
+    """P0-05: Identical competing countries tie jointly on same-tick milestones without ID-0 winning 100%."""
+    from game.ai import evaluate_all_ai_countries
+    from game.core.constants import GOOD_ID_BY_CODE, LAW_SLOT_TRADE, STOCKPILE_OFFSET, TRADE_LAW_FREE_TRADE
+    from game.core.engine import SimulationCore
+
+    prop_sp = GOOD_ID_BY_CODE["goods.propellants"] - STOCKPILE_OFFSET
+    mod_sp = GOOD_ID_BY_CODE["goods.spacecraft_modules"] - STOCKPILE_OFFSET
+
+    first_sat_solo_winners_0 = 0
+    joint_ties = 0
+    for sd in range(100, 108):
+        st = SimState.allocate(2, 0, 2, 2, 0, 0, 0, seed=sd, era=4)
+        st.m3_space_race_enabled = True
+        st.country_idx_to_code = ["ALPHA", "BETA"]
+        st.country_code_to_idx = {"ALPHA": 0, "BETA": 1}
+        st.country_laws[:, LAW_SLOT_TRADE] = TRADE_LAW_FREE_TRADE
+        st.country_treasury[:] = 500_000.0
+        st.country_innovation_per_week[:] = 300.0
+        st.country_launchpad_free_slots[:] = 3
+        st.country_launchpad_lat_deg[:] = 10.0
+        st.country_rocket_reliability[:] = 0.85
+        st.country_tech_owned[:, 0] = 1  # multistage_rockets
+        st.market_owner_country_id[:] = [0, 1]
+        st.region_owner_country_id[:] = [0, 1]
+        st.region_market_id[:] = [0, 1]
+        st.region_has_atmosphere[:] = 1
+        st.region_latitude[:] = np.deg2rad(10.0)
+        st.region_stockpile_max[:, prop_sp] = 10_000.0
+        st.region_stockpile[:, prop_sp] = 5_000.0
+        st.region_stockpile_max[:, mod_sp] = 500.0
+        st.region_stockpile[:, mod_sp] = 100.0
+
+        core = SimulationCore(st)
+        for _ in range(25):
+            cmds = evaluate_all_ai_countries(core.create_snapshot(), [0, 1])
+            core.enqueue_commands(cmds)
+            core.step_week()
+            if "milestone.first_satellite" in st.global_milestones:
+                break
+        holders = st.global_milestones.get("milestone.first_satellite", [])
+        if len(holders) >= 2:
+            joint_ties += 1
+        elif holders == ["ALPHA"]:
+            first_sat_solo_winners_0 += 1
+
+    # Because ALPHA and BETA are identical & run symmetrically without (week+cid)%12 stagger bias,
+    # both launch simultaneously and score joint rank-0 co-winners rather than cid=0 winning every race!
+    assert joint_ties >= 5, f"Expected symmetric same-tick ties >=5/8, got ties={joint_ties}, solo0={first_sat_solo_winners_0}"
+
+    # Permuting real 1957 country array indices (IDN->0 .. USA->5) must NOT give IDN premature wins
+    import json
+    from pathlib import Path as _Path
+    raw = json.loads(_Path("data/scenario_1957.json").read_text(encoding="utf-8"))
+    raw["countries"] = list(reversed(raw["countries"]))
+    for new_idx, c_entry in enumerate(raw["countries"]):
+        c_entry["id"] = new_idx
+    perm_path = tmp_path / "scenario_1957_perm.json"
+    perm_path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+
+    core_orig = SimulationCore.load_scenario("data/scenario_1957.json", seed=1000)
+    core_perm = SimulationCore.load_scenario(perm_path, seed=1000)
+    for _ in range(40):
+        c1 = evaluate_all_ai_countries(core_orig.create_snapshot(), list(range(6)))
+        core_orig.enqueue_commands(c1)
+        core_orig.step_week()
+
+        c2 = evaluate_all_ai_countries(core_perm.create_snapshot(), list(range(6)))
+        core_perm.enqueue_commands(c2)
+        core_perm.step_week()
+
+    assert set(core_orig.state.global_milestones.get("milestone.first_satellite", [])) == set(
+        core_perm.state.global_milestones.get("milestone.first_satellite", [])
+    )
+    assert "IDN" not in core_perm.state.global_milestones.get("milestone.first_crewed_orbit", [])

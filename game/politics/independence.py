@@ -499,6 +499,8 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_subject_of = _append_row(state.country_subject_of, -1 if subj_code_val == SUBJECT_INDEPENDENT else overlord_cid)
     state.country_subject_type = _append_row(state.country_subject_type, subj_code_val)
     state.country_launch_experience = _append_row(state.country_launch_experience, 0)
+    if state.country_mission_exp.shape[0] == new_cid:
+        state.country_mission_exp = _append_row(state.country_mission_exp, np.zeros(6, dtype=np.int32))
     state.country_budget_cut_weeks = _append_row(state.country_budget_cut_weeks, 0)
     state.country_milestone_research_bonus_weeks = _append_row(state.country_milestone_research_bonus_weeks, 0)
     state.country_milestone_influence_bonus_weeks = _append_row(state.country_milestone_influence_bonus_weeks, 0)

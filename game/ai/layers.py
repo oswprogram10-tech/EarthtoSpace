@@ -727,6 +727,8 @@ def _select_best_tech_command(
         era_urgency = 1.25 if tech.era <= snapshot.era else 0.8
         track_w = profile.track_weights.get(tech.track, 1.0)
         bottleneck_bonus = 1.5 if tech.unblocks_pm else 1.0
+        if snapshot.m3_space_race_enabled and tech.idx in (0, 1, 2, 3, 4, 5):
+            bottleneck_bonus *= 1.35
         score = (1.0 / max(1e-6, cost_ratio)) * era_urgency * track_w * bottleneck_bonus
         if score > best_tech_score:
             best_tech_score = score
@@ -833,8 +835,13 @@ def _select_mission_command(
     reliability = float(snapshot.country_rocket_reliability[country_id])
     launched = int(snapshot.country_missions_launched[country_id])
     ms_holders: dict[str, tuple[str, ...]] = {ms: holders for ms, holders in snapshot.global_milestones}
-    achieved_ms = set(ms_holders.keys())
     c_tag = snapshot.country_codes[country_id] if country_id < len(snapshot.country_codes) else f"C{country_id}"
+    own_milestones: set[str] = set()
+    for tag, ms_tup in snapshot.country_milestones:
+        if tag == c_tag:
+            own_milestones = set(ms_tup)
+            break
+
     best_site, lat_mult = _best_authorized_launch_site(snapshot, country_id)
     check_stocks = (
         best_site >= 0
@@ -847,11 +854,21 @@ def _select_mission_command(
         spec = ALL_MISSION_SPECS.get(mid)
         if spec is None or snapshot.era < spec.min_era:
             return False
-        if snapshot.m3_space_race_enabled and mid in ("mission.lunar_crewed_landing", "mission.mars_crewed_outpost"):
-            if "milestone.first_crewed_orbit" not in achieved_ms:
+        for tid in spec.required_techs:
+            if snapshot.country_tech_owned.shape[1] > tid and int(snapshot.country_tech_owned[country_id, tid]) == 0:
                 return False
-        if any(req not in achieved_ms for req in spec.required_milestones):
+        if snapshot.m3_space_race_enabled and mid != "mission.sounding_rocket" and mid not in M3_MISSION_SPECS:
+            if "milestone.first_satellite" not in own_milestones:
+                return False
+            if mid in ("mission.lunar_crewed_landing", "mission.mars_crewed_outpost"):
+                if "milestone.first_crewed_orbit" not in own_milestones:
+                    return False
+        if any(req not in own_milestones for req in spec.required_milestones):
             return False
+        if snapshot.country_mission_exp.shape[0] > country_id:
+            for exp_cat, min_cnt in spec.min_domain_exp:
+                if int(snapshot.country_mission_exp[country_id, exp_cat]) < min_cnt:
+                    return False
         if treasury <= spec.base_cost * lat_mult * 0.9:
             return False
         if check_stocks:
@@ -868,16 +885,23 @@ def _select_mission_command(
             "mission.first_orbital_station",
             "mission.first_lunar_landing",
         )
-        # First prefer M3 historic milestones this country has not yet scored in (or unclaimed globally)
+        # First prefer M3 historic milestones this country has not yet achieved itself
         for mid in m3_priority_order:
             spec = M3_MISSION_SPECS[mid]
             holders = ms_holders.get(spec.milestone_id or "", ())
-            if c_tag not in holders and len(holders) < 3 and _eligible(mid):
+            if (spec.milestone_id not in own_milestones or (c_tag not in holders and len(holders) < 3)) and _eligible(mid):
                 chosen_mid = mid
                 break
-        # Fallback to repeatable progression so countries keep gaining experience
+        # Fallback: repeatable progression to accumulate domain & launch flight heritage (e.g. EXP_CREWED >= 2)
         if chosen_mid is None:
-            for mid in ("mission.first_satellite", "mission.geo_comms_sat", "mission.sounding_rocket"):
+            for mid in (
+                "mission.first_crewed_orbit",
+                "mission.first_orbital_station",
+                "mission.first_deep_space_probe",
+                "mission.first_satellite",
+                "mission.geo_comms_sat",
+                "mission.sounding_rocket",
+            ):
                 if _eligible(mid):
                     chosen_mid = mid
                     break
@@ -972,20 +996,11 @@ def evaluate_l3_policy(snapshot: StateSnapshot, country_id: int) -> list[Command
         elif space_nodes >= 2 and rlv_owned and int(snapshot.country_laws[country_id, LAW_SLOT_SPACE]) != 1:
             cmds.append(StartLawCommand(country_id=country_id, law_id="law.ppp_space_consortium", priority=PRIORITY_L3))
 
-    # 3) Active M3 Space Race / Equatorial Lease engagement on 12w cadence
+    # 3) Active M3 Equatorial Lease engagement on 12w cadence (space race missions/tech run symmetrically in controller)
     if snapshot.m3_space_race_enabled or snapshot.m3_politics_enabled:
         lease_cmd = _select_lease_command(snapshot, country_id, priority=PRIORITY_L3)
         if lease_cmd is not None:
             cmds.append(lease_cmd)
-    if snapshot.m3_space_race_enabled:
-        code = snapshot.country_codes[country_id] if country_id < len(snapshot.country_codes) else "DEFAULT"
-        prof = get_country_profile(code)
-        tech_cmd = _select_best_tech_command(snapshot, country_id, prof, priority=PRIORITY_L3)
-        if tech_cmd is not None:
-            cmds.append(tech_cmd)
-        mission_cmd = _select_mission_command(snapshot, country_id, priority=PRIORITY_L3)
-        if mission_cmd is not None:
-            cmds.append(mission_cmd)
 
     return cmds
 
