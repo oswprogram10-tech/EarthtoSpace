@@ -141,7 +141,8 @@ def test_m3_seven_igs_and_five_space_laws():
 
     diff = build_state_diff(core, player_country_id=0)
     assert len(diff.politics.igs) == 7
-    assert len(diff.politics.law_groups) == 5
+    assert len(diff.politics.law_groups) == 6
+    assert any(g.group_id == "trade_law" for g in diff.politics.law_groups)
 
 
 def test_generational_identity_and_two_axis_independence_26w(tmp_path: Path):

@@ -6,6 +6,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from game.core.constants import (
+    LAW_SLOT_TRADE,
+    TRADE_LAW_FREE_TRADE,
+    TRADE_LAW_ISOLATIONISM,
+    TRADE_LAW_MERCANTILISM,
+    TRADE_LAW_PROTECTIONISM,
+)
 from game.core.state import SimState
 from game.politics.interest_groups import (
     IG_BELTER_UNIONS,
@@ -106,6 +113,34 @@ LAW_GROUPS: tuple[LawGroupSpec, ...] = (
                 "연구 효율 +30%, 고자동화, 인간 소외 급진파 증가",
                 (IG_TECHNOCRATS,), (IG_BELTER_UNIONS, IG_TERRESTRIAL_BUREAUCRATS),
             ),
+        ),
+    ),
+)
+
+TRADE_LAW_GROUP = LawGroupSpec(
+    LAW_SLOT_TRADE,
+    "trade_law",
+    "우주·국제 교역법",
+    (
+        LawOptionSpec(
+            "law.trade_isolationism", LAW_SLOT_TRADE, TRADE_LAW_ISOLATIONISM, "고립주의 (교역 중단)",
+            "국제·행성 간 교역 전면 차단, 내수 자급 우선",
+            (IG_TERRESTRIAL_BUREAUCRATS,), (IG_SOL_CORPORATIONS,),
+        ),
+        LawOptionSpec(
+            "law.trade_mercantilism", LAW_SLOT_TRADE, TRADE_LAW_MERCANTILISM, "중상주의 (수출 5% · 수입 15%)",
+            "국고 관세 수입 확보, 국내 전략 산업 보호",
+            (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_SOL_CORPORATIONS,),
+        ),
+        LawOptionSpec(
+            "law.trade_protectionism", LAW_SLOT_TRADE, TRADE_LAW_PROTECTIONISM, "보호무역 (수입 25% 관세)",
+            "고율 수입 관세로 역내 제조업 방어",
+            (IG_EARTH_WELFARE, IG_BELTER_UNIONS), (IG_SOL_CORPORATIONS,),
+        ),
+        LawOptionSpec(
+            "law.trade_free_trade", LAW_SLOT_TRADE, TRADE_LAW_FREE_TRADE, "자유무역 (관세 0%)",
+            "무관세 교역 전면 개방, 궤도 물류 비용 최소화",
+            (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (IG_EARTH_WELFARE,),
         ),
     ),
 )
@@ -215,11 +250,12 @@ M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
             ),
         ),
     ),
+    TRADE_LAW_GROUP,
 )
 
 LAW_OPTION_BY_ID: dict[str, LawOptionSpec] = {}
 LAW_OPTION_LIST: list[LawOptionSpec] = []
-for _grp in (*LAW_GROUPS, *M3_LAW_GROUPS):
+for _grp in (*LAW_GROUPS, *M3_LAW_GROUPS, TRADE_LAW_GROUP):
     for _opt in _grp.options:
         if _opt.option_id not in LAW_OPTION_BY_ID:
             LAW_OPTION_BY_ID[_opt.option_id] = _opt
@@ -240,7 +276,7 @@ def resolve_law_option(law_id: str) -> LawOptionSpec | None:
 
 def get_enacted_law_option(state: SimState, country_idx: int, group_idx: int) -> LawOptionSpec:
     val = int(state.country_laws[country_idx, group_idx])
-    pool = M3_LAW_GROUPS if state.m3_politics_enabled else LAW_GROUPS
+    pool = M3_LAW_GROUPS if state.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
     for grp in pool:
         if grp.group_idx == group_idx:
             for opt in grp.options:

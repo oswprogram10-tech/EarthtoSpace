@@ -32,6 +32,7 @@ from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
 from game.politics.laws import (
     LAW_GROUPS,
     M3_LAW_GROUPS,
+    TRADE_LAW_GROUP,
     compute_law_pass_chance,
     get_enacted_law_option,
 )
@@ -371,6 +372,7 @@ class LawGroupEntry:
     enacted_id: str
     enacted_name: str
     options: tuple[LawOptionEntry, ...]
+    group_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1062,7 +1064,7 @@ def build_state_diff(
         )
         for ig in ig_pool
     )
-    law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else LAW_GROUPS
+    law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
     law_groups_out: list[LawGroupEntry] = []
     for grp in law_pool:
         cur_opt = get_enacted_law_option(st, p_cid, grp.group_idx)
@@ -1079,6 +1081,7 @@ def build_state_diff(
         law_groups_out.append(
             LawGroupEntry(
                 group_idx=grp.group_idx,
+                group_id=grp.group_id,
                 name=grp.name,
                 enacted_id=cur_opt.option_id,
                 enacted_name=cur_opt.name,

@@ -20,9 +20,20 @@ def test_m3_main_window_1957_and_2035_ui():
         diff = win.current_diff
         assert diff.tick.date_str.startswith("1957년")
         assert len(diff.politics.igs) == 7
-        assert len(diff.politics.law_groups) == 5
+        assert len(diff.politics.law_groups) == 6
+        assert any(g.group_id == "trade_law" for g in diff.politics.law_groups)
         assert len(diff.markets.windows) > 0
         assert len(diff.markets.stockpiles) > 0
+
+        # Verify Politics panel exposes Trade Law options and emits StartLawCommand
+        pol = win.politics_panel
+        combo = pol._law_option_combo
+        prot_idx = next(i for i in range(combo.count()) if combo.itemData(i) == "law.trade_protectionism")
+        combo.setCurrentIndex(prot_idx)
+        emitted = []
+        pol.command_emitted.connect(lambda c: emitted.append(c))
+        pol._on_start_law()
+        assert len(emitted) == 1 and emitted[0].law_id == "law.trade_protectionism"
     finally:
         win.worker.stop()
         win.close()

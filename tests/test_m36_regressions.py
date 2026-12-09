@@ -661,3 +661,107 @@ def test_p0_05_ai_race_no_country_id_order_bias(tmp_path: pathlib.Path):
         core_perm.state.global_milestones.get("milestone.first_satellite", [])
     )
     assert "IDN" not in core_perm.state.global_milestones.get("milestone.first_crewed_orbit", [])
+
+
+def test_p1_02_ai_no_repeated_invalid_route_or_bankrupt_commands():
+    """P1-02: AI respects global free route slots, deduplicates closes/opens, and never spams bankrupt builds."""
+    from tools.run_headless import run_headless
+
+    res = run_headless("data/scenario_2035.json", weeks=156, seed=1000, all_ai=True)
+    rejs = res["rejection_counts"]
+    no_slot = rejs.get("OpenTradeRouteCommand:NO_FREE_ROUTE_SLOT", 0)
+    inv_rid = rejs.get("CloseTradeRouteCommand:INVALID_ROUTE_ID", 0)
+    unauth = rejs.get("CloseTradeRouteCommand:UNAUTHORIZED_TRADE_ROUTE", 0)
+    bankrupt = rejs.get("BuildModuleCommand:BUILDING_BANKRUPT", 0)
+
+    assert bankrupt == 0, f"Unexpected BUILDING_BANKRUPT builds: {rejs}"
+    assert unauth == 0, f"Unexpected UNAUTHORIZED_TRADE_ROUTE closes: {rejs}"
+    assert no_slot <= 2, f"Too many NO_FREE_ROUTE_SLOT rejections: {no_slot} ({rejs})"
+    assert inv_rid <= 2, f"Too many INVALID_ROUTE_ID rejections: {inv_rid} ({rejs})"
+
+
+def test_p1_03_trade_law_enactment_and_state_diff_exposure(tmp_path: pathlib.Path):
+    """P1-03: LAW_SLOT_TRADE is exposed in StateDiff politics law groups and changeable via StartLawCommand."""
+    from game.core.commands import StartLawCommand
+    from game.core.constants import LAW_SLOT_TRADE, TRADE_LAW_FREE_TRADE, TRADE_LAW_PROTECTIONISM
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+    from game.core.state_diff import build_state_diff
+    from game.politics.laws import resolve_law_option
+
+    assert resolve_law_option("law.trade_protectionism") is not None
+    assert resolve_law_option("law.trade_free_trade") is not None
+
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st = core.state
+    assert int(st.country_laws[0, LAW_SLOT_TRADE]) == TRADE_LAW_FREE_TRADE
+
+    diff0 = build_state_diff(core, player_country_id=0)
+    trade_grps = [g for g in diff0.politics.law_groups if g.group_id == "trade_law"]
+    assert len(trade_grps) == 1, f"trade_law missing from politics law_groups: {[g.group_id for g in diff0.politics.law_groups]}"
+
+    # Enact Protectionism via standard StartLawCommand and verify tariffs & save/load persistence
+    core.enqueue_commands([StartLawCommand(country_id=0, law_id="law.trade_protectionism")])
+    for _ in range(5):
+        core.step_week()
+    assert int(st.country_laws[0, LAW_SLOT_TRADE]) == TRADE_LAW_PROTECTIONISM
+
+    save_p = save_simulation(core, tmp_path / "m36_trade_law.zst")
+    loaded = load_simulation(save_p)
+    assert int(loaded.state.country_laws[0, LAW_SLOT_TRADE]) == TRADE_LAW_PROTECTIONISM
+
+
+def test_p1_04_independence_crisis_lifecycle_and_ai_resolution(tmp_path: pathlib.Path):
+    """P1-04: Space colony identity/S/W/K evolve, crisis triggers cleanly under extraction, AI responds, release preserves arrays."""
+    from game.ai import evaluate_all_ai_countries
+    from game.core.constants import LAW_SLOT_COLONY, LAW_SLOT_LIFE_SUPPORT
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+    from game.economy.accounting import verify_invariants
+    from game.politics.independence import GEN_NATIVE_3RD, QUAD_CRISIS
+
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st = core.state
+    st.m3_politics_enabled = True
+    st.m3_independence_enabled = True
+    luna_r = st.region_code_to_idx["luna_shackleton"]
+    owner_c = int(st.region_owner_country_id[luna_r])
+
+    # Run healthy baseline first so region metrics populate
+    core.step_week()
+    id_before = float(st.region_identity_c[luna_r])
+    assert float(st.region_independence_cap[luna_r]) >= 0.0
+
+    # Simulate multi-generation native belter identity + high-extraction governance
+    st.country_laws[owner_c, LAW_SLOT_COLONY] = 0  # direct exploitation (A=10)
+    st.country_laws[owner_c, LAW_SLOT_LIFE_SUPPORT] = 0  # market LS (+25 T)
+    st.country_tax_level[owner_c] = 5
+    st.region_local_defense[luna_r] = np.float32(180.0)
+    for p in range(st.pop_id.shape[0]):
+        if int(st.pop_region_id[p]) == luna_r:
+            st.pop_generation[p] = GEN_NATIVE_3RD
+
+    for _ in range(30):
+        core.step_week()
+
+    assert float(st.region_identity_c[luna_r]) > id_before
+    assert int(st.region_independence_quadrant[luna_r]) == QUAD_CRISIS
+    assert len(st.independence_crises) >= 1, "Independence crisis failed to open after 26w+ in QUAD_CRISIS"
+
+    # Let AI handle active independence crisis deterministically and preserve accounting/arrays
+    g0 = st.snapshot_all_goods()
+    m0 = st.total_system_money()
+    cmds = evaluate_all_ai_countries(core.create_snapshot(), [owner_c])
+    core.enqueue_commands(cmds)
+    core.step_week()
+    verify_invariants(st, g0, m0)
+
+    # All country arrays stay aligned if crisis resolved by granting dominion/independence
+    n_c = int(st.country_id.shape[0])
+    assert st.country_treasury.shape[0] == n_c
+    assert st.country_mission_exp.shape[0] == n_c
+    assert st.country_laws.shape[0] == n_c
+
+    save_p = save_simulation(core, tmp_path / "m36_p1_04.zst")
+    loaded = load_simulation(save_p)
+    assert loaded.get_state_hash() == core.get_state_hash()

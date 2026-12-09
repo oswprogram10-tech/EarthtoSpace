@@ -293,6 +293,7 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     active_pairs: set[tuple[int, int, int]] | None = None
     reachable_cache: dict[int, list[int]] = {}
     free_route_slots = int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0
+    l1_closed_routes: set[int] = set()
 
     for r in range(n_regions):
         if int(snapshot.region_owner_country_id[r]) != country_id:
@@ -368,7 +369,27 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
 
         for gid in check_gids:
             if free_route_slots <= 0:
-                break
+                best_trim = -1
+                best_trim_vol = 1e18
+                for tr_i in range(snapshot.route_active.shape[0]):
+                    if tr_i in l1_closed_routes or snapshot.route_active[tr_i] != 1:
+                        continue
+                    im_c = int(snapshot.market_owner_country_id[int(snapshot.route_importer_market[tr_i])])
+                    if im_c != country_id:
+                        continue
+                    tg = int(snapshot.route_good_id[tr_i])
+                    if tg in _STRATEGIC_EMERGENCY_GOODS or tg == 50:
+                        continue
+                    tvol = float(snapshot.route_volume[tr_i])
+                    if tvol < best_trim_vol:
+                        best_trim_vol = tvol
+                        best_trim = tr_i
+                if best_trim >= 0:
+                    l1_closed_routes.add(best_trim)
+                    free_route_slots += 1
+                    cmds.append(CloseTradeRouteCommand(country_id=country_id, route_id=best_trim, priority=PRIORITY_L1))
+                else:
+                    break
             if active_pairs is None:
                 active_pairs = _active_route_pairs(snapshot)
             if my_market not in reachable_cache:
@@ -610,20 +631,24 @@ def evaluate_l2_economy(
                             )
                         )
 
-    # 3) TradeRoute Close & Open evaluation
+    # 3) TradeRoute Close & Open evaluation (only close own import routes to avoid cross-country double-close)
     my_markets = [m for m in range(n_markets) if int(snapshot.market_owner_country_id[m]) == country_id]
     my_market_set = set(my_markets)
     active_routes_count = 0
+    closed_l2_routes: set[int] = set()
+    trimmable_route_id = -1
+    trimmable_vol = 1e18
 
     for tr in range(snapshot.route_active.shape[0]):
         if snapshot.route_active[tr] != 1:
             continue
         imp_m = int(snapshot.route_importer_market[tr])
-        exp_m = int(snapshot.route_exporter_market[tr])
-        if imp_m in my_market_set or exp_m in my_market_set:
-            if imp_m in my_market_set:
-                active_routes_count += 1
-            if int(snapshot.route_deficit_streak[tr]) >= 8 or float(snapshot.route_volume[tr]) < 0.5:
+        if imp_m in my_market_set:
+            active_routes_count += 1
+            tvol = float(snapshot.route_volume[tr])
+            tgid = int(snapshot.route_good_id[tr])
+            if int(snapshot.route_deficit_streak[tr]) >= 8 or tvol < 0.5:
+                closed_l2_routes.add(tr)
                 cmds.append(
                     CloseTradeRouteCommand(
                         country_id=country_id,
@@ -631,9 +656,14 @@ def evaluate_l2_economy(
                         priority=PRIORITY_L2,
                     )
                 )
+            elif tgid < 47 and tvol < 3.0 and tvol < trimmable_vol:
+                trimmable_vol = tvol
+                trimmable_route_id = tr
 
+    free_global_slots = (int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0) + len(closed_l2_routes)
     max_routes = 5 + int(max(0.0, float(snapshot.country_bureaucracy[country_id])) // 20.0)
-    if active_routes_count < max_routes and my_markets:
+    effective_active = max(0, active_routes_count - len(closed_l2_routes))
+    if effective_active < max_routes and my_markets and (free_global_slots > 4 or trimmable_route_id >= 0):
         active_pairs = _active_route_pairs(snapshot)
         good_route_counts: dict[int, int] = {}
         for tr in range(snapshot.route_active.shape[0]):
@@ -689,6 +719,8 @@ def evaluate_l2_economy(
                             best_trade = (my_m, other_m, gid, False)
 
         if best_trade is not None:
+            if free_global_slots <= 4 and trimmable_route_id >= 0:
+                cmds.append(CloseTradeRouteCommand(country_id=country_id, route_id=trimmable_route_id, priority=PRIORITY_L2))
             cmds.append(
                 OpenTradeRouteCommand(
                     country_id=country_id,

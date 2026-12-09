@@ -8,6 +8,7 @@ from typing import Sequence
 from game.ai.determinism import should_run_layer
 from game.ai.l5_hook import IL5LongTermPlanner
 from game.ai.layers import (
+    PRIORITY_L1,
     PRIORITY_L4,
     _select_best_tech_command,
     _select_mission_command,
@@ -17,8 +18,10 @@ from game.ai.layers import (
     evaluate_l4_strategy,
 )
 from game.ai.profiles import get_country_profile
+from game.core.buildings import get_construction_spec
 from game.core.commands import (
     BuildModuleCommand,
+    CloseTradeRouteCommand,
     Command,
     LaunchMissionCommand,
     NegotiateLeaseCommand,
@@ -86,12 +89,17 @@ def evaluate_country_ai(
     ordered = sort_commands(cmds)
     deduped: list[Command] = []
     seen_routes: set[tuple[int, int, int]] = set()
+    seen_closes: set[int] = set()
     seen_builds: set[tuple[int, str]] = set()
     seen_launch = False
     seen_lease = False
     seen_tech = False
     for cmd in ordered:
-        if isinstance(cmd, OpenTradeRouteCommand):
+        if isinstance(cmd, CloseTradeRouteCommand):
+            if cmd.route_id in seen_closes:
+                continue
+            seen_closes.add(cmd.route_id)
+        elif isinstance(cmd, OpenTradeRouteCommand):
             key = (cmd.source_market, cmd.target_market, cmd.good_id)
             rev = (cmd.target_market, cmd.source_market, cmd.good_id)
             if key in seen_routes or rev in seen_routes:
@@ -144,4 +152,36 @@ def evaluate_all_ai_countries(
         for cid in resolved:
             all_cmds.extend(evaluate_country_ai(snapshot, cid, l5_planner=l5_planner))
 
-    return sort_commands(all_cmds)
+    ordered = sort_commands(all_cmds)
+    # Global single-tick slot & duplicate guard (P1-02): prevent multi-country races on limited global route slots
+    free_global_slots = int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0
+    seen_closes: set[int] = set()
+    seen_opens: set[tuple[int, int, int]] = set()
+    rem_treasury = {
+        c: float(snapshot.country_treasury[c])
+        for c in range(snapshot.country_treasury.shape[0])
+    }
+    filtered: list[Command] = []
+    for cmd in ordered:
+        if isinstance(cmd, CloseTradeRouteCommand):
+            if cmd.route_id in seen_closes:
+                continue
+            if not (0 <= cmd.route_id < snapshot.route_active.shape[0] and snapshot.route_active[cmd.route_id] == 1):
+                continue
+            seen_closes.add(cmd.route_id)
+            free_global_slots += 1
+        elif isinstance(cmd, OpenTradeRouteCommand):
+            key = (cmd.source_market, cmd.target_market, cmd.good_id)
+            if key in seen_opens or free_global_slots <= 0:
+                continue
+            seen_opens.add(key)
+            free_global_slots -= 1
+        elif isinstance(cmd, BuildModuleCommand):
+            cspec = get_construction_spec(cmd.module_type_id)
+            cost = cspec.cash_cost if cspec is not None else 0.0
+            cid_b = int(cmd.country_id)
+            if int(cmd.priority) > PRIORITY_L1 and rem_treasury.get(cid_b, 0.0) < cost:
+                continue
+            rem_treasury[cid_b] = max(0.0, rem_treasury.get(cid_b, 0.0) - cost)
+        filtered.append(cmd)
+    return filtered
