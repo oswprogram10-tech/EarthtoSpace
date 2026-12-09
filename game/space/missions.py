@@ -310,8 +310,15 @@ def _resolve_stockpile_launch_region(state: SimState, cid: int, eff_site_id: int
     return -1
 
 
-def start_mission(state: SimState, cmd: LaunchMissionCommand) -> dict | None:
-    """Validate slots, prerequisites, launchpad auth, propellants/modules & funds, then launch."""
+def start_mission(
+    state: SimState, cmd: LaunchMissionCommand, host_credits: list[tuple[int, float]] | None = None
+) -> dict | None:
+    """Validate slots, prerequisites, launchpad auth, propellants/modules & funds, then launch.
+
+    host_credits: when given, the payment for a leased site's stock is queued here as (host, amount)
+    and credited by the caller after all of the week's commands, so the host's own launch checks in the
+    same week do not depend on which country's command runs first.
+    """
     cid = int(cmd.country_id)
     if not (0 <= cid < state.country_id.shape[0]):
         return None
@@ -337,6 +344,19 @@ def start_mission(state: SimState, cmd: LaunchMissionCommand) -> dict | None:
         return None
     if float(state.region_stockpile[prop_r, mod_sp_idx]) < preview.module_cost:
         return None
+    # Launching from a leased site uses the host's propellant and modules: the lessee buys them from
+    # the host treasury at the site's market price (a transfer, so total money is unchanged). Without
+    # this a poor host restocked every launch of a richer lessee out of its own treasury.
+    host_cid = int(state.region_owner_country_id[prop_r])
+    stock_payment = 0.0
+    if host_cid != cid and 0 <= host_cid < state.country_id.shape[0]:
+        m_host = int(state.region_market_id[prop_r])
+        stock_payment = (
+            preview.propellant_cost * float(state.market_current_price[m_host, 50])
+            + preview.module_cost * float(state.market_current_price[m_host, 51])
+        )
+        if float(state.country_treasury[cid]) < preview.cash_cost + stock_payment:
+            return None
 
     # Physical resource deduction with exact conservation tracking + cash burn
     state.region_stockpile[prop_r, prop_sp_idx] -= preview.propellant_cost
@@ -346,6 +366,12 @@ def start_mission(state: SimState, cmd: LaunchMissionCommand) -> dict | None:
 
     state.country_treasury[cid] -= preview.cash_cost
     state.tick_money_burned += preview.cash_cost
+    if stock_payment > 0.0:
+        state.country_treasury[cid] -= stock_payment
+        if host_credits is not None:
+            host_credits.append((host_cid, stock_payment))
+        else:
+            state.country_treasury[host_cid] += stock_payment
     state.country_launchpad_free_slots[cid] -= 1
     state.country_missions_launched[cid] += 1
 

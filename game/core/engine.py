@@ -44,6 +44,7 @@ from game.core.constants import (
     MARKET_GOOD_COUNT,
     MAX_ROUTE_HOPS,
     PROFESSION_COUNT,
+    PROF_UNEMPLOYED,
     STOCKPILE_OFFSET,
     STRATEGIC_MARKET_END,
     STRATEGIC_MARKET_START,
@@ -74,6 +75,9 @@ from game.space.tech import advance_research_week
 
 
 BUILDING_KEY_ALIASES_UNUSED = BUILDING_KEY_ALIASES
+
+# TODO(balance): weight of the newest week in country_fiscal_balance_avg (~26-week memory).
+FISCAL_BALANCE_AVG_ALPHA = 1.0 / 26.0
 
 
 class BuildingView:
@@ -344,6 +348,7 @@ class SimulationCore:
 
         st = self.state
         applied: list[Command] = []
+        host_credits: list[tuple[int, float]] = []
         tech_costs = (
             2500.0, 3000.0, 3500.0, 2800.0, 3200.0, 4000.0, 3000.0, 3500.0,
             8000.0, 10000.0, 9000.0, 12000.0, 8500.0, 11000.0, 13000.0, 20000.0,
@@ -615,7 +620,7 @@ class SimulationCore:
 
             elif isinstance(cmd, LaunchMissionCommand):
                 if st.m2_space_enabled or st.m3_space_race_enabled:
-                    if start_mission(st, cmd) is not None:
+                    if start_mission(st, cmd, host_credits) is not None:
                         applied.append(cmd)
                 elif st.country_launchpad_free_slots[cid] > 0:
                     st.country_launchpad_free_slots[cid] -= 1
@@ -652,6 +657,9 @@ class SimulationCore:
                 else:
                     _reject(cmd, "INVALID_REGION_RELEASE")
 
+        # Leased launch-site stock payments reach the host only after every command of the week
+        for host_cid, amount in host_credits:
+            st.country_treasury[host_cid] += amount
         # Advance active research progress once at command-checked week boundary if active
         _ = tech_costs
         if applied:
@@ -1076,6 +1084,7 @@ class SimulationCore:
                 st.bldg_level[target_b] = new_lvl
                 tot_slots = 0
                 tot_emp = 0
+                idle_by_prof = self._idle_workers_by_profession(int(st.bldg_region_id[target_b])) if old_lvl > 0 else None
                 for p in range(PROFESSION_COUNT):
                     s_val = int(st.bldg_job_slots[target_b, p])
                     if old_lvl > 0:
@@ -1085,6 +1094,14 @@ class SimulationCore:
                     st.bldg_job_slots[target_b, p] = new_s
                     if old_lvl == 0:
                         st.bldg_employed_by_prof[target_b, p] = new_s
+                    elif idle_by_prof is not None and new_s > s_val and idle_by_prof[p] > 0:
+                        # Staff the added level from this region's idle workers of the same profession (a new
+                        # building starts fully staffed too). Weekly hiring only draws on unemployed pops, so
+                        # an added level otherwise stayed empty and its wage rate rose 2% a week until the
+                        # building's profit, and the owner's dividends, were gone.
+                        hire = min(new_s - s_val, int(idle_by_prof[p]))
+                        st.bldg_employed_by_prof[target_b, p] += hire
+                        idle_by_prof[p] -= hire
                     tot_slots += new_s
                     tot_emp += int(st.bldg_employed_by_prof[target_b, p])
                 if tot_slots > 0:
@@ -1121,6 +1138,34 @@ class SimulationCore:
 
         st.construction_queue = remaining_queue
 
+    def _idle_workers_by_profession(self, region: int) -> np.ndarray:
+        """Workers of each profession in region not holding a job (pops minus jobs filled), never negative."""
+        st = self.state
+        idle = np.zeros(PROFESSION_COUNT, dtype=np.int64)
+        in_r = (st.pop_region_id == region) & (st.pop_size > 0)
+        prof = st.pop_profession[in_r].astype(np.int64)
+        ok = (prof >= 0) & (prof < PROFESSION_COUNT)
+        np.add.at(idle, prof[ok], st.pop_size[in_r][ok].astype(np.int64))
+        working = (st.bldg_region_id == region) & (st.bldg_level > 0)
+        if np.any(working):
+            idle -= st.bldg_employed_by_prof[working].astype(np.int64).sum(axis=0)
+        idle[PROF_UNEMPLOYED] = 0
+        np.maximum(idle, 0, out=idle)
+        return idle
+
+    def _update_fiscal_balance_avg(self, ops_delta: np.ndarray) -> None:
+        """Exponential average of each country's weekly operating balance (AI fiscal discipline)."""
+        st = self.state
+        n_c = int(st.country_treasury.shape[0])
+        if st.country_fiscal_balance_avg.shape[0] != n_c:
+            # Old saves without the array: start from this week's value
+            st.country_fiscal_balance_avg = np.array(ops_delta[:n_c], dtype=np.float64)
+            return
+        if st.current_week <= 0:
+            st.country_fiscal_balance_avg[:] = ops_delta[:n_c]
+            return
+        st.country_fiscal_balance_avg += FISCAL_BALANCE_AVG_ALPHA * (ops_delta[:n_c] - st.country_fiscal_balance_avg)
+
     def step_week(self) -> None:
         """Execute one full 8-stage weekly tick."""
         self.step_week_with_metrics()
@@ -1141,6 +1186,8 @@ class SimulationCore:
         treasury_before = st.country_treasury.copy()
         self.apply_pending_commands()
         self._update_country_construction_capacity()
+        # Operating balance baseline: after command deposits (construction, missions, laws)
+        treasury_ops_start = st.country_treasury.copy()
 
         # Stage 1: Inbound logistics & escrow clearance
         stage1_clear_escrows(st)
@@ -1179,15 +1226,18 @@ class SimulationCore:
         stage6_release_reserved_cash(st)
 
         # Advance queued construction projects using actual Stage 4 allocations, capacity & stockpiles
+        treasury_pre_constr = st.country_treasury.copy()
         self._advance_construction_queue(
             cproj_good_ids=cproj_good_ids,
             cproj_alloc_qty=cproj_alloc_qty,
             cproj_escrow_cash=cproj_escrow_cash,
             prep_meta=prep_meta,
         )
+        constr_delta = st.country_treasury - treasury_pre_constr
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
         stage7_accounting_and_dividends(st)
+        self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
         # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
         stage7_public_spending(st)
 

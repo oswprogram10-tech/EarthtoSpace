@@ -50,6 +50,9 @@ class SimState:
     country_tax_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_weekly_expense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_net_balance: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    # Smoothed weekly operating balance (stages 1-7: income minus upkeep/imports; excludes construction,
+    # missions, commands and government transfers). AI fiscal discipline signal (HANDOFF §2 #16).
+    country_fiscal_balance_avg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_construction_capacity: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_construction_paused: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_emergency_supply_flag: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
@@ -313,6 +316,7 @@ class SimState:
         state.country_tax_level = np.full(n_countries, 2, dtype=np.int8)
         state.country_weekly_expense = np.zeros(n_countries, dtype=np.float64)
         state.country_net_balance = np.zeros(n_countries, dtype=np.float64)
+        state.country_fiscal_balance_avg = np.zeros(n_countries, dtype=np.float64)
         state.country_construction_capacity = np.full(n_countries, 100.0, dtype=np.float64)
         state.country_construction_paused = np.zeros(n_countries, dtype=np.int8)
         state.country_emergency_supply_flag = np.zeros(n_countries, dtype=np.int8)
@@ -593,6 +597,7 @@ class SimState:
             self.country_launch_experience,
             self.country_mission_exp,
             self.country_budget_cut_weeks,
+            self.country_fiscal_balance_avg,
             self.region_explored,
             self.region_owner_country_id,
             self.region_market_id,

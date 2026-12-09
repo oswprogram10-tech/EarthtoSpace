@@ -461,7 +461,12 @@ def test_l2_pm_upgrade_cooldown_and_8w_deficit_downgrade():
     core = _build_m2_five_power_core()
     st = core.state
     st.current_week = 12
-    # Facility 0 (grain_farm): profitable, inputs cheap, cooldown >= 12w -> upgrades
+    # Facility 0 (grain_farm): profitable, inputs cheap, cooldown >= 12w, output not in surplus -> upgrades.
+    # The fixture prices grain at half its base price; pm.advanced (+35% output) is only taken while the
+    # output sells at or above base, so this case sets the price to base (see the surplus test below).
+    m0 = int(st.region_market_id[int(st.bldg_region_id[0])])
+    g0 = int(st.bldg_out_good_ids[0, 0])
+    st.market_current_price[m0, g0] = st.market_base_price[m0, g0]
     st.bldg_revenue[0] = 2000.0
     st.bldg_input_cost[0] = 100.0
     st.bldg_wages_paid[0] = 200.0
@@ -480,6 +485,38 @@ def test_l2_pm_upgrade_cooldown_and_8w_deficit_downgrade():
     assert any(isinstance(c, ChangePMCommand) and c.facility_id == 0 and c.target_pm_id == "pm.advanced" for c in cmds)
     assert any(isinstance(c, ChangePMCommand) and c.facility_id == 1 and c.target_pm_id == "pm.basic" for c in cmds)
 
+
+def test_l2_pm_upgrade_skipped_and_rolled_back_when_output_in_surplus():
+    """pm.advanced adds 35% output: with the output below base price the AI keeps pm.basic, and after the
+    12w cooldown rolls an advanced building back when its margin is thin (extra output only lowered prices)."""
+    core = _build_m2_five_power_core()
+    st = core.state
+    st.current_week = 30
+    m0 = int(st.region_market_id[int(st.bldg_region_id[0])])
+    g0 = int(st.bldg_out_good_ids[0, 0])
+    st.market_current_price[m0, g0] = 0.5 * st.market_base_price[m0, g0]
+
+    # Facility 0 (grain_farm) on pm.basic: profitable and cooled down, but grain is in surplus -> no upgrade
+    st.bldg_revenue[0] = 2000.0
+    st.bldg_input_cost[0] = 100.0
+    st.bldg_wages_paid[0] = 200.0
+    st.bldg_pm_last_changed_week[0] = 0
+    cmds = evaluate_l2_economy(core.create_snapshot(), 0, GREAT_POWER_PROFILES["USA"])
+    assert not any(isinstance(c, ChangePMCommand) and c.facility_id == 0 and c.target_pm_id == "pm.advanced" for c in cmds)
+
+    # Same farm already on pm.advanced with a thin (5%) margin and no deficit streak -> rolled back
+    st.bldg_active_pms[0, 0] = 1
+    st.bldg_deficit_streak[0] = 0
+    st.bldg_revenue[0] = 2000.0
+    st.bldg_input_cost[0] = 900.0
+    st.bldg_wages_paid[0] = 1000.0
+    cmds = evaluate_l2_economy(core.create_snapshot(), 0, GREAT_POWER_PROFILES["USA"])
+    assert any(isinstance(c, ChangePMCommand) and c.facility_id == 0 and c.target_pm_id == "pm.basic" for c in cmds)
+
+    # Inside the 12w cooldown nothing is rolled back for price alone
+    st.bldg_pm_last_changed_week[0] = 25
+    cmds = evaluate_l2_economy(core.create_snapshot(), 0, GREAT_POWER_PROFILES["USA"])
+    assert not any(isinstance(c, ChangePMCommand) and c.facility_id == 0 for c in cmds)
 
 def test_l3_l4_l5_policy_strategy_and_hooks():
     core = _build_m2_five_power_core()

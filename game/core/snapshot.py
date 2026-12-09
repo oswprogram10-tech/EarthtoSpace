@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from game.core.constants import PROFESSION_COUNT, PROF_UNEMPLOYED
+from game.core.constants import ESCROW_IN_TRANSIT, PROFESSION_COUNT, PROF_UNEMPLOYED
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
 
@@ -110,6 +110,7 @@ class StateSnapshot:
     country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     country_mission_exp: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int32))
     country_budget_cut_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_fiscal_balance_avg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     region_latitude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_turmoil: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     market_buy_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, 66), dtype=np.float64))
@@ -196,7 +197,9 @@ class StateSnapshot:
             else tuple(f"B{i}" for i in range(state.bldg_id.shape[0]))
         )
 
-        tr_idxs = np.flatnonzero((state.escrow_status == 1) & (state.escrow_qty > 0.0))
+        # Cargo still on its way (ESCROW_IN_TRANSIT == 0). This used to select status 1 (delivered), so the
+        # AI saw long-delivered cargo as pending and never saw what was actually in transit.
+        tr_idxs = np.flatnonzero((state.escrow_status == ESCROW_IN_TRANSIT) & (state.escrow_qty > 0.0))
         if tr_idxs.size > 0:
             in_tr_tup = tuple(
                 zip(
@@ -328,4 +331,5 @@ class StateSnapshot:
             bldg_employment_ratio=_ro_copy(state.bldg_employment_ratio),
             in_transit_summary=in_tr_tup,
             region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
+            country_fiscal_balance_avg=_ro_copy(state.country_fiscal_balance_avg),
         )

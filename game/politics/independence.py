@@ -474,6 +474,7 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_tax_level = _append_row(state.country_tax_level, 2)
     state.country_weekly_expense = _append_row(state.country_weekly_expense, 0.0)
     state.country_net_balance = _append_row(state.country_net_balance, 0.0)
+    state.country_fiscal_balance_avg = _append_row(state.country_fiscal_balance_avg, 0.0)
     state.country_construction_capacity = _append_row(state.country_construction_capacity, 40.0)
     state.country_construction_paused = _append_row(state.country_construction_paused, 0)
     state.country_emergency_supply_flag = _append_row(state.country_emergency_supply_flag, 0)

@@ -5,7 +5,9 @@ from __future__ import annotations
 from concurrent.futures import ProcessPoolExecutor
 from typing import Sequence
 
-from game.ai.determinism import should_run_layer
+import zlib
+
+from game.ai.determinism import _mix64, should_run_layer
 from game.ai.l5_hook import IL5LongTermPlanner
 from game.ai.layers import (
     PRIORITY_L1,
@@ -43,6 +45,12 @@ def _resolve_country_index(snapshot: StateSnapshot, country_id: int | str) -> in
     raise KeyError(f"Unknown country_id: {country_id}")
 
 
+def _stagger_key(code: str) -> int:
+    """Stable per-country stagger offset from its tag (zlib.crc32 is identical across processes; the
+    SplitMix finaliser spreads the 2035 tags over all four L2 weeks)."""
+    return _mix64(zlib.crc32(code.encode("utf-8"))) & 0xFFFF
+
+
 def evaluate_country_ai(
     snapshot: StateSnapshot,
     country_id: int | str,
@@ -61,12 +69,16 @@ def evaluate_country_ai(
     # L1: every week (1w)
     cmds.extend(evaluate_l1_emergency(snapshot, cid))
 
+    # L2/L3 stagger offset comes from the country tag, not its array index, so reordering the countries
+    # in a scenario does not change which week each nation reviews its economy and taxes (BUG-03).
+    stagger = _stagger_key(code)
+
     # L2: staggered every 4w
-    if should_run_layer(week, cid, 4):
+    if should_run_layer(week, stagger, 4):
         cmds.extend(evaluate_l2_economy(snapshot, cid, profile))
 
     # L3: staggered every 12w
-    if should_run_layer(week, cid, 12):
+    if should_run_layer(week, stagger, 12):
         cmds.extend(evaluate_l3_policy(snapshot, cid))
 
     # L4: Common-cadence Space Operations (zero country_id offset bias in both 1957 and 2035 BUG-03)

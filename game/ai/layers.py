@@ -43,7 +43,10 @@ from game.core.constants import (
     LAW_SLOT_LIFE_SUPPORT,
     LAW_SLOT_SPACE,
     LOCAL_ELECTRICITY,
+    LOCAL_GOOD_OFFSET,
+    LOCAL_HABITATION,
     LOCAL_OXYGEN,
+    LOCAL_SHIELDING,
     LOCAL_THERMAL,
     LOCAL_WATER,
     MARKET_GOOD_COUNT,
@@ -56,6 +59,7 @@ from game.core.constants import (
     compute_latitude_multiplier_rad,
 )
 from game.core.snapshot import StateSnapshot
+from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.orders import space_reorder_levels
 from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
 from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
@@ -450,15 +454,18 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     # Pre-group buildings and in-transit ETAs for this country's populated space colonies (avoids O(R*B) loop)
     reg_bldgs_map: dict[int, list[int]] = {r: [] for r in my_space_regs}
     reg_eta_map: dict[int, dict[int, float]] = {r: {} for r in my_space_regs}
+    reg_transit_qty: dict[int, dict[int, float]] = {r: {} for r in my_space_regs}
     if my_space_regs:
         for b, rb in enumerate(bldg_reg_py):
             rb_i = int(rb)
             if rb_i in reg_bldgs_map:
                 reg_bldgs_map[rb_i].append(b)
         cur_wk = int(snapshot.current_week)
-        for d_reg, g_id, _qty, eta_abs in snapshot.in_transit_summary:
+        for d_reg, g_id, qty_t, eta_abs in snapshot.in_transit_summary:
             dr = int(d_reg)
             if dr in reg_eta_map:
+                tq = reg_transit_qty[dr]
+                tq[g_id] = tq.get(g_id, 0.0) + float(qty_t)
                 eta_w = float(max(1, eta_abs - cur_wk))
                 emap = reg_eta_map[dr]
                 prev_e = emap.get(g_id)
@@ -480,6 +487,10 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
             if urgent_goods:
                 urgent_set = set(urgent_goods)
                 for b in site_bldgs:
+                    # Never step down a survival utility (radiator / power / life support): losing its
+                    # capacity cascades into a site-wide thermal or power cutoff that kills the colony.
+                    if int(snapshot.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER, TIER_LIFE_SUPPORT):
+                        continue
                     if int(snapshot.bldg_active_pms[b, 0]) == 1 and int(snapshot.bldg_level[b]) > 0:
                         uses_urgent = any(int(snapshot.bldg_in_good_ids[b, s]) in urgent_set for s in range(4))
                         if uses_urgent:
@@ -551,6 +562,24 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                     check_gids.append(gid)
 
         for gid in check_gids:
+            # Extra import routes cannot beat the launch windows the cargo already in transit waits for:
+            # only open one when on-hand plus in-transit stock is below the engine's reorder point.
+            # Otherwise each forecast shortfall added more cargo to the queue and the importer's money
+            # sat in escrow (Psyche had ~11,600 ice queued for a 2,500 store and IDN went broke).
+            if r in my_space_regs and 0 <= gid - STOCKPILE_OFFSET < len(sp_max_r):
+                cap_g = float(sp_max_r[gid - STOCKPILE_OFFSET])
+                dem_g = 0.0
+                for b in reg_bldgs_map[r]:
+                    if int(snapshot.bldg_level[b]) <= 0:
+                        continue
+                    emp_g = float(snapshot.bldg_employment_ratio[b]) if snapshot.bldg_employment_ratio.shape[0] > b else 1.0
+                    for s_i in range(4):
+                        if int(snapshot.bldg_in_good_ids[b, s_i]) == gid:
+                            dem_g += float(snapshot.bldg_in_qty_per_lvl[b, s_i]) * int(snapshot.bldg_level[b]) * max(0.1, emp_g)
+                lead_g = float(snapshot.region_supply_lead_weeks[r]) if snapshot.region_supply_lead_weeks.shape[0] > r else 0.0
+                reorder_g, _ = space_reorder_levels(dem_g, cap_g, lead_g)
+                if float(sp_r[gid - STOCKPILE_OFFSET]) + reg_transit_qty[r].get(gid, 0.0) >= reorder_g:
+                    continue
             if free_route_slots is None:
                 free_route_slots = snapshot.route_active.tolist().count(0) if snapshot.route_active.shape[0] > 0 else 0
             if free_route_slots <= 0:
@@ -635,6 +664,30 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     return cmds
 
 
+def _marginal_public_upkeep(snapshot: StateSnapshot, b: int, r: int, is_space: bool) -> float:
+    """Extra weekly treasury upkeep one more level of building b adds (stage 4 §3b contracts)."""
+    tier = int(snapshot.bldg_tier[b])
+    eff = float(snapshot.bldg_efficiency[b]) if snapshot.bldg_efficiency.shape[0] > b else 1.0
+    if eff <= 0.0:
+        eff = 1.0
+    lvl = int(snapshot.bldg_level[b])
+    if is_space and tier in (TIER_RADIATOR, TIER_POWER, TIER_LIFE_SUPPORT):
+        per_lvl = 0.0
+        if lvl > 0 and snapshot.bldg_employment_ratio.shape[0] > b:
+            per_lvl = space_upkeep_contract_value(
+                b, r, tier, eff, snapshot.bldg_level, snapshot.bldg_employment_ratio,
+                snapshot.bldg_out_good_ids, snapshot.bldg_out_qty_per_lvl, snapshot.region_local_goods,
+            ) / float(lvl)
+        if tier in (TIER_RADIATOR, TIER_POWER):
+            per_lvl = max(per_lvl, 1200.0 * eff)
+        return per_lvl
+    if not is_space and tier == TIER_POWER:
+        if lvl > 0 and snapshot.bldg_employment_ratio.shape[0] > b:
+            return earth_grid_contract_value(b, eff, snapshot.bldg_level, snapshot.bldg_employment_ratio) / float(lvl)
+        return 1200.0 * eff
+    return 0.0
+
+
 def _labor_availability_factor(snapshot: StateSnapshot, region_idx: int, req_jobs: dict[int, int]) -> float:
     if not req_jobs:
         return 1.0
@@ -697,6 +750,13 @@ def evaluate_l2_economy(
         if int(q.get("country_id", -1)) == country_id
     }
 
+    # Fiscal discipline: recurring public upkeep only grows while the operating balance can carry it
+    fiscal_avg = (
+        float(snapshot.country_fiscal_balance_avg[country_id])
+        if snapshot.country_fiscal_balance_avg.shape[0] > country_id
+        else float("inf")
+    )
+
     if not paused and constr_cap > 0.0:
         best_score = 0.0
         best_tie = 0
@@ -720,6 +780,9 @@ def evaluate_l2_economy(
             space_pwr_def = float(snapshot.region_local_goods[r, LOCAL_ELECTRICITY, 3]) if is_space else 0.0
             space_o2_def = float(snapshot.region_local_goods[r, LOCAL_OXYGEN, 3]) if is_space else 0.0
             space_h2o_def = float(snapshot.region_local_goods[r, LOCAL_WATER, 3]) if is_space else 0.0
+            space_heat_def = float(snapshot.region_local_goods[r, LOCAL_THERMAL, 3]) if is_space else 0.0
+            space_hab_def = float(snapshot.region_local_goods[r, LOCAL_HABITATION, 3]) if is_space else 0.0
+            space_shield_def = float(snapshot.region_local_goods[r, LOCAL_SHIELDING, 3]) if is_space else 0.0
 
             for b in range(n_bldgs):
                 if int(snapshot.bldg_region_id[b]) != r:
@@ -736,6 +799,20 @@ def evaluate_l2_economy(
                 if is_space and canon_key == "building.space_reactor" and (space_nf_ratio < 0.70 or space_pwr_def <= 0.05):
                     continue
                 if is_space and canon_key in ("building.space_hab_module", "building.radiation_shield_dome") and (space_ice_ratio < 0.35 or space_nf_ratio < 0.35):
+                    continue
+                # Do not add levels nobody staffs: an added level only takes idle workers of the same
+                # profession, so a building that is already understaffed stays empty while its wage rate
+                # climbs 2% a week (Biak's nuclear-fuel plant went from level 15 to 43 at 5% staffing
+                # because the fuel price stayed high, and Psyche's reactor then ran out of fuel). Space capacity is also only added against an
+                # actual local shortfall because the treasury pays its contract.
+                if int(snapshot.bldg_level[b]) > 0 and snapshot.bldg_employment_ratio.shape[0] > b:
+                    if float(snapshot.bldg_employment_ratio[b]) < AI_EXPAND_MIN_EMPLOYMENT:
+                        continue
+                if is_space and canon_key == "building.radiator_array" and space_heat_def <= 0.05:
+                    continue
+                if is_space and canon_key == "building.space_hab_module" and space_hab_def <= 0.05:
+                    continue
+                if is_space and canon_key == "building.radiation_shield_dome" and space_shield_def <= 0.05:
                     continue
                 if is_space and canon_key == "building.space_isru_plant" and (space_nf_ratio < 0.45 or int(snapshot.bldg_level[b]) >= 4):
                     continue
@@ -759,6 +836,11 @@ def evaluate_l2_economy(
                 if snapshot.space_tech_gating and cspec.required_tech_idx >= 0:
                     if int(snapshot.country_tech_owned[country_id, cspec.required_tech_idx]) == 0:
                         continue
+                # Space expansion and grid plants add weekly treasury upkeep: skip unless the smoothed
+                # operating balance covers it (L1 emergency builds for failing colonies are not gated).
+                if is_space or int(snapshot.bldg_tier[b]) == TIER_POWER:
+                    if fiscal_avg < AI_FISCAL_MARGIN + _marginal_public_upkeep(snapshot, b, r, is_space):
+                        continue
 
                 gid = spec.primary_good_id
                 if gid < MARKET_GOOD_COUNT:
@@ -774,8 +856,13 @@ def evaluate_l2_economy(
                 expected_profit = max(spec.base_expected_profit, cur_profit)
                 strat_w = get_module_weight(profile, mod_key)
                 labor_f = _labor_availability_factor(snapshot, r, spec.required_jobs)
-                # Favor high-price bottleneck goods or profitable expansion opportunities
-                demand_signal = max(0.05 if cur_profit > 0.0 else 0.0, price_ratio - 0.75)
+                # Favor goods priced above base (a shortage) or buildings that still earn a real margin.
+                # A thin margin or a below-base price means the market is already supplied: building more
+                # there only lowered prices and wages-driven profit until no dividends were left
+                # (CHI grew Earth industry 29 -> 202 levels while revenue stayed flat).
+                rev_b = float(snapshot.bldg_revenue[b])
+                margin_ok = cur_profit > 0.0 and cur_profit >= AI_EXPAND_MIN_MARGIN * rev_b
+                demand_signal = max(0.05 if margin_ok else 0.0, price_ratio - AI_EXPAND_PRICE_RATIO)
                 score = demand_signal * max(1.0, expected_profit) * strat_w * labor_f
 
                 tie = hash_uint64(snapshot.world_seed, country_id, snapshot.current_week + b, 2)
@@ -811,11 +898,32 @@ def evaluate_l2_economy(
         wages = float(snapshot.bldg_wages_paid[b])
         cur_profit = rev - in_cost - wages
         streak = int(snapshot.bldg_deficit_streak[b])
+        # Price of the main market output vs base: pm.advanced adds 35% output, which only pays while
+        # the good is short. With the market already supplied the extra output just lowered the price
+        # (IDN Earth plants earned 20-50% less on pm.advanced than on pm.basic).
+        out_ratio = -1.0
+        og_p = int(snapshot.bldg_out_good_ids[b, 0])
+        if 0 <= og_p < MARKET_GOOD_COUNT:
+            pb_o = float(snapshot.market_base_price[m, og_p])
+            if pb_o > 0.0:
+                out_ratio = float(snapshot.market_current_price[m, og_p]) / pb_o
+        cooled_pm = (snapshot.current_week - int(snapshot.bldg_pm_last_changed_week[b])) >= 12
 
-        # Downgrade rollback ignores 12w cooldown after 8 consecutive deficit weeks
-        if cur_pm == 1 and streak >= 8:
+        # Downgrade rollback ignores 12w cooldown after 8 consecutive deficit weeks; after the cooldown
+        # also when the output sells below base price at a thin margin.
+        glut_rollback = (
+            cooled_pm
+            and 0.0 <= out_ratio < AI_PM_PRICE_RATIO
+            and cur_profit < AI_EXPAND_MIN_MARGIN * rev
+        )
+        # Construction capacity is 30 points per staffed level whatever the PM, so pm.advanced on the
+        # construction sector only burns 60% more inputs: never pick it, and roll it back after the cooldown.
+        is_constr = canonical_building_key(snapshot.bldg_keys[b]) == "building.construction_sector"
+        if is_constr and cooled_pm:
+            glut_rollback = True
+        if cur_pm == 1 and (streak >= 8 or glut_rollback):
             exp_basic_profit = (rev / 1.35) - (in_cost / 1.60) - wages
-            if exp_basic_profit > 0.0 and exp_basic_profit > cur_profit:
+            if glut_rollback or (exp_basic_profit > 0.0 and exp_basic_profit > cur_profit):
                 cmds.append(
                     ChangePMCommand(
                         country_id=country_id,
@@ -828,7 +936,22 @@ def evaluate_l2_economy(
 
         # Upgrade requires +15% expected profit, all inputs < 1.35 price ratio, 12w cooldown, and tech unlock
         can_adv = (not snapshot.space_tech_gating) or int(snapshot.country_tech_owned[country_id, 1]) == 1
-        if can_adv and cur_pm == 0 and (snapshot.current_week - int(snapshot.bldg_pm_last_changed_week[b])) >= 12:
+        # A space utility's revenue is the treasury contract, so its "profit" is the country paying itself
+        # while the advanced PM burns 60% more fuel, ice and alloys. Upgrade it only when its own local
+        # output is actually short at the site.
+        utility_ok = True
+        if snapshot.region_has_atmosphere[r] == 0 and int(snapshot.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER, TIER_LIFE_SUPPORT):
+            utility_ok = False
+            for slot in range(4):
+                og_u = int(snapshot.bldg_out_good_ids[b, slot])
+                if og_u >= LOCAL_GOOD_OFFSET and float(snapshot.region_local_goods[r, og_u - LOCAL_GOOD_OFFSET, 3]) > 0.05:
+                    utility_ok = True
+                    break
+        if utility_ok and out_ratio >= 0.0 and out_ratio < AI_PM_PRICE_RATIO:
+            utility_ok = False
+        if is_constr:
+            utility_ok = False
+        if utility_ok and can_adv and cur_pm == 0 and cooled_pm:
             if cur_profit > 0.0:
                 exp_new_profit = (rev * 1.35) - (in_cost * 1.60) - wages
                 if exp_new_profit >= cur_profit * 1.15:
@@ -1114,6 +1237,17 @@ def _best_authorized_launch_site(snapshot: StateSnapshot, country_id: int) -> tu
     return best_r, best_m
 
 
+# TODO(balance): weekly operating surplus the AI keeps on top of new upkeep before L2 expansion.
+AI_FISCAL_MARGIN = 0.0
+# TODO(balance): minimum profit / revenue of an existing building before the AI expands it for profit.
+AI_EXPAND_MIN_MARGIN = 0.15
+# TODO(balance): price / base price above which a good counts as short and worth building for.
+AI_EXPAND_PRICE_RATIO = 0.9
+# TODO(balance): minimum staffing of a building before the AI adds another level.
+AI_EXPAND_MIN_EMPLOYMENT = 0.90
+# TODO(balance): output price / base price below which the AI keeps (or rolls back to) pm.basic.
+AI_PM_PRICE_RATIO = 1.0
+
 # TODO(balance): launch experience at which the 1%/launch reliability bonus caps (missions.preview_launch).
 AI_LAUNCH_EXP_TARGET = 10
 
@@ -1153,6 +1287,16 @@ def _select_mission_command(
     )
     site_prop = float(snapshot.region_stockpile[best_site, 3]) if best_site >= 0 else 9999.0
     site_mod = float(snapshot.region_stockpile[best_site, 4]) if best_site >= 0 else 9999.0
+    # A launch also empties the propellant/module stockpile, which the treasury buys back at market
+    # price, and must leave the colony resupply reserve intact (poor countries flew their whole
+    # treasury away and then could not buy ice for their colony).
+    if best_site >= 0:
+        m_site = int(snapshot.region_market_id[best_site])
+        prop_price = float(snapshot.market_current_price[m_site, 50])
+        mod_price = float(snapshot.market_current_price[m_site, 51])
+    else:
+        prop_price = mod_price = 0.0
+    supply_reserve = _estimate_essential_supply_budget(snapshot, country_id)
 
     def _eligible(mid: str) -> bool:
         spec = ALL_MISSION_SPECS.get(mid)
@@ -1173,7 +1317,8 @@ def _select_mission_command(
             for exp_cat, min_cnt in spec.min_domain_exp:
                 if int(snapshot.country_mission_exp[country_id, exp_cat]) < min_cnt:
                     return False
-        if treasury <= spec.base_cost * lat_mult * 0.9:
+        restock = spec.base_propellants * lat_mult * prop_price + spec.base_modules * mod_price
+        if treasury <= spec.base_cost * lat_mult * 0.9 + restock + supply_reserve:
             return False
         if check_stocks:
             if site_prop < spec.base_propellants * lat_mult or site_mod < spec.base_modules:
@@ -1287,7 +1432,12 @@ def evaluate_l3_policy(snapshot: StateSnapshot, country_id: int) -> list[Command
                 priority=PRIORITY_L3,
             )
         )
-    elif expense > 0.0 and treasury < 8.0 * expense and net_bal < 0.0 and cur_tax < 4:
+    # Raise taxes when running a deficit, or when the treasury cannot fund the colonies' resupply budget
+    # (a poor country hovering at break-even otherwise never raised taxes while its colony starved of ice).
+    elif cur_tax < 4 and (
+        (expense > 0.0 and treasury < 8.0 * expense and net_bal < 0.0)
+        or treasury < _estimate_essential_supply_budget(snapshot, country_id)
+    ):
         cmds.append(
             SetTaxRateCommand(
                 country_id=country_id,
