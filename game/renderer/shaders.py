@@ -1,4 +1,9 @@
-"""GLSL #version 330 core shaders using GL_TEXTURE_BUFFER (samplerBuffer) & instancing."""
+"""GLSL #version 330 core shaders: per-region state in a 2D float texture (texelFetch) & instancing.
+
+The state used to live in a GL_TEXTURE_BUFFER, but ModernGL 5.x has no buffer_texture(), so the GPU
+path never started (Alpha Test 1 D04). A 2-column RGBA32F texture (one row per region) is core GL 3.3
+and works with every ModernGL 5.x release.
+"""
 
 LINE_VERTEX_SHADER = """
 #version 330 core
@@ -27,7 +32,7 @@ layout(location = 1) in vec2 in_center_ndc;
 layout(location = 2) in float in_radius_ndc;
 layout(location = 3) in int in_region_idx;
 
-uniform samplerBuffer u_state_tbo;
+uniform sampler2D u_state_tex;  // width 2, height = region count
 uniform vec2 u_aspect_scale;
 uniform int u_lens_mode;
 uniform int u_selected_idx;
@@ -43,11 +48,11 @@ void main() {
     vec2 scaled = in_quad * in_radius_ndc * u_aspect_scale;
     gl_Position = vec4(in_center_ndc + scaled, 0.0, 1.0);
 
-    // Packed as 2 texels per region:
-    // texel 0: base_rgba (political color)
-    // texel 1: (launch_eff, ls_health, resources, flags_packed)
-    vec4 base_rgba = texelFetch(u_state_tbo, in_region_idx * 2);
-    vec4 meta = texelFetch(u_state_tbo, in_region_idx * 2 + 1);
+    // One row per region:
+    // column 0: base_rgba (political color)
+    // column 1: (launch_eff, ls_health, resources, flags_packed)
+    vec4 base_rgba = texelFetch(u_state_tex, ivec2(0, in_region_idx), 0);
+    vec4 meta = texelFetch(u_state_tex, ivec2(1, in_region_idx), 0);
     int flags = int(meta.w + 0.5);
     v_explored = float((flags & 1) != 0 ? 1 : 0);
     v_alert = float((flags & 2) != 0 ? 1 : 0);

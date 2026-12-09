@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 
 import moderngl
@@ -19,12 +20,9 @@ from game.renderer.picking import (
     compute_node_screen_positions,
     pick_node,
 )
-from game.renderer.shaders import (
-    LINE_FRAGMENT_SHADER,
-    LINE_VERTEX_SHADER,
-    NODE_FRAGMENT_SHADER,
-    NODE_VERTEX_SHADER,
-)
+from game.renderer.gpu import GpuNodeRenderer
+
+log = logging.getLogger(__name__)
 
 
 LENS_POLITICAL = 0
@@ -56,15 +54,10 @@ class SpaceViewportWidget(QOpenGLWidget):
 
         self.using_moderngl: bool = False
         self._ctx: moderngl.Context | None = None
-        self._node_prog = None
-        self._line_prog = None
-        self._quad_vbo = None
-        self._inst_vbo = None
-        self._tbo_buf = None
-        self._tbo_tex = None
-        self._node_vao = None
-        self._line_vbo = None
-        self._line_vao = None
+        self._gpu: GpuNodeRenderer | None = None
+        # Why the GPU path is off ("" while it works); shown in the viewport and logged (D04).
+        self.gpu_error: str = ""
+        self.gl_renderer_name: str = ""
 
     def set_frame_data(self, frame: RendererFrameData) -> None:
         self._frame = frame
@@ -85,43 +78,31 @@ class SpaceViewportWidget(QOpenGLWidget):
     def initializeGL(self) -> None:
         try:
             self._ctx = moderngl.create_context(require=330)
-            self._ctx.enable(moderngl.BLEND)
-            self._ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
-
-            self._line_prog = self._ctx.program(
-                vertex_shader=LINE_VERTEX_SHADER,
-                fragment_shader=LINE_FRAGMENT_SHADER,
-            )
-            self._node_prog = self._ctx.program(
-                vertex_shader=NODE_VERTEX_SHADER,
-                fragment_shader=NODE_FRAGMENT_SHADER,
-            )
-
-            quad = np.array(
-                [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]],
-                dtype=np.float32,
-            )
-            self._quad_vbo = self._ctx.buffer(quad.tobytes())
-            self._inst_vbo = self._ctx.buffer(reserve=4096)
-            self._tbo_buf = self._ctx.buffer(reserve=4096)
-            self._tbo_tex = self._ctx.buffer_texture(self._tbo_buf, 4, dtype="f4")
-
-            self._node_vao = self._ctx.vertex_array(
-                self._node_prog,
-                [
-                    (self._quad_vbo, "2f", "in_quad"),
-                    (self._inst_vbo, "2f 1f 1i /i", "in_center_ndc", "in_radius_ndc", "in_region_idx"),
-                ],
-            )
-            self._line_vbo = self._ctx.buffer(reserve=32768)
-            self._line_vao = self._ctx.vertex_array(
-                self._line_prog,
-                [(self._line_vbo, "2f 4f", "in_pos", "in_color")],
-            )
+            self._gpu = GpuNodeRenderer(self._ctx)
+            info = self._ctx.info
+            self.gl_renderer_name = f"{info.get('GL_RENDERER', '?')} / GL {info.get('GL_VERSION', '?')}"
             self.using_moderngl = True
-        except Exception:
-            self.using_moderngl = False
-            self._ctx = None
+            self.gpu_error = ""
+            log.info("viewport GPU path active: %s", self.gl_renderer_name)
+        except Exception as exc:
+            self._disable_gpu("초기화", exc)
+
+    def _disable_gpu(self, stage: str, exc: Exception) -> None:
+        """Fall back to the QPainter view, keeping and logging the real cause instead of hiding it."""
+        self.using_moderngl = False
+        self._gpu = None
+        self._ctx = None
+        self.gpu_error = f"{stage} 실패 — {type(exc).__name__}: {exc}"
+        log.warning("viewport GPU path disabled (%s); using 2D software view", self.gpu_error, exc_info=exc)
+
+    def renderer_status(self) -> dict[str, object]:
+        """What the viewport is drawing with, for logs, tests and the status stamp."""
+        return {
+            "gpu": self.using_moderngl,
+            "renderer": self.gl_renderer_name,
+            "error": self.gpu_error,
+            "frames_drawn": self._gpu.frames_drawn if self._gpu is not None else 0,
+        }
 
     def _build_line_vertices(self, w: int, h: int, positions: list[ScreenNode]) -> np.ndarray:
         """Build orbital rings & visible logistics edge line segments in NDC + RGBA."""
@@ -187,49 +168,24 @@ class SpaceViewportWidget(QOpenGLWidget):
         else:
             self._screen_nodes = []
 
-        if self.using_moderngl and self._ctx is not None:
-            self._ctx.viewport = (0, 0, w * self.devicePixelRatio(), h * self.devicePixelRatio())
-            self._ctx.clear(0.031, 0.055, 0.102, 1.0)
-
-            line_arr = self._build_line_vertices(w, h, self._screen_nodes)
-            if line_arr.shape[0] > 0:
-                needed = line_arr.nbytes
-                if needed > self._line_vbo.size:
-                    self._line_vbo.orphan(size=needed * 2)
-                self._line_vbo.write(line_arr.tobytes())
-                self._line_vao.render(moderngl.LINES, vertices=int(line_arr.shape[0]))
-
-            if self._frame is not None and self._screen_nodes:
-                n_r = int(self._frame.region_ids.shape[0])
-                # 2 texels per region: [rgba, (launch_eff, ls_health, resources, flags)]
-                tbo_data = np.zeros((n_r * 2, 4), dtype=np.float32)
-                for i in range(n_r):
-                    tbo_data[i * 2] = self._frame.node_owner_rgba[i]
-                    tbo_data[i * 2 + 1, 0] = self._frame.node_lens_scalars[i, 1]
-                    tbo_data[i * 2 + 1, 1] = self._frame.node_lens_scalars[i, 2]
-                    tbo_data[i * 2 + 1, 2] = self._frame.node_lens_scalars[i, 3]
-                    tbo_data[i * 2 + 1, 3] = float(self._frame.node_flags[i])
-                if tbo_data.nbytes > self._tbo_buf.size:
-                    self._tbo_buf.orphan(size=tbo_data.nbytes * 2)
-                self._tbo_buf.write(tbo_data.tobytes())
-                self._tbo_tex.use(location=0)
-                self._node_prog["u_state_tbo"] = 0
-                self._node_prog["u_lens_mode"] = self._lens_mode
-                self._node_prog["u_selected_idx"] = self._selected_region_id
-                aspect = w / float(h)
-                self._node_prog["u_aspect_scale"] = (1.0, aspect)
-
-                dtype_inst = np.dtype([("cx", "f4"), ("cy", "f4"), ("rad", "f4"), ("idx", "i4")])
-                inst = np.zeros(len(self._screen_nodes), dtype=dtype_inst)
-                for k, sn in enumerate(self._screen_nodes):
-                    inst[k]["cx"] = 2.0 * sn.px / w - 1.0
-                    inst[k]["cy"] = 1.0 - 2.0 * sn.py / h
-                    inst[k]["rad"] = (sn.radius_px * 2.0) / float(w)
-                    inst[k]["idx"] = sn.region_idx
-                if inst.nbytes > self._inst_vbo.size:
-                    self._inst_vbo.orphan(size=inst.nbytes * 2)
-                self._inst_vbo.write(inst.tobytes())
-                self._node_vao.render(moderngl.TRIANGLES, instances=len(self._screen_nodes))
+        if self.using_moderngl and self._ctx is not None and self._gpu is not None:
+            try:
+                # QOpenGLWidget draws into its own framebuffer object, not framebuffer 0.
+                fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
+                dpr = self.devicePixelRatio()
+                self._gpu.render(
+                    fbo,
+                    (0, 0, int(w * dpr), int(h * dpr)),
+                    self._frame,
+                    self._screen_nodes,
+                    self._build_line_vertices(w, h, self._screen_nodes),
+                    w,
+                    h,
+                    self._lens_mode,
+                    self._selected_region_id,
+                )
+            except Exception as exc:
+                self._disable_gpu("그리기", exc)
 
         # QPainter 2D telemetry labels & software fallback if GL 3.3 unavailable
         painter = QPainter(self)
@@ -318,7 +274,12 @@ class SpaceViewportWidget(QOpenGLWidget):
 
         # Bottom-left telemetry status stamp
         layer_names = {0: "VIEW 1: 지구 발사 거점", 1: "VIEW 2: 지구 궤도 및 달-지구권", 3: "VIEW 3: 태양계 전략 뷰"}
-        gl_txt = "OpenGL 3.3 Core (ModernGL)" if self.using_moderngl else "2D Software Overlay"
+        if self.using_moderngl:
+            gl_txt = "OpenGL 3.3 Core (ModernGL)"
+        elif self.gpu_error:
+            gl_txt = f"2D Software Overlay (GPU {self.gpu_error[:60]})"
+        else:
+            gl_txt = "2D Software Overlay"
         painter.setPen(QColor("#64748B"))
         painter.drawText(12, h - 12, f"{layer_names.get(self._view_layer, 'VIEW')}  |  {gl_txt}")
 
