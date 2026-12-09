@@ -10,12 +10,13 @@ from game.ai.l5_hook import IL5LongTermPlanner
 from game.ai.layers import (
     PRIORITY_L1,
     PRIORITY_L4,
+    _estimate_essential_supply_budget,
     _select_best_tech_command,
+    _select_lease_command,
     _select_mission_command,
     evaluate_l1_emergency,
     evaluate_l2_economy,
     evaluate_l3_policy,
-    evaluate_l4_strategy,
 )
 from game.ai.profiles import get_country_profile
 from game.core.buildings import get_construction_spec
@@ -30,6 +31,7 @@ from game.core.commands import (
     sort_commands,
 )
 from game.core.snapshot import StateSnapshot
+from game.space.missions import ALL_MISSION_SPECS
 
 
 def _resolve_country_index(snapshot: StateSnapshot, country_id: int | str) -> int:
@@ -67,16 +69,16 @@ def evaluate_country_ai(
     if should_run_layer(week, cid, 12):
         cmds.extend(evaluate_l3_policy(snapshot, cid))
 
-    # L4: staggered every 52w (macro strategy baseline)
-    if should_run_layer(week, cid, 52):
-        cmds.extend(evaluate_l4_strategy(snapshot, cid, profile))
-
-    # P0-05: Symmetric (non-ID-staggered) Space Race tech & launch readiness evaluation
+    # L4: Common-cadence Space Operations (zero country_id offset bias in both 1957 and 2035 BUG-03)
+    if (week % 52) == 0:
+        lease_cmd = _select_lease_command(snapshot, cid, priority=PRIORITY_L4)
+        if lease_cmd is not None:
+            cmds.append(lease_cmd)
     if int(snapshot.country_active_tech_id[cid]) < 0:
         tech_cmd = _select_best_tech_command(snapshot, cid, profile, priority=PRIORITY_L4)
         if tech_cmd is not None:
             cmds.append(tech_cmd)
-    if snapshot.m3_space_race_enabled and (week % 4 == 0):
+    if (week % 4 == 0) and (snapshot.m3_space_race_enabled or snapshot.era >= 4):
         mission_cmd = _select_mission_command(snapshot, cid, priority=PRIORITY_L4)
         if mission_cmd is not None:
             cmds.append(mission_cmd)
@@ -153,7 +155,7 @@ def evaluate_all_ai_countries(
             all_cmds.extend(evaluate_country_ai(snapshot, cid, l5_planner=l5_planner))
 
     ordered = sort_commands(all_cmds)
-    # Global single-tick slot & duplicate guard (P1-02): prevent multi-country races on limited global route slots
+    # Global single-tick slot, duplicate, & essential colony supply budget guard (BUG-01, P1-02)
     free_global_slots = int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0
     seen_closes: set[int] = set()
     seen_opens: set[tuple[int, int, int]] = set()
@@ -161,6 +163,7 @@ def evaluate_all_ai_countries(
         c: float(snapshot.country_treasury[c])
         for c in range(snapshot.country_treasury.shape[0])
     }
+    essential_reserve_cache: dict[int, float] = {}
     filtered: list[Command] = []
     for cmd in ordered:
         if isinstance(cmd, CloseTradeRouteCommand):
@@ -180,8 +183,21 @@ def evaluate_all_ai_countries(
             cspec = get_construction_spec(cmd.module_type_id)
             cost = cspec.cash_cost if cspec is not None else 0.0
             cid_b = int(cmd.country_id)
-            if int(cmd.priority) > PRIORITY_L1 and rem_treasury.get(cid_b, 0.0) < cost:
-                continue
+            if int(cmd.priority) > PRIORITY_L1:
+                if cid_b not in essential_reserve_cache:
+                    essential_reserve_cache[cid_b] = _estimate_essential_supply_budget(snapshot, cid_b)
+                floor_keep = 0.0 if cmd.module_type_id == "building.space_isru_plant" else essential_reserve_cache[cid_b]
+                if (rem_treasury.get(cid_b, 0.0) - cost) < floor_keep:
+                    continue
             rem_treasury[cid_b] = max(0.0, rem_treasury.get(cid_b, 0.0) - cost)
+        elif isinstance(cmd, LaunchMissionCommand):
+            cid_m = int(cmd.country_id)
+            mspec = ALL_MISSION_SPECS.get(cmd.mission_id)
+            mcost = mspec.base_cost if mspec is not None else 2000.0
+            if cid_m not in essential_reserve_cache:
+                essential_reserve_cache[cid_m] = _estimate_essential_supply_budget(snapshot, cid_m)
+            if (rem_treasury.get(cid_m, 0.0) - mcost) < essential_reserve_cache[cid_m]:
+                continue
+            rem_treasury[cid_m] = max(0.0, rem_treasury.get(cid_m, 0.0) - mcost)
         filtered.append(cmd)
     return filtered

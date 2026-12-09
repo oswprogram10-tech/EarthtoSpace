@@ -256,7 +256,7 @@ def test_v03_multihop_normal_arrival_window_competition_blockade_and_saveload(tm
     from game.economy.escrow import _stage1_advance_multihop_and_mark
     ready = np.zeros(stc.escrow_status.shape[0], dtype=np.int8)
     _stage1_advance_multihop_and_mark(
-        stc.current_week, stc.escrow_status, stc.escrow_eta_week, stc.escrow_edge_id,
+        stc.current_week, stc.escrow_status, stc.escrow_good_id, stc.escrow_eta_week, stc.escrow_edge_id,
         stc.escrow_qty, stc.escrow_path_edges, stc.escrow_path_len,
         stc.escrow_current_hop, stc.escrow_waiting_window,
         stc.edge_transit_weeks, stc.edge_synodic_weeks, stc.edge_window_offset,
@@ -765,3 +765,209 @@ def test_p1_04_independence_crisis_lifecycle_and_ai_resolution(tmp_path: pathlib
     save_p = save_simulation(core, tmp_path / "m36_p1_04.zst")
     loaded = load_simulation(save_p)
     assert loaded.get_state_hash() == core.get_state_hash()
+
+
+def test_bug02_individual_colony_collapse_detector():
+    """BUG-02: Detector catches severe LS colony collapse, ignores peaceful migration, detects blockade crisis."""
+    from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, LOCAL_OXYGEN, STOCKPILE_OFFSET
+    from game.core.engine import SimulationCore
+    from tools.run_headless import classify_colony_health
+
+    # 1) Severe life-support starvation collapse (Psyche-like trajectory: 2252 -> 81)
+    ls_rep = classify_colony_health(
+        pop_history=[1950, 2100, 2252, 1400, 450, 81],
+        births_total=90,
+        deaths_total=2250,
+        ls_deficit_deaths=2180,
+    )
+    assert ls_rep["severe_collapse"] is True
+    assert ls_rep["drop_from_start_pct"] > 50.0
+    assert ls_rep["drop_from_peak_pct"] > 50.0
+    assert ls_rep["max_drop_26w_pct"] > 50.0
+
+    # 2) Peaceful migration out of a colony (55% drop, zero LS starvation deaths -> NOT severe LS collapse)
+    mig_rep = classify_colony_health(
+        pop_history=[2000, 1800, 1500, 1200, 900],
+        births_total=20,
+        deaths_total=30,
+        ls_deficit_deaths=0,
+    )
+    assert mig_rep["severe_collapse"] is False
+    assert mig_rep["net_migration"] < -1000
+
+    # 3) Intentional supply blockade on isolated colony triggers detectable LS crisis + deaths
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st = core.state
+    psy_r = st.region_code_to_idx["asteroid_psyche"]
+    # Cut external resupply edge into asteroid_psyche and exhaust stored ice/o2/fuel
+    for e in range(st.edge_from_region.shape[0]):
+        if int(st.edge_to_region[e]) == psy_r or int(st.edge_from_region[e]) == psy_r:
+            st.edge_capacity_max[e] = np.float32(0.0)
+    st.region_stockpile[psy_r, :] = 0.0
+
+    pop_hist = [int(np.sum(st.pop_size[st.pop_region_id == psy_r]))]
+    deaths = 0
+    ls_deaths = 0
+    ice_sp = GOOD_ID_BY_CODE["goods.water_ice"] - STOCKPILE_OFFSET
+    for _ in range(16):
+        core.step_week()
+        pop_hist.append(int(np.sum(st.pop_size[st.pop_region_id == psy_r])))
+        d_w = int(st.region_weekly_deaths[psy_r])
+        deaths += d_w
+        in_crisis = (
+            float(st.region_local_goods[psy_r, LOCAL_OXYGEN, 3]) > 0.05
+            or float(st.region_local_goods[psy_r, LOCAL_ELECTRICITY, 3]) > 0.05
+            or float(st.region_stockpile[psy_r, ice_sp]) <= 1e-6
+        )
+        if in_crisis:
+            ls_deaths += d_w
+
+    shock_rep = classify_colony_health(pop_hist, 0, deaths, ls_deaths)
+    assert shock_rep["severe_collapse"] is True
+    assert ls_deaths > 500
+
+
+def test_bug01_psyche_colony_survives_all_ai_and_budget_reserved():
+    """BUG-01: 2035 All-AI 400w keeps asteroid_psyche healthy and respects essential supply reserve."""
+    from game.ai.controller import evaluate_all_ai_countries
+    from game.ai.layers import _estimate_essential_supply_budget
+    from game.core.commands import BuildModuleCommand, LaunchMissionCommand
+    from game.core.engine import SimulationCore
+    from tools.run_headless import _check_smoke_assertions, run_headless
+
+    res = run_headless("data/scenario_2035.json", weeks=400, seed=1000, all_ai=True)
+    failures = _check_smoke_assertions(res)
+    assert not failures, f"2035 All-AI 400w smoke assertions failed: {failures}"
+    assert res["space_colonies_alive"] == 8
+    psy = next(c for c in res["space_colonies"] if c["code"] == "asteroid_psyche")
+    assert psy["pop_min"] >= 1500, f"Psyche dipped dangerously low: {psy}"
+    assert psy["pop_end"] >= 2000, f"Psyche failed to grow sustainably: {psy}"
+    assert psy["ls_deficit_deaths"] < 100, f"Excessive Psyche LS deaths: {psy}"
+
+    # Verify AI controller explicitly holds treasury reserve above essential colony supply budget
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st = core.state
+    cid_idn = st.country_code_to_idx["IDN"]
+    psy_r = st.region_code_to_idx["asteroid_psyche"]
+    st.region_stockpile[psy_r, :] = 10.0  # Force essential resupply budget demand
+    st.current_week = 52  # Common L2+L4 evaluation week (52 + 5 % 4 != 0; use 51 so (51+5)%4==0)
+    st.current_week = 51
+    snap = core.create_snapshot()
+    reserve = _estimate_essential_supply_budget(snap, cid_idn)
+    assert reserve > 1000.0
+    st.country_treasury[cid_idn] = max(100.0, reserve * 0.5)  # Below essential reserve
+    cmds = evaluate_all_ai_countries(core.create_snapshot(), [cid_idn])
+    discretionary_builds = [
+        c for c in cmds
+        if isinstance(c, BuildModuleCommand) and c.priority > 0 and c.module_type_id != "building.space_isru_plant"
+    ]
+    missions = [c for c in cmds if isinstance(c, LaunchMissionCommand)]
+    assert not discretionary_builds, f"Discretionary build issued below essential reserve: {discretionary_builds}"
+    assert not missions, f"Mission launch issued below essential reserve: {missions}"
+
+
+def test_bug07_essential_routes_not_closed_during_synodic_window():
+    """BUG-07: Synodic window closure freezes route_deficit_streak & L2 protects last essential route."""
+    from game.ai.layers import evaluate_l2_economy
+    from game.ai.profiles import get_country_profile
+    from game.core.commands import CloseTradeRouteCommand
+    from game.core.constants import GOOD_ID_BY_CODE, STOCKPILE_OFFSET
+    from game.economy.market import stage4_clear_markets_and_trade
+
+    ice_id = GOOD_ID_BY_CODE["goods.water_ice"]
+    nf_id = GOOD_ID_BY_CODE["goods.nuclear_fuel"]
+    core = _build_3hop_chain_state()
+    st = core.state
+    st.route_good_id[0] = ice_id
+    st.route_volume[0] = 20.0
+    st.route_deficit_streak[0] = 0
+    # Close leg 2 synodic window across 12 weeks and confirm streak & volume do NOT decay
+    st.edge_synodic_weeks[2] = 60
+    st.edge_window_offset[2] = 0
+    for wk in range(15, 28):
+        st.current_week = wk
+        stage4_clear_markets_and_trade(st)
+        assert int(st.route_deficit_streak[0]) == 0
+        assert float(st.route_volume[0]) >= 20.0 - 1e-6
+
+    # Now make destination (region 3, market 3, country 3) a populated space colony
+    # with only 1 active water_ice / nuclear_fuel route and confirm L2 preserves both.
+    st.region_has_atmosphere[3] = 0
+    st.region_stockpile_max[3, ice_id - STOCKPILE_OFFSET] = 500.0
+    st.region_stockpile[3, ice_id - STOCKPILE_OFFSET] = 100.0
+    st.region_stockpile_max[3, nf_id - STOCKPILE_OFFSET] = 500.0
+    st.region_stockpile[3, nf_id - STOCKPILE_OFFSET] = 100.0
+    st.pop_id = np.array([0], dtype=np.int32)
+    st.pop_region_id = np.array([3], dtype=np.int32)
+    st.pop_size = np.array([1000], dtype=np.int64)
+    st.pop_cash = np.array([10000.0], dtype=np.float64)
+    st.pop_sol = np.array([15.0], dtype=np.float32)
+    st.pop_radical_ratio = np.array([0.05], dtype=np.float32)
+    st.pop_literacy = np.array([0.8], dtype=np.float32)
+    st.pop_culture_id = np.array([0], dtype=np.int16)
+    st.pop_profession = np.array([0], dtype=np.int16)
+    st.pop_generation = np.array([0], dtype=np.int8)
+
+    st.route_importer_market[0] = 3
+    st.route_exporter_market[0] = 0
+    st.route_deficit_streak[0] = 20
+    st.route_volume[0] = 0.5
+    l2_cmds = evaluate_l2_economy(core.create_snapshot(), 3, get_country_profile("INI"))
+    closed_ice = [c for c in l2_cmds if isinstance(c, CloseTradeRouteCommand) and c.route_id == 0]
+    assert not closed_ice, "L2 closed the only essential water_ice route to a populated colony"
+
+    st.route_good_id[0] = nf_id
+    st.route_deficit_streak[0] = 20
+    l2_nf = evaluate_l2_economy(core.create_snapshot(), 3, get_country_profile("INI"))
+    closed_nf = [c for c in l2_nf if isinstance(c, CloseTradeRouteCommand) and c.route_id == 0]
+    assert not closed_nf, "L2 closed the only essential nuclear_fuel route to a populated colony"
+
+    # Commercial non-essential stagnant route IS still closable on open window once streak >= 14
+    st.route_good_id[0] = GOOD_ID_BY_CODE["goods.steel"]
+    st.route_deficit_streak[0] = 15
+    l2_comm = evaluate_l2_economy(core.create_snapshot(), 3, get_country_profile("INI"))
+    closed_comm = [c for c in l2_comm if isinstance(c, CloseTradeRouteCommand) and c.route_id == 0]
+    assert len(closed_comm) == 1, f"Stagnant commercial route should close when profitable fallback fails: {l2_comm}"
+
+
+def test_bug03_2035_no_country_id_mission_bias(tmp_path: pathlib.Path):
+    """BUG-03: Reordering countries in scenario_2035 removes country_id stagger across lunar & mars milestones."""
+    import json
+    from game.ai.controller import evaluate_all_ai_countries
+    from game.core.engine import SimulationCore
+    from tools.run_headless import run_headless
+
+    with open("data/scenario_2035.json", encoding="utf-8") as fh:
+        orig = json.load(fh)
+    perm = dict(orig)
+    perm["countries"] = [dict(c, id=idx) for idx, c in enumerate(reversed(orig["countries"]))]
+    perm_path = tmp_path / "scenario_2035_reversed.json"
+    perm_path.write_text(json.dumps(perm), encoding="utf-8")
+
+    for sd in (42, 1000):
+        r_orig = run_headless("data/scenario_2035.json", weeks=80, seed=sd, all_ai=True)
+        r_perm = run_headless(str(perm_path), weeks=80, seed=sd, all_ai=True)
+
+        assert r_orig["milestone_weeks"] == r_perm["milestone_weeks"], (
+            f"seed={sd} milestone weeks shifted on country permutation: "
+            f"{r_orig['milestone_weeks']} vs {r_perm['milestone_weeks']}"
+        )
+        # All 6 countries achieve global lunar & mars milestones simultaneously in baseline,
+        # and at least 5 tie at the exact first week in permuted with zero ID-based 162..166 staircase.
+        assert len(r_orig["global_milestones"]["milestone.lunar_crewed"]) == 6
+        assert len(r_orig["global_milestones"]["milestone.mars_supply"]) == 6
+        assert len(r_perm["global_milestones"]["milestone.lunar_crewed"]) >= 5
+        assert len(r_perm["global_milestones"]["milestone.mars_supply"]) >= 5
+
+        # Verify all 6 countries complete both missions in permuted order too + exact determinism
+        core_p = SimulationCore.load_scenario(str(perm_path), seed=sd)
+        for _ in range(80):
+            cmds = evaluate_all_ai_countries(core_p.create_snapshot(), list(range(6)))
+            core_p.enqueue_commands(cmds)
+            core_p.step_week()
+        for c_code in ("USA", "CHI", "EUR", "INI", "BRZ", "IDN"):
+            done = core_p.state.country_completed_missions.get(c_code, [])
+            assert "mission.lunar_crewed_landing" in done
+            assert "mission.mars_crewed_outpost" in done
+        assert core_p.get_state_hash() == r_perm["state_hash"]
+
