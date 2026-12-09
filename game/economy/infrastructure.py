@@ -21,6 +21,7 @@ from game.core.constants import (
     TIER_POWER,
     TIER_RADIATOR,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 
 
@@ -71,6 +72,10 @@ def stage2_tiered_infrastructure_kernel(
     pop_region_id: np.ndarray,
     pop_size: np.ndarray,
     base_prices: np.ndarray,
+    reg_bldg_ptr: np.ndarray,
+    reg_bldg_idx: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
 ) -> None:
     """Compute Stage 2 per-region 4-tier power/thermal allocation in parallel across regions."""
     for r in prange(n_regions):
@@ -82,7 +87,8 @@ def stage2_tiered_infrastructure_kernel(
 
         # Count region population for habitation / shielding demand
         total_pop = 0.0
-        for p in range(n_pops):
+        for _ix_p in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            p = reg_pop_idx[_ix_p]
             if pop_region_id[p] == r and pop_size[p] > 0:
                 total_pop += float(pop_size[p])
 
@@ -105,7 +111,8 @@ def stage2_tiered_infrastructure_kernel(
         svc_cap = 0.0
         comms_cap = 0.0
 
-        for b in range(n_buildings):
+        for _ix_b in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            b = reg_bldg_idx[_ix_b]
             if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
                 continue
             lvl = float(bldg_level[b])
@@ -204,7 +211,8 @@ def stage2_tiered_infrastructure_kernel(
         region_prev_residual_power[r] = power_cap_total * plant_heat_eff
 
         # Write efficiency to each building in region r & collect hab/shielding supply
-        for b in range(n_buildings):
+        for _ix_b in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+            b = reg_bldg_idx[_ix_b]
             if bldg_region_id[b] != r:
                 continue
             if bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
@@ -290,6 +298,7 @@ def stage2_tiered_infrastructure_kernel(
 
 def stage2_tiered_infrastructure(state: SimState) -> None:
     """Execute Stage 2 4-tier infrastructure & thermal allocation."""
+    _six = SpatialIndex(state)
     stage2_tiered_infrastructure_kernel(
         state.region_id.shape[0],
         state.bldg_id.shape[0],
@@ -321,4 +330,8 @@ def stage2_tiered_infrastructure(state: SimState) -> None:
         state.pop_region_id,
         state.pop_size,
         GOOD_BASE_PRICES,
+        _six.reg_bldg_ptr,
+        _six.reg_bldg_idx,
+        _six.reg_pop_ptr,
+        _six.reg_pop_idx,
     )

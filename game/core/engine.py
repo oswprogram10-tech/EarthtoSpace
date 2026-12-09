@@ -475,13 +475,11 @@ class SimulationCore:
 
                 target_b = -1
                 cand_keys = candidate_building_keys(cmd.module_type_id)
+                # M4-0: only this region's buildings, ascending (same first match as the full scan)
+                region_bldgs = np.flatnonzero(st.bldg_region_id == r).tolist()
                 for cand_key in cand_keys:
-                    for b in range(st.bldg_id.shape[0]):
-                        if (
-                            int(st.bldg_region_id[b]) == r
-                            and b < len(st.bldg_idx_to_key)
-                            and st.bldg_idx_to_key[b] == cand_key
-                        ):
+                    for b in region_bldgs:
+                        if b < len(st.bldg_idx_to_key) and st.bldg_idx_to_key[b] == cand_key:
                             target_b = b
                             break
                     if target_b >= 0:

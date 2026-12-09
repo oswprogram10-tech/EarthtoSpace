@@ -175,6 +175,17 @@ def stage3_aggregate_orders_kernel(
             for sp in range(STOCKPILE_COUNT):
                 owner_space_dem[o, sp] += reg_strat_demand[r, sp]
 
+    # M4-0: in-transit cargo per (destination region, strategic good) in one pass over the escrow slots
+    # (was regions x goods x escrows); each sum still adds the slots in ascending order.
+    intransit_by_rg = np.zeros((n_regions, STRATEGIC_MARKET_END - STRATEGIC_MARKET_START), dtype=np.float64)
+    for es in range(escrow_status.shape[0]):
+        if escrow_status[es] != ESCROW_IN_TRANSIT:
+            continue
+        d_r = escrow_dest_region[es]
+        g_e = int(escrow_good_id[es])
+        if 0 <= d_r < n_regions and STRATEGIC_MARKET_START <= g_e < STRATEGIC_MARKET_END:
+            intransit_by_rg[d_r, g_e - STRATEGIC_MARKET_START] += escrow_qty[es]
+
     # Strategic stockpile auto-reorder detection with synodic gap safety buffer
     for r in range(n_regions):
         is_space = region_has_atmosphere[r] == 0
@@ -221,14 +232,7 @@ def stage3_aggregate_orders_kernel(
             else:
                 reorder_pt = 0.25 * max_cap
             # Account for cargo already in transit to region r
-            in_transit = 0.0
-            for es in range(escrow_status.shape[0]):
-                if (
-                    escrow_status[es] == ESCROW_IN_TRANSIT
-                    and escrow_dest_region[es] == r
-                    and int(escrow_good_id[es]) == gid
-                ):
-                    in_transit += escrow_qty[es]
+            in_transit = intransit_by_rg[r, gid - STRATEGIC_MARKET_START]
 
             effective_stock = region_stockpile[r, sp_idx] + in_transit
             if effective_stock < reorder_pt:
