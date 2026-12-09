@@ -35,6 +35,7 @@ from game.core.constants import (
     TRADE_LAW_PROTECTIONISM,
 )
 from game.core.state import SimState
+from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
 from game.economy.logistics import (
     build_market_path_tables,
@@ -752,21 +753,10 @@ def stage4_clear_markets_and_trade_kernel(
                     eff = float(bldg_efficiency[b])
                     if eff <= 0.0:
                         continue
-                    svc_val = 0.0
-                    for slot in range(4):
-                        ogid = int(bldg_out_good_ids[b, slot])
-                        if ogid >= LOCAL_GOOD_OFFSET:
-                            lg_idx = ogid - LOCAL_GOOD_OFFSET
-                            svc_val += (
-                                bldg_out_qty_per_lvl[b, slot]
-                                * float(bldg_level[b])
-                                * float(bldg_employment_ratio[b])
-                                * eff
-                                * 0.25
-                                * region_local_goods[r, lg_idx, 2]
-                            )
-                    if tier == TIER_RADIATOR or tier == TIER_POWER:
-                        svc_val = max(svc_val, float(bldg_level[b]) * 1200.0 * eff)
+                    svc_val = space_upkeep_contract_value(
+                        b, r, tier, eff, bldg_level, bldg_employment_ratio,
+                        bldg_out_good_ids, bldg_out_qty_per_lvl, region_local_goods,
+                    )
                     contract = min(svc_val, country_treasury[r_owner])
                     if contract > 0.0:
                         country_treasury[r_owner] -= contract
@@ -780,7 +770,7 @@ def stage4_clear_markets_and_trade_kernel(
                     eff = float(bldg_efficiency[b])
                     if eff <= 0.0:
                         continue
-                    grid_need = float(bldg_level[b]) * 1200.0 * eff * min(1.0, float(bldg_employment_ratio[b]))
+                    grid_need = earth_grid_contract_value(b, eff, bldg_level, bldg_employment_ratio)
                     contract = min(grid_need, max(0.0, country_treasury[r_owner] - 50_000.0))
                     if contract > 0.0:
                         country_treasury[r_owner] -= contract

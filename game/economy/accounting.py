@@ -9,13 +9,179 @@ from game.core.constants import (
     GENERAL_GOOD_END,
     GOOD_CODE_BY_ID,
     GOOD_COUNT,
+    LOCAL_GOOD_OFFSET,
     OWNER_CORP,
     OWNER_COUNTRY,
     OWNER_POP,
     PROFESSION_COUNT,
     PROF_UNEMPLOYED,
+    TIER_LIFE_SUPPORT,
+    TIER_POWER,
+    TIER_RADIATOR,
 )
 from game.core.state import SimState
+
+# TODO(balance): public spending (government transfers to pops, HANDOFF §2 #1).
+# Weeks of the country's own infrastructure upkeep the treasury always keeps back.
+PUBLIC_RESERVE_WEEKS = 26.0
+# Share of the treasury above that reserve the government may spend in one week.
+PUBLIC_SPEND_RATE = 0.05
+# Pops are topped up to this many weeks of their basket cost; richer pops get nothing.
+PUBLIC_CASH_TARGET_WEEKS = 4.0
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def space_upkeep_contract_value(
+    b: int,
+    r: int,
+    tier: int,
+    eff: float,
+    bldg_level: np.ndarray,
+    bldg_employment_ratio: np.ndarray,
+    bldg_out_good_ids: np.ndarray,
+    bldg_out_qty_per_lvl: np.ndarray,
+    region_local_goods: np.ndarray,
+) -> float:
+    """Weekly treasury contract for a space utility building (radiator/power/life support)."""
+    svc_val = 0.0
+    for slot in range(4):
+        ogid = int(bldg_out_good_ids[b, slot])
+        if ogid >= LOCAL_GOOD_OFFSET:
+            lg_idx = ogid - LOCAL_GOOD_OFFSET
+            svc_val += (
+                bldg_out_qty_per_lvl[b, slot]
+                * float(bldg_level[b])
+                * float(bldg_employment_ratio[b])
+                * eff
+                * 0.25
+                * region_local_goods[r, lg_idx, 2]
+            )
+    if tier == TIER_RADIATOR or tier == TIER_POWER:
+        svc_val = max(svc_val, float(bldg_level[b]) * 1200.0 * eff)
+    return svc_val
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def earth_grid_contract_value(b: int, eff: float, bldg_level: np.ndarray, bldg_employment_ratio: np.ndarray) -> float:
+    """Weekly national power-grid contract for an Earth power plant."""
+    return float(bldg_level[b]) * 1200.0 * eff * min(1.0, float(bldg_employment_ratio[b]))
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _public_spending_serial(
+    n_regions: int,
+    n_buildings: int,
+    n_pops: int,
+    n_countries: int,
+    region_owner_country_id: np.ndarray,
+    region_has_atmosphere: np.ndarray,
+    region_local_goods: np.ndarray,
+    bldg_region_id: np.ndarray,
+    bldg_tier: np.ndarray,
+    bldg_level: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_efficiency: np.ndarray,
+    bldg_employment_ratio: np.ndarray,
+    bldg_out_good_ids: np.ndarray,
+    bldg_out_qty_per_lvl: np.ndarray,
+    pop_region_id: np.ndarray,
+    pop_size: np.ndarray,
+    pop_cash: np.ndarray,
+    pop_basket_target_cost: np.ndarray,
+    country_treasury: np.ndarray,
+    country_public_spent: np.ndarray,
+) -> None:
+    """Government transfers: Country.treasury -> pops short of cash for their basket (closed money flow)."""
+    # 1) Weekly infrastructure upkeep each treasury must keep funding (same formulas as stage 4 §3b)
+    upkeep = np.zeros(n_countries, dtype=np.float64)
+    for b in range(n_buildings):
+        if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
+            continue
+        r = bldg_region_id[b]
+        c = region_owner_country_id[r]
+        if c < 0 or c >= n_countries:
+            continue
+        eff = float(bldg_efficiency[b])
+        if eff <= 0.0:
+            continue
+        tier = bldg_tier[b]
+        if region_has_atmosphere[r] == 0:
+            if tier == TIER_RADIATOR or tier == TIER_POWER or tier == TIER_LIFE_SUPPORT:
+                upkeep[c] += space_upkeep_contract_value(
+                    b, r, tier, eff, bldg_level, bldg_employment_ratio,
+                    bldg_out_good_ids, bldg_out_qty_per_lvl, region_local_goods,
+                )
+        elif tier == TIER_POWER:
+            upkeep[c] += earth_grid_contract_value(b, eff, bldg_level, bldg_employment_ratio)
+
+    # 2) Cash shortfall of each pop against PUBLIC_CASH_TARGET_WEEKS of its basket cost
+    need_sum = np.zeros(n_countries, dtype=np.float64)
+    for p in range(n_pops):
+        if pop_size[p] <= 0:
+            continue
+        c = region_owner_country_id[pop_region_id[p]]
+        if c < 0 or c >= n_countries:
+            continue
+        need = PUBLIC_CASH_TARGET_WEEKS * pop_basket_target_cost[p] - pop_cash[p]
+        if need > 0.0:
+            need_sum[c] += need
+
+    # 3) Budget = share of the treasury above the upkeep reserve, capped by total need
+    pay_frac = np.zeros(n_countries, dtype=np.float64)
+    for c in range(n_countries):
+        country_public_spent[c] = 0.0
+        if need_sum[c] <= 0.0:
+            continue
+        surplus = country_treasury[c] - PUBLIC_RESERVE_WEEKS * upkeep[c]
+        if surplus <= 0.0:
+            continue
+        budget = min(PUBLIC_SPEND_RATE * surplus, need_sum[c])
+        pay_frac[c] = budget / need_sum[c]
+
+    # 4) Pay pops in index order; the treasury is debited exactly what was paid
+    for p in range(n_pops):
+        if pop_size[p] <= 0:
+            continue
+        c = region_owner_country_id[pop_region_id[p]]
+        if c < 0 or c >= n_countries or pay_frac[c] <= 0.0:
+            continue
+        need = PUBLIC_CASH_TARGET_WEEKS * pop_basket_target_cost[p] - pop_cash[p]
+        if need <= 0.0:
+            continue
+        pay = need * pay_frac[c]
+        pop_cash[p] += pay
+        country_treasury[c] -= pay
+        country_public_spent[c] += pay
+
+
+def stage7_public_spending(state: SimState) -> np.ndarray:
+    """Stage 7b: government transfers to pops; returns this week's spending per country."""
+    n_countries = int(state.country_treasury.shape[0])
+    spent = np.zeros(n_countries, dtype=np.float64)
+    _public_spending_serial(
+        int(state.region_id.shape[0]),
+        int(state.bldg_id.shape[0]),
+        int(state.pop_id.shape[0]),
+        n_countries,
+        state.region_owner_country_id,
+        state.region_has_atmosphere,
+        state.region_local_goods,
+        state.bldg_region_id,
+        state.bldg_tier,
+        state.bldg_level,
+        state.bldg_is_bankrupt,
+        state.bldg_efficiency,
+        state.bldg_employment_ratio,
+        state.bldg_out_good_ids,
+        state.bldg_out_qty_per_lvl,
+        state.pop_region_id,
+        state.pop_size,
+        state.pop_cash,
+        state.pop_basket_target_cost,
+        state.country_treasury,
+        spent,
+    )
+    return spent
 
 
 @njit(fastmath=False, nogil=True, parallel=True, cache=True)
