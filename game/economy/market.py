@@ -303,6 +303,10 @@ def stage4_clear_markets_and_trade_kernel(
     # Scratch arrays for market clearing
     bldg_supply_contrib = np.zeros(n_buildings, dtype=np.float64)
     market_surplus_after_local = np.zeros((n_markets, MARKET_GOOD_COUNT), dtype=np.float64)
+    # General-good demand the market's own producers leave unmet this week: the most its importers can
+    # sell. Routes used to grow 10% a week on price margin alone (BRZ shipped ~3,000 electronics a week
+    # for ~300 of demand and its treasury paid for cargo that expired unsold).
+    market_import_need = np.zeros((n_markets, MARKET_GOOD_COUNT), dtype=np.float64)
 
     # 2) Clear each market in ascending order (0..n_markets-1) and each market good (0..56)
     for m in range(n_markets):
@@ -400,6 +404,8 @@ def stage4_clear_markets_and_trade_kernel(
 
             d_total = d_ls + d_bldg_gen + d_pop + d_constr
             market_buy_orders[m, g] = d_total
+            if not is_strategic:
+                market_import_need[m, g] = max(0.0, d_total - (supply_gen - arrived_gen))
 
             # Clearing price
             p_base = market_base_price[m, g]
@@ -785,10 +791,31 @@ def stage4_clear_markets_and_trade_kernel(
 
     # 4) Strategic Stockpile Auto-Reorder Dispatch (direct + multi-hop within same market or owner)
     path_buf = np.full(MAX_ROUTE_HOPS, -1, dtype=np.int32)
+    fill_buf = np.zeros(STRATEGIC_MARKET_END - STRATEGIC_MARKET_START, dtype=np.float64)
+    gid_buf = np.zeros(STRATEGIC_MARKET_END - STRATEGIC_MARKET_START, dtype=np.int64)
     for dest_r in range(n_regions):
         dest_owner = region_owner_country_id[dest_r]
         dest_mkt = region_market_id[dest_r]
-        for gid in range(STRATEGIC_MARKET_START, STRATEGIC_MARKET_END):
+        # Emptiest store first: when the treasury cannot pay for every reorder, the good closest to running
+        # out is bought before fuller ones (AI-off Shackleton died of no nuclear fuel with a full ice store
+        # because goods were always paid for in id order). Stable insertion sort, ties by good id.
+        n_sg = STRATEGIC_MARKET_END - STRATEGIC_MARKET_START
+        for k in range(n_sg):
+            g_k = STRATEGIC_MARKET_START + k
+            cap_k = region_stockpile_max[dest_r, g_k - STOCKPILE_OFFSET]
+            fill_buf[k] = region_stockpile[dest_r, g_k - STOCKPILE_OFFSET] / cap_k if cap_k > 0.0 else 1.0
+            gid_buf[k] = g_k
+            j = k
+            while j > 0 and fill_buf[j - 1] > fill_buf[j]:
+                tf = fill_buf[j - 1]
+                fill_buf[j - 1] = fill_buf[j]
+                fill_buf[j] = tf
+                tg = gid_buf[j - 1]
+                gid_buf[j - 1] = gid_buf[j]
+                gid_buf[j] = tg
+                j -= 1
+        for k_ord in range(n_sg):
+            gid = int(gid_buf[k_ord])
             sp_idx = gid - STOCKPILE_OFFSET
             req = region_reorder_req[dest_r, sp_idx]
             if req <= 0.0:
@@ -903,6 +930,26 @@ def stage4_clear_markets_and_trade_kernel(
                 imp_c = market_owner_country_id[imp_m]
                 active_by_country[imp_c] += 1
 
+        # Two routes carrying the same good in opposite directions between the same two markets only move
+        # stock back and forth, each leg paid by its importer (2035 AI-on: Bennu -> Moon 454 nuclear fuel a
+        # week while Moon -> Bennu carried 371 back on BRZ's money). Only the larger leg runs; the smaller
+        # one ships nothing and shrinks until it closes. Equal volumes: the older (lower id) route wins.
+        route_reverse_dominated = np.zeros(n_routes, dtype=np.int8)
+        for tr in range(n_routes):
+            if route_active[tr] != 1:
+                continue
+            for tr2 in range(n_routes):
+                if (
+                    tr2 != tr
+                    and route_active[tr2] == 1
+                    and route_good_id[tr2] == route_good_id[tr]
+                    and route_exporter_market[tr2] == route_importer_market[tr]
+                    and route_importer_market[tr2] == route_exporter_market[tr]
+                    and (route_volume[tr2] > route_volume[tr] or (route_volume[tr2] == route_volume[tr] and tr2 < tr))
+                ):
+                    route_reverse_dominated[tr] = 1
+                    break
+
         # Update existing active routes & prune blockaded or < 0.5 volume
         for tr in range(n_routes):
             if route_active[tr] != 1:
@@ -965,6 +1012,11 @@ def stage4_clear_markets_and_trade_kernel(
             route_import_tariff[tr] = imp_t
 
             net_margin = p_imp - (p_exp + t_cost + exp_t + imp_t)
+            if gid < STRATEGIC_MARKET_START and market_import_need[imp_m, gid] <= 0.0 and net_margin > 0.0:
+                # Price margin but nobody left to sell to: shrink instead of growing into expiring cargo
+                net_margin = -1e-9
+            if route_reverse_dominated[tr] != 0 and net_margin > 0.0:
+                net_margin = -1e-9
             if any_hop_closed:
                 # Hold deficit streak and route volume steady while waiting on synodic orbital alignment
                 if net_margin > 0.0:
@@ -1054,11 +1106,11 @@ def stage4_clear_markets_and_trade_kernel(
                     free_slot = -1
                     for tr in range(n_routes):
                         if route_active[tr] == 1:
-                            if (
-                                route_exporter_market[tr] == exp_m
-                                and route_importer_market[tr] == imp_m
-                                and int(route_good_id[tr]) == gid
+                            if int(route_good_id[tr]) == gid and (
+                                (route_exporter_market[tr] == exp_m and route_importer_market[tr] == imp_m)
+                                or (route_exporter_market[tr] == imp_m and route_importer_market[tr] == exp_m)
                             ):
+                                # Same route, or one already carrying this good the other way
                                 exists = True
                                 break
                         elif free_slot == -1:
@@ -1073,6 +1125,8 @@ def stage4_clear_markets_and_trade_kernel(
                     imp_t = p_imp * imp_rate
                     net_margin = p_imp - (p_exp + t_cost + exp_t + imp_t)
 
+                    if gid < STRATEGIC_MARKET_START and market_import_need[imp_m, gid] <= 0.0:
+                        continue
                     if net_margin > 0.05 * p_base:
                         seed_vol = max(1.0, min(25.0, 0.05 * surplus))
                         route_active[free_slot] = 1
@@ -1121,6 +1175,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 req_sum = 0.0
                 for tr in range(n_routes):
+                    if route_reverse_dominated[tr] != 0:
+                        continue
                     if route_active[tr] == 1 and route_exporter_market[tr] == exp_m and int(route_good_id[tr]) == gid:
                         e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
                         if e0 >= 0 and edge_capacity_max[e0] > 0.0:
@@ -1134,6 +1190,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 for tr in range(n_routes):
                     if route_active[tr] != 1 or route_exporter_market[tr] != exp_m or int(route_good_id[tr]) != gid:
+                        continue
+                    if route_reverse_dominated[tr] != 0:
                         continue
                     imp_m = route_importer_market[tr]
                     hlen = int(route_hop_count[tr])
@@ -1260,6 +1318,7 @@ def stage4_clear_markets_and_trade_kernel(
                             continue
                     else:
                         qty = min(qty, market_surplus_after_local[exp_m, gid])
+                        qty = min(qty, market_import_need[imp_m, gid])
                         if qty < 1e-6:
                             continue
 
@@ -1321,6 +1380,8 @@ def stage4_clear_markets_and_trade_kernel(
                             tick_goods_consumed[gid] -= qty
                         country_treasury[imp_c] -= total_debit
                         country_treasury[exp_c] += exp_tariff_total
+                        if not is_strat_g:
+                            market_import_need[imp_m, gid] = max(0.0, market_import_need[imp_m, gid] - qty)
                         edge_capacity_used[e0] += np.float32(qty)
                         market_surplus_after_local[exp_m, gid] = max(0.0, market_surplus_after_local[exp_m, gid] - qty)
 
