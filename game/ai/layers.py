@@ -712,16 +712,24 @@ def evaluate_l2_economy(
     n_regions = snapshot.region_ids.shape[0]
     n_bldgs = snapshot.bldg_ids.shape[0]
     n_markets = snapshot.market_owner_country_id.shape[0]
+    # This country's buildings per region, ascending id (one pass instead of a region x building scan)
+    bldg_region_py = snapshot.bldg_region_id.tolist()
+    owner_py = snapshot.region_owner_country_id.tolist()
+    bldgs_by_region: dict[int, list[int]] = {}
+    for b_i, r_i in enumerate(bldg_region_py):
+        if 0 <= r_i < n_regions and owner_py[r_i] == country_id:
+            bldgs_by_region.setdefault(r_i, []).append(b_i)
+    my_bldgs = [b_i for r_i in sorted(bldgs_by_region) for b_i in bldgs_by_region[r_i]]
+    my_bldgs.sort()
 
     # Restore throttled Tier 3 buildings when space node is healthy again
     for r in range(n_regions):
         if int(snapshot.region_owner_country_id[r]) != country_id:
             continue
         if snapshot.region_has_atmosphere[r] == 0 and not _is_space_node_in_crisis(snapshot, r):
-            for b in range(n_bldgs):
+            for b in bldgs_by_region.get(r, ()):
                 if (
-                    int(snapshot.bldg_region_id[b]) == r
-                    and int(snapshot.bldg_tier[b]) == TIER_INDUSTRY
+                    int(snapshot.bldg_tier[b]) == TIER_INDUSTRY
                     and float(snapshot.bldg_throttle[b]) < 0.99
                 ):
                     cmds.append(
@@ -784,9 +792,7 @@ def evaluate_l2_economy(
             space_hab_def = float(snapshot.region_local_goods[r, LOCAL_HABITATION, 3]) if is_space else 0.0
             space_shield_def = float(snapshot.region_local_goods[r, LOCAL_SHIELDING, 3]) if is_space else 0.0
 
-            for b in range(n_bldgs):
-                if int(snapshot.bldg_region_id[b]) != r:
-                    continue
+            for b in bldgs_by_region.get(r, ()):
                 if snapshot.bldg_is_bankrupt.shape[0] > b and int(snapshot.bldg_is_bankrupt[b]) != 0:
                     continue
                 mod_key = snapshot.bldg_keys[b]
@@ -884,10 +890,8 @@ def evaluate_l2_economy(
 
     # 2) PM Upgrade / Downgrade evaluation
     space_local_outputs: set[tuple[int, int]] | None = None
-    for b in range(n_bldgs):
-        r = int(snapshot.bldg_region_id[b])
-        if int(snapshot.region_owner_country_id[r]) != country_id:
-            continue
+    for b in my_bldgs:
+        r = bldg_region_py[b]
         if int(snapshot.bldg_level[b]) <= 0:
             continue
 
@@ -1080,16 +1084,25 @@ def evaluate_l2_economy(
                 sell_row_oth = sell_orders_py[other_m] if has_order_arrays else ()
                 for gid in range(MARKET_GOOD_COUNT):
                     p_base = base_row_my[gid]
-                    if p_base <= 0.0 or (my_m, other_m, gid) in active_pairs:
+                    if p_base <= 0.0:
                         continue
                     p_my = curr_row_my[gid]
-                    p_oth = curr_row_oth[gid]
                     ratio = p_my / p_base
+                    # Cheap price-band test first: most goods sit inside it and need no further work
+                    if 0.85 <= ratio <= 1.15 or (my_m, other_m, gid) in active_pairs:
+                        continue
+                    p_oth = curr_row_oth[gid]
                     div_weight = 1.0 / (1.0 + 0.35 * float(good_route_counts.get(gid, 0)))
 
+                    # A general-good route only carries what the importer's market cannot supply itself
+                    # (the engine sizes it to that unmet demand), so skip pairs where the importer already
+                    # has as much supply as demand: such routes shrank to nothing and were closed and
+                    # reopened over and over (2035 400w: 448 opens / 532 closes).
                     if ratio > 1.15:
                         if gid < 47 and has_order_arrays:
                             if sell_row_oth[gid] <= 1.0 or buy_row_my[gid] <= 1.0:
+                                continue
+                            if buy_row_my[gid] <= sell_row_my[gid] or sell_row_oth[gid] <= buy_row_oth[gid]:
                                 continue
                         margin = (p_my - p_oth) * div_weight
                         if (p_my - p_oth) > 0.08 * p_base and margin > best_margin:
@@ -1098,6 +1111,8 @@ def evaluate_l2_economy(
                     elif ratio < 0.85:
                         if gid < 47 and has_order_arrays:
                             if sell_row_my[gid] <= 1.0 or buy_row_oth[gid] <= 1.0:
+                                continue
+                            if buy_row_oth[gid] <= sell_row_oth[gid] or sell_row_my[gid] <= buy_row_my[gid]:
                                 continue
                         margin = (p_oth - p_my) * div_weight
                         if (p_oth - p_my) > 0.08 * p_base and margin > best_margin:
