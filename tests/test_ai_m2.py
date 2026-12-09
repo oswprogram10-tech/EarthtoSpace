@@ -538,7 +538,13 @@ def test_l3_l4_l5_policy_strategy_and_hooks():
     assert any(isinstance(c, SelectTechCommand) for c in l4_unmanned)
     assert any(isinstance(c, LaunchMissionCommand) and c.safety_mode == SafetyMode.RUSH for c in l4_unmanned)
 
-    st.country_missions_launched[0] = 2  # mission.lunar_crewed_landing (is_manned=True)
+    # Missions follow each country's own preferred order (MISSION_PREFERENCES), not the launch count:
+    # with the unmanned missions before it already done, the next one is the manned lunar landing.
+    st.country_missions_launched[0] = 2
+    tag0 = st.country_idx_to_code[0]
+    from game.ai.profiles import get_mission_order
+    order0 = get_mission_order(tag0)
+    st.country_completed_missions[tag0] = list(order0[: order0.index("mission.lunar_crewed_landing")])
     snap2 = core.create_snapshot(rival_milestones=((1, "mission.lunar_crewed_landing", 5),))
     l4_manned = evaluate_l4_strategy(snap2, 0, GREAT_POWER_PROFILES["USA"])
     assert any(isinstance(c, LaunchMissionCommand) and c.safety_mode == SafetyMode.SAFETY_FIRST for c in l4_manned)

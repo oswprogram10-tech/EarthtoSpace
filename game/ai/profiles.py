@@ -27,6 +27,10 @@ class CountryAIProfile:
     code: str
     track_weights: dict[str, float]
     module_weights: dict[str, float]
+    # Week offset of the 4-week mission review. Countries with the same profile still review in the same
+    # week (identical nations must tie, P0-05); different national programmes do not all launch on the
+    # same week (HANDOFF §2 #4, #5: 1957 first_satellite was won by 4 countries in week 13).
+    mission_cadence_offset: int = 0  # TODO(balance)
 
 
 DEFAULT_PROFILE = CountryAIProfile(
@@ -39,6 +43,7 @@ DEFAULT_PROFILE = CountryAIProfile(
 GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     "USA": CountryAIProfile(
         code="USA",
+        mission_cadence_offset=0,  # TODO(balance)
         track_weights={"LAUNCH": 1.3, "INDUSTRY": 1.2, "COMPUTE": 1.2, "ENERGY": 1.1, "SPACE_OPS": 1.3},
         module_weights={
             "building.orbital_shipyard": 1.3, "building.spaceport": 1.3, "building.earth_hitech_fab": 1.2,
@@ -47,6 +52,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "SOV": CountryAIProfile(
         code="SOV",
+        mission_cadence_offset=2,  # TODO(balance)
         track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.2, "COMPUTE": 1.1, "ENERGY": 1.2, "SPACE_OPS": 1.3},
         module_weights={
             "building.spaceport": 1.4, "building.earth_steel_mill": 1.3, "building.space_reactor": 1.3,
@@ -54,6 +60,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "CHI": CountryAIProfile(
         code="CHI",
+        mission_cadence_offset=1,  # TODO(balance)
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.3, "COMPUTE": 1.1, "ENERGY": 1.3, "SPACE_OPS": 1.2},
         module_weights={
             "building.earth_steel_mill": 1.3, "building.space_reactor": 1.3, "building.earth_power_plant": 1.3,
@@ -62,6 +69,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "EUR": CountryAIProfile(
         code="EUR",
+        mission_cadence_offset=3,  # TODO(balance)
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.1, "COMPUTE": 1.3, "ENERGY": 1.2, "SPACE_OPS": 1.3},
         module_weights={
             "building.earth_hitech_fab": 1.3, "building.spaceport": 1.3, "building.life_support_plant": 1.2,
@@ -70,6 +78,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "INI": CountryAIProfile(
         code="INI",
+        mission_cadence_offset=2,  # TODO(balance)
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.2, "COMPUTE": 1.1, "ENERGY": 1.1, "SPACE_OPS": 1.2},
         module_weights={
             "building.spaceport": 1.2, "building.earth_steel_mill": 1.2, "building.space_isru_plant": 1.2,
@@ -78,6 +87,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "BRZ": CountryAIProfile(
         code="BRZ",
+        mission_cadence_offset=3,  # TODO(balance)
         track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.1, "COMPUTE": 1.0, "ENERGY": 1.2, "SPACE_OPS": 1.1},
         module_weights={
             "building.spaceport": 1.4, "building.earth_mine": 1.4, "building.earth_farm": 1.4,
@@ -86,6 +96,7 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     ),
     "IDN": CountryAIProfile(
         code="IDN",
+        mission_cadence_offset=1,  # TODO(balance)
         track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.1, "COMPUTE": 1.1, "ENERGY": 1.2, "SPACE_OPS": 1.3},
         module_weights={
             "building.spaceport": 1.4, "building.earth_mine": 1.4, "building.space_isru_plant": 1.4,
@@ -93,6 +104,32 @@ GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
         },
     ),
 }
+
+
+# TODO(balance): preferred 2035 mission order per country (HANDOFF #4). The 2035 missions have no
+# prerequisites on each other, and with one shared catalog order every country that could pay flew the
+# same sequence in lockstep (top three finishing each mission 4 weeks apart in the same order). Countries
+# without an entry use the catalog order, so identical countries still tie (P0-05).
+MISSION_PREFERENCES: dict[str, tuple[str, ...]] = {
+    "USA": ("mission.geo_comms_sat", "mission.lunar_crewed_landing", "mission.lunar_polar_probe",
+            "mission.mars_crewed_outpost", "mission.neo_survey_probe"),
+    "CHI": ("mission.lunar_polar_probe", "mission.lunar_crewed_landing", "mission.geo_comms_sat",
+            "mission.mars_crewed_outpost", "mission.neo_survey_probe"),
+    "EUR": ("mission.geo_comms_sat", "mission.neo_survey_probe", "mission.lunar_polar_probe",
+            "mission.lunar_crewed_landing", "mission.mars_crewed_outpost"),
+    "INI": ("mission.lunar_polar_probe", "mission.neo_survey_probe", "mission.geo_comms_sat",
+            "mission.lunar_crewed_landing", "mission.mars_crewed_outpost"),
+    "BRZ": ("mission.geo_comms_sat", "mission.lunar_polar_probe", "mission.neo_survey_probe",
+            "mission.lunar_crewed_landing", "mission.mars_crewed_outpost"),
+    "IDN": ("mission.neo_survey_probe", "mission.geo_comms_sat", "mission.lunar_polar_probe",
+            "mission.lunar_crewed_landing", "mission.mars_crewed_outpost"),
+}
+
+
+def get_mission_order(country_code: str) -> tuple[str, ...]:
+    """2035 mission order for a country: its preference list, then any catalog mission it leaves out."""
+    pref = MISSION_PREFERENCES.get(country_code, ())
+    return tuple(pref) + tuple(m.mission_id for m in MISSION_CATALOG if m.mission_id not in pref)
 
 
 def get_country_profile(country_code: str) -> CountryAIProfile:

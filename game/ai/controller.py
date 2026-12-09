@@ -81,7 +81,8 @@ def evaluate_country_ai(
     if should_run_layer(week, stagger, 12):
         cmds.extend(evaluate_l3_policy(snapshot, cid))
 
-    # L4: Common-cadence Space Operations (zero country_id offset bias in both 1957 and 2035 BUG-03)
+    # L4: Space operations. The mission review week comes from the country's profile, never its array
+    # index, so scenario order cannot bias who launches first (BUG-03).
     if (week % 52) == 0:
         lease_cmd = _select_lease_command(snapshot, cid, priority=PRIORITY_L4)
         if lease_cmd is not None:
@@ -90,7 +91,7 @@ def evaluate_country_ai(
         tech_cmd = _select_best_tech_command(snapshot, cid, profile, priority=PRIORITY_L4)
         if tech_cmd is not None:
             cmds.append(tech_cmd)
-    if (week % 4 == 0) and (snapshot.m3_space_race_enabled or snapshot.era >= 4):
+    if ((week + profile.mission_cadence_offset) % 4 == 0) and (snapshot.m3_space_race_enabled or snapshot.era >= 4):
         mission_cmd = _select_mission_command(snapshot, cid, priority=PRIORITY_L4)
         if mission_cmd is not None:
             cmds.append(mission_cmd)

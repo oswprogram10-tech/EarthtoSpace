@@ -8,11 +8,11 @@ import math
 from game.ai.determinism import hash_uint64
 from game.ai.profiles import (
     DEFAULT_PROFILE,
-    MISSION_CATALOG,
     RLV_TECH_IDX,
     TECH_CATALOG,
     CountryAIProfile,
     get_country_profile,
+    get_mission_order,
     get_module_spec,
     get_module_weight,
 )
@@ -1266,7 +1266,6 @@ def _select_mission_command(
 
     treasury = float(snapshot.country_treasury[country_id])
     reliability = float(snapshot.country_rocket_reliability[country_id])
-    launched = int(snapshot.country_missions_launched[country_id])
     ms_holders: dict[str, tuple[str, ...]] = {ms: holders for ms, holders in snapshot.global_milestones}
     c_tag = snapshot.country_codes[country_id] if country_id < len(snapshot.country_codes) else f"C{country_id}"
     own_milestones: set[str] = set()
@@ -1376,15 +1375,12 @@ def _select_mission_command(
                     chosen_mid = mid
                     break
     else:
-        # 2035 catalog: fly each mission until it succeeds once, never re-fly a completed one.
-        cat_mid = MISSION_CATALOG[launched].mission_id if launched < len(MISSION_CATALOG) else None
-        if cat_mid is not None and cat_mid not in own_completed and _eligible(cat_mid):
-            chosen_mid = cat_mid
-        else:
-            for m in MISSION_CATALOG:
-                if m.mission_id not in own_completed and _eligible(m.mission_id):
-                    chosen_mid = m.mission_id
-                    break
+        # 2035 catalog: fly each mission until it succeeds once, never re-fly a completed one, in the
+        # country's own preferred order (the next unfinished one it can afford).
+        for mid_o in get_mission_order(c_tag):
+            if mid_o not in own_completed and _eligible(mid_o):
+                chosen_mid = mid_o
+                break
 
     if chosen_mid is None:
         return None
