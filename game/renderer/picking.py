@@ -41,13 +41,21 @@ def compute_node_screen_positions(
     view_layer: int,
     width: int,
     height: int,
+    zoom: float = 1.0,
+    pan_x: float = 0.0,
+    pan_y: float = 0.0,
 ) -> list[ScreenNode]:
-    """Project visible nodes in the active layer to pixel coordinates."""
+    """Project visible nodes in the active layer to pixel coordinates.
+
+    zoom scales distances from the view centre; pan_x/pan_y shift the centre in pixels (map zoom/pan).
+    Node radii stay in pixels so nodes remain clickable at any zoom.
+    """
     w = max(1, int(width))
     h = max(1, int(height))
-    cx = w * 0.5
-    cy = h * 0.5
-    scale = min(w, h) * 0.42
+    z = float(zoom)
+    cx = w * 0.5 + float(pan_x)
+    cy = h * 0.5 + float(pan_y)
+    scale = min(w, h) * 0.42 * z
     n_r = int(frame.region_ids.shape[0])
     out: list[ScreenNode] = []
 
@@ -62,8 +70,8 @@ def compute_node_screen_positions(
         if view_layer == VIEW_LAYER_EARTH:
             vx = float(frame.node_visual_xy[i, 0])
             vy = float(frame.node_visual_xy[i, 1])
-            px = cx + vx * w * 0.42
-            py = cy + vy * h * 0.42
+            px = cx + vx * w * 0.42 * z
+            py = cy + vy * h * 0.42 * z
             rad = 17.0
         else:
             r_norm = float(frame.node_orbit_radius[i])

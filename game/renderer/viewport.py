@@ -8,7 +8,7 @@ import math
 import moderngl
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen, QSurfaceFormat
+from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen, QSurfaceFormat, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 from game.core.state_diff import RendererFrameData
@@ -51,6 +51,11 @@ class SpaceViewportWidget(QOpenGLWidget):
         self._lens_mode: int = LENS_POLITICAL
         self._selected_region_id: int = -1
         self._screen_nodes: list[ScreenNode] = []
+        # Map zoom/pan (wheel zooms around the cursor, right/middle drag pans, double-click resets).
+        self._zoom: float = 1.0
+        self._pan_x: float = 0.0
+        self._pan_y: float = 0.0
+        self._drag_last: tuple[float, float] | None = None
 
         self.using_moderngl: bool = False
         self._ctx: moderngl.Context | None = None
@@ -70,6 +75,39 @@ class SpaceViewportWidget(QOpenGLWidget):
     def set_lens(self, lens_mode: int) -> None:
         self._lens_mode = int(lens_mode)
         self.update()
+
+    ZOOM_MIN = 0.5
+    ZOOM_MAX = 6.0
+
+    def view_transform(self) -> tuple[float, float, float]:
+        """(zoom, pan_x, pan_y) currently applied to the map."""
+        return self._zoom, self._pan_x, self._pan_y
+
+    def zoom_at(self, factor: float, x: float, y: float) -> None:
+        """Zoom by factor keeping the map point under (x, y) fixed on screen."""
+        new_zoom = min(self.ZOOM_MAX, max(self.ZOOM_MIN, self._zoom * float(factor)))
+        applied = new_zoom / self._zoom
+        cx = self.width() * 0.5 + self._pan_x
+        cy = self.height() * 0.5 + self._pan_y
+        # Keep (x, y) fixed: new_centre = p - (p - centre) * applied
+        new_cx = x - (x - cx) * applied
+        new_cy = y - (y - cy) * applied
+        self._pan_x = new_cx - self.width() * 0.5
+        self._pan_y = new_cy - self.height() * 0.5
+        self._zoom = new_zoom
+        self.update()
+
+    def pan_by(self, dx: float, dy: float) -> None:
+        self._pan_x += float(dx)
+        self._pan_y += float(dy)
+        self.update()
+
+    def reset_view(self) -> None:
+        self._zoom, self._pan_x, self._pan_y = 1.0, 0.0, 0.0
+        self.update()
+
+    def _view_centre_scale(self, w: int, h: int) -> tuple[float, float, float]:
+        return w * 0.5 + self._pan_x, h * 0.5 + self._pan_y, min(w, h) * 0.42 * self._zoom
 
     def set_selected_region(self, region_id: int) -> None:
         self._selected_region_id = int(region_id)
@@ -111,15 +149,15 @@ class SpaceViewportWidget(QOpenGLWidget):
         def _px_to_ndc(px: float, py: float) -> tuple[float, float]:
             return (2.0 * px / w - 1.0, 1.0 - 2.0 * py / h)
 
-        cx, cy = w * 0.5, h * 0.5
-        scale = min(w, h) * 0.42
+        cx, cy, scale = self._view_centre_scale(w, h)
+        z = self._zoom
 
         if self._view_layer == VIEW_LAYER_EARTH:
             # Latitude guide bands + stylized hemisphere ring
             for lat_frac in (-0.30, -0.15, 0.0, 0.15, 0.30):
-                y_px = cy + lat_frac * h
-                x0, y0 = _px_to_ndc(w * 0.08, y_px)
-                x1, y1 = _px_to_ndc(w * 0.92, y_px)
+                y_px = cy + lat_frac * h * z
+                x0, y0 = _px_to_ndc(cx - w * 0.42 * z, y_px)
+                x1, y1 = _px_to_ndc(cx + w * 0.42 * z, y_px)
                 col = (0.22, 0.74, 0.97, 0.25) if abs(lat_frac) < 0.01 else (0.15, 0.27, 0.42, 0.22)
                 verts.append((x0, y0, *col))
                 verts.append((x1, y1, *col))
@@ -164,7 +202,9 @@ class SpaceViewportWidget(QOpenGLWidget):
         w = max(1, self.width())
         h = max(1, self.height())
         if self._frame is not None:
-            self._screen_nodes = compute_node_screen_positions(self._frame, self._view_layer, w, h)
+            self._screen_nodes = compute_node_screen_positions(
+                self._frame, self._view_layer, w, h, self._zoom, self._pan_x, self._pan_y
+            )
         else:
             self._screen_nodes = []
 
@@ -197,8 +237,7 @@ class SpaceViewportWidget(QOpenGLWidget):
 
     def _paint_fallback(self, painter: QPainter, w: int, h: int) -> None:
         painter.fillRect(0, 0, w, h, QColor("#080E1A"))
-        cx, cy = w * 0.5, h * 0.5
-        scale = min(w, h) * 0.42
+        cx, cy, scale = self._view_centre_scale(w, h)
         painter.setPen(QPen(QColor(45, 95, 145, 110), 1))
         if self._view_layer != VIEW_LAYER_EARTH:
             radii = (0.28, 0.48, 0.78) if self._view_layer == VIEW_LAYER_ORBIT else (0.22, 0.34, 0.46, 0.72, 0.84)
@@ -222,7 +261,7 @@ class SpaceViewportWidget(QOpenGLWidget):
                 painter.drawEllipse(int(sn.px - sn.radius_px), int(sn.py - sn.radius_px), int(2 * sn.radius_px), int(2 * sn.radius_px))
 
     def _paint_overlay_labels(self, painter: QPainter, w: int, h: int) -> None:
-        cx, cy = w * 0.5, h * 0.5
+        cx, cy, scale = self._view_centre_scale(w, h)
         # Central body marker (Earth or Sun)
         if self._view_layer == VIEW_LAYER_ORBIT:
             painter.setBrush(QColor("#1D4ED8"))
@@ -239,8 +278,8 @@ class SpaceViewportWidget(QOpenGLWidget):
             # Earth-Moon anchor on Solar view
             if self._frame is not None:
                 ang = math.radians(float(self._frame.week) * 1.4)
-                ex = cx + 0.22 * min(w, h) * 0.42 * math.cos(ang)
-                ey = cy + 0.22 * min(w, h) * 0.42 * math.sin(ang)
+                ex = cx + 0.22 * scale * math.cos(ang)
+                ey = cy + 0.22 * scale * math.sin(ang)
                 painter.setBrush(QColor("#2563EB"))
                 painter.setPen(QPen(QColor("#93C5FD"), 1.5))
                 painter.drawEllipse(int(ex - 9), int(ey - 9), 18, 18)
@@ -283,7 +322,34 @@ class SpaceViewportWidget(QOpenGLWidget):
         painter.setPen(QColor("#64748B"))
         painter.drawText(12, h - 12, f"{layer_names.get(self._view_layer, 'VIEW')}  |  {gl_txt}")
 
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        steps = event.angleDelta().y() / 120.0
+        if steps:
+            pos = event.position()
+            self.zoom_at(1.15 ** steps, float(pos.x()), float(pos.y()))
+        event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._drag_last is not None:
+            pos = event.position()
+            self.pan_by(pos.x() - self._drag_last[0], pos.y() - self._drag_last[1])
+            self._drag_last = (float(pos.x()), float(pos.y()))
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+            self._drag_last = None
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+            self.reset_view()
+        super().mouseDoubleClickEvent(event)
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+            pos = event.position()
+            self._drag_last = (float(pos.x()), float(pos.y()))
         if event.button() == Qt.MouseButton.LeftButton and self._screen_nodes:
             pos = event.position()
             picked = pick_node(self._screen_nodes, float(pos.x()), float(pos.y()))

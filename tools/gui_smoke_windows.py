@@ -19,8 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QSurfaceFormat  # noqa: E402
+from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QSurfaceFormat, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton, QTabWidget  # noqa: E402
 
@@ -121,6 +121,29 @@ def run_scenario(app: QApplication, out: Path, scenario: str, tag: str) -> list[
         assert win.viewport._view_layer == layer
     r.check("지도 시점 전환", int(win.viewport.renderer_status()["frames_drawn"]) > frames_before,
             f"지구·태양계·지구 궤도 전환, 프레임 {frames_before} → {win.viewport.renderer_status()['frames_drawn']}")
+    # Zoom with the mouse wheel around the centre, then pan with a right-button drag.
+    vp = win.viewport
+    pos0 = {sn.region_idx: (sn.px, sn.py) for sn in vp._screen_nodes}
+    centre = QPointF(vp.width() / 2.0, vp.height() / 2.0)
+    for _ in range(3):
+        ev = QWheelEvent(centre, vp.mapToGlobal(centre), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+                         Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(vp, ev)
+    r.pump(0.4)
+    zoom_after = vp.view_transform()[0]
+    start = QPoint(int(vp.width() / 2), int(vp.height() / 2))
+    QTest.mousePress(vp, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, start)
+    for k in range(1, 7):
+        QTest.mouseMove(vp, start + QPoint(10 * k, 6 * k))
+        r.pump(0.03)
+    QTest.mouseRelease(vp, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, start + QPoint(60, 36))
+    r.pump(0.4)
+    z, pan_x, pan_y = vp.view_transform()
+    pos1 = {sn.region_idx: (sn.px, sn.py) for sn in vp._screen_nodes}
+    moved = sum(1 for k, v in pos1.items() if k in pos0 and (abs(v[0] - pos0[k][0]) > 5 or abs(v[1] - pos0[k][1]) > 5))
+    shot = r.shot(win, "map_zoom_pan")
+    r.check("지도 확대·이동", zoom_after > 1.4 and abs(pan_x) > 30 and abs(pan_y) > 15 and moved == len(pos1) > 0,
+            f"휠 3칸 → 배율 {zoom_after:.2f}, 오른쪽 드래그 → 이동 ({pan_x:.0f}, {pan_y:.0f})px, 노드 {moved}/{len(pos1)}개 위치 변경", shot)
     owned = {rg.region_id for rg in win.current_diff.regions if rg.owner_country_id == win.worker.player_country_id} \
         if hasattr(win.current_diff, "regions") else set()
     nodes = [sn for sn in win.viewport._screen_nodes if sn.explored]
@@ -132,7 +155,7 @@ def run_scenario(app: QApplication, out: Path, scenario: str, tag: str) -> list[
                          QPoint(int(target.px), int(target.py)))
         r.pump(0.5)
     shot = r.shot(win, "map_click")
-    r.check("지도 클릭 선택", bool(picked) and picked[-1] == (target.region_idx if target else -2),
+    r.check("지도 클릭 선택(확대·이동 상태)", bool(picked) and picked[-1] == (target.region_idx if target else -2),
             f"{target.name if target else '-'} 클릭 → 선택 {picked[-1] if picked else '없음'}", shot)
 
     # 5. Research: a locked tech cannot be ordered, an allowed one can
