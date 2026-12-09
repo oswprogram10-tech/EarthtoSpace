@@ -40,6 +40,65 @@ M3_PREREQ_MAP = {
     "mission.mars_crewed_outpost": ("milestone.first_crewed_orbit",),
 }
 
+# Configurable thresholds for individual space colony collapse detection (BUG-02)
+COLONY_SEVERE_COLLAPSE_DROP_PCT = 50.0
+COLONY_SEVERE_LS_DEATH_SHARE = 0.25
+
+
+def _window_max_drop_pct(pop_hist: list[int], window: int) -> float:
+    if len(pop_hist) < 2 or window <= 0:
+        return 0.0
+    max_drop = 0.0
+    for idx in range(len(pop_hist)):
+        p_end = pop_hist[idx]
+        p_ref = pop_hist[max(0, idx - window)]
+        if p_ref > 0 and p_end < p_ref:
+            drop = ((p_ref - p_end) / float(p_ref)) * 100.0
+            if drop > max_drop:
+                max_drop = drop
+    return max_drop
+
+
+def classify_colony_health(
+    pop_history: list[int],
+    births_total: int,
+    deaths_total: int,
+    ls_deficit_deaths: int,
+    drop_threshold_pct: float = COLONY_SEVERE_COLLAPSE_DROP_PCT,
+    ls_death_share_threshold: float = COLONY_SEVERE_LS_DEATH_SHARE,
+) -> dict[str, float | int | bool]:
+    """Compute individual colony demographic trajectory and separate LS collapse from peaceful migration."""
+    pop_start = int(pop_history[0]) if pop_history else 0
+    pop_end = int(pop_history[-1]) if pop_history else 0
+    pop_max = max(pop_history) if pop_history else 0
+    pop_min = min(pop_history) if pop_history else 0
+    drop_from_start_pct = max(0.0, ((pop_start - pop_end) / float(pop_start)) * 100.0) if pop_start > 0 else 0.0
+    drop_from_peak_pct = max(0.0, ((pop_max - pop_min) / float(pop_max)) * 100.0) if pop_max > 0 else 0.0
+    drop_end_from_peak_pct = max(0.0, ((pop_max - pop_end) / float(pop_max)) * 100.0) if pop_max > 0 else 0.0
+    max_drop_4w = _window_max_drop_pct(pop_history, 4)
+    max_drop_13w = _window_max_drop_pct(pop_history, 13)
+    max_drop_26w = _window_max_drop_pct(pop_history, 26)
+    net_migration = (pop_end - pop_start) - int(births_total) + int(deaths_total)
+    ref_base = float(max(1, pop_start, pop_max))
+    severe_collapse = bool(
+        pop_start > 0
+        and max(drop_from_start_pct, drop_from_peak_pct) >= drop_threshold_pct
+        and float(ls_deficit_deaths) >= ls_death_share_threshold * ref_base
+    )
+    return {
+        "pop_max": pop_max,
+        "pop_min": pop_min,
+        "drop_from_start_pct": round(drop_from_start_pct, 2),
+        "drop_from_peak_pct": round(drop_from_peak_pct, 2),
+        "drop_end_from_peak_pct": round(drop_end_from_peak_pct, 2),
+        "max_drop_4w_pct": round(max_drop_4w, 2),
+        "max_drop_13w_pct": round(max_drop_13w, 2),
+        "max_drop_26w_pct": round(max_drop_26w, 2),
+        "ls_deficit_deaths": int(ls_deficit_deaths),
+        "net_migration": int(net_migration),
+        "severe_collapse": severe_collapse,
+    }
+
 
 def run_headless(
     scenario: str,
@@ -84,12 +143,17 @@ def run_headless(
     ice_id = GOOD_ID_BY_CODE["goods.water_ice"]
 
     region_deaths = np.zeros(n_regions, dtype=np.int64)
+    ls_deficit_deaths = np.zeros(n_regions, dtype=np.int64)
     region_births = np.zeros(n_regions, dtype=np.int64)
     ice_stockout_weeks = np.zeros(n_regions, dtype=np.int32)
     o2_stockout_weeks = np.zeros(n_regions, dtype=np.int32)
     pwr_deficit_weeks = np.zeros(n_regions, dtype=np.int32)
     ls_deficit_weeks = np.zeros(n_regions, dtype=np.int32)
     ls_fulfillment_sum = np.zeros(n_regions, dtype=np.float64)
+    pwr_fulfillment_sum = np.zeros(n_regions, dtype=np.float64)
+    ls_active_weeks = np.zeros(n_regions, dtype=np.int32)
+    region_pop_history: list[list[int]] = [[p] for p in initial_region_pops]
+    prev_region_ls_deficit = [False] * n_regions
 
     cmd_counts: Counter[str] = Counter()
     rejection_counts: Counter[str] = Counter()
@@ -180,24 +244,35 @@ def run_headless(
 
         cur_n_reg = min(n_regions, int(st.region_id.shape[0]))
         for r in range(cur_n_reg):
-            region_deaths[r] += int(st.region_weekly_deaths[r])
+            deaths_r = int(st.region_weekly_deaths[r])
+            region_deaths[r] += deaths_r
+            pop_r = int(np.sum(st.pop_size[st.pop_region_id == r])) if st.pop_size.shape[0] > 0 else 0
+            region_pop_history[r].append(pop_r)
             if st.region_has_atmosphere[r] == 0:
-                pop_r = int(np.sum(st.pop_size[st.pop_region_id == r])) if st.pop_size.shape[0] > 0 else 0
+                max_ls_def = max(
+                    float(st.region_local_goods[r, LOCAL_OXYGEN, 3]),
+                    float(st.region_local_goods[r, LOCAL_WATER, 3]),
+                    float(st.region_local_goods[r, LOCAL_THERMAL, 3]),
+                )
+                elec_def = float(st.region_local_goods[r, LOCAL_ELECTRICITY, 3])
+                ice_zero = float(st.region_stockpile[r, ice_sp]) <= 1e-6
+                o2_zero = float(st.region_stockpile[r, o2_sp]) <= 1e-6 and float(st.region_local_goods[r, LOCAL_OXYGEN, 3]) > 0.05
+                in_ls_crisis_now = max_ls_def > 0.05 or elec_def > 0.05 or ice_zero or o2_zero
+                if deaths_r > 0 and (in_ls_crisis_now or prev_region_ls_deficit[r]):
+                    ls_deficit_deaths[r] += deaths_r
+                prev_region_ls_deficit[r] = in_ls_crisis_now
                 if pop_r > 0:
-                    if float(st.region_stockpile[r, ice_sp]) <= 1e-6:
+                    ls_active_weeks[r] += 1
+                    if ice_zero:
                         ice_stockout_weeks[r] += 1
-                    if float(st.region_stockpile[r, o2_sp]) <= 1e-6 and float(st.region_local_goods[r, LOCAL_OXYGEN, 3]) > 0.05:
+                    if o2_zero:
                         o2_stockout_weeks[r] += 1
-                    if float(st.region_local_goods[r, LOCAL_ELECTRICITY, 3]) > 0.05:
+                    if elec_def > 0.05:
                         pwr_deficit_weeks[r] += 1
-                    max_ls_def = max(
-                        float(st.region_local_goods[r, LOCAL_OXYGEN, 3]),
-                        float(st.region_local_goods[r, LOCAL_WATER, 3]),
-                        float(st.region_local_goods[r, LOCAL_THERMAL, 3]),
-                    )
                     if max_ls_def > 0.05:
                         ls_deficit_weeks[r] += 1
                     ls_fulfillment_sum[r] += max(0.0, 1.0 - max_ls_def)
+                    pwr_fulfillment_sum[r] += max(0.0, 1.0 - elec_def)
         if st.pop_size.shape[0] > 0:
             for p_idx in range(st.pop_size.shape[0]):
                 pr = int(st.pop_region_id[p_idx])
@@ -262,6 +337,7 @@ def run_headless(
     space_pop_end = int(np.sum(st.pop_size[space_mask_end[st.pop_region_id]])) if st.pop_size.shape[0] > 0 else 0
 
     space_colonies: list[dict] = []
+    severe_colony_collapses: list[dict] = []
     space_colonies_alive = 0
     space_colonies_extinct = 0
     for r in range(min(n_regions, int(st.region_id.shape[0]))):
@@ -273,24 +349,45 @@ def run_headless(
                     space_colonies_alive += 1
                 else:
                     space_colonies_extinct += 1
-            space_colonies.append(
-                {
-                    "region_id": r,
-                    "code": st.region_idx_to_code[r],
-                    "pop_start": p_start,
-                    "pop_end": p_end,
-                    "deaths_total": int(region_deaths[r]),
-                    "births_total": int(region_births[r]),
-                    "ice_end": float(st.region_stockpile[r, ice_sp]),
-                    "o2_end": float(st.region_stockpile[r, o2_sp]),
-                    "h2o_end": float(st.region_stockpile[r, h2o_sp]),
-                    "propellants_end": float(st.region_stockpile[r, prop_sp]),
-                    "ice_stockout_weeks": int(ice_stockout_weeks[r]),
-                    "o2_stockout_weeks": int(o2_stockout_weeks[r]),
-                    "power_deficit_weeks": int(pwr_deficit_weeks[r]),
-                    "ls_deficit_weeks": int(ls_deficit_weeks[r]),
-                }
+            health = classify_colony_health(
+                region_pop_history[r],
+                births_total=int(region_births[r]),
+                deaths_total=int(region_deaths[r]),
+                ls_deficit_deaths=int(ls_deficit_deaths[r]),
             )
+            act_w = max(1, int(ls_active_weeks[r]))
+            entry = {
+                "region_id": r,
+                "code": st.region_idx_to_code[r],
+                "pop_start": p_start,
+                "pop_max": int(health["pop_max"]),
+                "pop_min": int(health["pop_min"]),
+                "pop_end": p_end,
+                "drop_from_start_pct": float(health["drop_from_start_pct"]),
+                "drop_from_peak_pct": float(health["drop_from_peak_pct"]),
+                "drop_end_from_peak_pct": float(health["drop_end_from_peak_pct"]),
+                "max_drop_4w_pct": float(health["max_drop_4w_pct"]),
+                "max_drop_13w_pct": float(health["max_drop_13w_pct"]),
+                "max_drop_26w_pct": float(health["max_drop_26w_pct"]),
+                "deaths_total": int(region_deaths[r]),
+                "ls_deficit_deaths": int(health["ls_deficit_deaths"]),
+                "births_total": int(region_births[r]),
+                "net_migration": int(health["net_migration"]),
+                "avg_ls_fulfillment": round(float(ls_fulfillment_sum[r]) / act_w, 4),
+                "avg_power_fulfillment": round(float(pwr_fulfillment_sum[r]) / act_w, 4),
+                "ice_end": float(st.region_stockpile[r, ice_sp]),
+                "o2_end": float(st.region_stockpile[r, o2_sp]),
+                "h2o_end": float(st.region_stockpile[r, h2o_sp]),
+                "propellants_end": float(st.region_stockpile[r, prop_sp]),
+                "ice_stockout_weeks": int(ice_stockout_weeks[r]),
+                "o2_stockout_weeks": int(o2_stockout_weeks[r]),
+                "power_deficit_weeks": int(pwr_deficit_weeks[r]),
+                "ls_deficit_weeks": int(ls_deficit_weeks[r]),
+                "severe_collapse": bool(health["severe_collapse"]),
+            }
+            space_colonies.append(entry)
+            if entry["severe_collapse"]:
+                severe_colony_collapses.append(entry)
 
     active_mask = st.route_active == 1
     active_route_count = int(np.sum(active_mask))
@@ -339,6 +436,7 @@ def run_headless(
         "space_colonies_alive": space_colonies_alive,
         "space_colonies_extinct": space_colonies_extinct,
         "space_colonies": space_colonies,
+        "severe_colony_collapses": severe_colony_collapses,
         "checkpoints": checkpoints,
         "consumed_totals": consumed_totals,
         "pop_cash_end": float(np.sum(st.pop_cash)),
@@ -422,6 +520,12 @@ def _check_smoke_assertions(res: dict) -> list[str]:
             failures.append(
                 f"Too many extinct space colonies ({res['space_colonies_extinct']}), alive={res['space_colonies_alive']}"
             )
+        if res.get("severe_colony_collapses"):
+            bad = [
+                f"{c['code']}({c['pop_start']}->{c['pop_end']}, peak={c['pop_max']}, ls_deaths={c['ls_deficit_deaths']})"
+                for c in res["severe_colony_collapses"]
+            ]
+            failures.append(f"Severe individual colony life-support collapse detected: {bad}")
         watch_goods = ["goods.propellants", "goods.spacecraft_modules", "goods.semiconductors", "goods.uranium"]
         pinned_all = [
             g for g in watch_goods
