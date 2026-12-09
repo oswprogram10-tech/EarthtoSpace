@@ -126,6 +126,7 @@ def run_headless(
         int(np.sum(st.pop_size[st.region_owner_country_id[st.pop_region_id] == cid]))
         for cid in range(n_countries)
     ]
+    money_start = float(core.get_total_system_money())
     initial_treasuries = [float(st.country_treasury[cid]) for cid in range(n_countries)]
 
     earth_mask_init = st.region_has_atmosphere == 1
@@ -481,13 +482,31 @@ def run_headless(
         "wall_total_s": wall_total_s,
         "state_hash": core.get_state_hash(),
         "total_system_money": float(core.get_total_system_money()),
+        "total_system_money_start": money_start,
+        "all_ai": bool(all_ai),
     }
+
+
+# A colony fails the smoke check if it ends below this share of its starting population...
+COLONY_MIN_END_SHARE_OF_START = 0.7
+# ...or more than this far below its own peak.
+COLONY_MAX_END_DROP_FROM_PEAK_PCT = 40.0
 
 
 def _check_smoke_assertions(res: dict) -> list[str]:
     failures: list[str] = []
     scen = Path(res["scenario"]).name
-    if res["final_bldg_sum"] <= res["initial_bldg_sum"]:
+    # Money is a closed account: nothing may create it, and without AI commands (missions, research) nothing
+    # may destroy it either.
+    m0 = float(res.get("total_system_money_start", res["total_system_money"]))
+    m1 = float(res["total_system_money"])
+    tol = 1e-6 * max(1.0, abs(m0))
+    if m1 > m0 + tol:
+        failures.append(f"Money created from nothing: {m0:.2f} -> {m1:.2f}")
+    if not res.get("all_ai", True) and abs(m1 - m0) > tol:
+        failures.append(f"Money not conserved without AI: {m0:.2f} -> {m1:.2f}")
+    # Building growth comes from AI construction; a no-AI run legitimately keeps its levels.
+    if res.get("all_ai", True) and res["final_bldg_sum"] <= res["initial_bldg_sum"]:
         failures.append(
             f"Building level sum did not grow: {res['initial_bldg_sum']} -> {res['final_bldg_sum']}"
         )
@@ -512,10 +531,21 @@ def _check_smoke_assertions(res: dict) -> list[str]:
             )
         if res["space_pop_end"] <= 0:
             failures.append(f"Space population collapsed to {res['space_pop_end']}")
-        if res["space_colonies_extinct"] > 1:
+        if res["space_colonies_extinct"] > 0:
             failures.append(
-                f"Too many extinct space colonies ({res['space_colonies_extinct']}), alive={res['space_colonies_alive']}"
+                f"Extinct space colonies ({res['space_colonies_extinct']}), alive={res['space_colonies_alive']}"
             )
+        # Each colony on its own: a colony that shrank a lot fails even when the total still grows
+        # (CLAUDE.md: "survival" is not "at least one pop").
+        shrunk = [
+            f"{c['code']}({c['pop_start']}->{c['pop_end']}, peak={c['pop_max']})"
+            for c in res.get("space_colonies", [])
+            if c["pop_start"] > 0
+            and (c["pop_end"] < COLONY_MIN_END_SHARE_OF_START * c["pop_start"]
+                 or c["drop_end_from_peak_pct"] > COLONY_MAX_END_DROP_FROM_PEAK_PCT)
+        ]
+        if shrunk:
+            failures.append(f"Colonies shrank: {shrunk}")
         if res.get("severe_colony_collapses"):
             bad = [
                 f"{c['code']}({c['pop_start']}->{c['pop_end']}, peak={c['pop_max']}, ls_deaths={c['ls_deficit_deaths']})"
