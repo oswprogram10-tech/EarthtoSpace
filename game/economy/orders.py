@@ -125,7 +125,8 @@ def stage3_aggregate_orders_kernel(
             reserved = spendable_cash
         else:
             order_scale = 1.0
-            reserved = desired_cost
+            buffered = desired_cost * 1.50
+            reserved = spendable_cash if buffered > spendable_cash else buffered
 
         bldg_cash_reserve[b] -= reserved
         bldg_reserved_cash[b] += reserved

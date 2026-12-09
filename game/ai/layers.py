@@ -251,6 +251,28 @@ def _diagnose_space_colony(
     h2o_cap = float(snapshot.region_stockpile_max[r, 11])
     h2o_low = h2o_cap > 0.0 and (float(snapshot.region_stockpile[r, 11]) / h2o_cap) < 0.20
 
+    # Fast-path when colony has zero deficits and healthy buffers without pending in-transit ETA risks
+    if (
+        pwr_def <= 0.05
+        and thm_def <= 0.05
+        and o2_def <= 0.05
+        and h2o_def <= 0.05
+        and not o2_low
+        and not h2o_low
+        and not min_eta_by_gid
+    ):
+        sp_r = snapshot.region_stockpile[r].tolist()
+        sp_max_r = snapshot.region_stockpile_max[r].tolist()
+        all_healthy = True
+        for gid in _STRATEGIC_EMERGENCY_GOODS:
+            sp_i = gid - STOCKPILE_OFFSET
+            mc = sp_max_r[sp_i]
+            if mc > 0.0 and (sp_r[sp_i] / mc) < 0.65:
+                all_healthy = False
+                break
+        if all_healthy:
+            return False, [], []
+
     # Aggregate strategic consumption, local production, and building status on site r
     strat_cons: dict[int, float] = {}
     strat_prod: dict[int, float] = {}

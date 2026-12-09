@@ -1091,3 +1091,155 @@ def test_bug04_strategic_construction_material_affordability():
     assert len(c4.state.construction_queue) == 0  # Completed without re-paying buffered steel
 
 
+def test_bug05_construction_escrow_returns_to_funding_sources(tmp_path: pathlib.Path):
+    """BUG-05: Unused construction escrow returns proportionally to treasury & investment pool across all paths."""
+    from game.core.commands import BuildModuleCommand
+    from game.core.constants import LAW_SLOT_SPACE
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+    from game.economy.accounting import verify_invariants
+
+    # 1) 100% treasury-funded project -> cancel returns 100% to treasury
+    c_t = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+    st_t = c_t.state
+    st_t.country_laws[0, LAW_SLOT_SPACE] = 0
+    ksc = st_t.region_code_to_idx["earth_usa_ksc"]
+    tr0 = float(st_t.country_treasury[0])
+    inv0 = float(st_t.country_investment_pool[0])
+    m_t0 = st_t.total_system_money()
+    c_t.enqueue_commands([BuildModuleCommand(country_id=0, site_id=ksc, module_type_id="building.earth_farm")])
+    c_t.apply_pending_commands()
+    assert float(st_t.country_investment_pool[0]) == pytest.approx(inv0, abs=1e-6)
+    qid_t = int(st_t.construction_queue[0]["queue_id"])
+    assert c_t.cancel_construction_project(qid_t) is True
+    assert float(st_t.country_treasury[0]) == pytest.approx(tr0, abs=1e-6)
+    assert float(st_t.country_investment_pool[0]) == pytest.approx(inv0, abs=1e-6)
+    assert st_t.total_system_money() == pytest.approx(m_t0, abs=1e-4)
+
+    # 2) 50/50 split (500 treasury + 500 inv_pool = 1000): pre-spend cancel & 600-spent partial cancel (200/200)
+    c_s = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+    st_s = c_s.state
+    tr_s0 = float(st_s.country_treasury[0])
+    inv_s0 = float(st_s.country_investment_pool[0])
+    st_s.construction_queue = [
+        {
+            "queue_id": 101,
+            "country_id": 0,
+            "region_id": ksc,
+            "building_id": 0,
+            "module_key": "building.earth_farm",
+            "canonical_key": "building.earth_farm",
+            "priority_slot": 1,
+            "points_done": 0.0,
+            "required_points": 100.0,
+            "weeks_elapsed": 0,
+            "min_weeks": 2,
+            "materials_remaining": {},
+            "materials_buffered": {},
+            "init_cash_cost": 1000.0,
+            "escrow_cash": 1000.0,
+            "funded_treasury": 500.0,
+            "funded_investment_pool": 500.0,
+            "working_capital_grant": 0.0,
+            "stalled_reason": "",
+            "started_week": 0,
+        }
+    ]
+    assert c_s.cancel_construction_project(101) is True
+    assert float(st_s.country_treasury[0]) == pytest.approx(tr_s0 + 500.0, abs=1e-6)
+    assert float(st_s.country_investment_pool[0]) == pytest.approx(inv_s0 + 500.0, abs=1e-6)
+
+    # 600 spent -> 400 remaining -> cancel refunds 200 treasury & 200 investment pool (and save/load preserves shares!)
+    st_s.construction_queue = [
+        {
+            "queue_id": 102,
+            "country_id": 0,
+            "region_id": ksc,
+            "building_id": 0,
+            "module_key": "building.earth_farm",
+            "canonical_key": "building.earth_farm",
+            "priority_slot": 1,
+            "points_done": 60.0,
+            "required_points": 100.0,
+            "weeks_elapsed": 1,
+            "min_weeks": 2,
+            "materials_remaining": {},
+            "materials_buffered": {},
+            "init_cash_cost": 1000.0,
+            "escrow_cash": 400.0,
+            "funded_treasury": 500.0,
+            "funded_investment_pool": 500.0,
+            "working_capital_grant": 0.0,
+            "stalled_reason": "",
+            "started_week": 0,
+        }
+    ]
+    loaded_s = load_simulation(save_simulation(c_s, tmp_path / "m36_bug05.zst"))
+    assert loaded_s.cancel_construction_project(102) is True
+    assert float(loaded_s.state.country_treasury[0]) == pytest.approx(tr_s0 + 700.0, abs=1e-6)
+    assert float(loaded_s.state.country_investment_pool[0]) == pytest.approx(inv_s0 + 700.0, abs=1e-6)
+
+    # 3) Normal completion & bankrupt cancellation both refund proportionally to investment_pool + treasury
+    c_c = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+    st_c = c_c.state
+    st_c.country_laws[0, LAW_SLOT_SPACE] = 1
+    st_c.country_investment_pool[0] = 50_000.0
+    st_c.country_treasury[0] = 50_000.0
+    m_c0 = st_c.total_system_money()
+    g_c0 = st_c.snapshot_all_goods()
+    inv_before_c = float(st_c.country_investment_pool[0])
+    c_c.enqueue_commands([BuildModuleCommand(country_id=0, site_id=ksc, module_type_id="building.earth_farm")])
+    c_c.apply_pending_commands()
+    item_c = st_c.construction_queue[0]
+    dep_c = float(item_c["escrow_cash"])
+    assert float(item_c["funded_investment_pool"]) == pytest.approx(0.5 * dep_c, abs=1e-6)
+    assert float(item_c["funded_treasury"]) == pytest.approx(0.5 * dep_c, abs=1e-6)
+    # Bankrupt target building refunds unspent escrow 50/50 cleanly
+    st_c.bldg_is_bankrupt[int(item_c["building_id"])] = 1
+    st_c.construction_queue[0]["escrow_cash"] = 600.0
+    inv_mid = float(st_c.country_investment_pool[0])
+    tr_mid = float(st_c.country_treasury[0])
+    c_c._advance_construction_queue()
+    assert float(st_c.country_investment_pool[0]) == pytest.approx(inv_mid + 300.0, abs=1e-6)
+    assert float(st_c.country_treasury[0]) == pytest.approx(tr_mid + 300.0, abs=1e-6)
+    assert len(st_c.construction_queue) == 0
+
+    # Completion leftover also refunds 50/50 cleanly
+    st_c.country_laws[0, LAW_SLOT_SPACE] = 1
+    st_c.bldg_is_bankrupt[:] = 0
+    st_c.construction_queue = [
+        {
+            "queue_id": 103,
+            "country_id": 0,
+            "region_id": ksc,
+            "building_id": st_c.bldg_code_to_idx[(ksc, "building.earth_farm")],
+            "module_key": "building.earth_farm",
+            "canonical_key": "building.earth_farm",
+            "priority_slot": 1,
+            "points_done": 100.0,
+            "required_points": 100.0,
+            "weeks_elapsed": 2,
+            "min_weeks": 2,
+            "materials_remaining": {},
+            "materials_buffered": {},
+            "init_cash_cost": 0.0,
+            "escrow_cash": 400.0,
+            "funded_treasury": 500.0,
+            "funded_investment_pool": 500.0,
+            "working_capital_grant": 0.0,
+            "stalled_reason": "",
+            "started_week": 0,
+        }
+    ]
+    st_c.bldg_cash_reserve[st_c.bldg_code_to_idx[(ksc, "building.earth_farm")]] = 5000.0
+    m_done0 = st_c.total_system_money()
+    inv_done0 = float(st_c.country_investment_pool[0])
+    tr_done0 = float(st_c.country_treasury[0])
+    c_c._advance_construction_queue()
+    assert float(st_c.country_investment_pool[0]) == pytest.approx(inv_done0 + 200.0, abs=1e-6)
+    assert float(st_c.country_treasury[0]) == pytest.approx(tr_done0 + 200.0, abs=1e-6)
+    assert inv_before_c > 0.0
+    verify_invariants(st_c, g_c0, m_done0)
+
+
+

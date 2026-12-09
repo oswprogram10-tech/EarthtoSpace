@@ -831,6 +831,37 @@ class SimulationCore:
         else:
             st.country_treasury[cid] += fee
 
+    def _refund_construction_escrow(self, cid: int, item: dict, amount: float) -> None:
+        """Refund unused construction escrow proportionally back to original funding sources."""
+        if amount <= 0.0:
+            return
+        st = self.state
+        if not (0 <= cid < st.country_id.shape[0]):
+            return
+        ft = max(0.0, float(item.get("funded_treasury", 0.0)))
+        fi = max(0.0, float(item.get("funded_investment_pool", 0.0)))
+        tot = ft + fi
+        if tot > 1e-9 and fi > 0.0:
+            inv_ret = amount * (fi / tot)
+            treas_ret = amount - inv_ret
+            st.country_investment_pool[cid] += inv_ret
+            st.country_treasury[cid] += treas_ret
+        else:
+            st.country_treasury[cid] += amount
+
+    def cancel_construction_project(self, queue_id: int) -> bool:
+        """Cancel an active construction project and refund remaining escrow proportionally to funding sources."""
+        st = self.state
+        for idx, item in enumerate(st.construction_queue):
+            if int(item.get("queue_id", -1)) == int(queue_id):
+                cid = int(item.get("country_id", -1))
+                rem = max(0.0, float(item.get("escrow_cash", 0.0)))
+                self._refund_construction_escrow(cid, item, rem)
+                item["escrow_cash"] = 0.0
+                st.construction_queue.pop(idx)
+                return True
+        return False
+
     def _pay_strategic_material_suppliers(self, region_id: int, gid: int, amount: float) -> None:
         """Credit strategic construction material purchase price from construction escrow to suppliers."""
         if amount <= 0.0:
@@ -907,9 +938,9 @@ class SimulationCore:
                 continue
             r = int(item["region_id"])
             target_b = int(item["building_id"])
-            if st.bldg_is_bankrupt[target_b] != 0:
-                # Refund unspent escrow cash to treasury on bankrupt cancellation
-                st.country_treasury[cid] += float(item.get("escrow_cash", 0.0))
+            if st.bldg_is_bankrupt[target_b] != 0 or int(st.region_owner_country_id[r]) != cid:
+                # Refund unspent escrow cash proportionally to funding sources on bankrupt/ownership cancellation (BUG-05)
+                self._refund_construction_escrow(cid, item, max(0.0, float(item.get("escrow_cash", 0.0))))
                 item["escrow_cash"] = 0.0
                 continue
 
@@ -1072,7 +1103,7 @@ class SimulationCore:
                     escrow_cash -= wc_grant
                 item["working_capital_grant"] = float(item.get("working_capital_grant", 0.0)) + wc_grant
                 if escrow_cash > 0.0:
-                    st.country_treasury[cid] += escrow_cash
+                    self._refund_construction_escrow(cid, item, escrow_cash)
                 item["escrow_cash"] = 0.0
 
                 self.last_week_events.append(
