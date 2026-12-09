@@ -50,6 +50,7 @@ def _credit_owner_entity(
 def _stage1_advance_multihop_and_mark(
     current_week: int,
     escrow_status: np.ndarray,
+    escrow_good_id: np.ndarray,
     escrow_eta_week: np.ndarray,
     escrow_edge_id: np.ndarray,
     escrow_qty: np.ndarray,
@@ -68,52 +69,70 @@ def _stage1_advance_multihop_and_mark(
     n_escrows = escrow_status.shape[0]
     for i in range(n_escrows):
         ready_flags[i] = 0
-        if escrow_status[i] != ESCROW_IN_TRANSIT:
-            continue
 
-        cur_hop = int(escrow_current_hop[i])
-        plen = int(escrow_path_len[i])
-        if plen < 1:
-            plen = 1
-        eid = int(escrow_path_edges[i, cur_hop]) if (0 <= cur_hop < MAX_ROUTE_HOPS and escrow_path_edges[i, cur_hop] >= 0) else int(escrow_edge_id[i])
-
-        if escrow_waiting_window[i] == 1:
-            if eid < 0 or edge_capacity_max[eid] <= 0.0:
-                ready_flags[i] = 2  # LOST: blockaded while waiting at hub
+    # Two-pass priority on bottleneck hops: essential life-support & energy goods first (BUG-01)
+    for pass_prio in range(2):
+        for i in range(n_escrows):
+            if escrow_status[i] != ESCROW_IN_TRANSIT:
                 continue
-            pp = _phase_penalty_escrow(current_week, int(edge_window_offset[eid]), int(edge_synodic_weeks[eid]))
-            cap_rem = float(edge_capacity_max[eid]) - float(edge_capacity_used[eid])
-            if pp < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
-                escrow_waiting_window[i] = 0
-                edge_capacity_used[eid] += np.float32(escrow_qty[i])
-                tw = int(edge_transit_weeks[eid])
-                escrow_eta_week[i] = current_week + (tw if tw >= 1 else 1)
-            continue
+            eg = int(escrow_good_id[i])
+            is_essential = (
+                eg == 49  # goods.water_ice
+                or eg == 52  # goods.nuclear_fuel
+                or eg == 50  # goods.propellants
+                or eg == 47  # goods.packaged_food
+                or eg == 48  # goods.grain
+                or eg == 57  # local.oxygen
+                or eg == 58  # local.water
+            )
+            if pass_prio == 0 and not is_essential:
+                continue
+            if pass_prio == 1 and is_essential:
+                continue
 
-        if escrow_eta_week[i] <= current_week:
-            if eid >= 0 and edge_capacity_max[eid] <= 0.0:
-                ready_flags[i] = 2  # LOST due to blocked current leg
-            elif cur_hop + 1 < plen:
-                next_hop = cur_hop + 1
-                next_eid = int(escrow_path_edges[i, next_hop]) if next_hop < MAX_ROUTE_HOPS else -1
-                escrow_current_hop[i] = np.int8(next_hop)
-                escrow_edge_id[i] = next_eid
-                if next_eid < 0 or edge_capacity_max[next_eid] <= 0.0:
-                    ready_flags[i] = 2  # LOST: next hop blockaded
+            cur_hop = int(escrow_current_hop[i])
+            plen = int(escrow_path_len[i])
+            if plen < 1:
+                plen = 1
+            eid = int(escrow_path_edges[i, cur_hop]) if (0 <= cur_hop < MAX_ROUTE_HOPS and escrow_path_edges[i, cur_hop] >= 0) else int(escrow_edge_id[i])
+
+            if escrow_waiting_window[i] == 1:
+                if eid < 0 or edge_capacity_max[eid] <= 0.0:
+                    ready_flags[i] = 2  # LOST: blockaded while waiting at hub
                     continue
-                pp_next = _phase_penalty_escrow(
-                    current_week, int(edge_window_offset[next_eid]), int(edge_synodic_weeks[next_eid])
-                )
-                cap_rem = float(edge_capacity_max[next_eid]) - float(edge_capacity_used[next_eid])
-                if pp_next < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
+                pp = _phase_penalty_escrow(current_week, int(edge_window_offset[eid]), int(edge_synodic_weeks[eid]))
+                cap_rem = float(edge_capacity_max[eid]) - float(edge_capacity_used[eid])
+                if pp < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
                     escrow_waiting_window[i] = 0
-                    edge_capacity_used[next_eid] += np.float32(escrow_qty[i])
-                    tw_next = int(edge_transit_weeks[next_eid])
-                    escrow_eta_week[i] = current_week + (tw_next if tw_next >= 1 else 1)
+                    edge_capacity_used[eid] += np.float32(escrow_qty[i])
+                    tw = int(edge_transit_weeks[eid])
+                    escrow_eta_week[i] = current_week + (tw if tw >= 1 else 1)
+                continue
+
+            if escrow_eta_week[i] <= current_week:
+                if eid >= 0 and edge_capacity_max[eid] <= 0.0:
+                    ready_flags[i] = 2  # LOST due to blocked current leg
+                elif cur_hop + 1 < plen:
+                    next_hop = cur_hop + 1
+                    next_eid = int(escrow_path_edges[i, next_hop]) if next_hop < MAX_ROUTE_HOPS else -1
+                    escrow_current_hop[i] = np.int8(next_hop)
+                    escrow_edge_id[i] = next_eid
+                    if next_eid < 0 or edge_capacity_max[next_eid] <= 0.0:
+                        ready_flags[i] = 2  # LOST: next hop blockaded
+                        continue
+                    pp_next = _phase_penalty_escrow(
+                        current_week, int(edge_window_offset[next_eid]), int(edge_synodic_weeks[next_eid])
+                    )
+                    cap_rem = float(edge_capacity_max[next_eid]) - float(edge_capacity_used[next_eid])
+                    if pp_next < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
+                        escrow_waiting_window[i] = 0
+                        edge_capacity_used[next_eid] += np.float32(escrow_qty[i])
+                        tw_next = int(edge_transit_weeks[next_eid])
+                        escrow_eta_week[i] = current_week + (tw_next if tw_next >= 1 else 1)
+                    else:
+                        escrow_waiting_window[i] = 1
                 else:
-                    escrow_waiting_window[i] = 1
-            else:
-                ready_flags[i] = 1  # DELIVERED at final destination
+                    ready_flags[i] = 1  # DELIVERED at final destination
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -290,6 +309,7 @@ def stage1_clear_escrows(state: SimState) -> None:
     _stage1_advance_multihop_and_mark(
         state.current_week,
         state.escrow_status,
+        state.escrow_good_id,
         state.escrow_eta_week,
         state.escrow_edge_id,
         state.escrow_qty,

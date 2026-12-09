@@ -878,6 +878,7 @@ def stage4_clear_markets_and_trade_kernel(
                 route_dest_region[tr] = mkt_dest_tbl[exp_m, imp_m]
 
             blockaded = False
+            any_hop_closed = False
             max_cap = 1e18
             t_cost = 0.0
             prop_p = market_current_price[exp_m, 50]
@@ -891,6 +892,8 @@ def stage4_clear_markets_and_trade_kernel(
                 if float(edge_capacity_max[eh]) < max_cap:
                     max_cap = float(edge_capacity_max[eh])
                 pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                if pph >= 0.35:
+                    any_hop_closed = True
                 rf = edge_from_region[eh]
                 lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                 t_cost += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p, 0.05, 1.0, pph) * lat_m
@@ -909,20 +912,27 @@ def stage4_clear_markets_and_trade_kernel(
             route_import_tariff[tr] = imp_t
 
             net_margin = p_imp - (p_exp + t_cost + exp_t + imp_t)
-            if net_margin <= 0.0:
-                route_deficit_streak[tr] += 1
+            if any_hop_closed:
+                # Hold deficit streak and route volume steady while waiting on synodic orbital alignment
+                if net_margin > 0.0:
+                    route_deficit_streak[tr] = 0
+                    new_vol = min(max_cap, route_volume[tr] * 1.10)
+                    route_volume[tr] = new_vol
             else:
-                route_deficit_streak[tr] = 0
-            sign_m = 1.0 if net_margin > 0.0 else (-1.0 if net_margin < 0.0 else 0.0)
-            new_vol = route_volume[tr] * (1.0 + 0.10 * sign_m)
-            if new_vol > max_cap:
-                new_vol = max_cap
-            if new_vol < 0.5:
-                route_active[tr] = 0
-                route_volume[tr] = 0.0
-                active_by_country[imp_c] = max(0, active_by_country[imp_c] - 1)
-            else:
-                route_volume[tr] = new_vol
+                if net_margin <= 0.0:
+                    route_deficit_streak[tr] += 1
+                else:
+                    route_deficit_streak[tr] = 0
+                sign_m = 1.0 if net_margin > 0.0 else (-1.0 if net_margin < 0.0 else 0.0)
+                new_vol = route_volume[tr] * (1.0 + 0.10 * sign_m)
+                if new_vol > max_cap:
+                    new_vol = max_cap
+                if new_vol < 0.5:
+                    route_active[tr] = 0
+                    route_volume[tr] = 0.0
+                    active_by_country[imp_c] = max(0, active_by_country[imp_c] - 1)
+                else:
+                    route_volume[tr] = new_vol
 
         # Bootstrap new profitable routes (0 -> positive) across all connected market pairs & 57 goods
         for exp_m in range(n_markets):
@@ -1029,9 +1039,27 @@ def stage4_clear_markets_and_trade_kernel(
                         route_deficit_streak[free_slot] = 0
                         active_by_country[imp_c] += 1
 
-        # Execute active TradeRoutes (both General 0..46 and Strategic 47..56) with P0-07 first-hop capacity
+        # Execute active TradeRoutes: prioritize life-support & strategic fuel before commercial general goods (BUG-01)
         for exp_m in range(n_markets):
-            for gid in range(MARKET_GOOD_COUNT):
+            for g_step in range(MARKET_GOOD_COUNT):
+                if g_step == 0:
+                    gid = 49
+                elif g_step == 1:
+                    gid = 52
+                elif g_step == 2:
+                    gid = 50
+                elif g_step == 3:
+                    gid = 47
+                elif g_step == 4:
+                    gid = 48
+                elif g_step == 5:
+                    gid = 51
+                elif g_step < 10:
+                    gid = g_step - 6 + 53
+                else:
+                    gid = g_step - 10
+                    if gid >= 47:
+                        gid += 10
                 surplus = market_surplus_after_local[exp_m, gid]
                 if surplus <= 0.0:
                     continue
