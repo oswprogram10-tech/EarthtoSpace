@@ -139,6 +139,47 @@ class LaunchMissionCommand(Command):
         )
 
 
+@dataclass(frozen=True, slots=True)
+class ReleaseRegionCommand(Command):
+    country_id: int
+    region_ids: tuple[int, ...]
+    release_type: str = "DOMINION"
+    custom_name: str = ""
+    play_as: bool = False
+    priority: int = PRIORITY_L3
+    type_id: int = 9
+
+    def to_log_key(self) -> str:
+        r_str = ",".join(str(r) for r in self.region_ids)
+        return f"RELEASE:{self.country_id}:{r_str}:{self.release_type}:{int(self.play_as)}"
+
+
+@dataclass(frozen=True, slots=True)
+class NegotiateLeaseCommand(Command):
+    country_id: int
+    host_country_id: int
+    host_region_id: int
+    weekly_fee: float = 1500.0
+    action: str = "SIGN"
+    priority: int = PRIORITY_L3
+    type_id: int = 10
+
+    def to_log_key(self) -> str:
+        return f"LEASE:{self.country_id}:{self.host_country_id}:{self.host_region_id}:{self.action}:{self.weekly_fee:.0f}"
+
+
+@dataclass(frozen=True, slots=True)
+class ResolveIndependenceCommand(Command):
+    country_id: int
+    region_id: int
+    choice: str = "GRANT_AUTONOMY"
+    priority: int = PRIORITY_L1
+    type_id: int = 11
+
+    def to_log_key(self) -> str:
+        return f"INDEP:{self.country_id}:{self.region_id}:{self.choice}"
+
+
 def sort_commands(commands: Iterable[Command]) -> list[Command]:
     """Deterministic sort: Country.id asc, priority desc, type_id asc, log_key asc (P0 Spec 3 §1.3)."""
     return sorted(

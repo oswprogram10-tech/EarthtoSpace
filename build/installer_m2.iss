@@ -31,6 +31,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\m2_app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\data\scenario_2035.json"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\scenario_1957.json"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\data\m1_scenario.json"; DestDir: "{app}\data"; Flags: ignoreversion
 
 [Icons]

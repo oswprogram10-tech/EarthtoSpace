@@ -25,9 +25,25 @@ from game.core.constants import (
     encode_owner_entity_id,
 )
 from game.core.state import SimState
-from game.politics.interest_groups import IG_INDEX_BY_ID
 from game.politics.laws import resolve_law_option
 from game.space.tech import TECH_INDEX_BY_ID
+
+_IG_LOADER_MAP: dict[str, int] = {
+    "ig_terrestrial_bureaucrats": 0,
+    "ig_sol_corporations": 1,
+    "ig_belter_unions": 2,
+    "ig_technocrats": 3,
+    "ig_ecologists": 4,
+    "ig_earth_welfare": 5,
+    "ig_space_forces": 6,
+}
+
+_SUBJECT_TYPE_MAP: dict[str, int] = {
+    "INDEPENDENT": 0,
+    "DOMINION": 1,
+    "PUPPET": 2,
+    "CHARTER_CORP": 3,
+}
 
 
 def _encode_tag(tag_str: str) -> int:
@@ -94,10 +110,15 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
         seed=eff_seed,
         era=era,
     )
+    state.start_year = int(raw.get("start_year", 2035))
     state.region_code_to_idx = region_code_to_idx
     state.region_idx_to_code = region_idx_to_code
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
     state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
+    m3_flag = bool(raw.get("m3_mode", False))
+    state.m3_space_race_enabled = bool(m3_flag or raw.get("m3_space_race_enabled", False))
+    state.m3_politics_enabled = bool(m3_flag or raw.get("m3_politics_enabled", False))
+    state.m3_independence_enabled = bool(m3_flag or raw.get("m3_independence_enabled", False))
 
     country_code_to_idx: dict[str, int] = {}
     country_idx_to_code: list[str] = []
@@ -138,22 +159,38 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
             state.country_bureaucracy[c_idx] = float(c.get("bureaucracy", 100.0))
 
         laws = c.get("laws", {})
-        if state.m2_politics_enabled and (
+        if (state.m2_politics_enabled or state.m3_politics_enabled) and (
             "space_development" in laws or "life_support" in laws or "ai_automation" in laws
         ):
             opt0 = resolve_law_option(str(laws.get("space_development", "law.space_ppp")))
             opt1 = resolve_law_option(str(laws.get("life_support", "law.ls_market")))
             opt2 = resolve_law_option(str(laws.get("ai_automation", "law.ai_licensed_agents")))
+            opt4 = resolve_law_option(str(laws.get("colony_governance", "law.col_governor")))
+            opt5 = resolve_law_option(str(laws.get("planetary_environment", "law.env_unrestricted")))
             state.country_laws[c_idx, 0] = np.int16(opt0.value if opt0 else 1)
             state.country_laws[c_idx, 1] = np.int16(opt1.value if opt1 else 0)
             state.country_laws[c_idx, 2] = np.int16(opt2.value if opt2 else 1)
             state.country_laws[c_idx, 3] = np.int16(TRADE_LAW_BY_NAME.get(str(laws.get("trade_law", "FREE_TRADE")), 3))
+            state.country_laws[c_idx, 4] = np.int16(opt4.value if opt4 else 1)
+            state.country_laws[c_idx, 5] = np.int16(opt5.value if opt5 else 0)
         else:
             trade_law = laws.get("trade_law", "FREE_TRADE")
             state.country_laws[c_idx, 0] = TRADE_LAW_BY_NAME.get(str(trade_law), 3)
             state.country_laws[c_idx, 1] = int(laws.get("tax_law", 1))
             state.country_laws[c_idx, 2] = int(laws.get("life_support_law", 1))
             state.country_laws[c_idx, 3] = int(laws.get("space_agency_law", 1))
+            state.country_laws[c_idx, 4] = int(laws.get("colony_governance", 1))
+            state.country_laws[c_idx, 5] = int(laws.get("planetary_environment", 0))
+
+        state.country_launch_experience[c_idx] = int(c.get("launch_experience", 0))
+        st_type_str = str(c.get("subject_type", "INDEPENDENT")).upper()
+        state.country_subject_type[c_idx] = np.int8(_SUBJECT_TYPE_MAP.get(st_type_str, 0))
+        if "subject_of" in c and c["subject_of"] is not None:
+            sub_ref = c["subject_of"]
+            if isinstance(sub_ref, int):
+                state.country_subject_of[c_idx] = country_ext_id_to_idx.get(sub_ref, sub_ref)
+            else:
+                state.country_subject_of[c_idx] = -1  # Resolved after loop if tag
 
         for t_id in c.get("unlocked_techs", []):
             if t_id in TECH_INDEX_BY_ID:
@@ -163,13 +200,21 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
 
         ig_cfg = c.get("ig_clout", {})
         if ig_cfg:
-            vec = np.zeros(4, dtype=np.float64)
+            n_ig = 7 if state.m3_politics_enabled else 4
+            vec = np.zeros(7, dtype=np.float64)
             for ig_id, val in ig_cfg.items():
-                if ig_id in IG_INDEX_BY_ID:
-                    vec[IG_INDEX_BY_ID[ig_id]] = float(val)
+                ig_idx = _IG_LOADER_MAP.get(ig_id, -1)
+                if 0 <= ig_idx < n_ig:
+                    vec[ig_idx] = float(val)
             if np.sum(vec) > 0.0:
                 vec /= np.sum(vec)
                 state.country_ig_clout[c_idx] = vec.astype(np.float32)
+
+    # Resolve string subject_of tags after country_code_to_idx is complete
+    for c_idx, c in enumerate(countries):
+        sub_ref = c.get("subject_of")
+        if isinstance(sub_ref, str) and sub_ref in country_code_to_idx:
+            state.country_subject_of[c_idx] = country_code_to_idx[sub_ref]
 
     state.country_code_to_idx = country_code_to_idx
     state.country_idx_to_code = country_idx_to_code
@@ -249,6 +294,7 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
         state.region_prev_residual_power[r_idx] = float(reg.get("prev_residual_power", 0.0))
         state.region_edu_inst_lvl[r_idx] = int(reg.get("edu_inst_lvl", 2))
         state.region_uni_levels[r_idx] = int(reg.get("uni_levels", 2))
+        state.region_local_defense[r_idx] = np.float32(float(reg.get("local_defense", 15.0)))
 
         for g_code, sp_cfg in reg.get("stockpiles", {}).items():
             gid = GOOD_ID_BY_CODE[g_code]
@@ -353,5 +399,26 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
 
     if isinstance(raw.get("initial_milestones"), dict):
         state.global_milestones = {str(k): list(v) for k, v in raw["initial_milestones"].items()}
+
+    if isinstance(raw.get("initial_leases"), list):
+        for l_cfg in raw["initial_leases"]:
+            lessee = str(l_cfg.get("lessee_country", ""))
+            host = str(l_cfg.get("host_country", ""))
+            reg_code = str(l_cfg.get("host_region", ""))
+            if lessee in country_code_to_idx and host in country_code_to_idx and reg_code in region_code_to_idx:
+                r_i = region_code_to_idx[reg_code]
+                lat_d = float(np.rad2deg(float(state.region_latitude[r_i])))
+                state.lease_treaties.append({
+                    "lessee_country_id": country_code_to_idx[lessee],
+                    "lessee_tag": lessee,
+                    "host_country_id": country_code_to_idx[host],
+                    "host_tag": host,
+                    "host_region_id": r_i,
+                    "host_region_name": state.region_display_names[r_i],
+                    "latitude_deg": lat_d,
+                    "launch_mult": round(1.0 + 0.003 * abs(lat_d), 3),
+                    "weekly_fee": float(l_cfg.get("weekly_fee", 1500.0)),
+                    "signed_week": 0,
+                })
 
     return state

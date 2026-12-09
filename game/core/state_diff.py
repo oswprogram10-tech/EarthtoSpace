@@ -8,6 +8,7 @@ import numpy as np
 
 from game.core.commands import SafetyMode
 from game.core.constants import (
+    ESCROW_IN_TRANSIT,
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
     LAYER_EARTH,
@@ -21,16 +22,27 @@ from game.core.constants import (
     LOCAL_WATER,
     M2_CORE_GOOD_IDS,
     PROF_NAME_BY_ID,
+    STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
 )
 from game.core.engine import SimulationCore
-from game.politics.interest_groups import IG_SPECS
+from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
+from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
+from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
 from game.politics.laws import (
     LAW_GROUPS,
+    M3_LAW_GROUPS,
     compute_law_pass_chance,
     get_enacted_law_option,
 )
-from game.space.missions import MILESTONE_DEFS, MISSION_SPECS, preview_launch
+from game.space.leases import get_country_launch_sites_with_leases
+from game.space.missions import (
+    M3_MILESTONE_DEFS,
+    M3_MISSION_SPECS,
+    MILESTONE_DEFS,
+    MISSION_SPECS,
+    preview_launch,
+)
 from game.space.tech import TECH_SPECS
 
 
@@ -202,12 +214,47 @@ class LogisticsEdgeEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class SynodicWindowEntry:
+    edge_id: int
+    route_name: str
+    synodic_weeks: int
+    phase_penalty: float
+    window_open: bool
+    next_window_weeks: int
+    effective_surcharge: float
+
+
+@dataclass(frozen=True, slots=True)
+class StockpileStatusEntry:
+    region_name: str
+    good_name: str
+    amount: float
+    max_capacity: float
+    fill_pct: float
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class InTransitCargoEntry:
+    cargo_id: int
+    origin_name: str
+    dest_name: str
+    good_name: str
+    qty: float
+    eta_week: int
+
+
+@dataclass(frozen=True, slots=True)
 class MarketSummary:
     player_market_id: int
     goods: tuple[MarketGoodEntry, ...]
     routes: tuple[TradeRouteEntry, ...]
     edges: tuple[LogisticsEdgeEntry, ...]
     market_options: tuple[tuple[int, str], ...]
+    propulsion_tier: str = "화학 로켓 (Era 4)"
+    windows: tuple[SynodicWindowEntry, ...] = ()
+    stockpiles: tuple[StockpileStatusEntry, ...] = ()
+    in_transit: tuple[InTransitCargoEntry, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,12 +311,38 @@ class TechEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class LeaseTreatyEntry:
+    lessee_tag: str
+    host_country_id: int
+    host_tag: str
+    host_region_id: int
+    host_region_name: str
+    latitude_deg: float
+    launch_mult: float
+    weekly_fee: float
+
+
+@dataclass(frozen=True, slots=True)
+class LeaseHostOption:
+    host_country_id: int
+    host_tag: str
+    host_region_id: int
+    region_name: str
+    latitude_deg: float
+    launch_mult: float
+
+
+@dataclass(frozen=True, slots=True)
 class SpaceAgencySummary:
     launch_sites: tuple[LaunchSiteOption, ...]
     mission_previews: tuple[LaunchPreviewSummary, ...]
     active_missions: tuple[ActiveMissionEntry, ...]
     milestones: tuple[MilestoneEntry, ...]
     techs: tuple[TechEntry, ...]
+    launch_experience: int = 0
+    budget_cut_weeks: int = 0
+    leases: tuple[LeaseTreatyEntry, ...] = ()
+    lease_hosts: tuple[LeaseHostOption, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,10 +374,28 @@ class LawGroupEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class ColonyIndependenceEntry:
+    region_id: int
+    region_name: str
+    will_w: float
+    capability_k: float
+    autonomy_a: float
+    taxation_t: float
+    identity_c: float
+    self_suff_s: float
+    defense_d: float
+    quadrant_name: str
+    crisis_weeks: int
+    has_active_crisis: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PoliticsSummary:
     igs: tuple[IGEntry, ...]
     law_groups: tuple[LawGroupEntry, ...]
     revolution_risk: float
+    colonies: tuple[ColonyIndependenceEntry, ...] = ()
+    releasable_regions: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -596,6 +687,33 @@ def build_state_diff(
                     message=f"법률 제정 완료: {ev.get('law_id')}",
                 )
             )
+        elif ev.get("type") == "LEASE_NATIONALIZATION":
+            alerts.append(
+                AlertItem(
+                    severity="CRITICAL",
+                    category="LAUNCH",
+                    region_id=int(ev.get("host_region_id", -1)),
+                    message=f"발사장 조차 국유화 위기: {ev.get('host_region_name')}",
+                )
+            )
+        elif ev.get("type") == "INDEPENDENCE_CRISIS":
+            alerts.append(
+                AlertItem(
+                    severity="CRITICAL",
+                    category="LAW",
+                    region_id=int(ev.get("region_id", -1)),
+                    message=f"식민지 독립 협상 위기: {ev.get('region_name')} (W={ev.get('will_w'):.0f}, K={ev.get('capability_k'):.0f})",
+                )
+            )
+        elif ev.get("type") == "SUBJECT_RELEASED":
+            alerts.append(
+                AlertItem(
+                    severity="INFO",
+                    category="LAW",
+                    region_id=-1,
+                    message=f"자치 정부 해방: {ev.get('new_name')} ({ev.get('release_type')})",
+                )
+            )
 
     # Player summary
     p_tag = st.country_idx_to_code[p_cid] if p_cid < len(st.country_idx_to_code) else "USA"
@@ -710,9 +828,11 @@ def build_state_diff(
 
     n_e = int(st.edge_id.shape[0])
     edges_out: list[LogisticsEdgeEntry] = []
+    windows_out: list[SynodicWindowEntry] = []
     edge_endpoints = np.zeros((n_e, 2), dtype=np.int32)
     edge_metrics = np.zeros((n_e, 3), dtype=np.float32)
     prop_price = float(st.market_current_price[p_market, 50])  # goods.propellants
+    tier_name, tech_base_mult, tech_swing_amp = get_country_propulsion_tier(st, p_cid)
     for e in range(n_e):
         rf = int(st.edge_from_region[e])
         rt = int(st.edge_to_region[e])
@@ -726,7 +846,10 @@ def build_state_diff(
             phase = float(0.5 * (1.0 - np.cos(2.0 * np.pi * (st.current_week - off) / syn)))
         else:
             phase = 0.0
-        surcharge = dv * (prop_price / 100.0) * (1.0 + 3.0 * phase)
+        surcharge = dv * (prop_price / 100.0) * tech_base_mult * (1.0 + tech_swing_amp * phase)
+        win_open, next_w = compute_next_window_weeks(int(st.current_week), off, syn)
+        from_n = st.region_display_names[rf] if rf < len(st.region_display_names) else str(rf)
+        to_n = st.region_display_names[rt] if rt < len(st.region_display_names) else str(rt)
         edge_endpoints[e, 0] = rf
         edge_endpoints[e, 1] = rt
         edge_metrics[e, 0] = dv
@@ -737,13 +860,62 @@ def build_state_diff(
                 edge_id=e,
                 from_region=rf,
                 to_region=rt,
-                from_name=st.region_display_names[rf] if rf < len(st.region_display_names) else str(rf),
-                to_name=st.region_display_names[rt] if rt < len(st.region_display_names) else str(rt),
+                from_name=from_n,
+                to_name=to_n,
                 delta_v=dv,
                 synodic_weeks=syn,
                 phase_penalty=phase,
                 effective_surcharge=surcharge,
                 utilization=util,
+            )
+        )
+        if syn > 1 or dv > 0.0:
+            windows_out.append(
+                SynodicWindowEntry(
+                    edge_id=e,
+                    route_name=f"{from_n} ↔ {to_n}",
+                    synodic_weeks=syn,
+                    phase_penalty=phase,
+                    window_open=win_open,
+                    next_window_weeks=next_w,
+                    effective_surcharge=surcharge,
+                )
+            )
+
+    stockpiles_out: list[StockpileStatusEntry] = []
+    for r in range(n_r):
+        if int(st.region_layer[r]) == LAYER_EARTH and int(st.region_owner_country_id[r]) != p_cid:
+            continue
+        r_n = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        for sp_i in range(STOCKPILE_COUNT):
+            cap = float(st.region_stockpile_max[r, sp_i])
+            if cap <= 0.0:
+                continue
+            amt = float(st.region_stockpile[r, sp_i])
+            pct = (amt / cap) * 100.0
+            status = "긴급(<20%)" if pct < 20.0 else ("보충(<50%)" if pct < 50.0 else "충분")
+            g_code = GOOD_CODE_BY_ID[STOCKPILE_OFFSET + sp_i]
+            g_name = GOOD_DISPLAY_NAMES.get(g_code, LOCAL_GOOD_DISPLAY_NAMES.get(STOCKPILE_OFFSET + sp_i - 57, g_code))
+            stockpiles_out.append(StockpileStatusEntry(r_n, g_name, amt, cap, pct, status))
+
+    in_transit_out: list[InTransitCargoEntry] = []
+    for es in range(int(st.escrow_status.shape[0])):
+        if int(st.escrow_status[es]) != ESCROW_IN_TRANSIT:
+            continue
+        orig = int(st.escrow_origin_region[es])
+        dest = int(st.escrow_dest_region[es])
+        gid = int(st.escrow_good_id[es])
+        o_n = st.region_display_names[orig] if 0 <= orig < len(st.region_display_names) else str(orig)
+        d_n = st.region_display_names[dest] if 0 <= dest < len(st.region_display_names) else str(dest)
+        gc = GOOD_CODE_BY_ID[gid] if 0 <= gid < len(GOOD_CODE_BY_ID) else str(gid)
+        in_transit_out.append(
+            InTransitCargoEntry(
+                cargo_id=int(st.escrow_cargo_id[es]),
+                origin_name=o_n,
+                dest_name=d_n,
+                good_name=GOOD_DISPLAY_NAMES.get(gc, gc),
+                qty=float(st.escrow_qty[es]),
+                eta_week=int(st.escrow_eta_week[es]),
             )
         )
 
@@ -756,27 +928,24 @@ def build_state_diff(
         routes=tuple(routes_out),
         edges=tuple(edges_out),
         market_options=market_options,
+        propulsion_tier=tier_name,
+        windows=tuple(windows_out[:24]),
+        stockpiles=tuple(stockpiles_out[:36]),
+        in_transit=tuple(in_transit_out[:24]),
     )
 
-    # Space Agency summary
-    launch_sites: list[LaunchSiteOption] = []
-    for r in range(n_r):
-        if int(st.region_layer[r]) == LAYER_EARTH and int(st.region_owner_country_id[r]) == p_cid:
-            lat_d = float(np.rad2deg(float(st.region_latitude[r])))
-            launch_sites.append(
-                LaunchSiteOption(
-                    region_id=r,
-                    name=st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r],
-                    latitude_deg=lat_d,
-                    launch_mult=round(1.0 + 0.003 * abs(lat_d), 3),
-                )
-            )
+    # Space Agency summary (with leased equatorial sites + M3 Space Race specs)
+    launch_sites: list[LaunchSiteOption] = [
+        LaunchSiteOption(rid, s_name, lat_d, l_mult)
+        for rid, s_name, lat_d, l_mult, _is_lease in get_country_launch_sites_with_leases(st, p_cid)
+    ]
     if not launch_sites:
         launch_sites.append(LaunchSiteOption(-1, st.country_launchpad_names[p_cid], float(st.country_launchpad_lat_deg[p_cid]), float(st.country_launchpad_mult[p_cid])))
 
     default_site = launch_sites[0].region_id
+    mission_pool = M3_MISSION_SPECS if st.m3_space_race_enabled else MISSION_SPECS
     previews: list[LaunchPreviewSummary] = []
-    for mid in MISSION_SPECS:
+    for mid in mission_pool:
         for mode in (SafetyMode.RUSH, SafetyMode.STANDARD, SafetyMode.SAFETY_FIRST):
             pv = preview_launch(st, p_cid, mid, mode, default_site)
             previews.append(
@@ -805,13 +974,14 @@ def build_state_diff(
         )
         for m in st.active_missions
     )
+    ms_pool = M3_MILESTONE_DEFS if st.m3_space_race_enabled else MILESTONE_DEFS
     milestones = tuple(
         MilestoneEntry(
             milestone_id=ms_id,
             name=ms_name,
             holders=tuple(st.global_milestones.get(ms_id, ())),
         )
-        for ms_id, ms_name, _ in MILESTONE_DEFS
+        for ms_id, ms_name, _ in ms_pool
     )
     tech_entries = tuple(
         TechEntry(
@@ -831,16 +1001,55 @@ def build_state_diff(
         )
         for t in TECH_SPECS
     )
+    leases_out = tuple(
+        LeaseTreatyEntry(
+            lessee_tag=str(tr["lessee_tag"]),
+            host_country_id=int(tr["host_country_id"]),
+            host_tag=str(tr["host_tag"]),
+            host_region_id=int(tr["host_region_id"]),
+            host_region_name=str(tr["host_region_name"]),
+            latitude_deg=float(tr["latitude_deg"]),
+            launch_mult=float(tr["launch_mult"]),
+            weekly_fee=float(tr["weekly_fee"]),
+        )
+        for tr in st.lease_treaties
+        if int(tr["lessee_country_id"]) == p_cid or int(tr["host_country_id"]) == p_cid
+    )
+    lease_hosts_out: list[LeaseHostOption] = []
+    for r in range(n_r):
+        if int(st.region_layer[r]) != LAYER_EARTH:
+            continue
+        hc = int(st.region_owner_country_id[r])
+        if hc == p_cid or not (0 <= hc < n_c):
+            continue
+        lat_d = float(np.rad2deg(float(st.region_latitude[r])))
+        if abs(lat_d) <= 15.0:
+            lease_hosts_out.append(
+                LeaseHostOption(
+                    host_country_id=hc,
+                    host_tag=st.country_idx_to_code[hc],
+                    host_region_id=r,
+                    region_name=st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r],
+                    latitude_deg=lat_d,
+                    launch_mult=round(1.0 + 0.003 * abs(lat_d), 3),
+                )
+            )
     space_summary = SpaceAgencySummary(
         launch_sites=tuple(launch_sites),
         mission_previews=tuple(previews),
         active_missions=active_missions,
         milestones=milestones,
         techs=tech_entries,
+        launch_experience=int(st.country_launch_experience[p_cid]) if st.country_launch_experience.shape[0] > p_cid else 0,
+        budget_cut_weeks=int(st.country_budget_cut_weeks[p_cid]) if st.country_budget_cut_weeks.shape[0] > p_cid else 0,
+        leases=leases_out,
+        lease_hosts=tuple(lease_hosts_out),
     )
 
-    # Politics summary
-    clout_vec = st.country_ig_clout[p_cid]
+    # Politics summary (4 IGs / 3 laws in M2; 7 IGs / 5 laws + independence in M3)
+    ig_pool = M3_IG_SPECS if st.m3_politics_enabled else IG_SPECS
+    n_ig = len(ig_pool)
+    clout_vec = st.country_ig_clout[p_cid, :n_ig]
     top2_thresh = float(np.sort(clout_vec)[-2]) if clout_vec.shape[0] >= 2 else 0.0
     igs_out = tuple(
         IGEntry(
@@ -851,10 +1060,11 @@ def build_state_diff(
             approval=float(st.country_ig_approval[p_cid, ig.idx]),
             in_government=bool(float(clout_vec[ig.idx]) >= top2_thresh - 1e-6),
         )
-        for ig in IG_SPECS
+        for ig in ig_pool
     )
+    law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else LAW_GROUPS
     law_groups_out: list[LawGroupEntry] = []
-    for grp in LAW_GROUPS:
+    for grp in law_pool:
         cur_opt = get_enacted_law_option(st, p_cid, grp.group_idx)
         opts_out = tuple(
             LawOptionEntry(
@@ -875,10 +1085,39 @@ def build_state_diff(
                 options=opts_out,
             )
         )
+    active_crisis_rids = {int(cr["region_id"]) for cr in st.independence_crises}
+    colonies_out: list[ColonyIndependenceEntry] = []
+    releasable_out: list[tuple[int, str]] = []
+    for r in range(n_r):
+        if int(st.region_owner_country_id[r]) != p_cid:
+            continue
+        r_n = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        if int(st.region_layer[r]) != LAYER_EARTH:
+            m_ind = compute_region_independence_metrics(st, r, advance_residency=False)
+            colonies_out.append(
+                ColonyIndependenceEntry(
+                    region_id=r,
+                    region_name=r_n,
+                    will_w=m_ind.will_w,
+                    capability_k=m_ind.capability_k,
+                    autonomy_a=m_ind.autonomy_a,
+                    taxation_t=m_ind.taxation_t,
+                    identity_c=m_ind.identity_c,
+                    self_suff_s=m_ind.self_sufficiency_s,
+                    defense_d=m_ind.defense_d,
+                    quadrant_name=QUADRANT_NAMES[m_ind.quadrant],
+                    crisis_weeks=int(st.region_crisis_weeks[r]),
+                    has_active_crisis=(r in active_crisis_rids),
+                )
+            )
+            releasable_out.append((r, r_n))
+
     politics_summary = PoliticsSummary(
         igs=igs_out,
         law_groups=tuple(law_groups_out),
         revolution_risk=float(st.country_revolution_risk[p_cid]),
+        colonies=tuple(colonies_out),
+        releasable_regions=tuple(releasable_out),
     )
 
     outliner_summary = OutlinerSummary(
@@ -924,7 +1163,7 @@ def build_state_diff(
     return StateDiff(
         tick=TickHeader(
             week=int(st.current_week),
-            date_str=_format_week_date(int(st.current_week)),
+            date_str=_format_week_date(int(st.current_week), int(st.start_year)),
             era=int(st.era),
             paused=paused,
             speed=speed,

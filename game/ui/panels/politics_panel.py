@@ -1,4 +1,4 @@
-"""Panel 4: Politics, 4 Interest Groups, Tax Policy, and 3 Core Laws Panel."""
+"""Panel 4: Politics, 4/7 IGs, Tax Policy, 3/5 Law Groups & 2-Axis Colony Independence."""
 
 from __future__ import annotations
 
@@ -13,16 +13,24 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from game.core.commands import SetTaxRateCommand, StartLawCommand
+from game.core.commands import (
+    ReleaseRegionCommand,
+    ResolveIndependenceCommand,
+    SetTaxRateCommand,
+    StartLawCommand,
+)
 from game.core.state_diff import StateDiff
 
 
 class PoliticsPanel(QWidget):
-    """Display 4 IGs, fiscal tax policy, and 3 enactable M2 law categories."""
+    """Display 4/7 IGs, fiscal policy, 3/5 law categories, and M3 2-axis colony independence."""
 
     command_emitted = Signal(object)
 
@@ -32,12 +40,16 @@ class PoliticsPanel(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
+        tabs = QTabWidget()
 
-        # IG Clout section
-        ig_box = QGroupBox("4대 이해집단 (IG) 세력 비중 · 승인도")
+        # Tab 0: IG & Laws
+        pol_w = QWidget()
+        pol_l = QVBoxLayout(pol_w)
+
+        ig_box = QGroupBox("이해집단 (IG) 세력 비중 · 승인도")
         ig_l = QVBoxLayout(ig_box)
         self._ig_rows: list[tuple[QLabel, QProgressBar]] = []
-        for _ in range(4):
+        for _ in range(7):
             lbl = QLabel("-")
             bar = QProgressBar()
             bar.setRange(0, 100)
@@ -46,9 +58,8 @@ class PoliticsPanel(QWidget):
             self._ig_rows.append((lbl, bar))
         self._rev_lbl = QLabel("혁명 위험도: 0%")
         ig_l.addWidget(self._rev_lbl)
-        root.addWidget(ig_box)
+        pol_l.addWidget(ig_box)
 
-        # Fiscal Policy
         tax_box = QGroupBox("세율 · 국가 건설 정책")
         tax_l = QHBoxLayout(tax_box)
         tax_l.addWidget(QLabel("세율 단계 (1~5):"))
@@ -61,10 +72,9 @@ class PoliticsPanel(QWidget):
         tax_btn = QPushButton("적용")
         tax_btn.clicked.connect(self._on_apply_tax)
         tax_l.addWidget(tax_btn)
-        root.addWidget(tax_box)
+        pol_l.addWidget(tax_box)
 
-        # Laws section
-        law_box = QGroupBox("핵심 3대 법률 제정")
+        law_box = QGroupBox("핵심 법률 제정")
         law_l = QVBoxLayout(law_box)
         self._enacting_lbl = QLabel("제정 중인 법률: 없음")
         law_l.addWidget(self._enacting_lbl)
@@ -87,16 +97,74 @@ class PoliticsPanel(QWidget):
         enact_btn.clicked.connect(self._on_start_law)
         action_row.addWidget(enact_btn)
         law_l.addLayout(action_row)
-        root.addWidget(law_box, 1)
+        pol_l.addWidget(law_box, 1)
+        tabs.addTab(pol_w, "이해집단 · 법률")
+
+        # Tab 1 (M3): 2-Axis Independence (W x K) & Subject Release
+        ind_w = QWidget()
+        ind_l = QVBoxLayout(ind_w)
+        ind_l.addWidget(QLabel("우주 식민지 독립 2축 (독립 의지 W × 독립 역량 K)"))
+        self._colony_table = QTableWidget(0, 6)
+        self._colony_table.setHorizontalHeaderLabels(["거점", "의지(W)", "역량(K)", "정체성(C)", "사분면 상태", "위기(26주)"])
+        self._colony_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        ind_l.addWidget(self._colony_table)
+
+        crisis_box = QGroupBox("26주 독립 협상 위기 대응")
+        crisis_l = QHBoxLayout(crisis_box)
+        for text, choice in (
+            ("자치권 확대", "GRANT_AUTONOMY"),
+            ("행성 연방 협정", "FEDERAL_COMPACT"),
+            ("평화 독립 승인", "PEACEFUL_INDEPENDENCE"),
+            ("무력 진압", "CRACKDOWN"),
+        ):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _c, ch=choice: self._on_resolve_crisis(ch))
+            crisis_l.addWidget(b)
+        ind_l.addWidget(crisis_box)
+
+        rel_box = QGroupBox("자치 정부 해방 (Release Subject)")
+        rel_l = QVBoxLayout(rel_box)
+        r1 = QHBoxLayout()
+        self._rel_region_combo = QComboBox()
+        self._rel_type_combo = QComboBox()
+        self._rel_type_combo.addItem("자치령 (DOMINION)", "DOMINION")
+        self._rel_type_combo.addItem("괴뢰국 (PUPPET)", "PUPPET")
+        self._rel_type_combo.addItem("기업 특허령 (CHARTER_CORP)", "CHARTER_CORP")
+        self._rel_type_combo.addItem("완전 독립국 (INDEPENDENT)", "INDEPENDENT")
+        r1.addWidget(QLabel("거점:"))
+        r1.addWidget(self._rel_region_combo, 1)
+        r1.addWidget(self._rel_type_combo)
+        rel_l.addLayout(r1)
+
+        r2 = QHBoxLayout()
+        self._play_as_chk = QCheckBox("해방 후 신규 국가로 플레이 전환 (Play As)")
+        rel_btn = QPushButton("해방 실행")
+        rel_btn.setObjectName("PrimaryAction")
+        rel_btn.clicked.connect(self._on_release_subject)
+        r2.addWidget(self._play_as_chk)
+        r2.addStretch(1)
+        r2.addWidget(rel_btn)
+        rel_l.addLayout(r2)
+        ind_l.addWidget(rel_box)
+        tabs.addTab(ind_w, "식민지 독립 2축 · 해방")
+
+        root.addWidget(tabs)
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
 
-        for idx, ig in enumerate(diff.politics.igs):
+        n_ig = len(diff.politics.igs)
+        for idx in range(7):
             lbl, bar = self._ig_rows[idx]
-            gov = "여당" if ig.in_government else "야당"
-            lbl.setText(f"[{gov}] {ig.name}  |  정치력 {ig.clout*100:.1f}%  |  승인도 {ig.approval:+.1f}")
-            bar.setValue(int(min(100.0, ig.clout * 100.0)))
+            visible = idx < n_ig
+            lbl.setVisible(visible)
+            bar.setVisible(visible)
+            if visible:
+                ig = diff.politics.igs[idx]
+                gov = "여당" if ig.in_government else "야당"
+                lbl.setText(f"[{gov}] {ig.name}  |  정치력 {ig.clout*100:.1f}%  |  승인도 {ig.approval:+.1f}")
+                bar.setValue(int(min(100.0, ig.clout * 100.0)))
+
         self._rev_lbl.setText(f"혁명 위험도: {diff.politics.revolution_risk*100:.1f}%")
 
         if not self._tax_spin.hasFocus():
@@ -135,6 +203,26 @@ class PoliticsPanel(QWidget):
         self._law_option_combo.blockSignals(False)
         self._law_summary_lbl.setText("<br>".join(lines))
 
+        # Colony 2-Axis Independence Table
+        cols = diff.politics.colonies
+        self._colony_table.setRowCount(len(cols))
+        for row, col_ent in enumerate(cols):
+            it0 = QTableWidgetItem(col_ent.region_name)
+            it0.setData(256, col_ent.region_id)
+            self._colony_table.setItem(row, 0, it0)
+            self._colony_table.setItem(row, 1, QTableWidgetItem(f"{col_ent.will_w:.0f} (A={col_ent.autonomy_a:.0f})"))
+            self._colony_table.setItem(row, 2, QTableWidgetItem(f"{col_ent.capability_k:.0f} (S={col_ent.self_suff_s:.0f})"))
+            self._colony_table.setItem(row, 3, QTableWidgetItem(f"{col_ent.identity_c:.1f}"))
+            self._colony_table.setItem(row, 4, QTableWidgetItem(col_ent.quadrant_name))
+            cr_txt = f"{col_ent.crisis_weeks}/26주" + (" [협상!]" if col_ent.has_active_crisis else "")
+            self._colony_table.setItem(row, 5, QTableWidgetItem(cr_txt))
+
+        rels = diff.politics.releasable_regions
+        if self._rel_region_combo.count() != len(rels):
+            self._rel_region_combo.clear()
+            for rid, rname in rels:
+                self._rel_region_combo.addItem(rname, rid)
+
     def _on_apply_tax(self) -> None:
         if self._diff is None:
             return
@@ -154,5 +242,37 @@ class PoliticsPanel(QWidget):
             StartLawCommand(
                 country_id=self._diff.tick.player_country_id,
                 law_id=law_id,
+            )
+        )
+
+    def _on_resolve_crisis(self, choice: str) -> None:
+        if self._diff is None:
+            return
+        row = self._colony_table.currentRow()
+        if row < 0 and self._colony_table.rowCount() > 0:
+            row = 0
+        if row < 0:
+            return
+        rid = int(self._colony_table.item(row, 0).data(256))
+        self.command_emitted.emit(
+            ResolveIndependenceCommand(
+                country_id=self._diff.tick.player_country_id,
+                region_id=rid,
+                choice=choice,
+            )
+        )
+
+    def _on_release_subject(self) -> None:
+        if self._diff is None or self._rel_region_combo.count() == 0:
+            return
+        rid = int(self._rel_region_combo.currentData())
+        rtype = str(self._rel_type_combo.currentData() or "DOMINION")
+        self.command_emitted.emit(
+            ReleaseRegionCommand(
+                country_id=self._diff.tick.player_country_id,
+                region_ids=(rid,),
+                release_type=rtype,
+                custom_name="",
+                play_as=bool(self._play_as_chk.isChecked()),
             )
         )

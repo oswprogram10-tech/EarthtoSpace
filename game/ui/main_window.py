@@ -45,15 +45,21 @@ class MainWindow(QMainWindow):
         scenario_path: str | Path = "data/scenario_2035.json",
         player_country_id: int = 0,
         start_worker: bool = True,
+        enable_m3: bool | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("SOLARIS 2035 — 우주 개척 대전략 시뮬레이션 (M2)")
+        self.setWindowTitle("SOLARIS — 우주 개척 대전략 시뮬레이션 (M2/M3)")
         self.resize(1460, 900)
         self.setStyleSheet(AEROSPACE_TELEMETRY_QSS)
 
         self.current_diff: StateDiff | None = None
-        self.worker = SimWorker(scenario_path=scenario_path, player_country_id=player_country_id, parent=self)
+        self.worker = SimWorker(
+            scenario_path=scenario_path,
+            player_country_id=player_country_id,
+            enable_m3=enable_m3,
+            parent=self,
+        )
 
         central = QWidget(self)
         self.setCentralWidget(central)

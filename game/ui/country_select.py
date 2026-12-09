@@ -1,4 +1,4 @@
-"""Country selection dialog for M2 2035 Great Powers."""
+"""Country and Scenario selection dialog for M2 2035 & M3 1957 Space Race."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -17,40 +19,44 @@ from PySide6.QtWidgets import (
 
 
 class CountrySelectDialog(QDialog):
-    """Select one of the 6 Great Powers from data/scenario_2035.json."""
+    """Select scenario (2035 / 1957) and one of the 6 Great Powers."""
 
     def __init__(self, scenario_path: str | Path = "data/scenario_2035.json", parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("SOLARIS 2035 — 플레이 국가 선택")
-        self.resize(560, 420)
+        self.setWindowTitle("SOLARIS — 시나리오 · 플레이 국가 선택")
+        self.resize(580, 480)
         self.selected_country_id: int = 0
-
-        raw = json.loads(Path(scenario_path).read_text(encoding="utf-8"))
-        self._countries = raw.get("countries", [])
+        self.selected_scenario_path: Path = Path(scenario_path)
+        self.enable_m3: bool = False
 
         layout = QVBoxLayout(self)
-        title = QLabel("2035년 태양계 우주 개척: 지휘할 강대국을 선택하십시오 (나머지 5개국은 계층형 AI 구동)")
+        title = QLabel("시작 시나리오와 지휘할 강대국을 선택하십시오 (나머지 국가는 계층형 AI 구동)")
         title.setObjectName("TitleAccent")
         title.setWordWrap(True)
         layout.addWidget(title)
 
+        scen_row = QHBoxLayout()
+        scen_row.addWidget(QLabel("시나리오:"))
+        self._scen_combo = QComboBox()
+        base_dir = Path(scenario_path).parent
+        candidates = [
+            ("2035년 태양계 산업화 (M2/M3)", base_dir / "scenario_2035.json"),
+            ("1957년 냉전 우주 경쟁 (M3)", base_dir / "scenario_1957.json"),
+        ]
+        for label, p in candidates:
+            if p.exists():
+                self._scen_combo.addItem(label, str(p))
+        if self._scen_combo.count() == 0:
+            self._scen_combo.addItem(str(scenario_path), str(scenario_path))
+        self._scen_combo.currentIndexChanged.connect(self._on_scenario_changed)
+        scen_row.addWidget(self._scen_combo, 1)
+        layout.addLayout(scen_row)
+
+        self._m3_chk = QCheckBox("M3 확장 규칙 활성화 (7대 이해집단 · 5대 법률 · 식민지 독립 2축 · 적도 조차)")
+        self._m3_chk.toggled.connect(self._on_m3_toggled)
+        layout.addWidget(self._m3_chk)
+
         self._list = QListWidget()
-        for idx, c in enumerate(self._countries):
-            tag = c.get("tag", c.get("code", f"C{idx}"))
-            name = c.get("name", tag)
-            lp = c.get("launchpad_name", "")
-            lat = c.get("launchpad_latitude", 0.0)
-            mult = c.get("latitude_mult", 1.0)
-            treas = float(c.get("treasury", 0.0))
-            innov = float(c.get("innovation_per_week", 0.0))
-            txt = (
-                f"[{tag}] {name}  |  발사장: {lp} (위도 {lat:+.1f}°, 배율 {mult:.2f}x)\n"
-                f"     초기 국고: ${treas:,.0f}   |   주간 연구력: {innov:.0f} pt/wk"
-            )
-            item = QListWidgetItem(txt)
-            item.setData(256, idx)
-            self._list.addItem(item)
-        self._list.setCurrentRow(0)
         self._list.itemDoubleClicked.connect(self._accept_selected)
         layout.addWidget(self._list)
 
@@ -61,6 +67,47 @@ class CountrySelectDialog(QDialog):
         start_btn.clicked.connect(self._accept_selected)
         btn_row.addWidget(start_btn)
         layout.addLayout(btn_row)
+
+        # Match initial passed path
+        for i in range(self._scen_combo.count()):
+            if Path(self._scen_combo.itemData(i)).name == Path(scenario_path).name:
+                self._scen_combo.setCurrentIndex(i)
+                break
+        self._load_country_list()
+
+    def _on_m3_toggled(self, checked: bool) -> None:
+        self.enable_m3 = bool(checked)
+
+    def _on_scenario_changed(self) -> None:
+        self.selected_scenario_path = Path(str(self._scen_combo.currentData()))
+        self._load_country_list()
+
+    def _load_country_list(self) -> None:
+        raw = json.loads(self.selected_scenario_path.read_text(encoding="utf-8"))
+        countries = raw.get("countries", [])
+        m3_default = bool(raw.get("m3_mode", False))
+        self._m3_chk.setChecked(m3_default)
+        self.enable_m3 = m3_default
+
+        self._list.clear()
+        for idx, c in enumerate(countries):
+            tag = c.get("tag", c.get("code", f"C{idx}"))
+            name = c.get("name", tag)
+            lp = c.get("launchpad_name", "")
+            lat = c.get("launchpad_latitude", 0.0)
+            mult = c.get("latitude_mult", 1.0)
+            treas = float(c.get("treasury", 0.0))
+            innov = float(c.get("innovation_per_week", 0.0))
+            rel = float(c.get("rocket_reliability", 0.85)) * 100.0
+            txt = (
+                f"[{tag}] {name}  |  발사장: {lp} (위도 {lat:+.1f}°, 배율 {mult:.2f}x)\n"
+                f"     초기 국고: ${treas:,.0f}   |   연구력: {innov:.0f} pt/wk   |   기본 신뢰도: {rel:.0f}%"
+            )
+            item = QListWidgetItem(txt)
+            item.setData(256, idx)
+            self._list.addItem(item)
+        if self._list.count() > 0:
+            self._list.setCurrentRow(0)
 
     def _accept_selected(self) -> None:
         item = self._list.currentItem()

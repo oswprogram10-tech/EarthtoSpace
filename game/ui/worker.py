@@ -37,10 +37,15 @@ class SimWorker(QThread):
         self,
         scenario_path: str | Path = "data/scenario_2035.json",
         player_country_id: int = 0,
+        enable_m3: bool | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._core = SimulationCore.load_scenario(scenario_path)
+        if enable_m3 is not None:
+            self._core.state.m3_politics_enabled = bool(enable_m3)
+            self._core.state.m3_space_race_enabled = bool(enable_m3)
+            self._core.state.m3_independence_enabled = bool(enable_m3)
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()
@@ -120,6 +125,11 @@ class SimWorker(QThread):
                 self._core.enqueue_commands(ai_cmds)
 
         self._core.step_week()
+        for ev in self._core.last_week_events:
+            if ev.get("type") == "SUBJECT_RELEASED" and ev.get("play_as"):
+                p_cid = int(ev["new_country_id"])
+                with self._control_lock:
+                    self._player_country_id = p_cid
         return build_state_diff(
             self._core,
             player_country_id=p_cid,

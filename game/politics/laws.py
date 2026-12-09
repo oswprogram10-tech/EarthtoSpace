@@ -9,7 +9,10 @@ import numpy as np
 from game.core.state import SimState
 from game.politics.interest_groups import (
     IG_BELTER_UNIONS,
+    IG_EARTH_WELFARE,
+    IG_ECOLOGISTS,
     IG_SOL_CORPORATIONS,
+    IG_SPACE_FORCES,
     IG_TECHNOCRATS,
     IG_TERRESTRIAL_BUREAUCRATS,
 )
@@ -107,12 +110,120 @@ LAW_GROUPS: tuple[LawGroupSpec, ...] = (
     ),
 )
 
+M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
+    LawGroupSpec(
+        0,
+        "space_development",
+        "1. 우주 개발 주체법",
+        (
+            LawOptionSpec(
+                "law.space_state_monopoly", 0, 0, "국가 독점 우주국",
+                "위신·안정성 높음, 발사비 -30%, 민간 우주 투자 비활성",
+                (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_SOL_CORPORATIONS,),
+            ),
+            LawOptionSpec(
+                "law.space_ppp", 0, 1, "민관 합작 컨소시엄",
+                "민간 궤도 투자 기금 활성화, 발사 보조금 15%",
+                (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (),
+            ),
+            LawOptionSpec(
+                "law.space_privatization", 0, 2, "자유 상업 우주 시장",
+                "기업 자유 거점 소유·면허세 폐지, 본국 세수 -25%",
+                (IG_SOL_CORPORATIONS,), (IG_TERRESTRIAL_BUREAUCRATS, IG_BELTER_UNIONS),
+            ),
+            LawOptionSpec(
+                "law.space_charter_monopoly", 0, 3, "초국가 기업 특허령",
+                "초대형 투자 기금 유입, 거대기업 정치력 독점",
+                (IG_SOL_CORPORATIONS,), (IG_EARTH_WELFARE, IG_BELTER_UNIONS),
+            ),
+        ),
+    ),
+    LawGroupSpec(
+        4,
+        "colony_governance",
+        "2. 우주 식민지 통치법",
+        (
+            LawOptionSpec(
+                "law.col_direct_exploitation", 4, 0, "본국 직할 착취령",
+                "자치도 10, 본국 세수 극대화, 독립 의지 W 급등",
+                (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_BELTER_UNIONS,),
+            ),
+            LawOptionSpec(
+                "law.col_governor", 4, 1, "총독부 통치",
+                "자치도 35, 균형 행정 통제",
+                (IG_TERRESTRIAL_BUREAUCRATS,), (),
+            ),
+            LawOptionSpec(
+                "law.col_autonomy", 4, 2, "식민지 자치제 (관세 자율)",
+                "자치도 70, 독립 긴장 완화 및 자치령 안정",
+                (IG_BELTER_UNIONS, IG_SOL_CORPORATIONS), (IG_TERRESTRIAL_BUREAUCRATS,),
+            ),
+            LawOptionSpec(
+                "law.col_federation", 4, 3, "행성 연방 (평등 참정권)",
+                "자치도 90, 독립 반란 종식·평화 연방 체제",
+                (IG_BELTER_UNIONS, IG_TECHNOCRATS), (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES),
+            ),
+        ),
+    ),
+    LAW_GROUPS[1],  # slot 1: 생명유지 보장법
+    LawGroupSpec(
+        2,
+        "ai_automation",
+        "4. AI·자동화 규제법",
+        (
+            LawOptionSpec(
+                "law.ai_human_licensed", 2, 0, "인간 노동 보호 (자동화 금지)",
+                "드론 투입 제한, 인간 일자리 보존",
+                (IG_BELTER_UNIONS, IG_EARTH_WELFARE), (IG_SOL_CORPORATIONS, IG_TECHNOCRATS),
+            ),
+            LawOptionSpec(
+                "law.ai_licensed_agents", 2, 1, "제한적 자동화 (인가제)",
+                "반도체·드론 투입 시 요구 인력 50% 절감",
+                (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (IG_BELTER_UNIONS,),
+            ),
+            LawOptionSpec(
+                "law.ai_agi_governance", 2, 2, "무제한 완전 자동화",
+                "연구 효율 +30%, 인간 소외 급진파 증가",
+                (IG_TECHNOCRATS, IG_SOL_CORPORATIONS), (IG_BELTER_UNIONS, IG_EARTH_WELFARE),
+            ),
+            LawOptionSpec(
+                "law.ai_ubi_dividend", 2, 3, "자동화 배당 · 보편 기본소득(UBI)",
+                "고자동화 소비 시장 방어, 급진파 완화, 막대한 세수 소모",
+                (IG_EARTH_WELFARE, IG_TECHNOCRATS), (IG_SOL_CORPORATIONS,),
+            ),
+        ),
+    ),
+    LawGroupSpec(
+        5,
+        "planetary_environment",
+        "5. 행성 환경·테라포밍법",
+        (
+            LawOptionSpec(
+                "law.env_unrestricted", 5, 0, "무제한 개발 (채굴 우선)",
+                "단기 자원 산출 극대화",
+                (IG_SOL_CORPORATIONS,), (IG_ECOLOGISTS,),
+            ),
+            LawOptionSpec(
+                "law.env_terraforming", 5, 1, "가속 테라포밍",
+                "장기 행성 거주·경작 상한 점진적 확대",
+                (IG_TECHNOCRATS, IG_BELTER_UNIONS), (IG_ECOLOGISTS,),
+            ),
+            LawOptionSpec(
+                "law.env_conservation", 5, 2, "행성 생태 보존",
+                "과학력·생태 관광 수익 상승, 생태주의자 지지",
+                (IG_ECOLOGISTS,), (IG_SOL_CORPORATIONS,),
+            ),
+        ),
+    ),
+)
+
 LAW_OPTION_BY_ID: dict[str, LawOptionSpec] = {}
 LAW_OPTION_LIST: list[LawOptionSpec] = []
-for _grp in LAW_GROUPS:
+for _grp in (*LAW_GROUPS, *M3_LAW_GROUPS):
     for _opt in _grp.options:
-        LAW_OPTION_BY_ID[_opt.option_id] = _opt
-        LAW_OPTION_LIST.append(_opt)
+        if _opt.option_id not in LAW_OPTION_BY_ID:
+            LAW_OPTION_BY_ID[_opt.option_id] = _opt
+            LAW_OPTION_LIST.append(_opt)
 
 # Legacy AI aliases matching P0 Spec 3 names
 LAW_ID_ALIASES: dict[str, str] = {
@@ -129,11 +240,14 @@ def resolve_law_option(law_id: str) -> LawOptionSpec | None:
 
 def get_enacted_law_option(state: SimState, country_idx: int, group_idx: int) -> LawOptionSpec:
     val = int(state.country_laws[country_idx, group_idx])
-    grp = LAW_GROUPS[group_idx]
-    for opt in grp.options:
-        if opt.value == val:
-            return opt
-    return grp.options[0]
+    pool = M3_LAW_GROUPS if state.m3_politics_enabled else LAW_GROUPS
+    for grp in pool:
+        if grp.group_idx == group_idx:
+            for opt in grp.options:
+                if opt.value == val:
+                    return opt
+            return grp.options[0]
+    return LAW_GROUPS[0].options[0]
 
 
 def compute_law_pass_chance(state: SimState, country_idx: int, law_id: str) -> float:
@@ -164,7 +278,7 @@ def start_law_enactment(state: SimState, country_idx: int, law_id: str) -> bool:
 
 def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
     """Advance weekly law enactment progress; enact on 100% progress."""
-    if not state.m2_politics_enabled:
+    if not (state.m2_politics_enabled or state.m3_politics_enabled):
         return []
     enacted: list[tuple[int, str]] = []
     n_c = state.country_id.shape[0]

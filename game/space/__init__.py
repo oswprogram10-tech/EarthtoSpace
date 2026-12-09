@@ -1,6 +1,16 @@
 """M2 minimal Space package: 20-tech tree, launch preview/execution, exploration, and milestones."""
 
+from game.space.leases import (
+    advance_leases_week,
+    cancel_lease_treaty,
+    get_best_launch_site_for_country,
+    get_country_launch_sites_with_leases,
+    sign_lease_treaty,
+)
 from game.space.missions import (
+    ALL_MISSION_SPECS,
+    M3_MILESTONE_DEFS,
+    M3_MISSION_SPECS,
     MILESTONE_DEFS,
     MISSION_SPECS,
     LaunchPreview,

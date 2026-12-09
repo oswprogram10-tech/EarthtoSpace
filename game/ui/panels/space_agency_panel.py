@@ -1,4 +1,4 @@
-"""Panel 2: Space Agency Launch, Exploration, Milestones & 20-Tech Research Dashboard."""
+"""Panel 2: Space Agency Launch, Exploration, Milestones, Leases & 20-Tech Research."""
 
 from __future__ import annotations
 
@@ -16,19 +16,25 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from game.core.commands import LaunchMissionCommand, SafetyMode, SelectTechCommand
+from game.core.commands import (
+    LaunchMissionCommand,
+    NegotiateLeaseCommand,
+    SafetyMode,
+    SelectTechCommand,
+)
 from game.core.state_diff import StateDiff
 from game.space.missions import MISSION_SPECS
 
 
 class SpaceAgencyPanel(QWidget):
-    """Launch preview/execution, mission countdowns, milestones, and Era 4-5 20-tech tree."""
+    """Launch preview/execution, mission countdowns, milestones, leases & Era 4-5 20-tech tree."""
 
     command_emitted = Signal(object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._diff: StateDiff | None = None
+        self._last_mission_ids: tuple[str, ...] = ()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
@@ -37,6 +43,9 @@ class SpaceAgencyPanel(QWidget):
         # Tab 0: Launch & Exploration + Milestones
         l_w = QWidget()
         l_l = QVBoxLayout(l_w)
+
+        self._exp_banner = QLabel("누적 발사 경험: 0회 | 우주 예산 정상")
+        l_l.addWidget(self._exp_banner)
 
         cfg_box = QGroupBox("로켓 발사 · 심우주 탐사 지휘")
         cfg_l = QVBoxLayout(cfg_box)
@@ -105,6 +114,30 @@ class SpaceAgencyPanel(QWidget):
         t_l.addWidget(self._tech_btn)
         tabs.addTab(t_w, "기술 트리 (20종)")
 
+        # Tab 2 (M3): Equatorial Launchpad Lease Treaties
+        ls_w = QWidget()
+        ls_l = QVBoxLayout(ls_w)
+        lease_box = QGroupBox("적도 발사장 조차 조약 체결")
+        lease_l = QHBoxLayout(lease_box)
+        self._lease_host_combo = QComboBox()
+        sign_btn = QPushButton("조차 조약 체결 ($1,500/주)")
+        sign_btn.setObjectName("PrimaryAction")
+        sign_btn.clicked.connect(self._on_sign_lease)
+        lease_l.addWidget(self._lease_host_combo, 1)
+        lease_l.addWidget(sign_btn)
+        ls_l.addWidget(lease_box)
+
+        ls_l.addWidget(QLabel("활성 적도 발사장 조차 계약"))
+        self._lease_table = QTableWidget(0, 5)
+        self._lease_table.setHorizontalHeaderLabels(["임차국", "임대국", "적도 발사장", "배율", "주간 임차료"])
+        self._lease_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        ls_l.addWidget(self._lease_table)
+
+        cancel_btn = QPushButton("선택 조차 계약 해지")
+        cancel_btn.clicked.connect(self._on_cancel_lease)
+        ls_l.addWidget(cancel_btn)
+        tabs.addTab(ls_w, "적도 발사장 조차")
+
         root.addWidget(tabs)
 
     def select_neo_exploration_preset(self) -> None:
@@ -116,10 +149,32 @@ class SpaceAgencyPanel(QWidget):
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
+
+        # Sync mission pool dynamically (M2 2035 vs M3 1957 Space Race)
+        seen_ids: list[str] = []
+        seen_names: dict[str, str] = {}
+        for pv in diff.space_agency.mission_previews:
+            if pv.mission_id not in seen_names:
+                seen_ids.append(pv.mission_id)
+                seen_names[pv.mission_id] = pv.mission_name
+        mission_tuple = tuple(seen_ids)
+        if mission_tuple and mission_tuple != self._last_mission_ids:
+            self._last_mission_ids = mission_tuple
+            self._mission_combo.blockSignals(True)
+            self._mission_combo.clear()
+            for mid in mission_tuple:
+                self._mission_combo.addItem(seen_names[mid], mid)
+            self._mission_combo.blockSignals(False)
+
         if self._site_combo.count() != len(diff.space_agency.launch_sites):
             self._site_combo.clear()
             for s in diff.space_agency.launch_sites:
                 self._site_combo.addItem(f"{s.name} ({s.latitude_deg:+.1f}°, {s.launch_mult:.2f}x)", s.region_id)
+
+        exp = diff.space_agency.launch_experience
+        cut_w = diff.space_agency.budget_cut_weeks
+        cut_txt = f"우주 예산 삭감 중 ({cut_w}주, 발사비 +20%)" if cut_w > 0 else "우주 예산 정상"
+        self._exp_banner.setText(f"누적 발사 경험: {exp}회  |  {cut_txt}")
 
         self._refresh_preview()
         self._launch_btn.setEnabled(diff.player.launchpad_slots > 0)
@@ -148,14 +203,7 @@ class SpaceAgencyPanel(QWidget):
         techs = diff.space_agency.techs
         self._tech_table.setRowCount(len(techs))
         for row, t in enumerate(techs):
-            if t.owned:
-                st_txt = "완료"
-            elif t.active:
-                st_txt = "연구 중"
-            elif t.available:
-                st_txt = "가능"
-            else:
-                st_txt = "잠김"
+            st_txt = "완료" if t.owned else ("연구 중" if t.active else ("가능" if t.available else "잠김"))
             it0 = QTableWidgetItem(t.name)
             it0.setData(256, t.tech_id)
             self._tech_table.setItem(row, 0, it0)
@@ -164,10 +212,31 @@ class SpaceAgencyPanel(QWidget):
             self._tech_table.setItem(row, 3, QTableWidgetItem(f"{t.progress:.0f}/{t.cost:.0f}"))
             self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
 
+        # Lease hosts & active leases
+        hosts = diff.space_agency.lease_hosts
+        if self._lease_host_combo.count() != len(hosts):
+            self._lease_host_combo.clear()
+            for h in hosts:
+                self._lease_host_combo.addItem(
+                    f"[{h.host_tag}] {h.region_name} ({h.latitude_deg:+.1f}°, {h.launch_mult:.2f}x)",
+                    (h.host_country_id, h.host_region_id),
+                )
+
+        leases = diff.space_agency.leases
+        self._lease_table.setRowCount(len(leases))
+        for row, lt in enumerate(leases):
+            it0 = QTableWidgetItem(lt.lessee_tag)
+            it0.setData(256, lt.host_region_id)
+            self._lease_table.setItem(row, 0, it0)
+            self._lease_table.setItem(row, 1, QTableWidgetItem(lt.host_tag))
+            self._lease_table.setItem(row, 2, QTableWidgetItem(lt.host_region_name))
+            self._lease_table.setItem(row, 3, QTableWidgetItem(f"{lt.launch_mult:.2f}x"))
+            self._lease_table.setItem(row, 4, QTableWidgetItem(f"${lt.weekly_fee:,.0f}"))
+
     def _refresh_preview(self) -> None:
         if self._diff is None:
             return
-        mid = str(self._mission_combo.currentData() or "mission.geo_comms_sat")
+        mid = str(self._mission_combo.currentData() or "")
         mode = str(self._mode_combo.currentData() or SafetyMode.STANDARD)
         for pv in self._diff.space_agency.mission_previews:
             if pv.mission_id == mid and pv.safety_mode == mode:
@@ -205,5 +274,35 @@ class SpaceAgencyPanel(QWidget):
             SelectTechCommand(
                 country_id=self._diff.tick.player_country_id,
                 tech_id=tech_id,
+            )
+        )
+
+    def _on_sign_lease(self) -> None:
+        if self._diff is None or self._lease_host_combo.count() == 0:
+            return
+        host_cid, host_rid = self._lease_host_combo.currentData()
+        self.command_emitted.emit(
+            NegotiateLeaseCommand(
+                country_id=self._diff.tick.player_country_id,
+                host_country_id=int(host_cid),
+                host_region_id=int(host_rid),
+                weekly_fee=1500.0,
+                action="SIGN",
+            )
+        )
+
+    def _on_cancel_lease(self) -> None:
+        if self._diff is None:
+            return
+        row = self._lease_table.currentRow()
+        if row < 0:
+            return
+        rid = int(self._lease_table.item(row, 0).data(256))
+        self.command_emitted.emit(
+            NegotiateLeaseCommand(
+                country_id=self._diff.tick.player_country_id,
+                host_country_id=0,
+                host_region_id=rid,
+                action="CANCEL",
             )
         )

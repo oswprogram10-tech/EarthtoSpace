@@ -14,7 +14,10 @@ from game.core.commands import (
     CloseTradeRouteCommand,
     Command,
     LaunchMissionCommand,
+    NegotiateLeaseCommand,
     OpenTradeRouteCommand,
+    ReleaseRegionCommand,
+    ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
     StartLawCommand,
@@ -37,13 +40,20 @@ from game.core.state import SimState
 from game.economy.accounting import stage7_accounting_and_dividends
 from game.economy.escrow import stage1_clear_escrows, stage6_release_reserved_cash
 from game.economy.infrastructure import stage2_tiered_infrastructure
+from game.economy.logistics import find_market_connecting_edge_or_multihop
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
+from game.politics.independence import (
+    release_region_as_subject,
+    resolve_independence_crisis,
+    update_independence_week,
+)
 from game.politics.interest_groups import update_interest_groups_week
 from game.politics.laws import advance_laws_week, start_law_enactment
 from game.population.baskets import stage3_compute_pop_orders
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
+from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
 from game.space.tech import advance_research_week
 
@@ -460,18 +470,21 @@ class SimulationCore:
                     elif free_slot == -1:
                         free_slot = tr
                 if not dup and free_slot >= 0:
-                    # Find connecting edge between the two markets
+                    # Find direct connecting edge or multi-hop bottleneck edge between markets
                     conn_edge = -1
-                    for e in range(st.edge_id.shape[0]):
-                        if float(st.edge_capacity_max[e]) <= 0.0:
-                            continue
-                        ma = int(st.region_market_id[int(st.edge_from_region[e])])
-                        mb = int(st.region_market_id[int(st.edge_to_region[e])])
-                        if (ma == cmd.source_market and mb == cmd.target_market) or (
-                            mb == cmd.source_market and ma == cmd.target_market
-                        ):
-                            conn_edge = e
-                            break
+                    if st.m3_space_race_enabled or st.m3_politics_enabled or st.m3_independence_enabled:
+                        conn_edge = find_market_connecting_edge_or_multihop(st, int(cmd.source_market), int(cmd.target_market))
+                    else:
+                        for e in range(st.edge_id.shape[0]):
+                            if float(st.edge_capacity_max[e]) <= 0.0:
+                                continue
+                            ma = int(st.region_market_id[int(st.edge_from_region[e])])
+                            mb = int(st.region_market_id[int(st.edge_to_region[e])])
+                            if (ma == cmd.source_market and mb == cmd.target_market) or (
+                                mb == cmd.source_market and ma == cmd.target_market
+                            ):
+                                conn_edge = e
+                                break
                     if conn_edge >= 0:
                         st.route_active[free_slot] = 1
                         st.route_exporter_market[free_slot] = int(cmd.source_market)
@@ -497,7 +510,7 @@ class SimulationCore:
                 applied.append(cmd)
 
             elif isinstance(cmd, StartLawCommand):
-                if st.m2_politics_enabled:
+                if st.m2_politics_enabled or st.m3_politics_enabled:
                     if start_law_enactment(st, cid, cmd.law_id):
                         applied.append(cmd)
                 elif cmd.law_id in law_map:
@@ -514,12 +527,34 @@ class SimulationCore:
                         applied.append(cmd)
 
             elif isinstance(cmd, LaunchMissionCommand):
-                if st.m2_space_enabled:
+                if st.m2_space_enabled or st.m3_space_race_enabled:
                     if start_mission(st, cmd) is not None:
                         applied.append(cmd)
                 elif st.country_launchpad_free_slots[cid] > 0:
                     st.country_launchpad_free_slots[cid] -= 1
                     st.country_missions_launched[cid] += 1
+                    applied.append(cmd)
+
+            elif isinstance(cmd, NegotiateLeaseCommand):
+                if cmd.action.upper() == "SIGN":
+                    entry = sign_lease_treaty(st, cid, int(cmd.host_country_id), int(cmd.host_region_id), float(cmd.weekly_fee))
+                    if entry is not None:
+                        self.last_week_events.append({"type": "LEASE_SIGNED", **entry})
+                        applied.append(cmd)
+                elif cmd.action.upper() == "CANCEL":
+                    if cancel_lease_treaty(st, cid, int(cmd.host_region_id)):
+                        applied.append(cmd)
+
+            elif isinstance(cmd, ResolveIndependenceCommand):
+                res = resolve_independence_crisis(st, cmd)
+                if res is not None:
+                    self.last_week_events.append(res)
+                    applied.append(cmd)
+
+            elif isinstance(cmd, ReleaseRegionCommand):
+                res = release_region_as_subject(st, cmd)
+                if res is not None:
+                    self.last_week_events.append(res)
                     applied.append(cmd)
 
         # Advance active research progress once at command-checked week boundary if active
@@ -581,10 +616,11 @@ class SimulationCore:
             25000.0, 7500.0, 9500.0, 16000.0,
         )
         for c in range(st.country_id.shape[0]):
-            net_d = float(st.country_treasury[c] - treasury_before[c])
+            t_prev = float(treasury_before[c]) if c < treasury_before.shape[0] else float(st.country_treasury[c])
+            net_d = float(st.country_treasury[c] - t_prev)
             st.country_net_balance[c] = net_d
             st.country_weekly_expense[c] = max(0.0, -net_d)
-            if not st.m2_space_enabled:
+            if not (st.m2_space_enabled or st.m3_space_race_enabled):
                 tid = int(st.country_active_tech_id[c])
                 if 0 <= tid < 20:
                     st.country_tech_progress[c, tid] += float(st.country_innovation_per_week[c])
@@ -592,19 +628,27 @@ class SimulationCore:
                         st.country_tech_owned[c, tid] = 1
                         st.country_active_tech_id[c] = -1
 
-        if st.m2_space_enabled:
+        if st.m2_space_enabled or st.m3_space_race_enabled:
             completed_techs = advance_research_week(st)
             for c_id, t_id in completed_techs:
                 self.last_week_events.append({"type": "TECH", "country_id": c_id, "tech_id": t_id})
             mission_outcomes = advance_missions_week(st)
             for out in mission_outcomes:
                 self.last_week_events.append({"type": "MISSION", **out})
+            lease_events = advance_leases_week(st)
+            for le in lease_events:
+                self.last_week_events.append(le)
 
-        if st.m2_politics_enabled:
+        if st.m2_politics_enabled or st.m3_politics_enabled:
             update_interest_groups_week(st)
             enacted_laws = advance_laws_week(st)
             for c_id, l_id in enacted_laws:
                 self.last_week_events.append({"type": "LAW", "country_id": c_id, "law_id": l_id})
+
+        if st.m3_independence_enabled:
+            ind_events = update_independence_week(st)
+            for ie in ind_events:
+                self.last_week_events.append(ie)
 
         # Advance deterministic RNG state and week counter
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))

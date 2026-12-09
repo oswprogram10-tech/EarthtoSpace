@@ -29,6 +29,7 @@ class SimState:
 
     # Global simulation scalars
     current_week: int = 0
+    start_year: int = 2035
     era: int = 5
     seed: int = 42
     rng_state: int = 42
@@ -40,7 +41,7 @@ class SimState:
     country_treasury: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_investment_pool: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_loss_account: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
-    country_laws: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.int16))
+    country_laws: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int16))
     country_bureaucracy: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_tax_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_weekly_expense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
@@ -61,12 +62,18 @@ class SimState:
     country_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_influence: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
-    country_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float32))
-    country_ig_approval: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float32))
+    country_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros((0, 7), dtype=np.float32))
+    country_ig_approval: np.ndarray = field(default_factory=lambda: np.zeros((0, 7), dtype=np.float32))
     country_law_progress: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_enacting_law_option: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_launchpad_mult: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_subject_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_budget_cut_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_milestone_research_bonus_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_milestone_influence_bonus_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
 
     # --- MultinationalCorp [K] ---
     corp_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -113,6 +120,12 @@ class SimState:
     region_orbit_radius: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_orbit_angle_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_angular_speed_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_independence_will: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_independence_cap: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_independence_quadrant: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_crisis_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    region_identity_c: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_local_defense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
 
     # --- BuildingInstance [B] ---
     bldg_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -245,6 +258,11 @@ class SimState:
     construction_queue: list[dict] = field(default_factory=list)
     m2_politics_enabled: bool = False
     m2_space_enabled: bool = False
+    m3_politics_enabled: bool = False
+    m3_space_race_enabled: bool = False
+    m3_independence_enabled: bool = False
+    lease_treaties: list[dict] = field(default_factory=list)
+    independence_crises: list[dict] = field(default_factory=list)
 
     @classmethod
     def allocate(
@@ -269,7 +287,7 @@ class SimState:
         state.country_treasury = np.zeros(n_countries, dtype=np.float64)
         state.country_investment_pool = np.zeros(n_countries, dtype=np.float64)
         state.country_loss_account = np.zeros(n_countries, dtype=np.float64)
-        state.country_laws = np.zeros((n_countries, 4), dtype=np.int16)
+        state.country_laws = np.zeros((n_countries, 6), dtype=np.int16)
         state.country_bureaucracy = np.zeros(n_countries, dtype=np.float32)
         state.country_tax_level = np.full(n_countries, 2, dtype=np.int8)
         state.country_weekly_expense = np.zeros(n_countries, dtype=np.float64)
@@ -290,12 +308,19 @@ class SimState:
         state.country_authority = np.full(n_countries, 200.0, dtype=np.float32)
         state.country_influence = np.full(n_countries, 300.0, dtype=np.float32)
         state.country_prestige = np.full(n_countries, 50.0, dtype=np.float64)
-        state.country_ig_clout = np.full((n_countries, 4), 0.25, dtype=np.float32)
-        state.country_ig_approval = np.zeros((n_countries, 4), dtype=np.float32)
+        state.country_ig_clout = np.zeros((n_countries, 7), dtype=np.float32)
+        state.country_ig_clout[:, :4] = 0.25
+        state.country_ig_approval = np.zeros((n_countries, 7), dtype=np.float32)
         state.country_law_progress = np.zeros(n_countries, dtype=np.float32)
         state.country_enacting_law_option = np.full(n_countries, -1, dtype=np.int16)
         state.country_launchpad_lat_deg = np.full(n_countries, 28.5, dtype=np.float32)
         state.country_launchpad_mult = np.ones(n_countries, dtype=np.float32)
+        state.country_subject_of = np.full(n_countries, -1, dtype=np.int32)
+        state.country_subject_type = np.zeros(n_countries, dtype=np.int8)
+        state.country_launch_experience = np.zeros(n_countries, dtype=np.int32)
+        state.country_budget_cut_weeks = np.zeros(n_countries, dtype=np.int16)
+        state.country_milestone_research_bonus_weeks = np.zeros(n_countries, dtype=np.int16)
+        state.country_milestone_influence_bonus_weeks = np.zeros(n_countries, dtype=np.int16)
         state.country_idx_to_code = [f"C{i}" for i in range(n_countries)]
         state.country_display_names = [f"Country {i}" for i in range(n_countries)]
         state.country_colors_hex = ["#38BDF8" for _ in range(n_countries)]
@@ -344,6 +369,12 @@ class SimState:
         state.region_orbit_radius = np.zeros(n_regions, dtype=np.float32)
         state.region_orbit_angle_deg = np.zeros(n_regions, dtype=np.float32)
         state.region_angular_speed_deg = np.zeros(n_regions, dtype=np.float32)
+        state.region_independence_will = np.zeros(n_regions, dtype=np.float32)
+        state.region_independence_cap = np.zeros(n_regions, dtype=np.float32)
+        state.region_independence_quadrant = np.zeros(n_regions, dtype=np.int8)
+        state.region_crisis_weeks = np.zeros(n_regions, dtype=np.int16)
+        state.region_identity_c = np.full(n_regions, 10.0, dtype=np.float32)
+        state.region_local_defense = np.full(n_regions, 15.0, dtype=np.float32)
         state.region_display_names = [f"Region {i}" for i in range(n_regions)]
         state.region_parent_code = ["" for _ in range(n_regions)]
         state.bldg_display_names = [f"Building {i}" for i in range(n_buildings)]
@@ -518,7 +549,16 @@ class SimState:
             self.country_ig_approval,
             self.country_law_progress,
             self.country_enacting_law_option,
+            self.country_subject_of,
+            self.country_subject_type,
+            self.country_launch_experience,
+            self.country_budget_cut_weeks,
             self.region_explored,
+            self.region_independence_will,
+            self.region_independence_cap,
+            self.region_independence_quadrant,
+            self.region_crisis_weeks,
+            self.region_identity_c,
             self.corp_capital,
             self.market_current_price,
             self.market_prev_price,
@@ -567,9 +607,14 @@ class SimState:
             if c_arr.dtype.byteorder == ">":
                 c_arr = c_arr.byteswap().newbyteorder("<")
             h.update(c_arr.tobytes())
-        if self.active_missions or self.global_milestones:
+        if self.active_missions or self.global_milestones or self.lease_treaties or self.independence_crises:
             meta_blob = json.dumps(
-                {"missions": self.active_missions, "milestones": self.global_milestones},
+                {
+                    "missions": self.active_missions,
+                    "milestones": self.global_milestones,
+                    "leases": self.lease_treaties,
+                    "crises": self.independence_crises,
+                },
                 sort_keys=True,
                 separators=(",", ":"),
             ).encode("utf-8")

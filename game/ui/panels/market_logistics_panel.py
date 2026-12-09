@@ -1,4 +1,4 @@
-"""Panel 3: Global 15 Goods Market & Orbital Logistics (TradeRoutes + Delta-V) Panel."""
+"""Panel 3: Global 15 Goods Market, Orbital Logistics, Synodic Windows & Stockpiles."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from game.core.state_diff import StateDiff
 
 
 class MarketLogisticsPanel(QWidget):
-    """Market prices/orders across 15 core goods and orbital logistics/trade route controls."""
+    """Market prices/orders, trade routes, synodic launch windows, stockpiles & in-transit cargos."""
 
     command_emitted = Signal(object)
 
@@ -79,6 +79,30 @@ class MarketLogisticsPanel(QWidget):
         l_l.addWidget(self._edge_table)
 
         tabs.addTab(l_w, "궤도 물류 · 무역로")
+
+        # Tab 2 (M3): Synodic Transfer Windows, Stockpiles & In-Transit Escrows
+        w_w = QWidget()
+        w_l = QVBoxLayout(w_w)
+        self._prop_tier_lbl = QLabel("추진 기술 단계: 화학 로켓 (Era 4)")
+        self._prop_tier_lbl.setObjectName("TitleAccent")
+        w_l.addWidget(self._prop_tier_lbl)
+
+        w_l.addWidget(QLabel("회합 주기 발사 창 (Transfer Windows)"))
+        self._win_table = QTableWidget(0, 5)
+        self._win_table.setHorizontalHeaderLabels(["노선", "회합(주)", "발사 창 상태", "다음 창(주)", "실효 할증"])
+        w_l.addWidget(self._win_table)
+
+        w_l.addWidget(QLabel("실물 비축고 (50% 보충 / 20% 긴급 보호)"))
+        self._stk_table = QTableWidget(0, 5)
+        self._stk_table.setHorizontalHeaderLabels(["거점", "품목", "재고", "상한", "상태"])
+        w_l.addWidget(self._stk_table)
+
+        w_l.addWidget(QLabel("운송 중 화물 (EscrowLedger)"))
+        self._cargo_table = QTableWidget(0, 5)
+        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "도착 주"])
+        w_l.addWidget(self._cargo_table)
+
+        tabs.addTab(w_w, "발사 창 · 비축고 · 화물")
         root.addWidget(tabs)
 
     def update_state(self, diff: StateDiff) -> None:
@@ -133,6 +157,42 @@ class MarketLogisticsPanel(QWidget):
             self._edge_table.setItem(row, 2, QTableWidgetItem(f"{e.phase_penalty*100:.0f}%"))
             self._edge_table.setItem(row, 3, QTableWidgetItem(f"{e.effective_surcharge:.1f}"))
             self._edge_table.setItem(row, 4, QTableWidgetItem(f"{e.utilization*100:.0f}%"))
+
+        # M3 Tab 2 update
+        self._prop_tier_lbl.setText(f"활성 추진 기술: {diff.markets.propulsion_tier}")
+        wins = diff.markets.windows
+        self._win_table.setRowCount(len(wins))
+        for row, w_ent in enumerate(wins):
+            self._win_table.setItem(row, 0, QTableWidgetItem(w_ent.route_name))
+            self._win_table.setItem(row, 1, QTableWidgetItem(str(w_ent.synodic_weeks)))
+            st_item = QTableWidgetItem("OPEN (최적)" if w_ent.window_open else f"비수기 ({w_ent.phase_penalty*100:.0f}%)")
+            st_item.setForeground(QColor("#34D399") if w_ent.window_open else QColor("#F59E0B"))
+            self._win_table.setItem(row, 2, st_item)
+            self._win_table.setItem(row, 3, QTableWidgetItem("열림" if w_ent.window_open else f"{w_ent.next_window_weeks}주 후"))
+            self._win_table.setItem(row, 4, QTableWidgetItem(f"{w_ent.effective_surcharge:.2f}"))
+
+        stks = diff.markets.stockpiles
+        self._stk_table.setRowCount(len(stks))
+        for row, s_ent in enumerate(stks):
+            self._stk_table.setItem(row, 0, QTableWidgetItem(s_ent.region_name))
+            self._stk_table.setItem(row, 1, QTableWidgetItem(s_ent.good_name))
+            self._stk_table.setItem(row, 2, QTableWidgetItem(f"{s_ent.amount:.0f}"))
+            self._stk_table.setItem(row, 3, QTableWidgetItem(f"{s_ent.max_capacity:.0f}"))
+            s_it = QTableWidgetItem(f"{s_ent.status} ({s_ent.fill_pct:.0f}%)")
+            if "긴급" in s_ent.status:
+                s_it.setForeground(QColor("#EF4444"))
+            elif "보충" in s_ent.status:
+                s_it.setForeground(QColor("#F59E0B"))
+            self._stk_table.setItem(row, 4, s_it)
+
+        cargos = diff.markets.in_transit
+        self._cargo_table.setRowCount(len(cargos))
+        for row, c_ent in enumerate(cargos):
+            self._cargo_table.setItem(row, 0, QTableWidgetItem(f"#{c_ent.cargo_id}"))
+            self._cargo_table.setItem(row, 1, QTableWidgetItem(c_ent.origin_name))
+            self._cargo_table.setItem(row, 2, QTableWidgetItem(c_ent.dest_name))
+            self._cargo_table.setItem(row, 3, QTableWidgetItem(f"{c_ent.good_name} x{c_ent.qty:.1f}"))
+            self._cargo_table.setItem(row, 4, QTableWidgetItem(f"W{c_ent.eta_week}"))
 
     def _on_open_route(self) -> None:
         if self._diff is None:

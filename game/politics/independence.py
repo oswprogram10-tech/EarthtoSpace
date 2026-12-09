@@ -1,0 +1,361 @@
+"""M3 Generational Identity, 2-Axis Independence (W x K), 26w Crisis & Subject Release."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from game.core.commands import ReleaseRegionCommand, ResolveIndependenceCommand
+from game.core.constants import (
+    GOOD_COUNT,
+    LAYER_EARTH,
+    LOCAL_HABITATION,
+    LOCAL_OXYGEN,
+    LOCAL_SHIELDING,
+    LOCAL_THERMAL,
+    LOCAL_WATER,
+    OWNER_COUNTRY,
+    decode_owner_entity_id,
+    encode_owner_entity_id,
+)
+from game.core.state import SimState
+
+QUAD_COMPLIANT = 0
+QUAD_UNREST = 1
+QUAD_PARTNER = 2
+QUAD_CRISIS = 3
+
+QUADRANT_NAMES: dict[int, str] = {
+    QUAD_COMPLIANT: "순응적 종속 (COMPLIANT)",
+    QUAD_UNREST: "시위·자치 요구 (UNREST)",
+    QUAD_PARTNER: "안정적 자치·파트너 (PARTNER)",
+    QUAD_CRISIS: "독립 협상 위기 (CRISIS)",
+}
+
+GEN_EARTHBORN = 0
+GEN_SPACEBORN = 1
+GEN_NATIVE_3RD = 2
+
+SUBJECT_INDEPENDENT = 0
+SUBJECT_DOMINION = 1
+SUBJECT_PUPPET = 2
+SUBJECT_CHARTER_CORP = 3
+
+SUBJECT_TYPE_BY_NAME: dict[str, int] = {
+    "INDEPENDENT": SUBJECT_INDEPENDENT,
+    "DOMINION": SUBJECT_DOMINION,
+    "PUPPET": SUBJECT_PUPPET,
+    "CHARTER_CORP": SUBJECT_CHARTER_CORP,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class IndependenceMetrics:
+    region_id: int
+    autonomy_a: float
+    taxation_t: float
+    identity_c: float
+    self_sufficiency_s: float
+    defense_d: float
+    will_w: float
+    capability_k: float
+    quadrant: int
+
+
+def compute_region_independence_metrics(
+    state: SimState,
+    region_idx: int,
+    advance_residency: bool = False,
+) -> IndependenceMetrics:
+    """Evaluate §8.4.3 generational C, Will (W), Capability (K), and 4-quadrant classification."""
+    oc = int(state.region_owner_country_id[region_idx])
+    n_c = int(state.country_id.shape[0])
+    if not (0 <= oc < n_c):
+        return IndependenceMetrics(region_idx, 50.0, 20.0, 10.0, 100.0, 50.0, 25.0, 82.0, QUAD_COMPLIANT)
+
+    # 1) Generational identity C = base(gen) + min(25, residency_years)
+    n_p = int(state.pop_id.shape[0])
+    pop_sum = 0.0
+    c_weighted = 0.0
+    for p in range(n_p):
+        if int(state.pop_region_id[p]) != region_idx or int(state.pop_size[p]) <= 0:
+            continue
+        if advance_residency and int(state.region_layer[region_idx]) != LAYER_EARTH:
+            state.pop_residency_years[p] = np.float32(float(state.pop_residency_years[p]) + (1.0 / 52.0))
+        gen = int(state.pop_generation[p])
+        base_c = 10.0 if gen == GEN_EARTHBORN else (45.0 if gen == GEN_SPACEBORN else 85.0)
+        res_bonus = min(25.0, max(0.0, float(state.pop_residency_years[p])))
+        sz = float(state.pop_size[p])
+        pop_sum += sz
+        c_weighted += sz * min(100.0, base_c + res_bonus)
+    identity_c = (c_weighted / pop_sum) if pop_sum > 0.0 else 10.0
+
+    # 2) Autonomy A from colony governance law + subject status
+    col_law = int(state.country_laws[oc, 4]) if state.country_laws.shape[1] > 4 else 1
+    a_by_law = {0: 10.0, 1: 35.0, 2: 70.0, 3: 90.0}
+    autonomy_a = a_by_law.get(col_law, 35.0)
+    subj_type = int(state.country_subject_type[oc]) if state.country_subject_type.shape[0] > oc else 0
+    if subj_type == SUBJECT_DOMINION:
+        autonomy_a = min(100.0, autonomy_a + 15.0)
+    elif subj_type == SUBJECT_CHARTER_CORP:
+        autonomy_a = min(100.0, autonomy_a + 10.0)
+    elif subj_type == SUBJECT_PUPPET:
+        autonomy_a = max(0.0, autonomy_a - 10.0)
+
+    # 3) Extraction/tax intensity T from tax level & life-support oxygen tax
+    tax_lvl = int(state.country_tax_level[oc])
+    ls_law = int(state.country_laws[oc, 1])
+    taxation_t = min(100.0, max(0.0, (tax_lvl - 1) * 15.0 + 10.0 + (25.0 if ls_law == 0 else 0.0)))
+
+    will_w = float(round(min(100.0, max(0.0, 0.35 * (100.0 - autonomy_a) + 0.35 * taxation_t + 0.30 * identity_c))))
+
+    # 4) Self-sufficiency S from 5 life-support deficit ratios
+    ls_indices = (LOCAL_OXYGEN, LOCAL_WATER, LOCAL_THERMAL, LOCAL_HABITATION, LOCAL_SHIELDING)
+    avg_def = float(sum(float(state.region_local_goods[region_idx, idx, 3]) for idx in ls_indices) / 5.0)
+    self_suff_s = min(100.0, max(0.0, (1.0 - avg_def) * 100.0))
+
+    # 5) Defense D vs overlord projection
+    local_def = float(state.region_local_defense[region_idx]) if state.region_local_defense.shape[0] > region_idx else 15.0
+    overlord_proj = max(
+        20.0,
+        float(state.country_influence[oc]) * 0.25 + float(state.country_missions_launched[oc]) * 2.0,
+    )
+    defense_d = min(100.0, max(0.0, (local_def / max(1.0, local_def + overlord_proj)) * 100.0))
+
+    cap_k = float(round(min(100.0, max(0.0, 0.65 * self_suff_s + 0.35 * defense_d))))
+
+    if will_w >= 65.0 and cap_k >= 65.0:
+        quad = QUAD_CRISIS
+    elif will_w >= 65.0:
+        quad = QUAD_UNREST
+    elif cap_k >= 65.0:
+        quad = QUAD_PARTNER
+    else:
+        quad = QUAD_COMPLIANT
+
+    return IndependenceMetrics(region_idx, autonomy_a, taxation_t, identity_c, self_suff_s, defense_d, will_w, cap_k, quad)
+
+
+def update_independence_week(state: SimState) -> list[dict]:
+    """Update generational identity, 2-axis WxK metrics, and 26-week independence crises."""
+    if not state.m3_independence_enabled:
+        return []
+
+    events: list[dict] = []
+    n_r = int(state.region_id.shape[0])
+    active_regions = {int(c["region_id"]) for c in state.independence_crises}
+
+    for r in range(n_r):
+        if int(state.region_layer[r]) == LAYER_EARTH:
+            continue
+        m = compute_region_independence_metrics(state, r, advance_residency=True)
+        state.region_identity_c[r] = np.float32(m.identity_c)
+        state.region_independence_will[r] = np.float32(m.will_w)
+        state.region_independence_cap[r] = np.float32(m.capability_k)
+        state.region_independence_quadrant[r] = np.int8(m.quadrant)
+
+        if m.quadrant == QUAD_CRISIS:
+            state.region_crisis_weeks[r] = np.int16(int(state.region_crisis_weeks[r]) + 1)
+            if int(state.region_crisis_weeks[r]) >= 26 and r not in active_regions:
+                oc = int(state.region_owner_country_id[r])
+                c_tag = state.country_idx_to_code[oc] if 0 <= oc < len(state.country_idx_to_code) else f"C{oc}"
+                r_name = state.region_display_names[r] if r < len(state.region_display_names) else state.region_idx_to_code[r]
+                crisis = {
+                    "region_id": r,
+                    "region_name": r_name,
+                    "country_id": oc,
+                    "country_tag": c_tag,
+                    "will_w": m.will_w,
+                    "capability_k": m.capability_k,
+                    "opened_week": int(state.current_week),
+                }
+                state.independence_crises.append(crisis)
+                active_regions.add(r)
+                events.append({"type": "INDEPENDENCE_CRISIS", **crisis})
+        elif m.quadrant == QUAD_UNREST:
+            state.region_turmoil[r] = np.float32(min(1.0, float(state.region_turmoil[r]) + 0.02))
+            state.region_crisis_weeks[r] = np.int16(max(0, int(state.region_crisis_weeks[r]) - 1))
+        else:
+            state.region_crisis_weeks[r] = np.int16(max(0, int(state.region_crisis_weeks[r]) - 1))
+
+    return events
+
+
+def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand) -> dict | None:
+    """Handle one of the 4 negotiation crisis resolutions (Master Plan §8.4.3)."""
+    rid = int(cmd.region_id)
+    cid = int(cmd.country_id)
+    if not (0 <= rid < state.region_id.shape[0]):
+        return None
+    if int(state.region_owner_country_id[rid]) != cid:
+        return None
+
+    choice = str(cmd.choice).upper()
+    state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) != rid]
+
+    if choice == "GRANT_AUTONOMY":
+        state.country_laws[cid, 4] = np.int16(2)
+        state.region_crisis_weeks[rid] = 0
+        state.region_turmoil[rid] = np.float32(max(0.0, float(state.region_turmoil[rid]) - 0.15))
+        return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
+
+    if choice == "FEDERAL_COMPACT":
+        state.country_laws[cid, 4] = np.int16(3)
+        state.region_crisis_weeks[rid] = 0
+        for p in range(state.pop_id.shape[0]):
+            if int(state.pop_region_id[p]) == rid:
+                state.pop_loyalist_ratio[p] = np.float32(min(1.0, float(state.pop_loyalist_ratio[p]) + 0.10))
+                state.pop_radical_ratio[p] = np.float32(max(0.0, float(state.pop_radical_ratio[p]) - 0.10))
+        return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
+
+    if choice == "PEACEFUL_INDEPENDENCE":
+        state.region_crisis_weeks[rid] = 0
+        return release_region_as_subject(
+            state,
+            ReleaseRegionCommand(
+                country_id=cid,
+                region_ids=(rid,),
+                release_type="INDEPENDENT",
+                custom_name="",
+                play_as=False,
+            ),
+        )
+
+    if choice == "CRACKDOWN":
+        state.region_crisis_weeks[rid] = np.int16(10)
+        state.region_turmoil[rid] = np.float32(min(1.0, float(state.region_turmoil[rid]) + 0.18))
+        for p in range(state.pop_id.shape[0]):
+            if int(state.pop_region_id[p]) == rid:
+                state.pop_radical_ratio[p] = np.float32(min(1.0, float(state.pop_radical_ratio[p]) + 0.08))
+        return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
+
+    return None
+
+
+def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dict | None:
+    """Release specified regions into a new Independent/Dominion/Puppet/CharterCorp nation."""
+    overlord_cid = int(cmd.country_id)
+    n_c = int(state.country_id.shape[0])
+    n_r = int(state.region_id.shape[0])
+    if not (0 <= overlord_cid < n_c) or not cmd.region_ids:
+        return None
+
+    valid_rids = [r for r in cmd.region_ids if 0 <= r < n_r and int(state.region_owner_country_id[r]) == overlord_cid]
+    if not valid_rids:
+        return None
+
+    # Prevent releasing every single region of the overlord
+    owned_count = sum(1 for r in range(n_r) if int(state.region_owner_country_id[r]) == overlord_cid)
+    if len(valid_rids) >= owned_count:
+        return None
+
+    rtype = str(cmd.release_type).upper()
+    subj_code_val = SUBJECT_TYPE_BY_NAME.get(rtype, SUBJECT_DOMINION)
+    new_cid = n_c
+
+    first_r = valid_rids[0]
+    base_name = cmd.custom_name.strip() if cmd.custom_name.strip() else f"{state.region_display_names[first_r]} 자치정부"
+    new_tag = f"S{new_cid:02d}"
+    while new_tag in state.country_code_to_idx:
+        new_tag = f"X{new_cid:02d}"
+
+    # Append 1 row to every country_* NumPy SoA array consistently
+    def _append_row(arr: np.ndarray, fill_val: float | int | np.ndarray) -> np.ndarray:
+        new_shape = (arr.shape[0] + 1, *arr.shape[1:])
+        out = np.zeros(new_shape, dtype=arr.dtype)
+        if arr.shape[0] > 0:
+            out[: arr.shape[0]] = arr
+        out[-1] = fill_val
+        return out
+
+    seed_treasury = min(25000.0, max(0.0, float(state.country_treasury[overlord_cid]) * 0.10))
+    state.country_treasury[overlord_cid] -= seed_treasury
+
+    state.country_id = _append_row(state.country_id, new_cid)
+    state.country_tag = _append_row(state.country_tag, 0)
+    state.country_treasury = _append_row(state.country_treasury, seed_treasury)
+    state.country_investment_pool = _append_row(state.country_investment_pool, 0.0)
+    state.country_loss_account = _append_row(state.country_loss_account, 0.0)
+    laws_row = np.array([1, 1, 1, 3, 2 if subj_code_val == SUBJECT_DOMINION else 1, 0], dtype=np.int16)
+    state.country_laws = _append_row(state.country_laws, laws_row)
+    state.country_bureaucracy = _append_row(state.country_bureaucracy, 120.0)
+    state.country_tax_level = _append_row(state.country_tax_level, 2)
+    state.country_weekly_expense = _append_row(state.country_weekly_expense, 0.0)
+    state.country_net_balance = _append_row(state.country_net_balance, 0.0)
+    state.country_construction_capacity = _append_row(state.country_construction_capacity, 40.0)
+    state.country_construction_paused = _append_row(state.country_construction_paused, 0)
+    state.country_emergency_supply_flag = _append_row(state.country_emergency_supply_flag, 0)
+    state.country_ruling_ig_clout = _append_row(state.country_ruling_ig_clout, 0.50)
+    state.country_revolution_risk = _append_row(state.country_revolution_risk, 0.05)
+    state.country_innovation_per_week = _append_row(state.country_innovation_per_week, 120.0)
+    state.country_active_tech_id = _append_row(state.country_active_tech_id, -1)
+    state.country_tech_owned = _append_row(state.country_tech_owned, state.country_tech_owned[overlord_cid].copy())
+    state.country_tech_progress = _append_row(state.country_tech_progress, state.country_tech_progress[overlord_cid].copy())
+    state.country_launchpad_free_slots = _append_row(state.country_launchpad_free_slots, 1)
+    state.country_rocket_reliability = _append_row(state.country_rocket_reliability, float(state.country_rocket_reliability[overlord_cid]))
+    state.country_enacting_law_id = _append_row(state.country_enacting_law_id, -1)
+    state.country_missions_launched = _append_row(state.country_missions_launched, 0)
+    state.country_authority = _append_row(state.country_authority, 150.0)
+    state.country_influence = _append_row(state.country_influence, 120.0)
+    state.country_prestige = _append_row(state.country_prestige, 40.0)
+    state.country_ig_clout = _append_row(state.country_ig_clout, state.country_ig_clout[overlord_cid].copy())
+    state.country_ig_approval = _append_row(state.country_ig_approval, np.zeros(7, dtype=np.float32))
+    state.country_law_progress = _append_row(state.country_law_progress, 0.0)
+    state.country_enacting_law_option = _append_row(state.country_enacting_law_option, -1)
+    state.country_launchpad_lat_deg = _append_row(state.country_launchpad_lat_deg, 0.0)
+    state.country_launchpad_mult = _append_row(state.country_launchpad_mult, 1.0)
+    state.country_subject_of = _append_row(state.country_subject_of, -1 if subj_code_val == SUBJECT_INDEPENDENT else overlord_cid)
+    state.country_subject_type = _append_row(state.country_subject_type, subj_code_val)
+    state.country_launch_experience = _append_row(state.country_launch_experience, 0)
+    state.country_budget_cut_weeks = _append_row(state.country_budget_cut_weeks, 0)
+    state.country_milestone_research_bonus_weeks = _append_row(state.country_milestone_research_bonus_weeks, 0)
+    state.country_milestone_influence_bonus_weeks = _append_row(state.country_milestone_influence_bonus_weeks, 0)
+
+    state.country_code_to_idx[new_tag] = new_cid
+    state.country_idx_to_code.append(new_tag)
+    state.country_display_names.append(base_name)
+    state.country_colors_hex.append("#22D3EE")
+    state.country_launchpad_names.append(f"{base_name} 우주기지")
+
+    # If independent, allocate an independent market
+    new_market_id = -1
+    if subj_code_val == SUBJECT_INDEPENDENT:
+        new_market_id = int(state.market_id.shape[0])
+        state.market_id = _append_row(state.market_id, new_market_id)
+        state.market_owner_country_id = _append_row(state.market_owner_country_id, new_cid)
+        src_m = int(state.region_market_id[first_r])
+        state.market_base_price = _append_row(state.market_base_price, state.market_base_price[src_m].copy())
+        state.market_current_price = _append_row(state.market_current_price, state.market_current_price[src_m].copy())
+        state.market_prev_price = _append_row(state.market_prev_price, state.market_prev_price[src_m].copy())
+        state.market_buy_orders = _append_row(state.market_buy_orders, np.zeros(GOOD_COUNT, dtype=np.float64))
+        state.market_sell_orders = _append_row(state.market_sell_orders, np.zeros(GOOD_COUNT, dtype=np.float64))
+
+    # Transfer regions and country-owned buildings
+    for r in valid_rids:
+        state.region_owner_country_id[r] = new_cid
+        state.region_crisis_weeks[r] = 0
+        state.region_turmoil[r] = np.float32(max(0.0, float(state.region_turmoil[r]) * 0.3))
+        if new_market_id >= 0:
+            state.region_market_id[r] = new_market_id
+
+        for b in range(state.bldg_id.shape[0]):
+            if int(state.bldg_region_id[b]) == r:
+                otype, _ = decode_owner_entity_id(int(state.bldg_owner_entity_id[b]))
+                if otype == OWNER_COUNTRY:
+                    state.bldg_owner_entity_id[b] = encode_owner_entity_id(OWNER_COUNTRY, new_cid)
+
+    # Relieve overlord bureaucracy burden
+    state.country_bureaucracy[overlord_cid] = np.float32(float(state.country_bureaucracy[overlord_cid]) + 25.0 * len(valid_rids))
+    state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) not in valid_rids]
+
+    return {
+        "type": "SUBJECT_RELEASED",
+        "overlord_id": overlord_cid,
+        "new_country_id": new_cid,
+        "new_tag": new_tag,
+        "new_name": base_name,
+        "release_type": rtype,
+        "region_ids": tuple(valid_rids),
+        "play_as": bool(cmd.play_as),
+    }

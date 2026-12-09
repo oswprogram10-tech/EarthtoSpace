@@ -50,7 +50,12 @@ def launch_m2_app() -> int:
     if dlg.exec() != CountrySelectDialog.DialogCode.Accepted:
         return 0
 
-    win = MainWindow(scenario_path=scenario, player_country_id=dlg.selected_country_id, start_worker=True)
+    win = MainWindow(
+        scenario_path=dlg.selected_scenario_path,
+        player_country_id=dlg.selected_country_id,
+        start_worker=True,
+        enable_m3=dlg.enable_m3,
+    )
     win.show()
     return int(app.exec())
 
