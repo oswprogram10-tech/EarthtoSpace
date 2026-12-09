@@ -1,0 +1,127 @@
+"""M2 Era 4-5 20-technology tree, prerequisites, modifiers, and weekly research progression."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from game.core.state import SimState
+
+
+@dataclass(frozen=True, slots=True)
+class TechDefinition:
+    """Canonical M2 technology metadata (P0 Spec 2 §3.5)."""
+
+    idx: int
+    tech_id: str
+    name: str
+    era: int
+    cost: float
+    prerequisites: tuple[int, ...]
+    track: str
+    effect_summary: str
+
+
+TECH_SPECS: tuple[TechDefinition, ...] = (
+    TechDefinition(0, "tech.multistage_rockets", "다단 로켓", 4, 2500.0, (), "LAUNCH", "궤도 발사 기본 해금"),
+    TechDefinition(1, "tech.solid_state_semiconductors", "고체 반도체", 4, 3000.0, (), "COMPUTE", "반도체 파운드리 생산성 +15%"),
+    TechDefinition(2, "tech.commercial_fission", "상용 핵분열", 4, 3500.0, (), "ENERGY", "상용 원자력 발전 해금"),
+    TechDefinition(3, "tech.pv_and_rtg", "태양전지 및 RTG", 4, 2800.0, (), "ENERGY", "우주 태양광·방사성동위원소 전원"),
+    TechDefinition(4, "tech.rendezvous_docking", "궤도 랑데부·도킹", 4, 3200.0, (0,), "SPACE_OPS", "궤도 도킹·위성 신뢰도 +3%"),
+    TechDefinition(5, "tech.deep_space_probes", "심우주 탐사선", 4, 4000.0, (4,), "SPACE_OPS", "심우주 무인 탐사 및 베누 탐사선"),
+    TechDefinition(6, "tech.equatorial_launch_leases", "적도 발사장 조차", 4, 3000.0, (), "LAUNCH", "적도 조차 협상·발사비 -10%"),
+    TechDefinition(7, "tech.global_reserve_currency", "글로벌 기축 통화", 4, 3500.0, (), "INDUSTRY", "국채 조달 및 세수 안정 +5%"),
+    TechDefinition(8, "tech.reusable_launch_vehicles", "재사용 발사체(RLV)", 5, 8000.0, (0, 1), "LAUNCH", "재사용 로켓: 발사비 -30%, 신뢰도 +5%"),
+    TechDefinition(9, "tech.nuclear_thermal_propulsion", "핵열 추진(NTP)", 5, 10000.0, (2, 4), "LAUNCH", "핵열 추진(NTP): 델타-V 수송비 -40%"),
+    TechDefinition(10, "tech.orbital_propellant_depots", "궤도 추진제 저장소", 5, 9000.0, (8,), "SPACE_OPS", "궤도 연료 저장소·비축 효율 +20%"),
+    TechDefinition(11, "tech.orbital_shipyard_complexes", "궤도 조선소 단지", 5, 12000.0, (10,), "INDUSTRY", "궤도 무중력 조선소 효율 +25%"),
+    TechDefinition(12, "tech.lunar_regolith_3d_printing", "달 표토 3D 프린팅", 5, 8500.0, (5,), "INDUSTRY", "달 표토 3D 프린팅·기지 건설비 절감"),
+    TechDefinition(13, "tech.centrifugal_artificial_gravity", "원심 인공중력", 5, 11000.0, (11,), "SPACE_OPS", "원심 인공중력·장기 체류 SoL 개선"),
+    TechDefinition(14, "tech.agentic_ai_automation", "에이전틱 AI 자동화", 5, 13000.0, (1,), "COMPUTE", "에이전틱 AI 자동화·연구 속도 +15%"),
+    TechDefinition(15, "tech.early_agi_systems", "초기 AGI 시스템", 5, 20000.0, (14,), "COMPUTE", "초기 AGI 시스템·연구 속도 +25%"),
+    TechDefinition(16, "tech.dt_fusion_breakthrough", "D-T 핵융합 돌파", 5, 25000.0, (9,), "ENERGY", "D-T 핵융합 돌파·심우주 물류비 -35%"),
+    TechDefinition(17, "tech.commercial_space_charters", "상업 우주 특허령", 5, 7500.0, (7,), "INDUSTRY", "상업 우주 특허령·민간 투자 풀 +10%"),
+    TechDefinition(18, "tech.belter_labor_unions", "소행성 노동 협약", 5, 9500.0, (17,), "SPACE_OPS", "소행성 노동 협약·벨터 급진화 완화"),
+    TechDefinition(19, "tech.ai_tripartite_compact", "노사정 AI 대타협", 5, 16000.0, (14, 18), "COMPUTE", "노사정 AI 대타협·자동화 반발 -30%"),
+)
+
+TECH_INDEX_BY_ID: dict[str, int] = {t.tech_id: t.idx for t in TECH_SPECS}
+
+
+def can_research_tech(state: SimState, country_idx: int, tech_idx: int) -> bool:
+    """Return True if tech is unowned and all prerequisites are already researched."""
+    if not (0 <= country_idx < state.country_id.shape[0]) or not (0 <= tech_idx < len(TECH_SPECS)):
+        return False
+    if int(state.country_tech_owned[country_idx, tech_idx]) != 0:
+        return False
+    for prereq in TECH_SPECS[tech_idx].prerequisites:
+        if int(state.country_tech_owned[country_idx, prereq]) == 0:
+            return False
+    return True
+
+
+def get_country_launch_cost_mult(state: SimState, country_idx: int) -> float:
+    """Compute launch cost multiplier from owned M2 space technologies."""
+    mult = 1.0
+    if int(state.country_tech_owned[country_idx, 6]) != 0:  # equatorial_launch_leases
+        mult *= 0.90
+    if int(state.country_tech_owned[country_idx, 8]) != 0:  # reusable_launch_vehicles
+        mult *= 0.70
+    if int(state.country_tech_owned[country_idx, 10]) != 0:  # orbital_propellant_depots
+        mult *= 0.90
+    return mult
+
+
+def get_country_transfer_mult(state: SimState, country_idx: int) -> float:
+    """Compute orbital transfer delta-V surcharge multiplier from propulsion tech."""
+    mult = 1.0
+    if int(state.country_tech_owned[country_idx, 9]) != 0:  # nuclear_thermal_propulsion
+        mult *= 0.60
+    if int(state.country_tech_owned[country_idx, 16]) != 0:  # dt_fusion_breakthrough
+        mult *= 0.65
+    return mult
+
+
+def get_country_research_mult(state: SimState, country_idx: int) -> float:
+    """Compute weekly innovation rate multiplier from tech & M2 laws."""
+    mult = 1.0
+    if int(state.country_tech_owned[country_idx, 14]) != 0:  # agentic_ai_automation
+        mult *= 1.15
+    if int(state.country_tech_owned[country_idx, 15]) != 0:  # early_agi_systems
+        mult *= 1.25
+    # AI Automation Law group (slot 2): 2 -> AGI governance (+30%)
+    if state.m2_politics_enabled and int(state.country_laws[country_idx, 2]) == 2:
+        mult *= 1.30
+    return mult
+
+
+def advance_research_week(state: SimState) -> list[tuple[int, str]]:
+    """Advance weekly tech research for all countries and return completed (country_idx, tech_id)."""
+    completed: list[tuple[int, str]] = []
+    n_c = state.country_id.shape[0]
+    for c in range(n_c):
+        tid = int(state.country_active_tech_id[c])
+        if not (0 <= tid < len(TECH_SPECS)):
+            continue
+        if int(state.country_tech_owned[c, tid]) != 0:
+            state.country_active_tech_id[c] = -1
+            continue
+        gain = float(state.country_innovation_per_week[c]) * get_country_research_mult(state, c)
+        state.country_tech_progress[c, tid] += gain
+        spec = TECH_SPECS[tid]
+        if float(state.country_tech_progress[c, tid]) >= spec.cost:
+            state.country_tech_owned[c, tid] = 1
+            state.country_tech_progress[c, tid] = spec.cost
+            state.country_active_tech_id[c] = -1
+            state.country_prestige[c] += 15.0
+            if tid == 4:  # rendezvous_docking
+                state.country_rocket_reliability[c] = np.float32(
+                    min(0.99, float(state.country_rocket_reliability[c]) + 0.03)
+                )
+            elif tid == 8:  # reusable_launch_vehicles
+                state.country_rocket_reliability[c] = np.float32(
+                    min(0.99, float(state.country_rocket_reliability[c]) + 0.05)
+                )
+            completed.append((c, spec.tech_id))
+    return completed

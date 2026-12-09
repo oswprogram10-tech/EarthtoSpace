@@ -1,0 +1,18 @@
+# Virtual environments & caches
+.venv/
+.numba_cache/
+.pytest_cache/
+.benchmarks/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build & packaging artifacts
+dist/
+build/*.dist/
+build/*.build/
+*.spec
+
+# Save files
+saves/
+*.sgs

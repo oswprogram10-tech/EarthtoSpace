@@ -1,0 +1,367 @@
+"""PySide6 4-Region Fixed HUD MainWindow for M2 2035 Playable Version."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from game.core.state_diff import StateDiff
+from game.renderer.picking import VIEW_LAYER_EARTH, VIEW_LAYER_ORBIT, VIEW_LAYER_SOLAR
+from game.renderer.viewport import (
+    LENS_LAUNCH_EFFICIENCY,
+    LENS_LIFE_SUPPORT,
+    LENS_POLITICAL,
+    LENS_RESOURCES,
+    SpaceViewportWidget,
+)
+from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
+from game.ui.panels.politics_panel import PoliticsPanel
+from game.ui.panels.region_inspector import RegionInspectorPanel
+from game.ui.panels.space_agency_panel import SpaceAgencyPanel
+from game.ui.theme import AEROSPACE_TELEMETRY_QSS
+from game.ui.worker import SimWorker
+
+
+class MainWindow(QMainWindow):
+    """4-Region Aerospace Telemetry HUD wired via CQRS Commands and StateDiff."""
+
+    def __init__(
+        self,
+        scenario_path: str | Path = "data/scenario_2035.json",
+        player_country_id: int = 0,
+        start_worker: bool = True,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("SOLARIS 2035 — 우주 개척 대전략 시뮬레이션 (M2)")
+        self.resize(1460, 900)
+        self.setStyleSheet(AEROSPACE_TELEMETRY_QSS)
+
+        self.current_diff: StateDiff | None = None
+        self.worker = SimWorker(scenario_path=scenario_path, player_country_id=player_country_id, parent=self)
+
+        central = QWidget(self)
+        self.setCentralWidget(central)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(6)
+
+        # 1. Top Bar
+        self._top_bar = self._build_top_bar()
+        outer.addWidget(self._top_bar)
+
+        # Body: Left Rail + Panel Host + Center Viewport + Right Outliner
+        body = QHBoxLayout()
+        body.setSpacing(6)
+
+        self._left_rail = self._build_left_rail()
+        body.addWidget(self._left_rail)
+
+        self._panel_host = QFrame()
+        self._panel_host.setObjectName("PanelHost")
+        self._panel_host.setFixedWidth(420)
+        ph_layout = QVBoxLayout(self._panel_host)
+        ph_layout.setContentsMargins(4, 4, 4, 4)
+        self._panel_stack = QStackedWidget()
+        self.region_inspector = RegionInspectorPanel()
+        self.space_agency_panel = SpaceAgencyPanel()
+        self.market_panel = MarketLogisticsPanel()
+        self.politics_panel = PoliticsPanel()
+
+        self._panel_stack.addWidget(self.region_inspector)
+        self._panel_stack.addWidget(self.space_agency_panel)
+        self._panel_stack.addWidget(self.market_panel)
+        self._panel_stack.addWidget(self.politics_panel)
+        ph_layout.addWidget(self._panel_stack)
+        body.addWidget(self._panel_host)
+
+        # Center Viewport + bottom-right lens overlay bar
+        center_box = QWidget()
+        c_layout = QVBoxLayout(center_box)
+        c_layout.setContentsMargins(0, 0, 0, 0)
+        c_layout.setSpacing(4)
+        self.viewport = SpaceViewportWidget()
+        c_layout.addWidget(self.viewport, 1)
+        c_layout.addWidget(self._build_lens_bar())
+        body.addWidget(center_box, 1)
+
+        # Right Outliner
+        self._right_outliner = self._build_right_outliner()
+        body.addWidget(self._right_outliner)
+
+        outer.addLayout(body, 1)
+
+        # Wire signals
+        for pnl in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
+            pnl.command_emitted.connect(self.worker.enqueue_command)
+
+        self.viewport.region_selected.connect(self._on_region_selected)
+        self.viewport.unexplored_node_clicked.connect(self._on_unexplored_clicked)
+
+        self.worker.state_diff_ready.connect(self._on_state_diff)
+        self.worker.status_message.connect(self._on_status_message)
+
+        # Apply initial state immediately so UI works even before first tick
+        self._on_state_diff(self.worker.request_initial_snapshot())
+        self.switch_layer(VIEW_LAYER_ORBIT)
+        self.switch_panel(0)
+
+        if start_worker:
+            self.worker.start()
+
+    def _build_top_bar(self) -> QFrame:
+        bar = QFrame()
+        bar.setObjectName("TopBar")
+        bar.setFixedHeight(52)
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(10, 4, 10, 4)
+        lay.setSpacing(10)
+
+        self._lbl_country = QLabel("[USA]")
+        self._lbl_country.setObjectName("TitleAccent")
+        lay.addWidget(self._lbl_country)
+
+        self._lbl_metrics = QLabel("국고: - | GDP: - | SoL: - | 위신: -")
+        lay.addWidget(self._lbl_metrics)
+
+        self._lbl_caps = QLabel("역량: -")
+        lay.addWidget(self._lbl_caps)
+
+        lay.addStretch(1)
+
+        # Layer Switcher Tabs: [지구 / 지구 궤도 / 태양계]
+        self._layer_group = QButtonGroup(self)
+        self._btn_layer_earth = QPushButton("지구")
+        self._btn_layer_orbit = QPushButton("지구 궤도")
+        self._btn_layer_solar = QPushButton("태양계")
+        for btn, l_val in (
+            (self._btn_layer_earth, VIEW_LAYER_EARTH),
+            (self._btn_layer_orbit, VIEW_LAYER_ORBIT),
+            (self._btn_layer_solar, VIEW_LAYER_SOLAR),
+        ):
+            btn.setCheckable(True)
+            self._layer_group.addButton(btn, l_val)
+            btn.clicked.connect(lambda _chk, lv=l_val: self.switch_layer(lv))
+            lay.addWidget(btn)
+
+        lay.addStretch(1)
+
+        self._lbl_alert_badge = QLabel("생명유지 정상")
+        self._lbl_alert_badge.setObjectName("AlertNominal")
+        lay.addWidget(self._lbl_alert_badge)
+
+        self._lbl_date = QLabel("2035년 W01")
+        self._lbl_date.setObjectName("TitleAccent")
+        lay.addWidget(self._lbl_date)
+
+        # 5-speed controls (Pause, 1x, 2x, 3x, 5x)
+        self._speed_group = QButtonGroup(self)
+        for text, spd in (("⏸", 0), ("1x", 1), ("2x", 2), ("3x", 3), ("5x", 5)):
+            sb = QPushButton(text)
+            sb.setCheckable(True)
+            if spd == 0:
+                sb.setChecked(True)
+            self._speed_group.addButton(sb, spd)
+            sb.clicked.connect(lambda _chk, s=spd: self._set_speed(s))
+            lay.addWidget(sb)
+
+        btn_save = QPushButton("저장")
+        btn_save.clicked.connect(self._on_save_clicked)
+        btn_load = QPushButton("불러오기")
+        btn_load.clicked.connect(self._on_load_clicked)
+        lay.addWidget(btn_save)
+        lay.addWidget(btn_load)
+        return bar
+
+    def _build_left_rail(self) -> QFrame:
+        rail = QFrame()
+        rail.setObjectName("LeftRail")
+        rail.setFixedWidth(104)
+        lay = QVBoxLayout(rail)
+        lay.setContentsMargins(6, 8, 6, 8)
+        lay.setSpacing(6)
+
+        self._rail_group = QButtonGroup(self)
+        buttons = (
+            ("거점 상세", 0),
+            ("우주국·기술", 1),
+            ("시장·물류", 2),
+            ("정치·법률", 3),
+        )
+        for text, idx in buttons:
+            b = QPushButton(text)
+            b.setCheckable(True)
+            b.setMinimumHeight(44)
+            self._rail_group.addButton(b, idx)
+            b.clicked.connect(lambda _chk, i=idx: self.switch_panel(i))
+            lay.addWidget(b)
+        lay.addStretch(1)
+        return rail
+
+    def _build_lens_bar(self) -> QFrame:
+        bar = QFrame()
+        bar.setObjectName("LensOverlay")
+        bar.setFixedHeight(36)
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(8, 2, 8, 2)
+        lay.addWidget(QLabel("맵 렌즈:"))
+        self._lens_group = QButtonGroup(self)
+        lenses = (
+            ("정치·소유", LENS_POLITICAL),
+            ("위도 발사 효율", LENS_LAUNCH_EFFICIENCY),
+            ("생명유지 상태", LENS_LIFE_SUPPORT),
+            ("우주 자원", LENS_RESOURCES),
+        )
+        for text, lid in lenses:
+            b = QPushButton(text)
+            b.setCheckable(True)
+            if lid == LENS_POLITICAL:
+                b.setChecked(True)
+            self._lens_group.addButton(b, lid)
+            b.clicked.connect(lambda _chk, l=lid: self.viewport.set_lens(l))
+            lay.addWidget(b)
+        lay.addStretch(1)
+        self._lbl_status = QLabel("준비 완료")
+        lay.addWidget(self._lbl_status)
+        return bar
+
+    def _build_right_outliner(self) -> QFrame:
+        out = QFrame()
+        out.setObjectName("RightOutliner")
+        out.setFixedWidth(260)
+        lay = QVBoxLayout(out)
+        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setSpacing(6)
+
+        title = QLabel("작전 아웃라이너")
+        title.setObjectName("TitleAccent")
+        lay.addWidget(title)
+
+        self._out_research = QLabel("연구: -")
+        self._out_research.setWordWrap(True)
+        self._out_law = QLabel("법률: -")
+        self._out_law.setWordWrap(True)
+        lay.addWidget(self._out_research)
+        lay.addWidget(self._out_law)
+
+        lay.addWidget(QLabel("발사·탐사 카운트다운"))
+        self._out_missions = QListWidget()
+        self._out_missions.setMaximumHeight(160)
+        lay.addWidget(self._out_missions)
+
+        lay.addWidget(QLabel("우주 거점 생명유지 경고"))
+        self._out_warnings = QListWidget()
+        self._out_warnings.itemClicked.connect(self._on_warning_clicked)
+        lay.addWidget(self._out_warnings, 1)
+        return out
+
+    def switch_layer(self, layer: int) -> None:
+        btn = self._layer_group.button(layer)
+        if btn is not None:
+            btn.setChecked(True)
+        self.viewport.set_layer(layer)
+
+    def switch_panel(self, panel_idx: int) -> None:
+        btn = self._rail_group.button(panel_idx)
+        if btn is not None:
+            btn.setChecked(True)
+        self._panel_stack.setCurrentIndex(panel_idx)
+
+    def _set_speed(self, speed: int) -> None:
+        self.worker.set_speed(speed)
+
+    def _on_region_selected(self, region_id: int) -> None:
+        self.region_inspector.set_selected_region(region_id)
+        self.switch_panel(0)
+
+    def _on_unexplored_clicked(self, region_id: int) -> None:
+        _ = region_id
+        self.space_agency_panel.select_neo_exploration_preset()
+        self.switch_panel(1)
+
+    def _on_warning_clicked(self, item: QListWidgetItem) -> None:
+        rid = item.data(256)
+        if rid is not None and int(rid) >= 0:
+            self.region_inspector.set_selected_region(int(rid))
+            self.viewport.set_selected_region(int(rid))
+            self.switch_panel(0)
+
+    def _on_status_message(self, msg: str) -> None:
+        self._lbl_status.setText(msg)
+
+    def _on_save_clicked(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", "saves/solaris_2035.sgs", "Solaris Save (*.sgs)")
+        if path:
+            self.worker.request_save(path)
+
+    def _on_load_clicked(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "세이브 파일 열기", "saves", "Solaris Save (*.sgs)")
+        if path:
+            self.worker.request_load(path)
+
+    def _on_state_diff(self, diff: StateDiff) -> None:
+        self.current_diff = diff
+        p = diff.player
+        t = diff.tick
+
+        self._lbl_country.setText(f"[{p.tag}] {p.name}")
+        sign = "+" if p.net_balance >= 0 else ""
+        self._lbl_metrics.setText(
+            f"국고 ${p.treasury:,.0f} ({sign}{p.net_balance:,.0f}) | "
+            f"GDP ${p.gdp:,.0f} | SoL {p.avg_sol:.2f} | 위신 {p.prestige:.0f}"
+        )
+        self._lbl_caps.setText(
+            f"행정 {p.bureaucracy:.0f} · 권위 {p.authority:.0f} · 영향 {p.influence:.0f}"
+        )
+        spd_lbl = "일시정지" if t.paused else f"{t.speed}x ({t.tick_ms:.1f}ms)"
+        self._lbl_date.setText(f"{t.date_str} | {spd_lbl}")
+
+        ls_crit = [w for w in diff.outliner.life_support_warnings]
+        if ls_crit:
+            self._lbl_alert_badge.setText(f"생명유지 경보 {len(ls_crit)}건")
+            self._lbl_alert_badge.setObjectName("AlertCritical")
+        else:
+            self._lbl_alert_badge.setText("생명유지 정상")
+            self._lbl_alert_badge.setObjectName("AlertNominal")
+        self._lbl_alert_badge.style().unpolish(self._lbl_alert_badge)
+        self._lbl_alert_badge.style().polish(self._lbl_alert_badge)
+
+        # Outliner
+        self._out_research.setText(f"연구: {diff.outliner.active_tech_text}")
+        self._out_law.setText(f"법률: {diff.outliner.active_law_text}")
+
+        self._out_missions.clear()
+        for m in diff.outliner.active_missions:
+            self._out_missions.addItem(f"[{m.country_tag}] {m.mission_name} ({m.remaining_weeks}주)")
+
+        self._out_warnings.clear()
+        for w in ls_crit:
+            it = QListWidgetItem(w.message)
+            it.setData(256, w.region_id)
+            self._out_warnings.addItem(it)
+
+        # Update 4 panels & ModernGL viewport
+        self.region_inspector.update_state(diff)
+        self.space_agency_panel.update_state(diff)
+        self.market_panel.update_state(diff)
+        self.politics_panel.update_state(diff)
+        self.viewport.set_frame_data(diff.render_frame)
+
+    def closeEvent(self, event) -> None:
+        self.worker.stop()
+        super().closeEvent(event)

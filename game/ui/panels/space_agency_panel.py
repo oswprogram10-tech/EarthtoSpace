@@ -1,0 +1,209 @@
+"""Panel 2: Space Agency Launch, Exploration, Milestones & 20-Tech Research Dashboard."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from game.core.commands import LaunchMissionCommand, SafetyMode, SelectTechCommand
+from game.core.state_diff import StateDiff
+from game.space.missions import MISSION_SPECS
+
+
+class SpaceAgencyPanel(QWidget):
+    """Launch preview/execution, mission countdowns, milestones, and Era 4-5 20-tech tree."""
+
+    command_emitted = Signal(object)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._diff: StateDiff | None = None
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        tabs = QTabWidget()
+
+        # Tab 0: Launch & Exploration + Milestones
+        l_w = QWidget()
+        l_l = QVBoxLayout(l_w)
+
+        cfg_box = QGroupBox("로켓 발사 · 심우주 탐사 지휘")
+        cfg_l = QVBoxLayout(cfg_box)
+
+        row1 = QHBoxLayout()
+        row1.addWidget(QLabel("발사장:"))
+        self._site_combo = QComboBox()
+        row1.addWidget(self._site_combo, 1)
+        cfg_l.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel("미션:"))
+        self._mission_combo = QComboBox()
+        for mid, spec in MISSION_SPECS.items():
+            self._mission_combo.addItem(spec.name, mid)
+        self._mission_combo.currentIndexChanged.connect(self._refresh_preview)
+        row2.addWidget(self._mission_combo, 1)
+        cfg_l.addLayout(row2)
+
+        row3 = QHBoxLayout()
+        row3.addWidget(QLabel("안전 모드:"))
+        self._mode_combo = QComboBox()
+        self._mode_combo.addItem("정밀 검증 (Safety First)", SafetyMode.SAFETY_FIRST)
+        self._mode_combo.addItem("표준 (Standard)", SafetyMode.STANDARD)
+        self._mode_combo.addItem("긴급 강행 (Rush)", SafetyMode.RUSH)
+        self._mode_combo.setCurrentIndex(1)
+        self._mode_combo.currentIndexChanged.connect(self._refresh_preview)
+        row3.addWidget(self._mode_combo, 1)
+        cfg_l.addLayout(row3)
+
+        self._preview_lbl = QLabel("신뢰도·비용 계산 중...")
+        self._preview_lbl.setWordWrap(True)
+        cfg_l.addWidget(self._preview_lbl)
+
+        self._launch_btn = QPushButton("발사 실행 (Launch)")
+        self._launch_btn.setObjectName("PrimaryAction")
+        self._launch_btn.clicked.connect(self._on_launch)
+        cfg_l.addWidget(self._launch_btn)
+        l_l.addWidget(cfg_box)
+
+        l_l.addWidget(QLabel("진행 중 발사 카운트다운"))
+        self._active_table = QTableWidget(0, 4)
+        self._active_table.setHorizontalHeaderLabels(["국가", "미션", "남은 주", "신뢰도"])
+        l_l.addWidget(self._active_table)
+
+        l_l.addWidget(QLabel("글로벌 우주 경쟁 마일스톤 (1~3위)"))
+        self._ms_table = QTableWidget(0, 2)
+        self._ms_table.setHorizontalHeaderLabels(["마일스톤", "달성 국가 (1~3위)"])
+        l_l.addWidget(self._ms_table)
+        tabs.addTab(l_w, "발사·탐사·마일스톤")
+
+        # Tab 1: 20-Tech Tree
+        t_w = QWidget()
+        t_l = QVBoxLayout(t_w)
+        self._tech_status_lbl = QLabel("현재 연구: -")
+        t_l.addWidget(self._tech_status_lbl)
+
+        self._tech_table = QTableWidget(0, 5)
+        self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
+        self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        t_l.addWidget(self._tech_table)
+
+        self._tech_btn = QPushButton("선택 기술 연구 착수")
+        self._tech_btn.setObjectName("PrimaryAction")
+        self._tech_btn.clicked.connect(self._on_select_tech)
+        t_l.addWidget(self._tech_btn)
+        tabs.addTab(t_w, "기술 트리 (20종)")
+
+        root.addWidget(tabs)
+
+    def select_neo_exploration_preset(self) -> None:
+        """Convenience helper when clicking unexplored NEO Bennu in viewport."""
+        for i in range(self._mission_combo.count()):
+            if self._mission_combo.itemData(i) == "mission.neo_survey_probe":
+                self._mission_combo.setCurrentIndex(i)
+                break
+
+    def update_state(self, diff: StateDiff) -> None:
+        self._diff = diff
+        if self._site_combo.count() != len(diff.space_agency.launch_sites):
+            self._site_combo.clear()
+            for s in diff.space_agency.launch_sites:
+                self._site_combo.addItem(f"{s.name} ({s.latitude_deg:+.1f}°, {s.launch_mult:.2f}x)", s.region_id)
+
+        self._refresh_preview()
+        self._launch_btn.setEnabled(diff.player.launchpad_slots > 0)
+        self._launch_btn.setText(f"발사 실행 (잔여 슬롯 {diff.player.launchpad_slots})")
+
+        missions = diff.space_agency.active_missions
+        self._active_table.setRowCount(len(missions))
+        for row, m in enumerate(missions):
+            self._active_table.setItem(row, 0, QTableWidgetItem(m.country_tag))
+            self._active_table.setItem(row, 1, QTableWidgetItem(m.mission_name))
+            self._active_table.setItem(row, 2, QTableWidgetItem(f"{m.remaining_weeks}/{m.total_weeks}주"))
+            self._active_table.setItem(row, 3, QTableWidgetItem(f"{m.reliability*100:.1f}%"))
+
+        mss = diff.space_agency.milestones
+        self._ms_table.setRowCount(len(mss))
+        for row, ms in enumerate(mss):
+            holders_txt = " · ".join(f"{i+1}위 {h}" for i, h in enumerate(ms.holders)) if ms.holders else "미달성"
+            self._ms_table.setItem(row, 0, QTableWidgetItem(ms.name))
+            self._ms_table.setItem(row, 1, QTableWidgetItem(holders_txt))
+
+        # Tech table
+        self._tech_status_lbl.setText(
+            f"현재 연구: <b>{diff.player.active_tech_name}</b> "
+            f"({diff.player.tech_progress:.0f} / {diff.player.tech_cost:.0f} pt)"
+        )
+        techs = diff.space_agency.techs
+        self._tech_table.setRowCount(len(techs))
+        for row, t in enumerate(techs):
+            if t.owned:
+                st_txt = "완료"
+            elif t.active:
+                st_txt = "연구 중"
+            elif t.available:
+                st_txt = "가능"
+            else:
+                st_txt = "잠김"
+            it0 = QTableWidgetItem(t.name)
+            it0.setData(256, t.tech_id)
+            self._tech_table.setItem(row, 0, it0)
+            self._tech_table.setItem(row, 1, QTableWidgetItem(f"Era {t.era}"))
+            self._tech_table.setItem(row, 2, QTableWidgetItem(st_txt))
+            self._tech_table.setItem(row, 3, QTableWidgetItem(f"{t.progress:.0f}/{t.cost:.0f}"))
+            self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+
+    def _refresh_preview(self) -> None:
+        if self._diff is None:
+            return
+        mid = str(self._mission_combo.currentData() or "mission.geo_comms_sat")
+        mode = str(self._mode_combo.currentData() or SafetyMode.STANDARD)
+        for pv in self._diff.space_agency.mission_previews:
+            if pv.mission_id == mid and pv.safety_mode == mode:
+                manned_txt = "유인" if pv.is_manned else "무인"
+                self._preview_lbl.setText(
+                    f"[{manned_txt}] 예상 신뢰도: <b>{pv.reliability*100:.1f}%</b>  |  "
+                    f"소요 예산: <b>${pv.cash_cost:,.0f}</b>  |  추진제: {pv.propellant_cost:.0f}t  |  "
+                    f"소요 기간: {pv.duration_weeks}주  |  위신 보상: +{pv.prestige_reward:.0f}"
+                )
+                return
+
+    def _on_launch(self) -> None:
+        if self._diff is None:
+            return
+        mid = str(self._mission_combo.currentData() or "mission.geo_comms_sat")
+        mode = str(self._mode_combo.currentData() or SafetyMode.STANDARD)
+        site_id = int(self._site_combo.currentData() if self._site_combo.currentData() is not None else -1)
+        self.command_emitted.emit(
+            LaunchMissionCommand(
+                country_id=self._diff.tick.player_country_id,
+                mission_id=mid,
+                safety_mode=mode,
+                launch_site_id=site_id,
+            )
+        )
+
+    def _on_select_tech(self) -> None:
+        if self._diff is None:
+            return
+        row = self._tech_table.currentRow()
+        if row < 0:
+            return
+        tech_id = str(self._tech_table.item(row, 0).data(256))
+        self.command_emitted.emit(
+            SelectTechCommand(
+                country_id=self._diff.tick.player_country_id,
+                tech_id=tech_id,
+            )
+        )

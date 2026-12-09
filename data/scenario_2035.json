@@ -1,0 +1,4607 @@
+{
+  "scenario_id": "scenario_2035",
+  "start_year": 2035,
+  "m2_mode": true,
+  "seed": 203501,
+  "era": 5,
+  "max_routes": 128,
+  "max_escrows": 1024,
+  "market_base_price_overrides": {
+    "grain": 20.0,
+    "iron": 40.0,
+    "rare_earths": 150.0,
+    "uranium": 250.0,
+    "water_ice": 60.0,
+    "steel": 90.0,
+    "alloys": 220.0,
+    "chemicals": 80.0,
+    "semiconductors": 450.0,
+    "propellants": 110.0,
+    "spacecraft_modules": 1200.0,
+    "nuclear_fuel": 800.0,
+    "packaged_food": 50.0,
+    "electronics": 320.0,
+    "drones": 650.0
+  },
+  "countries": [
+    {
+      "id": 0,
+      "code": "USA",
+      "tag": "USA",
+      "name": "미합중국",
+      "color_hex": "#3B82F6",
+      "launchpad_name": "케네디 우주센터 (플로리다)",
+      "launchpad_latitude": 28.5,
+      "latitude_mult": 1.09,
+      "treasury": 1200000.0,
+      "investment_pool": 350000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 450.0,
+      "prestige": 140.0,
+      "launchpad_slots": 3,
+      "rocket_reliability": 0.9,
+      "capacities": {
+        "bureaucracy": 450,
+        "authority": 200,
+        "influence": 380
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.solid_state_semiconductors",
+        "tech.commercial_fission",
+        "tech.pv_and_rtg",
+        "tech.rendezvous_docking"
+      ],
+      "laws": {
+        "space_development": "law.space_ppp",
+        "life_support": "law.ls_market",
+        "ai_automation": "law.ai_licensed_agents"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.28,
+        "ig_sol_corporations": 0.34,
+        "ig_belter_unions": 0.14,
+        "ig_technocrats": 0.24
+      }
+    },
+    {
+      "id": 1,
+      "code": "CHI",
+      "tag": "CHI",
+      "name": "중화인민공화국",
+      "color_hex": "#EF4444",
+      "launchpad_name": "원창 우주발사장 (하이난)",
+      "launchpad_latitude": 19.6,
+      "latitude_mult": 1.05,
+      "treasury": 1100000.0,
+      "investment_pool": 300000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 430.0,
+      "prestige": 130.0,
+      "launchpad_slots": 3,
+      "rocket_reliability": 0.89,
+      "capacities": {
+        "bureaucracy": 480,
+        "authority": 280,
+        "influence": 330
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.solid_state_semiconductors",
+        "tech.commercial_fission",
+        "tech.rendezvous_docking"
+      ],
+      "laws": {
+        "space_development": "law.space_state_monopoly",
+        "life_support": "law.ls_public_guarantee",
+        "ai_automation": "law.ai_licensed_agents"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.42,
+        "ig_sol_corporations": 0.2,
+        "ig_belter_unions": 0.14,
+        "ig_technocrats": 0.24
+      }
+    },
+    {
+      "id": 2,
+      "code": "EUR",
+      "tag": "EUR",
+      "name": "유럽연합",
+      "color_hex": "#06B6D4",
+      "launchpad_name": "기아나 우주센터 (쿠루)",
+      "launchpad_latitude": 5.2,
+      "latitude_mult": 1.01,
+      "treasury": 950000.0,
+      "investment_pool": 280000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 380.0,
+      "prestige": 125.0,
+      "launchpad_slots": 2,
+      "rocket_reliability": 0.9,
+      "capacities": {
+        "bureaucracy": 400,
+        "authority": 180,
+        "influence": 360
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.pv_and_rtg",
+        "tech.rendezvous_docking",
+        "tech.equatorial_launch_leases"
+      ],
+      "laws": {
+        "space_development": "law.space_ppp",
+        "life_support": "law.ls_public_guarantee",
+        "ai_automation": "law.ai_human_licensed"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.3,
+        "ig_sol_corporations": 0.24,
+        "ig_belter_unions": 0.2,
+        "ig_technocrats": 0.26
+      }
+    },
+    {
+      "id": 3,
+      "code": "INI",
+      "tag": "INI",
+      "name": "인도 공화국",
+      "color_hex": "#F59E0B",
+      "launchpad_name": "사티시 다완 우주센터",
+      "launchpad_latitude": 13.7,
+      "latitude_mult": 1.03,
+      "treasury": 650000.0,
+      "investment_pool": 180000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 310.0,
+      "prestige": 95.0,
+      "launchpad_slots": 2,
+      "rocket_reliability": 0.87,
+      "capacities": {
+        "bureaucracy": 340,
+        "authority": 210,
+        "influence": 260
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.pv_and_rtg",
+        "tech.rendezvous_docking"
+      ],
+      "laws": {
+        "space_development": "law.space_ppp",
+        "life_support": "law.ls_market",
+        "ai_automation": "law.ai_licensed_agents"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.34,
+        "ig_sol_corporations": 0.28,
+        "ig_belter_unions": 0.14,
+        "ig_technocrats": 0.24
+      }
+    },
+    {
+      "id": 4,
+      "code": "BRZ",
+      "tag": "BRZ",
+      "name": "브라질 연방공화국",
+      "color_hex": "#10B981",
+      "launchpad_name": "알칸타라 우주발사장",
+      "launchpad_latitude": -2.3,
+      "latitude_mult": 1.0,
+      "treasury": 450000.0,
+      "investment_pool": 140000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 220.0,
+      "prestige": 75.0,
+      "launchpad_slots": 2,
+      "rocket_reliability": 0.85,
+      "capacities": {
+        "bureaucracy": 260,
+        "authority": 180,
+        "influence": 220
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.equatorial_launch_leases"
+      ],
+      "laws": {
+        "space_development": "law.space_ppp",
+        "life_support": "law.ls_market",
+        "ai_automation": "law.ai_human_licensed"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.35,
+        "ig_sol_corporations": 0.25,
+        "ig_belter_unions": 0.2,
+        "ig_technocrats": 0.2
+      }
+    },
+    {
+      "id": 5,
+      "code": "IDN",
+      "tag": "IDN",
+      "name": "인도네시아 공화국",
+      "color_hex": "#A855F7",
+      "launchpad_name": "비악 우주센터 (적도)",
+      "launchpad_latitude": -1.0,
+      "latitude_mult": 1.0,
+      "treasury": 380000.0,
+      "investment_pool": 120000.0,
+      "loss_account": 0.0,
+      "innovation_per_week": 180.0,
+      "prestige": 65.0,
+      "launchpad_slots": 2,
+      "rocket_reliability": 0.84,
+      "capacities": {
+        "bureaucracy": 230,
+        "authority": 190,
+        "influence": 200
+      },
+      "unlocked_techs": [
+        "tech.multistage_rockets",
+        "tech.equatorial_launch_leases"
+      ],
+      "laws": {
+        "space_development": "law.space_privatization",
+        "life_support": "law.ls_market",
+        "ai_automation": "law.ai_licensed_agents"
+      },
+      "ig_clout": {
+        "ig_terrestrial_bureaucrats": 0.32,
+        "ig_sol_corporations": 0.33,
+        "ig_belter_unions": 0.17,
+        "ig_technocrats": 0.18
+      }
+    }
+  ],
+  "corps": [
+    {
+      "id": 0,
+      "hq_country": "USA",
+      "capital": 300000.0
+    },
+    {
+      "id": 1,
+      "hq_country": "CHI",
+      "capital": 250000.0
+    }
+  ],
+  "markets": [
+    {
+      "id": 0,
+      "code": "market_usa",
+      "owner_country": "USA"
+    },
+    {
+      "id": 1,
+      "code": "market_chi",
+      "owner_country": "CHI"
+    },
+    {
+      "id": 2,
+      "code": "market_eur",
+      "owner_country": "EUR"
+    },
+    {
+      "id": 3,
+      "code": "market_ini",
+      "owner_country": "INI"
+    },
+    {
+      "id": 4,
+      "code": "market_brz",
+      "owner_country": "BRZ"
+    },
+    {
+      "id": 5,
+      "code": "market_idn",
+      "owner_country": "IDN"
+    }
+  ],
+  "regions": [
+    {
+      "id": 0,
+      "code": "earth_usa_ksc",
+      "name": "플로리다 (케네디 우주센터)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "USA",
+      "market": "market_usa",
+      "explored": true,
+      "latitude": 28.5,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          -0.52,
+          -0.24
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 1,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 0
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 650,
+            "goods.packaged_food": 900,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 2,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 1
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 25,
+            "goods.rare_earths": 8,
+            "goods.uranium": 6,
+            "goods.chemicals": 18
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 3,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 2
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 40,
+            "goods.alloys": 22,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 4,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 36,
+            "goods.electronics": 320,
+            "goods.drones": 16,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 5,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 6,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 7,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 40,
+            "goods.nuclear_fuel": 12,
+            "goods.spacecraft_modules": 10
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 1,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 2,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 3,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 4,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 5,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 6,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "code": "earth_chi_wenchang",
+      "name": "하이난 (원창 발사장)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "CHI",
+      "market": "market_chi",
+      "explored": true,
+      "latitude": 19.6,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          0.52,
+          -0.18
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 11,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 10
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 800,
+            "goods.packaged_food": 1000,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 12,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 11
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 55,
+            "goods.rare_earths": 32,
+            "goods.uranium": 5,
+            "goods.chemicals": 26
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 13,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 12
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 80,
+            "goods.alloys": 26,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 14,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 18,
+            "goods.electronics": 360,
+            "goods.drones": 24,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 15,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 16,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 17,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 35,
+            "goods.nuclear_fuel": 10,
+            "goods.spacecraft_modules": 8
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 11,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 12,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 13,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 14,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 15,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 16,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "code": "earth_eur_kourou",
+      "name": "프랑스령 기아나 (쿠루)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "EUR",
+      "market": "market_eur",
+      "explored": true,
+      "latitude": 5.2,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          -0.28,
+          0.18
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 21,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 20
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 600,
+            "goods.packaged_food": 850,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 22,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 21
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 20,
+            "goods.rare_earths": 8,
+            "goods.uranium": 4,
+            "goods.chemicals": 34
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 23,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 22
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 35,
+            "goods.alloys": 20,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 24,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 28,
+            "goods.electronics": 300,
+            "goods.drones": 14,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 25,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 26,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 27,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 38,
+            "goods.nuclear_fuel": 16,
+            "goods.spacecraft_modules": 10
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 21,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 22,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 23,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 24,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 25,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 26,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "code": "earth_ini_shriharikota",
+      "name": "안드라프라데시 (사티시 다완)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "INI",
+      "market": "market_ini",
+      "explored": true,
+      "latitude": 13.7,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          0.34,
+          0.08
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 31,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 30
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 850,
+            "goods.packaged_food": 950,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 32,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 31
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 40,
+            "goods.rare_earths": 14,
+            "goods.uranium": 10,
+            "goods.chemicals": 38
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 33,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 32
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 45,
+            "goods.alloys": 14,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 34,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 12,
+            "goods.electronics": 220,
+            "goods.drones": 10,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 35,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 36,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 37,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 30,
+            "goods.nuclear_fuel": 8,
+            "goods.spacecraft_modules": 5
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 31,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 32,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 33,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 34,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 35,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 36,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "code": "earth_brz_alcantara",
+      "name": "마라냥 (알칸타라 적도 발사장)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "BRZ",
+      "market": "market_brz",
+      "explored": true,
+      "latitude": -2.3,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          -0.22,
+          0.34
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 41,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 40
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 950,
+            "goods.packaged_food": 800,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 42,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 41
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 65,
+            "goods.rare_earths": 20,
+            "goods.uranium": 3,
+            "goods.chemicals": 24
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 43,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 42
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 32,
+            "goods.alloys": 10,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 44,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 8,
+            "goods.electronics": 150,
+            "goods.drones": 6,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 45,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 46,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 47,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 45,
+            "goods.nuclear_fuel": 5,
+            "goods.spacecraft_modules": 4
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 41,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 42,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 43,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 44,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 45,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 46,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "code": "earth_idn_biak",
+      "name": "파푸아 비악 (적도 발사장)",
+      "layer": "EARTH",
+      "node_type": "EARTH_STATE",
+      "owner_country": "IDN",
+      "market": "market_idn",
+      "explored": true,
+      "latitude": -1.0,
+      "gravity_g": 1.0,
+      "has_atmosphere": true,
+      "radiation": 0.01,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 0.0,
+      "base_heat_load": 0.0,
+      "emergency_power_reserve": 100.0,
+      "max_battery_cap": 100.0,
+      "prev_residual_power": 2000.0,
+      "edu_inst_lvl": 4,
+      "uni_levels": 8,
+      "visual": {
+        "earth_xy": [
+          0.64,
+          0.28
+        ],
+        "orbit_radius": 0.0,
+        "orbit_angle_deg": 0.0,
+        "angular_speed_deg_wk": 0.0,
+        "parent_code": ""
+      },
+      "stockpiles": {
+        "goods.grain": {
+          "amount": 250000.0,
+          "max_capacity": 400000.0
+        },
+        "goods.packaged_food": {
+          "amount": 150000.0,
+          "max_capacity": 250000.0
+        },
+        "goods.water_ice": {
+          "amount": 500.0,
+          "max_capacity": 2000.0
+        },
+        "goods.propellants": {
+          "amount": 12000.0,
+          "max_capacity": 25000.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 180.0,
+          "max_capacity": 500.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 4000.0,
+          "max_capacity": 8000.0
+        },
+        "goods.drones": {
+          "amount": 2500.0,
+          "max_capacity": 6000.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 51,
+          "def_id": 0,
+          "key": "building.earth_farm",
+          "name": "지상 곡물 농장",
+          "tier": "INDUSTRY",
+          "level": 6,
+          "owner": {
+            "type": "POP",
+            "index": 50
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 24.0,
+          "power_req_per_lvl": 5.0,
+          "outputs": {
+            "goods.grain": 700,
+            "goods.packaged_food": 750,
+            "goods.meat": 550.0,
+            "goods.liquor": 400.0
+          },
+          "jobs": {
+            "FARMER": 800,
+            "LABORER": 200
+          }
+        },
+        {
+          "id": 52,
+          "def_id": 1,
+          "key": "building.earth_mine",
+          "name": "지상 통합 자원 광산",
+          "tier": "INDUSTRY",
+          "level": 5,
+          "owner": {
+            "type": "POP",
+            "index": 51
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "outputs": {
+            "goods.iron": 30,
+            "goods.rare_earths": 28,
+            "goods.uranium": 4,
+            "goods.chemicals": 22
+          },
+          "jobs": {
+            "MINER": 850,
+            "MACHINIST": 150
+          }
+        },
+        {
+          "id": 53,
+          "def_id": 2,
+          "key": "building.earth_steel_mill",
+          "name": "지상 제철·합금 공장",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "POP",
+            "index": 52
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 40.0,
+          "inputs": {
+            "goods.iron": 25.0,
+            "goods.rare_earths": 6.0
+          },
+          "outputs": {
+            "goods.steel": 28,
+            "goods.alloys": 12,
+            "goods.furniture": 450.0
+          },
+          "jobs": {
+            "LABORER": 450,
+            "MACHINIST": 350,
+            "ENGINEER": 150,
+            "CLERK": 50
+          }
+        },
+        {
+          "id": 54,
+          "def_id": 3,
+          "key": "building.earth_hitech_fab",
+          "name": "화학·반도체 파운드리",
+          "tier": "INDUSTRY",
+          "level": 4,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 10.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.rare_earths": 8.0,
+            "goods.chemicals": 12.0
+          },
+          "outputs": {
+            "goods.semiconductors": 10,
+            "goods.electronics": 180,
+            "goods.drones": 8,
+            "goods.pharmaceuticals": 250.0
+          },
+          "jobs": {
+            "MACHINIST": 350,
+            "ENGINEER": 500,
+            "CLERK": 150
+          }
+        },
+        {
+          "id": 55,
+          "def_id": 4,
+          "key": "building.earth_power_plant",
+          "name": "복합 화력·원자력 발전소",
+          "tier": "POWER",
+          "level": 5,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 6.0,
+          "power_cap_per_lvl": 500.0,
+          "inputs": {
+            "goods.nuclear_fuel": 3.0
+          },
+          "outputs": {
+            "local.electricity": 500.0,
+            "local.services": 600.0,
+            "local.comms": 400.0
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        },
+        {
+          "id": 56,
+          "def_id": 5,
+          "key": "building.construction_sector",
+          "name": "지상·궤도 건설 부문",
+          "tier": "INDUSTRY",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 500000.0,
+          "max_reserve": 1000000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.steel": 20.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "local.transportation": 1800.0,
+            "goods.clothes": 500.0
+          },
+          "jobs": {
+            "LABORER": 600,
+            "MACHINIST": 300,
+            "ENGINEER": 100
+          }
+        },
+        {
+          "id": 57,
+          "def_id": 6,
+          "key": "building.spaceport",
+          "name": "지구 우주 발사장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 600000.0,
+          "max_reserve": 1200000.0,
+          "wage_rate": 8.0,
+          "power_req_per_lvl": 50.0,
+          "inputs": {
+            "goods.uranium": 4.0,
+            "goods.alloys": 8.0
+          },
+          "outputs": {
+            "goods.propellants": 50,
+            "goods.nuclear_fuel": 5,
+            "goods.spacecraft_modules": 4
+          },
+          "jobs": {
+            "ENGINEER": 400,
+            "MACHINIST": 400,
+            "CLERK": 200
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 51,
+          "profession": "FARMER",
+          "size": 240000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 9000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 52,
+          "profession": "LABORER",
+          "size": 200000,
+          "wealth": 10.6,
+          "sol": 10.6,
+          "cash": 7500000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 53,
+          "profession": "MINER",
+          "size": 90000,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 4000000.0,
+          "literacy": 0.85
+        },
+        {
+          "id": 54,
+          "profession": "MACHINIST",
+          "size": 120000,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 5500000.0,
+          "literacy": 0.9
+        },
+        {
+          "id": 55,
+          "profession": "ENGINEER",
+          "size": 80000,
+          "wealth": 13.5,
+          "sol": 13.5,
+          "cash": 4500000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 56,
+          "profession": "CLERK",
+          "size": 40000,
+          "wealth": 12.2,
+          "sol": 12.2,
+          "cash": 2000000.0,
+          "literacy": 0.92
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "code": "earth_leo_hub",
+      "name": "지구 저궤도 허브 (LEO)",
+      "layer": "LEO",
+      "node_type": "ORBITAL_STATION",
+      "owner_country": "USA",
+      "market": "market_usa",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.0,
+      "has_atmosphere": false,
+      "radiation": 0.35,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.28,
+        "orbit_angle_deg": 35.0,
+        "angular_speed_deg_wk": 6.0,
+        "parent_code": "earth"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 61,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 62,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 63,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 64,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 65,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 66,
+          "def_id": 14,
+          "key": "building.orbital_shipyard",
+          "name": "궤도 무중력 조선소",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 40.0,
+          "heat_gen_per_lvl": 30.0,
+          "inputs": {
+            "goods.alloys": 12.0,
+            "goods.semiconductors": 6.0
+          },
+          "outputs": {
+            "goods.spacecraft_modules": 18.0,
+            "goods.drones": 4.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 61,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 62,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 63,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 64,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "code": "earth_geo_station",
+      "name": "지구 정지궤도 허브 (GEO)",
+      "layer": "GEO",
+      "node_type": "LOGISTICS_HUB",
+      "owner_country": "EUR",
+      "market": "market_eur",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.0,
+      "has_atmosphere": false,
+      "radiation": 0.85,
+      "solar_flux": 1.0,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.48,
+        "orbit_angle_deg": 145.0,
+        "angular_speed_deg_wk": 2.5,
+        "parent_code": "earth"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 71,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 72,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 73,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 74,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 75,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 76,
+          "def_id": 9,
+          "key": "building.hydroponic_farm",
+          "name": "우주 수경 농장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 10.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "goods.packaged_food": 35.0,
+            "local.comms": 200.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 71,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 72,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 73,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 74,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "code": "luna_shackleton",
+      "name": "달 남극 섀클턴 기지",
+      "layer": "GEO",
+      "node_type": "SURFACE_OUTPOST",
+      "owner_country": "USA",
+      "market": "market_usa",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.16,
+      "has_atmosphere": false,
+      "radiation": 0.3,
+      "solar_flux": 0.95,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.78,
+        "orbit_angle_deg": 240.0,
+        "angular_speed_deg_wk": 1.2,
+        "parent_code": "moon"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 81,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 82,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 83,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 84,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 85,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 86,
+          "def_id": 13,
+          "key": "building.space_isru_plant",
+          "name": "우주 얼음·ISRU 플랜트",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "USA"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 15.0,
+          "inputs": {
+            "goods.drones": 1.5
+          },
+          "outputs": {
+            "goods.water_ice": 60.0,
+            "goods.propellants": 40.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 81,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 82,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 83,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 84,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "code": "luna_tranquillitatis",
+      "name": "달 고요의 바다 기지",
+      "layer": "GEO",
+      "node_type": "SURFACE_OUTPOST",
+      "owner_country": "CHI",
+      "market": "market_chi",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.16,
+      "has_atmosphere": false,
+      "radiation": 0.3,
+      "solar_flux": 0.9,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.78,
+        "orbit_angle_deg": 60.0,
+        "angular_speed_deg_wk": 1.2,
+        "parent_code": "moon"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 91,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 92,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 93,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 94,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 95,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 96,
+          "def_id": 13,
+          "key": "building.space_isru_plant",
+          "name": "달 표토·ISRU 플랜트",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "CHI"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 15.0,
+          "inputs": {
+            "goods.drones": 1.5
+          },
+          "outputs": {
+            "goods.water_ice": 45.0,
+            "goods.propellants": 35.0,
+            "goods.rare_earths": 12.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 91,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 92,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 93,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 94,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "code": "mars_arcadia",
+      "name": "화성 아카디아 전초기지",
+      "layer": "DEEP_SPACE",
+      "node_type": "COLONY_STAGE_1",
+      "owner_country": "EUR",
+      "market": "market_eur",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.38,
+      "has_atmosphere": false,
+      "radiation": 0.45,
+      "solar_flux": 0.45,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.46,
+        "orbit_angle_deg": 48.0,
+        "angular_speed_deg_wk": 1.6,
+        "parent_code": "sun"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 101,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 102,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 103,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 104,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 105,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 106,
+          "def_id": 9,
+          "key": "building.hydroponic_farm",
+          "name": "화성 수경 농장",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "EUR"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 10.0,
+          "inputs": {
+            "goods.water_ice": 10.0
+          },
+          "outputs": {
+            "goods.packaged_food": 40.0,
+            "goods.propellants": 25.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 101,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 102,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 103,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 104,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "code": "asteroid_ceres",
+      "name": "세레스 얼음·채굴 허브",
+      "layer": "DEEP_SPACE",
+      "node_type": "DEEP_MINE_OUTPOST",
+      "owner_country": "INI",
+      "market": "market_ini",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.03,
+      "has_atmosphere": false,
+      "radiation": 0.6,
+      "solar_flux": 0.15,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.72,
+        "orbit_angle_deg": 190.0,
+        "angular_speed_deg_wk": 0.7,
+        "parent_code": "sun"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 111,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 112,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 113,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 114,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 115,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 116,
+          "def_id": 13,
+          "key": "building.space_isru_plant",
+          "name": "세레스 얼음 정제 플랜트",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "INI"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 15.0,
+          "inputs": {
+            "goods.drones": 1.5
+          },
+          "outputs": {
+            "goods.water_ice": 80.0,
+            "goods.propellants": 45.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 111,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 112,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 113,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 114,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "code": "asteroid_psyche",
+      "name": "16 프시케 금속 채굴기지",
+      "layer": "DEEP_SPACE",
+      "node_type": "DEEP_MINE_OUTPOST",
+      "owner_country": "IDN",
+      "market": "market_idn",
+      "explored": true,
+      "latitude": 0.0,
+      "gravity_g": 0.01,
+      "has_atmosphere": false,
+      "radiation": 0.65,
+      "solar_flux": 0.14,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.84,
+        "orbit_angle_deg": 310.0,
+        "angular_speed_deg_wk": 0.6,
+        "parent_code": "sun"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 121,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 122,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 123,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 124,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 125,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 126,
+          "def_id": 13,
+          "key": "building.space_isru_plant",
+          "name": "프시케 금속·희토류 채굴기지",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "IDN"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 25.0,
+          "heat_gen_per_lvl": 15.0,
+          "inputs": {
+            "goods.drones": 1.5
+          },
+          "outputs": {
+            "goods.iron": 85.0,
+            "goods.rare_earths": 30.0,
+            "goods.alloys": 12.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 121,
+          "profession": "ENGINEER",
+          "size": 650,
+          "wealth": 13.0,
+          "sol": 13.0,
+          "cash": 35000.0,
+          "literacy": 0.96
+        },
+        {
+          "id": 122,
+          "profession": "MACHINIST",
+          "size": 750,
+          "wealth": 11.8,
+          "sol": 11.8,
+          "cash": 35000.0,
+          "literacy": 0.92
+        },
+        {
+          "id": 123,
+          "profession": "MINER",
+          "size": 300,
+          "wealth": 11.2,
+          "sol": 11.2,
+          "cash": 15000.0,
+          "literacy": 0.88
+        },
+        {
+          "id": 124,
+          "profession": "LABORER",
+          "size": 250,
+          "wealth": 10.8,
+          "sol": 10.8,
+          "cash": 12000.0,
+          "literacy": 0.85
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "code": "neo_bennu",
+      "name": "근지구 소행성 베누 (미탐사)",
+      "layer": "DEEP_SPACE",
+      "node_type": "EXPLORATION_SITE",
+      "owner_country": "BRZ",
+      "market": "market_brz",
+      "explored": false,
+      "latitude": 0.0,
+      "gravity_g": 0.0005,
+      "has_atmosphere": false,
+      "radiation": 0.55,
+      "solar_flux": 0.85,
+      "turmoil": 0.0,
+      "base_power_load": 10.0,
+      "base_heat_load": 15.0,
+      "emergency_power_reserve": 60.0,
+      "max_battery_cap": 80.0,
+      "prev_residual_power": 200.0,
+      "edu_inst_lvl": 3,
+      "uni_levels": 4,
+      "visual": {
+        "earth_xy": [
+          0.0,
+          0.0
+        ],
+        "orbit_radius": 0.34,
+        "orbit_angle_deg": 120.0,
+        "angular_speed_deg_wk": 2.4,
+        "parent_code": "sun"
+      },
+      "stockpiles": {
+        "local.oxygen": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "local.water": {
+          "amount": 20000.0,
+          "max_capacity": 40000.0
+        },
+        "goods.water_ice": {
+          "amount": 800.0,
+          "max_capacity": 2500.0
+        },
+        "goods.propellants": {
+          "amount": 600.0,
+          "max_capacity": 2000.0
+        },
+        "goods.nuclear_fuel": {
+          "amount": 250.0,
+          "max_capacity": 600.0
+        },
+        "goods.spacecraft_modules": {
+          "amount": 80.0,
+          "max_capacity": 300.0
+        },
+        "goods.packaged_food": {
+          "amount": 600.0,
+          "max_capacity": 1500.0
+        },
+        "goods.drones": {
+          "amount": 150.0,
+          "max_capacity": 500.0
+        }
+      },
+      "buildings": [
+        {
+          "id": 131,
+          "def_id": 10,
+          "key": "building.space_reactor",
+          "name": "우주 원자력 모듈",
+          "tier": "POWER",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.2,
+          "power_cap_per_lvl": 120.0,
+          "heat_gen_per_lvl": 20.0,
+          "inputs": {
+            "goods.nuclear_fuel": 1.5
+          },
+          "outputs": {
+            "local.electricity": 120.0,
+            "local.services": 200.0,
+            "local.comms": 200.0,
+            "local.transportation": 200.0
+          },
+          "jobs": {
+            "ENGINEER": 60,
+            "MACHINIST": 40
+          }
+        },
+        {
+          "id": 132,
+          "def_id": 11,
+          "key": "building.radiator_array",
+          "name": "대형 전개형 방열판",
+          "tier": "RADIATOR",
+          "level": 3,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 5.0,
+          "thermal_cap_per_lvl": 60.0,
+          "inputs": {
+            "goods.alloys": 2.0
+          },
+          "outputs": {
+            "local.thermal": 60.0
+          },
+          "jobs": {
+            "ENGINEER": 30,
+            "MACHINIST": 70
+          }
+        },
+        {
+          "id": 133,
+          "def_id": 7,
+          "key": "building.space_hab_module",
+          "name": "가압 거주 모듈",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 15.0,
+          "inputs": {
+            "goods.steel": 3.0
+          },
+          "outputs": {
+            "local.habitation": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 134,
+          "def_id": 8,
+          "key": "building.life_support_plant",
+          "name": "생명유지 플랜트",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 20.0,
+          "inputs": {
+            "goods.water_ice": 8.0
+          },
+          "outputs": {
+            "local.oxygen": 3000.0,
+            "local.water": 3000.0
+          },
+          "jobs": {
+            "ENGINEER": 40,
+            "MACHINIST": 40,
+            "LABORER": 20
+          }
+        },
+        {
+          "id": 135,
+          "def_id": 12,
+          "key": "building.radiation_shield_dome",
+          "name": "방사선 자기장 차폐 돔",
+          "tier": "LIFE_SUPPORT",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 200000.0,
+          "max_reserve": 500000.0,
+          "wage_rate": 1.0,
+          "power_req_per_lvl": 10.0,
+          "outputs": {
+            "local.shielding": 2500.0
+          },
+          "jobs": {
+            "ENGINEER": 50,
+            "MACHINIST": 50
+          }
+        },
+        {
+          "id": 136,
+          "def_id": 13,
+          "key": "building.space_isru_plant",
+          "name": "베누 무인 시추 모듈",
+          "tier": "INDUSTRY",
+          "level": 2,
+          "owner": {
+            "type": "COUNTRY",
+            "country": "BRZ"
+          },
+          "cash_reserve": 250000.0,
+          "max_reserve": 600000.0,
+          "wage_rate": 1.2,
+          "power_req_per_lvl": 15.0,
+          "heat_gen_per_lvl": 10.0,
+          "inputs": {},
+          "outputs": {
+            "goods.water_ice": 35.0,
+            "goods.propellants": 25.0
+          },
+          "jobs": {
+            "MINER": 50,
+            "ENGINEER": 30,
+            "MACHINIST": 20
+          }
+        }
+      ],
+      "pops": [
+        {
+          "id": 131,
+          "profession": "ENGINEER",
+          "size": 200,
+          "wealth": 12.0,
+          "sol": 12.0,
+          "cash": 15000.0,
+          "literacy": 0.95
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "from": "earth_usa_ksc",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.4,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.25,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 2,
+      "from": "earth_chi_wenchang",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.3,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.24,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 3,
+      "from": "earth_eur_kourou",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.1,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.22,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 4,
+      "from": "earth_ini_shriharikota",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.2,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.23,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 5,
+      "from": "earth_brz_alcantara",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.2,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 6,
+      "from": "earth_idn_biak",
+      "to": "earth_leo_hub",
+      "route_type": "LAUNCH_WINDOW",
+      "delta_v": 9.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.2,
+      "capacity_max": 2500.0
+    },
+    {
+      "id": 7,
+      "from": "earth_usa_ksc",
+      "to": "earth_eur_kourou",
+      "route_type": "SEA_CONVOY",
+      "delta_v": 0.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.0,
+      "capacity_max": 5000.0
+    },
+    {
+      "id": 8,
+      "from": "earth_chi_wenchang",
+      "to": "earth_ini_shriharikota",
+      "route_type": "SEA_CONVOY",
+      "delta_v": 0.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.0,
+      "capacity_max": 5000.0
+    },
+    {
+      "id": 9,
+      "from": "earth_chi_wenchang",
+      "to": "earth_idn_biak",
+      "route_type": "SEA_CONVOY",
+      "delta_v": 0.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.0,
+      "capacity_max": 5000.0
+    },
+    {
+      "id": 10,
+      "from": "earth_eur_kourou",
+      "to": "earth_brz_alcantara",
+      "route_type": "SEA_CONVOY",
+      "delta_v": 0.0,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.0,
+      "capacity_max": 5000.0
+    },
+    {
+      "id": 11,
+      "from": "earth_leo_hub",
+      "to": "earth_geo_station",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 3.9,
+      "transit_weeks": 1,
+      "synodic_weeks": 1,
+      "window_offset": 0,
+      "propellant_per_unit": 0.12,
+      "capacity_max": 1800.0
+    },
+    {
+      "id": 12,
+      "from": "earth_leo_hub",
+      "to": "luna_shackleton",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 5.7,
+      "transit_weeks": 1,
+      "synodic_weeks": 4,
+      "window_offset": 0,
+      "propellant_per_unit": 0.16,
+      "capacity_max": 1800.0
+    },
+    {
+      "id": 13,
+      "from": "earth_leo_hub",
+      "to": "luna_tranquillitatis",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 5.7,
+      "transit_weeks": 1,
+      "synodic_weeks": 4,
+      "window_offset": 1,
+      "propellant_per_unit": 0.16,
+      "capacity_max": 1800.0
+    },
+    {
+      "id": 14,
+      "from": "earth_leo_hub",
+      "to": "mars_arcadia",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 4.3,
+      "transit_weeks": 8,
+      "synodic_weeks": 112,
+      "window_offset": 12,
+      "propellant_per_unit": 0.25,
+      "capacity_max": 1200.0
+    },
+    {
+      "id": 15,
+      "from": "earth_leo_hub",
+      "to": "neo_bennu",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 4.8,
+      "transit_weeks": 4,
+      "synodic_weeks": 60,
+      "window_offset": 4,
+      "propellant_per_unit": 0.2,
+      "capacity_max": 1000.0
+    },
+    {
+      "id": 16,
+      "from": "mars_arcadia",
+      "to": "asteroid_ceres",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 4.1,
+      "transit_weeks": 6,
+      "synodic_weeks": 67,
+      "window_offset": 8,
+      "propellant_per_unit": 0.22,
+      "capacity_max": 1000.0
+    },
+    {
+      "id": 17,
+      "from": "mars_arcadia",
+      "to": "asteroid_psyche",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 4.4,
+      "transit_weeks": 6,
+      "synodic_weeks": 72,
+      "window_offset": 20,
+      "propellant_per_unit": 0.22,
+      "capacity_max": 1000.0
+    },
+    {
+      "id": 18,
+      "from": "earth_geo_station",
+      "to": "luna_tranquillitatis",
+      "route_type": "ORBITAL_TRANSFER",
+      "delta_v": 2.9,
+      "transit_weeks": 1,
+      "synodic_weeks": 4,
+      "window_offset": 0,
+      "propellant_per_unit": 0.1,
+      "capacity_max": 1500.0
+    }
+  ],
+  "initial_milestones": {
+    "milestone.leo_expansion": [
+      "USA"
+    ]
+  }
+}

@@ -1,0 +1,357 @@
+"""JSON scenario loader populating SimState SoA arrays deterministically."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from game.core.constants import (
+    GOOD_ID_BY_CODE,
+    LAYER_BY_NAME,
+    LOCAL_GOOD_OFFSET,
+    NODE_TYPE_BY_NAME,
+    OWNER_CORP,
+    OWNER_COUNTRY,
+    OWNER_POP,
+    PROFESSION_COUNT,
+    PROF_ID_BY_NAME,
+    ROUTE_TYPE_BY_NAME,
+    STOCKPILE_OFFSET,
+    TIER_BY_NAME,
+    TRADE_LAW_BY_NAME,
+    encode_owner_entity_id,
+)
+from game.core.state import SimState
+from game.politics.interest_groups import IG_INDEX_BY_ID
+from game.politics.laws import resolve_law_option
+from game.space.tech import TECH_INDEX_BY_ID
+
+
+def _encode_tag(tag_str: str) -> int:
+    padded = (tag_str.encode("ascii", errors="ignore") + b"    ")[:4]
+    return int.from_bytes(padded, byteorder="little", signed=True)
+
+
+def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, int]) -> int:
+    if isinstance(owner_spec, int):
+        return owner_spec
+    otype = owner_spec.get("type", "COUNTRY").upper()
+    if otype == "COUNTRY":
+        cid = owner_spec.get("country", "SOL")
+        idx = country_map[cid] if isinstance(cid, str) else int(cid)
+        return encode_owner_entity_id(OWNER_COUNTRY, idx)
+    if otype == "POP":
+        return encode_owner_entity_id(OWNER_POP, int(owner_spec.get("index", 0)))
+    if otype == "CORP":
+        return encode_owner_entity_id(OWNER_CORP, int(owner_spec.get("index", 0)))
+    raise ValueError(f"Unknown owner type: {otype}")
+
+
+def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimState:
+    """Parse scenario JSON file and populate a contiguous SimState."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+
+    countries = raw.get("countries", [])
+    corps = raw.get("corps", [])
+    markets = raw.get("markets", [])
+    regions = sorted(raw.get("regions", []), key=lambda r: int(r["id"]))
+    edges = raw.get("edges", [])
+
+    # Flatten buildings and pops while preserving deterministic region->id order
+    buildings_flat: list[tuple[int, dict[str, Any]]] = []
+    pops_flat: list[tuple[int, dict[str, Any]]] = []
+    region_code_to_idx: dict[str, int] = {}
+    region_idx_to_code: list[str] = []
+
+    for r_idx, reg in enumerate(regions):
+        r_code = str(reg["code"])
+        region_code_to_idx[r_code] = r_idx
+        region_idx_to_code.append(r_code)
+        for b in reg.get("buildings", []):
+            buildings_flat.append((r_idx, b))
+        for p in reg.get("pops", []):
+            pops_flat.append((r_idx, p))
+
+    buildings_flat.sort(key=lambda item: int(item[1].get("id", 0)))
+    pops_flat.sort(key=lambda item: int(item[1].get("id", 0)))
+
+    eff_seed = int(raw.get("seed", 42) if seed is None else seed)
+    era = int(raw.get("era", 5))
+
+    state = SimState.allocate(
+        n_countries=len(countries),
+        n_corps=len(corps),
+        n_markets=len(markets),
+        n_regions=len(regions),
+        n_buildings=len(buildings_flat),
+        n_pops=len(pops_flat),
+        n_edges=len(edges),
+        max_routes=int(raw.get("max_routes", 64)),
+        max_escrows=int(raw.get("max_escrows", 512)),
+        seed=eff_seed,
+        era=era,
+    )
+    state.region_code_to_idx = region_code_to_idx
+    state.region_idx_to_code = region_idx_to_code
+    state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
+    state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
+
+    country_code_to_idx: dict[str, int] = {}
+    country_idx_to_code: list[str] = []
+    country_ext_id_to_idx: dict[int, int] = {}
+    for c_idx, c in enumerate(countries):
+        code = str(c.get("code") or c.get("tag") or f"C{c_idx}")
+        country_code_to_idx[code] = c_idx
+        country_idx_to_code.append(code)
+        ext_cid = int(c.get("id", c_idx))
+        country_ext_id_to_idx[ext_cid] = c_idx
+        # For M1/M2 consistency, keep country_id indexed 0..C-1 while accepting id mapping
+        state.country_id[c_idx] = c_idx
+        state.country_tag[c_idx] = _encode_tag(code)
+        state.country_display_names[c_idx] = str(c.get("name", code))
+        state.country_colors_hex[c_idx] = str(c.get("color_hex", "#38BDF8"))
+        state.country_launchpad_names[c_idx] = str(c.get("launchpad_name", f"{code} Launch Complex"))
+        state.country_launchpad_lat_deg[c_idx] = np.float32(float(c.get("launchpad_latitude", 28.5)))
+        state.country_launchpad_mult[c_idx] = np.float32(float(c.get("latitude_mult", 1.0)))
+
+        state.country_treasury[c_idx] = float(c.get("treasury", 0.0))
+        state.country_investment_pool[c_idx] = float(c.get("investment_pool", 0.0))
+        state.country_loss_account[c_idx] = float(c.get("loss_account", 0.0))
+        if "innovation_per_week" in c:
+            state.country_innovation_per_week[c_idx] = float(c["innovation_per_week"])
+        if "prestige" in c:
+            state.country_prestige[c_idx] = float(c["prestige"])
+        if "launchpad_slots" in c:
+            state.country_launchpad_free_slots[c_idx] = np.int16(int(c["launchpad_slots"]))
+        if "rocket_reliability" in c:
+            state.country_rocket_reliability[c_idx] = np.float32(float(c["rocket_reliability"]))
+
+        caps = c.get("capacities", {})
+        if caps:
+            state.country_bureaucracy[c_idx] = float(caps.get("bureaucracy", 100.0))
+            state.country_authority[c_idx] = float(caps.get("authority", 200.0))
+            state.country_influence[c_idx] = float(caps.get("influence", 300.0))
+        else:
+            state.country_bureaucracy[c_idx] = float(c.get("bureaucracy", 100.0))
+
+        laws = c.get("laws", {})
+        if state.m2_politics_enabled and (
+            "space_development" in laws or "life_support" in laws or "ai_automation" in laws
+        ):
+            opt0 = resolve_law_option(str(laws.get("space_development", "law.space_ppp")))
+            opt1 = resolve_law_option(str(laws.get("life_support", "law.ls_market")))
+            opt2 = resolve_law_option(str(laws.get("ai_automation", "law.ai_licensed_agents")))
+            state.country_laws[c_idx, 0] = np.int16(opt0.value if opt0 else 1)
+            state.country_laws[c_idx, 1] = np.int16(opt1.value if opt1 else 0)
+            state.country_laws[c_idx, 2] = np.int16(opt2.value if opt2 else 1)
+            state.country_laws[c_idx, 3] = np.int16(TRADE_LAW_BY_NAME.get(str(laws.get("trade_law", "FREE_TRADE")), 3))
+        else:
+            trade_law = laws.get("trade_law", "FREE_TRADE")
+            state.country_laws[c_idx, 0] = TRADE_LAW_BY_NAME.get(str(trade_law), 3)
+            state.country_laws[c_idx, 1] = int(laws.get("tax_law", 1))
+            state.country_laws[c_idx, 2] = int(laws.get("life_support_law", 1))
+            state.country_laws[c_idx, 3] = int(laws.get("space_agency_law", 1))
+
+        for t_id in c.get("unlocked_techs", []):
+            if t_id in TECH_INDEX_BY_ID:
+                t_idx = TECH_INDEX_BY_ID[t_id]
+                state.country_tech_owned[c_idx, t_idx] = 1
+                state.country_tech_progress[c_idx, t_idx] = 999999.0
+
+        ig_cfg = c.get("ig_clout", {})
+        if ig_cfg:
+            vec = np.zeros(4, dtype=np.float64)
+            for ig_id, val in ig_cfg.items():
+                if ig_id in IG_INDEX_BY_ID:
+                    vec[IG_INDEX_BY_ID[ig_id]] = float(val)
+            if np.sum(vec) > 0.0:
+                vec /= np.sum(vec)
+                state.country_ig_clout[c_idx] = vec.astype(np.float32)
+
+    state.country_code_to_idx = country_code_to_idx
+    state.country_idx_to_code = country_idx_to_code
+
+    for k_idx, corp in enumerate(corps):
+        state.corp_id[k_idx] = int(corp.get("id", k_idx))
+        hq = corp.get("hq_country", "SOL")
+        if isinstance(hq, str):
+            state.corp_hq_country_id[k_idx] = country_code_to_idx[hq]
+        else:
+            state.corp_hq_country_id[k_idx] = country_ext_id_to_idx.get(int(hq), int(hq))
+        state.corp_capital[k_idx] = float(corp.get("capital", 0.0))
+
+    market_code_to_idx: dict[str, int] = {}
+    market_ext_id_to_idx: dict[int, int] = {}
+    price_overrides = raw.get("market_base_price_overrides", {})
+    for m_idx, m in enumerate(markets):
+        m_code = str(m["code"])
+        market_code_to_idx[m_code] = m_idx
+        ext_mid = int(m.get("id", m_idx))
+        market_ext_id_to_idx[ext_mid] = m_idx
+        state.market_id[m_idx] = m_idx
+        oc = m.get("owner_country", m.get("owner_country_id", 0))
+        if isinstance(oc, str):
+            state.market_owner_country_id[m_idx] = country_code_to_idx[oc]
+        else:
+            state.market_owner_country_id[m_idx] = country_ext_id_to_idx.get(int(oc), int(oc))
+        for g_key, g_price in price_overrides.items():
+            full_key = g_key if g_key.startswith(("goods.", "local.")) else f"goods.{g_key}"
+            if full_key in GOOD_ID_BY_CODE:
+                gid = GOOD_ID_BY_CODE[full_key]
+                state.market_base_price[m_idx, gid] = float(g_price)
+                state.market_current_price[m_idx, gid] = float(g_price)
+                state.market_prev_price[m_idx, gid] = float(g_price)
+
+    for r_idx, reg in enumerate(regions):
+        state.region_id[r_idx] = int(reg["id"])
+        state.region_display_names[r_idx] = str(reg.get("name", reg["code"]))
+        state.region_layer[r_idx] = LAYER_BY_NAME[str(reg["layer"])]
+        state.region_node_type[r_idx] = NODE_TYPE_BY_NAME[str(reg["node_type"])]
+        oc = reg.get("owner_country", reg.get("owner_country_id", 0))
+        if isinstance(oc, str):
+            state.region_owner_country_id[r_idx] = country_code_to_idx[oc]
+        else:
+            state.region_owner_country_id[r_idx] = country_ext_id_to_idx.get(int(oc), int(oc))
+        mk = reg.get("market", reg.get("market_id", 0))
+        if isinstance(mk, str):
+            state.region_market_id[r_idx] = market_code_to_idx[mk]
+        else:
+            state.region_market_id[r_idx] = market_ext_id_to_idx.get(int(mk), int(mk))
+
+        if "latitude_rad" in reg:
+            state.region_latitude[r_idx] = float(reg["latitude_rad"])
+        elif "latitude" in reg:
+            state.region_latitude[r_idx] = float(np.deg2rad(float(reg["latitude"])))
+        else:
+            state.region_latitude[r_idx] = 0.0
+        state.region_gravity_g[r_idx] = float(reg.get("gravity_g", 1.0))
+        state.region_has_atmosphere[r_idx] = 1 if reg.get("has_atmosphere", False) else 0
+        state.region_radiation[r_idx] = float(reg.get("radiation", 0.0))
+        state.region_solar_flux[r_idx] = float(reg.get("solar_flux", 1.0))
+        state.region_turmoil[r_idx] = float(reg.get("turmoil", 0.0))
+        state.region_explored[r_idx] = 1 if reg.get("explored", True) else 0
+
+        vis = reg.get("visual", {})
+        exy = vis.get("earth_xy", [0.0, 0.0])
+        state.region_visual_xy[r_idx, 0] = np.float32(float(exy[0]))
+        state.region_visual_xy[r_idx, 1] = np.float32(float(exy[1]))
+        state.region_orbit_radius[r_idx] = np.float32(float(vis.get("orbit_radius", 0.0)))
+        state.region_orbit_angle_deg[r_idx] = np.float32(float(vis.get("orbit_angle_deg", 0.0)))
+        state.region_angular_speed_deg[r_idx] = np.float32(float(vis.get("angular_speed_deg_wk", 0.0)))
+        state.region_parent_code[r_idx] = str(vis.get("parent_code") or "")
+        state.region_base_power_load[r_idx] = float(reg.get("base_power_load", 0.0))
+        state.region_base_heat_load[r_idx] = float(reg.get("base_heat_load", 0.0))
+        state.region_emergency_power_reserve[r_idx] = float(reg.get("emergency_power_reserve", 0.0))
+        state.region_max_battery_cap[r_idx] = float(reg.get("max_battery_cap", 0.0))
+        state.region_prev_residual_power[r_idx] = float(reg.get("prev_residual_power", 0.0))
+        state.region_edu_inst_lvl[r_idx] = int(reg.get("edu_inst_lvl", 2))
+        state.region_uni_levels[r_idx] = int(reg.get("uni_levels", 2))
+
+        for g_code, sp_cfg in reg.get("stockpiles", {}).items():
+            gid = GOOD_ID_BY_CODE[g_code]
+            sp_idx = gid - STOCKPILE_OFFSET
+            if not (0 <= sp_idx < 12):
+                raise ValueError(f"Good {g_code} is not a stockpile good")
+            state.region_stockpile[r_idx, sp_idx] = float(sp_cfg.get("amount", 0.0))
+            state.region_stockpile_max[r_idx, sp_idx] = float(sp_cfg.get("max_capacity", 0.0))
+
+    bldg_code_to_idx: dict[tuple[int, str], int] = {}
+    bldg_idx_to_key: list[str] = []
+    for b_idx, (r_idx, b) in enumerate(buildings_flat):
+        b_key = str(b["key"])
+        bldg_code_to_idx[(r_idx, b_key)] = b_idx
+        bldg_idx_to_key.append(b_key)
+        state.bldg_display_names[b_idx] = str(b.get("name", b_key))
+
+        state.bldg_id[b_idx] = int(b.get("id", b_idx))
+        state.bldg_def_id[b_idx] = int(b.get("def_id", b_idx))
+        state.bldg_region_id[b_idx] = r_idx
+        state.bldg_tier[b_idx] = TIER_BY_NAME[str(b["tier"])]
+        lvl = int(b.get("level", 1))
+        state.bldg_level[b_idx] = lvl
+        state.bldg_owner_entity_id[b_idx] = _resolve_owner_id(b.get("owner", {"type": "COUNTRY", "country": "SOL"}), country_code_to_idx)
+        cash_res = float(b.get("cash_reserve", 10000.0))
+        state.bldg_cash_reserve[b_idx] = cash_res
+        state.bldg_max_reserve[b_idx] = float(b.get("max_reserve", max(cash_res * 2.0, 50000.0)))
+        state.bldg_wage_rate[b_idx] = float(b.get("wage_rate", 1.0))
+        state.bldg_employment_ratio[b_idx] = float(b.get("employment_ratio", 1.0))
+        state.bldg_efficiency[b_idx] = 1.0
+        state.bldg_min_input_ratio[b_idx] = 1.0
+
+        state.bldg_power_req_per_lvl[b_idx] = float(b.get("power_req_per_lvl", 0.0))
+        state.bldg_heat_gen_per_lvl[b_idx] = float(b.get("heat_gen_per_lvl", 0.0))
+        state.bldg_power_cap_per_lvl[b_idx] = float(b.get("power_cap_per_lvl", 0.0))
+        state.bldg_thermal_cap_per_lvl[b_idx] = float(b.get("thermal_cap_per_lvl", 0.0))
+
+        # Inputs (up to 4 slots)
+        inputs = b.get("inputs", {})
+        for slot, (g_code, qty) in enumerate(list(inputs.items())[:4]):
+            state.bldg_in_good_ids[b_idx, slot] = GOOD_ID_BY_CODE[g_code]
+            state.bldg_in_qty_per_lvl[b_idx, slot] = float(qty)
+
+        # Outputs (up to 4 slots) & initial t=0 output pool
+        outputs = b.get("outputs", {})
+        init_out = b.get("init_output_t0", {})
+        for slot, (g_code, qty) in enumerate(list(outputs.items())[:4]):
+            gid = GOOD_ID_BY_CODE[g_code]
+            state.bldg_out_good_ids[b_idx, slot] = gid
+            state.bldg_out_qty_per_lvl[b_idx, slot] = float(qty)
+            if g_code in init_out:
+                state.bldg_prev_tick_actual_output[b_idx, slot] = float(init_out[g_code])
+            else:
+                state.bldg_prev_tick_actual_output[b_idx, slot] = float(qty) * lvl
+
+        # Jobs per level (total slots)
+        jobs = b.get("jobs", {})
+        total_slots = 0
+        for prof_name, count in jobs.items():
+            pid = PROF_ID_BY_NAME[prof_name]
+            c_int = int(count) * lvl
+            state.bldg_job_slots[b_idx, pid] = c_int
+            emp = int(round(c_int * float(state.bldg_employment_ratio[b_idx])))
+            state.bldg_employed_by_prof[b_idx, pid] = emp
+            total_slots += c_int
+        if total_slots == 0:
+            state.bldg_employment_ratio[b_idx] = 1.0
+
+    state.bldg_code_to_idx = bldg_code_to_idx
+    state.bldg_idx_to_key = bldg_idx_to_key
+
+    for p_idx, (r_idx, p) in enumerate(pops_flat):
+        state.pop_id[p_idx] = int(p.get("id", p_idx))
+        state.pop_region_id[p_idx] = r_idx
+        state.pop_profession[p_idx] = PROF_ID_BY_NAME[str(p["profession"])]
+        state.pop_culture[p_idx] = int(p.get("culture", 0))
+        state.pop_religion[p_idx] = int(p.get("religion", 0))
+        state.pop_generation[p_idx] = int(p.get("generation", 0))
+        state.pop_residency_years[p_idx] = float(p.get("residency_years", 1.0))
+        state.pop_size[p_idx] = int(p["size"])
+        state.pop_wealth[p_idx] = float(p.get("wealth", 10.0))
+        state.pop_cash[p_idx] = float(p.get("cash", 0.0))
+        state.pop_sol[p_idx] = float(p.get("sol", 10.0))
+        state.pop_literacy[p_idx] = float(p.get("literacy", 0.8))
+        state.pop_radical_ratio[p_idx] = float(p.get("radical_ratio", 0.02))
+        state.pop_loyalist_ratio[p_idx] = float(p.get("loyalist_ratio", 0.20))
+
+    for e_idx, e in enumerate(edges):
+        state.edge_id[e_idx] = int(e.get("id", e_idx))
+        from_key = str(e.get("from") or e.get("from_code"))
+        to_key = str(e.get("to") or e.get("to_code"))
+        state.edge_from_region[e_idx] = region_code_to_idx[from_key]
+        state.edge_to_region[e_idx] = region_code_to_idx[to_key]
+        rt = str(e.get("route_type") or e.get("edge_type") or "ORBITAL_TRANSFER")
+        state.edge_route_type[e_idx] = ROUTE_TYPE_BY_NAME[rt]
+        state.edge_delta_v[e_idx] = float(e.get("delta_v", 0.0))
+        state.edge_transit_weeks[e_idx] = int(e.get("transit_weeks", 1))
+        state.edge_synodic_weeks[e_idx] = int(e.get("synodic_weeks", 1))
+        state.edge_window_offset[e_idx] = int(e.get("window_offset", 0))
+        state.edge_propellant_per_unit[e_idx] = float(e.get("propellant_per_unit", 0.0))
+        state.edge_capacity_max[e_idx] = float(e.get("capacity_max", 10000.0))
+
+    if isinstance(raw.get("initial_milestones"), dict):
+        state.global_milestones = {str(k): list(v) for k, v in raw["initial_milestones"].items()}
+
+    return state

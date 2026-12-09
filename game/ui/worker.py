@@ -1,0 +1,179 @@
+"""QThread simulation worker separating Numba nogil=True ticks from PySide6 GUI loop."""
+
+from __future__ import annotations
+
+import queue
+import threading
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QThread, Signal
+
+from game.ai import evaluate_all_ai_countries
+from game.core.commands import Command
+from game.core.engine import SimulationCore
+from game.core.persistence import load_simulation, save_simulation
+from game.core.state_diff import StateDiff, build_state_diff
+
+
+SPEED_DELAY_MS: dict[int, float] = {
+    0: 100.0,
+    1: 900.0,
+    2: 450.0,
+    3: 200.0,
+    5: 40.0,
+}
+
+
+class SimWorker(QThread):
+    """Background worker owning SimulationCore and executing AI + weekly ticks off the UI thread."""
+
+    state_diff_ready = Signal(object)
+    status_message = Signal(str)
+    save_finished = Signal(str)
+    load_finished = Signal(object)
+
+    def __init__(
+        self,
+        scenario_path: str | Path = "data/scenario_2035.json",
+        player_country_id: int = 0,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._core = SimulationCore.load_scenario(scenario_path)
+        self._player_country_id = int(player_country_id)
+        self._cmd_queue: queue.Queue[Command] = queue.Queue()
+        self._control_lock = threading.Lock()
+        self._paused: bool = True
+        self._speed: int = 1
+        self._step_once_budget: int = 0
+        self._stop_requested: bool = False
+        self._pending_save_path: str | None = None
+        self._pending_load_path: str | None = None
+
+    @property
+    def player_country_id(self) -> int:
+        return self._player_country_id
+
+    def set_player_country(self, country_id: int) -> None:
+        with self._control_lock:
+            self._player_country_id = int(country_id)
+
+    def enqueue_command(self, cmd: Command) -> None:
+        self._cmd_queue.put(cmd)
+
+    def set_paused(self, paused: bool) -> None:
+        with self._control_lock:
+            self._paused = bool(paused)
+
+    def set_speed(self, speed: int) -> None:
+        with self._control_lock:
+            self._speed = int(speed) if int(speed) in SPEED_DELAY_MS else 1
+            self._paused = self._speed == 0
+
+    def request_step_once(self) -> None:
+        with self._control_lock:
+            self._step_once_budget += 1
+
+    def request_initial_snapshot(self) -> StateDiff:
+        return build_state_diff(
+            self._core,
+            player_country_id=self._player_country_id,
+            paused=self._paused,
+            speed=self._speed,
+        )
+
+    def request_save(self, path: str | Path) -> None:
+        with self._control_lock:
+            self._pending_save_path = str(path)
+
+    def request_load(self, path: str | Path) -> None:
+        with self._control_lock:
+            self._pending_load_path = str(path)
+
+    def stop(self) -> None:
+        with self._control_lock:
+            self._stop_requested = True
+        self.wait(3000)
+
+    def _drain_commands(self) -> list[Command]:
+        cmds: list[Command] = []
+        while True:
+            try:
+                cmds.append(self._cmd_queue.get_nowait())
+            except queue.Empty:
+                break
+        return cmds
+
+    def _execute_one_week(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
+        player_cmds = self._drain_commands()
+        if player_cmds:
+            self._core.enqueue_commands(player_cmds)
+
+        # AI drives all non-player countries
+        n_c = int(self._core.state.country_id.shape[0])
+        ai_ids = [cid for cid in range(n_c) if cid != p_cid]
+        if ai_ids:
+            snap = self._core.create_snapshot()
+            ai_cmds = evaluate_all_ai_countries(snap, ai_ids)
+            if ai_cmds:
+                self._core.enqueue_commands(ai_cmds)
+
+        self._core.step_week()
+        return build_state_diff(
+            self._core,
+            player_country_id=p_cid,
+            paused=paused,
+            speed=speed,
+        )
+
+    def run(self) -> None:
+        # Emit immediate initial state so HUD populates on startup
+        self.state_diff_ready.emit(self.request_initial_snapshot())
+
+        while True:
+            with self._control_lock:
+                if self._stop_requested:
+                    break
+                save_p = self._pending_save_path
+                self._pending_save_path = None
+                load_p = self._pending_load_path
+                self._pending_load_path = None
+                paused = self._paused
+                speed = self._speed
+                p_cid = self._player_country_id
+                do_step = self._step_once_budget > 0
+                if do_step:
+                    self._step_once_budget -= 1
+
+            if save_p is not None:
+                try:
+                    out = save_simulation(self._core, save_p)
+                    self.save_finished.emit(str(out))
+                    self.status_message.emit(f"저장 완료: {out.name}")
+                except Exception as exc:
+                    self.status_message.emit(f"저장 실패: {exc}")
+
+            if load_p is not None:
+                try:
+                    self._core = load_simulation(load_p)
+                    diff = build_state_diff(self._core, player_country_id=p_cid, paused=True, speed=speed)
+                    with self._control_lock:
+                        self._paused = True
+                    self.state_diff_ready.emit(diff)
+                    self.load_finished.emit(diff)
+                    self.status_message.emit(f"불러오기 완료: {Path(load_p).name}")
+                except Exception as exc:
+                    self.status_message.emit(f"불러오기 실패: {exc}")
+
+            if (not paused and speed > 0) or do_step:
+                t_start = time.perf_counter()
+                diff = self._execute_one_week(paused=paused, speed=speed, p_cid=p_cid)
+                self.state_diff_ready.emit(diff)
+                elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+                target_ms = SPEED_DELAY_MS.get(speed, 450.0)
+                rem_ms = max(5.0, target_ms - elapsed_ms) if not do_step else 10.0
+                self.msleep(int(rem_ms))
+            else:
+                # Apply queued UI commands immediately even while paused if needed? Keep queued for next tick
+                self.msleep(40)

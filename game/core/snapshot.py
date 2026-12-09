@@ -1,0 +1,231 @@
+"""Immutable read-only StateSnapshot for CQRS AI evaluation (P0 Spec 3 §1.1)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from game.core.constants import PROFESSION_COUNT, PROF_UNEMPLOYED
+from game.core.state import SimState
+
+
+def _ro_copy(arr: np.ndarray) -> np.ndarray:
+    """Create a read-only copy of a NumPy array so AI cannot mutate simulation state."""
+    c = np.array(arr, copy=True)
+    c.setflags(write=False)
+    return c
+
+
+@dataclass(frozen=True, slots=True)
+class StateSnapshot:
+    """Immutable observation snapshot passed to game/ai/ pure evaluation functions."""
+
+    world_seed: int
+    current_week: int
+    era: int
+
+    # Country read-only arrays [C]
+    country_ids: np.ndarray
+    country_codes: tuple[str, ...]
+    country_treasury: np.ndarray
+    country_weekly_expense: np.ndarray
+    country_net_balance: np.ndarray
+    country_tax_level: np.ndarray
+    country_laws: np.ndarray
+    country_bureaucracy: np.ndarray
+    country_construction_capacity: np.ndarray
+    country_construction_paused: np.ndarray
+    country_emergency_supply_flag: np.ndarray
+    country_radical_ratio: np.ndarray
+    country_space_radical_ratio: np.ndarray
+    country_ruling_ig_clout: np.ndarray
+    country_revolution_risk: np.ndarray
+    country_innovation_per_week: np.ndarray
+    country_active_tech_id: np.ndarray
+    country_tech_owned: np.ndarray
+    country_launchpad_free_slots: np.ndarray
+    country_rocket_reliability: np.ndarray
+    country_enacting_law_id: np.ndarray
+    country_missions_launched: np.ndarray
+
+    # RegionNode read-only arrays [R]
+    region_ids: np.ndarray
+    region_codes: tuple[str, ...]
+    region_owner_country_id: np.ndarray
+    region_market_id: np.ndarray
+    region_has_atmosphere: np.ndarray
+    region_local_goods: np.ndarray
+    region_stockpile: np.ndarray
+    region_stockpile_max: np.ndarray
+    region_qualified_labor: np.ndarray  # [R, PROFESSION_COUNT]
+
+    # BuildingInstance read-only arrays [B]
+    bldg_ids: np.ndarray
+    bldg_keys: tuple[str, ...]
+    bldg_region_id: np.ndarray
+    bldg_tier: np.ndarray
+    bldg_level: np.ndarray
+    bldg_active_pms: np.ndarray
+    bldg_pm_last_changed_week: np.ndarray
+    bldg_deficit_streak: np.ndarray
+    bldg_throttle: np.ndarray
+    bldg_revenue: np.ndarray
+    bldg_input_cost: np.ndarray
+    bldg_wages_paid: np.ndarray
+    bldg_out_good_ids: np.ndarray
+    bldg_out_qty_per_lvl: np.ndarray
+    bldg_in_good_ids: np.ndarray
+    bldg_in_qty_per_lvl: np.ndarray
+
+    # Market & Logistics & TradeRoute read-only arrays
+    market_owner_country_id: np.ndarray
+    market_base_price: np.ndarray
+    market_current_price: np.ndarray
+    route_active: np.ndarray
+    route_exporter_market: np.ndarray
+    route_importer_market: np.ndarray
+    route_edge_id: np.ndarray
+    route_good_id: np.ndarray
+    route_volume: np.ndarray
+    route_deficit_streak: np.ndarray
+    edge_from_region: np.ndarray
+    edge_to_region: np.ndarray
+    edge_delta_v: np.ndarray
+    edge_synodic_weeks: np.ndarray
+    edge_window_offset: np.ndarray
+    edge_capacity_max: np.ndarray
+
+    # Rival milestone progress: tuple[(country_id, mission_id, eta_weeks)]
+    rival_milestones: tuple[tuple[int, str, int], ...]
+
+    @classmethod
+    def from_state(
+        cls,
+        state: SimState,
+        rival_milestones: tuple[tuple[int, str, int], ...] = (),
+    ) -> "StateSnapshot":
+        """Build an immutable StateSnapshot from SimState without exposing writable references."""
+        n_c = state.country_id.shape[0]
+        n_r = state.region_id.shape[0]
+
+        # Derive country-wide and space-only radical ratios and qualified labor per region
+        c_rad = np.zeros(n_c, dtype=np.float64)
+        c_pop = np.zeros(n_c, dtype=np.float64)
+        c_space_rad = np.zeros(n_c, dtype=np.float64)
+        c_space_pop = np.zeros(n_c, dtype=np.float64)
+        reg_labor = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int32)
+
+        for p in range(state.pop_id.shape[0]):
+            sz = int(state.pop_size[p])
+            if sz <= 0:
+                continue
+            r = int(state.pop_region_id[p])
+            c = int(state.region_owner_country_id[r])
+            prof = int(state.pop_profession[p])
+            if 0 <= prof < PROFESSION_COUNT:
+                reg_labor[r, prof] += sz
+            if prof == PROF_UNEMPLOYED:
+                # Unemployed pool is also available for entry-level labor
+                reg_labor[r, 2] += sz
+            rad = float(state.pop_radical_ratio[p])
+            if 0 <= c < n_c:
+                c_pop[c] += sz
+                c_rad[c] += sz * rad
+                if state.region_has_atmosphere[r] == 0:
+                    c_space_pop[c] += sz
+                    c_space_rad[c] += sz * rad
+
+        for c in range(n_c):
+            c_rad[c] = (c_rad[c] / c_pop[c]) if c_pop[c] > 0.0 else 0.0
+            c_space_rad[c] = (c_space_rad[c] / c_space_pop[c]) if c_space_pop[c] > 0.0 else 0.0
+
+        c_rad.setflags(write=False)
+        c_space_rad.setflags(write=False)
+        reg_labor.setflags(write=False)
+
+        c_codes = (
+            tuple(state.country_idx_to_code)
+            if len(state.country_idx_to_code) == n_c
+            else tuple(f"C{i}" for i in range(n_c))
+        )
+        r_codes = (
+            tuple(state.region_idx_to_code)
+            if len(state.region_idx_to_code) == n_r
+            else tuple(f"R{i}" for i in range(n_r))
+        )
+        b_keys = (
+            tuple(state.bldg_idx_to_key)
+            if len(state.bldg_idx_to_key) == state.bldg_id.shape[0]
+            else tuple(f"B{i}" for i in range(state.bldg_id.shape[0]))
+        )
+
+        return cls(
+            world_seed=int(state.seed),
+            current_week=int(state.current_week),
+            era=int(state.era),
+            country_ids=_ro_copy(state.country_id),
+            country_codes=c_codes,
+            country_treasury=_ro_copy(state.country_treasury),
+            country_weekly_expense=_ro_copy(state.country_weekly_expense),
+            country_net_balance=_ro_copy(state.country_net_balance),
+            country_tax_level=_ro_copy(state.country_tax_level),
+            country_laws=_ro_copy(state.country_laws),
+            country_bureaucracy=_ro_copy(state.country_bureaucracy),
+            country_construction_capacity=_ro_copy(state.country_construction_capacity),
+            country_construction_paused=_ro_copy(state.country_construction_paused),
+            country_emergency_supply_flag=_ro_copy(state.country_emergency_supply_flag),
+            country_radical_ratio=c_rad,
+            country_space_radical_ratio=c_space_rad,
+            country_ruling_ig_clout=_ro_copy(state.country_ruling_ig_clout),
+            country_revolution_risk=_ro_copy(state.country_revolution_risk),
+            country_innovation_per_week=_ro_copy(state.country_innovation_per_week),
+            country_active_tech_id=_ro_copy(state.country_active_tech_id),
+            country_tech_owned=_ro_copy(state.country_tech_owned),
+            country_launchpad_free_slots=_ro_copy(state.country_launchpad_free_slots),
+            country_rocket_reliability=_ro_copy(state.country_rocket_reliability),
+            country_enacting_law_id=_ro_copy(state.country_enacting_law_id),
+            country_missions_launched=_ro_copy(state.country_missions_launched),
+            region_ids=_ro_copy(state.region_id),
+            region_codes=r_codes,
+            region_owner_country_id=_ro_copy(state.region_owner_country_id),
+            region_market_id=_ro_copy(state.region_market_id),
+            region_has_atmosphere=_ro_copy(state.region_has_atmosphere),
+            region_local_goods=_ro_copy(state.region_local_goods),
+            region_stockpile=_ro_copy(state.region_stockpile),
+            region_stockpile_max=_ro_copy(state.region_stockpile_max),
+            region_qualified_labor=reg_labor,
+            bldg_ids=_ro_copy(state.bldg_id),
+            bldg_keys=b_keys,
+            bldg_region_id=_ro_copy(state.bldg_region_id),
+            bldg_tier=_ro_copy(state.bldg_tier),
+            bldg_level=_ro_copy(state.bldg_level),
+            bldg_active_pms=_ro_copy(state.bldg_active_pms),
+            bldg_pm_last_changed_week=_ro_copy(state.bldg_pm_last_changed_week),
+            bldg_deficit_streak=_ro_copy(state.bldg_deficit_streak),
+            bldg_throttle=_ro_copy(state.bldg_throttle),
+            bldg_revenue=_ro_copy(state.bldg_revenue),
+            bldg_input_cost=_ro_copy(state.bldg_input_cost),
+            bldg_wages_paid=_ro_copy(state.bldg_wages_paid),
+            bldg_out_good_ids=_ro_copy(state.bldg_out_good_ids),
+            bldg_out_qty_per_lvl=_ro_copy(state.bldg_out_qty_per_lvl),
+            bldg_in_good_ids=_ro_copy(state.bldg_in_good_ids),
+            bldg_in_qty_per_lvl=_ro_copy(state.bldg_in_qty_per_lvl),
+            market_owner_country_id=_ro_copy(state.market_owner_country_id),
+            market_base_price=_ro_copy(state.market_base_price),
+            market_current_price=_ro_copy(state.market_current_price),
+            route_active=_ro_copy(state.route_active),
+            route_exporter_market=_ro_copy(state.route_exporter_market),
+            route_importer_market=_ro_copy(state.route_importer_market),
+            route_edge_id=_ro_copy(state.route_edge_id),
+            route_good_id=_ro_copy(state.route_good_id),
+            route_volume=_ro_copy(state.route_volume),
+            route_deficit_streak=_ro_copy(state.route_deficit_streak),
+            edge_from_region=_ro_copy(state.edge_from_region),
+            edge_to_region=_ro_copy(state.edge_to_region),
+            edge_delta_v=_ro_copy(state.edge_delta_v),
+            edge_synodic_weeks=_ro_copy(state.edge_synodic_weeks),
+            edge_window_offset=_ro_copy(state.edge_window_offset),
+            edge_capacity_max=_ro_copy(state.edge_capacity_max),
+            rival_milestones=rival_milestones,
+        )

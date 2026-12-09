@@ -1,0 +1,942 @@
+"""Immutable CQRS StateDiff DTOs and builder for UI + ModernGL consumption."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from game.core.commands import SafetyMode
+from game.core.constants import (
+    GOOD_CODE_BY_ID,
+    GOOD_DISPLAY_NAMES,
+    LAYER_EARTH,
+    LOCAL_ELECTRICITY,
+    LOCAL_GOOD_COUNT,
+    LOCAL_GOOD_DISPLAY_NAMES,
+    LOCAL_HABITATION,
+    LOCAL_OXYGEN,
+    LOCAL_SHIELDING,
+    LOCAL_THERMAL,
+    LOCAL_WATER,
+    M2_CORE_GOOD_IDS,
+    PROF_NAME_BY_ID,
+    STOCKPILE_OFFSET,
+)
+from game.core.engine import SimulationCore
+from game.politics.interest_groups import IG_SPECS
+from game.politics.laws import (
+    LAW_GROUPS,
+    compute_law_pass_chance,
+    get_enacted_law_option,
+)
+from game.space.missions import MILESTONE_DEFS, MISSION_SPECS, preview_launch
+from game.space.tech import TECH_SPECS
+
+
+@dataclass(frozen=True, slots=True)
+class TickHeader:
+    week: int
+    date_str: str
+    era: int
+    paused: bool
+    speed: int
+    tick_ms: float
+    player_country_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class CountrySummary:
+    country_id: int
+    tag: str
+    name: str
+    color_hex: str
+    treasury: float
+    net_balance: float
+    weekly_expense: float
+    investment_pool: float
+    bureaucracy: float
+    authority: float
+    influence: float
+    gdp: float
+    avg_sol: float
+    prestige: float
+    tax_level: int
+    construction_paused: bool
+    emergency_supply: bool
+    active_tech_id: int
+    active_tech_code: str
+    active_tech_name: str
+    tech_progress: float
+    tech_cost: float
+    unlocked_techs: tuple[int, ...]
+    enacting_law_id: int
+    enacting_law_name: str
+    law_progress: float
+    launchpad_slots: int
+    rocket_reliability: float
+
+
+@dataclass(frozen=True, slots=True)
+class AlertItem:
+    severity: str  # "CRITICAL" | "WARN" | "INFO"
+    category: str  # "LIFE_SUPPORT" | "LAUNCH" | "MILESTONE" | "FISCAL" | "TECH" | "LAW"
+    region_id: int
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
+class BarTelemetry:
+    supply: float
+    demand: float
+    deficit_ratio: float
+    stockpile: float
+    stockpile_max: float
+
+
+@dataclass(frozen=True, slots=True)
+class BuildingSummary:
+    bldg_id: int
+    key: str
+    name: str
+    tier: int
+    level: int
+    active_pm: int
+    efficiency: float
+    employment_ratio: float
+    cash_reserve: float
+    profit: float
+    is_bankrupt: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PopSummary:
+    pop_id: int
+    profession: str
+    size: int
+    sol: float
+    wealth: float
+    radical_ratio: float
+
+
+@dataclass(frozen=True, slots=True)
+class LocalGoodEntry:
+    good_idx: int
+    name: str
+    supply: float
+    demand: float
+    price: float
+    deficit_ratio: float
+
+
+@dataclass(frozen=True, slots=True)
+class RegionSummary:
+    region_id: int
+    code: str
+    name: str
+    layer: int
+    node_type: int
+    is_space: bool
+    owner_country_id: int
+    owner_tag: str
+    market_id: int
+    explored: bool
+    latitude_deg: float
+    launch_mult: float
+    gravity_g: float
+    radiation: float
+    market_access: float
+    power: BarTelemetry
+    oxygen: BarTelemetry
+    water: BarTelemetry
+    thermal: BarTelemetry
+    habitation: BarTelemetry
+    shielding: BarTelemetry
+    total_pop: int
+    avg_sol: float
+    turmoil: float
+    weekly_deaths: int
+    buildings: tuple[BuildingSummary, ...]
+    pops: tuple[PopSummary, ...]
+    local_goods: tuple[LocalGoodEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MarketGoodEntry:
+    good_id: int
+    code: str
+    name: str
+    base_price: float
+    current_price: float
+    delta_pct: float
+    buy_orders: float
+    sell_orders: float
+
+
+@dataclass(frozen=True, slots=True)
+class TradeRouteEntry:
+    route_id: int
+    exporter_market: int
+    exporter_tag: str
+    importer_market: int
+    importer_tag: str
+    good_id: int
+    good_name: str
+    volume: float
+    transport_cost: float
+    deficit_streak: int
+
+
+@dataclass(frozen=True, slots=True)
+class LogisticsEdgeEntry:
+    edge_id: int
+    from_region: int
+    to_region: int
+    from_name: str
+    to_name: str
+    delta_v: float
+    synodic_weeks: int
+    phase_penalty: float
+    effective_surcharge: float
+    utilization: float
+
+
+@dataclass(frozen=True, slots=True)
+class MarketSummary:
+    player_market_id: int
+    goods: tuple[MarketGoodEntry, ...]
+    routes: tuple[TradeRouteEntry, ...]
+    edges: tuple[LogisticsEdgeEntry, ...]
+    market_options: tuple[tuple[int, str], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchSiteOption:
+    region_id: int
+    name: str
+    latitude_deg: float
+    launch_mult: float
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchPreviewSummary:
+    mission_id: str
+    mission_name: str
+    safety_mode: str
+    reliability: float
+    cash_cost: float
+    propellant_cost: float
+    duration_weeks: int
+    prestige_reward: float
+    is_manned: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveMissionEntry:
+    country_tag: str
+    mission_id: str
+    mission_name: str
+    safety_mode: str
+    remaining_weeks: int
+    total_weeks: int
+    reliability: float
+
+
+@dataclass(frozen=True, slots=True)
+class MilestoneEntry:
+    milestone_id: str
+    name: str
+    holders: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TechEntry:
+    idx: int
+    tech_id: str
+    name: str
+    era: int
+    cost: float
+    progress: float
+    owned: bool
+    available: bool
+    active: bool
+    effect_summary: str
+
+
+@dataclass(frozen=True, slots=True)
+class SpaceAgencySummary:
+    launch_sites: tuple[LaunchSiteOption, ...]
+    mission_previews: tuple[LaunchPreviewSummary, ...]
+    active_missions: tuple[ActiveMissionEntry, ...]
+    milestones: tuple[MilestoneEntry, ...]
+    techs: tuple[TechEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class IGEntry:
+    ig_id: str
+    name: str
+    stance: str
+    clout: float
+    approval: float
+    in_government: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LawOptionEntry:
+    option_id: str
+    name: str
+    effect_summary: str
+    pass_chance: float
+    is_enacted: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LawGroupEntry:
+    group_idx: int
+    name: str
+    enacted_id: str
+    enacted_name: str
+    options: tuple[LawOptionEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PoliticsSummary:
+    igs: tuple[IGEntry, ...]
+    law_groups: tuple[LawGroupEntry, ...]
+    revolution_risk: float
+
+
+@dataclass(frozen=True, slots=True)
+class OutlinerSummary:
+    active_missions: tuple[ActiveMissionEntry, ...]
+    life_support_warnings: tuple[AlertItem, ...]
+    active_tech_text: str
+    active_law_text: str
+
+
+@dataclass(frozen=True, slots=True)
+class RendererFrameData:
+    """Contiguous arrays uploaded to ModernGL 1D Texture / Texture Buffer."""
+
+    week: int
+    region_ids: np.ndarray
+    node_names: tuple[str, ...]
+    node_codes: tuple[str, ...]
+    node_layer: np.ndarray  # int32 [N]
+    node_visual_xy: np.ndarray  # float32 [N, 2]
+    node_orbit_radius: np.ndarray  # float32 [N]
+    node_orbit_angle_deg: np.ndarray  # float32 [N]
+    node_owner_rgba: np.ndarray  # float32 [N, 4]
+    node_lens_scalars: np.ndarray  # float32 [N, 4]: (political, launch_eff, ls_health, resources)
+    node_flags: np.ndarray  # int32 [N]: bit0=explored, bit1=alert, bit2=is_space
+    edge_endpoints: np.ndarray  # int32 [E, 2]
+    edge_metrics: np.ndarray  # float32 [E, 3]: (delta_v, phase_penalty, utilization)
+
+
+@dataclass(frozen=True, slots=True)
+class StateDiff:
+    tick: TickHeader
+    player: CountrySummary
+    alerts: tuple[AlertItem, ...]
+    regions: tuple[RegionSummary, ...]
+    markets: MarketSummary
+    space_agency: SpaceAgencySummary
+    politics: PoliticsSummary
+    outliner: OutlinerSummary
+    render_frame: RendererFrameData
+
+
+def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
+    s = hex_str.lstrip("#")
+    if len(s) != 6:
+        return (0.22, 0.74, 0.97, 1.0)
+    r = int(s[0:2], 16) / 255.0
+    g = int(s[2:4], 16) / 255.0
+    b = int(s[4:6], 16) / 255.0
+    return (r, g, b, 1.0)
+
+
+def _format_week_date(week: int, start_year: int = 2035) -> str:
+    yr = start_year + (week // 52)
+    wk = (week % 52) + 1
+    return f"{yr}년 W{wk:02d}"
+
+
+def build_state_diff(
+    core: SimulationCore,
+    player_country_id: int = 0,
+    paused: bool = True,
+    speed: int = 1,
+    tick_ms: float | None = None,
+) -> StateDiff:
+    """Construct immutable StateDiff snapshot from SimulationCore."""
+    st = core.state
+    n_c = int(st.country_id.shape[0])
+    p_cid = max(0, min(player_country_id, max(0, n_c - 1)))
+    eff_tick_ms = float(core.last_tick_ms if tick_ms is None else tick_ms)
+
+    # Aggregate GDP & pop SoL per country
+    n_r = int(st.region_id.shape[0])
+    n_b = int(st.bldg_id.shape[0])
+    n_p = int(st.pop_id.shape[0])
+
+    # Build regions
+    regions_out: list[RegionSummary] = []
+    alerts: list[AlertItem] = []
+    ls_warnings: list[AlertItem] = []
+
+    country_gdp = np.zeros(n_c, dtype=np.float64)
+    country_pop_sum = np.zeros(n_c, dtype=np.float64)
+    country_sol_weighted = np.zeros(n_c, dtype=np.float64)
+
+    node_owner_rgba = np.zeros((n_r, 4), dtype=np.float32)
+    node_lens_scalars = np.zeros((n_r, 4), dtype=np.float32)
+    node_flags = np.zeros(n_r, dtype=np.int32)
+
+    for r in range(n_r):
+        oc = int(st.region_owner_country_id[r])
+        oc_tag = st.country_idx_to_code[oc] if 0 <= oc < len(st.country_idx_to_code) else f"C{oc}"
+        r_name = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        layer = int(st.region_layer[r])
+        is_space = layer != LAYER_EARTH
+        explored = bool(st.region_explored[r] != 0)
+        lat_deg = float(np.rad2deg(float(st.region_latitude[r])))
+        launch_mult = 1.0 if is_space else round(1.0 + 0.003 * abs(lat_deg), 3)
+
+        # Buildings in this region
+        b_list: list[BuildingSummary] = []
+        for b in range(n_b):
+            if int(st.bldg_region_id[b]) != r:
+                continue
+            b_rev = float(st.bldg_revenue[b])
+            b_cost = float(st.bldg_input_cost[b] + st.bldg_wages_paid[b] + st.bldg_taxes_paid[b])
+            if 0 <= oc < n_c:
+                country_gdp[oc] += max(0.0, b_rev - float(st.bldg_input_cost[b]))
+            b_key = st.bldg_idx_to_key[b] if b < len(st.bldg_idx_to_key) else f"bldg_{b}"
+            b_name = st.bldg_display_names[b] if b < len(st.bldg_display_names) else b_key
+            b_list.append(
+                BuildingSummary(
+                    bldg_id=b,
+                    key=b_key,
+                    name=b_name,
+                    tier=int(st.bldg_tier[b]),
+                    level=int(st.bldg_level[b]),
+                    active_pm=int(st.bldg_active_pms[b, 0]),
+                    efficiency=float(st.bldg_efficiency[b]),
+                    employment_ratio=float(st.bldg_employment_ratio[b]),
+                    cash_reserve=float(st.bldg_cash_reserve[b]),
+                    profit=b_rev - b_cost,
+                    is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
+                )
+            )
+
+        # Pops in this region
+        p_list: list[PopSummary] = []
+        r_pop_sum = 0
+        r_sol_sum = 0.0
+        for p in range(n_p):
+            if int(st.pop_region_id[p]) != r:
+                continue
+            sz = int(st.pop_size[p])
+            sol = float(st.pop_sol[p])
+            r_pop_sum += sz
+            r_sol_sum += sz * sol
+            if 0 <= oc < n_c:
+                country_pop_sum[oc] += sz
+                country_sol_weighted[oc] += sz * sol
+            prof_id = int(st.pop_profession[p])
+            prof_name = PROF_NAME_BY_ID[prof_id] if 0 <= prof_id < len(PROF_NAME_BY_ID) else "UNKNOWN"
+            p_list.append(
+                PopSummary(
+                    pop_id=p,
+                    profession=prof_name,
+                    size=sz,
+                    sol=sol,
+                    wealth=float(st.pop_wealth[p]),
+                    radical_ratio=float(st.pop_radical_ratio[p]),
+                )
+            )
+        r_avg_sol = (r_sol_sum / r_pop_sum) if r_pop_sum > 0 else 10.0
+
+        def _bar(lg_idx: int, sp_idx: int | None = None) -> BarTelemetry:
+            sup = float(st.region_local_goods[r, lg_idx, 0])
+            dem = float(st.region_local_goods[r, lg_idx, 1])
+            d_r = float(st.region_local_goods[r, lg_idx, 3])
+            if sp_idx is not None:
+                stk = float(st.region_stockpile[r, sp_idx])
+                stk_max = float(st.region_stockpile_max[r, sp_idx])
+            else:
+                stk = 0.0
+                stk_max = 0.0
+            return BarTelemetry(sup, dem, d_r, stk, stk_max)
+
+        power_bar = BarTelemetry(
+            float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]),
+            float(st.region_local_goods[r, LOCAL_ELECTRICITY, 1]),
+            float(st.region_local_goods[r, LOCAL_ELECTRICITY, 3]),
+            float(st.region_emergency_power_reserve[r]),
+            float(st.region_max_battery_cap[r]),
+        )
+        o2_bar = _bar(LOCAL_OXYGEN, 10)  # gid 57 - 47
+        h2o_bar = _bar(LOCAL_WATER, 11)  # gid 58 - 47
+        therm_bar = _bar(LOCAL_THERMAL)
+        hab_bar = _bar(LOCAL_HABITATION)
+        shld_bar = _bar(LOCAL_SHIELDING)
+
+        lg_entries = tuple(
+            LocalGoodEntry(
+                good_idx=lg,
+                name=LOCAL_GOOD_DISPLAY_NAMES.get(lg, f"local_{lg}"),
+                supply=float(st.region_local_goods[r, lg, 0]),
+                demand=float(st.region_local_goods[r, lg, 1]),
+                price=float(st.region_local_goods[r, lg, 2]),
+                deficit_ratio=float(st.region_local_goods[r, lg, 3]),
+            )
+            for lg in range(LOCAL_GOOD_COUNT)
+        )
+
+        # Space life support deficit alert check
+        max_ls_def = max(
+            power_bar.deficit_ratio,
+            o2_bar.deficit_ratio,
+            h2o_bar.deficit_ratio,
+            therm_bar.deficit_ratio,
+            hab_bar.deficit_ratio,
+            shld_bar.deficit_ratio,
+        )
+        has_alert = False
+        if is_space and r_pop_sum > 0 and max_ls_def > 0.05:
+            has_alert = True
+            sev = "CRITICAL" if max_ls_def > 0.25 or o2_bar.deficit_ratio > 0.05 or h2o_bar.deficit_ratio > 0.05 else "WARN"
+            item = AlertItem(
+                severity=sev,
+                category="LIFE_SUPPORT",
+                region_id=r,
+                message=f"{r_name}: 생명유지/전력 적자 ({max_ls_def*100:.0f}%)",
+            )
+            ls_warnings.append(item)
+            if oc == p_cid:
+                alerts.append(item)
+
+        # Renderer GPU arrays
+        c_hex = st.country_colors_hex[oc] if 0 <= oc < len(st.country_colors_hex) else "#38BDF8"
+        rgba = _hex_to_rgba(c_hex)
+        if not explored:
+            rgba = (0.35, 0.40, 0.50, 0.70)
+        node_owner_rgba[r] = rgba
+        node_lens_scalars[r, 0] = float(oc + 1) / max(1.0, float(n_c))
+        node_lens_scalars[r, 1] = min(1.0, max(0.0, (launch_mult - 0.95) / 0.20)) if not is_space else 0.1
+        node_lens_scalars[r, 2] = max(0.0, 1.0 - max_ls_def)
+        # Resources richness proxy from ice/propellants stockpile + metal output
+        res_score = min(1.0, float(np.sum(st.region_stockpile[r, :5])) / 600.0)
+        node_lens_scalars[r, 3] = res_score
+        node_flags[r] = (1 if explored else 0) | (2 if has_alert else 0) | (4 if is_space else 0)
+
+        regions_out.append(
+            RegionSummary(
+                region_id=r,
+                code=st.region_idx_to_code[r],
+                name=r_name,
+                layer=layer,
+                node_type=int(st.region_node_type[r]),
+                is_space=is_space,
+                owner_country_id=oc,
+                owner_tag=oc_tag,
+                market_id=int(st.region_market_id[r]),
+                explored=explored,
+                latitude_deg=lat_deg,
+                launch_mult=launch_mult,
+                gravity_g=float(st.region_gravity_g[r]),
+                radiation=float(st.region_radiation[r]),
+                market_access=float(st.region_market_access[r]),
+                power=power_bar,
+                oxygen=o2_bar,
+                water=h2o_bar,
+                thermal=therm_bar,
+                habitation=hab_bar,
+                shielding=shld_bar,
+                total_pop=r_pop_sum,
+                avg_sol=r_avg_sol,
+                turmoil=float(st.region_turmoil[r]),
+                weekly_deaths=int(st.region_weekly_deaths[r]),
+                buildings=tuple(b_list),
+                pops=tuple(p_list),
+                local_goods=lg_entries,
+            )
+        )
+
+    # Events from last tick
+    for ev in core.last_week_events:
+        if ev.get("type") == "MISSION":
+            status_txt = "성공" if ev.get("success") else "실패"
+            alerts.append(
+                AlertItem(
+                    severity="INFO" if ev.get("success") else "WARN",
+                    category="LAUNCH",
+                    region_id=int(ev.get("target_region_id", -1)),
+                    message=f"[{ev.get('country_tag')}] {ev.get('mission_name')} {status_txt}",
+                )
+            )
+        elif ev.get("type") == "TECH" and int(ev.get("country_id", -1)) == p_cid:
+            alerts.append(
+                AlertItem(
+                    severity="INFO",
+                    category="TECH",
+                    region_id=-1,
+                    message=f"기술 연구 완료: {ev.get('tech_id')}",
+                )
+            )
+        elif ev.get("type") == "LAW" and int(ev.get("country_id", -1)) == p_cid:
+            alerts.append(
+                AlertItem(
+                    severity="INFO",
+                    category="LAW",
+                    region_id=-1,
+                    message=f"법률 제정 완료: {ev.get('law_id')}",
+                )
+            )
+
+    # Player summary
+    p_tag = st.country_idx_to_code[p_cid] if p_cid < len(st.country_idx_to_code) else "USA"
+    p_name = st.country_display_names[p_cid] if p_cid < len(st.country_display_names) else p_tag
+    p_color = st.country_colors_hex[p_cid] if p_cid < len(st.country_colors_hex) else "#38BDF8"
+    p_avg_sol = float(country_sol_weighted[p_cid] / max(1.0, country_pop_sum[p_cid]))
+    active_tid = int(st.country_active_tech_id[p_cid])
+    if 0 <= active_tid < len(TECH_SPECS):
+        t_spec = TECH_SPECS[active_tid]
+        t_code = t_spec.tech_id
+        t_name = t_spec.name
+        t_prog = float(st.country_tech_progress[p_cid, active_tid])
+        t_cost = float(t_spec.cost)
+    else:
+        t_code = ""
+        t_name = "없음"
+        t_prog = 0.0
+        t_cost = 1.0
+    unlocked = tuple(i for i in range(len(TECH_SPECS)) if int(st.country_tech_owned[p_cid, i]) != 0)
+    en_opt_idx = int(st.country_enacting_law_option[p_cid])
+    en_law_name = "없음"
+    if en_opt_idx >= 0:
+        from game.politics.laws import LAW_OPTION_LIST
+        if en_opt_idx < len(LAW_OPTION_LIST):
+            en_law_name = LAW_OPTION_LIST[en_opt_idx].name
+
+    player_summary = CountrySummary(
+        country_id=p_cid,
+        tag=p_tag,
+        name=p_name,
+        color_hex=p_color,
+        treasury=float(st.country_treasury[p_cid]),
+        net_balance=float(st.country_net_balance[p_cid]),
+        weekly_expense=float(st.country_weekly_expense[p_cid]),
+        investment_pool=float(st.country_investment_pool[p_cid]),
+        bureaucracy=float(st.country_bureaucracy[p_cid]),
+        authority=float(st.country_authority[p_cid]),
+        influence=float(st.country_influence[p_cid]),
+        gdp=float(country_gdp[p_cid]),
+        avg_sol=p_avg_sol,
+        prestige=float(st.country_prestige[p_cid]),
+        tax_level=int(st.country_tax_level[p_cid]),
+        construction_paused=bool(st.country_construction_paused[p_cid] != 0),
+        emergency_supply=bool(st.country_emergency_supply_flag[p_cid] != 0),
+        active_tech_id=active_tid,
+        active_tech_code=t_code,
+        active_tech_name=t_name,
+        tech_progress=t_prog,
+        tech_cost=t_cost,
+        unlocked_techs=unlocked,
+        enacting_law_id=int(st.country_enacting_law_id[p_cid]),
+        enacting_law_name=en_law_name,
+        law_progress=float(st.country_law_progress[p_cid]),
+        launchpad_slots=int(st.country_launchpad_free_slots[p_cid]),
+        rocket_reliability=float(st.country_rocket_reliability[p_cid]),
+    )
+
+    # Market & Orbital Logistics summary
+    p_market = 0
+    for r in range(n_r):
+        if int(st.region_owner_country_id[r]) == p_cid:
+            p_market = int(st.region_market_id[r])
+            break
+
+    m_goods: list[MarketGoodEntry] = []
+    for gid in M2_CORE_GOOD_IDS:
+        code = GOOD_CODE_BY_ID[gid]
+        bp = float(st.market_base_price[p_market, gid])
+        cp = float(st.market_current_price[p_market, gid])
+        dp = ((cp - bp) / max(1e-6, bp)) * 100.0
+        m_goods.append(
+            MarketGoodEntry(
+                good_id=gid,
+                code=code,
+                name=GOOD_DISPLAY_NAMES.get(code, code),
+                base_price=bp,
+                current_price=cp,
+                delta_pct=dp,
+                buy_orders=float(st.market_buy_orders[p_market, gid]),
+                sell_orders=float(st.market_sell_orders[p_market, gid]),
+            )
+        )
+
+    def _market_tag(mid: int) -> str:
+        if 0 <= mid < st.market_owner_country_id.shape[0]:
+            oc = int(st.market_owner_country_id[mid])
+            return st.country_idx_to_code[oc] if 0 <= oc < len(st.country_idx_to_code) else f"M{mid}"
+        return f"M{mid}"
+
+    routes_out: list[TradeRouteEntry] = []
+    for tr in range(int(st.route_active.shape[0])):
+        if int(st.route_active[tr]) != 1:
+            continue
+        em = int(st.route_exporter_market[tr])
+        im = int(st.route_importer_market[tr])
+        gid = int(st.route_good_id[tr])
+        gcode = GOOD_CODE_BY_ID[gid] if 0 <= gid < len(GOOD_CODE_BY_ID) else f"g{gid}"
+        routes_out.append(
+            TradeRouteEntry(
+                route_id=tr,
+                exporter_market=em,
+                exporter_tag=_market_tag(em),
+                importer_market=im,
+                importer_tag=_market_tag(im),
+                good_id=gid,
+                good_name=GOOD_DISPLAY_NAMES.get(gcode, gcode),
+                volume=float(st.route_volume[tr]),
+                transport_cost=float(st.route_transport_cost[tr]),
+                deficit_streak=int(st.route_deficit_streak[tr]),
+            )
+        )
+
+    n_e = int(st.edge_id.shape[0])
+    edges_out: list[LogisticsEdgeEntry] = []
+    edge_endpoints = np.zeros((n_e, 2), dtype=np.int32)
+    edge_metrics = np.zeros((n_e, 3), dtype=np.float32)
+    prop_price = float(st.market_current_price[p_market, 50])  # goods.propellants
+    for e in range(n_e):
+        rf = int(st.edge_from_region[e])
+        rt = int(st.edge_to_region[e])
+        syn = int(st.edge_synodic_weeks[e])
+        off = int(st.edge_window_offset[e])
+        dv = float(st.edge_delta_v[e])
+        cap_max = max(1.0, float(st.edge_capacity_max[e]))
+        cap_used = float(st.edge_capacity_used[e])
+        util = min(1.0, cap_used / cap_max)
+        if syn > 1:
+            phase = float(0.5 * (1.0 - np.cos(2.0 * np.pi * (st.current_week - off) / syn)))
+        else:
+            phase = 0.0
+        surcharge = dv * (prop_price / 100.0) * (1.0 + 3.0 * phase)
+        edge_endpoints[e, 0] = rf
+        edge_endpoints[e, 1] = rt
+        edge_metrics[e, 0] = dv
+        edge_metrics[e, 1] = phase
+        edge_metrics[e, 2] = util
+        edges_out.append(
+            LogisticsEdgeEntry(
+                edge_id=e,
+                from_region=rf,
+                to_region=rt,
+                from_name=st.region_display_names[rf] if rf < len(st.region_display_names) else str(rf),
+                to_name=st.region_display_names[rt] if rt < len(st.region_display_names) else str(rt),
+                delta_v=dv,
+                synodic_weeks=syn,
+                phase_penalty=phase,
+                effective_surcharge=surcharge,
+                utilization=util,
+            )
+        )
+
+    market_options = tuple(
+        (m, f"{_market_tag(m)} 시장") for m in range(int(st.market_id.shape[0]))
+    )
+    market_summary = MarketSummary(
+        player_market_id=p_market,
+        goods=tuple(m_goods),
+        routes=tuple(routes_out),
+        edges=tuple(edges_out),
+        market_options=market_options,
+    )
+
+    # Space Agency summary
+    launch_sites: list[LaunchSiteOption] = []
+    for r in range(n_r):
+        if int(st.region_layer[r]) == LAYER_EARTH and int(st.region_owner_country_id[r]) == p_cid:
+            lat_d = float(np.rad2deg(float(st.region_latitude[r])))
+            launch_sites.append(
+                LaunchSiteOption(
+                    region_id=r,
+                    name=st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r],
+                    latitude_deg=lat_d,
+                    launch_mult=round(1.0 + 0.003 * abs(lat_d), 3),
+                )
+            )
+    if not launch_sites:
+        launch_sites.append(LaunchSiteOption(-1, st.country_launchpad_names[p_cid], float(st.country_launchpad_lat_deg[p_cid]), float(st.country_launchpad_mult[p_cid])))
+
+    default_site = launch_sites[0].region_id
+    previews: list[LaunchPreviewSummary] = []
+    for mid in MISSION_SPECS:
+        for mode in (SafetyMode.RUSH, SafetyMode.STANDARD, SafetyMode.SAFETY_FIRST):
+            pv = preview_launch(st, p_cid, mid, mode, default_site)
+            previews.append(
+                LaunchPreviewSummary(
+                    mission_id=pv.mission_id,
+                    mission_name=pv.mission_name,
+                    safety_mode=mode,
+                    reliability=pv.reliability,
+                    cash_cost=pv.cash_cost,
+                    propellant_cost=pv.propellant_cost,
+                    duration_weeks=pv.duration_weeks,
+                    prestige_reward=pv.prestige_reward,
+                    is_manned=pv.is_manned,
+                )
+            )
+
+    active_missions = tuple(
+        ActiveMissionEntry(
+            country_tag=str(m["country_tag"]),
+            mission_id=str(m["mission_id"]),
+            mission_name=str(m["mission_name"]),
+            safety_mode=str(m["safety_mode"]),
+            remaining_weeks=int(m["remaining_weeks"]),
+            total_weeks=int(m["total_weeks"]),
+            reliability=float(m["reliability"]),
+        )
+        for m in st.active_missions
+    )
+    milestones = tuple(
+        MilestoneEntry(
+            milestone_id=ms_id,
+            name=ms_name,
+            holders=tuple(st.global_milestones.get(ms_id, ())),
+        )
+        for ms_id, ms_name, _ in MILESTONE_DEFS
+    )
+    tech_entries = tuple(
+        TechEntry(
+            idx=t.idx,
+            tech_id=t.tech_id,
+            name=t.name,
+            era=t.era,
+            cost=t.cost,
+            progress=float(st.country_tech_progress[p_cid, t.idx]),
+            owned=bool(st.country_tech_owned[p_cid, t.idx] != 0),
+            available=(
+                int(st.country_tech_owned[p_cid, t.idx]) == 0
+                and all(int(st.country_tech_owned[p_cid, pre]) != 0 for pre in t.prerequisites)
+            ),
+            active=(active_tid == t.idx),
+            effect_summary=t.effect_summary,
+        )
+        for t in TECH_SPECS
+    )
+    space_summary = SpaceAgencySummary(
+        launch_sites=tuple(launch_sites),
+        mission_previews=tuple(previews),
+        active_missions=active_missions,
+        milestones=milestones,
+        techs=tech_entries,
+    )
+
+    # Politics summary
+    clout_vec = st.country_ig_clout[p_cid]
+    top2_thresh = float(np.sort(clout_vec)[-2]) if clout_vec.shape[0] >= 2 else 0.0
+    igs_out = tuple(
+        IGEntry(
+            ig_id=ig.ig_id,
+            name=ig.name,
+            stance=ig.stance,
+            clout=float(clout_vec[ig.idx]),
+            approval=float(st.country_ig_approval[p_cid, ig.idx]),
+            in_government=bool(float(clout_vec[ig.idx]) >= top2_thresh - 1e-6),
+        )
+        for ig in IG_SPECS
+    )
+    law_groups_out: list[LawGroupEntry] = []
+    for grp in LAW_GROUPS:
+        cur_opt = get_enacted_law_option(st, p_cid, grp.group_idx)
+        opts_out = tuple(
+            LawOptionEntry(
+                option_id=opt.option_id,
+                name=opt.name,
+                effect_summary=opt.effect_summary,
+                pass_chance=compute_law_pass_chance(st, p_cid, opt.option_id),
+                is_enacted=(opt.option_id == cur_opt.option_id),
+            )
+            for opt in grp.options
+        )
+        law_groups_out.append(
+            LawGroupEntry(
+                group_idx=grp.group_idx,
+                name=grp.name,
+                enacted_id=cur_opt.option_id,
+                enacted_name=cur_opt.name,
+                options=opts_out,
+            )
+        )
+    politics_summary = PoliticsSummary(
+        igs=igs_out,
+        law_groups=tuple(law_groups_out),
+        revolution_risk=float(st.country_revolution_risk[p_cid]),
+    )
+
+    outliner_summary = OutlinerSummary(
+        active_missions=tuple(m for m in active_missions if m.country_tag == p_tag or len(active_missions) <= 6)[:8],
+        life_support_warnings=tuple(sorted(ls_warnings, key=lambda x: x.severity)[:8]),
+        active_tech_text=f"{t_name} ({min(100.0, t_prog / max(1.0, t_cost) * 100.0):.0f}%)" if active_tid >= 0 else "연구 대기 중",
+        active_law_text=f"{en_law_name} ({player_summary.law_progress:.0f}%)" if en_opt_idx >= 0 else "제정 없음",
+    )
+
+    # Read-only GPU arrays
+    r_ids = np.array(st.region_id, copy=True)
+    r_ids.setflags(write=False)
+    n_layer = np.array(st.region_layer, dtype=np.int32, copy=True)
+    n_layer.setflags(write=False)
+    n_xy = np.array(st.region_visual_xy, copy=True)
+    n_xy.setflags(write=False)
+    n_rad = np.array(st.region_orbit_radius, copy=True)
+    n_rad.setflags(write=False)
+    n_ang = np.array(st.region_orbit_angle_deg + st.region_angular_speed_deg * float(st.current_week), copy=True)
+    n_ang.setflags(write=False)
+    node_owner_rgba.setflags(write=False)
+    node_lens_scalars.setflags(write=False)
+    node_flags.setflags(write=False)
+    edge_endpoints.setflags(write=False)
+    edge_metrics.setflags(write=False)
+
+    render_frame = RendererFrameData(
+        week=int(st.current_week),
+        region_ids=r_ids,
+        node_names=tuple(st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r] for r in range(n_r)),
+        node_codes=tuple(st.region_idx_to_code),
+        node_layer=n_layer,
+        node_visual_xy=n_xy,
+        node_orbit_radius=n_rad,
+        node_orbit_angle_deg=n_ang,
+        node_owner_rgba=node_owner_rgba,
+        node_lens_scalars=node_lens_scalars,
+        node_flags=node_flags,
+        edge_endpoints=edge_endpoints,
+        edge_metrics=edge_metrics,
+    )
+
+    return StateDiff(
+        tick=TickHeader(
+            week=int(st.current_week),
+            date_str=_format_week_date(int(st.current_week)),
+            era=int(st.era),
+            paused=paused,
+            speed=speed,
+            tick_ms=eff_tick_ms,
+            player_country_id=p_cid,
+        ),
+        player=player_summary,
+        alerts=tuple(alerts),
+        regions=tuple(regions_out),
+        markets=market_summary,
+        space_agency=space_summary,
+        politics=politics_summary,
+        outliner=outliner_summary,
+        render_frame=render_frame,
+    )

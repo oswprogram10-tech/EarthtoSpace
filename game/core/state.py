@@ -1,0 +1,577 @@
+"""NumPy Structure-of-Arrays (SoA) simulation state container."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from game.core.constants import (
+    ESCROW_EMPTY,
+    ESCROW_IN_TRANSIT,
+    GENERAL_GOOD_END,
+    GOOD_BASE_PRICES,
+    GOOD_COUNT,
+    LOCAL_GOOD_COUNT,
+    PROFESSION_COUNT,
+    STOCKPILE_COUNT,
+    STOCKPILE_OFFSET,
+    STRATEGIC_MARKET_END,
+    STRATEGIC_MARKET_START,
+)
+
+
+@dataclass
+class SimState:
+    """Flat contiguous 1D/2D NumPy SoA container for all M1 entities."""
+
+    # Global simulation scalars
+    current_week: int = 0
+    era: int = 5
+    seed: int = 42
+    rng_state: int = 42
+    escrow_next_cargo_id: int = 1
+
+    # --- Country [C] ---
+    country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_tag: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_treasury: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_investment_pool: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_loss_account: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_laws: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.int16))
+    country_bureaucracy: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_tax_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    country_weekly_expense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_net_balance: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_construction_capacity: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_construction_paused: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    country_emergency_supply_flag: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    country_ruling_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_revolution_risk: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_innovation_per_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_active_tech_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_tech_owned: np.ndarray = field(default_factory=lambda: np.zeros((0, 20), dtype=np.int8))
+    country_tech_progress: np.ndarray = field(default_factory=lambda: np.zeros((0, 20), dtype=np.float64))
+    country_launchpad_free_slots: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_rocket_reliability: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_enacting_law_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_missions_launched: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_influence: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float32))
+    country_ig_approval: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float32))
+    country_law_progress: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_enacting_law_option: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_launchpad_mult: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+
+    # --- MultinationalCorp [K] ---
+    corp_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    corp_hq_country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    corp_capital: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+
+    # --- Market [M] ---
+    market_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    market_owner_country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    market_base_price: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    market_current_price: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    market_prev_price: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    market_buy_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    market_sell_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+
+    # --- RegionNode [R] (always sorted by region_id ascending) ---
+    region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_layer: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_node_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_owner_country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_market_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_latitude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_gravity_g: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_has_atmosphere: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_radiation: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_solar_flux: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_turmoil: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_market_access: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_base_power_load: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    region_base_heat_load: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    region_power_override: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    region_emergency_power_reserve: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    region_max_battery_cap: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    region_prev_residual_power: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    # [supply, demand, price, deficitRatio] for 9 local goods
+    region_local_goods: np.ndarray = field(default_factory=lambda: np.zeros((0, LOCAL_GOOD_COUNT, 4), dtype=np.float64))
+    region_stockpile: np.ndarray = field(default_factory=lambda: np.zeros((0, STOCKPILE_COUNT), dtype=np.float64))
+    region_stockpile_max: np.ndarray = field(default_factory=lambda: np.zeros((0, STOCKPILE_COUNT), dtype=np.float64))
+    region_weekly_deaths: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_edu_inst_lvl: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_uni_levels: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_explored: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_visual_xy: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), dtype=np.float32))
+    region_orbit_radius: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_orbit_angle_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_angular_speed_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+
+    # --- BuildingInstance [B] ---
+    bldg_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    bldg_def_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    bldg_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    bldg_tier: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    bldg_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    bldg_active_pms: np.ndarray = field(default_factory=lambda: np.zeros((0, 8), dtype=np.int16))
+    bldg_owner_entity_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_cash_reserve: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_max_reserve: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_reserved_cash: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_wage_rate: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_employment_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    bldg_efficiency: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    bldg_min_input_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    bldg_is_bankrupt: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    bldg_prev_tick_actual_output: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float64))
+    bldg_in_good_ids: np.ndarray = field(default_factory=lambda: np.full((0, 4), -1, dtype=np.int16))
+    bldg_in_qty_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float64))
+    bldg_out_good_ids: np.ndarray = field(default_factory=lambda: np.full((0, 4), -1, dtype=np.int16))
+    bldg_out_qty_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float64))
+    bldg_power_req_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_heat_gen_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_power_cap_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_thermal_cap_per_lvl: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_job_slots: np.ndarray = field(default_factory=lambda: np.zeros((0, PROFESSION_COUNT), dtype=np.int32))
+    bldg_employed_by_prof: np.ndarray = field(default_factory=lambda: np.zeros((0, PROFESSION_COUNT), dtype=np.int32))
+    # Per-tick building scratch arrays
+    bldg_submitted_in_qty: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float64))
+    bldg_alloc_in_qty: np.ndarray = field(default_factory=lambda: np.zeros((0, 4), dtype=np.float64))
+    bldg_revenue: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_input_cost: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_wages_paid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_taxes_paid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_expected_wages: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_expected_tax: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    bldg_pm_last_changed_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    bldg_deficit_streak: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    bldg_throttle: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+
+    # --- PopGroup [P] ---
+    pop_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    pop_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    pop_profession: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    pop_culture: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    pop_religion: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    pop_generation: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    pop_residency_years: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_size: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    pop_wealth: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_cash: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    pop_sol: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_literacy: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_radical_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_loyalist_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_weekly_deaths: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    pop_basket_target_cost: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    pop_basket_spent: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    pop_basket_fulfillment: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    pop_order_good_qty: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    pop_alloc_good_qty: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+
+    # --- LogisticsEdge [E] ---
+    edge_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    edge_from_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    edge_to_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    edge_route_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    edge_delta_v: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    edge_transit_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    edge_synodic_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    edge_window_offset: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    edge_propellant_per_unit: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    edge_capacity_max: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    edge_capacity_used: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+
+    # --- TradeRoute Fixed Pool [TR] ---
+    route_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    route_active: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    route_exporter_market: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    route_importer_market: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    route_edge_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    route_good_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    route_volume: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    route_transport_cost: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    route_export_tariff: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    route_import_tariff: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    route_deficit_streak: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+
+    # --- EscrowLedger Fixed Pool [ES] ---
+    escrow_cargo_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    escrow_edge_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    escrow_origin_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    escrow_dest_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    escrow_buyer_entity_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    escrow_seller_entity_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    escrow_amount_money: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    escrow_good_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    escrow_qty: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    escrow_eta_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    escrow_status: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+
+    # --- Conservation, Accounting & Per-Region Parallel Buffers ---
+    tick_goods_produced: np.ndarray = field(default_factory=lambda: np.zeros(GOOD_COUNT, dtype=np.float64))
+    tick_goods_consumed: np.ndarray = field(default_factory=lambda: np.zeros(GOOD_COUNT, dtype=np.float64))
+    tick_goods_lost: np.ndarray = field(default_factory=lambda: np.zeros(GOOD_COUNT, dtype=np.float64))
+    tick_money_minted: float = 0.0
+    tick_money_burned: float = 0.0
+    region_prod_buf: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    region_cons_buf: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    region_lost_buf: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    escrow_settled_count_by_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_reorder_req: np.ndarray = field(default_factory=lambda: np.zeros((0, STOCKPILE_COUNT), dtype=np.float64))
+
+    # --- Metadata Maps (outside Numba) ---
+    region_code_to_idx: dict[str, int] = field(default_factory=dict)
+    region_idx_to_code: list[str] = field(default_factory=list)
+    bldg_code_to_idx: dict[tuple[int, str], int] = field(default_factory=dict)
+    bldg_idx_to_key: list[str] = field(default_factory=list)
+    country_code_to_idx: dict[str, int] = field(default_factory=dict)
+    country_idx_to_code: list[str] = field(default_factory=list)
+    country_display_names: list[str] = field(default_factory=list)
+    country_colors_hex: list[str] = field(default_factory=list)
+    country_launchpad_names: list[str] = field(default_factory=list)
+    region_display_names: list[str] = field(default_factory=list)
+    region_parent_code: list[str] = field(default_factory=list)
+    bldg_display_names: list[str] = field(default_factory=list)
+    active_missions: list[dict] = field(default_factory=list)
+    global_milestones: dict[str, list[str]] = field(default_factory=dict)
+    construction_queue: list[dict] = field(default_factory=list)
+    m2_politics_enabled: bool = False
+    m2_space_enabled: bool = False
+
+    @classmethod
+    def allocate(
+        cls,
+        n_countries: int,
+        n_corps: int,
+        n_markets: int,
+        n_regions: int,
+        n_buildings: int,
+        n_pops: int,
+        n_edges: int,
+        max_routes: int = 64,
+        max_escrows: int = 512,
+        seed: int = 42,
+        era: int = 5,
+    ) -> "SimState":
+        """Allocate all contiguous SoA arrays with fixed pool sizes."""
+        state = cls(current_week=0, era=era, seed=seed, rng_state=seed, escrow_next_cargo_id=1)
+
+        state.country_id = np.arange(n_countries, dtype=np.int32)
+        state.country_tag = np.zeros(n_countries, dtype=np.int32)
+        state.country_treasury = np.zeros(n_countries, dtype=np.float64)
+        state.country_investment_pool = np.zeros(n_countries, dtype=np.float64)
+        state.country_loss_account = np.zeros(n_countries, dtype=np.float64)
+        state.country_laws = np.zeros((n_countries, 4), dtype=np.int16)
+        state.country_bureaucracy = np.zeros(n_countries, dtype=np.float32)
+        state.country_tax_level = np.full(n_countries, 2, dtype=np.int8)
+        state.country_weekly_expense = np.zeros(n_countries, dtype=np.float64)
+        state.country_net_balance = np.zeros(n_countries, dtype=np.float64)
+        state.country_construction_capacity = np.full(n_countries, 100.0, dtype=np.float64)
+        state.country_construction_paused = np.zeros(n_countries, dtype=np.int8)
+        state.country_emergency_supply_flag = np.zeros(n_countries, dtype=np.int8)
+        state.country_ruling_ig_clout = np.full(n_countries, 0.50, dtype=np.float32)
+        state.country_revolution_risk = np.full(n_countries, 0.15, dtype=np.float32)
+        state.country_innovation_per_week = np.full(n_countries, 300.0, dtype=np.float64)
+        state.country_active_tech_id = np.full(n_countries, -1, dtype=np.int16)
+        state.country_tech_owned = np.zeros((n_countries, 20), dtype=np.int8)
+        state.country_tech_progress = np.zeros((n_countries, 20), dtype=np.float64)
+        state.country_launchpad_free_slots = np.full(n_countries, 2, dtype=np.int16)
+        state.country_rocket_reliability = np.full(n_countries, 0.85, dtype=np.float32)
+        state.country_enacting_law_id = np.full(n_countries, -1, dtype=np.int16)
+        state.country_missions_launched = np.zeros(n_countries, dtype=np.int32)
+        state.country_authority = np.full(n_countries, 200.0, dtype=np.float32)
+        state.country_influence = np.full(n_countries, 300.0, dtype=np.float32)
+        state.country_prestige = np.full(n_countries, 50.0, dtype=np.float64)
+        state.country_ig_clout = np.full((n_countries, 4), 0.25, dtype=np.float32)
+        state.country_ig_approval = np.zeros((n_countries, 4), dtype=np.float32)
+        state.country_law_progress = np.zeros(n_countries, dtype=np.float32)
+        state.country_enacting_law_option = np.full(n_countries, -1, dtype=np.int16)
+        state.country_launchpad_lat_deg = np.full(n_countries, 28.5, dtype=np.float32)
+        state.country_launchpad_mult = np.ones(n_countries, dtype=np.float32)
+        state.country_idx_to_code = [f"C{i}" for i in range(n_countries)]
+        state.country_display_names = [f"Country {i}" for i in range(n_countries)]
+        state.country_colors_hex = ["#38BDF8" for _ in range(n_countries)]
+        state.country_launchpad_names = ["Launch Site" for _ in range(n_countries)]
+
+        state.corp_id = np.arange(n_corps, dtype=np.int32)
+        state.corp_hq_country_id = np.zeros(n_corps, dtype=np.int32)
+        state.corp_capital = np.zeros(n_corps, dtype=np.float64)
+
+        state.market_id = np.arange(n_markets, dtype=np.int32)
+        state.market_owner_country_id = np.zeros(n_markets, dtype=np.int32)
+        state.market_base_price = np.tile(GOOD_BASE_PRICES, (n_markets, 1)) if n_markets > 0 else np.zeros((0, GOOD_COUNT), dtype=np.float64)
+        state.market_current_price = state.market_base_price.copy()
+        state.market_prev_price = state.market_base_price.copy()
+        state.market_buy_orders = np.zeros((n_markets, GOOD_COUNT), dtype=np.float64)
+        state.market_sell_orders = np.zeros((n_markets, GOOD_COUNT), dtype=np.float64)
+
+        state.region_id = np.arange(n_regions, dtype=np.int32)
+        state.region_layer = np.zeros(n_regions, dtype=np.int8)
+        state.region_node_type = np.zeros(n_regions, dtype=np.int8)
+        state.region_owner_country_id = np.zeros(n_regions, dtype=np.int32)
+        state.region_market_id = np.zeros(n_regions, dtype=np.int32)
+        state.region_latitude = np.zeros(n_regions, dtype=np.float32)
+        state.region_gravity_g = np.zeros(n_regions, dtype=np.float32)
+        state.region_has_atmosphere = np.zeros(n_regions, dtype=np.int8)
+        state.region_radiation = np.zeros(n_regions, dtype=np.float32)
+        state.region_solar_flux = np.ones(n_regions, dtype=np.float32)
+        state.region_turmoil = np.zeros(n_regions, dtype=np.float32)
+        state.region_market_access = np.ones(n_regions, dtype=np.float32)
+        state.region_base_power_load = np.zeros(n_regions, dtype=np.float64)
+        state.region_base_heat_load = np.zeros(n_regions, dtype=np.float64)
+        state.region_power_override = np.full(n_regions, -1.0, dtype=np.float64)
+        state.region_emergency_power_reserve = np.zeros(n_regions, dtype=np.float64)
+        state.region_max_battery_cap = np.zeros(n_regions, dtype=np.float64)
+        state.region_prev_residual_power = np.zeros(n_regions, dtype=np.float64)
+        state.region_local_goods = np.zeros((n_regions, LOCAL_GOOD_COUNT, 4), dtype=np.float64)
+        for lg in range(LOCAL_GOOD_COUNT):
+            state.region_local_goods[:, lg, 2] = GOOD_BASE_PRICES[57 + lg]
+        state.region_stockpile = np.zeros((n_regions, STOCKPILE_COUNT), dtype=np.float64)
+        state.region_stockpile_max = np.zeros((n_regions, STOCKPILE_COUNT), dtype=np.float64)
+        state.region_weekly_deaths = np.zeros(n_regions, dtype=np.int32)
+        state.region_edu_inst_lvl = np.ones(n_regions, dtype=np.int32)
+        state.region_uni_levels = np.zeros(n_regions, dtype=np.int32)
+        state.region_explored = np.ones(n_regions, dtype=np.int8)
+        state.region_visual_xy = np.zeros((n_regions, 2), dtype=np.float32)
+        state.region_orbit_radius = np.zeros(n_regions, dtype=np.float32)
+        state.region_orbit_angle_deg = np.zeros(n_regions, dtype=np.float32)
+        state.region_angular_speed_deg = np.zeros(n_regions, dtype=np.float32)
+        state.region_display_names = [f"Region {i}" for i in range(n_regions)]
+        state.region_parent_code = ["" for _ in range(n_regions)]
+        state.bldg_display_names = [f"Building {i}" for i in range(n_buildings)]
+
+        state.bldg_id = np.arange(n_buildings, dtype=np.int32)
+        state.bldg_def_id = np.zeros(n_buildings, dtype=np.int16)
+        state.bldg_region_id = np.zeros(n_buildings, dtype=np.int32)
+        state.bldg_tier = np.zeros(n_buildings, dtype=np.int8)
+        state.bldg_level = np.ones(n_buildings, dtype=np.int32)
+        state.bldg_active_pms = np.zeros((n_buildings, 8), dtype=np.int16)
+        state.bldg_owner_entity_id = np.zeros(n_buildings, dtype=np.int64)
+        state.bldg_cash_reserve = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_max_reserve = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_reserved_cash = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_wage_rate = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_employment_ratio = np.ones(n_buildings, dtype=np.float32)
+        state.bldg_efficiency = np.ones(n_buildings, dtype=np.float32)
+        state.bldg_min_input_ratio = np.ones(n_buildings, dtype=np.float32)
+        state.bldg_is_bankrupt = np.zeros(n_buildings, dtype=np.int8)
+        state.bldg_prev_tick_actual_output = np.zeros((n_buildings, 4), dtype=np.float64)
+        state.bldg_in_good_ids = np.full((n_buildings, 4), -1, dtype=np.int16)
+        state.bldg_in_qty_per_lvl = np.zeros((n_buildings, 4), dtype=np.float64)
+        state.bldg_out_good_ids = np.full((n_buildings, 4), -1, dtype=np.int16)
+        state.bldg_out_qty_per_lvl = np.zeros((n_buildings, 4), dtype=np.float64)
+        state.bldg_power_req_per_lvl = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_heat_gen_per_lvl = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_power_cap_per_lvl = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_thermal_cap_per_lvl = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_job_slots = np.zeros((n_buildings, PROFESSION_COUNT), dtype=np.int32)
+        state.bldg_employed_by_prof = np.zeros((n_buildings, PROFESSION_COUNT), dtype=np.int32)
+        state.bldg_submitted_in_qty = np.zeros((n_buildings, 4), dtype=np.float64)
+        state.bldg_alloc_in_qty = np.zeros((n_buildings, 4), dtype=np.float64)
+        state.bldg_revenue = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_input_cost = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_wages_paid = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_taxes_paid = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_expected_wages = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_expected_tax = np.zeros(n_buildings, dtype=np.float64)
+        state.bldg_pm_last_changed_week = np.full(n_buildings, -12, dtype=np.int32)
+        state.bldg_deficit_streak = np.zeros(n_buildings, dtype=np.int16)
+        state.bldg_throttle = np.ones(n_buildings, dtype=np.float32)
+
+        state.pop_id = np.arange(n_pops, dtype=np.int32)
+        state.pop_region_id = np.zeros(n_pops, dtype=np.int32)
+        state.pop_profession = np.zeros(n_pops, dtype=np.int8)
+        state.pop_culture = np.zeros(n_pops, dtype=np.int16)
+        state.pop_religion = np.zeros(n_pops, dtype=np.int16)
+        state.pop_generation = np.zeros(n_pops, dtype=np.int8)
+        state.pop_residency_years = np.zeros(n_pops, dtype=np.float32)
+        state.pop_size = np.zeros(n_pops, dtype=np.int32)
+        state.pop_wealth = np.full(n_pops, 10.0, dtype=np.float32)
+        state.pop_cash = np.zeros(n_pops, dtype=np.float64)
+        state.pop_sol = np.full(n_pops, 10.0, dtype=np.float32)
+        state.pop_literacy = np.full(n_pops, 0.7, dtype=np.float32)
+        state.pop_radical_ratio = np.zeros(n_pops, dtype=np.float32)
+        state.pop_loyalist_ratio = np.zeros(n_pops, dtype=np.float32)
+        state.pop_weekly_deaths = np.zeros(n_pops, dtype=np.int32)
+        state.pop_basket_target_cost = np.zeros(n_pops, dtype=np.float64)
+        state.pop_basket_spent = np.zeros(n_pops, dtype=np.float64)
+        state.pop_basket_fulfillment = np.ones(n_pops, dtype=np.float64)
+        state.pop_order_good_qty = np.zeros((n_pops, GOOD_COUNT), dtype=np.float64)
+        state.pop_alloc_good_qty = np.zeros((n_pops, GOOD_COUNT), dtype=np.float64)
+
+        state.edge_id = np.arange(n_edges, dtype=np.int32)
+        state.edge_from_region = np.zeros(n_edges, dtype=np.int32)
+        state.edge_to_region = np.zeros(n_edges, dtype=np.int32)
+        state.edge_route_type = np.zeros(n_edges, dtype=np.int8)
+        state.edge_delta_v = np.zeros(n_edges, dtype=np.float32)
+        state.edge_transit_weeks = np.ones(n_edges, dtype=np.int16)
+        state.edge_synodic_weeks = np.ones(n_edges, dtype=np.int16)
+        state.edge_window_offset = np.zeros(n_edges, dtype=np.int16)
+        state.edge_propellant_per_unit = np.zeros(n_edges, dtype=np.float32)
+        state.edge_capacity_max = np.zeros(n_edges, dtype=np.float32)
+        state.edge_capacity_used = np.zeros(n_edges, dtype=np.float32)
+
+        state.route_id = np.arange(max_routes, dtype=np.int32)
+        state.route_active = np.zeros(max_routes, dtype=np.int8)
+        state.route_exporter_market = np.zeros(max_routes, dtype=np.int32)
+        state.route_importer_market = np.zeros(max_routes, dtype=np.int32)
+        state.route_edge_id = np.zeros(max_routes, dtype=np.int32)
+        state.route_good_id = np.zeros(max_routes, dtype=np.int16)
+        state.route_volume = np.zeros(max_routes, dtype=np.float64)
+        state.route_transport_cost = np.zeros(max_routes, dtype=np.float64)
+        state.route_export_tariff = np.zeros(max_routes, dtype=np.float64)
+        state.route_import_tariff = np.zeros(max_routes, dtype=np.float64)
+        state.route_deficit_streak = np.zeros(max_routes, dtype=np.int16)
+
+        state.escrow_cargo_id = np.zeros(max_escrows, dtype=np.int64)
+        state.escrow_edge_id = np.full(max_escrows, -1, dtype=np.int32)
+        state.escrow_origin_region = np.full(max_escrows, -1, dtype=np.int32)
+        state.escrow_dest_region = np.full(max_escrows, -1, dtype=np.int32)
+        state.escrow_buyer_entity_id = np.zeros(max_escrows, dtype=np.int64)
+        state.escrow_seller_entity_id = np.zeros(max_escrows, dtype=np.int64)
+        state.escrow_amount_money = np.zeros(max_escrows, dtype=np.float64)
+        state.escrow_good_id = np.full(max_escrows, -1, dtype=np.int16)
+        state.escrow_qty = np.zeros(max_escrows, dtype=np.float64)
+        state.escrow_eta_week = np.zeros(max_escrows, dtype=np.int32)
+        state.escrow_status = np.full(max_escrows, ESCROW_EMPTY, dtype=np.int8)
+
+        state.region_prod_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
+        state.region_cons_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
+        state.region_lost_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
+        state.escrow_settled_count_by_region = np.zeros(n_regions, dtype=np.int32)
+        state.region_reorder_req = np.zeros((n_regions, STOCKPILE_COUNT), dtype=np.float64)
+        return state
+
+    def snapshot_all_goods(self) -> np.ndarray:
+        """Compute global inventory across all 66 goods (stockpiles + in-transit + prev_tick_actual_output)."""
+        totals = np.zeros(GOOD_COUNT, dtype=np.float64)
+
+        # 1) Stockpile (12 strategic + life-support tanks: goodId 47..58)
+        if self.region_stockpile.shape[0] > 0:
+            totals[STOCKPILE_OFFSET : STOCKPILE_OFFSET + STOCKPILE_COUNT] += np.sum(
+                self.region_stockpile, axis=0
+            )
+
+        # 2) In-transit escrow cargos (status == ESCROW_IN_TRANSIT)
+        for i in range(self.escrow_status.shape[0]):
+            if self.escrow_status[i] == ESCROW_IN_TRANSIT:
+                gid = int(self.escrow_good_id[i])
+                if 0 <= gid < GOOD_COUNT:
+                    totals[gid] += float(self.escrow_qty[i])
+
+        # 3) General 47 goods carryover buffer (prev_tick_actual_output)
+        n_bldgs = self.bldg_out_good_ids.shape[0]
+        for b in range(n_bldgs):
+            for slot in range(4):
+                gid = int(self.bldg_out_good_ids[b, slot])
+                if 0 <= gid < GENERAL_GOOD_END:
+                    totals[gid] += float(self.bldg_prev_tick_actual_output[b, slot])
+
+        return totals
+
+    def total_system_money(self) -> float:
+        """Sum all currency across Country, InvestmentPool, Corp, Buildings, Pops, and Escrows (P0 Spec 1 §6.2)."""
+        total = 0.0
+        total += float(np.sum(self.country_treasury))
+        total += float(np.sum(self.country_investment_pool))
+        total += float(np.sum(self.corp_capital))
+        total += float(np.sum(self.bldg_cash_reserve))
+        total += float(np.sum(self.bldg_reserved_cash))
+        total += float(np.sum(self.pop_cash))
+        in_transit = self.escrow_status == ESCROW_IN_TRANSIT
+        if np.any(in_transit):
+            total += float(np.sum(self.escrow_amount_money[in_transit]))
+        return total
+
+    def compute_state_hash(self) -> str:
+        """Compute deterministic SHA-256 hash over canonical little-endian SoA arrays."""
+        h = hashlib.sha256()
+        h.update(np.int32(self.current_week).tobytes())
+        h.update(np.int8(self.era).tobytes())
+        h.update(np.uint64(self.rng_state).tobytes())
+        h.update(np.int64(self.escrow_next_cargo_id).tobytes())
+
+        arrays = (
+            self.country_treasury,
+            self.country_investment_pool,
+            self.country_loss_account,
+            self.country_laws,
+            self.country_bureaucracy,
+            self.country_tax_level,
+            self.country_construction_paused,
+            self.country_emergency_supply_flag,
+            self.country_active_tech_id,
+            self.country_tech_owned,
+            self.country_tech_progress,
+            self.country_enacting_law_id,
+            self.country_missions_launched,
+            self.country_prestige,
+            self.country_ig_clout,
+            self.country_ig_approval,
+            self.country_law_progress,
+            self.country_enacting_law_option,
+            self.region_explored,
+            self.corp_capital,
+            self.market_current_price,
+            self.market_prev_price,
+            self.region_turmoil,
+            self.region_market_access,
+            self.region_emergency_power_reserve,
+            self.region_prev_residual_power,
+            self.region_local_goods,
+            self.region_stockpile,
+            self.region_weekly_deaths,
+            self.bldg_level,
+            self.bldg_active_pms,
+            self.bldg_cash_reserve,
+            self.bldg_reserved_cash,
+            self.bldg_wage_rate,
+            self.bldg_employment_ratio,
+            self.bldg_efficiency,
+            self.bldg_min_input_ratio,
+            self.bldg_is_bankrupt,
+            self.bldg_prev_tick_actual_output,
+            self.bldg_employed_by_prof,
+            self.bldg_pm_last_changed_week,
+            self.bldg_deficit_streak,
+            self.bldg_throttle,
+            self.pop_profession,
+            self.pop_size,
+            self.pop_wealth,
+            self.pop_cash,
+            self.pop_sol,
+            self.pop_radical_ratio,
+            self.pop_loyalist_ratio,
+            self.pop_weekly_deaths,
+            self.edge_capacity_used,
+            self.route_active,
+            self.route_volume,
+            self.route_deficit_streak,
+            self.escrow_cargo_id,
+            self.escrow_amount_money,
+            self.escrow_good_id,
+            self.escrow_qty,
+            self.escrow_eta_week,
+            self.escrow_status,
+        )
+        for arr in arrays:
+            c_arr = np.ascontiguousarray(arr)
+            if c_arr.dtype.byteorder == ">":
+                c_arr = c_arr.byteswap().newbyteorder("<")
+            h.update(c_arr.tobytes())
+        if self.active_missions or self.global_milestones:
+            meta_blob = json.dumps(
+                {"missions": self.active_missions, "milestones": self.global_milestones},
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            h.update(meta_blob)
+        return h.hexdigest()
