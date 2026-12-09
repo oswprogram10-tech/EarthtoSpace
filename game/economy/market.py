@@ -258,24 +258,42 @@ def stage4_clear_markets_and_trade_kernel(
                 # All general 47 good supply clears/expires unless exported via Escrow below
                 tick_goods_consumed[g] += supply_gen
             else:
+                weekly_strat_prod = 0.0
+                m_reorder_dem = 0.0
+                m_excess_target = 0.0
+                for b in range(n_buildings):
+                    if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or region_market_id[bldg_region_id[b]] != m:
+                        continue
+                    for slot in range(4):
+                        if int(bldg_out_good_ids[b, slot]) == g:
+                            weekly_strat_prod += (
+                                bldg_out_qty_per_lvl[b, slot]
+                                * float(bldg_level[b])
+                                * float(bldg_employment_ratio[b])
+                                * float(bldg_efficiency[b])
+                            )
                 for r in range(n_regions):
                     if region_market_id[r] != m:
                         continue
                     st_amt = region_stockpile[r, sp_idx]
-                    em_res = 0.20 * region_stockpile_max[r, sp_idx]
+                    max_cap_r = region_stockpile_max[r, sp_idx]
+                    em_res = 0.20 * max_cap_r
+                    tgt_res = em_res if region_has_atmosphere[r] == 1 else (0.50 * max_cap_r)
                     supply_ls += st_amt
                     supply_gen += max(0.0, st_amt - em_res)
+                    m_excess_target += max(0.0, st_amt - tgt_res)
+                    m_reorder_dem += region_reorder_req[r, sp_idx]
 
             market_sell_orders[m, g] = supply_ls if is_strategic else supply_gen
 
-            # Compute total demand D in market m (LS buildings + general buildings + pops)
+            # Compute total demand D in market m (essential Tier 0-2 utilities + general buildings + pops)
             d_ls = 0.0
             d_bldg_gen = 0.0
             d_pop = 0.0
             for b in range(n_buildings):
                 if region_market_id[bldg_region_id[b]] != m or bldg_is_bankrupt[b] != 0:
                     continue
-                is_ls_b = bldg_tier[b] == TIER_LIFE_SUPPORT
+                is_ls_b = bldg_tier[b] <= TIER_LIFE_SUPPORT
                 for slot in range(4):
                     if int(bldg_in_good_ids[b, slot]) == g:
                         q = bldg_submitted_in_qty[b, slot]
@@ -297,8 +315,13 @@ def stage4_clear_markets_and_trade_kernel(
 
             # Clearing price
             p_base = market_base_price[m, g]
-            supply_for_price = supply_ls if is_strategic else supply_gen
-            p_curr = compute_clearing_price(p_base, supply_for_price, d_total)
+            if is_strategic:
+                supply_for_price = weekly_strat_prod + max(m_excess_target, min(supply_gen, d_total))
+                d_for_price = d_total + 0.15 * m_reorder_dem
+            else:
+                supply_for_price = supply_gen
+                d_for_price = d_total
+            p_curr = compute_clearing_price(p_base, supply_for_price, d_for_price)
             market_current_price[m, g] = p_curr
 
             # Early skip if no buy orders
@@ -330,7 +353,7 @@ def stage4_clear_markets_and_trade_kernel(
                 if d_ls > 0.0 and supply_ls > 0.0:
                     ls_fill_ratio = 1.0 if supply_ls >= d_ls else (supply_ls / d_ls)
                     for b in range(n_buildings):
-                        if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] != TIER_LIFE_SUPPORT:
+                        if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] > TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
                             if int(bldg_in_good_ids[b, slot]) == g:
@@ -356,7 +379,7 @@ def stage4_clear_markets_and_trade_kernel(
                     gen_fill_ratio = 1.0 if rem_gen_supply >= d_gen else (rem_gen_supply / d_gen)
 
                     for b in range(n_buildings):
-                        if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] == TIER_LIFE_SUPPORT:
+                        if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] <= TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
                             if int(bldg_in_good_ids[b, slot]) == g:
@@ -666,8 +689,18 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     if region_market_id[orig_r] != dest_mkt and region_owner_country_id[orig_r] != dest_owner:
                         continue
-                    # Space hubs keep at least 50% (their own reorder point) unless Earth producer or excess
-                    reserve_frac = 0.20 if region_has_atmosphere[orig_r] == 1 else 0.50
+                    # Space hubs with local consumers keep 50% safety reserve; pure depots keep 20%
+                    has_local_use = False
+                    if region_has_atmosphere[orig_r] == 0:
+                        for bb in range(n_buildings):
+                            if bldg_region_id[bb] == orig_r and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
+                                for sl in range(4):
+                                    if int(bldg_in_good_ids[bb, sl]) == gid:
+                                        has_local_use = True
+                                        break
+                            if has_local_use:
+                                break
+                    reserve_frac = 0.50 if has_local_use else 0.20
                     avail_surplus = max(
                         0.0,
                         region_stockpile[orig_r, sp_idx] - reserve_frac * region_stockpile_max[orig_r, sp_idx],
@@ -676,21 +709,21 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     hlen = hop_pref
 
-                    # Check bottleneck capacity across all hops and first hop open launch window
+                    # Check blockaded hops & bottleneck capacity; charge current-week capacity ONLY on hop 0 (P0-07)
                     e0 = int(reg_hops_tbl[orig_r, dest_r, 0])
                     pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
                     if pp0 >= 0.35:
                         continue
-                    cap_rem = 1e18
-                    blockaded = False
-                    for hk in range(hlen):
-                        eh = int(reg_hops_tbl[orig_r, dest_r, hk])
-                        if eh < 0 or edge_capacity_max[eh] <= 0.0:
-                            blockaded = True
-                            break
-                        rem_h = float(edge_capacity_max[eh]) - float(edge_capacity_used[eh])
-                        if rem_h < cap_rem:
-                            cap_rem = rem_h
+                    cap_rem = float(edge_capacity_max[e0]) - float(edge_capacity_used[e0])
+                    blockaded = edge_capacity_max[e0] <= 0.0
+                    if not blockaded:
+                        for hk in range(1, hlen):
+                            eh = int(reg_hops_tbl[orig_r, dest_r, hk])
+                            if eh < 0 or edge_capacity_max[eh] <= 0.0:
+                                blockaded = True
+                                break
+                            if float(edge_capacity_max[eh]) < cap_rem:
+                                cap_rem = float(edge_capacity_max[eh])
                     if blockaded or cap_rem <= 0.0:
                         continue
 
@@ -752,9 +785,7 @@ def stage4_clear_markets_and_trade_kernel(
                     if slot >= 0:
                         region_stockpile[orig_r, sp_idx] -= ship_qty
                         country_treasury[dest_owner] -= total_money
-                        for hk in range(hlen):
-                            eh = int(reg_hops_tbl[orig_r, dest_r, hk])
-                            edge_capacity_used[eh] += np.float32(ship_qty)
+                        edge_capacity_used[e0] += np.float32(ship_qty)
                         market_surplus_after_local[m_orig, gid] = max(0.0, market_surplus_after_local[m_orig, gid] - ship_qty)
                         req -= ship_qty
                         region_reorder_req[dest_r, sp_idx] = req
@@ -881,7 +912,24 @@ def stage4_clear_markets_and_trade_kernel(
                     continue
 
                 max_routes_allowed = 8 + int(max(0.0, float(country_bureaucracy[imp_c])) // 20.0)
-                for gid in range(MARKET_GOOD_COUNT):
+                # Bootstrap life-support & fuel strategic goods before luxury/general goods
+                for g_step in range(MARKET_GOOD_COUNT):
+                    if g_step == 0:
+                        gid = 49
+                    elif g_step == 1:
+                        gid = 52
+                    elif g_step == 2:
+                        gid = 50
+                    elif g_step == 3:
+                        gid = 51
+                    elif g_step == 4:
+                        gid = 48
+                    elif g_step == 5:
+                        gid = 47
+                    else:
+                        gid = g_step - 6
+                        if gid >= 47:
+                            gid += 6
                     if active_by_country[imp_c] >= max_routes_allowed:
                         break
                     surplus = market_surplus_after_local[exp_m, gid]
@@ -930,7 +978,7 @@ def stage4_clear_markets_and_trade_kernel(
                         route_deficit_streak[free_slot] = 0
                         active_by_country[imp_c] += 1
 
-        # Execute active TradeRoutes (both General 0..46 and Strategic 47..56) with bottleneck capacity enforcement
+        # Execute active TradeRoutes (both General 0..46 and Strategic 47..56) with P0-07 first-hop capacity
         for exp_m in range(n_markets):
             for gid in range(MARKET_GOOD_COUNT):
                 surplus = market_surplus_after_local[exp_m, gid]
@@ -945,7 +993,7 @@ def stage4_clear_markets_and_trade_kernel(
                         e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
                         if e0 >= 0 and edge_capacity_max[e0] > 0.0:
                             pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
-                            if pp0 < 0.35:
+                            if pp0 < 0.35 or is_strat_g:
                                 req_sum += route_volume[tr]
                 if req_sum <= 0.0:
                     continue
@@ -955,35 +1003,14 @@ def stage4_clear_markets_and_trade_kernel(
                 for tr in range(n_routes):
                     if route_active[tr] != 1 or route_exporter_market[tr] != exp_m or int(route_good_id[tr]) != gid:
                         continue
+                    imp_m = route_importer_market[tr]
                     hlen = int(route_hop_count[tr])
                     if hlen <= 0:
                         hlen = 1
                     e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
                     if e0 < 0:
                         continue
-                    pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
-                    if pp0 >= 0.35:
-                        continue
 
-                    # Bottleneck capacity across EVERY hop of this route
-                    cap_rem = 1e18
-                    hop_blocked = False
-                    for hk in range(hlen):
-                        eh = int(route_hop_edges[tr, hk]) if (hk < MAX_ROUTE_HOPS and route_hop_edges[tr, hk] >= 0) else e0
-                        if eh < 0 or edge_capacity_max[eh] <= 0.0:
-                            hop_blocked = True
-                            break
-                        rem_h = float(edge_capacity_max[eh]) - float(edge_capacity_used[eh])
-                        if rem_h < cap_rem:
-                            cap_rem = rem_h
-                    if hop_blocked or cap_rem < 1e-6:
-                        continue
-
-                    qty = min(route_volume[tr] * scale, cap_rem)
-                    if qty < 1e-6:
-                        continue
-
-                    imp_m = route_importer_market[tr]
                     orig_r = int(route_origin_region[tr])
                     dest_r = int(route_dest_region[tr])
                     if orig_r < 0 or region_market_id[orig_r] != exp_m:
@@ -995,6 +1022,108 @@ def stage4_clear_markets_and_trade_kernel(
                     if dest_r < 0:
                         dest_r = edge_to_region[e0] if orig_r == edge_from_region[e0] else edge_from_region[e0]
 
+                    for hk in range(MAX_ROUTE_HOPS):
+                        if hk < hlen:
+                            eh = int(route_hop_edges[tr, hk])
+                            path_buf[hk] = eh if eh >= 0 else e0
+                        else:
+                            path_buf[hk] = -1
+
+                    t_cost_unit = route_transport_cost[tr]
+
+                    # For strategic goods, match actual exporting surplus region -> needy open-window destination
+                    if is_strat_g:
+                        best_score = -1e18
+                        best_oa = -1
+                        best_db = -1
+                        best_hlen = 0
+                        for oa in range(n_regions):
+                            if region_market_id[oa] != exp_m:
+                                continue
+                            has_loc_use_oa = False
+                            if region_has_atmosphere[oa] == 0:
+                                for bb in range(n_buildings):
+                                    if bldg_region_id[bb] == oa and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
+                                        for sl in range(4):
+                                            if int(bldg_in_good_ids[bb, sl]) == gid:
+                                                has_loc_use_oa = True
+                                                break
+                                    if has_loc_use_oa:
+                                        break
+                            res_frac_oa = 0.50 if has_loc_use_oa else 0.20
+                            avail_oa = max(0.0, region_stockpile[oa, sp_idx] - res_frac_oa * region_stockpile_max[oa, sp_idx])
+                            if avail_oa < 1e-6:
+                                continue
+                            for db in range(n_regions):
+                                if region_market_id[db] != imp_m:
+                                    continue
+                                rcap_db = region_stockpile_max[db, sp_idx]
+                                room_db = max(0.0, rcap_db - region_stockpile[db, sp_idx]) if rcap_db > 0.0 else 1000.0
+                                if room_db < 1e-6:
+                                    continue
+                                cand_len = int(reg_len_tbl[oa, db])
+                                if cand_len <= 0:
+                                    continue
+                                ce0 = int(reg_hops_tbl[oa, db, 0])
+                                if ce0 < 0 or edge_capacity_max[ce0] <= 0.0:
+                                    continue
+                                if compute_phase_penalty(current_week, int(edge_window_offset[ce0]), int(edge_synodic_weeks[ce0])) >= 0.35:
+                                    continue
+                                c_blocked = False
+                                for chk in range(1, cand_len):
+                                    ceh = int(reg_hops_tbl[oa, db, chk])
+                                    if ceh < 0 or edge_capacity_max[ceh] <= 0.0:
+                                        c_blocked = True
+                                        break
+                                if c_blocked:
+                                    continue
+                                req_db = region_reorder_req[db, sp_idx]
+                                # Prioritize starving or below-target space colonies needing this strategic good
+                                fill_db = (region_stockpile[db, sp_idx] / rcap_db) if rcap_db > 0.0 else 1.0
+                                sc_pair = (10000.0 if req_db > 0.0 else 0.0) + (1.0 - fill_db) * 500.0 + min(avail_oa, room_db) - 50.0 * float(cand_len)
+                                if sc_pair > best_score:
+                                    best_score = sc_pair
+                                    best_oa = oa
+                                    best_db = db
+                                    best_hlen = cand_len
+                        if best_oa >= 0 and best_db >= 0:
+                            orig_r = best_oa
+                            dest_r = best_db
+                            hlen = best_hlen
+                            e0 = int(reg_hops_tbl[orig_r, dest_r, 0])
+                            for hk in range(MAX_ROUTE_HOPS):
+                                path_buf[hk] = int(reg_hops_tbl[orig_r, dest_r, hk]) if hk < hlen else -1
+                            prop_p2 = market_current_price[exp_m, 50]
+                            t_cost_unit = 0.0
+                            for hk in range(hlen):
+                                eh = int(path_buf[hk])
+                                pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                                rf = edge_from_region[eh]
+                                lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
+                                t_cost_unit += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p2, 0.05, 1.0, pph) * lat_m
+
+                    pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
+                    if pp0 >= 0.35:
+                        continue
+
+                    # Check blockades across all hops; enforce free capacity on hop 0 and structural max on downstream hops (P0-07)
+                    cap_rem = float(edge_capacity_max[e0]) - float(edge_capacity_used[e0])
+                    hop_blocked = edge_capacity_max[e0] <= 0.0
+                    if not hop_blocked:
+                        for hk in range(1, hlen):
+                            eh = int(path_buf[hk])
+                            if eh < 0 or edge_capacity_max[eh] <= 0.0:
+                                hop_blocked = True
+                                break
+                            if float(edge_capacity_max[eh]) < cap_rem:
+                                cap_rem = float(edge_capacity_max[eh])
+                    if hop_blocked or cap_rem < 1e-6:
+                        continue
+
+                    qty = min(route_volume[tr] * scale, cap_rem)
+                    if qty < 1e-6:
+                        continue
+
                     if is_strat_g:
                         dest_cap = region_stockpile_max[dest_r, sp_idx]
                         if dest_cap > 0.0:
@@ -1002,7 +1131,18 @@ def stage4_clear_markets_and_trade_kernel(
                             qty = min(qty, room)
                             if qty < 1e-6:
                                 continue
-                        avail_orig = max(0.0, region_stockpile[orig_r, sp_idx] - 0.20 * region_stockpile_max[orig_r, sp_idx])
+                        has_loc_use_orig = False
+                        if region_has_atmosphere[orig_r] == 0:
+                            for bb in range(n_buildings):
+                                if bldg_region_id[bb] == orig_r and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
+                                    for sl in range(4):
+                                        if int(bldg_in_good_ids[bb, sl]) == gid:
+                                            has_loc_use_orig = True
+                                            break
+                                if has_loc_use_orig:
+                                    break
+                        res_frac_orig = 0.50 if has_loc_use_orig else 0.20
+                        avail_orig = max(0.0, region_stockpile[orig_r, sp_idx] - res_frac_orig * region_stockpile_max[orig_r, sp_idx])
                         qty = min(qty, avail_orig)
                         if qty < 1e-6:
                             continue
@@ -1013,7 +1153,6 @@ def stage4_clear_markets_and_trade_kernel(
 
                     p_exp = market_current_price[exp_m, gid]
                     exp_t_unit = route_export_tariff[tr]
-                    t_cost_unit = route_transport_cost[tr]
                     # P2-3: Import treasury pays only goods + transport + export tariff (NO self-refund of imp_tariff)
                     total_unit = p_exp + t_cost_unit + exp_t_unit
 
@@ -1032,13 +1171,6 @@ def stage4_clear_markets_and_trade_kernel(
                     seller_eid = (np.int64(OWNER_COUNTRY) << np.int64(56)) | (np.int64(exp_c) & np.int64(0xFFFFFFFF))
                     tw0 = int(edge_transit_weeks[e0])
                     eta = current_week + (tw0 if tw0 >= 1 else 1)
-
-                    for hk in range(MAX_ROUTE_HOPS):
-                        if hk < hlen:
-                            eh = int(route_hop_edges[tr, hk])
-                            path_buf[hk] = eh if eh >= 0 else e0
-                        else:
-                            path_buf[hk] = -1
 
                     slot, escrow_next_cargo_id = dispatch_escrow_cargo_numba(
                         e0,
@@ -1077,10 +1209,7 @@ def stage4_clear_markets_and_trade_kernel(
                             tick_goods_consumed[gid] -= qty
                         country_treasury[imp_c] -= total_debit
                         country_treasury[exp_c] += exp_tariff_total
-                        for hk in range(hlen):
-                            eh = int(path_buf[hk])
-                            if eh >= 0:
-                                edge_capacity_used[eh] += np.float32(qty)
+                        edge_capacity_used[e0] += np.float32(qty)
                         market_surplus_after_local[exp_m, gid] = max(0.0, market_surplus_after_local[exp_m, gid] - qty)
 
     return escrow_next_cargo_id

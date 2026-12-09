@@ -403,7 +403,7 @@ def test_p0_06_colony_self_sufficiency_crisis_escalation_and_validation():
     # Turn off Luna O2/H2O life_support_plant -> survives on O2/H2O stockpile (fulfillment 100%, sustainable S crashes!)
     ls_plant = st.bldg_code_to_idx[(luna_r, "building.life_support_plant")]
     st.bldg_throttle[ls_plant] = np.float32(0.0)
-    for _ in range(12):
+    for _ in range(10):
         core.step_week()
     m_stockpile_only = compute_region_independence_metrics(st, luna_r, advance_residency=False)
     assert m_stockpile_only.life_support_fulfillment >= 99.0

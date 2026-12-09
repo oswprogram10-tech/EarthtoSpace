@@ -12,7 +12,9 @@ from game.core.constants import (
     PROFESSION_COUNT,
     STRATEGIC_MARKET_END,
     STRATEGIC_MARKET_START,
+    STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
+    TIER_LIFE_SUPPORT,
 )
 from game.core.state import SimState
 
@@ -31,6 +33,7 @@ def stage3_aggregate_orders_kernel(
     n_buildings: int,
     n_edges: int,
     bldg_region_id: np.ndarray,
+    bldg_tier: np.ndarray,
     bldg_level: np.ndarray,
     bldg_employment_ratio: np.ndarray,
     bldg_efficiency: np.ndarray,
@@ -47,6 +50,7 @@ def stage3_aggregate_orders_kernel(
     bldg_is_bankrupt: np.ndarray,
     bldg_throttle: np.ndarray,
     region_market_id: np.ndarray,
+    region_has_atmosphere: np.ndarray,
     market_prev_price: np.ndarray,
     market_buy_orders: np.ndarray,
     region_stockpile: np.ndarray,
@@ -65,6 +69,7 @@ def stage3_aggregate_orders_kernel(
     """Validate spendable_cash, freeze reservedCash, scale buy orders, and queue strategic reorders."""
     market_buy_orders[:, :] = 0.0
     region_reorder_req[:, :] = 0.0
+    reg_strat_demand = np.zeros((n_regions, STOCKPILE_COUNT), dtype=np.float64)
 
     for b in range(n_buildings):
         r = bldg_region_id[b]
@@ -96,7 +101,8 @@ def stage3_aggregate_orders_kernel(
         lvl = float(bldg_level[b])
         emp_r = float(bldg_employment_ratio[b])
         eff = float(bldg_efficiency[b])
-        scale_factor = lvl * emp_r * eff
+        # Tier 0-2 essential utilities must still order fuel/alloys/ice to recover from outages
+        scale_factor = (lvl * emp_r) if int(bldg_tier[b]) <= TIER_LIFE_SUPPORT else (lvl * emp_r * eff)
 
         desired_cost = 0.0
         has_market_input = False
@@ -130,20 +136,26 @@ def stage3_aggregate_orders_kernel(
                 q = bldg_in_qty_per_lvl[b, slot] * scale_factor * order_scale
                 bldg_submitted_in_qty[b, slot] = q
                 market_buy_orders[m, gid] += q
+                if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
+                    reg_strat_demand[r, gid - STOCKPILE_OFFSET] += q
 
-    # Strategic stockpile auto-reorder detection (P0 Spec 1 §2.2)
+    # Strategic stockpile auto-reorder detection with synodic gap safety buffer
     for r in range(n_regions):
-        # Check if region has at least one connected edge in launch window (phase_penalty < 0.35)
-        has_open_window = False
+        is_space = region_has_atmosphere[r] == 0
+        has_edge = False
+        min_syn_gap = 0.0
+        first_edge = True
         for e in range(n_edges):
             if edge_capacity_max[e] <= 0.0:
                 continue
             if edge_from_region[e] == r or edge_to_region[e] == r:
-                pp = _phase_penalty_numba(current_week, int(edge_window_offset[e]), int(edge_synodic_weeks[e]))
-                if pp < 0.35:
-                    has_open_window = True
-                    break
-        if not has_open_window:
+                has_edge = True
+                syn = float(edge_synodic_weeks[e])
+                gap = 0.65 * syn if syn > 1.0 else 0.0
+                if first_edge or gap < min_syn_gap:
+                    min_syn_gap = gap
+                    first_edge = False
+        if not has_edge:
             continue
 
         for gid in range(STRATEGIC_MARKET_START, STRATEGIC_MARKET_END):
@@ -151,7 +163,17 @@ def stage3_aggregate_orders_kernel(
             max_cap = region_stockpile_max[r, sp_idx]
             if max_cap <= 0.0:
                 continue
-            reorder_pt = 0.50 * max_cap
+            loc_dem = reg_strat_demand[r, sp_idx]
+            # Avoid Earth hubs hoarding water_ice when Earth has zero local water_ice demand
+            if not is_space and gid == 49 and loc_dem <= 0.0:
+                continue
+            if is_space and loc_dem > 0.0:
+                buf_target = loc_dem * (min_syn_gap + 12.0)
+                reorder_pt = max(0.50 * max_cap, min(0.85 * max_cap, buf_target))
+            elif is_space:
+                reorder_pt = 0.50 * max_cap
+            else:
+                reorder_pt = 0.25 * max_cap
             # Account for cargo already in transit to region r
             in_transit = 0.0
             for es in range(escrow_status.shape[0]):
@@ -175,6 +197,7 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.bldg_id.shape[0],
         state.edge_id.shape[0],
         state.bldg_region_id,
+        state.bldg_tier,
         state.bldg_level,
         state.bldg_employment_ratio,
         state.bldg_efficiency,
@@ -191,6 +214,7 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.bldg_is_bankrupt,
         state.bldg_throttle,
         state.region_market_id,
+        state.region_has_atmosphere,
         state.market_prev_price,
         state.market_buy_orders,
         state.region_stockpile,

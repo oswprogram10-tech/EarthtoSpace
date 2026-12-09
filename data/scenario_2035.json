@@ -402,7 +402,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 25,
@@ -490,10 +490,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -548,7 +548,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,
@@ -725,7 +725,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 55,
@@ -813,10 +813,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -871,7 +871,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,
@@ -1048,7 +1048,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 20,
@@ -1136,10 +1136,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -1194,7 +1194,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,
@@ -1371,7 +1371,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 40,
@@ -1459,10 +1459,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -1517,7 +1517,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,
@@ -1694,7 +1694,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 65,
@@ -1782,10 +1782,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -1840,7 +1840,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,
@@ -2017,7 +2017,7 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 2.5,
           "power_req_per_lvl": 20.0,
           "outputs": {
             "goods.iron": 30,
@@ -2105,10 +2105,10 @@
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 6.0,
+          "wage_rate": 4.0,
           "power_cap_per_lvl": 500.0,
           "inputs": {
-            "goods.nuclear_fuel": 3.0
+            "goods.nuclear_fuel": 2.0
           },
           "outputs": {
             "local.electricity": 500.0,
@@ -2163,7 +2163,7 @@
           },
           "cash_reserve": 600000.0,
           "max_reserve": 1200000.0,
-          "wage_rate": 8.0,
+          "wage_rate": 3.0,
           "power_req_per_lvl": 50.0,
           "inputs": {
             "goods.uranium": 4.0,

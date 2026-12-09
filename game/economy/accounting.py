@@ -116,19 +116,22 @@ def _stage7_compute_pnl_parallel(
             # Operating deficit check
             bldg_deficit_streak[b] += 1
             if bldg_cash_reserve[b] > 1e-9:
-                # Cash-buffered temporary deficit: never trigger insolvency while solvent
+                # Cash-buffered temporary deficit: never trigger insolvency while solvent;
+                # trim wage rate once streak persists or reserve buffer falls low.
                 bldg_insolvent_streak[b] = 0
-                if bldg_deficit_streak[b] >= 4:
-                    bldg_wage_rate[b] = max(0.1, bldg_wage_rate[b] * 0.98)
+                low_buf = bldg_max_reserve[b] > 0.0 and bldg_cash_reserve[b] < 0.25 * bldg_max_reserve[b]
+                if bldg_deficit_streak[b] >= 4 or (low_buf and bldg_deficit_streak[b] >= 2):
+                    w_decay = 0.96 if low_buf else 0.98
+                    bldg_wage_rate[b] = max(0.1, bldg_wage_rate[b] * w_decay)
             else:
                 bldg_cash_reserve[b] = 0.0
-                bldg_wage_rate[b] = max(0.1, bldg_wage_rate[b] * 0.90)
+                bldg_wage_rate[b] = max(0.1, bldg_wage_rate[b] * 0.85)
                 if total_emp > 0:
                     new_emp_total = 0
                     for p in range(PROFESSION_COUNT):
                         cur = bldg_employed_by_prof[b, p]
                         if cur > 0:
-                            cut = max(1, int(cur * 0.12))
+                            cut = max(1, int(cur * 0.06))
                             nxt = max(0, cur - cut)
                             bldg_employed_by_prof[b, p] = nxt
                             new_emp_total += nxt

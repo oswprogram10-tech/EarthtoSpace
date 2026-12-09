@@ -36,6 +36,7 @@ from game.core.commands import (
     StartLawCommand,
 )
 from game.core.constants import (
+    ESCROW_IN_TRANSIT,
     LAW_SLOT_COLONY,
     GOOD_ID_BY_CODE,
     LAW_SLOT_LIFE_SUPPORT,
@@ -47,6 +48,9 @@ from game.core.constants import (
     MARKET_GOOD_COUNT,
     STOCKPILE_OFFSET,
     TIER_INDUSTRY,
+    TIER_LIFE_SUPPORT,
+    TIER_POWER,
+    TIER_RADIATOR,
     compute_latitude_multiplier_deg,
     compute_latitude_multiplier_rad,
 )
@@ -132,6 +136,140 @@ def _has_connecting_edge(snapshot: StateSnapshot, m_a: int, m_b: int) -> bool:
     return m_b in _reachable_markets(snapshot, m_a)
 
 
+def _diagnose_space_colony(
+    snapshot: StateSnapshot,
+    r: int,
+) -> tuple[bool, list[str], list[int]]:
+    """Diagnose root causes for a populated space region's life-support & supply risks (P0-02).
+
+    Returns (in_crisis, modules_to_build, urgent_import_good_ids).
+    """
+    n_bldgs = snapshot.bldg_ids.shape[0]
+    has_min_in = snapshot.bldg_min_input_ratio.shape[0] >= n_bldgs
+    has_emp = snapshot.bldg_employment_ratio.shape[0] >= n_bldgs
+    has_bank = snapshot.bldg_is_bankrupt.shape[0] >= n_bldgs
+
+    pwr_def = float(snapshot.region_local_goods[r, LOCAL_ELECTRICITY, 3])
+    thm_def = float(snapshot.region_local_goods[r, LOCAL_THERMAL, 3])
+    o2_def = float(snapshot.region_local_goods[r, LOCAL_OXYGEN, 3])
+    h2o_def = float(snapshot.region_local_goods[r, LOCAL_WATER, 3])
+
+    o2_cap = float(snapshot.region_stockpile_max[r, 10])
+    o2_low = o2_cap > 0.0 and (float(snapshot.region_stockpile[r, 10]) / o2_cap) < 0.20
+    h2o_cap = float(snapshot.region_stockpile_max[r, 11])
+    h2o_low = h2o_cap > 0.0 and (float(snapshot.region_stockpile[r, 11]) / h2o_cap) < 0.20
+
+    # Aggregate strategic consumption, local production, and building status on site r
+    strat_cons: dict[int, float] = {}
+    strat_prod: dict[int, float] = {}
+    tier_input_starved: dict[int, list[int]] = {}
+    tier_understaffed: dict[int, bool] = {}
+
+    for b in range(n_bldgs):
+        if int(snapshot.bldg_region_id[b]) != r:
+            continue
+        if has_bank and int(snapshot.bldg_is_bankrupt[b]) != 0:
+            continue
+        lvl = int(snapshot.bldg_level[b])
+        if lvl <= 0:
+            continue
+        emp = float(snapshot.bldg_employment_ratio[b]) if has_emp else 1.0
+        scale = float(lvl) * max(0.1, emp)
+        tier = int(snapshot.bldg_tier[b])
+        min_in = float(snapshot.bldg_min_input_ratio[b]) if has_min_in else 1.0
+
+        for slot in range(4):
+            ig = int(snapshot.bldg_in_good_ids[b, slot])
+            if 0 <= ig < MARKET_GOOD_COUNT:
+                q = float(snapshot.bldg_in_qty_per_lvl[b, slot]) * scale
+                if ig >= STOCKPILE_OFFSET:
+                    strat_cons[ig] = strat_cons.get(ig, 0.0) + q
+                if min_in < 0.80:
+                    tier_input_starved.setdefault(tier, []).append(ig)
+            og = int(snapshot.bldg_out_good_ids[b, slot])
+            if STOCKPILE_OFFSET <= og < MARKET_GOOD_COUNT:
+                strat_prod[og] = strat_prod.get(og, 0.0) + float(snapshot.bldg_out_qty_per_lvl[b, slot]) * scale
+
+        if tier <= TIER_LIFE_SUPPORT and lvl >= 3 and emp < 0.45:
+            tier_understaffed[tier] = True
+
+    urgent_goods: list[int] = []
+    # Forecast inventory depletion vs earliest in-transit cargo ETA (using pre-filtered compact summary)
+    min_eta_by_gid: dict[int, float] = {}
+    cur_wk = int(snapshot.current_week)
+    for d_reg, g_id, _qty, eta_abs in snapshot.in_transit_summary:
+        if d_reg == r:
+            eta_w = float(max(1, eta_abs - cur_wk))
+            prev_e = min_eta_by_gid.get(g_id)
+            if prev_e is None or eta_w < prev_e:
+                min_eta_by_gid[g_id] = eta_w
+
+    for gid in _STRATEGIC_EMERGENCY_GOODS:
+        sp_idx = gid - STOCKPILE_OFFSET
+        max_cap = float(snapshot.region_stockpile_max[r, sp_idx])
+        if max_cap <= 0.0:
+            continue
+        usable = float(snapshot.region_stockpile[r, sp_idx])
+        cons = strat_cons.get(gid, 0.0)
+        prod = strat_prod.get(gid, 0.0)
+        net_def = cons - prod
+        min_eta = min_eta_by_gid.get(gid)
+
+        exhaust_soon = False
+        if net_def > 1e-6:
+            weeks_left = usable / net_def
+            if min_eta is not None and weeks_left < min_eta:
+                exhaust_soon = True
+            elif weeks_left < 14.0 and min_eta is None:
+                exhaust_soon = True
+        if (usable / max_cap) < 0.18 or exhaust_soon:
+            urgent_goods.append(gid)
+
+    # Root-cause module expansion decision (do NOT build facility when input or upstream tier is bottleneck!)
+    mods_to_build: list[str] = []
+
+    if thm_def > 0.05:
+        rad_starved = tier_input_starved.get(TIER_RADIATOR, [])
+        if rad_starved:
+            for g in rad_starved:
+                if g not in urgent_goods:
+                    urgent_goods.append(g)
+        elif not tier_understaffed.get(TIER_RADIATOR, False):
+            mods_to_build.append("radiator")
+
+    if pwr_def > 0.05:
+        pwr_starved = tier_input_starved.get(TIER_POWER, [])
+        if pwr_starved:
+            for g in pwr_starved:
+                if g not in urgent_goods:
+                    urgent_goods.append(g)
+        elif thm_def <= 0.15 and not tier_understaffed.get(TIER_POWER, False):
+            has_solar = any(
+                int(snapshot.bldg_region_id[b]) == r and snapshot.bldg_keys[b] == "solar_array"
+                for b in range(n_bldgs)
+            )
+            mods_to_build.append("solar_array" if has_solar else "space_reactor")
+
+    if o2_def > 0.05 or h2o_def > 0.05 or o2_low or h2o_low:
+        ice_id = GOOD_ID_BY_CODE["goods.water_ice"]
+        ice_stock = float(snapshot.region_stockpile[r, ice_id - STOCKPILE_OFFSET])
+        ice_cons = strat_cons.get(ice_id, 0.0)
+        ls_starved = tier_input_starved.get(TIER_LIFE_SUPPORT, [])
+        input_bottleneck = bool(ls_starved) or (ice_cons > 0.0 and ice_stock <= max(1.0, ice_cons * 1.5))
+        upstream_bottleneck = pwr_def > 0.15 or thm_def > 0.15
+        if input_bottleneck:
+            if ice_id not in urgent_goods:
+                urgent_goods.append(ice_id)
+            for g in ls_starved:
+                if g not in urgent_goods:
+                    urgent_goods.append(g)
+        elif not upstream_bottleneck and not tier_understaffed.get(TIER_LIFE_SUPPORT, False):
+            mods_to_build.append("life_support")
+
+    in_crisis = (pwr_def > 0.05 or thm_def > 0.05 or o2_def > 0.05 or h2o_def > 0.05 or o2_low or h2o_low)
+    return in_crisis, mods_to_build, urgent_goods
+
+
 def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
     if snapshot.region_has_atmosphere[r] != 0:
         return False
@@ -146,40 +284,29 @@ def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
 
 
 def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Command]:
-    """L1 Emergency Response (1w): space life-support crisis, <15% reserve, bankruptcy guard."""
+    """L1 Emergency Response (1w): root-cause space life-support, forecast procurement, bankruptcy guard."""
     cmds: list[Command] = []
     n_regions = snapshot.region_ids.shape[0]
     n_bldgs = snapshot.bldg_ids.shape[0]
+    has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
+
+    active_pairs: set[tuple[int, int, int]] | None = None
+    reachable_cache: dict[int, list[int]] = {}
+    free_route_slots = int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0
 
     for r in range(n_regions):
         if int(snapshot.region_owner_country_id[r]) != country_id:
             continue
 
-        # 1) Space node life-support crisis
-        if snapshot.region_has_atmosphere[r] == 0:
-            deficient_modules: list[str] = []
-            for lg_idx, sp_idx, mod_id in _SPACE_RESOURCE_MODULES:
-                def_ratio = float(snapshot.region_local_goods[r, lg_idx, 3])
-                low_reserve = False
-                if sp_idx >= 0:
-                    cap = float(snapshot.region_stockpile_max[r, sp_idx])
-                    if cap > 0.0 and (float(snapshot.region_stockpile[r, sp_idx]) / cap) < 0.20:
-                        low_reserve = True
-                if def_ratio > 0.05 or low_reserve:
-                    # Prefer space_reactor if solar_array isn't present on this site
-                    chosen_mod = mod_id
-                    if mod_id == "solar_array":
-                        has_solar = any(
-                            int(snapshot.bldg_region_id[b]) == r and snapshot.bldg_keys[b] == "solar_array"
-                            for b in range(n_bldgs)
-                        )
-                        if not has_solar:
-                            chosen_mod = "space_reactor"
-                    if chosen_mod not in deficient_modules:
-                        deficient_modules.append(chosen_mod)
+        reg_pop = int(snapshot.region_pop[r]) if has_reg_pop else 1
+        urgent_goods: list[int] = []
 
-            if deficient_modules:
-                # Throttle Tier 3 industry on site r to 50%
+        # 1) Space node root-cause life-support diagnosis (skip dead/unpopulated sites!)
+        if snapshot.region_has_atmosphere[r] == 0 and reg_pop > 0:
+            in_crisis, deficient_modules, urgent_goods = _diagnose_space_colony(snapshot, r)
+
+            if in_crisis:
+                # Throttle Tier 3 industry on site r to save power, thermal, and water_ice
                 for b in range(n_bldgs):
                     if (
                         int(snapshot.bldg_region_id[b]) == r
@@ -194,7 +321,8 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                                 priority=PRIORITY_L1,
                             )
                         )
-                # Force emergency LS module at priority_slot = 0 (avoid duplicate if already queued)
+
+            if deficient_modules:
                 queued_l1 = {
                     (int(q["region_id"]), canonical_building_key(str(q.get("module_key", ""))))
                     for q in snapshot.construction_queue
@@ -210,6 +338,7 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                             for b in range(n_bldgs)
                             if int(snapshot.bldg_region_id[b]) == r
                             and canonical_building_key(snapshot.bldg_keys[b]) == canon_mod
+                            and (snapshot.bldg_is_bankrupt.shape[0] <= b or int(snapshot.bldg_is_bankrupt[b]) == 0)
                         ),
                         None,
                     )
@@ -225,37 +354,47 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                             )
                         )
 
-        # 2) Strategic stockpile < 15% emergency procurement flag (lazy route/BFS lookup, deduplicated)
+        # 2) Forecast / low-reserve emergency procurement (for populated regions; avoid duplicate & slot spam)
+        if reg_pop <= 0:
+            continue
         my_market = int(snapshot.region_market_id[r])
-        active_pairs: set[tuple[int, int, int]] | None = None
-        reachable: list[int] | None = None
+        check_gids = list(urgent_goods)
         for gid in _STRATEGIC_EMERGENCY_GOODS:
             sp_idx = gid - STOCKPILE_OFFSET
             cap = float(snapshot.region_stockpile_max[r, sp_idx])
             if cap > 0.0 and (float(snapshot.region_stockpile[r, sp_idx]) / cap) < 0.15:
-                if active_pairs is None:
-                    active_pairs = _active_route_pairs(snapshot)
-                    reachable = _reachable_markets(snapshot, my_market)
-                src_m = -1
-                for cand_m in reachable:  # type: ignore[union-attr]
-                    if int(snapshot.market_owner_country_id[cand_m]) != country_id and (cand_m, my_market, gid) not in active_pairs:
-                        src_m = cand_m
-                        break
-                if src_m >= 0:
-                    active_pairs.add((src_m, my_market, gid))
-                    active_pairs.add((my_market, src_m, gid))
-                    cmds.append(
-                        OpenTradeRouteCommand(
-                            country_id=country_id,
-                            source_market=src_m,
-                            target_market=my_market,
-                            good_id=gid,
-                            is_import=True,
-                            is_emergency=True,
-                            priority=PRIORITY_L1,
-                        )
-                    )
+                if gid not in check_gids:
+                    check_gids.append(gid)
+
+        for gid in check_gids:
+            if free_route_slots <= 0:
+                break
+            if active_pairs is None:
+                active_pairs = _active_route_pairs(snapshot)
+            if my_market not in reachable_cache:
+                reachable_cache[my_market] = _reachable_markets(snapshot, my_market)
+            reachable = reachable_cache[my_market]
+            src_m = -1
+            for cand_m in reachable:
+                if int(snapshot.market_owner_country_id[cand_m]) != country_id and (cand_m, my_market, gid) not in active_pairs:
+                    src_m = cand_m
                     break
+            if src_m >= 0:
+                active_pairs.add((src_m, my_market, gid))
+                active_pairs.add((my_market, src_m, gid))
+                free_route_slots -= 1
+                cmds.append(
+                    OpenTradeRouteCommand(
+                        country_id=country_id,
+                        source_market=src_m,
+                        target_market=my_market,
+                        good_id=gid,
+                        is_import=True,
+                        is_emergency=True,
+                        priority=PRIORITY_L1,
+                    )
+                )
+                break
 
     # 3) Fiscal bankruptcy guard
     treasury = float(snapshot.country_treasury[country_id])
@@ -355,9 +494,13 @@ def evaluate_l2_economy(
                 continue
             m = int(snapshot.region_market_id[r])
             is_space = snapshot.region_has_atmosphere[r] == 0
+            if is_space and snapshot.region_pop.shape[0] > r and int(snapshot.region_pop[r]) <= 0:
+                continue
 
             for b in range(n_bldgs):
                 if int(snapshot.bldg_region_id[b]) != r:
+                    continue
+                if snapshot.bldg_is_bankrupt.shape[0] > b and int(snapshot.bldg_is_bankrupt[b]) != 0:
                     continue
                 mod_key = snapshot.bldg_keys[b]
                 canon_key = canonical_building_key(mod_key)

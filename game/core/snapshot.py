@@ -116,6 +116,12 @@ class StateSnapshot:
     active_mission_countries: tuple[int, ...] = ()
     active_leases: tuple[tuple[int, int, int, float], ...] = ()
     independence_crises: tuple[tuple[int, int, float, float, int], ...] = ()
+    region_pop: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_is_bankrupt: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    bldg_min_input_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    bldg_efficiency: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    bldg_employment_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    in_transit_summary: tuple[tuple[int, int, float, int], ...] = ()
 
     @classmethod
     def from_state(
@@ -132,6 +138,7 @@ class StateSnapshot:
         c_pop = np.zeros(n_c, dtype=np.float64)
         c_space_rad = np.zeros(n_c, dtype=np.float64)
         c_space_pop = np.zeros(n_c, dtype=np.float64)
+        reg_pop = np.zeros(n_r, dtype=np.int64)
         reg_labor = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int32)
 
         reg_has_atmo = state.region_has_atmosphere
@@ -144,6 +151,7 @@ class StateSnapshot:
         ):
             if sz <= 0:
                 continue
+            reg_pop[r] += int(sz)
             c = int(reg_owner[r])
             if 0 <= prof < PROFESSION_COUNT:
                 reg_labor[r, prof] += sz
@@ -163,6 +171,7 @@ class StateSnapshot:
 
         c_rad.setflags(write=False)
         c_space_rad.setflags(write=False)
+        reg_pop.setflags(write=False)
         reg_labor.setflags(write=False)
 
         c_codes = (
@@ -179,6 +188,18 @@ class StateSnapshot:
             tuple(state.bldg_idx_to_key)
             if len(state.bldg_idx_to_key) == state.bldg_id.shape[0]
             else tuple(f"B{i}" for i in range(state.bldg_id.shape[0]))
+        )
+
+        tr_idxs = np.flatnonzero(state.escrow_status == 1)
+        in_tr_tup = tuple(
+            (
+                int(state.escrow_dest_region[idx]),
+                int(state.escrow_good_id[idx]),
+                float(state.escrow_qty[idx]),
+                int(state.escrow_eta_week[idx]),
+            )
+            for idx in tr_idxs.tolist()
+            if float(state.escrow_qty[idx]) > 0.0
         )
 
         return cls(
@@ -286,4 +307,10 @@ class StateSnapshot:
                 )
                 for c in state.independence_crises
             ),
+            region_pop=reg_pop,
+            bldg_is_bankrupt=_ro_copy(state.bldg_is_bankrupt),
+            bldg_min_input_ratio=_ro_copy(state.bldg_min_input_ratio),
+            bldg_efficiency=_ro_copy(state.bldg_efficiency),
+            bldg_employment_ratio=_ro_copy(state.bldg_employment_ratio),
+            in_transit_summary=in_tr_tup,
         )

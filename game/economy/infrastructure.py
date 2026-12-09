@@ -145,6 +145,11 @@ def stage2_tiered_infrastructure_kernel(
 
         # --- Tier 0: Radiator ---
         avail_for_rad = region_emergency_power_reserve[r] + region_prev_residual_power[r]
+        boot_rad_power = 0.0
+        if not has_atm and rad_power_req > 0.0 and avail_for_rad < rad_power_req and power_cap_total > 0.0:
+            # Cold-start: fueled Tier 1 power plant can bootstrap its own radiator loop cleanly
+            boot_rad_power = min(rad_power_req - avail_for_rad, power_cap_total * 0.25)
+            avail_for_rad += boot_rad_power
         if rad_power_req > 0.0:
             rad_eff = min(1.0, avail_for_rad / rad_power_req)
         else:
