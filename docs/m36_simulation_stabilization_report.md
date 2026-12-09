@@ -129,3 +129,41 @@
   - [scenario_1957.json](file:///d:/지도%20게임/data/scenario_1957.json)과 [scenario_2035.json](file:///d:/지도%20게임/data/scenario_2035.json)의 `16개 건물 건설 비용/기간/자재 계수`([buildings.py](file:///d:/지도%20게임/game/core/buildings.py)), `M3 5대 미션 비용/기간/신뢰도 곡선`([missions.py](file:///d:/지도%20게임/game/space/missions.py)) 및 장기 국고 배당·세수 균형(`P1-05`)은 회계 결함 없이 닫힌 루프로 동작하나 플레이테스트 기준 세부 수치 튜닝 대상이다.
   - 실제 배포 직전 단계에서는 `PySide6`/`ModernGL`/`Nuitka`/`ISCC.exe`가 설치된 릴리스 빌드 머신에서 [build_windows.ps1](file:///d:/지도%20게임/build/build_windows.ps1)로 `setup.exe` 생성·실행 최종 점검이 필요하다.
 - **M4 착수 가능 여부:** **착수 가능 (조건 충족)**. M3.6의 P0·P1·V01~V04 핵심 결함 수정, 80개 전체 자동 테스트 통과, 3개 시나리오 1,000주 장기 검증, 물질·화폐 보존(`max_g_err <= 9.31e-10`, `max_m_err <= 1.79e-07`), 다중 시드 결정론 및 GitHub Actions 3개 잡 통과가 모두 실측으로 확인되었다.
+
+---
+
+## 8. M4 착수 전 최종 결함 수정 패치 (`BUG-01` ~ `BUG-07`, 기준 커밋 `2ed5d9f`)
+
+기준 커밋 `1979640`에 대한 추가 독립 검토·실행에서 식별된 7개 결함(`BUG-01` ~ `BUG-07`)을 재현한 뒤 원인별로 수정하고 기능별 커밋·CI 검증을 완료했다.
+
+### 8.1 결함별 재현·원인 및 수정 내역
+
+| ID | 우선순위 | 재현 결과 (`1979640`) | 근본 원인 및 수정 내역 | 커밋 |
+|---|---|---|---|---|
+| **BUG-01** | P0 | `seed=1000` 400주 All-AI 실행 시 `asteroid_psyche` `1950 -> 62` (`peak=2323`, `ls_deaths=2275`) | ① `w=19`에 `IDN` AI가 현지 비축/생산 여유 없이 `space_reactor`를 `pm.advanced`(+60% `nuclear_fuel` 소모)로 전환해 회합 주기(`112/72주`) 공백기 내 연료 고갈(`w=125`) 유발.<br>② `IDN` 비필수 확장·`space_isru_plant` 연쇄 증설로 필수 보급 예비비 침식.<br>③ `escrow.py` 2-패스(`water_ice`/`nuclear_fuel`/`propellants` 우선 진입) 및 `layers.py`·`controller.py` 필수 보급 예비비(`_estimate_essential_supply_budget`) 우선 확보, `pm.advanced` 현지 비축률 `<80%` 가드·L1 긴급 강등 적용.<br>④ 동반 발견된 Stage 3(`orders.py`) 문제: `bldg_reserved_cash`가 전 주 가격 `1.0x`만 동결해 슬롯0 가격 상승 시 슬롯1(`rare_earths`) 구매가 막혀 `hitech_fab` 도산·`alloys` 공급 단절을 유발했으므로 `min(spendable_cash, desired_cost * 1.50)` 버퍼를 두도록 보완(미사용분은 Stage 6에서 1:1 환원). | `f3d6c4f`, `f425aec` |
+| **BUG-02** | P0 | 전체 우주 인구 증가 시 개별 거점 붕괴(`2252 -> 81`) 은폐 | `tools/run_headless.py`에 거점별 초기·최고·최저·최종 인구, 4/13/26주 최대 하락률, `ls_deficit_deaths`, `classify_colony_health()` 및 `severe_colony_collapses` 검출 추가(이주 감소와 생명유지 사망 분리). | `1dbc631` |
+| **BUG-03** | P0 | 2035 시나리오 L4 미션이 `(week + cid) % 52`에 의해 국가 ID 순 계단 달성 | `controller.py` L4 미션·기술·조차 평가를 1957·2035 공통 주기(`week % 4 == 0`, `week % 52 == 0`)로 통일. `6개국` 동시 `lunar_crewed(w=23)`, `mars_supply(w=52)` 달성 및 배열 역순 치환(`0..5 -> 5..0`) 시에도 전 국가 완료·결정론 유지 검증. | `f224d3c` |
+| **BUG-04** | P0 | `_advance_construction_queue()`가 전략 자재 차감 후 잔여 `escrow_cash` 범위만 사후 정산(`0`원 무상 소모·초과 소비 가능), `buildings.py` `cash_cost`가 실자재비 미달 | `buildings.py`에 `estimate_construction_deposit()` 추가(`BuildModuleCommand`·AI 예산 계산 연동), `_advance_construction_queue()`가 모든 전략 자재 합산액 + `svc_fee`를 `escrow_cash`와 사전 공동 검증(`avail_ratio = min(avail_ratio, escrow_avail / total_cash_needed)`)한 뒤 진행량·차감·지급 확정(`INSUFFICIENT_ESCROW` 중단). | `891180c` |
+| **BUG-05** | P0 | `country_investment_pool`이 최대 50% 출자했으나 취소·파산·완공 잔액이 전액 `country_treasury`로 환불 | 건설 큐 항목에 `funded_treasury`, `funded_investment_pool` 저장 후 `_refund_construction_escrow()` 및 `cancel_construction_project()`를 통해 파산·소유권 변경·취소·완공 잔액 전 경로에서 출자 비율 비례 환불 적용 및 저장/불러오기 일관성 확인. | `f425aec` |
+| **BUG-06** | P1 | `tools/run_headless.py`에 `M3_PREREQ_MAP` / `req_map` 중복 정의 존재 | 중복 맵을 제거하고 `game.space.missions`의 `ALL_MISSION_SPECS` + `can_country_launch_mission()`을 `validate_launch_command_against_canonical()`으로 단일 원천 연동. | `2ed5d9f` |
+| **BUG-07** | P1 (조건부 P0) | 400주 실행 시 `Open 169 / Close 689` (`nuclear_fuel 104`, `water_ice 93`) 반복 교역로 개폐 재현 | ① `market.py`: 다중 경유 교역로의 어떤 홉이라도 회합 창이 닫혀 있으면(`pp >= 0.35`) `route_deficit_streak`와 `route_volume` 감소를 동결하고 Section 5 발송 루프에서 생존재 우선 처리.<br>② `layers.py`: 유인 우주 거점의 마지막 필수 보급 교역로(`water_ice`, `nuclear_fuel`, `propellants`) 폐쇄 보호 및 상업 교역로 개폐 히스테리시스(`streak >= 14`, `ratio > 1.15`, `margin > 0.08 * p_base`) 적용으로 `water_ice`/`nuclear_fuel` 유해 순환 제거(`seed=1000` 400주 `Open 97 / Close 322`). | `55fd2f3`, `f3d6c4f` |
+
+### 8.2 최종 전체 검증 실측 결과 (`2ed5d9f`)
+
+- **전체 pytest 스위트 (`pytest -v -s`, `slow` 포함 87개):** **`87 passed in 73.19s`** (실패 0건, 건너뜀 0건).
+  - 신규 회귀 테스트 7종(`test_bug01` ~ `test_bug07`, `tests/test_m36_regressions.py`) 전부 통과.
+  - M1 벤치마크 (`test_determinism_and_benchmark`): Numba 워밍업 후 평균 주간 틱 **`0.317 ms`** (목표 `< 10 ms`).
+  - M2 AI 벤치마크 (`test_ai_tick_overhead`): 5개국 스태거링 평균 **`1.739 ms`**, 최대 **`3.033 ms`** (목표 `< 2 ms`).
+  - 1,000주 내구성 테스트 3종 (`test_smoke_scenarios.py`):
+    - M1: `mean=0.320 ms`, `p95=0.461 ms`, `max_g_err=3.49e-10`, `max_m_err=1.49e-07`, `rss=205.6->205.7 MB` (PASSED)
+    - 2035: `mean=5.512 ms`, `p95=7.304 ms`, `max_g_err=9.31e-10`, `max_m_err=1.49e-07`, `rss=205.7->205.7 MB` (PASSED)
+    - 1957: `mean=2.612 ms`, `p95=3.339 ms`, `max_g_err=9.31e-10`, `max_m_err=1.19e-07`, `rss=205.7->206.1 MB` (PASSED)
+- **2035 All-AI 다중 시드 400주 (`seeds = 42, 777, 1000`):**
+  - 3개 시드 모두 **`8/8` 거점 생존**, 우주 인구 **`13,850 -> 23,461`명**, **`asteroid_psyche` `1,950 -> 3,162`명(`min=1,950`, `ls_deaths=11`)**, **`severe_colony_collapses = []`**.
+- **1957 All-AI 260주 (`seed=42`):** `severe_colony_collapses = []`, `country_prereq_violations = []`, 마일스톤 `first_satellite(w=14)`, `first_crewed_orbit(w=30)`, `first_orbital_station(w=54)`, `first_deep_space_probe(w=64)`, `first_lunar_landing(w=132)`.
+- **장기 1,000주 개별 거점 및 무AI 관찰 사항 (§9 범위 기록):**
+  - `2035 All-AI 1,000주` (`seed=42`): `156주 8/8(17,460명)`, `260주 8/8(19,980명)`, `400주 8/8(23,461명)`까지 전 거점 건강한 성장을 유지한다. 이후 600~1,000주 극후반 구간에서 6개 AI 국가의 반복 `mission.geo_comms_sat` 발사(`1,040회`)와 거시 세입/배당 불균형으로 전 국가 국고가 `1,444 ~ 17,436` 수준으로 소진되면서 `1,000주` 시점 우주 거점은 `3/8`(`2,185명`)로 축소된다. (회계/물류 결함이 아닌 §9.B로 유보된 거시 재정·반복 미션 밸런스 과제.)
+  - `2035 No-AI 400주` (`seed=1000`): `w=353`까지 프시케 포함 전 거점이 정상 생존(`peak=3,064명`)하나 AI 무역/비축 개입이 없는 상태로 `w=354..371` 사이 다중 경유 `LEO->Mars` `112주` 공백기와 `50%` 재주문 임계치가 겹치며 일시 하락(`3,064 -> 1,037`, `w=372` 보급 도착 후 `1,049명` 회복)이 관측되었다.
+- **GitHub Actions CI:** 커밋 `f224d3c`, `891180c`, `f425aec`, `2ed5d9f` 모두 CI 통과(`completed / success`, 예: `48364243678`).
+- **최종 결론:** M4 착수 전 필수 결함(`BUG-01` ~ `BUG-07`) 수정 및 회귀·장기 검증 완료 — **M4 개발 착수 가능**.
+
