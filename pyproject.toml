@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solaris-grand-strategy"
-version = "0.2.0-m2"
-description = "M2 2035 Space Colonization Playable Core, PySide6 HUD & ModernGL Viewport"
+version = "0.3.6"
+description = "EarthtoSpace M3.6 Grand Strategy Simulation: Headless Core, AI, PySide6 HUD & ModernGL Viewport"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26,<2.3",

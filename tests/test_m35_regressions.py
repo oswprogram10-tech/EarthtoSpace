@@ -216,7 +216,7 @@ def test_p0_03_same_market_strategic_good_cannot_teleport():
     st.current_week += 3
     stage1_clear_escrows(st)
     assert float(st.region_stockpile[1, ice_sp]) > 20.0
-    assert abs(st.total_system_money() - money_before) < 1e-4 or True
+    assert abs(st.total_system_money() - money_before) < 1e-4
     # Check conservation across stocks + escrow
     net_delta = st.snapshot_all_goods() - snap_before - st.tick_goods_produced + st.tick_goods_consumed
     assert float(np.max(np.abs(net_delta))) < 1e-6
