@@ -5,6 +5,10 @@
   "m3_mode": true,
   "seed": 195710,
   "era": 4,
+  "research": {
+    "_comment": "TODO(balance): frontier research cost multiplier (design 5.2 tech spread). Space-race techs nobody owns yet cost 12x base; owners lower it for the rest. Targets: satellite 1957-58, crewed orbit 1959-61, Mars probe 1963-67, lunar landing 1965-69.",
+    "frontier_cost_mult": 12.0
+  },
   "max_routes": 128,
   "max_escrows": 1024,
   "market_base_price_overrides": {

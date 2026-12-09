@@ -62,6 +62,38 @@ def can_research_tech(state: SimState, country_idx: int, tech_idx: int) -> bool:
     return True
 
 
+# Share of the frontier research cost saved when every other country already owns the tech. Below 1 so
+# laggards still research it themselves: at 1 the last countries got a tech within weeks of the leader and
+# 1957 milestones bunched up again (TODO(balance)).
+TECH_CATCH_UP_DISCOUNT = 0.5
+
+
+def effective_tech_cost(state: SimState, country_idx: int, tech_idx: int, owned: np.ndarray | None = None) -> float:
+    """Research cost of a tech for one country: frontier research is dearer than catching up.
+
+    With research_frontier_cost_mult = M, a tech no other country owns costs M x base; each other owner
+    lowers it, down to M x base x (1 - TECH_CATCH_UP_DISCOUNT) when all others own it, never below base
+    (design §5.2 tech spread: laggards learn from leaders). M = 1 (2035, M1) leaves every cost at base. `owned` lets the weekly
+    update use start-of-week ownership, so a tech finished by a lower-index country does not discount
+    the others in the same week.
+    """
+    base = float(TECH_SPECS[tech_idx].cost)
+    m = float(state.research_frontier_cost_mult)
+    if m <= 1.0:
+        return base
+    n_c = int(state.country_id.shape[0])
+    others = n_c - 1
+    if others <= 0:
+        return base * m
+    own = state.country_tech_owned if owned is None else owned
+    holders = 0
+    for o in range(n_c):
+        if o != country_idx and int(own[o, tech_idx]) != 0:
+            holders += 1
+    share = holders / float(others)
+    return max(base, base * m * (1.0 - TECH_CATCH_UP_DISCOUNT * share))
+
+
 def get_country_launch_cost_mult(state: SimState, country_idx: int) -> float:
     """Compute launch cost multiplier from owned M2 space technologies."""
     mult = 1.0
@@ -103,6 +135,7 @@ def advance_research_week(state: SimState) -> list[tuple[int, str]]:
     """Advance weekly tech research for all countries and return completed (country_idx, tech_id)."""
     completed: list[tuple[int, str]] = []
     n_c = state.country_id.shape[0]
+    owned_start = state.country_tech_owned.copy() if state.research_frontier_cost_mult > 1.0 else None
     for c in range(n_c):
         if state.country_milestone_research_bonus_weeks.shape[0] > c and int(state.country_milestone_research_bonus_weeks[c]) > 0:
             state.country_milestone_research_bonus_weeks[c] -= 1
@@ -115,9 +148,10 @@ def advance_research_week(state: SimState) -> list[tuple[int, str]]:
         gain = float(state.country_innovation_per_week[c]) * get_country_research_mult(state, c)
         state.country_tech_progress[c, tid] += gain
         spec = TECH_SPECS[tid]
-        if float(state.country_tech_progress[c, tid]) >= spec.cost:
+        eff_cost = effective_tech_cost(state, c, tid, owned_start)
+        if float(state.country_tech_progress[c, tid]) >= eff_cost:
             state.country_tech_owned[c, tid] = 1
-            state.country_tech_progress[c, tid] = spec.cost
+            state.country_tech_progress[c, tid] = eff_cost
             state.country_active_tech_id[c] = -1
             state.country_prestige[c] += 15.0
             if tid == 4:  # rendezvous_docking

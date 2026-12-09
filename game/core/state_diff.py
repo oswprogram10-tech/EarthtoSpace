@@ -44,7 +44,7 @@ from game.space.missions import (
     MISSION_SPECS,
     preview_launch,
 )
-from game.space.tech import TECH_SPECS
+from game.space.tech import TECH_SPECS, effective_tech_cost
 
 
 @dataclass(frozen=True, slots=True)
@@ -728,7 +728,7 @@ def build_state_diff(
         t_code = t_spec.tech_id
         t_name = t_spec.name
         t_prog = float(st.country_tech_progress[p_cid, active_tid])
-        t_cost = float(t_spec.cost)
+        t_cost = float(effective_tech_cost(st, p_cid, active_tid))
     else:
         t_code = ""
         t_name = "없음"
@@ -991,7 +991,7 @@ def build_state_diff(
             tech_id=t.tech_id,
             name=t.name,
             era=t.era,
-            cost=t.cost,
+            cost=float(effective_tech_cost(st, p_cid, t.idx)),
             progress=float(st.country_tech_progress[p_cid, t.idx]),
             owned=bool(st.country_tech_owned[p_cid, t.idx] != 0),
             available=(

@@ -122,6 +122,7 @@ def load_scenario_into_state(
         era=era,
     )
     state.start_year = int(raw.get("start_year", 2035))
+    state.research_frontier_cost_mult = float(raw.get("research", {}).get("frontier_cost_mult", 1.0))
     state.region_code_to_idx = region_code_to_idx
     state.region_idx_to_code = region_idx_to_code
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))

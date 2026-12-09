@@ -34,6 +34,9 @@ class SimState:
     current_week: int = 0
     start_year: int = 2035
     era: int = 5
+    # Research cost multiplier for a technology no other country owns yet (frontier research), falling to 1
+    # as other countries acquire it (design §5.2 tech spread). 1.0 = off; the 1957 scenario sets it.
+    research_frontier_cost_mult: float = 1.0
     seed: int = 42
     rng_state: int = 42
     escrow_next_cargo_id: int = 1
@@ -570,6 +573,9 @@ class SimState:
         h = hashlib.sha256()
         h.update(np.int32(self.current_week).tobytes())
         h.update(np.int8(self.era).tobytes())
+        if self.research_frontier_cost_mult != 1.0:
+            # Only hashed when used, so states without it (2035, M1) keep their existing hashes
+            h.update(np.float64(self.research_frontier_cost_mult).tobytes())
         h.update(np.uint64(self.rng_state).tobytes())
         h.update(np.int64(self.escrow_next_cargo_id).tobytes())
 
