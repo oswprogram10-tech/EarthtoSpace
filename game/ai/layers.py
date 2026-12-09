@@ -55,6 +55,7 @@ from game.core.constants import (
     compute_latitude_multiplier_rad,
 )
 from game.core.snapshot import StateSnapshot
+from game.economy.orders import space_reorder_levels
 from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
 from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
 
@@ -88,9 +89,12 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
     n_regions = snapshot.region_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
     space_regs: list[int] = []
+    r_owner = snapshot.region_owner_country_id[:n_regions].tolist()
+    r_atmo = snapshot.region_has_atmosphere[:n_regions].tolist()
+    r_pop = snapshot.region_pop[:n_regions].tolist() if has_reg_pop else None
     for r in range(n_regions):
-        if int(snapshot.region_owner_country_id[r]) == country_id and snapshot.region_has_atmosphere[r] == 0:
-            if not has_reg_pop or int(snapshot.region_pop[r]) > 0:
+        if r_owner[r] == country_id and r_atmo[r] == 0:
+            if r_pop is None or r_pop[r] > 0:
                 space_regs.append(r)
     if not space_regs:
         return 0.0
@@ -111,24 +115,33 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
 
     cons_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
     prod_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
+    # Python lists once: per-element NumPy indexing dominated this loop's cost (AI tick budget).
+    b_reg = snapshot.bldg_region_id[:n_bldgs].tolist()
+    b_lvl = snapshot.bldg_level[:n_bldgs].tolist()
+    b_bank = snapshot.bldg_is_bankrupt[:n_bldgs].tolist() if has_bank else None
+    b_emp = snapshot.bldg_employment_ratio[:n_bldgs].tolist() if has_emp else None
+    b_in = snapshot.bldg_in_good_ids
+    b_out = snapshot.bldg_out_good_ids
     for b in range(n_bldgs):
-        r = int(snapshot.bldg_region_id[b])
+        r = b_reg[b]
         if r not in space_set:
             continue
-        if has_bank and int(snapshot.bldg_is_bankrupt[b]) != 0:
+        if b_bank is not None and b_bank[b] != 0:
             continue
-        lvl = int(snapshot.bldg_level[b])
+        lvl = b_lvl[b]
         if lvl <= 0:
             continue
-        emp = float(snapshot.bldg_employment_ratio[b]) if has_emp else 1.0
+        emp = float(b_emp[b]) if b_emp is not None else 1.0
         scale = float(lvl) * max(0.1, emp)
         cr = cons_by_reg[r]
         pr = prod_by_reg[r]
+        in_ids = b_in[b].tolist()
+        out_ids = b_out[b].tolist()
         for slot in range(4):
-            ig = int(snapshot.bldg_in_good_ids[b, slot])
+            ig = in_ids[slot]
             if ig in _ESSENTIAL_SUPPLY_GOODS:
                 cr[ig] = cr.get(ig, 0.0) + float(snapshot.bldg_in_qty_per_lvl[b, slot]) * scale
-            og = int(snapshot.bldg_out_good_ids[b, slot])
+            og = out_ids[slot]
             if og in _ESSENTIAL_SUPPLY_GOODS:
                 pr[og] = pr.get(og, 0.0) + float(snapshot.bldg_out_qty_per_lvl[b, slot]) * scale
 
@@ -147,7 +160,14 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
                 continue
             cur = float(snapshot.region_stockpile[r, sp_idx])
             in_tr = in_tr_qty.get((r, gid), 0.0)
-            target = max(0.50 * cap, net_burn * 36.0)
+            # Same reorder rule as the engine (orders.space_reorder_levels): budget for topping the
+            # inventory position up to the order-up-to level over the whole-path lead time.
+            lead = (
+                float(snapshot.region_supply_lead_weeks[r])
+                if snapshot.region_supply_lead_weeks.shape[0] > r
+                else 0.0
+            )
+            _reorder_pt, target = space_reorder_levels(net_burn, cap, lead)
             gap = max(0.0, target - (cur + in_tr))
             if gap > 1e-6:
                 p_est = (

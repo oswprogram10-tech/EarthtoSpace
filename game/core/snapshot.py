@@ -8,6 +8,7 @@ import numpy as np
 
 from game.core.constants import PROFESSION_COUNT, PROF_UNEMPLOYED
 from game.core.state import SimState
+from game.economy.logistics import build_region_supply_lead_weeks
 
 
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
@@ -125,6 +126,8 @@ class StateSnapshot:
     bldg_efficiency: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     bldg_employment_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     in_transit_summary: tuple[tuple[int, int, float, int], ...] = ()
+    # Derived (not a SimState array): whole-path worst-case resupply lead time per region [R]
+    region_supply_lead_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
 
     @classmethod
     def from_state(
@@ -324,4 +327,5 @@ class StateSnapshot:
             bldg_efficiency=_ro_copy(state.bldg_efficiency),
             bldg_employment_ratio=_ro_copy(state.bldg_employment_ratio),
             in_transit_summary=in_tr_tup,
+            region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
         )

@@ -125,16 +125,25 @@ def test_m1_stockpile_and_window_cycle():
     neo_nf_before_arrival = 0.0
     delivery_verified = False
 
+    # Baseline = stock when the window closes. Reorders use the whole-path lead time, so the base
+    # tops up during the open window and may sit above its scenario start when the window closes;
+    # what must hold is that nothing arrives while it is closed (stock only draws down from there).
+    off_start_leo_ice = initial_leo_ice
+    off_start_neo_nf = initial_neo_nf
+
     for _ in range(75):
         penalty = core.orbit_graph.get_phase_penalty("leo_station_alpha", "neo_asteroid_1")
+        if penalty >= PhasePenalty.WINDOW_THRESHOLD and not non_window_seen:
+            off_start_leo_ice = leo_node.get_stockpile("goods.water_ice")
+            off_start_neo_nf = neo_node.get_stockpile("goods.nuclear_fuel")
         core.step_week()
         cur_leo_ice = leo_node.get_stockpile("goods.water_ice")
         cur_neo_nf = neo_node.get_stockpile("goods.nuclear_fuel")
 
         if penalty >= PhasePenalty.WINDOW_THRESHOLD:
             non_window_seen = True
-            assert cur_leo_ice < initial_leo_ice, "LEO water_ice must draw down from local stockpile during off-window"
-            assert cur_neo_nf < initial_neo_nf, "NEO nuclear_fuel must draw down from local stockpile during off-window"
+            assert cur_leo_ice < off_start_leo_ice, "LEO water_ice must draw down from local stockpile during off-window"
+            assert cur_neo_nf < off_start_neo_nf, "NEO nuclear_fuel must draw down from local stockpile during off-window"
         elif penalty < PhasePenalty.WINDOW_THRESHOLD and non_window_seen and not window_order_placed:
             in_transit_neo = [c for c in core.logistics.in_transit_cargos if c.destination == "neo_asteroid_1"]
             in_transit_leo = [c for c in core.logistics.in_transit_cargos if c.destination == "leo_station_alpha" and c.origin == "neo_asteroid_1"]

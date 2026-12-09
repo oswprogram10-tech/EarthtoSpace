@@ -17,6 +17,12 @@ from game.core.constants import (
     TIER_LIFE_SUPPORT,
 )
 from game.core.state import SimState
+from game.economy.logistics import build_region_supply_lead_weeks
+
+# TODO(balance): extra weeks of local demand kept on top of the full-path resupply lead time.
+REORDER_SAFETY_WEEKS = 12.0
+# TODO(balance): minimum batch (fraction of stockpile cap) ordered once the reorder point is crossed.
+REORDER_MIN_BATCH_FRAC = 0.25
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -24,6 +30,18 @@ def _phase_penalty_numba(current_week: int, window_offset: int, synodic_weeks: i
     if synodic_weeks <= 1:
         return 0.0
     return 0.5 * (1.0 - np.cos(2.0 * np.pi * float(current_week - window_offset) / float(synodic_weeks)))
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def space_reorder_levels(weekly_demand: float, max_cap: float, lead_weeks: float) -> tuple[float, float]:
+    """(reorder point, order-up-to level) on inventory position (on hand + in transit) for a
+    consuming space region. Shared by the engine (stage 3) and the AI supply budget so both use
+    one rule. lead_weeks is the whole-path worst-case lead time (logistics.build_region_supply_lead_weeks).
+    """
+    buf_target = weekly_demand * (lead_weeks + REORDER_SAFETY_WEEKS)
+    reorder_pt = max(0.50 * max_cap, buf_target)
+    order_up_to = max(max_cap, reorder_pt + REORDER_MIN_BATCH_FRAC * max_cap)
+    return reorder_pt, order_up_to
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -65,6 +83,8 @@ def stage3_aggregate_orders_kernel(
     escrow_dest_region: np.ndarray,
     escrow_good_id: np.ndarray,
     escrow_qty: np.ndarray,
+    region_supply_lead_weeks: np.ndarray,
+    region_owner_country_id: np.ndarray,
 ) -> None:
     """Validate spendable_cash, freeze reservedCash, scale buy orders, and queue strategic reorders."""
     market_buy_orders[:, :] = 0.0
@@ -140,6 +160,18 @@ def stage3_aggregate_orders_kernel(
                 if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
                     reg_strat_demand[r, gid - STOCKPILE_OFFSET] += q
 
+    # Countries whose own space colonies consume a strategic good: their Earth ports forward it
+    n_owner = 0
+    for r in range(n_regions):
+        if region_owner_country_id[r] + 1 > n_owner:
+            n_owner = region_owner_country_id[r] + 1
+    owner_space_dem = np.zeros((max(1, n_owner), STOCKPILE_COUNT), dtype=np.float64)
+    for r in range(n_regions):
+        o = region_owner_country_id[r]
+        if region_has_atmosphere[r] == 0 and 0 <= o < n_owner:
+            for sp in range(STOCKPILE_COUNT):
+                owner_space_dem[o, sp] += reg_strat_demand[r, sp]
+
     # Strategic stockpile auto-reorder detection with synodic gap safety buffer
     for r in range(n_regions):
         is_space = region_has_atmosphere[r] == 0
@@ -165,12 +197,21 @@ def stage3_aggregate_orders_kernel(
             if max_cap <= 0.0:
                 continue
             loc_dem = reg_strat_demand[r, sp_idx]
-            # Avoid Earth hubs hoarding water_ice when Earth has zero local water_ice demand
+            # Avoid Earth hubs hoarding water_ice when Earth has zero local water_ice demand, unless the
+            # owner's own space colonies burn ice: the Earth port is their auto-reorder source.
             if not is_space and gid == 49 and loc_dem <= 0.0:
-                continue
+                o_r = region_owner_country_id[r]
+                if not (0 <= o_r < n_owner and owner_space_dem[o_r, sp_idx] > 0.0):
+                    continue
+            order_up_to = max_cap
             if is_space and loc_dem > 0.0:
-                buf_target = loc_dem * (min_syn_gap + 12.0)
-                reorder_pt = max(0.50 * max_cap, min(0.85 * max_cap, buf_target))
+                # Inventory position (on hand + in transit) must cover demand for the whole-path
+                # worst-case lead time: cargo waits for the window at every windowed hop, so the
+                # adjacent edge's gap alone under-orders multi-window colonies (Ceres, Psyche).
+                lead = region_supply_lead_weeks[r] if r < region_supply_lead_weeks.shape[0] else 0.0
+                if lead < min_syn_gap:
+                    lead = min_syn_gap
+                reorder_pt, order_up_to = space_reorder_levels(loc_dem, max_cap, lead)
             elif is_space:
                 reorder_pt = 0.50 * max_cap
             else:
@@ -187,7 +228,7 @@ def stage3_aggregate_orders_kernel(
 
             effective_stock = region_stockpile[r, sp_idx] + in_transit
             if effective_stock < reorder_pt:
-                region_reorder_req[r, sp_idx] = max(0.0, max_cap - effective_stock)
+                region_reorder_req[r, sp_idx] = max(0.0, order_up_to - effective_stock)
 
 
 def stage3_aggregate_orders(state: SimState) -> None:
@@ -230,4 +271,6 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.escrow_dest_region,
         state.escrow_good_id,
         state.escrow_qty,
+        build_region_supply_lead_weeks(state),
+        state.region_owner_country_id,
     )

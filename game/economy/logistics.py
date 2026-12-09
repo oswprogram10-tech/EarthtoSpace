@@ -13,6 +13,7 @@ from game.core.state import SimState
 
 _REGION_PATH_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
 _MARKET_PATH_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+_SUPPLY_LEAD_CACHE: dict[tuple, np.ndarray] = {}
 
 # (tier_name, tech_base_mult, tech_swing_amp) per Master Plan §9.5.3
 PROPULSION_TIERS: tuple[tuple[str, float, float], ...] = (
@@ -189,9 +190,10 @@ def _topology_key(state: SimState) -> tuple:
     n_r = int(state.region_id.shape[0])
     n_e = int(state.edge_id.shape[0])
     n_m = int(state.market_id.shape[0])
-    cap_mask = tuple(1 if float(state.edge_capacity_max[e]) > 0.0 else 0 for e in range(n_e))
-    mkt_map = tuple(int(state.region_market_id[r]) for r in range(n_r))
-    dv_map = tuple(round(float(state.edge_delta_v[e]), 4) for e in range(n_e))
+    # Byte images of the arrays: same equality semantics as per-element tuples, far cheaper per tick.
+    cap_mask = (np.asarray(state.edge_capacity_max, dtype=np.float64) > 0.0).tobytes()
+    mkt_map = np.asarray(state.region_market_id, dtype=np.int64).tobytes()
+    dv_map = np.round(np.asarray(state.edge_delta_v, dtype=np.float64), 4).tobytes()
     return (n_r, n_e, n_m, cap_mask, mkt_map, dv_map)
 
 
@@ -255,6 +257,64 @@ def build_region_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray]:
         _REGION_PATH_CACHE.clear()
     _REGION_PATH_CACHE[key] = (reg_hops, reg_len)
     return reg_hops, reg_len
+
+
+def build_region_supply_lead_weeks(state: SimState) -> np.ndarray:
+    """Worst-case resupply lead time (weeks) for every space region from its Earth supply port.
+
+    Strategic auto-reorder (market.py stage 4 §4) ships from regions of the same owner or market,
+    and every chain ultimately starts at an Earth (atmosphere) region. Cargo then waits for the
+    transfer window at EACH windowed hop, so the lead time is the sum over the whole path of
+    transit weeks plus one full synodic period per windowed hop (worst case), not just the gap of
+    the edge adjacent to the destination. Regions with no such Earth source get 0.0 (caller falls
+    back to the adjacent-edge gap). Pure function of topology; no new SimState array.
+    """
+    n_r = int(state.region_id.shape[0])
+    key = (
+        _topology_key(state),
+        np.asarray(state.region_owner_country_id, dtype=np.int64).tobytes(),
+        np.asarray(state.region_has_atmosphere, dtype=np.int64).tobytes(),
+        np.asarray(state.edge_synodic_weeks, dtype=np.int64).tobytes(),
+        np.asarray(state.edge_transit_weeks, dtype=np.int64).tobytes(),
+    )
+    cached = _SUPPLY_LEAD_CACHE.get(key)
+    if cached is not None:
+        return cached.copy()
+    lead = np.zeros(n_r, dtype=np.float64)
+    if n_r == 0:
+        return lead
+    reg_hops, reg_len = build_region_path_tables(state)
+    for dst in range(n_r):
+        if int(state.region_has_atmosphere[dst]) == 1:
+            continue
+        best = -1.0
+        for src in range(n_r):
+            if src == dst or int(state.region_has_atmosphere[src]) != 1:
+                continue
+            if (
+                int(state.region_owner_country_id[src]) != int(state.region_owner_country_id[dst])
+                and int(state.region_market_id[src]) != int(state.region_market_id[dst])
+            ):
+                continue
+            hlen = int(reg_len[src, dst])
+            if hlen <= 0:
+                continue
+            total = 0.0
+            for hk in range(hlen):
+                e = int(reg_hops[src, dst, hk])
+                if e < 0:
+                    total = -1.0
+                    break
+                tw = max(1, int(state.edge_transit_weeks[e]))
+                syn = int(state.edge_synodic_weeks[e])
+                total += float(tw) + (float(syn) if syn > 1 else 0.0)
+            if total > 0.0 and (best < 0.0 or total < best):
+                best = total
+        lead[dst] = best if best > 0.0 else 0.0
+    if len(_SUPPLY_LEAD_CACHE) > 64:
+        _SUPPLY_LEAD_CACHE.clear()
+    _SUPPLY_LEAD_CACHE[key] = lead
+    return lead.copy()
 
 
 def build_market_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

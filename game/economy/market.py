@@ -36,7 +36,12 @@ from game.core.constants import (
 )
 from game.core.state import SimState
 from game.economy.escrow import dispatch_escrow_cargo_numba
-from game.economy.logistics import build_market_path_tables, build_region_path_tables
+from game.economy.logistics import (
+    build_market_path_tables,
+    build_region_path_tables,
+    build_region_supply_lead_weeks,
+)
+from game.economy.orders import space_reorder_levels
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -92,6 +97,69 @@ def _trade_law_tariffs(law: int) -> tuple[bool, float, float]:
     if law == TRADE_LAW_PROTECTIONISM:
         return True, 0.05, 0.25
     return True, 0.0, 0.0  # FREE_TRADE
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _strategic_export_reserve_table(
+    n_regions: int,
+    n_buildings: int,
+    region_has_atmosphere: np.ndarray,
+    region_stockpile_max: np.ndarray,
+    region_supply_lead_weeks: np.ndarray,
+    bldg_region_id: np.ndarray,
+    bldg_level: np.ndarray,
+    bldg_employment_ratio: np.ndarray,
+    bldg_efficiency: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_in_good_ids: np.ndarray,
+    bldg_submitted_in_qty: np.ndarray,
+    bldg_out_good_ids: np.ndarray,
+    bldg_out_qty_per_lvl: np.ndarray,
+) -> np.ndarray:
+    """[R, STOCKPILE_COUNT] quantity each region keeps for itself before exporting a strategic good.
+
+    Pure depots keep 20% and consumers 50% of capacity (as before). A space colony that is a NET
+    consumer of the good additionally keeps its own reorder point (orders.space_reorder_levels over
+    its whole-path lead time), so it never sells off life-support stock it needs before the next
+    resupply window (Psyche exported half its ice in the first 16 weeks otherwise). Net producers
+    (e.g. Ceres ISRU ice) keep the plain 50% and still export. Computed once per tick.
+    """
+    n_sp = region_stockpile_max.shape[1]
+    cons = np.zeros((n_regions, n_sp), dtype=np.float64)
+    prod = np.zeros((n_regions, n_sp), dtype=np.float64)
+    used = np.zeros((n_regions, n_sp), dtype=np.int8)
+    for bb in range(n_buildings):
+        r = bldg_region_id[bb]
+        if r < 0 or r >= n_regions or bldg_is_bankrupt[bb] != 0 or bldg_level[bb] <= 0:
+            continue
+        for sl in range(4):
+            ig = int(bldg_in_good_ids[bb, sl])
+            if STOCKPILE_OFFSET <= ig < STOCKPILE_OFFSET + n_sp:
+                used[r, ig - STOCKPILE_OFFSET] = 1
+                cons[r, ig - STOCKPILE_OFFSET] += bldg_submitted_in_qty[bb, sl]
+            og = int(bldg_out_good_ids[bb, sl])
+            if STOCKPILE_OFFSET <= og < STOCKPILE_OFFSET + n_sp:
+                prod[r, og - STOCKPILE_OFFSET] += (
+                    bldg_out_qty_per_lvl[bb, sl]
+                    * float(bldg_level[bb])
+                    * min(1.0, float(bldg_employment_ratio[bb]))
+                    * float(bldg_efficiency[bb])
+                )
+    keep = np.zeros((n_regions, n_sp), dtype=np.float64)
+    for r in range(n_regions):
+        lead = region_supply_lead_weeks[r] if r < region_supply_lead_weeks.shape[0] else 0.0
+        for sp in range(n_sp):
+            cap = region_stockpile_max[r, sp]
+            if region_has_atmosphere[r] != 0 or used[r, sp] == 0:
+                keep[r, sp] = 0.20 * cap
+                continue
+            k = 0.50 * cap
+            net = cons[r, sp] - prod[r, sp]
+            if net > 0.0:
+                own_pt, _up_to = space_reorder_levels(net, cap, lead)
+                k = max(k, min(cap, own_pt))
+            keep[r, sp] = k
+    return keep
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -197,6 +265,7 @@ def stage4_clear_markets_and_trade_kernel(
     cproj_order_qty: np.ndarray,
     cproj_alloc_qty: np.ndarray,
     cproj_escrow_cash: np.ndarray,
+    region_supply_lead_weeks: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -717,6 +786,13 @@ def stage4_clear_markets_and_trade_kernel(
                         country_treasury[r_owner] -= contract
                         bldg_revenue[b] += contract
 
+    # Per-tick export reserve per (region, strategic good): computed once, used by §4 and §5
+    export_keep = _strategic_export_reserve_table(
+        n_regions, n_buildings, region_has_atmosphere, region_stockpile_max, region_supply_lead_weeks,
+        bldg_region_id, bldg_level, bldg_employment_ratio, bldg_efficiency, bldg_is_bankrupt,
+        bldg_in_good_ids, bldg_submitted_in_qty, bldg_out_good_ids, bldg_out_qty_per_lvl,
+    )
+
     # 4) Strategic Stockpile Auto-Reorder Dispatch (direct + multi-hop within same market or owner)
     path_buf = np.full(MAX_ROUTE_HOPS, -1, dtype=np.int32)
     for dest_r in range(n_regions):
@@ -740,22 +816,9 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     if region_market_id[orig_r] != dest_mkt and region_owner_country_id[orig_r] != dest_owner:
                         continue
-                    # Space hubs with local consumers keep 50% safety reserve; pure depots keep 20%
-                    has_local_use = False
-                    if region_has_atmosphere[orig_r] == 0:
-                        for bb in range(n_buildings):
-                            if bldg_region_id[bb] == orig_r and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
-                                for sl in range(4):
-                                    if int(bldg_in_good_ids[bb, sl]) == gid:
-                                        has_local_use = True
-                                        break
-                            if has_local_use:
-                                break
-                    reserve_frac = 0.50 if has_local_use else 0.20
-                    avail_surplus = max(
-                        0.0,
-                        region_stockpile[orig_r, sp_idx] - reserve_frac * region_stockpile_max[orig_r, sp_idx],
-                    )
+                    # Depots keep 20%, consumers 50% or their own lead-time reorder point
+                    keep_qty = export_keep[orig_r, sp_idx]
+                    avail_surplus = max(0.0, region_stockpile[orig_r, sp_idx] - keep_qty)
                     if avail_surplus <= 0.0:
                         continue
                     hlen = hop_pref
@@ -1119,18 +1182,8 @@ def stage4_clear_markets_and_trade_kernel(
                         for oa in range(n_regions):
                             if region_market_id[oa] != exp_m:
                                 continue
-                            has_loc_use_oa = False
-                            if region_has_atmosphere[oa] == 0:
-                                for bb in range(n_buildings):
-                                    if bldg_region_id[bb] == oa and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
-                                        for sl in range(4):
-                                            if int(bldg_in_good_ids[bb, sl]) == gid:
-                                                has_loc_use_oa = True
-                                                break
-                                    if has_loc_use_oa:
-                                        break
-                            res_frac_oa = 0.50 if has_loc_use_oa else 0.20
-                            avail_oa = max(0.0, region_stockpile[oa, sp_idx] - res_frac_oa * region_stockpile_max[oa, sp_idx])
+                            keep_oa = export_keep[oa, sp_idx]
+                            avail_oa = max(0.0, region_stockpile[oa, sp_idx] - keep_oa)
                             if avail_oa < 1e-6:
                                 continue
                             for db in range(n_regions):
@@ -1210,18 +1263,8 @@ def stage4_clear_markets_and_trade_kernel(
                             qty = min(qty, room)
                             if qty < 1e-6:
                                 continue
-                        has_loc_use_orig = False
-                        if region_has_atmosphere[orig_r] == 0:
-                            for bb in range(n_buildings):
-                                if bldg_region_id[bb] == orig_r and bldg_is_bankrupt[bb] == 0 and bldg_level[bb] > 0:
-                                    for sl in range(4):
-                                        if int(bldg_in_good_ids[bb, sl]) == gid:
-                                            has_loc_use_orig = True
-                                            break
-                                if has_loc_use_orig:
-                                    break
-                        res_frac_orig = 0.50 if has_loc_use_orig else 0.20
-                        avail_orig = max(0.0, region_stockpile[orig_r, sp_idx] - res_frac_orig * region_stockpile_max[orig_r, sp_idx])
+                        keep_orig = export_keep[orig_r, sp_idx]
+                        avail_orig = max(0.0, region_stockpile[orig_r, sp_idx] - keep_orig)
                         qty = min(qty, avail_orig)
                         if qty < 1e-6:
                             continue
@@ -1418,5 +1461,6 @@ def stage4_clear_markets_and_trade(
         cproj_order_qty,
         cproj_alloc_qty,
         cproj_escrow_cash,
+        build_region_supply_lead_weeks(state),
     )
     state.escrow_next_cargo_id = int(next_id)

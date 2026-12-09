@@ -952,23 +952,31 @@ def test_bug03_2035_no_country_id_mission_bias(tmp_path: pathlib.Path):
             f"seed={sd} milestone weeks shifted on country permutation: "
             f"{r_orig['milestone_weeks']} vs {r_perm['milestone_weeks']}"
         )
-        # All 6 countries achieve global lunar & mars milestones simultaneously in baseline,
-        # and at least 5 tie at the exact first week in permuted with zero ID-based 162..166 staircase.
-        assert len(r_orig["global_milestones"]["milestone.lunar_crewed"]) == 6
-        assert len(r_orig["global_milestones"]["milestone.mars_supply"]) == 6
-        assert len(r_perm["global_milestones"]["milestone.lunar_crewed"]) >= 5
-        assert len(r_perm["global_milestones"]["milestone.mars_supply"]) >= 5
+        # The same countries (by tag, not by array index) hold each milestone in both orderings.
+        # Countries now progress at their own pace (colony supply budgets come first), so they reach
+        # milestones in different weeks and the podium holds 1..3 nations instead of all 6 tying.
+        for ms_id in ("milestone.lunar_crewed", "milestone.mars_supply"):
+            h_orig = sorted(r_orig["global_milestones"][ms_id])
+            h_perm = sorted(r_perm["global_milestones"][ms_id])
+            assert h_orig == h_perm, f"seed={sd} {ms_id} holders depend on country order: {h_orig} vs {h_perm}"
+            assert 1 <= len(h_orig) <= 3, f"seed={sd} {ms_id} holders: {h_orig}"
 
-        # Verify all 6 countries complete both missions in permuted order too + exact determinism
-        core_p = SimulationCore.load_scenario(str(perm_path), seed=sd)
-        for _ in range(80):
-            cmds = evaluate_all_ai_countries(core_p.create_snapshot(), list(range(6)))
-            core_p.enqueue_commands(cmds)
-            core_p.step_week()
-        for c_code in ("USA", "CHI", "EUR", "INI", "BRZ", "IDN"):
-            done = core_p.state.country_completed_missions.get(c_code, [])
-            assert "mission.lunar_crewed_landing" in done
-            assert "mission.mars_crewed_outpost" in done
+        # Each country (by tag) completes the same missions whatever its array index + exact determinism.
+        # Poorer countries now progress at their own pace instead of all 6 re-flying in lockstep.
+        done_by_order = []
+        for path in ("data/scenario_2035.json", str(perm_path)):
+            core_x = SimulationCore.load_scenario(path, seed=sd)
+            for _ in range(80):
+                cmds = evaluate_all_ai_countries(core_x.create_snapshot(), list(range(6)))
+                core_x.enqueue_commands(cmds)
+                core_x.step_week()
+            done_by_order.append({c: sorted(v) for c, v in core_x.state.country_completed_missions.items()})
+            core_p = core_x
+        assert done_by_order[0] == done_by_order[1], f"seed={sd} completions depend on country order"
+        lunar = [c for c, v in done_by_order[1].items() if "mission.lunar_crewed_landing" in v]
+        mars = [c for c, v in done_by_order[1].items() if "mission.mars_crewed_outpost" in v]
+        assert len(lunar) >= 4, f"seed={sd} lunar_crewed_landing done by {lunar}"
+        assert len(mars) >= 3, f"seed={sd} mars_crewed_outpost done by {mars}"
         assert core_p.get_state_hash() == r_perm["state_hash"]
 
 
