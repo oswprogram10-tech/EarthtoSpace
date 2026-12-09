@@ -34,6 +34,7 @@ from game.core.constants import (
     TRADE_LAW_MERCANTILISM,
     TRADE_LAW_PROTECTIONISM,
 )
+from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
@@ -267,6 +268,16 @@ def stage4_clear_markets_and_trade_kernel(
     cproj_alloc_qty: np.ndarray,
     cproj_escrow_cash: np.ndarray,
     region_supply_lead_weeks: np.ndarray,
+    reg_bldg_ptr: np.ndarray,
+    reg_bldg_idx: np.ndarray,
+    reg_pop_ptr: np.ndarray,
+    reg_pop_idx: np.ndarray,
+    mkt_bldg_ptr: np.ndarray,
+    mkt_bldg_idx: np.ndarray,
+    mkt_pop_ptr: np.ndarray,
+    mkt_pop_idx: np.ndarray,
+    mkt_reg_ptr: np.ndarray,
+    mkt_reg_idx: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -285,13 +296,22 @@ def stage4_clear_markets_and_trade_kernel(
             market_prev_price[m, g] = market_current_price[m, g]
 
     # 1) Market Access per RegionNode in ascending RegionNode.id order
+    # M4-0: one pass over edges instead of edges x regions; per region the capacities are still added
+    # in ascending edge order, so the sums are bit-identical to the old scan.
+    reg_edge_cap = np.zeros(n_regions, dtype=np.float64)
+    reg_has_edge = np.zeros(n_regions, dtype=np.int8)
+    for e in range(n_edges):
+        ra = edge_from_region[e]
+        rb = edge_to_region[e]
+        if 0 <= ra < n_regions:
+            reg_edge_cap[ra] += float(edge_capacity_max[e])
+            reg_has_edge[ra] = 1
+        if rb != ra and 0 <= rb < n_regions:
+            reg_edge_cap[rb] += float(edge_capacity_max[e])
+            reg_has_edge[rb] = 1
     for r in range(n_regions):
-        total_cap = 0.0
-        has_edge = False
-        for e in range(n_edges):
-            if edge_from_region[e] == r or edge_to_region[e] == r:
-                total_cap += float(edge_capacity_max[e])
-                has_edge = True
+        total_cap = reg_edge_cap[r]
+        has_edge = reg_has_edge[r] != 0
         edge_ratio = 1.0 if not has_edge else min(1.0, total_cap / max(1.0, float(np.sum(region_reorder_req[r]))))
         ma = edge_ratio * (1.0 - float(region_turmoil[r]) * 0.3)
         if ma < 0.0:
@@ -322,7 +342,8 @@ def stage4_clear_markets_and_trade_kernel(
             arrived_gen = 0.0
 
             if not is_strategic:
-                for b in range(n_buildings):
+                for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                    b = mkt_bldg_idx[_ix]
                     bldg_supply_contrib[b] = 0.0
                     if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or region_market_id[bldg_region_id[b]] != m:
                         continue
@@ -343,7 +364,8 @@ def stage4_clear_markets_and_trade_kernel(
                 weekly_strat_prod = 0.0
                 m_reorder_dem = 0.0
                 m_excess_target = 0.0
-                for b in range(n_buildings):
+                for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                    b = mkt_bldg_idx[_ix]
                     if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or region_market_id[bldg_region_id[b]] != m:
                         continue
                     for slot in range(4):
@@ -354,7 +376,8 @@ def stage4_clear_markets_and_trade_kernel(
                                 * float(bldg_employment_ratio[b])
                                 * float(bldg_efficiency[b])
                             )
-                for r in range(n_regions):
+                for _ix in range(mkt_reg_ptr[m], mkt_reg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                    r = mkt_reg_idx[_ix]
                     if region_market_id[r] != m:
                         continue
                     st_amt = region_stockpile[r, sp_idx]
@@ -372,7 +395,8 @@ def stage4_clear_markets_and_trade_kernel(
             d_ls = 0.0
             d_bldg_gen = 0.0
             d_pop = 0.0
-            for b in range(n_buildings):
+            for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                b = mkt_bldg_idx[_ix]
                 if region_market_id[bldg_region_id[b]] != m or bldg_is_bankrupt[b] != 0:
                     continue
                 is_ls_b = bldg_tier[b] <= TIER_LIFE_SUPPORT
@@ -385,7 +409,8 @@ def stage4_clear_markets_and_trade_kernel(
                             else:
                                 d_bldg_gen += q
 
-            for p in range(n_pops):
+            for _ix in range(mkt_pop_ptr[m], mkt_pop_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                p = mkt_pop_idx[_ix]
                 if region_market_id[pop_region_id[p]] != m or pop_size[p] <= 0:
                     continue
                 q = pop_order_good_qty[p, g]
@@ -446,7 +471,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 if d_ls > 0.0 and supply_ls > 0.0:
                     ls_fill_ratio = 1.0 if supply_ls >= d_ls else (supply_ls / d_ls)
-                    for b in range(n_buildings):
+                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                        b = mkt_bldg_idx[_ix]
                         if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] > TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
@@ -472,7 +498,8 @@ def stage4_clear_markets_and_trade_kernel(
                 if d_gen > 0.0 and rem_gen_supply > 0.0:
                     gen_fill_ratio = 1.0 if rem_gen_supply >= d_gen else (rem_gen_supply / d_gen)
 
-                    for b in range(n_buildings):
+                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                        b = mkt_bldg_idx[_ix]
                         if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] <= TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
@@ -511,7 +538,8 @@ def stage4_clear_markets_and_trade_kernel(
                                         total_money_paid += base_cost
                                         total_tariff_paid += t_cost_q
 
-                    for p in range(n_pops):
+                    for _ix in range(mkt_pop_ptr[m], mkt_pop_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                        p = mkt_pop_idx[_ix]
                         if region_market_id[pop_region_id[p]] != m or pop_size[p] <= 0:
                             continue
                         want = pop_order_good_qty[p, g] * gen_fill_ratio
@@ -534,7 +562,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 if total_money_paid > 0.0 and supply_gen > 0.0:
                     credited_local = 0.0
-                    for b in range(n_buildings):
+                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                        b = mkt_bldg_idx[_ix]
                         if bldg_supply_contrib[b] > 0.0:
                             share_rev = total_money_paid * (bldg_supply_contrib[b] / supply_gen)
                             bldg_revenue[b] += share_rev
@@ -548,7 +577,8 @@ def stage4_clear_markets_and_trade_kernel(
                 # P0-03 Strategic goods (47..56): strictly physical per-region stockpile clearing!
                 # No region may consume another region's physical stockpile without escrow transport.
                 rem_surplus_m = 0.0
-                for r in range(n_regions):
+                for _ix in range(mkt_reg_ptr[m], mkt_reg_ptr[m + 1]):  # M4-0 CSR: same members, same order
+                    r = mkt_reg_idx[_ix]
                     if region_market_id[r] != m:
                         continue
                     r_owner = region_owner_country_id[r]
@@ -560,7 +590,8 @@ def stage4_clear_markets_and_trade_kernel(
                     d_ls_r = 0.0
                     d_bldg_gen_r = 0.0
                     d_pop_r = 0.0
-                    for b in range(n_buildings):
+                    for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                        b = reg_bldg_idx[_ix]
                         if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0:
                             continue
                         is_util_b = bldg_tier[b] <= TIER_LIFE_SUPPORT
@@ -572,7 +603,8 @@ def stage4_clear_markets_and_trade_kernel(
                                         d_ls_r += q
                                     else:
                                         d_bldg_gen_r += q
-                    for p in range(n_pops):
+                    for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                        p = reg_pop_idx[_ix]
                         if pop_region_id[p] != r or pop_size[p] <= 0:
                             continue
                         q = pop_order_good_qty[p, g]
@@ -587,7 +619,8 @@ def stage4_clear_markets_and_trade_kernel(
                     # Essential utilities (Radiator/Power/Life-Support) can draw up to full local stockpile st_amt_r
                     if d_ls_r > 0.0 and st_amt_r > 0.0:
                         ls_fill_r = 1.0 if st_amt_r >= d_ls_r else (st_amt_r / d_ls_r)
-                        for b in range(n_buildings):
+                        for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                            b = reg_bldg_idx[_ix]
                             if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_tier[b] > TIER_LIFE_SUPPORT:
                                 continue
                             for slot in range(4):
@@ -613,7 +646,8 @@ def stage4_clear_markets_and_trade_kernel(
                     d_gen_r = d_bldg_gen_r + d_pop_r
                     if d_gen_r > 0.0 and rem_gen_r > 0.0:
                         gen_fill_r = 1.0 if rem_gen_r >= d_gen_r else (rem_gen_r / d_gen_r)
-                        for b in range(n_buildings):
+                        for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                            b = reg_bldg_idx[_ix]
                             if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_tier[b] <= TIER_LIFE_SUPPORT:
                                 continue
                             for slot in range(4):
@@ -632,7 +666,8 @@ def stage4_clear_markets_and_trade_kernel(
                                             sold_r += filled
                                             money_paid_r += base_cost
                                             tariff_paid_r += t_cost_b
-                        for p in range(n_pops):
+                        for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                            p = reg_pop_idx[_ix]
                             if pop_region_id[p] != r or pop_size[p] <= 0:
                                 continue
                             want = pop_order_good_qty[p, g] * gen_fill_r
@@ -661,7 +696,8 @@ def stage4_clear_markets_and_trade_kernel(
                     # Credit local producers in region r, or region stockpile owner if none
                     if money_paid_r > 0.0:
                         prod_cap_r = 0.0
-                        for b in range(n_buildings):
+                        for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                            b = reg_bldg_idx[_ix]
                             if bldg_is_bankrupt[b] != 0 or bldg_region_id[b] != r:
                                 continue
                             for slot in range(4):
@@ -673,7 +709,8 @@ def stage4_clear_markets_and_trade_kernel(
                                         * float(bldg_efficiency[b])
                                     )
                         if prod_cap_r > 0.0:
-                            for b in range(n_buildings):
+                            for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                                b = reg_bldg_idx[_ix]
                                 if bldg_is_bankrupt[b] != 0 or bldg_region_id[b] != r:
                                     continue
                                 b_cap = 0.0
@@ -703,7 +740,8 @@ def stage4_clear_markets_and_trade_kernel(
             gid = LOCAL_GOOD_OFFSET + lg
             loc_sup = region_local_goods[r, lg, 0]
             loc_dem = 0.0
-            for p in range(n_pops):
+            for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                p = reg_pop_idx[_ix]
                 if pop_region_id[p] == r and pop_size[p] > 0:
                     loc_dem += pop_order_good_qty[p, gid]
             if loc_dem <= 0.0:
@@ -716,7 +754,8 @@ def stage4_clear_markets_and_trade_kernel(
             fill_r = min(1.0, max(0.0, loc_sup / loc_dem))
             region_local_goods[r, lg, 3] = max(0.0, (loc_dem - loc_sup) / loc_dem)
             paid_sum = 0.0
-            for p in range(n_pops):
+            for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                p = reg_pop_idx[_ix]
                 if pop_region_id[p] == r and pop_size[p] > 0:
                     want = pop_order_good_qty[p, gid] * fill_r
                     if want > 0.0:
@@ -730,14 +769,16 @@ def stage4_clear_markets_and_trade_kernel(
                             paid_sum += cost
             if paid_sum > 0.0:
                 cap_sum = 0.0
-                for b in range(n_buildings):
+                for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                    b = reg_bldg_idx[_ix]
                     if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0:
                         continue
                     for slot in range(4):
                         if int(bldg_out_good_ids[b, slot]) == gid:
                             cap_sum += bldg_out_qty_per_lvl[b, slot] * float(bldg_level[b]) * float(bldg_efficiency[b])
                 if cap_sum > 0.0:
-                    for b in range(n_buildings):
+                    for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                        b = reg_bldg_idx[_ix]
                         if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0:
                             continue
                         b_c = 0.0
@@ -751,7 +792,8 @@ def stage4_clear_markets_and_trade_kernel(
 
         # 3b) Public infrastructure & life-support upkeep contracts for space utility tiers
         if region_has_atmosphere[r] == 0:
-            for b in range(n_buildings):
+            for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                b = reg_bldg_idx[_ix]
                 if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
                     continue
                 tier = bldg_tier[b]
@@ -769,7 +811,8 @@ def stage4_clear_markets_and_trade_kernel(
                         bldg_revenue[b] += contract
         elif region_has_atmosphere[r] == 1:
             # National industrial power-grid utility contract so Earth power plants remain solvent while treasury permits
-            for b in range(n_buildings):
+            for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                b = reg_bldg_idx[_ix]
                 if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
                     continue
                 if bldg_tier[b] == TIER_POWER and country_treasury[r_owner] > 50_000.0:
@@ -1399,6 +1442,7 @@ def stage4_clear_markets_and_trade(
     """Execute strictly serial Stage 4 barrier."""
     mkt_orig, mkt_dest, mkt_hops, mkt_len = build_market_path_tables(state)
     reg_hops, reg_len = build_region_path_tables(state)
+    six = SpatialIndex(state)  # M4-0 derived index, rebuilt from the current arrays every tick
     if cproj_market is None:
         n_cproj = 0
         cproj_market = np.zeros(0, dtype=np.int32)
@@ -1513,5 +1557,15 @@ def stage4_clear_markets_and_trade(
         cproj_alloc_qty,
         cproj_escrow_cash,
         build_region_supply_lead_weeks(state),
+        six.reg_bldg_ptr,
+        six.reg_bldg_idx,
+        six.reg_pop_ptr,
+        six.reg_pop_idx,
+        six.mkt_bldg_ptr,
+        six.mkt_bldg_idx,
+        six.mkt_pop_ptr,
+        six.mkt_pop_idx,
+        six.mkt_reg_ptr,
+        six.mkt_reg_idx,
     )
     state.escrow_next_cargo_id = int(next_id)
