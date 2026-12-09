@@ -50,16 +50,69 @@ TECH_SPECS: tuple[TechDefinition, ...] = (
 TECH_INDEX_BY_ID: dict[str, int] = {t.tech_id: t.idx for t in TECH_SPECS}
 
 
-def can_research_tech(state: SimState, country_idx: int, tech_idx: int) -> bool:
-    """Return True if tech is unowned and all prerequisites are already researched."""
+# Reasons a research order is refused; shown to the player (D01/D06).
+TECH_REJECT_REASON_TEXT: dict[str, str] = {
+    "UNKNOWN_TECH": "알 수 없는 기술입니다",
+    "INVALID_TECH": "잘못된 기술 번호입니다",
+    "TECH_ALREADY_OWNED": "이미 보유한 기술입니다",
+    "TECH_ERA_LOCKED": "아직 이 시대의 기술이 아닙니다",
+    "TECH_PREREQ_MISSING": "선행 기술이 부족합니다",
+}
+
+
+def tech_research_block_reason(state: SimState, country_idx: int, tech_idx: int) -> str | None:
+    """Return why a country cannot start this tech now, or None if it can.
+
+    The one canonical research rule for player commands, AI, active research and loaded saves: the
+    tech must exist, be unowned, belong to the scenario's era or earlier, and have every prerequisite.
+    """
     if not (0 <= country_idx < state.country_id.shape[0]) or not (0 <= tech_idx < len(TECH_SPECS)):
-        return False
+        return "INVALID_TECH"
     if int(state.country_tech_owned[country_idx, tech_idx]) != 0:
-        return False
-    for prereq in TECH_SPECS[tech_idx].prerequisites:
+        return "TECH_ALREADY_OWNED"
+    spec = TECH_SPECS[tech_idx]
+    if int(spec.era) > int(state.era):
+        return "TECH_ERA_LOCKED"
+    for prereq in spec.prerequisites:
         if int(state.country_tech_owned[country_idx, prereq]) == 0:
-            return False
-    return True
+            return "TECH_PREREQ_MISSING"
+    return None
+
+
+def can_research_tech(state: SimState, country_idx: int, tech_idx: int) -> bool:
+    """Return True if tech is unowned, within the era, and all prerequisites are already researched."""
+    return tech_research_block_reason(state, country_idx, tech_idx) is None
+
+
+def missing_tech_prerequisites(state: SimState, country_idx: int, tech_idx: int) -> list[str]:
+    """Names of the prerequisites a country still lacks for a tech (for the refusal message)."""
+    if not (0 <= tech_idx < len(TECH_SPECS)):
+        return []
+    return [
+        TECH_SPECS[p].name
+        for p in TECH_SPECS[tech_idx].prerequisites
+        if int(state.country_tech_owned[country_idx, p]) == 0
+    ]
+
+
+def clear_invalid_active_research(state: SimState) -> list[tuple[int, int, str]]:
+    """Stop active research that breaks the research rule (bad id, era, missing prerequisite).
+
+    Progress already made is kept. A tech that is already owned is left to the weekly step, which
+    clears it as before. Returns (country, tech, reason) for each cleared entry.
+    """
+    cleared: list[tuple[int, int, str]] = []
+    n_c = int(state.country_id.shape[0])
+    for c in range(min(n_c, int(state.country_active_tech_id.shape[0]))):
+        tid = int(state.country_active_tech_id[c])
+        if tid < 0:
+            continue
+        reason = tech_research_block_reason(state, c, tid)
+        if reason is None or reason == "TECH_ALREADY_OWNED":
+            continue
+        state.country_active_tech_id[c] = -1
+        cleared.append((c, tid, reason))
+    return cleared
 
 
 # Share of the frontier research cost saved when every other country already owns the tech. Below 1 so

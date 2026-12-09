@@ -75,7 +75,7 @@ from game.population.baskets import stage3_compute_pop_orders
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
-from game.space.tech import advance_research_week
+from game.space.tech import advance_research_week, clear_invalid_active_research, tech_research_block_reason
 
 
 BUILDING_KEY_ALIASES_UNUSED = BUILDING_KEY_ALIASES
@@ -345,6 +345,8 @@ class SimulationCore:
 
     def apply_pending_commands(self) -> list[Command]:
         """Sort and apply all pending CQRS commands deterministically at tick start."""
+        # Reset every week so callers never see last week's refusals again.
+        self.last_command_rejections = []
         if not self._command_queue:
             return []
         ordered = sort_commands(self._command_queue)
@@ -616,9 +618,16 @@ class SimulationCore:
                     applied.append(cmd)
 
             elif isinstance(cmd, SelectTechCommand):
-                if cmd.tech_id in tech_id_map:
+                # D01: the canonical research rule (prerequisites, era, ownership). A refused order
+                # leaves the current research and all progress untouched.
+                if cmd.tech_id not in tech_id_map:
+                    _reject(cmd, "UNKNOWN_TECH")
+                else:
                     tid = tech_id_map[cmd.tech_id]
-                    if st.country_tech_owned[cid, tid] == 0:
+                    block = tech_research_block_reason(st, cid, tid)
+                    if block is not None:
+                        _reject(cmd, block)
+                    else:
                         st.country_active_tech_id[cid] = np.int16(tid)
                         applied.append(cmd)
 
@@ -1256,6 +1265,11 @@ class SimulationCore:
             8000.0, 10000.0, 9000.0, 12000.0, 8500.0, 11000.0, 13000.0, 20000.0,
             25000.0, 7500.0, 9500.0, 16000.0,
         )
+        # D01: research that breaks the rule (e.g. restored from an old save) stops before it can progress.
+        for c_id, t_idx, reason in clear_invalid_active_research(st):
+            self.last_week_events.append(
+                {"type": "TECH_RESEARCH_CANCELLED", "country_id": c_id, "tech_idx": t_idx, "reason": reason}
+            )
         for c in range(st.country_id.shape[0]):
             t_prev = float(treasury_before[c]) if c < treasury_before.shape[0] else float(st.country_treasury[c])
             net_d = float(st.country_treasury[c] - t_prev)

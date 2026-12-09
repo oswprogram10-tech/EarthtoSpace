@@ -106,10 +106,14 @@ class SpaceAgencyPanel(QWidget):
         self._tech_table = QTableWidget(0, 5)
         self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
         self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._tech_table.itemSelectionChanged.connect(self._update_tech_button)
         t_l.addWidget(self._tech_table)
 
+        self._tech_lock_lbl = QLabel("")
+        t_l.addWidget(self._tech_lock_lbl)
         self._tech_btn = QPushButton("선택 기술 연구 착수")
         self._tech_btn.setObjectName("PrimaryAction")
+        self._tech_btn.setEnabled(False)
         self._tech_btn.clicked.connect(self._on_select_tech)
         t_l.addWidget(self._tech_btn)
         tabs.addTab(t_w, "기술 트리 (20종)")
@@ -206,11 +210,16 @@ class SpaceAgencyPanel(QWidget):
             st_txt = "완료" if t.owned else ("연구 중" if t.active else ("가능" if t.available else "잠김"))
             it0 = QTableWidgetItem(t.name)
             it0.setData(256, t.tech_id)
+            it0.setData(257, bool(t.available))
+            it0.setData(258, str(t.lock_reason))
+            if t.lock_reason and not t.owned:
+                it0.setToolTip(t.lock_reason)
             self._tech_table.setItem(row, 0, it0)
             self._tech_table.setItem(row, 1, QTableWidgetItem(f"Era {t.era}"))
             self._tech_table.setItem(row, 2, QTableWidgetItem(st_txt))
             self._tech_table.setItem(row, 3, QTableWidgetItem(f"{t.progress:.0f}/{t.cost:.0f}"))
             self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+        self._update_tech_button()
 
         # Lease hosts & active leases
         hosts = diff.space_agency.lease_hosts
@@ -263,13 +272,31 @@ class SpaceAgencyPanel(QWidget):
             )
         )
 
+    def _selected_tech_item(self):
+        row = self._tech_table.currentRow()
+        if row < 0:
+            return None
+        return self._tech_table.item(row, 0)
+
+    def _update_tech_button(self) -> None:
+        """Only a tech the player can start now enables the button (D01); otherwise say why not."""
+        item = self._selected_tech_item()
+        available = bool(item.data(257)) if item is not None else False
+        self._tech_btn.setEnabled(available)
+        reason = str(item.data(258) or "") if item is not None else ""
+        self._tech_lock_lbl.setText("" if available or not reason else f"연구 불가: {reason}")
+
     def _on_select_tech(self) -> None:
         if self._diff is None:
             return
-        row = self._tech_table.currentRow()
-        if row < 0:
+        item = self._selected_tech_item()
+        if item is None:
             return
-        tech_id = str(self._tech_table.item(row, 0).data(256))
+        if not bool(item.data(257)):
+            # Locked techs never become commands; the engine would refuse them anyway.
+            self._update_tech_button()
+            return
+        tech_id = str(item.data(256))
         self.command_emitted.emit(
             SelectTechCommand(
                 country_id=self._diff.tick.player_country_id,

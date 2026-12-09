@@ -26,6 +26,7 @@ from game.core.constants import (
     STOCKPILE_OFFSET,
 )
 from game.core.engine import SimulationCore
+from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
@@ -44,7 +45,14 @@ from game.space.missions import (
     MISSION_SPECS,
     preview_launch,
 )
-from game.space.tech import TECH_SPECS, effective_tech_cost
+from game.space.tech import (
+    TECH_REJECT_REASON_TEXT,
+    TECH_SPECS,
+    can_research_tech,
+    effective_tech_cost,
+    missing_tech_prerequisites,
+    tech_research_block_reason,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,6 +317,17 @@ class TechEntry:
     available: bool
     active: bool
     effect_summary: str
+    lock_reason: str = ""  # why the player cannot start it now ("" if available), D01
+
+
+def tech_lock_reason_text(st: SimState, country_idx: int, tech_idx: int) -> str:
+    """Player-facing reason a tech cannot be started now, or "" if it can."""
+    reason = tech_research_block_reason(st, country_idx, tech_idx)
+    if reason is None:
+        return ""
+    if reason == "TECH_PREREQ_MISSING":
+        return "선행 기술 부족: " + ", ".join(missing_tech_prerequisites(st, country_idx, tech_idx))
+    return TECH_REJECT_REASON_TEXT.get(reason, reason)
 
 
 @dataclass(frozen=True, slots=True)
@@ -994,12 +1013,10 @@ def build_state_diff(
             cost=float(effective_tech_cost(st, p_cid, t.idx)),
             progress=float(st.country_tech_progress[p_cid, t.idx]),
             owned=bool(st.country_tech_owned[p_cid, t.idx] != 0),
-            available=(
-                int(st.country_tech_owned[p_cid, t.idx]) == 0
-                and all(int(st.country_tech_owned[p_cid, pre]) != 0 for pre in t.prerequisites)
-            ),
+            available=can_research_tech(st, p_cid, t.idx),
             active=(active_tid == t.idx),
             effect_summary=t.effect_summary,
+            lock_reason=tech_lock_reason_text(st, p_cid, t.idx),
         )
         for t in TECH_SPECS
     )

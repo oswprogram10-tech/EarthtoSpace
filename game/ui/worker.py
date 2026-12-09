@@ -10,10 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import Command
+from game.core.commands import Command, SelectTechCommand
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
+from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
 SPEED_DELAY_MS: dict[int, float] = {
@@ -121,6 +122,7 @@ class SimWorker(QThread):
                 self._core.enqueue_commands(ai_cmds)
 
         self._core.step_week()
+        self._report_player_rejections(p_cid)
         for ev in self._core.last_week_events:
             if ev.get("type") == "SUBJECT_RELEASED" and ev.get("play_as"):
                 p_cid = int(ev["new_country_id"])
@@ -132,6 +134,21 @@ class SimWorker(QThread):
             paused=paused,
             speed=speed,
         )
+
+    def _report_player_rejections(self, p_cid: int) -> None:
+        """Tell the player why one of their orders was refused (D01; tech reasons in Korean)."""
+        for cmd, reason in self._core.last_command_rejections:
+            if int(getattr(cmd, "country_id", -1)) != int(p_cid):
+                continue
+            if isinstance(cmd, SelectTechCommand):
+                tid = TECH_INDEX_BY_ID.get(cmd.tech_id, -1)
+                name = TECH_SPECS[tid].name if tid >= 0 else cmd.tech_id
+                text = TECH_REJECT_REASON_TEXT.get(reason, reason)
+                if reason == "TECH_PREREQ_MISSING" and tid >= 0:
+                    text += ": " + ", ".join(missing_tech_prerequisites(self._core.state, int(p_cid), tid))
+                self.status_message.emit(f"연구 착수 거부 — {name}: {text}")
+            else:
+                self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
 
     def run(self) -> None:
         # Emit immediate initial state so HUD populates on startup
