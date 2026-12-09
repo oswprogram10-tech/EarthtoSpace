@@ -58,7 +58,7 @@ QPushButton:checked, QPushButton#PrimaryAction {
     font-weight: 700;
 }
 
-QPushButton:disabled {
+QPushButton:disabled, QPushButton#PrimaryAction:disabled {
     background-color: #0F172A;
     color: #475569;
     border-color: #1E293B;
