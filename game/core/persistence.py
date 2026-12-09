@@ -1,7 +1,14 @@
-"""Fast binary save/load persistence using msgpack + zstandard with exact SoA fidelity."""
+"""Fast binary save/load persistence using msgpack + zstandard with exact SoA fidelity.
+
+Loading never touches the running game (D02): the file is decoded into a new SimState, checked
+(format version, required fields, array dtypes and sizes, ID references), wrapped in a new
+SimulationCore and test-run on a copy. Only when every check passes does the caller swap cores.
+Any failure raises SaveLoadError with a reason the player can read.
+"""
 
 from __future__ import annotations
 
+import copy
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -13,9 +20,46 @@ import zstandard as zstd
 from game.core.engine import SimulationCore
 from game.core.state import SimState
 
+# Version 0 = saves written before the version key existed (same layout). Bump when the layout changes.
+SAVE_FORMAT_VERSION = 1
+_VERSION_KEY = "__save_format__"
+
+# A save must carry these; everything else may fall back to defaults (fields added after the save was
+# written), and array sizes are then checked against these group keys.
+REQUIRED_FIELDS: tuple[str, ...] = (
+    "current_week",
+    "seed",
+    "rng_state",
+    "era",
+    "country_id",
+    "region_id",
+    "market_id",
+    "bldg_id",
+    "pop_id",
+)
+
+# Array prefix -> field whose length every array of that group must share on axis 0.
+_GROUP_KEY: dict[str, str] = {
+    "country": "country_id",
+    "corp": "corp_id",
+    "market": "market_id",
+    "region": "region_id",
+    "bldg": "bldg_id",
+    "pop": "pop_id",
+    "edge": "edge_id",
+    "route": "route_id",
+    "escrow": "escrow_cargo_id",
+}
+# Arrays whose axis 0 belongs to another group than their prefix says.
+_GROUP_OVERRIDE: dict[str, str] = {"escrow_settled_count_by_region": "region"}
+
+
+class SaveLoadError(Exception):
+    """A save file that cannot be loaded; str(exc) is a Korean reason for the player."""
+
 
 def _encode_state(state: SimState) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+    payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION}
     for f in fields(SimState):
         val = getattr(state, f.name)
         if isinstance(val, np.ndarray):
@@ -42,14 +86,156 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         if f.name not in payload:
             continue
         raw = payload[f.name]
-        if isinstance(raw, dict) and raw.get("__ndarray__"):
-            arr = np.frombuffer(raw["data"], dtype=np.dtype(raw["dtype"])).reshape(tuple(raw["shape"])).copy()
-            kwargs[f.name] = arr
-        elif isinstance(raw, dict) and "__bldg_map__" in raw:
-            kwargs[f.name] = {(int(r), str(k)): int(v) for r, k, v in raw["__bldg_map__"]}
-        else:
-            kwargs[f.name] = raw
+        try:
+            if isinstance(raw, dict) and raw.get("__ndarray__"):
+                arr = np.frombuffer(raw["data"], dtype=np.dtype(raw["dtype"])).reshape(tuple(raw["shape"])).copy()
+                kwargs[f.name] = arr
+            elif isinstance(raw, dict) and "__bldg_map__" in raw:
+                kwargs[f.name] = {(int(r), str(k)): int(v) for r, k, v in raw["__bldg_map__"]}
+            else:
+                kwargs[f.name] = raw
+        except Exception as exc:  # wrong byte count, bad dtype string, malformed map
+            raise SaveLoadError(f"'{f.name}' 데이터가 손상되었습니다 ({exc})") from exc
     return SimState(**kwargs)
+
+
+def _check_payload(payload: Any) -> None:
+    if not isinstance(payload, dict) or not payload:
+        raise SaveLoadError("저장 데이터가 비어 있거나 형식이 맞지 않습니다")
+    version = payload.get(_VERSION_KEY, 0)
+    if not isinstance(version, int) or isinstance(version, bool) or version < 0:
+        raise SaveLoadError(f"저장 형식 버전을 읽을 수 없습니다 ({version!r})")
+    if version > SAVE_FORMAT_VERSION:
+        raise SaveLoadError(
+            f"더 새로운 게임 버전의 저장 파일입니다 (파일 형식 {version}, 지원 형식 {SAVE_FORMAT_VERSION} 이하)"
+        )
+    missing = [name for name in REQUIRED_FIELDS if name not in payload]
+    if missing:
+        raise SaveLoadError("필수 항목이 없습니다: " + ", ".join(missing))
+
+
+def validate_loaded_state(state: SimState) -> list[str]:
+    """Return every problem found in a decoded state (empty list = consistent)."""
+    errors: list[str] = []
+    default = SimState()
+
+    for f in fields(SimState):
+        val = getattr(state, f.name)
+        ref = getattr(default, f.name)
+        if isinstance(ref, np.ndarray):
+            if not isinstance(val, np.ndarray):
+                errors.append(f"{f.name}: 배열이 아닙니다")
+        elif isinstance(ref, bool):
+            if not isinstance(val, bool):
+                errors.append(f"{f.name}: 참/거짓 값이 아닙니다")
+        elif isinstance(ref, int):
+            if not isinstance(val, int) or isinstance(val, bool):
+                errors.append(f"{f.name}: 정수가 아닙니다")
+        elif isinstance(ref, float):
+            if not isinstance(val, (int, float)) or isinstance(val, bool) or not np.isfinite(float(val)):
+                errors.append(f"{f.name}: 숫자가 아닙니다")
+        elif isinstance(ref, list) and not isinstance(val, list):
+            errors.append(f"{f.name}: 목록이 아닙니다")
+        elif isinstance(ref, dict) and not isinstance(val, dict):
+            errors.append(f"{f.name}: 사전이 아닙니다")
+    if errors:
+        return errors
+
+    if state.current_week < 0:
+        errors.append(f"current_week가 음수입니다 ({state.current_week})")
+    if not (1 <= state.era <= 6):
+        errors.append(f"era 값이 범위를 벗어났습니다 ({state.era})")
+
+    sizes: dict[str, int] = {}
+    for group, key in _GROUP_KEY.items():
+        arr = getattr(state, key)
+        sizes[group] = int(arr.shape[0]) if arr.ndim >= 1 else -1
+    if sizes["country"] < 1:
+        errors.append("국가가 하나도 없습니다")
+    if sizes["region"] < 1:
+        errors.append("지역이 하나도 없습니다")
+
+    for f in fields(SimState):
+        val = getattr(state, f.name)
+        ref = getattr(default, f.name)
+        if not isinstance(ref, np.ndarray):
+            continue
+        if val.dtype != ref.dtype:
+            errors.append(f"{f.name}: 자료형 {val.dtype} (기대 {ref.dtype})")
+            continue
+        if val.ndim != ref.ndim:
+            errors.append(f"{f.name}: 차원 {val.ndim} (기대 {ref.ndim})")
+            continue
+        group = _GROUP_OVERRIDE.get(f.name, f.name.split("_", 1)[0])
+        if group in sizes:
+            expected = (sizes[group],) + tuple(ref.shape[1:])
+        else:
+            expected = tuple(ref.shape)  # fixed-size arrays such as tick_goods_*
+        if tuple(val.shape) != expected:
+            errors.append(f"{f.name}: 크기 {tuple(val.shape)} (기대 {expected})")
+    if errors:
+        return errors
+
+    n_c, n_r, n_m = sizes["country"], sizes["region"], sizes["market"]
+
+    def _range(name: str, arr: np.ndarray, lo: int, hi: int) -> None:
+        if arr.size and (int(arr.min()) < lo or int(arr.max()) >= hi):
+            errors.append(f"{name}: 범위 [{lo}, {hi}) 밖의 번호가 있습니다 ({int(arr.min())}~{int(arr.max())})")
+
+    _range("region_owner_country_id", state.region_owner_country_id, -1, n_c)
+    _range("region_market_id", state.region_market_id, -1, n_m)
+    _range("market_owner_country_id", state.market_owner_country_id, -1, n_c)
+    _range("corp_hq_country_id", state.corp_hq_country_id, -1, n_c)
+    _range("bldg_region_id", state.bldg_region_id, 0, n_r)
+    _range("pop_region_id", state.pop_region_id, 0, n_r)
+    _range("edge_from_region", state.edge_from_region, 0, n_r)
+    _range("edge_to_region", state.edge_to_region, 0, n_r)
+    _range("country_active_tech_id", state.country_active_tech_id, -1, int(state.country_tech_owned.shape[1]))
+    active_routes = state.route_active != 0
+    _range("route_exporter_market", state.route_exporter_market[active_routes], 0, n_m)
+    _range("route_importer_market", state.route_importer_market[active_routes], 0, n_m)
+    _range("route_edge_id", state.route_edge_id[active_routes], 0, sizes["edge"])
+    live_cargo = state.escrow_status != 0
+    _range("escrow_origin_region", state.escrow_origin_region[live_cargo], -1, n_r)
+    _range("escrow_dest_region", state.escrow_dest_region[live_cargo], -1, n_r)
+
+    for name, expected in (
+        ("country_idx_to_code", n_c),
+        ("region_idx_to_code", n_r),
+        ("bldg_idx_to_key", sizes["bldg"]),
+    ):
+        lst = getattr(state, name)
+        if lst and len(lst) != expected:
+            errors.append(f"{name}: 길이 {len(lst)} (기대 {expected})")
+    for name in ("country_code_to_idx", "region_code_to_idx"):
+        limit = n_c if name.startswith("country") else n_r
+        bad = [k for k, v in getattr(state, name).items() if not (isinstance(v, int) and 0 <= v < limit)]
+        if bad:
+            errors.append(f"{name}: 잘못된 번호 {bad[:3]}")
+
+    money = np.concatenate([state.country_treasury, state.country_investment_pool])
+    if money.size and not np.all(np.isfinite(money)):
+        errors.append("국고 또는 투자금에 숫자가 아닌 값이 있습니다")
+    return errors
+
+
+def _research_warnings(core: SimulationCore) -> list[str]:
+    """Clear research that breaks the research rule and report owned techs that skipped a prerequisite."""
+    from game.space.tech import TECH_SPECS, clear_invalid_active_research
+
+    st = core.state
+    warnings: list[str] = []
+    for c, tid, reason in clear_invalid_active_research(st):
+        warnings.append(f"국가 {c}: 규칙에 맞지 않는 연구 '{TECH_SPECS[tid].name if 0 <= tid < len(TECH_SPECS) else tid}' 중단 ({reason})")
+    n_t = min(len(TECH_SPECS), int(st.country_tech_owned.shape[1]))
+    for c in range(int(st.country_id.shape[0])):
+        for t in range(n_t):
+            if int(st.country_tech_owned[c, t]) == 0:
+                continue
+            lacking = [p for p in TECH_SPECS[t].prerequisites if int(st.country_tech_owned[c, p]) == 0]
+            if lacking:
+                warnings.append(f"국가 {c}: '{TECH_SPECS[t].name}'을(를) 선행 기술 없이 보유 중 (이전 버전 저장)")
+    return warnings
 
 
 def save_simulation(core: SimulationCore, path: str | Path) -> Path:
@@ -63,9 +249,52 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
 
 
 def load_simulation(path: str | Path) -> SimulationCore:
-    """Restore SimulationCore from a msgpack + zstandard save file."""
-    compressed = Path(path).read_bytes()
-    raw_bytes = zstd.ZstdDecompressor().decompress(compressed)
-    payload = msgpack.unpackb(raw_bytes, raw=False)
-    state = _decode_state(payload)
-    return SimulationCore(state)
+    """Restore a SimulationCore from a save file, or raise SaveLoadError without side effects.
+
+    The returned core is new; nothing about any running core is changed here. Research that breaks
+    the research rule is stopped and listed in core.load_warnings.
+    """
+    p = Path(path)
+    try:
+        compressed = p.read_bytes()
+    except OSError as exc:
+        raise SaveLoadError(f"파일을 읽을 수 없습니다 ({exc.strerror or exc})") from exc
+    if not compressed:
+        raise SaveLoadError("빈 파일입니다")
+    try:
+        raw_bytes = zstd.ZstdDecompressor().decompress(compressed)
+    except zstd.ZstdError as exc:
+        raise SaveLoadError("압축을 풀 수 없습니다. 파일이 잘렸거나 손상되었습니다") from exc
+    try:
+        payload = msgpack.unpackb(raw_bytes, raw=False)
+    except Exception as exc:
+        raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
+
+    _check_payload(payload)
+    try:
+        state = _decode_state(payload)
+    except SaveLoadError:
+        raise
+    except Exception as exc:
+        raise SaveLoadError(f"저장 데이터를 게임 상태로 바꿀 수 없습니다 ({exc})") from exc
+
+    errors = validate_loaded_state(state)
+    if errors:
+        more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
+        raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
+
+    try:
+        core = SimulationCore(state)
+        core.load_warnings = _research_warnings(core)
+        core.create_snapshot()
+        state.compute_state_hash()
+        # Test-run one week on a copy so a state that only fails inside the tick is caught here.
+        trial = SimulationCore(copy.deepcopy(state))
+        trial.step_week()
+        if not np.all(np.isfinite(trial.state.country_treasury)):
+            raise ValueError("시험 실행 후 국고가 숫자가 아님")
+    except SaveLoadError:
+        raise
+    except Exception as exc:
+        raise SaveLoadError(f"불러온 상태로 게임을 진행할 수 없습니다 ({type(exc).__name__}: {exc})") from exc
+    return core

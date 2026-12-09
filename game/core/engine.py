@@ -291,6 +291,7 @@ class SimulationCore:
         self.last_command_rejections: list[tuple[Command, str]] = []
         self.last_week_events: list[dict] = []
         self.last_tick_ms: float = 0.0
+        self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
 
     @classmethod
     def load_scenario(

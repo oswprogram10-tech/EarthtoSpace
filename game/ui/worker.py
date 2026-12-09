@@ -12,7 +12,7 @@ from PySide6.QtCore import QThread, Signal
 from game.ai import evaluate_all_ai_countries
 from game.core.commands import Command, SelectTechCommand
 from game.core.engine import SimulationCore
-from game.core.persistence import load_simulation, save_simulation
+from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
@@ -33,6 +33,7 @@ class SimWorker(QThread):
     status_message = Signal(str)
     save_finished = Signal(str)
     load_finished = Signal(object)
+    load_failed = Signal(str)
 
     def __init__(
         self,
@@ -150,6 +151,33 @@ class SimWorker(QThread):
             else:
                 self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
 
+    def _try_load(self, load_p: str, p_cid: int, speed: int) -> int | None:
+        """Load a save beside the running game and swap only if every check passes (D02).
+
+        On failure the running core, its week and the paused/running state are untouched, the reason
+        is sent through load_failed/status_message, and None is returned. On success the new player
+        country id is returned and the game is paused.
+        """
+        try:
+            new_core = load_simulation(load_p)
+            n_c_new = int(new_core.state.country_id.shape[0])
+            new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
+            new_diff = build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed)
+        except Exception as exc:
+            reason = str(exc) if isinstance(exc, SaveLoadError) else f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
+            self.load_failed.emit(reason)
+            self.status_message.emit(f"불러오기 실패: {reason} — 현재 게임은 그대로입니다")
+            return None
+        with self._control_lock:
+            self._core = new_core
+            self._player_country_id = new_pcid
+            self._paused = True
+        self.state_diff_ready.emit(new_diff)
+        self.load_finished.emit(new_diff)
+        note = f" (경고 {len(new_core.load_warnings)}건)" if new_core.load_warnings else ""
+        self.status_message.emit(f"불러오기 완료: {Path(load_p).name}{note}")
+        return new_pcid
+
     def run(self) -> None:
         # Emit immediate initial state so HUD populates on startup
         self.state_diff_ready.emit(self.request_initial_snapshot())
@@ -178,16 +206,10 @@ class SimWorker(QThread):
                     self.status_message.emit(f"저장 실패: {exc}")
 
             if load_p is not None:
-                try:
-                    self._core = load_simulation(load_p)
-                    diff = build_state_diff(self._core, player_country_id=p_cid, paused=True, speed=speed)
-                    with self._control_lock:
-                        self._paused = True
-                    self.state_diff_ready.emit(diff)
-                    self.load_finished.emit(diff)
-                    self.status_message.emit(f"불러오기 완료: {Path(load_p).name}")
-                except Exception as exc:
-                    self.status_message.emit(f"불러오기 실패: {exc}")
+                loaded_pcid = self._try_load(load_p, p_cid, speed)
+                if loaded_pcid is not None:
+                    p_cid = loaded_pcid
+                    paused = True
 
             if (not paused and speed > 0) or do_step:
                 t_start = time.perf_counter()

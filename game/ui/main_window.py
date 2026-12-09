@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
+    QMessageBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -121,6 +122,7 @@ class MainWindow(QMainWindow):
 
         self.worker.state_diff_ready.connect(self._on_state_diff)
         self.worker.status_message.connect(self._on_status_message)
+        self.worker.load_failed.connect(self._on_load_failed)
 
         # Apply initial state immediately so UI works even before first tick
         self._on_state_diff(self.worker.request_initial_snapshot())
@@ -309,6 +311,13 @@ class MainWindow(QMainWindow):
 
     def _on_status_message(self, msg: str) -> None:
         self._lbl_status.setText(msg)
+
+    def _on_load_failed(self, reason: str) -> None:
+        QMessageBox.warning(
+            self,
+            "불러오기 실패",
+            "저장 파일을 불러오지 못했습니다.\n\n" + reason + "\n\n현재 게임은 그대로 유지됩니다.",
+        )
 
     def _on_save_clicked(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", "saves/solaris_2035.sgs", "Solaris Save (*.sgs)")
