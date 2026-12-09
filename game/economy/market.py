@@ -191,6 +191,12 @@ def stage4_clear_markets_and_trade_kernel(
     mkt_len_tbl: np.ndarray,
     reg_hops_tbl: np.ndarray,
     reg_len_tbl: np.ndarray,
+    n_cproj: int,
+    cproj_market: np.ndarray,
+    cproj_good_ids: np.ndarray,
+    cproj_order_qty: np.ndarray,
+    cproj_alloc_qty: np.ndarray,
+    cproj_escrow_cash: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -200,6 +206,8 @@ def stage4_clear_markets_and_trade_kernel(
     pop_alloc_good_qty[:, :] = 0.0
     pop_basket_spent[:] = 0.0
     market_sell_orders[:, :] = 0.0
+    if n_cproj > 0:
+        cproj_alloc_qty[:, :] = 0.0
 
     # Shift previous prices
     for m in range(n_markets):
@@ -310,7 +318,17 @@ def stage4_clear_markets_and_trade_kernel(
                 if q > 0.0:
                     d_pop += q
 
-            d_total = d_ls + d_bldg_gen + d_pop
+            d_constr = 0.0
+            for q_idx in range(n_cproj):
+                if cproj_market[q_idx] != m:
+                    continue
+                for slot in range(4):
+                    if int(cproj_good_ids[q_idx, slot]) == g:
+                        cq = cproj_order_qty[q_idx, slot]
+                        if cq > 0.0:
+                            d_constr += cq
+
+            d_total = d_ls + d_bldg_gen + d_pop + d_constr
             market_buy_orders[m, g] = d_total
 
             # Clearing price
@@ -374,7 +392,7 @@ def stage4_clear_markets_and_trade_kernel(
                                         total_tariff_paid += t_cost_b
 
                 rem_gen_supply = max(0.0, supply_gen - ls_sold)
-                d_gen = d_bldg_gen + d_pop
+                d_gen = d_bldg_gen + d_pop + d_constr
                 if d_gen > 0.0 and rem_gen_supply > 0.0:
                     gen_fill_ratio = 1.0 if rem_gen_supply >= d_gen else (rem_gen_supply / d_gen)
 
@@ -397,6 +415,25 @@ def stage4_clear_markets_and_trade_kernel(
                                         total_sold += filled
                                         total_money_paid += base_cost
                                         total_tariff_paid += t_cost_b
+
+                    for q_idx in range(n_cproj):
+                        if cproj_market[q_idx] != m:
+                            continue
+                        for slot in range(4):
+                            if int(cproj_good_ids[q_idx, slot]) == g:
+                                want = cproj_order_qty[q_idx, slot] * gen_fill_ratio
+                                if want > 0.0:
+                                    affordable = cproj_escrow_cash[q_idx] / p_buyer if p_buyer > 0.0 else want
+                                    filled = min(want, affordable)
+                                    if filled > 0.0:
+                                        base_cost = filled * p_curr
+                                        t_cost_q = filled * (p_buyer - p_curr)
+                                        tot_c = base_cost + t_cost_q
+                                        cproj_escrow_cash[q_idx] -= tot_c
+                                        cproj_alloc_qty[q_idx, slot] += filled
+                                        total_sold += filled
+                                        total_money_paid += base_cost
+                                        total_tariff_paid += t_cost_q
 
                     for p in range(n_pops):
                         if region_market_id[pop_region_id[p]] != m or pop_size[p] <= 0:
@@ -1215,10 +1252,28 @@ def stage4_clear_markets_and_trade_kernel(
     return escrow_next_cargo_id
 
 
-def stage4_clear_markets_and_trade(state: SimState) -> None:
+def stage4_clear_markets_and_trade(
+    state: SimState,
+    cproj_market: np.ndarray | None = None,
+    cproj_good_ids: np.ndarray | None = None,
+    cproj_order_qty: np.ndarray | None = None,
+    cproj_alloc_qty: np.ndarray | None = None,
+    cproj_escrow_cash: np.ndarray | None = None,
+) -> None:
     """Execute strictly serial Stage 4 barrier."""
     mkt_orig, mkt_dest, mkt_hops, mkt_len = build_market_path_tables(state)
     reg_hops, reg_len = build_region_path_tables(state)
+    if cproj_market is None:
+        n_cproj = 0
+        cproj_market = np.zeros(0, dtype=np.int32)
+        cproj_good_ids = np.full((0, 4), -1, dtype=np.int16)
+        cproj_order_qty = np.zeros((0, 4), dtype=np.float64)
+        cproj_alloc_qty = np.zeros((0, 4), dtype=np.float64)
+        cproj_escrow_cash = np.zeros(0, dtype=np.float64)
+    else:
+        n_cproj = int(cproj_market.shape[0])
+        assert cproj_good_ids is not None and cproj_order_qty is not None and cproj_alloc_qty is not None and cproj_escrow_cash is not None
+
     next_id = stage4_clear_markets_and_trade_kernel(
         state.current_week,
         state.country_id.shape[0],
@@ -1315,5 +1370,11 @@ def stage4_clear_markets_and_trade(state: SimState) -> None:
         mkt_len,
         reg_hops,
         reg_len,
+        n_cproj,
+        cproj_market,
+        cproj_good_ids,
+        cproj_order_qty,
+        cproj_alloc_qty,
+        cproj_escrow_cash,
     )
     state.escrow_next_cargo_id = int(next_id)

@@ -456,7 +456,10 @@ class SimulationCore:
                         "weeks_elapsed": 0,
                         "min_weeks": int(spec.min_weeks),
                         "materials_remaining": {str(gid): float(qty) for gid, qty in spec.materials.items()},
+                        "materials_buffered": {},
+                        "init_cash_cost": float(spec.cash_cost),
                         "escrow_cash": float(spec.cash_cost),
+                        "working_capital_grant": 0.0,
                         "stalled_reason": "",
                         "started_week": int(st.current_week),
                     }
@@ -638,26 +641,59 @@ class SimulationCore:
             self.executed_commands_history.append((int(st.current_week), applied))
         return applied
 
-    def _advance_construction_queue(self) -> None:
-        """Advance construction projects deterministically in queue order using capacity & materials."""
+    def _update_country_construction_capacity(self) -> None:
+        """Couple country_construction_capacity dynamically to operating construction_sector facilities (P1-01)."""
         st = self.state
-        if not st.construction_queue:
+        n_bldgs = int(st.bldg_id.shape[0])
+        has_cs = False
+        for b in range(n_bldgs):
+            if (
+                b < len(st.bldg_idx_to_key)
+                and canonical_building_key(str(st.bldg_idx_to_key[b])) == "building.construction_sector"
+            ):
+                has_cs = True
+                break
+        if not has_cs:
             return
 
-        # Available general-good supply per market (from Stage 4 clearing output)
-        n_markets = int(st.market_id.shape[0])
-        gen_avail = np.zeros((n_markets, GENERAL_GOOD_END), dtype=np.float64)
-        for m in range(n_markets):
-            for g in range(GENERAL_GOOD_END):
-                gen_avail[m, g] = float(st.market_sell_orders[m, g])
+        n_countries = int(st.country_id.shape[0])
+        new_cap = np.full(n_countries, 10.0, dtype=np.float64)
+        for b in range(n_bldgs):
+            if b >= len(st.bldg_idx_to_key):
+                continue
+            if canonical_building_key(str(st.bldg_idx_to_key[b])) != "building.construction_sector":
+                continue
+            if st.bldg_is_bankrupt[b] != 0 or st.bldg_level[b] <= 0:
+                continue
+            br = int(st.bldg_region_id[b])
+            if not (0 <= br < st.region_id.shape[0]):
+                continue
+            cid = int(st.region_owner_country_id[br])
+            if not (0 <= cid < n_countries):
+                continue
+            prod_factor = (
+                float(st.bldg_employment_ratio[b])
+                * float(st.bldg_efficiency[b])
+                * float(st.bldg_min_input_ratio[b])
+                * float(st.bldg_throttle[b])
+            )
+            new_cap[cid] += 30.0 * float(st.bldg_level[b]) * max(0.0, min(1.0, prod_factor))
+        st.country_construction_capacity[:] = new_cap
 
-        # Home Earth market per country (fallback for space general construction goods if connected)
-        home_market_by_country: dict[int, int] = {}
-        for r in range(int(st.region_id.shape[0])):
-            if st.region_has_atmosphere[r] == 1:
-                oc = int(st.region_owner_country_id[r])
-                if oc not in home_market_by_country:
-                    home_market_by_country[oc] = int(st.region_market_id[r])
+    def _prepare_construction_orders(
+        self,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict[int, tuple[int, float, float]]]:
+        """Pack active construction projects' general-good demands into Stage 4 clearing buffers (P0-06)."""
+        st = self.state
+        if not st.construction_queue:
+            return (
+                np.zeros(0, dtype=np.int32),
+                np.full((0, 4), -1, dtype=np.int16),
+                np.zeros((0, 4), dtype=np.float64),
+                np.zeros((0, 4), dtype=np.float64),
+                np.zeros(0, dtype=np.float64),
+                {},
+            )
 
         ordered_items = sorted(
             st.construction_queue,
@@ -667,6 +703,185 @@ class SimulationCore:
             c: float(st.country_construction_capacity[c])
             for c in range(int(st.country_id.shape[0]))
         }
+
+        cproj_market_l: list[int] = []
+        cproj_good_ids_l: list[list[int]] = []
+        cproj_order_qty_l: list[list[float]] = []
+        cproj_escrow_l: list[float] = []
+        prep_meta: dict[int, tuple[int, float, float]] = {}
+
+        for item in ordered_items:
+            cid = int(item["country_id"])
+            if not (0 <= cid < st.country_id.shape[0]):
+                continue
+            r = int(item["region_id"])
+            target_b = int(item["building_id"])
+            if st.bldg_is_bankrupt[target_b] != 0:
+                continue
+            if st.country_construction_paused[cid] == 1 and int(item.get("priority_slot", 1)) > 0:
+                continue
+            cap_avail = rem_cap_by_country.get(cid, 0.0)
+            if cap_avail <= 0.0:
+                continue
+
+            req_pts = float(item["required_points"])
+            pts_done = float(item["points_done"])
+            rem_pts = max(0.0, req_pts - pts_done)
+            if rem_pts <= 1e-6:
+                continue
+
+            desired_pts = min(cap_avail, rem_pts)
+            rem_cap_by_country[cid] = max(0.0, cap_avail - desired_pts)
+            frac = min(1.0, desired_pts / rem_pts)
+
+            mats_rem: dict[str, float] = item.get("materials_remaining", {})
+            mats_buf: dict[str, float] = item.setdefault("materials_buffered", {})
+            gids = [-1, -1, -1, -1]
+            oqtys = [0.0, 0.0, 0.0, 0.0]
+            slot = 0
+            for gid_s in sorted(mats_rem.keys(), key=lambda x: int(x)):
+                mq = float(mats_rem[gid_s])
+                if mq <= 1e-9:
+                    continue
+                gid = int(gid_s)
+                if 0 <= gid < GENERAL_GOOD_END and slot < 4:
+                    need = max(0.0, mq * frac - float(mats_buf.get(gid_s, 0.0)))
+                    if need > 1e-9:
+                        gids[slot] = gid
+                        oqtys[slot] = need
+                        slot += 1
+
+            qid = int(item.get("queue_id", 0))
+            if slot > 0:
+                row_idx = len(cproj_market_l)
+                cproj_market_l.append(int(st.region_market_id[r]))
+                cproj_good_ids_l.append(gids)
+                cproj_order_qty_l.append(oqtys)
+                cproj_escrow_l.append(float(item.get("escrow_cash", 0.0)))
+                prep_meta[qid] = (row_idx, desired_pts, rem_pts)
+            else:
+                prep_meta[qid] = (-1, desired_pts, rem_pts)
+
+        n_cproj = len(cproj_market_l)
+        if n_cproj == 0:
+            return (
+                np.zeros(0, dtype=np.int32),
+                np.full((0, 4), -1, dtype=np.int16),
+                np.zeros((0, 4), dtype=np.float64),
+                np.zeros((0, 4), dtype=np.float64),
+                np.zeros(0, dtype=np.float64),
+                prep_meta,
+            )
+
+        return (
+            np.asarray(cproj_market_l, dtype=np.int32),
+            np.asarray(cproj_good_ids_l, dtype=np.int16),
+            np.asarray(cproj_order_qty_l, dtype=np.float64),
+            np.zeros((n_cproj, 4), dtype=np.float64),
+            np.asarray(cproj_escrow_l, dtype=np.float64),
+            prep_meta,
+        )
+
+    def _credit_construction_service_fee(self, cid: int, fee: float) -> None:
+        """Pay proportional construction service fee to country's construction_sector or treasury fallback."""
+        if fee <= 0.0:
+            return
+        st = self.state
+        n_bldgs = int(st.bldg_id.shape[0])
+        total_w = 0.0
+        weights: list[tuple[int, float]] = []
+        for b in range(n_bldgs):
+            if b >= len(st.bldg_idx_to_key):
+                continue
+            if canonical_building_key(str(st.bldg_idx_to_key[b])) != "building.construction_sector":
+                continue
+            if st.bldg_is_bankrupt[b] != 0 or st.bldg_level[b] <= 0:
+                continue
+            br = int(st.bldg_region_id[b])
+            if 0 <= br < st.region_id.shape[0] and int(st.region_owner_country_id[br]) == cid:
+                w = (
+                    float(st.bldg_level[b])
+                    * float(st.bldg_employment_ratio[b])
+                    * float(st.bldg_efficiency[b])
+                    * float(st.bldg_throttle[b])
+                )
+                if w > 0.0:
+                    total_w += w
+                    weights.append((b, w))
+        if total_w > 0.0:
+            for b, w in weights:
+                st.bldg_revenue[b] += fee * (w / total_w)
+        else:
+            st.country_treasury[cid] += fee
+
+    def _pay_strategic_material_suppliers(self, region_id: int, gid: int, amount: float) -> None:
+        """Credit strategic construction material purchase price from construction escrow to suppliers."""
+        if amount <= 0.0:
+            return
+        st = self.state
+        prod_cap_r = 0.0
+        contribs: list[tuple[int, float]] = []
+        for b in range(int(st.bldg_id.shape[0])):
+            if st.bldg_is_bankrupt[b] != 0 or int(st.bldg_region_id[b]) != region_id:
+                continue
+            b_cap = 0.0
+            for slot in range(4):
+                if int(st.bldg_out_good_ids[b, slot]) == gid:
+                    b_cap += (
+                        float(st.bldg_out_qty_per_lvl[b, slot])
+                        * float(st.bldg_level[b])
+                        * float(st.bldg_employment_ratio[b])
+                        * float(st.bldg_efficiency[b])
+                    )
+            if b_cap > 0.0:
+                prod_cap_r += b_cap
+                contribs.append((b, b_cap))
+        if prod_cap_r > 0.0:
+            for b, b_cap in contribs:
+                st.bldg_revenue[b] += amount * (b_cap / prod_cap_r)
+        else:
+            r_owner = int(st.region_owner_country_id[region_id])
+            st.country_treasury[r_owner] += amount
+
+    def _advance_construction_queue(
+        self,
+        cproj_good_ids: np.ndarray | None = None,
+        cproj_alloc_qty: np.ndarray | None = None,
+        cproj_escrow_cash: np.ndarray | None = None,
+        prep_meta: dict[int, tuple[int, float, float]] | None = None,
+    ) -> None:
+        """Advance construction projects deterministically using real Stage 4 allocations, capacity & stockpiles."""
+        st = self.state
+        if not st.construction_queue:
+            return
+
+        n_markets = int(st.market_id.shape[0])
+        ordered_items = sorted(
+            st.construction_queue,
+            key=lambda q: (int(q["country_id"]), int(q.get("priority_slot", 1)), int(q.get("queue_id", 0))),
+        )
+        rem_cap_by_country = {
+            c: float(st.country_construction_capacity[c])
+            for c in range(int(st.country_id.shape[0]))
+        }
+
+        # Apply Stage 4 general-good purchases into each project's delivered buffer
+        if prep_meta and cproj_good_ids is not None and cproj_alloc_qty is not None and cproj_escrow_cash is not None:
+            for item in ordered_items:
+                qid = int(item.get("queue_id", 0))
+                if qid not in prep_meta:
+                    continue
+                row_idx, _, _ = prep_meta[qid]
+                if row_idx < 0:
+                    continue
+                item["escrow_cash"] = float(cproj_escrow_cash[row_idx])
+                mats_buf: dict[str, float] = item.setdefault("materials_buffered", {})
+                for slot in range(4):
+                    gid = int(cproj_good_ids[row_idx, slot])
+                    alloc = float(cproj_alloc_qty[row_idx, slot])
+                    if 0 <= gid < GENERAL_GOOD_END and alloc > 0.0:
+                        gid_s = str(gid)
+                        mats_buf[gid_s] = float(mats_buf.get(gid_s, 0.0)) + alloc
 
         remaining_queue: list[dict] = []
         for item in ordered_items:
@@ -686,31 +901,36 @@ class SimulationCore:
                 remaining_queue.append(item)
                 continue
 
-            cap_avail = rem_cap_by_country.get(cid, 0.0)
-            if cap_avail <= 0.0:
-                remaining_queue.append(item)
-                continue
-
             req_pts = float(item["required_points"])
             pts_done = float(item["points_done"])
             rem_pts = max(0.0, req_pts - pts_done)
 
             if rem_pts <= 1e-6:
-                # Construction work & materials are already complete; advance remaining minimum weeks
                 item["stalled_reason"] = ""
                 item["weeks_elapsed"] = int(item["weeks_elapsed"]) + 1
-                actual_pts = 0.0
             else:
-                desired_pts = min(cap_avail, rem_pts)
+                cap_avail = rem_cap_by_country.get(cid, 0.0)
+                if cap_avail <= 0.0:
+                    remaining_queue.append(item)
+                    continue
 
-                # Check material availability for this week's step fraction
+                qid = int(item.get("queue_id", 0))
+                desired_pts = min(cap_avail, rem_pts)
+                if prep_meta and qid in prep_meta:
+                    desired_pts = min(desired_pts, float(prep_meta[qid][1]))
+                if desired_pts <= 1e-9:
+                    remaining_queue.append(item)
+                    continue
+
                 mats_rem: dict[str, float] = item.get("materials_remaining", {})
+                mats_buf = item.setdefault("materials_buffered", {})
                 frac = min(1.0, desired_pts / rem_pts)
                 avail_ratio = 1.0
                 missing_reason = ""
                 mkt = int(st.region_market_id[r])
 
-                for gid_s, mq in mats_rem.items():
+                for gid_s in sorted(mats_rem.keys(), key=lambda x: int(x)):
+                    mq = float(mats_rem[gid_s])
                     if mq <= 1e-9:
                         continue
                     gid = int(gid_s)
@@ -726,11 +946,7 @@ class SimulationCore:
                             break
                         avail_ratio = min(avail_ratio, avail / need)
                     elif 0 <= gid < GENERAL_GOOD_END:
-                        avail = float(gen_avail[mkt, gid]) if 0 <= mkt < n_markets else 0.0
-                        if avail <= 1e-9 and st.region_has_atmosphere[r] == 0 and cid in home_market_by_country:
-                            hm = home_market_by_country[cid]
-                            if 0 <= hm < n_markets:
-                                avail = float(gen_avail[hm, gid])
+                        avail = float(mats_buf.get(gid_s, 0.0))
                         if avail <= 1e-9:
                             avail_ratio = 0.0
                             missing_reason = f"MISSING_{GOOD_CODE_BY_ID[gid]}"
@@ -743,10 +959,10 @@ class SimulationCore:
                     remaining_queue.append(item)
                     continue
 
-                # Consume materials proportional to actual_pts / rem_pts
+                # Consume actually delivered general materials & region strategic stockpiles
                 item["stalled_reason"] = "" if avail_ratio >= 0.9999 else missing_reason
                 use_frac = min(1.0, actual_pts / rem_pts)
-                for gid_s in list(mats_rem.keys()):
+                for gid_s in sorted(list(mats_rem.keys()), key=lambda x: int(x)):
                     mq = float(mats_rem[gid_s])
                     if mq <= 1e-9:
                         mats_rem[gid_s] = 0.0
@@ -758,16 +974,28 @@ class SimulationCore:
                         used = min(used, float(st.region_stockpile[r, sp_idx]))
                         st.region_stockpile[r, sp_idx] -= used
                         st.tick_goods_consumed[gid] += used
+                        p_unit = float(st.market_current_price[mkt, gid]) if 0 <= mkt < n_markets else 10.0
+                        pay = min(float(item.get("escrow_cash", 0.0)), used * p_unit)
+                        if pay > 0.0:
+                            item["escrow_cash"] = float(item.get("escrow_cash", 0.0)) - pay
+                            self._pay_strategic_material_suppliers(r, gid, pay)
                     elif 0 <= gid < GENERAL_GOOD_END:
-                        src_m = (
-                            mkt
-                            if (0 <= mkt < n_markets and gen_avail[mkt, gid] > 0.0)
-                            else home_market_by_country.get(cid, mkt)
-                        )
-                        if 0 <= src_m < n_markets:
-                            used = min(used, float(gen_avail[src_m, gid]))
-                            gen_avail[src_m, gid] = max(0.0, gen_avail[src_m, gid] - used)
+                        buf_amt = float(mats_buf.get(gid_s, 0.0))
+                        used = min(used, buf_amt)
+                        mats_buf[gid_s] = max(0.0, buf_amt - used)
                     mats_rem[gid_s] = max(0.0, mq - used)
+
+                init_cash = float(item.get("init_cash_cost", 0.0))
+                if init_cash <= 0.0:
+                    spec = get_construction_spec(str(item.get("canonical_key", item.get("module_key", ""))))
+                    init_cash = float(spec.cash_cost) if spec is not None else float(item.get("escrow_cash", 0.0))
+                svc_fee = min(
+                    float(item.get("escrow_cash", 0.0)),
+                    0.25 * init_cash * (actual_pts / max(1e-9, req_pts)),
+                )
+                if svc_fee > 0.0:
+                    item["escrow_cash"] = float(item.get("escrow_cash", 0.0)) - svc_fee
+                    self._credit_construction_service_fee(cid, svc_fee)
 
                 rem_cap_by_country[cid] = max(0.0, cap_avail - actual_pts)
                 item["points_done"] = pts_done + actual_pts
@@ -792,9 +1020,23 @@ class SimulationCore:
                     tot_emp += int(st.bldg_employed_by_prof[target_b, p])
                 if tot_slots > 0:
                     st.bldg_employment_ratio[target_b] = np.float32(min(1.0, tot_emp / tot_slots))
+
+                # Explicit bounded working-capital grant for new/cash-starved sites; refund remainder to treasury
                 escrow_cash = float(item.get("escrow_cash", 0.0))
-                st.bldg_cash_reserve[target_b] += escrow_cash
+                init_cash = float(item.get("init_cash_cost", 0.0))
+                if init_cash <= 0.0:
+                    spec = get_construction_spec(str(item.get("canonical_key", item.get("module_key", ""))))
+                    init_cash = float(spec.cash_cost) if spec is not None else escrow_cash
+                wc_grant = 0.0
+                if old_lvl == 0 or float(st.bldg_cash_reserve[target_b]) < 1000.0:
+                    wc_grant = min(escrow_cash, 0.15 * init_cash)
+                    st.bldg_cash_reserve[target_b] += wc_grant
+                    escrow_cash -= wc_grant
+                item["working_capital_grant"] = float(item.get("working_capital_grant", 0.0)) + wc_grant
+                if escrow_cash > 0.0:
+                    st.country_treasury[cid] += escrow_cash
                 item["escrow_cash"] = 0.0
+
                 self.last_week_events.append(
                     {
                         "type": "CONSTRUCTION_COMPLETE",
@@ -829,6 +1071,7 @@ class SimulationCore:
 
         treasury_before = st.country_treasury.copy()
         self.apply_pending_commands()
+        self._update_country_construction_capacity()
 
         # Stage 1: Inbound logistics & escrow clearance
         stage1_clear_escrows(st)
@@ -836,22 +1079,43 @@ class SimulationCore:
         # Stage 2: 4-tier infrastructure & thermal allocation
         stage2_tiered_infrastructure(st)
 
-        # Stage 3: Pre-verified building cash reservation + pop 8-basket orders
+        # Stage 3: Pre-verified building cash reservation + pop 8-basket orders & construction material orders
         stage3_aggregate_orders(st)
         stage3_compute_pop_orders(st)
+        (
+            cproj_market,
+            cproj_good_ids,
+            cproj_order_qty,
+            cproj_alloc_qty,
+            cproj_escrow_cash,
+            prep_meta,
+        ) = self._prepare_construction_orders()
 
         # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
-        stage4_clear_markets_and_trade(st)
+        stage4_clear_markets_and_trade(
+            st,
+            cproj_market,
+            cproj_good_ids,
+            cproj_order_qty,
+            cproj_alloc_qty,
+            cproj_escrow_cash,
+        )
 
         # Stage 5: Actual-input-constrained production finalization
         stage5_finalize_production(st)
+        self._update_country_construction_capacity()
 
         # Stage 6: Life-support O2/H2O draw + unspent reservedCash release
         stage6_life_support_judgment(st)
         stage6_release_reserved_cash(st)
 
-        # Advance queued construction projects using country capacity & delivered materials
-        self._advance_construction_queue()
+        # Advance queued construction projects using actual Stage 4 allocations, capacity & stockpiles
+        self._advance_construction_queue(
+            cproj_good_ids=cproj_good_ids,
+            cproj_alloc_qty=cproj_alloc_qty,
+            cproj_escrow_cash=cproj_escrow_cash,
+            prep_meta=prep_meta,
+        )
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
         stage7_accounting_and_dividends(st)

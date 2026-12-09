@@ -398,3 +398,116 @@ def test_p0_02_ai_root_cause_diagnosis_forecast_and_depopulated_guard():
     st.pop_size[st.pop_region_id == psy_r] = 0
     cmds3 = evaluate_l1_emergency(core.create_snapshot(), owner_c)
     assert not any(isinstance(c, BuildModuleCommand) and c.site_id == psy_r for c in cmds3)
+
+
+def test_p0_06_construction_materials_actual_consumption_and_cost_settlement():
+    """P0-06: Construction submits real Stage 3/4 market orders, cannot build on 0 steel, avoids double alloc, settles cash cleanly."""
+    from game.core.commands import BuildModuleCommand
+    from game.core.constants import OWNER_COUNTRY, TIER_INDUSTRY, encode_owner_entity_id
+    from game.core.engine import SimulationCore
+    from game.economy.accounting import stage7_accounting_and_dividends
+
+    steel_id = GOOD_ID_BY_CODE["goods.steel"]
+
+    # 1) Zero steel supply stalls steel-requiring construction indefinitely
+    core_zero = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st0 = core_zero.state
+    ksc_r = st0.region_code_to_idx["earth_usa_ksc"]
+    mill_b = st0.bldg_code_to_idx[(ksc_r, "building.earth_steel_mill")]
+    farm_b = st0.bldg_code_to_idx[(ksc_r, "building.earth_farm")]
+    # Shut down all USA steel mills & drain steel carryover
+    st0.bldg_throttle[mill_b] = np.float32(0.0)
+    st0.bldg_prev_tick_actual_output[mill_b, :] = 0.0
+    st0.route_active[:] = 0
+    lvl_before = int(st0.bldg_level[farm_b])
+    core_zero.enqueue_commands([
+        BuildModuleCommand(country_id=0, site_id=ksc_r, module_type_id="building.earth_farm")
+    ])
+    for _ in range(6):
+        # Prevent auto-trade imports of steel for this controlled zero-supply test
+        st0.country_laws[0, LAW_SLOT_TRADE] = 0  # isolationism
+        core_zero.step_week()
+    assert int(st0.bldg_level[farm_b]) == lvl_before, "Steel-dependent build completed with 0 steel supply!"
+    assert len(st0.construction_queue) == 1
+    assert "steel" in str(st0.construction_queue[0].get("stalled_reason", "")).lower()
+
+    # 2) Conservation & anti-double-allocation: 84 steel produced -> factory(80) + construction share <= 84, supplier paid!
+    st = SimState.allocate(1, 0, 1, 1, 4, 1, 0, era=5)
+    st.country_treasury[0] = 100_000.0
+    st.country_construction_capacity[0] = 200.0
+    st.region_has_atmosphere[0] = 1
+    st.region_owner_country_id[0] = 0
+    st.region_market_id[0] = 0
+    st.region_idx_to_code = ["earth"]
+    st.pop_region_id[0] = 0
+    st.pop_profession[0] = 4  # LABORER
+    st.pop_size[0] = 10_000
+    st.pop_cash[0] = 50_000.0
+    st.bldg_idx_to_key = ["building.earth_steel_mill", "consumer", "building.earth_farm", "building.construction_sector"]
+    st.bldg_tier[:] = TIER_INDUSTRY
+    st.bldg_level[:] = 1
+    st.bldg_job_slots[:, 4] = 100
+    st.bldg_employed_by_prof[:, 4] = 100
+    st.bldg_owner_entity_id[:] = encode_owner_entity_id(OWNER_COUNTRY, 0)
+    st.bldg_cash_reserve[:] = 50_000.0
+    st.bldg_max_reserve[:] = 200_000.0
+    # b0: steel producer outputting 84 steel (competes with factory 80 + construction 8 = 88 > 84)
+    st.bldg_out_good_ids[0, 0] = steel_id
+    st.bldg_out_qty_per_lvl[0, 0] = 84.0
+    st.bldg_prev_tick_actual_output[0, 0] = 84.0
+    # b1: factory demanding 80 steel
+    st.bldg_in_good_ids[1, 0] = steel_id
+    st.bldg_in_qty_per_lvl[1, 0] = 80.0
+    # b2: earth_farm to upgrade (needs 8 steel, cash_cost=800)
+    # b3: construction_sector (lvl 3 -> capacity 100.0 so steel order = 6.67, 80 + 6.67 > 84)
+    st.bldg_level[3] = 3
+    core2 = SimulationCore(st)
+    farm_cash0 = float(st.bldg_cash_reserve[2])
+    cs_rev_total = 0.0
+    mill_rev_total = 0.0
+
+    core2.enqueue_commands([
+        BuildModuleCommand(country_id=0, site_id=0, module_type_id="building.earth_farm")
+    ])
+    for w in range(3):
+        snap_g = st.snapshot_all_goods()
+        m_b = st.total_system_money()
+        core2.step_week()
+        verify_invariants(st, snap_g, m_b)
+        mill_rev_total += float(st.bldg_revenue[0])
+        if w == 0:
+            # Market buy orders MUST include both factory(80) and construction steel order (>80)
+            assert float(st.market_buy_orders[0, steel_id]) > 80.0
+            # Factory cannot get all 80 when construction also competed cleanly in Stage 4!
+            assert float(st.bldg_alloc_in_qty[1, 0]) < 80.0
+
+    assert int(st.bldg_level[2]) == 2
+    assert mill_rev_total > 0.0, "Steel supplier did not earn revenue from sales"
+    # Construction cash must NOT simply be dumped intact into finished building's cash reserve!
+    assert float(st.bldg_cash_reserve[2]) - farm_cash0 < 400.0
+
+
+def test_p1_01_construction_capacity_coupled_to_construction_sector():
+    """P1-01: country_construction_capacity dynamically reflects construction_sector level & input/labor ratio."""
+    from game.core.engine import SimulationCore
+
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
+    st = core.state
+    usa_r = st.region_code_to_idx["earth_usa_ksc"]
+    cs_b = st.bldg_code_to_idx[(usa_r, "building.construction_sector")]
+
+    core.step_week()
+    cap_lvl3 = float(st.country_construction_capacity[0])
+    assert cap_lvl3 > 50.0
+
+    # Expanding construction sector raises country capacity
+    st.bldg_level[cs_b] = 5
+    core.step_week()
+    cap_lvl5 = float(st.country_construction_capacity[0])
+    assert cap_lvl5 > cap_lvl3
+
+    # Starving / throttling construction sector sharply reduces country capacity
+    st.bldg_throttle[cs_b] = np.float32(0.0)
+    core.step_week()
+    cap_stopped = float(st.country_construction_capacity[0])
+    assert cap_stopped < cap_lvl3 * 0.5
