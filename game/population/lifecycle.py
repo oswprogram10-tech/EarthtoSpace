@@ -394,27 +394,39 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
     n_r = int(state.region_id.shape[0])
     index_map: dict[tuple[int, int, int, int, int], int] = {}
     region_counts: dict[int, int] = {}
+    maps_built = [False]
 
-    # M4-0: read the key columns as Python lists once (same values, same first-occurrence insertion
-    # order) instead of converting one NumPy scalar at a time.
-    for p, key in enumerate(
-        zip(
-            state.pop_region_id[:n_p].tolist(),
-            state.pop_profession[:n_p].tolist(),
-            state.pop_culture[:n_p].tolist(),
-            state.pop_religion[:n_p].tolist(),
-            state.pop_generation[:n_p].tolist(),
-        )
-    ):
-        r = key[0]
-        region_counts[r] = region_counts.get(r, 0) + 1
-        if key not in index_map:
-            index_map[key] = p
+    def _maps() -> tuple[dict[tuple[int, int, int, int, int], int], dict[int, int]]:
+        """Cohort key map and per-region counts, built on the first merge (M4-0).
+
+        The keys (region, profession, culture, religion, generation) of pops 0..n_p-1 never change in
+        this function and pops are only appended by merges, so building the maps lazily gives the same
+        content and the same first-occurrence insertion order as building them up front. Weeks with no
+        space birth and no migration skip the pass entirely. Columns are read as Python lists once.
+        """
+        if not maps_built[0]:
+            maps_built[0] = True
+            for p, key in enumerate(
+                zip(
+                    state.pop_region_id[:n_p].tolist(),
+                    state.pop_profession[:n_p].tolist(),
+                    state.pop_culture[:n_p].tolist(),
+                    state.pop_religion[:n_p].tolist(),
+                    state.pop_generation[:n_p].tolist(),
+                )
+            ):
+                r = key[0]
+                region_counts[r] = region_counts.get(r, 0) + 1
+                if key not in index_map:
+                    index_map[key] = p
+        return index_map, region_counts
 
     # 1) Space birth child-generation split (never alter migrant's own generation)
     # Candidates (births > 0 in an airless region) are fixed for the loop: merging never changes a pop's
     # births, region or the region's atmosphere, and new pops have no births this week.
     birth_cands = np.nonzero(state.pop_weekly_births[:n_p] > 0)[0]
+    if birth_cands.size:
+        birth_cands = birth_cands[state.region_has_atmosphere[state.pop_region_id[birth_cands]] != 1]
     for p_np in birth_cands:
         p = int(p_np)
         births = int(state.pop_weekly_births[p])
@@ -424,8 +436,7 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         child_gen = min(2, int(state.pop_generation[p]) + 1)
         _merge_or_create_pop(
             state,
-            index_map,
-            region_counts,
+            *_maps(),
             region_id=r,
             profession=int(state.pop_profession[p]),
             culture=int(state.pop_culture[p]),
@@ -463,16 +474,10 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
     pop_sum_by_r = np.bincount(state.pop_region_id, weights=state.pop_size, minlength=n_r) if n_p > 0 else np.zeros(n_r, dtype=np.float64)
     # Earth worker pops per owner country, ascending pop index (membership cannot change in this loop:
     # migrants only land in airless regions and new pops lie beyond n_p).
-    src_cands: dict[int, list[int]] = {}
-    for p in range(n_p):
-        pr = int(state.pop_region_id[p])
-        if int(state.region_has_atmosphere[pr]) != 1:
-            continue
-        if int(state.pop_profession[p]) not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
-            continue
-        src_cands.setdefault(int(state.region_owner_country_id[pr]), []).append(p)
+    src_cands: dict[int, list[int]] | None = None
+    atmo_py = state.region_has_atmosphere.tolist()
     for r in range(n_r):
-        if int(state.region_has_atmosphere[r]) == 1:
+        if atmo_py[r] == 1:
             continue
         cur_pop = int(pop_sum_by_r[r])
         if cur_pop <= 0:
@@ -492,6 +497,15 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             continue
 
         # Find highest-population Earth origin pop of same owner in worker professions
+        if src_cands is None:
+            src_cands = {}
+            owner_py = state.region_owner_country_id.tolist()
+            for p, (pr, prof) in enumerate(zip(state.pop_region_id[:n_p].tolist(), state.pop_profession[:n_p].tolist())):
+                if atmo_py[pr] != 1:
+                    continue
+                if prof not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
+                    continue
+                src_cands.setdefault(owner_py[pr], []).append(p)
         src_p = -1
         best_sz = 0
         for p in src_cands.get(oc, ()):
@@ -510,8 +524,7 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         state.pop_cash[src_p] = float(state.pop_cash[src_p]) - cash_move
         _merge_or_create_pop(
             state,
-            index_map,
-            region_counts,
+            *_maps(),
             region_id=r,
             profession=int(state.pop_profession[src_p]),
             culture=int(state.pop_culture[src_p]),

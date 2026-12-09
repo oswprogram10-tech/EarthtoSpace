@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+from numba import njit
 
 from game.core.buildings import (
     BUILDING_KEY_ALIASES,
@@ -275,6 +276,49 @@ class LedgerView:
 
     def delivered_count(self) -> int:
         return int(np.sum(self._s.escrow_status == ESCROW_DELIVERED))
+
+
+@njit(cache=True, nogil=True)
+def _construction_capacity_kernel(
+    cs_idx: np.ndarray,
+    n_countries: int,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_level: np.ndarray,
+    bldg_region_id: np.ndarray,
+    region_owner_country_id: np.ndarray,
+    bldg_employment_ratio: np.ndarray,
+    bldg_efficiency: np.ndarray,
+    bldg_min_input_ratio: np.ndarray,
+    bldg_throttle: np.ndarray,
+) -> np.ndarray:
+    """Country construction capacity from operating construction_sector buildings (P1-01), ascending b."""
+    new_cap = np.full(n_countries, 10.0, dtype=np.float64)
+    n_r = region_owner_country_id.shape[0]
+    for k in range(cs_idx.shape[0]):
+        b = cs_idx[k]
+        if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
+            continue
+        br = int(bldg_region_id[b])
+        if not (0 <= br < n_r):
+            continue
+        cid = int(region_owner_country_id[br])
+        if not (0 <= cid < n_countries):
+            continue
+        prod_factor = (
+            float(bldg_employment_ratio[b])
+            * float(bldg_efficiency[b])
+            * float(bldg_min_input_ratio[b])
+            * float(bldg_throttle[b])
+        )
+        clamped = prod_factor
+        if clamped != clamped:  # NaN: the old max(0.0, min(1.0, x)) returned 1.0
+            clamped = 1.0
+        if clamped > 1.0:
+            clamped = 1.0
+        if clamped < 0.0:
+            clamped = 0.0
+        new_cap[cid] += 30.0 * float(bldg_level[b]) * clamped
+    return new_cap
 
 
 class SimulationCore:
@@ -706,25 +750,18 @@ class SimulationCore:
         if not cs_indices:
             return
 
-        n_countries = int(st.country_id.shape[0])
-        new_cap = np.full(n_countries, 10.0, dtype=np.float64)
-        for b in cs_indices:
-            if st.bldg_is_bankrupt[b] != 0 or st.bldg_level[b] <= 0:
-                continue
-            br = int(st.bldg_region_id[b])
-            if not (0 <= br < st.region_id.shape[0]):
-                continue
-            cid = int(st.region_owner_country_id[br])
-            if not (0 <= cid < n_countries):
-                continue
-            prod_factor = (
-                float(st.bldg_employment_ratio[b])
-                * float(st.bldg_efficiency[b])
-                * float(st.bldg_min_input_ratio[b])
-                * float(st.bldg_throttle[b])
-            )
-            new_cap[cid] += 30.0 * float(st.bldg_level[b]) * max(0.0, min(1.0, prod_factor))
-        st.country_construction_capacity[:] = new_cap
+        st.country_construction_capacity[:] = _construction_capacity_kernel(
+            np.asarray(cs_indices, dtype=np.int64),
+            int(st.country_id.shape[0]),
+            st.bldg_is_bankrupt,
+            st.bldg_level,
+            st.bldg_region_id,
+            st.region_owner_country_id,
+            st.bldg_employment_ratio,
+            st.bldg_efficiency,
+            st.bldg_min_input_ratio,
+            st.bldg_throttle,
+        )
 
     def _prepare_construction_orders(
         self,
@@ -836,11 +873,17 @@ class SimulationCore:
         n_bldgs = int(st.bldg_id.shape[0])
         total_w = 0.0
         weights: list[tuple[int, float]] = []
-        for b in range(n_bldgs):
-            if b >= len(st.bldg_idx_to_key):
-                continue
-            if canonical_building_key(str(st.bldg_idx_to_key[b])) != "building.construction_sector":
-                continue
+        # M4-0: cached ascending construction_sector list, narrowed to this country's regions with one
+        # vectorised owner lookup; the remaining checks and the float math are unchanged.
+        cs_arr = np.asarray(self._construction_sector_indices(), dtype=np.int64)
+        cs_arr = cs_arr[cs_arr < n_bldgs]
+        if cs_arr.size:
+            cs_reg = st.bldg_region_id[cs_arr].astype(np.int64)
+            ok = (cs_reg >= 0) & (cs_reg < st.region_id.shape[0])
+            cs_arr = cs_arr[ok]
+            cs_arr = cs_arr[st.region_owner_country_id[cs_reg[ok]] == cid]
+        for b_np in cs_arr:
+            b = int(b_np)
             if st.bldg_is_bankrupt[b] != 0 or st.bldg_level[b] <= 0:
                 continue
             br = int(st.bldg_region_id[b])
@@ -898,7 +941,9 @@ class SimulationCore:
         st = self.state
         prod_cap_r = 0.0
         contribs: list[tuple[int, float]] = []
-        for b in range(int(st.bldg_id.shape[0])):
+        # M4-0: only this region's buildings, ascending (read from the live array, never stale)
+        for b_np in np.flatnonzero(st.bldg_region_id == region_id):
+            b = int(b_np)
             if st.bldg_is_bankrupt[b] != 0 or int(st.bldg_region_id[b]) != region_id:
                 continue
             b_cap = 0.0

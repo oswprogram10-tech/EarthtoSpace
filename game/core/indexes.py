@@ -92,6 +92,59 @@ def build_edge_incidence(edge_from: np.ndarray, edge_to: np.ndarray, n_regions: 
     return ptr, idx
 
 
+@njit(cache=True, nogil=True)
+def build_market_good_csr(
+    bldg_market: np.ndarray, good_ids: np.ndarray, n_markets: int, n_goods: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Buildings of market m that list good g in any of their slots: idx[ptr[m*n_goods+g]:ptr[...+1]].
+
+    Each building appears once per distinct good (ascending building index). A market x good loop over
+    these lists visits exactly the buildings whose slot loop could match g, in the same order as a scan
+    over all of the market's buildings; buildings without g in a slot contributed nothing there.
+    """
+    n_b = bldg_market.shape[0]
+    n_slots = good_ids.shape[1]
+    n_keys = n_markets * n_goods
+    ptr = np.zeros(n_keys + 1, dtype=np.int64)
+    for b in range(n_b):
+        m = int(bldg_market[b])
+        if m < 0 or m >= n_markets:
+            continue
+        for s in range(n_slots):
+            g = int(good_ids[b, s])
+            if g < 0 or g >= n_goods:
+                continue
+            dup = False
+            for s2 in range(s):
+                if int(good_ids[b, s2]) == g:
+                    dup = True
+                    break
+            if not dup:
+                ptr[m * n_goods + g + 1] += 1
+    for k in range(n_keys):
+        ptr[k + 1] += ptr[k]
+    idx = np.empty(ptr[n_keys], dtype=np.int64)
+    fill = ptr[:n_keys].copy()
+    for b in range(n_b):
+        m = int(bldg_market[b])
+        if m < 0 or m >= n_markets:
+            continue
+        for s in range(n_slots):
+            g = int(good_ids[b, s])
+            if g < 0 or g >= n_goods:
+                continue
+            dup = False
+            for s2 in range(s):
+                if int(good_ids[b, s2]) == g:
+                    dup = True
+                    break
+            if not dup:
+                k = m * n_goods + g
+                idx[fill[k]] = b
+                fill[k] += 1
+    return ptr, idx
+
+
 def validate_csr(keys: np.ndarray, n_groups: int, ptr: np.ndarray, idx: np.ndarray) -> list[str]:
     """Return problems found when checking (ptr, idx) against the source keys (empty list = valid)."""
     errs: list[str] = []

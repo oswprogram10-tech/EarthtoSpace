@@ -34,7 +34,7 @@ from game.core.constants import (
     TRADE_LAW_MERCANTILISM,
     TRADE_LAW_PROTECTIONISM,
 )
-from game.core.indexes import SpatialIndex
+from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
@@ -278,6 +278,10 @@ def stage4_clear_markets_and_trade_kernel(
     mkt_pop_idx: np.ndarray,
     mkt_reg_ptr: np.ndarray,
     mkt_reg_idx: np.ndarray,
+    mg_out_ptr: np.ndarray,
+    mg_out_idx: np.ndarray,
+    mg_in_ptr: np.ndarray,
+    mg_in_idx: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -342,8 +346,8 @@ def stage4_clear_markets_and_trade_kernel(
             arrived_gen = 0.0
 
             if not is_strategic:
-                for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                    b = mkt_bldg_idx[_ix]
+                for _ix in range(mg_out_ptr[m * MARKET_GOOD_COUNT + g], mg_out_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                    b = mg_out_idx[_ix]
                     bldg_supply_contrib[b] = 0.0
                     if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or region_market_id[bldg_region_id[b]] != m:
                         continue
@@ -364,8 +368,8 @@ def stage4_clear_markets_and_trade_kernel(
                 weekly_strat_prod = 0.0
                 m_reorder_dem = 0.0
                 m_excess_target = 0.0
-                for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                    b = mkt_bldg_idx[_ix]
+                for _ix in range(mg_out_ptr[m * MARKET_GOOD_COUNT + g], mg_out_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                    b = mg_out_idx[_ix]
                     if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or region_market_id[bldg_region_id[b]] != m:
                         continue
                     for slot in range(4):
@@ -395,8 +399,8 @@ def stage4_clear_markets_and_trade_kernel(
             d_ls = 0.0
             d_bldg_gen = 0.0
             d_pop = 0.0
-            for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                b = mkt_bldg_idx[_ix]
+            for _ix in range(mg_in_ptr[m * MARKET_GOOD_COUNT + g], mg_in_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                b = mg_in_idx[_ix]
                 if region_market_id[bldg_region_id[b]] != m or bldg_is_bankrupt[b] != 0:
                     continue
                 is_ls_b = bldg_tier[b] <= TIER_LIFE_SUPPORT
@@ -471,8 +475,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 if d_ls > 0.0 and supply_ls > 0.0:
                     ls_fill_ratio = 1.0 if supply_ls >= d_ls else (supply_ls / d_ls)
-                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                        b = mkt_bldg_idx[_ix]
+                    for _ix in range(mg_in_ptr[m * MARKET_GOOD_COUNT + g], mg_in_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                        b = mg_in_idx[_ix]
                         if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] > TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
@@ -498,8 +502,8 @@ def stage4_clear_markets_and_trade_kernel(
                 if d_gen > 0.0 and rem_gen_supply > 0.0:
                     gen_fill_ratio = 1.0 if rem_gen_supply >= d_gen else (rem_gen_supply / d_gen)
 
-                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                        b = mkt_bldg_idx[_ix]
+                    for _ix in range(mg_in_ptr[m * MARKET_GOOD_COUNT + g], mg_in_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                        b = mg_in_idx[_ix]
                         if bldg_is_bankrupt[b] != 0 or region_market_id[bldg_region_id[b]] != m or bldg_tier[b] <= TIER_LIFE_SUPPORT:
                             continue
                         for slot in range(4):
@@ -562,8 +566,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 if total_money_paid > 0.0 and supply_gen > 0.0:
                     credited_local = 0.0
-                    for _ix in range(mkt_bldg_ptr[m], mkt_bldg_ptr[m + 1]):  # M4-0 CSR: same members, same order
-                        b = mkt_bldg_idx[_ix]
+                    for _ix in range(mg_out_ptr[m * MARKET_GOOD_COUNT + g], mg_out_ptr[m * MARKET_GOOD_COUNT + g + 1]):  # M4-0: market buildings with g in a slot
+                        b = mg_out_idx[_ix]
                         if bldg_supply_contrib[b] > 0.0:
                             share_rev = total_money_paid * (bldg_supply_contrib[b] / supply_gen)
                             bldg_revenue[b] += share_rev
@@ -1443,6 +1447,10 @@ def stage4_clear_markets_and_trade(
     mkt_orig, mkt_dest, mkt_hops, mkt_len = build_market_path_tables(state)
     reg_hops, reg_len = build_region_path_tables(state)
     six = SpatialIndex(state)  # M4-0 derived index, rebuilt from the current arrays every tick
+    n_mk = int(state.market_id.shape[0])
+    bldg_mkt = lookup_keys(state.bldg_region_id, state.region_market_id)
+    mg_out_ptr, mg_out_idx = build_market_good_csr(bldg_mkt, state.bldg_out_good_ids, n_mk, MARKET_GOOD_COUNT)
+    mg_in_ptr, mg_in_idx = build_market_good_csr(bldg_mkt, state.bldg_in_good_ids, n_mk, MARKET_GOOD_COUNT)
     if cproj_market is None:
         n_cproj = 0
         cproj_market = np.zeros(0, dtype=np.int32)
@@ -1567,5 +1575,9 @@ def stage4_clear_markets_and_trade(
         six.mkt_pop_idx,
         six.mkt_reg_ptr,
         six.mkt_reg_idx,
+        mg_out_ptr,
+        mg_out_idx,
+        mg_in_ptr,
+        mg_in_idx,
     )
     state.escrow_next_cargo_id = int(next_id)
