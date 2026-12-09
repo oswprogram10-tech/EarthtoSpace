@@ -147,6 +147,72 @@ def stage8_qualifications_and_hiring_kernel(
                     if tot_s > 0:
                         bldg_employment_ratio[b] = np.float32(min(1.0, float(tot_e) / float(tot_s)))
 
+        # Idle workers (a profession's pops beyond the jobs it holds here, e.g. from population growth) fill
+        # vacancies of that profession, split in proportion to each building's vacancy so a region short of
+        # workers keeps its even staffing. Weekly hiring otherwise only drew on unemployed pops (almost always
+        # 0), so a growing colony never staffed more jobs and outgrew its life support (Bennu, ~1,000 pops on
+        # 16% staffing, lost 40% to oxygen shortfalls near week 960). Never above the region's headcount.
+        room = pop_total
+        have_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
+        held_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
+        vac_p = np.zeros(PROFESSION_COUNT, dtype=np.int64)
+        for p in range(n_pops):
+            if pop_region_id[p] == r and pop_size[p] > 0:
+                pf = pop_profession[p]
+                if 0 < pf < PROFESSION_COUNT:
+                    have_p[pf] += pop_size[p]
+        for b in range(n_buildings):
+            if bldg_region_id[b] != r or bldg_level[b] <= 0:
+                continue
+            open_b = bldg_is_bankrupt[b] == 0 and float(bldg_throttle[b]) > 1e-6
+            for q in range(1, PROFESSION_COUNT):
+                e_q = bldg_employed_by_prof[b, q]
+                held_p[q] += e_q
+                room -= e_q
+                if open_b and bldg_job_slots[b, q] > e_q:
+                    vac_p[q] += bldg_job_slots[b, q] - e_q
+        any_hire = False
+        for prof in range(1, PROFESSION_COUNT):
+            if room <= 0:
+                break
+            idle = have_p[prof] - held_p[prof]
+            tot_vac = vac_p[prof]
+            if idle <= 0 or tot_vac <= 0:
+                continue
+            take = min(min(idle, tot_vac), room)
+            room -= take
+            left = take
+            for pass_i in range(2):
+                for b in range(n_buildings):
+                    if left <= 0:
+                        break
+                    if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+                        continue
+                    v = bldg_job_slots[b, prof] - bldg_employed_by_prof[b, prof]
+                    if v <= 0:
+                        continue
+                    if pass_i == 0:
+                        h = (take * v) // tot_vac
+                    else:
+                        h = 1
+                    h = min(h, min(v, left))
+                    if h > 0:
+                        bldg_employed_by_prof[b, prof] += h
+                        left -= h
+                        any_hire = True
+            room += left
+        if any_hire:
+            for b in range(n_buildings):
+                if bldg_region_id[b] != r or bldg_level[b] <= 0:
+                    continue
+                ts = 0
+                te = 0
+                for q in range(1, PROFESSION_COUNT):
+                    ts += bldg_job_slots[b, q]
+                    te += bldg_employed_by_prof[b, q]
+                if ts > 0:
+                    bldg_employment_ratio[b] = np.float32(min(1.0, float(te) / float(ts)))
+
         if unemp_pop <= 0:
             continue
         avg_lit = lit_sum / float(pop_total)
