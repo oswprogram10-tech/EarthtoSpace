@@ -2378,7 +2378,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -2438,6 +2439,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -2650,7 +2654,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -2710,6 +2715,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -2921,7 +2929,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -2981,6 +2990,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -3192,7 +3204,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -3252,6 +3265,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -3366,20 +3382,20 @@
           "max_capacity": 40000.0
         },
         "goods.water_ice": {
-          "amount": 800.0,
-          "max_capacity": 2500.0
+          "amount": 4200.0,
+          "max_capacity": 8000.0
         },
         "goods.propellants": {
           "amount": 600.0,
           "max_capacity": 2000.0
         },
         "goods.nuclear_fuel": {
-          "amount": 250.0,
-          "max_capacity": 600.0
+          "amount": 600.0,
+          "max_capacity": 1200.0
         },
         "goods.spacecraft_modules": {
-          "amount": 80.0,
-          "max_capacity": 300.0
+          "amount": 250.0,
+          "max_capacity": 600.0
         },
         "goods.packaged_food": {
           "amount": 600.0,
@@ -3464,7 +3480,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -3524,6 +3541,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -3645,12 +3665,12 @@
           "max_capacity": 2000.0
         },
         "goods.nuclear_fuel": {
-          "amount": 250.0,
-          "max_capacity": 600.0
+          "amount": 600.0,
+          "max_capacity": 1200.0
         },
         "goods.spacecraft_modules": {
-          "amount": 80.0,
-          "max_capacity": 300.0
+          "amount": 250.0,
+          "max_capacity": 600.0
         },
         "goods.packaged_food": {
           "amount": 600.0,
@@ -3735,7 +3755,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -3795,6 +3816,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -3916,12 +3940,12 @@
           "max_capacity": 2000.0
         },
         "goods.nuclear_fuel": {
-          "amount": 250.0,
-          "max_capacity": 600.0
+          "amount": 600.0,
+          "max_capacity": 1200.0
         },
         "goods.spacecraft_modules": {
-          "amount": 80.0,
-          "max_capacity": 300.0
+          "amount": 250.0,
+          "max_capacity": 600.0
         },
         "goods.packaged_food": {
           "amount": 600.0,
@@ -4006,7 +4030,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -4066,6 +4091,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -4188,12 +4216,12 @@
           "max_capacity": 2000.0
         },
         "goods.nuclear_fuel": {
-          "amount": 250.0,
-          "max_capacity": 600.0
+          "amount": 600.0,
+          "max_capacity": 1200.0
         },
         "goods.spacecraft_modules": {
-          "amount": 80.0,
-          "max_capacity": 300.0
+          "amount": 250.0,
+          "max_capacity": 600.0
         },
         "goods.packaged_food": {
           "amount": 600.0,
@@ -4278,7 +4306,8 @@
           "wage_rate": 1.0,
           "power_req_per_lvl": 15.0,
           "inputs": {
-            "goods.steel": 3.0
+            "goods.steel": 3.0,
+            "goods.spacecraft_modules": 1.5
           },
           "outputs": {
             "local.habitation": 2500.0
@@ -4338,6 +4367,9 @@
           "jobs": {
             "ENGINEER": 50,
             "MACHINIST": 50
+          },
+          "inputs": {
+            "goods.propellants": 4.0
           }
         },
         {
@@ -4603,5 +4635,8 @@
     "milestone.leo_expansion": [
       "USA"
     ]
-  }
+  },
+  "m3_politics_enabled": true,
+  "m3_independence_enabled": true,
+  "m3_space_race_enabled": false
 }

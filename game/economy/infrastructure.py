@@ -15,6 +15,7 @@ from game.core.constants import (
     LOCAL_SHIELDING,
     LOCAL_THERMAL,
     LOCAL_TRANSPORTATION,
+    MARKET_GOOD_COUNT,
     TIER_INDUSTRY,
     TIER_LIFE_SUPPORT,
     TIER_POWER,
@@ -64,6 +65,9 @@ def stage2_tiered_infrastructure_kernel(
     bldg_thermal_cap_per_lvl: np.ndarray,
     bldg_out_good_ids: np.ndarray,
     bldg_out_qty_per_lvl: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_min_input_ratio: np.ndarray,
+    bldg_in_good_ids: np.ndarray,
     pop_region_id: np.ndarray,
     pop_size: np.ndarray,
     base_prices: np.ndarray,
@@ -102,26 +106,35 @@ def stage2_tiered_infrastructure_kernel(
         comms_cap = 0.0
 
         for b in range(n_buildings):
-            if bldg_region_id[b] != r:
+            if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
                 continue
             lvl = float(bldg_level[b])
             emp = float(bldg_employment_ratio[b])
             scale = lvl * emp
             tier = bldg_tier[b]
 
+            # Tier 0/1/2 plants that declare market inputs (e.g., nuclear fuel) scale with input availability
+            has_mkt_in = False
+            for s_in in range(4):
+                igid = int(bldg_in_good_ids[b, s_in])
+                if 0 <= igid < MARKET_GOOD_COUNT:
+                    has_mkt_in = True
+                    break
+            fuel_scale = max(0.0, min(1.0, float(bldg_min_input_ratio[b]))) if has_mkt_in else 1.0
+
             if tier == TIER_RADIATOR:
-                rad_power_req += bldg_power_req_per_lvl[b] * scale
-                rad_cap_total += bldg_thermal_cap_per_lvl[b] * scale
+                rad_power_req += bldg_power_req_per_lvl[b] * scale * fuel_scale
+                rad_cap_total += bldg_thermal_cap_per_lvl[b] * scale * fuel_scale
             elif tier == TIER_POWER:
                 # Solar array scales by solar_flux if no thermal heat generation (or solar flag)
-                p_cap = bldg_power_cap_per_lvl[b] * scale
+                p_cap = bldg_power_cap_per_lvl[b] * scale * fuel_scale
                 if bldg_heat_gen_per_lvl[b] <= 0.0 and not has_atm:
                     p_cap *= solar_flux
                 power_cap_total += p_cap
-                power_heat_gen_total += bldg_heat_gen_per_lvl[b] * scale
+                power_heat_gen_total += bldg_heat_gen_per_lvl[b] * scale * fuel_scale
             elif tier == TIER_LIFE_SUPPORT:
-                ls_power_req += bldg_power_req_per_lvl[b] * scale
-                ls_heat_gen += bldg_heat_gen_per_lvl[b] * scale
+                ls_power_req += bldg_power_req_per_lvl[b] * scale * fuel_scale
+                ls_heat_gen += bldg_heat_gen_per_lvl[b] * scale * fuel_scale
             else:
                 th_scale = scale * float(bldg_throttle[b])
                 ind_power_req += bldg_power_req_per_lvl[b] * th_scale
@@ -188,6 +201,9 @@ def stage2_tiered_infrastructure_kernel(
         # Write efficiency to each building in region r & collect hab/shielding supply
         for b in range(n_buildings):
             if bldg_region_id[b] != r:
+                continue
+            if bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+                bldg_efficiency[b] = np.float32(0.0)
                 continue
             tier = bldg_tier[b]
             if tier == TIER_RADIATOR:
@@ -294,6 +310,9 @@ def stage2_tiered_infrastructure(state: SimState) -> None:
         state.bldg_thermal_cap_per_lvl,
         state.bldg_out_good_ids,
         state.bldg_out_qty_per_lvl,
+        state.bldg_is_bankrupt,
+        state.bldg_min_input_ratio,
+        state.bldg_in_good_ids,
         state.pop_region_id,
         state.pop_size,
         GOOD_BASE_PRICES,

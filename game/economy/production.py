@@ -30,9 +30,17 @@ def _stage5_compute_building_outputs_parallel(
     bldg_alloc_in_qty: np.ndarray,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_stage5_outputs: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_throttle: np.ndarray,
 ) -> None:
     """Parallel per-building production calculation without shared reductions."""
     for b in prange(n_buildings):
+        if bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+            bldg_min_input_ratio[b] = np.float32(0.0)
+            for slot in range(4):
+                bldg_stage5_outputs[b, slot] = 0.0
+                bldg_prev_tick_actual_output[b, slot] = 0.0
+            continue
         lvl = float(bldg_level[b])
         emp = float(bldg_employment_ratio[b])
         eff = float(bldg_efficiency[b])
@@ -132,6 +140,8 @@ def stage5_finalize_production(state: SimState) -> None:
         state.bldg_alloc_in_qty,
         state.bldg_prev_tick_actual_output,
         bldg_stage5_outputs,
+        state.bldg_is_bankrupt,
+        state.bldg_throttle,
     )
     _stage5_commit_outputs_serial(
         state.region_id.shape[0],

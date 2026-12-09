@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from game.core.constants import LAW_SLOT_AI
 from game.core.state import SimState
 
 
@@ -91,7 +92,7 @@ def get_country_research_mult(state: SimState, country_idx: int) -> float:
     if int(state.country_tech_owned[country_idx, 15]) != 0:  # early_agi_systems
         mult *= 1.25
     # AI Automation Law group (slot 2): 2 -> AGI governance (+30%) or M3 unlimited automation
-    if state.m2_politics_enabled and int(state.country_laws[country_idx, 2]) == 2:
+    if state.m2_politics_enabled and int(state.country_laws[country_idx, LAW_SLOT_AI]) == 2:
         mult *= 1.30
     if state.country_milestone_research_bonus_weeks.shape[0] > country_idx and int(state.country_milestone_research_bonus_weeks[country_idx]) > 0:
         mult *= 1.05

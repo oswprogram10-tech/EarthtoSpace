@@ -14,7 +14,15 @@ from game.ai.layers import (
     evaluate_l4_strategy,
 )
 from game.ai.profiles import get_country_profile
-from game.core.commands import Command, sort_commands
+from game.core.commands import (
+    BuildModuleCommand,
+    Command,
+    LaunchMissionCommand,
+    NegotiateLeaseCommand,
+    OpenTradeRouteCommand,
+    SelectTechCommand,
+    sort_commands,
+)
 from game.core.snapshot import StateSnapshot
 
 
@@ -61,7 +69,40 @@ def evaluate_country_ai(
     if l5_planner is not None:
         cmds.extend(l5_planner.evaluate_megaproject_budget(snapshot, cid))
 
-    return sort_commands(cmds)
+    # Deduplicate same-tick redundant commands across layers (L1 wins over lower layers)
+    ordered = sort_commands(cmds)
+    deduped: list[Command] = []
+    seen_routes: set[tuple[int, int, int]] = set()
+    seen_builds: set[tuple[int, str]] = set()
+    seen_launch = False
+    seen_lease = False
+    seen_tech = False
+    for cmd in ordered:
+        if isinstance(cmd, OpenTradeRouteCommand):
+            key = (cmd.source_market, cmd.target_market, cmd.good_id)
+            rev = (cmd.target_market, cmd.source_market, cmd.good_id)
+            if key in seen_routes or rev in seen_routes:
+                continue
+            seen_routes.add(key)
+        elif isinstance(cmd, BuildModuleCommand):
+            bkey = (cmd.site_id, cmd.module_type_id)
+            if bkey in seen_builds:
+                continue
+            seen_builds.add(bkey)
+        elif isinstance(cmd, LaunchMissionCommand):
+            if seen_launch:
+                continue
+            seen_launch = True
+        elif isinstance(cmd, NegotiateLeaseCommand):
+            if seen_lease:
+                continue
+            seen_lease = True
+        elif isinstance(cmd, SelectTechCommand):
+            if seen_tech:
+                continue
+            seen_tech = True
+        deduped.append(cmd)
+    return deduped
 
 
 def _eval_worker(args: tuple[StateSnapshot, int]) -> list[Command]:

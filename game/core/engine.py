@@ -8,6 +8,12 @@ from typing import Iterable
 
 import numpy as np
 
+from game.core.buildings import (
+    BUILDING_KEY_ALIASES,
+    canonical_building_key,
+    candidate_building_keys,
+    get_construction_spec,
+)
 from game.core.commands import (
     BuildModuleCommand,
     ChangePMCommand,
@@ -26,12 +32,20 @@ from game.core.commands import (
 from game.core.constants import (
     ESCROW_DELIVERED,
     ESCROW_IN_TRANSIT,
+    GENERAL_GOOD_END,
     GOOD_CODE_BY_ID,
     GOOD_COUNT,
     GOOD_ID_BY_CODE,
+    LAW_SLOT_AI,
+    LAW_SLOT_LIFE_SUPPORT,
+    LAW_SLOT_SPACE,
     LOCAL_GOOD_OFFSET,
+    MARKET_GOOD_COUNT,
+    MAX_ROUTE_HOPS,
     PROFESSION_COUNT,
     STOCKPILE_OFFSET,
+    STRATEGIC_MARKET_END,
+    STRATEGIC_MARKET_START,
 )
 from game.core.loader import load_scenario_into_state
 from game.core.rng import splitmix64_next
@@ -40,7 +54,7 @@ from game.core.state import SimState
 from game.economy.accounting import stage7_accounting_and_dividends
 from game.economy.escrow import stage1_clear_escrows, stage6_release_reserved_cash
 from game.economy.infrastructure import stage2_tiered_infrastructure
-from game.economy.logistics import find_market_connecting_edge_or_multihop
+from game.economy.logistics import find_market_connecting_path
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
@@ -58,37 +72,7 @@ from game.space.missions import advance_missions_week, start_mission
 from game.space.tech import advance_research_week
 
 
-BUILDING_KEY_ALIASES: dict[str, tuple[str, ...]] = {
-    "life_support": ("building.life_support_plant", "life_support"),
-    "building.life_support_plant": ("building.life_support_plant", "life_support"),
-    "radiator": ("building.radiator_array", "radiator"),
-    "building.radiator_array": ("building.radiator_array", "radiator"),
-    "solar_array": ("building.space_reactor", "solar_array"),
-    "space_reactor": ("building.space_reactor", "space_reactor"),
-    "building.space_reactor": ("building.space_reactor", "space_reactor"),
-    "space_hab_module": ("building.space_hab_module", "space_hab_module"),
-    "building.space_hab_module": ("building.space_hab_module", "space_hab_module"),
-    "radiation_shield_dome": ("building.radiation_shield_dome", "radiation_shield_dome"),
-    "building.radiation_shield_dome": ("building.radiation_shield_dome", "radiation_shield_dome"),
-    "space_isru_plant": ("building.space_isru_plant", "space_isru_plant"),
-    "building.space_isru_plant": ("building.space_isru_plant", "space_isru_plant"),
-    "asteroid_metal_mine": ("building.space_isru_plant", "asteroid_metal_mine", "building.earth_mine"),
-    "orbital_shipyard": ("building.orbital_shipyard", "orbital_shipyard"),
-    "building.orbital_shipyard": ("building.orbital_shipyard", "orbital_shipyard"),
-    "grain_farm": ("building.earth_farm", "grain_farm"),
-    "building.earth_farm": ("building.earth_farm", "grain_farm"),
-    "earth_mine": ("building.earth_mine", "earth_mine"),
-    "building.earth_mine": ("building.earth_mine", "earth_mine"),
-    "steel_mill": ("building.earth_steel_mill", "steel_mill"),
-    "building.earth_steel_mill": ("building.earth_steel_mill", "steel_mill"),
-    "alloy_semiconductor_fab": ("building.earth_hitech_fab", "alloy_semiconductor_fab"),
-    "building.earth_hitech_fab": ("building.earth_hitech_fab", "alloy_semiconductor_fab"),
-    "earth_power_plant": ("building.earth_power_plant", "earth_power_plant"),
-    "building.earth_power_plant": ("building.earth_power_plant", "earth_power_plant"),
-    "earth_spaceport": ("building.spaceport", "earth_spaceport"),
-    "building.spaceport": ("building.spaceport", "earth_spaceport"),
-    "earth_consumer_works": ("building.earth_hitech_fab", "building.earth_farm", "earth_consumer_works"),
-}
+BUILDING_KEY_ALIASES_UNUSED = BUILDING_KEY_ALIASES
 
 
 class BuildingView:
@@ -295,12 +279,18 @@ class SimulationCore:
         self.ledger = LedgerView(state)
         self._command_queue: list[Command] = []
         self.executed_commands_history: list[tuple[int, list[Command]]] = []
+        self.last_command_rejections: list[tuple[Command, str]] = []
         self.last_week_events: list[dict] = []
         self.last_tick_ms: float = 0.0
 
     @classmethod
-    def load_scenario(cls, path: str | Path, seed: int | None = None) -> "SimulationCore":
-        state = load_scenario_into_state(path, seed=seed)
+    def load_scenario(
+        cls,
+        path: str | Path,
+        seed: int | None = None,
+        m3_override: bool | None = None,
+    ) -> "SimulationCore":
+        state = load_scenario_into_state(path, seed=seed, m3_override=m3_override)
         return cls(state)
 
     @property
@@ -381,25 +371,56 @@ class SimulationCore:
             "tech.ai_tripartite_compact": 19,
         }
         law_map = {
-            "law.ppp_space_consortium": (0, 3, 1),
-            "law.public_life_support": (1, 2, 2),
-            "law.agentic_ai_charter": (2, 1, 2),
+            "law.ppp_space_consortium": (0, LAW_SLOT_SPACE, 1),
+            "law.public_life_support": (1, LAW_SLOT_LIFE_SUPPORT, 1),
+            "law.agentic_ai_charter": (2, LAW_SLOT_AI, 2),
         }
+        self.last_command_rejections = []
+
+        def _reject(c: Command, reason: str) -> None:
+            self.last_command_rejections.append((c, reason))
 
         for cmd in ordered:
             cid = int(cmd.country_id)
             if not (0 <= cid < st.country_id.shape[0]):
+                _reject(cmd, "INVALID_COUNTRY_ID")
                 continue
 
             if isinstance(cmd, BuildModuleCommand):
-                if st.country_construction_paused[cid] == 1 and cmd.priority_slot > 0:
+                r = int(cmd.site_id)
+                if not (0 <= r < st.region_id.shape[0]):
+                    _reject(cmd, "INVALID_REGION_ID")
                     continue
+                if int(st.region_owner_country_id[r]) != cid:
+                    _reject(cmd, "UNAUTHORIZED_REGION")
+                    continue
+                if st.country_construction_paused[cid] == 1 and cmd.priority_slot > 0:
+                    _reject(cmd, "CONSTRUCTION_PAUSED")
+                    continue
+
+                canon_key = canonical_building_key(cmd.module_type_id)
+                spec = get_construction_spec(canon_key)
+                if spec is None:
+                    _reject(cmd, "UNKNOWN_BUILDING_TYPE")
+                    continue
+                is_space = st.region_has_atmosphere[r] == 0
+                if spec.space_only and not is_space:
+                    _reject(cmd, "SPACE_ONLY_MODULE")
+                    continue
+                if spec.earth_only and is_space:
+                    _reject(cmd, "EARTH_ONLY_MODULE")
+                    continue
+                if (st.m2_space_enabled or st.m3_space_race_enabled) and spec.required_tech_idx >= 0:
+                    if st.country_tech_owned[cid, spec.required_tech_idx] == 0:
+                        _reject(cmd, "TECH_LOCKED")
+                        continue
+
                 target_b = -1
-                candidate_keys = BUILDING_KEY_ALIASES.get(cmd.module_type_id, (cmd.module_type_id,))
-                for cand_key in candidate_keys:
+                cand_keys = candidate_building_keys(cmd.module_type_id)
+                for cand_key in cand_keys:
                     for b in range(st.bldg_id.shape[0]):
                         if (
-                            int(st.bldg_region_id[b]) == int(cmd.site_id)
+                            int(st.bldg_region_id[b]) == r
                             and b < len(st.bldg_idx_to_key)
                             and st.bldg_idx_to_key[b] == cand_key
                         ):
@@ -407,101 +428,147 @@ class SimulationCore:
                             break
                     if target_b >= 0:
                         break
-                if target_b >= 0:
-                    old_lvl = int(st.bldg_level[target_b])
-                    new_lvl = old_lvl + 1
-                    st.bldg_level[target_b] = new_lvl
-                    # Scale job slots while maintaining valid employment ratio
-                    tot_slots = 0
-                    tot_emp = 0
-                    for p in range(PROFESSION_COUNT):
-                        s_val = int(st.bldg_job_slots[target_b, p])
-                        if old_lvl > 0:
-                            new_s = (s_val * new_lvl) // old_lvl
-                        else:
-                            new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
-                        st.bldg_job_slots[target_b, p] = new_s
-                        if old_lvl == 0:
-                            st.bldg_employed_by_prof[target_b, p] = new_s
-                        tot_slots += new_s
-                        tot_emp += int(st.bldg_employed_by_prof[target_b, p])
-                    if tot_slots > 0:
-                        st.bldg_employment_ratio[target_b] = np.float32(min(1.0, tot_emp / tot_slots))
-                    # Closed-loop construction transfer from treasury to building reserve
-                    build_cost = min(500.0, max(0.0, float(st.country_treasury[cid])))
-                    st.country_treasury[cid] -= build_cost
-                    st.bldg_cash_reserve[target_b] += build_cost
-                    applied.append(cmd)
+                if target_b < 0:
+                    _reject(cmd, "BUILDING_NOT_FOUND")
+                    continue
+                if st.bldg_is_bankrupt[target_b] != 0:
+                    _reject(cmd, "BUILDING_BANKRUPT")
+                    continue
+                if float(st.country_treasury[cid]) < spec.cash_cost:
+                    _reject(cmd, "INSUFFICIENT_TREASURY")
+                    continue
+
+                # Deduct upfront cash deposit into closed-loop construction escrow immediately
+                st.country_treasury[cid] -= spec.cash_cost
+                qid = int(st.construction_next_queue_id)
+                st.construction_next_queue_id = qid + 1
+                st.construction_queue.append(
+                    {
+                        "queue_id": qid,
+                        "country_id": cid,
+                        "region_id": r,
+                        "building_id": target_b,
+                        "module_key": str(st.bldg_idx_to_key[target_b]),
+                        "canonical_key": canon_key,
+                        "priority_slot": int(cmd.priority_slot),
+                        "points_done": 0.0,
+                        "required_points": float(spec.required_points),
+                        "weeks_elapsed": 0,
+                        "min_weeks": int(spec.min_weeks),
+                        "materials_remaining": {str(gid): float(qty) for gid, qty in spec.materials.items()},
+                        "escrow_cash": float(spec.cash_cost),
+                        "stalled_reason": "",
+                        "started_week": int(st.current_week),
+                    }
+                )
+                applied.append(cmd)
 
             elif isinstance(cmd, ChangePMCommand):
                 fid = int(cmd.facility_id)
-                if 0 <= fid < st.bldg_id.shape[0]:
-                    if cmd.target_pm_id == "pm.tier3_throttle_50":
-                        st.bldg_throttle[fid] = np.float32(0.5)
-                    elif cmd.target_pm_id == "pm.tier3_normal_100":
-                        st.bldg_throttle[fid] = np.float32(1.0)
-                    elif cmd.target_pm_id == "pm.advanced" and st.bldg_active_pms[fid, 0] == 0:
-                        st.bldg_active_pms[fid, 0] = 1
-                        st.bldg_out_qty_per_lvl[fid, :] *= 1.35
-                        st.bldg_in_qty_per_lvl[fid, :] *= 1.60
-                        st.bldg_pm_last_changed_week[fid] = st.current_week
-                    elif cmd.target_pm_id == "pm.basic" and st.bldg_active_pms[fid, 0] == 1:
-                        st.bldg_active_pms[fid, 0] = 0
-                        st.bldg_out_qty_per_lvl[fid, :] /= 1.35
-                        st.bldg_in_qty_per_lvl[fid, :] /= 1.60
-                        st.bldg_pm_last_changed_week[fid] = st.current_week
-                    applied.append(cmd)
+                if not (0 <= fid < st.bldg_id.shape[0]):
+                    _reject(cmd, "INVALID_FACILITY_ID")
+                    continue
+                b_reg = int(st.bldg_region_id[fid])
+                if not (0 <= b_reg < st.region_id.shape[0]) or int(st.region_owner_country_id[b_reg]) != cid:
+                    _reject(cmd, "UNAUTHORIZED_FACILITY")
+                    continue
+                if st.bldg_is_bankrupt[fid] != 0:
+                    _reject(cmd, "BUILDING_BANKRUPT")
+                    continue
+                if cmd.target_pm_id not in ("pm.tier3_throttle_50", "pm.tier3_normal_100", "pm.advanced", "pm.basic"):
+                    _reject(cmd, "INVALID_PM_ID")
+                    continue
+                if cmd.target_pm_id == "pm.advanced" and (st.m2_space_enabled or st.m3_space_race_enabled):
+                    if st.country_tech_owned[cid, 1] == 0:
+                        _reject(cmd, "TECH_LOCKED_PM")
+                        continue
+
+                if cmd.target_pm_id == "pm.tier3_throttle_50":
+                    st.bldg_throttle[fid] = np.float32(0.5)
+                elif cmd.target_pm_id == "pm.tier3_normal_100":
+                    st.bldg_throttle[fid] = np.float32(1.0)
+                elif cmd.target_pm_id == "pm.advanced" and st.bldg_active_pms[fid, 0] == 0:
+                    st.bldg_active_pms[fid, 0] = 1
+                    st.bldg_out_qty_per_lvl[fid, :] *= 1.35
+                    st.bldg_in_qty_per_lvl[fid, :] *= 1.60
+                    st.bldg_pm_last_changed_week[fid] = st.current_week
+                elif cmd.target_pm_id == "pm.basic" and st.bldg_active_pms[fid, 0] == 1:
+                    st.bldg_active_pms[fid, 0] = 0
+                    st.bldg_out_qty_per_lvl[fid, :] /= 1.35
+                    st.bldg_in_qty_per_lvl[fid, :] /= 1.60
+                    st.bldg_pm_last_changed_week[fid] = st.current_week
+                applied.append(cmd)
 
             elif isinstance(cmd, OpenTradeRouteCommand):
+                src_m = int(cmd.source_market)
+                dst_m = int(cmd.target_market)
+                gid = int(cmd.good_id)
+                n_mkts = int(st.market_id.shape[0])
+                if not (0 <= src_m < n_mkts and 0 <= dst_m < n_mkts) or src_m == dst_m or not (0 <= gid < MARKET_GOOD_COUNT):
+                    _reject(cmd, "INVALID_TRADE_ROUTE_PARAMS")
+                    continue
+                if int(st.market_owner_country_id[src_m]) != cid and int(st.market_owner_country_id[dst_m]) != cid:
+                    _reject(cmd, "UNAUTHORIZED_TRADE_MARKET")
+                    continue
                 if cmd.is_emergency:
                     st.country_emergency_supply_flag[cid] = 1
-                # Avoid duplicate active route
                 dup = False
                 free_slot = -1
                 for tr in range(st.route_active.shape[0]):
                     if st.route_active[tr] == 1:
                         if (
-                            int(st.route_exporter_market[tr]) == int(cmd.source_market)
-                            and int(st.route_importer_market[tr]) == int(cmd.target_market)
-                            and int(st.route_good_id[tr]) == int(cmd.good_id)
+                            int(st.route_exporter_market[tr]) == src_m
+                            and int(st.route_importer_market[tr]) == dst_m
+                            and int(st.route_good_id[tr]) == gid
                         ):
                             dup = True
                             break
                     elif free_slot == -1:
                         free_slot = tr
-                if not dup and free_slot >= 0:
-                    # Find direct connecting edge or multi-hop bottleneck edge between markets
-                    conn_edge = -1
-                    if st.m3_space_race_enabled or st.m3_politics_enabled or st.m3_independence_enabled:
-                        conn_edge = find_market_connecting_edge_or_multihop(st, int(cmd.source_market), int(cmd.target_market))
-                    else:
-                        for e in range(st.edge_id.shape[0]):
-                            if float(st.edge_capacity_max[e]) <= 0.0:
-                                continue
-                            ma = int(st.region_market_id[int(st.edge_from_region[e])])
-                            mb = int(st.region_market_id[int(st.edge_to_region[e])])
-                            if (ma == cmd.source_market and mb == cmd.target_market) or (
-                                mb == cmd.source_market and ma == cmd.target_market
-                            ):
-                                conn_edge = e
-                                break
-                    if conn_edge >= 0:
-                        st.route_active[free_slot] = 1
-                        st.route_exporter_market[free_slot] = int(cmd.source_market)
-                        st.route_importer_market[free_slot] = int(cmd.target_market)
-                        st.route_edge_id[free_slot] = conn_edge
-                        st.route_good_id[free_slot] = np.int16(cmd.good_id)
-                        st.route_volume[free_slot] = 20.0 if cmd.is_emergency else 8.0
-                        st.route_deficit_streak[free_slot] = 0
-                        applied.append(cmd)
+                if dup:
+                    _reject(cmd, "DUPLICATE_TRADE_ROUTE")
+                    continue
+                if free_slot < 0:
+                    _reject(cmd, "NO_FREE_ROUTE_SLOT")
+                    continue
+
+                path_info = find_market_connecting_path(st, src_m, dst_m)
+                if path_info is None:
+                    _reject(cmd, "NO_LOGISTICS_PATH")
+                    continue
+                orig_r, dest_r, hop_edges = path_info
+                hlen = min(MAX_ROUTE_HOPS, len(hop_edges))
+                st.route_active[free_slot] = 1
+                st.route_exporter_market[free_slot] = src_m
+                st.route_importer_market[free_slot] = dst_m
+                st.route_edge_id[free_slot] = hop_edges[0]
+                st.route_origin_region[free_slot] = orig_r
+                st.route_dest_region[free_slot] = dest_r
+                st.route_hop_count[free_slot] = np.int8(hlen)
+                st.route_hop_edges[free_slot, :] = -1
+                for hk in range(hlen):
+                    st.route_hop_edges[free_slot, hk] = np.int32(hop_edges[hk])
+                st.route_good_id[free_slot] = np.int16(gid)
+                st.route_volume[free_slot] = 20.0 if cmd.is_emergency else 8.0
+                st.route_deficit_streak[free_slot] = 0
+                applied.append(cmd)
 
             elif isinstance(cmd, CloseTradeRouteCommand):
                 rid = int(cmd.route_id)
-                if 0 <= rid < st.route_active.shape[0] and st.route_active[rid] == 1:
-                    st.route_active[rid] = 0
-                    st.route_volume[rid] = 0.0
-                    st.route_deficit_streak[rid] = 0
-                    applied.append(cmd)
+                if not (0 <= rid < st.route_active.shape[0] and st.route_active[rid] == 1):
+                    _reject(cmd, "INVALID_ROUTE_ID")
+                    continue
+                exp_m = int(st.route_exporter_market[rid])
+                imp_m = int(st.route_importer_market[rid])
+                if int(st.market_owner_country_id[exp_m]) != cid and int(st.market_owner_country_id[imp_m]) != cid:
+                    _reject(cmd, "UNAUTHORIZED_TRADE_ROUTE")
+                    continue
+                st.route_active[rid] = 0
+                st.route_volume[rid] = 0.0
+                st.route_deficit_streak[rid] = 0
+                st.route_hop_count[rid] = 0
+                st.route_hop_edges[rid, :] = -1
+                applied.append(cmd)
 
             elif isinstance(cmd, SetTaxRateCommand):
                 st.country_tax_level[cid] = np.int8(max(1, min(5, int(cmd.new_tax_level))))
@@ -536,32 +603,212 @@ class SimulationCore:
                     applied.append(cmd)
 
             elif isinstance(cmd, NegotiateLeaseCommand):
-                if cmd.action.upper() == "SIGN":
+                if cmd.action.upper() in ("SIGN", "PROPOSE"):
                     entry = sign_lease_treaty(st, cid, int(cmd.host_country_id), int(cmd.host_region_id), float(cmd.weekly_fee))
                     if entry is not None:
                         self.last_week_events.append({"type": "LEASE_SIGNED", **entry})
                         applied.append(cmd)
+                    else:
+                        _reject(cmd, "LEASE_CONSENT_DENIED")
                 elif cmd.action.upper() == "CANCEL":
                     if cancel_lease_treaty(st, cid, int(cmd.host_region_id)):
                         applied.append(cmd)
+                    else:
+                        _reject(cmd, "LEASE_CANCEL_INVALID")
 
             elif isinstance(cmd, ResolveIndependenceCommand):
                 res = resolve_independence_crisis(st, cmd)
                 if res is not None:
                     self.last_week_events.append(res)
                     applied.append(cmd)
+                else:
+                    _reject(cmd, "INVALID_INDEPENDENCE_RESOLUTION")
 
             elif isinstance(cmd, ReleaseRegionCommand):
                 res = release_region_as_subject(st, cmd)
                 if res is not None:
                     self.last_week_events.append(res)
                     applied.append(cmd)
+                else:
+                    _reject(cmd, "INVALID_REGION_RELEASE")
 
         # Advance active research progress once at command-checked week boundary if active
         _ = tech_costs
         if applied:
             self.executed_commands_history.append((int(st.current_week), applied))
         return applied
+
+    def _advance_construction_queue(self) -> None:
+        """Advance construction projects deterministically in queue order using capacity & materials."""
+        st = self.state
+        if not st.construction_queue:
+            return
+
+        # Available general-good supply per market (from Stage 4 clearing output)
+        n_markets = int(st.market_id.shape[0])
+        gen_avail = np.zeros((n_markets, GENERAL_GOOD_END), dtype=np.float64)
+        for m in range(n_markets):
+            for g in range(GENERAL_GOOD_END):
+                gen_avail[m, g] = float(st.market_sell_orders[m, g])
+
+        # Home Earth market per country (fallback for space general construction goods if connected)
+        home_market_by_country: dict[int, int] = {}
+        for r in range(int(st.region_id.shape[0])):
+            if st.region_has_atmosphere[r] == 1:
+                oc = int(st.region_owner_country_id[r])
+                if oc not in home_market_by_country:
+                    home_market_by_country[oc] = int(st.region_market_id[r])
+
+        ordered_items = sorted(
+            st.construction_queue,
+            key=lambda q: (int(q["country_id"]), int(q.get("priority_slot", 1)), int(q.get("queue_id", 0))),
+        )
+        rem_cap_by_country = {
+            c: float(st.country_construction_capacity[c])
+            for c in range(int(st.country_id.shape[0]))
+        }
+
+        remaining_queue: list[dict] = []
+        for item in ordered_items:
+            cid = int(item["country_id"])
+            if not (0 <= cid < st.country_id.shape[0]):
+                continue
+            r = int(item["region_id"])
+            target_b = int(item["building_id"])
+            if st.bldg_is_bankrupt[target_b] != 0:
+                # Refund unspent escrow cash to treasury on bankrupt cancellation
+                st.country_treasury[cid] += float(item.get("escrow_cash", 0.0))
+                item["escrow_cash"] = 0.0
+                continue
+
+            if st.country_construction_paused[cid] == 1 and int(item.get("priority_slot", 1)) > 0:
+                item["stalled_reason"] = "PAUSED"
+                remaining_queue.append(item)
+                continue
+
+            cap_avail = rem_cap_by_country.get(cid, 0.0)
+            if cap_avail <= 0.0:
+                remaining_queue.append(item)
+                continue
+
+            req_pts = float(item["required_points"])
+            pts_done = float(item["points_done"])
+            rem_pts = max(0.0, req_pts - pts_done)
+
+            if rem_pts <= 1e-6:
+                # Construction work & materials are already complete; advance remaining minimum weeks
+                item["stalled_reason"] = ""
+                item["weeks_elapsed"] = int(item["weeks_elapsed"]) + 1
+                actual_pts = 0.0
+            else:
+                desired_pts = min(cap_avail, rem_pts)
+
+                # Check material availability for this week's step fraction
+                mats_rem: dict[str, float] = item.get("materials_remaining", {})
+                frac = min(1.0, desired_pts / rem_pts)
+                avail_ratio = 1.0
+                missing_reason = ""
+                mkt = int(st.region_market_id[r])
+
+                for gid_s, mq in mats_rem.items():
+                    if mq <= 1e-9:
+                        continue
+                    gid = int(gid_s)
+                    need = mq * frac
+                    if need <= 1e-9:
+                        continue
+                    if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
+                        sp_idx = gid - STOCKPILE_OFFSET
+                        avail = float(st.region_stockpile[r, sp_idx])
+                        if avail <= 1e-9:
+                            avail_ratio = 0.0
+                            missing_reason = f"MISSING_{GOOD_CODE_BY_ID[gid]}"
+                            break
+                        avail_ratio = min(avail_ratio, avail / need)
+                    elif 0 <= gid < GENERAL_GOOD_END:
+                        avail = float(gen_avail[mkt, gid]) if 0 <= mkt < n_markets else 0.0
+                        if avail <= 1e-9 and st.region_has_atmosphere[r] == 0 and cid in home_market_by_country:
+                            hm = home_market_by_country[cid]
+                            if 0 <= hm < n_markets:
+                                avail = float(gen_avail[hm, gid])
+                        if avail <= 1e-9:
+                            avail_ratio = 0.0
+                            missing_reason = f"MISSING_{GOOD_CODE_BY_ID[gid]}"
+                            break
+                        avail_ratio = min(avail_ratio, avail / need)
+
+                actual_pts = desired_pts * avail_ratio
+                if actual_pts <= 1e-9:
+                    item["stalled_reason"] = missing_reason or "NO_MATERIALS"
+                    remaining_queue.append(item)
+                    continue
+
+                # Consume materials proportional to actual_pts / rem_pts
+                item["stalled_reason"] = "" if avail_ratio >= 0.9999 else missing_reason
+                use_frac = min(1.0, actual_pts / rem_pts)
+                for gid_s in list(mats_rem.keys()):
+                    mq = float(mats_rem[gid_s])
+                    if mq <= 1e-9:
+                        mats_rem[gid_s] = 0.0
+                        continue
+                    used = min(mq, mq * use_frac)
+                    gid = int(gid_s)
+                    if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
+                        sp_idx = gid - STOCKPILE_OFFSET
+                        used = min(used, float(st.region_stockpile[r, sp_idx]))
+                        st.region_stockpile[r, sp_idx] -= used
+                        st.tick_goods_consumed[gid] += used
+                    elif 0 <= gid < GENERAL_GOOD_END:
+                        src_m = (
+                            mkt
+                            if (0 <= mkt < n_markets and gen_avail[mkt, gid] > 0.0)
+                            else home_market_by_country.get(cid, mkt)
+                        )
+                        if 0 <= src_m < n_markets:
+                            used = min(used, float(gen_avail[src_m, gid]))
+                            gen_avail[src_m, gid] = max(0.0, gen_avail[src_m, gid] - used)
+                    mats_rem[gid_s] = max(0.0, mq - used)
+
+                rem_cap_by_country[cid] = max(0.0, cap_avail - actual_pts)
+                item["points_done"] = pts_done + actual_pts
+                item["weeks_elapsed"] = int(item["weeks_elapsed"]) + 1
+
+            if float(item["points_done"]) + 1e-6 >= req_pts and int(item["weeks_elapsed"]) >= int(item["min_weeks"]):
+                old_lvl = int(st.bldg_level[target_b])
+                new_lvl = old_lvl + 1
+                st.bldg_level[target_b] = new_lvl
+                tot_slots = 0
+                tot_emp = 0
+                for p in range(PROFESSION_COUNT):
+                    s_val = int(st.bldg_job_slots[target_b, p])
+                    if old_lvl > 0:
+                        new_s = (s_val * new_lvl) // old_lvl
+                    else:
+                        new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
+                    st.bldg_job_slots[target_b, p] = new_s
+                    if old_lvl == 0:
+                        st.bldg_employed_by_prof[target_b, p] = new_s
+                    tot_slots += new_s
+                    tot_emp += int(st.bldg_employed_by_prof[target_b, p])
+                if tot_slots > 0:
+                    st.bldg_employment_ratio[target_b] = np.float32(min(1.0, tot_emp / tot_slots))
+                escrow_cash = float(item.get("escrow_cash", 0.0))
+                st.bldg_cash_reserve[target_b] += escrow_cash
+                item["escrow_cash"] = 0.0
+                self.last_week_events.append(
+                    {
+                        "type": "CONSTRUCTION_COMPLETE",
+                        "country_id": cid,
+                        "region_id": r,
+                        "building_id": target_b,
+                        "module_key": item["module_key"],
+                        "new_level": new_lvl,
+                    }
+                )
+            else:
+                remaining_queue.append(item)
+
+        st.construction_queue = remaining_queue
 
     def step_week(self) -> None:
         """Execute one full 8-stage weekly tick."""
@@ -602,6 +849,9 @@ class SimulationCore:
         # Stage 6: Life-support O2/H2O draw + unspent reservedCash release
         stage6_life_support_judgment(st)
         stage6_release_reserved_cash(st)
+
+        # Advance queued construction projects using country capacity & delivered materials
+        self._advance_construction_queue()
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
         stage7_accounting_and_dividends(st)

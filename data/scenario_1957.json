@@ -2303,7 +2303,7 @@
           "key": "building.space_reactor",
           "name": "무인 원자로·태양광 모듈",
           "tier": "POWER",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "SOV"
@@ -2331,7 +2331,7 @@
           "key": "building.radiator_array",
           "name": "전개형 방열판 어레이",
           "tier": "RADIATOR",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "SOV"
@@ -2358,7 +2358,7 @@
           "key": "building.life_support_plant",
           "name": "초기 생명유지 플랜트",
           "tier": "LIFE_SUPPORT",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "SOV"
@@ -2380,19 +2380,7 @@
           }
         }
       ],
-      "pops": [
-        {
-          "id": 61,
-          "profession": "ENGINEER",
-          "size": 80,
-          "wealth": 12.0,
-          "sol": 12.0,
-          "cash": 5000.0,
-          "literacy": 0.95,
-          "generation": 0,
-          "residency_years": 0.5
-        }
-      ]
+      "pops": []
     },
     {
       "id": 11,
@@ -2451,7 +2439,7 @@
           "key": "building.space_reactor",
           "name": "무인 원자로·태양광 모듈",
           "tier": "POWER",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2479,7 +2467,7 @@
           "key": "building.radiator_array",
           "name": "전개형 방열판 어레이",
           "tier": "RADIATOR",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2506,7 +2494,7 @@
           "key": "building.life_support_plant",
           "name": "초기 생명유지 플랜트",
           "tier": "LIFE_SUPPORT",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2528,19 +2516,7 @@
           }
         }
       ],
-      "pops": [
-        {
-          "id": 71,
-          "profession": "ENGINEER",
-          "size": 80,
-          "wealth": 12.0,
-          "sol": 12.0,
-          "cash": 5000.0,
-          "literacy": 0.95,
-          "generation": 0,
-          "residency_years": 0.5
-        }
-      ]
+      "pops": []
     },
     {
       "id": 12,
@@ -2599,7 +2575,7 @@
           "key": "building.space_reactor",
           "name": "무인 원자로·태양광 모듈",
           "tier": "POWER",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2627,7 +2603,7 @@
           "key": "building.radiator_array",
           "name": "전개형 방열판 어레이",
           "tier": "RADIATOR",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2654,7 +2630,7 @@
           "key": "building.life_support_plant",
           "name": "초기 생명유지 플랜트",
           "tier": "LIFE_SUPPORT",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "USA"
@@ -2676,19 +2652,7 @@
           }
         }
       ],
-      "pops": [
-        {
-          "id": 81,
-          "profession": "ENGINEER",
-          "size": 80,
-          "wealth": 12.0,
-          "sol": 12.0,
-          "cash": 5000.0,
-          "literacy": 0.95,
-          "generation": 0,
-          "residency_years": 0.5
-        }
-      ]
+      "pops": []
     },
     {
       "id": 13,
@@ -2747,7 +2711,7 @@
           "key": "building.space_reactor",
           "name": "무인 원자로·태양광 모듈",
           "tier": "POWER",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "EUR"
@@ -2775,7 +2739,7 @@
           "key": "building.radiator_array",
           "name": "전개형 방열판 어레이",
           "tier": "RADIATOR",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "EUR"
@@ -2802,7 +2766,7 @@
           "key": "building.life_support_plant",
           "name": "초기 생명유지 플랜트",
           "tier": "LIFE_SUPPORT",
-          "level": 1,
+          "level": 0,
           "owner": {
             "type": "COUNTRY",
             "country": "EUR"
@@ -2824,19 +2788,7 @@
           }
         }
       ],
-      "pops": [
-        {
-          "id": 91,
-          "profession": "ENGINEER",
-          "size": 80,
-          "wealth": 12.0,
-          "sol": 12.0,
-          "cash": 5000.0,
-          "literacy": 0.95,
-          "generation": 0,
-          "residency_years": 0.5
-        }
-      ]
+      "pops": []
     }
   ],
   "edges": [

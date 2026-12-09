@@ -29,3 +29,6 @@ include = ["game*", "build*"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-v"
+markers = [
+    "slow: 1,000-week long-horizon endurance and stress simulations",
+]

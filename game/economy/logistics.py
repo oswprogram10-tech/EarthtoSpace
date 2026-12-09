@@ -6,7 +6,13 @@ import heapq
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
+from game.core.constants import MAX_ROUTE_HOPS
 from game.core.state import SimState
+
+_REGION_PATH_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
+_MARKET_PATH_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
 
 # (tier_name, tech_base_mult, tech_swing_amp) per Master Plan §9.5.3
 PROPULSION_TIERS: tuple[tuple[str, float, float], ...] = (
@@ -179,29 +185,151 @@ def compute_multihop_path(
     )
 
 
-def find_market_connecting_edge_or_multihop(state: SimState, m_a: int, m_b: int) -> int:
-    """Return direct connecting edge between two markets, or bottleneck edge on shortest multi-hop route."""
+def _topology_key(state: SimState) -> tuple:
+    n_r = int(state.region_id.shape[0])
     n_e = int(state.edge_id.shape[0])
+    n_m = int(state.market_id.shape[0])
+    cap_mask = tuple(1 if float(state.edge_capacity_max[e]) > 0.0 else 0 for e in range(n_e))
+    mkt_map = tuple(int(state.region_market_id[r]) for r in range(n_r))
+    dv_map = tuple(round(float(state.edge_delta_v[e]), 4) for e in range(n_e))
+    return (n_r, n_e, n_m, cap_mask, mkt_map, dv_map)
+
+
+def build_region_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray]:
+    """Return cached (reg_hops[R, R, MAX_ROUTE_HOPS], reg_len[R, R]) shortest edge paths."""
+    key = _topology_key(state)
+    cached = _REGION_PATH_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    n_r = int(state.region_id.shape[0])
+    n_e = int(state.edge_id.shape[0])
+    reg_hops = np.full((n_r, n_r, MAX_ROUTE_HOPS), -1, dtype=np.int32)
+    reg_len = np.zeros((n_r, n_r), dtype=np.int8)
+
+    adj: list[list[tuple[int, int]]] = [[] for _ in range(n_r)]
     for e in range(n_e):
         if float(state.edge_capacity_max[e]) <= 0.0:
             continue
-        ma = int(state.region_market_id[int(state.edge_from_region[e])])
-        mb = int(state.region_market_id[int(state.edge_to_region[e])])
-        if (ma == m_a and mb == m_b) or (ma == m_b and mb == m_a):
-            return e
+        rf = int(state.edge_from_region[e])
+        rt = int(state.edge_to_region[e])
+        adj[rf].append((rt, e))
+        adj[rt].append((rf, e))
+    for r in range(n_r):
+        adj[r].sort(key=lambda x: (x[0], int(state.edge_id[x[1]])))
 
-    # Multi-hop fallback across member regions
+    for src in range(n_r):
+        dist: dict[int, tuple[int, float]] = {src: (0, 0.0)}
+        parent: dict[int, tuple[int, int]] = {}
+        heap: list[tuple[int, float, int]] = [(0, 0.0, src)]
+        while heap:
+            chops, cdv, u = heapq.heappop(heap)
+            best = dist.get(u)
+            if best is not None and (chops, cdv) > best:
+                continue
+            if chops >= MAX_ROUTE_HOPS:
+                continue
+            for v, e in adj[u]:
+                cand = (chops + 1, cdv + max(0.05, float(state.edge_delta_v[e])))
+                prev = dist.get(v)
+                if prev is None or cand < prev:
+                    dist[v] = cand
+                    parent[v] = (u, e)
+                    heapq.heappush(heap, (cand[0], cand[1], v))
+        for dst in range(n_r):
+            if dst == src or dst not in parent:
+                continue
+            edges_rev: list[int] = []
+            cur = dst
+            while cur != src:
+                pu, pe = parent[cur]
+                edges_rev.append(pe)
+                cur = pu
+            hops = tuple(reversed(edges_rev))
+            hlen = min(MAX_ROUTE_HOPS, len(hops))
+            reg_len[src, dst] = np.int8(hlen)
+            for idx in range(hlen):
+                reg_hops[src, dst, idx] = np.int32(hops[idx])
+
+    if len(_REGION_PATH_CACHE) > 64:
+        _REGION_PATH_CACHE.clear()
+    _REGION_PATH_CACHE[key] = (reg_hops, reg_len)
+    return reg_hops, reg_len
+
+
+def build_market_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return cached (mkt_orig[M,M], mkt_dest[M,M], mkt_hops[M,M,6], mkt_len[M,M]) tables."""
+    key = _topology_key(state)
+    cached = _MARKET_PATH_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    n_m = int(state.market_id.shape[0])
     n_r = int(state.region_id.shape[0])
-    regs_a = [r for r in range(n_r) if int(state.region_market_id[r]) == m_a]
-    regs_b = [r for r in range(n_r) if int(state.region_market_id[r]) == m_b]
-    best_path: MultiHopPath | None = None
-    for ra in regs_a:
-        for rb in regs_b:
-            p = compute_multihop_path(state, ra, rb)
-            if p is not None and p.hop_edges:
-                if best_path is None or (len(p.hop_edges), p.total_delta_v) < (len(best_path.hop_edges), best_path.total_delta_v):
-                    best_path = p
-    if best_path is None:
+    n_e = int(state.edge_id.shape[0])
+    reg_hops, reg_len = build_region_path_tables(state)
+
+    mkt_orig = np.full((n_m, n_m), -1, dtype=np.int32)
+    mkt_dest = np.full((n_m, n_m), -1, dtype=np.int32)
+    mkt_hops = np.full((n_m, n_m, MAX_ROUTE_HOPS), -1, dtype=np.int32)
+    mkt_len = np.zeros((n_m, n_m), dtype=np.int8)
+
+    regs_by_m: list[list[int]] = [[] for _ in range(n_m)]
+    for r in range(n_r):
+        rm = int(state.region_market_id[r])
+        if 0 <= rm < n_m:
+            regs_by_m[rm].append(r)
+
+    for exp_m in range(n_m):
+        for imp_m in range(n_m):
+            if exp_m == imp_m:
+                continue
+            best_score: tuple[int, float, int, int] | None = None
+            best_tuple: tuple[int, int, tuple[int, ...]] | None = None
+            for ra in regs_by_m[exp_m]:
+                for rb in regs_by_m[imp_m]:
+                    hlen = int(reg_len[ra, rb])
+                    if hlen <= 0:
+                        continue
+                    edges = tuple(int(reg_hops[ra, rb, k]) for k in range(hlen))
+                    dv_sum = sum(float(state.edge_delta_v[e]) for e in edges)
+                    score = (hlen, dv_sum, ra, rb)
+                    if best_score is None or score < best_score:
+                        best_score = score
+                        best_tuple = (ra, rb, edges)
+            if best_tuple is not None:
+                ra, rb, edges = best_tuple
+                mkt_orig[exp_m, imp_m] = ra
+                mkt_dest[exp_m, imp_m] = rb
+                mkt_len[exp_m, imp_m] = np.int8(len(edges))
+                for k, e in enumerate(edges):
+                    mkt_hops[exp_m, imp_m, k] = np.int32(e)
+
+    if len(_MARKET_PATH_CACHE) > 64:
+        _MARKET_PATH_CACHE.clear()
+    _MARKET_PATH_CACHE[key] = (mkt_orig, mkt_dest, mkt_hops, mkt_len)
+    return mkt_orig, mkt_dest, mkt_hops, mkt_len
+
+
+def find_market_connecting_path(state: SimState, m_exp: int, m_imp: int) -> tuple[int, int, tuple[int, ...]] | None:
+    """Return (origin_region_in_exp_m, dest_region_in_imp_m, hop_edge_tuple) or None."""
+    n_m = int(state.market_id.shape[0])
+    if not (0 <= m_exp < n_m and 0 <= m_imp < n_m) or m_exp == m_imp:
+        return None
+    mkt_orig, mkt_dest, mkt_hops, mkt_len = build_market_path_tables(state)
+    hlen = int(mkt_len[m_exp, m_imp])
+    if hlen <= 0:
+        return None
+    orig_r = int(mkt_orig[m_exp, m_imp])
+    dest_r = int(mkt_dest[m_exp, m_imp])
+    edges = tuple(int(mkt_hops[m_exp, m_imp, k]) for k in range(hlen))
+    return orig_r, dest_r, edges
+
+
+def find_market_connecting_edge_or_multihop(state: SimState, m_a: int, m_b: int) -> int:
+    """Return direct connecting edge between two markets, or bottleneck edge on shortest multi-hop route."""
+    path_info = find_market_connecting_path(state, m_a, m_b)
+    if path_info is None:
         return -1
-    # Return bottleneck edge along the multi-hop path
-    return min(best_path.hop_edges, key=lambda e: (float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]), e))
+    _, _, hop_edges = path_info
+    return min(hop_edges, key=lambda e: (float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]), e))

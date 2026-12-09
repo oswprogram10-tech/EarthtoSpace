@@ -36,10 +36,14 @@ def stage8_qualifications_and_hiring_kernel(
     region_edu_inst_lvl: np.ndarray,
     region_uni_levels: np.ndarray,
     bldg_region_id: np.ndarray,
+    bldg_tier: np.ndarray,
     bldg_wage_rate: np.ndarray,
     bldg_job_slots: np.ndarray,
     bldg_employed_by_prof: np.ndarray,
     bldg_employment_ratio: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_level: np.ndarray,
+    bldg_throttle: np.ndarray,
     pop_region_id: np.ndarray,
     pop_profession: np.ndarray,
     pop_size: np.ndarray,
@@ -76,7 +80,74 @@ def stage8_qualifications_and_hiring_kernel(
                 elif pop_profession[p] == PROF_UNEMPLOYED:
                     unemp_pop += pop_size[p]
 
-        if unemp_pop <= 0 or pop_total <= 0:
+        if pop_total <= 0:
+            for idx_b in range(n_buildings):
+                b = order[idx_b]
+                if bldg_region_id[b] == r:
+                    for prof in range(1, PROFESSION_COUNT):
+                        bldg_employed_by_prof[b, prof] = 0
+                    bldg_employment_ratio[b] = np.float32(0.0)
+            continue
+
+        # Prune excess employment if headcount exceeds regional population (prune Tier 3 industry before Tier 0..2 LS)
+        reg_employed = 0
+        tier3_employed = 0
+        for idx_b in range(n_buildings):
+            b = order[idx_b]
+            if bldg_region_id[b] != r or bldg_level[b] <= 0:
+                continue
+            b_emp = 0
+            for prof in range(1, PROFESSION_COUNT):
+                b_emp += bldg_employed_by_prof[b, prof]
+            reg_employed += b_emp
+            if bldg_tier[b] > 2:
+                tier3_employed += b_emp
+
+        if reg_employed > pop_total and reg_employed > 0:
+            excess = reg_employed - pop_total
+            # Pass 1: scale down Tier 3 (INDUSTRY) workforce first so survival Tier 0..2 stay intact
+            if tier3_employed > 0:
+                t3_keep = max(0, tier3_employed - excess)
+                t3_scale = float(t3_keep) / float(tier3_employed)
+                new_t3_tot = 0
+                for idx_b in range(n_buildings):
+                    b = order[idx_b]
+                    if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_tier[b] <= 2:
+                        continue
+                    tot_s = 0
+                    tot_e = 0
+                    for prof in range(1, PROFESSION_COUNT):
+                        tot_s += bldg_job_slots[b, prof]
+                        cur_e = bldg_employed_by_prof[b, prof]
+                        if cur_e > 0:
+                            new_e = int(float(cur_e) * t3_scale)
+                            bldg_employed_by_prof[b, prof] = new_e
+                            tot_e += new_e
+                    new_t3_tot += tot_e
+                    if tot_s > 0:
+                        bldg_employment_ratio[b] = np.float32(min(1.0, float(tot_e) / float(tot_s)))
+                reg_employed = (reg_employed - tier3_employed) + new_t3_tot
+
+            # Pass 2: only if survival Tier 0..2 alone still exceeds pop_total, scale Tier 0..2 proportionally
+            if reg_employed > pop_total and reg_employed > 0:
+                ls_scale = float(pop_total) / float(reg_employed)
+                for idx_b in range(n_buildings):
+                    b = order[idx_b]
+                    if bldg_region_id[b] != r or bldg_level[b] <= 0:
+                        continue
+                    tot_s = 0
+                    tot_e = 0
+                    for prof in range(1, PROFESSION_COUNT):
+                        tot_s += bldg_job_slots[b, prof]
+                        cur_e = bldg_employed_by_prof[b, prof]
+                        if cur_e > 0:
+                            new_e = int(float(cur_e) * ls_scale)
+                            bldg_employed_by_prof[b, prof] = new_e
+                            tot_e += new_e
+                    if tot_s > 0:
+                        bldg_employment_ratio[b] = np.float32(min(1.0, float(tot_e) / float(tot_s)))
+
+        if unemp_pop <= 0:
             continue
         avg_lit = lit_sum / float(pop_total)
 
@@ -89,7 +160,7 @@ def stage8_qualifications_and_hiring_kernel(
         # Hire into buildings in descending wage order
         for idx in range(n_buildings):
             b = order[idx]
-            if bldg_region_id[b] != r:
+            if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0 or float(bldg_throttle[b]) <= 1e-6:
                 continue
             if unemp_pop <= 0:
                 break
@@ -133,10 +204,14 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
         state.region_edu_inst_lvl,
         state.region_uni_levels,
         state.bldg_region_id,
+        state.bldg_tier,
         state.bldg_wage_rate,
         state.bldg_job_slots,
         state.bldg_employed_by_prof,
         state.bldg_employment_ratio,
+        state.bldg_is_bankrupt,
+        state.bldg_level,
+        state.bldg_throttle,
         state.pop_region_id,
         state.pop_profession,
         state.pop_size,

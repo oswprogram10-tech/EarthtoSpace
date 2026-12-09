@@ -44,6 +44,8 @@ def stage3_aggregate_orders_kernel(
     bldg_expected_wages: np.ndarray,
     bldg_expected_tax: np.ndarray,
     bldg_min_input_ratio: np.ndarray,
+    bldg_is_bankrupt: np.ndarray,
+    bldg_throttle: np.ndarray,
     region_market_id: np.ndarray,
     market_prev_price: np.ndarray,
     market_buy_orders: np.ndarray,
@@ -67,6 +69,18 @@ def stage3_aggregate_orders_kernel(
     for b in range(n_buildings):
         r = bldg_region_id[b]
         m = region_market_id[r]
+
+        if bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+            bldg_expected_wages[b] = 0.0
+            bldg_expected_tax[b] = 0.0
+            bldg_reserved_cash[b] = 0.0
+            for slot in range(4):
+                bldg_submitted_in_qty[b, slot] = 0.0
+            if bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
+                bldg_min_input_ratio[b] = np.float32(0.0)
+            else:
+                bldg_min_input_ratio[b] = np.float32(1.0)
+            continue
 
         # Compute expected mandatory wages & tax
         emp_count = 0
@@ -174,6 +188,8 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.bldg_expected_wages,
         state.bldg_expected_tax,
         state.bldg_min_input_ratio,
+        state.bldg_is_bankrupt,
+        state.bldg_throttle,
         state.region_market_id,
         state.market_prev_price,
         state.market_buy_orders,

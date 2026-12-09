@@ -10,12 +10,22 @@ from game.core.constants import (
     ESCROW_EMPTY,
     ESCROW_IN_TRANSIT,
     ESCROW_LOST,
+    GENERAL_GOOD_END,
+    LOCAL_INFRA_START,
+    MAX_ROUTE_HOPS,
     OWNER_CORP,
     OWNER_COUNTRY,
     OWNER_POP,
     STOCKPILE_OFFSET,
 )
 from game.core.state import SimState
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _phase_penalty_escrow(current_week: int, window_offset: int, synodic_weeks: int) -> float:
+    if synodic_weeks <= 1:
+        return 0.0
+    return 0.5 * (1.0 - np.cos(2.0 * np.pi * float(current_week - window_offset) / float(synodic_weeks)))
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -36,24 +46,74 @@ def _credit_owner_entity(
         corp_capital[eidx] += amount
 
 
-@njit(fastmath=False, nogil=True, parallel=True, cache=True)
-def _stage1_mark_ready_escrows(
+@njit(fastmath=False, nogil=True, cache=True)
+def _stage1_advance_multihop_and_mark(
     current_week: int,
     escrow_status: np.ndarray,
     escrow_eta_week: np.ndarray,
     escrow_edge_id: np.ndarray,
+    escrow_qty: np.ndarray,
+    escrow_path_edges: np.ndarray,
+    escrow_path_len: np.ndarray,
+    escrow_current_hop: np.ndarray,
+    escrow_waiting_window: np.ndarray,
+    edge_transit_weeks: np.ndarray,
+    edge_synodic_weeks: np.ndarray,
+    edge_window_offset: np.ndarray,
     edge_capacity_max: np.ndarray,
+    edge_capacity_used: np.ndarray,
     ready_flags: np.ndarray,
 ) -> None:
+    """Advance multi-hop cargo legs, enforce intermediate synodic waiting, and mark deliveries/losses."""
     n_escrows = escrow_status.shape[0]
-    for i in prange(n_escrows):
+    for i in range(n_escrows):
         ready_flags[i] = 0
-        if escrow_status[i] == ESCROW_IN_TRANSIT and escrow_eta_week[i] <= current_week:
-            eid = escrow_edge_id[i]
+        if escrow_status[i] != ESCROW_IN_TRANSIT:
+            continue
+
+        cur_hop = int(escrow_current_hop[i])
+        plen = int(escrow_path_len[i])
+        if plen < 1:
+            plen = 1
+        eid = int(escrow_path_edges[i, cur_hop]) if (0 <= cur_hop < MAX_ROUTE_HOPS and escrow_path_edges[i, cur_hop] >= 0) else int(escrow_edge_id[i])
+
+        if escrow_waiting_window[i] == 1:
+            if eid < 0 or edge_capacity_max[eid] <= 0.0:
+                ready_flags[i] = 2  # LOST: blockaded while waiting at hub
+                continue
+            pp = _phase_penalty_escrow(current_week, int(edge_window_offset[eid]), int(edge_synodic_weeks[eid]))
+            cap_rem = float(edge_capacity_max[eid]) - float(edge_capacity_used[eid])
+            if pp < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
+                escrow_waiting_window[i] = 0
+                edge_capacity_used[eid] += np.float32(escrow_qty[i])
+                tw = int(edge_transit_weeks[eid])
+                escrow_eta_week[i] = current_week + (tw if tw >= 1 else 1)
+            continue
+
+        if escrow_eta_week[i] <= current_week:
             if eid >= 0 and edge_capacity_max[eid] <= 0.0:
-                ready_flags[i] = 2  # LOST due to blocked route
+                ready_flags[i] = 2  # LOST due to blocked current leg
+            elif cur_hop + 1 < plen:
+                next_hop = cur_hop + 1
+                next_eid = int(escrow_path_edges[i, next_hop]) if next_hop < MAX_ROUTE_HOPS else -1
+                escrow_current_hop[i] = np.int8(next_hop)
+                escrow_edge_id[i] = next_eid
+                if next_eid < 0 or edge_capacity_max[next_eid] <= 0.0:
+                    ready_flags[i] = 2  # LOST: next hop blockaded
+                    continue
+                pp_next = _phase_penalty_escrow(
+                    current_week, int(edge_window_offset[next_eid]), int(edge_synodic_weeks[next_eid])
+                )
+                cap_rem = float(edge_capacity_max[next_eid]) - float(edge_capacity_used[next_eid])
+                if pp_next < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
+                    escrow_waiting_window[i] = 0
+                    edge_capacity_used[next_eid] += np.float32(escrow_qty[i])
+                    tw_next = int(edge_transit_weeks[next_eid])
+                    escrow_eta_week[i] = current_week + (tw_next if tw_next >= 1 else 1)
+                else:
+                    escrow_waiting_window[i] = 1
             else:
-                ready_flags[i] = 1  # DELIVERED
+                ready_flags[i] = 1  # DELIVERED at final destination
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -69,8 +129,10 @@ def _stage1_apply_escrows_serial(
     escrow_qty: np.ndarray,
     escrow_status: np.ndarray,
     region_owner_country_id: np.ndarray,
+    region_market_id: np.ndarray,
     region_stockpile: np.ndarray,
     region_stockpile_max: np.ndarray,
+    market_inbound_general_supply: np.ndarray,
     country_treasury: np.ndarray,
     country_loss_account: np.ndarray,
     pop_cash: np.ndarray,
@@ -82,6 +144,7 @@ def _stage1_apply_escrows_serial(
     n_escrows = ready_flags.shape[0]
     # Strict RegionNode.id ascending barrier order
     for r in range(n_regions):
+        dest_m = region_market_id[r]
         for i in range(n_escrows):
             if escrow_dest_region[i] != r:
                 continue
@@ -94,18 +157,22 @@ def _stage1_apply_escrows_serial(
             money = escrow_amount_money[i]
 
             if flag == 1:
-                sp_idx = gid - STOCKPILE_OFFSET
-                if 0 <= sp_idx < region_stockpile.shape[1]:
-                    cap = region_stockpile_max[r, sp_idx]
-                    if cap > 0.0:
-                        room = max(0.0, cap - region_stockpile[r, sp_idx])
-                        stored = min(qty, room)
-                        overflow = qty - stored
-                        region_stockpile[r, sp_idx] += stored
-                        if overflow > 0.0:
-                            tick_goods_consumed[gid] += overflow
-                    else:
-                        region_stockpile[r, sp_idx] += qty
+                if 0 <= gid < GENERAL_GOOD_END:
+                    if 0 <= dest_m < market_inbound_general_supply.shape[0]:
+                        market_inbound_general_supply[dest_m, gid] += qty
+                elif STOCKPILE_OFFSET <= gid < LOCAL_INFRA_START:
+                    sp_idx = gid - STOCKPILE_OFFSET
+                    if 0 <= sp_idx < region_stockpile.shape[1]:
+                        cap = region_stockpile_max[r, sp_idx]
+                        if cap > 0.0:
+                            room = max(0.0, cap - region_stockpile[r, sp_idx])
+                            stored = min(qty, room)
+                            overflow = qty - stored
+                            region_stockpile[r, sp_idx] += stored
+                            if overflow > 0.0:
+                                tick_goods_consumed[gid] += overflow
+                        else:
+                            region_stockpile[r, sp_idx] += qty
 
                 _credit_owner_entity(
                     escrow_seller_entity_id[i],
@@ -156,8 +223,14 @@ def dispatch_escrow_cargo_numba(
     escrow_qty: np.ndarray,
     escrow_eta_week: np.ndarray,
     escrow_status: np.ndarray,
+    escrow_path_edges: np.ndarray,
+    escrow_path_len: np.ndarray,
+    escrow_current_hop: np.ndarray,
+    escrow_waiting_window: np.ndarray,
+    path_edges: np.ndarray,
+    path_len: int,
 ) -> tuple[int, np.int64]:
-    """Insert an IN_TRANSIT cargo into the fixed EscrowLedger pool."""
+    """Insert an IN_TRANSIT cargo into the fixed EscrowLedger pool with full multi-hop metadata."""
     n_escrows = escrow_status.shape[0]
     slot = -1
     for i in range(n_escrows):
@@ -183,6 +256,16 @@ def dispatch_escrow_cargo_numba(
     escrow_qty[slot] = qty
     escrow_eta_week[slot] = eta_week
     escrow_status[slot] = ESCROW_IN_TRANSIT
+    eff_len = path_len if path_len >= 1 else 1
+    if eff_len > MAX_ROUTE_HOPS:
+        eff_len = MAX_ROUTE_HOPS
+    escrow_path_len[slot] = np.int8(eff_len)
+    escrow_current_hop[slot] = np.int8(0)
+    escrow_waiting_window[slot] = np.int8(0)
+    for k in range(MAX_ROUTE_HOPS):
+        escrow_path_edges[slot, k] = path_edges[k] if k < eff_len else -1
+    if eff_len == 1 and escrow_path_edges[slot, 0] < 0:
+        escrow_path_edges[slot, 0] = edge_id
     return slot, next_cargo_id + np.int64(1)
 
 
@@ -200,15 +283,25 @@ def stage6_release_reserved_cash_kernel(
 
 
 def stage1_clear_escrows(state: SimState) -> None:
-    """Run Stage 1: parallel inspection + deterministic RegionNode.id serial escrow clearance."""
+    """Run Stage 1: reset weekly capacity, advance multi-hop legs, and serially settle arrivals."""
+    state.edge_capacity_used.fill(0.0)
     n_escrows = state.escrow_status.shape[0]
     ready_flags = np.zeros(n_escrows, dtype=np.int8)
-    _stage1_mark_ready_escrows(
+    _stage1_advance_multihop_and_mark(
         state.current_week,
         state.escrow_status,
         state.escrow_eta_week,
         state.escrow_edge_id,
+        state.escrow_qty,
+        state.escrow_path_edges,
+        state.escrow_path_len,
+        state.escrow_current_hop,
+        state.escrow_waiting_window,
+        state.edge_transit_weeks,
+        state.edge_synodic_weeks,
+        state.edge_window_offset,
         state.edge_capacity_max,
+        state.edge_capacity_used,
         ready_flags,
     )
     _stage1_apply_escrows_serial(
@@ -223,8 +316,10 @@ def stage1_clear_escrows(state: SimState) -> None:
         state.escrow_qty,
         state.escrow_status,
         state.region_owner_country_id,
+        state.region_market_id,
         state.region_stockpile,
         state.region_stockpile_max,
+        state.market_inbound_general_supply,
         state.country_treasury,
         state.country_loss_account,
         state.pop_cash,
@@ -246,8 +341,18 @@ def dispatch_escrow_cargo(
     good_id: int,
     qty: float,
     eta_week: int,
+    path_edges: tuple[int, ...] | list[int] | None = None,
 ) -> int:
     """Python wrapper to dispatch cargo into SimState.EscrowLedger."""
+    p_arr = np.full(MAX_ROUTE_HOPS, -1, dtype=np.int32)
+    if path_edges:
+        plen = min(MAX_ROUTE_HOPS, len(path_edges))
+        for k in range(plen):
+            p_arr[k] = np.int32(path_edges[k])
+    else:
+        plen = 1
+        p_arr[0] = np.int32(edge_id)
+
     slot, next_id = dispatch_escrow_cargo_numba(
         edge_id,
         origin_region,
@@ -270,6 +375,12 @@ def dispatch_escrow_cargo(
         state.escrow_qty,
         state.escrow_eta_week,
         state.escrow_status,
+        state.escrow_path_edges,
+        state.escrow_path_len,
+        state.escrow_current_hop,
+        state.escrow_waiting_window,
+        p_arr,
+        plen,
     )
     state.escrow_next_cargo_id = int(next_id)
     return slot

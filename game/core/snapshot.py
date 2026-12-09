@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -24,6 +24,7 @@ class StateSnapshot:
     world_seed: int
     current_week: int
     era: int
+    space_tech_gating: bool
 
     # Country read-only arrays [C]
     country_ids: np.ndarray
@@ -89,6 +90,7 @@ class StateSnapshot:
     route_good_id: np.ndarray
     route_volume: np.ndarray
     route_deficit_streak: np.ndarray
+    route_hop_count: np.ndarray
     edge_from_region: np.ndarray
     edge_to_region: np.ndarray
     edge_delta_v: np.ndarray
@@ -98,6 +100,22 @@ class StateSnapshot:
 
     # Rival milestone progress: tuple[(country_id, mission_id, eta_weeks)]
     rival_milestones: tuple[tuple[int, str, int], ...]
+    construction_queue: tuple[dict, ...] = ()
+    m3_space_race_enabled: bool = False
+    m3_politics_enabled: bool = False
+    m3_independence_enabled: bool = False
+    country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_launchpad_mult: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    country_budget_cut_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    region_latitude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_turmoil: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    market_buy_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, 66), dtype=np.float64))
+    market_sell_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, 66), dtype=np.float64))
+    global_milestones: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    active_mission_countries: tuple[int, ...] = ()
+    active_leases: tuple[tuple[int, int, int, float], ...] = ()
+    independence_crises: tuple[tuple[int, int, float, float, int], ...] = ()
 
     @classmethod
     def from_state(
@@ -116,23 +134,26 @@ class StateSnapshot:
         c_space_pop = np.zeros(n_c, dtype=np.float64)
         reg_labor = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int32)
 
-        for p in range(state.pop_id.shape[0]):
-            sz = int(state.pop_size[p])
+        reg_has_atmo = state.region_has_atmosphere
+        reg_owner = state.region_owner_country_id
+        for sz, r, prof, rad in zip(
+            state.pop_size.tolist(),
+            state.pop_region_id.tolist(),
+            state.pop_profession.tolist(),
+            state.pop_radical_ratio.tolist(),
+        ):
             if sz <= 0:
                 continue
-            r = int(state.pop_region_id[p])
-            c = int(state.region_owner_country_id[r])
-            prof = int(state.pop_profession[p])
+            c = int(reg_owner[r])
             if 0 <= prof < PROFESSION_COUNT:
                 reg_labor[r, prof] += sz
             if prof == PROF_UNEMPLOYED:
                 # Unemployed pool is also available for entry-level labor
                 reg_labor[r, 2] += sz
-            rad = float(state.pop_radical_ratio[p])
             if 0 <= c < n_c:
                 c_pop[c] += sz
                 c_rad[c] += sz * rad
-                if state.region_has_atmosphere[r] == 0:
+                if reg_has_atmo[r] == 0:
                     c_space_pop[c] += sz
                     c_space_rad[c] += sz * rad
 
@@ -164,6 +185,7 @@ class StateSnapshot:
             world_seed=int(state.seed),
             current_week=int(state.current_week),
             era=int(state.era),
+            space_tech_gating=bool(state.m2_space_enabled or state.m3_space_race_enabled),
             country_ids=_ro_copy(state.country_id),
             country_codes=c_codes,
             country_treasury=_ro_copy(state.country_treasury),
@@ -221,6 +243,7 @@ class StateSnapshot:
             route_good_id=_ro_copy(state.route_good_id),
             route_volume=_ro_copy(state.route_volume),
             route_deficit_streak=_ro_copy(state.route_deficit_streak),
+            route_hop_count=_ro_copy(state.route_hop_count),
             edge_from_region=_ro_copy(state.edge_from_region),
             edge_to_region=_ro_copy(state.edge_to_region),
             edge_delta_v=_ro_copy(state.edge_delta_v),
@@ -228,4 +251,39 @@ class StateSnapshot:
             edge_window_offset=_ro_copy(state.edge_window_offset),
             edge_capacity_max=_ro_copy(state.edge_capacity_max),
             rival_milestones=rival_milestones,
+            construction_queue=tuple(dict(q) for q in state.construction_queue),
+            m3_space_race_enabled=bool(state.m3_space_race_enabled),
+            m3_politics_enabled=bool(state.m3_politics_enabled),
+            m3_independence_enabled=bool(state.m3_independence_enabled),
+            country_launchpad_lat_deg=_ro_copy(state.country_launchpad_lat_deg),
+            country_launchpad_mult=_ro_copy(state.country_launchpad_mult),
+            country_launch_experience=_ro_copy(state.country_launch_experience),
+            country_budget_cut_weeks=_ro_copy(state.country_budget_cut_weeks),
+            region_latitude=_ro_copy(state.region_latitude),
+            region_turmoil=_ro_copy(state.region_turmoil),
+            market_buy_orders=_ro_copy(state.market_buy_orders),
+            market_sell_orders=_ro_copy(state.market_sell_orders),
+            global_milestones=tuple(
+                sorted((str(k), tuple(str(h) for h in (v if isinstance(v, (list, tuple)) else (v,)))) for k, v in state.global_milestones.items())
+            ),
+            active_mission_countries=tuple(sorted(int(m["country_id"]) for m in state.active_missions)),
+            active_leases=tuple(
+                (
+                    int(tr["lessee_country_id"]),
+                    int(tr["host_country_id"]),
+                    int(tr["host_region_id"]),
+                    float(tr["weekly_fee"]),
+                )
+                for tr in state.lease_treaties
+            ),
+            independence_crises=tuple(
+                (
+                    int(c["region_id"]),
+                    int(c["country_id"]),
+                    float(c.get("will_w", 0.0)),
+                    float(c.get("capability_k", 0.0)),
+                    int(c.get("opened_week", 0)),
+                )
+                for c in state.independence_crises
+            ),
         )

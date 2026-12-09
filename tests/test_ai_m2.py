@@ -39,6 +39,7 @@ from game.core.commands import (
 )
 from game.core.constants import (
     GOOD_ID_BY_CODE,
+    LAW_SLOT_TRADE,
     LOCAL_OXYGEN,
     LOCAL_THERMAL,
     OWNER_COUNTRY,
@@ -102,7 +103,7 @@ def _build_m2_five_power_core(seed: int = 0x5EED_2035) -> SimulationCore:
     p_ptr = 0
     for c in range(n_c):
         st.country_treasury[c] = 1_500_000.0
-        st.country_laws[c, 0] = TRADE_LAW_FREE_TRADE
+        st.country_laws[c, LAW_SLOT_TRADE] = TRADE_LAW_FREE_TRADE
         st.country_bureaucracy[c] = 120.0
         st.country_tax_level[c] = 2
         st.country_ruling_ig_clout[c] = 0.55
@@ -162,6 +163,10 @@ def _build_m2_five_power_core(seed: int = 0x5EED_2035) -> SimulationCore:
         st.region_stockpile[r_leo, h2o_id - STOCKPILE_OFFSET] = 6000.0
         st.region_stockpile_max[r_leo, ice_id - STOCKPILE_OFFSET] = 2000.0
         st.region_stockpile[r_leo, ice_id - STOCKPILE_OFFSET] = 1200.0
+        st.region_stockpile_max[r_leo, grain_id - STOCKPILE_OFFSET] = 2000.0
+        st.region_stockpile[r_leo, grain_id - STOCKPILE_OFFSET] = 1200.0
+        st.region_stockpile_max[r_leo, pfood_id - STOCKPILE_OFFSET] = 1500.0
+        st.region_stockpile[r_leo, pfood_id - STOCKPILE_OFFSET] = 900.0
 
         eid_owner = encode_owner_entity_id(OWNER_COUNTRY, c)
 

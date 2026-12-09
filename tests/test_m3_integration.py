@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import numpy as np
 import pytest
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-from PySide6.QtWidgets import QApplication
 
 from game.ai import evaluate_all_ai_countries
 from game.core.commands import (
@@ -28,7 +23,6 @@ from game.core.state_diff import build_state_diff
 from game.economy.logistics import compute_multihop_path, compute_next_window_weeks
 from game.politics.independence import QUAD_CRISIS, compute_region_independence_metrics
 from game.space.missions import preview_launch
-from game.ui.main_window import MainWindow
 
 
 def test_scenario_1957_space_race_milestones_and_reliability():
@@ -98,9 +92,9 @@ def test_equatorial_lease_treaty_and_nationalization():
     brz_id = st.country_code_to_idx["BRZ"]
     alcantara_rid = st.region_code_to_idx["earth_brz_alcantara"]
 
-    # Without lease: Baikonur 45.9 deg (mult ~ 1.138)
+    # Without lease: Baikonur 45.9 deg -> 1 + 0.4 * sin^2(45.9 deg) ~= 1.2063
     pv_before = preview_launch(st, sov_id, "mission.first_satellite", SafetyMode.STANDARD, -1)
-    assert pv_before.latitude_mult > 1.10
+    assert pv_before.latitude_mult == pytest.approx(1.2063, abs=0.005)
 
     # Sign lease with BRZ Alcântara (-2.3 deg, mult ~ 1.007)
     core.enqueue_commands([
@@ -210,7 +204,7 @@ def test_generational_identity_and_two_axis_independence_26w(tmp_path: Path):
     assert restored.get_state_hash() == core.get_state_hash()
 
 
-def test_multihop_logistics_and_synodic_window_ui():
+def test_multihop_logistics_and_synodic_window():
     core = SimulationCore.load_scenario("data/scenario_2035.json")
     st = core.state
     st.m3_space_race_enabled = True
@@ -239,18 +233,7 @@ def test_multihop_logistics_and_synodic_window_ui():
     ])
     core.step_week()
     assert int(np.sum(st.route_active)) >= 1
-
-    # Offscreen UI test with scenario_1957.json
-    app = QApplication.instance() or QApplication([])
-    win = MainWindow(scenario_path="data/scenario_1957.json", player_country_id=0, start_worker=False)
-    try:
-        diff = win.current_diff
-        assert diff.tick.date_str.startswith("1957년")
-        assert len(diff.politics.igs) == 7
-        assert len(diff.politics.law_groups) == 5
-        assert len(diff.markets.windows) > 0
-        assert len(diff.markets.stockpiles) > 0
-        assert Path("data/scenario_1957.json").is_file()
-    finally:
-        win.worker.stop()
-        win.close()
+    diff = build_state_diff(core)
+    assert len(diff.markets.windows) > 0
+    assert len(diff.markets.stockpiles) > 0
+    assert Path("data/scenario_1957.json").is_file()

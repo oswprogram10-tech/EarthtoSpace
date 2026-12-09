@@ -7,9 +7,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from game.core.commands import LaunchMissionCommand, SafetyMode
+from game.core.constants import (
+    LAW_SLOT_SPACE,
+    STOCKPILE_OFFSET,
+    compute_latitude_multiplier_deg,
+    compute_latitude_multiplier_rad,
+)
 from game.core.rng import splitmix64_next
 from game.core.state import SimState
-from game.space.leases import get_best_launch_site_for_country
+from game.space.leases import get_best_launch_site_for_country, is_country_authorized_for_launch_site
 from game.space.tech import get_country_launch_cost_mult
 
 
@@ -27,29 +33,39 @@ class MissionDefinition:
     is_manned: bool
     default_target_code: str
     milestone_id: str | None = None
+    min_era: int = 4
+    required_milestones: tuple[str, ...] = ()
+    base_modules: float = 2.0  # TODO(balance): spacecraft_modules consumed per launch
 
 
 MISSION_SPECS: dict[str, MissionDefinition] = {
     "mission.sounding_rocket": MissionDefinition(
-        "mission.sounding_rocket", "아궤도 관측 로켓", 800.0, 20.0, 2, 0.94, 10.0, False, "earth_leo_hub", None
+        "mission.sounding_rocket", "아궤도 관측 로켓", 800.0, 20.0, 2, 0.94, 10.0, False, "earth_leo_hub", None,
+        min_era=4, base_modules=1.0,
     ),
     "mission.geo_comms_sat": MissionDefinition(
-        "mission.geo_comms_sat", "GEO 광역 통신 위성망", 2000.0, 45.0, 4, 0.90, 20.0, False, "earth_geo_station", "milestone.geo_network"
+        "mission.geo_comms_sat", "GEO 광역 통신 위성망", 2000.0, 45.0, 4, 0.90, 20.0, False, "earth_geo_station", "milestone.geo_network",
+        min_era=4, base_modules=2.5,
     ),
     "mission.orbital_module_launch": MissionDefinition(
-        "mission.orbital_module_launch", "LEO 정거장 모듈 증설 발사", 3200.0, 75.0, 5, 0.89, 25.0, False, "earth_leo_hub", "milestone.leo_expansion"
+        "mission.orbital_module_launch", "LEO 정거장 모듈 증설 발사", 3200.0, 75.0, 5, 0.89, 25.0, False, "earth_leo_hub", "milestone.leo_expansion",
+        min_era=4, base_modules=4.0,
     ),
     "mission.lunar_polar_probe": MissionDefinition(
-        "mission.lunar_polar_probe", "달 남극 자원 탐사선", 3500.0, 80.0, 6, 0.87, 35.0, False, "luna_shackleton", "milestone.lunar_survey"
+        "mission.lunar_polar_probe", "달 남극 자원 탐사선", 3500.0, 80.0, 6, 0.87, 35.0, False, "luna_shackleton", "milestone.lunar_survey",
+        min_era=4, base_modules=3.0,
     ),
     "mission.lunar_crewed_landing": MissionDefinition(
-        "mission.lunar_crewed_landing", "달 유인 기지 순환 수송", 8000.0, 140.0, 8, 0.88, 60.0, True, "luna_shackleton", "milestone.lunar_crewed"
+        "mission.lunar_crewed_landing", "달 유인 기지 순환 수송", 8000.0, 140.0, 8, 0.88, 60.0, True, "luna_shackleton", "milestone.lunar_crewed",
+        min_era=4, base_modules=6.0,
     ),
     "mission.neo_survey_probe": MissionDefinition(
-        "mission.neo_survey_probe", "근지구 소행성(베누) 심우주 탐사", 5000.0, 110.0, 8, 0.85, 70.0, False, "neo_bennu", "milestone.neo_exploration"
+        "mission.neo_survey_probe", "근지구 소행성(베누) 심우주 탐사", 5000.0, 110.0, 8, 0.85, 70.0, False, "neo_bennu", "milestone.neo_exploration",
+        min_era=5, base_modules=4.0,
     ),
     "mission.mars_crewed_outpost": MissionDefinition(
-        "mission.mars_crewed_outpost", "화성 아카디아 유인 보급선", 15000.0, 240.0, 14, 0.86, 120.0, True, "mars_arcadia", "milestone.mars_supply"
+        "mission.mars_crewed_outpost", "화성 아카디아 유인 보급선", 15000.0, 240.0, 14, 0.86, 120.0, True, "mars_arcadia", "milestone.mars_supply",
+        min_era=5, base_modules=10.0,
     ),
 }
 
@@ -65,19 +81,24 @@ MILESTONE_DEFS: tuple[tuple[str, str, tuple[float, float, float]], ...] = (
 # M3 1957 Space Race historic missions & milestones (Master Plan §8.1.2)
 M3_MISSION_SPECS: dict[str, MissionDefinition] = {
     "mission.first_satellite": MissionDefinition(
-        "mission.first_satellite", "최초 인공위성 궤도 진입", 1800.0, 35.0, 5, 0.62, 40.0, False, "earth_leo_hub", "milestone.first_satellite"
+        "mission.first_satellite", "최초 인공위성 궤도 진입", 1800.0, 35.0, 5, 0.62, 40.0, False, "earth_leo_hub", "milestone.first_satellite",
+        min_era=4, required_milestones=(), base_modules=1.5,
     ),
     "mission.first_crewed_orbit": MissionDefinition(
-        "mission.first_crewed_orbit", "최초 유인 궤도 비행", 3600.0, 60.0, 7, 0.58, 60.0, True, "earth_leo_hub", "milestone.first_crewed_orbit"
+        "mission.first_crewed_orbit", "최초 유인 궤도 비행", 3600.0, 60.0, 7, 0.58, 60.0, True, "earth_leo_hub", "milestone.first_crewed_orbit",
+        min_era=4, required_milestones=("milestone.first_satellite",), base_modules=3.0,
     ),
     "mission.first_lunar_landing": MissionDefinition(
-        "mission.first_lunar_landing", "최초 달 유인 착륙", 9500.0, 150.0, 10, 0.56, 100.0, True, "luna_shackleton", "milestone.first_lunar_landing"
+        "mission.first_lunar_landing", "최초 달 유인 착륙", 9500.0, 150.0, 10, 0.56, 100.0, True, "luna_shackleton", "milestone.first_lunar_landing",
+        min_era=4, required_milestones=("milestone.first_crewed_orbit",), base_modules=8.0,
     ),
     "mission.first_deep_space_probe": MissionDefinition(
-        "mission.first_deep_space_probe", "최초 화성·심우주 무인 탐사", 5200.0, 95.0, 8, 0.60, 70.0, False, "mars_arcadia", "milestone.first_deep_space_probe"
+        "mission.first_deep_space_probe", "최초 화성·심우주 무인 탐사", 5200.0, 95.0, 8, 0.60, 70.0, False, "mars_arcadia", "milestone.first_deep_space_probe",
+        min_era=4, required_milestones=("milestone.first_satellite",), base_modules=3.5,
     ),
     "mission.first_orbital_station": MissionDefinition(
-        "mission.first_orbital_station", "최초 영구 궤도 정거장 가동", 7500.0, 120.0, 9, 0.62, 85.0, True, "earth_leo_hub", "milestone.first_orbital_station"
+        "mission.first_orbital_station", "최초 영구 궤도 정거장 가동", 7500.0, 120.0, 9, 0.62, 85.0, True, "earth_leo_hub", "milestone.first_orbital_station",
+        min_era=4, required_milestones=("milestone.first_crewed_orbit",), base_modules=6.0,
     ),
 }
 
@@ -111,6 +132,25 @@ class LaunchPreview:
     duration_weeks: int
     prestige_reward: float
     is_manned: bool
+    site_authorized: bool = True
+    module_cost: float = 2.0
+    prerequisites_met: bool = True
+
+
+def can_country_launch_mission(state: SimState, country_idx: int, mission_id: str) -> tuple[bool, str]:
+    """Validate era and milestone prerequisites identically for player and AI."""
+    spec = ALL_MISSION_SPECS.get(mission_id)
+    if spec is None:
+        return False, "UNKNOWN_MISSION"
+    if int(state.era) < int(spec.min_era):
+        return False, f"ERA_LOCKED:{spec.min_era}"
+    if state.m3_space_race_enabled and mission_id in ("mission.lunar_crewed_landing", "mission.mars_crewed_outpost"):
+        if "milestone.first_crewed_orbit" not in state.global_milestones:
+            return False, "MISSING_PREREQ:milestone.first_crewed_orbit"
+    for req_ms in spec.required_milestones:
+        if req_ms not in state.global_milestones:
+            return False, f"MISSING_PREREQ:{req_ms}"
+    return True, "OK"
 
 
 def preview_launch(
@@ -125,31 +165,35 @@ def preview_launch(
         mission_id,
         MISSION_SPECS["mission.geo_comms_sat"],
     )
-    lat_mult = float(state.country_launchpad_mult[country_idx]) if state.country_launchpad_mult.shape[0] > country_idx else 1.0
+    lat_deg = float(state.country_launchpad_lat_deg[country_idx]) if state.country_launchpad_lat_deg.shape[0] > country_idx else 28.5
+    lat_mult = round(compute_latitude_multiplier_deg(lat_deg), 4)
     site_name = (
         state.country_launchpad_names[country_idx]
         if country_idx < len(state.country_launchpad_names)
         else "기본 우주 발사장"
     )
     eff_site_id = launch_site_id
-    if eff_site_id < 0 and (state.m3_space_race_enabled or state.lease_treaties):
+    site_authorized = True
+    if eff_site_id < 0:
         best_rid, best_name, _lat_d, best_mult = get_best_launch_site_for_country(state, country_idx)
         eff_site_id = best_rid
         site_name = best_name
-        lat_mult = best_mult
+        lat_mult = round(best_mult, 4)
     elif 0 <= launch_site_id < state.region_id.shape[0]:
+        site_authorized = is_country_authorized_for_launch_site(state, country_idx, launch_site_id)
         site_name = (
             state.region_display_names[launch_site_id]
             if launch_site_id < len(state.region_display_names)
             else state.region_idx_to_code[launch_site_id]
         )
-        lat_deg = abs(float(state.region_latitude[launch_site_id]) * 180.0 / 3.14159265)
-        lat_mult = round(1.0 + 0.003 * lat_deg, 3)
+        lat_mult = round(compute_latitude_multiplier_rad(float(state.region_latitude[launch_site_id])), 4)
+    else:
+        site_authorized = False
 
     # Space development law (slot 0) modifier
     law_cost_mult = 1.0
     if state.m2_politics_enabled or state.m3_politics_enabled:
-        s_law = int(state.country_laws[country_idx, 0])
+        s_law = int(state.country_laws[country_idx, LAW_SLOT_SPACE])
         if s_law == 0:
             law_cost_mult = 0.70
         elif s_law == 1:
@@ -157,43 +201,35 @@ def preview_launch(
 
     tech_cost_mult = get_country_launch_cost_mult(state, country_idx)
     c_rel = float(state.country_rocket_reliability[country_idx])
+    exp_cnt = int(state.country_launch_experience[country_idx]) if state.country_launch_experience.shape[0] > country_idx else 0
+    semi_bonus = 0.06 if int(state.country_tech_owned[country_idx, 1]) != 0 else 0.0
 
-    if state.m3_space_race_enabled:
-        # M3 Space Race reliability curve (§8.1.1): 0.55..0.65 start + launch experience + semiconductor bonus
-        exp_cnt = int(state.country_launch_experience[country_idx]) if state.country_launch_experience.shape[0] > country_idx else 0
-        semi_bonus = 0.06 if int(state.country_tech_owned[country_idx, 1]) != 0 else 0.0
-        base_rel = min(0.99, max(0.55, c_rel + min(0.30, 0.025 * exp_cnt) + semi_bonus))
-        mode_cost_mult = 1.0
-        mode_rel_delta = 0.0
-        dur_mult = 1.0
-        if safety_mode == SafetyMode.RUSH:
-            mode_rel_delta = -0.20
-            dur_mult = 0.60
-        elif safety_mode == SafetyMode.SAFETY_FIRST:
-            mode_cost_mult = 1.25
-            mode_rel_delta = +0.15
-            dur_mult = 1.40
-        rel = min(0.99, max(0.05, base_rel + mode_rel_delta))
-        budget_cut_mult = 1.20 if (state.country_budget_cut_weeks.shape[0] > country_idx and int(state.country_budget_cut_weeks[country_idx]) > 0) else 1.0
-        cash_cost = round(spec.base_cost * lat_mult * mode_cost_mult * law_cost_mult * tech_cost_mult * budget_cut_mult, 1)
-        dur = max(1, int(round(spec.duration_weeks * dur_mult)))
-    else:
-        mode_cost_mult = 1.0
-        mode_rel_delta = 0.0
-        mode_dur_delta = 0
-        if safety_mode == SafetyMode.RUSH:
-            mode_cost_mult = 0.85
-            mode_rel_delta = -0.10
-            mode_dur_delta = -1
-        elif safety_mode == SafetyMode.SAFETY_FIRST:
-            mode_cost_mult = 1.25
-            mode_rel_delta = +0.07
-            mode_dur_delta = +1
-        rel = min(0.99, max(0.50, 0.5 * (spec.base_reliability + c_rel) + mode_rel_delta))
-        cash_cost = round(spec.base_cost * lat_mult * mode_cost_mult * law_cost_mult * tech_cost_mult, 1)
-        dur = max(1, spec.duration_weeks + mode_dur_delta)
+    # Unified reliability & launch-mode curve: incorporates mission difficulty (spec.base_reliability)
+    base_rel = min(0.99, max(0.35, 0.50 * spec.base_reliability + 0.50 * c_rel + min(0.25, 0.025 * exp_cnt) + semi_bonus))
+    mode_cost_mult = 1.0
+    mode_rel_delta = 0.0
+    dur_mult = 1.0
+    if safety_mode == SafetyMode.RUSH:
+        mode_cost_mult = 0.85
+        mode_rel_delta = -0.20
+        dur_mult = 0.60
+    elif safety_mode == SafetyMode.SAFETY_FIRST:
+        mode_cost_mult = 1.25
+        mode_rel_delta = +0.15
+        dur_mult = 1.40
 
+    rel = min(0.99, max(0.05, base_rel + mode_rel_delta))
+    budget_cut_mult = (
+        1.20
+        if (state.country_budget_cut_weeks.shape[0] > country_idx and int(state.country_budget_cut_weeks[country_idx]) > 0)
+        else 1.0
+    )
+    cash_cost = round(spec.base_cost * lat_mult * mode_cost_mult * law_cost_mult * tech_cost_mult * budget_cut_mult, 1)
+    dur = max(1, int(round(spec.duration_weeks * dur_mult)))
     prop_cost = round(spec.base_propellants * lat_mult, 1)
+    mod_cost = round(spec.base_modules, 1)
+    prereqs_ok, _ = can_country_launch_mission(state, country_idx, spec.mission_id)
+
     return LaunchPreview(
         mission_id=spec.mission_id,
         mission_name=spec.name,
@@ -207,22 +243,59 @@ def preview_launch(
         duration_weeks=dur,
         prestige_reward=spec.prestige_reward,
         is_manned=spec.is_manned,
+        site_authorized=site_authorized,
+        module_cost=mod_cost,
+        prerequisites_met=prereqs_ok,
     )
 
 
+def _resolve_stockpile_launch_region(state: SimState, cid: int, eff_site_id: int) -> int:
+    n_r = int(state.region_id.shape[0])
+    if 0 <= eff_site_id < n_r:
+        return eff_site_id
+    for r in range(n_r):
+        if int(state.region_owner_country_id[r]) == cid and int(state.region_has_atmosphere[r]) == 1:
+            return r
+    for r in range(n_r):
+        if int(state.region_owner_country_id[r]) == cid:
+            return r
+    return -1
+
+
 def start_mission(state: SimState, cmd: LaunchMissionCommand) -> dict | None:
-    """Validate slots & funds, deduct closed-loop launch expense, and enqueue mission."""
+    """Validate slots, prerequisites, launchpad auth, propellants/modules & funds, then launch."""
     cid = int(cmd.country_id)
     if not (0 <= cid < state.country_id.shape[0]):
         return None
     if int(state.country_launchpad_free_slots[cid]) <= 0:
         return None
 
+    prereqs_ok, _ = can_country_launch_mission(state, cid, cmd.mission_id)
+    if not prereqs_ok:
+        return None
+
     preview = preview_launch(state, cid, cmd.mission_id, cmd.safety_mode, cmd.launch_site_id)
+    if not preview.site_authorized:
+        return None
     if float(state.country_treasury[cid]) < preview.cash_cost:
         return None
 
-    # Deduct cost and record burned cash for strict global money invariant audit
+    prop_r = _resolve_stockpile_launch_region(state, cid, preview.launch_site_id)
+    prop_sp_idx = 50 - STOCKPILE_OFFSET
+    mod_sp_idx = 51 - STOCKPILE_OFFSET
+    if prop_r < 0:
+        return None
+    if float(state.region_stockpile[prop_r, prop_sp_idx]) < preview.propellant_cost:
+        return None
+    if float(state.region_stockpile[prop_r, mod_sp_idx]) < preview.module_cost:
+        return None
+
+    # Physical resource deduction with exact conservation tracking + cash burn
+    state.region_stockpile[prop_r, prop_sp_idx] -= preview.propellant_cost
+    state.tick_goods_consumed[50] += preview.propellant_cost
+    state.region_stockpile[prop_r, mod_sp_idx] -= preview.module_cost
+    state.tick_goods_consumed[51] += preview.module_cost
+
     state.country_treasury[cid] -= preview.cash_cost
     state.tick_money_burned += preview.cash_cost
     state.country_launchpad_free_slots[cid] -= 1

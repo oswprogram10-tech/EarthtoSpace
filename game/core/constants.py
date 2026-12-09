@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 # Good category bounds (contiguous 0..65)
 GOOD_COUNT = 66
+MAX_ROUTE_HOPS = 6
 GENERAL_GOOD_START = 0
 GENERAL_GOOD_END = 47
 STRATEGIC_MARKET_START = 47
@@ -167,7 +170,15 @@ PROF_QUAL_MULT: np.ndarray = np.array(
     dtype=np.float64,
 )
 
-# Trade laws (Country.laws[0])
+# Canonical 6-slot country_laws layout (0..5)
+LAW_SLOT_SPACE = 0
+LAW_SLOT_LIFE_SUPPORT = 1
+LAW_SLOT_AI = 2
+LAW_SLOT_TRADE = 3
+LAW_SLOT_COLONY = 4
+LAW_SLOT_ENV = 5
+
+# Trade laws (Country.laws[LAW_SLOT_TRADE])
 TRADE_LAW_ISOLATIONISM = 0
 TRADE_LAW_MERCANTILISM = 1
 TRADE_LAW_PROTECTIONISM = 2
@@ -331,3 +342,14 @@ def decode_owner_entity_id(owner_id: int) -> tuple[int, int]:
     entity_type = (int(owner_id) >> 56) & 0xFF
     entity_index = int(owner_id) & 0xFFFFFFFF
     return entity_type, entity_index
+
+
+def compute_latitude_multiplier_rad(latitude_rad: float) -> float:
+    """Master Plan §8.1 launch latitude multiplier: 1.0 + 0.4 * sin^2(|lat_rad|)."""
+    s = math.sin(abs(float(latitude_rad)))
+    return 1.0 + 0.4 * s * s
+
+
+def compute_latitude_multiplier_deg(latitude_deg: float) -> float:
+    """Compute unified launch latitude multiplier from latitude in degrees."""
+    return compute_latitude_multiplier_rad(math.radians(float(latitude_deg)))

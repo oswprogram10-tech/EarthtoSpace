@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from game.core.buildings import canonical_building_key
 from game.core.constants import (
     GOOD_ID_BY_CODE,
     PROF_CLERK,
@@ -34,37 +35,62 @@ DEFAULT_PROFILE = CountryAIProfile(
     module_weights={},
 )
 
-# P0 Spec 3 §3.4: 6 Great Powers with 1.2x - 1.4x specialized strategic weights
+# P0 Spec 3 §3.4: 6 Great Powers (+ 1957 SOV) with 1.2x - 1.4x specialized strategic weights
 GREAT_POWER_PROFILES: dict[str, CountryAIProfile] = {
     "USA": CountryAIProfile(
         code="USA",
         track_weights={"LAUNCH": 1.3, "INDUSTRY": 1.2, "COMPUTE": 1.2, "ENERGY": 1.1, "SPACE_OPS": 1.3},
-        module_weights={"orbital_shipyard": 1.3, "earth_spaceport": 1.3, "alloy_semiconductor_fab": 1.2},
+        module_weights={
+            "building.orbital_shipyard": 1.3, "building.spaceport": 1.3, "building.earth_hitech_fab": 1.2,
+            "orbital_shipyard": 1.3, "earth_spaceport": 1.3, "alloy_semiconductor_fab": 1.2,
+        },
+    ),
+    "SOV": CountryAIProfile(
+        code="SOV",
+        track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.2, "COMPUTE": 1.1, "ENERGY": 1.2, "SPACE_OPS": 1.3},
+        module_weights={
+            "building.spaceport": 1.4, "building.earth_steel_mill": 1.3, "building.space_reactor": 1.3,
+        },
     ),
     "CHI": CountryAIProfile(
         code="CHI",
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.3, "COMPUTE": 1.1, "ENERGY": 1.3, "SPACE_OPS": 1.2},
-        module_weights={"steel_mill": 1.3, "solar_array": 1.3, "space_reactor": 1.3, "earth_power_plant": 1.3},
+        module_weights={
+            "building.earth_steel_mill": 1.3, "building.space_reactor": 1.3, "building.earth_power_plant": 1.3,
+            "steel_mill": 1.3, "solar_array": 1.3, "space_reactor": 1.3, "earth_power_plant": 1.3,
+        },
     ),
     "EUR": CountryAIProfile(
         code="EUR",
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.1, "COMPUTE": 1.3, "ENERGY": 1.2, "SPACE_OPS": 1.3},
-        module_weights={"alloy_semiconductor_fab": 1.3, "earth_spaceport": 1.3, "life_support": 1.2},
+        module_weights={
+            "building.earth_hitech_fab": 1.3, "building.spaceport": 1.3, "building.life_support_plant": 1.2,
+            "alloy_semiconductor_fab": 1.3, "earth_spaceport": 1.3, "life_support": 1.2,
+        },
     ),
     "INI": CountryAIProfile(
         code="INI",
         track_weights={"LAUNCH": 1.2, "INDUSTRY": 1.2, "COMPUTE": 1.1, "ENERGY": 1.1, "SPACE_OPS": 1.2},
-        module_weights={"earth_spaceport": 1.2, "steel_mill": 1.2, "asteroid_metal_mine": 1.2, "space_isru_plant": 1.2},
+        module_weights={
+            "building.spaceport": 1.2, "building.earth_steel_mill": 1.2, "building.space_isru_plant": 1.2,
+            "earth_spaceport": 1.2, "steel_mill": 1.2, "asteroid_metal_mine": 1.2, "space_isru_plant": 1.2,
+        },
     ),
     "BRZ": CountryAIProfile(
         code="BRZ",
         track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.1, "COMPUTE": 1.0, "ENERGY": 1.2, "SPACE_OPS": 1.1},
-        module_weights={"earth_spaceport": 1.4, "earth_mine": 1.4, "grain_farm": 1.4},
+        module_weights={
+            "building.spaceport": 1.4, "building.earth_mine": 1.4, "building.earth_farm": 1.4,
+            "earth_spaceport": 1.4, "earth_mine": 1.4, "grain_farm": 1.4,
+        },
     ),
     "IDN": CountryAIProfile(
         code="IDN",
         track_weights={"LAUNCH": 1.4, "INDUSTRY": 1.1, "COMPUTE": 1.1, "ENERGY": 1.2, "SPACE_OPS": 1.3},
-        module_weights={"earth_spaceport": 1.4, "earth_mine": 1.4, "space_isru_plant": 1.4},
+        module_weights={
+            "building.spaceport": 1.4, "building.earth_mine": 1.4, "building.space_isru_plant": 1.4,
+            "earth_spaceport": 1.4, "earth_mine": 1.4, "space_isru_plant": 1.4,
+        },
     ),
 }
 
@@ -89,71 +115,82 @@ class ModuleSpec:
 
 
 MODULE_SPECS: dict[str, ModuleSpec] = {
-    "life_support": ModuleSpec(
-        "life_support", GOOD_ID_BY_CODE["local.oxygen"], TIER_LIFE_SUPPORT, 180.0, 200.0,
+    "building.life_support_plant": ModuleSpec(
+        "building.life_support_plant", GOOD_ID_BY_CODE["local.oxygen"], TIER_LIFE_SUPPORT, 180.0, 200.0,
         {PROF_ENGINEER: 40, PROF_MACHINIST: 40, PROF_LABORER: 20}, space_only=True,
     ),
-    "radiator": ModuleSpec(
-        "radiator", GOOD_ID_BY_CODE["local.thermal"], TIER_RADIATOR, 120.0, 150.0,
+    "building.radiator_array": ModuleSpec(
+        "building.radiator_array", GOOD_ID_BY_CODE["local.thermal"], TIER_RADIATOR, 120.0, 150.0,
         {PROF_ENGINEER: 40, PROF_MACHINIST: 40, PROF_LABORER: 20}, space_only=True,
     ),
-    "solar_array": ModuleSpec(
-        "solar_array", GOOD_ID_BY_CODE["local.electricity"], TIER_POWER, 150.0, 180.0,
+    "building.space_reactor": ModuleSpec(
+        "building.space_reactor", GOOD_ID_BY_CODE["local.electricity"], TIER_POWER, 220.0, 320.0,
         {PROF_ENGINEER: 40, PROF_MACHINIST: 40, PROF_LABORER: 20}, space_only=True,
     ),
-    "space_reactor": ModuleSpec(
-        "space_reactor", GOOD_ID_BY_CODE["local.electricity"], TIER_POWER, 220.0, 320.0,
-        {PROF_ENGINEER: 60, PROF_MACHINIST: 40}, space_only=True,
-    ),
-    "space_hab_module": ModuleSpec(
-        "space_hab_module", GOOD_ID_BY_CODE["local.habitation"], TIER_LIFE_SUPPORT, 140.0, 220.0,
+    "building.space_hab_module": ModuleSpec(
+        "building.space_hab_module", GOOD_ID_BY_CODE["local.habitation"], TIER_LIFE_SUPPORT, 140.0, 220.0,
         {PROF_ENGINEER: 40, PROF_MACHINIST: 40, PROF_LABORER: 20}, space_only=True,
     ),
-    "radiation_shield_dome": ModuleSpec(
-        "radiation_shield_dome", GOOD_ID_BY_CODE["local.shielding"], TIER_LIFE_SUPPORT, 110.0, 180.0,
+    "building.radiation_shield_dome": ModuleSpec(
+        "building.radiation_shield_dome", GOOD_ID_BY_CODE["local.shielding"], TIER_LIFE_SUPPORT, 110.0, 180.0,
         {PROF_ENGINEER: 50, PROF_MACHINIST: 50}, space_only=True,
     ),
-    "space_isru_plant": ModuleSpec(
-        "space_isru_plant", GOOD_ID_BY_CODE["goods.water_ice"], TIER_INDUSTRY, 320.0, 400.0,
+    "building.space_isru_plant": ModuleSpec(
+        "building.space_isru_plant", GOOD_ID_BY_CODE["goods.water_ice"], TIER_INDUSTRY, 320.0, 400.0,
         {PROF_MINER: 60, PROF_ENGINEER: 25, PROF_MACHINIST: 15}, space_only=True,
     ),
-    "asteroid_metal_mine": ModuleSpec(
-        "asteroid_metal_mine", GOOD_ID_BY_CODE["goods.iron"], TIER_INDUSTRY, 280.0, 380.0,
-        {PROF_MINER: 60, PROF_ENGINEER: 25, PROF_MACHINIST: 15}, space_only=True,
+    "building.hydroponic_farm": ModuleSpec(
+        "building.hydroponic_farm", GOOD_ID_BY_CODE["goods.packaged_food"], TIER_INDUSTRY, 260.0, 240.0,
+        {PROF_FARMER: 60, PROF_ENGINEER: 20, PROF_LABORER: 20}, space_only=True,
     ),
-    "orbital_shipyard": ModuleSpec(
-        "orbital_shipyard", GOOD_ID_BY_CODE["goods.spacecraft_modules"], TIER_INDUSTRY, 550.0, 600.0,
+    "building.orbital_shipyard": ModuleSpec(
+        "building.orbital_shipyard", GOOD_ID_BY_CODE["goods.spacecraft_modules"], TIER_INDUSTRY, 550.0, 600.0,
         {PROF_MACHINIST: 50, PROF_ENGINEER: 30, PROF_LABORER: 15, PROF_CLERK: 5}, space_only=True,
     ),
-    "grain_farm": ModuleSpec(
-        "grain_farm", GOOD_ID_BY_CODE["goods.grain"], TIER_INDUSTRY, 260.0, 120.0,
+    "building.earth_farm": ModuleSpec(
+        "building.earth_farm", GOOD_ID_BY_CODE["goods.grain"], TIER_INDUSTRY, 260.0, 120.0,
         {PROF_FARMER: 90, PROF_LABORER: 10}, earth_only=True,
     ),
-    "earth_mine": ModuleSpec(
-        "earth_mine", GOOD_ID_BY_CODE["goods.iron"], TIER_INDUSTRY, 240.0, 200.0,
+    "building.earth_mine": ModuleSpec(
+        "building.earth_mine", GOOD_ID_BY_CODE["goods.iron"], TIER_INDUSTRY, 240.0, 200.0,
         {PROF_MINER: 85, PROF_MACHINIST: 15}, earth_only=True,
     ),
-    "steel_mill": ModuleSpec(
-        "steel_mill", GOOD_ID_BY_CODE["goods.steel"], TIER_INDUSTRY, 300.0, 300.0,
+    "building.earth_steel_mill": ModuleSpec(
+        "building.earth_steel_mill", GOOD_ID_BY_CODE["goods.steel"], TIER_INDUSTRY, 300.0, 300.0,
         {PROF_MACHINIST: 35, PROF_ENGINEER: 15, PROF_CLERK: 5, PROF_LABORER: 45}, earth_only=True,
     ),
-    "alloy_semiconductor_fab": ModuleSpec(
-        "alloy_semiconductor_fab", GOOD_ID_BY_CODE["goods.semiconductors"], TIER_INDUSTRY, 450.0, 450.0,
+    "building.earth_hitech_fab": ModuleSpec(
+        "building.earth_hitech_fab", GOOD_ID_BY_CODE["goods.semiconductors"], TIER_INDUSTRY, 450.0, 450.0,
         {PROF_MACHINIST: 35, PROF_ENGINEER: 15, PROF_CLERK: 5, PROF_LABORER: 45}, earth_only=True,
     ),
-    "earth_power_plant": ModuleSpec(
-        "earth_power_plant", GOOD_ID_BY_CODE["local.electricity"], TIER_POWER, 300.0, 350.0,
+    "building.earth_power_plant": ModuleSpec(
+        "building.earth_power_plant", GOOD_ID_BY_CODE["local.electricity"], TIER_POWER, 300.0, 350.0,
         {PROF_MACHINIST: 40, PROF_ENGINEER: 40, PROF_CLERK: 20}, earth_only=True,
     ),
-    "earth_spaceport": ModuleSpec(
-        "earth_spaceport", GOOD_ID_BY_CODE["goods.propellants"], TIER_INDUSTRY, 420.0, 500.0,
+    "building.spaceport": ModuleSpec(
+        "building.spaceport", GOOD_ID_BY_CODE["goods.propellants"], TIER_INDUSTRY, 420.0, 500.0,
         {PROF_MACHINIST: 40, PROF_ENGINEER: 40, PROF_CLERK: 20}, earth_only=True,
     ),
-    "earth_consumer_works": ModuleSpec(
-        "earth_consumer_works", GOOD_ID_BY_CODE["goods.packaged_food"], TIER_INDUSTRY, 360.0, 260.0,
-        {PROF_MACHINIST: 35, PROF_ENGINEER: 15, PROF_CLERK: 5, PROF_LABORER: 45}, earth_only=True,
+    "building.construction_sector": ModuleSpec(
+        "building.construction_sector", GOOD_ID_BY_CODE["goods.steel"], TIER_INDUSTRY, 220.0, 250.0,
+        {PROF_LABORER: 60, PROF_MACHINIST: 30, PROF_CLERK: 10}, earth_only=True,
     ),
 }
+
+NON_AI_BUILD_KEYS: frozenset[str] = frozenset({"building.earth_civic_services"})
+
+
+def get_module_spec(key: str) -> ModuleSpec | None:
+    """Resolve ModuleSpec using canonical building key normalization."""
+    return MODULE_SPECS.get(canonical_building_key(key))
+
+
+def get_module_weight(profile: CountryAIProfile, key: str) -> float:
+    """Resolve strategic multiplier weight using raw or canonical building key."""
+    if key in profile.module_weights:
+        return float(profile.module_weights[key])
+    canon = canonical_building_key(key)
+    return float(profile.module_weights.get(canon, 1.0))
 
 
 @dataclass(frozen=True, slots=True)

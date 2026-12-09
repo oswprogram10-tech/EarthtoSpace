@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from collections import deque
 import math
 
 from game.ai.determinism import hash_uint64
 from game.ai.profiles import (
+    DEFAULT_PROFILE,
     MISSION_CATALOG,
-    MODULE_SPECS,
     RLV_TECH_IDX,
     TECH_CATALOG,
     CountryAIProfile,
+    get_country_profile,
+    get_module_spec,
+    get_module_weight,
 )
+from game.core.buildings import canonical_building_key, get_construction_spec
 from game.core.commands import (
     PRIORITY_L1,
     PRIORITY_L2,
@@ -22,14 +27,19 @@ from game.core.commands import (
     CloseTradeRouteCommand,
     Command,
     LaunchMissionCommand,
+    NegotiateLeaseCommand,
     OpenTradeRouteCommand,
+    ResolveIndependenceCommand,
     SafetyMode,
     SelectTechCommand,
     SetTaxRateCommand,
     StartLawCommand,
 )
 from game.core.constants import (
+    LAW_SLOT_COLONY,
     GOOD_ID_BY_CODE,
+    LAW_SLOT_LIFE_SUPPORT,
+    LAW_SLOT_SPACE,
     LOCAL_ELECTRICITY,
     LOCAL_OXYGEN,
     LOCAL_THERMAL,
@@ -37,8 +47,12 @@ from game.core.constants import (
     MARKET_GOOD_COUNT,
     STOCKPILE_OFFSET,
     TIER_INDUSTRY,
+    compute_latitude_multiplier_deg,
+    compute_latitude_multiplier_rad,
 )
 from game.core.snapshot import StateSnapshot
+from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
+from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
 
 # Space life-support critical local resource -> emergency module mapping
 _SPACE_RESOURCE_MODULES: tuple[tuple[int, int, str], ...] = (
@@ -57,38 +71,65 @@ _STRATEGIC_EMERGENCY_GOODS: tuple[int, ...] = (
 )
 
 
-def _find_connecting_market(snapshot: StateSnapshot, my_market: int, my_country: int) -> int:
-    """Find a connected foreign market across LogisticsEdges for trade route proposals."""
+def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
+    """Return active (exp_market, imp_market, good_id) and reverse pairs for deduplication."""
+    pairs: set[tuple[int, int, int]] = set()
+    for tr in range(snapshot.route_active.shape[0]):
+        if snapshot.route_active[tr] == 1:
+            em = int(snapshot.route_exporter_market[tr])
+            im = int(snapshot.route_importer_market[tr])
+            gid = int(snapshot.route_good_id[tr])
+            pairs.add((em, im, gid))
+            pairs.add((im, em, gid))
+    return pairs
+
+
+def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
+    """Return reachable foreign markets deterministically sorted by hop distance, market ID."""
+    n_markets = int(snapshot.market_owner_country_id.shape[0])
+    adj: list[list[int]] = [[] for _ in range(n_markets)]
     n_edges = snapshot.edge_from_region.shape[0]
     for e in range(n_edges):
         if float(snapshot.edge_capacity_max[e]) <= 0.0:
             continue
-        r_a = int(snapshot.edge_from_region[e])
-        r_b = int(snapshot.edge_to_region[e])
-        m_a = int(snapshot.region_market_id[r_a])
-        m_b = int(snapshot.region_market_id[r_b])
-        if m_a == my_market and m_b != my_market:
-            return m_b
-        if m_b == my_market and m_a != my_market:
-            return m_a
-    # Fallback: any other market owned by another country
-    for m in range(snapshot.market_owner_country_id.shape[0]):
-        if m != my_market and int(snapshot.market_owner_country_id[m]) != my_country:
+        ma = int(snapshot.region_market_id[int(snapshot.edge_from_region[e])])
+        mb = int(snapshot.region_market_id[int(snapshot.edge_to_region[e])])
+        if ma != mb and 0 <= ma < n_markets and 0 <= mb < n_markets:
+            if mb not in adj[ma]:
+                adj[ma].append(mb)
+            if ma not in adj[mb]:
+                adj[mb].append(ma)
+    for m in range(n_markets):
+        adj[m].sort()
+
+    visited = {start_market}
+    q: deque[int] = deque([start_market])
+    out: list[int] = []
+    while q:
+        cur = q.popleft()
+        for nxt in adj[cur]:
+            if nxt not in visited:
+                visited.add(nxt)
+                out.append(nxt)
+                q.append(nxt)
+    return out
+
+
+def _find_connecting_market(snapshot: StateSnapshot, my_market: int, my_country: int) -> int:
+    """Find a connected foreign market (1-hop or multi-hop) for emergency trade route proposals."""
+    reachable = _reachable_markets(snapshot, my_market)
+    for m in reachable:
+        if int(snapshot.market_owner_country_id[m]) != my_country:
             return m
+    if reachable:
+        return reachable[0]
     return -1
 
 
 def _has_connecting_edge(snapshot: StateSnapshot, m_a: int, m_b: int) -> bool:
     if m_a == m_b:
         return False
-    for e in range(snapshot.edge_from_region.shape[0]):
-        if float(snapshot.edge_capacity_max[e]) <= 0.0:
-            continue
-        ma = int(snapshot.region_market_id[int(snapshot.edge_from_region[e])])
-        mb = int(snapshot.region_market_id[int(snapshot.edge_to_region[e])])
-        if (ma == m_a and mb == m_b) or (ma == m_b and mb == m_a):
-            return True
-    return False
+    return m_b in _reachable_markets(snapshot, m_a)
 
 
 def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
@@ -153,31 +194,56 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                                 priority=PRIORITY_L1,
                             )
                         )
-                # Force emergency LS module at priority_slot = 0
+                # Force emergency LS module at priority_slot = 0 (avoid duplicate if already queued)
+                queued_l1 = {
+                    (int(q["region_id"]), canonical_building_key(str(q.get("module_key", ""))))
+                    for q in snapshot.construction_queue
+                    if int(q.get("country_id", -1)) == country_id
+                }
                 for mod_id in deficient_modules:
-                    has_slot = any(
-                        int(snapshot.bldg_region_id[b]) == r and snapshot.bldg_keys[b] == mod_id
-                        for b in range(n_bldgs)
+                    canon_mod = canonical_building_key(mod_id)
+                    if (r, canon_mod) in queued_l1:
+                        continue
+                    matched_key = next(
+                        (
+                            snapshot.bldg_keys[b]
+                            for b in range(n_bldgs)
+                            if int(snapshot.bldg_region_id[b]) == r
+                            and canonical_building_key(snapshot.bldg_keys[b]) == canon_mod
+                        ),
+                        None,
                     )
-                    if has_slot:
+                    if matched_key is not None:
+                        queued_l1.add((r, canon_mod))
                         cmds.append(
                             BuildModuleCommand(
                                 country_id=country_id,
                                 site_id=r,
-                                module_type_id=mod_id,
+                                module_type_id=matched_key,
                                 priority_slot=0,
                                 priority=PRIORITY_L1,
                             )
                         )
 
-        # 2) Strategic stockpile < 15% emergency procurement flag
+        # 2) Strategic stockpile < 15% emergency procurement flag (lazy route/BFS lookup, deduplicated)
         my_market = int(snapshot.region_market_id[r])
+        active_pairs: set[tuple[int, int, int]] | None = None
+        reachable: list[int] | None = None
         for gid in _STRATEGIC_EMERGENCY_GOODS:
             sp_idx = gid - STOCKPILE_OFFSET
             cap = float(snapshot.region_stockpile_max[r, sp_idx])
             if cap > 0.0 and (float(snapshot.region_stockpile[r, sp_idx]) / cap) < 0.15:
-                src_m = _find_connecting_market(snapshot, my_market, country_id)
+                if active_pairs is None:
+                    active_pairs = _active_route_pairs(snapshot)
+                    reachable = _reachable_markets(snapshot, my_market)
+                src_m = -1
+                for cand_m in reachable:  # type: ignore[union-attr]
+                    if int(snapshot.market_owner_country_id[cand_m]) != country_id and (cand_m, my_market, gid) not in active_pairs:
+                        src_m = cand_m
+                        break
                 if src_m >= 0:
+                    active_pairs.add((src_m, my_market, gid))
+                    active_pairs.add((my_market, src_m, gid))
                     cmds.append(
                         OpenTradeRouteCommand(
                             country_id=country_id,
@@ -206,6 +272,20 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                 priority=PRIORITY_L1,
             )
         )
+
+    # 4) M3 Independence Crisis Resolution (P0-5 / §8.4.3)
+    col_law = int(snapshot.country_laws[country_id, LAW_SLOT_COLONY]) if snapshot.country_laws.shape[1] > LAW_SLOT_COLONY else 1
+    for rid, cid, _will_w, cap_k, opened_week in snapshot.independence_crises:
+        if cid == country_id and (snapshot.current_week - opened_week) >= 2:
+            choice = "FEDERAL_COMPACT" if (cap_k >= 75.0 and col_law != 3) else "GRANT_AUTONOMY"
+            cmds.append(
+                ResolveIndependenceCommand(
+                    country_id=country_id,
+                    region_id=rid,
+                    choice=choice,
+                    priority=PRIORITY_L1,
+                )
+            )
 
     return cmds
 
@@ -255,10 +335,15 @@ def evaluate_l2_economy(
                         )
                     )
 
-    # 1) BuildModuleCommand via build_score
+    # 1) BuildModuleCommand via build_score (skipping buildings already under construction)
     treasury = float(snapshot.country_treasury[country_id])
     paused = snapshot.country_construction_paused[country_id] == 1
     constr_cap = float(snapshot.country_construction_capacity[country_id])
+    queued_targets = {
+        (int(q["region_id"]), canonical_building_key(str(q.get("module_key", ""))))
+        for q in snapshot.construction_queue
+        if int(q.get("country_id", -1)) == country_id
+    }
 
     if not paused and constr_cap > 0.0:
         best_score = 0.0
@@ -275,15 +360,22 @@ def evaluate_l2_economy(
                 if int(snapshot.bldg_region_id[b]) != r:
                     continue
                 mod_key = snapshot.bldg_keys[b]
-                spec = MODULE_SPECS.get(mod_key)
-                if spec is None:
+                canon_key = canonical_building_key(mod_key)
+                if (r, canon_key) in queued_targets:
+                    continue
+                spec = get_module_spec(mod_key)
+                cspec = get_construction_spec(canon_key)
+                if spec is None or cspec is None or not cspec.ai_buildable:
                     continue
                 if spec.space_only and not is_space:
                     continue
                 if spec.earth_only and is_space:
                     continue
-                if treasury <= 8.0 * spec.weekly_construction_cost:
+                if treasury < max(cspec.cash_cost, 4.0 * spec.weekly_construction_cost):
                     continue
+                if snapshot.space_tech_gating and cspec.required_tech_idx >= 0:
+                    if int(snapshot.country_tech_owned[country_id, cspec.required_tech_idx]) == 0:
+                        continue
 
                 gid = spec.primary_good_id
                 if gid < MARKET_GOOD_COUNT:
@@ -297,9 +389,11 @@ def evaluate_l2_economy(
 
                 cur_profit = float(snapshot.bldg_revenue[b] - snapshot.bldg_input_cost[b] - snapshot.bldg_wages_paid[b])
                 expected_profit = max(spec.base_expected_profit, cur_profit)
-                strat_w = profile.module_weights.get(mod_key, 1.0)
+                strat_w = get_module_weight(profile, mod_key)
                 labor_f = _labor_availability_factor(snapshot, r, spec.required_jobs)
-                score = (price_ratio - 0.95) * max(1.0, expected_profit) * strat_w * labor_f
+                # Favor high-price bottleneck goods or profitable expansion opportunities
+                demand_signal = max(0.05 if cur_profit > 0.0 else 0.0, price_ratio - 0.75)
+                score = demand_signal * max(1.0, expected_profit) * strat_w * labor_f
 
                 tie = hash_uint64(snapshot.world_seed, country_id, snapshot.current_week + b, 2)
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
@@ -348,8 +442,9 @@ def evaluate_l2_economy(
                 )
                 continue
 
-        # Upgrade requires +15% expected profit, all inputs < 1.35 price ratio, and 12w cooldown
-        if cur_pm == 0 and (snapshot.current_week - int(snapshot.bldg_pm_last_changed_week[b])) >= 12:
+        # Upgrade requires +15% expected profit, all inputs < 1.35 price ratio, 12w cooldown, and tech unlock
+        can_adv = (not snapshot.space_tech_gating) or int(snapshot.country_tech_owned[country_id, 1]) == 1
+        if can_adv and cur_pm == 0 and (snapshot.current_week - int(snapshot.bldg_pm_last_changed_week[b])) >= 12:
             if cur_profit > 0.0:
                 exp_new_profit = (rev * 1.35) - (in_cost * 1.60) - wages
                 if exp_new_profit >= cur_profit * 1.15:
@@ -396,42 +491,57 @@ def evaluate_l2_economy(
 
     max_routes = 5 + int(max(0.0, float(snapshot.country_bureaucracy[country_id])) // 20.0)
     if active_routes_count < max_routes and my_markets:
+        active_pairs = _active_route_pairs(snapshot)
+        good_route_counts: dict[int, int] = {}
+        for tr in range(snapshot.route_active.shape[0]):
+            if snapshot.route_active[tr] == 1:
+                g = int(snapshot.route_good_id[tr])
+                good_route_counts[g] = good_route_counts.get(g, 0) + 1
+
+        has_order_arrays = (
+            snapshot.market_buy_orders.shape[0] >= n_markets
+            and snapshot.market_sell_orders.shape[0] >= n_markets
+        )
+        base_prices_py = snapshot.market_base_price.tolist()
+        curr_prices_py = snapshot.market_current_price.tolist()
+        buy_orders_py = snapshot.market_buy_orders.tolist() if has_order_arrays else []
+        sell_orders_py = snapshot.market_sell_orders.tolist() if has_order_arrays else []
         best_margin = 0.0
         best_trade: tuple[int, int, int, bool] | None = None
 
         for my_m in my_markets:
-            for other_m in range(n_markets):
-                if other_m == my_m or not _has_connecting_edge(snapshot, my_m, other_m):
-                    continue
-                for gid in range(47, MARKET_GOOD_COUNT):
-                    p_base = float(snapshot.market_base_price[my_m, gid])
-                    if p_base <= 0.0:
+            reachable = _reachable_markets(snapshot, my_m)
+            base_row_my = base_prices_py[my_m]
+            curr_row_my = curr_prices_py[my_m]
+            buy_row_my = buy_orders_py[my_m] if has_order_arrays else ()
+            sell_row_my = sell_orders_py[my_m] if has_order_arrays else ()
+            for other_m in reachable:
+                curr_row_oth = curr_prices_py[other_m]
+                buy_row_oth = buy_orders_py[other_m] if has_order_arrays else ()
+                sell_row_oth = sell_orders_py[other_m] if has_order_arrays else ()
+                for gid in range(MARKET_GOOD_COUNT):
+                    p_base = base_row_my[gid]
+                    if p_base <= 0.0 or (my_m, other_m, gid) in active_pairs:
                         continue
-                    p_my = float(snapshot.market_current_price[my_m, gid])
-                    p_oth = float(snapshot.market_current_price[other_m, gid])
+                    p_my = curr_row_my[gid]
+                    p_oth = curr_row_oth[gid]
                     ratio = p_my / p_base
+                    div_weight = 1.0 / (1.0 + 0.35 * float(good_route_counts.get(gid, 0)))
 
-                    # Check duplicate active route
-                    already_open = False
-                    for tr in range(snapshot.route_active.shape[0]):
-                        if snapshot.route_active[tr] == 1 and int(snapshot.route_good_id[tr]) == gid:
-                            if (
-                                (int(snapshot.route_exporter_market[tr]) == other_m and int(snapshot.route_importer_market[tr]) == my_m)
-                                or (int(snapshot.route_exporter_market[tr]) == my_m and int(snapshot.route_importer_market[tr]) == other_m)
-                            ):
-                                already_open = True
-                                break
-                    if already_open:
-                        continue
-
-                    if ratio > 1.25:
-                        margin = p_my - p_oth
-                        if margin > 0.05 * p_base and margin > best_margin:
+                    if ratio > 1.12:
+                        if gid < 47 and has_order_arrays:
+                            if sell_row_oth[gid] <= 1.0 or buy_row_my[gid] <= 1.0:
+                                continue
+                        margin = (p_my - p_oth) * div_weight
+                        if (p_my - p_oth) > 0.04 * p_base and margin > best_margin:
                             best_margin = margin
                             best_trade = (other_m, my_m, gid, True)
-                    elif ratio < 0.80:
-                        margin = p_oth - p_my
-                        if margin > 0.05 * p_base and margin > best_margin:
+                    elif ratio < 0.88:
+                        if gid < 47 and has_order_arrays:
+                            if sell_row_my[gid] <= 1.0 or buy_row_oth[gid] <= 1.0:
+                                continue
+                        margin = (p_oth - p_my) * div_weight
+                        if (p_oth - p_my) > 0.04 * p_base and margin > best_margin:
                             best_margin = margin
                             best_trade = (my_m, other_m, gid, False)
 
@@ -451,8 +561,220 @@ def evaluate_l2_economy(
     return cmds
 
 
+def _select_best_tech_command(
+    snapshot: StateSnapshot,
+    country_id: int,
+    profile: CountryAIProfile,
+    priority: int,
+) -> SelectTechCommand | None:
+    if int(snapshot.country_active_tech_id[country_id]) >= 0:
+        return None
+    innov = max(1.0, float(snapshot.country_innovation_per_week[country_id]))
+    best_tech_score = -1.0
+    best_tech_id: str | None = None
+
+    for tech in TECH_CATALOG:
+        if int(snapshot.country_tech_owned[country_id, tech.idx]) == 1:
+            continue
+        if tech.era > snapshot.era:
+            continue
+        if not all(int(snapshot.country_tech_owned[country_id, pre]) == 1 for pre in tech.prerequisites):
+            continue
+        cost_ratio = tech.cost / innov
+        era_urgency = 1.25 if tech.era <= snapshot.era else 0.8
+        track_w = profile.track_weights.get(tech.track, 1.0)
+        bottleneck_bonus = 1.5 if tech.unblocks_pm else 1.0
+        score = (1.0 / max(1e-6, cost_ratio)) * era_urgency * track_w * bottleneck_bonus
+        if score > best_tech_score:
+            best_tech_score = score
+            best_tech_id = tech.tech_id
+
+    if best_tech_id is not None:
+        return SelectTechCommand(country_id=country_id, tech_id=best_tech_id, priority=priority)
+    return None
+
+
+def _select_lease_command(snapshot: StateSnapshot, country_id: int, priority: int) -> NegotiateLeaseCommand | None:
+    if not (snapshot.m3_space_race_enabled or snapshot.m3_politics_enabled):
+        return None
+    if snapshot.country_launchpad_lat_deg.shape[0] <= country_id or snapshot.region_latitude.shape[0] == 0:
+        return None
+    own_lat = float(snapshot.country_launchpad_lat_deg[country_id])
+    if abs(own_lat) <= 22.0:
+        return None
+    if any(tr[0] == country_id for tr in snapshot.active_leases):
+        return None
+
+    treasury = float(snapshot.country_treasury[country_id])
+    lessee_mult = (
+        float(snapshot.country_launchpad_mult[country_id])
+        if snapshot.country_launchpad_mult.shape[0] > country_id and float(snapshot.country_launchpad_mult[country_id]) > 0.0
+        else compute_latitude_multiplier_deg(own_lat)
+    )
+    best_fee = 0.0
+    best_host = (-1, -1, 999.0)  # (host_cid, host_rid, mult)
+
+    for r in range(snapshot.region_ids.shape[0]):
+        if snapshot.region_has_atmosphere[r] != 1:
+            continue
+        hc = int(snapshot.region_owner_country_id[r])
+        if hc == country_id or not (0 <= hc < snapshot.country_ids.shape[0]):
+            continue
+        if snapshot.region_turmoil.shape[0] > r and float(snapshot.region_turmoil[r]) > 0.45:
+            continue
+        h_lat = float(math.degrees(float(snapshot.region_latitude[r])))
+        if abs(h_lat) >= 12.0:
+            continue
+        h_mult = compute_latitude_multiplier_deg(h_lat)
+        if h_mult >= lessee_mult - 0.05:
+            continue
+        min_fee = max(MIN_LEASE_FEE, round(2000.0 * max(0.02, lessee_mult - h_mult), 1))
+        host_mono = int(snapshot.country_laws[hc, LAW_SLOT_SPACE]) == 0
+        fee = round(min_fee * (1.65 if host_mono else 1.15), 1)
+        if fee > MAX_LEASE_FEE or treasury < max(12000.0, fee * 16.0):
+            continue
+        if h_mult < best_host[2]:
+            best_host = (hc, r, h_mult)
+            best_fee = fee
+
+    if best_host[1] >= 0:
+        return NegotiateLeaseCommand(
+            country_id=country_id,
+            host_country_id=best_host[0],
+            host_region_id=best_host[1],
+            action="PROPOSE",
+            weekly_fee=best_fee,
+            priority=priority,
+        )
+    return None
+
+
+def _best_authorized_launch_site(snapshot: StateSnapshot, country_id: int) -> tuple[int, float]:
+    authorized_sites: list[int] = []
+    for r in range(snapshot.region_ids.shape[0]):
+        if snapshot.region_has_atmosphere[r] == 1 and int(snapshot.region_owner_country_id[r]) == country_id:
+            authorized_sites.append(r)
+    for lessee_cid, _hc, host_rid, _fee in snapshot.active_leases:
+        if lessee_cid == country_id and host_rid not in authorized_sites:
+            authorized_sites.append(host_rid)
+    if not authorized_sites:
+        return -1, compute_latitude_multiplier_deg(
+            float(snapshot.country_launchpad_lat_deg[country_id])
+            if snapshot.country_launchpad_lat_deg.shape[0] > country_id
+            else 28.5
+        )
+    best_r = authorized_sites[0]
+    best_m = 99.0
+    has_lat = snapshot.region_latitude.shape[0] == snapshot.region_ids.shape[0]
+    for r in authorized_sites:
+        m = compute_latitude_multiplier_rad(float(snapshot.region_latitude[r])) if has_lat else 1.0
+        if m < best_m:
+            best_m = m
+            best_r = r
+    return best_r, best_m
+
+
+def _select_mission_command(
+    snapshot: StateSnapshot,
+    country_id: int,
+    priority: int,
+) -> LaunchMissionCommand | None:
+    if country_id in snapshot.active_mission_countries:
+        return None
+    if int(snapshot.country_launchpad_free_slots[country_id]) <= 0:
+        return None
+    if snapshot.country_budget_cut_weeks.shape[0] > country_id and int(snapshot.country_budget_cut_weeks[country_id]) > 0:
+        return None
+
+    treasury = float(snapshot.country_treasury[country_id])
+    reliability = float(snapshot.country_rocket_reliability[country_id])
+    launched = int(snapshot.country_missions_launched[country_id])
+    ms_holders: dict[str, tuple[str, ...]] = {ms: holders for ms, holders in snapshot.global_milestones}
+    achieved_ms = set(ms_holders.keys())
+    c_tag = snapshot.country_codes[country_id] if country_id < len(snapshot.country_codes) else f"C{country_id}"
+    best_site, lat_mult = _best_authorized_launch_site(snapshot, country_id)
+    check_stocks = (
+        best_site >= 0
+        and float(snapshot.region_stockpile_max[best_site, 3]) > 0.0
+    )
+    site_prop = float(snapshot.region_stockpile[best_site, 3]) if best_site >= 0 else 9999.0
+    site_mod = float(snapshot.region_stockpile[best_site, 4]) if best_site >= 0 else 9999.0
+
+    def _eligible(mid: str) -> bool:
+        spec = ALL_MISSION_SPECS.get(mid)
+        if spec is None or snapshot.era < spec.min_era:
+            return False
+        if snapshot.m3_space_race_enabled and mid in ("mission.lunar_crewed_landing", "mission.mars_crewed_outpost"):
+            if "milestone.first_crewed_orbit" not in achieved_ms:
+                return False
+        if any(req not in achieved_ms for req in spec.required_milestones):
+            return False
+        if treasury <= spec.base_cost * lat_mult * 0.9:
+            return False
+        if check_stocks:
+            if site_prop < spec.base_propellants * lat_mult or site_mod < spec.base_modules:
+                return False
+        return True
+
+    chosen_mid: str | None = None
+    if snapshot.m3_space_race_enabled:
+        m3_priority_order = (
+            "mission.first_satellite",
+            "mission.first_crewed_orbit",
+            "mission.first_deep_space_probe",
+            "mission.first_orbital_station",
+            "mission.first_lunar_landing",
+        )
+        # First prefer M3 historic milestones this country has not yet scored in (or unclaimed globally)
+        for mid in m3_priority_order:
+            spec = M3_MISSION_SPECS[mid]
+            holders = ms_holders.get(spec.milestone_id or "", ())
+            if c_tag not in holders and len(holders) < 3 and _eligible(mid):
+                chosen_mid = mid
+                break
+        # Fallback to repeatable progression so countries keep gaining experience
+        if chosen_mid is None:
+            for mid in ("mission.first_satellite", "mission.geo_comms_sat", "mission.sounding_rocket"):
+                if _eligible(mid):
+                    chosen_mid = mid
+                    break
+    else:
+        if launched < len(MISSION_CATALOG) and _eligible(MISSION_CATALOG[launched].mission_id):
+            chosen_mid = MISSION_CATALOG[launched].mission_id
+        else:
+            for m in MISSION_CATALOG:
+                if _eligible(m.mission_id):
+                    chosen_mid = m.mission_id
+                    break
+
+    if chosen_mid is None:
+        return None
+    spec = ALL_MISSION_SPECS[chosen_mid]
+    if spec.is_manned:
+        safety_mode = SafetyMode.SAFETY_FIRST
+    else:
+        rival_close = any(
+            rc != country_id and rm == chosen_mid and reta <= 12
+            for rc, rm, reta in snapshot.rival_milestones
+        )
+        if rival_close and reliability >= 0.75:
+            safety_mode = SafetyMode.RUSH
+        elif snapshot.m3_space_race_enabled and reliability >= 0.62 and "milestone." in (spec.milestone_id or ""):
+            safety_mode = SafetyMode.STANDARD
+        else:
+            safety_mode = SafetyMode.STANDARD
+
+    return LaunchMissionCommand(
+        country_id=country_id,
+        mission_id=chosen_mid,
+        safety_mode=safety_mode,
+        launch_site_id=best_site if best_site >= 0 else 0,
+        priority=priority,
+    )
+
+
 def evaluate_l3_policy(snapshot: StateSnapshot, country_id: int) -> list[Command]:
-    """L3 National Policy (12w): tax rate bands and M2 law enactment."""
+    """L3 National Policy (12w): tax rate bands, law enactment, and M3 race pacing."""
     cmds: list[Command] = []
     treasury = float(snapshot.country_treasury[country_id])
     expense = float(snapshot.country_weekly_expense[country_id])
@@ -502,10 +824,25 @@ def evaluate_l3_policy(snapshot: StateSnapshot, country_id: int) -> list[Command
         )
         rlv_owned = int(snapshot.country_tech_owned[country_id, RLV_TECH_IDX]) == 1
 
-        if space_rad > 0.25 and int(snapshot.country_laws[country_id, 2]) != 2:
+        if space_rad > 0.25 and int(snapshot.country_laws[country_id, LAW_SLOT_LIFE_SUPPORT]) != 1:
             cmds.append(StartLawCommand(country_id=country_id, law_id="law.public_life_support", priority=PRIORITY_L3))
-        elif space_nodes >= 2 and rlv_owned and int(snapshot.country_laws[country_id, 3]) != 1:
+        elif space_nodes >= 2 and rlv_owned and int(snapshot.country_laws[country_id, LAW_SLOT_SPACE]) != 1:
             cmds.append(StartLawCommand(country_id=country_id, law_id="law.ppp_space_consortium", priority=PRIORITY_L3))
+
+    # 3) Active M3 Space Race / Equatorial Lease engagement on 12w cadence
+    if snapshot.m3_space_race_enabled or snapshot.m3_politics_enabled:
+        lease_cmd = _select_lease_command(snapshot, country_id, priority=PRIORITY_L3)
+        if lease_cmd is not None:
+            cmds.append(lease_cmd)
+    if snapshot.m3_space_race_enabled:
+        code = snapshot.country_codes[country_id] if country_id < len(snapshot.country_codes) else "DEFAULT"
+        prof = get_country_profile(code)
+        tech_cmd = _select_best_tech_command(snapshot, country_id, prof, priority=PRIORITY_L3)
+        if tech_cmd is not None:
+            cmds.append(tech_cmd)
+        mission_cmd = _select_mission_command(snapshot, country_id, priority=PRIORITY_L3)
+        if mission_cmd is not None:
+            cmds.append(mission_cmd)
 
     return cmds
 
@@ -515,68 +852,19 @@ def evaluate_l4_strategy(
     country_id: int,
     profile: CountryAIProfile,
 ) -> list[Command]:
-    """L4 National Strategy (52w): tech_score research selection and mission launch safety modes."""
+    """L4 National Strategy (52w): tech_score research selection, leases, and mission launch control."""
     cmds: list[Command] = []
 
-    # 1) Tech selection when no active research
-    if int(snapshot.country_active_tech_id[country_id]) < 0:
-        innov = max(1.0, float(snapshot.country_innovation_per_week[country_id]))
-        best_tech_score = -1.0
-        best_tech_id: str | None = None
+    tech_cmd = _select_best_tech_command(snapshot, country_id, profile, priority=PRIORITY_L4)
+    if tech_cmd is not None:
+        cmds.append(tech_cmd)
 
-        for tech in TECH_CATALOG:
-            if int(snapshot.country_tech_owned[country_id, tech.idx]) == 1:
-                continue
-            if tech.era > snapshot.era:
-                continue
-            prereqs_met = all(
-                int(snapshot.country_tech_owned[country_id, pre]) == 1 for pre in tech.prerequisites
-            )
-            if not prereqs_met:
-                continue
+    lease_cmd = _select_lease_command(snapshot, country_id, priority=PRIORITY_L4)
+    if lease_cmd is not None:
+        cmds.append(lease_cmd)
 
-            cost_ratio = tech.cost / innov
-            era_urgency = 1.25 if tech.era <= snapshot.era else 0.8
-            track_w = profile.track_weights.get(tech.track, 1.0)
-            bottleneck_bonus = 1.5 if tech.unblocks_pm else 1.0
-            score = (1.0 / max(1e-6, cost_ratio)) * era_urgency * track_w * bottleneck_bonus
-
-            if score > best_tech_score:
-                best_tech_score = score
-                best_tech_id = tech.tech_id
-
-        if best_tech_id is not None:
-            cmds.append(SelectTechCommand(country_id=country_id, tech_id=best_tech_id, priority=PRIORITY_L4))
-
-    # 2) Space mission launch mode control
-    free_slots = int(snapshot.country_launchpad_free_slots[country_id])
-    treasury = float(snapshot.country_treasury[country_id])
-    reliability = float(snapshot.country_rocket_reliability[country_id])
-    launched = int(snapshot.country_missions_launched[country_id])
-
-    if free_slots > 0 and launched < len(MISSION_CATALOG):
-        mission = MISSION_CATALOG[launched]
-        if snapshot.era >= mission.min_era and treasury > mission.cost:
-            if mission.is_manned:
-                # Mandatory Safety First for all manned missions (P0 Spec 3 §3.4)
-                safety_mode = SafetyMode.SAFETY_FIRST
-            else:
-                rival_close = any(
-                    rc != country_id and rm == mission.mission_id and reta <= 12
-                    for rc, rm, reta in snapshot.rival_milestones
-                )
-                if rival_close and reliability >= 0.75:
-                    safety_mode = SafetyMode.RUSH
-                else:
-                    safety_mode = SafetyMode.STANDARD
-
-            cmds.append(
-                LaunchMissionCommand(
-                    country_id=country_id,
-                    mission_id=mission.mission_id,
-                    safety_mode=safety_mode,
-                    priority=PRIORITY_L4,
-                )
-            )
+    mission_cmd = _select_mission_command(snapshot, country_id, priority=PRIORITY_L4)
+    if mission_cmd is not None:
+        cmds.append(mission_cmd)
 
     return cmds

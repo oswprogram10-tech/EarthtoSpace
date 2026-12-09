@@ -41,11 +41,7 @@ class SimWorker(QThread):
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self._core = SimulationCore.load_scenario(scenario_path)
-        if enable_m3 is not None:
-            self._core.state.m3_politics_enabled = bool(enable_m3)
-            self._core.state.m3_space_race_enabled = bool(enable_m3)
-            self._core.state.m3_independence_enabled = bool(enable_m3)
+        self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3)
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()

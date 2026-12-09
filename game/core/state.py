@@ -14,12 +14,15 @@ from game.core.constants import (
     GENERAL_GOOD_END,
     GOOD_BASE_PRICES,
     GOOD_COUNT,
+    LAW_SLOT_TRADE,
     LOCAL_GOOD_COUNT,
+    MAX_ROUTE_HOPS,
     PROFESSION_COUNT,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
     STRATEGIC_MARKET_END,
     STRATEGIC_MARKET_START,
+    TRADE_LAW_FREE_TRADE,
 )
 
 
@@ -34,6 +37,7 @@ class SimState:
     seed: int = 42
     rng_state: int = 42
     escrow_next_cargo_id: int = 1
+    construction_next_queue_id: int = 1
 
     # --- Country [C] ---
     country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -88,6 +92,7 @@ class SimState:
     market_prev_price: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
     market_buy_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
     market_sell_orders: np.ndarray = field(default_factory=lambda: np.zeros((0, GOOD_COUNT), dtype=np.float64))
+    market_inbound_general_supply: np.ndarray = field(default_factory=lambda: np.zeros((0, GENERAL_GOOD_END), dtype=np.float64))
 
     # --- RegionNode [R] (always sorted by region_id ascending) ---
     region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -126,6 +131,8 @@ class SimState:
     region_crisis_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     region_identity_c: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_local_defense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_self_sufficiency_ema: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_crisis_stage: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
 
     # --- BuildingInstance [B] ---
     bldg_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -165,6 +172,7 @@ class SimState:
     bldg_expected_tax: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     bldg_pm_last_changed_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     bldg_deficit_streak: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    bldg_insolvent_streak: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     bldg_throttle: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
 
     # --- PopGroup [P] ---
@@ -183,6 +191,7 @@ class SimState:
     pop_radical_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     pop_loyalist_ratio: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     pop_weekly_deaths: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    pop_weekly_births: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     pop_basket_target_cost: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     pop_basket_spent: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     pop_basket_fulfillment: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
@@ -214,6 +223,10 @@ class SimState:
     route_export_tariff: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     route_import_tariff: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     route_deficit_streak: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    route_hop_edges: np.ndarray = field(default_factory=lambda: np.full((0, MAX_ROUTE_HOPS), -1, dtype=np.int32))
+    route_hop_count: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    route_origin_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    route_dest_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
 
     # --- EscrowLedger Fixed Pool [ES] ---
     escrow_cargo_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
@@ -227,6 +240,10 @@ class SimState:
     escrow_qty: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     escrow_eta_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     escrow_status: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    escrow_path_edges: np.ndarray = field(default_factory=lambda: np.full((0, MAX_ROUTE_HOPS), -1, dtype=np.int32))
+    escrow_path_len: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    escrow_current_hop: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    escrow_waiting_window: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
 
     # --- Conservation, Accounting & Per-Region Parallel Buffers ---
     tick_goods_produced: np.ndarray = field(default_factory=lambda: np.zeros(GOOD_COUNT, dtype=np.float64))
@@ -288,6 +305,7 @@ class SimState:
         state.country_investment_pool = np.zeros(n_countries, dtype=np.float64)
         state.country_loss_account = np.zeros(n_countries, dtype=np.float64)
         state.country_laws = np.zeros((n_countries, 6), dtype=np.int16)
+        state.country_laws[:, LAW_SLOT_TRADE] = np.int16(TRADE_LAW_FREE_TRADE)
         state.country_bureaucracy = np.zeros(n_countries, dtype=np.float32)
         state.country_tax_level = np.full(n_countries, 2, dtype=np.int8)
         state.country_weekly_expense = np.zeros(n_countries, dtype=np.float64)
@@ -337,6 +355,7 @@ class SimState:
         state.market_prev_price = state.market_base_price.copy()
         state.market_buy_orders = np.zeros((n_markets, GOOD_COUNT), dtype=np.float64)
         state.market_sell_orders = np.zeros((n_markets, GOOD_COUNT), dtype=np.float64)
+        state.market_inbound_general_supply = np.zeros((n_markets, GENERAL_GOOD_END), dtype=np.float64)
 
         state.region_id = np.arange(n_regions, dtype=np.int32)
         state.region_layer = np.zeros(n_regions, dtype=np.int8)
@@ -375,6 +394,8 @@ class SimState:
         state.region_crisis_weeks = np.zeros(n_regions, dtype=np.int16)
         state.region_identity_c = np.full(n_regions, 10.0, dtype=np.float32)
         state.region_local_defense = np.full(n_regions, 15.0, dtype=np.float32)
+        state.region_self_sufficiency_ema = np.full(n_regions, -1.0, dtype=np.float32)
+        state.region_crisis_stage = np.zeros(n_regions, dtype=np.int8)
         state.region_display_names = [f"Region {i}" for i in range(n_regions)]
         state.region_parent_code = ["" for _ in range(n_regions)]
         state.bldg_display_names = [f"Building {i}" for i in range(n_buildings)]
@@ -415,6 +436,7 @@ class SimState:
         state.bldg_expected_tax = np.zeros(n_buildings, dtype=np.float64)
         state.bldg_pm_last_changed_week = np.full(n_buildings, -12, dtype=np.int32)
         state.bldg_deficit_streak = np.zeros(n_buildings, dtype=np.int16)
+        state.bldg_insolvent_streak = np.zeros(n_buildings, dtype=np.int16)
         state.bldg_throttle = np.ones(n_buildings, dtype=np.float32)
 
         state.pop_id = np.arange(n_pops, dtype=np.int32)
@@ -432,6 +454,7 @@ class SimState:
         state.pop_radical_ratio = np.zeros(n_pops, dtype=np.float32)
         state.pop_loyalist_ratio = np.zeros(n_pops, dtype=np.float32)
         state.pop_weekly_deaths = np.zeros(n_pops, dtype=np.int32)
+        state.pop_weekly_births = np.zeros(n_pops, dtype=np.int32)
         state.pop_basket_target_cost = np.zeros(n_pops, dtype=np.float64)
         state.pop_basket_spent = np.zeros(n_pops, dtype=np.float64)
         state.pop_basket_fulfillment = np.ones(n_pops, dtype=np.float64)
@@ -461,6 +484,10 @@ class SimState:
         state.route_export_tariff = np.zeros(max_routes, dtype=np.float64)
         state.route_import_tariff = np.zeros(max_routes, dtype=np.float64)
         state.route_deficit_streak = np.zeros(max_routes, dtype=np.int16)
+        state.route_hop_edges = np.full((max_routes, MAX_ROUTE_HOPS), -1, dtype=np.int32)
+        state.route_hop_count = np.zeros(max_routes, dtype=np.int8)
+        state.route_origin_region = np.full(max_routes, -1, dtype=np.int32)
+        state.route_dest_region = np.full(max_routes, -1, dtype=np.int32)
 
         state.escrow_cargo_id = np.zeros(max_escrows, dtype=np.int64)
         state.escrow_edge_id = np.full(max_escrows, -1, dtype=np.int32)
@@ -473,6 +500,10 @@ class SimState:
         state.escrow_qty = np.zeros(max_escrows, dtype=np.float64)
         state.escrow_eta_week = np.zeros(max_escrows, dtype=np.int32)
         state.escrow_status = np.full(max_escrows, ESCROW_EMPTY, dtype=np.int8)
+        state.escrow_path_edges = np.full((max_escrows, MAX_ROUTE_HOPS), -1, dtype=np.int32)
+        state.escrow_path_len = np.ones(max_escrows, dtype=np.int8)
+        state.escrow_current_hop = np.zeros(max_escrows, dtype=np.int8)
+        state.escrow_waiting_window = np.zeros(max_escrows, dtype=np.int8)
 
         state.region_prod_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
         state.region_cons_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
@@ -498,13 +529,15 @@ class SimState:
                 if 0 <= gid < GOOD_COUNT:
                     totals[gid] += float(self.escrow_qty[i])
 
-        # 3) General 47 goods carryover buffer (prev_tick_actual_output)
+        # 3) General 47 goods carryover buffer (prev_tick_actual_output) + inbound general imports
         n_bldgs = self.bldg_out_good_ids.shape[0]
         for b in range(n_bldgs):
             for slot in range(4):
                 gid = int(self.bldg_out_good_ids[b, slot])
                 if 0 <= gid < GENERAL_GOOD_END:
                     totals[gid] += float(self.bldg_prev_tick_actual_output[b, slot])
+        if self.market_inbound_general_supply.shape[0] > 0:
+            totals[:GENERAL_GOOD_END] += np.sum(self.market_inbound_general_supply, axis=0)
 
         return totals
 
@@ -520,6 +553,8 @@ class SimState:
         in_transit = self.escrow_status == ESCROW_IN_TRANSIT
         if np.any(in_transit):
             total += float(np.sum(self.escrow_amount_money[in_transit]))
+        for item in self.construction_queue:
+            total += float(item.get("escrow_cash", 0.0))
         return total
 
     def compute_state_hash(self) -> str:
@@ -554,11 +589,15 @@ class SimState:
             self.country_launch_experience,
             self.country_budget_cut_weeks,
             self.region_explored,
+            self.region_owner_country_id,
+            self.region_market_id,
             self.region_independence_will,
             self.region_independence_cap,
             self.region_independence_quadrant,
             self.region_crisis_weeks,
+            self.region_crisis_stage,
             self.region_identity_c,
+            self.region_self_sufficiency_ema,
             self.corp_capital,
             self.market_current_price,
             self.market_prev_price,
@@ -582,8 +621,12 @@ class SimState:
             self.bldg_employed_by_prof,
             self.bldg_pm_last_changed_week,
             self.bldg_deficit_streak,
+            self.bldg_insolvent_streak,
             self.bldg_throttle,
+            self.pop_region_id,
             self.pop_profession,
+            self.pop_generation,
+            self.pop_residency_years,
             self.pop_size,
             self.pop_wealth,
             self.pop_cash,
@@ -595,25 +638,39 @@ class SimState:
             self.route_active,
             self.route_volume,
             self.route_deficit_streak,
+            self.route_hop_edges,
+            self.route_hop_count,
             self.escrow_cargo_id,
             self.escrow_amount_money,
             self.escrow_good_id,
             self.escrow_qty,
             self.escrow_eta_week,
             self.escrow_status,
+            self.escrow_path_edges,
+            self.escrow_path_len,
+            self.escrow_current_hop,
+            self.escrow_waiting_window,
+            self.market_inbound_general_supply,
         )
         for arr in arrays:
             c_arr = np.ascontiguousarray(arr)
             if c_arr.dtype.byteorder == ">":
                 c_arr = c_arr.byteswap().newbyteorder("<")
             h.update(c_arr.tobytes())
-        if self.active_missions or self.global_milestones or self.lease_treaties or self.independence_crises:
+        if (
+            self.active_missions
+            or self.global_milestones
+            or self.lease_treaties
+            or self.independence_crises
+            or self.construction_queue
+        ):
             meta_blob = json.dumps(
                 {
                     "missions": self.active_missions,
                     "milestones": self.global_milestones,
                     "leases": self.lease_treaties,
                     "crises": self.independence_crises,
+                    "construction": self.construction_queue,
                 },
                 sort_keys=True,
                 separators=(",", ":"),

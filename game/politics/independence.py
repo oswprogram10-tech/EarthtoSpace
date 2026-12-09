@@ -8,8 +8,17 @@ import numpy as np
 
 from game.core.commands import ReleaseRegionCommand, ResolveIndependenceCommand
 from game.core.constants import (
+    GENERAL_GOOD_END,
     GOOD_COUNT,
+    LAW_SLOT_AI,
+    LAW_SLOT_COLONY,
+    LAW_SLOT_ENV,
+    LAW_SLOT_LIFE_SUPPORT,
+    LAW_SLOT_SPACE,
+    LAW_SLOT_TRADE,
     LAYER_EARTH,
+    LOCAL_ELECTRICITY,
+    LOCAL_GOOD_OFFSET,
     LOCAL_HABITATION,
     LOCAL_OXYGEN,
     LOCAL_SHIELDING,
@@ -57,10 +66,108 @@ class IndependenceMetrics:
     taxation_t: float
     identity_c: float
     self_sufficiency_s: float
+    life_support_fulfillment: float
     defense_d: float
     will_w: float
     capability_k: float
     quadrant: int
+
+
+_GOOD_GRAIN = 47
+_GOOD_PACKAGED_FOOD = 48
+_GOOD_WATER_ICE = 49
+_GOOD_PROPELLANTS = 50
+_GOOD_NUCLEAR_FUEL = 52
+_SELF_SUFF_EMA_ALPHA = 0.25  # TODO(balance): EMA smoothing for self-sufficiency S
+
+
+def _compute_local_self_sufficiency_pct(state: SimState, region_idx: int, total_pop: float) -> float:
+    """Compute sustainable local-production self-sufficiency S (0..100), excluding imports & stockpiles."""
+    n_b = int(state.bldg_id.shape[0])
+    local_prod = np.zeros(GOOD_COUNT, dtype=np.float64)
+    ice_dem = 0.0
+    prop_dem = 0.0
+    nuc_dem = 0.0
+
+    for b in range(n_b):
+        if int(state.bldg_region_id[b]) != region_idx:
+            continue
+        if int(state.bldg_level[b]) <= 0 or int(state.bldg_is_bankrupt[b]) == 1:
+            continue
+        lvl = float(state.bldg_level[b])
+        emp = float(state.bldg_employment_ratio[b]) if state.bldg_employment_ratio.shape[0] > b else 1.0
+        eff = float(state.bldg_efficiency[b]) if state.bldg_efficiency.shape[0] > b else 1.0
+        min_in = float(state.bldg_min_input_ratio[b]) if state.bldg_min_input_ratio.shape[0] > b else 1.0
+        th = float(state.bldg_throttle[b]) if state.bldg_throttle.shape[0] > b else 1.0
+        if th <= 1e-6:
+            continue
+        actual_scale = lvl * emp * eff * min_in
+        for slot in range(4):
+            ogid = int(state.bldg_out_good_ids[b, slot])
+            if 0 <= ogid < GOOD_COUNT:
+                # Use Stage 5 actual output scale (prev_tick_actual_output zeroes stockpiled/local goods by design)
+                local_prod[ogid] += float(state.bldg_out_qty_per_lvl[b, slot]) * actual_scale
+        if int(state.bldg_tier[b]) <= 2:
+            for slot in range(4):
+                igid = int(state.bldg_in_good_ids[b, slot])
+                iq = float(state.bldg_in_qty_per_lvl[b, slot]) * lvl * th
+                if igid == _GOOD_WATER_ICE:
+                    ice_dem += iq
+                elif igid == _GOOD_PROPELLANTS:
+                    prop_dem += iq
+                elif igid == _GOOD_NUCLEAR_FUEL:
+                    nuc_dem += iq
+
+    def _util_ratio(local_idx: int, need: float) -> float:
+        prod = float(local_prod[LOCAL_GOOD_OFFSET + local_idx])
+        if need <= 1e-6:
+            return 1.0 if prod > 1e-6 else 0.0
+        return min(1.0, max(0.0, prod / need))
+
+    elec_need = float(state.region_local_goods[region_idx, LOCAL_ELECTRICITY, 1])
+    therm_need = float(state.region_local_goods[region_idx, LOCAL_THERMAL, 1])
+    elec_raw = _util_ratio(LOCAL_ELECTRICITY, elec_need)
+    therm_ratio = _util_ratio(LOCAL_THERMAL, therm_need)
+
+    food_need = max(1.0, 0.015 * total_pop) if total_pop > 0.0 else 0.0
+    food_prod = float(local_prod[_GOOD_GRAIN] + local_prod[_GOOD_PACKAGED_FOOD])
+    food_ratio = min(1.0, max(0.0, food_prod / food_need)) if food_need > 0.0 else 1.0
+
+    ice_ratio = min(1.0, float(local_prod[_GOOD_WATER_ICE]) / ice_dem) if ice_dem > 1e-6 else 1.0
+    prop_ratio = min(1.0, float(local_prod[_GOOD_PROPELLANTS]) / prop_dem) if prop_dem > 1e-6 else 1.0
+    nuc_ratio = min(1.0, float(local_prod[_GOOD_NUCLEAR_FUEL]) / nuc_dem) if nuc_dem > 1e-6 else 1.0
+
+    # Local feedstock coverage (weighted toward physical bulk life-support/propellant feedstocks)
+    feed_dem_val = ice_dem * 1.0 + prop_dem * 1.0 + nuc_dem * 0.5
+    feed_loc_val = (
+        min(ice_dem, float(local_prod[_GOOD_WATER_ICE])) * 1.0
+        + min(prop_dem, float(local_prod[_GOOD_PROPELLANTS])) * 1.0
+        + min(nuc_dem, float(local_prod[_GOOD_NUCLEAR_FUEL])) * 0.5
+    )
+    strategic_feed_ratio = (feed_loc_val / feed_dem_val) if feed_dem_val > 1e-6 else 0.0
+
+    if int(state.region_has_atmosphere[region_idx]) == 1:
+        util_avg = 0.5 * (elec_raw + therm_ratio)
+        raw_s = 100.0 * (0.80 * util_avg + 0.20 * food_ratio)
+        crit_min = elec_raw
+    else:
+        o2_raw = _util_ratio(LOCAL_OXYGEN, total_pop)
+        h2o_raw = _util_ratio(LOCAL_WATER, total_pop)
+        hab_ratio = _util_ratio(LOCAL_HABITATION, total_pop)
+        sh_raw = _util_ratio(LOCAL_SHIELDING, total_pop)
+
+        # Penalize facilities that depend on imported water_ice/propellants/nuclear_fuel
+        o2_eff = o2_raw * (0.35 + 0.65 * ice_ratio)
+        h2o_eff = h2o_raw * (0.35 + 0.65 * ice_ratio)
+        elec_eff = elec_raw * (0.85 + 0.15 * nuc_ratio)
+        sh_eff = sh_raw * (0.45 + 0.55 * prop_ratio)
+        util_avg = (elec_eff + therm_ratio + o2_eff + h2o_eff + hab_ratio + sh_eff) / 6.0
+        raw_s = 100.0 * (0.65 * util_avg + 0.30 * strategic_feed_ratio + 0.05 * food_ratio)
+        crit_min = min(o2_raw, h2o_raw, elec_raw)
+
+    # Anti-masking factor: complete lack of a critical survival good caps max S
+    raw_s *= 0.35 + 0.65 * crit_min
+    return min(100.0, max(0.0, raw_s))
 
 
 def compute_region_independence_metrics(
@@ -72,7 +179,7 @@ def compute_region_independence_metrics(
     oc = int(state.region_owner_country_id[region_idx])
     n_c = int(state.country_id.shape[0])
     if not (0 <= oc < n_c):
-        return IndependenceMetrics(region_idx, 50.0, 20.0, 10.0, 100.0, 50.0, 25.0, 82.0, QUAD_COMPLIANT)
+        return IndependenceMetrics(region_idx, 50.0, 20.0, 10.0, 100.0, 100.0, 50.0, 25.0, 82.0, QUAD_COMPLIANT)
 
     # 1) Generational identity C = base(gen) + min(25, residency_years)
     n_p = int(state.pop_id.shape[0])
@@ -92,7 +199,7 @@ def compute_region_independence_metrics(
     identity_c = (c_weighted / pop_sum) if pop_sum > 0.0 else 10.0
 
     # 2) Autonomy A from colony governance law + subject status
-    col_law = int(state.country_laws[oc, 4]) if state.country_laws.shape[1] > 4 else 1
+    col_law = int(state.country_laws[oc, LAW_SLOT_COLONY]) if state.country_laws.shape[1] > LAW_SLOT_COLONY else 1
     a_by_law = {0: 10.0, 1: 35.0, 2: 70.0, 3: 90.0}
     autonomy_a = a_by_law.get(col_law, 35.0)
     subj_type = int(state.country_subject_type[oc]) if state.country_subject_type.shape[0] > oc else 0
@@ -105,15 +212,27 @@ def compute_region_independence_metrics(
 
     # 3) Extraction/tax intensity T from tax level & life-support oxygen tax
     tax_lvl = int(state.country_tax_level[oc])
-    ls_law = int(state.country_laws[oc, 1])
+    ls_law = int(state.country_laws[oc, LAW_SLOT_LIFE_SUPPORT])
     taxation_t = min(100.0, max(0.0, (tax_lvl - 1) * 15.0 + 10.0 + (25.0 if ls_law == 0 else 0.0)))
 
     will_w = float(round(min(100.0, max(0.0, 0.35 * (100.0 - autonomy_a) + 0.35 * taxation_t + 0.30 * identity_c))))
 
-    # 4) Self-sufficiency S from 5 life-support deficit ratios
+    # 4) Life-support demand fulfillment (includes imports/stockpile draws) vs sustainable S
     ls_indices = (LOCAL_OXYGEN, LOCAL_WATER, LOCAL_THERMAL, LOCAL_HABITATION, LOCAL_SHIELDING)
     avg_def = float(sum(float(state.region_local_goods[region_idx, idx, 3]) for idx in ls_indices) / 5.0)
-    self_suff_s = min(100.0, max(0.0, (1.0 - avg_def) * 100.0))
+    ls_fulfillment = min(100.0, max(0.0, (1.0 - avg_def) * 100.0))
+
+    raw_s = _compute_local_self_sufficiency_pct(state, region_idx, pop_sum)
+    if state.region_self_sufficiency_ema.shape[0] > region_idx:
+        prev_ema = float(state.region_self_sufficiency_ema[region_idx])
+        if prev_ema < 0.0:
+            self_suff_s = raw_s
+        else:
+            self_suff_s = (1.0 - _SELF_SUFF_EMA_ALPHA) * prev_ema + _SELF_SUFF_EMA_ALPHA * raw_s
+        if advance_residency:
+            state.region_self_sufficiency_ema[region_idx] = np.float32(self_suff_s)
+    else:
+        self_suff_s = raw_s
 
     # 5) Defense D vs overlord projection
     local_def = float(state.region_local_defense[region_idx]) if state.region_local_defense.shape[0] > region_idx else 15.0
@@ -134,7 +253,18 @@ def compute_region_independence_metrics(
     else:
         quad = QUAD_COMPLIANT
 
-    return IndependenceMetrics(region_idx, autonomy_a, taxation_t, identity_c, self_suff_s, defense_d, will_w, cap_k, quad)
+    return IndependenceMetrics(
+        region_idx,
+        autonomy_a,
+        taxation_t,
+        identity_c,
+        self_suff_s,
+        ls_fulfillment,
+        defense_d,
+        will_w,
+        cap_k,
+        quad,
+    )
 
 
 def update_independence_week(state: SimState) -> list[dict]:
@@ -169,15 +299,60 @@ def update_independence_week(state: SimState) -> list[dict]:
                     "will_w": m.will_w,
                     "capability_k": m.capability_k,
                     "opened_week": int(state.current_week),
+                    "stage": 1,
                 }
                 state.independence_crises.append(crisis)
+                if state.region_crisis_stage.shape[0] > r:
+                    state.region_crisis_stage[r] = np.int8(1)
                 active_regions.add(r)
                 events.append({"type": "INDEPENDENCE_CRISIS", **crisis})
+            elif r in active_regions:
+                # Escalate unresolved independence crisis over time (demands -> unrest -> unilateral declaration)
+                crisis_obj = next((c for c in state.independence_crises if int(c["region_id"]) == r), None)
+                if crisis_obj is not None:
+                    age = int(state.current_week) - int(crisis_obj.get("opened_week", state.current_week))
+                    prev_stage = int(crisis_obj.get("stage", 1))
+                    if age >= 24:
+                        oc = int(state.region_owner_country_id[r])
+                        rel_evt = release_region_as_subject(
+                            state,
+                            ReleaseRegionCommand(
+                                country_id=oc,
+                                region_ids=(r,),
+                                release_type="INDEPENDENT",
+                                custom_name="",
+                                play_as=False,
+                            ),
+                        )
+                        if state.region_crisis_stage.shape[0] > r:
+                            state.region_crisis_stage[r] = np.int8(3 if rel_evt is None else 0)
+                        if rel_evt is not None:
+                            active_regions.discard(r)
+                            events.append({**rel_evt, "type": "INDEPENDENCE_UNILATERAL_DECLARATION"})
+                    elif age >= 12:
+                        crisis_obj["stage"] = 2
+                        if state.region_crisis_stage.shape[0] > r:
+                            state.region_crisis_stage[r] = np.int8(2)
+                        state.region_turmoil[r] = np.float32(min(1.0, float(state.region_turmoil[r]) + 0.03))
+                        for p in range(state.pop_id.shape[0]):
+                            if int(state.pop_region_id[p]) == r:
+                                state.pop_radical_ratio[p] = np.float32(min(1.0, float(state.pop_radical_ratio[p]) + 0.02))
+                        if prev_stage < 2:
+                            events.append(
+                                {
+                                    "type": "INDEPENDENCE_CRISIS_ESCALATED",
+                                    "region_id": r,
+                                    "stage": 2,
+                                    "week": int(state.current_week),
+                                }
+                            )
         elif m.quadrant == QUAD_UNREST:
             state.region_turmoil[r] = np.float32(min(1.0, float(state.region_turmoil[r]) + 0.02))
             state.region_crisis_weeks[r] = np.int16(max(0, int(state.region_crisis_weeks[r]) - 1))
         else:
             state.region_crisis_weeks[r] = np.int16(max(0, int(state.region_crisis_weeks[r]) - 1))
+            if r not in active_regions and state.region_crisis_stage.shape[0] > r:
+                state.region_crisis_stage[r] = np.int8(0)
 
     return events
 
@@ -192,17 +367,27 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
         return None
 
     choice = str(cmd.choice).upper()
+    valid_choices = {"GRANT_AUTONOMY", "FEDERAL_COMPACT", "PEACEFUL_INDEPENDENCE", "CRACKDOWN"}
+    if choice not in valid_choices:
+        return None
+    if not any(int(c["region_id"]) == rid for c in state.independence_crises):
+        return None
+
     state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) != rid]
 
     if choice == "GRANT_AUTONOMY":
-        state.country_laws[cid, 4] = np.int16(2)
+        state.country_laws[cid, LAW_SLOT_COLONY] = np.int16(2)
         state.region_crisis_weeks[rid] = 0
+        if state.region_crisis_stage.shape[0] > rid:
+            state.region_crisis_stage[rid] = np.int8(0)
         state.region_turmoil[rid] = np.float32(max(0.0, float(state.region_turmoil[rid]) - 0.15))
         return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
 
     if choice == "FEDERAL_COMPACT":
-        state.country_laws[cid, 4] = np.int16(3)
+        state.country_laws[cid, LAW_SLOT_COLONY] = np.int16(3)
         state.region_crisis_weeks[rid] = 0
+        if state.region_crisis_stage.shape[0] > rid:
+            state.region_crisis_stage[rid] = np.int8(0)
         for p in range(state.pop_id.shape[0]):
             if int(state.pop_region_id[p]) == rid:
                 state.pop_loyalist_ratio[p] = np.float32(min(1.0, float(state.pop_loyalist_ratio[p]) + 0.10))
@@ -211,6 +396,8 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
 
     if choice == "PEACEFUL_INDEPENDENCE":
         state.region_crisis_weeks[rid] = 0
+        if state.region_crisis_stage.shape[0] > rid:
+            state.region_crisis_stage[rid] = np.int8(0)
         return release_region_as_subject(
             state,
             ReleaseRegionCommand(
@@ -224,6 +411,8 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
 
     if choice == "CRACKDOWN":
         state.region_crisis_weeks[rid] = np.int16(10)
+        if state.region_crisis_stage.shape[0] > rid:
+            state.region_crisis_stage[rid] = np.int8(0)
         state.region_turmoil[rid] = np.float32(min(1.0, float(state.region_turmoil[rid]) + 0.18))
         for p in range(state.pop_id.shape[0]):
             if int(state.pop_region_id[p]) == rid:
@@ -257,8 +446,10 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     first_r = valid_rids[0]
     base_name = cmd.custom_name.strip() if cmd.custom_name.strip() else f"{state.region_display_names[first_r]} 자치정부"
     new_tag = f"S{new_cid:02d}"
+    tag_suffix = 0
     while new_tag in state.country_code_to_idx:
-        new_tag = f"X{new_cid:02d}"
+        new_tag = f"X{new_cid:02d}" if tag_suffix == 0 else f"X{new_cid:02d}_{tag_suffix}"
+        tag_suffix += 1
 
     # Append 1 row to every country_* NumPy SoA array consistently
     def _append_row(arr: np.ndarray, fill_val: float | int | np.ndarray) -> np.ndarray:
@@ -330,6 +521,10 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
         state.market_prev_price = _append_row(state.market_prev_price, state.market_prev_price[src_m].copy())
         state.market_buy_orders = _append_row(state.market_buy_orders, np.zeros(GOOD_COUNT, dtype=np.float64))
         state.market_sell_orders = _append_row(state.market_sell_orders, np.zeros(GOOD_COUNT, dtype=np.float64))
+        state.market_inbound_general_supply = _append_row(
+            state.market_inbound_general_supply,
+            np.zeros(GENERAL_GOOD_END, dtype=np.float64),
+        )
 
     # Transfer regions and country-owned buildings
     for r in valid_rids:

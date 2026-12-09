@@ -189,7 +189,8 @@ def test_m2_save_load_roundtrip(tmp_path: Path):
 
 def test_m2_statediff_and_ui_worker_offscreen():
     app = QApplication.instance() or QApplication([])
-    win = MainWindow(scenario_path="data/scenario_2035.json", player_country_id=0, start_worker=True)
+    # Explicit legacy M2 override (m3_override=False) to verify 4-IG M2 UI contract
+    win = MainWindow(scenario_path="data/scenario_2035.json", player_country_id=0, start_worker=True, enable_m3=False)
     try:
         # Select LEO space node and verify Space Life-Support Strip becomes visible
         leo_id = win.worker._core.state.region_code_to_idx["earth_leo_hub"]

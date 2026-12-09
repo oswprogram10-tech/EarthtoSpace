@@ -6,7 +6,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from game.core.constants import LAYER_EARTH, PROF_ENGINEER, PROF_ACADEMIC
+from game.core.constants import (
+    LAW_SLOT_AI,
+    LAW_SLOT_COLONY,
+    LAW_SLOT_ENV,
+    LAW_SLOT_LIFE_SUPPORT,
+    LAW_SLOT_SPACE,
+    LAYER_EARTH,
+    PROF_ACADEMIC,
+    PROF_ENGINEER,
+)
 from game.core.state import SimState
 
 
@@ -113,9 +122,9 @@ def update_interest_groups_week(state: SimState) -> None:
         w_belter = 0.10 + 0.65 * (space_pop / total_pop)
         w_tech = 0.15 + 0.55 * (tech_pop / total_pop)
 
-        s_law = int(state.country_laws[c, 0])
-        ls_law = int(state.country_laws[c, 1])
-        ai_law = int(state.country_laws[c, 2])
+        s_law = int(state.country_laws[c, LAW_SLOT_SPACE])
+        ls_law = int(state.country_laws[c, LAW_SLOT_LIFE_SUPPORT])
+        ai_law = int(state.country_laws[c, LAW_SLOT_AI])
         space_rad_ratio = space_rad_sum / max(1.0, space_pop)
 
         if state.m3_politics_enabled:
@@ -128,8 +137,8 @@ def update_interest_groups_week(state: SimState) -> None:
             blended /= np.sum(blended)
             state.country_ig_clout[c, :7] = blended.astype(np.float32)
 
-            col_law = int(state.country_laws[c, 4])
-            env_law = int(state.country_laws[c, 5])
+            col_law = int(state.country_laws[c, LAW_SLOT_COLONY])
+            env_law = int(state.country_laws[c, LAW_SLOT_ENV])
             app = np.zeros(7, dtype=np.float32)
             app[0] = (4.0 if s_law == 0 else (-4.0 if s_law >= 2 else 0.0)) + (3.0 if col_law == 0 else (-3.0 if col_law >= 2 else 0.0))
             app[1] = (5.0 if s_law >= 2 else (2.0 if s_law == 1 else -4.0)) + (3.0 if ai_law >= 1 else -2.0) + (-2.0 if ls_law == 1 else 2.0)

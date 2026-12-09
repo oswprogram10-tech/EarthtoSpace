@@ -9,6 +9,7 @@ from game.core.constants import (
     ESCROW_IN_TRANSIT,
     ESCROW_LOST,
     GOOD_ID_BY_CODE,
+    LAW_SLOT_TRADE,
     LOCAL_ELECTRICITY,
     LOCAL_THERMAL,
     OWNER_COUNTRY,
@@ -179,8 +180,8 @@ def test_stage4_traderoute_bootstrap_tariff_and_isolationism():
     st = SimState.allocate(2, 0, 2, 2, 0, 0, 1, max_routes=16)
     st.country_treasury[:] = 100_000.0
     st.country_bureaucracy[:] = 100.0
-    st.country_laws[0, 0] = TRADE_LAW_MERCANTILISM
-    st.country_laws[1, 0] = TRADE_LAW_FREE_TRADE
+    st.country_laws[0, LAW_SLOT_TRADE] = TRADE_LAW_MERCANTILISM
+    st.country_laws[1, LAW_SLOT_TRADE] = TRADE_LAW_FREE_TRADE
 
     st.market_owner_country_id[0] = 0
     st.market_owner_country_id[1] = 1
@@ -209,8 +210,8 @@ def test_stage4_traderoute_bootstrap_tariff_and_isolationism():
     st2 = SimState.allocate(2, 0, 2, 2, 0, 1, 1, max_routes=16)
     st2.country_treasury[:] = 100_000.0
     st2.country_bureaucracy[:] = 100.0
-    st2.country_laws[0, 0] = TRADE_LAW_MERCANTILISM
-    st2.country_laws[1, 0] = TRADE_LAW_FREE_TRADE
+    st2.country_laws[0, LAW_SLOT_TRADE] = TRADE_LAW_MERCANTILISM
+    st2.country_laws[1, LAW_SLOT_TRADE] = TRADE_LAW_FREE_TRADE
     st2.market_owner_country_id[0] = 0
     st2.market_owner_country_id[1] = 1
     st2.region_owner_country_id[0] = 0
@@ -242,7 +243,7 @@ def test_stage4_traderoute_bootstrap_tariff_and_isolationism():
     verify_invariants(st2, g_start, m_start)
 
     # Isolationism shuts route down
-    st2.country_laws[0, 0] = TRADE_LAW_ISOLATIONISM
+    st2.country_laws[0, LAW_SLOT_TRADE] = TRADE_LAW_ISOLATIONISM
     stage4_clear_markets_and_trade(st2)
     assert st2.route_active[0] == 0
     assert st2.route_volume[0] == 0.0

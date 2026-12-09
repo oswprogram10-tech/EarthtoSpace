@@ -85,7 +85,11 @@ class CountrySelectDialog(QDialog):
     def _load_country_list(self) -> None:
         raw = json.loads(self.selected_scenario_path.read_text(encoding="utf-8"))
         countries = raw.get("countries", [])
-        m3_default = bool(raw.get("m3_mode", False))
+        m3_default = bool(
+            raw.get("m3_mode", False)
+            or raw.get("m3_politics_enabled", False)
+            or raw.get("m3_independence_enabled", False)
+        )
         self._m3_chk.setChecked(m3_default)
         self.enable_m3 = m3_default
 

@@ -8,11 +8,15 @@ from numba import njit, prange
 from game.core.constants import (
     GOOD_BASE_PRICES,
     GOOD_COUNT,
+    LAW_SLOT_COLONY,
     LOCAL_GOOD_OFFSET,
     LOCAL_HABITATION,
     LOCAL_OXYGEN,
     LOCAL_SHIELDING,
     LOCAL_WATER,
+    PROF_ENGINEER,
+    PROF_LABORER,
+    PROF_MACHINIST,
 )
 from game.core.state import SimState
 from game.population.qualifications import stage8_qualifications_and_hiring
@@ -93,6 +97,8 @@ def _stage6_commit_ls_consumed_serial(
 @njit(fastmath=False, nogil=True, parallel=True, cache=True)
 def _stage8_pops_parallel(
     n_pops: int,
+    current_week: int,
+    split_space_births: int,
     pop_region_id: np.ndarray,
     pop_size: np.ndarray,
     pop_wealth: np.ndarray,
@@ -100,15 +106,17 @@ def _stage8_pops_parallel(
     pop_radical_ratio: np.ndarray,
     pop_loyalist_ratio: np.ndarray,
     pop_weekly_deaths: np.ndarray,
+    pop_weekly_births: np.ndarray,
     pop_basket_target_cost: np.ndarray,
     pop_basket_spent: np.ndarray,
     pop_basket_fulfillment: np.ndarray,
     region_has_atmosphere: np.ndarray,
     region_local_goods: np.ndarray,
 ) -> None:
-    """Stage 8 front half (parallel): update SoL, wealth, mortality, and radicalism per pop."""
+    """Stage 8 front half (parallel): update SoL, wealth, mortality, births, and radicalism per pop."""
     for p in prange(n_pops):
         pop_weekly_deaths[p] = 0
+        pop_weekly_births[p] = 0
         sz = pop_size[p]
         if sz <= 0:
             continue
@@ -142,20 +150,41 @@ def _stage8_pops_parallel(
         pop_sol[p] = np.float32(new_sol)
         pop_wealth[p] = np.float32(new_w)
 
-        # Mortality & Radicalism (acute deaths only from O2/H2O deprivation; steady-state baseline balanced)
-        base_birth = 0.0001
-        base_death = 0.0001
+        # Demographics: SoL- & life-support-responsive weekly rates (# TODO(balance))
+        if o2_def <= 0.0 and h2o_def <= 0.0 and hab_def <= 0.25:
+            birth_rate = max(0.00018, 0.00055 - 0.000012 * max(0.0, min(25.0, new_sol - 8.0)))
+        else:
+            birth_rate = 0.0
+        base_death = max(0.00008, 0.00032 - 0.000012 * max(0.0, min(18.0, new_sol - 5.0)))
         ls_death = 0.15 * o2_def + 0.05 * h2o_def
         total_death_rate = base_death + ls_death
 
-        deaths = int(float(sz) * total_death_rate)
+        exp_d = float(sz) * total_death_rate
+        deaths = int(exp_d)
+        frac_d = exp_d - float(deaths)
+        if current_week >= 4 or o2_def > 0.0 or h2o_def > 0.0:
+            ph_d = float((((p + 17) * 2246822519 + (current_week + 5) * 3266489917) & 0xFFFF)) / 65536.0
+            if frac_d > ph_d:
+                deaths += 1
         if o2_def > 0.0 and deaths == 0:
             deaths = max(1, int(np.ceil(float(sz) * ls_death)))
-        births = int(float(sz) * base_birth) if o2_def <= 0.0 else 0
+
+        exp_b = float(sz) * birth_rate
+        births = int(exp_b)
+        frac_b = exp_b - float(births)
+        if current_week >= 1:
+            ph_b = float(((p * 2654435761 + current_week * 1013904223) & 0xFFFF)) / 65536.0
+            if frac_b > ph_b:
+                births += 1
 
         deaths = min(sz, deaths)
         pop_weekly_deaths[p] = deaths
-        pop_size[p] = max(0, sz + births - deaths)
+        pop_weekly_births[p] = births
+        if region_has_atmosphere[r] == 1 or not split_space_births:
+            pop_size[p] = max(0, sz + births - deaths)
+        else:
+            # Space births are routed to the child generation cohort in the serial pass
+            pop_size[p] = max(0, sz - deaths)
 
         cur_rad = float(pop_radical_ratio[p])
         cur_loy = float(pop_loyalist_ratio[p])
@@ -227,10 +256,270 @@ def stage6_life_support_judgment(state: SimState) -> None:
     )
 
 
+_MAX_POP_GROUPS_PER_REGION = 48
+
+
+def _append_pop_cohort(
+    state: SimState,
+    region_id: int,
+    profession: int,
+    culture: int,
+    religion: int,
+    generation: int,
+    size: int,
+    wealth: float,
+    cash: float,
+    sol: float,
+    literacy: float,
+    radical_ratio: float,
+    loyalist_ratio: float,
+    residency_years: float = 0.0,
+) -> int:
+    """Append a new PopGroup row across every pop_* SoA array consistently."""
+    new_pid = int(state.pop_id.shape[0])
+
+    def _app1(arr: np.ndarray, val: float | int) -> np.ndarray:
+        out = np.empty(arr.shape[0] + 1, dtype=arr.dtype)
+        if arr.shape[0] > 0:
+            out[: arr.shape[0]] = arr
+        out[-1] = val
+        return out
+
+    def _app2(arr: np.ndarray) -> np.ndarray:
+        out = np.zeros((arr.shape[0] + 1, arr.shape[1]), dtype=arr.dtype)
+        if arr.shape[0] > 0:
+            out[: arr.shape[0]] = arr
+        return out
+
+    state.pop_id = _app1(state.pop_id, new_pid)
+    state.pop_region_id = _app1(state.pop_region_id, region_id)
+    state.pop_profession = _app1(state.pop_profession, profession)
+    state.pop_culture = _app1(state.pop_culture, culture)
+    state.pop_religion = _app1(state.pop_religion, religion)
+    state.pop_generation = _app1(state.pop_generation, generation)
+    state.pop_residency_years = _app1(state.pop_residency_years, residency_years)
+    state.pop_size = _app1(state.pop_size, size)
+    state.pop_wealth = _app1(state.pop_wealth, wealth)
+    state.pop_cash = _app1(state.pop_cash, cash)
+    state.pop_sol = _app1(state.pop_sol, sol)
+    state.pop_literacy = _app1(state.pop_literacy, literacy)
+    state.pop_radical_ratio = _app1(state.pop_radical_ratio, radical_ratio)
+    state.pop_loyalist_ratio = _app1(state.pop_loyalist_ratio, loyalist_ratio)
+    state.pop_weekly_deaths = _app1(state.pop_weekly_deaths, 0)
+    state.pop_weekly_births = _app1(state.pop_weekly_births, 0)
+    state.pop_basket_target_cost = _app1(state.pop_basket_target_cost, 0.0)
+    state.pop_basket_spent = _app1(state.pop_basket_spent, 0.0)
+    state.pop_basket_fulfillment = _app1(state.pop_basket_fulfillment, 1.0)
+    state.pop_order_good_qty = _app2(state.pop_order_good_qty)
+    state.pop_alloc_good_qty = _app2(state.pop_alloc_good_qty)
+    return new_pid
+
+
+def _merge_or_create_pop(
+    state: SimState,
+    index_map: dict[tuple[int, int, int, int, int], int],
+    region_counts: dict[int, int],
+    region_id: int,
+    profession: int,
+    culture: int,
+    religion: int,
+    generation: int,
+    add_size: int,
+    add_cash: float,
+    ref_wealth: float,
+    ref_sol: float,
+    ref_lit: float,
+    ref_rad: float,
+    ref_loy: float,
+) -> None:
+    if add_size <= 0:
+        return
+    key = (region_id, profession, culture, religion, generation)
+    target = index_map.get(key)
+    if target is None and region_counts.get(region_id, 0) >= _MAX_POP_GROUPS_PER_REGION:
+        # Enforce regional cohort cap by merging into same-region cohort matching generation first
+        for (mr, mp, mc, mrel, mg), idx in index_map.items():
+            if mr == region_id and mg == generation:
+                target = idx
+                break
+        if target is None:
+            for (mr, mp, mc, mrel, mg), idx in index_map.items():
+                if mr == region_id:
+                    target = idx
+                    break
+    if target is not None:
+        old_sz = int(state.pop_size[target])
+        tot_sz = old_sz + add_size
+        if tot_sz > 0:
+            state.pop_wealth[target] = np.float32(
+                (float(state.pop_wealth[target]) * old_sz + ref_wealth * add_size) / tot_sz
+            )
+            state.pop_sol[target] = np.float32(
+                (float(state.pop_sol[target]) * old_sz + ref_sol * add_size) / tot_sz
+            )
+            state.pop_residency_years[target] = np.float32(
+                (float(state.pop_residency_years[target]) * old_sz) / tot_sz
+            )
+        state.pop_size[target] = np.int32(tot_sz)
+        state.pop_cash[target] = float(state.pop_cash[target]) + add_cash
+        return
+
+    pid = _append_pop_cohort(
+        state,
+        region_id=region_id,
+        profession=profession,
+        culture=culture,
+        religion=religion,
+        generation=generation,
+        size=add_size,
+        wealth=ref_wealth,
+        cash=add_cash,
+        sol=ref_sol,
+        literacy=ref_lit,
+        radical_ratio=ref_rad,
+        loyalist_ratio=ref_loy,
+        residency_years=0.0,
+    )
+    index_map[key] = pid
+    region_counts[region_id] = region_counts.get(region_id, 0) + 1
+
+
+def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
+    """Route space births to child generations (0->1->2) and execute capped Earth->Space migration."""
+    n_p = int(state.pop_id.shape[0])
+    n_r = int(state.region_id.shape[0])
+    index_map: dict[tuple[int, int, int, int, int], int] = {}
+    region_counts: dict[int, int] = {}
+
+    for p in range(n_p):
+        r = int(state.pop_region_id[p])
+        region_counts[r] = region_counts.get(r, 0) + 1
+        key = (
+            r,
+            int(state.pop_profession[p]),
+            int(state.pop_culture[p]),
+            int(state.pop_religion[p]),
+            int(state.pop_generation[p]),
+        )
+        if key not in index_map:
+            index_map[key] = p
+
+    # 1) Space birth child-generation split (never alter migrant's own generation)
+    for p in range(n_p):
+        births = int(state.pop_weekly_births[p])
+        if births <= 0:
+            continue
+        r = int(state.pop_region_id[p])
+        if int(state.region_has_atmosphere[r]) == 1:
+            continue
+        child_gen = min(2, int(state.pop_generation[p]) + 1)
+        _merge_or_create_pop(
+            state,
+            index_map,
+            region_counts,
+            region_id=r,
+            profession=int(state.pop_profession[p]),
+            culture=int(state.pop_culture[p]),
+            religion=int(state.pop_religion[p]),
+            generation=child_gen,
+            add_size=births,
+            add_cash=0.0,
+            ref_wealth=float(state.pop_wealth[p]),
+            ref_sol=float(state.pop_sol[p]),
+            ref_lit=float(state.pop_literacy[p]),
+            ref_rad=float(state.pop_radical_ratio[p]),
+            ref_loy=float(state.pop_loyalist_ratio[p]),
+        )
+
+    # 2) Periodic policy/capacity-limited Earth -> Space migration (generation 0 settlers)
+    if state.current_week <= 0 or state.current_week % 4 != 0:
+        return
+
+    n_e = int(state.edge_id.shape[0])
+    has_leo_link = [False] * n_r
+    max_spare_edge_cap = [0.0] * n_r
+    for e in range(n_e):
+        spare = max(0.0, float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]))
+        if spare <= 0.0:
+            continue
+        rf = int(state.edge_from_region[e])
+        rt = int(state.edge_to_region[e])
+        has_leo_link[rf] = True
+        has_leo_link[rt] = True
+        if spare > max_spare_edge_cap[rf]:
+            max_spare_edge_cap[rf] = spare
+        if spare > max_spare_edge_cap[rt]:
+            max_spare_edge_cap[rt] = spare
+
+    pop_sum_by_r = np.bincount(state.pop_region_id, weights=state.pop_size, minlength=n_r) if n_p > 0 else np.zeros(n_r, dtype=np.float64)
+    for r in range(n_r):
+        if int(state.region_has_atmosphere[r]) == 1:
+            continue
+        cur_pop = int(pop_sum_by_r[r])
+        if cur_pop <= 0:
+            continue
+        hab_cap = float(state.region_local_goods[r, LOCAL_HABITATION, 0])
+        spare_hab = hab_cap - float(cur_pop)
+        if spare_hab < 40.0:
+            continue
+        if float(state.region_local_goods[r, LOCAL_OXYGEN, 3]) > 0.05 or float(state.region_local_goods[r, LOCAL_WATER, 3]) > 0.05:
+            continue
+        if float(state.region_turmoil[r]) > 0.45 or not has_leo_link[r]:
+            continue
+
+        oc = int(state.region_owner_country_id[r])
+        col_law = int(state.country_laws[oc, LAW_SLOT_COLONY]) if state.country_laws.shape[1] > LAW_SLOT_COLONY else 1
+        if col_law == 4:
+            continue
+
+        # Find highest-population Earth origin pop of same owner in worker professions
+        src_p = -1
+        best_sz = 0
+        for p in range(n_p):
+            pr = int(state.pop_region_id[p])
+            if int(state.region_has_atmosphere[pr]) != 1 or int(state.region_owner_country_id[pr]) != oc:
+                continue
+            if int(state.pop_profession[p]) not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
+                continue
+            sz = int(state.pop_size[p])
+            if sz > max(1000, best_sz):
+                best_sz = sz
+                src_p = p
+        if src_p < 0:
+            continue
+
+        mig = min(10, int(spare_hab // 20.0), max(0, (best_sz - 1000) // 250), int(max_spare_edge_cap[r] * 0.05))
+        if mig <= 0:
+            continue
+        cash_move = float(state.pop_cash[src_p]) * (float(mig) / float(best_sz))
+        state.pop_size[src_p] = np.int32(best_sz - mig)
+        state.pop_cash[src_p] = float(state.pop_cash[src_p]) - cash_move
+        _merge_or_create_pop(
+            state,
+            index_map,
+            region_counts,
+            region_id=r,
+            profession=int(state.pop_profession[src_p]),
+            culture=int(state.pop_culture[src_p]),
+            religion=int(state.pop_religion[src_p]),
+            generation=0,
+            add_size=mig,
+            add_cash=cash_move,
+            ref_wealth=float(state.pop_wealth[src_p]),
+            ref_sol=float(state.pop_sol[src_p]),
+            ref_lit=float(state.pop_literacy[src_p]),
+            ref_rad=0.05,
+            ref_loy=float(state.pop_loyalist_ratio[src_p]),
+        )
+
+
 def stage8_pops_lifecycle(state: SimState) -> None:
     """Run Stage 8 front half (parallel) and back half (serial barrier)."""
+    enable_gen_split = bool(state.m2_space_enabled or state.m3_independence_enabled or state.m3_politics_enabled)
     _stage8_pops_parallel(
         state.pop_id.shape[0],
+        int(state.current_week),
+        1 if enable_gen_split else 0,
         state.pop_region_id,
         state.pop_size,
         state.pop_wealth,
@@ -238,6 +527,7 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.pop_radical_ratio,
         state.pop_loyalist_ratio,
         state.pop_weekly_deaths,
+        state.pop_weekly_births,
         state.pop_basket_target_cost,
         state.pop_basket_spent,
         state.pop_basket_fulfillment,
@@ -255,4 +545,6 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.region_weekly_deaths,
         state.region_turmoil,
     )
+    if enable_gen_split:
+        _stage8_apply_generations_and_migration_serial(state)
     stage8_qualifications_and_hiring(state)

@@ -10,6 +10,12 @@ import numpy as np
 
 from game.core.constants import (
     GOOD_ID_BY_CODE,
+    LAW_SLOT_AI,
+    LAW_SLOT_COLONY,
+    LAW_SLOT_ENV,
+    LAW_SLOT_LIFE_SUPPORT,
+    LAW_SLOT_SPACE,
+    LAW_SLOT_TRADE,
     LAYER_BY_NAME,
     LOCAL_GOOD_OFFSET,
     NODE_TYPE_BY_NAME,
@@ -22,6 +28,7 @@ from game.core.constants import (
     STOCKPILE_OFFSET,
     TIER_BY_NAME,
     TRADE_LAW_BY_NAME,
+    compute_latitude_multiplier_deg,
     encode_owner_entity_id,
 )
 from game.core.state import SimState
@@ -66,7 +73,11 @@ def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, i
     raise ValueError(f"Unknown owner type: {otype}")
 
 
-def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimState:
+def load_scenario_into_state(
+    path: str | Path,
+    seed: int | None = None,
+    m3_override: bool | None = None,
+) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState."""
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -116,9 +127,19 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
     state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
     m3_flag = bool(raw.get("m3_mode", False))
-    state.m3_space_race_enabled = bool(m3_flag or raw.get("m3_space_race_enabled", False))
-    state.m3_politics_enabled = bool(m3_flag or raw.get("m3_politics_enabled", False))
-    state.m3_independence_enabled = bool(m3_flag or raw.get("m3_independence_enabled", False))
+    if m3_override is None:
+        state.m3_space_race_enabled = bool(raw.get("m3_space_race_enabled", m3_flag))
+        state.m3_politics_enabled = bool(raw.get("m3_politics_enabled", m3_flag))
+        state.m3_independence_enabled = bool(raw.get("m3_independence_enabled", m3_flag))
+    elif m3_override:
+        # Scenario-specific 1957 Space Race remains gated by scenario flag unless scenario enables it
+        state.m3_space_race_enabled = bool(raw.get("m3_space_race_enabled", m3_flag))
+        state.m3_politics_enabled = True
+        state.m3_independence_enabled = True
+    else:
+        state.m3_space_race_enabled = False
+        state.m3_politics_enabled = False
+        state.m3_independence_enabled = False
 
     country_code_to_idx: dict[str, int] = {}
     country_idx_to_code: list[str] = []
@@ -136,7 +157,9 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
         state.country_colors_hex[c_idx] = str(c.get("color_hex", "#38BDF8"))
         state.country_launchpad_names[c_idx] = str(c.get("launchpad_name", f"{code} Launch Complex"))
         state.country_launchpad_lat_deg[c_idx] = np.float32(float(c.get("launchpad_latitude", 28.5)))
-        state.country_launchpad_mult[c_idx] = np.float32(float(c.get("latitude_mult", 1.0)))
+        state.country_launchpad_mult[c_idx] = np.float32(
+            round(compute_latitude_multiplier_deg(float(state.country_launchpad_lat_deg[c_idx])), 4)
+        )
 
         state.country_treasury[c_idx] = float(c.get("treasury", 0.0))
         state.country_investment_pool[c_idx] = float(c.get("investment_pool", 0.0))
@@ -167,20 +190,22 @@ def load_scenario_into_state(path: str | Path, seed: int | None = None) -> SimSt
             opt2 = resolve_law_option(str(laws.get("ai_automation", "law.ai_licensed_agents")))
             opt4 = resolve_law_option(str(laws.get("colony_governance", "law.col_governor")))
             opt5 = resolve_law_option(str(laws.get("planetary_environment", "law.env_unrestricted")))
-            state.country_laws[c_idx, 0] = np.int16(opt0.value if opt0 else 1)
-            state.country_laws[c_idx, 1] = np.int16(opt1.value if opt1 else 0)
-            state.country_laws[c_idx, 2] = np.int16(opt2.value if opt2 else 1)
-            state.country_laws[c_idx, 3] = np.int16(TRADE_LAW_BY_NAME.get(str(laws.get("trade_law", "FREE_TRADE")), 3))
-            state.country_laws[c_idx, 4] = np.int16(opt4.value if opt4 else 1)
-            state.country_laws[c_idx, 5] = np.int16(opt5.value if opt5 else 0)
+            state.country_laws[c_idx, LAW_SLOT_SPACE] = np.int16(opt0.value if opt0 else 1)
+            state.country_laws[c_idx, LAW_SLOT_LIFE_SUPPORT] = np.int16(opt1.value if opt1 else 0)
+            state.country_laws[c_idx, LAW_SLOT_AI] = np.int16(opt2.value if opt2 else 1)
+            state.country_laws[c_idx, LAW_SLOT_TRADE] = np.int16(
+                TRADE_LAW_BY_NAME.get(str(laws.get("trade_law", "FREE_TRADE")), 3)
+            )
+            state.country_laws[c_idx, LAW_SLOT_COLONY] = np.int16(opt4.value if opt4 else 1)
+            state.country_laws[c_idx, LAW_SLOT_ENV] = np.int16(opt5.value if opt5 else 0)
         else:
             trade_law = laws.get("trade_law", "FREE_TRADE")
-            state.country_laws[c_idx, 0] = TRADE_LAW_BY_NAME.get(str(trade_law), 3)
-            state.country_laws[c_idx, 1] = int(laws.get("tax_law", 1))
-            state.country_laws[c_idx, 2] = int(laws.get("life_support_law", 1))
-            state.country_laws[c_idx, 3] = int(laws.get("space_agency_law", 1))
-            state.country_laws[c_idx, 4] = int(laws.get("colony_governance", 1))
-            state.country_laws[c_idx, 5] = int(laws.get("planetary_environment", 0))
+            state.country_laws[c_idx, LAW_SLOT_SPACE] = int(laws.get("space_agency_law", 1))
+            state.country_laws[c_idx, LAW_SLOT_LIFE_SUPPORT] = int(laws.get("life_support_law", 1))
+            state.country_laws[c_idx, LAW_SLOT_AI] = int(laws.get("ai_automation", laws.get("tax_law", 1)))
+            state.country_laws[c_idx, LAW_SLOT_TRADE] = np.int16(TRADE_LAW_BY_NAME.get(str(trade_law), 3))
+            state.country_laws[c_idx, LAW_SLOT_COLONY] = int(laws.get("colony_governance", 1))
+            state.country_laws[c_idx, LAW_SLOT_ENV] = int(laws.get("planetary_environment", 0))
 
         state.country_launch_experience[c_idx] = int(c.get("launch_experience", 0))
         st_type_str = str(c.get("subject_type", "INDEPENDENT")).upper()
