@@ -36,6 +36,7 @@ from game.core.commands import (
     StartLawCommand,
 )
 from game.core.constants import (
+    EXP_LAUNCH,
     ESCROW_IN_TRANSIT,
     LAW_SLOT_COLONY,
     GOOD_ID_BY_CODE,
@@ -1113,6 +1114,10 @@ def _best_authorized_launch_site(snapshot: StateSnapshot, country_id: int) -> tu
     return best_r, best_m
 
 
+# TODO(balance): launch experience at which the 1%/launch reliability bonus caps (missions.preview_launch).
+AI_LAUNCH_EXP_TARGET = 10
+
+
 def _select_mission_command(
     snapshot: StateSnapshot,
     country_id: int,
@@ -1134,6 +1139,11 @@ def _select_mission_command(
     for tag, ms_tup in snapshot.country_milestones:
         if tag == c_tag:
             own_milestones = set(ms_tup)
+            break
+    own_completed: set[str] = set()
+    for tag, done_tup in snapshot.country_completed_missions:
+        if tag == c_tag:
+            own_completed = set(done_tup)
             break
 
     best_site, lat_mult = _best_authorized_launch_site(snapshot, country_id)
@@ -1186,8 +1196,21 @@ def _select_mission_command(
             if (spec.milestone_id not in own_milestones or (c_tag not in holders and len(holders) < 3)) and _eligible(mid):
                 chosen_mid = mid
                 break
-        # Fallback: repeatable progression to accumulate domain & launch flight heritage (e.g. EXP_CREWED >= 2)
+        # Fallback: a mission already flown successfully is repeated only when the repeat earns
+        # domain experience still missing for an unfinished M3 goal (e.g. EXP_CREWED >= 2 for the
+        # lunar landing), or launch experience below the reliability-bonus cap. Otherwise the AI
+        # keeps its treasury instead of farming prestige every launch window.
         if chosen_mid is None:
+            unfinished_goals = [mid for mid in M3_MISSION_SPECS if mid not in own_completed]
+            exp_deficit: set[int] = set()
+            if snapshot.country_mission_exp.shape[0] > country_id:
+                for goal_mid in unfinished_goals:
+                    for exp_cat, min_cnt in M3_MISSION_SPECS[goal_mid].min_domain_exp:
+                        if int(snapshot.country_mission_exp[country_id, exp_cat]) < min_cnt:
+                            exp_deficit.add(int(exp_cat))
+                launch_exp = int(snapshot.country_mission_exp[country_id, EXP_LAUNCH])
+            else:
+                launch_exp = 0
             for mid in (
                 "mission.first_crewed_orbit",
                 "mission.first_orbital_station",
@@ -1196,15 +1219,25 @@ def _select_mission_command(
                 "mission.geo_comms_sat",
                 "mission.sounding_rocket",
             ):
+                spec = ALL_MISSION_SPECS[mid]
+                if mid in own_completed:
+                    if mid == "mission.sounding_rocket":
+                        useful = bool(unfinished_goals) and launch_exp < AI_LAUNCH_EXP_TARGET
+                    else:
+                        useful = int(spec.exp_category) in exp_deficit
+                    if not useful:
+                        continue
                 if _eligible(mid):
                     chosen_mid = mid
                     break
     else:
-        if launched < len(MISSION_CATALOG) and _eligible(MISSION_CATALOG[launched].mission_id):
-            chosen_mid = MISSION_CATALOG[launched].mission_id
+        # 2035 catalog: fly each mission until it succeeds once, never re-fly a completed one.
+        cat_mid = MISSION_CATALOG[launched].mission_id if launched < len(MISSION_CATALOG) else None
+        if cat_mid is not None and cat_mid not in own_completed and _eligible(cat_mid):
+            chosen_mid = cat_mid
         else:
             for m in MISSION_CATALOG:
-                if _eligible(m.mission_id):
+                if m.mission_id not in own_completed and _eligible(m.mission_id):
                     chosen_mid = m.mission_id
                     break
 
