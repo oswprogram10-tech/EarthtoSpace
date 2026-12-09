@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+import os
+
+import numba
 from numba import njit
 
 from game.core.buildings import (
@@ -276,6 +279,24 @@ class LedgerView:
 
     def delivered_count(self) -> int:
         return int(np.sum(self._s.escrow_status == ESCROW_DELIVERED))
+
+
+# M4-0: thread count for the parallel (prange) stage kernels. Measured on the 6-core/12-thread dev PC
+# (docs/m4_0_scalability_report.md 6.2): Numba's default of every hardware thread was the slowest
+# setting at 600-1000 regions, because idle worker threads keep spinning and slow the serial kernels
+# and the Python AI that run right after; 4 threads were fastest or near-fastest everywhere. Results do
+# not depend on the thread count (state hashes identical for 1/2/4/12). Override with the environment
+# variable EARTHTOSPACE_SIM_THREADS (or NUMBA_NUM_THREADS, which caps it).
+SIM_THREADS_DEFAULT = 4
+
+
+def sim_thread_count() -> int:
+    """Threads the parallel stage kernels use: EARTHTOSPACE_SIM_THREADS or 4, capped by Numba's pool."""
+    try:
+        want = int(os.environ.get("EARTHTOSPACE_SIM_THREADS", SIM_THREADS_DEFAULT))
+    except ValueError:
+        want = SIM_THREADS_DEFAULT
+    return max(1, min(want, int(numba.config.NUMBA_NUM_THREADS)))
 
 
 @njit(cache=True, nogil=True)
@@ -1240,6 +1261,8 @@ class SimulationCore:
 
         t0 = time.perf_counter()
         _now = time.perf_counter
+        # Thread-local in Numba: set on whichever thread runs the tick (the GUI uses a worker thread).
+        numba.set_num_threads(sim_thread_count())
         marks: list[tuple[str, float]] = []  # M4-0 stage profile: (stage, end time); state is not touched
         st = self.state
         st.tick_goods_produced.fill(0.0)

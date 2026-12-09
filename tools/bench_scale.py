@@ -12,7 +12,8 @@ max, JIT/first-tick time separately, process memory, and the data size. Results 
 
 Usage (repository root):
     .venv/Scripts/python tools/bench_scale.py --family codex --regions 100 500 1000 --out bench.json
-    .venv/Scripts/python tools/bench_scale.py --family m4 --regions 450 600 --countries 40 --out m4.json
+    .venv/Scripts/python tools/bench_scale.py --family m4 --regions 450 600 --countries 40 --ai --out m4.json
+    .venv/Scripts/python tools/bench_scale.py --scenario data/scenario_2035.json --ai --weeks 205 --out s2035.json
 """
 
 from __future__ import annotations
@@ -138,14 +139,21 @@ def _stats(xs: list[float]) -> dict[str, float]:
             "max": float(a.max())}
 
 
-def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: int, ai: bool, seed: int) -> dict:
-    scen = make_scenario(n_regions, n_countries, with_edges=(family == "m4"))
-    with tempfile.TemporaryDirectory() as td:
-        path = Path(td) / "bench.json"
-        path.write_text(json.dumps(scen), encoding="utf-8")
+def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: int, ai: bool, seed: int,
+             scenario: str = "") -> dict:
+    if scenario:
         t_load = time.perf_counter()
-        core = SimulationCore.load_scenario(path, seed=seed)
+        core = SimulationCore.load_scenario(scenario, seed=seed)
         load_s = time.perf_counter() - t_load
+        family = Path(scenario).stem
+    else:
+        scen = make_scenario(n_regions, n_countries, with_edges=(family == "m4"))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "bench.json"
+            path.write_text(json.dumps(scen), encoding="utf-8")
+            t_load = time.perf_counter()
+            core = SimulationCore.load_scenario(path, seed=seed)
+            load_s = time.perf_counter() - t_load
     st = core.state
     n_c = int(st.country_id.shape[0])
     tick, ai_ms, week_ms = [], [], []
@@ -169,7 +177,7 @@ def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: 
         tick.append(core.last_tick_ms)
         ai_ms.append(t_ai)
         week_ms.append(total)
-        for k, v in core.last_stage_ms.items():
+        for k, v in getattr(core, "last_stage_ms", {}).items():  # absent before M4-0 (baseline runs)
             stage.setdefault(k, []).append(v)
     stage_mean = {k: float(np.mean(v)) for k, v in stage.items()}
     return {
@@ -205,6 +213,7 @@ def main() -> int:
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--ai", action="store_true", help="evaluate AI for every country each week")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--scenario", default="", help="measure a real scenario file instead of synthetic data")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -220,14 +229,15 @@ def main() -> int:
         "numpy": np.__version__,
         "numba": __import__("numba").__version__,
         "jit_warmup_s": jit_s,
+        "sim_threads": getattr(__import__("game.core.engine", fromlist=["x"]), "sim_thread_count", lambda: "numba default")(),
     }
     results = []
-    for n in args.regions:
-        res = run_case(args.family, n, args.countries, args.weeks, args.warmup, args.ai, args.seed)
+    for n in ([0] if args.scenario else args.regions):
+        res = run_case(args.family, n, args.countries, args.weeks, args.warmup, args.ai, args.seed, args.scenario)
         results.append(res)
         tm = res["tick_ms"]
         top = ", ".join(f"{k} {v:.2f}" for k, v in list(res["stage_mean_ms"].items())[:4])
-        print(f"{args.family} R={res['regions']} B={res['buildings']} P={res['pops']} C={res['countries']} "
+        print(f"{res['family']} R={res['regions']} B={res['buildings']} P={res['pops']} C={res['countries']} "
               f"M={res['markets']} E={res['edges']} AI={res['ai']}: tick mean {tm['mean']:.2f} p95 {tm['p95']:.2f} "
               f"p99 {tm['p99']:.2f} max {tm['max']:.2f} ms | AI {res['ai_ms']['mean']:.2f} | week "
               f"{res['week_total_ms']['mean']:.2f} | first {res['first_tick_ms']:.1f} | RSS {res['rss_mb_end']:.0f}MB | {top}",
