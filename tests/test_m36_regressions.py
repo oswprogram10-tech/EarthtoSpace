@@ -1242,4 +1242,93 @@ def test_bug05_construction_escrow_returns_to_funding_sources(tmp_path: pathlib.
     verify_invariants(st_c, g_c0, m_done0)
 
 
+def test_bug06_unified_mission_prereq_validation(monkeypatch: pytest.MonkeyPatch):
+    """BUG-06: Engine, UI/AI, and headless diagnostics use one canonical MissionDefinition prereq truth."""
+    from dataclasses import replace
+    from game.ai.layers import _select_mission_command
+    from game.ai.profiles import get_country_profile
+    from game.core.commands import LaunchMissionCommand
+    from game.core.constants import EXP_CREWED
+    from game.core.engine import SimulationCore
+    from game.space.missions import ALL_MISSION_SPECS, can_country_launch_mission, preview_launch
+    from tools.run_headless import validate_launch_command_against_canonical
+
+    # Test on 1957 M3 space race using mission.first_lunar_landing (has milestone, exp, & tech prereqs)
+    core57 = SimulationCore.load_scenario("data/scenario_1957.json", seed=42)
+    st57 = core57.state
+    # Give USA (0) techs & global milestones from USSR, but strip USA own orbital_station/deep_space milestones
+    st57.global_milestones["milestone.first_satellite"] = ["USSR"]
+    st57.global_milestones["milestone.first_crewed_orbit"] = ["USSR"]
+    st57.global_milestones["milestone.first_orbital_station"] = ["USSR"]
+    st57.global_milestones["milestone.first_deep_space_probe"] = ["USSR"]
+    st57.country_milestones["USSR"] = [
+        "milestone.first_satellite",
+        "milestone.first_crewed_orbit",
+        "milestone.first_orbital_station",
+        "milestone.first_deep_space_probe",
+    ]
+    st57.country_tech_owned[0, :] = 1
+    st57.country_mission_exp[0, :] = 5
+
+    # 1) Missing own milestone even though global milestone exists -> all validators reject
+    st57.country_milestones["USA"] = ["milestone.first_satellite", "milestone.first_crewed_orbit"]
+    cmd_st = LaunchMissionCommand(country_id=0, mission_id="mission.first_lunar_landing", launch_site_id=0)
+    ok_c, rsn_c = can_country_launch_mission(st57, 0, "mission.first_lunar_landing")
+    ok_d, rsn_d, _ = validate_launch_command_against_canonical(st57, cmd_st)
+    pv = preview_launch(st57, 0, "mission.first_lunar_landing")
+    assert not ok_c and "MISSING_OWN_PREREQ" in rsn_c
+    assert not ok_d and rsn_d == rsn_c
+    assert pv.prerequisites_met is False
+    core57.enqueue_commands([cmd_st])
+    assert len(core57.apply_pending_commands()) == 0
+
+    # 2) Give own milestones, remove domain experience -> all validators reject
+    st57.country_milestones["USA"] = [
+        "milestone.first_satellite",
+        "milestone.first_crewed_orbit",
+        "milestone.first_orbital_station",
+        "milestone.first_deep_space_probe",
+    ]
+    st57.country_mission_exp[0, EXP_CREWED] = 0
+    ok_e, rsn_e = can_country_launch_mission(st57, 0, "mission.first_lunar_landing")
+    ok_de, rsn_de, _ = validate_launch_command_against_canonical(st57, cmd_st)
+    assert not ok_e and "MISSING_EXP" in rsn_e
+    assert not ok_de and rsn_de == rsn_e
+
+    # 3) Give domain exp, strip one required tech -> all validators reject
+    st57.country_mission_exp[0, EXP_CREWED] = 5
+    req_tid = ALL_MISSION_SPECS["mission.first_lunar_landing"].required_techs[0]
+    st57.country_tech_owned[0, req_tid] = 0
+    ok_t, rsn_t = can_country_launch_mission(st57, 0, "mission.first_lunar_landing")
+    ok_dt, rsn_dt, _ = validate_launch_command_against_canonical(st57, cmd_st)
+    assert not ok_t and "MISSING_TECH" in rsn_t
+    assert not ok_dt and rsn_dt == rsn_t
+
+    # 4) Restore tech -> ALL met cleanly on 1957 AND 2035
+    st57.country_tech_owned[0, req_tid] = 1
+    ok_ok, _ = can_country_launch_mission(st57, 0, "mission.first_lunar_landing")
+    ok_dok, _, _ = validate_launch_command_against_canonical(st57, cmd_st)
+    assert ok_ok and ok_dok and preview_launch(st57, 0, "mission.first_lunar_landing").prerequisites_met
+
+    core35 = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+    st35 = core35.state
+    st35.country_tech_owned[0, :] = 1
+    st35.country_mission_exp[0, :] = 5
+    cmd_mars = LaunchMissionCommand(country_id=0, mission_id="mission.mars_crewed_outpost", launch_site_id=0)
+    ok35, _, _ = validate_launch_command_against_canonical(st35, cmd_mars)
+    assert ok35
+
+    # 5) Updating canonical MissionDefinition automatically propagates to AI, engine, and diagnostic tool
+    base_spec = ALL_MISSION_SPECS["mission.mars_crewed_outpost"]
+    strict_spec = replace(base_spec, min_domain_exp=((EXP_CREWED, 99),))
+    monkeypatch.setitem(ALL_MISSION_SPECS, "mission.mars_crewed_outpost", strict_spec)
+    ok_dyn_e, rsn_dyn = can_country_launch_mission(st35, 0, "mission.mars_crewed_outpost")
+    ok_dyn_d, rsn_dyn_d, _ = validate_launch_command_against_canonical(st35, cmd_mars)
+    assert not ok_dyn_e and "MISSING_EXP" in rsn_dyn
+    assert not ok_dyn_d and rsn_dyn_d == rsn_dyn
+    ai_cmd = _select_mission_command(core35.create_snapshot(), 0, get_country_profile("USA"))
+    assert ai_cmd is None or ai_cmd.mission_id != "mission.mars_crewed_outpost"
+
+
+
 

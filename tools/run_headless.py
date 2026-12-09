@@ -30,19 +30,24 @@ from game.core.constants import (
     STOCKPILE_OFFSET,
 )
 from game.core.engine import SimulationCore
-
-M3_PREREQ_MAP = {
-    "mission.first_crewed_orbit": ("milestone.first_satellite",),
-    "mission.first_deep_space_probe": ("milestone.first_satellite",),
-    "mission.first_orbital_station": ("milestone.first_crewed_orbit",),
-    "mission.first_lunar_landing": ("milestone.first_crewed_orbit",),
-    "mission.lunar_crewed_landing": ("milestone.first_crewed_orbit",),
-    "mission.mars_crewed_outpost": ("milestone.first_crewed_orbit",),
-}
+from game.space.missions import ALL_MISSION_SPECS, can_country_launch_mission
 
 # Configurable thresholds for individual space colony collapse detection (BUG-02)
 COLONY_SEVERE_COLLAPSE_DROP_PCT = 50.0
 COLONY_SEVERE_LS_DEATH_SHARE = 0.25
+
+
+def validate_launch_command_against_canonical(state, cmd: LaunchMissionCommand) -> tuple[bool, str, list[str]]:
+    """Validate a mission launch strictly via canonical ALL_MISSION_SPECS / can_country_launch_mission (BUG-06)."""
+    ok, reason = can_country_launch_mission(state, int(cmd.country_id), cmd.mission_id)
+    missing_global: list[str] = []
+    if not ok:
+        spec = ALL_MISSION_SPECS.get(cmd.mission_id)
+        if spec is not None:
+            for req in spec.required_milestones:
+                if req not in state.global_milestones:
+                    missing_global.append(req)
+    return ok, reason, missing_global
 
 
 def _window_max_drop_pct(pop_hist: list[int], window: int) -> float:
@@ -196,24 +201,15 @@ def run_headless(
                 cmd_counts[type(cmd).__name__] += 1
                 if isinstance(cmd, LaunchMissionCommand):
                     mission_attempts[cmd.mission_id] += 1
-                    c_done = country_completed_missions.get(int(cmd.country_id), set())
-                    req_map = {
-                        "mission.first_crewed_orbit": ("mission.first_satellite",),
-                        "mission.first_deep_space_probe": ("mission.first_satellite",),
-                        "mission.first_orbital_station": ("mission.first_crewed_orbit",),
-                        "mission.first_lunar_landing": ("mission.first_crewed_orbit",),
-                    }
-                    if st.m3_space_race_enabled:
-                        for req in M3_PREREQ_MAP.get(cmd.mission_id, ()):
-                            if req not in st.global_milestones:
-                                prereq_violations.append(
-                                    f"w={int(st.current_week)} cid={cmd.country_id} {cmd.mission_id} missing {req}"
-                                )
-                        for creq in req_map.get(cmd.mission_id, ()):
-                            if creq not in c_done:
-                                country_prereq_violations.append(
-                                    f"w={int(st.current_week)} cid={cmd.country_id} {cmd.mission_id} missing own {creq}"
-                                )
+                    ok, reason, missing_global = validate_launch_command_against_canonical(st, cmd)
+                    if not ok:
+                        country_prereq_violations.append(
+                            f"w={int(st.current_week)} cid={cmd.country_id} {cmd.mission_id} -> {reason}"
+                        )
+                        for req in missing_global:
+                            prereq_violations.append(
+                                f"w={int(st.current_week)} cid={cmd.country_id} {cmd.mission_id} missing {req}"
+                            )
             core.enqueue_commands(cmds)
 
         # Snapshot active queue ids before step
