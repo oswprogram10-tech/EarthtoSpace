@@ -301,6 +301,9 @@ class SimState:
     state_codes: list[str] = field(default_factory=list)
     # M42-005: one entry per split_region (week, parent/new uid, what moved by anchor, what fell back)
     geo_split_log: list[dict] = field(default_factory=list)
+    # M42-010: the scenario's static map markers (capitals, ports), display only and not hashed; saved
+    # so a save from another scenario brings its own markers to the map.
+    map_markers: list[dict] = field(default_factory=list)
     # A03: SHA-256 of the map tables that never change in play (map id, state codes, province uid, kind,
     # state, area, centre). Set when the map is bound, checked against the arrays on load, hashed in
     # compute_state_hash instead of re-reading the tables every time (game.geo.regions.static_geo_hash).

@@ -145,6 +145,10 @@ class StateSnapshot:
     bldg_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     pop_anchor_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     pop_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    # M42-010: static facts the map needs after a load (names from the state, so new countries are named)
+    start_year: int = 0
+    country_display_names: tuple[str, ...] = ()
+    map_markers: tuple[dict, ...] = ()
 
     @classmethod
     def from_state(
@@ -361,4 +365,7 @@ class StateSnapshot:
             bldg_anchor_kind=_ro_copy(state.bldg_anchor_kind),
             pop_anchor_uid=_ro_copy(state.pop_anchor_uid),
             pop_anchor_kind=_ro_copy(state.pop_anchor_kind),
+            start_year=int(state.start_year),
+            country_display_names=tuple(str(n) for n in state.country_display_names),
+            map_markers=tuple(dict(m) for m in state.map_markers),
         )

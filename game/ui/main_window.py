@@ -139,6 +139,7 @@ class MainWindow(QMainWindow):
         self.worker.state_diff_ready.connect(self._on_state_diff)
         self.worker.status_message.connect(self._on_status_message)
         self.worker.load_failed.connect(self._on_load_failed)
+        self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
 
         # Apply initial state immediately so UI works even before first tick
         self._on_state_diff(self.worker.request_initial_snapshot())
@@ -421,6 +422,17 @@ class MainWindow(QMainWindow):
 
     def _on_status_message(self, msg: str) -> None:
         self._lbl_status.setText(msg)
+
+    def apply_scenario_meta(self, meta) -> None:
+        """M42-010: the game now running (a loaded save, a new country) brings its own names, markers
+        and capitals; the globe is refreshed, and a game without a map leaves the globe view."""
+        self.scenario_meta = meta
+        if self.globe is not None:
+            self.globe.set_owner_names(meta.country_names)
+            self.globe.set_markers(list(meta.markers))
+            self.globe.set_country_homes(meta.capital_province_uids)
+            if not meta.has_geography and self._view_stack.currentWidget() is self.globe:
+                self.switch_layer(VIEW_LAYER_EARTH)
 
     def _on_load_failed(self, reason: str) -> None:
         QMessageBox.warning(

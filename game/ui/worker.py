@@ -14,6 +14,7 @@ from game.core.commands import Command, SelectTechCommand
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
+from game.ui.scenario_meta import scenario_meta_from_snapshot
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
@@ -34,6 +35,9 @@ class SimWorker(QThread):
     save_finished = Signal(str)
     load_finished = Signal(object)
     load_failed = Signal(str)
+    # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
+    # load and whenever the number of countries changes (independence); emitted before the state diff.
+    scenario_meta_changed = Signal(object)
 
     def __init__(
         self,
@@ -53,6 +57,7 @@ class SimWorker(QThread):
         self._stop_requested: bool = False
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
+        self._meta_n_countries = int(self._core.state.country_id.shape[0])
 
     @property
     def player_country_id(self) -> int:
@@ -163,6 +168,7 @@ class SimWorker(QThread):
             n_c_new = int(new_core.state.country_id.shape[0])
             new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
             new_diff = build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed)
+            new_meta = scenario_meta_from_snapshot(new_core.create_snapshot())
         except Exception as exc:
             reason = str(exc) if isinstance(exc, SaveLoadError) else f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
             self.load_failed.emit(reason)
@@ -172,6 +178,8 @@ class SimWorker(QThread):
             self._core = new_core
             self._player_country_id = new_pcid
             self._paused = True
+            self._meta_n_countries = n_c_new
+        self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)
         note = f" (경고 {len(new_core.load_warnings)}건)" if new_core.load_warnings else ""
@@ -214,6 +222,10 @@ class SimWorker(QThread):
             if (not paused and speed > 0) or do_step:
                 t_start = time.perf_counter()
                 diff = self._execute_one_week(paused=paused, speed=speed, p_cid=p_cid)
+                n_c = int(self._core.state.country_id.shape[0])
+                if n_c != self._meta_n_countries:  # a new country (independence) needs its name on the map
+                    self._meta_n_countries = n_c
+                    self.scenario_meta_changed.emit(scenario_meta_from_snapshot(self._core.create_snapshot()))
                 self.state_diff_ready.emit(diff)
                 elapsed_ms = (time.perf_counter() - t_start) * 1000.0
                 target_ms = SPEED_DELAY_MS.get(speed, 450.0)

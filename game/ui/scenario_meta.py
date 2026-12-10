@@ -23,7 +23,7 @@ _VIEW_NODE_LAYERS = {VIEW_LAYER_ORBIT: (LAYER_LEO, LAYER_GEO), VIEW_LAYER_SOLAR:
 @dataclass(frozen=True)
 class ScenarioMeta:
     path: Path | None = None
-    start_year: int = 0
+    start_year: int = 0  # 0 = unknown (unreadable file); a file without one starts in 2035, as the loader does
     has_geography: bool = False
     country_names: dict[int, str] = field(default_factory=dict)  # country index -> name
     markers: tuple[dict, ...] = ()
@@ -40,17 +40,37 @@ def read_scenario_meta(path: str | Path) -> ScenarioMeta:
     except (OSError, ValueError):
         return ScenarioMeta(path=p)
     countries = raw.get("countries", [])
-    idx = {str(c.get("code", c.get("tag", ""))): i for i, c in enumerate(countries)}
-    names = {i: str(c.get("name", c.get("code", ""))) for i, c in enumerate(countries)}
-    markers = tuple(m for m in raw.get("map_markers", []) if isinstance(m, dict))
+    codes = [str(c.get("code", c.get("tag", ""))) for c in countries]
+    names = [str(c.get("name", c.get("code", ""))) for c in countries]
+    return _build_meta(p, int(raw.get("start_year", 2035)), isinstance(raw.get("geography"), dict), codes, names,
+                       raw.get("map_markers", []))
+
+
+def scenario_meta_from_snapshot(snap) -> ScenarioMeta:
+    """ScenarioMeta of a running or loaded game (M42-010).
+
+    Built from the StateSnapshot, so a save from another scenario brings its own start year, names and
+    markers. Names come from the state, so a country created by independence is named too.
+    """
+    codes = list(snap.country_codes)
+    names = list(snap.country_display_names)
+    names += codes[len(names):]  # a state without display names shows its codes
+    has_geo = int(snap.province_uids.shape[0]) > 0
+    return _build_meta(None, int(snap.start_year), has_geo, codes, names, snap.map_markers)
+
+
+def _build_meta(p: Path | None, start_year: int, has_geo: bool, codes: list[str], names: list[str],
+                raw_markers) -> ScenarioMeta:
+    idx = {c: i for i, c in enumerate(codes)}
+    names = {i: n for i, n in enumerate(names)}
+    markers = tuple(dict(m) for m in raw_markers if isinstance(m, dict))
     capitals = {idx[m["owner"]]: (float(m["lat"]), float(m["lon"])) for m in markers
                 if m.get("kind") == "capital" and m.get("owner") in idx}
     cap_regions = {idx[m["owner"]]: str(m["region"]) for m in markers
                    if m.get("kind") == "capital" and m.get("owner") in idx and "region" in m}
     cap_uids = {idx[m["owner"]]: int(m["province_uid"]) for m in markers
                 if m.get("kind") == "capital" and m.get("owner") in idx and "province_uid" in m}
-    return ScenarioMeta(p, int(raw.get("start_year", 0)), isinstance(raw.get("geography"), dict), names, markers, capitals,
-                        cap_regions, cap_uids)
+    return ScenarioMeta(p, int(start_year), bool(has_geo), names, markers, capitals, cap_regions, cap_uids)
 
 
 def view_unlocked(view_layer: int, node_layer: np.ndarray, node_flags: np.ndarray, era: int) -> bool:
