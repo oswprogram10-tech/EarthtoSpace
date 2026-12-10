@@ -1,5 +1,11 @@
 """M2 minimal Politics package: 4 Interest Groups & 3 core Law Groups."""
 
+# B2-FIX-02 A-N02: initialise game.core before any politics module. Every politics module imports a game.core
+# submodule, which runs game/core/__init__ -> engine -> loader / independence -> back into politics; started
+# from a politics module (e.g. ``import game.politics.ideology_compiler`` in a fresh process) that cycle met a
+# half-initialised module and failed. With core first the cycle closes the same way as from the game itself.
+import game.core  # noqa: F401  (import order contract, see above)
+
 from game.politics.independence import (
     QUAD_COMPLIANT,
     QUAD_CRISIS,
