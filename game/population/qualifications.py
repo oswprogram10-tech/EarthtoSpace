@@ -554,9 +554,11 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
     if led is not None:
         k = int(mv_count[0])
         n_now = int(state.pop_id.shape[0])
-        for src, dst, n, cm in zip(mv_src[:k].tolist(), mv_dst[:k].tolist(), mv_n[:k].tolist(), mv_cash[:k].tolist()):
-            bad = False
-            if not pop_v2 and 0 <= dst < n_now:
-                bad = (int(state.pop_culture[src]), int(state.pop_religion[src]), int(state.pop_generation[src])) != (
-                    int(state.pop_culture[dst]), int(state.pop_religion[dst]), int(state.pop_generation[dst]))
-            led.add(_moves.HIRE, src, dst, n, cm, bad)
+        src, dst = mv_src[:k], mv_dst[:k]
+        bad = np.zeros(k, dtype=bool)
+        if not pop_v2 and k:
+            ok = (dst >= 0) & (dst < n_now)
+            s_, d_ = src[ok], dst[ok]
+            bad[ok] = ((state.pop_culture[s_] != state.pop_culture[d_]) | (state.pop_religion[s_] != state.pop_religion[d_])
+                       | (state.pop_generation[s_] != state.pop_generation[d_]))
+        led.add_many(_moves.HIRE, src, dst, mv_n[:k], mv_cash[:k], bad)

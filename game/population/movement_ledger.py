@@ -38,42 +38,63 @@ KIND_NAMES = {BIRTH: "BIRTH", DEATH: "DEATH", HIRE: "HIRE", MIGRATION: "MIGRATIO
 _CHANGES_SIZE = (BIRTH, DEATH, HIRE, MIGRATION, REGION_SPLIT)
 
 
+_COLS = ("kind", "src", "dst", "n", "cash", "merged_incompatible")
+_DTYPES = {"kind": np.int8, "src": np.int64, "dst": np.int64, "n": np.int64, "cash": np.float64,
+           "merged_incompatible": bool}
+
+
 @dataclass
 class PopMovementLedger:
+    """Rows in insertion order. Single rows go to a small list buffer; bulk rows (a whole week's deaths,
+    births or hires) are kept as NumPy chunks so recording never loops over cohorts in Python."""
+
     week: int = 0
     start_size: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
-    kind: list[int] = field(default_factory=list)
-    src: list[int] = field(default_factory=list)
-    dst: list[int] = field(default_factory=list)
-    n: list[int] = field(default_factory=list)
-    cash: list[float] = field(default_factory=list)
-    merged_incompatible: list[bool] = field(default_factory=list)
+    _buf: list[tuple] = field(default_factory=list)
+    _chunks: list[dict[str, np.ndarray]] = field(default_factory=list)
 
     def add(self, kind: int, src: int, dst: int, n: int, cash: float = 0.0, incompatible: bool = False) -> None:
         if n <= 0 and kind != REGION_MOVE:
             return
-        self.kind.append(int(kind))
-        self.src.append(int(src))
-        self.dst.append(int(dst))
-        self.n.append(int(n))
-        self.cash.append(float(cash))
-        self.merged_incompatible.append(bool(incompatible))
+        self._buf.append((int(kind), int(src), int(dst), int(n), float(cash), bool(incompatible)))
 
-    def add_many(self, kind: int, src: np.ndarray, dst: np.ndarray, n: np.ndarray) -> None:
-        keep = np.asarray(n) > 0
-        for s, d, k in zip(np.asarray(src)[keep].tolist(), np.asarray(dst)[keep].tolist(), np.asarray(n)[keep].tolist()):
-            self.add(kind, s, d, k)
+    def _flush(self) -> None:
+        if self._buf:
+            cols = list(zip(*self._buf))
+            self._chunks.append({c: np.asarray(v, dtype=_DTYPES[c]) for c, v in zip(_COLS, cols)})
+            self._buf = []
+
+    def add_many(self, kind: int, src: np.ndarray, dst: np.ndarray, n: np.ndarray,
+                 cash: np.ndarray | None = None, incompatible: np.ndarray | None = None) -> None:
+        n = np.asarray(n)
+        keep = n > 0
+        m = int(keep.sum())
+        if m == 0:
+            return
+        self._flush()
+        self._chunks.append({
+            "kind": np.full(m, kind, dtype=np.int8),
+            "src": np.asarray(src)[keep].astype(np.int64),
+            "dst": np.asarray(dst)[keep].astype(np.int64),
+            "n": n[keep].astype(np.int64),
+            "cash": np.zeros(m) if cash is None else np.asarray(cash, dtype=np.float64)[keep],
+            "merged_incompatible": np.zeros(m, dtype=bool) if incompatible is None
+            else np.asarray(incompatible, dtype=bool)[keep],
+        })
 
     def arrays(self) -> dict[str, np.ndarray]:
-        return {"kind": np.asarray(self.kind, dtype=np.int8), "src": np.asarray(self.src, dtype=np.int64),
-                "dst": np.asarray(self.dst, dtype=np.int64), "n": np.asarray(self.n, dtype=np.int64),
-                "cash": np.asarray(self.cash, dtype=np.float64),
-                "merged_incompatible": np.asarray(self.merged_incompatible, dtype=bool)}
+        self._flush()
+        if not self._chunks:
+            return {c: np.zeros(0, dtype=_DTYPES[c]) for c in _COLS}
+        if len(self._chunks) > 1:
+            self._chunks = [{c: np.concatenate([ch[c] for ch in self._chunks]) for c in _COLS}]
+        return dict(self._chunks[0])
 
     def totals(self) -> dict[str, int]:
+        a = self.arrays()
         out: dict[str, int] = {}
-        for k, v in zip(self.kind, self.n):
-            out[KIND_NAMES[k]] = out.get(KIND_NAMES[k], 0) + v
+        for k in np.unique(a["kind"]).tolist():
+            out[KIND_NAMES[k]] = int(a["n"][a["kind"] == k].sum())
         return out
 
 
