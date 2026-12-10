@@ -120,6 +120,7 @@ GOOD_IS_LOCAL: np.ndarray = np.array([1 if item[3] else 0 for item in GOODS_CATA
 # 13 Professions (0..12)
 PROFESSION_COUNT = 13
 PROF_UNEMPLOYED = 0
+MAX_POP_GROUPS_PER_REGION = 48  # cohort cap per region (lifecycle merges, hiring targets)
 PROF_FARMER = 1
 PROF_LABORER = 2
 PROF_MINER = 3

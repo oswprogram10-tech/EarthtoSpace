@@ -6,6 +6,7 @@ import numpy as np
 from numba import njit
 
 from game.core.constants import (
+    MAX_POP_GROUPS_PER_REGION,
     PROFESSION_COUNT,
     PROF_QUAL_MULT,
     PROF_UNEMPLOYED,
@@ -245,23 +246,34 @@ def stage8_qualifications_and_hiring_kernel(
                 emp = bldg_employed_by_prof[b, prof]
                 vacancy = slots - emp
                 if vacancy > 0 and unemp_pop > 0:
+                    # M42-001: a hire is a person moving from an unemployed cohort into the profession's
+                    # cohort. Find that cohort first (ensure_hiring_targets prepares it); without one the
+                    # hire is refused, never counted with nobody moved (people used to vanish here).
+                    tgt = -1
+                    for _ix2 in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
+                        p2 = reg_pop_idx[_ix2]
+                        if pop_region_id[p2] == r and pop_profession[p2] == prof:
+                            tgt = p2
+                            break
                     # Basic labor/farmer/miner hire directly; skilled professions capped by qual_pool
                     avail = qual_pool[prof] if prof in (4, 5, 6, 7, 8, 9, 11) else unemp_pop
                     hire = min(vacancy, min(avail, unemp_pop))
-                    if hire > 0:
-                        bldg_employed_by_prof[b, prof] += hire
-                        unemp_pop -= hire
+                    if hire > 0 and tgt >= 0:
+                        left = hire  # draw from every unemployed cohort in index order, not just the first
+                        for _ix3 in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
+                            if left <= 0:
+                                break
+                            p3 = reg_pop_idx[_ix3]
+                            if pop_region_id[p3] == r and pop_profession[p3] == PROF_UNEMPLOYED and pop_size[p3] > 0:
+                                t = min(int(pop_size[p3]), left)
+                                pop_size[p3] -= t
+                                left -= t
+                        moved = hire - left
+                        pop_size[tgt] += moved
+                        bldg_employed_by_prof[b, prof] += moved
+                        unemp_pop -= moved
                         if prof in (4, 5, 6, 7, 8, 9, 11):
-                            qual_pool[prof] -= hire
-                        if unemp_idx >= 0:
-                            take_from_unemp = min(pop_size[unemp_idx], hire)
-                            pop_size[unemp_idx] -= take_from_unemp
-                            # Add hired workers to matching profession pop in region r if exists
-                            for _ix2 in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
-                                p2 = reg_pop_idx[_ix2]
-                                if pop_region_id[p2] == r and pop_profession[p2] == prof:
-                                    pop_size[p2] += take_from_unemp
-                                    break
+                            qual_pool[prof] -= moved
                 total_slots += slots
                 total_emp += bldg_employed_by_prof[b, prof]
 
@@ -282,8 +294,67 @@ def wage_order_by_region(state: SimState) -> tuple[np.ndarray, np.ndarray]:
     return ptr, order[pos].astype(np.int64)
 
 
+def ensure_hiring_targets(state: SimState) -> int:
+    """M42-001: give every profession that can hire in a region a cohort to move hires into.
+
+    For each (region, profession) with unemployed people, an open vacancy and no cohort of that
+    profession, append an empty cohort (size 0) that copies the region's first unemployed cohort
+    (culture, religion, generation, literacy, wealth, SoL, ratios; cash 0). Regions already at the
+    cohort cap get none and the kernel refuses those hires. Order: ascending (region, profession).
+    Returns the number of cohorts created (0 in the shipped scenarios' normal weeks).
+    """
+    n_p = int(state.pop_id.shape[0])
+    n_r = int(state.region_id.shape[0])
+    if n_p == 0 or n_r == 0:
+        return 0
+    reg = state.pop_region_id[:n_p].astype(np.int64)
+    prof = state.pop_profession[:n_p].astype(np.int64)
+    size = state.pop_size[:n_p].astype(np.int64)
+    ok = (reg >= 0) & (reg < n_r)
+    unemp_mask = ok & (prof == PROF_UNEMPLOYED) & (size > 0)
+    unemp = np.bincount(reg[unemp_mask], weights=size[unemp_mask], minlength=n_r)
+    if not (unemp > 0).any():
+        return 0
+    exists = np.zeros((n_r, PROFESSION_COUNT), dtype=bool)
+    pm = ok & (prof >= 0) & (prof < PROFESSION_COUNT)
+    exists[reg[pm], prof[pm]] = True
+    n_b = int(state.bldg_id.shape[0])
+    br = state.bldg_region_id[:n_b].astype(np.int64)
+    open_b = ((br >= 0) & (br < n_r) & (state.bldg_level[:n_b] > 0) & (state.bldg_is_bankrupt[:n_b] == 0)
+              & (state.bldg_throttle[:n_b].astype(np.float64) > 1e-6))
+    vac = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int64)
+    gap = np.maximum(state.bldg_job_slots[:n_b].astype(np.int64) - state.bldg_employed_by_prof[:n_b].astype(np.int64), 0)
+    np.add.at(vac, br[open_b], gap[open_b])
+    need = (unemp[:, None] > 0) & (vac > 0) & ~exists
+    need[:, PROF_UNEMPLOYED] = False
+    if not need.any():
+        return 0
+    from game.population.lifecycle import _append_pop_cohort  # lifecycle imports this module
+
+    counts = np.bincount(reg[ok], minlength=n_r)
+    first_unemp = np.full(n_r, -1, dtype=np.int64)
+    for p in np.flatnonzero(unemp_mask)[::-1].tolist():  # lowest index wins
+        first_unemp[reg[p]] = p
+    made = 0
+    for r, q in np.argwhere(need).tolist():  # row-major: ascending (region, profession)
+        if counts[r] >= MAX_POP_GROUPS_PER_REGION:
+            continue
+        s = int(first_unemp[r])
+        _append_pop_cohort(
+            state, region_id=int(r), profession=int(q), culture=int(state.pop_culture[s]),
+            religion=int(state.pop_religion[s]), generation=int(state.pop_generation[s]), size=0,
+            wealth=float(state.pop_wealth[s]), cash=0.0, sol=float(state.pop_sol[s]),
+            literacy=float(state.pop_literacy[s]), radical_ratio=float(state.pop_radical_ratio[s]),
+            loyalist_ratio=float(state.pop_loyalist_ratio[s]), residency_years=float(state.pop_residency_years[s]),
+        )
+        counts[r] += 1
+        made += 1
+    return made
+
+
 def stage8_qualifications_and_hiring(state: SimState) -> None:
     """Execute qualification transitions and descending-wage hiring."""
+    ensure_hiring_targets(state)
     wage_ptr, wage_idx = wage_order_by_region(state)
     six = SpatialIndex(state)
     stage8_qualifications_and_hiring_kernel(

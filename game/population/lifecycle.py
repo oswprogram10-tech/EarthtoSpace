@@ -6,6 +6,7 @@ import numpy as np
 from numba import njit, prange
 
 from game.core.constants import (
+    MAX_POP_GROUPS_PER_REGION,
     GOOD_BASE_PRICES,
     GOOD_COUNT,
     LAW_SLOT_COLONY,
@@ -260,7 +261,7 @@ def stage6_life_support_judgment(state: SimState) -> None:
     )
 
 
-_MAX_POP_GROUPS_PER_REGION = 48
+_MAX_POP_GROUPS_PER_REGION = MAX_POP_GROUPS_PER_REGION
 
 
 def _append_pop_cohort(
