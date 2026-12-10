@@ -32,6 +32,7 @@ from game.core.constants import (
     compute_latitude_multiplier_deg,
     encode_owner_entity_id,
 )
+from game.core.owners import owner_errors
 from game.core.state import SimState
 from game.geo.regions import GeographyError, anchor_errors, bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
@@ -75,8 +76,10 @@ def _read_anchor(spec: Any) -> tuple[int, int]:
 
 def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, int],
                       pop_id_map: dict[int, int] | None = None) -> int:
-    """Building owner -> encoded entity id. A POP owner is either {"pop_id": id} (stable: the pop's
-    scenario id, resolved to its row after the loader's id sort; M42-002) or the legacy {"index": row}."""
+    """Building owner -> encoded entity id. A POP owner is {"pop_id": id}: the pop's permanent scenario
+    id, resolved to its row after the loader's id sort (M42-002, M42-012). The legacy {"index": n} is
+    refused: it was read as a row of the sorted pop list, which pointed 1957/2035 owners at other
+    countries' pops or past the end of the list (tools/migrate_pop_owner_refs.py converts old files)."""
     if isinstance(owner_spec, int):
         return owner_spec
     otype = owner_spec.get("type", "COUNTRY").upper()
@@ -90,7 +93,8 @@ def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, i
             if pop_id_map is None or pid not in pop_id_map:
                 raise ValueError(f"building owner pop_id {pid} is not a pop of this scenario")
             return encode_owner_entity_id(OWNER_POP, pop_id_map[pid])
-        return encode_owner_entity_id(OWNER_POP, int(owner_spec.get("index", 0)))
+        raise ValueError(f"POP owner {owner_spec} has no pop_id (a legacy row number is not accepted; "
+                         "convert it with tools/migrate_pop_owner_refs.py)")
     if otype == "CORP":
         return encode_owner_entity_id(OWNER_CORP, int(owner_spec.get("index", 0)))
     raise ValueError(f"Unknown owner type: {otype}")
@@ -473,6 +477,10 @@ def load_scenario_into_state(
         if not isinstance(raw["geography"], dict):
             raise GeographyError(f"geography: expected an object, got {type(raw['geography']).__name__}")
         bind_scenario_geography(state, raw["geography"], Path(path))
+
+    bad_owner = owner_errors(state)  # M42-012: every owner points at a real country / pop / corporation
+    if bad_owner:
+        raise ValueError("; ".join(bad_owner))
 
     bad_anchor = anchor_errors(state)
     if bad_anchor:

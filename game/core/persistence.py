@@ -296,6 +296,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.politics.registry import politics_errors
 
     errors.extend(politics_errors(state))  # M42-003: law options, institutions, IG numbers, region overrides
+    from game.core.owners import owner_errors
+
+    errors.extend(owner_errors(state))  # M42-012: building owners point at a real country / pop / corporation
     return errors
 
 

@@ -53,18 +53,18 @@ PRICE_OVERRIDES_1836 = {"grain": 20.0, "iron": 40.0, "steel": 90.0, "packaged_fo
 
 
 def _template_pop_owner_profession(tpl: dict, tpl_region: dict) -> dict[int, str]:
-    """1957 POP owner "index" (position in the loader's id-sorted global pop list) -> the profession of
-    that pop, for the owners used by the template region. They must be the template region's own pops."""
-    flat = sorted(((int(p["id"]), r["code"], p["profession"]) for r in tpl["regions"] for p in r.get("pops", [])))
+    """1957 POP owner {"pop_id": id} (M42-012; was a legacy "index") -> the profession of that pop, for
+    the owners used by the template region. They must be the template region's own pops."""
+    where = {int(p["id"]): (r["code"], p["profession"]) for r in tpl["regions"] for p in r.get("pops", [])}
     out: dict[int, str] = {}
     for b in tpl_region["buildings"]:
         o = b["owner"]
         if o.get("type") == "POP":
-            i = int(o["index"])
-            _pid, code, prof = flat[i]
+            pid = int(o["pop_id"])
+            code, prof = where[pid]
             if code != tpl_region["code"]:
-                raise ValueError(f"template owner pop index {i} belongs to {code}, not {tpl_region['code']}")
-            out[i] = prof
+                raise ValueError(f"template owner pop_id {pid} belongs to {code}, not {tpl_region['code']}")
+            out[pid] = prof
     return out
 
 
@@ -96,7 +96,7 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
             lvl = 1
         per = 1.0 / LEVEL_FRACTION
         if b["owner"].get("type") == "POP":
-            own = {"type": "POP", "pop_id": pop_of_prof[owner_prof[int(b["owner"]["index"])]]}
+            own = {"type": "POP", "pop_id": pop_of_prof[owner_prof[int(b["owner"]["pop_id"])]]}
         else:
             own = {"type": "COUNTRY", "country": owner}
         nb = {"id": next_ids[1], "def_id": b["def_id"], "key": b["key"], "name": name, "tier": tier, "level": lvl,

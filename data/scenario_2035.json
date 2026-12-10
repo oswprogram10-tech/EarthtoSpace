@@ -372,7 +372,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 0
+            "pop_id": 1
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -398,7 +398,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 1
+            "pop_id": 2
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -424,7 +424,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 2
+            "pop_id": 3
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -695,7 +695,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 10
+            "pop_id": 11
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -721,7 +721,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 11
+            "pop_id": 12
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -747,7 +747,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 12
+            "pop_id": 13
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1018,7 +1018,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 20
+            "pop_id": 21
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1044,7 +1044,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 21
+            "pop_id": 22
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1070,7 +1070,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 22
+            "pop_id": 23
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1341,7 +1341,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 30
+            "pop_id": 31
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1367,7 +1367,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 31
+            "pop_id": 32
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1393,7 +1393,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 32
+            "pop_id": 33
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1664,7 +1664,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 40
+            "pop_id": 41
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1690,7 +1690,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 41
+            "pop_id": 42
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1716,7 +1716,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 42
+            "pop_id": 43
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -1987,7 +1987,7 @@
           "level": 6,
           "owner": {
             "type": "POP",
-            "index": 50
+            "pop_id": 51
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -2013,7 +2013,7 @@
           "level": 5,
           "owner": {
             "type": "POP",
-            "index": 51
+            "pop_id": 52
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,
@@ -2039,7 +2039,7 @@
           "level": 4,
           "owner": {
             "type": "POP",
-            "index": 52
+            "pop_id": 53
           },
           "cash_reserve": 500000.0,
           "max_reserve": 1200000.0,

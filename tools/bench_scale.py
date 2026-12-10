@@ -102,7 +102,11 @@ def make_scenario(n_regions: int, n_countries: int, with_edges: bool) -> dict:
         reg["latitude"] = -50.0 + 100.0 * ((r * 37) % n_regions) / max(1, n_regions)
         bldgs = reg["buildings"]
         bldgs.append(copy.deepcopy(bldgs[0]))  # 8th building
-        pop_base = r * len(reg["pops"])  # global index of this state's first pop group
+        new_pid: dict[int, int] = {}
+        for p in reg["pops"]:  # fresh world-unique ids; POP owners follow their pop (M42-012 pop_id)
+            new_pid[int(p["id"])] = next_pop
+            p["id"] = next_pop
+            next_pop += 1
         for b in bldgs:
             b["id"] = next_bldg
             next_bldg += 1
@@ -110,10 +114,7 @@ def make_scenario(n_regions: int, n_countries: int, with_edges: bool) -> dict:
             if isinstance(owner, dict) and owner.get("type", "").upper() == "COUNTRY":
                 owner["country"] = countries[c]["code"]
             elif isinstance(owner, dict) and owner.get("type", "").upper() == "POP":
-                owner["index"] = pop_base + int(owner.get("index", 0))
-        for p in reg["pops"]:
-            p["id"] = next_pop
-            next_pop += 1
+                owner["pop_id"] = new_pid[int(owner["pop_id"])]
         regions.append(reg)
     out["regions"] = regions
 
