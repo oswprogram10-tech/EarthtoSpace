@@ -146,6 +146,8 @@ class ReleaseRegionCommand(Command):
     release_type: str = "DOMINION"
     custom_name: str = ""
     play_as: bool = False
+    # M4-1: permanent province uids to release; parts of a region are split off first (design 9.2)
+    province_ids: tuple[int, ...] = ()
     priority: int = PRIORITY_L3
     type_id: int = 9
 

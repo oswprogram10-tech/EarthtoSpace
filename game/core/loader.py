@@ -32,6 +32,7 @@ from game.core.constants import (
     encode_owner_entity_id,
 )
 from game.core.state import SimState
+from game.geo.regions import bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
 from game.space.tech import TECH_INDEX_BY_ID
 
@@ -125,6 +126,10 @@ def load_scenario_into_state(
     state.research_frontier_cost_mult = float(raw.get("research", {}).get("frontier_cost_mult", 1.0))
     state.region_code_to_idx = region_code_to_idx
     state.region_idx_to_code = region_idx_to_code
+    state.region_uid = derive_region_uids(
+        region_idx_to_code, [int(r["uid"]) if "uid" in r else None for r in regions]
+    )
+    state.next_region_uid = int(state.region_uid.max()) + 1 if state.region_uid.size else 1
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
     state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
     m3_flag = bool(raw.get("m3_mode", False))
@@ -422,6 +427,9 @@ def load_scenario_into_state(
         state.edge_window_offset[e_idx] = int(e.get("window_offset", 0))
         state.edge_propellant_per_unit[e_idx] = float(e.get("propellant_per_unit", 0.0))
         state.edge_capacity_max[e_idx] = float(e.get("capacity_max", 10000.0))
+
+    if isinstance(raw.get("geography"), dict):
+        bind_scenario_geography(state, raw["geography"], Path(path))
 
     if isinstance(raw.get("initial_milestones"), dict):
         state.global_milestones = {str(k): list(v) for k, v in raw["initial_milestones"].items()}

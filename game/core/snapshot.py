@@ -129,6 +129,10 @@ class StateSnapshot:
     in_transit_summary: tuple[tuple[int, int, float, int], ...] = ()
     # Derived (not a SimState array): whole-path worst-case resupply lead time per region [R]
     region_supply_lead_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    # M4-1 geography (empty without a map): permanent region uid [R], province uid / region [P]
+    region_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    province_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    province_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
 
     @classmethod
     def from_state(
@@ -332,4 +336,7 @@ class StateSnapshot:
             in_transit_summary=in_tr_tup,
             region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
             country_fiscal_balance_avg=_ro_copy(state.country_fiscal_balance_avg),
+            region_uids=_ro_copy(state.region_uid),
+            province_uids=_ro_copy(state.province_uid),
+            province_region_id=_ro_copy(state.province_region_id),
         )

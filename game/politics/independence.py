@@ -427,10 +427,22 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     overlord_cid = int(cmd.country_id)
     n_c = int(state.country_id.shape[0])
     n_r = int(state.region_id.shape[0])
-    if not (0 <= overlord_cid < n_c) or not cmd.region_ids:
+    if not (0 <= overlord_cid < n_c) or not (cmd.region_ids or cmd.province_ids):
         return None
 
-    valid_rids = [r for r in cmd.region_ids if 0 <= r < n_r and int(state.region_owner_country_id[r]) == overlord_cid]
+    rids = list(cmd.region_ids)
+    if cmd.province_ids:
+        # M4-1: release by province. Every province is checked before anything changes; regions that are
+        # only partly released are split first (game/geo/regions.py).
+        from game.geo.regions import GeographyError, regions_for_province_release
+
+        try:
+            rids.extend(regions_for_province_release(state, overlord_cid, tuple(cmd.province_ids)))
+        except GeographyError:
+            return None
+        n_r = int(state.region_id.shape[0])
+        rids = sorted(set(rids))
+    valid_rids = [r for r in rids if 0 <= r < n_r and int(state.region_owner_country_id[r]) == overlord_cid]
     if not valid_rids:
         return None
 

@@ -1,0 +1,328 @@
+"""M4-1 simulation-side geography: scenario map binding, permanent region uids, split states.
+
+docs/m4_1_plan.md section 3. A region (RegionNode) owns a set of provinces through
+``SimState.province_region_id``. Splitting a region appends a new RegionNode row and moves part of its
+provinces, people, cash and stockpiles there by area share; totals are conserved exactly. Buildings stay
+in the original region (TODO M4-2: decide per-building placement once buildings have map anchors).
+"""
+
+from __future__ import annotations
+
+import json
+import zlib
+from dataclasses import fields
+from pathlib import Path
+
+import numpy as np
+
+from game.core.constants import NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
+from game.core.state import SimState
+from game.geo import graph
+from game.geo.schema import GEO_JSON_NAME, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# TODO(balance): capacity/cost of the internal link between a split state and its parent.
+SPLIT_LINK_CAPACITY = 1_000_000.0
+SPLIT_LINK_DELTA_V = 0.0
+
+
+class GeographyError(ValueError):
+    """Scenario geography or a split/release request does not fit the map."""
+
+
+# ---------------------------------------------------------------- permanent region uids
+
+def derive_region_uids(codes: list[str], given: list[int | None] | None = None) -> np.ndarray:
+    """Permanent int64 uid per region: the scenario's "uid" when given, else crc32(code).
+
+    Collisions (and clashes with given uids) are resolved by probing upward in region order, so the
+    result depends only on the codes and is the same for a fresh load and for an old save.
+    """
+    n = len(codes)
+    out = np.zeros(n, dtype=np.int64)
+    used: set[int] = set()
+    given = given or [None] * n
+    for i, g in enumerate(given):
+        if g is not None:
+            if int(g) <= 0 or int(g) in used:
+                raise GeographyError(f"region {codes[i]}: uid {g} is not positive or not unique")
+            out[i] = int(g)
+            used.add(int(g))
+    for i, code in enumerate(codes):
+        if given[i] is not None:
+            continue
+        u = (zlib.crc32(code.encode("utf-8")) & 0x7FFFFFFF) or 1
+        while u in used:
+            u = (u % 0x7FFFFFFF) + 1
+        out[i] = u
+        used.add(u)
+    return out
+
+
+def next_free_uid(state: SimState) -> int:
+    u = max(int(state.next_region_uid), int(state.region_uid.max()) + 1 if state.region_uid.size else 1)
+    taken = set(state.region_uid.tolist())
+    while u in taken:
+        u += 1
+    return u
+
+
+# ---------------------------------------------------------------- scenario binding
+
+def _resolve_geo_dir(geo_dir: str, scenario_path: Path) -> Path:
+    for base in (scenario_path.parent, REPO_ROOT):
+        cand = (base / geo_dir).resolve()
+        if (cand / GEO_JSON_NAME).is_file():
+            return cand
+    raise GeographyError(f"geography: no {GEO_JSON_NAME} under '{geo_dir}'")
+
+
+def bind_scenario_geography(state: SimState, block: dict, scenario_path: Path) -> None:
+    """Fill the province arrays from the scenario's "geography" block and the map table.
+
+    block = {"map_id", "geo_dir" (default assets/maps/earth),
+             "region_provinces": {region code: [uid, ...]}, "region_states": {region code: [state code]}}
+    """
+    geo_dir = _resolve_geo_dir(str(block.get("geo_dir", "assets/maps/earth")), scenario_path)
+    geo = parse_geo(json.loads((geo_dir / GEO_JSON_NAME).read_text(encoding="utf-8")))
+    want = str(block.get("map_id", ""))
+    if want and want != geo.map_id:
+        raise GeographyError(f"geography: scenario wants map '{want}', '{geo_dir}' has '{geo.map_id}'")
+    n_p = geo.n_provinces
+    prov_region = np.full(n_p, -1, dtype=np.int32)
+    state_index = {c: i for i, c in enumerate(geo.state_codes)}
+    members_of_state: dict[int, list[int]] = {}
+    for d in range(n_p):
+        s = int(geo.province_state_idx[d])
+        if s >= 0:
+            members_of_state.setdefault(s, []).append(d)
+
+    def _assign(code: str, dense: list[int]) -> None:
+        if code not in state.region_code_to_idx:
+            raise GeographyError(f"geography: unknown region code '{code}'")
+        r = state.region_code_to_idx[code]
+        is_sea_node = int(state.region_node_type[r]) == NODE_TYPE_SEA_NODE
+        for d in dense:
+            if prov_region[d] >= 0:
+                raise GeographyError(f"geography: province {int(geo.province_uid[d])} assigned twice")
+            k = int(geo.province_kind[d])
+            if k == KIND_CODE[KIND_LAKE]:
+                raise GeographyError(f"geography: lake {int(geo.province_uid[d])} cannot belong to a region")
+            if (k == KIND_CODE[KIND_SEA]) != is_sea_node:
+                raise GeographyError(
+                    f"geography: region '{code}' and province {int(geo.province_uid[d])} disagree on land/sea"
+                )
+            prov_region[d] = r
+
+    for code, uids in sorted(block.get("region_provinces", {}).items()):
+        dense = geo.dense_of([int(u) for u in uids])
+        if np.any(dense < 0):
+            raise GeographyError(f"geography: region '{code}' lists a province uid not on the map")
+        _assign(code, dense.tolist())
+    for code, scodes in sorted(block.get("region_states", {}).items()):
+        dense_l: list[int] = []
+        for sc in scodes:
+            if sc not in state_index:
+                raise GeographyError(f"geography: region '{code}' lists unknown state '{sc}'")
+            dense_l.extend(members_of_state[state_index[sc]])
+        _assign(code, dense_l)
+
+    state.geo_map_id = geo.map_id
+    state.province_uid = geo.province_uid.astype(np.int32).copy()
+    state.province_region_id = prov_region
+    state.province_state_idx = geo.province_state_idx.astype(np.int32).copy()
+    state.province_kind = geo.province_kind.astype(np.int8).copy()
+    state.province_area_km2 = geo.province_area_km2.astype(np.float64).copy()
+    state.province_latlon = geo.province_latlon.astype(np.float32).copy()
+    state.state_codes = list(geo.state_codes)
+
+
+# ---------------------------------------------------------------- split states
+
+# How each region_* row of a new split region is filled. Every region-group array must be listed in
+# exactly one set (tests/test_m4_1_geography.py checks this, so a new array forces a decision).
+REGION_COPY = frozenset({
+    "region_layer", "region_node_type", "region_owner_country_id", "region_market_id",
+    "region_gravity_g", "region_has_atmosphere", "region_radiation", "region_solar_flux",
+    "region_turmoil", "region_market_access", "region_edu_inst_lvl", "region_uni_levels",
+    "region_explored", "region_visual_xy", "region_orbit_radius", "region_orbit_angle_deg",
+    "region_angular_speed_deg", "region_independence_will", "region_independence_cap",
+    "region_independence_quadrant", "region_identity_c", "region_local_defense",
+    "region_self_sufficiency_ema", "region_power_override",
+})
+REGION_ZERO = frozenset({
+    "region_base_power_load", "region_base_heat_load", "region_emergency_power_reserve",
+    "region_max_battery_cap", "region_prev_residual_power", "region_local_goods",
+    "region_weekly_deaths", "region_crisis_weeks", "region_crisis_stage", "region_prod_buf",
+    "region_cons_buf", "region_lost_buf", "region_reorder_req", "escrow_settled_count_by_region",
+})
+REGION_SHARE = frozenset({"region_stockpile", "region_stockpile_max"})  # moved by area share
+REGION_SPECIAL = frozenset({"region_id", "region_uid", "region_latitude"})
+
+POP_COPY = frozenset({
+    "pop_region_id", "pop_profession", "pop_culture", "pop_religion", "pop_generation",
+    "pop_residency_years", "pop_wealth", "pop_sol", "pop_literacy", "pop_radical_ratio",
+    "pop_loyalist_ratio", "pop_basket_fulfillment",
+})
+POP_ZERO = frozenset({"pop_weekly_deaths", "pop_weekly_births"})
+POP_SHARE = frozenset({"pop_cash", "pop_basket_target_cost", "pop_basket_spent", "pop_order_good_qty", "pop_alloc_good_qty"})
+POP_SPECIAL = frozenset({"pop_id", "pop_size"})
+
+
+def region_group_fields() -> list[str]:
+    return [
+        f.name for f in fields(SimState)
+        if (f.name.startswith("region_") or f.name == "escrow_settled_count_by_region")
+        and isinstance(getattr(SimState(), f.name), np.ndarray)
+    ]
+
+
+def pop_group_fields() -> list[str]:
+    return [f.name for f in fields(SimState) if f.name.startswith("pop_") and isinstance(getattr(SimState(), f.name), np.ndarray)]
+
+
+def _append_rows(arr: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    out = np.empty((arr.shape[0] + rows.shape[0], *arr.shape[1:]), dtype=arr.dtype)
+    out[: arr.shape[0]] = arr
+    out[arr.shape[0]:] = rows
+    return out
+
+
+def split_region(state: SimState, region_idx: int, province_uids: list[int] | tuple[int, ...]) -> int:
+    """Move the given provinces of a region into a new RegionNode and return its index.
+
+    Conserves exactly: population, pop cash, stockpiles. Provinces must currently belong to the region
+    and must not be all of them. The new region keeps owner, market and character of the parent and is
+    linked to it by one LAND_RAIL edge.
+    """
+    n_r = int(state.region_id.shape[0])
+    if int(state.province_uid.shape[0]) == 0:
+        raise GeographyError("this scenario has no map provinces")
+    if not 0 <= region_idx < n_r:
+        raise GeographyError(f"no region {region_idx}")
+    uids = sorted({int(u) for u in province_uids})
+    pos = np.searchsorted(state.province_uid, uids)
+    if not uids or np.any(pos >= state.province_uid.shape[0]) or np.any(state.province_uid[np.minimum(pos, state.province_uid.shape[0] - 1)] != uids):
+        raise GeographyError("unknown province uid in split request")
+    if np.any(state.province_region_id[pos] != region_idx):
+        raise GeographyError(f"every province must belong to region {region_idx}")
+    owned = np.flatnonzero(state.province_region_id == region_idx)
+    if pos.size >= owned.size:
+        raise GeographyError("a split must leave at least one province in the original region")
+
+    area_all = float(state.province_area_km2[owned].sum())
+    area_new = float(state.province_area_km2[pos].sum())
+    share = (area_new / area_all) if area_all > 0.0 else (pos.size / owned.size)
+
+    # --- region row
+    known = REGION_COPY | REGION_ZERO | REGION_SHARE | REGION_SPECIAL
+    rfields = region_group_fields()
+    unknown = sorted(set(rfields) - known)
+    if unknown:
+        raise GeographyError(f"split_region does not know how to split {unknown}")
+    new_r = n_r
+    for name in rfields:
+        arr = getattr(state, name)
+        row = arr[region_idx: region_idx + 1].copy()
+        if name in REGION_ZERO:
+            row[...] = 0
+        elif name in REGION_SHARE:
+            moved = arr[region_idx] * share
+            arr[region_idx] = arr[region_idx] - moved
+            row[0] = moved
+        elif name == "region_id":
+            row[0] = new_r
+        elif name == "region_uid":
+            row[0] = next_free_uid(state)
+        elif name == "region_latitude":
+            w = state.province_area_km2[pos]
+            lat_deg = float(np.average(state.province_latlon[pos, 0], weights=w)) if float(w.sum()) > 0 else float(state.province_latlon[pos, 0].mean())
+            row[0] = np.deg2rad(lat_deg)
+        setattr(state, name, _append_rows(arr, row))
+    state.next_region_uid = int(state.region_uid[new_r]) + 1
+
+    parent_code = state.region_idx_to_code[region_idx] if region_idx < len(state.region_idx_to_code) else f"R{region_idx}"
+    code = f"{parent_code}~{int(state.region_uid[new_r])}"
+    state.region_idx_to_code.append(code)
+    state.region_code_to_idx[code] = new_r
+    pname = state.region_display_names[region_idx] if region_idx < len(state.region_display_names) else parent_code
+    state.region_display_names.append(f"{pname} (분할)")
+    pparent = state.region_parent_code[region_idx] if region_idx < len(state.region_parent_code) else ""
+    state.region_parent_code.append(pparent)
+
+    # --- people
+    pknown = POP_COPY | POP_ZERO | POP_SHARE | POP_SPECIAL
+    pfields = pop_group_fields()
+    punknown = sorted(set(pfields) - pknown)
+    if punknown:
+        raise GeographyError(f"split_region does not know how to split {punknown}")
+    movers = [int(p) for p in np.flatnonzero(state.pop_region_id == region_idx) if int(state.pop_size[p]) > 0]
+    take = {p: int(int(state.pop_size[p]) * share) for p in movers}
+    movers = [p for p in movers if take[p] > 0]
+    if movers:
+        src = np.asarray(movers, dtype=np.int64)
+        frac = np.asarray([take[p] / int(state.pop_size[p]) for p in movers], dtype=np.float64)
+        n_p = int(state.pop_id.shape[0])
+        next_id = int(state.pop_id.max()) + 1 if n_p else 0
+        for name in pfields:
+            arr = getattr(state, name)
+            rows = arr[src].copy()
+            if name in POP_ZERO:
+                rows[...] = 0
+            elif name in POP_SHARE:
+                f = frac.reshape((-1,) + (1,) * (arr.ndim - 1))
+                moved = arr[src] * f
+                arr[src] = arr[src] - moved
+                rows = moved.astype(arr.dtype)
+            elif name == "pop_region_id":
+                rows[...] = new_r
+            elif name == "pop_id":
+                rows = np.arange(next_id, next_id + len(movers), dtype=arr.dtype)
+            elif name == "pop_size":
+                rows = np.asarray([take[p] for p in movers], dtype=arr.dtype)
+                arr[src] = arr[src] - rows
+            setattr(state, name, _append_rows(arr, rows))
+
+    # --- provinces and the link to the parent
+    state.province_region_id[pos] = new_r
+    graph.add_edge(
+        state, region_idx, new_r, ROUTE_TYPE_LAND_RAIL,
+        delta_v=SPLIT_LINK_DELTA_V, capacity_max=SPLIT_LINK_CAPACITY,
+    )
+    return new_r
+
+
+def regions_for_province_release(state: SimState, country_id: int, province_uids: tuple[int, ...]) -> list[int]:
+    """Regions to release for a province-level release: whole regions as they are, parts split off.
+
+    Every province must belong to a region owned by ``country_id``. Regions are processed in index order
+    so the result is deterministic.
+    """
+    uids = sorted({int(u) for u in province_uids})
+    pos = np.searchsorted(state.province_uid, uids)
+    n_p = int(state.province_uid.shape[0])
+    if not uids or n_p == 0 or np.any(pos >= n_p) or np.any(state.province_uid[np.minimum(pos, n_p - 1)] != uids):
+        raise GeographyError("unknown province uid in release request")
+    by_region: dict[int, list[int]] = {}
+    for u, p in zip(uids, pos.tolist(), strict=True):
+        r = int(state.province_region_id[p])
+        if r < 0 or int(state.region_owner_country_id[r]) != country_id:
+            raise GeographyError(f"province {u} is not part of a region owned by country {country_id}")
+        by_region.setdefault(r, []).append(u)
+    out: list[int] = []
+    for r in sorted(by_region):
+        owned = int(np.count_nonzero(state.province_region_id == r))
+        out.append(r if len(by_region[r]) == owned else split_region(state, r, by_region[r]))
+    return out
+
+
+__all__ = [
+    "GeographyError",
+    "KIND_LAND",
+    "bind_scenario_geography",
+    "derive_region_uids",
+    "region_group_fields",
+    "regions_for_province_release",
+    "split_region",
+]

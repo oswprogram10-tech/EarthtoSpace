@@ -1181,6 +1181,8 @@ def build_state_diff(
         node_flags=node_flags,
         edge_endpoints=edge_endpoints,
         edge_metrics=edge_metrics,
+        province_region_index=st.province_region_id.astype(np.int32, copy=True),
+        geo_map_id=str(st.geo_map_id),
     )
 
     return StateDiff(

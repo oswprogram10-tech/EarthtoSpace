@@ -264,6 +264,20 @@ class SimState:
     escrow_settled_count_by_region: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     region_reorder_req: np.ndarray = field(default_factory=lambda: np.zeros((0, STOCKPILE_COUNT), dtype=np.float64))
 
+    # --- M4-1 geography (docs/m4_1_plan.md section 3; game/geo/regions.py) ---
+    # Permanent region uid (scenario "uid" or crc32 of the code); dense index = array position.
+    region_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    # Provinces of the bound map, uid ascending (empty when the scenario has no "geography" block).
+    province_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    province_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))  # -1 = none
+    province_state_idx: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))  # -1 = sea/lake
+    province_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))  # 0 land 1 sea 2 lake
+    province_area_km2: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    province_latlon: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), dtype=np.float32))
+    next_region_uid: int = 0
+    geo_map_id: str = ""
+    state_codes: list[str] = field(default_factory=list)
+
     # --- Metadata Maps (outside Numba) ---
     region_code_to_idx: dict[str, int] = field(default_factory=dict)
     region_idx_to_code: list[str] = field(default_factory=list)
@@ -521,6 +535,7 @@ class SimState:
         state.region_lost_buf = np.zeros((n_regions, GOOD_COUNT), dtype=np.float64)
         state.escrow_settled_count_by_region = np.zeros(n_regions, dtype=np.int32)
         state.region_reorder_req = np.zeros((n_regions, STOCKPILE_COUNT), dtype=np.float64)
+        state.region_uid = np.arange(1, n_regions + 1, dtype=np.int64)  # loader replaces with permanent uids
         return state
 
     def snapshot_all_goods(self) -> np.ndarray:
@@ -673,6 +688,11 @@ class SimState:
             if c_arr.dtype.byteorder == ">":
                 c_arr = c_arr.byteswap().newbyteorder("<")
             h.update(c_arr.tobytes())
+        if self.province_uid.shape[0] > 0:
+            # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
+            for arr in (self.region_uid, self.province_uid, self.province_region_id):
+                h.update(np.ascontiguousarray(arr).astype(arr.dtype.newbyteorder("<")).tobytes())
+            h.update(np.int64(self.next_region_uid).tobytes())
         if (
             self.active_missions
             or self.global_milestones

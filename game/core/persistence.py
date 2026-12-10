@@ -21,7 +21,8 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 
 # Version 0 = saves written before the version key existed (same layout). Bump when the layout changes.
-SAVE_FORMAT_VERSION = 1
+# 2 = M4-1 geography fields (region_uid, province_*); version 1 saves get region_uid derived on load.
+SAVE_FORMAT_VERSION = 2
 _VERSION_KEY = "__save_format__"
 
 # A save must carry these; everything else may fall back to defaults (fields added after the save was
@@ -49,6 +50,7 @@ _GROUP_KEY: dict[str, str] = {
     "edge": "edge_id",
     "route": "route_id",
     "escrow": "escrow_cargo_id",
+    "province": "province_uid",
 }
 # Arrays whose axis 0 belongs to another group than their prefix says.
 _GROUP_OVERRIDE: dict[str, str] = {"escrow_settled_count_by_region": "region"}
@@ -96,7 +98,16 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
                 kwargs[f.name] = raw
         except Exception as exc:  # wrong byte count, bad dtype string, malformed map
             raise SaveLoadError(f"'{f.name}' 데이터가 손상되었습니다 ({exc})") from exc
-    return SimState(**kwargs)
+    state = SimState(**kwargs)
+    if "region_uid" not in payload:
+        # Saves written before M4-1: same uids a fresh load of the scenario would give (codes are permanent).
+        from game.geo.regions import derive_region_uids
+
+        n_r = int(state.region_id.shape[0])
+        codes = state.region_idx_to_code if len(state.region_idx_to_code) == n_r else [f"R{i}" for i in range(n_r)]
+        state.region_uid = derive_region_uids(list(codes))
+        state.next_region_uid = int(state.region_uid.max()) + 1 if n_r else 1
+    return state
 
 
 def _check_payload(payload: Any) -> None:
@@ -190,6 +201,14 @@ def validate_loaded_state(state: SimState) -> list[str]:
     _range("pop_region_id", state.pop_region_id, 0, n_r)
     _range("edge_from_region", state.edge_from_region, 0, n_r)
     _range("edge_to_region", state.edge_to_region, 0, n_r)
+    _range("province_region_id", state.province_region_id, -1, n_r)
+    if state.region_uid.size and np.unique(state.region_uid).size != state.region_uid.size:
+        errors.append("region_uid: 영구 지역 번호가 겹칩니다")
+    if state.province_uid.size > 1 and np.any(np.diff(state.province_uid) <= 0):
+        errors.append("province_uid: 프로빈스 번호가 오름차순이 아닙니다")
+    for name in ("province_state_idx", "province_kind", "province_area_km2", "province_latlon"):
+        if getattr(state, name).shape[0] != state.province_uid.shape[0]:
+            errors.append(f"{name}: 프로빈스 수와 길이가 다릅니다")
     _range("country_active_tech_id", state.country_active_tech_id, -1, int(state.country_tech_owned.shape[1]))
     active_routes = state.route_active != 0
     _range("route_exporter_market", state.route_exporter_market[active_routes], 0, n_m)
