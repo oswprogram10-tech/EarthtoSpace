@@ -1,1 +1,4 @@
 docs/design/master_design_*.md -text
+# Generated map assets and their ledgers carry SHA-256 hashes: never convert line endings.
+assets/** -text
+data/geo/*.json -text

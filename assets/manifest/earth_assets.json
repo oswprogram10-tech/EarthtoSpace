@@ -1,0 +1,129 @@
+{
+ "version": 1,
+ "map_id": "earth_ne10m_v1",
+ "sources": [
+  {
+   "asset_id": "ne_10m_admin_1_states_provinces",
+   "version": "5.1.1",
+   "source_page_url": "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/",
+   "download_url": "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip",
+   "original_format": "ESRI Shapefile (zip)",
+   "original_sha256": "efc59726337323058f9446210adc96673179cd344e053666ee3d28cb58ba2b05",
+   "provider": "Natural Earth",
+   "author_credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+   "license_id": "public-domain",
+   "license_url": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "redistribution_status": "allowed (public domain)",
+   "retrieval_date": "2026-12-10",
+   "original_sha256_checked": true,
+   "used_by_build": true,
+   "note": "",
+   "observed_or_inferred": "observed (cartographic data)",
+   "source_coordinate_system": "WGS84 lon/lat degrees"
+  },
+  {
+   "asset_id": "ne_10m_coastline",
+   "version": "5.0.0-pre9",
+   "source_page_url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/",
+   "download_url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_coastline.zip",
+   "original_format": "ESRI Shapefile (zip)",
+   "original_sha256": "bfa04cdbcbef07ef90dfca1dabb48062eca29900a113df0f389303e255484017",
+   "provider": "Natural Earth",
+   "author_credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+   "license_id": "public-domain",
+   "license_url": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "redistribution_status": "allowed (public domain)",
+   "retrieval_date": "2026-12-10",
+   "original_sha256_checked": true,
+   "used_by_build": false,
+   "note": "downloaded for reference; v1 derives the coastline from the ID map",
+   "observed_or_inferred": "observed (cartographic data)",
+   "source_coordinate_system": "WGS84 lon/lat degrees"
+  },
+  {
+   "asset_id": "ne_10m_lakes",
+   "version": "5.0.0",
+   "source_page_url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-lakes/",
+   "download_url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_lakes.zip",
+   "original_format": "ESRI Shapefile (zip)",
+   "original_sha256": "0803a06f9c3cb4671d89b68c48b142aad9366ba40f665245e12a913fbc61722a",
+   "provider": "Natural Earth",
+   "author_credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+   "license_id": "public-domain",
+   "license_url": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "redistribution_status": "allowed (public domain)",
+   "retrieval_date": "2026-12-10",
+   "original_sha256_checked": true,
+   "used_by_build": true,
+   "note": "",
+   "observed_or_inferred": "observed (cartographic data)",
+   "source_coordinate_system": "WGS84 lon/lat degrees"
+  },
+  {
+   "asset_id": "ne_10m_rivers_lake_centerlines",
+   "version": "5.0.0",
+   "source_page_url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/",
+   "download_url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip",
+   "original_format": "ESRI Shapefile (zip)",
+   "original_sha256": "ded71b01870855ccfe19b51f2ec14c9bb48fae23c0e9f3c11974d426433b5c38",
+   "provider": "Natural Earth",
+   "author_credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+   "license_id": "public-domain",
+   "license_url": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "redistribution_status": "allowed (public domain)",
+   "retrieval_date": "2026-12-10",
+   "original_sha256_checked": true,
+   "used_by_build": true,
+   "note": "",
+   "observed_or_inferred": "observed (cartographic data)",
+   "source_coordinate_system": "WGS84 lon/lat degrees"
+  }
+ ],
+ "outputs": [
+  {
+   "file": "earth/earth_geo.json",
+   "output_sha256": "0ed674d76c112b2037e399018d2b49bb0043cfcb141425e68203b70404b2ef62",
+   "bytes": 1904387,
+   "conversion_tool": "build_earth_map 1.0",
+   "derived_from": [
+    "ne_10m_admin_1_states_provinces",
+    "ne_10m_lakes"
+   ],
+   "license_id": "public-domain (derived from Natural Earth)"
+  },
+  {
+   "file": "earth/earth_provinces.png",
+   "output_sha256": "c0f11d3c89cff7a89c9c3d0444606f2c033b5133972ce4d3b1fc2209d1c89be8",
+   "bytes": 307875,
+   "conversion_tool": "build_earth_map 1.0",
+   "derived_from": [
+    "ne_10m_admin_1_states_provinces",
+    "ne_10m_lakes"
+   ],
+   "license_id": "public-domain (derived from Natural Earth)"
+  },
+  {
+   "file": "earth/earth_coast_mask.png",
+   "output_sha256": "fce3c47c5a0dab9e6c94c9e6bfa7e404005b609a15d976e757f975e7bbb8e2cb",
+   "bytes": 86579,
+   "conversion_tool": "build_earth_map 1.0",
+   "derived_from": [
+    "ne_10m_admin_1_states_provinces",
+    "ne_10m_lakes"
+   ],
+   "license_id": "public-domain (derived from Natural Earth)"
+  },
+  {
+   "file": "earth/earth_rivers_mask.png",
+   "output_sha256": "32c78f7de6c86dceb8edeb9255b2e58f33addda2a389157741e344463b1538ac",
+   "bytes": 51494,
+   "conversion_tool": "build_earth_map 1.0",
+   "derived_from": [
+    "ne_10m_admin_1_states_provinces",
+    "ne_10m_lakes",
+    "ne_10m_rivers_lake_centerlines"
+   ],
+   "license_id": "public-domain (derived from Natural Earth)"
+  }
+ ]
+}
