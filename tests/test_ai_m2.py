@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import time
 
@@ -405,15 +406,23 @@ def test_ai_tick_overhead():
         core.enqueue_commands(evaluate_all_ai_countries(snap, cids))
         core.step_week()
 
+    # A full (generation 2) garbage collection walks every object the earlier tests left alive; in a full
+    # run one landed inside a measured week (~50 ms). Objects that existed before this test are frozen out
+    # of collection, so the measurement still pays for the garbage the AI itself creates, not the suite's.
+    gc.collect()
+    gc.freeze()
     ai_times_ms: list[float] = []
-    for _ in range(100):
-        t0 = time.perf_counter()
-        snap = core.create_snapshot()
-        cmds = evaluate_all_ai_countries(snap, cids)
-        t1 = time.perf_counter()
-        ai_times_ms.append((t1 - t0) * 1000.0)
-        core.enqueue_commands(cmds)
-        core.step_week()
+    try:
+        for _ in range(100):
+            t0 = time.perf_counter()
+            snap = core.create_snapshot()
+            cmds = evaluate_all_ai_countries(snap, cids)
+            t1 = time.perf_counter()
+            ai_times_ms.append((t1 - t0) * 1000.0)
+            core.enqueue_commands(cmds)
+            core.step_week()
+    finally:
+        gc.unfreeze()
 
     mean_ms = sum(ai_times_ms) / len(ai_times_ms)
     peak_ms = max(ai_times_ms)
