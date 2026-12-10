@@ -75,6 +75,15 @@ from game.politics.independence import (
 )
 from game.politics.interest_groups import update_interest_groups_week
 from game.politics.laws import advance_laws_week, start_law_enactment
+from game.politics.permissions import (
+    PERM_IMPORT_EXPORT,
+    PERM_NEW_CONSTRUCTION,
+    PERM_PRIVATE_INVESTMENT_FUNDS,
+    PERM_PRIVATE_PRODUCTION_METHOD,
+    PERM_PRODUCTION_TARGETS,
+    building_action,
+    decide,
+)
 from game.population.baskets import stage3_compute_pop_orders
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
@@ -354,6 +363,8 @@ class SimulationCore:
         self._command_queue: list[Command] = []
         self.executed_commands_history: list[tuple[int, list[Command]]] = []
         self.last_command_rejections: list[tuple[Command, str]] = []
+        # M4-2 (8.3.15): applied commands that used an 'induce'/'conditional' permission (option 가: allowed, recorded)
+        self.last_command_permission_notes: list[tuple[Command, str, str]] = []
         self.last_week_events: list[dict] = []
         self.last_tick_ms: float = 0.0
         self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
@@ -414,6 +425,7 @@ class SimulationCore:
         """Sort and apply all pending CQRS commands deterministically at tick start."""
         # Reset every week so callers never see last week's refusals again.
         self.last_command_rejections = []
+        self.last_command_permission_notes = []
         if not self._command_queue:
             return []
         ordered = sort_commands(self._command_queue)
@@ -458,6 +470,17 @@ class SimulationCore:
 
         def _reject(c: Command, reason: str) -> None:
             self.last_command_rejections.append((c, reason))
+
+        def _refused(c: Command, decision) -> bool:
+            """Canonical permission gate (8.3.15): True = rejected; induce/conditional are noted."""
+            if decision is None:
+                return False
+            if not decision.allowed:
+                _reject(c, decision.reason)
+                return True
+            if decision.level in ("induce", "conditional"):
+                self.last_command_permission_notes.append((c, decision.permission, decision.level))
+            return False
 
         for cmd in ordered:
             cid = int(cmd.country_id)
@@ -511,6 +534,9 @@ class SimulationCore:
                 if st.bldg_is_bankrupt[target_b] != 0:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
+                if _refused(cmd, building_action(st, cid, target_b, PERM_NEW_CONSTRUCTION)):
+                    continue
+                funds_perm = decide(st, cid, PERM_PRIVATE_INVESTMENT_FUNDS)
                 mkt_b = int(st.region_market_id[r])
                 n_mkts_b = int(st.market_id.shape[0])
                 m_prices = st.market_current_price[mkt_b] if 0 <= mkt_b < n_mkts_b else None
@@ -518,7 +544,11 @@ class SimulationCore:
 
                 inv_avail = (
                     float(st.country_investment_pool[cid])
-                    if (st.country_laws.shape[1] > LAW_SLOT_SPACE and int(st.country_laws[cid, LAW_SLOT_SPACE]) != 0)
+                    if (
+                        st.country_laws.shape[1] > LAW_SLOT_SPACE
+                        and int(st.country_laws[cid, LAW_SLOT_SPACE]) != 0
+                        and (funds_perm is None or funds_perm.allowed)  # 8.3.15 #02: no state use of private funds
+                    )
                     else 0.0
                 )
                 inv_share = min(inv_avail, 0.5 * deposit_cash)
@@ -578,6 +608,9 @@ class SimulationCore:
                     if st.country_tech_owned[cid, 1] == 0:
                         _reject(cmd, "TECH_LOCKED_PM")
                         continue
+                pm_perm = PERM_PRODUCTION_TARGETS if cmd.target_pm_id.startswith("pm.tier3_") else PERM_PRIVATE_PRODUCTION_METHOD
+                if _refused(cmd, building_action(st, cid, fid, pm_perm)):
+                    continue
 
                 if cmd.target_pm_id == "pm.tier3_throttle_50":
                     st.bldg_throttle[fid] = np.float32(0.5)
@@ -605,6 +638,8 @@ class SimulationCore:
                     continue
                 if int(st.market_owner_country_id[src_m]) != cid and int(st.market_owner_country_id[dst_m]) != cid:
                     _reject(cmd, "UNAUTHORIZED_TRADE_MARKET")
+                    continue
+                if _refused(cmd, decide(st, cid, PERM_IMPORT_EXPORT)):
                     continue
                 if cmd.is_emergency:
                     st.country_emergency_supply_flag[cid] = 1
@@ -658,6 +693,8 @@ class SimulationCore:
                 imp_m = int(st.route_importer_market[rid])
                 if int(st.market_owner_country_id[exp_m]) != cid and int(st.market_owner_country_id[imp_m]) != cid:
                     _reject(cmd, "UNAUTHORIZED_TRADE_ROUTE")
+                    continue
+                if _refused(cmd, decide(st, cid, PERM_IMPORT_EXPORT)):
                     continue
                 st.route_active[rid] = 0
                 st.route_volume[rid] = 0.0
@@ -742,6 +779,9 @@ class SimulationCore:
         _ = tech_costs
         if applied:
             self.executed_commands_history.append((int(st.current_week), applied))
+        # keep notes only for commands that were actually applied (a later check may still refuse one)
+        applied_ids = {id(c) for c in applied}
+        self.last_command_permission_notes = [n for n in self.last_command_permission_notes if id(n[0]) in applied_ids]
         return applied
 
     def _construction_sector_indices(self) -> list[int]:

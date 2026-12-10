@@ -1,0 +1,212 @@
+{
+ "version": 1,
+ "source": "master design v4.3 8.3.15",
+ "columns": [
+  "law.b01_traditional",
+  "law.b01_laissez_faire",
+  "law.b01_interventionist",
+  "law.b01_industrial_planning",
+  "law.b01_central_planning"
+ ],
+ "levels": {
+  "direct": "적법한 주체가 직접 명령",
+  "induce": "세금·보조금·허가·계약으로 유도",
+  "conditional": "전략 산업·법정 위임·비상 조건",
+  "restricted": "일반 국가 개입권 없음"
+ },
+ "note": "State authority over the private economy by B01 (economic system). M4-2 rule chosen by the user (option 가): only 'restricted' refuses a command; 'induce' and 'conditional' pass and are recorded as conditional until their detailed conditions are specified. Public assets of the acting country are always 'public_investment' (direct). A country with B01 unset (1957, 2035, M1) is not checked.",
+ "permissions": [
+  {
+   "slot": 0,
+   "id": "perm.new_construction",
+   "name_ko": "신규 건설",
+   "by_b01": [
+    "conditional",
+    "induce",
+    "conditional",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 1,
+   "id": "perm.private_investment_funds",
+   "name_ko": "민간 투자금",
+   "by_b01": [
+    "restricted",
+    "restricted",
+    "induce",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 2,
+   "id": "perm.public_investment",
+   "name_ko": "공공 투자",
+   "by_b01": [
+    "direct",
+    "direct",
+    "direct",
+    "direct",
+    "direct"
+   ]
+  },
+  {
+   "slot": 3,
+   "id": "perm.private_construction_order",
+   "name_ko": "민간 건설 순서",
+   "by_b01": [
+    "restricted",
+    "restricted",
+    "induce",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 4,
+   "id": "perm.private_facility_closure",
+   "name_ko": "민간 시설 폐쇄",
+   "by_b01": [
+    "conditional",
+    "restricted",
+    "conditional",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 5,
+   "id": "perm.private_production_method",
+   "name_ko": "민간 생산방식",
+   "by_b01": [
+    "induce",
+    "restricted",
+    "induce",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 6,
+   "id": "perm.production_targets",
+   "name_ko": "생산 목표",
+   "by_b01": [
+    "restricted",
+    "restricted",
+    "induce",
+    "direct",
+    "direct"
+   ]
+  },
+  {
+   "slot": 7,
+   "id": "perm.employment_targets",
+   "name_ko": "고용 목표",
+   "by_b01": [
+    "conditional",
+    "restricted",
+    "induce",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 8,
+   "id": "perm.wage_adjustment",
+   "name_ko": "임금 조정",
+   "by_b01": [
+    "conditional",
+    "restricted",
+    "conditional",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 9,
+   "id": "perm.prices_rationing",
+   "name_ko": "가격·배급",
+   "by_b01": [
+    "conditional",
+    "conditional",
+    "conditional",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 10,
+   "id": "perm.strategic_supply_priority",
+   "name_ko": "전략재 우선 공급",
+   "by_b01": [
+    "conditional",
+    "conditional",
+    "conditional",
+    "direct",
+    "direct"
+   ]
+  },
+  {
+   "slot": 11,
+   "id": "perm.import_export_decisions",
+   "name_ko": "수출입 결정",
+   "by_b01": [
+    "conditional",
+    "induce",
+    "induce",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 12,
+   "id": "perm.nationalization_privatization",
+   "name_ko": "국유화·민영화",
+   "by_b01": [
+    "conditional",
+    "conditional",
+    "conditional",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 13,
+   "id": "perm.mergers_splits",
+   "name_ko": "기업 합병·분할",
+   "by_b01": [
+    "restricted",
+    "restricted",
+    "conditional",
+    "conditional",
+    "conditional"
+   ]
+  },
+  {
+   "slot": 14,
+   "id": "perm.military_industry_mobilization",
+   "name_ko": "군수 산업 동원",
+   "by_b01": [
+    "conditional",
+    "conditional",
+    "conditional",
+    "conditional",
+    "direct"
+   ]
+  },
+  {
+   "slot": 15,
+   "id": "perm.space_development_investment",
+   "name_ko": "우주 개발 투자",
+   "by_b01": [
+    "conditional",
+    "conditional",
+    "conditional",
+    "conditional",
+    "direct"
+   ]
+  }
+ ]
+}
