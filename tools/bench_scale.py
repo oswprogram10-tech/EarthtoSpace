@@ -141,7 +141,7 @@ def _stats(xs: list[float]) -> dict[str, float]:
 
 
 def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: int, ai: bool, seed: int,
-             scenario: str = "") -> dict:
+             scenario: str = "", pop_model: int = 1) -> dict:
     if scenario:
         t_load = time.perf_counter()
         core = SimulationCore.load_scenario(scenario, seed=seed)
@@ -149,6 +149,8 @@ def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: 
         family = Path(scenario).stem
     else:
         scen = make_scenario(n_regions, n_countries, with_edges=(family == "m4"))
+        if pop_model != 1:  # B2: the same synthetic world on the pop model 2 code paths (stage 7 v2, hiring v2)
+            scen["pop_model_version"] = pop_model
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "bench.json"
             path.write_text(json.dumps(scen), encoding="utf-8")
@@ -190,6 +192,7 @@ def run_case(family: str, n_regions: int, n_countries: int, weeks: int, warmup: 
         "markets": int(st.market_id.shape[0]),
         "edges": int(st.edge_id.shape[0]),
         "ai": ai,
+        "pop_model_version": int(getattr(st, "pop_model_version", 1)),
         "weeks": weeks,
         "warmup_excluded": warmup,
         "seed": seed,
@@ -215,12 +218,14 @@ def main() -> int:
     ap.add_argument("--ai", action="store_true", help="evaluate AI for every country each week")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--scenario", default="", help="measure a real scenario file instead of synthetic data")
+    ap.add_argument("--pop-model", type=int, choices=(1, 2), default=1,
+                    help="synthetic cases only: 2 runs them on the B2 pop model 2 code paths")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
     # Compile every Numba kernel once on a tiny case so the first measured case is not a JIT run.
     t_jit = time.perf_counter()
-    run_case(args.family, 10, min(args.countries, 2), 3, 0, args.ai, args.seed)
+    run_case(args.family, 10, min(args.countries, 2), 3, 0, args.ai, args.seed, pop_model=args.pop_model)
     jit_s = time.perf_counter() - t_jit
 
     env = {
@@ -234,7 +239,8 @@ def main() -> int:
     }
     results = []
     for n in ([0] if args.scenario else args.regions):
-        res = run_case(args.family, n, args.countries, args.weeks, args.warmup, args.ai, args.seed, args.scenario)
+        res = run_case(args.family, n, args.countries, args.weeks, args.warmup, args.ai, args.seed, args.scenario,
+                       pop_model=args.pop_model)
         results.append(res)
         tm = res["tick_ms"]
         top = ", ".join(f"{k} {v:.2f}" for k, v in list(res["stage_mean_ms"].items())[:4])
