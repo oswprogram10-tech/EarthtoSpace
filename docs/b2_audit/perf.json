@@ -1,0 +1,449 @@
+{
+ "before_sha": "4fe38a3",
+ "after_sha": "e6f6ed9",
+ "env": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "python": "3.12.9",
+  "numpy": "2.2.6",
+  "numba": "0.68.1",
+  "jit_warmup_s": 0.2554544000013266,
+  "sim_threads": 4
+ },
+ "tick_and_week_ms": {
+  "codex legacy before 100": {
+   "n": 7,
+   "tick_mean_median": 1.07,
+   "tick_mean_range": [
+    0.94,
+    1.48
+   ],
+   "tick_p95_median": 1.29,
+   "tick_p99_median": 1.4,
+   "week_mean_median": 1.11,
+   "week_p95_median": 1.33,
+   "week_p99_median": 1.45,
+   "s8_median": 0.19,
+   "s7_median": 0.07,
+   "rss_end_mb_max": 152,
+   "hashes": [
+    "7ff7cde506d6"
+   ]
+  },
+  "codex legacy before 500": {
+   "n": 7,
+   "tick_mean_median": 3.85,
+   "tick_mean_range": [
+    3.26,
+    4.48
+   ],
+   "tick_p95_median": 4.68,
+   "tick_p99_median": 4.87,
+   "week_mean_median": 3.9,
+   "week_p95_median": 4.73,
+   "week_p99_median": 4.93,
+   "s8_median": 0.59,
+   "s7_median": 0.18,
+   "rss_end_mb_max": 179,
+   "hashes": [
+    "cc9ae80c2a7f"
+   ]
+  },
+  "codex legacy before 1000": {
+   "n": 7,
+   "tick_mean_median": 8.71,
+   "tick_mean_range": [
+    7.92,
+    10.24
+   ],
+   "tick_p95_median": 10.08,
+   "tick_p99_median": 10.34,
+   "week_mean_median": 8.77,
+   "week_p95_median": 10.15,
+   "week_p99_median": 10.41,
+   "s8_median": 1.24,
+   "s7_median": 0.36,
+   "rss_end_mb_max": 228,
+   "hashes": [
+    "a549ebb49066"
+   ]
+  },
+  "codex legacy after 100": {
+   "n": 7,
+   "tick_mean_median": 1.23,
+   "tick_mean_range": [
+    1.01,
+    1.84
+   ],
+   "tick_p95_median": 1.58,
+   "tick_p99_median": 1.58,
+   "week_mean_median": 1.26,
+   "week_p95_median": 1.63,
+   "week_p99_median": 1.63,
+   "s8_median": 0.3,
+   "s7_median": 0.08,
+   "rss_end_mb_max": 132,
+   "hashes": [
+    "7ff7cde506d6"
+   ]
+  },
+  "codex legacy after 500": {
+   "n": 7,
+   "tick_mean_median": 3.76,
+   "tick_mean_range": [
+    3.41,
+    4.31
+   ],
+   "tick_p95_median": 5.11,
+   "tick_p99_median": 5.3,
+   "week_mean_median": 3.81,
+   "week_p95_median": 5.16,
+   "week_p99_median": 5.35,
+   "s8_median": 0.75,
+   "s7_median": 0.18,
+   "rss_end_mb_max": 160,
+   "hashes": [
+    "cc9ae80c2a7f"
+   ]
+  },
+  "codex legacy after 1000": {
+   "n": 7,
+   "tick_mean_median": 9.93,
+   "tick_mean_range": [
+    8.9,
+    10.66
+   ],
+   "tick_p95_median": 11.4,
+   "tick_p99_median": 12.35,
+   "week_mean_median": 9.99,
+   "week_p95_median": 11.46,
+   "week_p99_median": 12.41,
+   "s8_median": 1.62,
+   "s7_median": 0.42,
+   "rss_end_mb_max": 212,
+   "hashes": [
+    "a549ebb49066"
+   ]
+  },
+  "codex v2 after 100": {
+   "n": 2,
+   "tick_mean_median": 1.44,
+   "tick_mean_range": [
+    1.42,
+    1.47
+   ],
+   "tick_p95_median": 2.04,
+   "tick_p99_median": 2.16,
+   "week_mean_median": 1.48,
+   "week_p95_median": 2.09,
+   "week_p99_median": 2.23,
+   "s8_median": 0.28,
+   "s7_median": 0.34,
+   "rss_end_mb_max": 134,
+   "hashes": [
+    "65853edf610d"
+   ]
+  },
+  "codex v2 after 500": {
+   "n": 2,
+   "tick_mean_median": 5.61,
+   "tick_mean_range": [
+    5.55,
+    5.67
+   ],
+   "tick_p95_median": 7.11,
+   "tick_p99_median": 7.96,
+   "week_mean_median": 5.65,
+   "week_p95_median": 7.16,
+   "week_p99_median": 8.02,
+   "s8_median": 0.76,
+   "s7_median": 1.97,
+   "rss_end_mb_max": 164,
+   "hashes": [
+    "20f1266557f1"
+   ]
+  },
+  "codex v2 after 1000": {
+   "n": 2,
+   "tick_mean_median": 12.24,
+   "tick_mean_range": [
+    11.87,
+    12.61
+   ],
+   "tick_p95_median": 13.63,
+   "tick_p99_median": 14.66,
+   "week_mean_median": 12.3,
+   "week_p95_median": 13.7,
+   "week_p99_median": 14.73,
+   "s8_median": 1.75,
+   "s7_median": 2.68,
+   "rss_end_mb_max": 215,
+   "hashes": [
+    "255d58df7a6e"
+   ]
+  },
+  "m4 legacy before 450": {
+   "n": 4,
+   "tick_mean_median": 8.93,
+   "tick_mean_range": [
+    8.6,
+    10.44
+   ],
+   "tick_p95_median": 12.3,
+   "tick_p99_median": 17.82,
+   "week_mean_median": 68.34,
+   "week_p95_median": 106.71,
+   "week_p99_median": 119.65,
+   "s8_median": 0.71,
+   "s7_median": 0.24,
+   "rss_end_mb_max": 162,
+   "hashes": [
+    "7e9add984a62"
+   ]
+  },
+  "m4 legacy before 600": {
+   "n": 4,
+   "tick_mean_median": 10.0,
+   "tick_mean_range": [
+    8.9,
+    11.08
+   ],
+   "tick_p95_median": 12.07,
+   "tick_p99_median": 12.58,
+   "week_mean_median": 82.68,
+   "week_p95_median": 114.37,
+   "week_p99_median": 129.45,
+   "s8_median": 0.82,
+   "s7_median": 0.25,
+   "rss_end_mb_max": 180,
+   "hashes": [
+    "092a4d070561"
+   ]
+  },
+  "m4 legacy after 450": {
+   "n": 4,
+   "tick_mean_median": 9.33,
+   "tick_mean_range": [
+    9.2,
+    9.44
+   ],
+   "tick_p95_median": 11.37,
+   "tick_p99_median": 12.28,
+   "week_mean_median": 73.02,
+   "week_p95_median": 103.64,
+   "week_p99_median": 121.04,
+   "s8_median": 0.91,
+   "s7_median": 0.24,
+   "rss_end_mb_max": 158,
+   "hashes": [
+    "7e9add984a62"
+   ]
+  },
+  "m4 legacy after 600": {
+   "n": 4,
+   "tick_mean_median": 11.86,
+   "tick_mean_range": [
+    11.35,
+    12.12
+   ],
+   "tick_p95_median": 14.32,
+   "tick_p99_median": 16.05,
+   "week_mean_median": 97.71,
+   "week_p95_median": 125.46,
+   "week_p99_median": 131.61,
+   "s8_median": 1.16,
+   "s7_median": 0.3,
+   "rss_end_mb_max": 176,
+   "hashes": [
+    "092a4d070561"
+   ]
+  },
+  "m4 v2 after 450": {
+   "n": 2,
+   "tick_mean_median": 11.08,
+   "tick_mean_range": [
+    10.9,
+    11.26
+   ],
+   "tick_p95_median": 13.07,
+   "tick_p99_median": 13.99,
+   "week_mean_median": 75.21,
+   "week_p95_median": 100.46,
+   "week_p99_median": 118.93,
+   "s8_median": 1.02,
+   "s7_median": 1.4,
+   "rss_end_mb_max": 162,
+   "hashes": [
+    "017efaf00d8b"
+   ]
+  },
+  "m4 v2 after 600": {
+   "n": 2,
+   "tick_mean_median": 14.14,
+   "tick_mean_range": [
+    13.26,
+    15.01
+   ],
+   "tick_p95_median": 17.7,
+   "tick_p99_median": 21.7,
+   "week_mean_median": 94.51,
+   "week_p95_median": 124.36,
+   "week_p99_median": 133.91,
+   "s8_median": 1.56,
+   "s7_median": 2.67,
+   "rss_end_mb_max": 177,
+   "hashes": [
+    "ca2376a969f5"
+   ]
+  },
+  "1836 before(v1) 178": {
+   "n": 2,
+   "tick_mean_median": 3.99,
+   "tick_mean_range": [
+    3.88,
+    4.09
+   ],
+   "tick_p95_median": 6.07,
+   "tick_p99_median": 6.32,
+   "week_mean_median": 12.87,
+   "week_p95_median": 25.62,
+   "week_p99_median": 26.85,
+   "s8_median": 0.67,
+   "s7_median": 0.11,
+   "rss_end_mb_max": 139,
+   "hashes": [
+    "f4ae87e50af7"
+   ]
+  },
+  "1836 after(v2) 178": {
+   "n": 2,
+   "tick_mean_median": 5.32,
+   "tick_mean_range": [
+    5.31,
+    5.34
+   ],
+   "tick_p95_median": 7.37,
+   "tick_p99_median": 8.07,
+   "week_mean_median": 15.93,
+   "week_p95_median": 28.8,
+   "week_p99_median": 30.34,
+   "s8_median": 0.85,
+   "s7_median": 0.71,
+   "rss_end_mb_max": 144,
+   "hashes": [
+    "d6aedff614b4"
+   ]
+  },
+  "2035 before 14": {
+   "n": 2,
+   "tick_mean_median": 2.17,
+   "tick_mean_range": [
+    2.1,
+    2.24
+   ],
+   "tick_p95_median": 2.9,
+   "tick_p99_median": 3.28,
+   "week_mean_median": 4.22,
+   "week_p95_median": 5.81,
+   "week_p99_median": 6.27,
+   "s8_median": 0.26,
+   "s7_median": 0.06,
+   "rss_end_mb_max": 128,
+   "hashes": [
+    "d5cd3d01940d"
+   ]
+  },
+  "2035 after 14": {
+   "n": 2,
+   "tick_mean_median": 2.23,
+   "tick_mean_range": [
+    2.09,
+    2.36
+   ],
+   "tick_p95_median": 3.02,
+   "tick_p99_median": 3.62,
+   "week_mean_median": 4.17,
+   "week_p95_median": 5.73,
+   "week_p99_median": 6.42,
+   "s8_median": 0.37,
+   "s7_median": 0.06,
+   "rss_end_mb_max": 129,
+   "hashes": [
+    "d5cd3d01940d"
+   ]
+  },
+  "1957 before 10": {
+   "n": 2,
+   "tick_mean_median": 1.09,
+   "tick_mean_range": [
+    1.05,
+    1.14
+   ],
+   "tick_p95_median": 1.44,
+   "tick_p99_median": 1.69,
+   "week_mean_median": 1.98,
+   "week_p95_median": 2.8,
+   "week_p99_median": 3.15,
+   "s8_median": 0.1,
+   "s7_median": 0.05,
+   "rss_end_mb_max": 127,
+   "hashes": [
+    "a19bcb999249"
+   ]
+  },
+  "1957 after 10": {
+   "n": 2,
+   "tick_mean_median": 1.21,
+   "tick_mean_range": [
+    1.16,
+    1.26
+   ],
+   "tick_p95_median": 1.61,
+   "tick_p99_median": 1.9,
+   "week_mean_median": 2.12,
+   "week_p95_median": 3.0,
+   "week_p99_median": 3.54,
+   "s8_median": 0.18,
+   "s7_median": 0.05,
+   "rss_end_mb_max": 128,
+   "hashes": [
+    "a19bcb999249"
+   ]
+  }
+ },
+ "cold_warm_1836": {
+  "base_cold": {
+   "jit_warmup_s": 56.9,
+   "first_tick_ms": 45.1,
+   "tick_mean": 3.42,
+   "rss_start": 360,
+   "rss_end": 360,
+   "wall_s": 60.4
+  },
+  "base_warm": {
+   "jit_warmup_s": 0.6,
+   "first_tick_ms": 46.9,
+   "tick_mean": 2.85,
+   "rss_start": 139,
+   "rss_end": 139,
+   "wall_s": 3.2
+  },
+  "now_cold": {
+   "jit_warmup_s": 49.6,
+   "first_tick_ms": 1892.7,
+   "tick_mean": 5.17,
+   "rss_start": 364,
+   "rss_end": 366,
+   "wall_s": 55.4
+  },
+  "now_warm": {
+   "jit_warmup_s": 0.8,
+   "first_tick_ms": 126.0,
+   "tick_mean": 4.38,
+   "rss_start": 139,
+   "rss_end": 144,
+   "wall_s": 3.6
+  }
+ },
+ "note": "before/after run alternately on one Windows 11 PC (12 threads); legacy synthetic cases pool 7 rounds (5 before the final run, 2 in it), others 2 rounds; cold = empty NUMBA_CACHE_DIR, wall_s includes process start, imports, Numba compilation and 60 weeks"
+}
