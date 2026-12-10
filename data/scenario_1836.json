@@ -77488,6 +77488,875 @@
    "km": 1465.2
   }
  ],
+ "map_markers": [
+  {
+   "kind": "capital",
+   "region": "hist1836.BRZ_RIO_DE_JANEIRO",
+   "province_uid": 490,
+   "lat": -22.223,
+   "lon": -42.75,
+   "anchor_kind": "state_centroid",
+   "owner": "BRZ"
+  },
+  {
+   "kind": "capital",
+   "region": "hist1836.DEI_BATAVIA",
+   "province_uid": 1699,
+   "lat": -6.468,
+   "lon": 106.054,
+   "anchor_kind": "state_centroid",
+   "owner": "DEI"
+  },
+  {
+   "kind": "capital",
+   "region": "hist1836.FRA_PARIS",
+   "province_uid": 1127,
+   "lat": 48.484,
+   "lon": 2.215,
+   "anchor_kind": "state_centroid",
+   "owner": "FRA"
+  },
+  {
+   "kind": "capital",
+   "region": "hist1836.GBR_LONDON",
+   "province_uid": 1382,
+   "lat": 51.504,
+   "lon": 0.132,
+   "anchor_kind": "state_centroid",
+   "owner": "GBR"
+  },
+  {
+   "kind": "capital",
+   "region": "hist1836.PRU_BRANDENBURG",
+   "province_uid": 832,
+   "lat": 52.463,
+   "lon": 13.386,
+   "anchor_kind": "state_centroid",
+   "owner": "PRU"
+  },
+  {
+   "kind": "capital",
+   "region": "hist1836.USA_MARYLAND",
+   "province_uid": 4403,
+   "lat": 38.982,
+   "lon": -76.804,
+   "anchor_kind": "state_centroid",
+   "owner": "USA"
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.BRZ_BAHIA",
+   "province_uid": 487,
+   "lat": -12.662,
+   "lon": -41.652,
+   "anchor_kind": "coastal_province",
+   "owner": "BRZ",
+   "seas": [
+    "sea.equatorial_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.BRZ_RIO_DE_JANEIRO",
+   "province_uid": 490,
+   "lat": -22.223,
+   "lon": -42.75,
+   "anchor_kind": "coastal_province",
+   "owner": "BRZ",
+   "seas": [
+    "sea.south_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_BANJARMASIN",
+   "province_uid": 1707,
+   "lat": -2.994,
+   "lon": 115.459,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_BATAVIA",
+   "province_uid": 1699,
+   "lat": -6.468,
+   "lon": 106.054,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_MAKASSAR",
+   "province_uid": 1709,
+   "lat": -3.862,
+   "lon": 120.229,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.banda_sea",
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_MANADO",
+   "province_uid": 1718,
+   "lat": 1.62,
+   "lon": 124.795,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.banda_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_MOLUCCAS",
+   "province_uid": 1722,
+   "lat": -5.024,
+   "lon": 129.91,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.banda_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_PADANG",
+   "province_uid": 1720,
+   "lat": -0.894,
+   "lon": 100.377,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.andaman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_PALEMBANG",
+   "province_uid": 1703,
+   "lat": -3.199,
+   "lon": 104.268,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_PONTIANAK",
+   "province_uid": 1701,
+   "lat": -0.177,
+   "lon": 111.113,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_RIAU",
+   "province_uid": 1711,
+   "lat": 1.545,
+   "lon": 105.529,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.DEI_TIMOR",
+   "province_uid": 1708,
+   "lat": -9.198,
+   "lon": 122.14,
+   "anchor_kind": "coastal_province",
+   "owner": "DEI",
+   "seas": [
+    "sea.banda_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_ALGIERS",
+   "province_uid": 907,
+   "lat": 36.752,
+   "lon": 3.701,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_BONE",
+   "province_uid": 895,
+   "lat": 36.851,
+   "lon": 7.534,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_BOUGIE",
+   "province_uid": 919,
+   "lat": 36.542,
+   "lon": 4.881,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_BOURBON",
+   "province_uid": 1097,
+   "lat": -21.123,
+   "lon": 55.548,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mozambique_channel"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_CORSICA",
+   "province_uid": 1119,
+   "lat": 41.868,
+   "lon": 8.957,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_FRENCH_GUIANA",
+   "province_uid": 1096,
+   "lat": 3.908,
+   "lon": -53.24,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.equatorial_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_FRENCH_INDIA",
+   "province_uid": 1757,
+   "lat": 12.616,
+   "lon": 79.064,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.arabian",
+    "sea.bay_of_bengal"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_GUADELOUPE",
+   "province_uid": 1099,
+   "lat": 16.194,
+   "lon": -61.464,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_LANGUEDOC",
+   "province_uid": 1145,
+   "lat": 43.551,
+   "lon": 3.346,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_MARTINIQUE",
+   "province_uid": 1095,
+   "lat": 14.647,
+   "lon": -61.013,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_ORAN",
+   "province_uid": 913,
+   "lat": 35.999,
+   "lon": 0.341,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_PICARDY",
+   "province_uid": 1183,
+   "lat": 50.014,
+   "lon": 2.274,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.north_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_POITOU",
+   "province_uid": 1191,
+   "lat": 46.702,
+   "lon": -1.428,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.iberian_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_SAINT_PIERRE",
+   "province_uid": 3579,
+   "lat": 46.951,
+   "lon": -56.329,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.labrador"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.FRA_SENEGAL",
+   "province_uid": 3508,
+   "lat": 14.749,
+   "lon": -17.277,
+   "anchor_kind": "coastal_province",
+   "owner": "FRA",
+   "seas": [
+    "sea.equatorial_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_ARAKAN",
+   "province_uid": 2729,
+   "lat": 19.704,
+   "lon": 93.733,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.andaman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BAHAMAS",
+   "province_uid": 3889,
+   "lat": 21.445,
+   "lon": -71.147,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean",
+    "sea.gulf_of_mexico"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BARBADOS",
+   "province_uid": 501,
+   "lat": 13.315,
+   "lon": -59.634,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BERMUDA",
+   "province_uid": 458,
+   "lat": 32.212,
+   "lon": -64.907,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BOMBAY",
+   "province_uid": 1741,
+   "lat": 19.494,
+   "lon": 76.067,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.arabian"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BRITISH_GUIANA",
+   "province_uid": 1577,
+   "lat": 7.638,
+   "lon": -59.78,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_BRITISH_HONDURAS",
+   "province_uid": 444,
+   "lat": 18.26,
+   "lon": -88.33,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.gulf_of_mexico"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_CAPE",
+   "province_uid": 4569,
+   "lat": -33.107,
+   "lon": 20.746,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.south_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_CONNACHT",
+   "province_uid": 1797,
+   "lat": 52.861,
+   "lon": -9.135,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.iberian_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_EASTERN_CAPE",
+   "province_uid": 4576,
+   "lat": -32.196,
+   "lon": 26.439,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.mozambique_channel"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_FALKLANDS",
+   "province_uid": 1094,
+   "lat": -51.735,
+   "lon": -59.493,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.southern_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_GAMBIA",
+   "province_uid": 1503,
+   "lat": 13.414,
+   "lon": -16.666,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.equatorial_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_GIBRALTAR",
+   "province_uid": 1466,
+   "lat": 36.123,
+   "lon": -5.317,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_GOLD_COAST",
+   "province_uid": 1461,
+   "lat": 5.597,
+   "lon": -1.279,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.gulf_of_guinea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_JAMAICA",
+   "province_uid": 1988,
+   "lat": 17.94,
+   "lon": -76.414,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_KANDY",
+   "province_uid": 2261,
+   "lat": 7.129,
+   "lon": 81.63,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.bay_of_bengal"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_LEEWARD_ISLANDS",
+   "province_uid": 4458,
+   "lat": 18.517,
+   "lon": -64.436,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_LONDON",
+   "province_uid": 1347,
+   "lat": 51.843,
+   "lon": 0.703,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.north_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_LOWER_CANADA",
+   "province_uid": 571,
+   "lat": 53.445,
+   "lon": -71.78,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.hudson_bay",
+    "sea.labrador"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_MALACCA",
+   "province_uid": 2861,
+   "lat": 2.338,
+   "lon": 102.308,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.andaman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_MALTA",
+   "province_uid": 2694,
+   "lat": 35.815,
+   "lon": 14.81,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.mediterranean_east",
+    "sea.mediterranean_west"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_MAURITIUS",
+   "province_uid": 2824,
+   "lat": -19.696,
+   "lon": 63.431,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.indian_central"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_MORETON_BAY",
+   "province_uid": 171,
+   "lat": -22.458,
+   "lon": 144.613,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.coral_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_NORTHERN_CIRCARS",
+   "province_uid": 1735,
+   "lat": 15.636,
+   "lon": 79.846,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.bay_of_bengal"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_PENANG",
+   "province_uid": 2856,
+   "lat": 5.361,
+   "lon": 100.358,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.andaman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_SEYCHELLES",
+   "province_uid": 3864,
+   "lat": -4.702,
+   "lon": 55.679,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.indian_central",
+    "sea.mozambique_channel"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_SIERRA_LEONE",
+   "province_uid": 3538,
+   "lat": 8.337,
+   "lon": -13.114,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.equatorial_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_SINGAPORE",
+   "province_uid": 3518,
+   "lat": 1.274,
+   "lon": 103.843,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.java_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_ST_HELENA",
+   "province_uid": 3525,
+   "lat": -15.97,
+   "lon": -5.704,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.south_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_SWAN_RIVER",
+   "province_uid": 166,
+   "lat": -25.446,
+   "lon": 122.106,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.banda_sea",
+    "sea.indian_south",
+    "sea.java_sea",
+    "sea.tasman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_TENASSERIM",
+   "province_uid": 2734,
+   "lat": 12.468,
+   "lon": 98.605,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.andaman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_TRINIDAD",
+   "province_uid": 4023,
+   "lat": 11.294,
+   "lon": -60.557,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_ULSTER",
+   "province_uid": 1385,
+   "lat": 55.195,
+   "lon": -6.218,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.north_sea"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_VAN_DIEMENS_LAND",
+   "province_uid": 163,
+   "lat": -54.58,
+   "lon": 158.906,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.tasman"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_WALES",
+   "province_uid": 1312,
+   "lat": 51.855,
+   "lon": -4.89,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.iberian_atlantic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.GBR_WINDWARD_ISLANDS",
+   "province_uid": 843,
+   "lat": 15.601,
+   "lon": -61.436,
+   "anchor_kind": "coastal_province",
+   "owner": "GBR",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.PRU_POMERANIA",
+   "province_uid": 3255,
+   "lat": 53.596,
+   "lon": 15.577,
+   "anchor_kind": "coastal_province",
+   "owner": "PRU",
+   "seas": [
+    "sea.baltic"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.USA_MARYLAND",
+   "province_uid": 4403,
+   "lat": 38.982,
+   "lon": -76.804,
+   "anchor_kind": "coastal_province",
+   "owner": "USA",
+   "seas": [
+    "sea.caribbean"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.USA_MASSACHUSETTS",
+   "province_uid": 4359,
+   "lat": 42.222,
+   "lon": -71.613,
+   "anchor_kind": "coastal_province",
+   "owner": "USA",
+   "seas": [
+    "sea.labrador"
+   ]
+  },
+  {
+   "kind": "port",
+   "region": "hist1836.USA_NORTH_CAROLINA",
+   "province_uid": 4395,
+   "lat": 35.515,
+   "lon": -79.076,
+   "anchor_kind": "coastal_province",
+   "owner": "USA",
+   "seas": [
+    "sea.gulf_of_mexico"
+   ]
+  }
+ ],
  "law_overrides": [
   {
    "region": "hist1836.USA_MAINE",

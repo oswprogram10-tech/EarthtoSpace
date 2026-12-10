@@ -36,6 +36,7 @@ from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
 from game.ui.panels.politics_panel import PoliticsPanel
 from game.ui.panels.region_inspector import RegionInspectorPanel
 from game.ui.panels.space_agency_panel import SpaceAgencyPanel
+from game.ui.scenario_meta import read_scenario_meta, view_unlocked
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS
 from game.ui.worker import SimWorker
 
@@ -63,6 +64,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(AEROSPACE_TELEMETRY_QSS)
 
         self.current_diff: StateDiff | None = None
+        self.scenario_meta = read_scenario_meta(scenario_path)
+        self.player_country_id = int(player_country_id)
         self.worker = SimWorker(
             scenario_path=scenario_path,
             player_country_id=player_country_id,
@@ -139,7 +142,19 @@ class MainWindow(QMainWindow):
 
         # Apply initial state immediately so UI works even before first tick
         self._on_state_diff(self.worker.request_initial_snapshot())
-        self.switch_layer(VIEW_LAYER_ORBIT)
+        # M4-2: a scenario bound to the earth map (1836) opens on the globe at the player's capital.
+        if self.scenario_meta.has_geography:
+            self.switch_layer(VIEW_LAYER_GLOBE)
+            cap = self.scenario_meta.capitals.get(self.player_country_id)
+            if self.globe is not None and cap is not None:
+                self.globe.look_at(cap[0], cap[1])
+            # the inspector starts on the player's capital, not on region 0 (another country's state)
+            codes = self.current_diff.render_frame.node_codes if self.current_diff is not None else ()
+            cap_code = self.scenario_meta.capital_regions.get(self.player_country_id)
+            if cap_code in codes:
+                self._on_region_selected(codes.index(cap_code))
+        else:
+            self.switch_layer(VIEW_LAYER_ORBIT)
         self.switch_panel(0)
 
         if start_worker:
@@ -293,7 +308,24 @@ class MainWindow(QMainWindow):
         lay.addWidget(self._out_warnings, 1)
         return out
 
+    def layer_unlocked(self, layer: int) -> bool:
+        """A08: the ORBIT/SOLAR views need a known, reachable space layer (game.ui.scenario_meta.view_unlocked)."""
+        d = self.current_diff
+        if d is None:
+            return True
+        f = d.render_frame
+        return view_unlocked(layer, f.node_layer, f.node_flags, int(d.tick.era))
+
+    def _refresh_layer_locks(self) -> None:
+        for btn, lv in ((self._btn_layer_orbit, VIEW_LAYER_ORBIT), (self._btn_layer_solar, VIEW_LAYER_SOLAR)):
+            ok = self.layer_unlocked(lv)
+            btn.setEnabled(ok)
+            btn.setToolTip("" if ok else "아직 열리지 않은 화면입니다 (우주 기술·탐사로 해금)")
+
     def switch_layer(self, layer: int) -> None:
+        if not self.layer_unlocked(layer):
+            self._lbl_status.setText("아직 열리지 않은 화면입니다 (우주 기술·탐사로 해금)")
+            layer = VIEW_LAYER_GLOBE if self.scenario_meta.has_geography else VIEW_LAYER_EARTH
         btn = self._layer_group.button(layer)
         if btn is not None:
             btn.setChecked(True)
@@ -330,6 +362,9 @@ class MainWindow(QMainWindow):
             g = GlobeViewport()
             g.set_style(style)
             g.set_geo(geo, uid_map)
+            g.set_owner_names(self.scenario_meta.country_names)
+            g.set_markers(list(self.scenario_meta.markers))
+            g.set_country_homes(self.scenario_meta.capital_province_uids)
             g.region_selected.connect(self._on_region_selected)
             g.province_hovered.connect(self._on_province_hovered)
             if self.current_diff is not None:
@@ -395,7 +430,7 @@ class MainWindow(QMainWindow):
         )
 
     def _on_save_clicked(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", "saves/solaris_2035.sgs", "Solaris Save (*.sgs)")
+        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", f"saves/solaris_{self.scenario_meta.start_year or 2035}.sgs", "Solaris Save (*.sgs)")
         if path:
             self.worker.request_save(path)
 
@@ -451,6 +486,7 @@ class MainWindow(QMainWindow):
         self.market_panel.update_state(diff)
         self.politics_panel.update_state(diff)
         self.viewport.set_frame_data(diff.render_frame)
+        self._refresh_layer_locks()
         if self.globe is not None:
             self.globe.set_frame_data(diff.render_frame)
             if int(diff.tick.era) != self._globe_era:  # auto theme mode follows the era

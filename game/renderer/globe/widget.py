@@ -50,6 +50,9 @@ CLICK_SLOP_PX = 4
 MAX_LABELS = 160
 LABEL_GAP_PX = 6.0  # empty space kept around each label
 LABEL_HALO_PX = 3.0
+PORT_MIN_LEVEL = 1  # design 9.8.4 M4-2 markers: capitals at every zoom, ports from the state level in
+CAPITAL_MARKER_PX = 6.0
+PORT_MARKER_PX = 3.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +98,11 @@ class GlobeViewport(QOpenGLWidget):
         self.labels: LabelIndex | None = None
         self.frame: RendererFrameData | None = None
         self.owner_names: dict[int, str] = {}
+        self.marker_kind: list[str] = []  # 'capital' | 'port'
+        self.country_homes: dict[int, int] = {}  # owner index -> dense province of its capital (label anchor)
+        self.marker_lat = np.zeros(0)
+        self.marker_lon = np.zeros(0)
+        self.markers_drawn = 0  # markers painted in the last frame (tests)
         self.selected_region = -1
         self.hover_dense = -1
         self.show_labels = True
@@ -123,6 +131,7 @@ class GlobeViewport(QOpenGLWidget):
         self.geo = geo
         self.dense_map = dense_id_map(uid_map, geo)
         self.labels = LabelIndex(geo)
+        self._resolve_homes()
         self._label_cache = None
         self._geo_dirty = self._state_dirty = True
         self._fallback_img = None
@@ -137,6 +146,30 @@ class GlobeViewport(QOpenGLWidget):
     def set_owner_names(self, names: dict[int, str]) -> None:
         self.owner_names = dict(names)
         self.update()
+
+    def set_markers(self, markers: list[dict]) -> None:
+        """Static map markers from the scenario ("map_markers": kind, lat, lon); unknown kinds are skipped."""
+        keep = [m for m in markers if m.get("kind") in ("capital", "port")]
+        self.marker_kind = [str(m["kind"]) for m in keep]
+        self.marker_lat = np.array([float(m["lat"]) for m in keep], dtype=np.float64)
+        self.marker_lon = np.array([float(m["lon"]) for m in keep], dtype=np.float64)
+        self.update()
+
+    def set_country_homes(self, capital_uids: dict[int, int]) -> None:
+        """Owner index -> province uid of its capital; country labels sit on the block holding it."""
+        self._capital_uids = dict(capital_uids)
+        self._resolve_homes()
+        self._label_cache = None
+        self.update()
+
+    def _resolve_homes(self) -> None:
+        uids = getattr(self, "_capital_uids", {})
+        if self.geo is None or not uids:
+            self.country_homes = {}
+            return
+        keys = sorted(uids)
+        dense = self.geo.dense_of(np.array([uids[k] for k in keys], dtype=np.int64))
+        self.country_homes = {k: int(d) for k, d in zip(keys, dense.tolist()) if d >= 0}
 
     def set_style(self, style: MapStyle) -> None:
         self.style = style
@@ -264,6 +297,7 @@ class GlobeViewport(QOpenGLWidget):
         if not drew_gpu:
             self._paint_fallback(painter, w, h)
         elif self.show_labels and not self.debug_id_mode:
+            self._paint_markers(painter, snap, level, w, h, dev[0] / dev[1])
             self._paint_labels(painter, snap, level, w, h, dev[0] / dev[1])
         if not self.using_gpu and self.gpu_error:
             painter.setPen(QColor(220, 200, 160))
@@ -290,10 +324,11 @@ class GlobeViewport(QOpenGLWidget):
     def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int, aspect: float) -> None:
         if self.labels is None:
             return
-        key = (level, id(self.frame), self.style.lod, tuple(sorted(self.owner_names.items())))
+        key = (level, id(self.frame), self.style.lod, tuple(sorted(self.owner_names.items())),
+               tuple(sorted(self.country_homes.items())))
         if self._label_cache is None or self._label_cache[0] != key:
             pri, _rgba, owner = self._frame_arrays()
-            cands = self.labels.candidates(level, self.style.lod, pri, owner, self.owner_names)
+            cands = self.labels.candidates(level, self.style.lod, pri, owner, self.owner_names, self.country_homes)
             self._label_cache = (key, cands, np.array([c.lat for c in cands]), np.array([c.lon for c in cands]))
         _key, cands, lat, lon = self._label_cache
         if not cands:
@@ -322,6 +357,38 @@ class GlobeViewport(QOpenGLWidget):
             painter.strokePath(path, halo_pen)  # paper-coloured outline keeps text readable over border ink
             painter.fillPath(path, ink)
             painter.restore()
+
+    def _paint_markers(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int, aspect: float) -> None:
+        self.markers_drawn = 0
+        if not self.marker_kind:
+            return
+        x, y, vis = project_latlon(snap, self.marker_lat, self.marker_lon, aspect)
+        sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
+        on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
+        st = self.style
+        halo = QPen(_qcolor(st.label_halo), 2.0)
+        ink = QBrush(_qcolor(st.label_color))
+        for k in np.flatnonzero(on):
+            kind = self.marker_kind[int(k)]
+            cx, cy = float(sx[k]), float(sy[k])
+            painter.setPen(halo)
+            if kind == "capital":
+                r = CAPITAL_MARKER_PX  # diamond, filled
+                path = QPainterPath(QPointF(cx, cy - r))
+                for px, py in ((cx + r, cy), (cx, cy + r), (cx - r, cy)):
+                    path.lineTo(px, py)
+                path.closeSubpath()
+                painter.setBrush(ink)
+                painter.drawPath(path)
+            elif level >= PORT_MIN_LEVEL:
+                painter.setBrush(Qt.BrushStyle.NoBrush)  # ring
+                painter.drawEllipse(QPointF(cx, cy), PORT_MARKER_PX + 1.0, PORT_MARKER_PX + 1.0)
+                painter.setPen(QPen(_qcolor(st.label_color), 1.6))
+                painter.drawEllipse(QPointF(cx, cy), PORT_MARKER_PX, PORT_MARKER_PX)
+            else:
+                continue
+            self.markers_drawn += 1
+        painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _label_path(self, kind: str, text: str) -> tuple[QPainterPath, QRectF]:
         """Text outline centred on (0, 0), cached per (kind, text) for the current style."""

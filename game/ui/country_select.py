@@ -1,4 +1,4 @@
-"""Country and Scenario selection dialog for M2 2035 & M3 1957 Space Race."""
+"""Country and scenario selection dialog: 2035, 1957 space race and the M4-2 1836 earth-map scenario."""
 
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ class CountrySelectDialog(QDialog):
         candidates = [
             ("2035년 태양계 산업화 (M2/M3)", base_dir / "scenario_2035.json"),
             ("1957년 냉전 우주 경쟁 (M3)", base_dir / "scenario_1957.json"),
+            ("1836년 지구 지도 시작 (M4-2 시험판, 6개국)", base_dir / "scenario_1836.json"),
         ]
         for label, p in candidates:
             if p.exists():
@@ -103,10 +104,14 @@ class CountrySelectDialog(QDialog):
             treas = float(c.get("treasury", 0.0))
             innov = float(c.get("innovation_per_week", 0.0))
             rel = float(c.get("rocket_reliability", 0.85)) * 100.0
-            txt = (
-                f"[{tag}] {name}  |  발사장: {lp} (위도 {lat:+.1f}°, 배율 {mult:.2f}x)\n"
-                f"     초기 국고: ${treas:,.0f}   |   연구력: {innov:.0f} pt/wk   |   기본 신뢰도: {rel:.0f}%"
-            )
+            if lp:
+                txt = (
+                    f"[{tag}] {name}  |  발사장: {lp} (위도 {lat:+.1f}°, 배율 {mult:.2f}x)\n"
+                    f"     초기 국고: ${treas:,.0f}   |   연구력: {innov:.0f} pt/wk   |   기본 신뢰도: {rel:.0f}%"
+                )
+            else:  # pre-space scenarios (1836): no launch pad yet
+                n_states = sum(1 for r in raw.get("regions", []) if r.get("owner_country") == c.get("code"))
+                txt = f"[{tag}] {name}  |  주 {n_states}개\n     초기 국고: ${treas:,.0f}   |   연구력: {innov:.0f} pt/wk"
             item = QListWidgetItem(txt)
             item.setData(256, idx)
             self._list.addItem(item)

@@ -89,6 +89,48 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
     return pops, blds, stock
 
 
+def _nearest(lat: np.ndarray, lon: np.ndarray, cands: np.ndarray, plat: float, plon: float) -> int:
+    """Dense index among cands closest (great circle) to (plat, plon) in radians; ties -> lowest index."""
+    c = np.sin(lat[cands]) * math.sin(plat) + np.cos(lat[cands]) * math.cos(plat) * np.cos(lon[cands] - plon)
+    return int(cands[int(np.argmax(c))])
+
+
+def _map_markers(geo, regions, plan, centroid_of, lat, lon) -> list[dict]:
+    """Design 9.8.4 M4-2 map markers: capitals (country hub state) and ports (transport plan).
+
+    Anchors follow the 9.8.2 contract: without a city position a capital sits on the state's central
+    province (anchor_kind "state_centroid"); a port sits on the port state's coastal province nearest
+    to the sea it serves (anchor_kind "coastal_province").
+    """
+    out: list[dict] = []
+
+    def add(kind: str, code: str, dense: int, anchor: str, extra: dict) -> None:
+        out.append({"kind": kind, "region": code, "province_uid": int(geo.province_uid[dense]),
+                    "lat": round(float(geo.province_latlon[dense, 0]), 3), "lon": round(float(geo.province_latlon[dense, 1]), 3),
+                    "anchor_kind": anchor, **extra})
+
+    for r in regions:
+        if r.hub:
+            clat, clon, d = centroid_of[r.code]
+            add("capital", r.code, _nearest(lat, lon, np.asarray(d), math.radians(clat), math.radians(clon)), "state_centroid",
+                {"owner": r.owner})
+    sea_dense = {c: i for i, c in enumerate(geo.province_codes) if c.startswith("sea.")}
+    port_seas: dict[str, list[str]] = {}
+    for _terr, by_sea in plan.ports.items():
+        for sea, code in by_sea.items():
+            port_seas.setdefault(code, []).append(sea)
+    owner_of = {r.code: r.owner for r in regions}
+    for code in sorted(port_seas):
+        seas = sorted(set(port_seas[code]))
+        d = np.asarray(centroid_of[code][2])
+        coastal = d[geo.province_coastal[d] == 1]
+        cands = coastal if coastal.size else d
+        sd = sea_dense[seas[0]]
+        add("port", code, _nearest(lat, lon, cands, float(lat[sd]), float(lon[sd])),
+            "coastal_province" if coastal.size else "state_centroid", {"owner": owner_of[code], "seas": seas})
+    return out
+
+
 def build(root: Path = ROOT) -> dict:
     geo, _ = load_geo(root / "assets" / "maps" / "earth", check_pixels=False)
     owners = json.loads((root / "data" / "history" / "1836" / "owners.json").read_text(encoding="utf-8"))
@@ -135,6 +177,7 @@ def build(root: Path = ROOT) -> dict:
         markets.append({"id": i, "code": f"market_{code.lower()}", "owner_country": code})
 
     rows = []
+    centroid_of: dict[str, tuple[float, float, np.ndarray]] = {}
     lat = np.deg2rad(geo.province_latlon[:, 0].astype(np.float64))
     lon = np.deg2rad(geo.province_latlon[:, 1].astype(np.float64))
     for i, r in enumerate(regions):
@@ -151,7 +194,9 @@ def build(root: Path = ROOT) -> dict:
                                "orbit_angle_deg": 0.0, "angular_speed_deg_wk": 0.0, "parent_code": ""},
                     "stockpiles": stock, "buildings": blds, "pops": pops})
         rows.append(row)
+        centroid_of[r.code] = (clat, clon, d)
 
+    markers = _map_markers(geo, regions, plan, centroid_of, lat, lon)
     edges = []
     for k, e in enumerate(plan.edges):
         edges.append({"id": k + 1, "from": e["from"], "to": e["to"], "route_type": e["route_type"], "delta_v": 0.0,
@@ -166,6 +211,7 @@ def build(root: Path = ROOT) -> dict:
         "_comment": ("M4-2 m4_earth_subset (GBR FRA PRU USA BRZ DEI). Built by tools/build_scenario_1836.py from data/history/1836; "
                      "economy v1 is the 1957 Earth-state structure scaled by population (TODO(balance))."),
         "countries": countries, "markets": markets, "regions": rows, "edges": edges,
+        "map_markers": markers,
         "law_overrides": [{**o, "option": f"law.{o['category'].lower()}_{o['option']}"} for o in politics["region_overrides"]],
         "transport": {"ice_closed_seas": ICE_1836, "open_canals": [], "max_hops": plan.max_hops,
                       "territories": plan.territories, "hubs": plan.hubs},

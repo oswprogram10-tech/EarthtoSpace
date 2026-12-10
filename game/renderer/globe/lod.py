@@ -90,23 +90,53 @@ class LabelIndex:
             self.state_labels.append(Label(text, la, lo, "state", float(area[mem].sum())))
         self._lat, self._lon, self._area = lat, lon, area
 
-    def country_labels(self, province_region_index: np.ndarray, region_owner: np.ndarray, owner_names: dict[int, str]) -> list[Label]:
+    def country_labels(self, province_region_index: np.ndarray, region_owner: np.ndarray, owner_names: dict[int, str],
+                       homes: dict[int, int] | None = None) -> list[Label]:
+        """One label per owner, on its home block: the land-connected block holding its capital province
+        (homes: owner -> dense index), else its largest block. Never the mean over overseas parts."""
         if province_region_index.shape[0] != self.geo.n_provinces or region_owner.size == 0:
             return []
         reg = province_region_index
         owner = np.where(reg >= 0, region_owner[np.clip(reg, 0, region_owner.shape[0] - 1)], -1)
         out = []
         for c in sorted(set(owner[owner >= 0].tolist())):
-            mem = np.flatnonzero(owner == c)
+            mem = self._home_block(np.flatnonzero(owner == c), (homes or {}).get(int(c), -1))
             la, lo = _vector_mean(self._lat[mem], self._lon[mem], self._area[mem])
             out.append(Label(owner_names.get(int(c), f"#{c}"), la, lo, "country", float(self._area[mem].sum())))
         return out
 
+    def _home_block(self, mem: np.ndarray, home: int) -> np.ndarray:
+        if mem.size <= 1:
+            return mem
+        ptr, nbr = self.geo.neighbor_ptr, self.geo.neighbor_idx
+        inside = set(mem.tolist())
+        seen: set[int] = set()
+        best, best_area = mem, -1.0
+        for start in mem.tolist():  # ascending dense order -> deterministic
+            if start in seen:
+                continue
+            comp, stack = [], [start]
+            seen.add(start)
+            while stack:
+                d = stack.pop()
+                comp.append(d)
+                for n in nbr[ptr[d]:ptr[d + 1]].tolist():
+                    if n in inside and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+            arr = np.array(sorted(comp), dtype=np.int64)
+            if home in comp:
+                return arr
+            a = float(self._area[arr].sum())
+            if a > best_area:
+                best, best_area = arr, a
+        return best
+
     def candidates(self, level: int, rules: LodRules, province_region_index: np.ndarray, region_owner: np.ndarray,
-                   owner_names: dict[int, str]) -> list[Label]:
+                   owner_names: dict[int, str], homes: dict[int, int] | None = None) -> list[Label]:
         out: list[Label] = []
         if level in rules.show_country_labels:
-            out += self.country_labels(province_region_index, region_owner, owner_names)
+            out += self.country_labels(province_region_index, region_owner, owner_names, homes)
         if level in rules.show_state_labels:
             out += self.state_labels
         if level in rules.show_province_labels:

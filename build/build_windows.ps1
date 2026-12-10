@@ -11,6 +11,7 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $PythonExe = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $DataDir = Join-Path $ProjectRoot "data"
+$AssetsDir = Join-Path $ProjectRoot "assets"  # earth map for the globe and the 1836 scenario
 $NumbaCacheDir = Join-Path $ProjectRoot ".numba_cache"
 
 if ($Target -eq "m2") {
@@ -60,6 +61,7 @@ if ($Tool -eq "nuitka") {
         --include-package=moderngl `
         --include-package=glcontext `
         --include-data-dir="$DataDir=data" `
+        --include-data-dir="$AssetsDir=assets" `
         --output-dir="$ProjectRoot\dist" `
         --output-filename="$AppName.exe" `
         "$EntryScript"
@@ -79,6 +81,7 @@ if ($Tool -eq "nuitka") {
         --name "$AppName" `
         --distpath "$ProjectRoot\dist" `
         --add-data "$DataDir;data" `
+        --add-data "$AssetsDir;assets" `
         --hidden-import "numba" `
         --hidden-import "llvmlite" `
         --hidden-import "numpy" `
