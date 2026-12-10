@@ -114,4 +114,66 @@ def reachable_seas(geo: GeoData, from_code: str, open_canals: Iterable[str] = ()
     return {geo.province_codes[i] for i in seen}
 
 
-__all__ = ["SeaLane", "reachable_seas", "sea_lanes", "sea_route"]
+@dataclass(frozen=True, slots=True)
+class SeaTable:
+    """All-pairs shortest sea routes between sea nodes (dense province indexes), for one canal/ice setting."""
+    nodes: tuple[int, ...]  # dense indexes of the sea nodes, ascending
+    km: dict[tuple[int, int], float]  # (a, b) -> km, both directions, reachable pairs only
+    prev: dict[int, dict[int, tuple[int, SeaLane]]]  # source -> node -> (previous node, lane)
+
+    def lanes_between(self, a: int, b: int) -> list[str]:
+        """Strait/canal codes along the route a -> b, in order."""
+        out, u, pv = [], b, self.prev[a]
+        while u != a:
+            p, ln = pv[u]
+            if ln.code:
+                out.append(ln.code)
+            u = p
+        return list(reversed(out))
+
+    def path_between(self, a: int, b: int) -> list[int]:
+        out, u, pv = [b], b, self.prev[a]
+        while u != a:
+            u = pv[u][0]
+            out.append(u)
+        return list(reversed(out))
+
+
+def sea_table(geo: GeoData, open_canals: Iterable[str] = (), avoid: Iterable[str] = ()) -> SeaTable:
+    """Dijkstra from every sea node (great-circle km, ties: lower dense index). ``avoid``: sea-node codes
+    that ships may not enter (ice, closure); routes may still start or end there only if not avoided."""
+    idx = {c: i for i, c in enumerate(geo.province_codes)}
+    banned = {idx[c] for c in avoid}
+    nodes = tuple(int(i) for i in sorted(int(d) for d in range(geo.n_provinces)
+                                          if int(geo.province_kind[d]) == KIND_CODE[KIND_SEA]) if i not in banned)
+    adj: dict[int, list[tuple[int, SeaLane]]] = {}
+    for ln in sea_lanes(geo, open_canals):
+        if ln.a in banned or ln.b in banned:
+            continue
+        adj.setdefault(ln.a, []).append((ln.b, ln))
+        adj.setdefault(ln.b, []).append((ln.a, ln))
+    for v in adj.values():
+        v.sort(key=lambda e: e[0])
+    km: dict[tuple[int, int], float] = {}
+    prev_all: dict[int, dict[int, tuple[int, SeaLane]]] = {}
+    for s in nodes:
+        dist = {s: 0.0}
+        prev: dict[int, tuple[int, SeaLane]] = {}
+        heap = [(0.0, s)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if d > dist.get(u, math.inf):
+                continue
+            for v, ln in adj.get(u, []):
+                nd = d + ln.km
+                if nd < dist.get(v, math.inf) - 1e-9:
+                    dist[v] = nd
+                    prev[v] = (u, ln)
+                    heapq.heappush(heap, (nd, v))
+        for t, d in dist.items():
+            km[(s, t)] = d
+        prev_all[s] = prev
+    return SeaTable(nodes, km, prev_all)
+
+
+__all__ = ["SeaLane", "SeaTable", "reachable_seas", "sea_lanes", "sea_route", "sea_table"]
