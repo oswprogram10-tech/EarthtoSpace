@@ -19,8 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
-from PySide6.QtGui import QSurfaceFormat, QWheelEvent  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QMouseEvent, QSurfaceFormat, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton, QTabWidget  # noqa: E402
 
@@ -157,6 +157,76 @@ def run_scenario(app: QApplication, out: Path, scenario: str, tag: str) -> list[
     shot = r.shot(win, "map_click")
     r.check("지도 클릭 선택(확대·이동 상태)", bool(picked) and picked[-1] == (target.region_idx if target else -2),
             f"{target.name if target else '-'} 클릭 → 선택 {picked[-1] if picked else '없음'}", shot)
+
+    # 4b. M4-1 3D globe: open, cursor zoom, drag rotate, hover pick, frame times, back to the node view
+    QTest.mouseClick(win._btn_layer_globe, Qt.MouseButton.LeftButton)
+    r.wait(lambda: win.globe is not None and (win.globe.frames_drawn > 0 or bool(win.globe.gpu_error)), 20)
+    g = win.globe
+    r.pump(0.3)
+    gst = g.renderer_status() if g is not None else {"gpu": False, "frames_drawn": 0, "error": win.globe_error}
+    shot = r.shot(win, "globe_open")
+    r.check("3D 지구본 열기", g is not None and win._view_stack.currentWidget() is g and bool(gst["gpu"])
+            and int(gst["frames_drawn"]) > 0, f"{gst}", shot)
+    if g is not None and g.using_gpu:
+        from game.renderer.globe.camera import latlon_at_ndc, ndc_of_pixel, wrap_deg
+
+        gw, gh = g.width(), g.height()
+        cur = QPointF(gw * 0.58, gh * 0.45)
+        ndc = ndc_of_pixel(cur.x(), cur.y(), gw, gh)
+        d0 = g.camera.distance
+        before = latlon_at_ndc(g.camera.snapshot(), *ndc, gw / gh)
+        for _ in range(4):
+            ev = QWheelEvent(cur, g.mapToGlobal(cur), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+                             Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+            QApplication.sendEvent(g, ev)
+        r.pump(0.3)
+        after = latlon_at_ndc(g.camera.snapshot(), *ndc, gw / gh)
+        err = max(abs(after[0] - before[0]), abs(wrap_deg(after[1] - before[1]))) if before and after else 99.0
+        shot = r.shot(win, "globe_zoom")
+        r.check("지구본 휠 확대(커서 고정)", g.camera.distance < d0 * 0.7 and err < 0.1,
+                f"거리 {d0:.2f} → {g.camera.distance:.2f}, 커서 아래 위경도 오차 {err:.4f}°, LOD {g.lod.level}", shot)
+        yaw0 = g.camera.yaw_deg
+        start = QPoint(int(gw / 2), int(gh / 2))
+        QTest.mousePress(g, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+        for k in range(1, 9):
+            QTest.mouseMove(g, start + QPoint(12 * k, 0))
+            r.pump(0.02)
+        QTest.mouseRelease(g, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start + QPoint(96, 0))
+        r.pump(0.3)
+        r.check("지구본 드래그 회전", abs(wrap_deg(g.camera.yaw_deg - yaw0)) > 1.0, f"경도 {yaw0:.1f} → {g.camera.yaw_deg:.1f}")
+        # Send the move straight to the widget: moving the real cursor depends on the OS (no event when the
+        # cursor already sits there or another window is on top).
+        hp = QPointF(start.x() - 40, start.y() + 20)
+        QApplication.sendEvent(g, QMouseEvent(QEvent.Type.MouseMove, hp, g.mapToGlobal(hp), Qt.MouseButton.NoButton,
+                                              Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+        r.pump(0.3)
+        expect = g.pick_at(start.x() - 40, start.y() + 20)
+        r.check("지구본 마우스 위치 프로빈스", expect >= 0 and g.hover_dense == expect,
+                f"프로빈스 {g.geo.province_codes[expect] if expect >= 0 else '-'}, 상태줄 '{win._lbl_status.text()}'")
+        def _frames(n: int) -> tuple[list[float], list[float]]:
+            times, paints = [], []
+            for _k in range(n):
+                g.camera.rotate_by(4, 0, gh)
+                t0 = time.perf_counter()
+                g.repaint()
+                app.processEvents()
+                times.append((time.perf_counter() - t0) * 1000.0)
+                paints.append(g.last_frame_ms)
+            return sorted(times), sorted(paints)
+
+        def _stats(v: list[float]) -> str:
+            return f"평균 {sum(v) / len(v):.1f}·P95 {v[int(len(v) * 0.95) - 1]:.1f}·최대 {v[-1]:.1f}ms"
+
+        first_t, first_p = _frames(90)   # new area: label glyphs reach the GPU glyph cache for the first time
+        times, paints = _frames(90)      # same rotation continued
+        mean, p95 = sum(times) / len(times), times[int(len(times) * 0.95) - 1]
+        pmean, pp95 = sum(paints) / len(paints), paints[int(len(paints) * 0.95) - 1]
+        r.check("지구본 프레임 시간(실제 창, 라벨 포함)", p95 < 33.4 and pp95 < 16.7,
+                f"처음 90프레임: 화면 갱신 {_stats(first_t)}, 그리기 {_stats(first_p)} / 다음 90프레임: 화면 갱신 {_stats(times)}"
+                f"(모니터 60Hz 대기 포함), 그리기 {_stats(paints)} (LOD {g.lod.level}, {gw}x{gh})")
+    QTest.mouseClick(win._btn_layer_orbit, Qt.MouseButton.LeftButton)
+    r.pump(0.3)
+    r.check("지구본 → 노드 화면 복귀", win._view_stack.currentWidget() is win.viewport and win.viewport._view_layer == VIEW_LAYER_ORBIT)
 
     # 5. Research: a locked tech cannot be ordered, an allowed one can
     win.switch_panel(1)

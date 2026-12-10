@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import logging
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -36,6 +38,12 @@ from game.ui.panels.region_inspector import RegionInspectorPanel
 from game.ui.panels.space_agency_panel import SpaceAgencyPanel
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS
 from game.ui.worker import SimWorker
+
+log = logging.getLogger(__name__)
+
+# M4-1: the 3D province globe is a fourth view next to the three node layers.
+VIEW_LAYER_GLOBE = 100  # not a region layer (LAYER_* are 0..3)
+EARTH_GEO_DIR = Path(__file__).resolve().parents[2] / "assets" / "maps" / "earth"
 
 
 class MainWindow(QMainWindow):
@@ -103,7 +111,12 @@ class MainWindow(QMainWindow):
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(4)
         self.viewport = SpaceViewportWidget()
-        c_layout.addWidget(self.viewport, 1)
+        # The globe is created on first use (it loads a 4096x2048 map).
+        self.globe = None
+        self.globe_error = ""
+        self._view_stack = QStackedWidget()
+        self._view_stack.addWidget(self.viewport)
+        c_layout.addWidget(self._view_stack, 1)
         c_layout.addWidget(self._build_lens_bar())
         body.addWidget(center_box, 1)
 
@@ -157,10 +170,12 @@ class MainWindow(QMainWindow):
         self._btn_layer_earth = QPushButton("지구")
         self._btn_layer_orbit = QPushButton("지구 궤도")
         self._btn_layer_solar = QPushButton("태양계")
+        self._btn_layer_globe = QPushButton("지구본 3D")
         for btn, l_val in (
             (self._btn_layer_earth, VIEW_LAYER_EARTH),
             (self._btn_layer_orbit, VIEW_LAYER_ORBIT),
             (self._btn_layer_solar, VIEW_LAYER_SOLAR),
+            (self._btn_layer_globe, VIEW_LAYER_GLOBE),
         ):
             btn.setCheckable(True)
             self._layer_group.addButton(btn, l_val)
@@ -282,7 +297,61 @@ class MainWindow(QMainWindow):
         btn = self._layer_group.button(layer)
         if btn is not None:
             btn.setChecked(True)
+        if layer == VIEW_LAYER_GLOBE:
+            if self._ensure_globe():
+                self._view_stack.setCurrentWidget(self.globe)
+                return
+            self._lbl_status.setText(f"지구본을 열 수 없습니다: {self.globe_error}")
+            layer = VIEW_LAYER_EARTH
+            b = self._layer_group.button(layer)
+            if b is not None:
+                b.setChecked(True)
+        self._view_stack.setCurrentWidget(self.viewport)
         self.viewport.set_layer(layer)
+
+    def _ensure_globe(self) -> bool:
+        """Create the globe view once: earth map + the player's map theme. False (with a reason) on failure."""
+        if self.globe is not None:
+            return True
+        if self.globe_error:
+            return False
+        try:
+            from game.geo.schema import load_geo
+            from game.renderer.globe.widget import GlobeViewport
+            from game.themes.loader import ThemeRegistry
+            from game.themes.settings import default_settings_path, load_settings
+
+            geo, uid_map = load_geo(EARTH_GEO_DIR)
+            registry = ThemeRegistry()
+            settings, warns = load_settings(default_settings_path())
+            era = self.current_diff.tick.era if self.current_diff is not None else 1
+            style, reason = registry.resolve_for_era(int(era), settings)
+            self._theme_registry, self._theme_settings, self._globe_era = registry, settings, int(era)
+            g = GlobeViewport()
+            g.set_style(style)
+            g.set_geo(geo, uid_map)
+            g.region_selected.connect(self._on_region_selected)
+            g.province_hovered.connect(self._on_province_hovered)
+            if self.current_diff is not None:
+                g.set_frame_data(self.current_diff.render_frame)
+            self._view_stack.addWidget(g)
+            self.globe = g
+            for msg in [*warns, reason]:
+                if msg:
+                    self._lbl_status.setText(msg)
+            return True
+        except Exception as exc:  # missing/damaged map asset: keep playing on the node views
+            self.globe_error = f"{type(exc).__name__}: {exc}"
+            log.warning("globe view unavailable: %s", self.globe_error, exc_info=exc)
+            return False
+
+    def _on_province_hovered(self, dense: int) -> None:
+        if self.globe is None or self.globe.geo is None or dense < 0:
+            return
+        geo = self.globe.geo
+        row = geo.raw.get("provinces", [])[dense] if geo.raw else {}
+        name = row.get("name_ko") or row.get("name") or geo.province_codes[dense]
+        self._lbl_status.setText(f"{name} ({row.get('adm0', '') or geo.province_codes[dense]})")
 
     def switch_panel(self, panel_idx: int) -> None:
         btn = self._rail_group.button(panel_idx)
@@ -307,6 +376,8 @@ class MainWindow(QMainWindow):
         if rid is not None and int(rid) >= 0:
             self.region_inspector.set_selected_region(int(rid))
             self.viewport.set_selected_region(int(rid))
+            if self.globe is not None:
+                self.globe.set_selected_region(int(rid))
             self.switch_panel(0)
 
     def _on_status_message(self, msg: str) -> None:
@@ -376,6 +447,14 @@ class MainWindow(QMainWindow):
         self.market_panel.update_state(diff)
         self.politics_panel.update_state(diff)
         self.viewport.set_frame_data(diff.render_frame)
+        if self.globe is not None:
+            self.globe.set_frame_data(diff.render_frame)
+            if int(diff.tick.era) != self._globe_era:  # auto theme mode follows the era
+                self._globe_era = int(diff.tick.era)
+                style, reason = self._theme_registry.resolve_for_era(self._globe_era, self._theme_settings)
+                self.globe.set_style(style)
+                if reason:
+                    self._lbl_status.setText(reason)
 
     def closeEvent(self, event) -> None:
         self.worker.stop()

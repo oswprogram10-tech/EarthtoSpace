@@ -18,7 +18,18 @@ from dataclasses import dataclass
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QMouseEvent, QPainter, QSurfaceFormat, QWheelEvent
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QImage,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QSurfaceFormat,
+    QWheelEvent,
+)
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 from game.core.state_diff import RendererFrameData
@@ -32,6 +43,8 @@ log = logging.getLogger(__name__)
 
 CLICK_SLOP_PX = 4
 MAX_LABELS = 160
+LABEL_GAP_PX = 6.0  # empty space kept around each label
+LABEL_HALO_PX = 3.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +102,9 @@ class GlobeViewport(QOpenGLWidget):
         self.last_frame_ms = 0.0
         self.last_record: FrameRecord | None = None
         self._label_cache = None
+        self._warm_fonts = None
+        self._path_cache: dict[tuple[str, str], tuple[QPainterPath, QRectF]] = {}
+        self._label_fonts: dict[str, QFont] = {}
 
     # ------------------------------------------------------------------ data
     def set_geo(self, geo: GeoData, uid_map: np.ndarray) -> None:
@@ -112,10 +128,35 @@ class GlobeViewport(QOpenGLWidget):
 
     def set_style(self, style: MapStyle) -> None:
         self.style = style
+        self._path_cache = {}
+        self._label_fonts = {}
+        self.prewarm_fonts()
         self.lod.set_rules(style.lod)
         self._state_dirty = True
         self._fallback_img = None
         self.update()
+
+    def prewarm_fonts(self) -> None:
+        """Load the label fonts and their fallbacks now. The first Hangul/kanji label otherwise stalls one
+        frame for ~1 s (Windows font fallback lookup) in the middle of a drag or zoom."""
+        st = self.style
+        key = (st.font_family, st.font_family_fallback, st.country_label_pt, st.state_label_pt, st.province_label_pt)
+        if key == self._warm_fonts:
+            return
+        t0 = time.perf_counter()
+        img = QImage(8, 8, QImage.Format.Format_ARGB32_Premultiplied)
+        pa = QPainter(img)
+        f = QFont()
+        f.setFamilies([st.font_family, st.font_family_fallback])
+        for pt in key[2:]:
+            for bold in (False, True):
+                f.setPointSizeF(float(pt))
+                f.setBold(bold)
+                pa.setFont(f)
+                pa.drawText(0, 6, "가나다 Abc 東京 Ñä")
+        pa.end()
+        self._warm_fonts = key
+        log.info("globe label fonts prewarmed in %.0f ms", (time.perf_counter() - t0) * 1000.0)
 
     def set_selected_region(self, region: int) -> None:
         self.selected_region = int(region)
@@ -242,39 +283,53 @@ class GlobeViewport(QOpenGLWidget):
         x, y, vis = project_latlon(snap, lat, lon, w / h)
         sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
         on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
-        fonts = {}
-        placed: list[QRectF] = []
         st = self.style
-        pts = {"country": st.country_label_pt, "state": st.state_label_pt, "province": st.province_label_pt}
-        halo = _qcolor(st.label_halo)
-        ink = _qcolor(st.label_color)
+        halo_pen = QPen(_qcolor(st.label_halo), LABEL_HALO_PX, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                        Qt.PenJoinStyle.RoundJoin)
+        ink = QBrush(_qcolor(st.label_color))
+        placed: list[QRectF] = []
         for k in np.flatnonzero(on):
             if len(placed) >= MAX_LABELS:
                 break
             lb: Label = cands[int(k)]
             if not lb.text:
                 continue
-            if lb.kind not in fonts:
-                f = QFont()
-                f.setFamilies([st.font_family, st.font_family_fallback])
-                f.setPointSizeF(float(pts[lb.kind]))
-                if lb.kind == "country":
-                    f.setBold(True)
-                    f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 112)
-                fonts[lb.kind] = (f, QFontMetricsF(f))
-            f, fm = fonts[lb.kind]
-            tw, th = fm.horizontalAdvance(lb.text), fm.height()
-            rect = QRectF(sx[k] - tw / 2 - 2, sy[k] - th / 2 - 1, tw + 4, th + 2)
+            path, bounds = self._label_path(lb.kind, lb.text)
+            rect = bounds.translated(sx[k], sy[k]).adjusted(-LABEL_GAP_PX, -LABEL_GAP_PX, LABEL_GAP_PX, LABEL_GAP_PX)
             if any(rect.intersects(r) for r in placed):
                 continue
             placed.append(rect)
-            painter.setFont(f)
-            base = QPointF(sx[k] - tw / 2, sy[k] + fm.ascent() / 2 - 1)
-            painter.setPen(halo)
-            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                painter.drawText(base + QPointF(dx, dy), lb.text)
-            painter.setPen(ink)
-            painter.drawText(base, lb.text)
+            painter.save()
+            painter.translate(float(sx[k]), float(sy[k]))
+            painter.strokePath(path, halo_pen)  # paper-coloured outline keeps text readable over border ink
+            painter.fillPath(path, ink)
+            painter.restore()
+
+    def _label_path(self, kind: str, text: str) -> tuple[QPainterPath, QRectF]:
+        """Text outline centred on (0, 0), cached per (kind, text) for the current style."""
+        st = self.style
+        key = (kind, text)
+        hit = self._path_cache.get(key)
+        if hit is not None:
+            return hit
+        if kind not in self._label_fonts:
+            pts = {"country": st.country_label_pt, "state": st.state_label_pt, "province": st.province_label_pt}
+            f = QFont()
+            f.setFamilies([st.font_family, st.font_family_fallback])
+            f.setPointSizeF(float(pts[kind]))
+            if kind == "country":
+                f.setBold(True)
+                f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 112)
+            self._label_fonts[kind] = f
+        path = QPainterPath()
+        path.addText(0.0, 0.0, self._label_fonts[kind], text)
+        br = path.boundingRect()
+        path.translate(-br.center().x(), -br.center().y())
+        out = (path, path.boundingRect())
+        if len(self._path_cache) > 20000:
+            self._path_cache.clear()
+        self._path_cache[key] = out
+        return out
 
     # ------------------------------------------------------------------ 2D fallback
     def _fallback_rect(self, w: int, h: int) -> QRectF:
