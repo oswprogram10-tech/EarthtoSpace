@@ -1,0 +1,193 @@
+{
+ "schema": "r2a.ranking_constraints.v3",
+ "ranking_constraints": [
+  {
+   "id": "RC01",
+   "ideology": "aristocratic_elitism",
+   "better": [
+    "law.a03_estates"
+   ],
+   "worse": [
+    "law.a03_advisory"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #1"
+  },
+  {
+   "id": "RC02",
+   "ideology": "christian_democracy",
+   "better": [
+    "law.a04_adult_universal"
+   ],
+   "worse": [
+    "law.a04_limited_universal"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #2; op '>=' -> '>' per Gemini final"
+  },
+  {
+   "id": "RC03",
+   "ideology": "christian_democracy",
+   "better": [
+    "law.a11_freedom"
+   ],
+   "worse": [
+    "law.a11_tolerance"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #3"
+  },
+  {
+   "id": "RC04",
+   "ideology": "ultranationalism",
+   "better": [
+    "law.a08_descent"
+   ],
+   "worse": [
+    "law.a08_estate_privilege"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #4"
+  },
+  {
+   "id": "RC05",
+   "ideology": "planetary_autonomism",
+   "better": [
+    "law.a06_federal"
+   ],
+   "worse": [
+    "law.a06_confederal"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #5"
+  },
+  {
+   "id": "RC06",
+   "ideology": "council_communism",
+   "better": [
+    "law.a06_federal",
+    "law.a06_confederal"
+   ],
+   "worse": [
+    "law.a06_centralized"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #6"
+  },
+  {
+   "id": "RC07",
+   "ideology": "corporatism",
+   "better": [
+    "law.a03_estates",
+    "law.a03_advisory"
+   ],
+   "worse": [
+    "law.a03_none"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #7; advisory added per Gemini final"
+  },
+  {
+   "id": "RC07b",
+   "ideology": "corporatism",
+   "better": [
+    "law.a03_estates"
+   ],
+   "worse": [
+    "law.a03_advisory"
+   ],
+   "op": "==",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) #6 (estates == advisory)"
+  },
+  {
+   "id": "RC08",
+   "ideology": "classical_liberalism",
+   "better": [
+    "law.a04_property"
+   ],
+   "worse": [
+    "law.a04_none",
+    "law.a04_elite"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #8"
+  },
+  {
+   "id": "RC09a",
+   "ideology": "fascism",
+   "better": [
+    "law.a02_personal_autocracy"
+   ],
+   "worse": [
+    "law.a02_military_council"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #9"
+  },
+  {
+   "id": "RC09b",
+   "ideology": "nazism",
+   "better": [
+    "law.a02_personal_autocracy"
+   ],
+   "worse": [
+    "law.a02_military_council"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #9"
+  },
+  {
+   "id": "RC10",
+   "ideology": "religious_politics",
+   "better": [
+    "law.a11_state_religion"
+   ],
+   "worse": [
+    "law.a11_separation"
+   ],
+   "op": ">",
+   "source": "Gemini R2A final #10"
+  },
+  {
+   "id": "RC11",
+   "ideology": "republicanism",
+   "better": [
+    "law.a01_chartered_company_rule"
+   ],
+   "worse": [
+    "law.a01_hereditary_monarchy"
+   ],
+   "op": ">",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) #7 (also covered by the core rule)"
+  }
+ ],
+ "retained_preferences": [
+  {
+   "ideology": "council_communism",
+   "pair": [
+    "law.a06_confederal",
+    "law.a06_federal"
+   ],
+   "reason": "Gemini R2A final deferred #1: equal allowed",
+   "status": "intentionally retained: historical diversity (final release decision); not a ranking constraint"
+  },
+  {
+   "ideology": "classical_liberalism",
+   "pair": [
+    "law.a04_property",
+    "law.a04_limited_universal"
+   ],
+   "reason": "Gemini R2A final deferred #3: explicit +1 kept, no rank",
+   "status": "intentionally retained: historical diversity (final release decision); not a ranking constraint"
+  },
+  {
+   "ideology": "religious_politics",
+   "pair": [
+    "law.a01_theocracy",
+    "law.a01_hereditary_monarchy"
+   ],
+   "reason": "Gemini R2A final deferred #4",
+   "status": "intentionally retained: historical diversity (final release decision); not a ranking constraint"
+  }
+ ]
+}

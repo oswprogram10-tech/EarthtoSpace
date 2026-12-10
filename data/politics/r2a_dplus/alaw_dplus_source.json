@@ -1,0 +1,1793 @@
+{
+ "schema": "r2a.alaw_dplus_source.v3",
+ "status": "final release data - data only; not the official design document",
+ "compile_rule": "8.3.28 D+: per cell core > explicit > tag > vector > NO_STANCE; common category axis basis; vector fallback off only for approved exceptions; no automatic scaling or rank correction",
+ "axes": [
+  "power",
+  "coordination",
+  "redistribution",
+  "ownership",
+  "citizenship",
+  "tradition",
+  "regional_power",
+  "international_order",
+  "environment",
+  "automation"
+ ],
+ "ideologies": [
+  {
+   "ordinal": 1,
+   "id": "monarchism",
+   "vector": [
+    1,
+    null,
+    null,
+    null,
+    null,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "crown_authority",
+    "dynastic"
+   ]
+  },
+  {
+   "ordinal": 2,
+   "id": "aristocratic_elitism",
+   "vector": [
+    1,
+    null,
+    -2,
+    -2,
+    2,
+    2,
+    -1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "elite_privilege",
+    "landed_order"
+   ]
+  },
+  {
+   "ordinal": 3,
+   "id": "traditional_conservatism",
+   "vector": [
+    null,
+    null,
+    -1,
+    -1,
+    null,
+    1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "gradualism",
+    "institutional_continuity"
+   ]
+  },
+  {
+   "ordinal": 4,
+   "id": "reactionary",
+   "vector": [
+    2,
+    null,
+    -1,
+    null,
+    1,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "hierarchy",
+    "restoration"
+   ]
+  },
+  {
+   "ordinal": 5,
+   "id": "religious_politics",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "religious_authority"
+   ]
+  },
+  {
+   "ordinal": 6,
+   "id": "classical_liberalism",
+   "vector": [
+    -1,
+    -2,
+    -2,
+    -2,
+    -1,
+    -1,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "civil_liberty",
+    "private_property"
+   ]
+  },
+  {
+   "ordinal": 7,
+   "id": "social_liberalism",
+   "vector": [
+    -1,
+    -1,
+    1,
+    -1,
+    -2,
+    -1,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "civil_liberty",
+    "social_protection"
+   ]
+  },
+  {
+   "ordinal": 8,
+   "id": "republicanism",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    -1,
+    -1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_monarchy",
+    "republic"
+   ]
+  },
+  {
+   "ordinal": 9,
+   "id": "christian_democracy",
+   "vector": [
+    -1,
+    0,
+    1,
+    -1,
+    -1,
+    1,
+    -1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "social_market",
+    "subsidiarity"
+   ]
+  },
+  {
+   "ordinal": 10,
+   "id": "social_democracy",
+   "vector": [
+    -1,
+    0,
+    2,
+    0,
+    -2,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "labor_rights",
+    "parliamentary_reform"
+   ]
+  },
+  {
+   "ordinal": 11,
+   "id": "democratic_socialism",
+   "vector": [
+    -1,
+    1,
+    2,
+    2,
+    -2,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "democratic_socialization"
+   ]
+  },
+  {
+   "ordinal": 12,
+   "id": "syndicalism",
+   "vector": [
+    -2,
+    1,
+    2,
+    2,
+    -2,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "union_control",
+    "worker_autonomy"
+   ]
+  },
+  {
+   "ordinal": 13,
+   "id": "marxism",
+   "vector": [
+    null,
+    2,
+    2,
+    2,
+    -2,
+    -2,
+    null,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "class_transformation",
+    "social_ownership"
+   ]
+  },
+  {
+   "ordinal": 14,
+   "id": "leninism",
+   "vector": [
+    2,
+    2,
+    2,
+    2,
+    null,
+    -2,
+    2,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "central_planning",
+    "vanguard_party"
+   ]
+  },
+  {
+   "ordinal": 15,
+   "id": "council_communism",
+   "vector": [
+    -2,
+    1,
+    2,
+    2,
+    -2,
+    -2,
+    -2,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_vanguard",
+    "workers_councils"
+   ]
+  },
+  {
+   "ordinal": 16,
+   "id": "anarchism",
+   "vector": [
+    -2,
+    null,
+    1,
+    1,
+    -2,
+    -2,
+    -2,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_state",
+    "voluntary_association"
+   ]
+  },
+  {
+   "ordinal": 17,
+   "id": "nationalism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "national_sovereignty"
+   ]
+  },
+  {
+   "ordinal": 18,
+   "id": "national_liberation",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_colonial",
+    "self_determination"
+   ]
+  },
+  {
+   "ordinal": 19,
+   "id": "ultranationalism",
+   "vector": [
+    2,
+    null,
+    null,
+    null,
+    2,
+    1,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "exclusive_nationalism"
+   ]
+  },
+  {
+   "ordinal": 20,
+   "id": "fascism",
+   "vector": [
+    2,
+    1,
+    null,
+    -1,
+    1,
+    1,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_pluralism",
+    "leader_rule"
+   ]
+  },
+  {
+   "ordinal": 21,
+   "id": "nazism",
+   "vector": [
+    2,
+    1,
+    null,
+    -1,
+    2,
+    null,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "racial_excl",
+    "totalitarianism"
+   ]
+  },
+  {
+   "ordinal": 22,
+   "id": "corporatism",
+   "vector": [
+    1,
+    1,
+    1,
+    -1,
+    null,
+    1,
+    1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "occupational_representation"
+   ]
+  },
+  {
+   "ordinal": 23,
+   "id": "state_industrialism",
+   "vector": [
+    1,
+    1,
+    null,
+    0,
+    null,
+    null,
+    1,
+    1,
+    null,
+    null
+   ],
+   "tags": [
+    "strategic_industry"
+   ]
+  },
+  {
+   "ordinal": 24,
+   "id": "federal_autonomism",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "regional_autonomy"
+   ]
+  },
+  {
+   "ordinal": 25,
+   "id": "technocracy",
+   "vector": [
+    1,
+    1,
+    null,
+    null,
+    null,
+    -2,
+    1,
+    -1,
+    null,
+    1
+   ],
+   "tags": [
+    "expert_governance"
+   ]
+  },
+  {
+   "ordinal": 26,
+   "id": "ecologism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -1,
+    2,
+    null
+   ],
+   "tags": [
+    "ecological_preservation"
+   ]
+  },
+  {
+   "ordinal": 27,
+   "id": "terracentrism",
+   "vector": [
+    null,
+    null,
+    1,
+    null,
+    1,
+    null,
+    2,
+    1,
+    null,
+    null
+   ],
+   "tags": [
+    "earth_priority"
+   ]
+  },
+  {
+   "ordinal": 28,
+   "id": "planetary_autonomism",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "offworld_autonomy"
+   ]
+  },
+  {
+   "ordinal": 29,
+   "id": "planetary_separatism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "offworld_sovereignty"
+   ]
+  },
+  {
+   "ordinal": 30,
+   "id": "solar_integrationism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "solar_federation"
+   ]
+  },
+  {
+   "ordinal": 31,
+   "id": "corporate_hegemonism",
+   "vector": [
+    1,
+    -2,
+    -2,
+    -2,
+    1,
+    null,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "corporate_rule"
+   ]
+  },
+  {
+   "ordinal": 32,
+   "id": "automationism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    2
+   ],
+   "tags": [
+    "automation_expansion"
+   ]
+  },
+  {
+   "ordinal": 33,
+   "id": "transhumanism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "human_augmentation"
+   ]
+  },
+  {
+   "ordinal": 34,
+   "id": "humanocentrism",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    1,
+    null,
+    null,
+    null,
+    -2
+   ],
+   "tags": [
+    "human_agency"
+   ]
+  },
+  {
+   "ordinal": 35,
+   "id": "digital_rights",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    -2,
+    -1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "digital_personhood"
+   ]
+  },
+  {
+   "ordinal": 36,
+   "id": "post_scarcity_socialism",
+   "vector": [
+    null,
+    1,
+    2,
+    2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    2
+   ],
+   "tags": [
+    "automation_dividend"
+   ]
+  }
+ ],
+ "laws": [
+  {
+   "category": "A01",
+   "id": "law.a01_hereditary_monarchy",
+   "axes": {
+    "tradition": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A01",
+   "id": "law.a01_elective_monarchy",
+   "axes": {
+    "tradition": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A01",
+   "id": "law.a01_republic",
+   "axes": {
+    "tradition": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A01",
+   "id": "law.a01_theocracy",
+   "axes": {
+    "tradition": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A01",
+   "id": "law.a01_chartered_company_rule",
+   "axes": {
+    "tradition": 0
+   },
+   "tags": [
+    "corporate_state"
+   ],
+   "vector_fallback": false
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_personal_autocracy",
+   "axes": {
+    "power": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_elite_council",
+   "axes": {
+    "power": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_military_council",
+   "axes": {
+    "power": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_parliamentary",
+   "axes": {
+    "power": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_presidential",
+   "axes": {
+    "power": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A02",
+   "id": "law.a02_semi_presidential",
+   "axes": {
+    "power": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A03",
+   "id": "law.a03_none",
+   "axes": {
+    "power": 2,
+    "tradition": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A03",
+   "id": "law.a03_advisory",
+   "axes": {
+    "power": 1,
+    "tradition": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A03",
+   "id": "law.a03_estates",
+   "axes": {
+    "power": 1,
+    "tradition": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A03",
+   "id": "law.a03_unicameral",
+   "axes": {
+    "power": -1,
+    "tradition": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A03",
+   "id": "law.a03_bicameral",
+   "axes": {
+    "power": -1,
+    "tradition": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A04",
+   "id": "law.a04_none",
+   "axes": {
+    "citizenship": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A04",
+   "id": "law.a04_elite",
+   "axes": {
+    "citizenship": 1.5
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A04",
+   "id": "law.a04_property",
+   "axes": {
+    "citizenship": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A04",
+   "id": "law.a04_limited_universal",
+   "axes": {
+    "citizenship": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A04",
+   "id": "law.a04_adult_universal",
+   "axes": {
+    "citizenship": -2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A05",
+   "id": "law.a05_banned",
+   "axes": {
+    "power": 1,
+    "citizenship": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A05",
+   "id": "law.a05_single_party",
+   "axes": {
+    "power": 2,
+    "citizenship": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A05",
+   "id": "law.a05_limited_multiparty",
+   "axes": {
+    "power": 0,
+    "citizenship": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A05",
+   "id": "law.a05_competitive_multiparty",
+   "axes": {
+    "power": -1,
+    "citizenship": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A06",
+   "id": "law.a06_centralized",
+   "axes": {
+    "regional_power": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A06",
+   "id": "law.a06_decentralized",
+   "axes": {
+    "regional_power": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A06",
+   "id": "law.a06_federal",
+   "axes": {
+    "regional_power": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A06",
+   "id": "law.a06_confederal",
+   "axes": {
+    "regional_power": -2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A07",
+   "id": "law.a07_subordinate",
+   "axes": {
+    "power": 1,
+    "citizenship": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A07",
+   "id": "law.a07_limited_independence",
+   "axes": {
+    "power": 0,
+    "citizenship": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A07",
+   "id": "law.a07_independent_review",
+   "axes": {
+    "power": -1,
+    "citizenship": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A08",
+   "id": "law.a08_estate_privilege",
+   "axes": {
+    "citizenship": 2,
+    "tradition": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A08",
+   "id": "law.a08_descent",
+   "axes": {
+    "citizenship": 1,
+    "tradition": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A08",
+   "id": "law.a08_differentiated",
+   "axes": {
+    "citizenship": 1,
+    "tradition": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A08",
+   "id": "law.a08_equal",
+   "axes": {
+    "citizenship": -2,
+    "tradition": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A09",
+   "id": "law.a09_censorship",
+   "axes": {
+    "citizenship": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A09",
+   "id": "law.a09_limited",
+   "axes": {
+    "citizenship": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A09",
+   "id": "law.a09_guaranteed",
+   "axes": {
+    "citizenship": -2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A10",
+   "id": "law.a10_restricted",
+   "axes": {
+    "citizenship": 2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A10",
+   "id": "law.a10_permit",
+   "axes": {
+    "citizenship": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A10",
+   "id": "law.a10_guaranteed",
+   "axes": {
+    "citizenship": -2
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A11",
+   "id": "law.a11_state_religion",
+   "axes": {
+    "tradition": 2,
+    "citizenship": 1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A11",
+   "id": "law.a11_tolerance",
+   "axes": {
+    "tradition": 1,
+    "citizenship": 0
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A11",
+   "id": "law.a11_freedom",
+   "axes": {
+    "tradition": -1,
+    "citizenship": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  },
+  {
+   "category": "A11",
+   "id": "law.a11_separation",
+   "axes": {
+    "tradition": -2,
+    "citizenship": -1
+   },
+   "tags": [],
+   "vector_fallback": true
+  }
+ ],
+ "stances": [
+  {
+   "ideology": "anarchism",
+   "law": "law.a06_confederal",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "anarchism",
+   "law": "law.a10_guaranteed",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "aristocratic_elitism",
+   "law": "law.a03_advisory",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P1"
+  },
+  {
+   "ideology": "aristocratic_elitism",
+   "law": "law.a03_estates",
+   "value": 2,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P1-linked"
+  },
+  {
+   "ideology": "aristocratic_elitism",
+   "law": "law.a04_adult_universal",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "aristocratic_elitism",
+   "law": "law.a04_limited_universal",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "aristocratic_elitism",
+   "law": "law.a08_estate_privilege",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a04_adult_universal",
+   "value": 2,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P2-linked"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a04_limited_universal",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P2"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a06_decentralized",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a06_federal",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a11_freedom",
+   "value": 2,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P3-linked"
+  },
+  {
+   "ideology": "christian_democracy",
+   "law": "law.a11_tolerance",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P3"
+  },
+  {
+   "ideology": "classical_liberalism",
+   "law": "law.a04_property",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R2 add; Gemini final keeps +1 (no core)"
+  },
+  {
+   "ideology": "classical_liberalism",
+   "law": "law.a07_independent_review",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "classical_liberalism",
+   "law": "law.a09_guaranteed",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "corporate_hegemonism",
+   "law": "law.a01_chartered_company_rule",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "corporatism",
+   "law": "law.a03_advisory",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P6-linked"
+  },
+  {
+   "ideology": "corporatism",
+   "law": "law.a03_estates",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "corporatism",
+   "law": "law.a03_none",
+   "value": 0,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P6"
+  },
+  {
+   "ideology": "council_communism",
+   "law": "law.a05_single_party",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "council_communism",
+   "law": "law.a06_decentralized",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "council_communism",
+   "law": "law.a10_guaranteed",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "law": "law.a01_theocracy",
+   "value": -2,
+   "tier": "explicit",
+   "source": "R2A D+ final release (Gemini gap review + ChatGPT synthesis, user-confirmed) F1"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "law": "law.a02_personal_autocracy",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "law": "law.a04_adult_universal",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "law": "law.a05_single_party",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "fascism",
+   "law": "law.a02_military_council",
+   "value": 0,
+   "tier": "explicit",
+   "source": "Gemini R2A final: neutral/tactical"
+  },
+  {
+   "ideology": "fascism",
+   "law": "law.a02_personal_autocracy",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "fascism",
+   "law": "law.a05_competitive_multiparty",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "fascism",
+   "law": "law.a05_single_party",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "fascism",
+   "law": "law.a09_censorship",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "federal_autonomism",
+   "law": "law.a06_centralized",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "federal_autonomism",
+   "law": "law.a06_confederal",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "federal_autonomism",
+   "law": "law.a06_decentralized",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "federal_autonomism",
+   "law": "law.a06_federal",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "leninism",
+   "law": "law.a05_competitive_multiparty",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "leninism",
+   "law": "law.a05_single_party",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "monarchism",
+   "law": "law.a01_chartered_company_rule",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "monarchism",
+   "law": "law.a01_elective_monarchy",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "monarchism",
+   "law": "law.a01_hereditary_monarchy",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "monarchism",
+   "law": "law.a01_republic",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "monarchism",
+   "law": "law.a01_theocracy",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a01_theocracy",
+   "value": -2,
+   "tier": "explicit",
+   "source": "R2A D+ final release (Gemini gap review + ChatGPT synthesis, user-confirmed) F1"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a02_military_council",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Gemini R2A final: against military self-rule"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a02_personal_autocracy",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a05_competitive_multiparty",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a05_single_party",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a08_descent",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a08_equal",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a08_estate_privilege",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Gemini R2A final: accepts Claude D+ value"
+  },
+  {
+   "ideology": "planetary_autonomism",
+   "law": "law.a06_confederal",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P5"
+  },
+  {
+   "ideology": "planetary_autonomism",
+   "law": "law.a06_federal",
+   "value": 2,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P5-linked"
+  },
+  {
+   "ideology": "religious_politics",
+   "law": "law.a01_theocracy",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "religious_politics",
+   "law": "law.a11_separation",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "religious_politics",
+   "law": "law.a11_state_religion",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "republicanism",
+   "law": "law.a01_chartered_company_rule",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P7"
+  },
+  {
+   "ideology": "republicanism",
+   "law": "law.a01_elective_monarchy",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "republicanism",
+   "law": "law.a01_hereditary_monarchy",
+   "value": -2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "republicanism",
+   "law": "law.a01_republic",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "social_democracy",
+   "law": "law.a01_theocracy",
+   "value": -2,
+   "tier": "explicit",
+   "source": "R2A D+ final release (Gemini gap review + ChatGPT synthesis, user-confirmed) F1"
+  },
+  {
+   "ideology": "social_democracy",
+   "law": "law.a04_adult_universal",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "social_democracy",
+   "law": "law.a10_guaranteed",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "social_liberalism",
+   "law": "law.a08_equal",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "social_liberalism",
+   "law": "law.a09_guaranteed",
+   "value": 2,
+   "tier": "core",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "syndicalism",
+   "law": "law.a10_guaranteed",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "technocracy",
+   "law": "law.a02_elite_council",
+   "value": 1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "ultranationalism",
+   "law": "law.a08_descent",
+   "value": 2,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P4-linked"
+  },
+  {
+   "ideology": "ultranationalism",
+   "law": "law.a08_equal",
+   "value": -1,
+   "tier": "explicit",
+   "source": "Claude R1 draft (8.3.24 core/programs)"
+  },
+  {
+   "ideology": "ultranationalism",
+   "law": "law.a08_estate_privilege",
+   "value": 0,
+   "tier": "explicit",
+   "source": "Gemini R2A D+ final correction (user-approved P1-P8) P4"
+  }
+ ],
+ "tag_stances": [
+  {
+   "ideology": "social_democracy",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "syndicalism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "marxism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "leninism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "council_communism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "post_scarcity_socialism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "anarchism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "national_liberation",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "planetary_separatism",
+   "tag": "corporate_state",
+   "value": -2,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "monarchism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "classical_liberalism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "social_liberalism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "christian_democracy",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "nationalism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "ultranationalism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "fascism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "nazism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "corporatism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "state_industrialism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "federal_autonomism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "planetary_autonomism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  },
+  {
+   "ideology": "solar_integrationism",
+   "tag": "corporate_state",
+   "value": -1,
+   "source": "Gemini R2A final"
+  }
+ ],
+ "notes": [
+  "solar_integrationism x law.a01_theocracy stays NO_STANCE: solar integration and form of government are independent political dimensions (final release decision)"
+ ]
+}

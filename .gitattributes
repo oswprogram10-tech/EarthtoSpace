@@ -2,3 +2,6 @@ docs/design/master_design_*.md -text
 # Generated map assets and their ledgers carry SHA-256 hashes: never convert line endings.
 assets/** -text
 data/geo/*.json -text
+# M4-2.1A: approved D+ release copies are hash-checked byte for byte (CRLF as released): never convert.
+data/politics/r2a_dplus/** -text
+tests/data/m4_2_1a/** -text

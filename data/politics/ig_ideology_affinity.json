@@ -1,0 +1,244 @@
+{
+ "version": 1,
+ "source": "master design v4.3.5 8.3.26",
+ "note": "18 x 36 static source table: primary ideology 1.5, secondary 0.8, unlisted 0. 'slot' repeats the interest_groups.json slot for reading only; the key is the IG id. Not an IG membership or clout rule.",
+ "weights": {
+  "primary": 1.5,
+  "secondary": 0.8,
+  "unlisted": 0.0
+ },
+ "rows": [
+  {
+   "ig": "ig_terrestrial_bureaucrats",
+   "slot": 0,
+   "primary": [
+    "ideo.state_industrialism",
+    "ideo.traditional_conservatism"
+   ],
+   "secondary": [
+    "ideo.technocracy",
+    "ideo.terracentrism"
+   ]
+  },
+  {
+   "ig": "ig_sol_corporations",
+   "slot": 1,
+   "primary": [
+    "ideo.corporate_hegemonism",
+    "ideo.classical_liberalism"
+   ],
+   "secondary": [
+    "ideo.automationism",
+    "ideo.solar_integrationism"
+   ]
+  },
+  {
+   "ig": "ig_belter_unions",
+   "slot": 2,
+   "primary": [
+    "ideo.planetary_autonomism",
+    "ideo.syndicalism"
+   ],
+   "secondary": [
+    "ideo.planetary_separatism",
+    "ideo.democratic_socialism"
+   ]
+  },
+  {
+   "ig": "ig_technocrats",
+   "slot": 3,
+   "primary": [
+    "ideo.technocracy",
+    "ideo.social_liberalism"
+   ],
+   "secondary": [
+    "ideo.transhumanism",
+    "ideo.digital_rights"
+   ]
+  },
+  {
+   "ig": "ig_ecologists",
+   "slot": 4,
+   "primary": [
+    "ideo.ecologism"
+   ],
+   "secondary": [
+    "ideo.post_scarcity_socialism",
+    "ideo.social_liberalism"
+   ]
+  },
+  {
+   "ig": "ig_earth_welfare",
+   "slot": 5,
+   "primary": [
+    "ideo.social_democracy",
+    "ideo.terracentrism"
+   ],
+   "secondary": [
+    "ideo.democratic_socialism",
+    "ideo.social_liberalism"
+   ]
+  },
+  {
+   "ig": "ig_space_forces",
+   "slot": 6,
+   "primary": [
+    "ideo.nationalism",
+    "ideo.ultranationalism"
+   ],
+   "secondary": [
+    "ideo.reactionary",
+    "ideo.corporatism"
+   ]
+  },
+  {
+   "ig": "ig_landowners",
+   "slot": 7,
+   "primary": [
+    "ideo.aristocratic_elitism",
+    "ideo.monarchism"
+   ],
+   "secondary": [
+    "ideo.reactionary",
+    "ideo.traditional_conservatism"
+   ]
+  },
+  {
+   "ig": "ig_rural_producers",
+   "slot": 8,
+   "primary": [
+    "ideo.traditional_conservatism",
+    "ideo.national_liberation"
+   ],
+   "secondary": [
+    "ideo.religious_politics",
+    "ideo.federal_autonomism"
+   ]
+  },
+  {
+   "ig": "ig_religious_traditionalists",
+   "slot": 9,
+   "primary": [
+    "ideo.religious_politics",
+    "ideo.traditional_conservatism"
+   ],
+   "secondary": [
+    "ideo.christian_democracy",
+    "ideo.humanocentrism"
+   ]
+  },
+  {
+   "ig": "ig_petite_bourgeoisie",
+   "slot": 10,
+   "primary": [
+    "ideo.classical_liberalism",
+    "ideo.republicanism"
+   ],
+   "secondary": [
+    "ideo.christian_democracy",
+    "ideo.social_liberalism"
+   ]
+  },
+  {
+   "ig": "ig_industrialists",
+   "slot": 11,
+   "primary": [
+    "ideo.classical_liberalism",
+    "ideo.state_industrialism"
+   ],
+   "secondary": [
+    "ideo.automationism",
+    "ideo.corporatism"
+   ]
+  },
+  {
+   "ig": "ig_financiers",
+   "slot": 12,
+   "primary": [
+    "ideo.classical_liberalism",
+    "ideo.corporate_hegemonism"
+   ],
+   "secondary": [
+    "ideo.social_liberalism"
+   ]
+  },
+  {
+   "ig": "ig_industrial_unions",
+   "slot": 13,
+   "primary": [
+    "ideo.social_democracy",
+    "ideo.syndicalism"
+   ],
+   "secondary": [
+    "ideo.marxism",
+    "ideo.leninism",
+    "ideo.council_communism",
+    "ideo.humanocentrism"
+   ]
+  },
+  {
+   "ig": "ig_civil_liberals",
+   "slot": 14,
+   "primary": [
+    "ideo.social_liberalism",
+    "ideo.republicanism"
+   ],
+   "secondary": [
+    "ideo.democratic_socialism",
+    "ideo.anarchism"
+   ]
+  },
+  {
+   "ig": "ig_regionalists",
+   "slot": 15,
+   "primary": [
+    "ideo.federal_autonomism",
+    "ideo.national_liberation"
+   ],
+   "secondary": [
+    "ideo.traditional_conservatism"
+   ]
+  },
+  {
+   "ig": "ig_space_settlers",
+   "slot": 16,
+   "primary": [
+    "ideo.planetary_autonomism",
+    "ideo.planetary_separatism"
+   ],
+   "secondary": [
+    "ideo.solar_integrationism",
+    "ideo.republicanism"
+   ]
+  },
+  {
+   "ig": "ig_augmentation_digital",
+   "slot": 17,
+   "primary": [
+    "ideo.transhumanism",
+    "ideo.digital_rights"
+   ],
+   "secondary": [
+    "ideo.automationism",
+    "ideo.post_scarcity_socialism"
+   ]
+  }
+ ],
+ "conditional_affinities": [
+  {
+   "ig": "ig_space_forces",
+   "ideologies": [
+    "ideo.fascism",
+    "ideo.nazism"
+   ],
+   "weight": 0.8,
+   "min_crisis": 0.8,
+   "active": false,
+   "in_static_matrix": false,
+   "note_ko": "군부 IG6의 파시즘·나치즘 0.8은 min_crisis=.8 및 실제 이념 발현·해당 조직 기반이 충족되는 조건부 별도 보정; 정적 직업 친화도에는 미포함. 위기만으로 자동 지지/무료 버프 금지."
+  }
+ ],
+ "locks_ko": [
+  "금융 IG12는 실제 금융·자산 원장 전 정치 조직 잠금."
+ ]
+}
