@@ -174,3 +174,17 @@ def test_codex_a02_repro_on_the_earth_map(ctx, scale):
             assert r.pick_pixel(snap, size, int(px), int(py)) == ids[py, px]
     finally:
         r.release()
+
+
+def test_shader_takes_no_driver_dependent_trig():
+    """M42-007: latitude/longitude in the fragment shader use atan2_portable (+ - * / sqrt only), not
+    GLSL asin/atan, whose precision the GLSL spec leaves to the driver (Mesa llvmpipe disagreed with the
+    CPU pick on 6,522 of 770,000 pixels)."""
+    import re
+
+    from game.renderer.globe import gpu
+
+    src = "\n".join(v for k, v in vars(gpu).items() if isinstance(v, str) and "#version" in v)
+    assert src and "atan2_portable" in src
+    code = re.sub(r"//[^\n]*", "", src)  # comments may name the functions
+    assert not re.search(r"\b(asin|acos|atan)\s*\(", code)

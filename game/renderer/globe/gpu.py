@@ -73,6 +73,29 @@ out vec4 f_color;
 
 const float PI = 3.14159265358979;
 
+// M42-007: latitude/longitude from +, -, *, / and sqrt only. GLSL leaves asin/atan precision to the
+// driver; a software rasteriser (Mesa llvmpipe) answered differently from the CPU pick on whole texels.
+// atan on [0, 1]: reduce above tan(pi/12) by atan(a) = pi/6 + atan((a*sqrt3 - 1)/(a + sqrt3)), then an odd
+// series to a^9 (truncation <= 4.6e-8 rad). Latitude is atan2(y, |xz|), well conditioned at the poles.
+float atan01(float a) {
+    bool big = a > 0.26794919;
+    float r = big ? (a * 1.7320508 - 1.0) / (a + 1.7320508) : a;
+    float z = r * r;
+    float p = r * (1.0 + z * (-0.33333333 + z * (0.2 + z * (-0.14285714 + z * 0.11111111))));
+    return big ? 0.52359878 + p : p;
+}
+float atan2_portable(float y, float x) {
+    float ax = abs(x), ay = abs(y);
+    float mx = max(ax, ay);
+    float r = mx > 0.0 ? atan01(min(ax, ay) / mx) : 0.0;
+    if (ay > ax) r = 1.5707963 - r;
+    if (x < 0.0) r = 3.1415927 - r;
+    return y < 0.0 ? -r : r;
+}
+vec2 lat_lon_deg(vec3 n) {
+    return vec2(degrees(atan2_portable(n.y, length(n.xz))), degrees(atan2_portable(n.x, n.z)));
+}
+
 ivec2 texel_of(vec2 tc) {
     int x = int(floor(tc.x));
     x = ((x % u_map_size.x) + u_map_size.x) % u_map_size.x;
@@ -122,8 +145,9 @@ void main() {
         if (hit) {
             vec3 hp = q - sqrt(disc) * dir;
             vec3 hn = normalize(hp);
-            float hlat = degrees(asin(clamp(hn.y, -1.0, 1.0)));
-            float hlon = degrees(atan(hn.x, hn.z));
+            vec2 hll = lat_lon_deg(hn);
+            float hlat = hll.x;
+            float hlon = hll.y;
             v = id_at(vec2(mod(hlon + 180.0, 360.0) / 360.0 * float(u_map_size.x), (90.0 - hlat) / 180.0 * float(u_map_size.y))) + 1;
         }
         f_color = vec4(float(v & 255) / 255.0, float((v >> 8) & 255) / 255.0, float((v >> 16) & 255) / 255.0, 1.0);
@@ -133,8 +157,9 @@ void main() {
     float cover = clamp(disc / max(fwidth(disc), 1e-12) + 0.5, 0.0, 1.0);
     vec3 v_pos = q - sqrt(max(disc, 0.0)) * dir;
     vec3 n = normalize(v_pos);
-    float lat = degrees(asin(clamp(n.y, -1.0, 1.0)));
-    float lon = degrees(atan(n.x, n.z));
+    vec2 ll = lat_lon_deg(n);
+    float lat = ll.x;
+    float lon = ll.y;
     vec2 tc = vec2(mod(lon + 180.0, 360.0) / 360.0 * float(u_map_size.x), (90.0 - lat) / 180.0 * float(u_map_size.y));
     int d0 = id_at(tc);
     vec4 i0 = info_of(d0);
