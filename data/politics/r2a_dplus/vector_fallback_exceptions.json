@@ -1,0 +1,24 @@
+{
+ "schema": "r2a.vector_fallback_exceptions.v1",
+ "rule": "a law with vector_fallback false must have exactly one approved entry here; its NO_STANCE ideologies must equal no_stance_ideologies",
+ "exceptions": [
+  {
+   "law": "law.a01_chartered_company_rule",
+   "tag": "corporate_state",
+   "approval": "P8 user-approved; Gemini: no general tag_only extension",
+   "no_stance_ideologies": [
+    "aristocratic_elitism",
+    "traditional_conservatism",
+    "reactionary",
+    "religious_politics",
+    "technocracy",
+    "ecologism",
+    "terracentrism",
+    "automationism",
+    "transhumanism",
+    "humanocentrism",
+    "digital_rights"
+   ]
+  }
+ ]
+}

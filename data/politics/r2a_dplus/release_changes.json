@@ -1,0 +1,35 @@
+{
+ "schema": "r2a.release_changes.v2",
+ "baseline": "prev/r5_release_matrix.csv (previous release, 0 errors)",
+ "expected_counts": {
+  "cells": 1656,
+  "core": 31,
+  "explicit": 39,
+  "tag": 22,
+  "vector": 985,
+  "none": 579
+ },
+ "changes": [
+  {
+   "ideology": "social_democracy",
+   "law": "law.a01_theocracy",
+   "before": "NS",
+   "after": "-2.00E",
+   "ref": "F1"
+  },
+  {
+   "ideology": "democratic_socialism",
+   "law": "law.a01_theocracy",
+   "before": "NS",
+   "after": "-2.00E",
+   "ref": "F1"
+  },
+  {
+   "ideology": "nazism",
+   "law": "law.a01_theocracy",
+   "before": "NS",
+   "after": "-2.00E",
+   "ref": "F1"
+  }
+ ]
+}
