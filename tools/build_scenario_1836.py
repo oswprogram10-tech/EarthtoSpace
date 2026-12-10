@@ -52,13 +52,37 @@ BUILDINGS_1836 = {
 PRICE_OVERRIDES_1836 = {"grain": 20.0, "iron": 40.0, "steel": 90.0, "packaged_food": 50.0}
 
 
-def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: float, owner: str) -> tuple[list, list, dict]:
+def _template_pop_owner_profession(tpl: dict, tpl_region: dict) -> dict[int, str]:
+    """1957 POP owner "index" (position in the loader's id-sorted global pop list) -> the profession of
+    that pop, for the owners used by the template region. They must be the template region's own pops."""
+    flat = sorted(((int(p["id"]), r["code"], p["profession"]) for r in tpl["regions"] for p in r.get("pops", [])))
+    out: dict[int, str] = {}
+    for b in tpl_region["buildings"]:
+        o = b["owner"]
+        if o.get("type") == "POP":
+            i = int(o["index"])
+            _pid, code, prof = flat[i]
+            if code != tpl_region["code"]:
+                raise ValueError(f"template owner pop index {i} belongs to {code}, not {tpl_region['code']}")
+            out[i] = prof
+    return out
+
+
+def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: float, owner: str,
+                     next_ids: list[int], owner_prof: dict[int, str]) -> tuple[list, list, dict]:
+    """One 1836 state from the template. next_ids = [next pop id, next building id], world-unique and
+    advanced here. A template POP owner becomes the same-profession pop of this state ({"type": "POP",
+    "pop_id": ...}, a stable id the loader resolves after flattening; M42-002)."""
     k = units / tpl_units
     pops = []
     tpl_cash_per_unit = sum(p["cash"] for p in tpl_region["pops"]) / tpl_units
-    for i, (prof, share) in enumerate(PROFESSION_SHARE.items()):
+    pop_of_prof: dict[str, int] = {}
+    for prof, share in PROFESSION_SHARE.items():
         size = max(1, int(round(units * share)))
-        pops.append({"id": i + 1, "profession": prof, "size": size, "wealth": 10.0, "sol": 10.0,
+        pid = next_ids[0]
+        next_ids[0] += 1
+        pop_of_prof[prof] = pid
+        pops.append({"id": pid, "profession": prof, "size": size, "wealth": 10.0, "sol": 10.0,
                      "cash": round(size * tpl_cash_per_unit, 2), "literacy": literacy})
     blds = []
     for b in tpl_region["buildings"]:
@@ -71,8 +95,12 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
                 continue
             lvl = 1
         per = 1.0 / LEVEL_FRACTION
-        nb = {"id": len(blds) + 1, "def_id": b["def_id"], "key": b["key"], "name": name, "tier": tier, "level": lvl,
-              "owner": copy.deepcopy(b["owner"]) if b["owner"].get("type") == "POP" else {"type": "COUNTRY", "country": owner},
+        if b["owner"].get("type") == "POP":
+            own = {"type": "POP", "pop_id": pop_of_prof[owner_prof[int(b["owner"]["index"])]]}
+        else:
+            own = {"type": "COUNTRY", "country": owner}
+        nb = {"id": next_ids[1], "def_id": b["def_id"], "key": b["key"], "name": name, "tier": tier, "level": lvl,
+              "owner": own,
               "cash_reserve": round(b["cash_reserve"] / b["level"] * per * lvl, 2),
               "max_reserve": round(b["max_reserve"] / b["level"] * per * lvl, 2),
               "wage_rate": b["wage_rate"], "power_req_per_lvl": 0.0,
@@ -81,6 +109,7 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
               "jobs": {p: max(1, int(round(c * per))) for p, c in b["jobs"].items()}}
         if not nb["inputs"]:
             del nb["inputs"]
+        next_ids[1] += 1
         blds.append(nb)
     stock = {}
     for g in ("goods.grain", "goods.packaged_food"):
@@ -143,6 +172,8 @@ def build(root: Path = ROOT) -> dict:
     tpl_region = next(r for r in tpl["regions"] if r["code"] == "earth_usa_ksc")
     tpl_country = next(c for c in tpl["countries"] if c["code"] == "USA")
     tpl_units = sum(p["size"] for p in tpl_region["pops"])
+    owner_prof = _template_pop_owner_profession(tpl, tpl_region)
+    next_ids = [1, 1]  # world-unique pop / building ids (the loader sorts by id)
     ppu, min_units = int(figures["people_per_unit"]), int(figures["min_units"])
 
     units_of: dict[str, int] = {}
@@ -186,7 +217,8 @@ def build(root: Path = ROOT) -> dict:
         v = np.array([(np.cos(lat[d]) * np.cos(lon[d]) * w).sum(), (np.cos(lat[d]) * np.sin(lon[d]) * w).sum(), (np.sin(lat[d]) * w).sum()])
         clat = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
         clon = math.degrees(math.atan2(v[1], v[0]))
-        pops, blds, stock = _scaled_template(tpl_region, units_of[r.code], tpl_units, figures["countries"][r.owner]["literacy"], r.owner)
+        pops, blds, stock = _scaled_template(tpl_region, units_of[r.code], tpl_units, figures["countries"][r.owner]["literacy"],
+                                             r.owner, next_ids, owner_prof)
         row = copy.deepcopy({k: v for k, v in tpl_region.items() if k not in ("buildings", "pops", "stockpiles")})
         row.update({"id": i, "code": r.code, "name": r.name_ko, "owner_country": r.owner, "market": f"market_{r.owner.lower()}",
                     "latitude": round(clat, 3), "prev_residual_power": 0.0,

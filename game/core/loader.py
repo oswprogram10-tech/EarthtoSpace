@@ -61,7 +61,10 @@ def _encode_tag(tag_str: str) -> int:
     return int.from_bytes(padded, byteorder="little", signed=True)
 
 
-def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, int]) -> int:
+def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, int],
+                      pop_id_map: dict[int, int] | None = None) -> int:
+    """Building owner -> encoded entity id. A POP owner is either {"pop_id": id} (stable: the pop's
+    scenario id, resolved to its row after the loader's id sort; M42-002) or the legacy {"index": row}."""
     if isinstance(owner_spec, int):
         return owner_spec
     otype = owner_spec.get("type", "COUNTRY").upper()
@@ -70,6 +73,11 @@ def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, i
         idx = country_map[cid] if isinstance(cid, str) else int(cid)
         return encode_owner_entity_id(OWNER_COUNTRY, idx)
     if otype == "POP":
+        if "pop_id" in owner_spec:
+            pid = int(owner_spec["pop_id"])
+            if pop_id_map is None or pid not in pop_id_map:
+                raise ValueError(f"building owner pop_id {pid} is not a pop of this scenario")
+            return encode_owner_entity_id(OWNER_POP, pop_id_map[pid])
         return encode_owner_entity_id(OWNER_POP, int(owner_spec.get("index", 0)))
     if otype == "CORP":
         return encode_owner_entity_id(OWNER_CORP, int(owner_spec.get("index", 0)))
@@ -341,6 +349,14 @@ def load_scenario_into_state(
 
     bldg_code_to_idx: dict[tuple[int, str], int] = {}
     bldg_idx_to_key: list[str] = []
+    pop_id_map: dict[int, int] | None = None
+    if any(isinstance(b.get("owner"), dict) and "pop_id" in b["owner"] for _r, b in buildings_flat):
+        pop_id_map = {}
+        for p_idx, (_r, p) in enumerate(pops_flat):
+            pid = int(p.get("id", p_idx))
+            if pid in pop_id_map:
+                raise ValueError(f"pop id {pid} is not unique; pop_id owner references need unique pop ids")
+            pop_id_map[pid] = p_idx
     for b_idx, (r_idx, b) in enumerate(buildings_flat):
         b_key = str(b["key"])
         bldg_code_to_idx[(r_idx, b_key)] = b_idx
@@ -353,7 +369,8 @@ def load_scenario_into_state(
         state.bldg_tier[b_idx] = TIER_BY_NAME[str(b["tier"])]
         lvl = int(b.get("level", 1))
         state.bldg_level[b_idx] = lvl
-        state.bldg_owner_entity_id[b_idx] = _resolve_owner_id(b.get("owner", {"type": "COUNTRY", "country": "SOL"}), country_code_to_idx)
+        state.bldg_owner_entity_id[b_idx] = _resolve_owner_id(b.get("owner", {"type": "COUNTRY", "country": "SOL"}),
+                                                              country_code_to_idx, pop_id_map)
         cash_res = float(b.get("cash_reserve", 10000.0))
         state.bldg_cash_reserve[b_idx] = cash_res
         state.bldg_max_reserve[b_idx] = float(b.get("max_reserve", max(cash_res * 2.0, 50000.0)))
