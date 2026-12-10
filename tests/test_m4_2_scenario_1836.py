@@ -66,6 +66,10 @@ def test_transport_block_and_edges(built):
     codes = {r["code"] for r in built["regions"]}
     for e in built["edges"]:
         assert e["from"] in codes and e["to"] in codes and e["transit_weeks"] >= 1 and e["delta_v"] == 0.0
+    # M42-008: one edge per unordered region pair; where land and sea both join a pair, land is kept
+    pairs = [frozenset((e["from"], e["to"])) for e in built["edges"]]
+    assert len(pairs) == len(set(pairs))
+    assert sum(1 for e in built["edges"] if e["transport_kind"] == "internal") == 232
     prov = built["geography"]["region_provinces"]
     assert set(prov) == codes
     seen = [u for us in prov.values() for u in us]

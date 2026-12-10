@@ -42,7 +42,8 @@ def test_every_region_reaches_every_other_within_the_hop_limit(earth):
     assert plan.max_hops <= MAX_ROUTE_HOPS and plan.unreachable_pairs == 0
     kinds = {e["transport_kind"] for e in plan.edges}
     assert kinds == {"internal", "border", "sea"}
-    pairs = [(e["from"], e["to"], e["route_type"]) for e in plan.edges]
+    # one edge per region pair whatever its route type (M42-008: 92 pairs had LAND_RAIL and SEA_CONVOY)
+    pairs = [(e["from"], e["to"]) for e in plan.edges]
     assert len(pairs) == len(set(pairs)) and all(e["from"] < e["to"] for e in plan.edges)
     # internal edges stay inside one owner; border and sea edges join territories
     owner = {r.code: r.owner for r in regs}

@@ -293,13 +293,15 @@ def plan_transport(
                 continue
             add(pa, pb, "sea", "SEA_CONVOY", km, sea_km_per_week, SEA_CAPACITY, sea_path=path, lanes=lanes)
 
-    # one edge per region pair: keep the first by kind order internal < border < sea
+    # one edge per region pair, whatever its route type: keep the first by kind order internal < border
+    # < sea (M42-008: the key held the route type, so 92 pairs kept both a LAND_RAIL and a SEA_CONVOY
+    # edge). add() writes every pair with the lower code first, so (from, to) is the unordered pair.
     rank = {"internal": 0, "border": 1, "sea": 2}
     edges.sort(key=lambda e: (e["from"], e["to"], rank[e["transport_kind"]], e["route_type"]))
     dedup: list[dict] = []
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str]] = set()
     for e in edges:
-        k = (e["from"], e["to"], e["route_type"])
+        k = (e["from"], e["to"])
         if k not in seen:
             seen.add(k)
             dedup.append(e)
