@@ -1,0 +1,188 @@
+r"""Build data/scenario_1836.json (M4-2, m4_earth_subset) from the history tables and the earth map.
+
+Inputs:
+  data/history/1836/owners.json     who held which admin-1 provinces, grouped into historical states
+  data/history/1836/countries.json  population per state (thousands) and country figures (TODO(balance))
+  data/scenario_1957.json           economic template (the tuned per-region structure of an Earth state)
+  assets/maps/earth/                the province map
+
+Economy v1 (TODO(balance)): every state copies the 1957 Earth-state structure scaled by its population.
+One 1836 building level is a tenth of a template level, so levels stay whole numbers; anachronistic
+goods are swapped for 19th-century ones (no spaceports, no power grid, no electronics). Transport edges
+come from game.geo.transport (internal / border / port-to-port sea, Arctic iced, no canals in 1836).
+
+Usage: .venv\\Scripts\\python tools/build_scenario_1836.py [--out data/scenario_1836.json] [--check]
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import numpy as np  # noqa: E402
+
+from game.geo.history import resolve_ownership  # noqa: E402
+from game.geo.schema import load_geo  # noqa: E402
+from game.geo.transport import plan_transport  # noqa: E402
+
+ICE_1836 = ["sea.arctic", "sea.barents", "sea.kara", "sea.east_siberian", "sea.beaufort"]
+LEVEL_FRACTION = 10  # one 1836 level = 1/10 of a 1957 template level
+PROFESSION_SHARE = {"FARMER": 0.62, "LABORER": 0.20, "MINER": 0.05, "MACHINIST": 0.07, "ENGINEER": 0.02, "CLERK": 0.04}
+
+# template building key -> 1836 replacement (name, tier, inputs, outputs); quantities are per template level
+BUILDINGS_1836 = {
+    "building.earth_farm": ("농장", "INDUSTRY", None, None),
+    "building.earth_mine": ("탄광·철광산", "INDUSTRY", None,
+                            {"goods.iron": 35.0, "goods.coal": 25.0}),
+    "building.earth_steel_mill": ("제철소", "INDUSTRY", {"goods.iron": 25.0, "goods.coal": 5.0},
+                                  {"goods.steel": 55.0, "goods.tools": 22.0, "goods.furniture": 450.0}),
+    "building.earth_hitech_fab": ("매뉴팩처(직물·잡화)", "INDUSTRY", {"goods.coal": 6.0, "goods.iron": 10.0},
+                                  {"goods.clothes": 260.0, "goods.pharmaceuticals": 250.0}),
+    "building.earth_power_plant": ("도시 서비스(가스등·상수)", "INDUSTRY", {"goods.coal": 2.0},
+                                   {"local.services": 600.0, "local.transportation": 400.0}),
+    "building.construction_sector": ("건설 부문", "INDUSTRY", {"goods.steel": 20.0, "goods.tools": 6.0}, None),
+}
+PRICE_OVERRIDES_1836 = {"grain": 20.0, "iron": 40.0, "steel": 90.0, "packaged_food": 50.0}
+
+
+def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: float, owner: str) -> tuple[list, list, dict]:
+    k = units / tpl_units
+    pops = []
+    tpl_cash_per_unit = sum(p["cash"] for p in tpl_region["pops"]) / tpl_units
+    for i, (prof, share) in enumerate(PROFESSION_SHARE.items()):
+        size = max(1, int(round(units * share)))
+        pops.append({"id": i + 1, "profession": prof, "size": size, "wealth": 10.0, "sol": 10.0,
+                     "cash": round(size * tpl_cash_per_unit, 2), "literacy": literacy})
+    blds = []
+    for b in tpl_region["buildings"]:
+        if b["key"] not in BUILDINGS_1836:
+            continue
+        name, tier, inputs, outputs = BUILDINGS_1836[b["key"]]
+        lvl = int(round(b["level"] * k * LEVEL_FRACTION))
+        if lvl < 1:
+            if b["key"] != "building.earth_farm":
+                continue
+            lvl = 1
+        per = 1.0 / LEVEL_FRACTION
+        nb = {"id": len(blds) + 1, "def_id": b["def_id"], "key": b["key"], "name": name, "tier": tier, "level": lvl,
+              "owner": copy.deepcopy(b["owner"]) if b["owner"].get("type") == "POP" else {"type": "COUNTRY", "country": owner},
+              "cash_reserve": round(b["cash_reserve"] / b["level"] * per * lvl, 2),
+              "max_reserve": round(b["max_reserve"] / b["level"] * per * lvl, 2),
+              "wage_rate": b["wage_rate"], "power_req_per_lvl": 0.0,
+              "inputs": {g: round(q * per, 4) for g, q in (inputs if inputs is not None else b.get("inputs", {})).items()},
+              "outputs": {g: round(q * per, 4) for g, q in (outputs if outputs is not None else b.get("outputs", {})).items()},
+              "jobs": {p: max(1, int(round(c * per))) for p, c in b["jobs"].items()}}
+        if not nb["inputs"]:
+            del nb["inputs"]
+        blds.append(nb)
+    stock = {}
+    for g in ("goods.grain", "goods.packaged_food"):
+        s = tpl_region["stockpiles"][g]
+        stock[g] = {"amount": round(s["amount"] * k, 1), "max_capacity": round(max(s["max_capacity"] * k, 1000.0), 1)}
+    return pops, blds, stock
+
+
+def build(root: Path = ROOT) -> dict:
+    geo, _ = load_geo(root / "assets" / "maps" / "earth", check_pixels=False)
+    owners = json.loads((root / "data" / "history" / "1836" / "owners.json").read_text(encoding="utf-8"))
+    figures = json.loads((root / "data" / "history" / "1836" / "countries.json").read_text(encoding="utf-8"))
+    tpl = json.loads((root / "data" / "scenario_1957.json").read_text(encoding="utf-8"))
+    regions = resolve_ownership(geo, owners)
+    plan = plan_transport(geo, [r.spec() for r in regions], ice=ICE_1836)
+
+    tpl_region = next(r for r in tpl["regions"] if r["code"] == "earth_usa_ksc")
+    tpl_country = next(c for c in tpl["countries"] if c["code"] == "USA")
+    tpl_units = sum(p["size"] for p in tpl_region["pops"])
+    ppu, min_units = int(figures["people_per_unit"]), int(figures["min_units"])
+
+    units_of: dict[str, int] = {}
+    for r in regions:
+        pk = figures["countries"][r.owner]["population_k"]
+        short = r.code.split(".", 1)[1].split("_", 1)[1]
+        if short not in pk:
+            raise SystemExit(f"countries.json: no population for {r.code}")
+        units_of[r.code] = max(min_units, int(round(pk[short] * 1000 / ppu)))
+    for owner, cdef in figures["countries"].items():
+        known = {r.code.split(".", 1)[1].split("_", 1)[1] for r in regions if r.owner == owner}
+        extra = sorted(set(cdef["population_k"]) - known)
+        if extra:
+            raise SystemExit(f"countries.json {owner}: population for unknown regions {extra}")
+
+    owner_codes = sorted(figures["countries"])
+    countries, markets = [], []
+    for i, code in enumerate(owner_codes):
+        f = figures["countries"][code]
+        cu = sum(units_of[r.code] for r in regions if r.owner == code)
+        kc = cu / tpl_units
+        c = copy.deepcopy(tpl_country)
+        c.update({"id": i, "code": code, "tag": code, "name": owners["countries"][code]["name_ko"], "color_hex": f["color_hex"],
+                  "launchpad_name": "", "launchpad_latitude": 0.0, "latitude_mult": 1.0, "launchpad_slots": 0, "rocket_reliability": 0.0,
+                  "treasury": round(tpl_country["treasury"] * kc, 2), "investment_pool": round(tpl_country["investment_pool"] * kc, 2),
+                  "innovation_per_week": round(tpl_country["innovation_per_week"] * min(kc, 3.0) / 3.0, 2),
+                  "prestige": f["prestige"], "unlocked_techs": []})
+        countries.append(c)
+        markets.append({"id": i, "code": f"market_{code.lower()}", "owner_country": code})
+
+    rows = []
+    lat = np.deg2rad(geo.province_latlon[:, 0].astype(np.float64))
+    lon = np.deg2rad(geo.province_latlon[:, 1].astype(np.float64))
+    for i, r in enumerate(regions):
+        d = geo.dense_of(list(r.province_uids))
+        w = geo.province_area_km2[d].astype(np.float64)
+        v = np.array([(np.cos(lat[d]) * np.cos(lon[d]) * w).sum(), (np.cos(lat[d]) * np.sin(lon[d]) * w).sum(), (np.sin(lat[d]) * w).sum()])
+        clat = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+        clon = math.degrees(math.atan2(v[1], v[0]))
+        pops, blds, stock = _scaled_template(tpl_region, units_of[r.code], tpl_units, figures["countries"][r.owner]["literacy"], r.owner)
+        row = copy.deepcopy({k: v for k, v in tpl_region.items() if k not in ("buildings", "pops", "stockpiles")})
+        row.update({"id": i, "code": r.code, "name": r.name_ko, "owner_country": r.owner, "market": f"market_{r.owner.lower()}",
+                    "latitude": round(clat, 3), "prev_residual_power": 0.0,
+                    "visual": {"earth_xy": [round(clon / 180.0, 4), round(-clat / 90.0, 4)], "orbit_radius": 0.0,
+                               "orbit_angle_deg": 0.0, "angular_speed_deg_wk": 0.0, "parent_code": ""},
+                    "stockpiles": stock, "buildings": blds, "pops": pops})
+        rows.append(row)
+
+    edges = []
+    for k, e in enumerate(plan.edges):
+        edges.append({"id": k + 1, "from": e["from"], "to": e["to"], "route_type": e["route_type"], "delta_v": 0.0,
+                      "transit_weeks": e["transit_weeks"], "synodic_weeks": 1, "window_offset": 0, "propellant_per_unit": 0.0,
+                      "capacity_max": e["capacity_max"], "transport_kind": e["transport_kind"], "km": e["km"],
+                      **({"sea_path": e["sea_path"], "lanes": e["lanes"]} if e["transport_kind"] == "sea" else {})})
+
+    return {
+        "scenario_id": "scenario_1836", "start_year": 1836, "m2_mode": True, "m3_mode": True, "seed": 183601, "era": 1,
+        "max_routes": 256, "max_escrows": 2048, "market_base_price_overrides": PRICE_OVERRIDES_1836,
+        "m3_politics_enabled": True, "m3_independence_enabled": False, "m3_space_race_enabled": False,
+        "_comment": ("M4-2 m4_earth_subset (GBR FRA PRU USA BRZ DEI). Built by tools/build_scenario_1836.py from data/history/1836; "
+                     "economy v1 is the 1957 Earth-state structure scaled by population (TODO(balance))."),
+        "countries": countries, "markets": markets, "regions": rows, "edges": edges,
+        "transport": {"ice_closed_seas": ICE_1836, "open_canals": [], "max_hops": plan.max_hops,
+                      "territories": plan.territories, "hubs": plan.hubs},
+        "geography": {"map_id": geo.map_id, "geo_dir": "assets/maps/earth",
+                      "region_provinces": {r.code: list(r.province_uids) for r in regions}},
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", type=Path, default=ROOT / "data" / "scenario_1836.json")
+    ap.add_argument("--check", action="store_true", help="fail if the file on disk differs from a fresh build")
+    args = ap.parse_args()
+    text = json.dumps(build(), ensure_ascii=False, indent=1) + "\n"
+    if args.check:
+        same = args.out.is_file() and args.out.read_text(encoding="utf-8") == text
+        print("up to date" if same else f"{args.out} is stale: rebuild it")
+        return 0 if same else 1
+    args.out.write_text(text, encoding="utf-8")
+    print(f"wrote {args.out} ({len(text):,} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
