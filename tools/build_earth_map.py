@@ -12,7 +12,11 @@ Rules (all documented in docs/m4_1_plan.md / the work card):
 - lakes with >= --lake-min-px pixels become lake provinces (holes kept, so islands stay land).
 - every remaining water pixel is grown from the named sea seeds (multi-source BFS, 4-neighbour,
   longitude wraps); unreached water becomes an inland-water lake when large enough, else joins the
-  land province it touches most.
+  land province it touches most. Inland water is named by its first pixel's position (stable codes).
+- sea lanes (A05): two sea nodes are linked as open sea when their shared water boundary has at least
+  open_sea_min_contact_px pixels; narrow natural passages are linked only when listed in "straits"
+  (each must lie within strait_max_distance_px of both seas); canals stay separate and openable.
+  Pixel contact alone never decides navigation.
 - provinces with no pixel get the pixel at their label point (or the nearest pixel whose province can
   spare one).
 - states: admin-1 grouped by (country, region) where Natural Earth gives a region, then the smallest
@@ -49,13 +53,16 @@ from game.geo.schema import (  # noqa: E402
     UID_LAND_MIN,
     UID_SEA_MIN,
     encode_uid_rgb,
+    latlon_of_pixel,
     load_geo,
     pixel_of_latlon,
     sha256_file,
 )
 
-TOOL_VERSION = "build_earth_map 1.0"
-MAP_ID = "earth_ne10m_v1"
+# 1.1 (A05): Marmara/Azov/Iberian Atlantic sea nodes, sea_links (open sea + natural straits), inland water
+#     codes from their position instead of their size rank.
+TOOL_VERSION = "build_earth_map 1.1"
+MAP_ID = "earth_ne10m_v2"
 EARTH_RADIUS_KM = 6371.0088
 ADMIN1 = "ne_10m_admin_1_states_provinces"
 LAKES = "ne_10m_lakes"
@@ -446,11 +453,20 @@ def build(
     order = sorted(range(n_comp), key=lambda c: (-int(comp_size[c]), int(np.flatnonzero((comp == c).ravel())[0])))
     inland_names = []
     absorbed = 0
+
+    def _inland_name(mask: np.ndarray) -> tuple[str, str, str]:
+        y0, x0 = (int(v[0]) for v in np.nonzero(mask))  # first pixel in row order: stable, size-independent
+        la, lo = latlon_of_pixel(np.array([x0]), np.array([y0]), w, h)
+        la, lo = float(la[0]), float(lo[0])
+        pos = f"{'n' if la >= 0 else 's'}{abs(la):.1f}_{'e' if lo >= 0 else 'w'}{abs(lo):.1f}"
+        txt = f"{abs(la):.1f}{'N' if la >= 0 else 'S'} {abs(lo):.1f}{'E' if lo >= 0 else 'W'}"
+        return f"inland_water.{pos}", f"Inland water ({txt})", f"내륙 수역 ({txt})"
+
     for c in order:
         m = comp == c
         if comp_size[c] >= lake_min_px:
             L = F + S + len(lake_names)
-            lake_names.append((f"inland_water.{len(inland_names) + 1}", f"Inland water {len(inland_names) + 1}", f"내륙 수역 {len(inland_names) + 1}"))
+            lake_names.append(_inland_name(m))
             inland_names.append(c)
             lab[m] = L
             continue
@@ -465,7 +481,7 @@ def build(
         pick = land_nb if land_nb.size else nb
         if pick.size == 0:
             L = F + S + len(lake_names)
-            lake_names.append((f"inland_water.{len(inland_names) + 1}", f"Inland water {len(inland_names) + 1}", f"내륙 수역 {len(inland_names) + 1}"))
+            lake_names.append(_inland_name(m))
             inland_names.append(c)
             lab[m] = L
             continue
@@ -590,6 +606,11 @@ def build(
         canals.append({"code": c["code"], "name": c["name"], "name_ko": c.get("name_ko", c["name"]),
                        "sea_a": sea_uid[c["sea_a"]], "sea_b": sea_uid[c["sea_b"]],
                        "land_province_uids": land_uids, "lat": c["lat"], "lon": c["lon"]})
+    sea_links = build_sea_links(lab, kind_of_lab, lab_uid, F, seeds, seas, w, h)
+    linked = {(ln["a"], ln["b"]) for ln in sea_links}
+    for c in canals:
+        if (min(c["sea_a"], c["sea_b"]), max(c["sea_a"], c["sea_b"])) in linked:
+            raise SystemExit(f"canal {c['code']}: its two seas are already linked by sea, the canal would change nothing")
 
     # Masks
     from PIL import Image, ImageDraw
@@ -627,7 +648,7 @@ def build(
                    "target_states": target_states, "lake_min_px": lake_min_px,
                    "river_max_scalerank": river_max_scalerank,
                    "credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com."},
-        "provinces": provinces, "states": state_rows, "canals": canals,
+        "provinces": provinces, "states": state_rows, "canals": canals, "sea_links": sea_links,
     }
     (out_dir / GEO_JSON_NAME).write_text(json.dumps(geo, ensure_ascii=False, indent=1), encoding="utf-8")
     registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -640,11 +661,56 @@ def build(
     load_geo(out_dir)  # the contract check; raises on any problem
     stats = {
         "land": F, "sea": S, "lake": len(kept_lakes), "inland_water": len(inland_names),
+        "sea_links": len(sea_links), "straits": sum(1 for ln in sea_links if ln["kind"] == "strait"),
         "states": len(state_rows), "zero_pixel_fixed": len(missing), "small_water_absorbed": absorbed,
         "rivers": len(rivers), "seconds": round(time.perf_counter() - t0, 1),
         "bytes": {n: (out_dir / n).stat().st_size for n in [GEO_JSON_NAME] + [n for n, _ in files.values()]},
     }
     return stats
+
+
+def build_sea_links(lab: np.ndarray, kind_of_lab: np.ndarray, lab_uid: np.ndarray, F: int, seeds: list[dict],
+                    seas: dict, w: int, h: int) -> list[dict]:
+    """A05: navigable links between sea nodes (sorted by uid pair).
+
+    open_sea: the two nodes share at least open_sea_min_contact_px pixels of water boundary.
+    strait:   a natural passage listed in sea_nodes.json "straits"; its location must be within
+              strait_max_distance_px of water of both seas (checked here, so the list follows the map).
+    Narrower pixel contacts are not navigable on their own."""
+    min_contact = int(seas.get("open_sea_min_contact_px", 16))
+    max_dist = int(seas.get("strait_max_distance_px", 12))
+    is_sea = kind_of_lab == 1
+    contact: dict[tuple[int, int], int] = {}
+    for a, b in ((lab[:, :-1], lab[:, 1:]), (lab[:-1, :], lab[1:, :]), (lab[:, -1:], lab[:, :1])):
+        m = (a != b) & is_sea[a] & is_sea[b]
+        lo, hi = np.minimum(a[m], b[m]).astype(np.int64), np.maximum(a[m], b[m]).astype(np.int64)
+        keys, cnt = np.unique(lo * (len(kind_of_lab) + 1) + hi, return_counts=True)
+        for k, n in zip(keys.tolist(), cnt.tolist(), strict=True):
+            pair = divmod(k, len(kind_of_lab) + 1)
+            contact[pair] = contact.get(pair, 0) + int(n)
+    links: dict[tuple[int, int], dict] = {}
+    for (la, lb), n in contact.items():
+        if n >= min_contact:
+            ua, ub = sorted((int(lab_uid[la]), int(lab_uid[lb])))
+            links[(ua, ub)] = {"a": ua, "b": ub, "kind": "open_sea", "contact_px": n}
+    lab_of_code = {s["code"]: F + i for i, s in enumerate(seeds)}
+    for st in seas.get("straits", []):
+        for key in ("sea_a", "sea_b"):
+            if st[key] not in lab_of_code:
+                raise SystemExit(f"strait {st['code']}: unknown sea {st[key]}")
+        la, lb = lab_of_code[st["sea_a"]], lab_of_code[st["sea_b"]]
+        x0, y0 = pixel_of_latlon(np.array([st["lat"]]), np.array([st["lon"]]), w, h)
+        x0, y0 = int(x0[0]), int(y0[0])
+        ys = slice(max(0, y0 - max_dist), min(h, y0 + max_dist + 1))
+        win = lab[ys][:, [(x0 + d) % w for d in range(-max_dist, max_dist + 1)]]
+        missing = [st[k] for k, lv in (("sea_a", la), ("sea_b", lb)) if not np.any(win == lv)]
+        if missing:
+            raise SystemExit(f"strait {st['code']} ({st['lat']}, {st['lon']}): no water of {missing} within {max_dist} px")
+        ua, ub = sorted((int(lab_uid[la]), int(lab_uid[lb])))
+        links[(ua, ub)] = {"a": ua, "b": ub, "kind": "strait", "contact_px": contact.get((min(la, lb), max(la, lb)), 0),
+                           "code": st["code"], "name": st["name"], "name_ko": st.get("name_ko", st["name"]),
+                           "lat": st["lat"], "lon": st["lon"], "width_km": st.get("width_km")}
+    return [links[k] for k in sorted(links)]
 
 
 def write_ledger(source_dir: Path, out_dir: Path, sources_path: Path, outputs: list[str]) -> None:

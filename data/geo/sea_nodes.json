@@ -1,6 +1,9 @@
 {
  "version": 1,
  "note": "Named seed points for the ocean nodes (design v4.1 9.2: about 40-50 sea nodes). Each seed must be on water; build_earth_map.py grows every node from its seed over connected water (multi-source BFS, earlier seeds win ties). Order is part of the map: append new seeds at the end.",
+ "note_lanes": "A05 sea lanes. Touching pixels alone never make a lane: two sea nodes are linked as open sea only when their shared water boundary is at least open_sea_min_contact_px pixels; a narrow natural passage counts only when it is listed in straits (always navigable, can be blockaded), and a built one only in canals (opened or closed by the game). Each strait location must lie within strait_max_distance_px of water of both seas on the built map, so the list is checked against the geography.",
+ "open_sea_min_contact_px": 16,
+ "strait_max_distance_px": 12,
  "seeds": [
   {"code": "sea.north_atlantic", "name": "North Atlantic", "name_ko": "북대서양", "lat": 45.0, "lon": -35.0},
   {"code": "sea.equatorial_atlantic", "name": "Equatorial Atlantic", "name_ko": "적도 대서양", "lat": 5.0, "lon": -25.0},
@@ -50,7 +53,18 @@
   {"code": "sea.barents", "name": "Barents Sea", "name_ko": "바렌츠해", "lat": 73.0, "lon": 40.0},
   {"code": "sea.kara", "name": "Kara Sea", "name_ko": "카라해", "lat": 76.0, "lon": 70.0},
   {"code": "sea.east_siberian", "name": "East Siberian Sea", "name_ko": "동시베리아해", "lat": 75.0, "lon": 165.0},
-  {"code": "sea.beaufort", "name": "Beaufort Sea", "name_ko": "보퍼트해", "lat": 73.0, "lon": -140.0}
+  {"code": "sea.beaufort", "name": "Beaufort Sea", "name_ko": "보퍼트해", "lat": 73.0, "lon": -140.0},
+  {"code": "sea.marmara", "name": "Sea of Marmara", "name_ko": "마르마라해", "lat": 40.72, "lon": 28.21},
+  {"code": "sea.azov", "name": "Sea of Azov", "name_ko": "아조프해", "lat": 46.15, "lon": 36.73},
+  {"code": "sea.iberian_atlantic", "name": "Iberian Atlantic", "name_ko": "이베리아 근해", "lat": 41.0, "lon": -11.0}
+ ],
+ "straits": [
+  {"code": "strait.gibraltar", "name": "Strait of Gibraltar", "name_ko": "지브롤터 해협", "sea_a": "sea.mediterranean_west", "sea_b": "sea.iberian_atlantic", "lat": 35.97, "lon": -5.6, "width_km": 14},
+  {"code": "strait.dardanelles", "name": "Dardanelles", "name_ko": "다르다넬스 해협", "sea_a": "sea.mediterranean_east", "sea_b": "sea.marmara", "lat": 40.2, "lon": 26.4, "width_km": 1.2},
+  {"code": "strait.bosporus", "name": "Bosporus", "name_ko": "보스포루스 해협", "sea_a": "sea.marmara", "sea_b": "sea.black_sea", "lat": 41.12, "lon": 29.07, "width_km": 0.7},
+  {"code": "strait.kerch", "name": "Kerch Strait", "name_ko": "케르치 해협", "sea_a": "sea.black_sea", "sea_b": "sea.azov", "lat": 45.3, "lon": 36.5, "width_km": 4.5},
+  {"code": "strait.bab_el_mandeb", "name": "Bab-el-Mandeb", "name_ko": "바브엘만데브 해협", "sea_a": "sea.red_sea", "sea_b": "sea.arabian", "lat": 12.6, "lon": 43.4, "width_km": 26},
+  {"code": "strait.oresund", "name": "Øresund (Danish straits)", "name_ko": "외레순 해협(덴마크 해협)", "sea_a": "sea.north_sea", "sea_b": "sea.baltic", "lat": 55.7, "lon": 12.7, "width_km": 4}
  ],
  "canals": [
   {"code": "canal.suez", "name": "Suez Canal", "name_ko": "수에즈 운하", "sea_a": "sea.mediterranean_east", "sea_b": "sea.red_sea", "lat": 30.5, "lon": 32.35},

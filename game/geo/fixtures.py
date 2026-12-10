@@ -87,6 +87,13 @@ def make_synthetic_geo(
         "id_map": {"file": "earth_provinces.png", "sha256": ""},
         "provinces": provinces,
         "states": [{"code": k, "name": k, "adm0": "SYN", "province_uids": v} for k, v in sorted(states.items())],
+        # neighbouring seas are open sea; the pair across the date line (sea 0 / last sea) is left out on
+        # purpose, so the canal between them is a real shortcut in tests
+        "sea_links": [
+            {"a": UID_SEA_MIN + i, "b": UID_SEA_MIN + i + 1, "kind": "open_sea", "contact_px": 1}
+            for i in range(n_seas - 1)
+            if (UID_SEA_MIN + i + 1) in nbr[UID_SEA_MIN + i]
+        ],
         "canals": [
             {"code": "canal.synthetic", "name": "Synthetic canal", "sea_a": UID_SEA_MIN,
              "sea_b": UID_SEA_MIN + n_seas - 1, "land_province_uids": [1], "lat": 0.0, "lon": 0.0}

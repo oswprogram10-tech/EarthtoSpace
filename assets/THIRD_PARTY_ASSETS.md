@@ -13,8 +13,8 @@ Machine-readable ledger: `assets/manifest/earth_assets.json`. Build: `tools/buil
 
 | Output | SHA-256 | Bytes |
 |---|---|---|
-| `assets/maps/earth/earth_geo.json` | `0ed674d76c112b2037e399018d2b49bb0043cfcb141425e68203b70404b2ef62` | 1,904,387 |
-| `assets/maps/earth/earth_provinces.png` | `c0f11d3c89cff7a89c9c3d0444606f2c033b5133972ce4d3b1fc2209d1c89be8` | 307,875 |
+| `assets/maps/earth/earth_geo.json` | `70f5d315c77f9940cfb1d488e73516be554f48ab9cafe25bc2dfe64ea29b0d6b` | 1,914,735 |
+| `assets/maps/earth/earth_provinces.png` | `191464c2ea44c6b42af0384a84cc285acb1867ad5f30b62c9c917ed8b47209e3` | 308,427 |
 | `assets/maps/earth/earth_coast_mask.png` | `fce3c47c5a0dab9e6c94c9e6bfa7e404005b609a15d976e757f975e7bbb8e2cb` | 86,579 |
 | `assets/maps/earth/earth_rivers_mask.png` | `32c78f7de6c86dceb8edeb9255b2e58f33addda2a389157741e344463b1538ac` | 51,494 |
 

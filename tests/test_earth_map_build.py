@@ -73,6 +73,9 @@ def _seas(path: Path) -> Path:
             {"code": "sea.east", "name": "East", "name_ko": "동", "lat": 40.0, "lon": 120.0},
         ],
         "canals": [{"code": "canal.t", "name": "T", "sea_a": "sea.north", "sea_b": "sea.south", "lat": 10.0, "lon": -45.0}],
+        # at 512x256 north/south share 326 boundary pixels, east/north 300 and east/south 381 (A05): with
+        # this threshold only east/south is open sea, so the canal joins two seas that are not linked
+        "open_sea_min_contact_px": 330,
     }
     path.write_text(json.dumps(seas), encoding="utf-8")
     return path
@@ -107,6 +110,10 @@ def test_synthetic_build_meets_the_contract(tmp_path):
     # canal joins two sea provinces and records land under it
     canal = geo.canals[0]
     assert canal["land_province_uids"]
+    # A05: only boundaries at least open_sea_min_contact_px long are open sea
+    sea_code = {int(u): c for u, c in zip(geo.province_uid, geo.province_codes, strict=True)}
+    assert [(sea_code[ln["a"]], sea_code[ln["b"]], ln["kind"]) for ln in geo.sea_links] == [
+        ("sea.east", "sea.south", "open_sea")]
     raw = json.loads((tmp_path / "out" / "earth_geo.json").read_text(encoding="utf-8"))
     assert raw["source"]["state_grouping"] == "auto_modern_admin1_v1"
 
@@ -143,7 +150,12 @@ def test_committed_earth_map_assets():
     geo, uid_map = load_geo(folder)  # contract + SHA-256 of the ID map
     kinds = np.bincount(geo.province_kind, minlength=3)
     assert kinds[0] >= 4000
-    assert 40 <= kinds[1] <= 50
+    # design v4.1 9.2 asks for about 40-50 sea nodes; A05 added Marmara, Azov and the Iberian Atlantic
+    # (49 -> 52) so the Turkish straits, Kerch and Gibraltar are real links. Reported as a design gap.
+    assert 40 <= kinds[1] <= 52
+    assert {"sea.marmara", "sea.azov", "sea.iberian_atlantic"} <= set(geo.province_codes)
+    assert {ln["code"] for ln in geo.sea_links if ln["kind"] == "strait"} >= {
+        "strait.bosporus", "strait.dardanelles", "strait.kerch", "strait.bab_el_mandeb"}
     assert 450 <= len(geo.state_codes) <= 600
     assert {c["code"] for c in geo.canals} == {"canal.suez", "canal.panama"}
     raw = json.loads((folder / "earth_geo.json").read_text(encoding="utf-8"))
@@ -158,3 +170,16 @@ def test_committed_earth_map_assets():
     reg = json.loads((ROOT / "data" / "geo" / "province_uid_registry.json").read_text(encoding="utf-8"))
     assert set(geo.province_uid.tolist()) <= set(reg["codes"].values())
     assert len(set(reg["codes"].values())) == len(reg["codes"])
+
+
+def test_straits_are_checked_against_the_built_map(tmp_path):
+    """A05: a strait links two seas only if its location is next to water of both."""
+    src = tmp_path / "src"
+    _write_sources(src)
+    seas = json.loads(_seas(tmp_path / "seas.json").read_text(encoding="utf-8"))
+    seas["straits"] = [{"code": "strait.t", "name": "T", "sea_a": "sea.north", "sea_b": "sea.east",
+                        "lat": 60.0, "lon": -100.0}]  # deep in sea.north, far from sea.east
+    (tmp_path / "bad.json").write_text(json.dumps(seas), encoding="utf-8")
+    with pytest.raises(SystemExit, match="strait.t"):
+        B.build(src, tmp_path / "out", tmp_path / "reg.json", tmp_path / "bad.json", None, width=512, height=256,
+                target_states=3, lake_min_px=4)

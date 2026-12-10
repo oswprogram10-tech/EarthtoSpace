@@ -62,6 +62,9 @@ class GeoData:
     state_names: tuple[str, ...]
     canals: tuple[dict, ...]
     raw: dict = field(repr=False, compare=False)
+    # A05: navigable sea-node links {"a", "b" (uids, a < b), "kind": "open_sea" | "strait", ...}.
+    # Canals are not in here: they are opened and closed by the game (game.geo.graph).
+    sea_links: tuple[dict, ...] = ()
 
     @property
     def n_provinces(self) -> int:
@@ -198,6 +201,7 @@ def parse_geo(raw: dict) -> GeoData:
             u = int(c.get(key, -1))
             if u not in pos_of or kind[pos_of[u]] != KIND_CODE[KIND_SEA]:
                 raise GeoDataError(f"canal {c.get('code')}: {key} must be a sea province uid")
+    sea_links = _parse_sea_links(raw.get("sea_links", []), pos_of, kind, raw.get("canals", []))
     return GeoData(
         map_id=str(raw["map_id"]),
         width=int(raw["width"]),
@@ -216,7 +220,41 @@ def parse_geo(raw: dict) -> GeoData:
         state_names=tuple(str(s.get("name", "")) for s in raw["states"]),
         canals=tuple(dict(c) for c in raw.get("canals", [])),
         raw=raw,
+        sea_links=sea_links,
     )
+
+
+SEA_LINK_KINDS = ("open_sea", "strait")
+
+
+def _parse_sea_links(rows: list, pos_of: dict[int, int], kind: np.ndarray, canals: list) -> tuple[dict, ...]:
+    """A05 checks: both ends are sea provinces, a < b, one link per pair, known kind, straits named."""
+    seen: set[tuple[int, int]] = set()
+    codes: set[str] = set()
+    out = []
+    for ln in rows:
+        a, b, k = int(ln.get("a", -1)), int(ln.get("b", -1)), str(ln.get("kind", ""))
+        for u in (a, b):
+            if u not in pos_of or kind[pos_of[u]] != KIND_CODE[KIND_SEA]:
+                raise GeoDataError(f"sea link {a}-{b}: {u} is not a sea province")
+        if not a < b:
+            raise GeoDataError(f"sea link {a}-{b}: ends must be in ascending uid order")
+        if (a, b) in seen:
+            raise GeoDataError(f"sea link {a}-{b} is listed twice")
+        if k not in SEA_LINK_KINDS:
+            raise GeoDataError(f"sea link {a}-{b}: kind must be one of {SEA_LINK_KINDS}, got {k!r}")
+        if k == "strait":
+            code = str(ln.get("code", ""))
+            if not code.startswith("strait.") or code in codes:
+                raise GeoDataError(f"sea link {a}-{b}: a strait needs a unique 'strait.*' code, got {code!r}")
+            codes.add(code)
+        seen.add((a, b))
+        out.append(dict(ln))
+    for c in canals:
+        pair = tuple(sorted((int(c["sea_a"]), int(c["sea_b"]))))
+        if pair in seen:
+            raise GeoDataError(f"canal {c.get('code')}: its seas are already linked, the canal would change nothing")
+    return tuple(out)
 
 
 def validate_id_map(geo: GeoData, uid_map: np.ndarray) -> list[str]:

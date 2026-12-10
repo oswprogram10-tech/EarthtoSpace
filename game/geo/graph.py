@@ -126,10 +126,36 @@ def close_canal(state: SimState, canal: dict) -> int:
     return e
 
 
+# TODO(balance): capacity of natural sea lanes once M4-2 binds the sea nodes (straits are chokepoints).
+OPEN_SEA_CAPACITY = 1_000_000.0
+STRAIT_CAPACITY = 200_000.0
+
+
+def add_sea_lane_edges(state: SimState, geo) -> list[int]:
+    """A05: one SEA_CONVOY edge per natural sea link (open sea or strait) of ``geo`` whose two sea
+    provinces belong to two different sea-node regions that are not joined yet. Returns the new edge
+    indexes in sea_links order. Canals are not included: open_canal/close_canal handle them.
+
+    A strait edge is an ordinary edge, so blockade, damage and the I01 path caches work as for any
+    other (set_edge_capacity)."""
+    if state.geo_map_id != geo.map_id:
+        raise GraphChangeError(f"state map '{state.geo_map_id}' is not '{geo.map_id}'")
+    added: list[int] = []
+    for ln in geo.sea_links:
+        ra = region_of_province_uid(state, int(ln["a"]))
+        rb = region_of_province_uid(state, int(ln["b"]))
+        if ra < 0 or rb < 0 or ra == rb or find_edge(state, ra, rb, ROUTE_TYPE_SEA_CONVOY) >= 0:
+            continue
+        cap = STRAIT_CAPACITY if ln["kind"] == "strait" else OPEN_SEA_CAPACITY
+        added.append(add_edge(state, ra, rb, ROUTE_TYPE_SEA_CONVOY, delta_v=0.0, capacity_max=cap))
+    return added
+
+
 __all__ = [
     "GraphChangeError",
     "ROUTE_TYPE_LAND_RAIL",
     "add_edge",
+    "add_sea_lane_edges",
     "close_canal",
     "find_edge",
     "open_canal",

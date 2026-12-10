@@ -2,8 +2,8 @@
  "version": 1,
  "next": {
   "land": 4597,
-  "sea": 8388657,
-  "lake": 12583021
+  "sea": 8388660,
+  "lake": 12583028
  },
  "codes": {
   "ABW-5150": 1,
@@ -4651,6 +4651,9 @@
   "sea.southern_pacific": 8388654,
   "sea.tasman": 8388655,
   "sea.yellow_sea": 8388656,
+  "sea.azov": 8388657,
+  "sea.iberian_atlantic": 8388658,
+  "sea.marmara": 8388659,
   "inland_water.1": 12582912,
   "inland_water.2": 12582913,
   "inland_water.3": 12582914,
@@ -4759,6 +4762,13 @@
   "lake.ne1159126761": 12583017,
   "lake.ne1159126775": 12583018,
   "lake.ne1159126829": 12583019,
-  "lake.ne1729982865": 12583020
+  "lake.ne1729982865": 12583020,
+  "inland_water.n10.3_w71.7": 12583021,
+  "inland_water.n42.1_e53.4": 12583022,
+  "inland_water.n69.6_w95.3": 12583023,
+  "inland_water.n73.2_w80.6": 12583024,
+  "inland_water.s30.4_w50.8": 12583025,
+  "inland_water.s52.8_w70.6": 12583026,
+  "inland_water.s76.5_w148.1": 12583027
  }
 }
