@@ -163,3 +163,79 @@ def test_theme_choice_never_touches_the_simulation(tmp_path):
 
     assert run("builtin.antique") == run("test.survey")
     assert np.isfinite(DEFAULT_STYLE.owner_tint_strength)
+
+
+def _paper_pkg(root: Path, name: str, fmt: str = "PNG") -> tuple[Path, Path]:
+    d = _pkg(root, name)
+    ext = "png" if fmt == "PNG" else "jpg"
+    img = d / f"paper.{ext}"
+    rng = np.random.default_rng(1)
+    Image.fromarray(rng.integers(0, 255, (256, 256, 3), dtype=np.uint8)).save(img, fmt)
+    m = json.loads((d / "theme.json").read_text(encoding="utf-8"))
+    m["assets"] = {"paper_texture": img.name}
+    (d / "theme.json").write_text(json.dumps(m), encoding="utf-8")
+    return d, img
+
+
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG"])
+def test_truncated_image_with_a_valid_header_is_refused(tmp_path, fmt):
+    """A04: the header is fine but the pixel data is cut short."""
+    d, img = _paper_pkg(tmp_path, "cut", fmt)
+    load_package(d)  # the intact package is fine
+    data = img.read_bytes()
+    img.write_bytes(data[: len(data) // 2])
+    with Image.open(img) as im:  # header still parses: the old check passed this
+        assert im.size == (256, 256)
+    with pytest.raises(ThemeError) as exc:
+        load_package(d)
+    assert "잘렸거나 손상" in str(exc.value)
+
+
+def test_png_with_a_corrupted_chunk_is_refused(tmp_path):
+    d, img = _paper_pkg(tmp_path, "crc")
+    data = bytearray(img.read_bytes())
+    i = data.find(b"IDAT") + 40
+    data[i] ^= 0xFF  # flip bits inside the image data: CRC no longer matches
+    img.write_bytes(bytes(data))
+    with pytest.raises(ThemeError):
+        load_package(d)
+
+
+def test_non_utf8_manifest_is_a_package_error(tmp_path):
+    """A04: theme.json in another encoding raised UnicodeDecodeError past the registry."""
+    d = _pkg(tmp_path, "cp949")
+    (d / "theme.json").write_bytes('{"theme_id": "user.cp949", "display_name": "한글"}'.encode("cp949"))
+    with pytest.raises(ThemeError) as exc:
+        load_package(d)
+    assert "UTF-8" in str(exc.value)
+
+
+def test_one_broken_add_on_never_takes_the_others_down(tmp_path, monkeypatch):
+    """A04: bad encoding, truncated image and an unexpected crash sit next to two good add-ons."""
+    _pkg(tmp_path, "good_a")
+    _paper_pkg(tmp_path, "good_b")
+    (_pkg(tmp_path, "bad_enc") / "theme.json").write_bytes(b'{"theme_id": "user.bad_enc", "x": "\xb0\xa1"}')
+    _, img = _paper_pkg(tmp_path, "bad_img")
+    img.write_bytes(img.read_bytes()[:200])
+    _pkg(tmp_path, "crashes")
+
+    import game.themes.loader as loader_mod
+
+    real = loader_mod.load_package
+
+    def flaky(pkg, **kw):
+        if pkg.name == "crashes":
+            raise RuntimeError("boom")
+        return real(pkg, **kw)
+
+    monkeypatch.setattr(loader_mod, "load_package", flaky)
+    reg = ThemeRegistry(user_dir=tmp_path)
+    ids = {m.theme_id for m in reg.available()}
+    assert {"builtin.antique", "user.good_a", "user.good_b"} <= ids
+    assert sorted(b.path.name for b in reg.broken) == ["bad_enc", "bad_img", "crashes"]
+    lines = reg.problems()
+    assert len(lines) == 3 and all(line.startswith("테마 '") for line in lines)
+    assert any("RuntimeError" in line for line in lines)
+    style, reason = reg.resolve("user.bad_img")
+    assert style.theme_id == "builtin.antique" and "잘렸거나" in reason
+    assert reg.resolve("user.good_b")[1] == ""

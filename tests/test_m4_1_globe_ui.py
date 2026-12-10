@@ -51,3 +51,20 @@ def test_missing_map_keeps_the_game_on_the_node_view(win, monkeypatch, tmp_path)
     assert win.globe is None and win.globe_error
     assert win._view_stack.currentWidget() is win.viewport and win.viewport._view_layer == VIEW_LAYER_EARTH
     assert "지구본을 열 수 없습니다" in win._lbl_status.text()
+
+
+def test_broken_theme_add_on_is_reported_and_the_globe_still_opens(win, monkeypatch, tmp_path):
+    """A04: a non-UTF-8 theme.json in the user folder used to make ThemeRegistry() raise, so the globe
+    could not open at all. Now the globe opens with the default theme and the status bar lists it."""
+    from game.themes import loader
+    from game.ui import main_window as mw
+
+    bad = tmp_path / "bad_theme"
+    bad.mkdir()
+    (bad / "theme.json").write_bytes('{"theme_id": "user.bad", "display_name": "한글"}'.encode("cp949"))
+    monkeypatch.setattr(loader, "DEFAULT_USER_DIR", tmp_path)
+    monkeypatch.setattr(loader.ThemeRegistry.__init__, "__defaults__", (loader.BUILTIN_DIR, tmp_path, None))
+    win.switch_layer(mw.VIEW_LAYER_GLOBE)
+    assert win.globe is not None and win.globe.style.theme_id == "builtin.antique"
+    assert "애드온 문제 1건" in win._lbl_status.text()
+    assert "UTF-8" in win._lbl_status.toolTip()

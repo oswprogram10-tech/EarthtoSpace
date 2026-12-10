@@ -7,12 +7,15 @@ to builtin.antique and says why.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from game.themes.manifest import MANIFEST_NAME, ThemeError, ThemeManifest, load_package
 from game.themes.settings import DEFAULT_THEME_ID, MapThemeSettings
 from game.themes.style import DEFAULT_STYLE, MapStyle
+
+log = logging.getLogger(__name__)
 
 BUILTIN_DIR = Path(__file__).resolve().parent / "builtin"
 DEFAULT_USER_DIR = Path(__file__).resolve().parents[2] / "themes"
@@ -31,6 +34,18 @@ class ThemeEntry:
         return self.manifest is not None
 
 
+def _peek_theme_id(pkg: Path) -> str:
+    """theme_id of a package that failed later checks (so the player's choice can be explained), else
+    the folder name."""
+    try:
+        import json
+
+        tid = json.loads((pkg / MANIFEST_NAME).read_text(encoding="utf-8")).get("theme_id")
+        return tid if isinstance(tid, str) and tid else pkg.name
+    except Exception:
+        return pkg.name
+
+
 class ThemeRegistry:
     def __init__(self, builtin_dir: Path = BUILTIN_DIR, user_dir: Path | None = DEFAULT_USER_DIR,
                  current_version: str | None = None) -> None:
@@ -43,15 +58,26 @@ class ThemeRegistry:
         self.reload()
 
     def reload(self) -> None:
+        """Scan both folders. One broken package (or an unreadable folder) is recorded in ``broken`` /
+        ``warnings`` and logged; it never stops the scan or the other packages (A04)."""
         self.entries, self.broken, self.warnings = {}, [], []
         for folder, builtin in ((self.builtin_dir, True), (self.user_dir, False)):
-            if folder is None or not folder.is_dir():
+            try:
+                if folder is None or not folder.is_dir():
+                    continue
+                pkgs = sorted(p for p in folder.iterdir() if p.is_dir() and (p / MANIFEST_NAME).is_file())
+            except OSError as exc:
+                self.warnings.append(f"테마 폴더 '{folder}'를 읽을 수 없습니다 ({exc.strerror or exc})")
+                log.warning("theme folder unreadable: %s (%s)", folder, exc)
                 continue
-            for pkg in sorted(p for p in folder.iterdir() if p.is_dir() and (p / MANIFEST_NAME).is_file()):
+            for pkg in pkgs:
                 try:
                     m = load_package(pkg, builtin=builtin, current_version=self.current_version)
                 except ThemeError as exc:
-                    self.broken.append(ThemeEntry(pkg.name, pkg, builtin, None, str(exc)))
+                    self._mark_broken(pkg, builtin, str(exc))
+                    continue
+                except Exception as exc:  # anything unforeseen in one add-on stays in that add-on
+                    self._mark_broken(pkg, builtin, f"예상하지 못한 오류 ({type(exc).__name__}: {exc})")
                     continue
                 if m.theme_id in self.entries:
                     kept = self.entries[m.theme_id]
@@ -59,6 +85,14 @@ class ThemeRegistry:
                     continue
                 self.entries[m.theme_id] = ThemeEntry(m.theme_id, pkg, builtin, m)
                 self.warnings.extend(f"{m.theme_id}: {w}" for w in m.warnings)
+
+    def _mark_broken(self, pkg: Path, builtin: bool, reason: str) -> None:
+        self.broken.append(ThemeEntry(_peek_theme_id(pkg), pkg, builtin, None, reason))
+        log.warning("map theme '%s' is not usable: %s", pkg, reason)
+
+    def problems(self) -> list[str]:
+        """Readable lines for the UI: every add-on that could not be used, then other warnings."""
+        return [f"테마 '{b.theme_id}'를 쓸 수 없습니다: {b.error}" for b in self.broken] + list(self.warnings)
 
     def available(self) -> list[ThemeManifest]:
         """Usable themes: built-in first, then by theme_id."""

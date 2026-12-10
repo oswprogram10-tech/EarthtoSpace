@@ -231,7 +231,7 @@ def check_asset(package_dir: Path, rel: Any, key: str) -> Path:
     try:
         from PIL import Image
 
-        with Image.open(full) as im:  # header only
+        with Image.open(full) as im:  # header first: format and size before any decoding
             w, h = im.size
             fmt = im.format
     except Exception as exc:
@@ -240,6 +240,15 @@ def check_asset(package_dir: Path, rel: Any, key: str) -> Path:
         raise ThemeError(f"assets.{key}: 확장자와 실제 형식이 다릅니다 ({fmt})")
     if max(w, h) > MAX_IMAGE_SIDE:
         raise ThemeError(f"assets.{key}: 이미지가 {MAX_IMAGE_SIDE}픽셀보다 큽니다 ({w}x{h})")
+    # A04: a valid header is not enough (a truncated file still has one). Check the chunk checksums,
+    # then decode every pixel; Pillow refuses truncated data unless told otherwise, which we never do.
+    try:
+        with Image.open(full) as im:
+            im.verify()
+        with Image.open(full) as im:
+            im.load()
+    except Exception as exc:
+        raise ThemeError(f"assets.{key}: 이미지가 잘렸거나 손상되었습니다 ({rel}: {type(exc).__name__}: {exc})") from exc
     return full
 
 
@@ -325,6 +334,8 @@ def load_package(package_dir: Path, builtin: bool = False, current_version: str 
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise ThemeError(f"{MANIFEST_NAME}을(를) 읽을 수 없습니다 ({exc.strerror or exc})") from exc
+    except UnicodeDecodeError as exc:  # A04: a ValueError, not an OSError
+        raise ThemeError(f"{MANIFEST_NAME}이(가) UTF-8 글자가 아닙니다 ({exc.start}바이트 위치)") from exc
     try:
         raw = json.loads(text)
     except json.JSONDecodeError as exc:

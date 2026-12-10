@@ -336,7 +336,11 @@ class MainWindow(QMainWindow):
                 g.set_frame_data(self.current_diff.render_frame)
             self._view_stack.addWidget(g)
             self.globe = g
-            for msg in [*warns, reason]:
+            problems = registry.problems()
+            if problems:  # A04: broken add-ons are listed, never fatal
+                self._lbl_status.setToolTip("\n".join(problems))
+            msgs = [*warns, *([f"지도 테마 애드온 문제 {len(problems)}건 (마우스를 올리면 목록)"] if problems else []), reason]
+            for msg in msgs:
                 if msg:
                     self._lbl_status.setText(msg)
             return True
