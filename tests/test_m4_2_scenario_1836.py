@@ -89,3 +89,19 @@ def test_loads_and_holds_every_region_for_a_year():
     assert (p1 / p0).min() > 0.98, "a historical state lost population in its first year"
     assert st.total_system_money() == pytest.approx(money0, rel=1e-9)
     assert (st.country_treasury > 0).all()
+
+
+def test_every_map_marker_lies_in_its_own_province(built):
+    """M42-009: each marker's lat/lon maps (ID map) back to its province, region and owner."""
+    from game.geo.schema import load_geo, pixel_of_latlon
+
+    geo, uid_map = load_geo(ROOT / "assets" / "maps" / "earth")
+    region_of = {u: c for c, us in built["geography"]["region_provinces"].items() for u in us}
+    owner = {r["code"]: r["owner_country"] for r in built["regions"]}
+    markers = built["map_markers"]
+    assert len(markers) == 73 and sum(m["kind"] == "capital" for m in markers) == 6
+    for m in markers:
+        x, y = pixel_of_latlon(np.array([m["lat"]]), np.array([m["lon"]]), geo.width, geo.height)
+        uid = int(uid_map[y[0], x[0]])
+        assert uid == m["province_uid"], (m["kind"], m["region"], m["province_uid"], uid)
+        assert region_of[uid] == m["region"] and owner[m["region"]] == m["owner"]

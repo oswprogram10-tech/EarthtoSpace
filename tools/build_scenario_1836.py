@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
 from game.geo.history import resolve_ownership  # noqa: E402
-from game.geo.schema import load_geo  # noqa: E402
+from game.geo.schema import latlon_of_pixel, load_geo  # noqa: E402
 from game.geo.transport import plan_transport  # noqa: E402
 
 ICE_1836 = ["sea.arctic", "sea.barents", "sea.kara", "sea.east_siberian", "sea.beaufort"]
@@ -127,19 +127,43 @@ def _nearest(lat: np.ndarray, lon: np.ndarray, cands: np.ndarray, plat: float, p
     return int(cands[int(np.argmax(c))])
 
 
-def _map_markers(geo, regions, plan, centroid_of, lat, lon) -> list[dict]:
+def _inner_point(uid_map: np.ndarray, uid: int, plat: float, plon: float) -> tuple[float, float]:
+    """Lat/lon (degrees) of a pixel centre inside province ``uid``, nearest to (plat, plon) in degrees.
+
+    M42-009: a province's mean centre is not always inside it (8 of 73 markers fell outside, 5 ports in
+    the sea). Pixels whose four neighbours are the same province are preferred, so the point is not on
+    an edge; a province with no such pixel uses any of its pixels. Ties -> first pixel in row order.
+    """
+    h, w = uid_map.shape
+    ys, xs = np.nonzero(uid_map == uid)
+    if ys.size == 0:
+        raise SystemExit(f"province {uid} has no pixel in the ID map")
+    same = ((uid_map[np.maximum(ys - 1, 0), xs] == uid) & (uid_map[np.minimum(ys + 1, h - 1), xs] == uid)
+            & (uid_map[ys, (xs - 1) % w] == uid) & (uid_map[ys, (xs + 1) % w] == uid))
+    if same.any():
+        ys, xs = ys[same], xs[same]
+    la, lo = latlon_of_pixel(xs, ys, w, h)
+    la_r, lo_r, pa, po = np.radians(la), np.radians(lo), math.radians(plat), math.radians(plon)
+    c = np.sin(la_r) * math.sin(pa) + np.cos(la_r) * math.cos(pa) * np.cos(lo_r - po)
+    k = int(np.argmax(c))
+    return float(la[k]), float(lo[k])
+
+
+def _map_markers(geo, regions, plan, centroid_of, lat, lon, uid_map) -> list[dict]:
     """Design 9.8.4 M4-2 map markers: capitals (country hub state) and ports (transport plan).
 
     Anchors follow the 9.8.2 contract: without a city position a capital sits on the state's central
     province (anchor_kind "state_centroid"); a port sits on the port state's coastal province nearest
-    to the sea it serves (anchor_kind "coastal_province").
+    to the sea it serves (anchor_kind "coastal_province"). The drawn point is a pixel inside that
+    province (_inner_point), so the marker's lat/lon maps back to its province_uid.
     """
     out: list[dict] = []
 
     def add(kind: str, code: str, dense: int, anchor: str, extra: dict) -> None:
-        out.append({"kind": kind, "region": code, "province_uid": int(geo.province_uid[dense]),
-                    "lat": round(float(geo.province_latlon[dense, 0]), 3), "lon": round(float(geo.province_latlon[dense, 1]), 3),
-                    "anchor_kind": anchor, **extra})
+        uid = int(geo.province_uid[dense])
+        mlat, mlon = _inner_point(uid_map, uid, float(geo.province_latlon[dense, 0]), float(geo.province_latlon[dense, 1]))
+        out.append({"kind": kind, "region": code, "province_uid": uid,
+                    "lat": round(mlat, 3), "lon": round(mlon, 3), "anchor_kind": anchor, **extra})
 
     for r in regions:
         if r.hub:
@@ -164,7 +188,7 @@ def _map_markers(geo, regions, plan, centroid_of, lat, lon) -> list[dict]:
 
 
 def build(root: Path = ROOT) -> dict:
-    geo, _ = load_geo(root / "assets" / "maps" / "earth", check_pixels=False)
+    geo, uid_map = load_geo(root / "assets" / "maps" / "earth", check_pixels=True)
     owners = json.loads((root / "data" / "history" / "1836" / "owners.json").read_text(encoding="utf-8"))
     figures = json.loads((root / "data" / "history" / "1836" / "countries.json").read_text(encoding="utf-8"))
     tpl = json.loads((root / "data" / "scenario_1957.json").read_text(encoding="utf-8"))
@@ -232,7 +256,7 @@ def build(root: Path = ROOT) -> dict:
         rows.append(row)
         centroid_of[r.code] = (clat, clon, d)
 
-    markers = _map_markers(geo, regions, plan, centroid_of, lat, lon)
+    markers = _map_markers(geo, regions, plan, centroid_of, lat, lon, uid_map)
     edges = []
     for k, e in enumerate(plan.edges):
         edges.append({"id": k + 1, "from": e["from"], "to": e["to"], "route_type": e["route_type"], "delta_v": 0.0,
