@@ -89,6 +89,7 @@ from game.population.baskets import stage3_compute_pop_orders
 from game.economy.income_v2 import stage7_public_payroll
 from game.population import income_ledger as _income
 from game.population import movement_ledger as _moves
+from game.core import layout as _layout
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
@@ -360,6 +361,8 @@ class SimulationCore:
 
     def __init__(self, state: SimState) -> None:
         self.state = state
+        # B2-FIX-02 N01: pop model 2 runs on the canonical row layout (pop / building rows in UID order)
+        _layout.canonicalize(state)
         self.market = MarketView(state, 0)
         self.orbit_graph = OrbitGraphView(state)
         self.logistics = LogisticsView(state)
@@ -1318,6 +1321,9 @@ class SimulationCore:
         self.last_week_events = []
 
         treasury_before = st.country_treasury.copy()
+        # B2-FIX-02 N01: a pop model 2 state always enters the tick in the canonical layout (rows in UID
+        # order), so no result depends on where a row happens to be stored. No-op for the legacy model.
+        _layout.canonicalize(st)
         # B2: this week's population movement ledger (actual head-count changes, design 8.3.31); an audit
         # record on the state object, never saved or hashed. Commands (region splits) already move people.
         _moves.begin(st, int(st.current_week))
@@ -1444,6 +1450,9 @@ class SimulationCore:
             for ie in ind_events:
                 self.last_week_events.append(ie)
 
+        # B2-FIX-02 N01: a re-used empty pop row took a new UID mid-array; leave the tick canonical too, so
+        # the AI, the UI and a save between ticks all see the same layout (ledgers are rewritten with it).
+        _layout.canonicalize(st)
         # Advance deterministic RNG state and week counter
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
         st.rng_state = int(new_rng)
