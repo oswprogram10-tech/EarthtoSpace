@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 import math
 
-from game.ai.determinism import hash_uint64
+from game.ai.determinism import country_key, hash_uint64
 from game.ai.profiles import (
     DEFAULT_PROFILE,
     RLV_TECH_IDX,
@@ -768,6 +768,7 @@ def evaluate_l2_economy(
     if not paused and constr_cap > 0.0:
         best_score = 0.0
         best_tie = 0
+        c_key = country_key(snapshot.country_codes[country_id]) if country_id < len(snapshot.country_codes) else country_id
         best_candidate: tuple[int, str] | None = None
         ice_id_l2 = GOOD_ID_BY_CODE["goods.water_ice"]
         ice_sp_l2 = ice_id_l2 - STOCKPILE_OFFSET
@@ -871,7 +872,7 @@ def evaluate_l2_economy(
                 demand_signal = max(0.05 if margin_ok else 0.0, price_ratio - AI_EXPAND_PRICE_RATIO)
                 score = demand_signal * max(1.0, expected_profit) * strat_w * labor_f
 
-                tie = hash_uint64(snapshot.world_seed, country_id, snapshot.current_week + b, 2)
+                tie = hash_uint64(snapshot.world_seed, c_key, snapshot.current_week + b, 2)
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
                     best_score = score
                     best_tie = tie

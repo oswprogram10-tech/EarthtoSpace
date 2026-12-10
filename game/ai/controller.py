@@ -23,6 +23,7 @@ from game.ai.layers import (
 from game.ai.profiles import get_country_profile
 from game.core.buildings import estimate_construction_deposit, get_construction_spec
 from game.core.commands import (
+    country_order_ranks,
     BuildModuleCommand,
     CloseTradeRouteCommand,
     Command,
@@ -167,7 +168,8 @@ def evaluate_all_ai_countries(
         for cid in resolved:
             all_cmds.extend(evaluate_country_ai(snapshot, cid, l5_planner=l5_planner))
 
-    ordered = sort_commands(all_cmds)
+    ranks = country_order_ranks(snapshot.country_codes) if len(snapshot.country_codes) == snapshot.country_ids.shape[0] else None
+    ordered = sort_commands(all_cmds, ranks)
     # Global single-tick slot, duplicate, & essential colony supply budget guard (BUG-01, P1-02)
     free_global_slots = int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0
     seen_closes: set[int] = set()

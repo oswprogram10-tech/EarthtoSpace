@@ -20,6 +20,7 @@ from game.core.buildings import (
     get_construction_spec,
 )
 from game.core.commands import (
+    country_order_ranks,
     BuildModuleCommand,
     ChangePMCommand,
     CloseTradeRouteCommand,
@@ -428,7 +429,8 @@ class SimulationCore:
         self.last_command_permission_notes = []
         if not self._command_queue:
             return []
-        ordered = sort_commands(self._command_queue)
+        ordered = sort_commands(self._command_queue, country_order_ranks(self.state.country_idx_to_code)
+                                if len(self.state.country_idx_to_code) == int(self.state.country_id.shape[0]) else None)
         self._command_queue.clear()
 
         st = self.state

@@ -32,15 +32,17 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 # (scenario, weeks, seed, all_ai, expected hash prefix). Prefixes recorded at 80557259 and re-checked
-# unchanged after the A01-A06 fixes; see docs/m4_1_audit_fix_report.md.
+# unchanged after the A01-A06 fixes; see docs/m4_1_audit_fix_report.md. The four all-AI prefixes were
+# re-recorded at M42-006 (commands applied in a country-code order, not the array index; the AI-off
+# ones are unchanged); see docs/m4_2_fix_report.md.
 CASES: list[tuple[str, int, int, bool, str]] = [
-    ("data/scenario_2035.json", 120, 42, True, "51225684d445"),
+    ("data/scenario_2035.json", 120, 42, True, "0f0e5cdcbeea"),
     ("data/scenario_2035.json", 120, 777, False, "66e219881590"),
-    ("data/scenario_1957.json", 120, 1000, True, "9c5aae958877"),
+    ("data/scenario_1957.json", 120, 1000, True, "a81140609ab7"),
     ("data/m1_scenario.json", 120, 42, False, "6d866c1541f8"),
-    ("data/scenario_2035.json", 400, 42, True, "7bb739bb1697"),
+    ("data/scenario_2035.json", 400, 42, True, "8fab0b4c1813"),
     ("data/scenario_2035.json", 400, 777, False, "867ce8a137d6"),
-    ("data/scenario_1957.json", 400, 1000, True, "c7d3acebdaa7"),
+    ("data/scenario_1957.json", 400, 1000, True, "4fff2069cc31"),
 ]
 
 

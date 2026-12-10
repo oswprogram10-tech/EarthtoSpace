@@ -182,11 +182,37 @@ class ResolveIndependenceCommand(Command):
         return f"INDEP:{self.country_id}:{self.region_id}:{self.choice}"
 
 
-def sort_commands(commands: Iterable[Command]) -> list[Command]:
-    """Deterministic sort: Country.id asc, priority desc, type_id asc, log_key asc (P0 Spec 3 §1.3)."""
+def country_order_ranks(codes: Sequence[str]) -> list[int]:
+    """Rank of each country index when ordered by a stable key of its code, never its array position.
+
+    M42-006: commands were applied (and same-route conflicts resolved) in country-index order, so only
+    reordering the scenario's country list changed the 1836 economy. The key is a SplitMix hash of
+    crc32(code) (not the alphabet, so no country is first by its name); ties fall back to the code.
+    """
+    from game.ai.determinism import country_key
+
+    order = sorted(range(len(codes)), key=lambda i: (country_key(codes[i]), str(codes[i])))
+    ranks = [0] * len(codes)
+    for rank, i in enumerate(order):
+        ranks[i] = rank
+    return ranks
+
+
+def sort_commands(commands: Iterable[Command], country_ranks: Sequence[int] | None = None) -> list[Command]:
+    """Deterministic sort: country, priority desc, type_id asc, log_key asc (P0 Spec 3 §1.3).
+
+    The country part is ``country_ranks[country_id]`` when given (country_order_ranks of the country
+    codes), else the index itself (callers without codes, unit tests).
+    """
+    def _country(c: Command) -> int:
+        cid = int(c.country_id)
+        if country_ranks is not None and 0 <= cid < len(country_ranks):
+            return int(country_ranks[cid])
+        return cid
+
     return sorted(
         commands,
-        key=lambda c: (int(c.country_id), -int(c.priority), int(c.type_id), c.to_log_key()),
+        key=lambda c: (_country(c), -int(c.priority), int(c.type_id), c.to_log_key()),
     )
 
 

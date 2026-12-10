@@ -24,6 +24,14 @@ def hash_uint64(world_seed: int, country_id: int, current_week: int, layer_id: i
     return h
 
 
+def country_key(code: str) -> int:
+    """Stable per-country hash input from its tag, never its array index (M42-006: the 1836 AI picked a
+    different building when only the order of the country list changed, through the tie-break hash)."""
+    import zlib
+
+    return _mix64(zlib.crc32(str(code).encode("utf-8"))) & _MASK64
+
+
 def should_run_layer(current_week: int, country_id: int, period: int) -> bool:
     """Return True when country's staggered evaluation falls on current_week."""
     if period <= 1:
