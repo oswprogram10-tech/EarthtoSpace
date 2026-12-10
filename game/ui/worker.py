@@ -182,7 +182,8 @@ class SimWorker(QThread):
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)
-        note = f" (경고 {len(new_core.load_warnings)}건)" if new_core.load_warnings else ""
+        notes = list(new_core.load_warnings)
+        note = (f" — {notes[0]}" + (f" 외 {len(notes) - 1}건" if len(notes) > 1 else "")) if notes else ""
         self.status_message.emit(f"불러오기 완료: {Path(load_p).name}{note}")
         return new_pcid
 

@@ -99,7 +99,7 @@ def test_cross_scenario_load_replaces_the_map_meta(tmp_path, monkeypatch):
         win.close()
 
 
-def test_save_without_markers_loads_with_none(tmp_path):
+def test_save_without_markers_gets_them_from_its_verified_scenario(tmp_path):
     import msgpack
     import zstandard as zstd
 
@@ -110,4 +110,6 @@ def test_save_without_markers_loads_with_none(tmp_path):
     old = tmp_path / "without.sgs"
     old.write_bytes(zstd.ZstdCompressor(level=3).compress(msgpack.packb(payload, use_bin_type=True)))
     loaded = load_simulation(old)
-    assert loaded.state.map_markers == [] and loaded.state.compute_state_hash() == core.state.compute_state_hash()
+    # FX-N02: restored from scenario_1836.json after its geography fingerprint matched (was: none).
+    assert loaded.state.map_markers == core.state.map_markers and len(loaded.state.map_markers) == 73
+    assert loaded.state.compute_state_hash() == core.state.compute_state_hash()

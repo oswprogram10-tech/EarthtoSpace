@@ -424,6 +424,11 @@ def load_simulation(path: str | Path) -> SimulationCore:
     try:
         core = SimulationCore(state)
         core.load_warnings = _research_warnings(core)
+        if "map_markers" not in payload:  # FX-N02: saves written before markers were saved
+            from game.core.map_markers import restore_map_markers
+
+            state.map_markers, notes = restore_map_markers(state)
+            core.load_warnings.extend(notes)
         core.create_snapshot()
         state.compute_state_hash()
         # Test-run one week on a copy so a state that only fails inside the tick is caught here.
