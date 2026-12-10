@@ -1,0 +1,51 @@
+{
+ "theme_id": "test.survey",
+ "schema_version": 1,
+ "game_version_compat": ">=0.3.6,<1.0",
+ "display_name": "근대 측량도 (시험)",
+ "author": "EarthtoSpace",
+ "license": "CC0-1.0",
+ "description": "애드온 계약 시험용 테마. 정식 아트가 아니다. 자동 모드에서 Era 3에 쓰인다.",
+ "eras": [
+  3
+ ],
+ "views": [
+  "EARTH"
+ ],
+ "lenses": [
+  "political",
+  "economic"
+ ],
+ "style": {
+  "paper": "#F4F1E8",
+  "ocean": "#C9DDE6",
+  "ocean_deep": "#A9C6D3",
+  "lake": "#BFD7E2",
+  "unowned_land": "#ECE7DA",
+  "owner_tint_strength": 0.4,
+  "coast_line": "#2B4A5C",
+  "country_border": "#1E3240",
+  "state_border": "#55707F",
+  "province_border": "#8FA3AD80",
+  "country_border_px": 2.5,
+  "state_border_px": 1.0,
+  "province_border_px": 0.5,
+  "background": "#E3E6E8",
+  "font_family": "Bahnschrift",
+  "label_color": "#1E3240",
+  "country_label_pt": 13,
+  "lod": {
+   "enter": [
+    1.8,
+    0.7,
+    0.2
+   ],
+   "hysteresis": 0.1
+  },
+  "lens": {
+   "good": "#2E7D32",
+   "warn": "#E0A800",
+   "bad": "#A01818"
+  }
+ }
+}

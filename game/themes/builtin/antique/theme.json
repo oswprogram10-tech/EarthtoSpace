@@ -1,0 +1,205 @@
+{
+ "theme_id": "builtin.antique",
+ "schema_version": 1,
+ "game_version_compat": ">=0.3.6,<1.0",
+ "display_name": "고지도 (기본)",
+ "author": "EarthtoSpace",
+ "license": "CC0-1.0",
+ "description": "19세기 고지도풍 기본 테마: 양피지, 잉크 경계, 절제된 황동, 고전 지도 서체 (기획서 v4.1 9.8).",
+ "eras": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "views": [
+  "EARTH"
+ ],
+ "lenses": [
+  "political",
+  "economic",
+  "population",
+  "resources",
+  "diplomatic",
+  "military",
+  "logistics",
+  "launch",
+  "life_support"
+ ],
+ "style": {
+  "paper": [
+   0.91,
+   0.85,
+   0.71,
+   1.0
+  ],
+  "ocean": [
+   0.7,
+   0.76,
+   0.72,
+   1.0
+  ],
+  "ocean_deep": [
+   0.55,
+   0.63,
+   0.62,
+   1.0
+  ],
+  "lake": [
+   0.66,
+   0.74,
+   0.72,
+   1.0
+  ],
+  "unowned_land": [
+   0.84,
+   0.78,
+   0.63,
+   1.0
+  ],
+  "owner_tint_strength": 0.55,
+  "coast_line": [
+   0.24,
+   0.18,
+   0.12,
+   1.0
+  ],
+  "country_border": [
+   0.3,
+   0.14,
+   0.1,
+   1.0
+  ],
+  "state_border": [
+   0.36,
+   0.28,
+   0.2,
+   0.85
+  ],
+  "province_border": [
+   0.42,
+   0.36,
+   0.28,
+   0.45
+  ],
+  "country_border_px": 2.0,
+  "state_border_px": 1.2,
+  "province_border_px": 0.7,
+  "river": [
+   0.35,
+   0.45,
+   0.5,
+   0.8
+  ],
+  "selection": [
+   0.72,
+   0.52,
+   0.12,
+   1.0
+  ],
+  "hover": [
+   0.95,
+   0.85,
+   0.45,
+   0.6
+  ],
+  "background": [
+   0.16,
+   0.13,
+   0.1,
+   1.0
+  ],
+  "atmosphere": [
+   0.85,
+   0.8,
+   0.65,
+   0.25
+  ],
+  "font_family": "Georgia",
+  "font_family_fallback": "Malgun Gothic",
+  "label_color": [
+   0.2,
+   0.14,
+   0.09,
+   1.0
+  ],
+  "label_halo": [
+   0.93,
+   0.88,
+   0.76,
+   0.85
+  ],
+  "country_label_pt": 14.0,
+  "state_label_pt": 10.0,
+  "province_label_pt": 8.0,
+  "lod": {
+   "enter": [
+    1.6,
+    0.6,
+    0.18
+   ],
+   "hysteresis": 0.12,
+   "show_country_labels": [
+    0,
+    1
+   ],
+   "show_state_labels": [
+    1,
+    2
+   ],
+   "show_province_labels": [
+    2,
+    3
+   ]
+  },
+  "lens": {
+   "good": [
+    0.2,
+    0.55,
+    0.25,
+    1.0
+   ],
+   "warn": [
+    0.85,
+    0.6,
+    0.1,
+    1.0
+   ],
+   "bad": [
+    0.75,
+    0.15,
+    0.12,
+    1.0
+   ],
+   "neutral": [
+    0.55,
+    0.52,
+    0.47,
+    1.0
+   ],
+   "no_data": [
+    0.4,
+    0.4,
+    0.4,
+    1.0
+   ],
+   "ramp_low": [
+    0.93,
+    0.89,
+    0.78,
+    1.0
+   ],
+   "ramp_high": [
+    0.36,
+    0.17,
+    0.07,
+    1.0
+   ]
+  }
+ },
+ "assets": {
+  "paper_texture": "textures/paper.png"
+ }
+}
