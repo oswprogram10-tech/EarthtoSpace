@@ -98,10 +98,13 @@ def ray_from_ndc(s: CameraSnapshot, x: float, y: float, aspect: float) -> tuple[
 
 
 def ray_sphere(origin: np.ndarray, direction: np.ndarray, radius: float = 1.0) -> float | None:
-    """Smallest positive t with |origin + t*direction| = radius (direction is unit length)."""
+    """Smallest positive t with |origin + t*direction| = radius (direction is unit length).
+
+    Uses the closest point q of the ray to the centre (disc = r^2 - |q|^2), which stays accurate at the
+    rim where b*b - c cancels; the globe shader uses the same form."""
     b = float(np.dot(origin, direction))
-    c = float(np.dot(origin, origin)) - radius * radius
-    disc = b * b - c
+    q = origin - b * direction
+    disc = radius * radius - float(np.dot(q, q))
     if disc < 0.0:
         return None
     sq = math.sqrt(disc)

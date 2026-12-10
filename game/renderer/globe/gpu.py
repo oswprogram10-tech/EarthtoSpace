@@ -4,11 +4,17 @@ Textures (all read with texelFetch, NEAREST):
 - id map: int32 [H, W] dense province index (-1 = none)
 - province colour: RGBA32F, 1024 wide, ceil(P/1024) rows — final fill colour of each province
 - province info: RGBA32F same layout — (region index, state index, kind, owner group)
-The fragment shader derives lat/lon from the interpolated sphere position (no UV seam), finds the id
-texel exactly like game.geo.schema.pixel_of_latlon, and draws screen-width borders by sampling the id
-map half a line width away (width measured in screen pixels, so lines stay crisp at every zoom).
+A02: the globe surface is the exact unit sphere, not a triangle mesh. One full-screen triangle is drawn
+and every fragment casts the same camera ray as game.renderer.globe.camera.ray_from_ndc, intersects it
+with the unit sphere and derives lat/lon from the hit point (no UV seam, no facets). So the picture and
+CPU picking share one definition of the surface. The fragment then finds the id texel exactly like
+game.geo.schema.pixel_of_latlon and draws screen-width borders by sampling the id map half a line width
+away (width measured in screen pixels, so lines stay crisp at every zoom).
 
-Mode 1 encodes (dense+1) as RGB8 for exact GPU/CPU picking agreement checks (I03).
+Mode 1 encodes (dense+1) as RGB8. GlobeRenderer.pick_pixel draws that mode for a single pixel with the
+same arithmetic as the full frame (u_pixel_offset), so a GPU pick returns exactly the province the
+visible frame drew at that pixel, edges included. That is the canonical pick; the CPU sphere pick is the
+fallback without GL.
 """
 
 from __future__ import annotations
@@ -19,8 +25,7 @@ import moderngl
 import numpy as np
 
 from game.geo.schema import KIND_CODE, GeoData
-from game.renderer.globe.camera import CameraSnapshot, mvp_matrix, eye_position
-from game.renderer.globe.mesh import uv_sphere
+from game.renderer.globe.camera import CameraSnapshot, basis, eye_position
 from game.themes.style import MapStyle
 
 TEX_W = 1024
@@ -28,12 +33,10 @@ MODE_NORMAL, MODE_ID, MODE_FLAT = 0, 1, 2
 
 VERTEX_SHADER = """
 #version 330
-uniform mat4 u_mvp;
-in vec3 in_pos;
-out vec3 v_pos;
 void main() {
-    v_pos = in_pos;
-    gl_Position = u_mvp * vec4(in_pos, 1.0);
+    // one triangle covering the whole viewport
+    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }
 """
 
@@ -47,6 +50,13 @@ uniform int u_has_paper;
 uniform ivec2 u_map_size;
 uniform int u_mode;
 uniform vec3 u_eye;
+uniform vec3 u_right;
+uniform vec3 u_up;
+uniform vec3 u_fwd;
+uniform vec2 u_tan;          // tan(fov/2) * aspect, tan(fov/2)
+uniform vec2 u_target_size;  // device pixels of the full frame
+uniform vec2 u_pixel_offset; // (0, 0) for a frame; the pixel's corner for a single-pixel pick
+uniform vec4 u_background;
 uniform int u_show_state;
 uniform int u_show_province;
 uniform int u_selected_region;
@@ -59,7 +69,6 @@ uniform vec4 u_province;
 uniform vec4 u_selection;
 uniform vec4 u_hover;
 uniform vec3 u_widths;   // country, state, province (screen px)
-in vec3 v_pos;
 out vec4 f_color;
 
 const float PI = 3.14159265358979;
@@ -101,19 +110,36 @@ int edge_within(vec2 tc, vec2 tpp, float half_px, int d0, vec4 i0, int want) {
 }
 
 void main() {
+    // camera ray through this pixel centre: same formula as camera.ray_from_ndc / ray_sphere
+    vec2 ndc = 2.0 * (gl_FragCoord.xy + u_pixel_offset) / u_target_size - 1.0;
+    vec3 dir = normalize(u_fwd + u_right * (ndc.x * u_tan.x) + u_up * (ndc.y * u_tan.y));
+    // Stable form (no b*b - c cancellation at the rim): q is the ray point closest to the centre.
+    vec3 q = u_eye - dot(u_eye, dir) * dir;
+    float disc = 1.0 - dot(q, q);
+    bool hit = disc >= 0.0;
+    if (u_mode == 1) {
+        int v = 0;
+        if (hit) {
+            vec3 hp = q - sqrt(disc) * dir;
+            vec3 hn = normalize(hp);
+            float hlat = degrees(asin(clamp(hn.y, -1.0, 1.0)));
+            float hlon = degrees(atan(hn.x, hn.z));
+            v = id_at(vec2(mod(hlon + 180.0, 360.0) / 360.0 * float(u_map_size.x), (90.0 - hlat) / 180.0 * float(u_map_size.y))) + 1;
+        }
+        f_color = vec4(float(v & 255) / 255.0, float((v >> 8) & 255) / 255.0, float((v >> 16) & 255) / 255.0, 1.0);
+        return;
+    }
+    // Shading uses the hit point (the tangent point just outside the limb, for the anti-aliased rim).
+    float cover = clamp(disc / max(fwidth(disc), 1e-12) + 0.5, 0.0, 1.0);
+    vec3 v_pos = q - sqrt(max(disc, 0.0)) * dir;
     vec3 n = normalize(v_pos);
     float lat = degrees(asin(clamp(n.y, -1.0, 1.0)));
     float lon = degrees(atan(n.x, n.z));
     vec2 tc = vec2(mod(lon + 180.0, 360.0) / 360.0 * float(u_map_size.x), (90.0 - lat) / 180.0 * float(u_map_size.y));
     int d0 = id_at(tc);
-    if (u_mode == 1) {
-        int v = d0 + 1;
-        f_color = vec4(float(v & 255) / 255.0, float((v >> 8) & 255) / 255.0, float((v >> 16) & 255) / 255.0, 1.0);
-        return;
-    }
     vec4 i0 = info_of(d0);
     vec4 col = d0 < 0 ? vec4(1.0, 0.0, 1.0, 1.0) : fetch_row(u_color, d0);
-    if (u_mode == 2) { f_color = vec4(col.rgb, 1.0); return; }
+    if (u_mode == 2) { f_color = hit ? vec4(col.rgb, 1.0) : u_background; return; }
 
     if (i0.z == 1.0) {  // sea: simple latitude gradient towards ocean_deep
         col.rgb = mix(col.rgb, u_ocean_deep.rgb, 0.15 + 0.55 * smoothstep(15.0, 75.0, abs(lat)));
@@ -142,7 +168,7 @@ void main() {
     vec3 light = normalize(to_eye + vec3(-0.3, 0.4, 0.0));
     float shade = 0.72 + 0.28 * max(dot(n, light), 0.0);
     float rim = pow(1.0 - max(dot(n, to_eye), 0.0), 3.0);
-    f_color = vec4(col.rgb * shade * (1.0 - 0.25 * rim), 1.0);
+    f_color = vec4(mix(u_background.rgb, col.rgb * shade * (1.0 - 0.25 * rim), cover), 1.0);
 }
 """
 
@@ -212,13 +238,11 @@ def decode_id_rgb(rgb: np.ndarray) -> np.ndarray:
 class GlobeRenderer:
     """Owns every GL object; raises on any compile/allocation failure so the widget can fall back."""
 
-    def __init__(self, ctx: moderngl.Context, lat_segments: int = 96, lon_segments: int = 192) -> None:
+    def __init__(self, ctx: moderngl.Context) -> None:
         self.ctx = ctx
         self.prog = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
-        verts, idx = uv_sphere(lat_segments, lon_segments)
-        self.vbo = ctx.buffer(verts.tobytes())
-        self.ibo = ctx.buffer(idx.tobytes())
-        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f", "in_pos")], self.ibo, index_element_size=4)
+        self.vao = ctx.vertex_array(self.prog, [])
+        self._pick_fbo: moderngl.Framebuffer | None = None
         self.id_tex: moderngl.Texture | None = None
         self.color_tex: moderngl.Texture | None = None
         self.info_tex: moderngl.Texture | None = None
@@ -280,6 +304,30 @@ class GlobeRenderer:
         self.paper_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
     # ------------------------------------------------------------------ draw
+    def _set_camera(self, snapshot: CameraSnapshot, target_size: tuple[int, int], pixel_offset: tuple[float, float]) -> None:
+        r, u, f = basis(snapshot)
+        t = math.tan(math.radians(snapshot.fov_deg) * 0.5)
+        aspect = target_size[0] / max(1, target_size[1])
+        p = self.prog
+        self._set(p, "u_eye", tuple(float(x) for x in eye_position(snapshot)))
+        self._set(p, "u_right", tuple(float(x) for x in r))
+        self._set(p, "u_up", tuple(float(x) for x in u))
+        self._set(p, "u_fwd", tuple(float(x) for x in f))
+        self._set(p, "u_tan", (float(t * aspect), float(t)))
+        self._set(p, "u_target_size", (float(target_size[0]), float(target_size[1])))
+        self._set(p, "u_pixel_offset", (float(pixel_offset[0]), float(pixel_offset[1])))
+
+    def _bind_map(self, mode: int) -> None:
+        p = self.prog
+        self.id_tex.use(0)
+        self.color_tex.use(1)
+        self.info_tex.use(2)
+        self._set(p, "u_ids", 0)
+        self._set(p, "u_color", 1)
+        self._set(p, "u_info", 2)
+        self._set(p, "u_map_size", (self.id_tex.width, self.id_tex.height))
+        self._set(p, "u_mode", int(mode))
+
     def render(self, fbo: moderngl.Framebuffer, viewport: tuple[int, int, int, int], snapshot: CameraSnapshot,
                style: MapStyle, lod_level: int, mode: int = MODE_NORMAL, selected_region: int = -1,
                hover_dense: int = -1) -> None:
@@ -289,26 +337,16 @@ class GlobeRenderer:
         self.ctx.viewport = viewport
         bg = (0.0, 0.0, 0.0, 1.0) if mode == MODE_ID else style.background
         fbo.clear(*bg)
-        self.ctx.enable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
-        self.ctx.front_face = "ccw"
-        self.ctx.cull_face = "back"
-        aspect = viewport[2] / max(1, viewport[3])
+        self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE | moderngl.BLEND)
         p = self.prog
-        p["u_mvp"].write(mvp_matrix(snapshot, aspect).T.astype("f4").tobytes())
-        self.id_tex.use(0)
-        self.color_tex.use(1)
-        self.info_tex.use(2)
-        self._set(p, "u_ids", 0)
-        self._set(p, "u_color", 1)
-        self._set(p, "u_info", 2)
+        self._bind_map(mode)
+        self._set_camera(snapshot, (viewport[2], viewport[3]), (0.0, 0.0))
+        self._set(p, "u_background", tuple(float(x) for x in bg))
         has_paper = self.paper_tex is not None and mode == MODE_NORMAL
         if has_paper:
             self.paper_tex.use(3)
         self._set(p, "u_paper", 3)
         self._set(p, "u_has_paper", 1 if has_paper else 0)
-        self._set(p, "u_map_size", (self.id_tex.width, self.id_tex.height))
-        self._set(p, "u_mode", int(mode))
-        self._set(p, "u_eye", tuple(float(x) for x in eye_position(snapshot)))
         self._set(p, "u_show_state", 1 if lod_level >= 1 else 0)
         self._set(p, "u_show_province", 1 if lod_level >= 2 else 0)
         self._set(p, "u_selected_region", int(selected_region))
@@ -318,8 +356,27 @@ class GlobeRenderer:
                           ("u_selection", style.selection), ("u_hover", style.hover)):
             self._set(p, name, tuple(float(x) for x in val))
         self._set(p, "u_widths", (float(style.country_border_px), float(style.state_border_px), float(style.province_border_px)))
-        self.vao.render(moderngl.TRIANGLES)
-        self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
+        self.vao.render(moderngl.TRIANGLES, vertices=3)
+
+    def pick_pixel(self, snapshot: CameraSnapshot, target_size: tuple[int, int], px: int, py: int) -> int:
+        """Dense province the frame of ``target_size`` device pixels drew at pixel (px, py) (top-left
+        origin), or -1. Draws mode 1 for that single pixel with exactly the frame's arithmetic, so the
+        answer is the drawn province, edges included (A02). Needs the GL context current."""
+        if self.id_tex is None or self.geo is None:
+            raise RuntimeError("globe map not set")
+        w, h = int(target_size[0]), int(target_size[1])
+        if not (0 <= px < w and 0 <= py < h):
+            return -1
+        if self._pick_fbo is None:
+            self._pick_fbo = self.ctx.simple_framebuffer((1, 1), components=4)
+        self._pick_fbo.use()
+        self.ctx.viewport = (0, 0, 1, 1)
+        self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE | moderngl.BLEND)
+        self._bind_map(MODE_ID)
+        self._set_camera(snapshot, (w, h), (float(px), float(h - 1 - py)))  # GL rows count from the bottom
+        self.vao.render(moderngl.TRIANGLES, vertices=3)
+        rgb = np.frombuffer(self._pick_fbo.read(viewport=(0, 0, 1, 1), components=3), dtype=np.uint8).reshape(1, 3)
+        return int(decode_id_rgb(rgb)[0])
 
     @staticmethod
     def _set(prog: moderngl.Program, name: str, value) -> None:
@@ -327,6 +384,6 @@ class GlobeRenderer:
             prog[name].value = value
 
     def release(self) -> None:
-        for o in (self.vao, self.vbo, self.ibo, self.prog, self.id_tex, self.color_tex, self.info_tex, self.paper_tex):
+        for o in (self.vao, self.prog, self.id_tex, self.color_tex, self.info_tex, self.paper_tex, self._pick_fbo):
             if o is not None:
                 o.release()

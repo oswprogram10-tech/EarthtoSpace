@@ -5,14 +5,19 @@ the home view. Labels are drawn with QPainter over the GL image (front hemispher
 If OpenGL 3.3 is missing or drawing fails, a 2D equirectangular software map is drawn instead and the
 reason is kept in renderer_status().
 
-I03: every paint records the camera snapshot it used together with a frame serial. capture_frame()
-grabs the image and returns that same snapshot and serial, so picks checked against the image use
-exactly the camera of that frame.
+I03: every paint records the camera snapshot it used together with a frame serial and its size in
+device pixels. capture_frame() grabs the image and returns that same record, so picks checked against
+the image use exactly the camera of that frame.
+
+A02: pick_at() asks the GPU which province the last frame drew at the device pixel under the cursor
+(GlobeRenderer.pick_pixel), so a click always selects what is on screen, at any display scaling. The CPU
+sphere pick is used only when the GL path is off or fails.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import time
 from dataclasses import dataclass
 
@@ -54,6 +59,13 @@ class FrameRecord:
     size: tuple[int, int]  # logical widget size of the paint
     lod_level: int
     gpu: bool
+    device_size: tuple[int, int] = (0, 0)  # pixels of the drawn image (size x display scaling)
+    dpr: float = 1.0
+
+    @property
+    def aspect(self) -> float:
+        w, h = self.device_size if self.device_size[0] > 0 else self.size
+        return w / max(1, h)
 
 
 def _qcolor(c) -> QColor:
@@ -218,6 +230,8 @@ class GlobeViewport(QOpenGLWidget):
         w, h = max(1, self.width()), max(1, self.height())
         snap = self.camera.snapshot()
         level = self.lod.update(snap.distance)
+        dpr = float(self.devicePixelRatio())
+        dev = (max(1, round(w * dpr)), max(1, round(h * dpr)))
         drew_gpu = False
         painter = QPainter(self)
         if self.using_gpu and self._renderer is not None and self.geo is not None:
@@ -235,32 +249,36 @@ class GlobeViewport(QOpenGLWidget):
                     self._renderer.set_paper(self.style.paper_texture)
                     self._state_dirty = False
                 fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
-                dpr = self.devicePixelRatio()
-                self._renderer.render(fbo, (0, 0, int(w * dpr), int(h * dpr)), snap, self.style, level,
+                if fbo.size[0] > 0 and fbo.size[1] > 0:
+                    dev = (int(fbo.size[0]), int(fbo.size[1]))  # Qt's own framebuffer size wins
+                self._renderer.render(fbo, (0, 0, dev[0], dev[1]), snap, self.style, level,
                                       mode=MODE_ID if self.debug_id_mode else MODE_NORMAL,
                                       selected_region=self.selected_region, hover_dense=self.hover_dense)
                 drew_gpu = True
             except Exception as exc:
                 self._disable_gpu("그리기", exc)
             finally:
-                # ModernGL leaves GL_UNPACK/PACK_ALIGNMENT at 1; Qt's glyph cache expects the default 4,
-                # otherwise label glyphs upload with the wrong row stride and come out as diagonal noise.
-                fns = self.context().functions()
-                fns.glPixelStorei(0x0CF5, 4)  # GL_UNPACK_ALIGNMENT
-                fns.glPixelStorei(0x0D05, 4)  # GL_PACK_ALIGNMENT
+                self._restore_pixel_store()
                 painter.endNativePainting()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not drew_gpu:
             self._paint_fallback(painter, w, h)
         elif self.show_labels and not self.debug_id_mode:
-            self._paint_labels(painter, snap, level, w, h)
+            self._paint_labels(painter, snap, level, w, h, dev[0] / dev[1])
         if not self.using_gpu and self.gpu_error:
             painter.setPen(QColor(220, 200, 160))
             painter.drawText(8, h - 8, f"2D 지도 (GPU 꺼짐: {self.gpu_error})")
         painter.end()
         self.frames_drawn += 1
-        self.last_record = FrameRecord(self.frames_drawn, snap, (w, h), level, drew_gpu)
+        self.last_record = FrameRecord(self.frames_drawn, snap, (w, h), level, drew_gpu, dev, dpr)
         self.last_frame_ms = (time.perf_counter() - t0) * 1000.0
+
+    def _restore_pixel_store(self) -> None:
+        # ModernGL leaves GL_UNPACK/PACK_ALIGNMENT at 1; Qt's glyph cache expects the default 4,
+        # otherwise label glyphs upload with the wrong row stride and come out as diagonal noise.
+        fns = self.context().functions()
+        fns.glPixelStorei(0x0CF5, 4)  # GL_UNPACK_ALIGNMENT
+        fns.glPixelStorei(0x0D05, 4)  # GL_PACK_ALIGNMENT
 
     def capture_frame(self) -> tuple[QImage, FrameRecord]:
         """Grab a freshly painted frame and the record (camera snapshot, serial) of that very paint."""
@@ -269,7 +287,7 @@ class GlobeViewport(QOpenGLWidget):
         return img, self.last_record
 
     # ------------------------------------------------------------------ labels
-    def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int) -> None:
+    def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int, aspect: float) -> None:
         if self.labels is None:
             return
         key = (level, id(self.frame), self.style.lod, tuple(sorted(self.owner_names.items())))
@@ -280,7 +298,7 @@ class GlobeViewport(QOpenGLWidget):
         _key, cands, lat, lon = self._label_cache
         if not cands:
             return
-        x, y, vis = project_latlon(snap, lat, lon, w / h)
+        x, y, vis = project_latlon(snap, lat, lon, aspect)
         sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
         on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
         st = self.style
@@ -362,15 +380,54 @@ class GlobeViewport(QOpenGLWidget):
         return dense_at_latlon(float(lat[0]), float(lon[0]), self.dense_map)
 
     # ------------------------------------------------------------------ picking / input
+    def _frame_for_pick(self) -> FrameRecord:
+        rec = self.last_record
+        if rec is not None and rec.device_size[0] > 0:
+            return rec
+        w, h = max(1, self.width()), max(1, self.height())
+        dpr = float(self.devicePixelRatio())
+        return FrameRecord(0, self.camera.snapshot(), (w, h), self.lod.level, False,
+                           (max(1, round(w * dpr)), max(1, round(h * dpr))), dpr)
+
+    @staticmethod
+    def device_pixel(rec: FrameRecord, px: float, py: float) -> tuple[int, int]:
+        """Device pixel of the drawn image that contains the widget point (px, py) (logical units)."""
+        dw, dh = rec.device_size
+        sx, sy = dw / max(1, rec.size[0]), dh / max(1, rec.size[1])
+        return min(dw - 1, max(0, math.floor(px * sx))), min(dh - 1, max(0, math.floor(py * sy)))
+
     def pick_at(self, px: float, py: float) -> int:
-        """Dense province under a widget point, using the camera of the last drawn frame."""
+        """Dense province drawn under a widget point in the last frame (-1 = none).
+
+        GPU path: the province that frame drew at that device pixel (A02). Without GL: the 2D map."""
         if self.dense_map is None:
             return -1
         if not self.using_gpu:
             return self.pick_2d(px, py)
-        w, h = max(1, self.width()), max(1, self.height())
-        snap = self.last_record.snapshot if self.last_record else self.camera.snapshot()
-        return pick(snap, *ndc_of_pixel(px, py, w, h), w / h, self.dense_map)
+        rec = self._frame_for_pick()
+        if not (0 <= px < rec.size[0] and 0 <= py < rec.size[1]):
+            return -1
+        if rec.gpu and self._renderer is not None:
+            dx, dy = self.device_pixel(rec, px, py)
+            try:
+                self.makeCurrent()
+                try:
+                    return self._renderer.pick_pixel(rec.snapshot, rec.device_size, dx, dy)
+                finally:
+                    self._restore_pixel_store()
+                    self.doneCurrent()
+            except Exception as exc:  # GPU pick failed: answer from the CPU sphere, keep drawing
+                log.warning("globe GPU pick failed, using CPU pick: %s", exc)
+        return self.pick_at_cpu(px, py)
+
+    def pick_at_cpu(self, px: float, py: float) -> int:
+        """CPU sphere pick of the same device pixel centre (fallback; agrees with the GPU except within
+        float32 precision of a map texel edge)."""
+        if self.dense_map is None:
+            return -1
+        rec = self._frame_for_pick()
+        dx, dy = self.device_pixel(rec, px, py)
+        return pick(rec.snapshot, *ndc_of_pixel(dx, dy, *rec.device_size), rec.aspect, self.dense_map)
 
     def region_at(self, px: float, py: float) -> int:
         pri = self._frame_arrays()[0]

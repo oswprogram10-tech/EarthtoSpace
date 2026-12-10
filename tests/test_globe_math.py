@@ -18,7 +18,6 @@ from game.renderer.globe.camera import (
     wrap_deg,
 )
 from game.renderer.globe.lod import LabelIndex, LodTracker
-from game.renderer.globe.mesh import uv_sphere
 from game.renderer.globe.picking import dense_at_latlon, pick, region_of_dense
 from game.themes.style import DEFAULT_STYLE, LodRules
 
@@ -141,8 +140,3 @@ def test_label_candidates(synth):
     assert idx.candidates(0, rules, np.zeros(0, np.int32), np.zeros(0, np.int32), {}) == []
 
 
-def test_sphere_mesh():
-    v, i = uv_sphere(8, 16)
-    assert v.shape == (9 * 17, 3) and i.shape == (8 * 16 * 6,)
-    assert np.allclose(np.linalg.norm(v, axis=1), 1.0, atol=1e-6)
-    assert i.max() < v.shape[0]
