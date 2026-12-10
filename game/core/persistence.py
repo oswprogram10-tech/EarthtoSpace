@@ -276,11 +276,43 @@ def escrow_errors(state: SimState, n_r: int, n_e: int) -> list[str]:
             path = state.escrow_path_edges[i, :plen]
             if (path < 0).any() or (path >= n_e).any():
                 bad.append(f"경로 연결 {path.tolist()}")
+            elif not bad:
+                bad.extend(_cargo_path_errors(state, i, path.tolist(), hop))
         if not -1 <= int(state.escrow_edge_id[i]) < n_e:
             bad.append(f"현재 연결 {int(state.escrow_edge_id[i])}")
+        if int(state.escrow_waiting_window[i]) not in (0, 1):
+            bad.append(f"대기 표시 {int(state.escrow_waiting_window[i])}")
+        cid = int(state.escrow_cargo_id[i])
+        if not 0 < cid < int(state.escrow_next_cargo_id):
+            bad.append(f"화물 번호 {cid}(다음 번호 {int(state.escrow_next_cargo_id)})")
         if bad:
             errors.append(f"운송 중 화물 칸 {i}: " + ", ".join(bad))
     return errors
+
+
+def _cargo_path_errors(state: SimState, i: int, path: list[int], hop: int) -> list[str]:
+    """B2-FIX-02 N02: an in-transit path must be a walk over the route graph from the cargo's origin to its
+    destination. Edges are undirected (the path finder walks both ways), so each edge must touch the region
+    the walk has reached and leads to its other end; the current edge must be the current hop's edge.
+    Edge ids inside the valid range that do not connect are refused, not only ids outside it."""
+    out: list[str] = []
+    node = int(state.escrow_origin_region[i])
+    for k, e in enumerate(path):
+        a, b = int(state.edge_from_region[e]), int(state.edge_to_region[e])
+        if node == a:
+            node = b
+        elif node == b:
+            node = a
+        else:
+            out.append(f"경로 {k}번째 연결 {e}({a}-{b})이 지역 {node}에 닿지 않습니다")
+            return out
+    if node != int(state.escrow_dest_region[i]):
+        out.append(f"경로가 도착 지역 {int(state.escrow_dest_region[i])}이 아닌 {node}에서 끝납니다")
+    if len(set(path)) != len(path):
+        out.append(f"경로에 같은 연결이 반복됩니다 {path}")
+    if int(state.escrow_edge_id[i]) != path[hop]:
+        out.append(f"현재 연결 {int(state.escrow_edge_id[i])}이 현재 구간 {hop}의 연결 {path[hop]}과 다릅니다")
+    return out
 
 
 def validate_loaded_state(state: SimState) -> list[str]:
