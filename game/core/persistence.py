@@ -282,6 +282,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     money = np.concatenate([state.country_treasury, state.country_investment_pool])
     if money.size and not np.all(np.isfinite(money)):
         errors.append("국고 또는 투자금에 숫자가 아닌 값이 있습니다")
+    from game.politics.registry import politics_errors
+
+    errors.extend(politics_errors(state))  # M42-003: law options, institutions, IG numbers, region overrides
     return errors
 
 

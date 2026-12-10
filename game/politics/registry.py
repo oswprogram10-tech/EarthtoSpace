@@ -242,6 +242,71 @@ def load_law_overrides(state, rows: list, region_code_to_idx: dict[str, int]) ->
     state.lawovr_until_week = np.array(cols[6], dtype=np.int32)
 
 
+def allowed_law_values(slot: int) -> frozenset[int]:
+    """Values a country or override may hold in a slot: its options, the legacy composite value of that
+    slot (UBI, terraforming), and "unset" (-1) outside the six M3 slots."""
+    reg = registry()
+    vals = {o.value for o in reg.categories[slot].options}
+    vals |= {c.value for c in reg.composites if c.slot == slot}
+    if slot >= K.LEGACY_LAW_SLOT_COUNT:
+        vals.add(K.LAW_VALUE_UNSET)
+    return frozenset(vals)
+
+
+def politics_errors(state) -> list[str]:
+    """M42-003: value / reference / duplicate checks of the format-4 politics arrays of a loaded save.
+
+    Shapes and dtypes are checked by persistence before this; here every value must mean something."""
+    errors: list[str] = []
+    laws = state.country_laws
+    for slot in range(min(laws.shape[1], K.LAW_CATEGORY_COUNT)):
+        ok = allowed_law_values(slot)
+        col = laws[:, slot]
+        bad = sorted({int(v) for v in col.tolist()} - ok)
+        if bad:
+            errors.append(f"country_laws 칸 {slot}: 없는 법 선택지 값 {bad[:3]}")
+    lv = state.country_institution_levels
+    if lv.size and (int(lv.min()) < 0 or int(lv.max()) > K.INSTITUTION_MAX_LEVEL):
+        errors.append(f"country_institution_levels: 0~{K.INSTITUTION_MAX_LEVEL} 밖의 값 ({int(lv.min())}~{int(lv.max())})")
+    for name in ("country_ig_clout", "country_ig_approval", "country_ruling_ig_clout"):
+        arr = getattr(state, name)
+        if arr.size and not np.all(np.isfinite(arr)):
+            errors.append(f"{name}: 숫자가 아닌 값(NaN/무한)이 있습니다")
+    clout = state.country_ig_clout
+    if clout.size and np.all(np.isfinite(clout)) and (float(clout.min()) < 0.0 or float(clout.max()) > 1.0 + 1e-6):
+        errors.append("country_ig_clout: 0~1 밖의 영향력이 있습니다")
+    n = int(state.lawovr_region_uid.shape[0])
+    if n:
+        uids = set(state.region_uid.tolist())
+        auth, basis = set(AUTHORITY_CODES.values()), set(BASIS_CODES.values())
+        seen: dict[tuple[int, int], list[tuple[int, int]]] = {}
+        for k in range(n):
+            uid, slot = int(state.lawovr_region_uid[k]), int(state.lawovr_slot[k])
+            val, since, until = int(state.lawovr_value[k]), int(state.lawovr_since_week[k]), int(state.lawovr_until_week[k])
+            where = f"지역 법 예외 {k}행"
+            if uid not in uids:
+                errors.append(f"{where}: 없는 지역 UID {uid}")
+            if not (0 <= slot < K.LAW_CATEGORY_COUNT):
+                errors.append(f"{where}: 없는 법 칸 {slot}")
+                continue
+            if val == K.LAW_VALUE_UNSET or val not in allowed_law_values(slot):
+                errors.append(f"{where}: 칸 {slot}에 없는 선택지 값 {val}")
+            if int(state.lawovr_authority[k]) not in auth:
+                errors.append(f"{where}: 없는 관할 코드 {int(state.lawovr_authority[k])}")
+            if int(state.lawovr_basis[k]) not in basis:
+                errors.append(f"{where}: 없는 근거 코드 {int(state.lawovr_basis[k])}")
+            if since < 0 or (until != -1 and until <= since) or until < -1:
+                errors.append(f"{where}: 기간이 맞지 않습니다 ({since}~{until})")
+            for s2, u2 in seen.get((uid, slot), []):  # same region and slot: periods must not overlap
+                end1 = until if until >= 0 else 2**31
+                end2 = u2 if u2 >= 0 else 2**31
+                if since < end2 and s2 < end1:
+                    errors.append(f"{where}: 같은 지역·법 칸의 예외가 겹칩니다 (UID {uid}, 칸 {slot})")
+                    break
+            seen.setdefault((uid, slot), []).append((since, until))
+    return errors
+
+
 def effective_law(state, region_idx: int, slot: int) -> int:
     """The law value that applies in a region: an active override, else its owner's national law."""
     uid = int(state.region_uid[region_idx]) if state.region_uid.shape[0] > region_idx else -1
