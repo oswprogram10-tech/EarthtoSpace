@@ -41,7 +41,7 @@ from game.core.constants import (
     PROF_OFFICER_SOLDIER,
     PROFESSION_COUNT,
 )
-from game.core.indexes import SpatialIndex
+from game.core.indexes import build_csr
 from game.population import income_ledger as IL
 
 POP_MODEL_LEGACY = 1
@@ -102,17 +102,39 @@ def _stage7_distribute_v2_serial(
     re: np.ndarray,
     ra: np.ndarray,
 ) -> int:
-    """Taxes, lost goods and dividends as the legacy kernel; wages by profession; every payment logged."""
+    """Taxes, lost goods and dividends as the legacy kernel; wages by profession; every payment logged.
+
+    B2-FIX-02 stage 7: the region's paid pops are bucketed by profession once per region (a stable counting
+    sort over the region's pop list), instead of two scans of the whole region per building and profession.
+    Recipients, amounts, the arithmetic order and the order of ledger rows are unchanged."""
     n = 0
     prof_size = np.zeros(PROFESSION_COUNT, dtype=np.float64)
+    prof_cnt = np.zeros(PROFESSION_COUNT + 1, dtype=np.int64)
+    prof_ptr = np.zeros(PROFESSION_COUNT + 1, dtype=np.int64)
+    max_r = 0
+    for r in range(n_regions):
+        if reg_pop_ptr[r + 1] - reg_pop_ptr[r] > max_r:
+            max_r = reg_pop_ptr[r + 1] - reg_pop_ptr[r]
+    prof_list = np.empty(max_r, dtype=np.int64)
     for r in range(n_regions):
         r_owner = region_owner_country_id[r]
         for q in range(PROFESSION_COUNT):
             prof_size[q] = 0.0
+            prof_cnt[q] = 0
         for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
             p = reg_pop_idx[_ix]
             if pop_region_id[p] == r and pop_size[p] > 0:
                 prof_size[pop_profession[p]] += float(pop_size[p])
+                prof_cnt[pop_profession[p]] += 1
+        prof_ptr[0] = 0
+        for q in range(PROFESSION_COUNT):
+            prof_ptr[q + 1] = prof_ptr[q] + prof_cnt[q]
+            prof_cnt[q] = prof_ptr[q]  # fill cursor
+        for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
+            p = reg_pop_idx[_ix]
+            if pop_region_id[p] == r and pop_size[p] > 0:
+                prof_list[prof_cnt[pop_profession[p]]] = p
+                prof_cnt[pop_profession[p]] += 1
         for _ixb in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):
             b = reg_bldg_idx[_ixb]
             if bldg_region_id[b] != r:
@@ -148,16 +170,10 @@ def _stage7_distribute_v2_serial(
                         country_treasury[r_owner] += wq
                         rk[n] = 2; rpt[n] = 4; rp[n] = b; ret[n] = OWNER_COUNTRY; re[n] = r_owner; ra[n] = wq; n += 1
                         continue
-                    last_p = -1
-                    for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
-                        p = reg_pop_idx[_ix]
-                        if pop_region_id[p] == r and pop_size[p] > 0 and pop_profession[p] == q:
-                            last_p = p
+                    last_p = prof_list[prof_ptr[q + 1] - 1]  # prof_size[q] > 0: the bucket is not empty
                     left_q = wq
-                    for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):
-                        p = reg_pop_idx[_ix]
-                        if pop_region_id[p] != r or pop_size[p] <= 0 or pop_profession[p] != q:
-                            continue
+                    for _ix in range(prof_ptr[q], prof_ptr[q + 1]):
+                        p = prof_list[_ix]
                         pay = left_q if p == last_p else wq * (float(pop_size[p]) / prof_size[q])
                         left_q -= pay
                         pop_cash[p] += pay
@@ -194,19 +210,22 @@ def _stage7_distribute_v2_serial(
 def stage7_distribute_v2(state, emp_at_pay: np.ndarray, bldg_dividend_out: np.ndarray, bldg_lost_out: np.ndarray) -> None:
     led = IL.current(state)
     cap = _ledger_capacity(state)
-    rk = np.zeros(cap, dtype=np.int8)
-    rpt = np.zeros(cap, dtype=np.int8)
-    rp = np.zeros(cap, dtype=np.int64)
-    ret = np.zeros(cap, dtype=np.int8)
-    re = np.zeros(cap, dtype=np.int64)
-    ra = np.zeros(cap, dtype=np.float64)
-    six = SpatialIndex(state)
+    # the kernel writes rows 0..n-1 before anything reads them and only [:n] is used: no zero fill needed
+    rk = np.empty(cap, dtype=np.int8)
+    rpt = np.empty(cap, dtype=np.int8)
+    rp = np.empty(cap, dtype=np.int64)
+    ret = np.empty(cap, dtype=np.int8)
+    re = np.empty(cap, dtype=np.int64)
+    ra = np.empty(cap, dtype=np.float64)
+    n_r = int(state.region_id.shape[0])
+    reg_bldg_ptr, reg_bldg_idx = build_csr(state.bldg_region_id, n_r)  # region lists only (no market lists)
+    reg_pop_ptr, reg_pop_idx = build_csr(state.pop_region_id, n_r)
     n = _stage7_distribute_v2_serial(
         int(state.region_id.shape[0]), state.region_owner_country_id, state.bldg_region_id, state.bldg_owner_entity_id,
         emp_at_pay, state.bldg_wages_paid, state.bldg_taxes_paid, bldg_dividend_out, state.bldg_cash_reserve,
         state.pop_region_id, state.pop_profession, state.pop_size, state.pop_cash, state.country_treasury,
         state.country_investment_pool, state.corp_capital, state.bldg_out_good_ids, bldg_lost_out, state.tick_goods_lost,
-        six.reg_bldg_ptr, six.reg_bldg_idx, six.reg_pop_ptr, six.reg_pop_idx, rk, rpt, rp, ret, re, ra,
+        reg_bldg_ptr, reg_bldg_idx, reg_pop_ptr, reg_pop_idx, rk, rpt, rp, ret, re, ra,
     )
     if led is not None:
         led.add(rk[:n], rpt[:n], rp[:n], ret[:n], re[:n], ra[:n])
