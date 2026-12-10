@@ -225,3 +225,61 @@ def test_graph_add_edge_validates_and_appends(tmp_path):
     assert all(getattr(st, f).shape[0] == n_e + 1 for f in ("edge_from_region", "edge_capacity_used", "edge_delta_v"))
     graph.set_edge_capacity(st, e, 0.0)
     assert float(st.edge_capacity_max[e]) == 0.0
+
+
+def _rejected_unchanged(core, cmd):
+    st = core.state
+    h0 = st.compute_state_hash()
+    money0 = st.total_system_money()
+    sizes0 = {name: getattr(st, name).shape for name in ("region_id", "pop_id", "edge_id", "country_id", "market_id")}
+    prov0 = st.province_region_id.copy()
+    core.enqueue_commands([cmd])
+    assert core.apply_pending_commands() == []
+    assert [r for _, r in core.last_command_rejections] == ["INVALID_REGION_RELEASE"]
+    st = core.state
+    assert st.compute_state_hash() == h0
+    assert st.total_system_money() == money0
+    assert {name: getattr(st, name).shape for name in sizes0} == sizes0
+    assert np.array_equal(st.province_region_id, prov0)
+
+
+def test_refused_mixed_release_changes_nothing(tmp_path):
+    """A01 (Codex repro): every owned region plus one province of region 0 -> refused, and no split
+    may be left behind (the region count used to go 6 -> 7 and the hash changed)."""
+    core = SimulationCore.load_scenario(_scenario(tmp_path), seed=42)
+    st = core.state
+    owner = 0
+    owned = tuple(int(r) for r in np.flatnonzero(st.region_owner_country_id == owner))
+    assert owned == (0, 1, 4, 5)
+    prov = (int(st.province_uid[st.province_region_id == 0][0]),)
+    _rejected_unchanged(core, ReleaseRegionCommand(country_id=owner, region_ids=owned, province_ids=prov, release_type="INDEPENDENT"))
+    # Own provinces split from two regions plus a province of a foreign region: refused before any split
+    mine = tuple(st.province_uid[st.province_region_id == 0][:1].tolist() + st.province_uid[st.province_region_id == 1][:1].tolist())
+    foreign = tuple(st.province_uid[st.province_region_id == 3][:1].tolist())
+    _rejected_unchanged(core, ReleaseRegionCommand(country_id=owner, region_ids=(), province_ids=mine + foreign))
+    # An owned region together with a region of another country: refused as a whole
+    _rejected_unchanged(core, ReleaseRegionCommand(country_id=owner, region_ids=(1, 3)))
+    # Out-of-range region id
+    _rejected_unchanged(core, ReleaseRegionCommand(country_id=owner, region_ids=(1, 999)))
+
+
+def test_duplicate_region_ids_count_once(tmp_path):
+    """A01: region_ids=(1, 1) releases region 1 once; the overlord's bureaucracy relief is applied once."""
+    core_a = SimulationCore.load_scenario(_scenario(tmp_path), seed=42)
+    core_b = SimulationCore.load_scenario(_scenario(tmp_path), seed=42)
+    res_a = release_region_as_subject(core_a.state, ReleaseRegionCommand(country_id=0, region_ids=(1,)))
+    res_b = release_region_as_subject(core_b.state, ReleaseRegionCommand(country_id=0, region_ids=(1, 1, 1)))
+    assert res_a is not None and res_b is not None
+    assert res_b["region_ids"] == (1,)
+    assert core_a.state.compute_state_hash() == core_b.state.compute_state_hash()
+
+
+def test_release_whole_region_plus_its_own_province_needs_no_split(tmp_path):
+    """A province inside a region that is released whole is already covered: no extra split."""
+    core = SimulationCore.load_scenario(_scenario(tmp_path), seed=42)
+    st = core.state
+    n_r = int(st.region_id.shape[0])
+    prov = (int(st.province_uid[st.province_region_id == 1][0]),)
+    res = release_region_as_subject(st, ReleaseRegionCommand(country_id=0, region_ids=(1,), province_ids=prov))
+    assert res is not None and res["region_ids"] == (1,)
+    assert int(st.region_id.shape[0]) == n_r

@@ -430,26 +430,31 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     if not (0 <= overlord_cid < n_c) or not (cmd.region_ids or cmd.province_ids):
         return None
 
-    rids = list(cmd.region_ids)
+    # A01: decide the whole release first and change nothing until every check has passed. A refused
+    # command (bad region, someone else's province, nothing left for the overlord) leaves the state as is.
+    rids = sorted({int(r) for r in cmd.region_ids})  # duplicates must not count twice
+    if any(not (0 <= r < n_r) or int(state.region_owner_country_id[r]) != overlord_cid for r in rids):
+        return None
+    splits: list[tuple[int, list[int]]] = []
     if cmd.province_ids:
-        # M4-1: release by province. Every province is checked before anything changes; regions that are
-        # only partly released are split first (game/geo/regions.py).
-        from game.geo.regions import GeographyError, regions_for_province_release
+        from game.geo.regions import GeographyError, plan_province_release, split_region
 
         try:
-            rids.extend(regions_for_province_release(state, overlord_cid, tuple(cmd.province_ids)))
+            whole, splits = plan_province_release(state, overlord_cid, tuple(cmd.province_ids), frozenset(rids))
         except GeographyError:
             return None
-        n_r = int(state.region_id.shape[0])
-        rids = sorted(set(rids))
-    valid_rids = [r for r in rids if 0 <= r < n_r and int(state.region_owner_country_id[r]) == overlord_cid]
-    if not valid_rids:
+        rids = sorted(set(rids) | set(whole))
+    if not rids and not splits:
+        return None
+    # The overlord must keep at least one region. A split always leaves its parent with the overlord.
+    owned_count = sum(1 for r in range(n_r) if int(state.region_owner_country_id[r]) == overlord_cid)
+    if len(rids) >= owned_count:
         return None
 
-    # Prevent releasing every single region of the overlord
-    owned_count = sum(1 for r in range(n_r) if int(state.region_owner_country_id[r]) == overlord_cid)
-    if len(valid_rids) >= owned_count:
-        return None
+    # --- every check passed: apply
+    if splits:
+        rids = sorted(rids + [split_region(state, r, u) for r, u in splits])
+    valid_rids = rids
 
     rtype = str(cmd.release_type).upper()
     subj_code_val = SUBJECT_TYPE_BY_NAME.get(rtype, SUBJECT_DOMINION)

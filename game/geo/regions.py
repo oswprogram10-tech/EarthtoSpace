@@ -293,11 +293,15 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
     return new_r
 
 
-def regions_for_province_release(state: SimState, country_id: int, province_uids: tuple[int, ...]) -> list[int]:
-    """Regions to release for a province-level release: whole regions as they are, parts split off.
+def plan_province_release(
+    state: SimState, country_id: int, province_uids: tuple[int, ...], whole_regions: set[int] | frozenset[int] = frozenset()
+) -> tuple[list[int], list[tuple[int, list[int]]]]:
+    """Work out a province-level release without changing anything.
 
-    Every province must belong to a region owned by ``country_id``. Regions are processed in index order
-    so the result is deterministic.
+    Returns (regions released whole, [(region, province uids split off and released)]). Provinces inside a
+    region that is already in ``whole_regions`` are covered by that region and need no split. Every
+    province must belong to a region owned by ``country_id``; otherwise GeographyError is raised and the
+    state is untouched (A01: a refused release must not leave a split behind).
     """
     uids = sorted({int(u) for u in province_uids})
     pos = np.searchsorted(state.province_uid, uids)
@@ -310,11 +314,27 @@ def regions_for_province_release(state: SimState, country_id: int, province_uids
         if r < 0 or int(state.region_owner_country_id[r]) != country_id:
             raise GeographyError(f"province {u} is not part of a region owned by country {country_id}")
         by_region.setdefault(r, []).append(u)
-    out: list[int] = []
+    whole: list[int] = []
+    splits: list[tuple[int, list[int]]] = []
     for r in sorted(by_region):
+        if r in whole_regions:
+            continue
         owned = int(np.count_nonzero(state.province_region_id == r))
-        out.append(r if len(by_region[r]) == owned else split_region(state, r, by_region[r]))
-    return out
+        if len(by_region[r]) == owned:
+            whole.append(r)
+        else:
+            splits.append((r, by_region[r]))
+    return whole, splits
+
+
+def regions_for_province_release(state: SimState, country_id: int, province_uids: tuple[int, ...]) -> list[int]:
+    """Regions to release for a province-level release: whole regions as they are, parts split off.
+
+    Validates everything first (plan_province_release), then splits. Regions are processed in index
+    order so the result is deterministic.
+    """
+    whole, splits = plan_province_release(state, country_id, province_uids)
+    return sorted(whole + [split_region(state, r, u) for r, u in splits])
 
 
 __all__ = [
@@ -322,6 +342,7 @@ __all__ = [
     "KIND_LAND",
     "bind_scenario_geography",
     "derive_region_uids",
+    "plan_province_release",
     "region_group_fields",
     "regions_for_province_release",
     "split_region",
