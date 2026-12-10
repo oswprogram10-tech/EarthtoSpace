@@ -13,6 +13,9 @@ build/*.dist/
 build/*.build/
 *.spec
 
+# Downloaded raw source data (Natural Earth etc.); see assets/THIRD_PARTY_ASSETS.md
+.cache/
+
 # Save files
 saves/
 *.sgs

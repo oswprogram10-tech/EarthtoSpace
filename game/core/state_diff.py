@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -444,6 +444,9 @@ class RendererFrameData:
     node_flags: np.ndarray  # int32 [N]: bit0=explored, bit1=alert, bit2=is_space
     edge_endpoints: np.ndarray  # int32 [E, 2]
     edge_metrics: np.ndarray  # float32 [E, 3]: (delta_v, phase_penalty, utilization)
+    # M4-1 geography (docs/m4_1_plan.md): dense province index -> region index (-1 = none). Empty without a map.
+    province_region_index: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    geo_map_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)

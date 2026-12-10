@@ -14,12 +14,14 @@ dependencies = [
     "moderngl>=5.10",
     "msgpack>=1.0",
     "zstandard>=0.22",
+    "Pillow>=10.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "pytest-benchmark>=4.0",
+    "pyshp>=2.3",
 ]
 
 [tool.setuptools.packages.find]
