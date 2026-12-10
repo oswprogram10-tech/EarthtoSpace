@@ -1,0 +1,40 @@
+scenario_1836.json pm0 countries 6 weeks 30
+snapshot mean    3.71 p95    4.89 max    5.50 ms
+ai       mean    9.97 p95   27.31 max   30.83 ms
+tick     mean    4.53 p95    6.04 max    6.35 ms
+         242433 function calls in 0.298 seconds
+
+   Ordered by: cumulative time
+   List reduced from 57 to 28 due to restriction <28>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       30    0.001    0.000    0.297    0.010 D:\지도 게임\game\ai\controller.py:150(evaluate_all_ai_countries)
+      180    0.010    0.000    0.295    0.002 D:\지도 게임\game\ai\controller.py:55(evaluate_country_ai)
+       43    0.079    0.002    0.247    0.006 D:\지도 게임\game\ai\layers.py:705(evaluate_l2_economy)
+       43    0.077    0.002    0.078    0.002 D:\지도 게임\game\ai\layers.py:206(_reachable_markets)
+      180    0.018    0.000    0.033    0.000 D:\지도 게임\game\ai\layers.py:425(evaluate_l1_emergency)
+     5797    0.009    0.000    0.023    0.000 D:\지도 게임\game\ai\determinism.py:18(hash_uint64)
+     1858    0.017    0.000    0.017    0.000 {method 'tolist' of 'numpy.ndarray' objects}
+     5840    0.011    0.000    0.015    0.000 D:\지도 게임\game\core\buildings.py:209(estimate_construction_deposit)
+    23591    0.015    0.000    0.015    0.000 D:\지도 게임\game\ai\determinism.py:11(_mix64)
+     5797    0.011    0.000    0.014    0.000 D:\지도 게임\game\ai\layers.py:691(_labor_availability_factor)
+    29762    0.007    0.000    0.012    0.000 D:\지도 게임\game\core\buildings.py:115(canonical_building_key)
+    51835    0.008    0.000    0.008    0.000 {method 'get' of 'dict' objects}
+    42878    0.008    0.000    0.008    0.000 {built-in method builtins.max}
+     5797    0.003    0.000    0.006    0.000 D:\지도 게임\game\ai\profiles.py:225(get_module_weight)
+     5980    0.003    0.000    0.006    0.000 D:\지도 게임\game\ai\profiles.py:220(get_module_spec)
+     6023    0.002    0.000    0.005    0.000 D:\지도 게임\game\core\buildings.py:204(get_construction_spec)
+       43    0.001    0.000    0.003    0.000 {built-in method builtins.any}
+     7697    0.002    0.000    0.002    0.000 D:\지도 게임\game\ai\layers.py:747(<genexpr>)
+    13118    0.002    0.000    0.002    0.000 {method 'append' of 'list' objects}
+    11637    0.002    0.000    0.002    0.000 {method 'items' of 'dict' objects}
+      180    0.001    0.000    0.001    0.000 D:\지도 게임\game\ai\layers.py:1141(_select_best_tech_command)
+      283    0.000    0.000    0.001    0.000 {built-in method builtins.sorted}
+     5797    0.001    0.000    0.001    0.000 {built-in method builtins.min}
+       43    0.001    0.000    0.001    0.000 D:\지도 게임\game\ai\layers.py:189(_active_route_pairs)
+     6120    0.001    0.000    0.001    0.000 {method 'setdefault' of 'dict' objects}
+       73    0.000    0.000    0.001    0.000 {method 'sum' of 'numpy.ndarray' objects}
+       56    0.001    0.000    0.001    0.000 D:\지도 게임\game\ai\layers.py:92(_estimate_essential_supply_budget)
+       13    0.000    0.000    0.001    0.000 D:\지도 게임\game\ai\layers.py:1427(evaluate_l3_policy)
+
+

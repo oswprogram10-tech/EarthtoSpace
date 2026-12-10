@@ -1,0 +1,18 @@
+== D:/e2s-fix02-head
+m4 pm2 countries 40 weeks 30
+snapshot mean    7.56 p95    8.39 max    8.93 ms
+ai       mean  109.96 p95  148.98 max  165.49 ms
+tick     mean   15.28 p95   16.91 max   19.02 ms
+scenario_1836.json pm0 countries 6 weeks 30
+snapshot mean    4.07 p95    5.41 max    5.94 ms
+ai       mean   11.40 p95   31.23 max   38.19 ms
+tick     mean    5.16 p95    7.20 max    7.47 ms
+== D:/지도 게임
+m4 pm2 countries 40 weeks 30
+snapshot mean    0.97 p95    1.42 max    1.70 ms
+ai       mean  116.71 p95  152.27 max  186.85 ms
+tick     mean   14.56 p95   20.42 max   23.09 ms
+scenario_1836.json pm0 countries 6 weeks 30
+snapshot mean    0.55 p95    0.70 max    0.74 ms
+ai       mean   13.69 p95   36.21 max   38.45 ms
+tick     mean    5.59 p95    7.03 max    8.75 ms

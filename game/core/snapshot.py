@@ -5,10 +5,37 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
+from numba import njit
 
 from game.core.constants import ESCROW_IN_TRANSIT, PROFESSION_COUNT, PROF_UNEMPLOYED
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, reg_owner, reg_has_atmo, n_c,
+                    c_rad, c_pop, c_space_rad, c_space_pop, reg_pop, reg_labor):  # pragma: no cover - numba
+    """Region / country pop sums for the snapshot (B2-FIX-02 phase 5: the former Python loop, same row order and
+    the same additions, so every sum is bit-identical; only the interpreter overhead is gone)."""
+    for p in range(pop_size.shape[0]):
+        sz = pop_size[p]
+        if sz <= 0:
+            continue
+        r = pop_region_id[p]
+        prof = pop_profession[p]
+        rad = np.float64(pop_radical_ratio[p])
+        reg_pop[r] += np.int64(sz)
+        c = np.int64(reg_owner[r])
+        if 0 <= prof < PROFESSION_COUNT:
+            reg_labor[r, prof] += sz
+        if prof == PROF_UNEMPLOYED:
+            reg_labor[r, 2] += sz
+        if 0 <= c < n_c:
+            c_pop[c] += np.float64(sz)
+            c_rad[c] += np.float64(sz) * rad
+            if reg_has_atmo[r] == 0:
+                c_space_pop[c] += np.float64(sz)
+                c_space_rad[c] += np.float64(sz) * rad
 
 
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
@@ -176,27 +203,9 @@ class StateSnapshot:
 
         reg_has_atmo = state.region_has_atmosphere
         reg_owner = state.region_owner_country_id
-        for sz, r, prof, rad in zip(
-            state.pop_size.tolist(),
-            state.pop_region_id.tolist(),
-            state.pop_profession.tolist(),
-            state.pop_radical_ratio.tolist(),
-        ):
-            if sz <= 0:
-                continue
-            reg_pop[r] += int(sz)
-            c = int(reg_owner[r])
-            if 0 <= prof < PROFESSION_COUNT:
-                reg_labor[r, prof] += sz
-            if prof == PROF_UNEMPLOYED:
-                # Unemployed pool is also available for entry-level labor
-                reg_labor[r, 2] += sz
-            if 0 <= c < n_c:
-                c_pop[c] += sz
-                c_rad[c] += sz * rad
-                if reg_has_atmo[r] == 0:
-                    c_space_pop[c] += sz
-                    c_space_rad[c] += sz * rad
+        # the unemployed pool is also counted as entry-level labor (profession 2)
+        _pop_aggregates(state.pop_size, state.pop_region_id, state.pop_profession, state.pop_radical_ratio,
+                        reg_owner, reg_has_atmo, n_c, c_rad, c_pop, c_space_rad, c_space_pop, reg_pop, reg_labor)
 
         for c in range(n_c):
             c_rad[c] = (c_rad[c] / c_pop[c]) if c_pop[c] > 0.0 else 0.0
