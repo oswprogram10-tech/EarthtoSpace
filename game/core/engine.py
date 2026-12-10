@@ -86,6 +86,9 @@ from game.politics.permissions import (
     decide,
 )
 from game.population.baskets import stage3_compute_pop_orders
+from game.economy.income_v2 import stage7_public_payroll
+from game.population import income_ledger as _income
+from game.population import movement_ledger as _moves
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
@@ -1315,6 +1318,9 @@ class SimulationCore:
         self.last_week_events = []
 
         treasury_before = st.country_treasury.copy()
+        # B2: this week's population movement ledger (actual head-count changes, design 8.3.31); an audit
+        # record on the state object, never saved or hashed. Commands (region splits) already move people.
+        _moves.begin(st, int(st.current_week))
         self.apply_pending_commands()
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
@@ -1374,7 +1380,13 @@ class SimulationCore:
         marks.append(("s6_life_support_construction", _now()))
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
+        pop_v2 = int(st.pop_model_version) == 2
+        if pop_v2:
+            _income.begin(st, int(st.current_week))  # B2 income ledger (pop model 2 only)
         stage7_accounting_and_dividends(st)
+        if pop_v2:
+            # Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury
+            stage7_public_payroll(st)
         # Stage 7a: idle pop savings and investment-pool overflow return to the treasury (HANDOFF §2 #17)
         stage7_recirculate_savings(st)
         self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)

@@ -105,6 +105,7 @@ class StateSnapshot:
     m3_space_race_enabled: bool = False
     m3_politics_enabled: bool = False
     m3_independence_enabled: bool = False
+    pop_model_version: int = 1
     country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_launchpad_mult: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_launch_experience: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -307,6 +308,7 @@ class StateSnapshot:
             m3_space_race_enabled=bool(state.m3_space_race_enabled),
             m3_politics_enabled=bool(state.m3_politics_enabled),
             m3_independence_enabled=bool(state.m3_independence_enabled),
+            pop_model_version=int(state.pop_model_version),
             country_launchpad_lat_deg=_ro_copy(state.country_launchpad_lat_deg),
             country_launchpad_mult=_ro_copy(state.country_launchpad_mult),
             country_launch_experience=_ro_copy(state.country_launch_experience),

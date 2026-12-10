@@ -159,6 +159,9 @@ def load_scenario_into_state(
     state.next_region_uid = int(state.region_uid.max()) + 1 if state.region_uid.size else 1
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
     state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
+    state.pop_model_version = int(raw.get("pop_model_version", 1))
+    if state.pop_model_version not in (1, 2):
+        raise ValueError(f"pop_model_version must be 1 or 2, not {state.pop_model_version}")
     m3_flag = bool(raw.get("m3_mode", False))
     if m3_override is None:
         state.m3_space_race_enabled = bool(raw.get("m3_space_race_enabled", m3_flag))

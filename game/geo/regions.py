@@ -21,6 +21,7 @@ import numpy as np
 from game.core.constants import ANCHOR_KIND_CODES, NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
 from game.core.state import SimState
 from game.geo import graph
+from game.population import movement_ledger as _moves
 from game.geo.schema import GEO_JSON_NAME, UID_RANGE, GeoDataError, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -412,6 +413,8 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
     p_in = np.flatnonzero(state.pop_region_id == region_idx)
     p_move = p_in[np.isin(state.pop_anchor_uid[p_in], moved_uids)]
     state.pop_region_id[p_move] = new_r
+    for p in p_move.tolist():  # B2 movement ledger: the whole cohort changes region, head count unchanged
+        _moves.record(state, _moves.REGION_MOVE, p, p, int(state.pop_size[p]))
 
     # --- law overrides of the parent apply to the split-off part too (M42-004)
     inherit = np.flatnonzero(state.lawovr_region_uid == parent_uid)
@@ -458,6 +461,8 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
                 rows = np.asarray([take[p] for p in movers], dtype=arr.dtype)
                 arr[src] = arr[src] - rows
             setattr(state, name, _append_rows(arr, rows))
+        for i, src_p in enumerate(movers):
+            _moves.record(state, _moves.REGION_SPLIT, src_p, n_p + i, take[src_p])
 
     # --- provinces and the link to the parent
     state.province_region_id[pos] = new_r

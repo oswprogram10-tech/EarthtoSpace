@@ -21,6 +21,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
+from game.population import income_ledger as IL
 
 # TODO(balance): public spending (government transfers to pops, HANDOFF §2 #1).
 # Weeks of the country's own infrastructure upkeep the treasury always keeps back.
@@ -102,6 +103,7 @@ def _public_spending_serial(
     pop_basket_target_cost: np.ndarray,
     country_treasury: np.ndarray,
     country_public_spent: np.ndarray,
+    paid_pop: np.ndarray,
 ) -> None:
     """Government transfers: Country.treasury -> pops short of cash for their basket (closed money flow)."""
     # 1) Weekly infrastructure upkeep each treasury must keep funding (same formulas as stage 4 §3b)
@@ -164,6 +166,7 @@ def _public_spending_serial(
         pop_cash[p] += pay
         country_treasury[c] -= pay
         country_public_spent[c] += pay
+        paid_pop[p] = pay
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -179,6 +182,8 @@ def _recirculate_savings_serial(
     country_investment_pool: np.ndarray,
     country_treasury: np.ndarray,
     levied: np.ndarray,
+    levied_pop: np.ndarray,
+    pool_returned: np.ndarray,
 ) -> None:
     for p in range(n_pops):
         if pop_size[p] <= 0 or region_has_atmosphere[pop_region_id[p]] != 0:
@@ -194,6 +199,7 @@ def _recirculate_savings_serial(
         pop_cash[p] -= amt
         country_treasury[c] += amt
         levied[c] += amt
+        levied_pop[p] = amt
     for c in range(n_countries):
         excess_pool = country_investment_pool[c] - INVESTMENT_POOL_KEEP
         if excess_pool > 0.0:
@@ -201,12 +207,16 @@ def _recirculate_savings_serial(
             country_investment_pool[c] -= amt
             country_treasury[c] += amt
             levied[c] += amt
+            pool_returned[c] = amt
 
 
 def stage7_recirculate_savings(state: SimState) -> np.ndarray:
     """Stage 7a: return idle space-pop savings and investment-pool overflow to the treasury (money conserved)."""
     n_countries = int(state.country_treasury.shape[0])
     levied = np.zeros(n_countries, dtype=np.float64)
+    n_p = int(state.pop_id.shape[0])
+    levied_pop = np.zeros(n_p, dtype=np.float64)
+    pool_returned = np.zeros(n_countries, dtype=np.float64)
     _recirculate_savings_serial(
         int(state.pop_id.shape[0]),
         n_countries,
@@ -219,7 +229,16 @@ def stage7_recirculate_savings(state: SimState) -> np.ndarray:
         state.country_investment_pool,
         state.country_treasury,
         levied,
+        levied_pop,
+        pool_returned,
     )
+    led = IL.current(state)
+    if led is not None:
+        p = np.nonzero(levied_pop)[0]
+        led.add(IL.SAVINGS_LEVY, IL.ENT_POP, p, IL.ENT_COUNTRY,
+                state.region_owner_country_id[state.pop_region_id[p]], levied_pop[p])
+        c = np.nonzero(pool_returned)[0]
+        led.add(IL.POOL_RETURN, IL.ENT_INVEST_POOL, c, IL.ENT_COUNTRY, c, pool_returned[c])
     return levied
 
 
@@ -227,6 +246,7 @@ def stage7_public_spending(state: SimState) -> np.ndarray:
     """Stage 7b: government transfers to pops; returns this week's spending per country."""
     n_countries = int(state.country_treasury.shape[0])
     spent = np.zeros(n_countries, dtype=np.float64)
+    paid_pop = np.zeros(int(state.pop_id.shape[0]), dtype=np.float64)
     _public_spending_serial(
         int(state.region_id.shape[0]),
         int(state.bldg_id.shape[0]),
@@ -249,7 +269,13 @@ def stage7_public_spending(state: SimState) -> np.ndarray:
         state.pop_basket_target_cost,
         state.country_treasury,
         spent,
+        paid_pop,
     )
+    led = IL.current(state)
+    if led is not None:
+        p = np.nonzero(paid_pop)[0]
+        led.add(IL.PUBLIC_TRANSFER, IL.ENT_COUNTRY, state.region_owner_country_id[state.pop_region_id[p]],
+                IL.ENT_POP, p, paid_pop[p])
     return spent
 
 
@@ -490,6 +516,9 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
     n_buildings = state.bldg_id.shape[0]
     bldg_dividend_out = np.zeros(n_buildings, dtype=np.float64)
     bldg_lost_out = np.zeros((n_buildings, 4), dtype=np.float64)
+    pop_v2 = int(state.pop_model_version) == 2
+    # B2: the PnL may cut jobs after paying wages; the wage split needs the jobs held when they were paid
+    emp_at_pay = state.bldg_employed_by_prof.copy() if pop_v2 else None
     _stage7_compute_pnl_parallel(
         n_buildings,
         state.bldg_region_id,
@@ -515,6 +544,11 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
         state.bldg_prev_tick_actual_output,
         bldg_lost_out,
     )
+    if pop_v2:
+        from game.economy.income_v2 import stage7_distribute_v2
+
+        stage7_distribute_v2(state, emp_at_pay, bldg_dividend_out, bldg_lost_out)
+        return
     _six = SpatialIndex(state)
     _stage7_distribute_transfers_serial(
         state.region_id.shape[0],

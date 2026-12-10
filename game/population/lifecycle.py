@@ -6,7 +6,9 @@ import numpy as np
 from numba import njit, prange
 
 from game.core.constants import (
+    ESCROW_IN_TRANSIT,
     MAX_POP_GROUPS_PER_REGION,
+    OWNER_POP,
     GOOD_BASE_PRICES,
     GOOD_COUNT,
     LAW_SLOT_COLONY,
@@ -21,6 +23,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
+from game.population import movement_ledger as _moves
 from game.population.qualifications import stage8_qualifications_and_hiring
 
 
@@ -340,9 +343,10 @@ def _merge_or_create_pop(
     ref_lit: float,
     ref_rad: float,
     ref_loy: float,
-) -> None:
+) -> tuple[int, bool]:
+    """Legacy (pop model 1) placement: returns (row, merged into a cohort with another key at the cap)."""
     if add_size <= 0:
-        return
+        return -1, False
     key = (region_id, profession, culture, religion, generation)
     target = index_map.get(key)
     if target is None and region_counts.get(region_id, 0) >= _MAX_POP_GROUPS_PER_REGION:
@@ -371,7 +375,9 @@ def _merge_or_create_pop(
             )
         state.pop_size[target] = np.int32(tot_sz)
         state.pop_cash[target] = float(state.pop_cash[target]) + add_cash
-        return
+        tkey = (int(state.pop_region_id[target]), int(state.pop_profession[target]), int(state.pop_culture[target]),
+                int(state.pop_religion[target]), int(state.pop_generation[target]))
+        return target, tkey != key
 
     pid = _append_pop_cohort(
         state,
@@ -391,12 +397,96 @@ def _merge_or_create_pop(
     )
     index_map[key] = pid
     region_counts[region_id] = region_counts.get(region_id, 0) + 1
+    return pid, False
+
+
+def _recyclable_row(state: SimState, region_id: int) -> int:
+    """Pop model 2: lowest empty row of the region that nothing refers to (size 0, cash exactly 0, not a
+    building owner, not a buyer/seller of cargo in transit). An empty cohort is a neutral sentinel (8.3.31),
+    so it may take a new key; this is what keeps the 48-row cap from fixing the culture/religion mix."""
+    rows = np.flatnonzero((state.pop_region_id == region_id) & (state.pop_size == 0) & (state.pop_cash == 0.0))
+    if rows.size == 0:
+        return -1
+    refs = [state.bldg_owner_entity_id]
+    live = state.escrow_status == ESCROW_IN_TRANSIT
+    refs += [state.escrow_buyer_entity_id[live], state.escrow_seller_entity_id[live]]
+    ids = np.concatenate(refs).astype(np.int64)
+    etype = (ids >> np.int64(56)) & np.int64(0xFF)
+    used = set((ids[etype == OWNER_POP] & np.int64(0xFFFFFFFF)).tolist())
+    for j in rows.tolist():
+        if j not in used:
+            return int(j)
+    return -1
+
+
+def _merge_or_create_pop_v2(
+    state: SimState,
+    index_map: dict[tuple[int, int, int, int, int], int],
+    region_counts: dict[int, int],
+    region_id: int,
+    profession: int,
+    culture: int,
+    religion: int,
+    generation: int,
+    add_size: int,
+    add_cash: float,
+    ref_wealth: float,
+    ref_sol: float,
+    ref_lit: float,
+    ref_rad: float,
+    ref_loy: float,
+) -> int:
+    """Pop model 2 placement (8.3.38): only into a cohort with the same (region, profession, culture,
+    religion, generation); at the 48-row cap an unreferenced empty row is re-keyed; otherwise -1 and
+    nothing is changed (the caller keeps the people and cash where they are and logs a HOLD)."""
+    if add_size <= 0:
+        return -1
+    key = (region_id, profession, culture, religion, generation)
+    target = index_map.get(key)
+    if target is None and region_counts.get(region_id, 0) >= _MAX_POP_GROUPS_PER_REGION:
+        j = _recyclable_row(state, region_id)
+        if j < 0:
+            return -1
+        old = (int(state.pop_region_id[j]), int(state.pop_profession[j]), int(state.pop_culture[j]),
+               int(state.pop_religion[j]), int(state.pop_generation[j]))
+        if index_map.get(old) == j:
+            del index_map[old]
+        state.pop_profession[j] = profession
+        state.pop_culture[j] = culture
+        state.pop_religion[j] = religion
+        state.pop_generation[j] = generation
+        state.pop_literacy[j] = ref_lit
+        state.pop_radical_ratio[j] = ref_rad
+        state.pop_loyalist_ratio[j] = ref_loy
+        state.pop_residency_years[j] = 0.0
+        state.pop_anchor_uid[j] = -1
+        state.pop_anchor_kind[j] = 0
+        index_map[key] = j
+        target = j
+    if target is not None:
+        old_sz = int(state.pop_size[target])
+        tot_sz = old_sz + add_size
+        state.pop_wealth[target] = np.float32((float(state.pop_wealth[target]) * old_sz + ref_wealth * add_size) / tot_sz)
+        state.pop_sol[target] = np.float32((float(state.pop_sol[target]) * old_sz + ref_sol * add_size) / tot_sz)
+        state.pop_residency_years[target] = np.float32((float(state.pop_residency_years[target]) * old_sz) / tot_sz)
+        state.pop_size[target] = np.int32(tot_sz)
+        state.pop_cash[target] = float(state.pop_cash[target]) + add_cash
+        return int(target)
+    pid = _append_pop_cohort(
+        state, region_id=region_id, profession=profession, culture=culture, religion=religion,
+        generation=generation, size=add_size, wealth=ref_wealth, cash=add_cash, sol=ref_sol, literacy=ref_lit,
+        radical_ratio=ref_rad, loyalist_ratio=ref_loy, residency_years=0.0,
+    )
+    index_map[key] = pid
+    region_counts[region_id] = region_counts.get(region_id, 0) + 1
+    return pid
 
 
 def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
     """Route space births to child generations (0->1->2) and execute capped Earth->Space migration."""
     n_p = int(state.pop_id.shape[0])
     n_r = int(state.region_id.shape[0])
+    pop_v2 = int(state.pop_model_version) == 2
     index_map: dict[tuple[int, int, int, int, int], int] = {}
     region_counts: dict[int, int] = {}
     maps_built = [False]
@@ -439,9 +529,7 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         if int(state.region_has_atmosphere[r]) == 1:
             continue
         child_gen = min(2, int(state.pop_generation[p]) + 1)
-        _merge_or_create_pop(
-            state,
-            *_maps(),
+        kw = dict(
             region_id=r,
             profession=int(state.pop_profession[p]),
             culture=int(state.pop_culture[p]),
@@ -455,6 +543,18 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             ref_rad=float(state.pop_radical_ratio[p]),
             ref_loy=float(state.pop_loyalist_ratio[p]),
         )
+        if pop_v2:
+            tgt = _merge_or_create_pop_v2(state, *_maps(), **kw)
+            if tgt < 0:
+                # No child cohort can be made: the newborns stay with their parents (nobody is lost)
+                state.pop_size[p] = np.int32(int(state.pop_size[p]) + births)
+                _moves.record(state, _moves.BIRTH, -1, p, births)
+                _moves.record(state, _moves.HOLD, p, -1, births)
+            else:
+                _moves.record(state, _moves.BIRTH, -1, tgt, births)
+        else:
+            tgt, bad = _merge_or_create_pop(state, *_maps(), **kw)
+            _moves.record(state, _moves.BIRTH, -1, tgt, births, incompatible=bad)
 
     # 2) Periodic policy/capacity-limited Earth -> Space migration (generation 0 settlers)
     if state.current_week <= 0 or state.current_week % 4 != 0:
@@ -525,11 +625,7 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         if mig <= 0:
             continue
         cash_move = float(state.pop_cash[src_p]) * (float(mig) / float(best_sz))
-        state.pop_size[src_p] = np.int32(best_sz - mig)
-        state.pop_cash[src_p] = float(state.pop_cash[src_p]) - cash_move
-        _merge_or_create_pop(
-            state,
-            *_maps(),
+        kw = dict(
             region_id=r,
             profession=int(state.pop_profession[src_p]),
             culture=int(state.pop_culture[src_p]),
@@ -543,6 +639,20 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             ref_rad=0.05,
             ref_loy=float(state.pop_loyalist_ratio[src_p]),
         )
+        if pop_v2:
+            # Place first: if no compatible cohort can take them, nobody moves (HOLD)
+            tgt = _merge_or_create_pop_v2(state, *_maps(), **kw)
+            if tgt < 0:
+                _moves.record(state, _moves.HOLD, src_p, -1, mig)
+                continue
+            state.pop_size[src_p] = np.int32(best_sz - mig)
+            state.pop_cash[src_p] = float(state.pop_cash[src_p]) - cash_move
+            _moves.record(state, _moves.MIGRATION, src_p, tgt, mig, cash_move)
+        else:
+            state.pop_size[src_p] = np.int32(best_sz - mig)
+            state.pop_cash[src_p] = float(state.pop_cash[src_p]) - cash_move
+            tgt, bad = _merge_or_create_pop(state, *_maps(), **kw)
+            _moves.record(state, _moves.MIGRATION, src_p, tgt, mig, cash_move, incompatible=bad)
 
 
 def stage8_pops_lifecycle(state: SimState) -> None:
@@ -566,6 +676,15 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.region_has_atmosphere,
         state.region_local_goods,
     )
+    if _moves.current(state) is not None:
+        n_p = int(state.pop_id.shape[0])
+        rows = np.arange(n_p, dtype=np.int64)
+        _moves.current(state).add_many(_moves.DEATH, rows, np.full(n_p, -1), state.pop_weekly_deaths[:n_p])
+        # Births stay in their own cohort except space births with the generation split, which the serial
+        # pass routes to the child cohort and records there.
+        in_place = (state.region_has_atmosphere[state.pop_region_id[:n_p]] == 1) | (not enable_gen_split)
+        b = np.where(in_place, state.pop_weekly_births[:n_p], 0)
+        _moves.current(state).add_many(_moves.BIRTH, np.full(n_p, -1), rows, b)
     _six = SpatialIndex(state)
     _stage8_aggregate_regions_serial(
         state.region_id.shape[0],

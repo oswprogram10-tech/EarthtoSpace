@@ -21,6 +21,7 @@ from game.core.engine import SimulationCore
 ROOT = Path(__file__).resolve().parents[1]
 S1836 = ROOT / "data" / "scenario_1836.json"
 FARMER, LABORER, MINER = 1, 2, 3
+CAPITALIST, ARISTOCRAT = 9, 11
 
 
 def _pop_owners(st):
@@ -40,9 +41,12 @@ def test_every_private_building_is_owned_by_a_pop_of_its_own_state():
     for b, p in owners:
         assert 0 <= p < n_p
         assert st.pop_region_id[p] == st.bldg_region_id[b], (b, p)
-    # template roles: farms -> the state's farmers, the other private sites -> laborers / miners
-    profs = {int(st.pop_profession[p]) for _b, p in owners}
-    assert profs == {FARMER, LABORER, MINER}
+    # B2 (8.3.38): the owning cohorts keep their ids and are reclassified in place as the owning class:
+    # a farm's owner is the state's landed ARISTOCRAT cohort, a mine's or steel mill's a CAPITALIST cohort
+    # (before B2 they were the template's farmer / laborer / miner cohorts).
+    want = {"building.earth_farm": ARISTOCRAT, "building.earth_mine": CAPITALIST, "building.earth_steel_mill": CAPITALIST}
+    for b, p in owners:
+        assert int(st.pop_profession[p]) == want[st.bldg_idx_to_key[b]], (b, p)
     assert len(set(st.pop_id.tolist())) == n_p and len(set(st.bldg_id.tolist())) == st.bldg_id.shape[0]
 
 

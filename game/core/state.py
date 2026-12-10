@@ -335,6 +335,9 @@ class SimState:
     m3_politics_enabled: bool = False
     m3_space_race_enabled: bool = False
     m3_independence_enabled: bool = False
+    # B2 (design 8.3.38): 1 = legacy pop/income model (M1/1957/2035, old saves), 2 = pop v2 (1836): wages by
+    # actual employment, public payroll, safe cohort moves. Hashed only when not 1 (legacy hashes unchanged).
+    pop_model_version: int = 1
     lease_treaties: list[dict] = field(default_factory=list)
     independence_crises: list[dict] = field(default_factory=list)
 
@@ -746,6 +749,9 @@ class SimState:
             # M42-005 anchors; only hashed when used, so anchor-less states keep their hashes.
             for arr in (self.bldg_anchor_uid, self.bldg_anchor_kind, self.pop_anchor_uid, self.pop_anchor_kind):
                 h.update(np.ascontiguousarray(arr).tobytes())
+        if int(self.pop_model_version) != 1:
+            h.update(b"pop_model_version")
+            h.update(np.int64(self.pop_model_version).tobytes())
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

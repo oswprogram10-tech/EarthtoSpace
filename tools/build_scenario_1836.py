@@ -49,6 +49,11 @@ BUILDINGS_1836 = {
                                    {"local.services": 600.0, "local.transportation": 400.0}),
     "building.construction_sector": ("건설 부문", "INDUSTRY", {"goods.steel": 20.0, "goods.tools": 6.0}, None),
 }
+# B2 pop v2 (design 8.3.38): the class that owns each kind of POP-owned building, and the salaried
+# classes carved out of the producers. Shares and their basis: data/history/1836/pop_v2.json.
+POP_V2_OWNER_CLASS = {"building.earth_farm": "ARISTOCRAT", "building.earth_mine": "CAPITALIST",
+                      "building.earth_steel_mill": "CAPITALIST"}
+POP_V2_SALARIED = ("BUREAUCRAT", "OFFICER_SOLDIER", "ACADEMIC", "CLERGYMAN")
 PRICE_OVERRIDES_1836 = {"grain": 20.0, "iron": 40.0, "steel": 90.0, "packaged_food": 50.0}
 
 
@@ -121,6 +126,102 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
     return pops, blds, stock
 
 
+def _want(units: int, share: float) -> int:
+    return max(1, int(round(units * share))) if share > 0 else 0
+
+
+def _largest_remainder(n: int, sizes: list[int]) -> list[int]:
+    """n split in proportion to sizes (each at most its size); ties -> earlier entry."""
+    tot = sum(sizes)
+    if tot <= 0 or n <= 0:
+        return [0] * len(sizes)
+    n = min(n, tot)
+    exact = [n * s / tot for s in sizes]
+    out = [min(int(e), s) for e, s in zip(exact, sizes)]
+    order = sorted(range(len(sizes)), key=lambda i: (-(exact[i] - int(exact[i])), i))
+    k = 0
+    while sum(out) < n:
+        i = order[k % len(order)]
+        if out[i] < sizes[i]:
+            out[i] += 1
+        k += 1
+    return out
+
+
+def _pop_v2_region(row: dict, shares: dict, next_pop_id: list[int]) -> dict:
+    """Reclassify one region's people into the 13 professions in place (B2, 8.3.38). Returns a summary.
+
+    Owners: the cohort that owns a farm becomes ARISTOCRAT and one that owns a mine or steel mill
+    CAPITALIST, keeping its id, so every building keeps its owner reference; the rest of its people go to
+    a new cohort of the old profession with their share of the cash. Salaried classes are carved out of
+    the producer cohorts by size (largest remainder) with their share of the cash. Totals of people and
+    cash, culture and religion are unchanged; nobody gets a job slot.
+    """
+    pops = row["pops"]
+    units = sum(p["size"] for p in pops)
+    by_id = {p["id"]: p for p in pops}
+    owner_class: dict[int, str] = {}
+    for b in row["buildings"]:
+        o = b["owner"]
+        if o.get("type") != "POP":
+            continue
+        cls = POP_V2_OWNER_CLASS[b["key"]]
+        if owner_class.setdefault(int(o["pop_id"]), cls) != cls:
+            raise SystemExit(f"{row['code']}: pop {o['pop_id']} owns both land and industry")
+    added: list[dict] = []
+
+    def split_off(src: dict, n: int, profession: str) -> dict:
+        new = copy.deepcopy(src)
+        new.update({"id": next_pop_id[0], "profession": profession, "size": n,
+                    "cash": src["cash"] * n / src["size"] if src["size"] else 0.0})
+        next_pop_id[0] += 1
+        src["cash"] = src["cash"] - new["cash"]
+        src["size"] -= n
+        return new
+
+    summary: dict[str, int] = {}
+    for cls in ("ARISTOCRAT", "CAPITALIST"):
+        owners = sorted(pid for pid, c in owner_class.items() if c == cls)
+        want = _want(units, float(shares.get(cls, 0.0)))
+        if not owners or want <= 0:
+            continue
+        per = [want // len(owners) + (1 if i < want % len(owners) else 0) for i in range(len(owners))]
+        for pid, k in zip(owners, per):
+            p = by_id[pid]
+            k = max(1, min(k, p["size"]))
+            old_prof = p["profession"]
+            if p["size"] > k:
+                rest = split_off(p, p["size"] - k, old_prof)
+                added.append(rest)
+            p["profession"] = cls
+            summary[cls] = summary.get(cls, 0) + p["size"]
+    producers = [p for p in pops + added if p["profession"] not in ("ARISTOCRAT", "CAPITALIST")]
+    for cls in POP_V2_SALARIED:
+        want = _want(units, float(shares.get(cls, 0.0)))
+        if want <= 0:
+            continue
+        take = _largest_remainder(want, [p["size"] for p in producers])
+        parts = [split_off(p, k, cls) for p, k in zip(producers, take) if k > 0]
+        if not parts:
+            continue
+        head = max(parts, key=lambda q: q["size"])
+        merged = {**head, "size": sum(q["size"] for q in parts), "cash": sum(q["cash"] for q in parts)}
+        added.append(merged)
+        summary[cls] = merged["size"]
+    pops.extend(added)
+    return summary
+
+
+def pop_v2_reclassify(rows: list[dict], figures: dict, estimates: dict) -> dict[str, dict[str, int]]:
+    """B2 pass over every region; new cohort ids continue after the largest id, so existing ids stay."""
+    next_pop_id = [max(p["id"] for r in rows for p in r["pops"]) + 1]
+    out: dict[str, dict[str, int]] = {}
+    for row in rows:
+        shares = estimates["countries"][row["owner_country"]]
+        out[row["code"]] = _pop_v2_region(row, shares, next_pop_id)
+    return out
+
+
 def _nearest(lat: np.ndarray, lon: np.ndarray, cands: np.ndarray, plat: float, plon: float) -> int:
     """Dense index among cands closest (great circle) to (plat, plon) in radians; ties -> lowest index."""
     c = np.sin(lat[cands]) * math.sin(plat) + np.cos(lat[cands]) * math.cos(plat) * np.cos(lon[cands] - plon)
@@ -187,7 +288,7 @@ def _map_markers(geo, regions, plan, centroid_of, lat, lon, uid_map) -> list[dic
     return out
 
 
-def build(root: Path = ROOT) -> dict:
+def build(root: Path = ROOT, pop_v2: bool = True) -> dict:
     geo, uid_map = load_geo(root / "assets" / "maps" / "earth", check_pixels=True)
     owners = json.loads((root / "data" / "history" / "1836" / "owners.json").read_text(encoding="utf-8"))
     figures = json.loads((root / "data" / "history" / "1836" / "countries.json").read_text(encoding="utf-8"))
@@ -257,6 +358,10 @@ def build(root: Path = ROOT) -> dict:
         rows.append(row)
         centroid_of[r.code] = (clat, clon, d)
 
+    if pop_v2:
+        estimates = json.loads((root / "data" / "history" / "1836" / "pop_v2.json").read_text(encoding="utf-8"))
+        pop_v2_reclassify(rows, figures, estimates)
+
     markers = _map_markers(geo, regions, plan, centroid_of, lat, lon, uid_map)
     edges = []
     for k, e in enumerate(plan.edges):
@@ -268,6 +373,7 @@ def build(root: Path = ROOT) -> dict:
     return {
         "scenario_id": "scenario_1836", "start_year": 1836, "m2_mode": True, "m3_mode": True, "seed": 183601, "era": 1,
         "max_routes": 256, "max_escrows": 2048, "market_base_price_overrides": PRICE_OVERRIDES_1836,
+        **({"pop_model_version": 2} if pop_v2 else {}),
         "m3_politics_enabled": True, "m3_independence_enabled": False, "m3_space_race_enabled": False,
         "_comment": ("M4-2 m4_earth_subset (GBR FRA PRU USA BRZ DEI). Built by tools/build_scenario_1836.py from data/history/1836; "
                      "economy v1 is the 1957 Earth-state structure scaled by population (TODO(balance))."),

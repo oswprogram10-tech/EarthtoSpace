@@ -273,6 +273,8 @@ def validate_loaded_state(state: SimState) -> list[str]:
         errors.append(f"current_week가 음수입니다 ({state.current_week})")
     if not (1 <= state.era <= 6):
         errors.append(f"era 값이 범위를 벗어났습니다 ({state.era})")
+    if int(state.pop_model_version) not in (1, 2):
+        errors.append(f"인구 모델 버전이 1 또는 2가 아닙니다 ({state.pop_model_version})")
 
     sizes: dict[str, int] = {}
     for group, key in _GROUP_KEY.items():
