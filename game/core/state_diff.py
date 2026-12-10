@@ -96,6 +96,7 @@ class CountrySummary:
     law_progress: float
     launchpad_slots: int
     rocket_reliability: float
+    short_name: str = ""  # M42-011: shown where space is short (HUD, map labels); name stays the full name
 
 
 @dataclass(frozen=True, slots=True)
@@ -743,6 +744,7 @@ def build_state_diff(
     # Player summary
     p_tag = st.country_idx_to_code[p_cid] if p_cid < len(st.country_idx_to_code) else "USA"
     p_name = st.country_display_names[p_cid] if p_cid < len(st.country_display_names) else p_tag
+    p_short = st.country_short_names[p_cid] if p_cid < len(st.country_short_names) else p_name
     p_color = st.country_colors_hex[p_cid] if p_cid < len(st.country_colors_hex) else "#38BDF8"
     p_avg_sol = float(country_sol_weighted[p_cid] / max(1.0, country_pop_sum[p_cid]))
     active_tid = int(st.country_active_tech_id[p_cid])
@@ -769,6 +771,7 @@ def build_state_diff(
         country_id=p_cid,
         tag=p_tag,
         name=p_name,
+        short_name=p_short,
         color_hex=p_color,
         treasury=float(st.country_treasury[p_cid]),
         net_balance=float(st.country_net_balance[p_cid]),

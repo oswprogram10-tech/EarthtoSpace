@@ -183,6 +183,7 @@ def load_scenario_into_state(
         state.country_id[c_idx] = c_idx
         state.country_tag[c_idx] = _encode_tag(code)
         state.country_display_names[c_idx] = str(c.get("name", code))
+        state.country_short_names[c_idx] = str(c.get("short_name") or c.get("name", code))
         state.country_colors_hex[c_idx] = str(c.get("color_hex", "#38BDF8"))
         state.country_launchpad_names[c_idx] = str(c.get("launchpad_name", f"{code} Launch Complex"))
         state.country_launchpad_lat_deg[c_idx] = np.float32(float(c.get("launchpad_latitude", 28.5)))

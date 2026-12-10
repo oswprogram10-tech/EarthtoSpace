@@ -57,6 +57,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "브라질",
    "law_categories": {
     "A01": "law.a01_hereditary_monarchy",
     "A02": "law.a02_elite_council",
@@ -122,6 +123,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "네덜란드령 동인도",
    "law_categories": {
     "A01": "law.a01_hereditary_monarchy",
     "A02": "law.a02_personal_autocracy",
@@ -187,6 +189,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "프랑스",
    "law_categories": {
     "A01": "law.a01_hereditary_monarchy",
     "A02": "law.a02_parliamentary",
@@ -252,6 +255,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "영국",
    "law_categories": {
     "A01": "law.a01_hereditary_monarchy",
     "A02": "law.a02_parliamentary",
@@ -317,6 +321,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "프로이센",
    "law_categories": {
     "A01": "law.a01_hereditary_monarchy",
     "A02": "law.a02_personal_autocracy",
@@ -382,6 +387,7 @@
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
    },
+   "short_name": "미국",
    "law_categories": {
     "A01": "law.a01_republic",
     "A02": "law.a02_presidential",

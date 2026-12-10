@@ -317,6 +317,9 @@ class SimState:
     country_code_to_idx: dict[str, int] = field(default_factory=dict)
     country_idx_to_code: list[str] = field(default_factory=list)
     country_display_names: list[str] = field(default_factory=list)
+    # M42-011: short display name per country (HUD, map labels); a save without it falls back to the
+    # full name. Not hashed (display only).
+    country_short_names: list[str] = field(default_factory=list)
     country_colors_hex: list[str] = field(default_factory=list)
     country_launchpad_names: list[str] = field(default_factory=list)
     region_display_names: list[str] = field(default_factory=list)
@@ -399,6 +402,7 @@ class SimState:
         state.country_milestone_influence_bonus_weeks = np.zeros(n_countries, dtype=np.int16)
         state.country_idx_to_code = [f"C{i}" for i in range(n_countries)]
         state.country_display_names = [f"Country {i}" for i in range(n_countries)]
+        state.country_short_names = [f"Country {i}" for i in range(n_countries)]
         state.country_colors_hex = ["#38BDF8" for _ in range(n_countries)]
         state.country_launchpad_names = ["Launch Site" for _ in range(n_countries)]
 

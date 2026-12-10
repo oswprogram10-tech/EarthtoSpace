@@ -32,6 +32,7 @@ from game.renderer.viewport import (
     LENS_RESOURCES,
     SpaceViewportWidget,
 )
+from game.ui.elided_label import ElidedLabel
 from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
 from game.ui.panels.politics_panel import PoliticsPanel
 from game.ui.panels.region_inspector import RegionInspectorPanel
@@ -167,16 +168,17 @@ class MainWindow(QMainWindow):
         bar.setFixedHeight(52)
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(10, 4, 10, 4)
-        lay.setSpacing(10)
+        lay.setSpacing(6)  # M42-011: 17 items; 10 px gaps alone cost 170 px on a 1364 px screen
 
-        self._lbl_country = QLabel("[USA]")
+        # M42-011: these three shrink with "…" (full text in the tooltip) so the bar fits small screens
+        self._lbl_country = ElidedLabel("[USA]", min_width=90)
         self._lbl_country.setObjectName("TitleAccent")
         lay.addWidget(self._lbl_country)
 
-        self._lbl_metrics = QLabel("국고: - | GDP: - | SoL: - | 위신: -")
+        self._lbl_metrics = ElidedLabel("국고: - | GDP: - | SoL: - | 위신: -", min_width=120)
         lay.addWidget(self._lbl_metrics)
 
-        self._lbl_caps = QLabel("역량: -")
+        self._lbl_caps = ElidedLabel("역량: -", min_width=60)
         lay.addWidget(self._lbl_caps)
 
         lay.addStretch(1)
@@ -258,6 +260,7 @@ class MainWindow(QMainWindow):
         bar.setFixedHeight(36)
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(8, 2, 8, 2)
+        lay.setSpacing(4)  # M42-011: this bar sets the centre's minimum width (1364 px screens)
         lay.addWidget(QLabel("맵 렌즈:"))
         self._lens_group = QButtonGroup(self)
         lenses = (
@@ -275,7 +278,7 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _chk, l=lid: self.viewport.set_lens(l))
             lay.addWidget(b)
         lay.addStretch(1)
-        self._lbl_status = QLabel("준비 완료")
+        self._lbl_status = ElidedLabel("준비 완료", min_width=60)  # M42-011: long messages are cut, not widening
         lay.addWidget(self._lbl_status)
         return bar
 
@@ -363,7 +366,7 @@ class MainWindow(QMainWindow):
             g = GlobeViewport()
             g.set_style(style)
             g.set_geo(geo, uid_map)
-            g.set_owner_names(self.scenario_meta.country_names)
+            g.set_owner_names(self.scenario_meta.short_names or self.scenario_meta.country_names)
             g.set_markers(list(self.scenario_meta.markers))
             g.set_country_homes(self.scenario_meta.capital_province_uids)
             g.region_selected.connect(self._on_region_selected)
@@ -428,7 +431,7 @@ class MainWindow(QMainWindow):
         and capitals; the globe is refreshed, and a game without a map leaves the globe view."""
         self.scenario_meta = meta
         if self.globe is not None:
-            self.globe.set_owner_names(meta.country_names)
+            self.globe.set_owner_names(meta.short_names or meta.country_names)
             self.globe.set_markers(list(meta.markers))
             self.globe.set_country_homes(meta.capital_province_uids)
             if not meta.has_geography and self._view_stack.currentWidget() is self.globe:
@@ -456,7 +459,7 @@ class MainWindow(QMainWindow):
         p = diff.player
         t = diff.tick
 
-        self._lbl_country.setText(f"[{p.tag}] {p.name}")
+        self._lbl_country.setText(f"[{p.tag}] {p.short_name or p.name}", tooltip=f"[{p.tag}] {p.name}")
         sign = "+" if p.net_balance >= 0 else ""
         self._lbl_metrics.setText(
             f"국고 ${p.treasury:,.0f} ({sign}{p.net_balance:,.0f}) | "

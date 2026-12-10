@@ -534,6 +534,8 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_code_to_idx[new_tag] = new_cid
     state.country_idx_to_code.append(new_tag)
     state.country_display_names.append(base_name)
+    if len(state.country_short_names) == new_cid:
+        state.country_short_names.append(base_name)
     state.country_colors_hex.append("#22D3EE")
     state.country_launchpad_names.append(f"{base_name} 우주기지")
 

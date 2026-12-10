@@ -73,7 +73,8 @@ def test_1836_opens_on_the_globe_with_owners_and_markers(win1836):
     raw = json.loads(S1836.read_text(encoding="utf-8"))
     assert int(owned.sum()) == sum(len(v) for v in raw["geography"]["region_provinces"].values())  # 841
     assert set(np.unique(f.region_owner_id[f.province_region_index[owned]])) == set(range(6))
-    assert len(w.globe.owner_names) == 6 and "프로이센 왕국" in w.globe.owner_names.values()
+    # map labels use the short names since M42-011 (full names stay in the state and tooltips)
+    assert len(w.globe.owner_names) == 6 and "프로이센" in w.globe.owner_names.values()
     kinds = w.globe.marker_kind
     assert kinds.count("capital") == 6 and kinds.count("port") > 50
     # camera starts on London; the centre pixel is the London state
@@ -152,11 +153,11 @@ def test_country_label_sits_on_the_core_not_overseas():
         pri, _rgba, owner = g._frame_arrays()
         assert len(g.country_homes) == 6
         lab = {lb.text: lb for lb in g.labels.country_labels(pri, owner, g.owner_names, g.country_homes)}
-        fra = lab["프랑스 왕국"]
+        fra = lab["프랑스"]  # short names on the map since M42-011
         assert 43.0 < fra.lat < 50.0 and -2.0 < fra.lon < 7.0, (fra.lat, fra.lon)
-        gbr = lab["그레이트브리튼 아일랜드 연합왕국"]
+        gbr = lab["영국"]
         assert 50.0 < gbr.lat < 58.0 and -6.0 < gbr.lon < 2.0, (gbr.lat, gbr.lon)  # not Australia or Canada
-        usa = lab["아메리카 합중국"]
+        usa = lab["미국"]
         assert 30.0 < usa.lat < 45.0 and -95.0 < usa.lon < -70.0, (usa.lat, usa.lon)
         # without homes (other scenarios) the largest block is used: still a single land block
         assert g.labels.country_labels(pri, owner, g.owner_names)

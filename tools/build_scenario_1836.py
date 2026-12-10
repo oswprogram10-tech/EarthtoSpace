@@ -223,7 +223,8 @@ def build(root: Path = ROOT) -> dict:
         cu = sum(units_of[r.code] for r in regions if r.owner == code)
         kc = cu / tpl_units
         c = copy.deepcopy(tpl_country)
-        c.update({"id": i, "code": code, "tag": code, "name": owners["countries"][code]["name_ko"], "color_hex": f["color_hex"],
+        c.update({"id": i, "code": code, "tag": code, "name": owners["countries"][code]["name_ko"],
+                  "short_name": f.get("name_ko", owners["countries"][code]["name_ko"]), "color_hex": f["color_hex"],
                   "launchpad_name": "", "launchpad_latitude": 0.0, "latitude_mult": 1.0, "launchpad_slots": 0, "rocket_reliability": 0.0,
                   "treasury": round(tpl_country["treasury"] * kc, 2), "investment_pool": round(tpl_country["investment_pool"] * kc, 2),
                   "innovation_per_week": round(tpl_country["innovation_per_week"] * min(kc, 3.0) / 3.0, 2),

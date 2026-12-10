@@ -30,6 +30,7 @@ class ScenarioMeta:
     capitals: dict[int, tuple[float, float]] = field(default_factory=dict)  # country index -> (lat, lon)
     capital_regions: dict[int, str] = field(default_factory=dict)  # country index -> capital region code
     capital_province_uids: dict[int, int] = field(default_factory=dict)  # country index -> capital province uid
+    short_names: dict[int, str] = field(default_factory=dict)  # M42-011: country index -> short name (labels)
 
 
 def read_scenario_meta(path: str | Path) -> ScenarioMeta:
@@ -42,8 +43,9 @@ def read_scenario_meta(path: str | Path) -> ScenarioMeta:
     countries = raw.get("countries", [])
     codes = [str(c.get("code", c.get("tag", ""))) for c in countries]
     names = [str(c.get("name", c.get("code", ""))) for c in countries]
+    shorts = [str(c.get("short_name") or n) for c, n in zip(countries, names)]
     return _build_meta(p, int(raw.get("start_year", 2035)), isinstance(raw.get("geography"), dict), codes, names,
-                       raw.get("map_markers", []))
+                       raw.get("map_markers", []), shorts)
 
 
 def scenario_meta_from_snapshot(snap) -> ScenarioMeta:
@@ -55,14 +57,17 @@ def scenario_meta_from_snapshot(snap) -> ScenarioMeta:
     codes = list(snap.country_codes)
     names = list(snap.country_display_names)
     names += codes[len(names):]  # a state without display names shows its codes
+    shorts = list(snap.country_short_names)
+    shorts += names[len(shorts):]  # a save without short names uses the full ones
     has_geo = int(snap.province_uids.shape[0]) > 0
-    return _build_meta(None, int(snap.start_year), has_geo, codes, names, snap.map_markers)
+    return _build_meta(None, int(snap.start_year), has_geo, codes, names, snap.map_markers, shorts)
 
 
 def _build_meta(p: Path | None, start_year: int, has_geo: bool, codes: list[str], names: list[str],
-                raw_markers) -> ScenarioMeta:
+                raw_markers, shorts: list[str]) -> ScenarioMeta:
     idx = {c: i for i, c in enumerate(codes)}
     names = {i: n for i, n in enumerate(names)}
+    short_names = {i: n for i, n in enumerate(shorts)}
     markers = tuple(dict(m) for m in raw_markers if isinstance(m, dict))
     capitals = {idx[m["owner"]]: (float(m["lat"]), float(m["lon"])) for m in markers
                 if m.get("kind") == "capital" and m.get("owner") in idx}
@@ -70,7 +75,7 @@ def _build_meta(p: Path | None, start_year: int, has_geo: bool, codes: list[str]
                    if m.get("kind") == "capital" and m.get("owner") in idx and "region" in m}
     cap_uids = {idx[m["owner"]]: int(m["province_uid"]) for m in markers
                 if m.get("kind") == "capital" and m.get("owner") in idx and "province_uid" in m}
-    return ScenarioMeta(p, int(start_year), bool(has_geo), names, markers, capitals, cap_regions, cap_uids)
+    return ScenarioMeta(p, int(start_year), bool(has_geo), names, markers, capitals, cap_regions, cap_uids, short_names)
 
 
 def view_unlocked(view_layer: int, node_layer: np.ndarray, node_flags: np.ndarray, era: int) -> bool:

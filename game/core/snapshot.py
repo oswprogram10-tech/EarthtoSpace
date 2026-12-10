@@ -148,6 +148,7 @@ class StateSnapshot:
     # M42-010: static facts the map needs after a load (names from the state, so new countries are named)
     start_year: int = 0
     country_display_names: tuple[str, ...] = ()
+    country_short_names: tuple[str, ...] = ()
     map_markers: tuple[dict, ...] = ()
 
     @classmethod
@@ -367,5 +368,6 @@ class StateSnapshot:
             pop_anchor_kind=_ro_copy(state.pop_anchor_kind),
             start_year=int(state.start_year),
             country_display_names=tuple(str(n) for n in state.country_display_names),
+            country_short_names=tuple(str(n) for n in state.country_short_names),
             map_markers=tuple(dict(m) for m in state.map_markers),
         )
