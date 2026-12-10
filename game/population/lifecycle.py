@@ -23,6 +23,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
+from game.core.uids import issue_pop_uid
 from game.population import movement_ledger as _moves
 from game.population.qualifications import stage8_qualifications_and_hiring
 
@@ -302,6 +303,7 @@ def _append_pop_cohort(
         return out
 
     state.pop_id = _app1(state.pop_id, new_pid)
+    state.pop_uid = _app1(state.pop_uid, issue_pop_uid(state))
     state.pop_region_id = _app1(state.pop_region_id, region_id)
     state.pop_profession = _app1(state.pop_profession, profession)
     state.pop_culture = _app1(state.pop_culture, culture)
@@ -461,6 +463,7 @@ def _merge_or_create_pop_v2(
         state.pop_residency_years[j] = 0.0
         state.pop_anchor_uid[j] = -1
         state.pop_anchor_kind[j] = 0
+        state.pop_uid[j] = issue_pop_uid(state)  # a re-keyed row is a new cohort: new permanent id
         index_map[key] = j
         target = j
     if target is not None:

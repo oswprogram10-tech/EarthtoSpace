@@ -338,6 +338,13 @@ class SimState:
     # B2 (design 8.3.38): 1 = legacy pop/income model (M1/1957/2035, old saves), 2 = pop v2 (1836): wages by
     # actual employment, public payroll, safe cohort moves. Hashed only when not 1 (legacy hashes unchanged).
     pop_model_version: int = 1
+    # B2 permanent identifiers (game.core.uids): positive, unique, never reused; hashed for pop model 2 only.
+    country_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    pop_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    next_country_uid: int = 1
+    next_pop_uid: int = 1
+    next_bldg_uid: int = 1
     lease_treaties: list[dict] = field(default_factory=list)
     independence_crises: list[dict] = field(default_factory=list)
 
@@ -361,6 +368,8 @@ class SimState:
 
         state.country_id = np.arange(n_countries, dtype=np.int32)
         state.country_tag = np.zeros(n_countries, dtype=np.int32)
+        state.country_uid = np.arange(1, n_countries + 1, dtype=np.int64)
+        state.next_country_uid = n_countries + 1
         state.country_treasury = np.zeros(n_countries, dtype=np.float64)
         state.country_investment_pool = np.zeros(n_countries, dtype=np.float64)
         state.country_loss_account = np.zeros(n_countries, dtype=np.float64)
@@ -504,6 +513,8 @@ class SimState:
         state.bldg_insolvent_streak = np.zeros(n_buildings, dtype=np.int16)
         state.bldg_throttle = np.ones(n_buildings, dtype=np.float32)
         state.bldg_anchor_uid = np.full(n_buildings, -1, dtype=np.int64)
+        state.bldg_uid = np.arange(1, n_buildings + 1, dtype=np.int64)
+        state.next_bldg_uid = n_buildings + 1
         state.bldg_anchor_kind = np.zeros(n_buildings, dtype=np.int8)
 
         state.pop_id = np.arange(n_pops, dtype=np.int32)
@@ -514,6 +525,8 @@ class SimState:
         state.pop_generation = np.zeros(n_pops, dtype=np.int8)
         state.pop_residency_years = np.zeros(n_pops, dtype=np.float32)
         state.pop_anchor_uid = np.full(n_pops, -1, dtype=np.int64)
+        state.pop_uid = np.arange(1, n_pops + 1, dtype=np.int64)
+        state.next_pop_uid = n_pops + 1
         state.pop_anchor_kind = np.zeros(n_pops, dtype=np.int8)
         state.pop_size = np.zeros(n_pops, dtype=np.int32)
         state.pop_wealth = np.full(n_pops, 10.0, dtype=np.float32)
@@ -752,6 +765,9 @@ class SimState:
         if int(self.pop_model_version) != 1:
             h.update(b"pop_model_version")
             h.update(np.int64(self.pop_model_version).tobytes())
+            for arr in (self.country_uid, self.pop_uid, self.bldg_uid):
+                h.update(np.ascontiguousarray(arr).astype("<i8").tobytes())
+            h.update(np.asarray([self.next_country_uid, self.next_pop_uid, self.next_bldg_uid], dtype="<i8").tobytes())
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

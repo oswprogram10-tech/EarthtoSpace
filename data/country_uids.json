@@ -1,0 +1,5 @@
+{
+ "version": 1,
+ "note": "B2 permanent country UIDs (design 8.3.38): an explicit mapping, independent of names, codes' spelling in the UI and array order. A scenario country may set its own \"uid\"; otherwise its code is looked up here. Codes in no table get UIDs from 1000000 up in code order (load warning). New countries (independence) take the next UID after the largest; UIDs are never reused.",
+ "uids": {"SOL": 1, "USA": 2, "SOV": 3, "EUR": 4, "CHI": 5, "BRZ": 6, "IDN": 7, "INI": 8, "DEI": 9, "FRA": 10, "GBR": 11, "PRU": 12}
+}

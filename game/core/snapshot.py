@@ -132,6 +132,10 @@ class StateSnapshot:
     region_supply_lead_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     # M4-1 geography (empty without a map): permanent region uid [R], province uid / region [P]
     region_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    # B2 permanent identifiers (game.core.uids)
+    country_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    pop_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     province_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     province_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     # M4-2 v4.2 politics: institution levels [C, 6] and sparse RegionLawOverride rows [K]
@@ -356,6 +360,9 @@ class StateSnapshot:
             region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
             country_fiscal_balance_avg=_ro_copy(state.country_fiscal_balance_avg),
             region_uids=_ro_copy(state.region_uid),
+            country_uids=_ro_copy(state.country_uid),
+            pop_uids=_ro_copy(state.pop_uid),
+            bldg_uids=_ro_copy(state.bldg_uid),
             province_uids=_ro_copy(state.province_uid),
             province_region_id=_ro_copy(state.province_region_id),
             country_institution_levels=_ro_copy(state.country_institution_levels),

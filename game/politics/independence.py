@@ -29,6 +29,7 @@ from game.core.constants import (
     encode_owner_entity_id,
 )
 from game.core.state import SimState
+from game.core.uids import issue_country_uid
 
 QUAD_COMPLIANT = 0
 QUAD_UNREST = 1
@@ -481,6 +482,7 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_treasury[overlord_cid] -= seed_treasury
 
     state.country_id = _append_row(state.country_id, new_cid)
+    state.country_uid = _append_row(state.country_uid, issue_country_uid(state))  # B2: never reused
     state.country_tag = _append_row(state.country_tag, 0)
     state.country_treasury = _append_row(state.country_treasury, seed_treasury)
     state.country_investment_pool = _append_row(state.country_investment_pool, 0.0)

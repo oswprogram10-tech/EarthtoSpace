@@ -146,6 +146,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         codes = state.region_idx_to_code if len(state.region_idx_to_code) == n_r else [f"R{i}" for i in range(n_r)]
         state.region_uid = derive_region_uids(list(codes))
         state.next_region_uid = int(state.region_uid.max()) + 1 if n_r else 1
+    if "country_uid" not in payload or "pop_uid" not in payload or "bldg_uid" not in payload:
+        _add_uids(state, payload)
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -170,6 +172,24 @@ def _widen_politics(kwargs: dict[str, Any]) -> None:
     ids = kwargs.get("country_id")
     if "country_institution_levels" not in kwargs and isinstance(ids, np.ndarray):
         kwargs["country_institution_levels"] = np.zeros((ids.shape[0], INSTITUTION_COUNT), dtype=np.int8)
+
+
+def _add_uids(state: SimState, payload: dict) -> None:
+    """Saves written before B2 Phase 3: permanent UIDs as a fresh load would derive them (country codes
+    through data/country_uids.json, pop/building ids when unique and positive, else row + 1)."""
+    from game.core.uids import country_uids, next_after, uids_from_ids
+
+    if "country_uid" not in payload:
+        n_c = int(state.country_id.shape[0])
+        codes = list(state.country_idx_to_code) if len(state.country_idx_to_code) == n_c else [f"C{i}" for i in range(n_c)]
+        state.country_uid, _w = country_uids(codes)
+        state.next_country_uid = next_after(state.country_uid)
+    if "pop_uid" not in payload:
+        state.pop_uid = uids_from_ids(state.pop_id.tolist())
+        state.next_pop_uid = next_after(state.pop_uid)
+    if "bldg_uid" not in payload:
+        state.bldg_uid = uids_from_ids(state.bldg_id.tolist())
+        state.next_bldg_uid = next_after(state.bldg_uid)
 
 
 def _add_anchors(kwargs: dict[str, Any]) -> None:
@@ -275,6 +295,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
         errors.append(f"era 값이 범위를 벗어났습니다 ({state.era})")
     if int(state.pop_model_version) not in (1, 2):
         errors.append(f"인구 모델 버전이 1 또는 2가 아닙니다 ({state.pop_model_version})")
+    from game.core.uids import uid_errors
+
+    errors.extend(uid_errors(state))
 
     sizes: dict[str, int] = {}
     for group, key in _GROUP_KEY.items():

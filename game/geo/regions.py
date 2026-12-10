@@ -20,6 +20,7 @@ import numpy as np
 
 from game.core.constants import ANCHOR_KIND_CODES, NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
 from game.core.state import SimState
+from game.core.uids import next_after
 from game.geo import graph
 from game.population import movement_ledger as _moves
 from game.geo.schema import GEO_JSON_NAME, UID_RANGE, GeoDataError, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
@@ -313,7 +314,7 @@ POP_COPY = frozenset({
 })
 POP_ZERO = frozenset({"pop_weekly_deaths", "pop_weekly_births"})
 POP_SHARE = frozenset({"pop_cash", "pop_basket_target_cost", "pop_basket_spent", "pop_order_good_qty", "pop_alloc_good_qty"})
-POP_SPECIAL = frozenset({"pop_id", "pop_size"})
+POP_SPECIAL = frozenset({"pop_id", "pop_uid", "pop_size"})
 
 
 def region_group_fields() -> list[str]:
@@ -457,6 +458,10 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
                 rows[...] = new_r
             elif name == "pop_id":
                 rows = np.arange(next_id, next_id + len(movers), dtype=arr.dtype)
+            elif name == "pop_uid":
+                first = next_after(arr, int(state.next_pop_uid))
+                rows = np.arange(first, first + len(movers), dtype=arr.dtype)
+                state.next_pop_uid = first + len(movers)
             elif name == "pop_size":
                 rows = np.asarray([take[p] for p in movers], dtype=arr.dtype)
                 arr[src] = arr[src] - rows

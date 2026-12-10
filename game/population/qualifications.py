@@ -13,6 +13,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex, build_csr
 from game.core.state import SimState
+from game.core.uids import issue_pop_uid
 from game.population import movement_ledger as _moves
 
 
@@ -474,6 +475,7 @@ def hiring_targets_v2(state: SimState) -> np.ndarray:
                         state.pop_anchor_kind[t] = state.pop_anchor_kind[s]
                         state.pop_wealth[t] = state.pop_wealth[s]
                         state.pop_sol[t] = state.pop_sol[s]
+                        state.pop_uid[t] = issue_pop_uid(state)  # re-keyed row: a new cohort
                 if t >= 0:
                     keys[key] = t
             if t >= 0:

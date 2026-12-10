@@ -34,6 +34,7 @@ from game.core.constants import (
 )
 from game.core.owners import owner_errors
 from game.core.state import SimState
+from game.core.uids import country_uids, next_after, uids_from_ids
 from game.geo.regions import GeographyError, anchor_errors, bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
 from game.politics.registry import load_country_politics, load_law_overrides
@@ -112,6 +113,15 @@ def load_scenario_into_state(
     corps = raw.get("corps", [])
     markets = raw.get("markets", [])
     regions = sorted(raw.get("regions", []), key=lambda r: int(r["id"]))
+    v2_region_uid: dict[str, int] | None = None
+    if int(raw.get("pop_model_version", 1)) == 2:
+        # B2 FX-N01: pop model 2 lays regions out in permanent-uid order, so a scenario that lists (or
+        # numbers) its regions differently gives the same dense layout and the same results. Uids are
+        # resolved over the codes in code order (collision probing must not depend on the list either).
+        by_code = sorted(regions, key=lambda r: str(r["code"]))
+        u = derive_region_uids([str(r["code"]) for r in by_code], [int(r["uid"]) if "uid" in r else None for r in by_code])
+        v2_region_uid = {str(r["code"]): int(x) for r, x in zip(by_code, u.tolist())}
+        regions = sorted(regions, key=lambda r: v2_region_uid[str(r["code"])])
     edges = raw.get("edges", [])
 
     # Flatten buildings and pops while preserving deterministic region->id order
@@ -153,9 +163,12 @@ def load_scenario_into_state(
     state.research_frontier_cost_mult = float(raw.get("research", {}).get("frontier_cost_mult", 1.0))
     state.region_code_to_idx = region_code_to_idx
     state.region_idx_to_code = region_idx_to_code
-    state.region_uid = derive_region_uids(
-        region_idx_to_code, [int(r["uid"]) if "uid" in r else None for r in regions]
-    )
+    if v2_region_uid is not None:
+        state.region_uid = np.asarray([v2_region_uid[c] for c in region_idx_to_code], dtype=np.int64)
+    else:
+        state.region_uid = derive_region_uids(
+            region_idx_to_code, [int(r["uid"]) if "uid" in r else None for r in regions]
+        )
     state.next_region_uid = int(state.region_uid.max()) + 1 if state.region_uid.size else 1
     state.m2_space_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_space_enabled", False))
     state.m2_politics_enabled = bool(raw.get("m2_mode", False) or raw.get("m2_politics_enabled", False))
@@ -442,6 +455,16 @@ def load_scenario_into_state(
         state.bldg_anchor_uid[b_idx], state.bldg_anchor_kind[b_idx] = _read_anchor(b.get("anchor"))
     for p_idx, (_r, p) in enumerate(pops_flat):
         state.pop_anchor_uid[p_idx], state.pop_anchor_kind[p_idx] = _read_anchor(p.get("anchor"))
+
+    # B2 permanent identifiers (game.core.uids)
+    state.country_uid, _uid_warn = country_uids(
+        list(country_idx_to_code), [int(c["uid"]) if "uid" in c else None for c in countries]
+    )
+    state.next_country_uid = next_after(state.country_uid)
+    state.pop_uid = uids_from_ids([p.get("id") for _r, p in pops_flat])
+    state.next_pop_uid = next_after(state.pop_uid)
+    state.bldg_uid = uids_from_ids([b.get("id") for _r, b in buildings_flat])
+    state.next_bldg_uid = next_after(state.bldg_uid)
 
     for p_idx, (r_idx, p) in enumerate(pops_flat):
         state.pop_id[p_idx] = int(p.get("id", p_idx))
