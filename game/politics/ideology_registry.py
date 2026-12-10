@@ -4,8 +4,14 @@ Static data only. data/politics/{ideologies,ig_ideology_affinity,profession_poli
 checked against their contract and turned into read-only NumPy arrays. Nothing in the engine, AI, snapshot or
 save reads this yet (M4-2.1B / 2.1C are locked); there is no SimState field for it.
 
-- vectors int8[36, 10] + vector_valid bool[36, 10]: a JSON null is "no position" (valid False, stored 0), a 0 is an
-  explicit neutral (valid True). The two are never merged.
+- Axis values (design 8.3.24 "int8x2 + validity mask"): an axis value is -2..+2 in steps of 0.5 (integers by
+  default, a 0.5 only with a recorded axis_basis) and is stored as int8 code = 2 x value (-4..4) in vectors_x2, with
+  vector_valid bool[36, 10]. A JSON null is "no position" (valid False, code 0); a 0 is an explicit neutral (valid
+  True, code 0). The two are never merged. encode_axis_value / decode_axis_value are the only conversion;
+  vectors is the decoded float32 view (exact: halves are binary fractions) for consumers.
+- axis_basis (per ideology, optional, per axis): provenance records {"basis": text, "source": text}. The registry
+  stores and checks them but never invents one; axes without a record are reported by axis_basis_missing().
+  The shipped data has none yet (design 8.3.24/11.8.6: the detailed basis is still to be confirmed).
 - ig_affinity float32[18, 36]: primary 1.5, secondary 0.8, unlisted 0 (the IG6 fascism/nazism 0.8 is a documented
   conditional and is NOT in this matrix).
 - prof_affinity float32[13, 36] is compiled, not stored: J = clip(H[primary] + 0.5 * mean(H[secondaries]), 0, 2).
@@ -47,12 +53,58 @@ class IdeologyRegistryError(PoliticsRegistryError):
     """The ideology data breaks its contract."""
 
 
+AXIS_SCALE = 2  # design 8.3.24: int8 x 2
+AXIS_MIN, AXIS_MAX = -2.0, 2.0
+AXIS_BASIS_FIELDS = ("basis", "source")
+
+
+def axis_value_error(v) -> str | None:
+    """Why v is not a legal axis value (None: legal). Legal: null, or a number in -2..2 on the 0.5 grid."""
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not np.isfinite(v):
+        return f"{v!r}는 숫자 또는 null이어야 합니다"
+    if not AXIS_MIN <= v <= AXIS_MAX:
+        return f"{v!r}는 -2~2 범위 밖입니다"
+    if float(v) * AXIS_SCALE != round(float(v) * AXIS_SCALE):
+        return f"{v!r}는 0.5 단위가 아닙니다"
+    return None
+
+
+def encode_axis_value(v) -> tuple[int, bool]:
+    """(int8 code = 2 x value, valid). null -> (0, False); an explicit 0 -> (0, True)."""
+    why = axis_value_error(v)
+    if why:
+        raise IdeologyRegistryError(f"축 값 {why}")
+    if v is None:
+        return 0, False
+    return int(round(float(v) * AXIS_SCALE)), True
+
+
+def decode_axis_value(code: int, valid: bool) -> int | float | None:
+    """Inverse of encode_axis_value: None for no position, an int for whole values, a float for halves."""
+    if not valid:
+        return None
+    code = int(code)
+    if not -AXIS_MAX * AXIS_SCALE <= code <= AXIS_MAX * AXIS_SCALE:
+        raise IdeologyRegistryError(f"축 부호 {code}는 -4~4 범위 밖입니다")
+    return code // AXIS_SCALE if code % AXIS_SCALE == 0 else code / AXIS_SCALE
+
+
+@dataclass(frozen=True, slots=True)
+class AxisBasis:
+    """Provenance of one axis value (design 8.3.24 axis_basis); text as recorded, never generated."""
+    basis: str
+    source: str
+
+
 @dataclass(frozen=True, slots=True)
 class Ideology:
     ordinal: int
     id: str
     name_ko: str
-    vector: tuple[int | None, ...]  # AXES order, None = no position
+    vector: tuple[int | float | None, ...]  # AXES order, None = no position, halves as float
+    axis_basis: tuple[AxisBasis | None, ...]  # AXES order, None = not recorded
     tags: tuple[str, ...]
     programs: str
     emergence: str
@@ -76,8 +128,9 @@ class IdeologyRegistry:
     ideologies: tuple[Ideology, ...]  # by ordinal
     families: tuple[str, ...]
     family_members: dict[str, tuple[str, ...]]
-    vectors: np.ndarray  # int8[36, 10]
+    vectors_x2: np.ndarray  # int8[36, 10]: code = 2 x axis value (storage contract)
     vector_valid: np.ndarray  # bool[36, 10]
+    vectors: np.ndarray  # float32[36, 10]: decoded values, 0 where not valid
     family_of: np.ndarray  # int8[36], index into families
     ig_ids: tuple[str, ...]  # interest_groups.json slot order
     ig_affinity: np.ndarray  # float32[18, 36]
@@ -93,6 +146,14 @@ class IdeologyRegistry:
             if i.id == ideology_id:
                 return i.ordinal
         raise KeyError(ideology_id)
+
+    def axis_value(self, ideology_id: str, axis: str) -> int | float | None:
+        r, a = self.index(ideology_id), self.axes.index(axis)
+        return decode_axis_value(int(self.vectors_x2[r, a]), bool(self.vector_valid[r, a]))
+
+    def axis_basis_missing(self) -> list[tuple[str, str]]:
+        """(ideology, axis) pairs without a recorded axis_basis (null axes included)."""
+        return [(i.id, ax) for i in self.ideologies for ax, b in zip(self.axes, i.axis_basis) if b is None]
 
 
 def _read(name: str) -> dict:
@@ -141,9 +202,23 @@ def build_ideology_registry(ideo_doc: dict, aff_doc: dict, prof_doc: dict, igs_d
             errors.append(f"{r.get('id')}: 벡터는 {AXIS_COUNT}칸이어야 합니다")
             continue
         for v in vec:
-            # Integers -2..2 only: the 0.5 exception of 8.3.24 is not used by the data and int8 cannot hold it.
-            if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not -2 <= v <= 2):
-                errors.append(f"{r.get('id')}: 벡터 값 {v!r}는 -2~2 정수 또는 null이어야 합니다")
+            why = axis_value_error(v)  # -2..2 on the 0.5 grid or null (int8 x 2 storage, design 8.3.24)
+            if why:
+                errors.append(f"{r.get('id')}: 벡터 값 {why}")
+        basis = r.get("axis_basis", {})
+        if not isinstance(basis, dict):
+            errors.append(f"{r.get('id')}: axis_basis는 축 이름을 키로 한 객체여야 합니다")
+            basis = {}
+        for ax, rec in basis.items():
+            if ax not in AXES:
+                errors.append(f"{r.get('id')}: axis_basis에 없는 축 {ax!r}")
+            elif not isinstance(rec, dict) or set(rec) != set(AXIS_BASIS_FIELDS) or not all(
+                    isinstance(rec[k], str) and rec[k].strip() for k in AXIS_BASIS_FIELDS):
+                errors.append(f"{r.get('id')}: axis_basis[{ax}]는 비어 있지 않은 basis, source 문자열만 가져야 합니다")
+        for ax, v in zip(AXES, vec):
+            # a half value is an exception that needs a recorded basis (design 8.3.24 "근거 있는 0.5 예외")
+            if axis_value_error(v) is None and v is not None and float(v) != int(float(v)) and ax not in basis:
+                errors.append(f"{r.get('id')}: {ax} 축의 0.5 값 {v}에 axis_basis 근거가 없습니다")
         tags = r.get("tags")
         if not isinstance(tags, list) or not tags or _dups(tags):
             errors.append(f"{r.get('id')}: 태그 목록이 비었거나 중복이 있습니다")
@@ -255,21 +330,28 @@ def build_ideology_registry(ideo_doc: dict, aff_doc: dict, prof_doc: dict, igs_d
     if errors:
         raise IdeologyRegistryError("; ".join(errors))
 
-    vectors = np.zeros((IDEOLOGY_COUNT, AXIS_COUNT), dtype=np.int8)
+    vectors_x2 = np.zeros((IDEOLOGY_COUNT, AXIS_COUNT), dtype=np.int8)
     valid = np.zeros((IDEOLOGY_COUNT, AXIS_COUNT), dtype=np.bool_)
     for r in rows:
         for a, v in enumerate(r["vector"]):
-            if v is not None:
-                vectors[r["ordinal"], a] = v
-                valid[r["ordinal"], a] = True
+            vectors_x2[r["ordinal"], a], valid[r["ordinal"], a] = encode_axis_value(v)
+    vectors = np.where(valid, vectors_x2.astype(np.float32) / np.float32(AXIS_SCALE), np.float32(0.0)).astype(np.float32)
+
+    def _basis(r) -> tuple[AxisBasis | None, ...]:
+        b = r.get("axis_basis", {})
+        return tuple(AxisBasis(b[ax]["basis"], b[ax]["source"]) if ax in b else None for ax in AXES)
+
     family_of = np.array([FAMILY_IDS.index(r["family"]) for r in rows], dtype=np.int8)
-    ideologies = tuple(Ideology(int(r["ordinal"]), str(r["id"]), str(r["name_ko"]), tuple(r["vector"]),
+    ideologies = tuple(Ideology(int(r["ordinal"]), str(r["id"]), str(r["name_ko"]),
+                                tuple(decode_axis_value(int(vectors_x2[r["ordinal"], a]), bool(valid[r["ordinal"], a]))
+                                      for a in range(AXIS_COUNT)), _basis(r),
                                 tuple(str(t) for t in r["tags"]), str(r["programs"]), str(r["emergence"]),
                                 str(r["family"])) for r in rows)
     return IdeologyRegistry(
         axes=AXES, ideologies=ideologies, families=FAMILY_IDS,
         family_members={str(f["id"]): tuple(str(m) for m in f["members"]) for f in fams},
-        vectors=_readonly(vectors), vector_valid=_readonly(valid), family_of=_readonly(family_of),
+        vectors_x2=_readonly(vectors_x2), vector_valid=_readonly(valid), vectors=_readonly(vectors),
+        family_of=_readonly(family_of),
         ig_ids=ig_ids, ig_affinity=_readonly(h64.astype(np.float32)), conditional_affinities=tuple(conds),
         profession_names=tuple(K.PROF_NAME_BY_ID), prof_primary_ig=tuple(prim_ig), prof_secondary_igs=tuple(sec_igs),
         prof_affinity=_readonly(j64.astype(np.float32)), a_job=_readonly(a_job),

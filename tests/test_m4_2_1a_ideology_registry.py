@@ -107,7 +107,10 @@ def test_ideo01_36_ids_360_cells_8_families():
     assert [i.id for i in reg.ideologies] == ["ideo." + x for x in DOC_IDS]
     assert [i.ordinal for i in reg.ideologies] == list(range(36))
     assert reg.axes == AXES and len(AXES) == 10
-    assert reg.vectors.shape == (36, 10) and reg.vectors.dtype == np.int8
+    # B2-FIX-02 A-N01: storage is int8 x 2 (vectors_x2) + mask; vectors is the decoded float32 view
+    assert reg.vectors_x2.shape == (36, 10) and reg.vectors_x2.dtype == np.int8
+    assert reg.vectors.shape == (36, 10) and reg.vectors.dtype == np.float32
+    np.testing.assert_array_equal(reg.vectors_x2, (reg.vectors * 2).astype(np.int8))
     assert reg.vector_valid.shape == (36, 10) and reg.vector_valid.dtype == np.bool_
     assert reg.vectors.size == 360
     assert reg.families == FAMILY_IDS == tuple(DOC_FAMILIES)
@@ -122,7 +125,8 @@ def test_ideo01_36_ids_360_cells_8_families():
 
 def test_registry_arrays_are_read_only():
     reg = ideology_registry()
-    for arr in (reg.vectors, reg.vector_valid, reg.family_of, reg.ig_affinity, reg.prof_affinity, reg.a_job):
+    for arr in (reg.vectors, reg.vectors_x2, reg.vector_valid, reg.family_of, reg.ig_affinity, reg.prof_affinity,
+                reg.a_job):
         with pytest.raises(ValueError):
             arr[0] = 1
 
@@ -134,7 +138,7 @@ def test_ideo02_null_and_explicit_zero_stay_distinct():
     nulls = ~reg.vector_valid
     assert int(nulls.sum()) == 206
     assert int(reg.vector_valid.sum()) == 154
-    assert np.all(reg.vectors[nulls] == 0)  # stored 0, but not valid
+    assert np.all(reg.vectors[nulls] == 0) and np.all(reg.vectors_x2[nulls] == 0)  # stored 0, but not valid
     zeros = reg.vector_valid & (reg.vectors == 0)
     ax = {a: n for n, a in enumerate(AXES)}
     got = sorted((reg.ideologies[i].id, AXES[a]) for i, a in zip(*np.nonzero(zeros)))
@@ -282,9 +286,16 @@ def test_tags_differ_from_dplus_source_raises():
 
 
 def test_half_value_or_out_of_range_vector_raises():
+    # B2-FIX-02 A-N01 (design 8.3.24): a 0.5 is a legal value only with a recorded axis_basis; without one it is
+    # still refused. Off-grid and out-of-range values are refused as before.
     def m(ideo, *_):
         ideo["ideologies"][0]["vector"][0] = 0.5
-    _expect_error(m, "정수 또는 null")
+    _expect_error(m, "axis_basis 근거가 없습니다")
+
+    for bad, why in ((0.25, "0.5 단위"), (2.5, "범위 밖"), (3, "범위 밖"), (True, "숫자 또는 null")):
+        def m2(ideo, *_, bad=bad):
+            ideo["ideologies"][0]["vector"][0] = bad
+        _expect_error(m2, why)
 
 
 def test_unknown_ig_or_ideology_in_affinity_raises():

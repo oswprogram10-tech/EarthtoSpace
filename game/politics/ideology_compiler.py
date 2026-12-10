@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from game.politics.ideology_registry import DPLUS_DIR, IDEOLOGY_PREFIX
+from game.politics.ideology_registry import DPLUS_DIR, IDEOLOGY_PREFIX, axis_value_error
 from game.politics.registry import PoliticsRegistryError, registry
 
 TIER_NONE, TIER_VECTOR, TIER_TAG, TIER_EXPLICIT, TIER_CORE = 0, 1, 2, 3, 4
@@ -121,7 +121,8 @@ def _structure(src: dict, exceptions: list, rc: dict) -> list[str]:
     if sorted(ords) != list(range(1, N_IDEO + 1)):
         e.append("E-ID 이념 순번이 1..36이 아닙니다")
     for i in ideos:
-        if len(i["vector"]) != N_AXES or any(v is not None and not _in_range(v) for v in i["vector"]):
+        # same axis contract as the registry: null or -2..2 on the 0.5 grid (int8 x 2 storage, design 8.3.24)
+        if len(i["vector"]) != N_AXES or any(axis_value_error(v) is not None for v in i["vector"]):
             e.append(f"E-RANGE 이념 {i['id']} 벡터 {i['vector']}")
     for l in laws:
         if any(a not in axes or not _in_range(v) for a, v in l["axes"].items()):
