@@ -517,8 +517,11 @@ def _check_smoke_assertions(res: dict) -> list[str]:
 
     n_base_countries = min(6, len(res["countries"]))
     if "1957" in scen:
+        # FX-N03: milestones come only from AI launches (the player country is never AI-driven), so the
+        # milestone gate applies to --all-ai runs. Money, population, routes and prerequisites are checked
+        # either way. Before: every 1957 AI-off run failed only this gate (6 of 36 in the M42-012 matrix).
         first_ms = [k for k in res["global_milestones"] if "first_" in k]
-        if len(first_ms) < 3:
+        if res.get("all_ai", True) and len(first_ms) < 3:
             failures.append(f"Expected >= 3 M3 first_* milestones, got {len(first_ms)}: {first_ms}")
         if res["active_route_count"] < n_base_countries:
             failures.append(
