@@ -32,7 +32,7 @@ from game.core.constants import (
     encode_owner_entity_id,
 )
 from game.core.state import SimState
-from game.geo.regions import bind_scenario_geography, derive_region_uids
+from game.geo.regions import GeographyError, bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
 from game.space.tech import TECH_INDEX_BY_ID
 
@@ -428,7 +428,11 @@ def load_scenario_into_state(
         state.edge_propellant_per_unit[e_idx] = float(e.get("propellant_per_unit", 0.0))
         state.edge_capacity_max[e_idx] = float(e.get("capacity_max", 10000.0))
 
-    if isinstance(raw.get("geography"), dict):
+    # A03: no "geography" key = a normal map-less scenario. A key that is present must be a usable map
+    # binding; anything else (wrong type, missing or damaged map files) is an error, never "no map".
+    if "geography" in raw:
+        if not isinstance(raw["geography"], dict):
+            raise GeographyError(f"geography: expected an object, got {type(raw['geography']).__name__}")
         bind_scenario_geography(state, raw["geography"], Path(path))
 
     if isinstance(raw.get("initial_milestones"), dict):

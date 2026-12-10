@@ -277,6 +277,10 @@ class SimState:
     next_region_uid: int = 0
     geo_map_id: str = ""
     state_codes: list[str] = field(default_factory=list)
+    # A03: SHA-256 of the map tables that never change in play (map id, state codes, province uid, kind,
+    # state, area, centre). Set when the map is bound, checked against the arrays on load, hashed in
+    # compute_state_hash instead of re-reading the tables every time (game.geo.regions.static_geo_hash).
+    geo_static_hash: str = ""
 
     # --- Metadata Maps (outside Numba) ---
     region_code_to_idx: dict[str, int] = field(default_factory=dict)
@@ -690,6 +694,9 @@ class SimState:
             h.update(c_arr.tobytes())
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
+            # A03: the immutable map tables (area, centre, kind, state, map id) enter through their
+            # verified fingerprint; jurisdiction (province -> region) and region uids are hashed directly.
+            h.update(self.geo_static_hash.encode("ascii"))
             for arr in (self.region_uid, self.province_uid, self.province_region_id):
                 h.update(np.ascontiguousarray(arr).astype(arr.dtype.newbyteorder("<")).tobytes())
             h.update(np.int64(self.next_region_uid).tobytes())

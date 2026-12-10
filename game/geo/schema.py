@@ -34,6 +34,7 @@ _UID_RANGE = {
     KIND_SEA: (UID_SEA_MIN, UID_SEA_MAX),
     KIND_LAKE: (UID_LAKE_MIN, UID_LAKE_MAX),
 }
+UID_RANGE = _UID_RANGE  # public name: uid range of each province kind
 
 
 class GeoDataError(Exception):
@@ -155,13 +156,28 @@ def parse_geo(raw: dict) -> GeoData:
             raise GeoDataError(f"{k} province {codes[i]} must not belong to a state")
     uid_arr = np.asarray(uids, dtype=np.int32)
     pos_of = {u: i for i, u in enumerate(uids)}
+    # A06: a state's member list and the provinces' state references must be the same sets, exactly.
+    listed_by_state: dict[int, set[int]] = {}
     for s in raw["states"]:
         members = [int(u) for u in s.get("province_uids", [])]
         if not members:
             raise GeoDataError(f"state {s['code']} has no provinces")
+        if len(set(members)) != len(members):
+            dup = sorted({u for u in members if members.count(u) > 1})
+            raise GeoDataError(f"state {s['code']} lists province {dup[0]} more than once")
         for u in members:
             if u not in pos_of or st_idx[pos_of[u]] != state_index[str(s["code"])]:
                 raise GeoDataError(f"state {s['code']} lists province {u} that does not point back to it")
+        listed_by_state[state_index[str(s["code"])]] = set(members)
+    for i in range(n):
+        if kind[i] == KIND_CODE[KIND_LAND] and uids[i] not in listed_by_state.get(int(st_idx[i]), set()):
+            raise GeoDataError(f"land province {codes[i]} points to state {state_codes[st_idx[i]]} that does not list it")
+    for i, p in enumerate(provs):
+        lat, lon, area = float(p.get("lat", 0.0)), float(p.get("lon", 0.0)), float(p.get("area_km2", 0.0))
+        if not (np.isfinite(lat) and np.isfinite(lon) and abs(lat) <= 90.0 and abs(lon) <= 180.0):
+            raise GeoDataError(f"province {codes[i]}: centre ({lat}, {lon}) is not a valid position")
+        if not (np.isfinite(area) and area > 0.0):
+            raise GeoDataError(f"province {codes[i]}: area {area} must be a positive number")
     ptr = np.zeros(n + 1, dtype=np.int32)
     nbr: list[int] = []
     nbr_sets: list[set[int]] = []

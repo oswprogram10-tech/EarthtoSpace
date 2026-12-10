@@ -21,9 +21,18 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 
 # Version 0 = saves written before the version key existed (same layout). Bump when the layout changes.
-# 2 = M4-1 geography fields (region_uid, province_*); version 1 saves get region_uid derived on load.
-SAVE_FORMAT_VERSION = 2
+# 2 = M4-1 geography fields (region_uid, province_*); version 0/1 saves get region_uid derived on load.
+# 3 = A03: geo_static_hash (fingerprint of the map tables); version 2 saves get it computed on load,
+#     after every structural geography check has passed.
+SAVE_FORMAT_VERSION = 3
 _VERSION_KEY = "__save_format__"
+
+# From format 2 on a save must carry every geography field (possibly empty for a map-less scenario);
+# a missing one means a damaged file, not an old one.
+GEO_FIELDS_V2: tuple[str, ...] = (
+    "region_uid", "province_uid", "province_region_id", "province_state_idx", "province_kind",
+    "province_area_km2", "province_latlon", "next_region_uid", "geo_map_id", "state_codes",
+)
 
 # A save must carry these; everything else may fall back to defaults (fields added after the save was
 # written), and array sizes are then checked against these group keys.
@@ -83,6 +92,20 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
 
 def _decode_state(payload: dict[str, Any]) -> SimState:
+    version = int(payload.get(_VERSION_KEY, 0))
+    if version >= 2:
+        missing = [k for k in GEO_FIELDS_V2 if k not in payload]
+        if version >= 3 and "geo_static_hash" not in payload:
+            missing.append("geo_static_hash")
+        if missing:
+            raise SaveLoadError(f"형식 {version} 저장 파일에 지리 항목이 없습니다(손상): " + ", ".join(missing))
+    else:
+        present = [k for k in ("province_uid", "geo_map_id") if payload.get(k) not in (None, "")]
+        prov = payload.get("province_uid")
+        if isinstance(prov, dict) and prov.get("shape", [0])[0] == 0:
+            present = [k for k in present if k != "province_uid"]
+        if present:
+            raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload:
@@ -107,6 +130,12 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         codes = state.region_idx_to_code if len(state.region_idx_to_code) == n_r else [f"R{i}" for i in range(n_r)]
         state.region_uid = derive_region_uids(list(codes))
         state.next_region_uid = int(state.region_uid.max()) + 1 if n_r else 1
+    if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
+        # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
+        from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
+
+        if all(getattr(state, n).shape[0] == state.province_uid.shape[0] for n in STATIC_GEO_FIELDS):
+            state.geo_static_hash = static_geo_hash(state)
     return state
 
 
@@ -201,14 +230,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     _range("pop_region_id", state.pop_region_id, 0, n_r)
     _range("edge_from_region", state.edge_from_region, 0, n_r)
     _range("edge_to_region", state.edge_to_region, 0, n_r)
-    _range("province_region_id", state.province_region_id, -1, n_r)
-    if state.region_uid.size and np.unique(state.region_uid).size != state.region_uid.size:
-        errors.append("region_uid: 영구 지역 번호가 겹칩니다")
-    if state.province_uid.size > 1 and np.any(np.diff(state.province_uid) <= 0):
-        errors.append("province_uid: 프로빈스 번호가 오름차순이 아닙니다")
-    for name in ("province_state_idx", "province_kind", "province_area_km2", "province_latlon"):
-        if getattr(state, name).shape[0] != state.province_uid.shape[0]:
-            errors.append(f"{name}: 프로빈스 수와 길이가 다릅니다")
+    from game.geo.regions import geography_errors
+
+    errors.extend(geography_errors(state))  # A03: uids, kinds, states, area, centres, jurisdiction, fingerprint
     _range("country_active_tech_id", state.country_active_tech_id, -1, int(state.country_tech_owned.shape[1]))
     active_routes = state.route_active != 0
     _range("route_exporter_market", state.route_exporter_market[active_routes], 0, n_m)
@@ -302,6 +326,9 @@ def load_simulation(path: str | Path) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
+    from game.geo.regions import freeze_static_geography
+
+    freeze_static_geography(state)
     try:
         core = SimulationCore(state)
         core.load_warnings = _research_warnings(core)

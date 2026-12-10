@@ -8,6 +8,7 @@ in the original region (TODO M4-2: decide per-building placement once buildings 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import zlib
 from dataclasses import fields
@@ -18,7 +19,7 @@ import numpy as np
 from game.core.constants import NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
 from game.core.state import SimState
 from game.geo import graph
-from game.geo.schema import GEO_JSON_NAME, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
+from game.geo.schema import GEO_JSON_NAME, UID_RANGE, GeoDataError, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -85,7 +86,10 @@ def bind_scenario_geography(state: SimState, block: dict, scenario_path: Path) -
              "region_provinces": {region code: [uid, ...]}, "region_states": {region code: [state code]}}
     """
     geo_dir = _resolve_geo_dir(str(block.get("geo_dir", "assets/maps/earth")), scenario_path)
-    geo = parse_geo(json.loads((geo_dir / GEO_JSON_NAME).read_text(encoding="utf-8")))
+    try:
+        geo = parse_geo(json.loads((geo_dir / GEO_JSON_NAME).read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError, GeoDataError) as exc:
+        raise GeographyError(f"geography: map table in '{geo_dir}' is damaged ({type(exc).__name__}: {exc})") from exc
     want = str(block.get("map_id", ""))
     if want and want != geo.map_id:
         raise GeographyError(f"geography: scenario wants map '{want}', '{geo_dir}' has '{geo.map_id}'")
@@ -136,6 +140,111 @@ def bind_scenario_geography(state: SimState, block: dict, scenario_path: Path) -
     state.province_area_km2 = geo.province_area_km2.astype(np.float64).copy()
     state.province_latlon = geo.province_latlon.astype(np.float32).copy()
     state.state_codes = list(geo.state_codes)
+    state.geo_static_hash = static_geo_hash(state)
+    freeze_static_geography(state)
+
+
+# ---------------------------------------------------------------- A03: map identity and checks
+
+STATIC_GEO_FIELDS = ("province_uid", "province_kind", "province_state_idx", "province_area_km2", "province_latlon")
+
+
+def static_geo_hash(state: SimState) -> str:
+    """SHA-256 of the map tables that never change in play: map id, state codes and the per-province
+    uid, kind, state, area and centre. Little-endian bytes, so it is the same on every machine."""
+    h = hashlib.sha256()
+    h.update(b"earth_geo_static/1\0")
+    h.update(state.geo_map_id.encode("utf-8") + b"\0")
+    h.update(json.dumps(list(state.state_codes), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    for name in STATIC_GEO_FIELDS:
+        arr = np.ascontiguousarray(getattr(state, name))
+        h.update(name.encode("ascii") + str(arr.shape).encode("ascii"))
+        h.update(arr.astype(arr.dtype.newbyteorder("<")).tobytes())
+    return h.hexdigest()
+
+
+def freeze_static_geography(state: SimState) -> None:
+    """Make the immutable map tables read-only, so the cached fingerprint cannot go stale silently."""
+    for name in STATIC_GEO_FIELDS:
+        getattr(state, name).flags.writeable = False
+
+
+def geography_errors(state: SimState) -> list[str]:
+    """Every problem in the geography of a decoded state (empty = consistent). Korean, for the player.
+
+    A state without a map (no provinces) must carry no map id, state codes or fingerprint either: that
+    is a normal map-less scenario. A state with provinces must have all of them and they must agree."""
+    errors: list[str] = []
+    n_r = int(state.region_id.shape[0])
+    n_p = int(state.province_uid.shape[0])
+    ru = state.region_uid
+    if ru.shape[0] == n_r and n_r:
+        if int(ru.min()) <= 0:
+            errors.append("region_uid: 0 이하의 영구 지역 번호가 있습니다")
+        if np.unique(ru).size != ru.size:
+            errors.append("region_uid: 영구 지역 번호가 겹칩니다")
+    if int(state.next_region_uid) < 0:
+        # Only a hint: next_free_uid() always starts above the largest uid in use.
+        errors.append(f"next_region_uid({state.next_region_uid})가 음수입니다")
+    if n_p == 0:
+        if state.geo_map_id or state.state_codes or state.geo_static_hash:
+            errors.append("지도 정보(지도 이름·주 목록·지문)는 있는데 프로빈스 자료가 없습니다")
+        return errors
+
+    if not state.geo_map_id:
+        errors.append("프로빈스 자료는 있는데 지도 이름(geo_map_id)이 없습니다")
+    for name in STATIC_GEO_FIELDS[1:] + ("province_region_id",):
+        if getattr(state, name).shape[0] != n_p:
+            errors.append(f"{name}: 프로빈스 수({n_p})와 길이가 다릅니다")
+    if errors:
+        return errors
+    uid = state.province_uid.astype(np.int64)
+    kind = state.province_kind.astype(np.int64)
+    st_idx = state.province_state_idx.astype(np.int64)
+    if n_p > 1 and np.any(np.diff(uid) <= 0):
+        errors.append("province_uid: 프로빈스 번호가 오름차순이 아니거나 겹칩니다")
+    if np.any((kind < 0) | (kind > 2)):
+        errors.append("province_kind: 0(육지)·1(바다)·2(호수) 밖의 값이 있습니다")
+        return errors
+    for name, code in KIND_CODE.items():
+        lo, hi = UID_RANGE[name]
+        bad = (kind == code) & ((uid < lo) | (uid > hi))
+        if bad.any():
+            errors.append(f"province_uid: {name} 프로빈스 번호 {int(uid[bad][0]):#x}가 범위를 벗어났습니다")
+    n_s = len(state.state_codes)
+    if len(set(state.state_codes)) != n_s:
+        errors.append("state_codes: 주 코드가 겹칩니다")
+    land = kind == KIND_CODE[KIND_LAND]
+    if np.any(land & ((st_idx < 0) | (st_idx >= n_s))):
+        errors.append("province_state_idx: 육지 프로빈스가 없는 주를 가리킵니다")
+    if np.any(~land & (st_idx != -1)):
+        errors.append("province_state_idx: 바다·호수 프로빈스가 주에 속해 있습니다")
+    if n_s and np.setdiff1d(np.arange(n_s), st_idx[land]).size:
+        errors.append("state_codes: 프로빈스가 하나도 없는 주가 있습니다")
+    area = state.province_area_km2
+    ll = state.province_latlon.astype(np.float64)
+    if not np.all(np.isfinite(area)) or np.any(area <= 0.0):
+        errors.append("province_area_km2: 면적이 숫자가 아니거나 0 이하입니다")
+    if not np.all(np.isfinite(ll)) or np.any(np.abs(ll[:, 0]) > 90.0) or np.any(np.abs(ll[:, 1]) > 180.0):
+        errors.append("province_latlon: 위경도가 숫자가 아니거나 범위를 벗어났습니다")
+    reg = state.province_region_id.astype(np.int64)
+    if np.any((reg < -1) | (reg >= n_r)):
+        errors.append("province_region_id: 없는 지역을 가리킵니다")
+        return errors
+    owned = reg >= 0
+    if np.any(owned & (kind == KIND_CODE[KIND_LAKE])):
+        errors.append("province_region_id: 호수가 지역에 속해 있습니다")
+    if owned.any() and state.region_node_type.shape[0] == n_r:
+        sea_node = state.region_node_type[reg[owned]] == NODE_TYPE_SEA_NODE
+        if np.any(sea_node != (kind[owned] == KIND_CODE[KIND_SEA])):
+            errors.append("province_region_id: 육지/바다 프로빈스와 지역 종류가 맞지 않습니다")
+    if errors:
+        return errors
+    if not state.geo_static_hash:
+        errors.append("지도 지문(geo_static_hash)이 없습니다")
+    elif static_geo_hash(state) != state.geo_static_hash:
+        errors.append("지도 자료가 지문과 다릅니다(손상되었거나 다른 지도의 자료입니다)")
+    return errors
 
 
 # ---------------------------------------------------------------- split states
@@ -342,7 +451,10 @@ __all__ = [
     "KIND_LAND",
     "bind_scenario_geography",
     "derive_region_uids",
+    "freeze_static_geography",
+    "geography_errors",
     "plan_province_release",
+    "static_geo_hash",
     "region_group_fields",
     "regions_for_province_release",
     "split_region",

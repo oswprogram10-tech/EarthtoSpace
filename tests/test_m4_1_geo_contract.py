@@ -72,3 +72,30 @@ def test_id_map_with_unknown_or_zero_pixels_is_reported(tmp_path):
     bad[1, 1] = 0x7FFF00
     problems = validate_id_map(geo, bad)
     assert any("uid 0" in p for p in problems) and any("not in the table" in p for p in problems)
+
+
+def _broken(edit) -> dict:
+    geo, _ = make_synthetic_geo()
+    geo = copy.deepcopy(geo)
+    edit(geo)
+    return geo
+
+
+@pytest.mark.parametrize(
+    "name,edit",
+    [
+        # A06: a state lists one of its provinces twice
+        ("duplicate member", lambda g: g["states"][0]["province_uids"].append(g["states"][0]["province_uids"][0])),
+        # A06: a province points to a state that does not list it (missing member)
+        ("missing member", lambda g: g["states"][0]["province_uids"].pop()),
+        # a state lists a province that belongs to another state
+        ("foreign member", lambda g: g["states"][0]["province_uids"].append(g["states"][1]["province_uids"][0])),
+        ("nan area", lambda g: g["provinces"][0].update(area_km2=float("nan"))),
+        ("zero area", lambda g: g["provinces"][0].update(area_km2=0.0)),
+        ("bad latitude", lambda g: g["provinces"][0].update(lat=95.0)),
+        ("bad longitude", lambda g: g["provinces"][0].update(lon=float("inf"))),
+    ],
+)
+def test_state_membership_and_positions_must_agree(name, edit):
+    with pytest.raises(GeoDataError):
+        parse_geo(_broken(edit))
