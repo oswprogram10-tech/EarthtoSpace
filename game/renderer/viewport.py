@@ -63,6 +63,9 @@ class SpaceViewportWidget(QOpenGLWidget):
         # Why the GPU path is off ("" while it works); shown in the viewport and logged (D04).
         self.gpu_error: str = ""
         self.gl_renderer_name: str = ""
+        # I03: what the last paint drew with — serial, logical size and node positions of that very paint.
+        self.paint_serial: int = 0
+        self.last_paint: tuple[int, tuple[int, int], tuple[ScreenNode, ...]] | None = None
 
     def set_frame_data(self, frame: RendererFrameData) -> None:
         self._frame = frame
@@ -132,6 +135,12 @@ class SpaceViewportWidget(QOpenGLWidget):
         self._ctx = None
         self.gpu_error = f"{stage} 실패 — {type(exc).__name__}: {exc}"
         log.warning("viewport GPU path disabled (%s); using 2D software view", self.gpu_error, exc_info=exc)
+
+    def capture_frame(self):
+        """(image, (serial, size, nodes)) of one paint: grabFramebuffer paints synchronously, and the record
+        is the one that paint wrote, so node positions always match the pixels (I03)."""
+        img = self.grabFramebuffer()
+        return img, self.last_paint
 
     def renderer_status(self) -> dict[str, object]:
         """What the viewport is drawing with, for logs, tests and the status stamp."""
@@ -234,6 +243,8 @@ class SpaceViewportWidget(QOpenGLWidget):
             self._paint_fallback(painter, w, h)
         self._paint_overlay_labels(painter, w, h)
         painter.end()
+        self.paint_serial += 1
+        self.last_paint = (self.paint_serial, (w, h), tuple(self._screen_nodes))
 
     def _paint_fallback(self, painter: QPainter, w: int, h: int) -> None:
         painter.fillRect(0, 0, w, h, QColor("#080E1A"))

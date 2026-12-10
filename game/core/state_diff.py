@@ -447,6 +447,7 @@ class RendererFrameData:
     # M4-1 geography (docs/m4_1_plan.md): dense province index -> region index (-1 = none). Empty without a map.
     province_region_index: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     geo_map_id: str = ""
+    region_owner_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))  # [N], -1 = none
 
 
 @dataclass(frozen=True, slots=True)
@@ -1183,6 +1184,7 @@ def build_state_diff(
         edge_metrics=edge_metrics,
         province_region_index=st.province_region_id.astype(np.int32, copy=True),
         geo_map_id=str(st.geo_map_id),
+        region_owner_id=st.region_owner_country_id.astype(np.int32, copy=True),
     )
 
     return StateDiff(

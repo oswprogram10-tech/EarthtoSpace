@@ -1,0 +1,366 @@
+"""GlobeViewport: the 3D province globe as a Qt widget (design v4.1 9.8.2).
+
+Left drag rotates, the wheel zooms towards the cursor, a left click selects, a double click returns to
+the home view. Labels are drawn with QPainter over the GL image (front hemisphere only, no overlaps).
+If OpenGL 3.3 is missing or drawing fails, a 2D equirectangular software map is drawn instead and the
+reason is kept in renderer_status().
+
+I03: every paint records the camera snapshot it used together with a frame serial. capture_frame()
+grabs the image and returns that same snapshot and serial, so picks checked against the image use
+exactly the camera of that frame.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+
+import numpy as np
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QMouseEvent, QPainter, QSurfaceFormat, QWheelEvent
+from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
+from game.core.state_diff import RendererFrameData
+from game.geo.schema import GeoData, dense_id_map, latlon_of_pixel
+from game.renderer.globe.camera import CameraSnapshot, OrbitCamera, ndc_of_pixel, project_latlon
+from game.renderer.globe.lod import Label, LabelIndex, LodTracker
+from game.renderer.globe.picking import dense_at_latlon, pick, region_of_dense
+from game.themes.style import DEFAULT_STYLE, MapStyle
+
+log = logging.getLogger(__name__)
+
+CLICK_SLOP_PX = 4
+MAX_LABELS = 160
+
+
+@dataclass(frozen=True, slots=True)
+class FrameRecord:
+    serial: int
+    snapshot: CameraSnapshot
+    size: tuple[int, int]  # logical widget size of the paint
+    lod_level: int
+    gpu: bool
+
+
+def _qcolor(c) -> QColor:
+    return QColor.fromRgbF(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+
+
+class GlobeViewport(QOpenGLWidget):
+    region_selected = Signal(int)
+    province_hovered = Signal(int)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        fmt = QSurfaceFormat()
+        fmt.setVersion(3, 3)
+        fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
+        fmt.setDepthBufferSize(24)
+        fmt.setSamples(4)
+        self.setFormat(fmt)
+        self.setMinimumSize(460, 340)
+        self.setMouseTracking(True)
+
+        self.camera = OrbitCamera()
+        self.style: MapStyle = DEFAULT_STYLE
+        self.lod = LodTracker(self.style.lod)
+        self.geo: GeoData | None = None
+        self.dense_map: np.ndarray | None = None
+        self.labels: LabelIndex | None = None
+        self.frame: RendererFrameData | None = None
+        self.owner_names: dict[int, str] = {}
+        self.selected_region = -1
+        self.hover_dense = -1
+        self.show_labels = True
+        self.debug_id_mode = False  # draw encoded province ids (I03 checks)
+
+        self._renderer = None
+        self._ctx = None
+        self.using_gpu = False
+        self.gpu_error = ""
+        self.gl_renderer_name = ""
+        self._state_dirty = True
+        self._geo_dirty = True
+        self._fallback_img: QImage | None = None
+        self._press: tuple[float, float] | None = None
+        self._dragged = False
+        self.frames_drawn = 0
+        self.last_frame_ms = 0.0
+        self.last_record: FrameRecord | None = None
+        self._label_cache = None
+
+    # ------------------------------------------------------------------ data
+    def set_geo(self, geo: GeoData, uid_map: np.ndarray) -> None:
+        self.geo = geo
+        self.dense_map = dense_id_map(uid_map, geo)
+        self.labels = LabelIndex(geo)
+        self._label_cache = None
+        self._geo_dirty = self._state_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_frame_data(self, frame: RendererFrameData) -> None:
+        self.frame = frame
+        self._state_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_owner_names(self, names: dict[int, str]) -> None:
+        self.owner_names = dict(names)
+        self.update()
+
+    def set_style(self, style: MapStyle) -> None:
+        self.style = style
+        self.lod.set_rules(style.lod)
+        self._state_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_selected_region(self, region: int) -> None:
+        self.selected_region = int(region)
+        self.update()
+
+    def reset_view(self) -> None:
+        self.camera.reset()
+        self.update()
+
+    def look_at(self, lat: float, lon: float, distance: float | None = None) -> None:
+        self.camera.look_at(lat, lon, distance)
+        self.update()
+
+    # ------------------------------------------------------------------ derived arrays
+    def _province_arrays(self) -> tuple[np.ndarray, np.ndarray]:
+        from game.renderer.globe.gpu import province_fill, province_info
+
+        assert self.geo is not None
+        pri, rgba, owner = self._frame_arrays()
+        return province_fill(self.style, self.geo, pri, rgba), province_info(self.geo, pri, owner)
+
+    def _frame_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        f = self.frame
+        empty = np.zeros(0, dtype=np.int32)
+        if f is None or self.geo is None or f.province_region_index.shape[0] != self.geo.n_provinces:
+            return empty, np.zeros((0, 4), np.float32), empty
+        return f.province_region_index, f.node_owner_rgba, f.region_owner_id
+
+    # ------------------------------------------------------------------ GL
+    def initializeGL(self) -> None:
+        try:
+            import moderngl
+
+            from game.renderer.globe.gpu import GlobeRenderer
+
+            self._ctx = moderngl.create_context(require=330)
+            self._renderer = GlobeRenderer(self._ctx)
+            info = self._ctx.info
+            self.gl_renderer_name = f"{info.get('GL_RENDERER', '?')} / GL {info.get('GL_VERSION', '?')}"
+            self.using_gpu = True
+            self.gpu_error = ""
+            self._geo_dirty = self._state_dirty = True
+        except Exception as exc:
+            self._disable_gpu("초기화", exc)
+
+    def _disable_gpu(self, stage: str, exc: Exception) -> None:
+        self.using_gpu = False
+        self._renderer = None
+        self.gpu_error = f"{stage} 실패 — {type(exc).__name__}: {exc}"
+        log.warning("globe GPU path disabled (%s); using 2D software map", self.gpu_error, exc_info=exc)
+
+    def renderer_status(self) -> dict[str, object]:
+        return {"gpu": self.using_gpu, "renderer": self.gl_renderer_name, "error": self.gpu_error,
+                "frames_drawn": self.frames_drawn, "last_frame_ms": round(self.last_frame_ms, 3),
+                "lod_level": self.lod.level, "frame_serial": self.last_record.serial if self.last_record else 0}
+
+    def paintGL(self) -> None:
+        t0 = time.perf_counter()
+        w, h = max(1, self.width()), max(1, self.height())
+        snap = self.camera.snapshot()
+        level = self.lod.update(snap.distance)
+        drew_gpu = False
+        painter = QPainter(self)
+        if self.using_gpu and self._renderer is not None and self.geo is not None:
+            # Raw GL between begin/endNativePainting so Qt restores its own GL state for the text after.
+            painter.beginNativePainting()
+            try:
+                from game.renderer.globe.gpu import MODE_ID, MODE_NORMAL
+
+                if self._geo_dirty:
+                    self._renderer.set_geo(self.geo, self.dense_map)
+                    self._geo_dirty = False
+                    self._state_dirty = True
+                if self._state_dirty:
+                    self._renderer.set_province_state(*self._province_arrays())
+                    self._renderer.set_paper(self.style.paper_texture)
+                    self._state_dirty = False
+                fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
+                dpr = self.devicePixelRatio()
+                self._renderer.render(fbo, (0, 0, int(w * dpr), int(h * dpr)), snap, self.style, level,
+                                      mode=MODE_ID if self.debug_id_mode else MODE_NORMAL,
+                                      selected_region=self.selected_region, hover_dense=self.hover_dense)
+                drew_gpu = True
+            except Exception as exc:
+                self._disable_gpu("그리기", exc)
+            finally:
+                # ModernGL leaves GL_UNPACK/PACK_ALIGNMENT at 1; Qt's glyph cache expects the default 4,
+                # otherwise label glyphs upload with the wrong row stride and come out as diagonal noise.
+                fns = self.context().functions()
+                fns.glPixelStorei(0x0CF5, 4)  # GL_UNPACK_ALIGNMENT
+                fns.glPixelStorei(0x0D05, 4)  # GL_PACK_ALIGNMENT
+                painter.endNativePainting()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not drew_gpu:
+            self._paint_fallback(painter, w, h)
+        elif self.show_labels and not self.debug_id_mode:
+            self._paint_labels(painter, snap, level, w, h)
+        if not self.using_gpu and self.gpu_error:
+            painter.setPen(QColor(220, 200, 160))
+            painter.drawText(8, h - 8, f"2D 지도 (GPU 꺼짐: {self.gpu_error})")
+        painter.end()
+        self.frames_drawn += 1
+        self.last_record = FrameRecord(self.frames_drawn, snap, (w, h), level, drew_gpu)
+        self.last_frame_ms = (time.perf_counter() - t0) * 1000.0
+
+    def capture_frame(self) -> tuple[QImage, FrameRecord]:
+        """Grab a freshly painted frame and the record (camera snapshot, serial) of that very paint."""
+        img = self.grabFramebuffer()  # runs paintGL synchronously
+        assert self.last_record is not None
+        return img, self.last_record
+
+    # ------------------------------------------------------------------ labels
+    def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int) -> None:
+        if self.labels is None:
+            return
+        key = (level, id(self.frame), self.style.lod, tuple(sorted(self.owner_names.items())))
+        if self._label_cache is None or self._label_cache[0] != key:
+            pri, _rgba, owner = self._frame_arrays()
+            cands = self.labels.candidates(level, self.style.lod, pri, owner, self.owner_names)
+            self._label_cache = (key, cands, np.array([c.lat for c in cands]), np.array([c.lon for c in cands]))
+        _key, cands, lat, lon = self._label_cache
+        if not cands:
+            return
+        x, y, vis = project_latlon(snap, lat, lon, w / h)
+        sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
+        on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
+        fonts = {}
+        placed: list[QRectF] = []
+        st = self.style
+        pts = {"country": st.country_label_pt, "state": st.state_label_pt, "province": st.province_label_pt}
+        halo = _qcolor(st.label_halo)
+        ink = _qcolor(st.label_color)
+        for k in np.flatnonzero(on):
+            if len(placed) >= MAX_LABELS:
+                break
+            lb: Label = cands[int(k)]
+            if not lb.text:
+                continue
+            if lb.kind not in fonts:
+                f = QFont()
+                f.setFamilies([st.font_family, st.font_family_fallback])
+                f.setPointSizeF(float(pts[lb.kind]))
+                if lb.kind == "country":
+                    f.setBold(True)
+                    f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 112)
+                fonts[lb.kind] = (f, QFontMetricsF(f))
+            f, fm = fonts[lb.kind]
+            tw, th = fm.horizontalAdvance(lb.text), fm.height()
+            rect = QRectF(sx[k] - tw / 2 - 2, sy[k] - th / 2 - 1, tw + 4, th + 2)
+            if any(rect.intersects(r) for r in placed):
+                continue
+            placed.append(rect)
+            painter.setFont(f)
+            base = QPointF(sx[k] - tw / 2, sy[k] + fm.ascent() / 2 - 1)
+            painter.setPen(halo)
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                painter.drawText(base + QPointF(dx, dy), lb.text)
+            painter.setPen(ink)
+            painter.drawText(base, lb.text)
+
+    # ------------------------------------------------------------------ 2D fallback
+    def _fallback_rect(self, w: int, h: int) -> QRectF:
+        mw = min(w, 2 * h)
+        return QRectF((w - mw) / 2, (h - mw / 2) / 2, mw, mw / 2)
+
+    def _paint_fallback(self, painter: QPainter, w: int, h: int) -> None:
+        painter.fillRect(0, 0, w, h, _qcolor(self.style.background))
+        if self.geo is None or self.dense_map is None:
+            return
+        if self._fallback_img is None:
+            colors, _info = self._province_arrays()
+            small = self.dense_map[::2, ::2]
+            rgb = np.ascontiguousarray((np.clip(colors[np.maximum(small, 0), :3], 0, 1) * 255).astype(np.uint8))
+            hh, ww = rgb.shape[:2]
+            self._fallback_img = QImage(rgb.data, ww, hh, ww * 3, QImage.Format.Format_RGB888).copy()
+        painter.drawImage(self._fallback_rect(w, h), self._fallback_img)
+
+    def pick_2d(self, px: float, py: float) -> int:
+        """Dense province under a point of the 2D software map, or -1."""
+        if self.dense_map is None:
+            return -1
+        r = self._fallback_rect(max(1, self.width()), max(1, self.height()))
+        if not r.contains(QPointF(px, py)):
+            return -1
+        mh, mw = self.dense_map.shape
+        x = int((px - r.x()) / r.width() * mw)
+        y = int((py - r.y()) / r.height() * mh)
+        lat, lon = latlon_of_pixel(np.array([min(x, mw - 1)]), np.array([min(y, mh - 1)]), mw, mh)
+        return dense_at_latlon(float(lat[0]), float(lon[0]), self.dense_map)
+
+    # ------------------------------------------------------------------ picking / input
+    def pick_at(self, px: float, py: float) -> int:
+        """Dense province under a widget point, using the camera of the last drawn frame."""
+        if self.dense_map is None:
+            return -1
+        if not self.using_gpu:
+            return self.pick_2d(px, py)
+        w, h = max(1, self.width()), max(1, self.height())
+        snap = self.last_record.snapshot if self.last_record else self.camera.snapshot()
+        return pick(snap, *ndc_of_pixel(px, py, w, h), w / h, self.dense_map)
+
+    def region_at(self, px: float, py: float) -> int:
+        pri = self._frame_arrays()[0]
+        return region_of_dense(self.pick_at(px, py), pri)
+
+    def mousePressEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._press = (ev.position().x(), ev.position().y())
+            self._last = self._press
+            self._dragged = False
+
+    def mouseMoveEvent(self, ev: QMouseEvent) -> None:
+        x, y = ev.position().x(), ev.position().y()
+        if self._press is not None and ev.buttons() & Qt.MouseButton.LeftButton:
+            if abs(x - self._press[0]) + abs(y - self._press[1]) > CLICK_SLOP_PX:
+                self._dragged = True
+            if self._dragged and self.using_gpu:
+                self.camera.rotate_by(x - self._last[0], y - self._last[1], self.height())
+                self.update()
+            self._last = (x, y)
+            return
+        d = self.pick_at(x, y)
+        if d != self.hover_dense:
+            self.hover_dense = d
+            self.province_hovered.emit(d)
+            self.update()
+
+    def mouseReleaseEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() != Qt.MouseButton.LeftButton or self._press is None:
+            return
+        if not self._dragged:
+            region = self.region_at(ev.position().x(), ev.position().y())
+            if region >= 0:
+                self.selected_region = region
+                self.region_selected.emit(region)
+                self.update()
+        self._press = None
+
+    def mouseDoubleClickEvent(self, ev: QMouseEvent) -> None:
+        self.reset_view()
+
+    def wheelEvent(self, ev: QWheelEvent) -> None:
+        steps = ev.angleDelta().y() / 120.0
+        if steps and self.using_gpu:
+            w, h = max(1, self.width()), max(1, self.height())
+            self.camera.zoom_at(steps, *ndc_of_pixel(ev.position().x(), ev.position().y(), w, h), w / h)
+            self.update()
+        ev.accept()

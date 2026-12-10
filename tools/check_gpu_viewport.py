@@ -39,8 +39,10 @@ def main() -> int:
         if w.isVisible() and (w.using_moderngl and w.renderer_status()["frames_drawn"] > 0 or w.gpu_error):
             break
         time.sleep(0.05)
-    img = w.grabFramebuffer()
-    app.processEvents()
+    # I03: image and node positions must come from the same paint. The old version read w._screen_nodes
+    # and w.width() after processEvents(), so a later paint (window resized by the window manager, a
+    # display-scale change) could move the nodes away from where the grabbed image drew them.
+    img, record = w.capture_frame()
     status = w.renderer_status()
     print(f"platform={app.platformName()} status={status}")
     if len(sys.argv) > 1:
@@ -48,14 +50,15 @@ def main() -> int:
         print(f"screenshot={sys.argv[1]}")
 
     bg = (8, 14, 26)
-    nodes = [sn for sn in w._screen_nodes if sn.explored]
+    serial, (pw, ph), screen_nodes = record if record is not None else (0, (1, 1), ())
+    nodes = [sn for sn in screen_nodes if sn.explored]
     lit = 0
-    scale = img.width() / max(1, w.width())  # grabbed frame is in device pixels (display scaling)
+    sx, sy = img.width() / max(1, pw), img.height() / max(1, ph)  # device pixels per logical pixel of that paint
     for sn in nodes:
-        c = img.pixelColor(int(sn.px * scale), int(sn.py * scale))
+        c = img.pixelColor(min(img.width() - 1, int(sn.px * sx)), min(img.height() - 1, int(sn.py * sy)))
         if max(abs(c.red() - bg[0]), abs(c.green() - bg[1]), abs(c.blue() - bg[2])) > 20:
             lit += 1
-    print(f"explored_nodes={len(nodes)} visible_in_frame={lit}")
+    print(f"paint_serial={serial} paint_size={pw}x{ph} image={img.width()}x{img.height()} explored_nodes={len(nodes)} visible_in_frame={lit}")
     w.close()
 
     if status["gpu"] and status["frames_drawn"] > 0 and nodes and lit == len(nodes):
