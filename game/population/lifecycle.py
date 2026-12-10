@@ -286,47 +286,71 @@ def _append_pop_cohort(
     anchor_uid: int = -1,
     anchor_kind: int = 0,
 ) -> int:
-    """Append a new PopGroup row across every pop_* SoA array consistently."""
+    """Append a new PopGroup row across every pop_* SoA array consistently.
+
+    B2-FIX-02 K4: the arrays are views of the first n rows of buffers with spare capacity (logical row count
+    = len(state.pop_id), physical capacity = len(buffer)), so an append writes one row instead of copying all
+    24 arrays. Values, order and UIDs are exactly those of the old copy-per-row version."""
     new_pid = int(state.pop_id.shape[0])
-
-    def _app1(arr: np.ndarray, val: float | int) -> np.ndarray:
-        out = np.empty(arr.shape[0] + 1, dtype=arr.dtype)
-        if arr.shape[0] > 0:
-            out[: arr.shape[0]] = arr
-        out[-1] = val
-        return out
-
-    def _app2(arr: np.ndarray) -> np.ndarray:
-        out = np.zeros((arr.shape[0] + 1, arr.shape[1]), dtype=arr.dtype)
-        if arr.shape[0] > 0:
-            out[: arr.shape[0]] = arr
-        return out
-
-    state.pop_id = _app1(state.pop_id, new_pid)
-    state.pop_uid = _app1(state.pop_uid, issue_pop_uid(state))
-    state.pop_region_id = _app1(state.pop_region_id, region_id)
-    state.pop_profession = _app1(state.pop_profession, profession)
-    state.pop_culture = _app1(state.pop_culture, culture)
-    state.pop_religion = _app1(state.pop_religion, religion)
-    state.pop_generation = _app1(state.pop_generation, generation)
-    state.pop_residency_years = _app1(state.pop_residency_years, residency_years)
-    state.pop_anchor_uid = _app1(state.pop_anchor_uid, anchor_uid)
-    state.pop_anchor_kind = _app1(state.pop_anchor_kind, anchor_kind)
-    state.pop_size = _app1(state.pop_size, size)
-    state.pop_wealth = _app1(state.pop_wealth, wealth)
-    state.pop_cash = _app1(state.pop_cash, cash)
-    state.pop_sol = _app1(state.pop_sol, sol)
-    state.pop_literacy = _app1(state.pop_literacy, literacy)
-    state.pop_radical_ratio = _app1(state.pop_radical_ratio, radical_ratio)
-    state.pop_loyalist_ratio = _app1(state.pop_loyalist_ratio, loyalist_ratio)
-    state.pop_weekly_deaths = _app1(state.pop_weekly_deaths, 0)
-    state.pop_weekly_births = _app1(state.pop_weekly_births, 0)
-    state.pop_basket_target_cost = _app1(state.pop_basket_target_cost, 0.0)
-    state.pop_basket_spent = _app1(state.pop_basket_spent, 0.0)
-    state.pop_basket_fulfillment = _app1(state.pop_basket_fulfillment, 1.0)
-    state.pop_order_good_qty = _app2(state.pop_order_good_qty)
-    state.pop_alloc_good_qty = _app2(state.pop_alloc_good_qty)
+    vals = (new_pid, issue_pop_uid(state), region_id, profession, culture, religion, generation, residency_years,
+            anchor_uid, anchor_kind, size, wealth, cash, sol, literacy, radical_ratio, loyalist_ratio, 0, 0, 0.0,
+            0.0, 1.0)
+    bufs, views = _pop_row_buffers(state, new_pid + 1)
+    for name, v in zip(_POP_APPEND_FIELDS, vals):
+        buf = bufs[name]
+        buf[new_pid] = v
+        views[name] = view = buf[: new_pid + 1]
+        setattr(state, name, view)
+    for name in _POP_APPEND_FIELDS_2D:
+        buf = bufs[name]
+        buf[new_pid] = 0
+        views[name] = view = buf[: new_pid + 1]
+        setattr(state, name, view)
     return new_pid
+
+
+_POP_APPEND_FIELDS = (
+    "pop_id", "pop_uid", "pop_region_id", "pop_profession", "pop_culture", "pop_religion", "pop_generation",
+    "pop_residency_years", "pop_anchor_uid", "pop_anchor_kind", "pop_size", "pop_wealth", "pop_cash", "pop_sol",
+    "pop_literacy", "pop_radical_ratio", "pop_loyalist_ratio", "pop_weekly_deaths", "pop_weekly_births",
+    "pop_basket_target_cost", "pop_basket_spent", "pop_basket_fulfillment",
+)
+_POP_APPEND_FIELDS_2D = ("pop_order_good_qty", "pop_alloc_good_qty")
+_POP_BUF_ATTR = "_pop_row_buffers"
+POP_BUFFER_STATS = {"reallocations": 0, "bytes": 0}  # K4 benchmark counters (process-wide, never saved)
+
+
+def _pop_row_buffers(state: SimState, need: int) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """The spare-capacity buffers behind the pop arrays and the views last handed to the state.
+
+    The buffers are reused only while every state array is still exactly (``is``) the view this function last
+    set and the capacity suffices; anything that replaced an array (a load, a deep copy, a region split, a row
+    permutation, a test) makes them rebuilt from the current arrays, so the buffers never hold stale data."""
+    held = state.__dict__.get(_POP_BUF_ATTR)
+    if held is not None:
+        bufs, views = held
+        # ``is`` the handed-out view AND still backed by our buffer: a deep copy keeps the identity between the
+        # copied state arrays and the copied views but cuts them from the (separately copied) buffers
+        if bufs["pop_id"].shape[0] >= need and all(
+                getattr(state, name) is views[name] and views[name].base is bufs[name]
+                for name in _POP_APPEND_FIELDS + _POP_APPEND_FIELDS_2D):
+            return bufs, views
+    n = int(state.pop_id.shape[0])
+    cap = max(need, n + n // 2 + 64)
+    bufs, views = {}, {}
+    for name in _POP_APPEND_FIELDS + _POP_APPEND_FIELDS_2D:
+        arr = getattr(state, name)
+        if arr.shape[0] != n:
+            raise ValueError(f"{name} has {arr.shape[0]} rows, pop_id {n}")
+        buf = np.zeros((cap,) + arr.shape[1:], dtype=arr.dtype)
+        buf[:n] = arr
+        bufs[name] = buf
+        views[name] = buf[:n]
+        setattr(state, name, views[name])
+        POP_BUFFER_STATS["reallocations"] += 1
+        POP_BUFFER_STATS["bytes"] += buf.nbytes
+    state.__dict__[_POP_BUF_ATTR] = (bufs, views)
+    return bufs, views
 
 
 def _merge_or_create_pop(
