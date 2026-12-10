@@ -1,0 +1,123 @@
+{
+ "version": 1,
+ "source": "master design v4.3.5 8.3.25 (a_job), 8.3.26 (profession rows)",
+ "note": "13 rows in game.core.constants.PROF_NAME_BY_ID order. The 13 x 36 profession affinity is NOT stored: it is compiled from ig_ideology_affinity.json as J = clip(H[primary_ig] + 0.5 * mean(H[secondary_igs]), 0, 2) (mean term 0 without secondaries). a_job values are initial experimental values - TODO(balance).",
+ "formula": "J = clip(H[primary_ig] + 0.5 * mean(H[secondary_igs]), 0, 2)",
+ "rows": [
+  {
+   "profession": "UNEMPLOYED",
+   "primary_ig": "ig_earth_welfare",
+   "secondary_igs": [
+    "ig_civil_liberals",
+    "ig_industrial_unions"
+   ],
+   "a_job": -0.04
+  },
+  {
+   "profession": "FARMER",
+   "primary_ig": "ig_rural_producers",
+   "secondary_igs": [
+    "ig_religious_traditionalists",
+    "ig_regionalists"
+   ],
+   "a_job": -0.03
+  },
+  {
+   "profession": "LABORER",
+   "primary_ig": "ig_industrial_unions",
+   "secondary_igs": [
+    "ig_earth_welfare"
+   ],
+   "a_job": 0.0
+  },
+  {
+   "profession": "MINER",
+   "primary_ig": "ig_industrial_unions",
+   "secondary_igs": [
+    "ig_belter_unions",
+    "ig_regionalists"
+   ],
+   "a_job": 0.0
+  },
+  {
+   "profession": "MACHINIST",
+   "primary_ig": "ig_industrial_unions",
+   "secondary_igs": [
+    "ig_petite_bourgeoisie",
+    "ig_technocrats"
+   ],
+   "a_job": 0.02
+  },
+  {
+   "profession": "CLERK",
+   "primary_ig": "ig_petite_bourgeoisie",
+   "secondary_igs": [
+    "ig_terrestrial_bureaucrats",
+    "ig_civil_liberals"
+   ],
+   "a_job": 0.04
+  },
+  {
+   "profession": "ENGINEER",
+   "primary_ig": "ig_technocrats",
+   "secondary_igs": [
+    "ig_industrial_unions"
+   ],
+   "a_job": 0.04
+  },
+  {
+   "profession": "ACADEMIC",
+   "primary_ig": "ig_technocrats",
+   "secondary_igs": [
+    "ig_ecologists",
+    "ig_civil_liberals"
+   ],
+   "a_job": 0.08
+  },
+  {
+   "profession": "BUREAUCRAT",
+   "primary_ig": "ig_terrestrial_bureaucrats",
+   "secondary_igs": [
+    "ig_regionalists",
+    "ig_earth_welfare"
+   ],
+   "a_job": 0.06
+  },
+  {
+   "profession": "CAPITALIST",
+   "primary_ig": "ig_industrialists",
+   "secondary_igs": [
+    "ig_financiers",
+    "ig_sol_corporations"
+   ],
+   "a_job": 0.05
+  },
+  {
+   "profession": "OFFICER_SOLDIER",
+   "primary_ig": "ig_space_forces",
+   "secondary_igs": [
+    "ig_terrestrial_bureaucrats",
+    "ig_regionalists"
+   ],
+   "a_job": 0.03
+  },
+  {
+   "profession": "ARISTOCRAT",
+   "primary_ig": "ig_landowners",
+   "secondary_igs": [
+    "ig_religious_traditionalists",
+    "ig_regionalists"
+   ],
+   "a_job": 0.05
+  },
+  {
+   "profession": "CLERGYMAN",
+   "primary_ig": "ig_religious_traditionalists",
+   "secondary_igs": [
+    "ig_earth_welfare",
+    "ig_regionalists"
+   ],
+   "a_job": 0.06
+  }
+ ]
+}

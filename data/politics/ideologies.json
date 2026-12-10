@@ -1,0 +1,942 @@
+{
+ "version": 1,
+ "source": "master design v4.3.5 8.3.24 (36 ideologies), 8.3.25 (8 families)",
+ "note": "ordinal = display number - 1. vector follows 'axes'; null = no position on that axis (valid mask false), 0 = explicit neutral. programs / emergence are the design text, not machine rules: program targets are candidate references until the law-by-law specs (Round 2B-2E) map them to option ids. Static data only (M4-2.1A); nothing in the engine reads it.",
+ "axes": [
+  "power",
+  "coordination",
+  "redistribution",
+  "ownership",
+  "citizenship",
+  "tradition",
+  "regional_power",
+  "international_order",
+  "environment",
+  "automation"
+ ],
+ "families": [
+  {
+   "id": "traditional",
+   "members": [
+    "ideo.monarchism",
+    "ideo.aristocratic_elitism",
+    "ideo.traditional_conservatism",
+    "ideo.reactionary",
+    "ideo.religious_politics",
+    "ideo.christian_democracy"
+   ]
+  },
+  {
+   "id": "liberal_market",
+   "members": [
+    "ideo.classical_liberalism",
+    "ideo.social_liberalism",
+    "ideo.republicanism",
+    "ideo.corporate_hegemonism"
+   ]
+  },
+  {
+   "id": "socialist",
+   "members": [
+    "ideo.social_democracy",
+    "ideo.democratic_socialism",
+    "ideo.syndicalism",
+    "ideo.marxism",
+    "ideo.leninism",
+    "ideo.council_communism",
+    "ideo.anarchism",
+    "ideo.post_scarcity_socialism"
+   ]
+  },
+  {
+   "id": "national_state",
+   "members": [
+    "ideo.nationalism",
+    "ideo.ultranationalism",
+    "ideo.fascism",
+    "ideo.nazism",
+    "ideo.corporatism",
+    "ideo.state_industrialism",
+    "ideo.terracentrism"
+   ]
+  },
+  {
+   "id": "self_determination",
+   "members": [
+    "ideo.national_liberation",
+    "ideo.federal_autonomism",
+    "ideo.planetary_autonomism",
+    "ideo.planetary_separatism"
+   ]
+  },
+  {
+   "id": "preservation",
+   "members": [
+    "ideo.ecologism",
+    "ideo.humanocentrism"
+   ]
+  },
+  {
+   "id": "technology",
+   "members": [
+    "ideo.technocracy",
+    "ideo.automationism",
+    "ideo.transhumanism"
+   ]
+  },
+  {
+   "id": "solar_digital",
+   "members": [
+    "ideo.solar_integrationism",
+    "ideo.digital_rights"
+   ]
+  }
+ ],
+ "ideologies": [
+  {
+   "ordinal": 0,
+   "id": "ideo.monarchism",
+   "name_ko": "왕당주의",
+   "vector": [
+    1,
+    null,
+    null,
+    null,
+    null,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "dynastic",
+    "crown_authority"
+   ],
+   "programs": "A01 왕정 유지 +2; 공화정 -2",
+   "emergence": "왕정 또는 그 역사; 왕위 계승·공화 개혁",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 1,
+   "id": "ideo.aristocratic_elitism",
+   "name_ko": "귀족·과두주의",
+   "vector": [
+    1,
+    null,
+    -2,
+    -2,
+    2,
+    2,
+    -1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "elite_privilege",
+    "landed_order"
+   ],
+   "programs": "A08 신분 특권 +2; B03 대지주 +2; A04 보통 참정권 -2",
+   "emergence": "실제 귀족·지주·특권층; 토지·참정권 개혁",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 2,
+   "id": "ideo.traditional_conservatism",
+   "name_ko": "보수주의",
+   "vector": [
+    null,
+    null,
+    -1,
+    -1,
+    null,
+    1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "gradualism",
+    "institutional_continuity"
+   ],
+   "programs": "현행 제도 유지·점진 개혁(동적 목표)",
+   "emergence": "존속하는 제도; 제도 변화 및 개혁 논쟁",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 3,
+   "id": "ideo.reactionary",
+   "name_ko": "반동주의",
+   "vector": [
+    2,
+    null,
+    -1,
+    null,
+    1,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "restoration",
+    "hierarchy"
+   ],
+   "programs": "상실된 실제 특권·전통 권위 복원(동적 목표)",
+   "emergence": "복원 가능한 이전 제도; 기존 권력·특권 상실",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 4,
+   "id": "ideo.religious_politics",
+   "name_ko": "종교적 정치주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "religious_authority"
+   ],
+   "programs": "A11 종교기관의 사회·정치 역할 확대",
+   "emergence": "성직자·종교기관; 국가와 종교 관계 변화",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 5,
+   "id": "ideo.classical_liberalism",
+   "name_ko": "고전적 자유주의",
+   "vector": [
+    -1,
+    -2,
+    -2,
+    -2,
+    -1,
+    -1,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "private_property",
+    "civil_liberty"
+   ],
+   "programs": "B01 자유방임 +2/중앙계획 -2; B02 민간 소유 +2; A07 독립 사법 +2",
+   "emergence": "상업·민간 재산·교육; 시장·권리·헌정 개혁",
+   "family": "liberal_market"
+  },
+  {
+   "ordinal": 6,
+   "id": "ideo.social_liberalism",
+   "name_ko": "사회자유주의",
+   "vector": [
+    -1,
+    -1,
+    1,
+    -1,
+    -2,
+    -1,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "civil_liberty",
+    "social_protection"
+   ],
+   "programs": "A08 평등 시민권 +2; A09 언론 자유 +2; C08 사회보장 확대",
+   "emergence": "시민사회·사회 문제; 복지·권리 확대 요구",
+   "family": "liberal_market"
+  },
+  {
+   "ordinal": 7,
+   "id": "ideo.republicanism",
+   "name_ko": "공화주의",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    -1,
+    -1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "republic",
+    "anti_monarchy"
+   ],
+   "programs": "A01 공화정 +2/세습군주제 -2",
+   "emergence": "공화 정치사상; 군주권·정부 형태 논쟁",
+   "family": "liberal_market"
+  },
+  {
+   "ordinal": 8,
+   "id": "ideo.christian_democracy",
+   "name_ko": "기독교 민주주의",
+   "vector": [
+    -1,
+    0,
+    1,
+    -1,
+    -1,
+    1,
+    -1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "social_market",
+    "subsidiarity"
+   ],
+   "programs": "민주적 대표·사회보험·종교 자유·분권",
+   "emergence": "종교기관 및 대중 정치 기반; 민주적 대표·사회개혁",
+   "family": "traditional"
+  },
+  {
+   "ordinal": 9,
+   "id": "ideo.social_democracy",
+   "name_ko": "사회민주주의",
+   "vector": [
+    -1,
+    0,
+    2,
+    0,
+    -2,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "parliamentary_reform",
+    "labor_rights"
+   ],
+   "programs": "A04 보통선거 +2; C05 단체교섭 +2; B05 누진세 +2; C08 보편 복지 +2",
+   "emergence": "산업 노동·개혁 운동; 노동권·선거·사회보장 요구",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 10,
+   "id": "ideo.democratic_socialism",
+   "name_ko": "민주사회주의",
+   "vector": [
+    -1,
+    1,
+    2,
+    2,
+    -2,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "democratic_socialization"
+   ],
+   "programs": "민주정·사회적 소유 +2; 권력 독점 -2",
+   "emergence": "사회화 사상·민주 정치 기반; 소유권·대표성 논쟁",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 11,
+   "id": "ideo.syndicalism",
+   "name_ko": "생디칼리슴",
+   "vector": [
+    -2,
+    1,
+    2,
+    2,
+    -2,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "union_control",
+    "worker_autonomy"
+   ],
+   "programs": "B02 협동 소유 +2; C05 독립 노조·교섭권 +2",
+   "emergence": "산업 노동 및 노동조직; 산업 자치·노사 갈등",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 12,
+   "id": "ideo.marxism",
+   "name_ko": "마르크스주의",
+   "vector": [
+    null,
+    2,
+    2,
+    2,
+    -2,
+    -2,
+    null,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "class_transformation",
+    "social_ownership"
+   ],
+   "programs": "생산수단 사회화 +2; 자본의 독점적 소유 -2",
+   "emergence": "산업화·계급 정치사상; 산업 소유·노동 문제",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 13,
+   "id": "ideo.leninism",
+   "name_ko": "레닌주의",
+   "vector": [
+    2,
+    2,
+    2,
+    2,
+    null,
+    -2,
+    2,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "vanguard_party",
+    "central_planning"
+   ],
+   "programs": "전위당 중심 정치·국가 소유·계획적 경제 전환",
+   "emergence": "마르크스주의·혁명 조직 사상; 권력 전환 정치운동",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 14,
+   "id": "ideo.council_communism",
+   "name_ko": "평의회 공산주의",
+   "vector": [
+    -2,
+    1,
+    2,
+    2,
+    -2,
+    -2,
+    -2,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "workers_councils",
+    "anti_vanguard"
+   ],
+   "programs": "노동자 평의회·분권·협동 소유",
+   "emergence": "노동자 자치·사회화 사상; 평의회·산업 민주화 요구",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 15,
+   "id": "ideo.anarchism",
+   "name_ko": "무정부주의",
+   "vector": [
+    -2,
+    null,
+    1,
+    1,
+    -2,
+    -2,
+    -2,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "anti_state",
+    "voluntary_association"
+   ],
+   "programs": "국가 권력 축소·자치·결사의 자유",
+   "emergence": "반국가·자치 사상; 중앙 권력과 공동체의 갈등",
+   "family": "socialist"
+  },
+  {
+   "ordinal": 16,
+   "id": "ideo.nationalism",
+   "name_ko": "민족주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "national_sovereignty"
+   ],
+   "programs": "민족 공동체의 주권·통일(정책 목표)",
+   "emergence": "국가·민족 공동체 의식; 통일·주권·대표 요구",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 17,
+   "id": "ideo.national_liberation",
+   "name_ko": "민족해방주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "self_determination",
+    "anti_colonial"
+   ],
+   "programs": "식민 지배 종식·민족 자결(정책 목표)",
+   "emergence": "실제 외부 지배·종속; 자결·독립 운동",
+   "family": "self_determination"
+  },
+  {
+   "ordinal": 18,
+   "id": "ideo.ultranationalism",
+   "name_ko": "초국가주의",
+   "vector": [
+    2,
+    null,
+    null,
+    null,
+    2,
+    1,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "exclusive_nationalism"
+   ],
+   "programs": "배타적 국가 우선 및 권력 집중",
+   "emergence": "급진적 국가주의 사상; 국가 갈등과 조직 형성",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 19,
+   "id": "ideo.fascism",
+   "name_ko": "파시즘",
+   "vector": [
+    2,
+    1,
+    null,
+    -1,
+    1,
+    1,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "leader_rule",
+    "anti_pluralism"
+   ],
+   "programs": "지도자 중심 통치·일당 체제·다원주의 반대",
+   "emergence": "대중 정치·관련 권위주의 사상; 위기 및 해당 조직 등장",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 20,
+   "id": "ideo.nazism",
+   "name_ko": "나치즘",
+   "vector": [
+    2,
+    1,
+    null,
+    -1,
+    2,
+    null,
+    2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "racial_excl",
+    "totalitarianism"
+   ],
+   "programs": "인종주의적 배타성·전체주의 통치",
+   "emergence": "관련 인종주의·초국가주의 사상; 해당 사상과 조직 형성",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 21,
+   "id": "ideo.corporatism",
+   "name_ko": "조합주의",
+   "vector": [
+    1,
+    1,
+    1,
+    -1,
+    null,
+    1,
+    1,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "occupational_representation"
+   ],
+   "programs": "직능별 대표·노사 조직 조정",
+   "emergence": "직능·산업별 대표 조직; 노사관계·정치 대표 논쟁",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 22,
+   "id": "ideo.state_industrialism",
+   "name_ko": "국가산업주의",
+   "vector": [
+    1,
+    1,
+    null,
+    0,
+    null,
+    null,
+    1,
+    1,
+    null,
+    null
+   ],
+   "tags": [
+    "strategic_industry"
+   ],
+   "programs": "B01 국가 산업계획·전략 투자",
+   "emergence": "실제 산업·행정·생산 기반; 산업 발전 논쟁",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 23,
+   "id": "ideo.federal_autonomism",
+   "name_ko": "연방·지방자치주의",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "regional_autonomy"
+   ],
+   "programs": "A06 분권·연방 +2; 과도한 중앙집권 반대",
+   "emergence": "지역 단위·자치 기반; 중앙·지방 권한 갈등",
+   "family": "self_determination"
+  },
+  {
+   "ordinal": 24,
+   "id": "ideo.technocracy",
+   "name_ko": "기술관료주의",
+   "vector": [
+    1,
+    1,
+    null,
+    null,
+    null,
+    -2,
+    1,
+    -1,
+    null,
+    1
+   ],
+   "tags": [
+    "expert_governance"
+   ],
+   "programs": "전문 행정·기술 중심 정책 결정",
+   "emergence": "전문인력·기술사회; 기술적 정책 결정 요구",
+   "family": "technology"
+  },
+  {
+   "ordinal": 25,
+   "id": "ideo.ecologism",
+   "name_ko": "생태주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -1,
+    2,
+    null
+   ],
+   "tags": [
+    "ecological_preservation"
+   ],
+   "programs": "D06 환경 보존·생태적 개발 규제",
+   "emergence": "환경 문제 또는 보존 운동; 환경·자원 정책 갈등",
+   "family": "preservation"
+  },
+  {
+   "ordinal": 26,
+   "id": "ideo.terracentrism",
+   "name_ko": "지구 중심주의",
+   "vector": [
+    null,
+    null,
+    1,
+    null,
+    1,
+    null,
+    2,
+    1,
+    null,
+    null
+   ],
+   "tags": [
+    "earth_priority"
+   ],
+   "programs": "지구 본국 복지·재정·통치 우선",
+   "emergence": "실제 지구 본국과 우주 거점; 재정·권한 논쟁",
+   "family": "national_state"
+  },
+  {
+   "ordinal": 27,
+   "id": "ideo.planetary_autonomism",
+   "name_ko": "행성 자치주의",
+   "vector": [
+    -1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "offworld_autonomy"
+   ],
+   "programs": "D03 자치·연방; D08 영주권",
+   "emergence": "장기 우주 정착 사회; 자치·거주권 요구",
+   "family": "self_determination"
+  },
+  {
+   "ordinal": 28,
+   "id": "ideo.planetary_separatism",
+   "name_ko": "행성 분리독립주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    -2,
+    2,
+    null,
+    null
+   ],
+   "tags": [
+    "offworld_sovereignty"
+   ],
+   "programs": "우주 거점 주권 및 독립(정책 목표)",
+   "emergence": "실제 종속 우주 거점 및 사회; 현지 주권 요구",
+   "family": "self_determination"
+  },
+  {
+   "ordinal": 29,
+   "id": "ideo.solar_integrationism",
+   "name_ko": "태양계 통합주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    -2,
+    null,
+    null,
+    -2,
+    null,
+    null
+   ],
+   "tags": [
+    "solar_federation"
+   ],
+   "programs": "행성 연방·공동시장·공동 거주권",
+   "emergence": "복수 행성 공동체; 공동시장·통합 논의",
+   "family": "solar_digital"
+  },
+  {
+   "ordinal": 30,
+   "id": "ideo.corporate_hegemonism",
+   "name_ko": "기업패권주의",
+   "vector": [
+    1,
+    -2,
+    -2,
+    -2,
+    1,
+    null,
+    null,
+    -1,
+    null,
+    null
+   ],
+   "tags": [
+    "corporate_rule"
+   ],
+   "programs": "D02 기업 특허·B04 민간 채굴권·기업 통치",
+   "emergence": "실제 기업 자산·통치 논쟁; 기업 특허·권력 갈등",
+   "family": "liberal_market"
+  },
+  {
+   "ordinal": 31,
+   "id": "ideo.automationism",
+   "name_ko": "자동화주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    2
+   ],
+   "tags": [
+    "automation_expansion"
+   ],
+   "programs": "D05 자동화 확대",
+   "emergence": "실제 자동화 기술·산업; 자동화 도입 논쟁",
+   "family": "technology"
+  },
+  {
+   "ordinal": 32,
+   "id": "ideo.transhumanism",
+   "name_ko": "초인간주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "human_augmentation"
+   ],
+   "programs": "D09 증강 자율 확대",
+   "emergence": "증강 기술 또는 연구; 증강 허용·제한 논쟁",
+   "family": "technology"
+  },
+  {
+   "ordinal": 33,
+   "id": "ideo.humanocentrism",
+   "name_ko": "인간 중심주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    1,
+    null,
+    null,
+    null,
+    -2
+   ],
+   "tags": [
+    "human_agency"
+   ],
+   "programs": "인간의 결정권·노동·정체성 보호",
+   "emergence": "자동화·증강·AI 관련 사회 문제; 인간 결정권 보호",
+   "family": "preservation"
+  },
+  {
+   "ordinal": 34,
+   "id": "ideo.digital_rights",
+   "name_ko": "디지털 권리주의",
+   "vector": [
+    null,
+    null,
+    null,
+    null,
+    -2,
+    -1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "tags": [
+    "digital_personhood"
+   ],
+   "programs": "D10 디지털 주체 법적 권리",
+   "emergence": "고도 AI 관련 법적 지위 논의; 권리 요구",
+   "family": "solar_digital"
+  },
+  {
+   "ordinal": 35,
+   "id": "ideo.post_scarcity_socialism",
+   "name_ko": "탈희소성 사회주의",
+   "vector": [
+    null,
+    1,
+    2,
+    2,
+    null,
+    null,
+    null,
+    null,
+    null,
+    2
+   ],
+   "tags": [
+    "automation_dividend"
+   ],
+   "programs": "자동화 잉여의 사회적 소유·C08 UBI·보편 서비스",
+   "emergence": "높은 자동화 및 실질 생산 잉여; 잉여 분배 논쟁",
+   "family": "socialist"
+  }
+ ]
+}
