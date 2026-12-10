@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "source": "master design v4.3 8.3.6",
+ "note": "Slots 0-6 are the M3 groups and never move; 7-17 are appended in the design's proposed order. Registered groups have zero clout until their activation rule is implemented.",
+ "interest_groups": [
+  {
+   "id": "ig_terrestrial_bureaucrats",
+   "slot": 0,
+   "name_ko": "관료·행정 엘리트",
+   "activation_basis_ko": "행정 인구(BUREAUCRAT)",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_sol_corporations",
+   "slot": 1,
+   "name_ko": "태양계 거대기업",
+   "activation_basis_ko": "우주 사업·소유",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_belter_unions",
+   "slot": 2,
+   "name_ko": "궤도·소행성 노동조합",
+   "activation_basis_ko": "우주 노동·조직",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_technocrats",
+   "slot": 3,
+   "name_ko": "지식인·과학기술계",
+   "activation_basis_ko": "학자·엔지니어·연구",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_ecologists",
+   "slot": 4,
+   "name_ko": "생태·보존주의자",
+   "activation_basis_ko": "환경 피해·연구·운동",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_earth_welfare",
+   "slot": 5,
+   "name_ko": "사회개혁·복지 세력",
+   "activation_basis_ko": "생활·고용·사회운동",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_space_forces",
+   "slot": 6,
+   "name_ko": "군부·안보 세력",
+   "activation_basis_ko": "군사 인구·조직",
+   "implementation_status": "legacy_active"
+  },
+  {
+   "id": "ig_landowners",
+   "slot": 7,
+   "name_ko": "지주·귀족",
+   "activation_basis_ko": "토지·지주 인구(ARISTOCRAT)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_rural_producers",
+   "slot": 8,
+   "name_ko": "농민·지역 생산자",
+   "activation_basis_ko": "농업·지역 생산(FARMER)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_religious_traditionalists",
+   "slot": 9,
+   "name_ko": "종교·전통 세력",
+   "activation_basis_ko": "성직자·종교 조직(CLERGYMAN)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_petite_bourgeoisie",
+   "slot": 10,
+   "name_ko": "소상공인·중산층",
+   "activation_basis_ko": "사무·소규모 자산(CLERK)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_industrialists",
+   "slot": 11,
+   "name_ko": "산업 자본가",
+   "activation_basis_ko": "실제 산업 소유(CAPITALIST)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_financiers",
+   "slot": 12,
+   "name_ko": "금융 자본가",
+   "activation_basis_ko": "금융 자산·업종 (금융 원장 전 비활성)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_industrial_unions",
+   "slot": 13,
+   "name_ko": "산업 노동조합",
+   "activation_basis_ko": "노동 인구·조직(LABORER·MINER·MACHINIST)",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_civil_liberals",
+   "slot": 14,
+   "name_ko": "시민권·자유주의 세력",
+   "activation_basis_ko": "권리 상태·운동",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_regionalists",
+   "slot": 15,
+   "name_ko": "지방자치·지역주의 세력",
+   "activation_basis_ko": "자치·지역 운동",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_space_settlers",
+   "slot": 16,
+   "name_ko": "우주 정착민·개척자",
+   "activation_basis_ko": "우주 출생·장기 거주",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "ig_augmentation_digital",
+   "slot": 17,
+   "name_ko": "인간 증강·디지털 권리 세력",
+   "activation_basis_ko": "관련 실제 이용·운동",
+   "implementation_status": "registered"
+  }
+ ]
+}

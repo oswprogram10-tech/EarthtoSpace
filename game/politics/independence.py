@@ -485,7 +485,14 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_treasury = _append_row(state.country_treasury, seed_treasury)
     state.country_investment_pool = _append_row(state.country_investment_pool, 0.0)
     state.country_loss_account = _append_row(state.country_loss_account, 0.0)
-    laws_row = np.array([1, 1, 1, 3, 2 if subj_code_val == SUBJECT_DOMINION else 1, 0], dtype=np.int16)
+    # Legacy slots as before; v4.2 categories are inherited from the overlord (design 8.3.8 inheritance).
+    laws_row = state.country_laws[overlord_cid].copy()
+    laws_row[LAW_SLOT_SPACE] = 1
+    laws_row[LAW_SLOT_LIFE_SUPPORT] = 1
+    laws_row[LAW_SLOT_AI] = 1
+    laws_row[LAW_SLOT_TRADE] = 3
+    laws_row[LAW_SLOT_COLONY] = 2 if subj_code_val == SUBJECT_DOMINION else 1
+    laws_row[LAW_SLOT_ENV] = 0
     state.country_laws = _append_row(state.country_laws, laws_row)
     state.country_bureaucracy = _append_row(state.country_bureaucracy, 120.0)
     state.country_tax_level = _append_row(state.country_tax_level, 2)
@@ -509,7 +516,8 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_influence = _append_row(state.country_influence, 120.0)
     state.country_prestige = _append_row(state.country_prestige, 40.0)
     state.country_ig_clout = _append_row(state.country_ig_clout, state.country_ig_clout[overlord_cid].copy())
-    state.country_ig_approval = _append_row(state.country_ig_approval, np.zeros(7, dtype=np.float32))
+    state.country_ig_approval = _append_row(state.country_ig_approval, np.zeros(state.country_ig_approval.shape[1], dtype=np.float32))
+    state.country_institution_levels = _append_row(state.country_institution_levels, 0)
     state.country_law_progress = _append_row(state.country_law_progress, 0.0)
     state.country_enacting_law_option = _append_row(state.country_enacting_law_option, -1)
     state.country_launchpad_lat_deg = _append_row(state.country_launchpad_lat_deg, 0.0)

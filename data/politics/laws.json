@@ -1,0 +1,1269 @@
+{
+ "version": 1,
+ "source": "master design v4.3 8.3.3-8.3.4, 8.3.9-8.3.10 (Google Docs canon)",
+ "note": "Slots 0-5 keep the M3 order (space, life_support, ai, trade, colony, env); the other 34 categories follow in A/B/C/D order. 'value' is what country_laws stores (-1 = unset). In the six legacy slots the value is the M3 engine value, so 1957/2035 saves and effects are unchanged. 'registered' = in the contract, no effect handler yet.",
+ "groups": {
+  "A": "헌정·정치",
+  "B": "경제·산업",
+  "C": "사회·복지·안보",
+  "D": "식민지·우주·미래"
+ },
+ "categories": [
+  {
+   "id": "A01",
+   "slot": 6,
+   "key": "government_form",
+   "group": "A",
+   "name_ko": "정부 형태",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a01_hereditary_monarchy",
+     "value": 0,
+     "name_ko": "세습군주제"
+    },
+    {
+     "id": "law.a01_elective_monarchy",
+     "value": 1,
+     "name_ko": "선출군주제"
+    },
+    {
+     "id": "law.a01_republic",
+     "value": 2,
+     "name_ko": "공화제"
+    },
+    {
+     "id": "law.a01_theocracy",
+     "value": 3,
+     "name_ko": "신정제"
+    },
+    {
+     "id": "law.a01_chartered_company_rule",
+     "value": 4,
+     "name_ko": "기업 특허 통치제"
+    }
+   ]
+  },
+  {
+   "id": "A02",
+   "slot": 7,
+   "key": "executive",
+   "group": "A",
+   "name_ko": "행정부 구성 및 책임",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a02_personal_autocracy",
+     "value": 0,
+     "name_ko": "개인 전제 통치"
+    },
+    {
+     "id": "law.a02_elite_council",
+     "value": 1,
+     "name_ko": "엘리트 평의회"
+    },
+    {
+     "id": "law.a02_military_council",
+     "value": 2,
+     "name_ko": "군사 평의회"
+    },
+    {
+     "id": "law.a02_parliamentary",
+     "value": 3,
+     "name_ko": "의회 책임제"
+    },
+    {
+     "id": "law.a02_presidential",
+     "value": 4,
+     "name_ko": "대통령 중심제"
+    },
+    {
+     "id": "law.a02_semi_presidential",
+     "value": 5,
+     "name_ko": "이원집정부제"
+    }
+   ]
+  },
+  {
+   "id": "A03",
+   "slot": 8,
+   "key": "legislature",
+   "group": "A",
+   "name_ko": "입법기관 구성",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a03_none",
+     "value": 0,
+     "name_ko": "입법기관 없음"
+    },
+    {
+     "id": "law.a03_advisory",
+     "value": 1,
+     "name_ko": "자문기관"
+    },
+    {
+     "id": "law.a03_estates",
+     "value": 2,
+     "name_ko": "신분제 의회"
+    },
+    {
+     "id": "law.a03_unicameral",
+     "value": 3,
+     "name_ko": "단원제 의회"
+    },
+    {
+     "id": "law.a03_bicameral",
+     "value": 4,
+     "name_ko": "양원제 의회"
+    }
+   ]
+  },
+  {
+   "id": "A04",
+   "slot": 9,
+   "key": "suffrage",
+   "group": "A",
+   "name_ko": "참정권",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a04_none",
+     "value": 0,
+     "name_ko": "선거권 없음"
+    },
+    {
+     "id": "law.a04_elite",
+     "value": 1,
+     "name_ko": "엘리트 선거"
+    },
+    {
+     "id": "law.a04_property",
+     "value": 2,
+     "name_ko": "재산 자격 선거"
+    },
+    {
+     "id": "law.a04_limited_universal",
+     "value": 3,
+     "name_ko": "제한적 보통 선거"
+    },
+    {
+     "id": "law.a04_adult_universal",
+     "value": 4,
+     "name_ko": "성인 보통 선거"
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "slot": 10,
+   "key": "parties",
+   "group": "A",
+   "name_ko": "정당 활동",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a05_banned",
+     "value": 0,
+     "name_ko": "정당 활동 금지"
+    },
+    {
+     "id": "law.a05_single_party",
+     "value": 1,
+     "name_ko": "단일 정당제"
+    },
+    {
+     "id": "law.a05_limited_multiparty",
+     "value": 2,
+     "name_ko": "제한적 다당제"
+    },
+    {
+     "id": "law.a05_competitive_multiparty",
+     "value": 3,
+     "name_ko": "경쟁적 다당제"
+    }
+   ]
+  },
+  {
+   "id": "A06",
+   "slot": 11,
+   "key": "power_distribution",
+   "group": "A",
+   "name_ko": "중앙·지방 권력 구조",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a06_centralized",
+     "value": 0,
+     "name_ko": "중앙집권제"
+    },
+    {
+     "id": "law.a06_decentralized",
+     "value": 1,
+     "name_ko": "지방분권제"
+    },
+    {
+     "id": "law.a06_federal",
+     "value": 2,
+     "name_ko": "연방제"
+    },
+    {
+     "id": "law.a06_confederal",
+     "value": 3,
+     "name_ko": "국가연합제"
+    }
+   ]
+  },
+  {
+   "id": "A07",
+   "slot": 12,
+   "key": "judiciary",
+   "group": "A",
+   "name_ko": "사법제도",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a07_subordinate",
+     "value": 0,
+     "name_ko": "행정부 종속 사법"
+    },
+    {
+     "id": "law.a07_limited_independence",
+     "value": 1,
+     "name_ko": "제한적 사법 독립"
+    },
+    {
+     "id": "law.a07_independent_review",
+     "value": 2,
+     "name_ko": "독립 사법·헌법 심사"
+    }
+   ]
+  },
+  {
+   "id": "A08",
+   "slot": 13,
+   "key": "citizenship",
+   "group": "A",
+   "name_ko": "시민권",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a08_estate_privilege",
+     "value": 0,
+     "name_ko": "신분·특권 시민권"
+    },
+    {
+     "id": "law.a08_descent",
+     "value": 1,
+     "name_ko": "혈통 중심 시민권"
+    },
+    {
+     "id": "law.a08_differentiated",
+     "value": 2,
+     "name_ko": "차등적 시민권"
+    },
+    {
+     "id": "law.a08_equal",
+     "value": 3,
+     "name_ko": "평등 시민권"
+    }
+   ]
+  },
+  {
+   "id": "A09",
+   "slot": 14,
+   "key": "press",
+   "group": "A",
+   "name_ko": "언론·표현의 자유",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a09_censorship",
+     "value": 0,
+     "name_ko": "국가 검열제"
+    },
+    {
+     "id": "law.a09_limited",
+     "value": 1,
+     "name_ko": "제한적 언론 자유"
+    },
+    {
+     "id": "law.a09_guaranteed",
+     "value": 2,
+     "name_ko": "언론·표현 자유 보장"
+    }
+   ]
+  },
+  {
+   "id": "A10",
+   "slot": 15,
+   "key": "assembly",
+   "group": "A",
+   "name_ko": "집회·결사의 자유",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a10_restricted",
+     "value": 0,
+     "name_ko": "집회·결사 제한"
+    },
+    {
+     "id": "law.a10_permit",
+     "value": 1,
+     "name_ko": "허가제 집회·결사"
+    },
+    {
+     "id": "law.a10_guaranteed",
+     "value": 2,
+     "name_ko": "집회·결사 자유 보장"
+    }
+   ]
+  },
+  {
+   "id": "A11",
+   "slot": 16,
+   "key": "religion",
+   "group": "A",
+   "name_ko": "종교 정책",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.a11_state_religion",
+     "value": 0,
+     "name_ko": "국교 체제"
+    },
+    {
+     "id": "law.a11_tolerance",
+     "value": 1,
+     "name_ko": "종교 관용제"
+    },
+    {
+     "id": "law.a11_freedom",
+     "value": 2,
+     "name_ko": "종교 자유"
+    },
+    {
+     "id": "law.a11_separation",
+     "value": 3,
+     "name_ko": "정교분리"
+    }
+   ]
+  },
+  {
+   "id": "B01",
+   "slot": 17,
+   "key": "economic_system",
+   "group": "B",
+   "name_ko": "경제 운영 체제",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b01_traditional",
+     "value": 0,
+     "name_ko": "전통 경제"
+    },
+    {
+     "id": "law.b01_laissez_faire",
+     "value": 1,
+     "name_ko": "자유방임 경제"
+    },
+    {
+     "id": "law.b01_interventionist",
+     "value": 2,
+     "name_ko": "개입주의 경제"
+    },
+    {
+     "id": "law.b01_industrial_planning",
+     "value": 3,
+     "name_ko": "국가 산업계획"
+    },
+    {
+     "id": "law.b01_central_planning",
+     "value": 4,
+     "name_ko": "중앙 계획경제"
+    }
+   ]
+  },
+  {
+   "id": "B02",
+   "slot": 18,
+   "key": "industry_ownership",
+   "group": "B",
+   "name_ko": "산업 소유권",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b02_household_guild",
+     "value": 0,
+     "name_ko": "가계·길드 중심 소유"
+    },
+    {
+     "id": "law.b02_private",
+     "value": 1,
+     "name_ko": "민간 기업 소유"
+    },
+    {
+     "id": "law.b02_mixed",
+     "value": 2,
+     "name_ko": "혼합 소유"
+    },
+    {
+     "id": "law.b02_state",
+     "value": 3,
+     "name_ko": "국가 소유 중심"
+    },
+    {
+     "id": "law.b02_worker_cooperative",
+     "value": 4,
+     "name_ko": "노동자 협동 소유"
+    }
+   ]
+  },
+  {
+   "id": "B03",
+   "slot": 19,
+   "key": "land_ownership",
+   "group": "B",
+   "name_ko": "토지 소유권",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b03_landed_estates",
+     "value": 0,
+     "name_ko": "대지주 중심 토지제"
+    },
+    {
+     "id": "law.b03_private",
+     "value": 1,
+     "name_ko": "개인 토지 소유"
+    },
+    {
+     "id": "law.b03_communal",
+     "value": 2,
+     "name_ko": "협동·공동체 토지제"
+    },
+    {
+     "id": "law.b03_public_lease",
+     "value": 3,
+     "name_ko": "공공 토지 임대제"
+    }
+   ]
+  },
+  {
+   "id": "B04",
+   "slot": 20,
+   "key": "resource_rights",
+   "group": "B",
+   "name_ko": "천연자원 채굴권",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b04_landowner",
+     "value": 0,
+     "name_ko": "토지 소유자 채굴권"
+    },
+    {
+     "id": "law.b04_private_concession",
+     "value": 1,
+     "name_ko": "민간 채굴 특허제"
+    },
+    {
+     "id": "law.b04_state_ownership",
+     "value": 2,
+     "name_ko": "국가 자원 소유제"
+    },
+    {
+     "id": "law.b04_public_trust",
+     "value": 3,
+     "name_ko": "공공 자원 신탁제"
+    }
+   ]
+  },
+  {
+   "id": "B05",
+   "slot": 21,
+   "key": "taxation",
+   "group": "B",
+   "name_ko": "조세 체계",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b05_poll_tax",
+     "value": 0,
+     "name_ko": "인두세 중심"
+    },
+    {
+     "id": "law.b05_land_tax",
+     "value": 1,
+     "name_ko": "토지세 중심"
+    },
+    {
+     "id": "law.b05_proportional_income",
+     "value": 2,
+     "name_ko": "비례소득세 중심"
+    },
+    {
+     "id": "law.b05_progressive_income",
+     "value": 3,
+     "name_ko": "누진소득세 중심"
+    }
+   ]
+  },
+  {
+   "id": "B06",
+   "slot": 3,
+   "key": "trade",
+   "group": "B",
+   "name_ko": "국제·우주 교역",
+   "stage": "M4-2",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.trade_isolationism",
+     "value": 0,
+     "name_ko": "고립주의"
+    },
+    {
+     "id": "law.trade_mercantilism",
+     "value": 1,
+     "name_ko": "중상주의(수출 5%·수입 15%)"
+    },
+    {
+     "id": "law.trade_protectionism",
+     "value": 2,
+     "name_ko": "보호무역(수출 5%·수입 25%)"
+    },
+    {
+     "id": "law.trade_free_trade",
+     "value": 3,
+     "name_ko": "자유무역(0%·0%)"
+    }
+   ]
+  },
+  {
+   "id": "B07",
+   "slot": 22,
+   "key": "finance",
+   "group": "B",
+   "name_ko": "금융·통화 체계",
+   "stage": "금융 원장 이후",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b07_metal_limited_credit",
+     "value": 0,
+     "name_ko": "금속화폐·제한 신용"
+    },
+    {
+     "id": "law.b07_chartered_banks",
+     "value": 1,
+     "name_ko": "인가 은행제"
+    },
+    {
+     "id": "law.b07_central_bank",
+     "value": 2,
+     "name_ko": "중앙은행 체제"
+    },
+    {
+     "id": "law.b07_public_credit_plan",
+     "value": 3,
+     "name_ko": "공공 금융·신용 계획"
+    }
+   ]
+  },
+  {
+   "id": "B08",
+   "slot": 23,
+   "key": "corporate_regulation",
+   "group": "B",
+   "name_ko": "기업·독점 규제",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.b08_free_enterprise",
+     "value": 0,
+     "name_ko": "자유 기업 활동"
+    },
+    {
+     "id": "law.b08_licensed_supervised",
+     "value": 1,
+     "name_ko": "인가·감독 기업제"
+    },
+    {
+     "id": "law.b08_antitrust",
+     "value": 2,
+     "name_ko": "독점 제한 및 경쟁 보장"
+    },
+    {
+     "id": "law.b08_strategic_public",
+     "value": 3,
+     "name_ko": "전략 산업 공공 규제"
+    }
+   ]
+  },
+  {
+   "id": "C01",
+   "slot": 24,
+   "key": "slavery",
+   "group": "C",
+   "name_ko": "노예제",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c01_legal",
+     "value": 0,
+     "name_ko": "노예제 허용"
+    },
+    {
+     "id": "law.c01_trade_banned",
+     "value": 1,
+     "name_ko": "노예 거래 금지·폐지 이행"
+    },
+    {
+     "id": "law.c01_abolished",
+     "value": 2,
+     "name_ko": "노예제 전면 금지"
+    }
+   ]
+  },
+  {
+   "id": "C02",
+   "slot": 25,
+   "key": "agrarian_labor",
+   "group": "C",
+   "name_ko": "농업 노동 및 예속",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c02_serfdom",
+     "value": 0,
+     "name_ko": "농노제"
+    },
+    {
+     "id": "law.c02_corvee_tenancy",
+     "value": 1,
+     "name_ko": "의무 소작·부역제"
+    },
+    {
+     "id": "law.c02_free_labor",
+     "value": 2,
+     "name_ko": "자유 농업 노동"
+    }
+   ]
+  },
+  {
+   "id": "C03",
+   "slot": 26,
+   "key": "working_hours",
+   "group": "C",
+   "name_ko": "노동시간·연령 규제",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c03_unregulated",
+     "value": 0,
+     "name_ko": "노동시간 무규제"
+    },
+    {
+     "id": "law.c03_child_labor_limits",
+     "value": 1,
+     "name_ko": "아동 노동 제한"
+    },
+    {
+     "id": "law.c03_hour_limits",
+     "value": 2,
+     "name_ko": "노동시간 제한"
+    },
+    {
+     "id": "law.c03_comprehensive",
+     "value": 3,
+     "name_ko": "포괄적 근로시간 보호"
+    }
+   ]
+  },
+  {
+   "id": "C04",
+   "slot": 27,
+   "key": "industrial_safety",
+   "group": "C",
+   "name_ko": "산업 안전",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c04_self_managed",
+     "value": 0,
+     "name_ko": "자율 안전 관리"
+    },
+    {
+     "id": "law.c04_mandatory_standards",
+     "value": 1,
+     "name_ko": "의무 안전 기준"
+    },
+    {
+     "id": "law.c04_comprehensive",
+     "value": 2,
+     "name_ko": "포괄적 산업 안전"
+    }
+   ]
+  },
+  {
+   "id": "C05",
+   "slot": 28,
+   "key": "unions",
+   "group": "C",
+   "name_ko": "노동조합 및 단체교섭",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c05_banned",
+     "value": 0,
+     "name_ko": "노동조합 금지"
+    },
+    {
+     "id": "law.c05_state_sanctioned",
+     "value": 1,
+     "name_ko": "국가 인가 노동조합"
+    },
+    {
+     "id": "law.c05_independent",
+     "value": 2,
+     "name_ko": "독립 노동조합 허용"
+    },
+    {
+     "id": "law.c05_collective_bargaining",
+     "value": 3,
+     "name_ko": "단체교섭권 보장"
+    }
+   ]
+  },
+  {
+   "id": "C06",
+   "slot": 29,
+   "key": "education",
+   "group": "C",
+   "name_ko": "교육 체계",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c06_none",
+     "value": 0,
+     "name_ko": "국가 교육제도 없음"
+    },
+    {
+     "id": "law.c06_religious",
+     "value": 1,
+     "name_ko": "종교 교육 체계"
+    },
+    {
+     "id": "law.c06_private",
+     "value": 2,
+     "name_ko": "민간 교육 체계"
+    },
+    {
+     "id": "law.c06_public",
+     "value": 3,
+     "name_ko": "공립 교육 체계"
+    }
+   ]
+  },
+  {
+   "id": "C07",
+   "slot": 30,
+   "key": "health",
+   "group": "C",
+   "name_ko": "의료·공중보건",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c07_limited_relief",
+     "value": 0,
+     "name_ko": "제한적 의료 구호"
+    },
+    {
+     "id": "law.c07_private",
+     "value": 1,
+     "name_ko": "민간 의료"
+    },
+    {
+     "id": "law.c07_social_insurance",
+     "value": 2,
+     "name_ko": "사회보험 의료"
+    },
+    {
+     "id": "law.c07_public",
+     "value": 3,
+     "name_ko": "공공 의료"
+    }
+   ]
+  },
+  {
+   "id": "C08",
+   "slot": 31,
+   "key": "social_security",
+   "group": "C",
+   "name_ko": "사회보장",
+   "stage": "M4-6",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c08_none",
+     "value": 0,
+     "name_ko": "제도적 사회보장 없음"
+    },
+    {
+     "id": "law.c08_poor_relief",
+     "value": 1,
+     "name_ko": "빈민 구제"
+    },
+    {
+     "id": "law.c08_worker_insurance",
+     "value": 2,
+     "name_ko": "노동자 사회보험"
+    },
+    {
+     "id": "law.c08_universal",
+     "value": 3,
+     "name_ko": "보편적 사회보장"
+    },
+    {
+     "id": "law.c08_ubi",
+     "value": 4,
+     "name_ko": "보편 기본소득(UBI)"
+    }
+   ]
+  },
+  {
+   "id": "C09",
+   "slot": 32,
+   "key": "immigration",
+   "group": "C",
+   "name_ko": "이민 및 국경 관리",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c09_closed",
+     "value": 0,
+     "name_ko": "국경 폐쇄"
+    },
+    {
+     "id": "law.c09_quota",
+     "value": 1,
+     "name_ko": "이민 할당제"
+    },
+    {
+     "id": "law.c09_qualified",
+     "value": 2,
+     "name_ko": "자격 기반 이민"
+    },
+    {
+     "id": "law.c09_open",
+     "value": 3,
+     "name_ko": "자유로운 이민"
+    }
+   ]
+  },
+  {
+   "id": "C10",
+   "slot": 33,
+   "key": "policing",
+   "group": "C",
+   "name_ko": "경찰·치안 체계",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c10_local",
+     "value": 0,
+     "name_ko": "지방 치안제"
+    },
+    {
+     "id": "law.c10_professional",
+     "value": 1,
+     "name_ko": "전문 경찰제"
+    },
+    {
+     "id": "law.c10_centralized",
+     "value": 2,
+     "name_ko": "중앙집권 경찰제"
+    },
+    {
+     "id": "law.c10_state_security",
+     "value": 3,
+     "name_ko": "국가보안 체제"
+    }
+   ]
+  },
+  {
+   "id": "C11",
+   "slot": 34,
+   "key": "military_service",
+   "group": "C",
+   "name_ko": "병역·군사 동원",
+   "stage": "M4-4~5",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.c11_militia",
+     "value": 0,
+     "name_ko": "민병대 중심"
+    },
+    {
+     "id": "law.c11_professional_army",
+     "value": 1,
+     "name_ko": "직업 상비군"
+    },
+    {
+     "id": "law.c11_limited_conscription",
+     "value": 2,
+     "name_ko": "제한적 징병"
+    },
+    {
+     "id": "law.c11_mass_conscription",
+     "value": 3,
+     "name_ko": "대규모 징병"
+    },
+    {
+     "id": "law.c11_universal_service",
+     "value": 4,
+     "name_ko": "보편적 군사복무"
+    }
+   ]
+  },
+  {
+   "id": "D01",
+   "slot": 35,
+   "key": "earth_colonial_development",
+   "group": "D",
+   "name_ko": "지구 식민지 개발",
+   "stage": "M4-2",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.d01_banned",
+     "value": 0,
+     "name_ko": "신규 식민지 개발 금지"
+    },
+    {
+     "id": "law.d01_extractive",
+     "value": 1,
+     "name_ko": "수탈형 식민 개발"
+    },
+    {
+     "id": "law.d01_settler",
+     "value": 2,
+     "name_ko": "정착형 식민 개발"
+    }
+   ]
+  },
+  {
+   "id": "D02",
+   "slot": 0,
+   "key": "space_development",
+   "group": "D",
+   "name_ko": "우주 개발 주체",
+   "stage": "기존 기능 유지·M5 심화",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.space_state_monopoly",
+     "value": 0,
+     "name_ko": "국가 독점 우주국"
+    },
+    {
+     "id": "law.space_ppp",
+     "value": 1,
+     "name_ko": "민관 합작 컨소시엄"
+    },
+    {
+     "id": "law.space_privatization",
+     "value": 2,
+     "name_ko": "자유 상업 우주 시장"
+    },
+    {
+     "id": "law.space_charter_monopoly",
+     "value": 3,
+     "name_ko": "초국가 기업 특허령"
+    }
+   ]
+  },
+  {
+   "id": "D03",
+   "slot": 4,
+   "key": "colony_governance",
+   "group": "D",
+   "name_ko": "우주 식민지 통치",
+   "stage": "기존 기능 유지·M5 심화",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.col_direct_exploitation",
+     "value": 0,
+     "name_ko": "본국 직할 착취령(A=10)"
+    },
+    {
+     "id": "law.col_governor",
+     "value": 1,
+     "name_ko": "총독부 통치(A=35)"
+    },
+    {
+     "id": "law.col_autonomy",
+     "value": 2,
+     "name_ko": "식민지 자치제(A=70)"
+    },
+    {
+     "id": "law.col_federation",
+     "value": 3,
+     "name_ko": "행성 연방(A=90)"
+    }
+   ]
+  },
+  {
+   "id": "D04",
+   "slot": 1,
+   "key": "life_support",
+   "group": "D",
+   "name_ko": "생명유지 보장",
+   "stage": "기존 기능 유지·M5 심화",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.ls_market",
+     "value": 0,
+     "name_ko": "시장 기반 생명유지"
+    },
+    {
+     "id": "law.ls_rationing",
+     "value": 2,
+     "name_ko": "최저 생존 할당제"
+    },
+    {
+     "id": "law.ls_public_guarantee",
+     "value": 1,
+     "name_ko": "공공 생명유지 보장"
+    }
+   ]
+  },
+  {
+   "id": "D05",
+   "slot": 2,
+   "key": "ai_automation",
+   "group": "D",
+   "name_ko": "AI·자동화 규제",
+   "stage": "기존 기능 유지·M5 심화",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.ai_human_licensed",
+     "value": 0,
+     "name_ko": "인간 노동 보호"
+    },
+    {
+     "id": "law.ai_licensed_agents",
+     "value": 1,
+     "name_ko": "제한적 자동화"
+    },
+    {
+     "id": "law.ai_agi_governance",
+     "value": 2,
+     "name_ko": "완전 자동화 허용"
+    }
+   ]
+  },
+  {
+   "id": "D06",
+   "slot": 5,
+   "key": "planetary_environment",
+   "group": "D",
+   "name_ko": "행성 환경 규제",
+   "stage": "기존 기능 유지·M5 심화",
+   "implementation_status": "legacy_active",
+   "options": [
+    {
+     "id": "law.env_unrestricted",
+     "value": 0,
+     "name_ko": "최소 환경 규제"
+    },
+    {
+     "id": "licensed",
+     "value": 3,
+     "name_ko": "인허가형 환경 규제"
+    },
+    {
+     "id": "law.env_conservation",
+     "value": 2,
+     "name_ko": "행성 생태 보존"
+    }
+   ]
+  },
+  {
+   "id": "D07",
+   "slot": 36,
+   "key": "terraforming",
+   "group": "D",
+   "name_ko": "테라포밍 정책",
+   "stage": "M5 조건부",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.d07_banned",
+     "value": 0,
+     "name_ko": "행성 개조 금지"
+    },
+    {
+     "id": "law.d07_controlled",
+     "value": 1,
+     "name_ko": "통제된 테라포밍"
+    },
+    {
+     "id": "law.d07_active",
+     "value": 2,
+     "name_ko": "적극적 테라포밍"
+    }
+   ]
+  },
+  {
+   "id": "D08",
+   "slot": 37,
+   "key": "space_residency",
+   "group": "D",
+   "name_ko": "우주 거주·이주 권리",
+   "stage": "M5 조건부",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.d08_temporary_permit",
+     "value": 0,
+     "name_ko": "임시 허가 거주"
+    },
+    {
+     "id": "law.d08_contract",
+     "value": 1,
+     "name_ko": "고용 계약 기반 거주"
+    },
+    {
+     "id": "law.d08_permanent",
+     "value": 2,
+     "name_ko": "영주권 기반 거주"
+    },
+    {
+     "id": "law.d08_free_movement",
+     "value": 3,
+     "name_ko": "행성 간 자유 거주"
+    }
+   ]
+  },
+  {
+   "id": "D09",
+   "slot": 38,
+   "key": "augmentation",
+   "group": "D",
+   "name_ko": "인간 증강·생명공학",
+   "stage": "M5 조건부",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.d09_banned",
+     "value": 0,
+     "name_ko": "인간 증강 금지"
+    },
+    {
+     "id": "law.d09_therapeutic",
+     "value": 1,
+     "name_ko": "치료 목적 개조 허용"
+    },
+    {
+     "id": "law.d09_licensed",
+     "value": 2,
+     "name_ko": "인가형 인간 증강"
+    },
+    {
+     "id": "law.d09_broad_autonomy",
+     "value": 3,
+     "name_ko": "폭넓은 증강 자율권"
+    }
+   ]
+  },
+  {
+   "id": "D10",
+   "slot": 39,
+   "key": "ai_legal_status",
+   "group": "D",
+   "name_ko": "AI의 법적 지위",
+   "stage": "M5 조건부",
+   "implementation_status": "registered",
+   "options": [
+    {
+     "id": "law.d10_property",
+     "value": 0,
+     "name_ko": "도구 및 소유 자산"
+    },
+    {
+     "id": "law.d10_limited_personhood",
+     "value": 1,
+     "name_ko": "제한적 법적 주체"
+    },
+    {
+     "id": "law.d10_digital_rights",
+     "value": 2,
+     "name_ko": "독립적 디지털 권리"
+    }
+   ]
+  }
+ ],
+ "legacy_composites": [
+  {
+   "id": "law.ai_ubi_dividend",
+   "slot_value": [
+    "D05",
+    3
+   ],
+   "maps_to": [
+    "law.ai_agi_governance",
+    "law.c08_ubi"
+   ],
+   "note": "design 8.3.3: UBI splits into D05 full automation + C08 UBI; the M3 slot value stays for its existing effect"
+  },
+  {
+   "id": "law.env_terraforming",
+   "slot_value": [
+    "D06",
+    1
+   ],
+   "maps_to": [
+    "law.env_unrestricted",
+    "law.d07_active"
+   ],
+   "note": "design 8.3.3 splits terraforming into D06 + D07; which D06 option it maps to is a working choice (confirm)"
+  }
+ ],
+ "aliases": {
+  "law.ppp_space_consortium": "law.space_ppp",
+  "law.public_life_support": "law.ls_public_guarantee",
+  "law.agentic_ai_charter": "law.ai_licensed_agents"
+ }
+}

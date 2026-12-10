@@ -24,7 +24,10 @@ from game.core.state import SimState
 # 2 = M4-1 geography fields (region_uid, province_*); version 0/1 saves get region_uid derived on load.
 # 3 = A03: geo_static_hash (fingerprint of the map tables); version 2 saves get it computed on load,
 #     after every structural geography check has passed.
-SAVE_FORMAT_VERSION = 3
+# 4 = M4-2 v4.2 politics: country_laws (C,6)->(C,40), IG clout/approval (C,7)->(C,18), institution levels (C,6),
+#     sparse RegionLawOverride rows. Older saves are widened on load (new law categories unset, legacy
+#     composites such as UBI mirrored into their v4.2 categories, new groups and institutions zero).
+SAVE_FORMAT_VERSION = 4
 _VERSION_KEY = "__save_format__"
 
 # From format 2 on a save must carry every geography field (possibly empty for a map-less scenario);
@@ -60,6 +63,7 @@ _GROUP_KEY: dict[str, str] = {
     "route": "route_id",
     "escrow": "escrow_cargo_id",
     "province": "province_uid",
+    "lawovr": "lawovr_region_uid",
 }
 # Arrays whose axis 0 belongs to another group than their prefix says.
 _GROUP_OVERRIDE: dict[str, str] = {"escrow_settled_count_by_region": "region"}
@@ -121,6 +125,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
                 kwargs[f.name] = raw
         except Exception as exc:  # wrong byte count, bad dtype string, malformed map
             raise SaveLoadError(f"'{f.name}' 데이터가 손상되었습니다 ({exc})") from exc
+    if version < 4:
+        _widen_politics(kwargs)
     state = SimState(**kwargs)
     if "region_uid" not in payload:
         # Saves written before M4-1: same uids a fresh load of the scenario would give (codes are permanent).
@@ -137,6 +143,23 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         if all(getattr(state, n).shape[0] == state.province_uid.shape[0] for n in STATIC_GEO_FIELDS):
             state.geo_static_hash = static_geo_hash(state)
     return state
+
+
+def _widen_politics(kwargs: dict[str, Any]) -> None:
+    """Format 0-3 -> 4: grow the law and interest-group tables to the v4.2 sizes (design 8.3.10)."""
+    from game.core.constants import IG_COUNT, INSTITUTION_COUNT, LAW_CATEGORY_COUNT
+    from game.politics.registry import widen_columns, widen_country_laws
+
+    laws = kwargs.get("country_laws")
+    if isinstance(laws, np.ndarray) and laws.ndim == 2 and laws.shape[1] < LAW_CATEGORY_COUNT:
+        kwargs["country_laws"] = widen_country_laws(laws)
+    for name in ("country_ig_clout", "country_ig_approval"):
+        arr = kwargs.get(name)
+        if isinstance(arr, np.ndarray) and arr.ndim == 2 and arr.shape[1] < IG_COUNT:
+            kwargs[name] = widen_columns(arr, IG_COUNT)
+    ids = kwargs.get("country_id")
+    if "country_institution_levels" not in kwargs and isinstance(ids, np.ndarray):
+        kwargs["country_institution_levels"] = np.zeros((ids.shape[0], INSTITUTION_COUNT), dtype=np.int8)
 
 
 def _check_payload(payload: Any) -> None:

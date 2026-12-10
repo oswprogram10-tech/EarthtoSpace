@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "source": "master design v4.3 8.3.8",
+ "max_level": 5,
+ "note": "Level 0 = not established. A level is not a free effect: coverage comes from real budget, staff, goods and access (effects not implemented yet).",
+ "institutions": [
+  {
+   "id": "inst_education",
+   "slot": 0,
+   "name_ko": "교육부",
+   "scope_ko": "문해율·교육 접근",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "inst_police",
+   "slot": 1,
+   "name_ko": "치안본부",
+   "scope_ko": "치안·집행",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "inst_colonial_office",
+   "slot": 2,
+   "name_ko": "식민청",
+   "scope_ko": "개척·이주·행정 편입",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "inst_health",
+   "slot": 3,
+   "name_ko": "보건부",
+   "scope_ko": "의료·방역",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "inst_social_security",
+   "slot": 4,
+   "name_ko": "사회보장청",
+   "scope_ko": "보험·복지·UBI 이전",
+   "implementation_status": "registered"
+  },
+  {
+   "id": "inst_space_safety",
+   "slot": 5,
+   "name_ko": "우주안전규제청",
+   "scope_ko": "생명유지·시설·항행·구조 감독",
+   "implementation_status": "registered"
+  }
+ ]
+}

@@ -45,7 +45,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "MERCANTILISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -55,6 +56,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_hereditary_monarchy",
+    "A02": "law.a02_elite_council",
+    "A03": "law.a03_bicameral",
+    "A04": "law.a04_property",
+    "A05": "law.a05_limited_multiparty",
+    "A06": "law.a06_decentralized",
+    "A08": "law.a08_differentiated",
+    "A09": "law.a09_limited",
+    "A10": "law.a10_permit",
+    "A11": "law.a11_state_religion",
+    "B01": "law.b01_laissez_faire",
+    "B02": "law.b02_private",
+    "B03": "law.b03_landed_estates",
+    "B05": "law.b05_land_tax",
+    "C01": "law.c01_trade_banned",
+    "C02": "law.c02_free_labor",
+    "C03": "law.c03_unregulated",
+    "C05": "law.c05_banned",
+    "C06": "law.c06_religious",
+    "C09": "law.c09_open",
+    "C10": "law.c10_local",
+    "C11": "law.c11_professional_army",
+    "D01": "law.d01_banned"
    }
   },
   {
@@ -84,7 +110,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "MERCANTILISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -94,6 +121,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_hereditary_monarchy",
+    "A02": "law.a02_personal_autocracy",
+    "A03": "law.a03_none",
+    "A04": "law.a04_none",
+    "A05": "law.a05_banned",
+    "A06": "law.a06_centralized",
+    "A08": "law.a08_estate_privilege",
+    "A09": "law.a09_censorship",
+    "A10": "law.a10_restricted",
+    "A11": "law.a11_tolerance",
+    "B01": "law.b01_industrial_planning",
+    "B02": "law.b02_state",
+    "B03": "law.b03_public_lease",
+    "B05": "law.b05_land_tax",
+    "C01": "law.c01_legal",
+    "C02": "law.c02_corvee_tenancy",
+    "C03": "law.c03_unregulated",
+    "C05": "law.c05_banned",
+    "C06": "law.c06_none",
+    "C09": "law.c09_qualified",
+    "C10": "law.c10_local",
+    "C11": "law.c11_professional_army",
+    "D01": "law.d01_extractive"
    }
   },
   {
@@ -123,7 +175,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "PROTECTIONISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -133,6 +186,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_hereditary_monarchy",
+    "A02": "law.a02_parliamentary",
+    "A03": "law.a03_bicameral",
+    "A04": "law.a04_property",
+    "A05": "law.a05_limited_multiparty",
+    "A06": "law.a06_centralized",
+    "A08": "law.a08_equal",
+    "A09": "law.a09_limited",
+    "A10": "law.a10_restricted",
+    "A11": "law.a11_tolerance",
+    "B01": "law.b01_laissez_faire",
+    "B02": "law.b02_private",
+    "B03": "law.b03_private",
+    "B05": "law.b05_land_tax",
+    "C01": "law.c01_trade_banned",
+    "C02": "law.c02_free_labor",
+    "C03": "law.c03_unregulated",
+    "C05": "law.c05_banned",
+    "C06": "law.c06_public",
+    "C09": "law.c09_open",
+    "C10": "law.c10_centralized",
+    "C11": "law.c11_limited_conscription",
+    "D01": "law.d01_extractive"
    }
   },
   {
@@ -162,7 +240,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "MERCANTILISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -172,6 +251,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_hereditary_monarchy",
+    "A02": "law.a02_parliamentary",
+    "A03": "law.a03_bicameral",
+    "A04": "law.a04_property",
+    "A05": "law.a05_competitive_multiparty",
+    "A06": "law.a06_centralized",
+    "A08": "law.a08_differentiated",
+    "A09": "law.a09_limited",
+    "A10": "law.a10_permit",
+    "A11": "law.a11_state_religion",
+    "B01": "law.b01_laissez_faire",
+    "B02": "law.b02_private",
+    "B03": "law.b03_landed_estates",
+    "B05": "law.b05_land_tax",
+    "C01": "law.c01_trade_banned",
+    "C02": "law.c02_free_labor",
+    "C03": "law.c03_child_labor_limits",
+    "C05": "law.c05_independent",
+    "C06": "law.c06_religious",
+    "C09": "law.c09_open",
+    "C10": "law.c10_professional",
+    "C11": "law.c11_professional_army",
+    "D01": "law.d01_settler"
    }
   },
   {
@@ -201,7 +305,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "MERCANTILISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -211,6 +316,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_hereditary_monarchy",
+    "A02": "law.a02_personal_autocracy",
+    "A03": "law.a03_estates",
+    "A04": "law.a04_elite",
+    "A05": "law.a05_banned",
+    "A06": "law.a06_centralized",
+    "A08": "law.a08_estate_privilege",
+    "A09": "law.a09_censorship",
+    "A10": "law.a10_restricted",
+    "A11": "law.a11_tolerance",
+    "B01": "law.b01_interventionist",
+    "B02": "law.b02_private",
+    "B03": "law.b03_landed_estates",
+    "B05": "law.b05_poll_tax",
+    "C01": "law.c01_abolished",
+    "C02": "law.c02_corvee_tenancy",
+    "C03": "law.c03_unregulated",
+    "C05": "law.c05_banned",
+    "C06": "law.c06_public",
+    "C09": "law.c09_qualified",
+    "C10": "law.c10_centralized",
+    "C11": "law.c11_universal_service",
+    "D01": "law.d01_banned"
    }
   },
   {
@@ -240,7 +370,8 @@
     "life_support": "law.ls_market",
     "ai_automation": "law.ai_human_licensed",
     "colony_governance": "law.col_governor",
-    "planetary_environment": "law.env_unrestricted"
+    "planetary_environment": "law.env_unrestricted",
+    "trade_law": "PROTECTIONISM"
    },
    "ig_clout": {
     "ig_terrestrial_bureaucrats": 0.28,
@@ -250,6 +381,31 @@
     "ig_ecologists": 0.04,
     "ig_earth_welfare": 0.12,
     "ig_space_forces": 0.13
+   },
+   "law_categories": {
+    "A01": "law.a01_republic",
+    "A02": "law.a02_presidential",
+    "A03": "law.a03_bicameral",
+    "A04": "law.a04_limited_universal",
+    "A05": "law.a05_competitive_multiparty",
+    "A06": "law.a06_federal",
+    "A08": "law.a08_differentiated",
+    "A09": "law.a09_guaranteed",
+    "A10": "law.a10_guaranteed",
+    "A11": "law.a11_separation",
+    "B01": "law.b01_laissez_faire",
+    "B02": "law.b02_private",
+    "B03": "law.b03_private",
+    "B05": "law.b05_land_tax",
+    "C01": "law.c01_legal",
+    "C02": "law.c02_free_labor",
+    "C03": "law.c03_unregulated",
+    "C05": "law.c05_independent",
+    "C06": "law.c06_private",
+    "C09": "law.c09_open",
+    "C10": "law.c10_local",
+    "C11": "law.c11_militia",
+    "D01": "law.d01_banned"
    }
   }
  ],
@@ -77330,6 +77486,106 @@
    "capacity_max": 1000000.0,
    "transport_kind": "internal",
    "km": 1465.2
+  }
+ ],
+ "law_overrides": [
+  {
+   "region": "hist1836.USA_MAINE",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_HAMPSHIRE",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_VERMONT",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_MASSACHUSETTS",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_RHODE_ISLAND",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_CONNECTICUT",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_YORK",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_JERSEY",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_PENNSYLVANIA",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_OHIO",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_INDIANA",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_ILLINOIS",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_MICHIGAN_TERRITORY",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_WISCONSIN_TERRITORY",
+   "category": "C01",
+   "option": "law.c01_abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
   }
  ],
  "transport": {

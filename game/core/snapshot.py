@@ -133,6 +133,13 @@ class StateSnapshot:
     region_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     province_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     province_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    # M4-2 v4.2 politics: institution levels [C, 6] and sparse RegionLawOverride rows [K]
+    country_institution_levels: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int8))
+    lawovr_region_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    lawovr_slot: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    lawovr_value: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    lawovr_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    lawovr_until_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
 
     @classmethod
     def from_state(
@@ -339,4 +346,10 @@ class StateSnapshot:
             region_uids=_ro_copy(state.region_uid),
             province_uids=_ro_copy(state.province_uid),
             province_region_id=_ro_copy(state.province_region_id),
+            country_institution_levels=_ro_copy(state.country_institution_levels),
+            lawovr_region_uid=_ro_copy(state.lawovr_region_uid),
+            lawovr_slot=_ro_copy(state.lawovr_slot),
+            lawovr_value=_ro_copy(state.lawovr_value),
+            lawovr_authority=_ro_copy(state.lawovr_authority),
+            lawovr_until_week=_ro_copy(state.lawovr_until_week),
         )

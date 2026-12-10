@@ -328,8 +328,22 @@ def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
         state.country_law_progress[c] = np.float32(float(state.country_law_progress[c]) + weekly_step)
         if float(state.country_law_progress[c]) >= 100.0:
             state.country_laws[c, opt.group_idx] = np.int16(opt.value)
+            _mirror_legacy_composite(state, c, opt.option_id)
             state.country_enacting_law_id[c] = -1
             state.country_enacting_law_option[c] = -1
             state.country_law_progress[c] = np.float32(0.0)
             enacted.append((c, opt.option_id))
     return enacted
+
+
+def _mirror_legacy_composite(state: SimState, country_idx: int, law_id: str) -> None:
+    """Enacting a legacy composite (UBI, terraforming) also sets the v4.2 categories it splits into."""
+    from game.politics.registry import registry
+
+    if state.country_laws.shape[1] <= LAW_SLOT_TRADE:
+        return
+    for comp in registry().composites:
+        if comp.id == law_id:
+            for opt in comp.maps_to:
+                if opt.slot != comp.slot:
+                    state.country_laws[country_idx, opt.slot] = np.int16(opt.value)

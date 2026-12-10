@@ -14,7 +14,13 @@ from game.core.constants import (
     GENERAL_GOOD_END,
     GOOD_BASE_PRICES,
     GOOD_COUNT,
+    IG_COUNT,
+    INSTITUTION_COUNT,
+    LAW_CATEGORY_COUNT,
     LAW_SLOT_TRADE,
+    LAW_VALUE_UNSET,
+    LEGACY_IG_COUNT,
+    LEGACY_LAW_SLOT_COUNT,
     LOCAL_GOOD_COUNT,
     MAX_ROUTE_HOPS,
     PROFESSION_COUNT,
@@ -48,7 +54,7 @@ class SimState:
     country_treasury: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_investment_pool: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_loss_account: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
-    country_laws: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int16))
+    country_laws: np.ndarray = field(default_factory=lambda: np.zeros((0, 40), dtype=np.int16))  # LAW_CATEGORY_COUNT, -1 = unset
     country_bureaucracy: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_tax_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_weekly_expense: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
@@ -72,8 +78,9 @@ class SimState:
     country_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_influence: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
-    country_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros((0, 7), dtype=np.float32))
-    country_ig_approval: np.ndarray = field(default_factory=lambda: np.zeros((0, 7), dtype=np.float32))
+    country_ig_clout: np.ndarray = field(default_factory=lambda: np.zeros((0, 18), dtype=np.float32))  # IG_COUNT
+    country_ig_approval: np.ndarray = field(default_factory=lambda: np.zeros((0, 18), dtype=np.float32))
+    country_institution_levels: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int8))  # 0-5, design 8.3.8
     country_law_progress: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_enacting_law_option: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     country_launchpad_lat_deg: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
@@ -275,6 +282,16 @@ class SimState:
     province_area_km2: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     province_latlon: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), dtype=np.float32))
     next_region_uid: int = 0
+    # RegionLawOverride (design 8.3.8): sparse rows, never a law array per region or province.
+    # authority: 0 national, 1 federal delegation, 2 regional autonomy, 3 special zone, 4 emergency.
+    # basis: 0 constitution, 1 statute, 2 charter, 3 treaty, 4 decree. until_week -1 = no end.
+    lawovr_region_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    lawovr_slot: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    lawovr_value: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
+    lawovr_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    lawovr_basis: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    lawovr_since_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    lawovr_until_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     geo_map_id: str = ""
     state_codes: list[str] = field(default_factory=list)
     # A03: SHA-256 of the map tables that never change in play (map id, state codes, province uid, kind,
@@ -331,7 +348,8 @@ class SimState:
         state.country_treasury = np.zeros(n_countries, dtype=np.float64)
         state.country_investment_pool = np.zeros(n_countries, dtype=np.float64)
         state.country_loss_account = np.zeros(n_countries, dtype=np.float64)
-        state.country_laws = np.zeros((n_countries, 6), dtype=np.int16)
+        state.country_laws = np.full((n_countries, LAW_CATEGORY_COUNT), LAW_VALUE_UNSET, dtype=np.int16)
+        state.country_laws[:, :LEGACY_LAW_SLOT_COUNT] = 0
         state.country_laws[:, LAW_SLOT_TRADE] = np.int16(TRADE_LAW_FREE_TRADE)
         state.country_bureaucracy = np.zeros(n_countries, dtype=np.float32)
         state.country_tax_level = np.full(n_countries, 2, dtype=np.int8)
@@ -354,9 +372,10 @@ class SimState:
         state.country_authority = np.full(n_countries, 200.0, dtype=np.float32)
         state.country_influence = np.full(n_countries, 300.0, dtype=np.float32)
         state.country_prestige = np.full(n_countries, 50.0, dtype=np.float64)
-        state.country_ig_clout = np.zeros((n_countries, 7), dtype=np.float32)
+        state.country_ig_clout = np.zeros((n_countries, IG_COUNT), dtype=np.float32)
         state.country_ig_clout[:, :4] = 0.25
-        state.country_ig_approval = np.zeros((n_countries, 7), dtype=np.float32)
+        state.country_ig_approval = np.zeros((n_countries, IG_COUNT), dtype=np.float32)
+        state.country_institution_levels = np.zeros((n_countries, INSTITUTION_COUNT), dtype=np.int8)
         state.country_law_progress = np.zeros(n_countries, dtype=np.float32)
         state.country_enacting_law_option = np.full(n_countries, -1, dtype=np.int16)
         state.country_launchpad_lat_deg = np.full(n_countries, 28.5, dtype=np.float32)
@@ -602,7 +621,7 @@ class SimState:
             self.country_treasury,
             self.country_investment_pool,
             self.country_loss_account,
-            self.country_laws,
+            self.country_laws[:, :LEGACY_LAW_SLOT_COUNT],
             self.country_bureaucracy,
             self.country_tax_level,
             self.country_construction_paused,
@@ -613,8 +632,8 @@ class SimState:
             self.country_enacting_law_id,
             self.country_missions_launched,
             self.country_prestige,
-            self.country_ig_clout,
-            self.country_ig_approval,
+            self.country_ig_clout[:, :LEGACY_IG_COUNT],
+            self.country_ig_approval[:, :LEGACY_IG_COUNT],
             self.country_law_progress,
             self.country_enacting_law_option,
             self.country_subject_of,
@@ -692,6 +711,19 @@ class SimState:
             if c_arr.dtype.byteorder == ">":
                 c_arr = c_arr.byteswap().newbyteorder("<")
             h.update(c_arr.tobytes())
+        extra_laws = self.country_laws[:, LEGACY_LAW_SLOT_COUNT:]
+        extra_ig = (self.country_ig_clout[:, LEGACY_IG_COUNT:], self.country_ig_approval[:, LEGACY_IG_COUNT:])
+        if (
+            (extra_laws != LAW_VALUE_UNSET).any()
+            or any(a.any() for a in extra_ig)
+            or self.country_institution_levels.any()
+            or self.lawovr_region_uid.shape[0] > 0
+        ):
+            # M4-2 v4.2 politics; only hashed when used, so 1957/2035/M1 states keep their existing hashes.
+            for arr in (extra_laws, *extra_ig, self.country_institution_levels, self.lawovr_region_uid, self.lawovr_slot,
+                        self.lawovr_value, self.lawovr_authority, self.lawovr_basis, self.lawovr_since_week,
+                        self.lawovr_until_week):
+                h.update(np.ascontiguousarray(arr).tobytes())
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

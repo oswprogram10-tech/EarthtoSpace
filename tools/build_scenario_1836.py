@@ -94,6 +94,7 @@ def build(root: Path = ROOT) -> dict:
     owners = json.loads((root / "data" / "history" / "1836" / "owners.json").read_text(encoding="utf-8"))
     figures = json.loads((root / "data" / "history" / "1836" / "countries.json").read_text(encoding="utf-8"))
     tpl = json.loads((root / "data" / "scenario_1957.json").read_text(encoding="utf-8"))
+    politics = json.loads((root / "data" / "history" / "1836" / "politics.json").read_text(encoding="utf-8"))
     regions = resolve_ownership(geo, owners)
     plan = plan_transport(geo, [r.spec() for r in regions], ice=ICE_1836)
 
@@ -127,6 +128,9 @@ def build(root: Path = ROOT) -> dict:
                   "treasury": round(tpl_country["treasury"] * kc, 2), "investment_pool": round(tpl_country["investment_pool"] * kc, 2),
                   "innovation_per_week": round(tpl_country["innovation_per_week"] * min(kc, 3.0) / 3.0, 2),
                   "prestige": f["prestige"], "unlocked_techs": []})
+        prof = politics["countries"][code]["laws"]
+        c["laws"] = {**c["laws"], "trade_law": prof["B06"]}
+        c["law_categories"] = {cat: f"law.{cat.lower()}_{suffix}" for cat, suffix in sorted(prof.items()) if cat != "B06"}
         countries.append(c)
         markets.append({"id": i, "code": f"market_{code.lower()}", "owner_country": code})
 
@@ -162,6 +166,7 @@ def build(root: Path = ROOT) -> dict:
         "_comment": ("M4-2 m4_earth_subset (GBR FRA PRU USA BRZ DEI). Built by tools/build_scenario_1836.py from data/history/1836; "
                      "economy v1 is the 1957 Earth-state structure scaled by population (TODO(balance))."),
         "countries": countries, "markets": markets, "regions": rows, "edges": edges,
+        "law_overrides": [{**o, "option": f"law.{o['category'].lower()}_{o['option']}"} for o in politics["region_overrides"]],
         "transport": {"ice_closed_seas": ICE_1836, "open_canals": [], "max_hops": plan.max_hops,
                       "territories": plan.territories, "hubs": plan.hubs},
         "geography": {"map_id": geo.map_id, "geo_dir": "assets/maps/earth",

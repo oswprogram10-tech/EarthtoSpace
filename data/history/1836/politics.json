@@ -1,0 +1,281 @@
+{
+ "version": 1,
+ "year": 1836,
+ "note": "DRAFT, to be checked against historical sources (design 8.3.9: '전체 초기값 미확정'). Values are the option suffix of law.<category>_<suffix> in data/politics/laws.json; B06 is the M3 trade slot (ISOLATIONISM/MERCANTILISM/PROTECTIONISM/FREE_TRADE). Only the 23 M4-2 priority categories plus C11 (the design's Prussian conscription check) are set; the rest stay unset.",
+ "countries": {
+  "GBR": {
+   "laws": {
+    "A01": "hereditary_monarchy",
+    "A02": "parliamentary",
+    "A03": "bicameral",
+    "A04": "property",
+    "A05": "competitive_multiparty",
+    "A06": "centralized",
+    "A08": "differentiated",
+    "A09": "limited",
+    "A10": "permit",
+    "A11": "state_religion",
+    "B01": "laissez_faire",
+    "B02": "private",
+    "B03": "landed_estates",
+    "B05": "land_tax",
+    "B06": "MERCANTILISM",
+    "C01": "trade_banned",
+    "C02": "free_labor",
+    "C03": "child_labor_limits",
+    "C05": "independent",
+    "C06": "religious",
+    "C09": "open",
+    "C10": "professional",
+    "D01": "settler",
+    "C11": "professional_army"
+   },
+   "note_ko": "재산 자격 선거(1832 개혁법). 노예제 폐지법(1833) 시행 중, 견습제는 1838년까지. 곡물법·항해법 유지. 소득세는 1842년 재도입이라 1836은 토지·관세 중심."
+  },
+  "FRA": {
+   "laws": {
+    "A01": "hereditary_monarchy",
+    "A02": "parliamentary",
+    "A03": "bicameral",
+    "A04": "property",
+    "A05": "limited_multiparty",
+    "A06": "centralized",
+    "A08": "equal",
+    "A09": "limited",
+    "A10": "restricted",
+    "A11": "tolerance",
+    "B01": "laissez_faire",
+    "B02": "private",
+    "B03": "private",
+    "B05": "land_tax",
+    "B06": "PROTECTIONISM",
+    "C01": "trade_banned",
+    "C02": "free_labor",
+    "C03": "unregulated",
+    "C05": "banned",
+    "C06": "public",
+    "C09": "open",
+    "C10": "centralized",
+    "D01": "extractive",
+    "C11": "limited_conscription"
+   },
+   "note_ko": "7월 왕정. 납세액 선거, 1834 결사 금지법, 1835 9월법(언론 통제 강화). 기조 교육법(1833) 코뮌 공립 초등학교. 식민지 노예제는 1848년까지."
+  },
+  "PRU": {
+   "laws": {
+    "A01": "hereditary_monarchy",
+    "A02": "personal_autocracy",
+    "A03": "estates",
+    "A04": "elite",
+    "A05": "banned",
+    "A06": "centralized",
+    "A08": "estate_privilege",
+    "A09": "censorship",
+    "A10": "restricted",
+    "A11": "tolerance",
+    "B01": "interventionist",
+    "B02": "private",
+    "B03": "landed_estates",
+    "B05": "poll_tax",
+    "B06": "MERCANTILISM",
+    "C01": "abolished",
+    "C02": "corvee_tenancy",
+    "C03": "unregulated",
+    "C05": "banned",
+    "C06": "public",
+    "C09": "qualified",
+    "C10": "centralized",
+    "D01": "banned",
+    "C11": "universal_service"
+   },
+   "note_ko": "절대왕정과 지방 신분 의회(1823). 1814 병역법의 보편 병역. 농노 해방(1807) 뒤 부역·상환 의무가 남음. 1834 관세동맹."
+  },
+  "USA": {
+   "laws": {
+    "A01": "republic",
+    "A02": "presidential",
+    "A03": "bicameral",
+    "A04": "limited_universal",
+    "A05": "competitive_multiparty",
+    "A06": "federal",
+    "A08": "differentiated",
+    "A09": "guaranteed",
+    "A10": "guaranteed",
+    "A11": "separation",
+    "B01": "laissez_faire",
+    "B02": "private",
+    "B03": "private",
+    "B05": "land_tax",
+    "B06": "PROTECTIONISM",
+    "C01": "legal",
+    "C02": "free_labor",
+    "C03": "unregulated",
+    "C05": "independent",
+    "C06": "private",
+    "C09": "open",
+    "C10": "local",
+    "D01": "banned",
+    "C11": "militia"
+   },
+   "note_ko": "백인 남성 중심 선거, 민주당·휘그당. 노예제는 주 권한: 국가 기본값 '허용' + 자유주 14곳(준주 포함)은 지역 예외 '전면 금지'."
+  },
+  "BRZ": {
+   "laws": {
+    "A01": "hereditary_monarchy",
+    "A02": "elite_council",
+    "A03": "bicameral",
+    "A04": "property",
+    "A05": "limited_multiparty",
+    "A06": "decentralized",
+    "A08": "differentiated",
+    "A09": "limited",
+    "A10": "permit",
+    "A11": "state_religion",
+    "B01": "laissez_faire",
+    "B02": "private",
+    "B03": "landed_estates",
+    "B05": "land_tax",
+    "B06": "MERCANTILISM",
+    "C01": "trade_banned",
+    "C02": "free_labor",
+    "C03": "unregulated",
+    "C05": "banned",
+    "C06": "religious",
+    "C09": "open",
+    "C10": "local",
+    "D01": "banned",
+    "C11": "professional_army"
+   },
+   "note_ko": "섭정기(1831-40) 제정, 1834 추가법으로 주 의회. 1831 노예무역 금지법은 사실상 집행되지 않음(집행 미비는 별도). 가톨릭 국교."
+  },
+  "DEI": {
+   "laws": {
+    "A01": "hereditary_monarchy",
+    "A02": "personal_autocracy",
+    "A03": "none",
+    "A04": "none",
+    "A05": "banned",
+    "A06": "centralized",
+    "A08": "estate_privilege",
+    "A09": "censorship",
+    "A10": "restricted",
+    "A11": "tolerance",
+    "B01": "industrial_planning",
+    "B02": "state",
+    "B03": "public_lease",
+    "B05": "land_tax",
+    "B06": "MERCANTILISM",
+    "C01": "legal",
+    "C02": "corvee_tenancy",
+    "C03": "unregulated",
+    "C05": "banned",
+    "C06": "none",
+    "C09": "qualified",
+    "C10": "local",
+    "D01": "extractive",
+    "C11": "professional_army"
+   },
+   "note_ko": "네덜란드 국왕 아래 총독 행정의 종속 식민정부(기업 특허 통치 아님, 기획서 8.3.9). 1830 강제재배제도, 국가 독점 무역(NHM), 노예제는 1860년까지."
+  }
+ },
+ "region_overrides": [
+  {
+   "region": "hist1836.USA_MAINE",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_HAMPSHIRE",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_VERMONT",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_MASSACHUSETTS",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_RHODE_ISLAND",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_CONNECTICUT",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_YORK",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_NEW_JERSEY",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_PENNSYLVANIA",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_OHIO",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_INDIANA",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_ILLINOIS",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_MICHIGAN_TERRITORY",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  },
+  {
+   "region": "hist1836.USA_WISCONSIN_TERRITORY",
+   "category": "C01",
+   "option": "abolished",
+   "authority": "regional_autonomy",
+   "basis": "statute"
+  }
+ ]
+}

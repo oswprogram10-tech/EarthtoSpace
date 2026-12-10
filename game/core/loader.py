@@ -17,6 +17,7 @@ from game.core.constants import (
     LAW_SLOT_SPACE,
     LAW_SLOT_TRADE,
     LAYER_BY_NAME,
+    LEGACY_IG_COUNT,
     LOCAL_GOOD_OFFSET,
     NODE_TYPE_BY_NAME,
     OWNER_CORP,
@@ -34,6 +35,7 @@ from game.core.constants import (
 from game.core.state import SimState
 from game.geo.regions import GeographyError, bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
+from game.politics.registry import load_country_politics, load_law_overrides
 from game.space.tech import TECH_INDEX_BY_ID
 
 _IG_LOADER_MAP: dict[str, int] = {
@@ -232,14 +234,16 @@ def load_scenario_into_state(
         ig_cfg = c.get("ig_clout", {})
         if ig_cfg:
             n_ig = 7 if state.m3_politics_enabled else 4
-            vec = np.zeros(7, dtype=np.float64)
+            vec = np.zeros(LEGACY_IG_COUNT, dtype=np.float64)
             for ig_id, val in ig_cfg.items():
                 ig_idx = _IG_LOADER_MAP.get(ig_id, -1)
                 if 0 <= ig_idx < n_ig:
                     vec[ig_idx] = float(val)
             if np.sum(vec) > 0.0:
                 vec /= np.sum(vec)
-                state.country_ig_clout[c_idx] = vec.astype(np.float32)
+                state.country_ig_clout[c_idx, :LEGACY_IG_COUNT] = vec.astype(np.float32)
+
+        load_country_politics(state, c_idx, c)  # M4-2 v4.2 categories and institutions
 
     # Resolve string subject_of tags after country_code_to_idx is complete
     for c_idx, c in enumerate(countries):
@@ -434,6 +438,9 @@ def load_scenario_into_state(
         if not isinstance(raw["geography"], dict):
             raise GeographyError(f"geography: expected an object, got {type(raw['geography']).__name__}")
         bind_scenario_geography(state, raw["geography"], Path(path))
+
+    if raw.get("law_overrides"):
+        load_law_overrides(state, list(raw["law_overrides"]), region_code_to_idx)
 
     if isinstance(raw.get("initial_milestones"), dict):
         state.global_milestones = {str(k): list(v) for k, v in raw["initial_milestones"].items()}
