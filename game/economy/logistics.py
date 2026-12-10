@@ -186,20 +186,53 @@ def compute_multihop_path(
     )
 
 
+def _arr_key(arr: np.ndarray, dtype) -> bytes:
+    """Exact byte image of an array in a fixed dtype (equal bytes <=> equal values, length included)."""
+    return np.ascontiguousarray(np.asarray(arr, dtype=dtype)).tobytes()
+
+
+def _region_graph_key(state: SimState) -> tuple:
+    """Cache key holding everything the region shortest-path tables read (I01).
+
+    The tables depend on: the region count, every edge's endpoints (from/to), which edges are usable
+    (capacity > 0), the exact delta-v used as the tie-break cost, and the edge id used to order the
+    adjacency lists. The old key had counts, capacity mask and rounded delta-v but no endpoints, so a
+    different graph with the same region/edge counts (e.g. 0-1-2 rewired to 0-2-1) got the old paths.
+    The key is the canonical data itself, not a version counter, so a scenario swap or a save restore
+    can never collide with a stale entry, and any future change to the graph (region split/merge,
+    liberation, canal opening, new or removed edges) invalidates it without extra bookkeeping.
+    """
+    return (
+        "region-graph-v2",
+        int(state.region_id.shape[0]),
+        int(state.edge_id.shape[0]),
+        _arr_key(state.edge_id, np.int64),
+        _arr_key(state.edge_from_region, np.int64),
+        _arr_key(state.edge_to_region, np.int64),
+        (np.asarray(state.edge_capacity_max, dtype=np.float64) > 0.0).tobytes(),
+        _arr_key(state.edge_delta_v, np.float64),
+    )
+
+
 def _topology_key(state: SimState) -> tuple:
-    n_r = int(state.region_id.shape[0])
-    n_e = int(state.edge_id.shape[0])
-    n_m = int(state.market_id.shape[0])
-    # Byte images of the arrays: same equality semantics as per-element tuples, far cheaper per tick.
-    cap_mask = (np.asarray(state.edge_capacity_max, dtype=np.float64) > 0.0).tobytes()
-    mkt_map = np.asarray(state.region_market_id, dtype=np.int64).tobytes()
-    dv_map = np.round(np.asarray(state.edge_delta_v, dtype=np.float64), 4).tobytes()
-    return (n_r, n_e, n_m, cap_mask, mkt_map, dv_map)
+    """Region graph key plus the market membership the market path tables read (I01)."""
+    return (
+        _region_graph_key(state),
+        int(state.market_id.shape[0]),
+        _arr_key(state.region_market_id, np.int64),
+    )
+
+
+def clear_logistics_caches() -> None:
+    """Drop every cached path/lead table (keys are exact, so this is only for memory or tests)."""
+    _REGION_PATH_CACHE.clear()
+    _MARKET_PATH_CACHE.clear()
+    _SUPPLY_LEAD_CACHE.clear()
 
 
 def build_region_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray]:
     """Return cached (reg_hops[R, R, MAX_ROUTE_HOPS], reg_len[R, R]) shortest edge paths."""
-    key = _topology_key(state)
+    key = _region_graph_key(state)
     cached = _REGION_PATH_CACHE.get(key)
     if cached is not None:
         return cached
@@ -272,10 +305,10 @@ def build_region_supply_lead_weeks(state: SimState) -> np.ndarray:
     n_r = int(state.region_id.shape[0])
     key = (
         _topology_key(state),
-        np.asarray(state.region_owner_country_id, dtype=np.int64).tobytes(),
-        np.asarray(state.region_has_atmosphere, dtype=np.int64).tobytes(),
-        np.asarray(state.edge_synodic_weeks, dtype=np.int64).tobytes(),
-        np.asarray(state.edge_transit_weeks, dtype=np.int64).tobytes(),
+        _arr_key(state.region_owner_country_id, np.int64),
+        _arr_key(state.region_has_atmosphere, np.int64),
+        _arr_key(state.edge_synodic_weeks, np.int64),
+        _arr_key(state.edge_transit_weeks, np.int64),
     )
     cached = _SUPPLY_LEAD_CACHE.get(key)
     if cached is not None:
