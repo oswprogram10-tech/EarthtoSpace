@@ -24,6 +24,8 @@
 
 ## 1. 작업 분담
 
+> 2026-12-10 갱신: 워커 실행이 막혀 사용자 결정("네가 직접 구현해")으로 B·C·D 모두 Claude Code가 직접 구현했다. 아래 표는 원래 분담 계획이다. 결과는 `docs/m4_1_report.md`.
+
 | 갈래 | 담당 | 고치는 곳(소유) | 읽기만 하는 곳 |
 |---|---|---|---|
 | A 지리 계약 핵심 | Claude Code | `game/core/*`, `game/politics/independence.py`, `game/economy/logistics.py`, `game/geo/regions.py`, `game/geo/graph.py` | — |
@@ -107,7 +109,7 @@ SimState에 추가하는 것:
 - 출력 크기를 보고한다.
 
 **C 지구본**
-- QOpenGLWidget + ModernGL. 구체 메시에 ID 텍스처(조밀 인덱스, `usampler2D`·`texelFetch`)와 상태 텍스처(RGBA32F·`texelFetch`)를 쓴다.
+- QOpenGLWidget + ModernGL. 구체 메시에 ID 텍스처(조밀 인덱스, -1 = 없음이라 `isampler2D`·`texelFetch`)와 상태 텍스처(RGBA32F·`texelFetch`)를 쓴다.
 - 카메라: 드래그 회전, 휠 연속 확대(커서 아래 지점 유지).
 - 피킹: 광선-구 교차 → 위경도 → 픽셀 → dense → region. 넘파이로 검증 가능해야 한다.
 - LOD는 4단계(대륙·국가 / State / Province / 시설)이고 히스테리시스로 깜빡임을 막는다.

@@ -101,6 +101,21 @@ def main() -> int:
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
             img2.save(str(out_dir / f"globe_{name}.png"))
+    # theme switch in the real window: same camera, the add-on test theme must change the picture
+    reg = ThemeRegistry()
+    w.look_at(48.0, 10.0, 1.0)
+    img_a, rec_a = w.capture_frame()
+    style_b, reason = reg.resolve("test.survey")
+    w.set_style(style_b)
+    img_b, rec_b = w.capture_frame()
+    a, b = image_rgb(img_a).astype(int), image_rgb(img_b).astype(int)
+    changed = float((np.abs(a - b).sum(axis=2) > 30).mean())
+    theme_ok = reason == "" and style_b.theme_id == "test.survey" and rec_b.serial > rec_a.serial and changed > 0.5
+    ok &= theme_ok
+    print(f"theme_switch: builtin.antique -> {style_b.theme_id} changed_pixels={changed:.2f} {'OK' if theme_ok else 'FAIL'} {reason}")
+    if out_dir is not None:
+        img_b.save(str(out_dir / "globe_theme_test_survey.png"))
+    w.set_style(reg.default_style())
     # click path: a synthetic click at the centre selects the region under it (unbound map -> -1 region)
     d = w.pick_at(w.width() / 2, w.height() / 2)
     print(f"centre_pick_dense={d} province={geo.province_codes[d] if d >= 0 else '-'}")

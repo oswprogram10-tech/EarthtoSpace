@@ -25,7 +25,7 @@ def test_real_window_globe_image_and_picking_agree():
     if out.returncode == 2:
         pytest.skip(f"no OpenGL 3.3 desktop context here: {out.stdout.strip()[-300:]}")
     assert out.returncode == 0, out.stdout + out.stderr
-    assert out.stdout.count(" OK ") == 4
+    assert out.stdout.count(" OK ") == 5  # 4 camera views + theme switch
 
 
 @pytest.fixture()
