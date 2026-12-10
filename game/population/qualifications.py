@@ -13,7 +13,6 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex, build_csr
 from game.core.state import SimState
-from game.core.uids import issue_pop_uid
 from game.population import movement_ledger as _moves
 
 
@@ -64,6 +63,8 @@ def stage8_qualifications_and_hiring_kernel(
     pop_cash: np.ndarray,
     pop_wealth: np.ndarray,
     pop_sol: np.ndarray,
+    pop_radical_ratio: np.ndarray,
+    pop_loyalist_ratio: np.ndarray,
     mv_src: np.ndarray,
     mv_dst: np.ndarray,
     mv_n: np.ndarray,
@@ -281,6 +282,12 @@ def stage8_qualifications_and_hiring_kernel(
                         tot_t = old_t + float(t)
                         pop_wealth[tg] = np.float32((float(pop_wealth[tg]) * old_t + float(pop_wealth[p3]) * t) / tot_t)
                         pop_sol[tg] = np.float32((float(pop_sol[tg]) * old_t + float(pop_sol[p3]) * t) / tot_t)
+                        # B2-K1: literacy and the radical / loyalist ratios follow the people (weighted mean)
+                        w_o = old_t / tot_t
+                        w_n = float(t) / tot_t
+                        pop_literacy[tg] = np.float32(float(pop_literacy[tg]) * w_o + float(pop_literacy[p3]) * w_n)
+                        pop_radical_ratio[tg] = np.float32(float(pop_radical_ratio[tg]) * w_o + float(pop_radical_ratio[p3]) * w_n)
+                        pop_loyalist_ratio[tg] = np.float32(float(pop_loyalist_ratio[tg]) * w_o + float(pop_loyalist_ratio[p3]) * w_n)
                         pop_size[p3] -= t
                         pop_cash[p3] -= cm
                         pop_size[tg] += t
@@ -419,7 +426,7 @@ def hiring_targets_v2(state: SimState) -> np.ndarray:
     made from an unreferenced empty row; if neither is possible the entry stays -1 and those people are
     not hired this week. Order: ascending (source row, profession). Returns int64[n_pops, PROFESSION_COUNT].
     """
-    from game.population.lifecycle import _append_pop_cohort, _recyclable_row  # lifecycle imports this module
+    from game.population.lifecycle import _append_pop_cohort, _init_cohort_row, _recyclable_row  # (circular)
 
     n_p = int(state.pop_id.shape[0])
     n_r = int(state.region_id.shape[0])
@@ -467,15 +474,15 @@ def hiring_targets_v2(state: SimState) -> np.ndarray:
                                int(state.pop_generation[t]))
                         if keys.get(old) == t:
                             del keys[old]
-                        state.pop_profession[t] = q
-                        state.pop_culture[t], state.pop_religion[t], state.pop_generation[t] = key[2], key[3], key[4]
-                        state.pop_literacy[t] = state.pop_literacy[s]
-                        state.pop_residency_years[t] = state.pop_residency_years[s]
-                        state.pop_anchor_uid[t] = state.pop_anchor_uid[s]
-                        state.pop_anchor_kind[t] = state.pop_anchor_kind[s]
-                        state.pop_wealth[t] = state.pop_wealth[s]
-                        state.pop_sol[t] = state.pop_sol[s]
-                        state.pop_uid[t] = issue_pop_uid(state)  # re-keyed row: a new cohort
+                        # B2-K2: the same new cohort an append would make (new UID, every row state reset)
+                        _init_cohort_row(
+                            state, t, profession=q, culture=key[2], religion=key[3], generation=key[4],
+                            wealth=float(state.pop_wealth[s]), sol=float(state.pop_sol[s]),
+                            literacy=float(state.pop_literacy[s]), radical_ratio=float(state.pop_radical_ratio[s]),
+                            loyalist_ratio=float(state.pop_loyalist_ratio[s]),
+                            residency_years=float(state.pop_residency_years[s]),
+                            anchor_uid=int(state.pop_anchor_uid[s]), anchor_kind=int(state.pop_anchor_kind[s]),
+                        )
                 if t >= 0:
                     keys[key] = t
             if t >= 0:
@@ -544,6 +551,8 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
         state.pop_cash,
         state.pop_wealth,
         state.pop_sol,
+        state.pop_radical_ratio,
+        state.pop_loyalist_ratio,
         mv_src,
         mv_dst,
         mv_n,

@@ -402,6 +402,70 @@ def _merge_or_create_pop(
     return pid, False
 
 
+def _init_cohort_row(
+    state: SimState,
+    j: int,
+    *,
+    profession: int,
+    culture: int,
+    religion: int,
+    generation: int,
+    wealth: float,
+    sol: float,
+    literacy: float,
+    radical_ratio: float,
+    loyalist_ratio: float,
+    residency_years: float = 0.0,
+    anchor_uid: int = -1,
+    anchor_kind: int = 0,
+) -> None:
+    """B2-K2: turn the empty, unreferenced row j into a new cohort, exactly as _append_pop_cohort would
+    create it (size 0, cash 0, a new permanent UID). Every per-row state is set, so nothing of the old
+    cohort (ratios, literacy, residency, anchor, basket, weekly counters, order rows) survives."""
+    if int(state.pop_size[j]) != 0 or float(state.pop_cash[j]) != 0.0:
+        raise ValueError(f"pop row {j} is not empty and cannot become a new cohort")
+    state.pop_uid[j] = issue_pop_uid(state)
+    state.pop_profession[j] = profession
+    state.pop_culture[j] = culture
+    state.pop_religion[j] = religion
+    state.pop_generation[j] = generation
+    state.pop_residency_years[j] = residency_years
+    state.pop_anchor_uid[j] = anchor_uid
+    state.pop_anchor_kind[j] = anchor_kind
+    state.pop_wealth[j] = wealth
+    state.pop_sol[j] = sol
+    state.pop_literacy[j] = literacy
+    state.pop_radical_ratio[j] = radical_ratio
+    state.pop_loyalist_ratio[j] = loyalist_ratio
+    state.pop_weekly_deaths[j] = 0
+    state.pop_weekly_births[j] = 0
+    state.pop_basket_target_cost[j] = 0.0
+    state.pop_basket_spent[j] = 0.0
+    state.pop_basket_fulfillment[j] = 1.0
+    state.pop_order_good_qty[j] = 0
+    state.pop_alloc_good_qty[j] = 0
+
+
+def _merge_people_v2(
+    state: SimState, target: int, add_size: int, add_cash: float, wealth: float, sol: float,
+    literacy: float, radical_ratio: float, loyalist_ratio: float,
+) -> None:
+    """B2-K1: add people to an existing cohort. Wealth, SoL, literacy and the radical / loyalist ratios
+    become the head-count-weighted mean of the cohort and the newcomers (the sums N x attribute are kept,
+    up to the float32 storage of the attribute arrays); residency is diluted (newcomers have 0 years)."""
+    old_sz = int(state.pop_size[target])
+    tot = old_sz + add_size
+    w_old, w_new = float(old_sz) / tot, float(add_size) / tot
+    state.pop_wealth[target] = np.float32(float(state.pop_wealth[target]) * w_old + wealth * w_new)
+    state.pop_sol[target] = np.float32(float(state.pop_sol[target]) * w_old + sol * w_new)
+    state.pop_literacy[target] = np.float32(float(state.pop_literacy[target]) * w_old + literacy * w_new)
+    state.pop_radical_ratio[target] = np.float32(float(state.pop_radical_ratio[target]) * w_old + radical_ratio * w_new)
+    state.pop_loyalist_ratio[target] = np.float32(float(state.pop_loyalist_ratio[target]) * w_old + loyalist_ratio * w_new)
+    state.pop_residency_years[target] = np.float32(float(state.pop_residency_years[target]) * w_old)
+    state.pop_size[target] = np.int32(tot)
+    state.pop_cash[target] = float(state.pop_cash[target]) + add_cash
+
+
 def _recyclable_row(state: SimState, region_id: int) -> int:
     """Pop model 2: lowest empty row of the region that nothing refers to (size 0, cash exactly 0, not a
     building owner, not a buyer/seller of cargo in transit). An empty cohort is a neutral sentinel (8.3.31),
@@ -453,27 +517,14 @@ def _merge_or_create_pop_v2(
                int(state.pop_religion[j]), int(state.pop_generation[j]))
         if index_map.get(old) == j:
             del index_map[old]
-        state.pop_profession[j] = profession
-        state.pop_culture[j] = culture
-        state.pop_religion[j] = religion
-        state.pop_generation[j] = generation
-        state.pop_literacy[j] = ref_lit
-        state.pop_radical_ratio[j] = ref_rad
-        state.pop_loyalist_ratio[j] = ref_loy
-        state.pop_residency_years[j] = 0.0
-        state.pop_anchor_uid[j] = -1
-        state.pop_anchor_kind[j] = 0
-        state.pop_uid[j] = issue_pop_uid(state)  # a re-keyed row is a new cohort: new permanent id
+        _init_cohort_row(
+            state, j, profession=profession, culture=culture, religion=religion, generation=generation,
+            wealth=ref_wealth, sol=ref_sol, literacy=ref_lit, radical_ratio=ref_rad, loyalist_ratio=ref_loy,
+        )
         index_map[key] = j
         target = j
     if target is not None:
-        old_sz = int(state.pop_size[target])
-        tot_sz = old_sz + add_size
-        state.pop_wealth[target] = np.float32((float(state.pop_wealth[target]) * old_sz + ref_wealth * add_size) / tot_sz)
-        state.pop_sol[target] = np.float32((float(state.pop_sol[target]) * old_sz + ref_sol * add_size) / tot_sz)
-        state.pop_residency_years[target] = np.float32((float(state.pop_residency_years[target]) * old_sz) / tot_sz)
-        state.pop_size[target] = np.int32(tot_sz)
-        state.pop_cash[target] = float(state.pop_cash[target]) + add_cash
+        _merge_people_v2(state, int(target), add_size, add_cash, ref_wealth, ref_sol, ref_lit, ref_rad, ref_loy)
         return int(target)
     pid = _append_pop_cohort(
         state, region_id=region_id, profession=profession, culture=culture, religion=religion,
@@ -639,7 +690,9 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             ref_wealth=float(state.pop_wealth[src_p]),
             ref_sol=float(state.pop_sol[src_p]),
             ref_lit=float(state.pop_literacy[src_p]),
-            ref_rad=0.05,
+            # B2-K3: a move is not a social change. Pop model 2 carries the source's radical ratio; the
+            # legacy model keeps its fixed 0.05 settler value (legacy results unchanged).
+            ref_rad=float(state.pop_radical_ratio[src_p]) if pop_v2 else 0.05,
             ref_loy=float(state.pop_loyalist_ratio[src_p]),
         )
         if pop_v2:
