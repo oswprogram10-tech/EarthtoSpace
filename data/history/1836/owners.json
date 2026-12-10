@@ -1,0 +1,1556 @@
+{
+ "version": 1,
+ "year": 1836,
+ "subset": "m4_earth_subset",
+ "map_id": "earth_ne10m_v2",
+ "note": "1836 ownership of the six m4_earth_subset countries (design 12.1) on Natural Earth admin-1 provinces. Each admin-1 unit goes to its majority 1836 owner; units split between owners in 1836 are approximations (see docs/m4_2_1836_mapping.md). Lands of countries outside the subset and decentralized nations are not loaded. Regions are historical states: 'groups' list provinces by name, 'seeds' assign each province to the nearest seed on the same landmass (else the nearest seed), 'group' puts the whole part in one region, 'each' makes one region per remaining province. Region code = hist1836.<OWNER>_<CODE>.",
+ "countries": {
+  "GBR": {
+   "name": "United Kingdom of Great Britain and Ireland",
+   "name_ko": "그레이트브리튼 아일랜드 연합왕국",
+   "hub": "LONDON",
+   "parts": [
+    {
+     "adm0": [
+      "GBR",
+      "IRL"
+     ],
+     "select": "all",
+     "regions": {
+      "seeds": [
+       {
+        "code": "LONDON",
+        "name": "London and the Home Counties",
+        "name_ko": "런던·홈카운티",
+        "lat": 51.5,
+        "lon": -0.12
+       },
+       {
+        "code": "SOUTH_COAST",
+        "name": "Hampshire and the South",
+        "name_ko": "잉글랜드 남부",
+        "lat": 50.9,
+        "lon": -1.4
+       },
+       {
+        "code": "WEST_COUNTRY",
+        "name": "West Country",
+        "name_ko": "웨스트컨트리",
+        "lat": 50.72,
+        "lon": -3.53
+       },
+       {
+        "code": "EAST_ANGLIA",
+        "name": "East Anglia",
+        "name_ko": "이스트앵글리아",
+        "lat": 52.63,
+        "lon": 1.3
+       },
+       {
+        "code": "WEST_MIDLANDS",
+        "name": "West Midlands",
+        "name_ko": "웨스트미들랜즈",
+        "lat": 52.48,
+        "lon": -1.9
+       },
+       {
+        "code": "EAST_MIDLANDS",
+        "name": "East Midlands",
+        "name_ko": "이스트미들랜즈",
+        "lat": 52.95,
+        "lon": -1.15
+       },
+       {
+        "code": "LANCASHIRE",
+        "name": "Lancashire and Cheshire",
+        "name_ko": "랭커셔·체셔",
+        "lat": 53.48,
+        "lon": -2.24
+       },
+       {
+        "code": "YORKSHIRE",
+        "name": "Yorkshire",
+        "name_ko": "요크셔",
+        "lat": 53.8,
+        "lon": -1.55
+       },
+       {
+        "code": "NORTHUMBRIA",
+        "name": "Northumbria and Cumbria",
+        "name_ko": "노섬브리아·컴브리아",
+        "lat": 54.97,
+        "lon": -1.61
+       },
+       {
+        "code": "WALES",
+        "name": "Wales",
+        "name_ko": "웨일스",
+        "lat": 52.3,
+        "lon": -3.7
+       },
+       {
+        "code": "SCOTTISH_LOWLANDS",
+        "name": "Scottish Lowlands",
+        "name_ko": "스코틀랜드 저지대",
+        "lat": 55.9,
+        "lon": -3.7
+       },
+       {
+        "code": "SCOTTISH_HIGHLANDS",
+        "name": "Scottish Highlands",
+        "name_ko": "스코틀랜드 고지대",
+        "lat": 57.48,
+        "lon": -4.22
+       },
+       {
+        "code": "LEINSTER",
+        "name": "Leinster",
+        "name_ko": "렌스터",
+        "lat": 53.35,
+        "lon": -6.26
+       },
+       {
+        "code": "MUNSTER",
+        "name": "Munster",
+        "name_ko": "먼스터",
+        "lat": 51.9,
+        "lon": -8.47
+       },
+       {
+        "code": "CONNACHT",
+        "name": "Connacht",
+        "name_ko": "코노트",
+        "lat": 53.6,
+        "lon": -9.0
+       },
+       {
+        "code": "ULSTER",
+        "name": "Ulster",
+        "name_ko": "얼스터",
+        "lat": 54.6,
+        "lon": -6.5
+       }
+      ]
+     }
+    },
+    {
+     "adm0": [
+      "CAN"
+     ],
+     "select": {
+      "include": [
+       "Ontario",
+       "Québec",
+       "New Brunswick",
+       "Nova Scotia",
+       "Prince Edward Island",
+       "Newfoundland and Labrador"
+      ]
+     },
+     "groups": [
+      {
+       "code": "UPPER_CANADA",
+       "name": "Upper Canada",
+       "name_ko": "어퍼캐나다",
+       "provinces": [
+        "Ontario"
+       ]
+      },
+      {
+       "code": "LOWER_CANADA",
+       "name": "Lower Canada",
+       "name_ko": "로어캐나다",
+       "provinces": [
+        "Québec"
+       ]
+      },
+      {
+       "code": "NEWFOUNDLAND",
+       "name": "Newfoundland",
+       "name_ko": "뉴펀들랜드",
+       "provinces": [
+        "Newfoundland and Labrador"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "IND"
+     ],
+     "select": {
+      "include": [
+       "West Bengal",
+       "Bihar",
+       "Jharkhand",
+       "Odisha",
+       "Uttar Pradesh",
+       "Uttarakhand",
+       "Delhi",
+       "Haryana",
+       "Assam",
+       "Tamil Nadu",
+       "Andhra Pradesh",
+       "Kerala",
+       "Karnataka",
+       "Maharashtra"
+      ]
+     },
+     "groups": [
+      {
+       "code": "BENGAL",
+       "name": "Bengal",
+       "name_ko": "벵골",
+       "provinces": [
+        "West Bengal"
+       ]
+      },
+      {
+       "code": "BIHAR",
+       "name": "Bihar",
+       "name_ko": "비하르",
+       "provinces": [
+        "Bihar",
+        "Jharkhand"
+       ]
+      },
+      {
+       "code": "ORISSA",
+       "name": "Orissa",
+       "name_ko": "오리사",
+       "provinces": [
+        "Odisha"
+       ]
+      },
+      {
+       "code": "NORTH_WESTERN_PROVINCES",
+       "name": "North-Western Provinces",
+       "name_ko": "북서주",
+       "provinces": [
+        "Uttar Pradesh",
+        "Uttarakhand"
+       ]
+      },
+      {
+       "code": "DELHI",
+       "name": "Delhi Territory",
+       "name_ko": "델리 지구",
+       "provinces": [
+        "Delhi",
+        "Haryana"
+       ]
+      },
+      {
+       "code": "ASSAM",
+       "name": "Assam",
+       "name_ko": "아삼",
+       "provinces": [
+        "Assam"
+       ]
+      },
+      {
+       "code": "MADRAS",
+       "name": "Madras",
+       "name_ko": "마드라스",
+       "provinces": [
+        "Tamil Nadu"
+       ]
+      },
+      {
+       "code": "NORTHERN_CIRCARS",
+       "name": "Northern Circars and Ceded Districts",
+       "name_ko": "북부 시르카르",
+       "provinces": [
+        "Andhra Pradesh"
+       ]
+      },
+      {
+       "code": "MALABAR",
+       "name": "Malabar and Travancore",
+       "name_ko": "말라바르",
+       "provinces": [
+        "Kerala"
+       ]
+      },
+      {
+       "code": "MYSORE",
+       "name": "Mysore (British commission)",
+       "name_ko": "마이소르",
+       "provinces": [
+        "Karnataka"
+       ]
+      },
+      {
+       "code": "BOMBAY",
+       "name": "Bombay Deccan and Konkan",
+       "name_ko": "봄베이",
+       "provinces": [
+        "Maharashtra"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "BGD"
+     ],
+     "select": "all",
+     "groups": [
+      {
+       "code": "DACCA",
+       "name": "Dacca",
+       "name_ko": "다카",
+       "provinces": [
+        "Dhaka",
+        "Barisal",
+        "Khulna"
+       ]
+      },
+      {
+       "code": "CHITTAGONG",
+       "name": "Chittagong",
+       "name_ko": "치타공",
+       "provinces": [
+        "Chittagong"
+       ]
+      },
+      {
+       "code": "RAJSHAHI",
+       "name": "Rajshahi",
+       "name_ko": "라지샤히",
+       "provinces": [
+        "Rajshahi",
+        "Rangpur"
+       ]
+      },
+      {
+       "code": "SYLHET",
+       "name": "Sylhet",
+       "name_ko": "실헷",
+       "provinces": [
+        "Sylhet"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "LKA"
+     ],
+     "select": "all",
+     "regions": {
+      "seeds": [
+       {
+        "code": "COLOMBO",
+        "name": "Colombo",
+        "name_ko": "콜롬보",
+        "lat": 6.93,
+        "lon": 79.85
+       },
+       {
+        "code": "KANDY",
+        "name": "Kandy",
+        "name_ko": "캔디",
+        "lat": 7.29,
+        "lon": 80.63
+       },
+       {
+        "code": "JAFFNA",
+        "name": "Jaffna",
+        "name_ko": "자프나",
+        "lat": 9.66,
+        "lon": 80.02
+       },
+       {
+        "code": "TRINCOMALEE",
+        "name": "Trincomalee",
+        "name_ko": "트링코말리",
+        "lat": 8.57,
+        "lon": 81.23
+       }
+      ]
+     }
+    },
+    {
+     "adm0": [
+      "MMR"
+     ],
+     "select": {
+      "include": [
+       "Rakhine",
+       "Tanintharyi"
+      ]
+     },
+     "groups": [
+      {
+       "code": "ARAKAN",
+       "name": "Arakan",
+       "name_ko": "아라칸",
+       "provinces": [
+        "Rakhine"
+       ]
+      },
+      {
+       "code": "TENASSERIM",
+       "name": "Tenasserim",
+       "name_ko": "테나세림",
+       "provinces": [
+        "Tanintharyi"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "MYS"
+     ],
+     "select": {
+      "include": [
+       "Pulau Pinang",
+       "Melaka"
+      ]
+     },
+     "groups": [
+      {
+       "code": "PENANG",
+       "name": "Penang",
+       "name_ko": "페낭",
+       "provinces": [
+        "Pulau Pinang"
+       ]
+      },
+      {
+       "code": "MALACCA",
+       "name": "Malacca",
+       "name_ko": "말라카",
+       "provinces": [
+        "Melaka"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "SGP"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "SINGAPORE",
+       "name": "Singapore",
+       "name_ko": "싱가포르"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "ZAF"
+     ],
+     "select": {
+      "include": [
+       "Western Cape",
+       "Eastern Cape"
+      ]
+     },
+     "groups": [
+      {
+       "code": "CAPE",
+       "name": "Cape of Good Hope",
+       "name_ko": "희망봉 식민지",
+       "provinces": [
+        "Western Cape"
+       ]
+      },
+      {
+       "code": "EASTERN_CAPE",
+       "name": "Eastern Cape (Albany)",
+       "name_ko": "동케이프",
+       "provinces": [
+        "Eastern Cape"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "SLE"
+     ],
+     "select": {
+      "include": [
+       "Western"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "SIERRA_LEONE",
+       "name": "Sierra Leone (Freetown)",
+       "name_ko": "시에라리온"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "GMB"
+     ],
+     "select": {
+      "include": [
+       "Banjul"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "GAMBIA",
+       "name": "Gambia (Bathurst)",
+       "name_ko": "감비아"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "GHA"
+     ],
+     "select": {
+      "include": [
+       "Central"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "GOLD_COAST",
+       "name": "Gold Coast (Cape Coast)",
+       "name_ko": "골드코스트"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "MUS"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "MAURITIUS",
+       "name": "Mauritius",
+       "name_ko": "모리셔스"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "SYC"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "SEYCHELLES",
+       "name": "Seychelles",
+       "name_ko": "세이셸"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "SHN"
+     ],
+     "select": {
+      "include": [
+       "Saint Helena",
+       "Ascension"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "ST_HELENA",
+       "name": "Saint Helena and Ascension",
+       "name_ko": "세인트헬레나·어센션"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "JAM",
+      "CYM"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "JAMAICA",
+       "name": "Jamaica",
+       "name_ko": "자메이카"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "BHS",
+      "TCA"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "BAHAMAS",
+       "name": "Bahamas",
+       "name_ko": "바하마"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "BRB"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "BARBADOS",
+       "name": "Barbados",
+       "name_ko": "바베이도스"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "TTO"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "TRINIDAD",
+       "name": "Trinidad and Tobago",
+       "name_ko": "트리니다드 토바고"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "BLZ"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "BRITISH_HONDURAS",
+       "name": "British Honduras",
+       "name_ko": "영국령 온두라스"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "GUY"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "BRITISH_GUIANA",
+       "name": "British Guiana",
+       "name_ko": "영국령 기아나"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "ATG",
+      "KNA",
+      "MSR",
+      "AIA",
+      "VGB"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "LEEWARD_ISLANDS",
+       "name": "Leeward Islands",
+       "name_ko": "리워드 제도"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "DMA",
+      "LCA",
+      "VCT",
+      "GRD"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "WINDWARD_ISLANDS",
+       "name": "Windward Islands",
+       "name_ko": "윈드워드 제도"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "BMU"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "BERMUDA",
+       "name": "Bermuda",
+       "name_ko": "버뮤다"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "FLK"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "FALKLANDS",
+       "name": "Falkland Islands",
+       "name_ko": "포클랜드 제도"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "GIB"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "GIBRALTAR",
+       "name": "Gibraltar",
+       "name_ko": "지브롤터"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "MLT"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "MALTA",
+       "name": "Malta",
+       "name_ko": "몰타"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "AUS"
+     ],
+     "select": "all",
+     "groups": [
+      {
+       "code": "NEW_SOUTH_WALES",
+       "name": "New South Wales",
+       "name_ko": "뉴사우스웨일스",
+       "provinces": [
+        "New South Wales",
+        "Australian Capital Territory",
+        "Jervis Bay Territory",
+        "Lord Howe Island"
+       ]
+      },
+      {
+       "code": "PORT_PHILLIP",
+       "name": "Port Phillip District",
+       "name_ko": "포트필립",
+       "provinces": [
+        "Victoria"
+       ]
+      },
+      {
+       "code": "MORETON_BAY",
+       "name": "Moreton Bay",
+       "name_ko": "모턴베이",
+       "provinces": [
+        "Queensland"
+       ]
+      },
+      {
+       "code": "VAN_DIEMENS_LAND",
+       "name": "Van Diemen's Land",
+       "name_ko": "밴디먼스랜드",
+       "provinces": [
+        "Tasmania",
+        "Macquarie Island"
+       ]
+      },
+      {
+       "code": "SWAN_RIVER",
+       "name": "Swan River Colony",
+       "name_ko": "스완강 식민지",
+       "provinces": [
+        "Western Australia"
+       ]
+      },
+      {
+       "code": "SOUTH_AUSTRALIA",
+       "name": "South Australia",
+       "name_ko": "남오스트레일리아",
+       "provinces": [
+        "South Australia"
+       ]
+      },
+      {
+       "code": "NORTH_AUSTRALIA",
+       "name": "North Australia",
+       "name_ko": "북오스트레일리아",
+       "provinces": [
+        "Northern Territory"
+       ]
+      }
+     ],
+     "regions": "each"
+    }
+   ]
+  },
+  "FRA": {
+   "name": "Kingdom of the French",
+   "name_ko": "프랑스 왕국",
+   "hub": "PARIS",
+   "parts": [
+    {
+     "adm0": [
+      "FRA"
+     ],
+     "select": {
+      "exclude": [
+       "Haute-Savoie",
+       "Savoie",
+       "Alpes-Maritimes",
+       "Martinique",
+       "Guyane française",
+       "La Réunion",
+       "Mayotte",
+       "Guadeloupe"
+      ]
+     },
+     "regions": {
+      "seeds": [
+       {
+        "code": "PARIS",
+        "name": "Île-de-France",
+        "name_ko": "일드프랑스",
+        "lat": 48.86,
+        "lon": 2.35
+       },
+       {
+        "code": "NORMANDY",
+        "name": "Normandy",
+        "name_ko": "노르망디",
+        "lat": 49.44,
+        "lon": 1.1
+       },
+       {
+        "code": "BRITTANY",
+        "name": "Brittany",
+        "name_ko": "브르타뉴",
+        "lat": 48.11,
+        "lon": -1.68
+       },
+       {
+        "code": "TOURAINE",
+        "name": "Touraine and Anjou",
+        "name_ko": "투렌·앙주",
+        "lat": 47.39,
+        "lon": 0.69
+       },
+       {
+        "code": "POITOU",
+        "name": "Poitou",
+        "name_ko": "푸아투",
+        "lat": 46.58,
+        "lon": 0.34
+       },
+       {
+        "code": "GUYENNE",
+        "name": "Guyenne",
+        "name_ko": "기엔",
+        "lat": 44.84,
+        "lon": -0.58
+       },
+       {
+        "code": "TOULOUSE",
+        "name": "Toulousain and Gascony",
+        "name_ko": "툴루즈·가스코뉴",
+        "lat": 43.6,
+        "lon": 1.44
+       },
+       {
+        "code": "LANGUEDOC",
+        "name": "Languedoc",
+        "name_ko": "랑그도크",
+        "lat": 43.61,
+        "lon": 3.88
+       },
+       {
+        "code": "PROVENCE",
+        "name": "Provence",
+        "name_ko": "프로방스",
+        "lat": 43.3,
+        "lon": 5.37
+       },
+       {
+        "code": "LYONNAIS",
+        "name": "Lyonnais and Dauphiné",
+        "name_ko": "리오네·도피네",
+        "lat": 45.76,
+        "lon": 4.84
+       },
+       {
+        "code": "AUVERGNE",
+        "name": "Auvergne",
+        "name_ko": "오베르뉴",
+        "lat": 45.78,
+        "lon": 3.08
+       },
+       {
+        "code": "LIMOUSIN",
+        "name": "Limousin",
+        "name_ko": "리무쟁",
+        "lat": 45.83,
+        "lon": 1.26
+       },
+       {
+        "code": "BERRY",
+        "name": "Berry and Orléanais",
+        "name_ko": "베리·오를레아네",
+        "lat": 47.08,
+        "lon": 2.4
+       },
+       {
+        "code": "BURGUNDY",
+        "name": "Burgundy",
+        "name_ko": "부르고뉴",
+        "lat": 47.32,
+        "lon": 5.04
+       },
+       {
+        "code": "FRANCHE_COMTE",
+        "name": "Franche-Comté",
+        "name_ko": "프랑슈콩테",
+        "lat": 47.24,
+        "lon": 6.02
+       },
+       {
+        "code": "CHAMPAGNE",
+        "name": "Champagne",
+        "name_ko": "샹파뉴",
+        "lat": 49.26,
+        "lon": 4.03
+       },
+       {
+        "code": "LORRAINE",
+        "name": "Lorraine",
+        "name_ko": "로렌",
+        "lat": 48.69,
+        "lon": 6.18
+       },
+       {
+        "code": "ALSACE",
+        "name": "Alsace",
+        "name_ko": "알자스",
+        "lat": 48.58,
+        "lon": 7.75
+       },
+       {
+        "code": "PICARDY",
+        "name": "Picardy",
+        "name_ko": "피카르디",
+        "lat": 49.89,
+        "lon": 2.3
+       },
+       {
+        "code": "FLANDERS",
+        "name": "French Flanders and Artois",
+        "name_ko": "플랑드르·아르투아",
+        "lat": 50.63,
+        "lon": 3.06
+       },
+       {
+        "code": "CORSICA",
+        "name": "Corsica",
+        "name_ko": "코르시카",
+        "lat": 41.93,
+        "lon": 8.74
+       }
+      ]
+     }
+    },
+    {
+     "adm0": [
+      "DZA"
+     ],
+     "select": {
+      "include": [
+       "Alger",
+       "Blida",
+       "Tipaza",
+       "Boumerdès",
+       "Oran",
+       "Mostaganem",
+       "Annaba",
+       "Béjaïa"
+      ]
+     },
+     "groups": [
+      {
+       "code": "ALGIERS",
+       "name": "Algiers",
+       "name_ko": "알제",
+       "provinces": [
+        "Alger",
+        "Blida",
+        "Tipaza",
+        "Boumerdès"
+       ]
+      },
+      {
+       "code": "ORAN",
+       "name": "Oran",
+       "name_ko": "오랑",
+       "provinces": [
+        "Oran",
+        "Mostaganem"
+       ]
+      },
+      {
+       "code": "BONE",
+       "name": "Bône",
+       "name_ko": "본",
+       "provinces": [
+        "Annaba"
+       ]
+      },
+      {
+       "code": "BOUGIE",
+       "name": "Bougie",
+       "name_ko": "부지",
+       "provinces": [
+        "Béjaïa"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "FRA"
+     ],
+     "select": {
+      "include": [
+       "Martinique",
+       "Guadeloupe",
+       "Guyane française",
+       "La Réunion"
+      ]
+     },
+     "groups": [
+      {
+       "code": "MARTINIQUE",
+       "name": "Martinique",
+       "name_ko": "마르티니크",
+       "provinces": [
+        "Martinique"
+       ]
+      },
+      {
+       "code": "GUADELOUPE",
+       "name": "Guadeloupe",
+       "name_ko": "과들루프",
+       "provinces": [
+        "Guadeloupe"
+       ]
+      },
+      {
+       "code": "FRENCH_GUIANA",
+       "name": "French Guiana",
+       "name_ko": "프랑스령 기아나",
+       "provinces": [
+        "Guyane française"
+       ]
+      },
+      {
+       "code": "BOURBON",
+       "name": "Île Bourbon",
+       "name_ko": "부르봉섬",
+       "provinces": [
+        "La Réunion"
+       ]
+      }
+     ],
+     "regions": "each"
+    },
+    {
+     "adm0": [
+      "SPM"
+     ],
+     "select": "all",
+     "regions": {
+      "group": {
+       "code": "SAINT_PIERRE",
+       "name": "Saint-Pierre and Miquelon",
+       "name_ko": "생피에르 미클롱"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "SEN"
+     ],
+     "select": {
+      "include": [
+       "Saint-Louis",
+       "Dakar"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "SENEGAL",
+       "name": "Senegal (Saint-Louis and Gorée)",
+       "name_ko": "세네갈"
+      }
+     }
+    },
+    {
+     "adm0": [
+      "IND"
+     ],
+     "select": {
+      "include": [
+       "Puducherry"
+      ]
+     },
+     "regions": {
+      "group": {
+       "code": "FRENCH_INDIA",
+       "name": "French India (Pondichéry)",
+       "name_ko": "프랑스령 인도"
+      }
+     }
+    }
+   ]
+  },
+  "PRU": {
+   "name": "Kingdom of Prussia",
+   "name_ko": "프로이센 왕국",
+   "hub": "BRANDENBURG",
+   "parts": [
+    {
+     "adm0": [
+      "DEU",
+      "POL",
+      "RUS",
+      "LTU"
+     ],
+     "select": {
+      "include": [
+       "Berlin",
+       "Brandenburg",
+       "Lubusz",
+       "West Pomeranian",
+       "Pomeranian",
+       "Kuyavian-Pomeranian",
+       "Warmian-Masurian",
+       "Kaliningrad",
+       "Klaipedos",
+       "Greater Poland",
+       "Lower Silesian",
+       "Opole",
+       "Silesian",
+       "Sachsen-Anhalt",
+       "Nordrhein-Westfalen",
+       "Rheinland-Pfalz",
+       "Saarland"
+      ]
+     },
+     "groups": [
+      {
+       "code": "BRANDENBURG",
+       "name": "Brandenburg",
+       "name_ko": "브란덴부르크",
+       "provinces": [
+        "Berlin",
+        "Brandenburg",
+        "Lubusz"
+       ]
+      },
+      {
+       "code": "POMERANIA",
+       "name": "Pomerania",
+       "name_ko": "포메른",
+       "provinces": [
+        "West Pomeranian"
+       ]
+      },
+      {
+       "code": "WEST_PRUSSIA",
+       "name": "West Prussia",
+       "name_ko": "서프로이센",
+       "provinces": [
+        "Pomeranian",
+        "Kuyavian-Pomeranian"
+       ]
+      },
+      {
+       "code": "EAST_PRUSSIA",
+       "name": "East Prussia",
+       "name_ko": "동프로이센",
+       "provinces": [
+        "Warmian-Masurian",
+        "Kaliningrad",
+        "Klaipedos"
+       ]
+      },
+      {
+       "code": "POSEN",
+       "name": "Posen",
+       "name_ko": "포젠",
+       "provinces": [
+        "Greater Poland"
+       ]
+      },
+      {
+       "code": "SILESIA",
+       "name": "Silesia",
+       "name_ko": "슐레지엔",
+       "provinces": [
+        "Lower Silesian",
+        "Opole",
+        "Silesian"
+       ]
+      },
+      {
+       "code": "SAXONY",
+       "name": "Province of Saxony",
+       "name_ko": "작센 주",
+       "provinces": [
+        "Sachsen-Anhalt"
+       ]
+      },
+      {
+       "code": "WESTPHALIA",
+       "name": "Westphalia and Lower Rhine",
+       "name_ko": "베스트팔렌·니더라인",
+       "provinces": [
+        "Nordrhein-Westfalen"
+       ]
+      },
+      {
+       "code": "RHINELAND",
+       "name": "Rhine Province",
+       "name_ko": "라인 주",
+       "provinces": [
+        "Rheinland-Pfalz",
+        "Saarland"
+       ]
+      }
+     ],
+     "regions": "each"
+    }
+   ]
+  },
+  "USA": {
+   "name": "United States of America",
+   "name_ko": "아메리카 합중국",
+   "hub": "MARYLAND",
+   "parts": [
+    {
+     "adm0": [
+      "USA"
+     ],
+     "select": {
+      "include": [
+       "Maine",
+       "New Hampshire",
+       "Vermont",
+       "Massachusetts",
+       "Rhode Island",
+       "Connecticut",
+       "New York",
+       "New Jersey",
+       "Pennsylvania",
+       "Delaware",
+       "Maryland",
+       "District of Columbia",
+       "Virginia",
+       "West Virginia",
+       "North Carolina",
+       "South Carolina",
+       "Georgia",
+       "Florida",
+       "Alabama",
+       "Mississippi",
+       "Louisiana",
+       "Tennessee",
+       "Kentucky",
+       "Ohio",
+       "Indiana",
+       "Illinois",
+       "Missouri",
+       "Arkansas",
+       "Michigan",
+       "Wisconsin",
+       "Iowa",
+       "Minnesota"
+      ]
+     },
+     "groups": [
+      {
+       "code": "MARYLAND",
+       "name": "Maryland and the District of Columbia",
+       "name_ko": "메릴랜드·컬럼비아 특별구",
+       "provinces": [
+        "Maryland",
+        "District of Columbia"
+       ]
+      },
+      {
+       "code": "VIRGINIA",
+       "name": "Virginia",
+       "name_ko": "버지니아",
+       "provinces": [
+        "Virginia",
+        "West Virginia"
+       ]
+      },
+      {
+       "code": "WISCONSIN_TERRITORY",
+       "name": "Wisconsin Territory",
+       "name_ko": "위스콘신 준주",
+       "provinces": [
+        "Wisconsin",
+        "Iowa",
+        "Minnesota"
+       ]
+      },
+      {
+       "code": "FLORIDA_TERRITORY",
+       "name": "Florida Territory",
+       "name_ko": "플로리다 준주",
+       "provinces": [
+        "Florida"
+       ]
+      },
+      {
+       "code": "MICHIGAN_TERRITORY",
+       "name": "Michigan Territory",
+       "name_ko": "미시간 준주",
+       "provinces": [
+        "Michigan"
+       ]
+      }
+     ],
+     "regions": "each"
+    }
+   ]
+  },
+  "BRZ": {
+   "name": "Empire of Brazil",
+   "name_ko": "브라질 제국",
+   "hub": "RIO_DE_JANEIRO",
+   "parts": [
+    {
+     "adm0": [
+      "BRA"
+     ],
+     "select": {
+      "exclude": [
+       "Acre"
+      ]
+     },
+     "groups": [
+      {
+       "code": "RIO_DE_JANEIRO",
+       "name": "Rio de Janeiro (Município Neutro)",
+       "name_ko": "리우데자네이루",
+       "provinces": [
+        "Rio de Janeiro"
+       ]
+      },
+      {
+       "code": "GOIAS",
+       "name": "Goiás",
+       "name_ko": "고이아스",
+       "provinces": [
+        "Goiás",
+        "Tocantins",
+        "Distrito Federal"
+       ]
+      },
+      {
+       "code": "MATO_GROSSO",
+       "name": "Mato Grosso",
+       "name_ko": "마투그로수",
+       "provinces": [
+        "Mato Grosso",
+        "Mato Grosso do Sul",
+        "Rondônia"
+       ]
+      },
+      {
+       "code": "GRAO_PARA",
+       "name": "Grão-Pará",
+       "name_ko": "그랑파라",
+       "provinces": [
+        "Pará",
+        "Amapá",
+        "Amazonas",
+        "Roraima"
+       ]
+      }
+     ],
+     "regions": "each"
+    }
+   ]
+  },
+  "DEI": {
+   "name": "Dutch East Indies",
+   "name_ko": "네덜란드령 동인도",
+   "hub": "BATAVIA",
+   "parts": [
+    {
+     "adm0": [
+      "IDN"
+     ],
+     "select": {
+      "include": [
+       "Jakarta Raya",
+       "Banten",
+       "Jawa Barat",
+       "Jawa Tengah",
+       "Yogyakarta",
+       "Jawa Timur",
+       "Maluku",
+       "Maluku Utara",
+       "Sumatera Barat",
+       "Bengkulu",
+       "Lampung",
+       "Sumatera Selatan",
+       "Bangka-Belitung",
+       "Kepulauan Riau",
+       "Sulawesi Selatan",
+       "Sulawesi Utara",
+       "Kalimantan Selatan",
+       "Kalimantan Barat",
+       "Nusa Tenggara Timur"
+      ]
+     },
+     "groups": [
+      {
+       "code": "BATAVIA",
+       "name": "Batavia and Bantam",
+       "name_ko": "바타비아·반탐",
+       "provinces": [
+        "Jakarta Raya",
+        "Banten"
+       ]
+      },
+      {
+       "code": "MOLUCCAS",
+       "name": "Moluccas",
+       "name_ko": "말루쿠",
+       "provinces": [
+        "Maluku",
+        "Maluku Utara"
+       ]
+      },
+      {
+       "code": "PREANGER",
+       "name": "Preanger (West Java)",
+       "name_ko": "프리앙에르(서자바)",
+       "provinces": [
+        "Jawa Barat"
+       ]
+      },
+      {
+       "code": "CENTRAL_JAVA",
+       "name": "Central Java",
+       "name_ko": "중부 자바",
+       "provinces": [
+        "Jawa Tengah"
+       ]
+      },
+      {
+       "code": "EAST_JAVA",
+       "name": "East Java and Madura",
+       "name_ko": "동부 자바·마두라",
+       "provinces": [
+        "Jawa Timur"
+       ]
+      },
+      {
+       "code": "PADANG",
+       "name": "Padang Highlands",
+       "name_ko": "파당",
+       "provinces": [
+        "Sumatera Barat"
+       ]
+      },
+      {
+       "code": "PALEMBANG",
+       "name": "Palembang",
+       "name_ko": "팔렘방",
+       "provinces": [
+        "Sumatera Selatan"
+       ]
+      },
+      {
+       "code": "MAKASSAR",
+       "name": "Makassar",
+       "name_ko": "마카사르",
+       "provinces": [
+        "Sulawesi Selatan"
+       ]
+      },
+      {
+       "code": "MANADO",
+       "name": "Manado",
+       "name_ko": "마나도",
+       "provinces": [
+        "Sulawesi Utara"
+       ]
+      },
+      {
+       "code": "BANJARMASIN",
+       "name": "Banjarmasin",
+       "name_ko": "반자르마신",
+       "provinces": [
+        "Kalimantan Selatan"
+       ]
+      },
+      {
+       "code": "PONTIANAK",
+       "name": "Pontianak",
+       "name_ko": "폰티아낙",
+       "provinces": [
+        "Kalimantan Barat"
+       ]
+      },
+      {
+       "code": "TIMOR",
+       "name": "Dutch Timor (Kupang)",
+       "name_ko": "네덜란드령 티모르",
+       "provinces": [
+        "Nusa Tenggara Timur"
+       ]
+      },
+      {
+       "code": "RIAU",
+       "name": "Riau",
+       "name_ko": "리아우",
+       "provinces": [
+        "Kepulauan Riau"
+       ]
+      }
+     ],
+     "regions": "each"
+    }
+   ]
+  }
+ }
+}
