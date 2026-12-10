@@ -17,6 +17,18 @@ from game.core.constants import OWNER_CORP, OWNER_COUNTRY, OWNER_POP, decode_own
 OWNER_TYPE_NAMES = {OWNER_COUNTRY: "COUNTRY", OWNER_POP: "POP", OWNER_CORP: "CORP"}
 
 
+def entity_ref_error(state, entity_id: int) -> str | None:
+    """Why an encoded owner / payer entity points at nothing (None when it points at a real row)."""
+    limit = {OWNER_COUNTRY: int(state.country_id.shape[0]), OWNER_POP: int(state.pop_id.shape[0]),
+             OWNER_CORP: int(state.corp_capital.shape[0])}
+    etype, eidx = decode_owner_entity_id(int(entity_id))
+    if etype not in limit:
+        return f"종류 {etype}을 알 수 없습니다"
+    if not 0 <= eidx < limit[etype]:
+        return f"{OWNER_TYPE_NAMES[etype]} {eidx}가 없습니다(0~{limit[etype] - 1})"
+    return None
+
+
 def owner_errors(state) -> list[str]:
     """Owners that point at nothing: unknown type, or a country / pop / corporation row that does not exist."""
     n_c, n_p, n_k = int(state.country_id.shape[0]), int(state.pop_id.shape[0]), int(state.corp_capital.shape[0])

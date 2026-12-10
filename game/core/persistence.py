@@ -17,6 +17,14 @@ import msgpack
 import numpy as np
 import zstandard as zstd
 
+from game.core.constants import (
+    ESCROW_DELIVERED,
+    ESCROW_EMPTY,
+    ESCROW_IN_TRANSIT,
+    ESCROW_LOST,
+    GOOD_COUNT,
+    MAX_ROUTE_HOPS,
+)
 from game.core.engine import SimulationCore
 from game.core.state import SimState
 
@@ -188,6 +196,52 @@ def _check_payload(payload: Any) -> None:
         raise SaveLoadError("필수 항목이 없습니다: " + ", ".join(missing))
 
 
+def escrow_errors(state: SimState, n_r: int, n_e: int) -> list[str]:
+    """F-03: cargo in transit must point at real regions, edges, a good and payer/payee, with sane amounts.
+
+    The old check used ``escrow_status != 0``, but IN_TRANSIT is 0 (EMPTY is -1), so it skipped exactly the
+    cargo in transit. Settled rows (DELIVERED / LOST) are history and are only checked for their status.
+    """
+    from game.core.owners import entity_ref_error
+
+    errors: list[str] = []
+    st = state.escrow_status
+    known = (st == ESCROW_EMPTY) | (st == ESCROW_IN_TRANSIT) | (st == ESCROW_DELIVERED) | (st == ESCROW_LOST)
+    for i in np.nonzero(~known)[0][:5]:
+        errors.append(f"화물 칸 {int(i)}: 상태 값 {int(st[i])}을 알 수 없습니다")
+    for i in np.nonzero(st == ESCROW_IN_TRANSIT)[0]:
+        i = int(i)
+        bad: list[str] = []
+        for name, arr in (("출발 지역", state.escrow_origin_region), ("도착 지역", state.escrow_dest_region)):
+            if not 0 <= int(arr[i]) < n_r:
+                bad.append(f"{name} {int(arr[i])}")
+        if not 0 <= int(state.escrow_good_id[i]) < GOOD_COUNT:
+            bad.append(f"재화 {int(state.escrow_good_id[i])}")
+        qty, money = float(state.escrow_qty[i]), float(state.escrow_amount_money[i])
+        if not (np.isfinite(qty) and qty >= 0.0):
+            bad.append(f"수량 {qty}")
+        if not (np.isfinite(money) and money >= 0.0):
+            bad.append(f"대금 {money}")
+        for name, eid in (("구매자", state.escrow_buyer_entity_id[i]), ("판매자", state.escrow_seller_entity_id[i])):
+            why = entity_ref_error(state, int(eid))
+            if why:
+                bad.append(f"{name} {why}")
+        plen, hop = int(state.escrow_path_len[i]), int(state.escrow_current_hop[i])
+        if not 1 <= plen <= MAX_ROUTE_HOPS:
+            bad.append(f"경로 길이 {plen}")
+        elif not 0 <= hop < plen:
+            bad.append(f"현재 구간 {hop}(경로 길이 {plen})")
+        else:
+            path = state.escrow_path_edges[i, :plen]
+            if (path < 0).any() or (path >= n_e).any():
+                bad.append(f"경로 연결 {path.tolist()}")
+        if not -1 <= int(state.escrow_edge_id[i]) < n_e:
+            bad.append(f"현재 연결 {int(state.escrow_edge_id[i])}")
+        if bad:
+            errors.append(f"운송 중 화물 칸 {i}: " + ", ".join(bad))
+    return errors
+
+
 def validate_loaded_state(state: SimState) -> list[str]:
     """Return every problem found in a decoded state (empty list = consistent)."""
     errors: list[str] = []
@@ -272,9 +326,7 @@ def validate_loaded_state(state: SimState) -> list[str]:
     _range("route_exporter_market", state.route_exporter_market[active_routes], 0, n_m)
     _range("route_importer_market", state.route_importer_market[active_routes], 0, n_m)
     _range("route_edge_id", state.route_edge_id[active_routes], 0, sizes["edge"])
-    live_cargo = state.escrow_status != 0
-    _range("escrow_origin_region", state.escrow_origin_region[live_cargo], -1, n_r)
-    _range("escrow_dest_region", state.escrow_dest_region[live_cargo], -1, n_r)
+    errors.extend(escrow_errors(state, n_r, sizes["edge"]))
 
     for name, expected in (
         ("country_idx_to_code", n_c),
