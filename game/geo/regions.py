@@ -2,8 +2,10 @@
 
 docs/m4_1_plan.md section 3. A region (RegionNode) owns a set of provinces through
 ``SimState.province_region_id``. Splitting a region appends a new RegionNode row and moves part of its
-provinces, people, cash and stockpiles there by area share; totals are conserved exactly. Buildings stay
-in the original region (TODO M4-2: decide per-building placement once buildings have map anchors).
+provinces there; totals are conserved exactly. M42-005: buildings and pop cohorts anchored in a moved
+province move whole; unanchored pops are split by area share and unanchored buildings stay in the
+parent (the fallback, recorded in ``SimState.geo_split_log``). M42-004: the parent's law overrides are
+copied to the new region uid.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from game.core.constants import NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
+from game.core.constants import ANCHOR_KIND_CODES, NODE_TYPE_SEA_NODE, ROUTE_TYPE_LAND_RAIL
 from game.core.state import SimState
 from game.geo import graph
 from game.geo.schema import GEO_JSON_NAME, UID_RANGE, GeoDataError, KIND_CODE, KIND_LAKE, KIND_LAND, KIND_SEA, parse_geo
@@ -240,10 +242,43 @@ def geography_errors(state: SimState) -> list[str]:
             errors.append("province_region_id: 육지/바다 프로빈스와 지역 종류가 맞지 않습니다")
     if errors:
         return errors
+    errors.extend(anchor_errors(state))
     if not state.geo_static_hash:
         errors.append("지도 지문(geo_static_hash)이 없습니다")
     elif static_geo_hash(state) != state.geo_static_hash:
         errors.append("지도 자료가 지문과 다릅니다(손상되었거나 다른 지도의 자료입니다)")
+    return errors
+
+
+def anchor_errors(state: SimState) -> list[str]:
+    """M42-005: an anchor names a land province of the map that belongs to the anchored row's region."""
+    errors: list[str] = []
+    kinds = set(ANCHOR_KIND_CODES.values())
+    n_p = int(state.province_uid.shape[0])
+    for label, uid_arr, kind_arr, reg_arr in (
+        ("건물", state.bldg_anchor_uid, state.bldg_anchor_kind, state.bldg_region_id),
+        ("인구", state.pop_anchor_uid, state.pop_anchor_kind, state.pop_region_id),
+    ):
+        if uid_arr.shape[0] != reg_arr.shape[0] or kind_arr.shape[0] != reg_arr.shape[0]:
+            continue  # sizes are reported by the save checker
+        if kind_arr.size and not set(np.unique(kind_arr).tolist()) <= kinds:
+            errors.append(f"{label} 앵커: 없는 앵커 종류가 있습니다")
+        has = uid_arr >= 0
+        if np.any((kind_arr != 0) != has):
+            errors.append(f"{label} 앵커: 번호와 종류가 맞지 않습니다(번호 없이 종류만 있거나 반대)")
+        if not has.any():
+            continue
+        if n_p == 0:
+            errors.append(f"{label} 앵커: 지도가 없는데 앵커가 있습니다")
+            continue
+        u = uid_arr[has]
+        pos = np.searchsorted(state.province_uid, u)
+        ok = (pos < n_p) & (state.province_uid[np.minimum(pos, n_p - 1)] == u)
+        if not ok.all():
+            errors.append(f"{label} 앵커: 없는 프로빈스 {int(u[~ok][0])}")
+            continue
+        if np.any(state.province_region_id[pos] != reg_arr[has]):
+            errors.append(f"{label} 앵커: 프로빈스가 그 행의 지역에 속하지 않습니다")
     return errors
 
 
@@ -271,6 +306,7 @@ REGION_SPECIAL = frozenset({"region_id", "region_uid", "region_latitude"})
 
 POP_COPY = frozenset({
     "pop_region_id", "pop_profession", "pop_culture", "pop_religion", "pop_generation",
+    "pop_anchor_uid", "pop_anchor_kind",  # share-split rows come from unanchored cohorts only (-1 / none)
     "pop_residency_years", "pop_wealth", "pop_sol", "pop_literacy", "pop_radical_ratio",
     "pop_loyalist_ratio", "pop_basket_fulfillment",
 })
@@ -360,13 +396,43 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
     pparent = state.region_parent_code[region_idx] if region_idx < len(state.region_parent_code) else ""
     state.region_parent_code.append(pparent)
 
-    # --- people
+    # --- buildings and pop cohorts with an anchor in a moved province move whole (M42-005)
+    moved_uids = np.asarray(uids, dtype=np.int64)
+    parent_uid = int(state.region_uid[region_idx])
+    new_uid = int(state.region_uid[new_r])
+    b_in = np.flatnonzero(state.bldg_region_id == region_idx)
+    b_move = b_in[np.isin(state.bldg_anchor_uid[b_in], moved_uids)]
+    b_fallback = b_in[state.bldg_anchor_uid[b_in] < 0]
+    for b in b_move.tolist():
+        state.bldg_region_id[b] = new_r
+        for key, idx in list(state.bldg_code_to_idx.items()):
+            if idx == b and key[0] == region_idx:
+                del state.bldg_code_to_idx[key]
+                state.bldg_code_to_idx[(new_r, key[1])] = b
+    p_in = np.flatnonzero(state.pop_region_id == region_idx)
+    p_move = p_in[np.isin(state.pop_anchor_uid[p_in], moved_uids)]
+    state.pop_region_id[p_move] = new_r
+
+    # --- law overrides of the parent apply to the split-off part too (M42-004)
+    inherit = np.flatnonzero(state.lawovr_region_uid == parent_uid)
+    if inherit.size:
+        for name in ("lawovr_region_uid", "lawovr_slot", "lawovr_value", "lawovr_authority", "lawovr_basis",
+                     "lawovr_since_week", "lawovr_until_week"):
+            arr = getattr(state, name)
+            rows = arr[inherit].copy()
+            if name == "lawovr_region_uid":
+                rows[...] = new_uid
+            setattr(state, name, _append_rows(arr, rows))
+
+    # --- people without an anchor: area share (the recorded fallback)
     pknown = POP_COPY | POP_ZERO | POP_SHARE | POP_SPECIAL
     pfields = pop_group_fields()
     punknown = sorted(set(pfields) - pknown)
     if punknown:
         raise GeographyError(f"split_region does not know how to split {punknown}")
-    movers = [int(p) for p in np.flatnonzero(state.pop_region_id == region_idx) if int(state.pop_size[p]) > 0]
+    movers = [int(p) for p in np.flatnonzero(state.pop_region_id == region_idx)
+              if int(state.pop_size[p]) > 0 and int(state.pop_anchor_uid[p]) < 0]
+    n_fallback_pops = len(movers)
     take = {p: int(int(state.pop_size[p]) * share) for p in movers}
     movers = [p for p in movers if take[p] > 0]
     if movers:
@@ -395,6 +461,13 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
 
     # --- provinces and the link to the parent
     state.province_region_id[pos] = new_r
+    state.geo_split_log.append({
+        "week": int(state.current_week), "parent_uid": parent_uid, "new_uid": new_uid, "provinces": len(uids),
+        "area_share": round(float(share), 6),
+        "buildings_moved_by_anchor": int(b_move.size), "buildings_kept_by_fallback": int(b_fallback.size),
+        "pops_moved_by_anchor": int(p_move.size), "pops_split_by_area_fallback": n_fallback_pops,
+        "law_overrides_inherited": int(inherit.size),
+    })
     graph.add_edge(
         state, region_idx, new_r, ROUTE_TYPE_LAND_RAIL,
         delta_v=SPLIT_LINK_DELTA_V, capacity_max=SPLIT_LINK_CAPACITY,

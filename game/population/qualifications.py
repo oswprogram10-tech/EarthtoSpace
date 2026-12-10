@@ -346,6 +346,7 @@ def ensure_hiring_targets(state: SimState) -> int:
             wealth=float(state.pop_wealth[s]), cash=0.0, sol=float(state.pop_sol[s]),
             literacy=float(state.pop_literacy[s]), radical_ratio=float(state.pop_radical_ratio[s]),
             loyalist_ratio=float(state.pop_loyalist_ratio[s]), residency_years=float(state.pop_residency_years[s]),
+            anchor_uid=int(state.pop_anchor_uid[s]), anchor_kind=int(state.pop_anchor_kind[s]),
         )
         counts[r] += 1
         made += 1

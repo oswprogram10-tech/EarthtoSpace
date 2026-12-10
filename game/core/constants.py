@@ -222,6 +222,14 @@ IG_COUNT = 18  # 0-6 M3 groups, 7-17 v4.2 groups (data/politics/interest_groups.
 LEGACY_IG_COUNT = 7
 INSTITUTION_COUNT = 6  # data/politics/institutions.json, levels 0-5
 INSTITUTION_MAX_LEVEL = 5
+# M4-2 geographic anchors (design 9.8.2): the province a building or pop cohort actually sits in.
+ANCHOR_UID_NONE = -1
+ANCHOR_NONE = 0  # no anchor: a split falls back (building stays with the parent, pops by area share)
+ANCHOR_STATE_CENTROID = 1  # no real site known: the state's central province
+ANCHOR_COASTAL_PROVINCE = 2
+ANCHOR_SITE = 3  # a real site (city, mine, port) position
+ANCHOR_KIND_CODES = {"none": ANCHOR_NONE, "state_centroid": ANCHOR_STATE_CENTROID,
+                     "coastal_province": ANCHOR_COASTAL_PROVINCE, "site": ANCHOR_SITE}
 
 # Trade laws (Country.laws[LAW_SLOT_TRADE])
 TRADE_LAW_ISOLATIONISM = 0

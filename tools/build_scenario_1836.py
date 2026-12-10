@@ -69,7 +69,7 @@ def _template_pop_owner_profession(tpl: dict, tpl_region: dict) -> dict[int, str
 
 
 def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: float, owner: str,
-                     next_ids: list[int], owner_prof: dict[int, str]) -> tuple[list, list, dict]:
+                     next_ids: list[int], owner_prof: dict[int, str], anchor_uid: int) -> tuple[list, list, dict]:
     """One 1836 state from the template. next_ids = [next pop id, next building id], world-unique and
     advanced here. A template POP owner becomes the same-profession pop of this state ({"type": "POP",
     "pop_id": ...}, a stable id the loader resolves after flattening; M42-002)."""
@@ -101,6 +101,9 @@ def _scaled_template(tpl_region: dict, units: int, tpl_units: int, literacy: flo
             own = {"type": "COUNTRY", "country": owner}
         nb = {"id": next_ids[1], "def_id": b["def_id"], "key": b["key"], "name": name, "tier": tier, "level": lvl,
               "owner": own,
+              # M42-005: no site data yet, so every building sits on the state's central province (9.8.2);
+              # pop cohorts stay unanchored (a split divides them by area share, recorded as the fallback)
+              "anchor": {"province_uid": anchor_uid, "kind": "state_centroid"},
               "cash_reserve": round(b["cash_reserve"] / b["level"] * per * lvl, 2),
               "max_reserve": round(b["max_reserve"] / b["level"] * per * lvl, 2),
               "wage_rate": b["wage_rate"], "power_req_per_lvl": 0.0,
@@ -217,8 +220,9 @@ def build(root: Path = ROOT) -> dict:
         v = np.array([(np.cos(lat[d]) * np.cos(lon[d]) * w).sum(), (np.cos(lat[d]) * np.sin(lon[d]) * w).sum(), (np.sin(lat[d]) * w).sum()])
         clat = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
         clon = math.degrees(math.atan2(v[1], v[0]))
+        centre = _nearest(lat, lon, np.asarray(d), math.radians(clat), math.radians(clon))
         pops, blds, stock = _scaled_template(tpl_region, units_of[r.code], tpl_units, figures["countries"][r.owner]["literacy"],
-                                             r.owner, next_ids, owner_prof)
+                                             r.owner, next_ids, owner_prof, int(geo.province_uid[centre]))
         row = copy.deepcopy({k: v for k, v in tpl_region.items() if k not in ("buildings", "pops", "stockpiles")})
         row.update({"id": i, "code": r.code, "name": r.name_ko, "owner_country": r.owner, "market": f"market_{r.owner.lower()}",
                     "latitude": round(clat, 3), "prev_residual_power": 0.0,

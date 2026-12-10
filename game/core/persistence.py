@@ -27,7 +27,7 @@ from game.core.state import SimState
 # 4 = M4-2 v4.2 politics: country_laws (C,6)->(C,40), IG clout/approval (C,7)->(C,18), institution levels (C,6),
 #     sparse RegionLawOverride rows. Older saves are widened on load (new law categories unset, legacy
 #     composites such as UBI mirrored into their v4.2 categories, new groups and institutions zero).
-SAVE_FORMAT_VERSION = 4
+SAVE_FORMAT_VERSION = 5  # 5: building / pop anchors and the split log (M42-005)
 _VERSION_KEY = "__save_format__"
 
 # From format 2 on a save must carry every geography field (possibly empty for a map-less scenario);
@@ -127,6 +127,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"'{f.name}' 데이터가 손상되었습니다 ({exc})") from exc
     if version < 4:
         _widen_politics(kwargs)
+    if version < 5:
+        _add_anchors(kwargs)
     state = SimState(**kwargs)
     if "region_uid" not in payload:
         # Saves written before M4-1: same uids a fresh load of the scenario would give (codes are permanent).
@@ -160,6 +162,15 @@ def _widen_politics(kwargs: dict[str, Any]) -> None:
     ids = kwargs.get("country_id")
     if "country_institution_levels" not in kwargs and isinstance(ids, np.ndarray):
         kwargs["country_institution_levels"] = np.zeros((ids.shape[0], INSTITUTION_COUNT), dtype=np.int8)
+
+
+def _add_anchors(kwargs: dict[str, Any]) -> None:
+    """Format 0-4 -> 5: no building or pop had an anchor (every split used the fallback)."""
+    for group, key in (("bldg", "bldg_id"), ("pop", "pop_id")):
+        ids = kwargs.get(key)
+        if isinstance(ids, np.ndarray) and f"{group}_anchor_uid" not in kwargs:
+            kwargs[f"{group}_anchor_uid"] = np.full(ids.shape[0], -1, dtype=np.int64)
+            kwargs[f"{group}_anchor_kind"] = np.zeros(ids.shape[0], dtype=np.int8)
 
 
 def _check_payload(payload: Any) -> None:

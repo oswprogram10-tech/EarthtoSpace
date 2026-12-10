@@ -279,6 +279,8 @@ def _append_pop_cohort(
     radical_ratio: float,
     loyalist_ratio: float,
     residency_years: float = 0.0,
+    anchor_uid: int = -1,
+    anchor_kind: int = 0,
 ) -> int:
     """Append a new PopGroup row across every pop_* SoA array consistently."""
     new_pid = int(state.pop_id.shape[0])
@@ -303,6 +305,8 @@ def _append_pop_cohort(
     state.pop_religion = _app1(state.pop_religion, religion)
     state.pop_generation = _app1(state.pop_generation, generation)
     state.pop_residency_years = _app1(state.pop_residency_years, residency_years)
+    state.pop_anchor_uid = _app1(state.pop_anchor_uid, anchor_uid)
+    state.pop_anchor_kind = _app1(state.pop_anchor_kind, anchor_kind)
     state.pop_size = _app1(state.pop_size, size)
     state.pop_wealth = _app1(state.pop_wealth, wealth)
     state.pop_cash = _app1(state.pop_cash, cash)

@@ -140,6 +140,11 @@ class StateSnapshot:
     lawovr_value: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     lawovr_authority: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     lawovr_until_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    # M42-005 anchors: province uid (-1 none) and kind of each building [B] and pop cohort [P]
+    bldg_anchor_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    pop_anchor_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    pop_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
 
     @classmethod
     def from_state(
@@ -352,4 +357,8 @@ class StateSnapshot:
             lawovr_value=_ro_copy(state.lawovr_value),
             lawovr_authority=_ro_copy(state.lawovr_authority),
             lawovr_until_week=_ro_copy(state.lawovr_until_week),
+            bldg_anchor_uid=_ro_copy(state.bldg_anchor_uid),
+            bldg_anchor_kind=_ro_copy(state.bldg_anchor_kind),
+            pop_anchor_uid=_ro_copy(state.pop_anchor_uid),
+            pop_anchor_kind=_ro_copy(state.pop_anchor_kind),
         )

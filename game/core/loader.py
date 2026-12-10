@@ -33,7 +33,7 @@ from game.core.constants import (
     encode_owner_entity_id,
 )
 from game.core.state import SimState
-from game.geo.regions import GeographyError, bind_scenario_geography, derive_region_uids
+from game.geo.regions import GeographyError, anchor_errors, bind_scenario_geography, derive_region_uids
 from game.politics.laws import resolve_law_option
 from game.politics.registry import load_country_politics, load_law_overrides
 from game.space.tech import TECH_INDEX_BY_ID
@@ -59,6 +59,18 @@ _SUBJECT_TYPE_MAP: dict[str, int] = {
 def _encode_tag(tag_str: str) -> int:
     padded = (tag_str.encode("ascii", errors="ignore") + b"    ")[:4]
     return int.from_bytes(padded, byteorder="little", signed=True)
+
+
+def _read_anchor(spec: Any) -> tuple[int, int]:
+    """Scenario "anchor": {"province_uid": int, "kind": "state_centroid" | "coastal_province" | "site"}."""
+    if not spec:
+        return -1, 0
+    from game.core.constants import ANCHOR_KIND_CODES
+
+    kind = str(spec.get("kind", "site"))
+    if kind not in ANCHOR_KIND_CODES or kind == "none":
+        raise GeographyError(f"anchor: unknown kind {kind!r}")
+    return int(spec["province_uid"]), ANCHOR_KIND_CODES[kind]
 
 
 def _resolve_owner_id(owner_spec: dict[str, Any] | int, country_map: dict[str, int],
@@ -417,6 +429,10 @@ def load_scenario_into_state(
 
     state.bldg_code_to_idx = bldg_code_to_idx
     state.bldg_idx_to_key = bldg_idx_to_key
+    for b_idx, (_r, b) in enumerate(buildings_flat):
+        state.bldg_anchor_uid[b_idx], state.bldg_anchor_kind[b_idx] = _read_anchor(b.get("anchor"))
+    for p_idx, (_r, p) in enumerate(pops_flat):
+        state.pop_anchor_uid[p_idx], state.pop_anchor_kind[p_idx] = _read_anchor(p.get("anchor"))
 
     for p_idx, (r_idx, p) in enumerate(pops_flat):
         state.pop_id[p_idx] = int(p.get("id", p_idx))
@@ -455,6 +471,10 @@ def load_scenario_into_state(
         if not isinstance(raw["geography"], dict):
             raise GeographyError(f"geography: expected an object, got {type(raw['geography']).__name__}")
         bind_scenario_geography(state, raw["geography"], Path(path))
+
+    bad_anchor = anchor_errors(state)
+    if bad_anchor:
+        raise GeographyError("; ".join(bad_anchor))
 
     if raw.get("law_overrides"):
         load_law_overrides(state, list(raw["law_overrides"]), region_code_to_idx)

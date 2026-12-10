@@ -156,6 +156,9 @@ class SimState:
     bldg_level: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     bldg_active_pms: np.ndarray = field(default_factory=lambda: np.zeros((0, 8), dtype=np.int16))
     bldg_owner_entity_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    # M4-2 (M42-005) anchor: province uid the building sits in (-1 none) and its kind (ANCHOR_* constants)
+    bldg_anchor_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    bldg_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     bldg_cash_reserve: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     bldg_max_reserve: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     bldg_reserved_cash: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
@@ -197,6 +200,8 @@ class SimState:
     pop_religion: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     pop_generation: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     pop_residency_years: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    pop_anchor_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))  # M42-005, -1 none
+    pop_anchor_kind: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     pop_size: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     pop_wealth: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     pop_cash: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
@@ -294,6 +299,8 @@ class SimState:
     lawovr_until_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     geo_map_id: str = ""
     state_codes: list[str] = field(default_factory=list)
+    # M42-005: one entry per split_region (week, parent/new uid, what moved by anchor, what fell back)
+    geo_split_log: list[dict] = field(default_factory=list)
     # A03: SHA-256 of the map tables that never change in play (map id, state codes, province uid, kind,
     # state, area, centre). Set when the map is bound, checked against the arrays on load, hashed in
     # compute_state_hash instead of re-reading the tables every time (game.geo.regions.static_geo_hash).
@@ -486,6 +493,8 @@ class SimState:
         state.bldg_deficit_streak = np.zeros(n_buildings, dtype=np.int16)
         state.bldg_insolvent_streak = np.zeros(n_buildings, dtype=np.int16)
         state.bldg_throttle = np.ones(n_buildings, dtype=np.float32)
+        state.bldg_anchor_uid = np.full(n_buildings, -1, dtype=np.int64)
+        state.bldg_anchor_kind = np.zeros(n_buildings, dtype=np.int8)
 
         state.pop_id = np.arange(n_pops, dtype=np.int32)
         state.pop_region_id = np.zeros(n_pops, dtype=np.int32)
@@ -494,6 +503,8 @@ class SimState:
         state.pop_religion = np.zeros(n_pops, dtype=np.int16)
         state.pop_generation = np.zeros(n_pops, dtype=np.int8)
         state.pop_residency_years = np.zeros(n_pops, dtype=np.float32)
+        state.pop_anchor_uid = np.full(n_pops, -1, dtype=np.int64)
+        state.pop_anchor_kind = np.zeros(n_pops, dtype=np.int8)
         state.pop_size = np.zeros(n_pops, dtype=np.int32)
         state.pop_wealth = np.full(n_pops, 10.0, dtype=np.float32)
         state.pop_cash = np.zeros(n_pops, dtype=np.float64)
@@ -723,6 +734,10 @@ class SimState:
             for arr in (extra_laws, *extra_ig, self.country_institution_levels, self.lawovr_region_uid, self.lawovr_slot,
                         self.lawovr_value, self.lawovr_authority, self.lawovr_basis, self.lawovr_since_week,
                         self.lawovr_until_week):
+                h.update(np.ascontiguousarray(arr).tobytes())
+        if (self.bldg_anchor_uid >= 0).any() or (self.pop_anchor_uid >= 0).any():
+            # M42-005 anchors; only hashed when used, so anchor-less states keep their hashes.
+            for arr in (self.bldg_anchor_uid, self.bldg_anchor_kind, self.pop_anchor_uid, self.pop_anchor_kind):
                 h.update(np.ascontiguousarray(arr).tobytes())
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
