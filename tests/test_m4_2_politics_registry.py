@@ -121,8 +121,11 @@ def test_format_3_save_loads_into_the_same_state(tmp_path):
         core.step_week()
     path = save_simulation(core, tmp_path / "v4.sav")
     payload = _payload(path)
-    assert payload["__save_format__"] == SAVE_FORMAT_VERSION == 5
+    assert payload["__save_format__"] == SAVE_FORMAT_VERSION == 6  # 6: B2 pop model + UIDs
     payload["__save_format__"] = 3
+    for k in ("pop_model_version", "country_uid", "pop_uid", "bldg_uid", "next_country_uid", "next_pop_uid",
+              "next_bldg_uid", "__politics_model_version__"):
+        del payload[k]  # format 3 had no B2 fields (format 6)
     for k in ("bldg_anchor_uid", "bldg_anchor_kind", "pop_anchor_uid", "pop_anchor_kind", "geo_split_log"):
         del payload[k]  # format 3 had no anchors (format 5, M42-005)
     payload["country_laws"] = _narrow(payload["country_laws"], 6)

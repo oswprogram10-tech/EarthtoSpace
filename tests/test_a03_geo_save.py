@@ -61,7 +61,7 @@ def test_fingerprint_is_set_checked_and_hashed(geo_save):
     st.geo_static_hash = "0" * 64
     assert st.compute_state_hash() != h  # the map identity is part of the state hash
     payload = _payload(path)
-    assert payload["__save_format__"] == SAVE_FORMAT_VERSION == 5
+    assert payload["__save_format__"] == SAVE_FORMAT_VERSION == 6  # 6: B2 pop model + UIDs
     loaded = load_simulation(path)
     assert loaded.state.geo_static_hash == payload["geo_static_hash"]
     assert loaded.state.compute_state_hash() == h

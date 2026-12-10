@@ -35,8 +35,16 @@ from game.core.state import SimState
 # 4 = M4-2 v4.2 politics: country_laws (C,6)->(C,40), IG clout/approval (C,7)->(C,18), institution levels (C,6),
 #     sparse RegionLawOverride rows. Older saves are widened on load (new law categories unset, legacy
 #     composites such as UBI mirrored into their v4.2 categories, new groups and institutions zero).
-SAVE_FORMAT_VERSION = 5  # 5: building / pop anchors and the split log (M42-005)
+SAVE_FORMAT_VERSION = 6  # 6: B2 pop model version and permanent country / pop / building UIDs
 _VERSION_KEY = "__save_format__"
+# Design 11.8.5: the save format and the politics model version are independent numbers. The politics
+# model (game.politics.ideology_registry.POLITICS_MODEL_VERSION) is written beside the format; a save
+# from a newer politics model is refused, an older or absent one is the legacy model (0).
+_POLITICS_KEY = "__politics_model_version__"
+# From format 6 on a save must carry these; a missing one means a damaged file, not an old one.
+B2_FIELDS_V6: tuple[str, ...] = (
+    "pop_model_version", "country_uid", "pop_uid", "bldg_uid", "next_country_uid", "next_pop_uid", "next_bldg_uid",
+)
 
 # From format 2 on a save must carry every geography field (possibly empty for a map-less scenario);
 # a missing one means a damaged file, not an old one.
@@ -82,7 +90,9 @@ class SaveLoadError(Exception):
 
 
 def _encode_state(state: SimState) -> dict[str, Any]:
-    payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION}
+    from game.politics.ideology_registry import POLITICS_MODEL_VERSION
+
+    payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION, _POLITICS_KEY: int(POLITICS_MODEL_VERSION)}
     for f in fields(SimState):
         val = getattr(state, f.name)
         if isinstance(val, np.ndarray):
@@ -105,6 +115,10 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
 def _decode_state(payload: dict[str, Any]) -> SimState:
     version = int(payload.get(_VERSION_KEY, 0))
+    if version >= 6:
+        missing6 = [k for k in B2_FIELDS_V6 if k not in payload]
+        if missing6:
+            raise SaveLoadError(f"형식 {version} 저장 파일에 인구 모델·영구 UID 항목이 없습니다(손상): " + ", ".join(missing6))
     if version >= 2:
         missing = [k for k in GEO_FIELDS_V2 if k not in payload]
         if version >= 3 and "geo_static_hash" not in payload:
@@ -214,6 +228,13 @@ def _check_payload(payload: Any) -> None:
     missing = [name for name in REQUIRED_FIELDS if name not in payload]
     if missing:
         raise SaveLoadError("필수 항목이 없습니다: " + ", ".join(missing))
+    from game.politics.ideology_registry import POLITICS_MODEL_VERSION
+
+    pmv = payload.get(_POLITICS_KEY, 0)
+    if not isinstance(pmv, int) or isinstance(pmv, bool) or pmv < 0:
+        raise SaveLoadError(f"정치 모델 버전을 읽을 수 없습니다 ({pmv!r})")
+    if pmv > POLITICS_MODEL_VERSION:
+        raise SaveLoadError(f"더 새로운 정치 모델의 저장 파일입니다 (정치 모델 {pmv}, 지원 {POLITICS_MODEL_VERSION} 이하)")
 
 
 def escrow_errors(state: SimState, n_r: int, n_e: int) -> list[str]:

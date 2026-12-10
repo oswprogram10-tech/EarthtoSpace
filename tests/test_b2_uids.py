@@ -173,6 +173,10 @@ def test_uids_survive_save_and_old_saves_get_them(tmp_path):
     old = _payload(p)
     for k in ("country_uid", "pop_uid", "bldg_uid", "next_country_uid", "next_pop_uid", "next_bldg_uid"):
         old.pop(k)
+    _write(tmp_path / "damaged6.e2s", old)
+    with pytest.raises(SaveLoadError):  # format 6 must carry them: missing = damaged, not old
+        load_simulation(tmp_path / "damaged6.e2s")
+    old["__save_format__"] = 5
     _write(tmp_path / "old.e2s", old)
     mig = load_simulation(tmp_path / "old.e2s").state
     np.testing.assert_array_equal(mig.country_uid, core.state.country_uid)
