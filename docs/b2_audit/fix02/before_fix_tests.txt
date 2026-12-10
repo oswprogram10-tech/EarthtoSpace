@@ -1,0 +1,94 @@
+## test_b2_fix02_cohorts.py on 67f5d27
+E       assert [0.8, 0.7, 0.6] == [0.5, 0.4, 0.4]
+E         
+E         At index 0 diff: 0.8 != 0.5
+E         Use -v to get more diff
+E       assert [0.8, 0.7, 0.6] == [0.5, 0.4, 0.4]
+E         
+E         At index 0 diff: 0.8 != 0.5
+E         Use -v to get more diff
+E       assert [0.8000000119...0000238418579] == approx([0.6 ¡¾...67 ¡¾ 4.7e-07])
+E         
+E         comparison failed. Mismatched elements: 3 / 3:
+E         Max absolute difference: 0.20000001192092898
+E         Max relative difference: 0.2857142735500723
+E         Index | Obtained           | Expected                    
+E         0     | 0.800000011920929  | 0.6 ¡¾ 6.0e-07               
+E         1     | 0.699999988079071  | 0.5 ¡¾ 5.0e-07               
+E         2     | 0.6000000238418579 | 0.4666666666666667 ¡¾ 4.7e-07
+E           AssertionError: 
+E           Arrays are not equal
+E           pop_radical_ratio
+E           Mismatched elements: 1 / 1 (100%)
+E           Max absolute difference among violations: 0.79999995
+E           Max relative difference among violations: 0.88888884
+E            ACTUAL: array(0.1, dtype=float32)
+E            DESIRED: array(0.9, dtype=float32)
+E           AssertionError: 
+E           Arrays are not equal
+E           pop_weekly_deaths
+E           Mismatched elements: 1 / 1 (100%)
+E           Max absolute difference among violations: 4
+## test_b2_fix02_layout.py on 67f5d27
+collected 0 items / 1 error
+E   ModuleNotFoundError: No module named 'game.core.layout'
+ERROR tests/test_b2_fix02_layout.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 1.94s ===============================
+## test_b2_fix02_cargo.py on 67f5d27
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+E       Failed: DID NOT RAISE SaveLoadError
+        worker.load_failed.connect(failures.append)
+E       AssertionError: assert 1 is None
+E        +  where 1 = _try_load('C:\\Users\\oswtv\\AppData\\Local\\Temp\\pytest-of-oswtv\\pytest-343\\test_refused_cargo_save_leaves0\\bad.sav', 1, 3)
+E        +    where _try_load = <game.ui.worker.SimWorker(0x158ce4a0070) at 0x00000158CFE592C0>._try_load
+E        +    and   'C:\\Users\\oswtv\\AppData\\Local\\Temp\\pytest-of-oswtv\\pytest-343\\test_refused_cargo_save_leaves0\\bad.sav' = str(WindowsPath('C:/Users/oswtv/AppData/Local/Temp/pytest-of-oswtv
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[cargo_id]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[current_edge_not_the_hop]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[first_edge_disconnected]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[hop_moved]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[middle_edge_disconnected]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[repeated_edge]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[reversed_path]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[waiting_flag]
+FAILED tests/test_b2_fix02_cargo.py::test_in_range_but_wrong_cargo_paths_are_refused[wrong_destination]
+FAILED tests/test_b2_fix02_cargo.py::test_refused_cargo_save_leaves_the_running_game_alone
+======================== 10 failed, 3 passed in 6.92s =========================
+## test_b2_fix02_ideology.py on 67f5d27
+collected 0 items / 1 error
+E   ImportError: cannot import name 'release_region_as_subject' from partially initialized module 'game.politics.independence' (most likely due to a circular import) (D:\e2s-fix02-base\game\politics\i
+ERROR tests/test_b2_fix02_ideology.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 2.14s ===============================
+## test_b2_fix02_pkg.py on 67f5d27
+collected 0 items / 1 error
+E   ModuleNotFoundError: No module named 'tools.prepare_dplus_b'
+ERROR tests/test_b2_fix02_pkg.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 0.31s ===============================
+## test_b2_fix02_k4.py on 67f5d27
+collected 0 items / 1 error
+E   AttributeError: module 'game.population.lifecycle' has no attribute '_POP_APPEND_FIELDS'
+ERROR tests/test_b2_fix02_k4.py - AttributeError: module 'game.population.lif...
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 2.17s ===============================
+E         comparison failed. Mismatched elements: 3 / 3:
+E             comparison failed
+E         comparison failed
+FAILED tests/test_b2_fix02_cohorts.py::test_k1_merge_into_an_existing_cohort_weights_the_attributes
+FAILED tests/test_b2_fix02_cohorts.py::test_k1_real_hire_into_an_existing_cohort
+FAILED tests/test_b2_fix02_cohorts.py::test_k1_partial_hire_keeps_the_source_and_moves_only_the_hired_mass
+FAILED tests/test_b2_fix02_cohorts.py::test_k2_hiring_reuses_an_empty_row_as_a_clean_new_cohort
+FAILED tests/test_b2_fix02_cohorts.py::test_k2_lifecycle_reuse_is_the_same_clean_cohort
+FAILED tests/test_b2_fix02_cohorts.py::test_k3_migrants_keep_their_radical_ratio_new_and_existing_targets
+FAILED tests/test_b2_fix02_cohorts.py::test_k3_reused_and_held_destinations
+FAILED tests/test_b2_fix02_cohorts.py::test_births_are_a_source_not_a_move - ...
+========================= 8 failed, 2 passed in 4.93s =========================
+ImportError: cannot import name 'release_region_as_subject' from partially initialized module 'game.politics.independence' (most likely due to a circular import) (D:\e2s-fix02-base\game\politics\indep

@@ -1,0 +1,28 @@
+  week 50: identical
+  week 100: identical
+  week 150: identical
+  week 200: identical
+  week 250: identical
+  week 300: identical
+  week 350: identical
+  week 400: identical
+{
+ "scenario": "scenario_1836.json",
+ "seed": 42,
+ "ai": true,
+ "permute": [
+  "pop",
+  "bldg"
+ ],
+ "perm_seed": 43,
+ "at_week": 0,
+ "pop_model": 2,
+ "weeks": 400,
+ "first_divergence": null,
+ "commands": 586,
+ "entry": "save",
+ "seconds": 31.2,
+ "semantic_a": "484d4518e26d72b8",
+ "semantic_b": "484d4518e26d72b8",
+ "identical": true
+}

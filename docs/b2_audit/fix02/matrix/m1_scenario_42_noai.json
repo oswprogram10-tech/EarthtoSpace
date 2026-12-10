@@ -1,0 +1,131 @@
+{
+ "scenario": "m1_scenario.json",
+ "seed": 42,
+ "ai": false,
+ "pop_model_version": 1,
+ "money_start": 248340000.0,
+ "checkpoints": [
+  {
+   "week": 52,
+   "regions_populated": 3,
+   "min_region_ratio": 1.0139,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "earth_home",
+     5000000,
+     5069627
+    ],
+    [
+     "leo_station_alpha",
+     5000,
+     5074
+    ],
+    [
+     "neo_asteroid_1",
+     2000,
+     2030
+    ]
+   ],
+   "population": 5076731,
+   "money_end": 248340000.0,
+   "pop_by_country": {
+    "SOL": 5076731
+   },
+   "treasury": {
+    "SOL": 107429475.7
+   },
+   "pop_cash": {
+    "SOL": 115527924.2
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "2863fffc1609",
+   "semantic_hash": "7029dac0ccfc"
+  },
+  {
+   "week": 400,
+   "regions_populated": 3,
+   "min_region_ratio": 0.1772,
+   "regions_below_0.8": 1,
+   "worst": [
+    [
+     "leo_station_alpha",
+     5000,
+     886
+    ],
+    [
+     "earth_home",
+     5000000,
+     5561236
+    ],
+    [
+     "neo_asteroid_1",
+     2000,
+     2231
+    ]
+   ],
+   "population": 5564353,
+   "money_end": 248340000.0,
+   "pop_by_country": {
+    "SOL": 5564353
+   },
+   "treasury": {
+    "SOL": 206471697.6
+   },
+   "pop_cash": {
+    "SOL": 12477735.0
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "5dd5d519f513",
+   "semantic_hash": "4528d5ca59da"
+  },
+  {
+   "week": 1000,
+   "regions_populated": 3,
+   "min_region_ratio": 0.0,
+   "regions_below_0.8": 2,
+   "worst": [
+    [
+     "leo_station_alpha",
+     5000,
+     0
+    ],
+    [
+     "neo_asteroid_1",
+     2000,
+     0
+    ],
+    [
+     "earth_home",
+     5000000,
+     6513984
+    ]
+   ],
+   "population": 6513984,
+   "money_end": 248340000.0,
+   "pop_by_country": {
+    "SOL": 6513984
+   },
+   "treasury": {
+    "SOL": 212738686.0
+   },
+   "pop_cash": {
+    "SOL": 25770316.7
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "aeeb0943461c",
+   "semantic_hash": "06d202aec837"
+  }
+ ],
+ "errors": [],
+ "ai_commands_by_country": {},
+ "ai_weeks_with_commands": 0,
+ "ai_weeks_all_countries_same_kinds": 0,
+ "ok": false
+}

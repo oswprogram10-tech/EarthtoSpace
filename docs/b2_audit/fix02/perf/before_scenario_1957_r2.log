@@ -1,0 +1,1 @@
+scenario_1957 R=10 B=54 P=36 C=6 M=6 E=13 AI=True: tick mean 1.25 p95 1.79 p99 3.48 max 4.66 ms | AI 0.89 | week 2.18 | first 2.1 | RSS 128MB | research_space_politics 0.48, s8_pops 0.19, s4_market_trade 0.18, s3_orders 0.09

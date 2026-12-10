@@ -1,0 +1,10 @@
+SAME     legacy_4fe38a3/m1_scenario_42_noai.sgs: pop model 1, +1 d29a6571666a vs d29a6571666a, +5 e0362d4bd94a vs e0362d4bd94a
+SAME     legacy_4fe38a3/scenario_2035_42_ai.sgs: pop model 1, +1 6ed6ab46d545 vs 6ed6ab46d545, +5 02731f767ad5 vs 02731f767ad5
+SAME     legacy_4fe38a3/scenario_1957_1000_ai.sgs: pop model 1, +1 ecb1d77f1f39 vs ecb1d77f1f39, +5 87d8e10f570e vs 87d8e10f570e
+SAME     legacy_4fe38a3/scenario_1836_42_ai.sgs: pop model 1, +1 455ddf6ef3ca vs 455ddf6ef3ca, +5 8169689bee01 vs 8169689bee01
+SAME     legacy_4fe38a3/scenario_1836_777_noai.sgs: pop model 1, +1 a2fd8aafa7b6 vs a2fd8aafa7b6, +5 1ac022fa0ece vs 1ac022fa0ece
+SAME     prefix_67f5d27/m1_scenario_42_noai.sgs: pop model 1, +1 d29a6571666a vs d29a6571666a, +5 e0362d4bd94a vs e0362d4bd94a
+SAME     prefix_67f5d27/scenario_2035_42_ai.sgs: pop model 1, +1 6ed6ab46d545 vs 6ed6ab46d545, +5 02731f767ad5 vs 02731f767ad5
+SAME     prefix_67f5d27/scenario_1957_1000_ai.sgs: pop model 1, +1 ecb1d77f1f39 vs ecb1d77f1f39, +5 87d8e10f570e vs 87d8e10f570e
+SAME     prefix_67f5d27/scenario_1836_42_ai.sgs: pop model 2, +1 d025aa03a8d4 vs d025aa03a8d4, +5 1667f06e478e vs 1667f06e478e
+SAME     prefix_67f5d27/scenario_1836_777_noai.sgs: pop model 2, +1 57161b320298 vs 57161b320298, +5 d93520f901b9 vs d93520f901b9

@@ -1,0 +1,60 @@
+matrix scenario_1836 42 ai
+matrix scenario_1836 42 noai
+matrix scenario_1836 777 ai
+matrix scenario_1836 777 noai
+matrix scenario_1836 1000 ai
+matrix scenario_1836 1000 noai
+matrix scenario_2035 42 ai
+matrix scenario_2035 42 noai
+matrix scenario_2035 777 ai
+matrix scenario_2035 777 noai
+matrix scenario_2035 1000 ai
+matrix scenario_2035 1000 noai
+matrix scenario_1957 42 ai
+matrix scenario_1957 42 noai
+matrix scenario_1957 777 ai
+matrix scenario_1957 777 noai
+matrix scenario_1957 1000 ai
+matrix scenario_1957 1000 noai
+matrix m1_scenario 42 ai
+matrix m1_scenario 42 noai
+matrix m1_scenario 777 ai
+matrix m1_scenario 777 noai
+matrix m1_scenario 1000 ai
+matrix m1_scenario 1000 noai
+legacy base m1_scenario 42 ai
+legacy now m1_scenario 42 ai
+legacy base m1_scenario 42 noai
+legacy now m1_scenario 42 noai
+legacy base m1_scenario 777 ai
+legacy now m1_scenario 777 ai
+legacy base m1_scenario 777 noai
+legacy now m1_scenario 777 noai
+legacy base m1_scenario 1000 ai
+legacy now m1_scenario 1000 ai
+legacy base m1_scenario 1000 noai
+legacy now m1_scenario 1000 noai
+legacy base scenario_2035 42 ai
+legacy now scenario_2035 42 ai
+legacy base scenario_2035 42 noai
+legacy now scenario_2035 42 noai
+legacy base scenario_2035 777 ai
+legacy now scenario_2035 777 ai
+legacy base scenario_2035 777 noai
+legacy now scenario_2035 777 noai
+legacy base scenario_2035 1000 ai
+legacy now scenario_2035 1000 ai
+legacy base scenario_2035 1000 noai
+legacy now scenario_2035 1000 noai
+legacy base scenario_1957 42 ai
+legacy now scenario_1957 42 ai
+legacy base scenario_1957 42 noai
+legacy now scenario_1957 42 noai
+legacy base scenario_1957 777 ai
+legacy now scenario_1957 777 ai
+legacy base scenario_1957 777 noai
+legacy now scenario_1957 777 noai
+legacy base scenario_1957 1000 ai
+legacy now scenario_1957 1000 ai
+legacy base scenario_1957 1000 noai
+legacy now scenario_1957 1000 noai

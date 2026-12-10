@@ -1,0 +1,13 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.9, pytest-9.2.0, pluggy-1.7.0
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: D:\지도 게임
+configfile: pyproject.toml
+plugins: benchmark-5.3.1
+collected 68 items
+
+tests\test_m4_2_1a_dplus_compiler.py ........................            [ 35%]
+tests\test_m4_2_1a_political_preferences.py ........                     [ 47%]
+tests\test_b2_fix02_ideology.py ....................................     [100%]
+
+============================= 68 passed in 27.75s =============================

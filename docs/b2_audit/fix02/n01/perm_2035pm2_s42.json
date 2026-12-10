@@ -1,0 +1,20 @@
+{
+ "scenario": "scenario_2035.json",
+ "seed": 42,
+ "ai": true,
+ "permute": [
+  "pop",
+  "bldg"
+ ],
+ "perm_seed": 7,
+ "at_week": 0,
+ "pop_model": 2,
+ "weeks": 400,
+ "first_divergence": null,
+ "commands": 503,
+ "entry": "core",
+ "seconds": 6.5,
+ "semantic_a": "bf7611926bbe216c",
+ "semantic_b": "bf7611926bbe216c",
+ "identical": true
+}

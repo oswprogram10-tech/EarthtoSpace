@@ -1,0 +1,1 @@
+scenario_2035 R=14 B=90 P=126 C=6 M=6 E=18 AI=True: tick mean 2.35 p95 3.05 p99 3.73 max 5.15 ms | AI 1.85 | week 4.24 | first 2.0 | RSS 129MB | research_space_politics 1.13, s8_pops 0.38, s4_market_trade 0.30, s6_life_support_construction 0.12

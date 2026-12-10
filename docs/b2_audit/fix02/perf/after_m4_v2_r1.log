@@ -1,0 +1,2 @@
+m4 R=450 B=3600 P=2700 C=40 M=40 E=449 AI=True: tick mean 9.25 p95 11.05 p99 11.42 max 11.46 ms | AI 52.37 | week 61.67 | first 40.1 | RSS 161MB | s4_market_trade 2.21, research_space_politics 2.01, s6_life_support_construction 1.69, s8_pops 0.89
+m4 R=600 B=4800 P=3600 C=40 M=40 E=599 AI=True: tick mean 12.64 p95 14.40 p99 15.32 max 15.65 ms | AI 73.40 | week 86.10 | first 97.9 | RSS 178MB | s4_market_trade 3.09, research_space_politics 2.20, s6_life_support_construction 2.20, s7_accounting 1.68

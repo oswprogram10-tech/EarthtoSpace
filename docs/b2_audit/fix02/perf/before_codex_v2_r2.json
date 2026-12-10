@@ -1,0 +1,160 @@
+{
+  "env": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "python": "3.12.9",
+    "numpy": "2.2.6",
+    "numba": "0.68.1",
+    "jit_warmup_s": 0.2481519000029948,
+    "sim_threads": 4
+  },
+  "results": [
+    {
+      "family": "codex",
+      "regions": 100,
+      "buildings": 800,
+      "pops": 600,
+      "countries": 1,
+      "markets": 1,
+      "edges": 0,
+      "ai": false,
+      "pop_model_version": 2,
+      "weeks": 35,
+      "warmup_excluded": 5,
+      "seed": 42,
+      "load_s": 0.024109399997541914,
+      "first_tick_ms": 2.3574000006192364,
+      "tick_ms": {
+        "mean": 1.3520799999241717,
+        "p95": 1.703124998130079,
+        "p99": 1.7167239996342687,
+        "max": 1.7208999997819774
+      },
+      "ai_ms": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "week_total_ms": {
+        "mean": 1.3903066662654358,
+        "p95": 1.7524700007925276,
+        "p99": 1.7658109986950876,
+        "max": 1.7698999981803354
+      },
+      "stage_mean_ms": {
+        "s4_market_trade": 0.3731300002982607,
+        "s7_accounting": 0.30933000016375445,
+        "s8_pops": 0.2665500000148313,
+        "s3_orders": 0.1262166664673714,
+        "research_space_politics": 0.07424999991296015,
+        "s5_production_capacity": 0.055676666306681,
+        "s1_escrow": 0.046409999777097255,
+        "commands_capacity": 0.04193666682112962,
+        "s2_infrastructure": 0.040563333459431306,
+        "s6_life_support_construction": 0.018016666702654522
+      },
+      "rss_mb_start": 132.030464,
+      "rss_mb_end": 133.332992,
+      "state_hash": "65853edf610d9fad"
+    },
+    {
+      "family": "codex",
+      "regions": 500,
+      "buildings": 4000,
+      "pops": 3000,
+      "countries": 1,
+      "markets": 1,
+      "edges": 0,
+      "ai": false,
+      "pop_model_version": 2,
+      "weeks": 35,
+      "warmup_excluded": 5,
+      "seed": 42,
+      "load_s": 0.09452120000059949,
+      "first_tick_ms": 19.46939999834285,
+      "tick_ms": {
+        "mean": 5.2646999996795785,
+        "p95": 6.866834998254489,
+        "p99": 7.137106997397495,
+        "max": 7.212999997136649
+      },
+      "ai_ms": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "week_total_ms": {
+        "mean": 5.3147833328694105,
+        "p95": 6.936829998267057,
+        "p99": 7.192763998427836,
+        "max": 7.261899998411536
+      },
+      "stage_mean_ms": {
+        "s4_market_trade": 1.8062233330662518,
+        "s7_accounting": 1.4149533331268078,
+        "s8_pops": 0.7425866663349249,
+        "s3_orders": 0.4215033335640328,
+        "s6_life_support_construction": 0.19631666679439755,
+        "s1_escrow": 0.1782499999535503,
+        "s5_production_capacity": 0.15910666710018026,
+        "s2_infrastructure": 0.12205333320404559,
+        "research_space_politics": 0.12201999998069368,
+        "commands_capacity": 0.10168666655469376
+      },
+      "rss_mb_start": 150.700032,
+      "rss_mb_end": 162.46784,
+      "state_hash": "20f1266557f19795"
+    },
+    {
+      "family": "codex",
+      "regions": 1000,
+      "buildings": 8000,
+      "pops": 6000,
+      "countries": 1,
+      "markets": 1,
+      "edges": 0,
+      "ai": false,
+      "pop_model_version": 2,
+      "weeks": 35,
+      "warmup_excluded": 5,
+      "seed": 42,
+      "load_s": 0.23521640000035404,
+      "first_tick_ms": 74.83030000003055,
+      "tick_ms": {
+        "mean": 12.3959400007152,
+        "p95": 13.597474999914994,
+        "p99": 13.777939998399233,
+        "max": 13.828399998601526
+      },
+      "ai_ms": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "week_total_ms": {
+        "mean": 12.45667000002868,
+        "p95": 13.660899999376852,
+        "p99": 13.842134001824888,
+        "max": 13.893000003008638
+      },
+      "stage_mean_ms": {
+        "s4_market_trade": 4.594083333358867,
+        "s7_accounting": 2.591466667217901,
+        "s8_pops": 1.7085566664415335,
+        "s3_orders": 0.9941033331415383,
+        "s6_life_support_construction": 0.9921899999123222,
+        "s1_escrow": 0.5155966669311359,
+        "s5_production_capacity": 0.38535666644747835,
+        "s2_infrastructure": 0.27845666688032605,
+        "commands_capacity": 0.19090333347169994,
+        "research_space_politics": 0.1452266669123977
+      },
+      "rss_mb_start": 180.801536,
+      "rss_mb_end": 213.99552,
+      "state_hash": "255d58df7a6edd27"
+    }
+  ]
+}

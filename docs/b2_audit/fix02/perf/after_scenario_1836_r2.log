@@ -1,0 +1,1 @@
+scenario_1836 R=178 B=853 P=2238 C=6 M=6 E=1630 AI=True: tick mean 5.80 p95 7.56 p99 9.06 max 20.13 ms | AI 7.59 | week 13.45 | first 106.7 | RSS 145MB | s4_market_trade 1.75, s8_pops 0.96, s6_life_support_construction 0.73, s3_orders 0.71

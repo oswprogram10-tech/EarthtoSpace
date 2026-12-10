@@ -1,0 +1,20 @@
+{
+ "scenario": "scenario_1836.json",
+ "seed": 777,
+ "ai": false,
+ "permute": [
+  "pop",
+  "bldg"
+ ],
+ "perm_seed": 778,
+ "at_week": 0,
+ "pop_model": 2,
+ "weeks": 400,
+ "first_divergence": null,
+ "commands": 0,
+ "entry": "save",
+ "seconds": 16.4,
+ "semantic_a": "f06f453829f4e61f",
+ "semantic_b": "f06f453829f4e61f",
+ "identical": true
+}

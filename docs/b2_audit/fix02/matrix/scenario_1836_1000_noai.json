@@ -1,0 +1,176 @@
+{
+ "scenario": "scenario_1836.json",
+ "seed": 1000,
+ "ai": false,
+ "pop_model_version": 2,
+ "money_start": 950847352.8,
+ "checkpoints": [
+  {
+   "week": 52,
+   "regions_populated": 178,
+   "min_region_ratio": 1.0,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "hist1836.FRA_SAINT_PIERRE",
+     100,
+     100
+    ],
+    [
+     "hist1836.GBR_FALKLANDS",
+     100,
+     101
+    ],
+    [
+     "hist1836.GBR_BAHAMAS",
+     2000,
+     2025
+    ]
+   ],
+   "population": 21787054,
+   "money_end": 950847352.8,
+   "pop_by_country": {
+    "BRZ": 441145,
+    "DEI": 1032290,
+    "FRA": 3335178,
+    "GBR": 14001246,
+    "PRU": 1409500,
+    "USA": 1567695
+   },
+   "treasury": {
+    "BRZ": 1177078.1,
+    "DEI": 2844513.6,
+    "FRA": 8751429.1,
+    "GBR": 41637103.5,
+    "PRU": 3428482.4,
+    "USA": 4836468.4
+   },
+   "pop_cash": {
+    "BRZ": 15470343.6,
+    "DEI": 36356395.1,
+    "FRA": 117269637.5,
+    "GBR": 488405241.4,
+    "PRU": 49668304.2,
+    "USA": 54211918.7
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "73d9c7d962e4",
+   "semantic_hash": "aa2f0f3f5ccc"
+  },
+  {
+   "week": 400,
+   "regions_populated": 178,
+   "min_region_ratio": 1.09,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "hist1836.FRA_SAINT_PIERRE",
+     100,
+     109
+    ],
+    [
+     "hist1836.GBR_GAMBIA",
+     500,
+     549
+    ],
+    [
+     "hist1836.FRA_SENEGAL",
+     2000,
+     2214
+    ]
+   ],
+   "population": 23868549,
+   "money_end": 950847352.8,
+   "pop_by_country": {
+    "BRZ": 483310,
+    "DEI": 1130735,
+    "FRA": 3654258,
+    "GBR": 15338280,
+    "PRU": 1544376,
+    "USA": 1717590
+   },
+   "treasury": {
+    "BRZ": 3439.6,
+    "DEI": 9572.6,
+    "FRA": 35145.7,
+    "GBR": 128763.3,
+    "PRU": 14671.6,
+    "USA": 11354.9
+   },
+   "pop_cash": {
+    "BRZ": 16012257.3,
+    "DEI": 37799262.4,
+    "FRA": 121275838.8,
+    "GBR": 514220676.3,
+    "PRU": 51269389.6,
+    "USA": 57223339.9
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "04620ef2137f",
+   "semantic_hash": "f06f453829f4"
+  },
+  {
+   "week": 1000,
+   "regions_populated": 178,
+   "min_region_ratio": 1.25,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "hist1836.FRA_SAINT_PIERRE",
+     100,
+     125
+    ],
+    [
+     "hist1836.GBR_FALKLANDS",
+     100,
+     126
+    ],
+    [
+     "hist1836.GBR_NEWFOUNDLAND",
+     7000,
+     8914
+    ]
+   ],
+   "population": 27531316,
+   "money_end": 950847352.8,
+   "pop_by_country": {
+    "BRZ": 557398,
+    "DEI": 1303898,
+    "FRA": 4215603,
+    "GBR": 17690931,
+    "PRU": 1782374,
+    "USA": 1981112
+   },
+   "treasury": {
+    "BRZ": 31216.6,
+    "DEI": 85576.5,
+    "FRA": 449343.3,
+    "GBR": 722156.2,
+    "PRU": 203523.9,
+    "USA": 72393.5
+   },
+   "pop_cash": {
+    "BRZ": 15681365.1,
+    "DEI": 36732919.3,
+    "FRA": 118446031.0,
+    "GBR": 502844988.4,
+    "PRU": 49988178.1,
+    "USA": 56114831.8
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "ea8cc64aa2b7",
+   "semantic_hash": "6e35041e1809"
+  }
+ ],
+ "errors": [],
+ "ai_commands_by_country": {},
+ "ai_weeks_with_commands": 0,
+ "ai_weeks_all_countries_same_kinds": 0,
+ "ok": true
+}

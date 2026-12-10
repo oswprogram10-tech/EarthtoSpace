@@ -1,0 +1,176 @@
+{
+ "scenario": "scenario_2035.json",
+ "seed": 42,
+ "ai": false,
+ "pop_model_version": 1,
+ "money_start": 234544000.0,
+ "checkpoints": [
+  {
+   "week": 52,
+   "regions_populated": 14,
+   "min_region_ratio": 1.0136,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "earth_eur_kourou",
+     770000,
+     780484
+    ],
+    [
+     "earth_usa_ksc",
+     770000,
+     780501
+    ],
+    [
+     "earth_ini_shriharikota",
+     770000,
+     780605
+    ]
+   ],
+   "population": 4698415,
+   "money_end": 234544000.0,
+   "pop_by_country": {
+    "USA": 784685,
+    "CHI": 782709,
+    "EUR": 784677,
+    "INI": 782702,
+    "BRZ": 780931,
+    "IDN": 782711
+   },
+   "treasury": {
+    "USA": 3142132.7,
+    "CHI": 4252891.0,
+    "EUR": 1995163.8,
+    "INI": 2516920.7,
+    "BRZ": 4066421.8,
+    "IDN": 2647145.5
+   },
+   "pop_cash": {
+    "USA": 27059900.2,
+    "CHI": 26811982.9,
+    "EUR": 26886155.7,
+    "INI": 26833989.8,
+    "BRZ": 26666954.1,
+    "IDN": 26586952.7
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "7dc28dbc3695",
+   "semantic_hash": "3d9e3b43ffb2"
+  },
+  {
+   "week": 400,
+   "regions_populated": 14,
+   "min_region_ratio": 1.1095,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "earth_eur_kourou",
+     770000,
+     854325
+    ],
+    [
+     "earth_usa_ksc",
+     770000,
+     854368
+    ],
+    [
+     "earth_chi_wenchang",
+     770000,
+     855382
+    ]
+   ],
+   "population": 5154048,
+   "money_end": 234544000.0,
+   "pop_by_country": {
+    "USA": 860784,
+    "CHI": 858601,
+    "EUR": 860754,
+    "INI": 858610,
+    "BRZ": 856687,
+    "IDN": 858612
+   },
+   "treasury": {
+    "USA": 21599333.2,
+    "CHI": 31727987.2,
+    "EUR": 16739675.6,
+    "INI": 25385674.3,
+    "BRZ": 28971467.7,
+    "IDN": 22009776.9
+   },
+   "pop_cash": {
+    "USA": 4613046.8,
+    "CHI": 3395617.6,
+    "EUR": 3787874.5,
+    "INI": 4016482.0,
+    "BRZ": 4356958.3,
+    "IDN": 3340129.9
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "9239f99c28a0",
+   "semantic_hash": "72f4e6d03cd2"
+  },
+  {
+   "week": 1000,
+   "regions_populated": 14,
+   "min_region_ratio": 1.2981,
+   "regions_below_0.8": 0,
+   "worst": [
+    [
+     "earth_eur_kourou",
+     770000,
+     999534
+    ],
+    [
+     "earth_usa_ksc",
+     770000,
+     999573
+    ],
+    [
+     "earth_chi_wenchang",
+     770000,
+     1002041
+    ]
+   ],
+   "population": 6045709,
+   "money_end": 234544000.0,
+   "pop_by_country": {
+    "USA": 1009715,
+    "CHI": 1007111,
+    "EUR": 1009698,
+    "INI": 1007153,
+    "BRZ": 1004904,
+    "IDN": 1007128
+   },
+   "treasury": {
+    "USA": 10742344.5,
+    "CHI": 47448002.1,
+    "EUR": 7634132.8,
+    "INI": 33683808.1,
+    "BRZ": 35599847.4,
+    "IDN": 12187939.8
+   },
+   "pop_cash": {
+    "USA": 3479989.6,
+    "CHI": 2810500.3,
+    "EUR": 477912.9,
+    "INI": 3348644.7,
+    "BRZ": 3407266.6,
+    "IDN": 3611097.3
+   },
+   "weeks_money_error": 0,
+   "weeks_movement_error": 0,
+   "weeks_income_error": 0,
+   "hash": "e6ab5e2f0476",
+   "semantic_hash": "df363fcc8be0"
+  }
+ ],
+ "errors": [],
+ "ai_commands_by_country": {},
+ "ai_weeks_with_commands": 0,
+ "ai_weeks_all_countries_same_kinds": 0,
+ "ok": true
+}

@@ -1,0 +1,23 @@
+{
+ "scenario": "data/scenario_1957.json",
+ "seed": 1000,
+ "ai": true,
+ "repo_head": true,
+ "points": {
+  "52": {
+   "state_hash": "2f0c982e6d613d421f37f200cc7fdad66a161500932dc3b509c7265e928a04a7",
+   "commands": 174,
+   "command_digest": "c4a695b31f21e9020e746a8df223b78c899852740196eb509794ff95d20eb89f"
+  },
+  "400": {
+   "state_hash": "5d3ea3d7a333cad84f1e087bf72ba5d2d29a8c1272a48d9d7ab3b1e0eebbca07",
+   "commands": 313,
+   "command_digest": "8cc6a15098b1406e6fe7efce3ec24c2ba4e78764632b0ad7d399abd2c42a5f63"
+  },
+  "1000": {
+   "state_hash": "44813f53ab70c16f378020be17e39d20698927671c3486bd35b417fe27c21f5b",
+   "commands": 451,
+   "command_digest": "6e3cc6625a32c47fc930501f92a00e33d4bd4b8d6db329b1c5b3676ad2f7060f"
+  }
+ }
+}

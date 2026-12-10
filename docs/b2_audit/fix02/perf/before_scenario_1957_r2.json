@@ -1,0 +1,62 @@
+{
+  "env": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "python": "3.12.9",
+    "numpy": "2.2.6",
+    "numba": "0.68.1",
+    "jit_warmup_s": 0.31867659999988973,
+    "sim_threads": 4
+  },
+  "results": [
+    {
+      "family": "scenario_1957",
+      "regions": 10,
+      "buildings": 54,
+      "pops": 36,
+      "countries": 6,
+      "markets": 6,
+      "edges": 13,
+      "ai": true,
+      "pop_model_version": 1,
+      "weeks": 205,
+      "warmup_excluded": 5,
+      "seed": 42,
+      "load_s": 0.00380090000180644,
+      "first_tick_ms": 2.1453999979712535,
+      "tick_ms": {
+        "mean": 1.2549304999811284,
+        "p95": 1.792664999084081,
+        "p99": 3.4801430008155854,
+        "max": 4.664299998694332
+      },
+      "ai_ms": {
+        "mean": 0.8890464999967662,
+        "p95": 1.4378049978404304,
+        "p99": 1.671383001630601,
+        "max": 1.8517999997129664
+      },
+      "week_total_ms": {
+        "mean": 2.180495500088,
+        "p95": 3.107849998195888,
+        "p99": 4.437731001999051,
+        "max": 5.477200000314042
+      },
+      "stage_mean_ms": {
+        "research_space_politics": 0.4772279999269813,
+        "s8_pops": 0.18943599998237914,
+        "s4_market_trade": 0.1821809997818491,
+        "s3_orders": 0.08580250023442204,
+        "s6_life_support_construction": 0.07295649995285203,
+        "commands_capacity": 0.07139750003261724,
+        "s2_infrastructure": 0.06877949987028842,
+        "s7_accounting": 0.04916800004139077,
+        "s5_production_capacity": 0.038709500131517416,
+        "s1_escrow": 0.019272000026830938
+      },
+      "rss_mb_start": 127.67232,
+      "rss_mb_end": 127.8976,
+      "state_hash": "a19bcb999249c641"
+    }
+  ]
+}
