@@ -111,8 +111,10 @@ def run_headless(
     seed: int | None = None,
     enable_m3: bool | None = None,
     all_ai: bool = True,
+    numeric_contract: str | None = None,
 ) -> dict:
-    core = SimulationCore.load_scenario(scenario, seed=seed)
+    # numeric_contract None = LEGACY_A0 (unchanged default); "DETERMINISTIC_B_COS" = B2-DET-02 candidate (test opt-in)
+    core = SimulationCore.load_scenario(scenario, seed=seed, numeric_contract=numeric_contract)
     st = core.state
     if enable_m3 is not None:
         st.m3_space_race_enabled = bool(enable_m3)
@@ -633,6 +635,8 @@ def main() -> int:
     parser.add_argument("--no-m3", dest="m3", action="store_false", help="Force disable M3 flags")
     parser.add_argument("--all-ai", action="store_true", default=False, help="Enable AI for all countries")
     parser.add_argument("--assert", dest="run_assert", action="store_true", help="Assert M3 completion gates")
+    parser.add_argument("--numeric-contract", default=None, choices=["LEGACY_A0", "DETERMINISTIC_B_COS"],
+                        help="B2-DET-02 candidate test option (default: LEGACY_A0, the product as is)")
     args = parser.parse_args()
 
     res = run_headless(
@@ -641,6 +645,7 @@ def main() -> int:
         seed=args.seed,
         enable_m3=args.m3,
         all_ai=args.all_ai,
+        numeric_contract=args.numeric_contract,
     )
     print_report(res)
 
