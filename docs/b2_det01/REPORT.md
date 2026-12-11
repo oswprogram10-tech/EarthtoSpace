@@ -220,3 +220,7 @@
 .venv\Scripts\python -I experiments/b2_det01/compare_runs.py --a0 A0.json --variant B.json --out CMP.json
 ```
 ISA 조건은 `NUMBA_CPU_NAME`, `NUMBA_CPU_FEATURES`, `NUMBA_NUM_THREADS`, `NUMBA_OPT` 환경 변수로 바꾼다(`ENVIRONMENT.json`).
+
+## 8. 이 브랜치의 시험
+
+빠른 테스트 `pytest -m "not slow"`: **686개 통과, 1개 건너뜀**(GPU 지구본 표시, 화면 없는 환경), 330초(`evidence/pytest_fast.log`). 첫 커밋 `9784ed4`의 메시지에는 723개라고 잘못 적었다. 723개는 B2-VALIDATION-01 브랜치의 수치이고, 그 브랜치에만 있는 새 시험 37개를 빼면 686개다.
