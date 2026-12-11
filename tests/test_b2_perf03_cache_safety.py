@@ -22,7 +22,7 @@ import pytest
 
 import game.core  # noqa: F401
 from game.ai import evaluate_all_ai_countries, snapshot_cache as SC
-from game.ai.layers import _bfs_markets, _market_adjacency, _reachable_markets, _snap_list
+from game.ai.layers import _REACHABLE_INPUTS, _bfs_markets, _market_adjacency, _reachable_markets, _snap_list
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 from game.core.snapshot import StateSnapshot, has_immutable_memory, issued_arrays
@@ -50,7 +50,7 @@ def _uncached_list(snap, name):
 
 
 def _uncached_reach(snap, m):
-    return _bfs_markets(_market_adjacency(snap), m)
+    return _bfs_markets(_market_adjacency(*(getattr(snap, n) for n in _REACHABLE_INPUTS)), m)  # B2-PERF-04: arrays, not the snapshot
 
 
 def _core():
@@ -96,7 +96,8 @@ def test_every_issued_array_is_immutable():
     snap = _core().create_snapshot()
     issued = issued_arrays(snap)
     arrays = [getattr(snap, f.name) for f in dataclasses.fields(snap) if isinstance(getattr(snap, f.name), np.ndarray)]
-    assert arrays and all(id(a) in issued for a in arrays)
+    assert arrays and all(issued[f.name] is getattr(snap, f.name) for f in dataclasses.fields(snap)
+                          if isinstance(getattr(snap, f.name), np.ndarray))  # B2-PERF-04: keyed by field name
     not_immutable = [f.name for f in dataclasses.fields(snap)
                      if isinstance(getattr(snap, f.name), np.ndarray) and not has_immutable_memory(getattr(snap, f.name))]
     assert not_immutable == []

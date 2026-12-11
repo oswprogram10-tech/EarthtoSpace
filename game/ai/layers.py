@@ -103,8 +103,12 @@ def _freeze(v):
 def _snap_list(snapshot: StateSnapshot, name: str):
     """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
     snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
-    arr = getattr(snapshot, name)
-    return _SC.cached(snapshot, "tolist", name, (arr,), lambda: _freeze(arr.tolist()))
+    return _SC.cached(snapshot, "tolist", name, (name,), _frozen_tolist)
+
+
+def _frozen_tolist(arrays, _sub):
+    """Build for _snap_list: the original ``arr.tolist()``, frozen (B2-PERF-04: on exactly the checked array)."""
+    return _freeze(arrays[0].tolist())
 
 
 def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
@@ -231,29 +235,37 @@ def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
     """Return reachable foreign markets deterministically sorted by hop distance, market ID.
 
     B2-PERF-02 P02: the market graph is built once per snapshot and each start market's result is cached per
-    (snapshot, start_market), returned as a fresh list. Every input is in _REACHABLE_INPUTS: the snapshot's edges
-    (capacity > 0, endpoints mapped to markets through region_market_id) and the market count. The search never
-    looked at the asking country, laws, diplomacy or ownership, so countries starting from the same market get
-    the same list, as before."""
-    arrays = tuple(getattr(snapshot, n) for n in _REACHABLE_INPUTS)
-    adj = _SC.cached(snapshot, "market_adj", None, arrays, lambda: _market_adjacency(snapshot))
-    found = _SC.cached(snapshot, "reachable", int(start_market), arrays, lambda: tuple(_bfs_markets(adj, start_market)))
+    (snapshot, start_market), returned as a fresh list. Every input is in _REACHABLE_INPUTS, in the order
+    _market_adjacency takes them: the market count (market_owner_country_id), the edges (from, to, capacity > 0)
+    and region_market_id. The search never looked at the asking country, laws, diplomacy or ownership, so
+    countries starting from the same market get the same list, as before.
+
+    B2-PERF-04 (B2-A07-P02): the graph and the search both run on the arrays the cache checked for these five
+    fields (one check per call, the graph memoised as an intermediate of the same check)."""
+    start = int(start_market)
+    found = _SC.cached(
+        snapshot, "reachable", start, _REACHABLE_INPUTS,
+        lambda arrays, sub: tuple(_bfs_markets(sub("market_adj", lambda: _market_adjacency(*arrays)), start)),
+    )
     return list(found)
 
 
+# Every array the reachable-market result depends on, in _market_adjacency's parameter order (B2-PERF-04 audit of
+# real inputs: _bfs_markets reads only the graph and the start market).
 _REACHABLE_INPUTS = ("market_owner_country_id", "edge_from_region", "edge_to_region", "edge_capacity_max", "region_market_id")
 
 
-def _market_adjacency(snapshot: StateSnapshot) -> tuple[tuple[int, ...], ...]:
-    """Undirected market graph of the snapshot, neighbours ascending (the original construction, frozen)."""
-    n_markets = int(snapshot.market_owner_country_id.shape[0])
+def _market_adjacency(market_owner_country_id, edge_from_region, edge_to_region, edge_capacity_max,
+                      region_market_id) -> tuple[tuple[int, ...], ...]:
+    """Undirected market graph, neighbours ascending (the original construction on the snapshot's arrays, frozen)."""
+    n_markets = int(market_owner_country_id.shape[0])
     adj: list[list[int]] = [[] for _ in range(n_markets)]
-    n_edges = snapshot.edge_from_region.shape[0]
+    n_edges = edge_from_region.shape[0]
     for e in range(n_edges):
-        if float(snapshot.edge_capacity_max[e]) <= 0.0:
+        if float(edge_capacity_max[e]) <= 0.0:
             continue
-        ma = int(snapshot.region_market_id[int(snapshot.edge_from_region[e])])
-        mb = int(snapshot.region_market_id[int(snapshot.edge_to_region[e])])
+        ma = int(region_market_id[int(edge_from_region[e])])
+        mb = int(region_market_id[int(edge_to_region[e])])
         if ma != mb and 0 <= ma < n_markets and 0 <= mb < n_markets:
             if mb not in adj[ma]:
                 adj[ma].append(mb)

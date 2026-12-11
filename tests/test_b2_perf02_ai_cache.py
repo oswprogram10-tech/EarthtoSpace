@@ -18,11 +18,11 @@ import pytest
 import game.core  # noqa: F401
 from game.ai import evaluate_all_ai_countries, snapshot_cache as SC
 from game.ai.determinism import hash_uint64, hash_uint64_prefix, hash_uint64_with_prefix
-from game.ai.layers import _bfs_markets, _market_adjacency, _reachable_markets
+from game.ai.layers import _REACHABLE_INPUTS, _bfs_markets, _market_adjacency, _reachable_markets
 
 
 def _reachable_markets_uncached_for_tests(snap, m):
-    return _bfs_markets(_market_adjacency(snap), m)
+    return _bfs_markets(_market_adjacency(*(getattr(snap, n) for n in _REACHABLE_INPUTS)), m)  # B2-PERF-04: arrays, not the snapshot
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 

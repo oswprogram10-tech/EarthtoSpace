@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import weakref
 from dataclasses import dataclass, field, fields
+from types import MappingProxyType
+from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -64,19 +67,45 @@ def has_immutable_memory(a) -> bool:
     return type(b) is bytes
 
 
-# B2-PERF-03: snapshots issued by StateSnapshot.from_state in this process. Key id(snapshot) -> (weak reference to
-# that snapshot, {id(array): array} of the arrays it was issued with). The weak reference is compared by identity,
-# so a later object that reuses a freed id is never taken for an issued snapshot; the entry goes away with the
-# snapshot. Unpickled, copied, dataclasses.replace()d or hand-built snapshots are never in it.
-_ISSUED: dict[int, tuple[weakref.ref, dict[int, np.ndarray]]] = {}
+class IssuedField(NamedTuple):
+    """What one array field of an issued snapshot was when StateSnapshot.from_state made it (B2-PERF-04, B2-U14).
+
+    Recorded once at issue time and never derived from the array again: NumPy lets anyone set an ndarray's dtype,
+    shape or strides after the fact (B2-AUDIT-07 B2-A07-P01), so the cache compares the array's current metadata
+    with this record before every hit. The tuple and everything in it are immutable."""
+
+    name: str
+    array: np.ndarray  # the exact object issued for this field (identity is compared, never equality)
+    dtype: np.dtype
+    shape: tuple
+    strides: tuple
+    base: object  # array.base at issue time (identity); NumPy does not allow it to be replaced
+    immutable: bool  # has_immutable_memory(array) at issue time
+
+
+# B2-PERF-03/04: snapshots issued by StateSnapshot.from_state in THIS process. Key id(snapshot) -> (weak reference
+# to that snapshot, pid of the issuing process, read-only {field name: IssuedField}). The weak reference is compared
+# by identity, so a later object that reuses a freed id is never taken for an issued snapshot; the entry goes away
+# with the snapshot. Unpickled, copied, dataclasses.replace()d or hand-built snapshots are never in it. The pid
+# (B2-U15, B2-A07-P03) makes a snapshot issued before os.fork() untrusted in the child even though the child has a
+# copy of this dict; the at-fork hook below also empties the child's copy.
+_ISSUED: dict[int, tuple[weakref.ref, int, MappingProxyType]] = {}
+
+
+def _forget_issued_after_fork() -> None:
+    _ISSUED.clear()
+
+
+if hasattr(os, "register_at_fork"):  # POSIX only; Windows has no fork
+    os.register_at_fork(after_in_child=_forget_issued_after_fork)
 
 
 def _register_issued(snap: "StateSnapshot") -> None:
-    arrays = {}
+    recs = {}
     for f in fields(snap):
         v = getattr(snap, f.name)
         if isinstance(v, np.ndarray):
-            arrays[id(v)] = v
+            recs[f.name] = IssuedField(f.name, v, v.dtype, v.shape, v.strides, v.base, has_immutable_memory(v))
     k = id(snap)
 
     def _gone(ref, k=k):
@@ -84,15 +113,26 @@ def _register_issued(snap: "StateSnapshot") -> None:
         if cur is not None and cur[0] is ref:
             del _ISSUED[k]
 
-    _ISSUED[k] = (weakref.ref(snap, _gone), arrays)
+    _ISSUED[k] = (weakref.ref(snap, _gone), os.getpid(), MappingProxyType(recs))
 
 
-def issued_arrays(snap) -> dict[int, np.ndarray] | None:
-    """{id(array): array} the snapshot was issued with by StateSnapshot.from_state, or None if it was not."""
+def issued_fields(snap) -> MappingProxyType | None:
+    """Read-only {field name: IssuedField} recorded when this process issued ``snap``; None if this process did not
+    issue it (hand-built, replaced, unpickled, another process, or issued before a fork). Nothing reachable from the
+    result can change the registry: the mapping is a read-only proxy and the records are immutable tuples."""
     ent = _ISSUED.get(id(snap))
-    if ent is None or ent[0]() is not snap:
+    if ent is None or ent[0]() is not snap or ent[1] != os.getpid():
         return None
-    return ent[1]
+    return ent[2]
+
+
+def issued_arrays(snap) -> MappingProxyType | None:
+    """Diagnostics: a read-only copy {field name: array} of the arrays ``snap`` was issued with, or None (see
+    issued_fields). Changing the copy is refused and could not reach the registry anyway (B2-A07-P02)."""
+    recs = issued_fields(snap)
+    if recs is None:
+        return None
+    return MappingProxyType({n: r.array for n, r in recs.items()})
 
 
 @dataclass(frozen=True, slots=True, weakref_slot=True)
