@@ -309,3 +309,14 @@ def test_conversion_refusals_leave_nothing(tmp_path):
         convert_save_numeric_contract(fsrc, tmp_path / "far_b.sav", "DETERMINISTIC_B_COS")
     assert fsrc.read_bytes() == fbytes
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a0.sav", "b.sav", "exists.sav", "far.sav"]
+
+
+def test_b_cos_path_is_compiled_without_fastmath():
+    """fastmath would let LLVM reassociate / contract (FMA) and break bit reproducibility (B2-U01)."""
+    from game.core import detmath, numeric_contract
+    from game.economy import escrow, market
+
+    for d in (detmath._exp_field, detmath._rem_pio2, detmath._k_cos, detmath._k_sin, detmath.det_cos, detmath.det_cos_array,
+              numeric_contract.phase_penalty_b_cos, market.compute_phase_penalty_c, escrow._phase_penalty_escrow_c,
+              market.stage4_clear_markets_and_trade_kernel, escrow._stage1_advance_multihop_and_mark_c):
+        assert d.targetoptions.get("fastmath", False) is False, d.py_func.__name__
