@@ -1,0 +1,31 @@
+{
+ "A_a0_det02_vs_main": "24/24 identical",
+ "B a0_det02_vs_ev01_A0": "0/0 identical",
+ "C bcos_product_vs_ev01_bcos": "0/0 identical",
+ "D_bcos_repeat": "2/2 identical",
+ "E_bcos24": {
+  "conditions": 24,
+  "never_diverged": [
+   "s1836_1000_off_1000",
+   "s1836_1000_on_1000",
+   "s1836_42_off_1000",
+   "s1836_42_on_1000",
+   "s1836_777_off_1000",
+   "s1836_777_on_1000",
+   "s1957_1000_off_1000",
+   "s1957_42_off_1000",
+   "s1957_777_off_1000",
+   "sm1_1000_off_1000",
+   "sm1_1000_on_1000",
+   "sm1_42_off_1000",
+   "sm1_42_on_1000",
+   "sm1_777_off_1000",
+   "sm1_777_on_1000"
+  ],
+  "all_tagged": true,
+  "all_finite": true,
+  "all_ledgers_close": true,
+  "smoke_or_contract_failures": 0,
+  "regions_failed_only_in_bcos": 0
+ }
+}
