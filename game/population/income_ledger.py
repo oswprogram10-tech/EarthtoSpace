@@ -26,9 +26,22 @@ never checked against each other's balances.
 Entity types: the owner codes (1 country treasury, 2 pop, 3 corporation) plus 4 building cash and
 5 a country's investment pool.
 
-``check()`` rebuilds each pop's cash, each treasury, investment pool, corporation capital and building
-cash from the stage-7 start values and the ledger, and returns the entities that do not match: no
-payment without a ledger row, no ledger row without a payment, no money created.
+``check()`` rebuilds, from the stage-7 start values and the ledger, the balances of four kinds of entity:
+each pop's cash, each country treasury, each investment pool and each corporation's capital. It returns the
+ones that do not match: for them there is no payment without a ledger row, no ledger row without a payment and
+no money created.
+
+Building cash is NOT checked by ``check()`` (B2-FIX-04 B203-DOC01). Inside stage 7 a building's cash also moves
+through its profit and loss, which is not a ledger transfer: its sales revenue comes in (``bldg_revenue``) and
+its wages, taxes and dividends go out as ledger rows. So "start + ledger" is not its end balance. The relation
+that does hold over ``stage7_accounting_and_dividends``, and that an audit can check on its own, is
+
+    building end cash = building start cash + bldg_revenue + (ledger rows paid to the building
+                                                               - ledger rows paid by the building)
+
+Codex B2-AUDIT-03 checked it independently (scripts/boundary_income.py, 52 weeks of 1836, largest residual
+4.7e-10); it is not part of ``check()``. Building rows are still recorded here (entity type 4), and their
+stage-7 start / end balances are kept in the frame (``start`` / ``end`` "bldg", ``bldg_paid``).
 """
 
 from __future__ import annotations
