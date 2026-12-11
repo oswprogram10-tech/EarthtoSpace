@@ -71,6 +71,45 @@ def axis_value_error(v) -> str | None:
     return None
 
 
+def is_half(v) -> bool:
+    """A legal axis value that is not a whole number (the 0.5 exception of design 8.3.24)."""
+    return axis_value_error(v) is None and v is not None and float(v) != int(float(v))
+
+
+def axis_vector_errors(owner: str, vector, axis_basis) -> list[str]:
+    """B2-FIX-03 B202-06: the one axis contract for every entry point (the registry, the D+ compiler API and the
+    static compile CLI that calls it).
+
+    - ``vector``: a list of AXIS_COUNT values, each null or -2..2 on the 0.5 grid (axis_value_error);
+    - ``axis_basis`` (None or missing = no records): an object keyed by axis name; each record is exactly
+      {"basis": non-empty text, "source": non-empty text} (design 8.3.24 provenance, never generated);
+    - a half value needs a record for ITS axis (a record on another axis does not count).
+
+    Ideology axis provenance (axis_basis) is not the law categories' common axis basis (E-BASIS of the D+
+    compiler); the two are checked and reported separately."""
+    errors: list[str] = []
+    if not isinstance(vector, list) or len(vector) != AXIS_COUNT:
+        return [f"{owner}: 벡터는 {AXIS_COUNT}칸 목록이어야 합니다"]
+    for v in vector:
+        why = axis_value_error(v)  # -2..2 on the 0.5 grid or null (int8 x 2 storage, design 8.3.24)
+        if why:
+            errors.append(f"{owner}: 벡터 값 {why}")
+    basis = {} if axis_basis is None else axis_basis
+    if not isinstance(basis, dict):
+        return errors + [f"{owner}: axis_basis는 축 이름을 키로 한 객체여야 합니다"]
+    for ax, rec in basis.items():
+        if ax not in AXES:
+            errors.append(f"{owner}: axis_basis에 없는 축 {ax!r}")
+        elif not isinstance(rec, dict) or set(rec) != set(AXIS_BASIS_FIELDS) or not all(
+                isinstance(rec[k], str) and rec[k].strip() for k in AXIS_BASIS_FIELDS):
+            errors.append(f"{owner}: axis_basis[{ax}]는 비어 있지 않은 basis, source 문자열만 가져야 합니다")
+    for ax, v in zip(AXES, vector):
+        # a half value is an exception that needs a recorded basis (design 8.3.24 "근거 있는 0.5 예외")
+        if is_half(v) and ax not in basis:
+            errors.append(f"{owner}: {ax} 축의 0.5 값 {v}에 axis_basis 근거가 없습니다")
+    return errors
+
+
 def encode_axis_value(v) -> tuple[int, bool]:
     """(int8 code = 2 x value, valid). null -> (0, False); an explicit 0 -> (0, True)."""
     why = axis_value_error(v)
@@ -224,24 +263,8 @@ def build_ideology_registry(ideo_doc: dict, aff_doc: dict, prof_doc: dict, igs_d
         if not isinstance(vec, list) or len(vec) != AXIS_COUNT:
             errors.append(f"{r.get('id')}: 벡터는 {AXIS_COUNT}칸이어야 합니다")
             continue
-        for v in vec:
-            why = axis_value_error(v)  # -2..2 on the 0.5 grid or null (int8 x 2 storage, design 8.3.24)
-            if why:
-                errors.append(f"{r.get('id')}: 벡터 값 {why}")
-        basis = r.get("axis_basis", {})
-        if not isinstance(basis, dict):
-            errors.append(f"{r.get('id')}: axis_basis는 축 이름을 키로 한 객체여야 합니다")
-            basis = {}
-        for ax, rec in basis.items():
-            if ax not in AXES:
-                errors.append(f"{r.get('id')}: axis_basis에 없는 축 {ax!r}")
-            elif not isinstance(rec, dict) or set(rec) != set(AXIS_BASIS_FIELDS) or not all(
-                    isinstance(rec[k], str) and rec[k].strip() for k in AXIS_BASIS_FIELDS):
-                errors.append(f"{r.get('id')}: axis_basis[{ax}]는 비어 있지 않은 basis, source 문자열만 가져야 합니다")
-        for ax, v in zip(AXES, vec):
-            # a half value is an exception that needs a recorded basis (design 8.3.24 "근거 있는 0.5 예외")
-            if axis_value_error(v) is None and v is not None and float(v) != int(float(v)) and ax not in basis:
-                errors.append(f"{r.get('id')}: {ax} 축의 0.5 값 {v}에 axis_basis 근거가 없습니다")
+        # the shared axis contract (values, axis_basis records, a half only with its own axis's record)
+        errors.extend(axis_vector_errors(str(r.get("id")), vec, r.get("axis_basis", {})))
         tags = r.get("tags")
         if not isinstance(tags, list) or not tags or _dups(tags):
             errors.append(f"{r.get('id')}: 태그 목록이 비었거나 중복이 있습니다")

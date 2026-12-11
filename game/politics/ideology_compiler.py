@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from game.politics.ideology_registry import DPLUS_DIR, IDEOLOGY_PREFIX, axis_value_error
+from game.politics.ideology_registry import DPLUS_DIR, IDEOLOGY_PREFIX, axis_value_error, axis_vector_errors
 from game.politics.registry import PoliticsRegistryError, registry
 
 TIER_NONE, TIER_VECTOR, TIER_TAG, TIER_EXPLICIT, TIER_CORE = 0, 1, 2, 3, 4
@@ -122,8 +122,14 @@ def _structure(src: dict, exceptions: list, rc: dict) -> list[str]:
         e.append("E-ID 이념 순번이 1..36이 아닙니다")
     for i in ideos:
         # same axis contract as the registry: null or -2..2 on the 0.5 grid (int8 x 2 storage, design 8.3.24)
-        if len(i["vector"]) != N_AXES or any(axis_value_error(v) is not None for v in i["vector"]):
-            e.append(f"E-RANGE 이념 {i['id']} 벡터 {i['vector']}")
+        vec = i.get("vector")
+        if not isinstance(vec, list) or len(vec) != N_AXES or any(axis_value_error(v) is not None for v in vec):
+            e.append(f"E-RANGE 이념 {i['id']} 벡터 {vec}")
+        # B2-FIX-03 B202-06: the registry's whole axis contract, provenance included (a half value only with an
+        # axis_basis record for its own axis). E-AXIS-BASIS is the ideology's axis provenance; E-BASIS (below)
+        # is the law categories' common axis basis.
+        else:
+            e.extend(f"E-AXIS-BASIS {x}" for x in axis_vector_errors(f"이념 {i['id']}", vec, i.get("axis_basis")))
     for l in laws:
         if any(a not in axes or not _in_range(v) for a, v in l["axes"].items()):
             e.append(f"E-RANGE 법률 {l['id']} 축 {l['axes']}")

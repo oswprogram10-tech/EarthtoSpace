@@ -104,6 +104,8 @@ def _with_half(ideo_doc, dsrc, ordinal, axis, value, basis=True):
         row["axis_basis"] = {axis: {"basis": "test fixture: documented half position", "source": "pytest"}}
     srow = next(r for r in dsrc["ideologies"] if r["ordinal"] == ordinal + 1)
     srow["vector"][a] = value
+    if basis:  # B2-FIX-03 B202-06: the direct compile API needs the same provenance as the registry
+        srow["axis_basis"] = copy.deepcopy(row["axis_basis"])
     return row["id"], srow
 
 
