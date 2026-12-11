@@ -759,12 +759,12 @@ def stage8_pops_lifecycle(state: SimState) -> None:
     if _moves.current(state) is not None:
         n_p = int(state.pop_id.shape[0])
         rows = np.arange(n_p, dtype=np.int64)
-        _moves.current(state).add_many(_moves.DEATH, rows, np.full(n_p, -1), state.pop_weekly_deaths[:n_p])
+        _moves.record_many(state, _moves.DEATH, rows, np.full(n_p, -1), state.pop_weekly_deaths[:n_p])
         # Births stay in their own cohort except space births with the generation split, which the serial
         # pass routes to the child cohort and records there.
         in_place = (state.region_has_atmosphere[state.pop_region_id[:n_p]] == 1) | (not enable_gen_split)
         b = np.where(in_place, state.pop_weekly_births[:n_p], 0)
-        _moves.current(state).add_many(_moves.BIRTH, np.full(n_p, -1), rows, b)
+        _moves.record_many(state, _moves.BIRTH, np.full(n_p, -1), rows, b)
     _six = SpatialIndex(state)
     _stage8_aggregate_regions_serial(
         state.region_id.shape[0],

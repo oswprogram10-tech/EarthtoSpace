@@ -61,6 +61,7 @@ def permute_rows(state: SimState, group: str, order) -> None:
         state.bldg_owner_entity_id = _remap_pop_refs(state.bldg_owner_entity_id, new_of_old)
         state.escrow_buyer_entity_id = _remap_pop_refs(state.escrow_buyer_entity_id, new_of_old)
         state.escrow_seller_entity_id = _remap_pop_refs(state.escrow_seller_entity_id, new_of_old)
+        sync_ledgers(state)
         return
     o = order.tolist()
     for name in ("bldg_idx_to_key", "bldg_display_names"):
@@ -72,6 +73,7 @@ def permute_rows(state: SimState, group: str, order) -> None:
         b = int(item["building_id"])
         if 0 <= b < n:
             item["building_id"] = int(new_of_old[b])
+    sync_ledgers(state)
 
 
 def uid_order(state: SimState, group: str) -> np.ndarray:
@@ -129,48 +131,21 @@ def is_canonical(state: SimState) -> bool:
     return True
 
 
-def _remap_ledgers(state: SimState, group: str, new_of_old: np.ndarray) -> None:
-    """Rewrite this week's movement / income ledger rows after a permutation (audit data follows the rows)."""
-    n = new_of_old.shape[0]
-
-    def remap(idx: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
-        out = idx.copy()
-        ok = (out >= 0) & (out < n)
-        if mask is not None:
-            ok &= mask
-        out[ok] = new_of_old[out[ok]]
-        return out
-
-    def remap_start(arr: np.ndarray) -> np.ndarray:
-        out = np.zeros(n, dtype=arr.dtype)
-        k = min(arr.shape[0], n)
-        out[new_of_old[:k]] = arr[:k]
-        return out
-
+def sync_ledgers(state: SimState) -> None:
+    """Tell this week's movement / income ledgers where every UID is stored now. The ledgers keep the UIDs they
+    recorded (nothing is rewritten); their row view follows the new layout, and a UID whose row was re-used
+    for a new cohort keeps its own records instead of passing them to the new cohort."""
     from game.population import income_ledger as IL
     from game.population import movement_ledger as M
 
-    if group == "pop":
-        led = M.current(state)
+    for led in (M.current(state), IL.current(state)):
         if led is not None:
-            a = led.arrays()
-            a["src"], a["dst"] = remap(a["src"]), remap(a["dst"])
-            led._chunks = [a]
-            if getattr(led, "start_size", None) is not None:
-                led.start_size = remap_start(led.start_size)
-    inc = IL.current(state)
-    if inc is not None:
-        ent = IL.ENT_POP if group == "pop" else IL.ENT_BUILDING
-        inc.payer = [remap(p, t == ent) for p, t in zip(inc.payer, inc.payer_type)]
-        inc.payee = [remap(p, t == ent) for p, t in zip(inc.payee, inc.payee_type)]
-        key = "pop" if group == "pop" else "bldg"
-        if key in inc.start and inc.start[key].shape[0] == n:
-            inc.start[key] = inc.start[key][np.argsort(new_of_old, kind="stable")]
+            led.sync(state)
 
 
 def canonicalize(state: SimState) -> bool:
-    """Pop model 2: put pop and building rows back in UID order (rewriting every reference and this week's
-    ledgers). A re-used empty row takes a new, larger UID in the middle of the pop rows; this restores the
+    """Pop model 2: put pop and building rows back in UID order (rewriting every reference; the ledgers are
+    re-synced by UID). A re-used empty row takes a new, larger UID in the middle of the pop rows; this restores the
     canonical layout so the results depend on identities only. No-op (False) for the legacy model or when
     the layout is already canonical."""
     if int(state.pop_model_version) != 2:
@@ -179,10 +154,8 @@ def canonicalize(state: SimState) -> bool:
     for group in ("bldg", "pop"):
         u = getattr(state, f"{group}_uid")
         if u.shape[0] > 1 and not bool((u[1:] > u[:-1]).all()):
-            order = np.argsort(u, kind="stable")
-            new_of_old = np.empty(order.shape[0], dtype=np.int64)
-            new_of_old[order] = np.arange(order.shape[0])
-            permute_rows(state, group, order)
-            _remap_ledgers(state, group, new_of_old)
+            permute_rows(state, group, np.argsort(u, kind="stable"))
             changed = True
+    # rows may also have been appended or re-used in place without breaking the order: always re-sync
+    sync_ledgers(state)
     return changed

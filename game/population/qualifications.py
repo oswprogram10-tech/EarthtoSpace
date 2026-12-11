@@ -570,4 +570,4 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
             s_, d_ = src[ok], dst[ok]
             bad[ok] = ((state.pop_culture[s_] != state.pop_culture[d_]) | (state.pop_religion[s_] != state.pop_religion[d_])
                        | (state.pop_generation[s_] != state.pop_generation[d_]))
-        led.add_many(_moves.HIRE, src, dst, mv_n[:k], mv_cash[:k], bad)
+        _moves.record_many(state, _moves.HIRE, src, dst, mv_n[:k], mv_cash[:k], bad)

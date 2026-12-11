@@ -1398,6 +1398,10 @@ class SimulationCore:
         self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
         # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
         stage7_public_spending(st)
+        if pop_v2:
+            # B2-FIX-03: the income ledger audits stage 7 only; its end balances are taken here, before stage 8
+            # moves people, cash and rows (that span is the movement ledger's)
+            _income.close(st)
         marks.append(("s7_accounting", _now()))
 
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
