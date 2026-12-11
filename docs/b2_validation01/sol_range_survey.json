@@ -1,0 +1,258 @@
+{
+ "json_sol_values": {
+  "m1_scenario": {
+   "count": 14,
+   "min": 10.5,
+   "max": 13.0
+  },
+  "scenario_1836": {
+   "count": 2238,
+   "min": 10.0,
+   "max": 10.0
+  },
+  "scenario_1957": {
+   "count": 36,
+   "min": 10.0,
+   "max": 13.0
+  },
+  "scenario_2035": {
+   "count": 65,
+   "min": 10.6,
+   "max": 13.5
+  }
+ },
+ "runs": [
+  {
+   "scenario": "m1_scenario",
+   "ai": false,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 14,
+    "min": 10.5,
+    "max": 13.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 14,
+    "min": 1.0,
+    "max": 13.538895606994629,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  },
+  {
+   "scenario": "m1_scenario",
+   "ai": true,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 14,
+    "min": 10.5,
+    "max": 13.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 14,
+    "min": 1.0,
+    "max": 13.56572151184082,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  },
+  {
+   "scenario": "scenario_1836",
+   "ai": false,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 2238,
+    "min": 10.0,
+    "max": 10.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 2238,
+    "min": 3.648716926574707,
+    "max": 10.639896392822266,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 1,
+    "min_over_zero_size": 9.296599388122559,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 2
+  },
+  {
+   "scenario": "scenario_1836",
+   "ai": true,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 2238,
+    "min": 10.0,
+    "max": 10.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 2238,
+    "min": 3.7523231506347656,
+    "max": 10.632610321044922,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 1,
+    "min_over_zero_size": 9.286585807800293,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 2
+  },
+  {
+   "scenario": "scenario_1957",
+   "ai": false,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 36,
+    "min": 10.0,
+    "max": 13.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 36,
+    "min": 9.5281400680542,
+    "max": 13.10996150970459,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  },
+  {
+   "scenario": "scenario_1957",
+   "ai": true,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 36,
+    "min": 10.0,
+    "max": 13.0,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 36,
+    "min": 9.5281400680542,
+    "max": 13.71865177154541,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  },
+  {
+   "scenario": "scenario_2035",
+   "ai": false,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 65,
+    "min": 10.600000381469727,
+    "max": 13.5,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 65,
+    "min": 8.633746147155762,
+    "max": 13.583017349243164,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  },
+  {
+   "scenario": "scenario_2035",
+   "ai": true,
+   "seed": 42,
+   "weeks": 400,
+   "at_load": {
+    "n": 65,
+    "min": 10.600000381469727,
+    "max": 13.5,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "over_run": {
+    "n": 65,
+    "min": 9.101739883422852,
+    "max": 14.22525405883789,
+    "nonfinite": 0,
+    "le_zero": 0,
+    "zero_size_pops": 0,
+    "min_over_zero_size": null,
+    "dtype": "float32",
+    "uid_len_equal": true
+   },
+   "pop_model_version": 1
+  }
+ ]
+}

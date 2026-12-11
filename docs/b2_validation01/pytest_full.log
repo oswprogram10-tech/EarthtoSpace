@@ -1,0 +1,97 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.9, pytest-9.2.0, pluggy-1.7.0
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: D:\e2s-val01
+configfile: pyproject.toml
+testpaths: tests
+plugins: benchmark-5.3.1
+collected 734 items
+
+tests\test_a03_geo_save.py .....................                         [  2%]
+tests\test_a05_sea_lanes.py .......                                      [  3%]
+tests\test_ai_m2.py ........                                             [  4%]
+tests\test_b2_fix02_cargo.py .............                               [  6%]
+tests\test_b2_fix02_cohorts.py ..........                                [  8%]
+tests\test_b2_fix02_ideology.py ....................................     [ 12%]
+tests\test_b2_fix02_k4.py .....                                          [ 13%]
+tests\test_b2_fix02_layout.py ..........                                 [ 14%]
+tests\test_b2_fix02_pkg.py ..........                                    [ 16%]
+tests\test_b2_fix02_snapshot.py ....                                     [ 16%]
+tests\test_b2_fix02_stage7.py ..                                         [ 17%]
+tests\test_b2_fix03_axis_basis.py ...............                        [ 19%]
+tests\test_b2_fix03_axis_codec.py ....................................   [ 24%]
+tests\test_b2_fix03_cargo_ids.py .....                                   [ 24%]
+tests\test_b2_fix03_external_ids.py ........                             [ 25%]
+tests\test_b2_fix03_ledgers.py ........                                  [ 26%]
+tests\test_b2_fix03_rows.py ...                                          [ 27%]
+tests\test_b2_fix04_m1_sol.py .......                                    [ 28%]
+tests\test_b2_pop_moves.py .............                                 [ 30%]
+tests\test_b2_pop_v2.py ..........                                       [ 31%]
+tests\test_b2_saves.py ..........                                        [ 32%]
+tests\test_b2_uids.py ................                                   [ 35%]
+tests\test_b2_validation01_sol_inputs.py ............................... [ 39%]
+......                                                                   [ 40%]
+tests\test_build_m1_app.py ..                                            [ 40%]
+tests\test_core_state.py .....                                           [ 41%]
+tests\test_d01_research_rules.py ......                                  [ 41%]
+tests\test_d02_save_load.py ..........                                   [ 43%]
+tests\test_d04_gpu_renderer.py ......                                    [ 44%]
+tests\test_earth_map_build.py .....                                      [ 44%]
+tests\test_economy_kernels.py ......                                     [ 45%]
+tests\test_f03_escrow_load_checks.py .............                       [ 47%]
+tests\test_fx_n02_old_save_markers.py ......                             [ 48%]
+tests\test_fx_n03_smoke_scope.py ...                                     [ 48%]
+tests\test_globe_gpu.py ...............                                  [ 50%]
+tests\test_globe_math.py ...........                                     [ 52%]
+tests\test_globe_widget.py ...                                           [ 52%]
+tests\test_i01_logistics_cache.py ........                               [ 53%]
+tests\test_m1_suite.py ..........                                        [ 54%]
+tests\test_m2_playable.py .......                                        [ 55%]
+tests\test_m35_regressions.py ............                               [ 57%]
+tests\test_m36_regressions.py .......................                    [ 60%]
+tests\test_m3_integration.py .....                                       [ 61%]
+tests\test_m3_ui.py .                                                    [ 61%]
+tests\test_m4_0_indexes.py .........                                     [ 62%]
+tests\test_m4_1_geo_contract.py ...............                          [ 64%]
+tests\test_m4_1_geography.py ..............                              [ 66%]
+tests\test_m4_1_globe_ui.py ...                                          [ 67%]
+tests\test_m4_2_1a_compile_tool.py ...                                   [ 67%]
+tests\test_m4_2_1a_dplus_compiler.py ........................            [ 70%]
+tests\test_m4_2_1a_dplus_release_copy.py ....                            [ 71%]
+tests\test_m4_2_1a_ideology_registry.py .....................            [ 74%]
+tests\test_m4_2_1a_political_preferences.py ........                     [ 75%]
+tests\test_m4_2_fix_country_order.py ...                                 [ 75%]
+tests\test_m4_2_fix_hiring.py .....                                      [ 76%]
+tests\test_m4_2_fix_load_meta.py .......                                 [ 77%]
+tests\test_m4_2_fix_owner_refs.py ..............                         [ 79%]
+tests\test_m4_2_fix_ownership.py ....                                    [ 79%]
+tests\test_m4_2_fix_save_politics.py .............                       [ 81%]
+tests\test_m4_2_fix_split.py ........                                    [ 82%]
+tests\test_m4_2_fix_ui_width.py ..........                               [ 83%]
+tests\test_m4_2_history_1836.py .................................        [ 88%]
+tests\test_m4_2_permissions.py ........                                  [ 89%]
+tests\test_m4_2_politics_registry.py ...............                     [ 91%]
+tests\test_m4_2_scenario_1836.py ......                                  [ 92%]
+tests\test_m4_2_transport.py ......                                      [ 93%]
+tests\test_m4_2_ui_1836.py .......s.                                     [ 94%]
+tests\test_map_zoom_pan.py ...                                           [ 94%]
+tests\test_population.py ...                                             [ 95%]
+tests\test_public_spending.py ...                                        [ 95%]
+tests\test_research_pacing_1957.py ...                                   [ 96%]
+tests\test_smoke_scenarios.py ......                                     [ 96%]
+tests\test_themes_addons.py .......................                      [100%]
+
+
+----------------------------------------------------------- benchmark: 1 tests -----------------------------------------------------------
+Name (time in us)                       Min         Max      Mean    StdDev    Median      IQR  Outliers  OPS (Kops/s)  Rounds  Iterations
+------------------------------------------------------------------------------------------------------------------------------------------
+test_determinism_and_benchmark     510.8000  1,565.3000  739.1546  115.0761  733.6000  70.9000   358;312        1.3529    1230           1
+------------------------------------------------------------------------------------------------------------------------------------------
+
+Legend:
+  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
+  OPS: Operations Per Second, computed as 1 / Mean
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_m4_2_ui_1836.py:136: markers are drawn over the GPU globe; this offscreen platform has no GL
+================= 733 passed, 1 skipped in 259.65s (0:04:19) ==================
+rc=0

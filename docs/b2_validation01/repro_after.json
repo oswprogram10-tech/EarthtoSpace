@@ -1,0 +1,82 @@
+{
+ "repo_commit_note": "see the caller",
+ "cases": {
+  "normal": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": 0.1,
+    "compared": 2,
+    "pass_15pct": true
+   }
+  },
+  "start_sol_zero": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "initial SoL must be finite and > 0 (1 pops: UID 2: 0.0)"
+  },
+  "start_sol_nan": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "initial SoL must be finite and > 0 (1 pops: UID 2: nan)"
+  },
+  "end_sol_nan": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "pop SoL must be finite and > 0 (1 pops: UID 2: nan)"
+  },
+  "end_sol_pos_inf": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "pop SoL must be finite and > 0 (1 pops: UID 2: inf)"
+  },
+  "end_sol_neg_inf": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "pop SoL must be finite and > 0 (1 pops: UID 2: -inf)"
+  },
+  "start_sol_inf": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "initial SoL must be finite and > 0 (1 pops: UID 2: inf)"
+  },
+  "capture_length_mismatch": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "pop_uid has 3 entries but pop_sol has 2; SoL cannot be matched per pop"
+  },
+  "capture_zero_sol": {
+   "outcome": "raised",
+   "type": "SolInputError",
+   "message": "pop SoL must be finite and > 0 (1 pops: UID 2: 0.0)"
+  },
+  "save_sol_nan": {
+   "outcome": "raised",
+   "type": "SaveLoadError",
+   "message": "\uc800\uc7a5 \ub370\uc774\ud130\uac00 \ub9de\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: \uc778\uad6c \uc0dd\ud65c\uc218\uc900(pop_sol)\uc5d0 \uc22b\uc790\uac00 \uc544\ub2c8\uac70\ub098 0 \uc774\ud558\uc778 \uac12\uc774 1\uac1c \uc788\uc2b5\ub2c8\ub2e4 (\uccab \ud589 1, UID 2, \uac12 nan)"
+  },
+  "save_sol_pos_inf": {
+   "outcome": "raised",
+   "type": "SaveLoadError",
+   "message": "\uc800\uc7a5 \ub370\uc774\ud130\uac00 \ub9de\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: \uc778\uad6c \uc0dd\ud65c\uc218\uc900(pop_sol)\uc5d0 \uc22b\uc790\uac00 \uc544\ub2c8\uac70\ub098 0 \uc774\ud558\uc778 \uac12\uc774 1\uac1c \uc788\uc2b5\ub2c8\ub2e4 (\uccab \ud589 1, UID 2, \uac12 inf)"
+  },
+  "save_sol_neg_inf": {
+   "outcome": "raised",
+   "type": "SaveLoadError",
+   "message": "\uc800\uc7a5 \ub370\uc774\ud130\uac00 \ub9de\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: \uc778\uad6c \uc0dd\ud65c\uc218\uc900(pop_sol)\uc5d0 \uc22b\uc790\uac00 \uc544\ub2c8\uac70\ub098 0 \uc774\ud558\uc778 \uac12\uc774 1\uac1c \uc788\uc2b5\ub2c8\ub2e4 (\uccab \ud589 1, UID 2, \uac12 -inf)"
+  },
+  "save_sol_zero": {
+   "outcome": "raised",
+   "type": "SaveLoadError",
+   "message": "\uc800\uc7a5 \ub370\uc774\ud130\uac00 \ub9de\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: \uc778\uad6c \uc0dd\ud65c\uc218\uc900(pop_sol)\uc5d0 \uc22b\uc790\uac00 \uc544\ub2c8\uac70\ub098 0 \uc774\ud558\uc778 \uac12\uc774 1\uac1c \uc788\uc2b5\ub2c8\ub2e4 (\uccab \ud589 1, UID 2, \uac12 0.0)"
+  },
+  "save_sol_negative": {
+   "outcome": "raised",
+   "type": "SaveLoadError",
+   "message": "\uc800\uc7a5 \ub370\uc774\ud130\uac00 \ub9de\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: \uc778\uad6c \uc0dd\ud65c\uc218\uc900(pop_sol)\uc5d0 \uc22b\uc790\uac00 \uc544\ub2c8\uac70\ub098 0 \uc774\ud558\uc778 \uac12\uc774 1\uac1c \uc788\uc2b5\ub2c8\ub2e4 (\uccab \ud589 1, UID 2, \uac12 -2.0)"
+  },
+  "running_game_hash_unchanged": {
+   "outcome": "returned",
+   "result": true
+  }
+ }
+}

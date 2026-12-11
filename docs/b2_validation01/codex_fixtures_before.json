@@ -1,0 +1,23 @@
+[
+ {
+  "file": "boundary-infinite_sol.sav",
+  "accepted": true,
+  "sol_min": 10.5
+ },
+ {
+  "file": "boundary-nan_sol.sav",
+  "accepted": true,
+  "sol_min": NaN
+ },
+ {
+  "file": "boundary-short_sol.sav",
+  "accepted": false,
+  "type": "SaveLoadError",
+  "message": "저장 데이터가 맞지 않습니다: pop_sol: 크기 (13,) (기대 (14,))"
+ },
+ {
+  "file": "boundary-zero_sol.sav",
+  "accepted": true,
+  "sol_min": 0.0
+ }
+]

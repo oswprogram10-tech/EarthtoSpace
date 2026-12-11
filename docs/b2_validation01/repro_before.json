@@ -1,0 +1,111 @@
+{
+ "repo_commit_note": "see the caller",
+ "cases": {
+  "normal": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": 0.1,
+    "compared": 2,
+    "pass_15pct": true
+   }
+  },
+  "start_sol_zero": {
+   "outcome": "raised",
+   "type": "ZeroDivisionError",
+   "message": "float division by zero"
+  },
+  "start_sol_nan": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": 0.0,
+    "compared": 2,
+    "pass_15pct": true
+   }
+  },
+  "end_sol_nan": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": 0.05,
+    "compared": 2,
+    "pass_15pct": true
+   }
+  },
+  "end_sol_pos_inf": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": Infinity,
+    "compared": 2,
+    "pass_15pct": false
+   }
+  },
+  "end_sol_neg_inf": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": Infinity,
+    "compared": 2,
+    "pass_15pct": false
+   }
+  },
+  "start_sol_inf": {
+   "outcome": "returned",
+   "result": {
+    "max_drift": 0.0,
+    "compared": 2,
+    "pass_15pct": true
+   }
+  },
+  "capture_length_mismatch": {
+   "outcome": "returned",
+   "result": {
+    "1": 10.0,
+    "2": 10.0
+   }
+  },
+  "capture_zero_sol": {
+   "outcome": "returned",
+   "result": {
+    "1": 10.0,
+    "2": 0.0
+   }
+  },
+  "save_sol_nan": {
+   "outcome": "returned",
+   "result": {
+    "loaded_sol_row1": "nan",
+    "after_one_week_row1": "99.0"
+   }
+  },
+  "save_sol_pos_inf": {
+   "outcome": "returned",
+   "result": {
+    "loaded_sol_row1": "inf",
+    "after_one_week_row1": "99.0"
+   }
+  },
+  "save_sol_neg_inf": {
+   "outcome": "returned",
+   "result": {
+    "loaded_sol_row1": "-inf",
+    "after_one_week_row1": "99.0"
+   }
+  },
+  "save_sol_zero": {
+   "outcome": "returned",
+   "result": {
+    "loaded_sol_row1": "0.0",
+    "after_one_week_row1": "1.284548282623291"
+   }
+  },
+  "save_sol_negative": {
+   "outcome": "returned",
+   "result": {
+    "loaded_sol_row1": "-2.0",
+    "after_one_week_row1": "1.0"
+   }
+  },
+  "running_game_hash_unchanged": {
+   "outcome": "returned",
+   "result": true
+  }
+ }
+}
