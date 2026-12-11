@@ -24,6 +24,18 @@ def hash_uint64(world_seed: int, country_id: int, current_week: int, layer_id: i
     return h
 
 
+def hash_uint64_prefix(world_seed: int, country_id: int) -> int:
+    """B2-PERF-02 P03: the first two mixing rounds of hash_uint64 (they depend only on seed and country)."""
+    return _mix64(_mix64(int(world_seed) & _MASK64) ^ (int(country_id) & _MASK64))
+
+
+def hash_uint64_with_prefix(prefix: int, current_week: int, layer_id: int) -> int:
+    """hash_uint64(seed, country, week, layer) == hash_uint64_with_prefix(hash_uint64_prefix(seed, country), week,
+    layer), bit for bit: the same four rounds in the same order, the first two computed once per country."""
+    h = _mix64(int(prefix) ^ (int(current_week) & _MASK64))
+    return _mix64(h ^ (int(layer_id) & _MASK64))
+
+
 def country_key(code: str) -> int:
     """Stable per-country hash input from its tag, never its array index (M42-006: the 1836 AI picked a
     different building when only the order of the country list changed, through the tie-break hash)."""

@@ -6,7 +6,7 @@ from collections import deque
 import math
 
 from game.ai import snapshot_cache as _SC
-from game.ai.determinism import country_key, hash_uint64
+from game.ai.determinism import country_key, hash_uint64_prefix, hash_uint64_with_prefix
 from game.ai.profiles import (
     DEFAULT_PROFILE,
     RLV_TECH_IDX,
@@ -105,6 +105,17 @@ def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
     """``snapshot.<name>[:n].tolist()`` from the shared conversion (tuple slicing has the same bounds rules)."""
     full = _snap_list(snapshot, name)
     return full if len(full) == n else full[:n]
+
+
+def _cached_deposit(snapshot: StateSnapshot, canon_key: str, cspec, m: int, n_valid: int) -> float:
+    """B2-PERF-02 P03: estimate_construction_deposit(cspec, market_current_price[m] if 0 <= m < n_valid else None),
+    once per (snapshot, canonical building key, market). cspec is BUILDING_CONSTRUCTION_SPECS[canon_key] (a static
+    module table), the price row is a read-only snapshot array, so the key holds every input; the country is not
+    one. n_valid is the caller's own bound (unchanged from before the cache)."""
+    prices = snapshot.market_current_price
+    mm = m if 0 <= m < n_valid else -1
+    return _SC.cached(snapshot, "deposit", (canon_key, mm), (prices,),
+                      lambda: estimate_construction_deposit(cspec, prices[mm] if mm >= 0 else None))
 
 
 def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) -> float:
@@ -787,6 +798,7 @@ def evaluate_l2_economy(
         best_score = 0.0
         best_tie = 0
         c_key = country_key(snapshot.country_codes[country_id]) if country_id < len(snapshot.country_codes) else country_id
+        tie_prefix = hash_uint64_prefix(snapshot.world_seed, c_key)  # P03: same first two rounds for every building
         best_candidate: tuple[int, str] | None = None
         ice_id_l2 = GOOD_ID_BY_CODE["goods.water_ice"]
         ice_sp_l2 = ice_id_l2 - STOCKPILE_OFFSET
@@ -852,9 +864,7 @@ def evaluate_l2_economy(
                 if canon_key == "building.construction_sector" and int(snapshot.bldg_level[b]) >= 8:
                     continue
                 # Respect essential colony supply reserve for ALL L2 discretionary builds
-                est_deposit = estimate_construction_deposit(
-                    cspec, snapshot.market_current_price[m] if 0 <= m < n_markets else None
-                )
+                est_deposit = _cached_deposit(snapshot, canon_key, cspec, m, n_markets)
                 req_treas_floor = essential_reserve + max(est_deposit, 4.0 * spec.weekly_construction_cost)
                 if treasury < req_treas_floor:
                     continue
@@ -890,7 +900,7 @@ def evaluate_l2_economy(
                 demand_signal = max(0.05 if margin_ok else 0.0, price_ratio - AI_EXPAND_PRICE_RATIO)
                 score = demand_signal * max(1.0, expected_profit) * strat_w * labor_f
 
-                tie = hash_uint64(snapshot.world_seed, c_key, snapshot.current_week + b, 2)
+                tie = hash_uint64_with_prefix(tie_prefix, snapshot.current_week + b, 2)
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
                     best_score = score
                     best_tie = tie
