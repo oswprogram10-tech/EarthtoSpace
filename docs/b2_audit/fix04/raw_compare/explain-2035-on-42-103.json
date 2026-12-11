@@ -1,0 +1,92 @@
+{
+ "edge": 16,
+ "angle_hex": "0x1.c9f971ff84fccp+2",
+ "exact": {
+  "cos_exact_literal_pi": "0.6427876096865402959910737875538277815352",
+  "cos_exact_machin_pi": "0.6427876096865402959910737875538277815352",
+  "agree_to_40_digits": true,
+  "correctly_rounded_hex": "0x1.491b7523c1625p-1",
+  "neighbours_hex": [
+   "0x1.491b7523c1625p-1",
+   "0x1.491b7523c1626p-1"
+  ],
+  "exact_position_between_neighbours": 0.4043685878769208
+ },
+ "windows": {
+  "phase_hex": "0x1.6dc915b87d3b4p-3",
+  "compiled_cos_hex_from_probe": "0x1.491b7523c1626p-1",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "0x1.491b7523c1626p-1",
+    "ulp_from_correctly_rounded": 1
+   }
+  ]
+ },
+ "linux": {
+  "phase_hex": "0x1.6dc915b87d3b6p-3",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "0x1.491b7523c1625p-1",
+    "ulp_from_correctly_rounded": 0
+   }
+  ]
+ },
+ "routes": [
+  {
+   "route_id": 27,
+   "row": 27,
+   "windows_cost_hex": "0x1.ca09b511e9463p+2",
+   "windows_recomputed_hex": "0x1.ca09b511e9463p+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.ca09b511e9464p+2",
+   "linux_recomputed_hex": "0x1.ca09b511e9464p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 32,
+   "row": 32,
+   "windows_cost_hex": "0x1.c91f7c66979e1p+2",
+   "windows_recomputed_hex": "0x1.c91f7c66979e1p+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c91f7c66979e2p+2",
+   "linux_recomputed_hex": "0x1.c91f7c66979e2p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 38,
+   "row": 38,
+   "windows_cost_hex": "0x1.c91f7c66979e1p+2",
+   "windows_recomputed_hex": "0x1.c91f7c66979e1p+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c91f7c66979e2p+2",
+   "linux_recomputed_hex": "0x1.c91f7c66979e2p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 40,
+   "row": 40,
+   "windows_cost_hex": "0x1.c91f7c66979e1p+2",
+   "windows_recomputed_hex": "0x1.c91f7c66979e1p+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c91f7c66979e2p+2",
+   "linux_recomputed_hex": "0x1.c91f7c66979e2p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 42,
+   "row": 42,
+   "windows_cost_hex": "0x1.ca09b511e9463p+2",
+   "windows_recomputed_hex": "0x1.ca09b511e9463p+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.ca09b511e9464p+2",
+   "linux_recomputed_hex": "0x1.ca09b511e9464p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  }
+ ],
+ "escrow": []
+}

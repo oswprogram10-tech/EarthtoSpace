@@ -1,0 +1,174 @@
+{
+ "edge": 11,
+ "angle_hex": "0x1.00b68725dcf13p+3",
+ "exact": {
+  "cos_exact_literal_pi": "-0.167506223304736537600877888473774659793",
+  "cos_exact_machin_pi": "-0.167506223304736537600877888473774659793",
+  "agree_to_40_digits": true,
+  "correctly_rounded_hex": "-0x1.570d80b7c3355p-3",
+  "neighbours_hex": [
+   "-0x1.570d80b7c3355p-3",
+   "-0x1.570d80b7c3354p-3"
+  ],
+  "exact_position_between_neighbours": 0.48974322558689587
+ },
+ "windows": {
+  "phase_hex": "0x1.2ae1b016f866bp-1",
+  "compiled_cos_hex_from_probe": "-0x1.570d80b7c3355p-3",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "-0x1.570d80b7c3355p-3",
+    "ulp_from_correctly_rounded": 0
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3356p-3",
+    "ulp_from_correctly_rounded": 1
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3357p-3",
+    "ulp_from_correctly_rounded": 2
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3358p-3",
+    "ulp_from_correctly_rounded": 3
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3359p-3",
+    "ulp_from_correctly_rounded": 4
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c335ap-3",
+    "ulp_from_correctly_rounded": 5
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c335bp-3",
+    "ulp_from_correctly_rounded": 6
+   }
+  ]
+ },
+ "linux": {
+  "phase_hex": "0x1.2ae1b016f866ap-1",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "-0x1.570d80b7c334dp-3",
+    "ulp_from_correctly_rounded": -8
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c334ep-3",
+    "ulp_from_correctly_rounded": -7
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c334fp-3",
+    "ulp_from_correctly_rounded": -6
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3350p-3",
+    "ulp_from_correctly_rounded": -5
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3351p-3",
+    "ulp_from_correctly_rounded": -4
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3352p-3",
+    "ulp_from_correctly_rounded": -3
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3353p-3",
+    "ulp_from_correctly_rounded": -2
+   },
+   {
+    "cos_hex": "-0x1.570d80b7c3354p-3",
+    "ulp_from_correctly_rounded": -1
+   }
+  ]
+ },
+ "routes": [
+  {
+   "route_id": 0,
+   "row": 0,
+   "windows_cost_hex": "0x1.2ba566f114a80p+3",
+   "windows_recomputed_hex": "0x1.2ba566f114a80p+3",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.2ba566f114a7fp+3",
+   "linux_recomputed_hex": "0x1.2ba566f114a7fp+3",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 2,
+   "row": 2,
+   "windows_cost_hex": "0x1.8d3d08b86943bp+4",
+   "windows_recomputed_hex": "0x1.8d3d08b86943bp+4",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.8d3d08b86943ap+4",
+   "linux_recomputed_hex": "0x1.8d3d08b86943ap+4",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 4,
+   "row": 4,
+   "windows_cost_hex": "0x1.5bd8e0697c5d8p+4",
+   "windows_recomputed_hex": "0x1.5bd8e0697c5d8p+4",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.5bd8e0697c5d7p+4",
+   "linux_recomputed_hex": "0x1.5bd8e0697c5d7p+4",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 18,
+   "row": 18,
+   "windows_cost_hex": "0x1.8d3d08b86943bp+4",
+   "windows_recomputed_hex": "0x1.8d3d08b86943bp+4",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.8d3d08b86943ap+4",
+   "linux_recomputed_hex": "0x1.8d3d08b86943ap+4",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 31,
+   "row": 31,
+   "windows_cost_hex": "0x1.5bd8e0697c5d8p+4",
+   "windows_recomputed_hex": "0x1.5bd8e0697c5d8p+4",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.5bd8e0697c5d7p+4",
+   "linux_recomputed_hex": "0x1.5bd8e0697c5d7p+4",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  }
+ ],
+ "escrow": [
+  {
+   "slot": 937,
+   "cargo_id": 938,
+   "cargo_id_linux": 938,
+   "new_this_week": true,
+   "good": 19,
+   "qty": 6.0,
+   "qty_hex": "0x1.8000000000000p+2",
+   "windows_money_hex": "0x1.3f924d104a983p+9",
+   "linux_money_hex": "0x1.3f924d104a982p+9",
+   "money_differs": true,
+   "route_rows_reproducing_windows": [
+    2
+   ],
+   "route_rows_reproducing_linux": [
+    2
+   ],
+   "export_price_hex": [
+    "0x1.46c924924924ap+6"
+   ],
+   "export_price_equal": true,
+   "transport_cost_hex_windows_linux": [
+    [
+     "0x1.8d3d08b86943bp+4",
+     "0x1.8d3d08b86943ap+4"
+    ]
+   ],
+   "qty_equal": true
+  }
+ ]
+}

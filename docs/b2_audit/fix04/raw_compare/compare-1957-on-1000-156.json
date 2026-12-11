@@ -1,0 +1,1400 @@
+{
+ "label": "1957-on-1000-156",
+ "a": "D:\\audit03\\win-1957-on-1000-156",
+ "b": "D:\\audit03\\zip\\evidence\\stage-scenario_1957-1000-True-156",
+ "stages": [
+  {
+   "stage": "before_tick",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {}
+  },
+  {
+   "stage": "stage1_clear_escrows",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {}
+  },
+  {
+   "stage": "stage2_tiered_infrastructure",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {}
+  },
+  {
+   "stage": "stage3_aggregate_orders",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {}
+  },
+  {
+   "stage": "stage3_compute_pop_orders",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {}
+  },
+  {
+   "stage": "stage4_clear_markets_and_trade",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage5_finalize_production",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage6_life_support_judgment",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage7_accounting_and_dividends",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage7_recirculate_savings",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage7_public_spending",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "stage8_pops_lifecycle",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  },
+  {
+   "stage": "after_tick",
+   "arrays": 218,
+   "a_only": [],
+   "b_only": [],
+   "differing": {
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape": [
+      1024
+     ],
+     "n_diff": 1,
+     "entries": [
+      {
+       "index": [
+        937
+       ],
+       "a": {
+        "value": "639.1429767956",
+        "hex": "0x1.3f924d104a983p+9",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "639.1429767955999",
+        "hex": "0x1.3f924d104a982p+9",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.1368683772161603e-13
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 1.1368683772161603e-13
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape": [
+      128
+     ],
+     "n_diff": 5,
+     "entries": [
+      {
+       "index": [
+        0
+       ],
+       "a": {
+        "value": "9.363940688000412",
+        "hex": "0x1.2ba566f114a80p+3",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "9.36394068800041",
+        "hex": "0x1.2ba566f114a7fp+3",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 1.7763568394002505e-15
+      },
+      {
+       "index": [
+        2
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        4
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        18
+       ],
+       "a": {
+        "value": "24.827400894504745",
+        "hex": "0x1.8d3d08b86943bp+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "24.82740089450474",
+        "hex": "0x1.8d3d08b86943ap+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      },
+      {
+       "index": [
+        31
+       ],
+       "a": {
+        "value": "21.74044839101211",
+        "hex": "0x1.5bd8e0697c5d8p+4",
+        "dtype": "float64"
+       },
+       "b": {
+        "value": "21.740448391012105",
+        "hex": "0x1.5bd8e0697c5d7p+4",
+        "dtype": "float64"
+       },
+       "ulp": 1,
+       "diff": 3.552713678800501e-15
+      }
+     ],
+     "max_ulp": 1,
+     "max_abs_diff": 3.552713678800501e-15
+    }
+   }
+  }
+ ],
+ "first_stage_with_difference": "stage4_clear_markets_and_trade",
+ "routes": {
+  "routes_a": 19,
+  "routes_b": 19,
+  "differing_routes": [
+   {
+    "route_id": 0,
+    "row": [
+     0,
+     0
+    ],
+    "cost": [
+     9.363940688000412,
+     9.36394068800041
+    ],
+    "cost_hex": [
+     "0x1.2ba566f114a80p+3",
+     "0x1.2ba566f114a7fp+3"
+    ],
+    "cost_diff": 1.7763568394002505e-15,
+    "cost_ulp": 1,
+    "parts": [
+     {
+      "edge": 11,
+      "differs": [
+       "phase_hex",
+       "numpy_cos",
+       "cost_hex"
+      ],
+      "a": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866bp-1",
+       "numpy_cos": -0.16750622330473655,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a80p+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523683,
+       "cost": 9.363940688000412,
+       "numba_cos": null
+      },
+      "b": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866ap-1",
+       "numpy_cos": -0.16750622330473652,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a7fp+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523682,
+       "cost": 9.36394068800041,
+       "numba_cos": -0.1675062233047364
+      },
+      "numpy_cos_hex": [
+       "-0x1.570d80b7c3355p-3",
+       "-0x1.570d80b7c3354p-3"
+      ]
+     }
+    ]
+   },
+   {
+    "route_id": 2,
+    "row": [
+     2,
+     2
+    ],
+    "cost": [
+     24.827400894504745,
+     24.82740089450474
+    ],
+    "cost_hex": [
+     "0x1.8d3d08b86943bp+4",
+     "0x1.8d3d08b86943ap+4"
+    ],
+    "cost_diff": 3.552713678800501e-15,
+    "cost_ulp": 1,
+    "parts": [
+     {
+      "edge": 11,
+      "differs": [
+       "phase_hex",
+       "numpy_cos",
+       "cost_hex"
+      ],
+      "a": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866bp-1",
+       "numpy_cos": -0.16750622330473655,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a80p+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523683,
+       "cost": 9.363940688000412,
+       "numba_cos": null
+      },
+      "b": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866ap-1",
+       "numpy_cos": -0.16750622330473652,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a7fp+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523682,
+       "cost": 9.36394068800041,
+       "numba_cos": -0.1675062233047364
+      },
+      "numpy_cos_hex": [
+       "-0x1.570d80b7c3355p-3",
+       "-0x1.570d80b7c3354p-3"
+      ]
+     }
+    ]
+   },
+   {
+    "route_id": 4,
+    "row": [
+     4,
+     4
+    ],
+    "cost": [
+     21.74044839101211,
+     21.740448391012105
+    ],
+    "cost_hex": [
+     "0x1.5bd8e0697c5d8p+4",
+     "0x1.5bd8e0697c5d7p+4"
+    ],
+    "cost_diff": 3.552713678800501e-15,
+    "cost_ulp": 1,
+    "parts": [
+     {
+      "edge": 11,
+      "differs": [
+       "phase_hex",
+       "numpy_cos",
+       "cost_hex"
+      ],
+      "a": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866bp-1",
+       "numpy_cos": -0.16750622330473655,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a80p+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523683,
+       "cost": 9.363940688000412,
+       "numba_cos": null
+      },
+      "b": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866ap-1",
+       "numpy_cos": -0.16750622330473652,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a7fp+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523682,
+       "cost": 9.36394068800041,
+       "numba_cos": -0.1675062233047364
+      },
+      "numpy_cos_hex": [
+       "-0x1.570d80b7c3355p-3",
+       "-0x1.570d80b7c3354p-3"
+      ]
+     }
+    ]
+   },
+   {
+    "route_id": 18,
+    "row": [
+     18,
+     18
+    ],
+    "cost": [
+     24.827400894504745,
+     24.82740089450474
+    ],
+    "cost_hex": [
+     "0x1.8d3d08b86943bp+4",
+     "0x1.8d3d08b86943ap+4"
+    ],
+    "cost_diff": 3.552713678800501e-15,
+    "cost_ulp": 1,
+    "parts": [
+     {
+      "edge": 11,
+      "differs": [
+       "phase_hex",
+       "numpy_cos",
+       "cost_hex"
+      ],
+      "a": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866bp-1",
+       "numpy_cos": -0.16750622330473655,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a80p+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523683,
+       "cost": 9.363940688000412,
+       "numba_cos": null
+      },
+      "b": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866ap-1",
+       "numpy_cos": -0.16750622330473652,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a7fp+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523682,
+       "cost": 9.36394068800041,
+       "numba_cos": -0.1675062233047364
+      },
+      "numpy_cos_hex": [
+       "-0x1.570d80b7c3355p-3",
+       "-0x1.570d80b7c3354p-3"
+      ]
+     }
+    ]
+   },
+   {
+    "route_id": 31,
+    "row": [
+     31,
+     31
+    ],
+    "cost": [
+     21.74044839101211,
+     21.740448391012105
+    ],
+    "cost_hex": [
+     "0x1.5bd8e0697c5d8p+4",
+     "0x1.5bd8e0697c5d7p+4"
+    ],
+    "cost_diff": 3.552713678800501e-15,
+    "cost_ulp": 1,
+    "parts": [
+     {
+      "edge": 11,
+      "differs": [
+       "phase_hex",
+       "numpy_cos",
+       "cost_hex"
+      ],
+      "a": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866bp-1",
+       "numpy_cos": -0.16750622330473655,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a80p+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523683,
+       "cost": 9.363940688000412,
+       "numba_cos": null
+      },
+      "b": {
+       "angle_hex": "0x1.00b68725dcf13p+3",
+       "phase_hex": "0x1.2ae1b016f866ap-1",
+       "numpy_cos": -0.16750622330473652,
+       "latitude": 0.0,
+       "latitude_multiplier": 1.0,
+       "delta_v": 4.300000190734863,
+       "propellant_price": 27.5,
+       "cost_hex": "0x1.2ba566f114a7fp+3",
+       "angle": 8.022281240416794,
+       "phase": 0.5837531116523682,
+       "cost": 9.36394068800041,
+       "numba_cos": -0.1675062233047364
+      },
+      "numpy_cos_hex": [
+       "-0x1.570d80b7c3355p-3",
+       "-0x1.570d80b7c3354p-3"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

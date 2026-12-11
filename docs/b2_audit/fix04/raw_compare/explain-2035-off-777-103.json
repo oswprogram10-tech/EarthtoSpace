@@ -1,0 +1,149 @@
+{
+ "edge": 16,
+ "angle_hex": "0x1.c9f971ff84fccp+2",
+ "exact": {
+  "cos_exact_literal_pi": "0.6427876096865402959910737875538277815352",
+  "cos_exact_machin_pi": "0.6427876096865402959910737875538277815352",
+  "agree_to_40_digits": true,
+  "correctly_rounded_hex": "0x1.491b7523c1625p-1",
+  "neighbours_hex": [
+   "0x1.491b7523c1625p-1",
+   "0x1.491b7523c1626p-1"
+  ],
+  "exact_position_between_neighbours": 0.4043685878769208
+ },
+ "windows": {
+  "phase_hex": "0x1.6dc915b87d3b4p-3",
+  "compiled_cos_hex_from_probe": "0x1.491b7523c1626p-1",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "0x1.491b7523c1626p-1",
+    "ulp_from_correctly_rounded": 1
+   }
+  ]
+ },
+ "linux": {
+  "phase_hex": "0x1.6dc915b87d3b6p-3",
+  "cos_values_consistent_with_phase": [
+   {
+    "cos_hex": "0x1.491b7523c1625p-1",
+    "ulp_from_correctly_rounded": 0
+   }
+  ]
+ },
+ "routes": [
+  {
+   "route_id": 37,
+   "row": 37,
+   "windows_cost_hex": "0x1.c90f767352e0dp+2",
+   "windows_recomputed_hex": "0x1.c90f767352e0dp+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c90f767352e0fp+2",
+   "linux_recomputed_hex": "0x1.c90f767352e0fp+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 39,
+   "row": 39,
+   "windows_cost_hex": "0x1.c9f63c7b4b23ep+2",
+   "windows_recomputed_hex": "0x1.c9f63c7b4b23ep+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c9f63c7b4b240p+2",
+   "linux_recomputed_hex": "0x1.c9f63c7b4b240p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 50,
+   "row": 50,
+   "windows_cost_hex": "0x1.c9f63c7b4b23ep+2",
+   "windows_recomputed_hex": "0x1.c9f63c7b4b23ep+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c9f63c7b4b240p+2",
+   "linux_recomputed_hex": "0x1.c9f63c7b4b240p+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  },
+  {
+   "route_id": 51,
+   "row": 51,
+   "windows_cost_hex": "0x1.c90f767352e0dp+2",
+   "windows_recomputed_hex": "0x1.c90f767352e0dp+2",
+   "windows_reproduced": true,
+   "linux_cost_hex": "0x1.c90f767352e0fp+2",
+   "linux_recomputed_hex": "0x1.c90f767352e0fp+2",
+   "linux_reproduced": true,
+   "operands_equal_except_phase": true
+  }
+ ],
+ "escrow": [
+  {
+   "slot": 446,
+   "cargo_id": 2358,
+   "cargo_id_linux": 2358,
+   "new_this_week": true,
+   "good": 49,
+   "qty": 16.592515564286757,
+   "qty_hex": "0x1.097af199afb8cp+4",
+   "windows_money_hex": "0x1.65855bd4abbb6p+9",
+   "linux_money_hex": "0x1.65855bd4abbb7p+9",
+   "money_differs": true,
+   "route_rows_reproducing_windows": [],
+   "route_rows_reproducing_linux": [],
+   "export_price_hex": [],
+   "export_price_equal": true,
+   "transport_cost_hex_windows_linux": [],
+   "qty_equal": true,
+   "strategic_reorder_path": {
+    "path_edges": [
+     4,
+     13,
+     16
+    ],
+    "origin_region": 4,
+    "origin_market": 4,
+    "current_week": 102,
+    "tries": [
+     {
+      "prices": "stage3 prices (before clearing)",
+      "unit_price_hex": "0x1.0bfacd72ec752p+4",
+      "propellant_price_hex": "0x1.b825ef2ba9f35p+4",
+      "windows": {
+       "surcharge_hex": "0x1.b6a461dc1e488p+4",
+       "money_hex": "0x1.6e65115ab7bf7p+9",
+       "reproduces_captured": false
+      },
+      "linux": {
+       "surcharge_hex": "0x1.b6a461dc1e488p+4",
+       "money_hex": "0x1.6e65115ab7bf7p+9",
+       "reproduces_captured": false
+      },
+      "surcharge_ulp_linux_minus_windows": 0,
+      "unit_prices_reproducing_both_platforms": []
+     },
+     {
+      "prices": "stage4 prices (after clearing)",
+      "unit_price_hex": "0x1.f5bbb03272918p+3",
+      "propellant_price_hex": "0x1.b825b7e6b9572p+4",
+      "windows": {
+       "surcharge_hex": "0x1.b6a42ac797925p+4",
+       "money_hex": "0x1.65855bd4b6049p+9",
+       "reproduces_captured": false
+      },
+      "linux": {
+       "surcharge_hex": "0x1.b6a42ac797926p+4",
+       "money_hex": "0x1.65855bd4b604ap+9",
+       "reproduces_captured": false
+      },
+      "surcharge_ulp_linux_minus_windows": 1,
+      "unit_prices_reproducing_both_platforms": [
+       "0x1.f5bbb0324ae4fp+3",
+       "0x1.f5bbb0324ae50p+3"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,237 @@
+{
+ "repo": "D:\\e2s-fix03-trace",
+ "cos_symbol": {
+  "llvmlite_address_of_cos": 140731276864288,
+  "ucrtbase.cos": 140732070459184,
+  "msvcrt.cos": 140732106678544,
+  "api-ms-win-crt-math-l1-1-0.cos": 140732070459184,
+  "resolves_to": [],
+  "llvmlite_address_of_cos.module": "_helperlib.cp312-win_amd64.pyd",
+  "ucrtbase.cos.module": "ucrtbase.dll",
+  "msvcrt.cos.module": "msvcrt.dll",
+  "api-ms-win-crt-math-l1-1-0.cos.module": "ucrtbase.dll",
+  "linked_cos_jump_chain": [
+   {
+    "address": 140731276864288,
+    "module": "_helperlib.cp312-win_amd64.pyd",
+    "first_bytes": "e9e7f70000cccccc"
+   },
+   {
+    "address": 140731276927756,
+    "module": "_helperlib.cp312-win_amd64.pyd",
+    "first_bytes": "ff25ee0d0000ff25"
+   },
+   {
+    "address": 140732070459184,
+    "module": "ucrtbase.dll",
+    "first_bytes": "4883ec68833d2527"
+   }
+  ],
+  "linked_cos_final_address": 140732070459184,
+  "linked_cos_final_module": "ucrtbase.dll",
+  "linked_cos_final_is_ucrtbase_cos": true
+ },
+ "capture": "D:\\audit03\\win-1957-on-1000-156",
+ "current_week": 155,
+ "numba": "0.68.1",
+ "numpy": "2.2.6",
+ "python": "3.12.9 (tags/v3.12.9:fdb8142, Feb  4 2025, 15:27:58) [MSC v.1942 64 bit (AMD64)]",
+ "compute_phase_penalty_ir_calls": [
+  "PyArg_UnpackTuple",
+  "PyErr_Occurred",
+  "PyErr_SetString",
+  "PyEval_RestoreThread",
+  "PyEval_SaveThread",
+  "PyFloat_FromDouble",
+  "PyLong_AsLongLong",
+  "PyNumber_Long",
+  "Py_DecRef",
+  "_ZN4game7economy6market21compute_phase_penaltyB2v3B40c8tJTIeFIjxB2IKSgI4CrvQClQZ6FcpCShpgEU0AExxx",
+  "llvm.cos.f64"
+ ],
+ "compute_phase_penalty_asm_calls": [
+  ".LBB1_1",
+  ".LBB1_2"
+ ],
+ "ir_cos_lines": [
+  "%.55.le = tail call double @llvm.cos.f64(double %.47)",
+  "declare double @llvm.cos.f64(double) #1"
+ ],
+ "asm_cos_lines": [
+  "movabsq\t$cos, %rax"
+ ],
+ "edges": [
+  {
+   "edge": 11,
+   "offset": 12,
+   "synodic": 112,
+   "angle_python_hex": "0x1.00b68725dcf13p+3",
+   "angle_numba_hex": "0x1.00b68725dcf13p+3",
+   "angle_captured_hex": "0x1.00b68725dcf13p+3",
+   "cos_exact_60_digits": "-0.1675062233047365376008778884737746597930718333398594304910997",
+   "cos_correctly_rounded_hex": "-0x1.570d80b7c3355p-3",
+   "cos": {
+    "the 'cos' symbol compiled code links to (called directly)": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "math.cos (C runtime)": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "np.cos scalar": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "np.cos array[1]": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "np.cos array[16] (SIMD path)": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "numba njit np.cos": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    },
+    "numba njit math.cos": {
+     "hex": "-0x1.570d80b7c3355p-3",
+     "repr": "-0.16750622330473655",
+     "ulp_from_correctly_rounded": 0
+    }
+   },
+   "phase": {
+    "product compute_phase_penalty (compiled dispatcher)": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "product compute_phase_penalty.py_func (Python, np.cos)": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "fresh njit loop calling compute_phase_penalty": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with math.cos (C runtime)": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with np.cos scalar": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with np.cos array[1]": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with np.cos array[16] (SIMD path)": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with numba njit np.cos": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    },
+    "0.5*(1-cos) with numba njit math.cos": {
+     "hex": "0x1.2ae1b016f866bp-1",
+     "repr": "0.5837531116523683"
+    }
+   },
+   "captured_phase_hex": "0x1.2ae1b016f866bp-1",
+   "route_cost_reproduction": [
+    {
+     "route_id": 0,
+     "captured_cost_hex": "0x1.2ba566f114a80p+3",
+     "reproduced_by": {
+      "product compute_phase_penalty (compiled dispatcher)": true,
+      "product compute_phase_penalty.py_func (Python, np.cos)": true,
+      "fresh njit loop calling compute_phase_penalty": true,
+      "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": true,
+      "0.5*(1-cos) with math.cos (C runtime)": true,
+      "0.5*(1-cos) with np.cos scalar": true,
+      "0.5*(1-cos) with np.cos array[1]": true,
+      "0.5*(1-cos) with np.cos array[16] (SIMD path)": true,
+      "0.5*(1-cos) with numba njit np.cos": true,
+      "0.5*(1-cos) with numba njit math.cos": true
+     }
+    },
+    {
+     "route_id": 2,
+     "captured_cost_hex": "0x1.8d3d08b86943bp+4",
+     "reproduced_by": {
+      "product compute_phase_penalty (compiled dispatcher)": true,
+      "product compute_phase_penalty.py_func (Python, np.cos)": true,
+      "fresh njit loop calling compute_phase_penalty": true,
+      "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": true,
+      "0.5*(1-cos) with math.cos (C runtime)": true,
+      "0.5*(1-cos) with np.cos scalar": true,
+      "0.5*(1-cos) with np.cos array[1]": true,
+      "0.5*(1-cos) with np.cos array[16] (SIMD path)": true,
+      "0.5*(1-cos) with numba njit np.cos": true,
+      "0.5*(1-cos) with numba njit math.cos": true
+     }
+    },
+    {
+     "route_id": 4,
+     "captured_cost_hex": "0x1.5bd8e0697c5d8p+4",
+     "reproduced_by": {
+      "product compute_phase_penalty (compiled dispatcher)": true,
+      "product compute_phase_penalty.py_func (Python, np.cos)": true,
+      "fresh njit loop calling compute_phase_penalty": true,
+      "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": true,
+      "0.5*(1-cos) with math.cos (C runtime)": true,
+      "0.5*(1-cos) with np.cos scalar": true,
+      "0.5*(1-cos) with np.cos array[1]": true,
+      "0.5*(1-cos) with np.cos array[16] (SIMD path)": true,
+      "0.5*(1-cos) with numba njit np.cos": true,
+      "0.5*(1-cos) with numba njit math.cos": true
+     }
+    },
+    {
+     "route_id": 18,
+     "captured_cost_hex": "0x1.8d3d08b86943bp+4",
+     "reproduced_by": {
+      "product compute_phase_penalty (compiled dispatcher)": true,
+      "product compute_phase_penalty.py_func (Python, np.cos)": true,
+      "fresh njit loop calling compute_phase_penalty": true,
+      "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": true,
+      "0.5*(1-cos) with math.cos (C runtime)": true,
+      "0.5*(1-cos) with np.cos scalar": true,
+      "0.5*(1-cos) with np.cos array[1]": true,
+      "0.5*(1-cos) with np.cos array[16] (SIMD path)": true,
+      "0.5*(1-cos) with numba njit np.cos": true,
+      "0.5*(1-cos) with numba njit math.cos": true
+     }
+    },
+    {
+     "route_id": 31,
+     "captured_cost_hex": "0x1.5bd8e0697c5d8p+4",
+     "reproduced_by": {
+      "product compute_phase_penalty (compiled dispatcher)": true,
+      "product compute_phase_penalty.py_func (Python, np.cos)": true,
+      "fresh njit loop calling compute_phase_penalty": true,
+      "0.5*(1-cos) with the 'cos' symbol compiled code links to (called directly)": true,
+      "0.5*(1-cos) with math.cos (C runtime)": true,
+      "0.5*(1-cos) with np.cos scalar": true,
+      "0.5*(1-cos) with np.cos array[1]": true,
+      "0.5*(1-cos) with np.cos array[16] (SIMD path)": true,
+      "0.5*(1-cos) with numba njit np.cos": true,
+      "0.5*(1-cos) with numba njit math.cos": true
+     }
+    }
+   ]
+  }
+ ]
+}
