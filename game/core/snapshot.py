@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import weakref
+from dataclasses import dataclass, field, fields
 
 import numpy as np
 from numba import njit
@@ -39,13 +40,62 @@ def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, 
 
 
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
-    """Create a read-only copy of a NumPy array so AI cannot mutate simulation state."""
-    c = np.array(arr, copy=True)
-    c.setflags(write=False)
-    return c
+    """Read-only copy of a NumPy array so AI cannot mutate simulation state.
+
+    B2-PERF-03 (B2-U09): the copy's memory is an immutable ``bytes`` object. It shares no memory with the state, its
+    WRITEABLE flag cannot be switched back on (NumPy refuses for a read-only buffer) and nothing else can write it,
+    so the values stay what they were when the snapshot was made. Same dtype, shape and values as before (C order).
+    Object arrays cannot live in bytes: they get the plain read-only copy and are never cache-eligible."""
+    a = np.asarray(arr)
+    if a.dtype.hasobject:
+        c = np.array(a, copy=True)
+        c.setflags(write=False)
+        return c
+    return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)
 
 
-@dataclass(frozen=True, slots=True)
+def has_immutable_memory(a) -> bool:
+    """True if ``a`` is a read-only array whose memory chain ends in a ``bytes`` object (see _ro_copy)."""
+    if not isinstance(a, np.ndarray) or a.flags.writeable:
+        return False
+    b = a.base
+    while isinstance(b, np.ndarray):
+        b = b.base
+    return type(b) is bytes
+
+
+# B2-PERF-03: snapshots issued by StateSnapshot.from_state in this process. Key id(snapshot) -> (weak reference to
+# that snapshot, {id(array): array} of the arrays it was issued with). The weak reference is compared by identity,
+# so a later object that reuses a freed id is never taken for an issued snapshot; the entry goes away with the
+# snapshot. Unpickled, copied, dataclasses.replace()d or hand-built snapshots are never in it.
+_ISSUED: dict[int, tuple[weakref.ref, dict[int, np.ndarray]]] = {}
+
+
+def _register_issued(snap: "StateSnapshot") -> None:
+    arrays = {}
+    for f in fields(snap):
+        v = getattr(snap, f.name)
+        if isinstance(v, np.ndarray):
+            arrays[id(v)] = v
+    k = id(snap)
+
+    def _gone(ref, k=k):
+        cur = _ISSUED.get(k)
+        if cur is not None and cur[0] is ref:
+            del _ISSUED[k]
+
+    _ISSUED[k] = (weakref.ref(snap, _gone), arrays)
+
+
+def issued_arrays(snap) -> dict[int, np.ndarray] | None:
+    """{id(array): array} the snapshot was issued with by StateSnapshot.from_state, or None if it was not."""
+    ent = _ISSUED.get(id(snap))
+    if ent is None or ent[0]() is not snap:
+        return None
+    return ent[1]
+
+
+@dataclass(frozen=True, slots=True, weakref_slot=True)
 class StateSnapshot:
     """Immutable observation snapshot passed to game/ai/ pure evaluation functions."""
 
@@ -211,10 +261,10 @@ class StateSnapshot:
             c_rad[c] = (c_rad[c] / c_pop[c]) if c_pop[c] > 0.0 else 0.0
             c_space_rad[c] = (c_space_rad[c] / c_space_pop[c]) if c_space_pop[c] > 0.0 else 0.0
 
-        c_rad.setflags(write=False)
-        c_space_rad.setflags(write=False)
-        reg_pop.setflags(write=False)
-        reg_labor.setflags(write=False)
+        c_rad = _ro_copy(c_rad)
+        c_space_rad = _ro_copy(c_space_rad)
+        reg_pop = _ro_copy(reg_pop)
+        reg_labor = _ro_copy(reg_labor)
 
         c_codes = (
             tuple(state.country_idx_to_code)
@@ -247,7 +297,7 @@ class StateSnapshot:
         else:
             in_tr_tup = ()
 
-        return cls(
+        snap = cls(
             world_seed=int(state.seed),
             current_week=int(state.current_week),
             era=int(state.era),
@@ -389,3 +439,5 @@ class StateSnapshot:
             country_short_names=tuple(str(n) for n in state.country_short_names),
             map_markers=tuple(dict(m) for m in state.map_markers),
         )
+        _register_issued(snap)
+        return snap
