@@ -215,12 +215,22 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
 
 
 def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
-    """Return active (exp_market, imp_market, good_id) and reverse pairs for deduplication."""
+    """Return active (exp_market, imp_market, good_id) and reverse pairs for deduplication.
+
+    B2-PERF-05 P05-03: the pairs depend only on the four route arrays (never on the asking country), so they are
+    built once per snapshot through the cache (same eligibility checks on exactly those four fields) and every
+    caller gets a fresh mutable set with the same elements (evaluate_l1_emergency adds to it)."""
+    return set(_SC.cached(snapshot, "route_pairs", None, _ROUTE_PAIR_INPUTS, _route_pairs_build))
+
+
+# The arrays _active_route_pairs reads, in the order _route_pairs_build takes them.
+_ROUTE_PAIR_INPUTS = ("route_active", "route_exporter_market", "route_importer_market", "route_good_id")
+
+
+def _route_pairs_build(arrays, _sub) -> frozenset[tuple[int, int, int]]:
+    """The original construction on exactly the given (checked) arrays, frozen."""
     pairs: set[tuple[int, int, int]] = set()
-    act_py = _snap_list(snapshot, "route_active")
-    em_py = _snap_list(snapshot, "route_exporter_market")
-    im_py = _snap_list(snapshot, "route_importer_market")
-    gid_py = _snap_list(snapshot, "route_good_id")
+    act_py, em_py, im_py, gid_py = (a.tolist() for a in arrays)
     for tr, act in enumerate(act_py):
         if act == 1:
             em = int(em_py[tr])
@@ -228,7 +238,7 @@ def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
             gid = int(gid_py[tr])
             pairs.add((em, im, gid))
             pairs.add((im, em, gid))
-    return pairs
+    return frozenset(pairs)
 
 
 def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
