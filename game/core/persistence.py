@@ -46,6 +46,7 @@ MAX_READABLE_SAVE_FORMAT = NUMERIC_CONTRACT_SAVE_FORMAT
 _CONTRACT_KEY = "__numeric_contract__"  # contract name (str), e.g. "DETERMINISTIC_B_COS"
 _CONTRACT_HISTORY_KEY = "__numeric_contract_history__"  # explicit conversions [{from, to, week, utc}]
 _CONTRACT_FIELDS = ("numeric_contract", "numeric_contract_history")  # SimState fields carried by the header
+_INT64_MAX = 2 ** 63 - 1  # the engine's week counter is a 64-bit integer (B2-DET-03)
 # Design 11.8.5: the save format and the politics model version are independent numbers. The politics
 # model (game.politics.ideology_registry.POLITICS_MODEL_VERSION) is written beside the format; a save
 # from a newer politics model is refused, an older or absent one is the legacy model (0).
@@ -415,6 +416,10 @@ def validate_loaded_state(state: SimState) -> list[str]:
 
     if state.current_week < 0:
         errors.append(f"current_week가 음수입니다 ({state.current_week})")
+    elif state.current_week > _INT64_MAX:
+        # B2-DET-03 (B2-A06-D02): the engine keeps the week as a 64-bit integer; a larger value cannot be a real
+        # save (it used to escape as OverflowError from a later int64 conversion). No new play-length limit.
+        errors.append(f"current_week가 64비트 정수 범위를 넘습니다 ({state.current_week})")
     if not (1 <= state.era <= 6):
         errors.append(f"era 값이 범위를 벗어났습니다 ({state.era})")
     if int(state.pop_model_version) not in (1, 2):

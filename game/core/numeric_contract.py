@@ -39,6 +39,7 @@ NUMERIC_CONTRACT_BY_NAME: dict[str, int] = {v: k for k, v in NUMERIC_CONTRACT_NA
 # 2*pi*d/synodic <= pi*d < MEDIUM_LIMIT for d <= 524287 (pi * 524287 = 1647096.18 < 1647099.33).
 # With int16 offsets (>= -32768) every week 0 .. 491519 (about 9,400 years) is inside for every edge.
 B_COS_SAFE_WEEK_DISTANCE = 524287
+_INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
 
 
 class NumericContractError(ValueError):
@@ -94,11 +95,26 @@ def phase_domain_errors(current_week: int, edge_window_offset: np.ndarray, edge_
     """Edges whose phase angle at current_week is outside the det_cos domain (B_cos only; A0 -> [])."""
     if int(numeric_contract) != NUMERIC_CONTRACT_DET_B_COS:
         return []
+    # B2-DET-03 (B2-A06-D02): check types and ranges BEFORE any int64 conversion, so a damaged save is refused with
+    # a reason instead of an OverflowError / silent wrap-around. Valid inputs take exactly the computation below.
+    if isinstance(current_week, bool) or not isinstance(current_week, (int, np.integer)):
+        return [f"주차 {current_week!r}이(가) 정수가 아닙니다"]
+    week = int(current_week)
     off = np.asarray(edge_window_offset)
     syn = np.asarray(edge_synodic_weeks)
+    for what, arr in (("위상", off), ("주기", syn)):
+        if arr.dtype.kind not in "iu":
+            return [f"연결 {what} 배열의 자료형 {arr.dtype}이(가) 정수가 아닙니다"]
+        if arr.size and (int(arr.max()) > _INT64_MAX or int(arr.min()) < _INT64_MIN):
+            return [f"연결 {what} 값이 64비트 정수 범위를 넘습니다"]
+    if not (_INT64_MIN <= week <= _INT64_MAX):  # negative weeks are refused by the loader, not here (pure angle check)
+        return [f"주차 {week}이(가) 64비트 정수 범위 밖입니다"]
     live = syn.astype(np.int64) > 1
     if not live.any():
         return []
+    lo_off, hi_off = int(off[live].min()), int(off[live].max())
+    if week - lo_off > _INT64_MAX or week - hi_off < _INT64_MIN:
+        return [f"주차 {week}과(와) 연결 위상의 차이가 64비트 정수 범위를 넘습니다"]
     d = (np.int64(current_week) - off.astype(np.int64)).astype(np.float64)
     x = np.zeros(d.shape[0], dtype=np.float64)
     x[live] = 2.0 * np.pi * d[live] / syn[live].astype(np.float64)  # the kernel's expression, left to right
