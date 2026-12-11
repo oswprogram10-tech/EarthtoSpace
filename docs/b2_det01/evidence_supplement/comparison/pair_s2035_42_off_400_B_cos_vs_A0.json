@@ -1,0 +1,43 @@
+{
+ "a": "run_s2035_42_off_400_B_cos",
+ "b": "run_s2035_42_off_400_A0",
+ "weeks_compared": 401,
+ "week_range": [
+  0,
+  400
+ ],
+ "initial_equal": true,
+ "final_hash_a": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+ "final_hash_b": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+ "final_equal": true,
+ "weeks_with_different_state_hash": 72,
+ "different_hash_intervals": [
+  [
+   278,
+   349
+  ]
+ ],
+ "first_divergence_week": 278,
+ "components_differing_at_first_divergence": [
+  "escrow_amount_money"
+ ],
+ "arrays_differing_at_first_divergence": [
+  "escrow_amount_money"
+ ],
+ "components_ever_differing_weeks": {
+  "escrow_amount_money": 72
+ },
+ "arrays_ever_differing_weeks": {
+  "route_transport_cost": 3,
+  "escrow_amount_money": 72
+ },
+ "weeks_with_different_ai_commands": 0,
+ "first_ai_difference_week": null,
+ "ledger_columns_ever_differing_weeks": {},
+ "contract_failures": {
+  "a": [],
+  "b": []
+ },
+ "smoke_failures_a": [],
+ "smoke_failures_b": []
+}

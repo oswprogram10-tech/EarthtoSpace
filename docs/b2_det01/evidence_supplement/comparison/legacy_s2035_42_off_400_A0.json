@@ -1,0 +1,19 @@
+{
+ "old_file": "run_s2035_42_off_400_A0.json",
+ "new_dir": "run_s2035_42_off_400_A0",
+ "old_weeks": 400,
+ "old_has_array_digests": true,
+ "weekly_hash16_mismatch_weeks": [],
+ "money_mismatch_weeks": [],
+ "ai_fingerprint_mismatch_weeks": [],
+ "array_digest_mismatches": [],
+ "array_digest_mismatch_count": 0,
+ "old_digest_arrays_missing_in_new": [],
+ "old_final_hash": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+ "new_final_hash": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+ "final_equal": true,
+ "old_smoke_failures": [],
+ "new_smoke_failures": [],
+ "new_contract_failures": [],
+ "new_pre_step_1_hash_equals_initial": true
+}

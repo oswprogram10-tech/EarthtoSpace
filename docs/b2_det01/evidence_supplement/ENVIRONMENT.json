@@ -1,0 +1,25 @@
+{
+ "task": "B2-DET-01-EVIDENCE-01",
+ "experiment_branch": "b2-det-01",
+ "experiment_branch_head_before_this_supplement": "b29f47d",
+ "product_base": "1fa78d35e708d793836d1e63c8ee505259f3b305",
+ "numeric_reproduction_base": "519e4e4709c4a6714f442d38a1035e6fd57b3eed",
+ "machine": "Windows 11 (10.0.26300), AMD Ryzen 5 5625U (znver3, 6 cores / 12 threads), 21.8 GB RAM",
+ "c_runtime": "C:/Windows/System32/ucrtbase.dll 10.0.26100.9711 (platform cos/sin used by the product on this machine)",
+ "run_env": {
+  "python": "3.12.9",
+  "numpy": "2.2.6",
+  "numba": "0.68.1",
+  "llvmlite": "0.50.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "byteorder": "little",
+  "numba_threads": 4,
+  "numba_threading_layer_env": "",
+  "numba_cache_dir": "<temp, fresh per run>"
+ },
+ "numba_threads_note": "4 = the product default (EARTHTOSPACE_SIM_THREADS unset); earlier runs used the same default",
+ "earlier_runs": "2026-12-11 15:13-15:30, same machine and venv, game_impact.py",
+ "reruns": "2026-12-11 16:22-16:28, 17 jobs 4 at a time (xargs -P 4), evidence_collect.py",
+ "linux": "NOT_TESTED here; to be run by Codex with the same scripts"
+}

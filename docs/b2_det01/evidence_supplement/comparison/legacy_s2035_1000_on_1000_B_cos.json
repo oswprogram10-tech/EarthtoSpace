@@ -1,0 +1,22 @@
+{
+ "old_file": "run_s2035_1000_on_1000_B_cos.json",
+ "new_dir": "run_s2035_1000_on_1000_B_cos",
+ "old_weeks": 1000,
+ "old_has_array_digests": true,
+ "weekly_hash16_mismatch_weeks": [],
+ "money_mismatch_weeks": [],
+ "ai_fingerprint_mismatch_weeks": [],
+ "array_digest_mismatches": [],
+ "array_digest_mismatch_count": 0,
+ "old_digest_arrays_missing_in_new": [],
+ "old_final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+ "new_final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+ "final_equal": true,
+ "old_smoke_failures": [],
+ "new_smoke_failures": [],
+ "new_contract_failures": [],
+ "new_pre_step_1_hash_equals_initial": true,
+ "plain_final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+ "plain_equals_instrumented": true,
+ "plain_smoke_failures": []
+}

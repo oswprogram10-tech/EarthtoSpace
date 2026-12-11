@@ -1,0 +1,7218 @@
+{
+ "contract": "HASH_CONTRACT.md",
+ "byte_order": "little-endian, C order",
+ "scenarios": {
+  "scenario_2035.json": {
+   "taken_from": "run_s2035_1000_on_1000_B_cos",
+   "state_hash_components": {
+    "current_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 0
+    },
+    "era": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 1
+    },
+    "rng_state": {
+     "dtype": "<u8",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 3
+    },
+    "escrow_next_cargo_id": {
+     "dtype": "<i8",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 4
+    },
+    "country_treasury": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 5
+    },
+    "country_investment_pool": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 6
+    },
+    "country_loss_account": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 7
+    },
+    "country_laws[:, :LEGACY_LAW_SLOT_COUNT]": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      6
+     ],
+     "authoritative": true,
+     "order": 8
+    },
+    "country_bureaucracy": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 9
+    },
+    "country_tax_level": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 10
+    },
+    "country_construction_paused": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 11
+    },
+    "country_emergency_supply_flag": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 12
+    },
+    "country_active_tech_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 13
+    },
+    "country_tech_owned": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      20
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      20
+     ],
+     "authoritative": true,
+     "order": 14
+    },
+    "country_tech_progress": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      20
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      20
+     ],
+     "authoritative": true,
+     "order": 15
+    },
+    "country_enacting_law_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 16
+    },
+    "country_missions_launched": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 17
+    },
+    "country_prestige": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 18
+    },
+    "country_ig_clout[:, :LEGACY_IG_COUNT]": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      7
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      7
+     ],
+     "authoritative": true,
+     "order": 19
+    },
+    "country_ig_approval[:, :LEGACY_IG_COUNT]": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      7
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      7
+     ],
+     "authoritative": true,
+     "order": 20
+    },
+    "country_law_progress": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 21
+    },
+    "country_enacting_law_option": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 22
+    },
+    "country_subject_of": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 23
+    },
+    "country_subject_type": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 24
+    },
+    "country_launch_experience": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 25
+    },
+    "country_mission_exp": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      6
+     ],
+     "authoritative": true,
+     "order": 26
+    },
+    "country_budget_cut_weeks": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 27
+    },
+    "country_fiscal_balance_avg": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 28
+    },
+    "region_explored": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 29
+    },
+    "region_owner_country_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 30
+    },
+    "region_market_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 31
+    },
+    "region_independence_will": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 32
+    },
+    "region_independence_cap": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 33
+    },
+    "region_independence_quadrant": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 34
+    },
+    "region_crisis_weeks": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 35
+    },
+    "region_crisis_stage": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 36
+    },
+    "region_identity_c": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 37
+    },
+    "region_self_sufficiency_ema": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 38
+    },
+    "corp_capital": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      2
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      2
+     ],
+     "authoritative": true,
+     "order": 39
+    },
+    "market_current_price": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      66
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      66
+     ],
+     "authoritative": true,
+     "order": 40
+    },
+    "market_prev_price": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      66
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      66
+     ],
+     "authoritative": true,
+     "order": 41
+    },
+    "region_turmoil": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 42
+    },
+    "region_market_access": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 43
+    },
+    "region_emergency_power_reserve": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 44
+    },
+    "region_prev_residual_power": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 45
+    },
+    "region_local_goods": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      14,
+      9,
+      4
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14,
+      9,
+      4
+     ],
+     "authoritative": true,
+     "order": 46
+    },
+    "region_stockpile": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      14,
+      12
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14,
+      12
+     ],
+     "authoritative": true,
+     "order": 47
+    },
+    "region_weekly_deaths": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      14
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      14
+     ],
+     "authoritative": true,
+     "order": 48
+    },
+    "bldg_level": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 49
+    },
+    "bldg_active_pms": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      90,
+      8
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90,
+      8
+     ],
+     "authoritative": true,
+     "order": 50
+    },
+    "bldg_cash_reserve": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 51
+    },
+    "bldg_reserved_cash": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 52
+    },
+    "bldg_wage_rate": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 53
+    },
+    "bldg_employment_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 54
+    },
+    "bldg_efficiency": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 55
+    },
+    "bldg_min_input_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 56
+    },
+    "bldg_is_bankrupt": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 57
+    },
+    "bldg_prev_tick_actual_output": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      90,
+      4
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90,
+      4
+     ],
+     "authoritative": true,
+     "order": 58
+    },
+    "bldg_employed_by_prof": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      90,
+      13
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90,
+      13
+     ],
+     "authoritative": true,
+     "order": 59
+    },
+    "bldg_pm_last_changed_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 60
+    },
+    "bldg_deficit_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 61
+    },
+    "bldg_insolvent_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 62
+    },
+    "bldg_throttle": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      90
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      90
+     ],
+     "authoritative": true,
+     "order": 63
+    },
+    "pop_region_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 64
+    },
+    "pop_profession": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 65
+    },
+    "pop_generation": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 66
+    },
+    "pop_residency_years": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 67
+    },
+    "pop_size": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 68
+    },
+    "pop_wealth": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 69
+    },
+    "pop_cash": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 70
+    },
+    "pop_sol": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 71
+    },
+    "pop_radical_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 72
+    },
+    "pop_loyalist_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 73
+    },
+    "pop_weekly_deaths": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      65
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      126
+     ],
+     "authoritative": true,
+     "order": 74
+    },
+    "edge_capacity_used": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      18
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      18
+     ],
+     "authoritative": true,
+     "order": 75
+    },
+    "route_active": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 76
+    },
+    "route_volume": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 77
+    },
+    "route_deficit_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 78
+    },
+    "route_hop_edges": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      128,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      128,
+      6
+     ],
+     "authoritative": true,
+     "order": 79
+    },
+    "route_hop_count": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 80
+    },
+    "escrow_cargo_id": {
+     "dtype": "<i8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 81
+    },
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 82
+    },
+    "escrow_good_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 83
+    },
+    "escrow_qty": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 84
+    },
+    "escrow_eta_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 85
+    },
+    "escrow_status": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 86
+    },
+    "escrow_path_edges": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      1024,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024,
+      6
+     ],
+     "authoritative": true,
+     "order": 87
+    },
+    "escrow_path_len": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 88
+    },
+    "escrow_current_hop": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 89
+    },
+    "escrow_waiting_window": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 90
+    },
+    "market_inbound_general_supply": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      47
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6,
+      47
+     ],
+     "authoritative": true,
+     "order": 91
+    },
+    "meta_blob": {
+     "dtype": "utf-8 json",
+     "byte_order": "n/a",
+     "shape_first": [
+      162
+     ],
+     "first_week_included": 0,
+     "weeks_included": 1001,
+     "shape_last": [
+      6067
+     ],
+     "authoritative": true,
+     "order": 118
+    }
+   },
+   "all_ndarray_attributes": {
+    "bldg_active_pms": {
+     "dtype": "<i2",
+     "shape_first": [
+      90,
+      8
+     ],
+     "shape_last": [
+      90,
+      8
+     ],
+     "in_state_hash": true
+    },
+    "bldg_alloc_in_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_anchor_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_anchor_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_cash_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_def_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_deficit_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_efficiency": {
+     "dtype": "<f4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_employed_by_prof": {
+     "dtype": "<i4",
+     "shape_first": [
+      90,
+      13
+     ],
+     "shape_last": [
+      90,
+      13
+     ],
+     "in_state_hash": true
+    },
+    "bldg_employment_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_expected_tax": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_expected_wages": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_heat_gen_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_in_good_ids": {
+     "dtype": "<i2",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_in_qty_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_input_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_insolvent_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_is_bankrupt": {
+     "dtype": "|i1",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_job_slots": {
+     "dtype": "<i4",
+     "shape_first": [
+      90,
+      13
+     ],
+     "shape_last": [
+      90,
+      13
+     ],
+     "in_state_hash": false
+    },
+    "bldg_level": {
+     "dtype": "<i4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_max_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_min_input_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_out_good_ids": {
+     "dtype": "<i2",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_out_qty_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_owner_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_pm_last_changed_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_power_cap_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_power_req_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_prev_tick_actual_output": {
+     "dtype": "<f8",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": true
+    },
+    "bldg_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_reserved_cash": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_revenue": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_submitted_in_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      90,
+      4
+     ],
+     "shape_last": [
+      90,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_taxes_paid": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_thermal_cap_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_throttle": {
+     "dtype": "<f4",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_tier": {
+     "dtype": "|i1",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "bldg_wage_rate": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": true
+    },
+    "bldg_wages_paid": {
+     "dtype": "<f8",
+     "shape_first": [
+      90
+     ],
+     "shape_last": [
+      90
+     ],
+     "in_state_hash": false
+    },
+    "corp_capital": {
+     "dtype": "<f8",
+     "shape_first": [
+      2
+     ],
+     "shape_last": [
+      2
+     ],
+     "in_state_hash": true
+    },
+    "corp_hq_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      2
+     ],
+     "shape_last": [
+      2
+     ],
+     "in_state_hash": false
+    },
+    "corp_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      2
+     ],
+     "shape_last": [
+      2
+     ],
+     "in_state_hash": false
+    },
+    "country_active_tech_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_authority": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_budget_cut_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_bureaucracy": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_construction_capacity": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_construction_paused": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_emergency_supply_flag": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_enacting_law_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_enacting_law_option": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_fiscal_balance_avg": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_ig_approval": {
+     "dtype": "<f4",
+     "shape_first": [
+      6,
+      18
+     ],
+     "shape_last": [
+      6,
+      18
+     ],
+     "in_state_hash": true
+    },
+    "country_ig_clout": {
+     "dtype": "<f4",
+     "shape_first": [
+      6,
+      18
+     ],
+     "shape_last": [
+      6,
+      18
+     ],
+     "in_state_hash": true
+    },
+    "country_influence": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_innovation_per_week": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_institution_levels": {
+     "dtype": "|i1",
+     "shape_first": [
+      6,
+      6
+     ],
+     "shape_last": [
+      6,
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_investment_pool": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_launch_experience": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_launchpad_free_slots": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_launchpad_lat_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_launchpad_mult": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_law_progress": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_laws": {
+     "dtype": "<i2",
+     "shape_first": [
+      6,
+      40
+     ],
+     "shape_last": [
+      6,
+      40
+     ],
+     "in_state_hash": true
+    },
+    "country_loss_account": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_milestone_influence_bonus_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_milestone_research_bonus_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_mission_exp": {
+     "dtype": "<i4",
+     "shape_first": [
+      6,
+      6
+     ],
+     "shape_last": [
+      6,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_missions_launched": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_net_balance": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_prestige": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_revolution_risk": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_rocket_reliability": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_ruling_ig_clout": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_subject_of": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_subject_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_tag": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_tax_level": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_tech_owned": {
+     "dtype": "|i1",
+     "shape_first": [
+      6,
+      20
+     ],
+     "shape_last": [
+      6,
+      20
+     ],
+     "in_state_hash": true
+    },
+    "country_tech_progress": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      20
+     ],
+     "shape_last": [
+      6,
+      20
+     ],
+     "in_state_hash": true
+    },
+    "country_treasury": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_weekly_expense": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "edge_capacity_max": {
+     "dtype": "<f4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_capacity_used": {
+     "dtype": "<f4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": true
+    },
+    "edge_delta_v": {
+     "dtype": "<f4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_from_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_propellant_per_unit": {
+     "dtype": "<f4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_route_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_synodic_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_to_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_transit_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "edge_window_offset": {
+     "dtype": "<i2",
+     "shape_first": [
+      18
+     ],
+     "shape_last": [
+      18
+     ],
+     "in_state_hash": false
+    },
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_buyer_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_cargo_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_current_hop": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_dest_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_eta_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_good_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_origin_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_path_edges": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024,
+      6
+     ],
+     "shape_last": [
+      1024,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "escrow_path_len": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_seller_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_settled_count_by_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "escrow_status": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_waiting_window": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "lawovr_authority": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_basis": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_region_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_since_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_slot": {
+     "dtype": "<i2",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_until_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_value": {
+     "dtype": "<i2",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "market_base_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "market_buy_orders": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "market_current_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": true
+    },
+    "market_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "market_inbound_general_supply": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      47
+     ],
+     "shape_last": [
+      6,
+      47
+     ],
+     "in_state_hash": true
+    },
+    "market_owner_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "market_prev_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": true
+    },
+    "market_sell_orders": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_alloc_good_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      65,
+      66
+     ],
+     "shape_last": [
+      126,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_anchor_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_anchor_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_fulfillment": {
+     "dtype": "<f8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_spent": {
+     "dtype": "<f8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_target_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_cash": {
+     "dtype": "<f8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_culture": {
+     "dtype": "<i2",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_generation": {
+     "dtype": "|i1",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_literacy": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_loyalist_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_order_good_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      65,
+      66
+     ],
+     "shape_last": [
+      126,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_profession": {
+     "dtype": "|i1",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_radical_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_religion": {
+     "dtype": "<i2",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_residency_years": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_size": {
+     "dtype": "<i4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_sol": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_wealth": {
+     "dtype": "<f4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "pop_weekly_births": {
+     "dtype": "<i4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": false
+    },
+    "pop_weekly_deaths": {
+     "dtype": "<i4",
+     "shape_first": [
+      65
+     ],
+     "shape_last": [
+      126
+     ],
+     "in_state_hash": true
+    },
+    "province_area_km2": {
+     "dtype": "<f8",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_latlon": {
+     "dtype": "<f4",
+     "shape_first": [
+      0,
+      2
+     ],
+     "shape_last": [
+      0,
+      2
+     ],
+     "in_state_hash": false
+    },
+    "province_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_state_idx": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_uid": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "region_angular_speed_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_base_heat_load": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_base_power_load": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_cons_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      66
+     ],
+     "shape_last": [
+      14,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_crisis_stage": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_crisis_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_edu_inst_lvl": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_emergency_power_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_explored": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_gravity_g": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_has_atmosphere": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_identity_c": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_cap": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_quadrant": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_will": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_latitude": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_layer": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_local_defense": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_local_goods": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      9,
+      4
+     ],
+     "shape_last": [
+      14,
+      9,
+      4
+     ],
+     "in_state_hash": true
+    },
+    "region_lost_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      66
+     ],
+     "shape_last": [
+      14,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_market_access": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_market_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_max_battery_cap": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_node_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_orbit_angle_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_orbit_radius": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_owner_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_power_override": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_prev_residual_power": {
+     "dtype": "<f8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_prod_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      66
+     ],
+     "shape_last": [
+      14,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_radiation": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_reorder_req": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      12
+     ],
+     "shape_last": [
+      14,
+      12
+     ],
+     "in_state_hash": false
+    },
+    "region_self_sufficiency_ema": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_solar_flux": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_stockpile": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      12
+     ],
+     "shape_last": [
+      14,
+      12
+     ],
+     "in_state_hash": true
+    },
+    "region_stockpile_max": {
+     "dtype": "<f8",
+     "shape_first": [
+      14,
+      12
+     ],
+     "shape_last": [
+      14,
+      12
+     ],
+     "in_state_hash": false
+    },
+    "region_turmoil": {
+     "dtype": "<f4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "region_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_uni_levels": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": false
+    },
+    "region_visual_xy": {
+     "dtype": "<f4",
+     "shape_first": [
+      14,
+      2
+     ],
+     "shape_last": [
+      14,
+      2
+     ],
+     "in_state_hash": false
+    },
+    "region_weekly_deaths": {
+     "dtype": "<i4",
+     "shape_first": [
+      14
+     ],
+     "shape_last": [
+      14
+     ],
+     "in_state_hash": true
+    },
+    "route_active": {
+     "dtype": "|i1",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_deficit_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_dest_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_export_tariff": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_exporter_market": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_good_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_hop_count": {
+     "dtype": "|i1",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_hop_edges": {
+     "dtype": "<i4",
+     "shape_first": [
+      128,
+      6
+     ],
+     "shape_last": [
+      128,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "route_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_import_tariff": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_importer_market": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_origin_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_volume": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "tick_goods_consumed": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    },
+    "tick_goods_lost": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    },
+    "tick_goods_produced": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    }
+   }
+  },
+  "scenario_1957.json": {
+   "taken_from": "run_s1957_1000_on_400_B_cos",
+   "state_hash_components": {
+    "current_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 0
+    },
+    "era": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 1
+    },
+    "research_frontier_cost_mult": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 2
+    },
+    "rng_state": {
+     "dtype": "<u8",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 3
+    },
+    "escrow_next_cargo_id": {
+     "dtype": "<i8",
+     "byte_order": "little",
+     "shape_first": [],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [],
+     "authoritative": true,
+     "order": 4
+    },
+    "country_treasury": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 5
+    },
+    "country_investment_pool": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 6
+    },
+    "country_loss_account": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 7
+    },
+    "country_laws[:, :LEGACY_LAW_SLOT_COUNT]": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      6
+     ],
+     "authoritative": true,
+     "order": 8
+    },
+    "country_bureaucracy": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 9
+    },
+    "country_tax_level": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 10
+    },
+    "country_construction_paused": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 11
+    },
+    "country_emergency_supply_flag": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 12
+    },
+    "country_active_tech_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 13
+    },
+    "country_tech_owned": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      20
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      20
+     ],
+     "authoritative": true,
+     "order": 14
+    },
+    "country_tech_progress": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      20
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      20
+     ],
+     "authoritative": true,
+     "order": 15
+    },
+    "country_enacting_law_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 16
+    },
+    "country_missions_launched": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 17
+    },
+    "country_prestige": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 18
+    },
+    "country_ig_clout[:, :LEGACY_IG_COUNT]": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      7
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      7
+     ],
+     "authoritative": true,
+     "order": 19
+    },
+    "country_ig_approval[:, :LEGACY_IG_COUNT]": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      7
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      7
+     ],
+     "authoritative": true,
+     "order": 20
+    },
+    "country_law_progress": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 21
+    },
+    "country_enacting_law_option": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 22
+    },
+    "country_subject_of": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 23
+    },
+    "country_subject_type": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 24
+    },
+    "country_launch_experience": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 25
+    },
+    "country_mission_exp": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      6
+     ],
+     "authoritative": true,
+     "order": 26
+    },
+    "country_budget_cut_weeks": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 27
+    },
+    "country_fiscal_balance_avg": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6
+     ],
+     "authoritative": true,
+     "order": 28
+    },
+    "region_explored": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 29
+    },
+    "region_owner_country_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 30
+    },
+    "region_market_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 31
+    },
+    "region_independence_will": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 32
+    },
+    "region_independence_cap": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 33
+    },
+    "region_independence_quadrant": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 34
+    },
+    "region_crisis_weeks": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 35
+    },
+    "region_crisis_stage": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 36
+    },
+    "region_identity_c": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 37
+    },
+    "region_self_sufficiency_ema": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 38
+    },
+    "corp_capital": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      0
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      0
+     ],
+     "authoritative": true,
+     "order": 39
+    },
+    "market_current_price": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      66
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      66
+     ],
+     "authoritative": true,
+     "order": 40
+    },
+    "market_prev_price": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      66
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      66
+     ],
+     "authoritative": true,
+     "order": 41
+    },
+    "region_turmoil": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 42
+    },
+    "region_market_access": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 43
+    },
+    "region_emergency_power_reserve": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 44
+    },
+    "region_prev_residual_power": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 45
+    },
+    "region_local_goods": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      10,
+      9,
+      4
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10,
+      9,
+      4
+     ],
+     "authoritative": true,
+     "order": 46
+    },
+    "region_stockpile": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      10,
+      12
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10,
+      12
+     ],
+     "authoritative": true,
+     "order": 47
+    },
+    "region_weekly_deaths": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      10
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      10
+     ],
+     "authoritative": true,
+     "order": 48
+    },
+    "bldg_level": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 49
+    },
+    "bldg_active_pms": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      54,
+      8
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54,
+      8
+     ],
+     "authoritative": true,
+     "order": 50
+    },
+    "bldg_cash_reserve": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 51
+    },
+    "bldg_reserved_cash": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 52
+    },
+    "bldg_wage_rate": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 53
+    },
+    "bldg_employment_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 54
+    },
+    "bldg_efficiency": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 55
+    },
+    "bldg_min_input_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 56
+    },
+    "bldg_is_bankrupt": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 57
+    },
+    "bldg_prev_tick_actual_output": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      54,
+      4
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54,
+      4
+     ],
+     "authoritative": true,
+     "order": 58
+    },
+    "bldg_employed_by_prof": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      54,
+      13
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54,
+      13
+     ],
+     "authoritative": true,
+     "order": 59
+    },
+    "bldg_pm_last_changed_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 60
+    },
+    "bldg_deficit_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 61
+    },
+    "bldg_insolvent_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 62
+    },
+    "bldg_throttle": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      54
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      54
+     ],
+     "authoritative": true,
+     "order": 63
+    },
+    "pop_region_id": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 64
+    },
+    "pop_profession": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 65
+    },
+    "pop_generation": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 66
+    },
+    "pop_residency_years": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 67
+    },
+    "pop_size": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 68
+    },
+    "pop_wealth": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 69
+    },
+    "pop_cash": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 70
+    },
+    "pop_sol": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 71
+    },
+    "pop_radical_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 72
+    },
+    "pop_loyalist_ratio": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 73
+    },
+    "pop_weekly_deaths": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      36
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      36
+     ],
+     "authoritative": true,
+     "order": 74
+    },
+    "edge_capacity_used": {
+     "dtype": "<f4",
+     "byte_order": "little",
+     "shape_first": [
+      13
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      13
+     ],
+     "authoritative": true,
+     "order": 75
+    },
+    "route_active": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 76
+    },
+    "route_volume": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 77
+    },
+    "route_deficit_streak": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 78
+    },
+    "route_hop_edges": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      128,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      128,
+      6
+     ],
+     "authoritative": true,
+     "order": 79
+    },
+    "route_hop_count": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      128
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      128
+     ],
+     "authoritative": true,
+     "order": 80
+    },
+    "escrow_cargo_id": {
+     "dtype": "<i8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 81
+    },
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 82
+    },
+    "escrow_good_id": {
+     "dtype": "<i2",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 83
+    },
+    "escrow_qty": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 84
+    },
+    "escrow_eta_week": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 85
+    },
+    "escrow_status": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 86
+    },
+    "escrow_path_edges": {
+     "dtype": "<i4",
+     "byte_order": "little",
+     "shape_first": [
+      1024,
+      6
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024,
+      6
+     ],
+     "authoritative": true,
+     "order": 87
+    },
+    "escrow_path_len": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 88
+    },
+    "escrow_current_hop": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 89
+    },
+    "escrow_waiting_window": {
+     "dtype": "|i1",
+     "byte_order": "little",
+     "shape_first": [
+      1024
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      1024
+     ],
+     "authoritative": true,
+     "order": 90
+    },
+    "market_inbound_general_supply": {
+     "dtype": "<f8",
+     "byte_order": "little",
+     "shape_first": [
+      6,
+      47
+     ],
+     "first_week_included": 0,
+     "weeks_included": 401,
+     "shape_last": [
+      6,
+      47
+     ],
+     "authoritative": true,
+     "order": 91
+    },
+    "meta_blob": {
+     "dtype": "utf-8 json",
+     "byte_order": "n/a",
+     "shape_first": [
+      1345
+     ],
+     "first_week_included": 1,
+     "weeks_included": 400,
+     "shape_last": [
+      5138
+     ],
+     "authoritative": true,
+     "order": 118
+    }
+   },
+   "all_ndarray_attributes": {
+    "bldg_active_pms": {
+     "dtype": "<i2",
+     "shape_first": [
+      54,
+      8
+     ],
+     "shape_last": [
+      54,
+      8
+     ],
+     "in_state_hash": true
+    },
+    "bldg_alloc_in_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_anchor_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_anchor_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_cash_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_def_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_deficit_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_efficiency": {
+     "dtype": "<f4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_employed_by_prof": {
+     "dtype": "<i4",
+     "shape_first": [
+      54,
+      13
+     ],
+     "shape_last": [
+      54,
+      13
+     ],
+     "in_state_hash": true
+    },
+    "bldg_employment_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_expected_tax": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_expected_wages": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_heat_gen_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_in_good_ids": {
+     "dtype": "<i2",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_in_qty_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_input_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_insolvent_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_is_bankrupt": {
+     "dtype": "|i1",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_job_slots": {
+     "dtype": "<i4",
+     "shape_first": [
+      54,
+      13
+     ],
+     "shape_last": [
+      54,
+      13
+     ],
+     "in_state_hash": false
+    },
+    "bldg_level": {
+     "dtype": "<i4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_max_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_min_input_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_out_good_ids": {
+     "dtype": "<i2",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_out_qty_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_owner_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_pm_last_changed_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_power_cap_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_power_req_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_prev_tick_actual_output": {
+     "dtype": "<f8",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": true
+    },
+    "bldg_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_reserved_cash": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_revenue": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_submitted_in_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      54,
+      4
+     ],
+     "shape_last": [
+      54,
+      4
+     ],
+     "in_state_hash": false
+    },
+    "bldg_taxes_paid": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_thermal_cap_per_lvl": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_throttle": {
+     "dtype": "<f4",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_tier": {
+     "dtype": "|i1",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "bldg_wage_rate": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": true
+    },
+    "bldg_wages_paid": {
+     "dtype": "<f8",
+     "shape_first": [
+      54
+     ],
+     "shape_last": [
+      54
+     ],
+     "in_state_hash": false
+    },
+    "corp_capital": {
+     "dtype": "<f8",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": true
+    },
+    "corp_hq_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "corp_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "country_active_tech_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_authority": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_budget_cut_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_bureaucracy": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_construction_capacity": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_construction_paused": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_emergency_supply_flag": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_enacting_law_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_enacting_law_option": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_fiscal_balance_avg": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_ig_approval": {
+     "dtype": "<f4",
+     "shape_first": [
+      6,
+      18
+     ],
+     "shape_last": [
+      6,
+      18
+     ],
+     "in_state_hash": true
+    },
+    "country_ig_clout": {
+     "dtype": "<f4",
+     "shape_first": [
+      6,
+      18
+     ],
+     "shape_last": [
+      6,
+      18
+     ],
+     "in_state_hash": true
+    },
+    "country_influence": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_innovation_per_week": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_institution_levels": {
+     "dtype": "|i1",
+     "shape_first": [
+      6,
+      6
+     ],
+     "shape_last": [
+      6,
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_investment_pool": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_launch_experience": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_launchpad_free_slots": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_launchpad_lat_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_launchpad_mult": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_law_progress": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_laws": {
+     "dtype": "<i2",
+     "shape_first": [
+      6,
+      40
+     ],
+     "shape_last": [
+      6,
+      40
+     ],
+     "in_state_hash": true
+    },
+    "country_loss_account": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_milestone_influence_bonus_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_milestone_research_bonus_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_mission_exp": {
+     "dtype": "<i4",
+     "shape_first": [
+      6,
+      6
+     ],
+     "shape_last": [
+      6,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_missions_launched": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_net_balance": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_prestige": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_revolution_risk": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_rocket_reliability": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_ruling_ig_clout": {
+     "dtype": "<f4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_subject_of": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_subject_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_tag": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_tax_level": {
+     "dtype": "|i1",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_tech_owned": {
+     "dtype": "|i1",
+     "shape_first": [
+      6,
+      20
+     ],
+     "shape_last": [
+      6,
+      20
+     ],
+     "in_state_hash": true
+    },
+    "country_tech_progress": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      20
+     ],
+     "shape_last": [
+      6,
+      20
+     ],
+     "in_state_hash": true
+    },
+    "country_treasury": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": true
+    },
+    "country_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "country_weekly_expense": {
+     "dtype": "<f8",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "edge_capacity_max": {
+     "dtype": "<f4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_capacity_used": {
+     "dtype": "<f4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": true
+    },
+    "edge_delta_v": {
+     "dtype": "<f4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_from_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_propellant_per_unit": {
+     "dtype": "<f4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_route_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_synodic_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_to_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_transit_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "edge_window_offset": {
+     "dtype": "<i2",
+     "shape_first": [
+      13
+     ],
+     "shape_last": [
+      13
+     ],
+     "in_state_hash": false
+    },
+    "escrow_amount_money": {
+     "dtype": "<f8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_buyer_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_cargo_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_current_hop": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_dest_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_eta_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_good_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_origin_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_path_edges": {
+     "dtype": "<i4",
+     "shape_first": [
+      1024,
+      6
+     ],
+     "shape_last": [
+      1024,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "escrow_path_len": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_seller_entity_id": {
+     "dtype": "<i8",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": false
+    },
+    "escrow_settled_count_by_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "escrow_status": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "escrow_waiting_window": {
+     "dtype": "|i1",
+     "shape_first": [
+      1024
+     ],
+     "shape_last": [
+      1024
+     ],
+     "in_state_hash": true
+    },
+    "lawovr_authority": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_basis": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_region_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_since_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_slot": {
+     "dtype": "<i2",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_until_week": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "lawovr_value": {
+     "dtype": "<i2",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "market_base_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "market_buy_orders": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "market_current_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": true
+    },
+    "market_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "market_inbound_general_supply": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      47
+     ],
+     "shape_last": [
+      6,
+      47
+     ],
+     "in_state_hash": true
+    },
+    "market_owner_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      6
+     ],
+     "shape_last": [
+      6
+     ],
+     "in_state_hash": false
+    },
+    "market_prev_price": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": true
+    },
+    "market_sell_orders": {
+     "dtype": "<f8",
+     "shape_first": [
+      6,
+      66
+     ],
+     "shape_last": [
+      6,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_alloc_good_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      36,
+      66
+     ],
+     "shape_last": [
+      36,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_anchor_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_anchor_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_fulfillment": {
+     "dtype": "<f8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_spent": {
+     "dtype": "<f8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_basket_target_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_cash": {
+     "dtype": "<f8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_culture": {
+     "dtype": "<i2",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_generation": {
+     "dtype": "|i1",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_literacy": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_loyalist_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_order_good_qty": {
+     "dtype": "<f8",
+     "shape_first": [
+      36,
+      66
+     ],
+     "shape_last": [
+      36,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "pop_profession": {
+     "dtype": "|i1",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_radical_ratio": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_religion": {
+     "dtype": "<i2",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_residency_years": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_size": {
+     "dtype": "<i4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_sol": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_wealth": {
+     "dtype": "<f4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "pop_weekly_births": {
+     "dtype": "<i4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": false
+    },
+    "pop_weekly_deaths": {
+     "dtype": "<i4",
+     "shape_first": [
+      36
+     ],
+     "shape_last": [
+      36
+     ],
+     "in_state_hash": true
+    },
+    "province_area_km2": {
+     "dtype": "<f8",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_kind": {
+     "dtype": "|i1",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_latlon": {
+     "dtype": "<f4",
+     "shape_first": [
+      0,
+      2
+     ],
+     "shape_last": [
+      0,
+      2
+     ],
+     "in_state_hash": false
+    },
+    "province_region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_state_idx": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "province_uid": {
+     "dtype": "<i4",
+     "shape_first": [
+      0
+     ],
+     "shape_last": [
+      0
+     ],
+     "in_state_hash": false
+    },
+    "region_angular_speed_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_base_heat_load": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_base_power_load": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_cons_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      66
+     ],
+     "shape_last": [
+      10,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_crisis_stage": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_crisis_weeks": {
+     "dtype": "<i2",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_edu_inst_lvl": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_emergency_power_reserve": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_explored": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_gravity_g": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_has_atmosphere": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_identity_c": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_cap": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_quadrant": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_independence_will": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_latitude": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_layer": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_local_defense": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_local_goods": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      9,
+      4
+     ],
+     "shape_last": [
+      10,
+      9,
+      4
+     ],
+     "in_state_hash": true
+    },
+    "region_lost_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      66
+     ],
+     "shape_last": [
+      10,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_market_access": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_market_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_max_battery_cap": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_node_type": {
+     "dtype": "|i1",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_orbit_angle_deg": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_orbit_radius": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_owner_country_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_power_override": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_prev_residual_power": {
+     "dtype": "<f8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_prod_buf": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      66
+     ],
+     "shape_last": [
+      10,
+      66
+     ],
+     "in_state_hash": false
+    },
+    "region_radiation": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_reorder_req": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      12
+     ],
+     "shape_last": [
+      10,
+      12
+     ],
+     "in_state_hash": false
+    },
+    "region_self_sufficiency_ema": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_solar_flux": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_stockpile": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      12
+     ],
+     "shape_last": [
+      10,
+      12
+     ],
+     "in_state_hash": true
+    },
+    "region_stockpile_max": {
+     "dtype": "<f8",
+     "shape_first": [
+      10,
+      12
+     ],
+     "shape_last": [
+      10,
+      12
+     ],
+     "in_state_hash": false
+    },
+    "region_turmoil": {
+     "dtype": "<f4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "region_uid": {
+     "dtype": "<i8",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_uni_levels": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": false
+    },
+    "region_visual_xy": {
+     "dtype": "<f4",
+     "shape_first": [
+      10,
+      2
+     ],
+     "shape_last": [
+      10,
+      2
+     ],
+     "in_state_hash": false
+    },
+    "region_weekly_deaths": {
+     "dtype": "<i4",
+     "shape_first": [
+      10
+     ],
+     "shape_last": [
+      10
+     ],
+     "in_state_hash": true
+    },
+    "route_active": {
+     "dtype": "|i1",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_deficit_streak": {
+     "dtype": "<i2",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_dest_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_edge_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_export_tariff": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_exporter_market": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_good_id": {
+     "dtype": "<i2",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_hop_count": {
+     "dtype": "|i1",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "route_hop_edges": {
+     "dtype": "<i4",
+     "shape_first": [
+      128,
+      6
+     ],
+     "shape_last": [
+      128,
+      6
+     ],
+     "in_state_hash": true
+    },
+    "route_id": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_import_tariff": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_importer_market": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_origin_region": {
+     "dtype": "<i4",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_transport_cost": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": false
+    },
+    "route_volume": {
+     "dtype": "<f8",
+     "shape_first": [
+      128
+     ],
+     "shape_last": [
+      128
+     ],
+     "in_state_hash": true
+    },
+    "tick_goods_consumed": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    },
+    "tick_goods_lost": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    },
+    "tick_goods_produced": {
+     "dtype": "<f8",
+     "shape_first": [
+      66
+     ],
+     "shape_last": [
+      66
+     ],
+     "in_state_hash": false
+    }
+   }
+  }
+ },
+ "per_run_check": [
+  {
+   "run": "run_s1957_1000_on_400_A0",
+   "components": 93,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s1957_1000_on_400_B_cos",
+   "components": 93,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s1957_777_off_400_B_cos",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": false
+  },
+  {
+   "run": "run_s2035_1000_on_1000_A0",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_1000_on_1000_B_cos",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_42_off_400_A0",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_42_off_400_B_cos",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_42_on_400_A0",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_42_on_400_B_cos",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_777_off_400_A0",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  },
+  {
+   "run": "run_s2035_777_off_400_B_cos",
+   "components": 92,
+   "dtype_mismatch_vs_reference": [],
+   "component_names_equal": true
+  }
+ ]
+}

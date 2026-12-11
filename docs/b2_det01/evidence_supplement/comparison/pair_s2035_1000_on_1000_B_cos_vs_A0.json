@@ -1,0 +1,53 @@
+{
+ "a": "run_s2035_1000_on_1000_B_cos",
+ "b": "run_s2035_1000_on_1000_A0",
+ "weeks_compared": 1001,
+ "week_range": [
+  0,
+  1000
+ ],
+ "initial_equal": true,
+ "final_hash_a": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+ "final_hash_b": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+ "final_equal": true,
+ "weeks_with_different_state_hash": 174,
+ "different_hash_intervals": [
+  [
+   278,
+   339
+  ],
+  [
+   660,
+   687
+  ],
+  [
+   777,
+   860
+  ]
+ ],
+ "first_divergence_week": 278,
+ "components_differing_at_first_divergence": [
+  "escrow_amount_money"
+ ],
+ "arrays_differing_at_first_divergence": [
+  "escrow_amount_money"
+ ],
+ "components_ever_differing_weeks": {
+  "escrow_amount_money": 174
+ },
+ "arrays_ever_differing_weeks": {
+  "route_transport_cost": 15,
+  "escrow_amount_money": 174
+ },
+ "weeks_with_different_ai_commands": 0,
+ "first_ai_difference_week": null,
+ "ledger_columns_ever_differing_weeks": {
+  "money.escrow_in_transit_money": 1
+ },
+ "contract_failures": {
+  "a": [],
+  "b": []
+ },
+ "smoke_failures_a": [],
+ "smoke_failures_b": []
+}

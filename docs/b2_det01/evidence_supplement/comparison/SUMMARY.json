@@ -1,0 +1,318 @@
+[
+ {
+  "condition": "s2035_42_on_400",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "62b51f4013be37d23bdcb85a3b4eda5ea080d14feeedf29927448e02ea6c0753",
+  "B_cos_final_hash": "2a175310145fa5c70dd9a623a9df6c58ffe0489f7b11a3ef1ea396dfe3ddfd51",
+  "B_cos_smoke_failures": [],
+  "A0_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": null
+  },
+  "A0_initial_hash": "62b51f4013be37d23bdcb85a3b4eda5ea080d14feeedf29927448e02ea6c0753",
+  "A0_final_hash": "2a175310145fa5c70dd9a623a9df6c58ffe0489f7b11a3ef1ea396dfe3ddfd51",
+  "A0_smoke_failures": [],
+  "B_cos_vs_A0": {
+   "weeks_with_different_state_hash": 38,
+   "different_hash_intervals": [
+    [
+     335,
+     372
+    ]
+   ],
+   "first_divergence_week": 335,
+   "components_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "arrays_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "components_ever_differing_weeks": {
+    "escrow_amount_money": 38
+   },
+   "arrays_ever_differing_weeks": {
+    "route_transport_cost": 3,
+    "escrow_amount_money": 38
+   },
+   "weeks_with_different_ai_commands": 0,
+   "ledger_columns_ever_differing_weeks": {
+    "money.escrow_in_transit_money": 1
+   },
+   "final_equal": true
+  }
+ },
+ {
+  "condition": "s2035_42_off_400",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "62b51f4013be37d23bdcb85a3b4eda5ea080d14feeedf29927448e02ea6c0753",
+  "B_cos_final_hash": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+  "B_cos_smoke_failures": [],
+  "A0_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": null
+  },
+  "A0_initial_hash": "62b51f4013be37d23bdcb85a3b4eda5ea080d14feeedf29927448e02ea6c0753",
+  "A0_final_hash": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+  "A0_smoke_failures": [],
+  "B_cos_vs_A0": {
+   "weeks_with_different_state_hash": 72,
+   "different_hash_intervals": [
+    [
+     278,
+     349
+    ]
+   ],
+   "first_divergence_week": 278,
+   "components_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "arrays_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "components_ever_differing_weeks": {
+    "escrow_amount_money": 72
+   },
+   "arrays_ever_differing_weeks": {
+    "route_transport_cost": 3,
+    "escrow_amount_money": 72
+   },
+   "weeks_with_different_ai_commands": 0,
+   "ledger_columns_ever_differing_weeks": {},
+   "final_equal": true
+  }
+ },
+ {
+  "condition": "s2035_777_off_400",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "a2e4c6624b105cc60c66bbefbb93cd70ae96a22359e1d58261dfa0ce9623f304",
+  "B_cos_final_hash": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c",
+  "B_cos_smoke_failures": [],
+  "A0_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": null
+  },
+  "A0_initial_hash": "a2e4c6624b105cc60c66bbefbb93cd70ae96a22359e1d58261dfa0ce9623f304",
+  "A0_final_hash": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c",
+  "A0_smoke_failures": [],
+  "B_cos_vs_A0": {
+   "weeks_with_different_state_hash": 72,
+   "different_hash_intervals": [
+    [
+     278,
+     349
+    ]
+   ],
+   "first_divergence_week": 278,
+   "components_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "arrays_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "components_ever_differing_weeks": {
+    "escrow_amount_money": 72
+   },
+   "arrays_ever_differing_weeks": {
+    "route_transport_cost": 3,
+    "escrow_amount_money": 72
+   },
+   "weeks_with_different_ai_commands": 0,
+   "ledger_columns_ever_differing_weeks": {},
+   "final_equal": true
+  }
+ },
+ {
+  "condition": "s1957_1000_on_400",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "3bae7095a5bda5d239d1a2d20e51ff20683aa43265bd9ec76ba9ff123e79ca62",
+  "B_cos_final_hash": "405a75d1faf41b03e346d5677ad00cf9bac99a2c8228087df76c2dc07f995572",
+  "B_cos_smoke_failures": [],
+  "A0_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": null
+  },
+  "A0_initial_hash": "3bae7095a5bda5d239d1a2d20e51ff20683aa43265bd9ec76ba9ff123e79ca62",
+  "A0_final_hash": "5d3ea3d7a333cad84f1e087bf72ba5d2d29a8c1272a48d9d7ab3b1e0eebbca07",
+  "A0_smoke_failures": [],
+  "B_cos_vs_A0": {
+   "weeks_with_different_state_hash": 66,
+   "different_hash_intervals": [
+    [
+     335,
+     400
+    ]
+   ],
+   "first_divergence_week": 335,
+   "components_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "arrays_differing_at_first_divergence": [
+    "escrow_amount_money",
+    "route_transport_cost"
+   ],
+   "components_ever_differing_weeks": {
+    "escrow_amount_money": 66
+   },
+   "arrays_ever_differing_weeks": {
+    "route_transport_cost": 2,
+    "escrow_amount_money": 66
+   },
+   "weeks_with_different_ai_commands": 0,
+   "ledger_columns_ever_differing_weeks": {},
+   "final_equal": false
+  }
+ },
+ {
+  "condition": "s1957_777_off_400",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 400,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "7ba1af04bacf5fc3c56a35d541993028c39038d2b060381272507377bc6aba7c",
+  "B_cos_final_hash": "783dabfb58959b7bd6e5d196d2e26ce1e44cfd5caeec90a24a60fc9ce95ae5be",
+  "B_cos_smoke_failures": [],
+  "B_cos_vs_A0": "A0 not re-run (earlier runs: no difference in any week)"
+ },
+ {
+  "condition": "s2035_1000_on_1000",
+  "B_cos_earlier_vs_rerun": {
+   "weeks": 1000,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": true
+  },
+  "B_cos_initial_hash": "7774252735ecee07af1c6a880f3f22c8458dd571b0e550dc324b76f9a4ffa540",
+  "B_cos_final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+  "B_cos_smoke_failures": [],
+  "A0_earlier_vs_rerun": {
+   "weeks": 1000,
+   "hash16_mismatch_weeks": 0,
+   "array_digest_mismatches": 0,
+   "ai_fingerprint_mismatch_weeks": 0,
+   "money_mismatch_weeks": 0,
+   "final_equal": true,
+   "contract_failures": 0,
+   "pre_step_1_equals_initial": true,
+   "plain_equals_instrumented": null
+  },
+  "A0_initial_hash": "7774252735ecee07af1c6a880f3f22c8458dd571b0e550dc324b76f9a4ffa540",
+  "A0_final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+  "A0_smoke_failures": [],
+  "B_cos_vs_A0": {
+   "weeks_with_different_state_hash": 174,
+   "different_hash_intervals": [
+    [
+     278,
+     339
+    ],
+    [
+     660,
+     687
+    ],
+    [
+     777,
+     860
+    ]
+   ],
+   "first_divergence_week": 278,
+   "components_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "arrays_differing_at_first_divergence": [
+    "escrow_amount_money"
+   ],
+   "components_ever_differing_weeks": {
+    "escrow_amount_money": 174
+   },
+   "arrays_ever_differing_weeks": {
+    "route_transport_cost": 15,
+    "escrow_amount_money": 174
+   },
+   "weeks_with_different_ai_commands": 0,
+   "ledger_columns_ever_differing_weeks": {
+    "money.escrow_in_transit_money": 1
+   },
+   "final_equal": true
+  }
+ }
+]
