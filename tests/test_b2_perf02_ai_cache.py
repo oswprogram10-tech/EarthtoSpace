@@ -18,12 +18,11 @@ import pytest
 import game.core  # noqa: F401
 from game.ai import evaluate_all_ai_countries, snapshot_cache as SC
 from game.ai.determinism import hash_uint64, hash_uint64_prefix, hash_uint64_with_prefix
-from game.ai.layers import _bfs_markets, _cached_deposit, _market_adjacency, _reachable_markets
+from game.ai.layers import _bfs_markets, _market_adjacency, _reachable_markets
 
 
 def _reachable_markets_uncached_for_tests(snap, m):
     return _bfs_markets(_market_adjacency(snap), m)
-from game.core.buildings import BUILDING_CONSTRUCTION_SPECS, estimate_construction_deposit
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 
@@ -206,17 +205,6 @@ def test_hash_prefix_is_bit_identical():
     for _ in range(5000):
         s, c, w, l = (rng.getrandbits(64), rng.getrandbits(64), rng.randrange(-10, 10 ** 6), rng.randrange(0, 8))
         assert hash_uint64_with_prefix(hash_uint64_prefix(s, c), w, l) == hash_uint64(s, c, w, l)
-
-
-def test_cached_deposit_matches_original():
-    core = SimulationCore.load_scenario(S2035, seed=42)
-    snap = core.create_snapshot()
-    n_m = int(snap.market_current_price.shape[0])
-    for key, spec in sorted(BUILDING_CONSTRUCTION_SPECS.items()):
-        for m in list(range(n_m)) + [-1, n_m]:
-            want = estimate_construction_deposit(spec, snap.market_current_price[m] if 0 <= m < n_m else None)
-            assert _cached_deposit(snap, key, spec, m, n_m) == want
-            assert _cached_deposit(snap, key, spec, m, n_m) == want  # hit
 
 
 def test_threads_do_not_share_a_slot():

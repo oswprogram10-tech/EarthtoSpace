@@ -113,17 +113,6 @@ def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
     return full if len(full) == n else full[:n]
 
 
-def _cached_deposit(snapshot: StateSnapshot, canon_key: str, cspec, m: int, n_valid: int) -> float:
-    """B2-PERF-02 P03: estimate_construction_deposit(cspec, market_current_price[m] if 0 <= m < n_valid else None),
-    once per (snapshot, canonical building key, market). cspec is BUILDING_CONSTRUCTION_SPECS[canon_key] (a static
-    module table), the price row is a read-only snapshot array, so the key holds every input; the country is not
-    one. n_valid is the caller's own bound (unchanged from before the cache)."""
-    prices = snapshot.market_current_price
-    mm = m if 0 <= m < n_valid else -1
-    return _SC.cached(snapshot, "deposit", (canon_key, mm), (prices,),
-                      lambda: estimate_construction_deposit(cspec, prices[mm] if mm >= 0 else None))
-
-
 def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) -> float:
     """Compute cash budget reserve required to fund upcoming life-support & fuel imports (BUG-01)."""
     n_regions = snapshot.region_ids.shape[0]
@@ -891,7 +880,9 @@ def evaluate_l2_economy(
                 if canon_key == "building.construction_sector" and int(snapshot.bldg_level[b]) >= 8:
                     continue
                 # Respect essential colony supply reserve for ALL L2 discretionary builds
-                est_deposit = _cached_deposit(snapshot, canon_key, cspec, m, n_markets)
+                est_deposit = estimate_construction_deposit(
+                    cspec, snapshot.market_current_price[m] if 0 <= m < n_markets else None
+                )
                 req_treas_floor = essential_reserve + max(est_deposit, 4.0 * spec.weekly_construction_cost)
                 if treasury < req_treas_floor:
                     continue

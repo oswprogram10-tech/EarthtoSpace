@@ -12,7 +12,6 @@ from game.ai.l5_hook import IL5LongTermPlanner
 from game.ai.layers import (
     PRIORITY_L1,
     PRIORITY_L4,
-    _cached_deposit,
     _estimate_essential_supply_budget,
     _select_best_tech_command,
     _select_lease_command,
@@ -22,7 +21,7 @@ from game.ai.layers import (
     evaluate_l3_policy,
 )
 from game.ai.profiles import get_country_profile
-from game.core.buildings import canonical_building_key, get_construction_spec
+from game.core.buildings import estimate_construction_deposit, get_construction_spec
 from game.core.commands import (
     country_order_ranks,
     BuildModuleCommand,
@@ -199,8 +198,8 @@ def evaluate_all_ai_countries(
             cspec = get_construction_spec(cmd.module_type_id)
             if cspec is not None:
                 sm = int(snapshot.region_market_id[cmd.site_id]) if 0 <= cmd.site_id < snapshot.region_market_id.shape[0] else -1
-                cost = _cached_deposit(snapshot, canonical_building_key(cmd.module_type_id), cspec, sm,
-                                       snapshot.market_current_price.shape[0])  # P03
+                mp = snapshot.market_current_price[sm] if 0 <= sm < snapshot.market_current_price.shape[0] else None
+                cost = estimate_construction_deposit(cspec, mp)
             else:
                 cost = 0.0
             cid_b = int(cmd.country_id)
