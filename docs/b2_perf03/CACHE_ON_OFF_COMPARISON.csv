@@ -1,0 +1,28 @@
+case,seed,compare,weeks,commands_equal_weeks,state_hash_equal_weeks,identical,on_hits,on_misses,on_bypass,other_hits,other_misses,other_bypass,other_bypass_reasons
+1836,42,perf03 cache on vs perf03off,105,105,105,True,5328,1612,0,0,0,6940,"{""disabled"": 6940}"
+1836,42,perf03 cache on vs perf03untrusted,105,105,105,True,5328,1612,0,0,0,6940,"{""untrusted_snapshot"": 6940}"
+1836,42,perf03 cache on vs perf02,105,105,105,True,5328,1612,0,5328,1612,0,{}
+1957,42,perf03 cache on vs perf03off,260,260,260,True,14458,3965,0,0,0,18423,"{""disabled"": 18423}"
+1957,42,perf03 cache on vs perf03untrusted,260,260,260,True,14458,3965,0,0,0,18423,"{""untrusted_snapshot"": 18423}"
+1957,42,perf03 cache on vs perf02,260,260,260,True,14458,3965,0,14458,3965,0,{}
+1957,1000,perf03 cache on vs perf03off,260,260,260,True,14419,3965,0,0,0,18384,"{""disabled"": 18384}"
+1957,1000,perf03 cache on vs perf03untrusted,260,260,260,True,14419,3965,0,0,0,18384,"{""untrusted_snapshot"": 18384}"
+1957,1000,perf03 cache on vs perf02,260,260,260,True,14419,3965,0,14419,3965,0,{}
+2035,42,perf03 cache on vs perf03off,400,400,400,True,28147,8999,0,0,0,37146,"{""disabled"": 37146}"
+2035,42,perf03 cache on vs perf03untrusted,400,400,400,True,28147,8999,0,0,0,37146,"{""untrusted_snapshot"": 37146}"
+2035,42,perf03 cache on vs perf02,400,400,400,True,28147,8999,0,28147,8999,0,{}
+2035,777,perf03 cache on vs perf03off,400,400,400,True,28062,8996,0,0,0,37058,"{""disabled"": 37058}"
+2035,777,perf03 cache on vs perf03untrusted,400,400,400,True,28062,8996,0,0,0,37058,"{""untrusted_snapshot"": 37058}"
+2035,777,perf03 cache on vs perf02,400,400,400,True,28062,8996,0,28062,8996,0,{}
+2035,1000,perf03 cache on vs perf03off,400,400,400,True,28215,9000,0,0,0,37215,"{""disabled"": 37215}"
+2035,1000,perf03 cache on vs perf03untrusted,400,400,400,True,28215,9000,0,0,0,37215,"{""untrusted_snapshot"": 37215}"
+2035,1000,perf03 cache on vs perf02,400,400,400,True,28215,9000,0,28215,9000,0,{}
+codex-500-1,42,perf03 cache on vs perf03off,65,65,65,True,0,0,0,0,0,0,{}
+codex-500-1,42,perf03 cache on vs perf03untrusted,65,65,65,True,0,0,0,0,0,0,{}
+codex-500-1,42,perf03 cache on vs perf02,65,65,65,True,0,0,0,0,0,0,{}
+m1,42,perf03 cache on vs perf03off,400,400,400,True,1812,4586,0,0,0,6398,"{""disabled"": 6398}"
+m1,42,perf03 cache on vs perf03untrusted,400,400,400,True,1812,4586,0,0,0,6398,"{""untrusted_snapshot"": 6398}"
+m1,42,perf03 cache on vs perf02,400,400,400,True,1812,4586,0,1812,4586,0,{}
+m4-600-40,42,perf03 cache on vs perf03off,65,65,65,True,28608,1691,0,0,0,30299,"{""disabled"": 30299}"
+m4-600-40,42,perf03 cache on vs perf03untrusted,65,65,65,True,28608,1691,0,0,0,30299,"{""untrusted_snapshot"": 30299}"
+m4-600-40,42,perf03 cache on vs perf02,65,65,65,True,28608,1691,0,28608,1691,0,{}

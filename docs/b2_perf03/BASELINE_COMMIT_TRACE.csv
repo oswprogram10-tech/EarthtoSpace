@@ -1,0 +1,15 @@
+kind,original_sha,rebased_sha,patch_id_check,subject
+rebased_from_02,053a3621ac5aa7c28a718d673ecdb7a431357790,8bf6c86e6779d8c3af9ec273d0cd31daf9ad1efb,same_patch_id,perf(b2-perf02 P00): per-snapshot AI cache helper (unused by itself)
+rebased_from_02,b44714ff957b27c96c86e89becabe7a9a55f1ce9,bdce57c6be4b68b9d490c11fe6e668b4dc40afc3,same_patch_id,perf(b2-perf02 P01): convert snapshot arrays to Python sequences once per snapshot
+rebased_from_02,5dfc388336625ff35091bbb9c0557e0764054626,84903a6cd09e10e9cd1ee7f383a5454e018e4b27,same_patch_id,perf(b2-perf02 P03): reuse the tie-break hash prefix and construction deposit estimates
+rebased_from_02,8deb406d28a2b03518b22716551a4ba0dd183734,394552aef2cca32f3a8f949fc4d56777ea36a0b9,same_patch_id,perf(b2-perf02 P02): build the market graph once per snapshot and cache reachable markets
+rebased_from_02,dba6480b2c5e59f403c818e41a776d5fc162341c,a3c74e3fdd098468bc5dafae5d39fa20c6a359a7,same_patch_id,test(b2-perf02): cache equivalence and invalidation tests; paired benchmark tools
+rebased_from_02,a3431236eaeed5e309a267883b5da2121bfb2504,51d73c9142d083d60652c64e677f636f3f4ff88f,same_patch_id,tools(b2-perf02): invariance cases; editable-install guard; invariance table
+rebased_from_02,480b1b099ade881f793312dd8625ef11bc6ba9c5,1a5d29f28b2349bf6bd858f1060d7fc36bb15144,same_patch_id,perf(b2-perf02 P01b): freeze converted arrays with C-level tuple/map
+rebased_from_02,5359e7e4ec94e9c73afa9f47de7fdc9f79e693a6,42e8b865226c91f2261cead000fbe6025c0df2a9,same_patch_id,perf(b2-perf02 P03b): drop the construction-deposit cache; keep the hash prefix
+rebased_from_02,0bb227b031a3eb990b16fdf930f96ac7af857bca,92bb515b9084545e9865a8a347f2215458b5c18d,same_patch_id,tools(b2-perf02): benchmark summary tables (paired ratios; pooled percentiles; call counts; invariance)
+rebased_from_02,893a66df172b381166cebfcedf2dae3a6ad37924,95ccb3645441cf2969da3f37ed45037308350ea5,same_patch_id,docs(b2-perf02): report; cache contract; invalidation tests; paired benchmark (two rounds); invariance; regressions; recommended set
+new_perf03,,ef498e5f1be480e7ec3c37b5620d16e0a330ef2c,new,fix(b2-perf03 B2-A06-P01): AI cache only for snapshots issued by from_state with immutable arrays
+new_perf03,,d799432a22dfee226f0e1c3f33fe25afd08bac07,new,test(b2-perf03): cache safety counterexamples (aliases; untrusted snapshots; invalidation; isolation; id reuse; growth)
+new_perf03,,847f0e7b4346cae054ba35ed81d836543b8cc324,new,tools(b2-perf03): alias repro on any tree; invariance runner; resume check; eligibility cost; bench cache/snapshot options
+base_main,1fa78d35e708d793836d1e63c8ee505259f3b305,9255a5451b233e8f633078e772fcbb16e6fd13db,main before -> after B2-MERGE-01,branch rebased onto new main (no force push of main; old branch b2-perf-02 kept)

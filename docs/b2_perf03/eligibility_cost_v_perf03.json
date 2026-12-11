@@ -1,0 +1,29 @@
+{
+ "root_commit": "847f0e7b4346cae054ba35ed81d836543b8cc324",
+ "cases": {
+  "m4-600-40": {
+   "create_snapshot_us": 287.2840000782162,
+   "cache_hit_us": 0.6270049998420291,
+   "uncached_tolist_us": 4.188399994745851,
+   "untrusted_bypass_us": 5.06630000018049,
+   "first_check_us": 0.40285499999299645,
+   "cached_calls_per_ai_week": {
+    "tolist": 672,
+    "market_adj": 11,
+    "reachable": 11
+   }
+  },
+  "1836": {
+   "create_snapshot_us": 243.03000012878329,
+   "cache_hit_us": 0.6203700002515689,
+   "uncached_tolist_us": 1.6439499959233217,
+   "untrusted_bypass_us": 2.3264499977813102,
+   "first_check_us": 0.4137550000450574,
+   "cached_calls_per_ai_week": {
+    "tolist": 65,
+    "market_adj": 3,
+    "reachable": 3
+   }
+  }
+ }
+}

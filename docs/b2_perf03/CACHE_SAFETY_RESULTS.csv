@@ -1,0 +1,37 @@
+test_file,test,what,requirement,result
+tests/test_b2_perf03_cache_safety.py,test_product_snapshot_hits_and_repeats,"발급 스냅숏은 캐시 적중, 값은 비캐시와 같음",required: 정상 경로,PASS
+tests/test_b2_perf03_cache_safety.py,test_product_arrays_are_immutable_and_unshared,"발급 배열 메모리는 bytes, SimState와 공유 없음, 쓰기 플래그 복구 불가",required: 소유권,PASS
+tests/test_b2_perf03_cache_safety.py,test_every_issued_array_is_immutable,모든 배열 필드가 불변 메모리,required: 소유권,PASS
+tests/test_b2_perf03_cache_safety.py,test_audit06_alias_counterexample,"감사06 B2-A06-P01 반례(쓰기 가능 원본의 읽기 전용 뷰, replace)",required: aliasing,PASS
+tests/test_b2_perf03_cache_safety.py,test_view_of_mutable_base_swapped_into_an_issued_snapshot,발급 스냅숏 필드를 외부 뷰로 바꿈,required: aliasing,PASS
+tests/test_b2_perf03_cache_safety.py,test_nested_views,뷰의 뷰,required: aliasing,PASS
+tests/test_b2_perf03_cache_safety.py,test_writable_external_snapshot,쓰기 가능한 외부 배열,required: 외부 참조,PASS
+tests/test_b2_perf03_cache_safety.py,test_hand_built_snapshot_is_untrusted,손으로 만든 StateSnapshot,required: 신뢰하지 않는 생성,PASS
+tests/test_b2_perf03_cache_safety.py,test_read_only_flag_alone_is_not_enough,읽기 전용 플래그 재설정(쓰기→변경→읽기 전용),required: flag reset,PASS
+tests/test_b2_perf03_cache_safety.py,test_change_through_an_external_reference,bytearray 위 frombuffer를 다른 참조로 변경,required: 외부 참조,PASS
+tests/test_b2_perf03_cache_safety.py,test_cached_results_cannot_be_changed,캐시 결과를 고쳐도 다음 결과 불변,required: 결과 불변,PASS
+tests/test_b2_perf03_cache_safety.py,test_new_week_new_snapshot,"새 주 = 새 스냅숏, 이전 값 재사용 없음",required: 무효화,PASS
+tests/test_b2_perf03_cache_safety.py,test_territory_change,영토 변경 후 값 갱신,required: 무효화,PASS
+tests/test_b2_perf03_cache_safety.py,test_blockade_and_market_links,봉쇄·시장 연결 변경 후 값 갱신,required: 무효화,PASS
+tests/test_b2_perf03_cache_safety.py,test_law_tech_facility_change,법·기술·시설 변경 후 값 갱신,required: 무효화,PASS
+tests/test_b2_perf03_cache_safety.py,test_country_order,국가 평가 순서를 바꿔도 같은 결과,required: 순서 독립,PASS
+tests/test_b2_perf03_cache_safety.py,test_save_load_and_new_game,저장·불러오기·새 게임 후 이전 캐시 미사용,required: save/load/new game,PASS
+tests/test_b2_perf03_cache_safety.py,test_cache_on_off_same_commands_over_weeks,캐시 켬/끔 8주 명령 동일,required: on/off,PASS
+tests/test_b2_perf03_cache_safety.py,test_unpickled_snapshot_is_untrusted,pickle 복원 스냅숏은 신뢰 안 함,required: 신뢰하지 않는 생성,PASS
+tests/test_b2_perf03_cache_safety.py,test_separate_process_does_not_share_the_cache,별도 프로세스는 캐시를 공유하지 않음,required: process,PASS
+tests/test_b2_perf03_cache_safety.py,test_threads_keep_their_own_slot,스레드별 칸 분리,required: threads,PASS
+tests/test_b2_perf03_cache_safety.py,test_object_id_reuse_never_hits,해제된 객체 id 재사용 시 적중 없음,required: id reuse,PASS
+tests/test_b2_perf03_cache_safety.py,test_registry_and_entries_do_not_grow,등록부·항목 수 증가 없음(장기 반복),required: memory growth,PASS
+tests/test_b2_perf02_ai_cache.py,test_cached_ai_equals_uncached_over_weeks[<repo:perf-03>\\data\\scenario_2035.json],PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_cached_ai_equals_uncached_over_weeks[<repo:perf-03>\\data\\scenario_1957.json],PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_new_week_new_snapshot_replaces_the_slot,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_region_ownership_change,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_edge_blockade_changes_reachable_markets,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_tech_and_law_changes,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_facility_change,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_save_load_and_new_game,저장·불러오기·새 게임 후 이전 캐시 미사용,required: save/load/new game,PASS
+tests/test_b2_perf02_ai_cache.py,test_country_order_does_not_matter,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_writable_snapshot_is_never_cached,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_cached_values_are_immutable_and_copies,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_hash_prefix_is_bit_identical,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS
+tests/test_b2_perf02_ai_cache.py,test_threads_do_not_share_a_slot,PERF-02 기존 캐시 동등성·무효화 시험,PERF-02 regression,PASS

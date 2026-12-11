@@ -1,0 +1,14 @@
+tree,case,first,cache_path,reference_path,verdict
+PERF-02 42e8b86 (before),audit06 read-only view of writable base (dataclasses.replace),0,0,9,STALE
+PERF-02 42e8b86 (before),read-only view swapped into the issued snapshot,0,0,9,STALE
+PERF-02 42e8b86 (before),nested views,0,0,3,STALE
+PERF-02 42e8b86 (before),"owner array: read-only flag reset to writable, changed, reset",0,0,4,STALE
+PERF-02 42e8b86 (before),frombuffer over a bytearray changed through another reference,0,0,6,STALE
+PERF-02 42e8b86 (before),"product snapshot, live state changed afterwards",0,0,0,PASS
+PERF-03 847f0e7 (after),audit06 read-only view of writable base (dataclasses.replace),0,9,9,PASS
+PERF-03 847f0e7 (after),read-only view swapped into the issued snapshot,0,9,9,PASS
+PERF-03 847f0e7 (after),nested views,0,3,3,PASS
+PERF-03 847f0e7 (after),"owner array: read-only flag reset to writable, changed, reset",0,4,4,PASS
+PERF-03 847f0e7 (after),frombuffer over a bytearray changed through another reference,0,6,6,PASS
+PERF-03 847f0e7 (after),"product snapshot, live state changed afterwards",0,0,0,PASS
+main 9255a54,(all),,,,NOT APPLICABLE (main has no AI cache)
