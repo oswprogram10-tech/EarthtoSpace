@@ -54,7 +54,10 @@ def _ro_copy(arr: np.ndarray) -> np.ndarray:
         c = np.array(a, copy=True)
         c.setflags(write=False)
         return c
-    return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)
+    c = np.frombuffer(a.tobytes(), dtype=a.dtype)
+    # B2-PERF-05 P05-01a: frombuffer already gives a 1-D C-contiguous array of a.size elements, i.e. a's shape and
+    # strides when a is 1-D, so the reshape (a second array object per field) is only done for other ranks.
+    return c if a.ndim == 1 else c.reshape(a.shape)
 
 
 def has_immutable_memory(a) -> bool:
@@ -100,12 +103,30 @@ if hasattr(os, "register_at_fork"):  # POSIX only; Windows has no fork
     os.register_at_fork(after_in_child=_forget_issued_after_fork)
 
 
+_SNAPSHOT_FIELD_NAMES: tuple[str, ...] = ()  # every StateSnapshot field name, filled in once below the class
+
+
 def _register_issued(snap: "StateSnapshot") -> None:
+    """Record every array field of a just-issued snapshot (B2-PERF-04 contract, unchanged).
+
+    B2-PERF-05 P05-01b, same records with less per-field overhead: the field names come from a tuple made once
+    (dataclasses.fields() rebuilt it on every call); the IssuedField is built with tuple.__new__ (the generated
+    NamedTuple __new__ is a Python-level call per field); has_immutable_memory is inlined (the same two facts:
+    the WRITEABLE flag is off and the base chain ends in a bytes object)."""
     recs = {}
-    for f in fields(snap):
-        v = getattr(snap, f.name)
+    new = tuple.__new__
+    for name in _SNAPSHOT_FIELD_NAMES:
+        v = getattr(snap, name)
         if isinstance(v, np.ndarray):
-            recs[f.name] = IssuedField(f.name, v, v.dtype, v.shape, v.strides, v.base, has_immutable_memory(v))
+            base = v.base
+            if v.flags.writeable:
+                imm = False
+            else:
+                m = base
+                while isinstance(m, np.ndarray):
+                    m = m.base
+                imm = type(m) is bytes
+            recs[name] = new(IssuedField, (name, v, v.dtype, v.shape, v.strides, base, imm))
     k = id(snap)
 
     def _gone(ref, k=k):
@@ -481,3 +502,6 @@ class StateSnapshot:
         )
         _register_issued(snap)
         return snap
+
+
+_SNAPSHOT_FIELD_NAMES = tuple(f.name for f in fields(StateSnapshot))
