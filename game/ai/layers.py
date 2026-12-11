@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import deque
 import math
 
-from game.ai.determinism import country_key, hash_uint64
+from game.ai import snapshot_cache as _SC
+from game.ai.determinism import country_key, hash_uint64_prefix, hash_uint64_with_prefix
 from game.ai.profiles import (
     DEFAULT_PROFILE,
     RLV_TECH_IDX,
@@ -89,14 +90,41 @@ _ESSENTIAL_SUPPLY_GOODS: tuple[int, ...] = (
 )
 
 
+def _freeze(v):
+    """Nested list -> nested tuple. 1-D and 2-D (every array converted here) use C-level map/tuple; a per-element
+    Python call made the conversion about 7x slower than tolist() itself (B2-PERF-02 first measurement)."""
+    if not v or not isinstance(v[0], list):
+        return tuple(v)
+    if not isinstance(v[0][0] if v[0] else None, list):
+        return tuple(map(tuple, v))
+    return tuple(_freeze(x) for x in v)
+
+
+def _snap_list(snapshot: StateSnapshot, name: str):
+    """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
+    snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
+    return _SC.cached(snapshot, "tolist", name, (name,), _frozen_tolist)
+
+
+def _frozen_tolist(arrays, _sub):
+    """Build for _snap_list: the original ``arr.tolist()``, frozen (B2-PERF-04: on exactly the checked array)."""
+    return _freeze(arrays[0].tolist())
+
+
+def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
+    """``snapshot.<name>[:n].tolist()`` from the shared conversion (tuple slicing has the same bounds rules)."""
+    full = _snap_list(snapshot, name)
+    return full if len(full) == n else full[:n]
+
+
 def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) -> float:
     """Compute cash budget reserve required to fund upcoming life-support & fuel imports (BUG-01)."""
     n_regions = snapshot.region_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
     space_regs: list[int] = []
-    r_owner = snapshot.region_owner_country_id[:n_regions].tolist()
-    r_atmo = snapshot.region_has_atmosphere[:n_regions].tolist()
-    r_pop = snapshot.region_pop[:n_regions].tolist() if has_reg_pop else None
+    r_owner = _snap_list_prefix(snapshot, "region_owner_country_id", n_regions)
+    r_atmo = _snap_list_prefix(snapshot, "region_has_atmosphere", n_regions)
+    r_pop = _snap_list_prefix(snapshot, "region_pop", n_regions) if has_reg_pop else None
     for r in range(n_regions):
         if r_owner[r] == country_id and r_atmo[r] == 0:
             if r_pop is None or r_pop[r] > 0:
@@ -121,12 +149,12 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
     cons_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
     prod_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
     # Python lists once: per-element NumPy indexing dominated this loop's cost (AI tick budget).
-    b_reg = snapshot.bldg_region_id[:n_bldgs].tolist()
-    b_lvl = snapshot.bldg_level[:n_bldgs].tolist()
-    b_bank = snapshot.bldg_is_bankrupt[:n_bldgs].tolist() if has_bank else None
-    b_emp = snapshot.bldg_employment_ratio[:n_bldgs].tolist() if has_emp else None
-    b_in = snapshot.bldg_in_good_ids
-    b_out = snapshot.bldg_out_good_ids
+    b_reg = _snap_list_prefix(snapshot, "bldg_region_id", n_bldgs)
+    b_lvl = _snap_list_prefix(snapshot, "bldg_level", n_bldgs)
+    b_bank = _snap_list_prefix(snapshot, "bldg_is_bankrupt", n_bldgs) if has_bank else None
+    b_emp = _snap_list_prefix(snapshot, "bldg_employment_ratio", n_bldgs) if has_emp else None
+    b_in = _snap_list(snapshot, "bldg_in_good_ids")
+    b_out = _snap_list(snapshot, "bldg_out_good_ids")
     for b in range(n_bldgs):
         r = b_reg[b]
         if r not in space_set:
@@ -140,8 +168,8 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
         scale = float(lvl) * max(0.1, emp)
         cr = cons_by_reg[r]
         pr = prod_by_reg[r]
-        in_ids = b_in[b].tolist()
-        out_ids = b_out[b].tolist()
+        in_ids = b_in[b]
+        out_ids = b_out[b]
         for slot in range(4):
             ig = in_ids[slot]
             if ig in _ESSENTIAL_SUPPLY_GOODS:
@@ -189,10 +217,10 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
 def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
     """Return active (exp_market, imp_market, good_id) and reverse pairs for deduplication."""
     pairs: set[tuple[int, int, int]] = set()
-    act_py = snapshot.route_active.tolist()
-    em_py = snapshot.route_exporter_market.tolist()
-    im_py = snapshot.route_importer_market.tolist()
-    gid_py = snapshot.route_good_id.tolist()
+    act_py = _snap_list(snapshot, "route_active")
+    em_py = _snap_list(snapshot, "route_exporter_market")
+    im_py = _snap_list(snapshot, "route_importer_market")
+    gid_py = _snap_list(snapshot, "route_good_id")
     for tr, act in enumerate(act_py):
         if act == 1:
             em = int(em_py[tr])
@@ -204,15 +232,40 @@ def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
 
 
 def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
-    """Return reachable foreign markets deterministically sorted by hop distance, market ID."""
-    n_markets = int(snapshot.market_owner_country_id.shape[0])
+    """Return reachable foreign markets deterministically sorted by hop distance, market ID.
+
+    B2-PERF-02 P02: the market graph is built once per snapshot and each start market's result is cached per
+    (snapshot, start_market), returned as a fresh list. Every input is in _REACHABLE_INPUTS, in the order
+    _market_adjacency takes them: the market count (market_owner_country_id), the edges (from, to, capacity > 0)
+    and region_market_id. The search never looked at the asking country, laws, diplomacy or ownership, so
+    countries starting from the same market get the same list, as before.
+
+    B2-PERF-04 (B2-A07-P02): the graph and the search both run on the arrays the cache checked for these five
+    fields (one check per call, the graph memoised as an intermediate of the same check)."""
+    start = int(start_market)
+    found = _SC.cached(
+        snapshot, "reachable", start, _REACHABLE_INPUTS,
+        lambda arrays, sub: tuple(_bfs_markets(sub("market_adj", lambda: _market_adjacency(*arrays)), start)),
+    )
+    return list(found)
+
+
+# Every array the reachable-market result depends on, in _market_adjacency's parameter order (B2-PERF-04 audit of
+# real inputs: _bfs_markets reads only the graph and the start market).
+_REACHABLE_INPUTS = ("market_owner_country_id", "edge_from_region", "edge_to_region", "edge_capacity_max", "region_market_id")
+
+
+def _market_adjacency(market_owner_country_id, edge_from_region, edge_to_region, edge_capacity_max,
+                      region_market_id) -> tuple[tuple[int, ...], ...]:
+    """Undirected market graph, neighbours ascending (the original construction on the snapshot's arrays, frozen)."""
+    n_markets = int(market_owner_country_id.shape[0])
     adj: list[list[int]] = [[] for _ in range(n_markets)]
-    n_edges = snapshot.edge_from_region.shape[0]
+    n_edges = edge_from_region.shape[0]
     for e in range(n_edges):
-        if float(snapshot.edge_capacity_max[e]) <= 0.0:
+        if float(edge_capacity_max[e]) <= 0.0:
             continue
-        ma = int(snapshot.region_market_id[int(snapshot.edge_from_region[e])])
-        mb = int(snapshot.region_market_id[int(snapshot.edge_to_region[e])])
+        ma = int(region_market_id[int(edge_from_region[e])])
+        mb = int(region_market_id[int(edge_to_region[e])])
         if ma != mb and 0 <= ma < n_markets and 0 <= mb < n_markets:
             if mb not in adj[ma]:
                 adj[ma].append(mb)
@@ -220,7 +273,11 @@ def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
                 adj[mb].append(ma)
     for m in range(n_markets):
         adj[m].sort()
+    return tuple(tuple(a) for a in adj)
 
+
+def _bfs_markets(adj: tuple[tuple[int, ...], ...], start_market: int) -> list[int]:
+    """The original breadth-first search (same visiting order)."""
     visited = {start_market}
     q: deque[int] = deque([start_market])
     out: list[int] = []
@@ -286,8 +343,8 @@ def _diagnose_space_colony(
         and not h2o_low
         and not min_eta_by_gid
     ):
-        sp_r = snapshot.region_stockpile[r].tolist()
-        sp_max_r = snapshot.region_stockpile_max[r].tolist()
+        sp_r = _snap_list(snapshot, "region_stockpile")[r]
+        sp_max_r = _snap_list(snapshot, "region_stockpile_max")[r]
         all_healthy = True
         for gid in _STRATEGIC_EMERGENCY_GOODS:
             sp_i = gid - STOCKPILE_OFFSET
@@ -429,13 +486,13 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     n_bldgs = snapshot.bldg_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
 
-    reg_owner_py = snapshot.region_owner_country_id.tolist()
-    reg_atmo_py = snapshot.region_has_atmosphere.tolist()
-    reg_mkt_py = snapshot.region_market_id.tolist()
-    reg_pop_py = snapshot.region_pop.tolist() if has_reg_pop else None
-    sp_py = snapshot.region_stockpile.tolist()
-    sp_max_py = snapshot.region_stockpile_max.tolist()
-    bldg_reg_py = snapshot.bldg_region_id.tolist()
+    reg_owner_py = _snap_list(snapshot, "region_owner_country_id")
+    reg_atmo_py = _snap_list(snapshot, "region_has_atmosphere")
+    reg_mkt_py = _snap_list(snapshot, "region_market_id")
+    reg_pop_py = _snap_list(snapshot, "region_pop") if has_reg_pop else None
+    sp_py = _snap_list(snapshot, "region_stockpile")
+    sp_max_py = _snap_list(snapshot, "region_stockpile_max")
+    bldg_reg_py = _snap_list(snapshot, "bldg_region_id")
 
     my_regs: list[int] = []
     my_space_regs: set[int] = set()
@@ -581,7 +638,7 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                 if float(sp_r[gid - STOCKPILE_OFFSET]) + reg_transit_qty[r].get(gid, 0.0) >= reorder_g:
                     continue
             if free_route_slots is None:
-                free_route_slots = snapshot.route_active.tolist().count(0) if snapshot.route_active.shape[0] > 0 else 0
+                free_route_slots = _snap_list(snapshot, "route_active").count(0) if snapshot.route_active.shape[0] > 0 else 0
             if free_route_slots <= 0:
                 best_trim = -1
                 best_trim_vol = 1e18
@@ -713,8 +770,8 @@ def evaluate_l2_economy(
     n_bldgs = snapshot.bldg_ids.shape[0]
     n_markets = snapshot.market_owner_country_id.shape[0]
     # This country's buildings per region, ascending id (one pass instead of a region x building scan)
-    bldg_region_py = snapshot.bldg_region_id.tolist()
-    owner_py = snapshot.region_owner_country_id.tolist()
+    bldg_region_py = _snap_list(snapshot, "bldg_region_id")
+    owner_py = _snap_list(snapshot, "region_owner_country_id")
     bldgs_by_region: dict[int, list[int]] = {}
     for b_i, r_i in enumerate(bldg_region_py):
         if 0 <= r_i < n_regions and owner_py[r_i] == country_id:
@@ -769,6 +826,7 @@ def evaluate_l2_economy(
         best_score = 0.0
         best_tie = 0
         c_key = country_key(snapshot.country_codes[country_id]) if country_id < len(snapshot.country_codes) else country_id
+        tie_prefix = hash_uint64_prefix(snapshot.world_seed, c_key)  # P03: same first two rounds for every building
         best_candidate: tuple[int, str] | None = None
         ice_id_l2 = GOOD_ID_BY_CODE["goods.water_ice"]
         ice_sp_l2 = ice_id_l2 - STOCKPILE_OFFSET
@@ -872,7 +930,7 @@ def evaluate_l2_economy(
                 demand_signal = max(0.05 if margin_ok else 0.0, price_ratio - AI_EXPAND_PRICE_RATIO)
                 score = demand_signal * max(1.0, expected_profit) * strat_w * labor_f
 
-                tie = hash_uint64(snapshot.world_seed, c_key, snapshot.current_week + b, 2)
+                tie = hash_uint64_with_prefix(tie_prefix, snapshot.current_week + b, 2)
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
                     best_score = score
                     best_tie = tie
@@ -1010,7 +1068,7 @@ def evaluate_l2_economy(
         snapshot.market_buy_orders.shape[0] >= n_markets
         and snapshot.market_sell_orders.shape[0] >= n_markets
     )
-    sell_orders_py = snapshot.market_sell_orders.tolist() if has_order_arrays else []
+    sell_orders_py = _snap_list(snapshot, "market_sell_orders") if has_order_arrays else []
 
     # Count healthy routes per (imp_m, gid) so last essential route isn't closed blindly
     import_route_counts: dict[tuple[int, int], int] = {}
@@ -1067,9 +1125,9 @@ def evaluate_l2_economy(
                 g = int(snapshot.route_good_id[tr])
                 good_route_counts[g] = good_route_counts.get(g, 0) + 1
 
-        base_prices_py = snapshot.market_base_price.tolist()
-        curr_prices_py = snapshot.market_current_price.tolist()
-        buy_orders_py = snapshot.market_buy_orders.tolist() if has_order_arrays else []
+        base_prices_py = _snap_list(snapshot, "market_base_price")
+        curr_prices_py = _snap_list(snapshot, "market_current_price")
+        buy_orders_py = _snap_list(snapshot, "market_buy_orders") if has_order_arrays else []
         best_margin = 0.0
         best_trade: tuple[int, int, int, bool] | None = None
 

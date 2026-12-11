@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import os
+import weakref
+from dataclasses import dataclass, field, fields
+from types import MappingProxyType
+from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -39,13 +43,99 @@ def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, 
 
 
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
-    """Create a read-only copy of a NumPy array so AI cannot mutate simulation state."""
-    c = np.array(arr, copy=True)
-    c.setflags(write=False)
-    return c
+    """Read-only copy of a NumPy array so AI cannot mutate simulation state.
+
+    B2-PERF-03 (B2-U09): the copy's memory is an immutable ``bytes`` object. It shares no memory with the state, its
+    WRITEABLE flag cannot be switched back on (NumPy refuses for a read-only buffer) and nothing else can write it,
+    so the values stay what they were when the snapshot was made. Same dtype, shape and values as before (C order).
+    Object arrays cannot live in bytes: they get the plain read-only copy and are never cache-eligible."""
+    a = np.asarray(arr)
+    if a.dtype.hasobject:
+        c = np.array(a, copy=True)
+        c.setflags(write=False)
+        return c
+    return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)
 
 
-@dataclass(frozen=True, slots=True)
+def has_immutable_memory(a) -> bool:
+    """True if ``a`` is a read-only array whose memory chain ends in a ``bytes`` object (see _ro_copy)."""
+    if not isinstance(a, np.ndarray) or a.flags.writeable:
+        return False
+    b = a.base
+    while isinstance(b, np.ndarray):
+        b = b.base
+    return type(b) is bytes
+
+
+class IssuedField(NamedTuple):
+    """What one array field of an issued snapshot was when StateSnapshot.from_state made it (B2-PERF-04, B2-U14).
+
+    Recorded once at issue time and never derived from the array again: NumPy lets anyone set an ndarray's dtype,
+    shape or strides after the fact (B2-AUDIT-07 B2-A07-P01), so the cache compares the array's current metadata
+    with this record before every hit. The tuple and everything in it are immutable."""
+
+    name: str
+    array: np.ndarray  # the exact object issued for this field (identity is compared, never equality)
+    dtype: np.dtype
+    shape: tuple
+    strides: tuple
+    base: object  # array.base at issue time (identity); NumPy does not allow it to be replaced
+    immutable: bool  # has_immutable_memory(array) at issue time
+
+
+# B2-PERF-03/04: snapshots issued by StateSnapshot.from_state in THIS process. Key id(snapshot) -> (weak reference
+# to that snapshot, pid of the issuing process, read-only {field name: IssuedField}). The weak reference is compared
+# by identity, so a later object that reuses a freed id is never taken for an issued snapshot; the entry goes away
+# with the snapshot. Unpickled, copied, dataclasses.replace()d or hand-built snapshots are never in it. The pid
+# (B2-U15, B2-A07-P03) makes a snapshot issued before os.fork() untrusted in the child even though the child has a
+# copy of this dict; the at-fork hook below also empties the child's copy.
+_ISSUED: dict[int, tuple[weakref.ref, int, MappingProxyType]] = {}
+
+
+def _forget_issued_after_fork() -> None:
+    _ISSUED.clear()
+
+
+if hasattr(os, "register_at_fork"):  # POSIX only; Windows has no fork
+    os.register_at_fork(after_in_child=_forget_issued_after_fork)
+
+
+def _register_issued(snap: "StateSnapshot") -> None:
+    recs = {}
+    for f in fields(snap):
+        v = getattr(snap, f.name)
+        if isinstance(v, np.ndarray):
+            recs[f.name] = IssuedField(f.name, v, v.dtype, v.shape, v.strides, v.base, has_immutable_memory(v))
+    k = id(snap)
+
+    def _gone(ref, k=k):
+        cur = _ISSUED.get(k)
+        if cur is not None and cur[0] is ref:
+            del _ISSUED[k]
+
+    _ISSUED[k] = (weakref.ref(snap, _gone), os.getpid(), MappingProxyType(recs))
+
+
+def issued_fields(snap) -> MappingProxyType | None:
+    """Read-only {field name: IssuedField} recorded when this process issued ``snap``; None if this process did not
+    issue it (hand-built, replaced, unpickled, another process, or issued before a fork). Nothing reachable from the
+    result can change the registry: the mapping is a read-only proxy and the records are immutable tuples."""
+    ent = _ISSUED.get(id(snap))
+    if ent is None or ent[0]() is not snap or ent[1] != os.getpid():
+        return None
+    return ent[2]
+
+
+def issued_arrays(snap) -> MappingProxyType | None:
+    """Diagnostics: a read-only copy {field name: array} of the arrays ``snap`` was issued with, or None (see
+    issued_fields). Changing the copy is refused and could not reach the registry anyway (B2-A07-P02)."""
+    recs = issued_fields(snap)
+    if recs is None:
+        return None
+    return MappingProxyType({n: r.array for n, r in recs.items()})
+
+
+@dataclass(frozen=True, slots=True, weakref_slot=True)
 class StateSnapshot:
     """Immutable observation snapshot passed to game/ai/ pure evaluation functions."""
 
@@ -211,10 +301,10 @@ class StateSnapshot:
             c_rad[c] = (c_rad[c] / c_pop[c]) if c_pop[c] > 0.0 else 0.0
             c_space_rad[c] = (c_space_rad[c] / c_space_pop[c]) if c_space_pop[c] > 0.0 else 0.0
 
-        c_rad.setflags(write=False)
-        c_space_rad.setflags(write=False)
-        reg_pop.setflags(write=False)
-        reg_labor.setflags(write=False)
+        c_rad = _ro_copy(c_rad)
+        c_space_rad = _ro_copy(c_space_rad)
+        reg_pop = _ro_copy(reg_pop)
+        reg_labor = _ro_copy(reg_labor)
 
         c_codes = (
             tuple(state.country_idx_to_code)
@@ -247,7 +337,7 @@ class StateSnapshot:
         else:
             in_tr_tup = ()
 
-        return cls(
+        snap = cls(
             world_seed=int(state.seed),
             current_week=int(state.current_week),
             era=int(state.era),
@@ -389,3 +479,5 @@ class StateSnapshot:
             country_short_names=tuple(str(n) for n in state.country_short_names),
             map_markers=tuple(dict(m) for m in state.map_markers),
         )
+        _register_issued(snap)
+        return snap
