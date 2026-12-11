@@ -81,14 +81,37 @@ def encode_axis_value(v) -> tuple[int, bool]:
     return int(round(float(v) * AXIS_SCALE)), True
 
 
-def decode_axis_value(code: int, valid: bool) -> int | float | None:
-    """Inverse of encode_axis_value: None for no position, an int for whole values, a float for halves."""
+def axis_code_error(code, valid) -> str | None:
+    """B2-FIX-03 B202-05: why (code, valid) is not a stored axis value (None: it is one).
+
+    The stored form is int8 code = 2 x value with a bool validity mask (design 8.3.24):
+    - ``code``: a Python int or a NumPy signed integer (np.int8 as stored, or a wider signed integer read from a
+      widened array), -4..4. Not accepted: bool / np.bool_, any float (also 2.0), str, unsigned NumPy integers,
+      None or any other type; nothing is converted before it is checked;
+    - ``valid``: a Python bool or np.bool_ (the mask's own type); 0 / 1 or strings are not a mask value;
+    - no position (valid False) is stored as code 0, so (code != 0, False) is not a stored value."""
+    if not isinstance(valid, (bool, np.bool_)):
+        return f"유효 표시 {valid!r}는 bool이어야 합니다"
+    if isinstance(code, (bool, np.bool_)) or not isinstance(code, (int, np.signedinteger)):
+        return f"축 부호 {code!r}({type(code).__name__})는 정수(int 또는 NumPy 부호 있는 정수)여야 합니다"
+    c = int(code)
+    if not -AXIS_MAX * AXIS_SCALE <= c <= AXIS_MAX * AXIS_SCALE:
+        return f"축 부호 {c}는 -4~4 범위 밖입니다"
+    if not valid and c != 0:
+        return f"위치 없음(유효 아님)인 축의 부호는 0이어야 합니다 (부호 {c})"
+    return None
+
+
+def decode_axis_value(code, valid) -> int | float | None:
+    """Inverse of encode_axis_value: None for no position, an int for whole values, a float for halves.
+    The pair is checked first (axis_code_error); nothing is coerced."""
+    why = axis_code_error(code, valid)
+    if why:
+        raise IdeologyRegistryError(why)
     if not valid:
         return None
-    code = int(code)
-    if not -AXIS_MAX * AXIS_SCALE <= code <= AXIS_MAX * AXIS_SCALE:
-        raise IdeologyRegistryError(f"축 부호 {code}는 -4~4 범위 밖입니다")
-    return code // AXIS_SCALE if code % AXIS_SCALE == 0 else code / AXIS_SCALE
+    c = int(code)
+    return c // AXIS_SCALE if c % AXIS_SCALE == 0 else c / AXIS_SCALE
 
 
 @dataclass(frozen=True, slots=True)
