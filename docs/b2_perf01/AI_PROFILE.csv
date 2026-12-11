@@ -1,0 +1,130 @@
+case,function,file,line,kind,ncalls_per_week,tottime_ms_per_week,cumtime_ms_per_week,cum_share_of_total
+1836,evaluate_all_ai_countries,game/ai/controller.py,150,python,1.0,0.04759,12.05432,0.99468
+1836,evaluate_country_ai,game/ai/controller.py,55,python,6.0,0.38393,11.93033,0.98445
+1836,evaluate_l2_economy,game/ai/layers.py,705,python,1.5,3.2419,10.0847,0.83216
+1836,_reachable_markets,game/ai/layers.py,206,python,1.5,3.10819,3.12702,0.25803
+1836,evaluate_l1_emergency,game/ai/layers.py,425,python,6.0,0.6353,1.27747,0.10541
+1836,hash_uint64,game/ai/determinism.py,18,python,197.68,0.37219,0.93938,0.07751
+1836,<method 'tolist' of 'numpy.ndarray' objects>,~,0,builtin,62.94,0.73532,0.73532,0.06068
+1836,estimate_construction_deposit,game/core/buildings.py,209,python,199.18,0.44852,0.62419,0.05151
+1836,_mix64,game/ai/determinism.py,11,python,804.22,0.58835,0.58835,0.04855
+1836,_labor_availability_factor,game/ai/layers.py,691,python,197.68,0.4537,0.57653,0.04757
+1836,canonical_building_key,game/core/buildings.py,115,python,1029.95,0.27455,0.47596,0.03927
+1836,<method 'get' of 'dict' objects>,~,0,builtin,1819.78,0.34875,0.34875,0.02878
+1836,<built-in method builtins.max>,~,0,builtin,1461.32,0.3436,0.3436,0.02835
+1836,get_module_weight,game/ai/profiles.py,225,python,197.68,0.13334,0.25343,0.02091
+1836,get_module_spec,game/ai/profiles.py,220,python,204.18,0.10477,0.23662,0.01952
+1836,get_construction_spec,game/core/buildings.py,204,python,205.68,0.09481,0.21284,0.01756
+1836,<built-in method builtins.any>,~,0,builtin,1.5,0.03435,0.12823,0.01058
+1836,<genexpr>,game/ai/layers.py,747,python,268.5,0.09388,0.09388,0.00775
+1836,<method 'append' of 'list' objects>,~,0,builtin,448.61,0.07758,0.07758,0.0064
+1836,<method 'items' of 'dict' objects>,~,0,builtin,396.86,0.07308,0.07308,0.00603
+1836,_select_best_tech_command,game/ai/layers.py,1141,python,6.0,0.05049,0.05398,0.00445
+1836,<built-in method builtins.sorted>,~,0,builtin,9.5,0.01676,0.0538,0.00444
+1836,<built-in method builtins.min>,~,0,builtin,197.68,0.04704,0.04704,0.00388
+1836,_active_route_pairs,game/ai/layers.py,189,python,1.5,0.02982,0.0463,0.00382
+1836,<method 'sum' of 'numpy.ndarray' objects>,~,0,builtin,2.5,0.0057,0.04544,0.00375
+1836,evaluate_l3_policy,game/ai/layers.py,1427,python,0.48,0.00791,0.04244,0.0035
+1836,<method 'setdefault' of 'dict' objects>,~,0,builtin,213.25,0.03994,0.03994,0.0033
+1836,_sum,site-packages/numpy/_core/_methods.py,50,python,2.5,0.00249,0.03974,0.00328
+1836,_estimate_essential_supply_budget,game/ai/layers.py,92,python,1.98,0.02591,0.0396,0.00327
+1836,<method 'reduce' of 'numpy.ufunc' objects>,~,0,builtin,2.5,0.03725,0.03725,0.00307
+1836,country_order_ranks,game/core/commands.py,185,python,1.0,0.00854,0.03642,0.003
+1836,_stagger_key,game/ai/controller.py,49,python,6.0,0.01199,0.03473,0.00287
+1836,<built-in method builtins.len>,~,0,builtin,215.3,0.0325,0.0325,0.00268
+1836,sort_commands,game/core/commands.py,201,python,7.0,0.00867,0.02991,0.00247
+1836,country_key,game/ai/determinism.py,27,python,7.5,0.01626,0.02877,0.00237
+1836,<method 'disable' of '_lsprof.Profiler' objects>,~,0,builtin,1.0,0.02764,0.02764,0.00228
+1836,<lambda>,game/core/commands.py,194,python,6.0,0.00462,0.0233,0.00192
+1836,<built-in method builtins.sum>,~,0,builtin,0.48,0.00104,0.02273,0.00188
+1836,<genexpr>,game/ai/layers.py,1476,python,0.48,0.02169,0.02169,0.00179
+1836,<method 'sort' of 'list' objects>,~,0,builtin,10.5,0.01536,0.01536,0.00127
+1836,<lambda>,game/core/commands.py,215,python,3.24,0.00577,0.01374,0.00113
+1836,should_run_layer,game/ai/determinism.py,35,python,12.0,0.01152,0.01152,0.00095
+1836,<built-in method zlib.crc32>,~,0,builtin,13.5,0.008,0.008,0.00066
+1836,get_country_profile,game/ai/profiles.py,135,python,6.0,0.00407,0.00717,0.00059
+1836,_resolve_country_index,game/ai/controller.py,40,python,12.0,0.00453,0.00636,0.00053
+1836,<method 'encode' of 'str' objects>,~,0,builtin,13.5,0.00609,0.00609,0.0005
+1836,<method 'add' of 'set' objects>,~,0,builtin,22.96,0.00591,0.00591,0.00049
+1836,<built-in method builtins.isinstance>,~,0,builtin,21.32,0.00506,0.00506,0.00042
+1836,to_log_key,game/core/commands.py,43,python,3.0,0.00495,0.00495,0.00041
+1836,<method 'extend' of 'list' objects>,~,0,builtin,13.98,0.00459,0.00459,0.00038
+1836,_country,game/core/commands.py,207,python,3.24,0.00233,0.00256,0.00021
+1836,<method 'popleft' of 'collections.deque' objects>,~,0,builtin,9.0,0.00183,0.00183,0.00015
+1836,_select_lease_command,game/ai/layers.py,1176,python,0.6,0.00124,0.00151,0.00012
+1836,<method 'append' of 'collections.deque' objects>,~,0,builtin,7.5,0.00139,0.00139,0.00011
+1836,to_log_key,game/core/commands.py,70,python,0.08,0.00036,0.00036,3e-05
+1836,<built-in method builtins.abs>,~,0,builtin,0.6,0.00028,0.00028,2e-05
+1836,__init__,<string>,2,python,0.04,0.00023,0.00023,2e-05
+1836,to_log_key,game/core/commands.py,84,python,0.16,9e-05,9e-05,1e-05
+m4-600-40,evaluate_all_ai_countries,game/ai/controller.py,150,python,1.0,0.19749,113.80419,0.99933
+m4-600-40,evaluate_country_ai,game/ai/controller.py,55,python,40.0,8.99698,113.227,0.99426
+m4-600-40,evaluate_l2_economy,game/ai/layers.py,705,python,10.0,32.46302,71.09648,0.62431
+m4-600-40,evaluate_l1_emergency,game/ai/layers.py,425,python,40.0,16.12747,29.9447,0.26295
+m4-600-40,<method 'tolist' of 'numpy.ndarray' objects>,~,0,builtin,440.15,17.40773,17.40773,0.15286
+m4-600-40,_reachable_markets,game/ai/layers.py,206,python,10.0,8.08156,8.58262,0.07537
+m4-600-40,hash_uint64,game/ai/determinism.py,18,python,1188.0,2.33228,5.93884,0.05215
+m4-600-40,estimate_construction_deposit,game/core/buildings.py,209,python,1198.0,3.02169,4.17721,0.03668
+m4-600-40,_mix64,game/ai/determinism.py,11,python,4842.0,3.75404,3.75404,0.03296
+m4-600-40,_labor_availability_factor,game/ai/layers.py,691,python,1188.0,2.80212,3.56617,0.03132
+m4-600-40,<method 'get' of 'dict' objects>,~,0,builtin,16633.11667,3.06914,3.06914,0.02695
+m4-600-40,canonical_building_key,game/core/buildings.py,115,python,5998.0,1.66578,2.88209,0.02531
+m4-600-40,<built-in method builtins.any>,~,0,builtin,12.93333,0.71625,2.79396,0.02453
+m4-600-40,<built-in method builtins.max>,~,0,builtin,9137.46667,2.12784,2.12784,0.01868
+m4-600-40,<genexpr>,game/ai/layers.py,747,python,6010.0,2.07724,2.07724,0.01824
+m4-600-40,get_module_weight,game/ai/profiles.py,225,python,1188.0,0.8454,1.65772,0.01456
+m4-600-40,_select_mission_command,game/ai/layers.py,1271,python,10.0,0.14772,1.61437,0.01418
+m4-600-40,get_module_spec,game/ai/profiles.py,220,python,1200.0,0.60606,1.41741,0.01245
+m4-600-40,get_construction_spec,game/core/buildings.py,204,python,1210.0,0.56257,1.29508,0.01137
+m4-600-40,_best_authorized_launch_site,game/ai/layers.py,1231,python,4.58333,1.08259,1.16793,0.01026
+m4-600-40,_estimate_essential_supply_budget,game/ai/layers.py,92,python,20.05,0.66663,1.05592,0.00927
+m4-600-40,_marginal_public_upkeep,game/ai/layers.py,667,python,150.0,0.36175,0.82564,0.00725
+m4-600-40,evaluate_l3_policy,game/ai/layers.py,1427,python,3.33333,0.07154,0.73401,0.00645
+m4-600-40,<method 'append' of 'list' objects>,~,0,builtin,3085.15,0.53618,0.53618,0.00471
+m4-600-40,<built-in method builtins.sum>,~,0,builtin,3.33333,0.00808,0.48158,0.00423
+m4-600-40,<genexpr>,game/ai/layers.py,1476,python,3.33333,0.47351,0.47351,0.00416
+m4-600-40,nb__game__economy__accounting__earth_grid_contract_value,<numba game.economy.accounting.earth_grid_contract_value>,1,numba_kernel,150.0,0.46389,0.46389,0.00407
+m4-600-40,<method 'items' of 'dict' objects>,~,0,builtin,2386.0,0.4417,0.4417,0.00388
+m4-600-40,<built-in method builtins.sorted>,~,0,builtin,52.0,0.11167,0.3407,0.00299
+m4-600-40,<built-in method builtins.min>,~,0,builtin,1188.0,0.30371,0.30371,0.00267
+m4-600-40,<method 'sum' of 'numpy.ndarray' objects>,~,0,builtin,11.0,0.03437,0.27936,0.00245
+m4-600-40,_stagger_key,game/ai/controller.py,49,python,40.0,0.09087,0.25121,0.00221
+m4-600-40,<method 'setdefault' of 'dict' objects>,~,0,builtin,1200.0,0.25102,0.25102,0.0022
+m4-600-40,sort_commands,game/core/commands.py,201,python,41.0,0.06772,0.2482,0.00218
+m4-600-40,_sum,site-packages/numpy/_core/_methods.py,50,python,11.0,0.01313,0.24499,0.00215
+m4-600-40,<method 'reduce' of 'numpy.ufunc' objects>,~,0,builtin,11.0,0.23186,0.23186,0.00204
+m4-600-40,<built-in method builtins.len>,~,0,builtin,1292.05,0.20883,0.20883,0.00183
+m4-600-40,country_key,game/ai/determinism.py,27,python,50.0,0.10149,0.18293,0.00161
+m4-600-40,_active_route_pairs,game/ai/layers.py,189,python,10.0,0.10679,0.17584,0.00154
+m4-600-40,_select_best_tech_command,game/ai/layers.py,1141,python,3.33333,0.08905,0.15469,0.00136
+m4-600-40,<method 'sort' of 'list' objects>,~,0,builtin,410.0,0.152,0.152,0.00133
+m4-600-40,country_order_ranks,game/core/commands.py,185,python,1.0,0.01065,0.13827,0.00121
+m4-600-40,<lambda>,game/core/commands.py,215,python,30.93333,0.04888,0.11776,0.00103
+m4-600-40,<lambda>,game/core/commands.py,194,python,40.0,0.02443,0.11127,0.00098
+m4-600-40,<method 'add' of 'set' objects>,~,0,builtin,400.0,0.09184,0.09184,0.00081
+m4-600-40,should_run_layer,game/ai/determinism.py,35,python,80.0,0.08808,0.08808,0.00077
+m4-600-40,compute_latitude_multiplier_rad,game/core/constants.py,411,python,68.75,0.04478,0.07223,0.00063
+m4-600-40,<method 'popleft' of 'collections.deque' objects>,~,0,builtin,400.0,0.0672,0.0672,0.00059
+m4-600-40,<method 'append' of 'collections.deque' objects>,~,0,builtin,390.0,0.06443,0.06443,0.00057
+m4-600-40,<built-in method zlib.crc32>,~,0,builtin,90.0,0.05291,0.05291,0.00046
+m4-600-40,get_country_profile,game/ai/profiles.py,135,python,40.0,0.02797,0.04735,0.00042
+m4-600-40,<built-in method builtins.isinstance>,~,0,builtin,190.4,0.04315,0.04315,0.00038
+m4-600-40,<method 'encode' of 'str' objects>,~,0,builtin,90.0,0.04139,0.04139,0.00036
+m4-600-40,_resolve_country_index,game/ai/controller.py,40,python,80.0,0.02796,0.041,0.00036
+m4-600-40,to_log_key,game/core/commands.py,43,python,20.0,0.04036,0.04036,0.00035
+m4-600-40,<built-in method builtins.all>,~,0,builtin,40.0,0.01793,0.03802,0.00033
+m4-600-40,get_mission_order,game/ai/profiles.py,129,python,4.58333,0.02652,0.03682,0.00032
+m4-600-40,<method 'extend' of 'list' objects>,~,0,builtin,93.33333,0.03459,0.03459,0.0003
+m4-600-40,<method 'disable' of '_lsprof.Profiler' objects>,~,0,builtin,1.0,0.03052,0.03052,0.00027
+m4-600-40,<genexpr>,game/ai/layers.py,1158,python,84.66667,0.0284,0.0284,0.00025
+m4-600-40,_country,game/core/commands.py,207,python,30.93333,0.01892,0.0205,0.00018
+m4-600-40,<built-in method math.sin>,~,0,builtin,68.75,0.01726,0.01726,0.00015
+m4-600-40,_eligible,game/ai/layers.py,1316,python,2.13333,0.0078,0.01117,0.0001
+m4-600-40,<built-in method builtins.abs>,~,0,builtin,68.75,0.0102,0.0102,9e-05
+m4-600-40,__init__,<string>,2,python,3.33333,0.00886,0.00886,8e-05
+m4-600-40,<genexpr>,game/ai/profiles.py,132,python,27.5,0.00784,0.00784,7e-05
+m4-600-40,to_log_key,game/core/commands.py,133,python,4.26667,0.00423,0.00423,4e-05
+m4-600-40,to_log_key,game/core/commands.py,119,python,6.66667,0.00378,0.00378,3e-05
+m4-600-40,_select_lease_command,game/ai/layers.py,1176,python,0.66667,0.00038,0.00038,0.0
+m4-600-40,<genexpr>,game/ai/layers.py,1329,python,2.13333,0.00036,0.00036,0.0
+m4-600-40,<genexpr>,game/ai/layers.py,1407,python,0.8,0.00011,0.00011,0.0

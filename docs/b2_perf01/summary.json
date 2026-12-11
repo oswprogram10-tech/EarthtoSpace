@@ -1,0 +1,142 @@
+{
+ "1836": {
+  "size": {
+   "country": 6,
+   "region": 178,
+   "pop": 2238,
+   "bldg": 853,
+   "edge": 1630
+  },
+  "threads": 4,
+  "threading_layer": "omp",
+  "first_week_ms": [
+   650.9,
+   627.2,
+   621.2
+  ],
+  "rss_mb_max": 145.190912,
+  "state_hash": [
+   "85da00f9482eb62a"
+  ],
+  "measured_weeks_per_rep": 100,
+  "profiler_overhead": {
+   "tick_ms_timing_mode": 5.29236666673872,
+   "tick_ms_under_cprofile": 7.767673999769613,
+   "ai_ms_timing_mode": 5.936557333358603,
+   "ai_ms_under_cprofile": 12.118729999856441
+  },
+  "tracemalloc_peak_mb_per_week": {
+   "n": 20,
+   "mean": 1.6110133999999998,
+   "median": 1.630226,
+   "p95": 1.65010575,
+   "p99": 1.65239715,
+   "max": 1.65297
+  }
+ },
+ "codex-1000-1": {
+  "size": {
+   "country": 1,
+   "region": 1000,
+   "pop": 6000,
+   "bldg": 8000,
+   "edge": 0
+  },
+  "threads": 4,
+  "threading_layer": "omp",
+  "first_week_ms": [
+   319.1,
+   337.2,
+   332.6
+  ],
+  "rss_mb_max": 195.719168,
+  "state_hash": [
+   "a8d65ed702949686"
+  ],
+  "measured_weeks_per_rep": 60,
+  "profiler_overhead": {
+   "tick_ms_timing_mode": 14.139172222348861,
+   "tick_ms_under_cprofile": 17.136731666929943,
+   "ai_ms_timing_mode": 0.00024777776464664686,
+   "ai_ms_under_cprofile": 0.00016666635929141194
+  },
+  "tracemalloc_peak_mb_per_week": {
+   "n": 20,
+   "mean": 8.314634600000002,
+   "median": 8.408218,
+   "p95": 8.418735700000001,
+   "p99": 8.41955194,
+   "max": 8.419756
+  }
+ },
+ "codex-500-1": {
+  "size": {
+   "country": 1,
+   "region": 500,
+   "pop": 3000,
+   "bldg": 4000,
+   "edge": 0
+  },
+  "threads": 4,
+  "threading_layer": "omp",
+  "first_week_ms": [
+   293.2,
+   273.7,
+   285.4
+  ],
+  "rss_mb_max": 154.742784,
+  "state_hash": [
+   "a6da530f33271c54"
+  ],
+  "measured_weeks_per_rep": 60,
+  "profiler_overhead": {
+   "tick_ms_timing_mode": 6.959479444291598,
+   "tick_ms_under_cprofile": 9.661038332706084,
+   "ai_ms_timing_mode": 0.00040111093161006767,
+   "ai_ms_under_cprofile": 0.00018833343347068876
+  },
+  "tracemalloc_peak_mb_per_week": {
+   "n": 20,
+   "mean": 4.176151399999999,
+   "median": 4.224481,
+   "p95": 4.23483005,
+   "p99": 4.2356820100000006,
+   "max": 4.235895
+  }
+ },
+ "m4-600-40": {
+  "size": {
+   "country": 40,
+   "region": 600,
+   "pop": 3600,
+   "bldg": 4800,
+   "edge": 599
+  },
+  "threads": 4,
+  "threading_layer": "omp",
+  "first_week_ms": [
+   510.0,
+   462.0,
+   805.7
+  ],
+  "rss_mb_max": 163.700736,
+  "state_hash": [
+   "174730b24fd2ce71"
+  ],
+  "measured_weeks_per_rep": 60,
+  "profiler_overhead": {
+   "tick_ms_timing_mode": 13.38471388905115,
+   "tick_ms_under_cprofile": 18.856826666524285,
+   "ai_ms_timing_mode": 67.63509333322872,
+   "ai_ms_under_cprofile": 113.88020499919851
+  },
+  "tracemalloc_peak_mb_per_week": {
+   "n": 20,
+   "mean": 6.505601749999999,
+   "median": 6.5689135,
+   "p95": 6.604047700000001,
+   "p99": 6.62485194,
+   "max": 6.630053
+  }
+ }
+}
