@@ -1,0 +1,47 @@
+{
+ "tree": "D:\\지도 게임",
+ "pop_ids": [
+  42,
+  42,
+  902,
+  903,
+  904,
+  905,
+  906,
+  907,
+  908,
+  909,
+  910,
+  911,
+  912,
+  913
+ ],
+ "initial_sol_by_uid": {
+  "1": 5.0,
+  "2": 10.0,
+  "3": 10.5,
+  "4": 11.5,
+  "5": 13.0,
+  "6": 12.0,
+  "7": 11.5,
+  "8": 13.0,
+  "9": 10.5,
+  "10": 12.0,
+  "11": 11.0,
+  "12": 11.5,
+  "13": 13.0,
+  "14": 10.5
+ },
+ "week0_id_keyed_drift": 0.5,
+ "week0_true_drift": 0.0,
+ "tool_max_sol_drift": 1.1424165725708009,
+ "tool_passed": false,
+ "tool_summary": "M1 Headless Verification: FAIL\n- Weeks Simulated: 100\n- Bankrupt Buildings: 0\n- Max SoL Drift: 114.24% (limit <= 15.00%)\n- SoL Compared Per Pop UID: 14 (new 0, retired 0)\n- Avg Tick Time: 1.853 ms (limit < 10.000 ms)\n- Deterministic Hash Match: True\n- SHA-256: 40a1cc427576d9d16575032b04296bdced73100f780681e7674bee79a21ac9e3",
+ "independent_uid_drift_week100": 1.1424165725708009,
+ "independent_compared_uids": 14,
+ "independent_new_uids": [],
+ "independent_retired_uids": [],
+ "tool_equals_independent": true,
+ "independent_fails_15pct": true
+}
+exit 0

@@ -1,0 +1,48 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.9, pytest-9.2.0, pluggy-1.7.0 -- D:\지도 게임\.venv\Scripts\python.exe
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: D:\지도 게임
+configfile: pyproject.toml
+plugins: benchmark-5.3.1
+collecting ... collected 27 items
+
+tests/test_b2_fix04_m1_sol.py::test_codex_counterexample_is_reported_per_uid_and_fails PASSED [  3%]
+tests/test_b2_fix04_m1_sol.py::test_no_drift_before_any_week_with_duplicate_ids PASSED [  7%]
+tests/test_b2_fix04_m1_sol.py::test_normal_m1_result_is_unchanged PASSED [ 11%]
+tests/test_b2_fix04_m1_sol.py::test_row_permutation_does_not_change_the_drift PASSED [ 14%]
+tests/test_b2_fix04_m1_sol.py::test_reused_rows_and_new_cohorts_are_reported_not_compared PASSED [ 18%]
+tests/test_b2_fix04_m1_sol.py::test_drift_survives_save_and_load PASSED  [ 22%]
+tests/test_b2_fix04_m1_sol.py::test_duplicate_uids_are_refused PASSED    [ 25%]
+tests/test_m1_suite.py::test_m1_scenario_initial_balances PASSED         [ 29%]
+tests/test_m1_suite.py::test_m1_steady_state_100w PASSED                 [ 33%]
+tests/test_m1_suite.py::test_m1_stockpile_and_window_cycle PASSED        [ 37%]
+tests/test_m1_suite.py::test_fault_3a_mild_power_drop PASSED             [ 40%]
+tests/test_m1_suite.py::test_fault_3b_severe_power_drop PASSED           [ 44%]
+tests/test_m1_suite.py::test_fault_3c_oxygen_depletion PASSED            [ 48%]
+tests/test_m1_suite.py::test_fault_3d_power_recovery PASSED              [ 51%]
+tests/test_m1_suite.py::test_goods_conservation_invariant PASSED         [ 55%]
+tests/test_m1_suite.py::test_money_accounting_invariant PASSED           [ 59%]
+tests/test_m1_suite.py::test_determinism_and_benchmark PASSED            [ 62%]
+tests/test_build_m1_app.py::test_numba_cache_and_m1_app_headless PASSED  [ 66%]
+tests/test_build_m1_app.py::test_build_packaging_scripts_exist PASSED    [ 70%]
+tests/test_b2_fix03_external_ids.py::test_runtime_pop_ids_collide_but_uids_stay_unique PASSED [ 74%]
+tests/test_b2_fix03_external_ids.py::test_external_ids_do_not_reach_the_simulation[scenario_2035-42-True] PASSED [ 77%]
+tests/test_b2_fix03_external_ids.py::test_external_ids_do_not_reach_the_simulation[scenario_2035-777-False] PASSED [ 81%]
+tests/test_b2_fix03_external_ids.py::test_external_ids_do_not_reach_the_simulation[scenario_1957-1000-True] PASSED [ 85%]
+tests/test_b2_fix03_external_ids.py::test_colliding_ids_with_stage8_append_and_reuse_keep_uids_owners_and_ledgers PASSED [ 88%]
+tests/test_b2_fix03_external_ids.py::test_colliding_ids_survive_save_and_load PASSED [ 92%]
+tests/test_b2_fix03_external_ids.py::test_pre_uid_save_with_colliding_ids_gets_unique_uids PASSED [ 96%]
+tests/test_b2_fix03_external_ids.py::test_no_new_code_reads_external_id_values PASSED [100%]
+
+
+------------------------------------------------------------ benchmark: 1 tests -----------------------------------------------------------
+Name (time in us)                       Min         Max      Mean    StdDev    Median       IQR  Outliers  OPS (Kops/s)  Rounds  Iterations
+-------------------------------------------------------------------------------------------------------------------------------------------
+test_determinism_and_benchmark     481.9000  2,627.9000  685.8907  147.4618  698.9500  174.0500    513;51        1.4580    1708           1
+-------------------------------------------------------------------------------------------------------------------------------------------
+
+Legend:
+  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
+  OPS: Operations Per Second, computed as 1 / Mean
+============================= 27 passed in 7.72s ==============================
+rc=0

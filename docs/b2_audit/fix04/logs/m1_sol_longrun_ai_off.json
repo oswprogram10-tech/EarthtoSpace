@@ -1,0 +1,557 @@
+[
+ {
+  "seed": 42,
+  "ai": false,
+  "checkpoints": [
+   {
+    "week": 100,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.09518076025921365,
+    "worst_uid": 7,
+    "over_15pct": [],
+    "tool_would_pass_sol": true,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5134752.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 5144.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2056.0
+     }
+    },
+    "state_hash": "2df2c114debc13243dec29609aaebaf15e44a98779f72ac3f74a9319f846bd68"
+   },
+   {
+    "week": 400,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.8967140546211829,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.8967140546211829,
+      "region": 1
+     },
+     {
+      "uid": 10,
+      "drift": 0.8881068925062815,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.8832419747891633,
+      "region": 1
+     },
+     {
+      "uid": 9,
+      "drift": 0.8721221628643218,
+      "region": 1
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5561236.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 886.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2231.0
+     }
+    },
+    "state_hash": "5dd5d519f513f2a8044a25753a1e73df872829e2ad4b16a3cc76074f6bdc4027"
+   },
+   {
+    "week": 1000,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.9230769230769231,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.9230769230769231,
+      "region": 1
+     },
+     {
+      "uid": 13,
+      "drift": 0.9230769230769231,
+      "region": 2
+     },
+     {
+      "uid": 10,
+      "drift": 0.9166666666666666,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.9130434782608695,
+      "region": 1
+     },
+     {
+      "uid": 12,
+      "drift": 0.9130434782608695,
+      "region": 2
+     },
+     {
+      "uid": 11,
+      "drift": 0.9090909090909091,
+      "region": 2
+     },
+     {
+      "uid": 9,
+      "drift": 0.9047619047619048,
+      "region": 1
+     },
+     {
+      "uid": 14,
+      "drift": 0.9047619047619048,
+      "region": 2
+     },
+     {
+      "uid": 1,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 2,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 3,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 4,
+      "drift": 0.5053438518358313,
+      "region": 0
+     },
+     {
+      "uid": 6,
+      "drift": 0.5051582256952921,
+      "region": 0
+     },
+     {
+      "uid": 5,
+      "drift": 0.5047794855557955,
+      "region": 0
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 6513984.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 0.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 0.0
+     }
+    },
+    "state_hash": "aeeb0943461c9eda74a100341dab98b4bb394b7a3d330305931723da2853aafd"
+   }
+  ]
+ },
+ {
+  "seed": 777,
+  "ai": false,
+  "checkpoints": [
+   {
+    "week": 100,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.09518076025921365,
+    "worst_uid": 7,
+    "over_15pct": [],
+    "tool_would_pass_sol": true,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5134752.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 5144.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2056.0
+     }
+    },
+    "state_hash": "7e89391cddd8a9756e471891f35e70204b48a2137da4df56eb07b58a6afa4f91"
+   },
+   {
+    "week": 400,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.8967140546211829,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.8967140546211829,
+      "region": 1
+     },
+     {
+      "uid": 10,
+      "drift": 0.8881068925062815,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.8832419747891633,
+      "region": 1
+     },
+     {
+      "uid": 9,
+      "drift": 0.8721221628643218,
+      "region": 1
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5561236.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 886.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2231.0
+     }
+    },
+    "state_hash": "18646729f6734dcb1c6e82724d51622d8d4e3e75f18b2a824f7e207dcd097680"
+   },
+   {
+    "week": 1000,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.9230769230769231,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.9230769230769231,
+      "region": 1
+     },
+     {
+      "uid": 13,
+      "drift": 0.9230769230769231,
+      "region": 2
+     },
+     {
+      "uid": 10,
+      "drift": 0.9166666666666666,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.9130434782608695,
+      "region": 1
+     },
+     {
+      "uid": 12,
+      "drift": 0.9130434782608695,
+      "region": 2
+     },
+     {
+      "uid": 11,
+      "drift": 0.9090909090909091,
+      "region": 2
+     },
+     {
+      "uid": 9,
+      "drift": 0.9047619047619048,
+      "region": 1
+     },
+     {
+      "uid": 14,
+      "drift": 0.9047619047619048,
+      "region": 2
+     },
+     {
+      "uid": 1,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 2,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 3,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 4,
+      "drift": 0.5053438518358313,
+      "region": 0
+     },
+     {
+      "uid": 6,
+      "drift": 0.5051582256952921,
+      "region": 0
+     },
+     {
+      "uid": 5,
+      "drift": 0.5047794855557955,
+      "region": 0
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 6513984.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 0.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 0.0
+     }
+    },
+    "state_hash": "299c6c7fb645f15041527b12a088c384964e32c0039da38e729003ba966392ab"
+   }
+  ]
+ },
+ {
+  "seed": 1000,
+  "ai": false,
+  "checkpoints": [
+   {
+    "week": 100,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.09518076025921365,
+    "worst_uid": 7,
+    "over_15pct": [],
+    "tool_would_pass_sol": true,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5134752.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 5144.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2056.0
+     }
+    },
+    "state_hash": "cfef317f797013e3193a1927c28875baaf2729895d65a2fda605b47e666887c3"
+   },
+   {
+    "week": 400,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.8967140546211829,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.8967140546211829,
+      "region": 1
+     },
+     {
+      "uid": 10,
+      "drift": 0.8881068925062815,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.8832419747891633,
+      "region": 1
+     },
+     {
+      "uid": 9,
+      "drift": 0.8721221628643218,
+      "region": 1
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 5561236.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 886.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 2231.0
+     }
+    },
+    "state_hash": "b1d9f950a14b26c8b6de32a153f8ddcab61a9e72c01f51a2478126e38a8a6cfd"
+   },
+   {
+    "week": 1000,
+    "compared": 14,
+    "new_uids": 0,
+    "retired_uids": [],
+    "retired_regions": [],
+    "max_drift": 0.9230769230769231,
+    "worst_uid": 8,
+    "over_15pct": [
+     {
+      "uid": 8,
+      "drift": 0.9230769230769231,
+      "region": 1
+     },
+     {
+      "uid": 13,
+      "drift": 0.9230769230769231,
+      "region": 2
+     },
+     {
+      "uid": 10,
+      "drift": 0.9166666666666666,
+      "region": 1
+     },
+     {
+      "uid": 7,
+      "drift": 0.9130434782608695,
+      "region": 1
+     },
+     {
+      "uid": 12,
+      "drift": 0.9130434782608695,
+      "region": 2
+     },
+     {
+      "uid": 11,
+      "drift": 0.9090909090909091,
+      "region": 2
+     },
+     {
+      "uid": 9,
+      "drift": 0.9047619047619048,
+      "region": 1
+     },
+     {
+      "uid": 14,
+      "drift": 0.9047619047619048,
+      "region": 2
+     },
+     {
+      "uid": 1,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 2,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 3,
+      "drift": 0.5058386212303525,
+      "region": 0
+     },
+     {
+      "uid": 4,
+      "drift": 0.5053438518358313,
+      "region": 0
+     },
+     {
+      "uid": 6,
+      "drift": 0.5051582256952921,
+      "region": 0
+     },
+     {
+      "uid": 5,
+      "drift": 0.5047794855557955,
+      "region": 0
+     }
+    ],
+    "tool_would_pass_sol": false,
+    "region_population_vs_week0": {
+     "0": {
+      "name": "0",
+      "week0": 5000000.0,
+      "now": 6513984.0
+     },
+     "1": {
+      "name": "1",
+      "week0": 5000.0,
+      "now": 0.0
+     },
+     "2": {
+      "name": "2",
+      "week0": 2000.0,
+      "now": 0.0
+     }
+    },
+    "state_hash": "14e5a8c5c6262b36bd41306018b5fb6ba01a5d4c6d181079fcdcf3619c794156"
+   }
+  ]
+ }
+]

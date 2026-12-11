@@ -1,0 +1,148 @@
+b_root: <scratch>\fix04\dplus_b\B\r3
+compiler: <scratch>\fix04\dplus_b\B\r3\r2b_dplus_final.py
+manifest: <scratch>\fix04\dplus_b\B\r3\ref\r6\SHA256SUMS.txt
+manifest_sha256: 4909b5e4024c50cdb41cf645233db39848934492714af3a39e1c180e7832f099
+r6_files_checked: 11
+== A compiler (approved r6) ==
+$ (cd <scratch>\fix04\dplus_b\A\r2a_dplus_final_release) D:\지도 게임\.venv\Scripts\python.exe -I <scratch>\fix04\dplus_b\A\r2a_dplus_final_release\r2a_dplus_release.py -> exit 0
+    R3 NO_STANCE cells 579 (valid=false) vs valid neutral 0 cells 190 (vector 187, explicit 3, tag 0)
+  SELFTEST ALL PASS (38 tests)
+    PASS [R4 set] tag conflict, same tag twice (now caught at load): expects E-ID
+    PASS [R4 set] core tie by a non-core cell: expects E-CORE
+    PASS [R4 set] constraint on NO_STANCE: expects E-RC-NS
+    PASS [R4 set] broken constraint: expects E-RC
+    PASS [R4 set] duplicate stance: expects E-DUP
+    PASS [R4 set] core not +-2: expects E-TIER
+    PASS [R4 set] axis basis mismatch: expects E-BASIS
+    PASS [R4 set] no scaling: 0 of 985 vector cells differ from the raw formula
+    PASS [R4 set] order independence: ideologies / stances / tag stances reversed
+    PASS [R5 set] input permutation: 20 random shuffles of every list give the same cells and no error
+    PASS [R5 set] tag conflict, two tags of one law disagree: expects E-TAG
+    PASS [R5 set] approved exception on a law that still falls back: expects E-FALLBACK
+    PASS [R5 set] vector fallback off without approval: expects E-FALLBACK
+    PASS [R5 set] approved NO_STANCE list mismatch: expects E-COVER
+    PASS [R5 set] score out of range: expects E-RANGE
+    PASS [R5 set] duplicate ideology id: expects E-ID
+    PASS [R5 set] equality constraint broken: expects E-RC
+    PASS [R5 set] unintended cell change: expects E-DIFF
+    PASS [R6]     expected cell counts differ: expects E-COUNT
+    PASS [R6 dS]  NS -> NS: got (0.0, 'abstain'), expected (0.0, 'abstain')
+    PASS [R6 dS]  cur NS -> new +2: got (2.0, 'active_support'), expected (2.0, 'active_support')
+    PASS [R6 dS]  cur -2 -> new NS: got (2.0, 'opposition_relief'), expected (2.0, 'opposition_relief')
+    PASS [R6 dS]  cur -2 -> new valid 0: got (2.0, 'opposition_relief'), expected (2.0, 'opposition_relief')
+    PASS [R6 dS]  cur -2 -> new -1: got (1.0, 'opposition_relief'), expected (1.0, 'opposition_relief')
+    PASS [R6 dS]  cur -1 -> new +1: got (2.0, 'active_support'), expected (2.0, 'active_support')
+    PASS [R6 dS]  cur +1 -> new NS: got (-1.0, 'prefers_current'), expected (-1.0, 'prefers_current')
+    PASS [R6 dS]  cur valid 0 -> new NS: got (0.0, 'no_change'), expected (0.0, 'no_change')
+    PASS [R6 dS]  cur NS -> new valid 0: got (0.0, 'no_change'), expected (0.0, 'no_change')
+    PASS [R6 dS]  cur NS -> new -2: got (-2.0, 'prefers_current'), expected (-2.0, 'prefers_current')
+    PASS [R6 dS]  tier ignored: -2 core -> -1 explicit vs -2 tag -> -1 vector: got True, expected True
+    PASS [R6 dS]  valid mean skips NS: (+2, NS): got (2.0, 0.5), expected (2.0, 0.5)
+    PASS [R6 dS]  valid mean all NS: got (None, 0.0), expected (None, 0.0)
+    PASS [R6 dS]  active support list: +2, NS, 0, -1: got ['a'], expected ['a']
+    PASS [R6 dS]  matrix: social_democracy theocracy -2E -> hereditary monarchy NS: got (2.0, 'opposition_relief'), expected (2.0, 'opposition_relief')
+    PASS [R6 dS]  matrix: social_democracy hereditary monarchy NS -> theocracy -2E: got (-2.0, 'prefers_current'), expected (-2.0, 'prefers_current')
+    PASS [R6 dS]  matrix: solar_integrationism theocracy NS -> hereditary monarchy NS: got (0.0, 'abstain'), expected (0.0, 'abstain')
+    PASS [R6 dS]  matrix: nazism theocracy -2E -> chartered company rule -1T: got (1.0, 'opposition_relief'), expected (1.0, 'opposition_relief')
+    PASS [R6 dS]  matrix: republicanism hereditary monarchy -2C -> republic +2C: got (4.0, 'active_support'), expected (4.0, 'active_support')
+  SAME r2a_dplus_final_release/out/alaw_dplus_cell_diff.csv
+  SAME r2a_dplus_final_release/out/alaw_dplus_matrix_36x46.csv
+  SAME r2a_dplus_final_release/out/alaw_dplus_matrix_long.csv
+== B compiler (A+B) ==
+$ (cd <scratch>\fix04\dplus_b\B\r3) D:\지도 게임\.venv\Scripts\python.exe -I <scratch>\fix04\dplus_b\B\r3\r2b_dplus_final.py -> exit 0
+    RB-076 NO_FIXED_ORDER ultranationalism protectionism +1.00V vs isolationism +2.00V
+    RB-077 NO_FIXED_ORDER fascism protectionism +2.00E vs isolationism +2.00V
+    RB-078 NO_FIXED_ORDER nazism protectionism +2.00E vs isolationism +2.00V
+    RB-079 NO_FIXED_ORDER fascism private +1.00V vs state -1.00V
+    RB-083 NO_FIXED_ORDER nazism private +1.00V vs state -1.00V
+    RB-089 NO_FIXED_ORDER corporatism mixed +1.00V vs private +1.00V
+    RB-090 NO_FIXED_ORDER corporatism mixed +1.00V vs household_guild +1.00T
+    RB-091 NO_FIXED_ORDER corporatism private +1.00V vs household_guild +1.00T
+    RB-098 NO_FIXED_ORDER state_industrialism state +1.00E vs private +0.00V
+    RB-100 INSUFFICIENT_E technocracy mixed NS vs household_guild NS
+    RB-101 INSUFFICIENT_E automationism industrial_planning NS vs traditional NS
+    RB-102 INSUFFICIENT_E ecologism public_trust NS vs private_concession NS
+    RB-103 INSUFFICIENT_E terracentrism protectionism +2.00V vs free_trade -1.00V
+    RB-113 INSUFFICIENT_E corporate_hegemonism poll_tax +2.00V vs proportional_income +1.00E
+    RB-116 NO_FIXED_ORDER post_scarcity_socialism state +2.00V vs worker_cooperative +2.00V
+  HISTORICAL decision evidence rows (all 16 user decisions resolved): 24 (out/undecided_cells.csv)
+  FINAL DELTA PASS: exactly two approved score/tier changes; 6/57/70/451/640; 84 strict + 3 tie; 4032 R4 pairs
+  SELFTEST on V4R2 ALL PASS (20 tests)
+    PASS syndicalism state tag removed -> core tie: expects E-CORE
+    PASS classical liberal traditional economy tag -1 -> -2 ties the -2 core on central planning: expects E-CORE
+    PASS constraint on a NO_STANCE cell: expects E-RC-NS
+    PASS strict constraint reversed by an explicit change: expects E-RC
+    PASS approved NO_STANCE list mismatch: expects E-COVER
+    PASS vector fallback off without approval: expects E-FALLBACK
+    PASS tag conflict on one law: expects E-TAG
+    PASS category basis mismatch: expects E-BASIS
+    PASS seventh B core: expects C-CORE
+    PASS candidate stance with tier core: expects C-SCOPE
+    PASS unknown law id: expects C-REG
+    PASS candidate stance on an A law: expects C-
+    PASS B tag shared with A tag space: expects C-SCOPE
+    PASS duplicate explicit stance: expects E-DUP
+    PASS input permutation: 10 shuffles of laws/stances/tags give the same 2,880 cells
+    PASS no scaling: 0 vector cells differ from S = 2 - sum|v-a|/|K|
+    PASS single valid negative: cur -2T -> new NS: got (2.0, 'opposition_relief')
+    PASS single valid negative: cur NS -> new -2T: got (-2.0, 'prefers_current')
+    PASS single valid negative: NS -> NS: got (0.0, 'abstain')
+    PASS single valid negative: order and active support: got (['b'], [])
+  RESULT PASS: r6 reproduced True; contract checks pass for 8 candidates; release candidate V4R2 r6 errors 0; self tests pass
+  STATUS STATIC RELEASE APPROVED if RESULT PASS; B runtime remains NO-GO (11.8.6, 8.3.43)
+  SAME r3/out_final/V1/bmatrix_36x34.csv
+  SAME r3/out_final/V1/bmatrix_long.csv
+  SAME r3/out_final/V1/r1r3_orders.csv
+  SAME r3/out_final/V1/r4_changes_4032.csv
+  SAME r3/out_final/V2/bmatrix_36x34.csv
+  SAME r3/out_final/V2/bmatrix_long.csv
+  SAME r3/out_final/V2/r1r3_orders.csv
+  SAME r3/out_final/V2/r4_changes_4032.csv
+  SAME r3/out_final/V3/bmatrix_36x34.csv
+  SAME r3/out_final/V3/bmatrix_long.csv
+  SAME r3/out_final/V3/r1r3_orders.csv
+  SAME r3/out_final/V3/r4_changes_4032.csv
+  SAME r3/out_final/V4/bmatrix_36x34.csv
+  SAME r3/out_final/V4/bmatrix_long.csv
+  SAME r3/out_final/V4/r1r3_orders.csv
+  SAME r3/out_final/V4/r4_changes_4032.csv
+  SAME r3/out_final/V4R/bmatrix_36x34.csv
+  SAME r3/out_final/V4R/bmatrix_long.csv
+  SAME r3/out_final/V4R/r1r3_orders.csv
+  SAME r3/out_final/V4R/r4_changes_4032.csv
+  SAME r3/out_final/V4R2/abmatrix_long_2880.csv
+  SAME r3/out_final/V4R2/bmatrix_36x34.csv
+  SAME r3/out_final/V4R2/bmatrix_long.csv
+  SAME r3/out_final/V4R2/r1r3_orders.csv
+  SAME r3/out_final/V4R2/r4_changes_4032.csv
+  SAME r3/out_final/X1/bmatrix_36x34.csv
+  SAME r3/out_final/X1/bmatrix_long.csv
+  SAME r3/out_final/X1/r1r3_orders.csv
+  SAME r3/out_final/X1/r4_changes_4032.csv
+  SAME r3/out_final/X2/bmatrix_36x34.csv
+  SAME r3/out_final/X2/bmatrix_long.csv
+  SAME r3/out_final/X2/r1r3_orders.csv
+  SAME r3/out_final/X2/r4_changes_4032.csv
+  SAME r3/out_final/candidate_metrics.csv
+  SAME r3/out_final/constraint_eval.csv
+  NEWLINE r3/out_final/d_issue_evidence.md
+  SAME r3/out_final/diff_V1__V2.csv
+  SAME r3/out_final/diff_V1__X1.csv
+  SAME r3/out_final/diff_V2__V3.csv
+  SAME r3/out_final/diff_V2__X2.csv
+  SAME r3/out_final/diff_V3__V4.csv
+  SAME r3/out_final/diff_V4R__V4R2.csv
+  SAME r3/out_final/diff_V4__V4R.csv
+  SAME r3/out_final/diff_X1__V4.csv
+  SAME r3/out_final/diff_X2__V4.csv
+  SAME r3/out_final/gemini40_eval.csv
+  SAME r3/out_final/undecided_cells.csv
+  ENV r3/out_final/validation.log  (this run: 'ENV python 3.12.9 on Windows-11-10.0.26300-SP0'; approved: 'ENV python 3.13.5 on Linux-6.18.64-x86_64-with-glibc2.41')
+  A+B 2880 CSV out_final/V4R2/abmatrix_long_2880.csv: d4aed497e7a78ceda1c288baa934209ff0d7f72830487cf51b22173a4166f086 (== approved)
+== approved inputs unchanged ==
+  A ZIP a8b2ff897525f5481004d83d43234c16f752decefd994775d2ce988fe35e7b6c == approved
+  B ZIP 3da8d19fe14b6a5fa9d7eeb9ec2cd5af59d27d362c06e63d2718e3d1b439d2b0 == approved
+  compiler r2a_dplus_final_release/r2a_dplus_release.py: unchanged
+  compiler r3/r2b_dplus_final.py: unchanged
+RESULT PASS (0 problems)
+rc=0

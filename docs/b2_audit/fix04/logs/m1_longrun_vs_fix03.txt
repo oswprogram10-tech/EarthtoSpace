@@ -1,0 +1,13 @@
+m1_scenario_42_noai 400 5dd5d519f513 5dd5d519f513 SAME min_region_ratio(fix03) 0.1772
+m1_scenario_42_noai 1000 aeeb0943461c aeeb0943461c SAME min_region_ratio(fix03) 0.0
+m1_scenario_777_noai 400 18646729f673 18646729f673 SAME min_region_ratio(fix03) 0.1772
+m1_scenario_777_noai 1000 299c6c7fb645 299c6c7fb645 SAME min_region_ratio(fix03) 0.0
+m1_scenario_1000_noai 400 b1d9f950a14b b1d9f950a14b SAME min_region_ratio(fix03) 0.1772
+m1_scenario_1000_noai 1000 14e5a8c5c626 14e5a8c5c626 SAME min_region_ratio(fix03) 0.0
+m1_scenario_42_ai 400 0dfd98d2ff36 0dfd98d2ff36 SAME min_region_ratio(fix03) 0.0774
+m1_scenario_42_ai 1000 cdfe3034938b cdfe3034938b SAME min_region_ratio(fix03) 0.0
+m1_scenario_777_ai 400 4b07f9f1eb31 4b07f9f1eb31 SAME min_region_ratio(fix03) 0.0774
+m1_scenario_777_ai 1000 dd040e336a4b dd040e336a4b SAME min_region_ratio(fix03) 0.0
+m1_scenario_1000_ai 400 780e32ab612d 780e32ab612d SAME min_region_ratio(fix03) 0.0774
+m1_scenario_1000_ai 1000 4ef55cb45131 4ef55cb45131 SAME min_region_ratio(fix03) 0.0
+12/12 checkpoint hashes equal to the FIX-03 long-run matrix

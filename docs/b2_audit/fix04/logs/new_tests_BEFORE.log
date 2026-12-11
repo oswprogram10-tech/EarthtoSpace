@@ -1,0 +1,57 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.9, pytest-9.2.0, pluggy-1.7.0
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: D:\e2s-fix04-base
+configfile: pyproject.toml
+plugins: benchmark-5.3.1
+collected 7 items
+
+tests\test_b2_fix04_m1_sol.py F.F....                                    [100%]
+
+================================== FAILURES ===================================
+___________ test_codex_counterexample_is_reported_per_uid_and_fails ___________
+
+dup_fixture = WindowsPath('<home>/AppData/Local/Temp/tmp8qych5zy/m1-duplicate-id-sol.json')
+
+    def test_codex_counterexample_is_reported_per_uid_and_fails(dup_fixture):
+        core = SimulationCore.load_scenario(dup_fixture, seed=42)
+        assert core.state.pop_id[0] == core.state.pop_id[1] == 42, "the fixture really has a duplicate external id"
+        res = run_m1_headless_verification(dup_fixture)
+        ind, compared, new, retired = _independent_after(dup_fixture)
+>       assert res.max_sol_drift == pytest.approx(ind, rel=0, abs=1e-12)
+E       assert 0.09522496099057405 == 1.1424165725708009 ± 1.0e-12
+E         
+E         comparison failed
+E         Obtained: 0.09522496099057405
+E         Expected: 1.1424165725708009 ± 1.0e-12
+
+tests\test_b2_fix04_m1_sol.py:52: AssertionError
+_____________________ test_normal_m1_result_is_unchanged ______________________
+
+    def test_normal_m1_result_is_unchanged():
+        """Unique external ids: the UID comparison gives exactly what the id comparison gave."""
+        res = run_m1_headless_verification(M1)
+        core = SimulationCore.load_scenario(M1, seed=42)
+        by_id = {p.id: p.standard_of_living for p in core.pops}
+        assert len(by_id) == 14, "M1 external ids are unique"
+        for _ in range(100):
+            core.step_week()
+        old_way = max(abs(p.standard_of_living - by_id[p.id]) / by_id[p.id] for p in core.pops)
+        assert res.max_sol_drift == old_way
+        assert res.max_sol_drift == pytest.approx(_independent_after(M1)[0], rel=0, abs=1e-12)
+        assert res.max_sol_drift <= 0.15 and res.bankrupt_count == 0 and res.deterministic_match
+>       assert res.sol_compared == 14 and res.retired_pop_uids == () and res.new_pop_uids == ()
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: 'M1VerificationResult' object has no attribute 'sol_compared'
+
+tests\test_b2_fix04_m1_sol.py:76: AttributeError
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_b2_fix04_m1_sol.py::test_no_drift_before_any_week_with_duplicate_ids
+PASSED tests/test_b2_fix04_m1_sol.py::test_row_permutation_does_not_change_the_drift
+PASSED tests/test_b2_fix04_m1_sol.py::test_reused_rows_and_new_cohorts_are_reported_not_compared
+PASSED tests/test_b2_fix04_m1_sol.py::test_drift_survives_save_and_load
+PASSED tests/test_b2_fix04_m1_sol.py::test_duplicate_uids_are_refused
+FAILED tests/test_b2_fix04_m1_sol.py::test_codex_counterexample_is_reported_per_uid_and_fails
+FAILED tests/test_b2_fix04_m1_sol.py::test_normal_m1_result_is_unchanged - At...
+=================== 2 failed, 5 passed in 61.20s (0:01:01) ====================

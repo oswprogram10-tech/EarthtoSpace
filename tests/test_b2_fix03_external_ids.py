@@ -123,7 +123,7 @@ REVIEWED_READERS = {
     "game/core/owners.py": "audit label 'pop <pop_id>' (tools/audit_owners.py report)",
     "game/core/persistence.py": "saved field names; pre-UID saves derive UIDs (row + 1 when ids collide)",
     "game/core/layout.py": "the id moves with its entity under row permutation",
-    "game/core/engine.py": "PopView.id / BuildingView.id (read by build/m1_app.py, see the follow-up)",
+    "game/core/engine.py": "PopView.id / BuildingView.id (no tool keys on them since B2-FIX-04 B203-ID02: build/m1_app.py uses pop_uid)",
     "game/core/snapshot.py": "read-only copy for the snapshot (the AI reads only its length)",
     "game/core/state.py": "empty-state allocation: ids 0..n-1",
     "game/geo/regions.py": "region split numbers the new cohort max + 1",
