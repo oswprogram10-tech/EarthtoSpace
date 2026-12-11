@@ -1,0 +1,244 @@
+{
+ "status": "CANDIDATE ONLY - not official, not a default, not used by tools/reference_hashes.py --check",
+ "numeric_contract": "DETERMINISTIC_B_COS",
+ "code_commit": "d94baea352869a0a168b58d196a4f82de47fb2b9",
+ "environment": {
+  "python": "3.12.9",
+  "numpy": "2.2.6",
+  "numba": "0.68.1",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64"
+ },
+ "note": "B_cos values are expected to be platform independent (det_cos, no libm); Linux confirmation is NOT_TESTED here (Codex request).",
+ "reference_cases": [
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 42 --all-ai",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "51225684d445",
+   "existing_candidate_prefix": "a0cffb8e300e",
+   "a0_hash": "a0cffb8e300ec6492b2950bbf34a6d30f47662ca0a18c72fd8f42179f913bf47",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "56592c0a54f7f168157e9accf36d7768458c677acbf8ef351a1da2bc0a7ac0f1",
+   "b_cos_total_money": 234356749.10000002,
+   "a0_total_money": 234356749.10000002
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 777",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "66e219881590",
+   "existing_candidate_prefix": "953a3286fa8b",
+   "a0_hash": "953a3286fa8bf88900b4d6223e25bbcb17fbb33b64662faba233ca060a3534df",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "e4c9d7fea16eacdaabca8d2a837aa791f11024f4891e27c6dc44043c250ccc16",
+   "b_cos_total_money": 234544000.00000003,
+   "a0_total_money": 234544000.00000003
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_1957.json --weeks 120 --seed 1000 --all-ai",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "9c5aae958877",
+   "existing_candidate_prefix": "69da1b5f41da",
+   "a0_hash": "69da1b5f41dafe9e965e3cb96803e8433c0c43ee1a98a23f81fed36385da873f",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "f084aa02f5a97ba5f01307054e7e3da8dd09f044f5f7ee979a6edf348d0cb351",
+   "b_cos_total_money": 205901546.8000001,
+   "a0_total_money": 205901546.8000001
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/m1_scenario.json --weeks 120 --seed 42",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "6d866c1541f8",
+   "existing_candidate_prefix": null,
+   "a0_hash": "6d866c1541f8cc7e6215cc389e4df2735a3b81e77b125de35bf8d6d0ad3f7768",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "6cd0b4c3a5f4bbe69bc08b092e082dfb638c3200bce7338a0cb3f1c202d5c852",
+   "b_cos_total_money": 248339999.9999996,
+   "a0_total_money": 248339999.9999996
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 42 --all-ai",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "7bb739bb1697",
+   "existing_candidate_prefix": "2a175310145f",
+   "a0_hash": "2a175310145fa5c70dd9a623a9df6c58ffe0489f7b11a3ef1ea396dfe3ddfd51",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "ca103e5f8bbfed8fd49e8d06149bc40c36b7339f9f43c8a5be7d949ba91a265e",
+   "b_cos_total_money": 234356749.10000002,
+   "a0_total_money": 234356749.10000002
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 777",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "867ce8a137d6",
+   "existing_candidate_prefix": "50439d53a1f5",
+   "a0_hash": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "00d92a7e17376460b9756e2ebe7c56ec82f918a28bf846e72ea1f31f6135be79",
+   "b_cos_total_money": 234543999.9999998,
+   "a0_total_money": 234543999.9999998
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_1957.json --weeks 400 --seed 1000 --all-ai",
+   "b_cos_option": "--numeric-contract DETERMINISTIC_B_COS",
+   "official_prefix": "c7d3acebdaa7",
+   "existing_candidate_prefix": "5d3ea3d7a333",
+   "a0_hash": "5d3ea3d7a333cad84f1e087bf72ba5d2d29a8c1272a48d9d7ab3b1e0eebbca07",
+   "a0_matches_official_or_existing_candidate": true,
+   "b_cos_hash_tagged": "32c8bf08c765e64a2fdbba788765db63dde2e5549695f2e3ffb4947738020308",
+   "b_cos_total_money": 205423836.50000027,
+   "a0_total_money": 205423836.50000027
+  }
+ ],
+ "matrix_week_final": {
+  "bcos24/s1836_1000_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "352fec8dfd48ce64f04c2ec784b2ba19592bafde0380f28e3bc3309ea1f03a14",
+   "state_hash_untagged": "ea8cc64aa2b77d128ce95ab07ee433e6c9c318199550b44c1bd9bec937c9fad2"
+  },
+  "bcos24/s1836_1000_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "06d013ad0aefcdaa1070f9b3e09c9efbb7a7f9974a7355fc7b1839099473534d",
+   "state_hash_untagged": "bca3cb3c69a9a5712b5f3dfc4c347b5a0bcb3c8ce80a0979ef709f7506fa4cb3"
+  },
+  "bcos24/s1836_42_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "2719aa4d7649809949b17a8fe4438b7ef4da683a81c4633d184b2ed7e6d69d51",
+   "state_hash_untagged": "622066191125ee9c10edb1f8056c91215a4bb19027857b2c6a3727b8f20d9d6f"
+  },
+  "bcos24/s1836_42_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "d04587bcb0f5ef3e72ea79fbb7123a3217e4b453dbb2f449d82ac38b4ceff270",
+   "state_hash_untagged": "de40b2b95f46a60d3f069818dd1aa7c4fd0f5bbb4631ad0bcf17edb60fb08aab"
+  },
+  "bcos24/s1836_777_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "63fc2979600f5157833cb3e45137f4a3e03a6738d0db85b9d6a17f2dc8e0bfc5",
+   "state_hash_untagged": "33c676e7f568bd428bc9769c8002f56de6d0c8914cd540d04d2967b7ca9af9fa"
+  },
+  "bcos24/s1836_777_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "e56c2440eb09169ff9bec9969248a12780c656f9e3caa8354dc9cbb8c09e67ad",
+   "state_hash_untagged": "fc75569fdab4916d830c9cbb6078fd2f3da31c3514ea596336c962d9a78b3f45"
+  },
+  "bcos24/s1957_1000_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "50f069270b47c18d2bcaf091afcecddd9550628cc549adfdd6588c169cad2ccd",
+   "state_hash_untagged": "dc266ecf4b8379f424ac911cee790b1bee8a923503b06cb6fb82eaef4e03f0ae"
+  },
+  "bcos24/s1957_1000_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "56badaeb87712d0005196b63ab1613ae487c0726419199237ba1c46d8158d138",
+   "state_hash_untagged": "02af2dc1797f9bd245dcfb3220221409f9c1e3c165dc11e619d4de9014f37cf3"
+  },
+  "bcos24/s1957_42_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "ad6df75e2b6f99f7809581da193dc0b28c910f9b5aa771984859b4b547ab2214",
+   "state_hash_untagged": "9cb3c75a3490a61eb7c2cd09bdce39c4a165cdcf15d5bc6e885d9cb96c31ab72"
+  },
+  "bcos24/s1957_42_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "96597f8cdf3500abb54c3e4be787100db8236476569793f78200ed8d2a9d4a6a",
+   "state_hash_untagged": "c4d62bf8066a47f9f50e7f77674ce3b1d821f70d1e155a19261cf5b97501ef1b"
+  },
+  "bcos24/s1957_777_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "acfa2446c0806646cd1afdbfbec47282c79e8704ef2f68a57b0a1d9a3ed984e8",
+   "state_hash_untagged": "36869f611e293f10683a2df056d7513db9fe135974060bcc87ae20b0e320df0f"
+  },
+  "bcos24/s1957_777_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "80d10b51901f3f74be329868ff9af154f32853d9378b3ac284bd410abe2033bd",
+   "state_hash_untagged": "74191523e73df65515f748ce664555c00093d326ed6d901fc74dae67a787812b"
+  },
+  "bcos24/s2035_1000_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "c3b000351b1e9b423416167eed11fa9a50decbc1a09d0debeb273819e0118487",
+   "state_hash_untagged": "856734e1e0da6494284b5bc8ad892a50696ada80f047e1660d5b29f9585117fb"
+  },
+  "bcos24/s2035_1000_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "400d00f08824068dc44f3a41226ffe3ffbba612a6e397f8df441b29feb92f5fa",
+   "state_hash_untagged": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf"
+  },
+  "bcos24/s2035_42_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "3f4123b3c202221fcab7585056736c12badc2025e060f5b376823e46b86ebbb2",
+   "state_hash_untagged": "e6ab5e2f04766372d6d84fd8ba23058f1e9705b05d933b69646ec6d8086e9e39"
+  },
+  "bcos24/s2035_42_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "183f3a4517a4fe10d94f26143f9401c7c3d6f6ccc17e8fb85aff2d366da7de66",
+   "state_hash_untagged": "bcaaec4e52a3ba53051149dd93793878f08167c7c7005a94104e03784fc757d6"
+  },
+  "bcos24/s2035_777_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "2f816d2c8f245cb2e8f06f1c586dbc0a642264f70b16c8a4550e361bd78c9aee",
+   "state_hash_untagged": "27f8c129b1068e6d21376423abfb5665fb60d396f65f6c3f4b777eb3b47da62e"
+  },
+  "bcos24/s2035_777_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "9caeaf5fe52e56eeb79e4172541bc503b39bc493f272af87a6db2842bae4d701",
+   "state_hash_untagged": "9e5ecbc94af59be19e1ea5f8332e22332e35ef80b509c09a10e355c485eb7703"
+  },
+  "bcos24/sm1_1000_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "a3ea9e0264823e738ad1739a2b334aa8e9fb43ae95f6e42a2ddf34ce6f970362",
+   "state_hash_untagged": "14e5a8c5c6262b36bd41306018b5fb6ba01a5d4c6d181079fcdcf3619c794156"
+  },
+  "bcos24/sm1_1000_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "60dd56daac437884b3c34d487c43d356a711437c03ceae847d5c3bac563fe4a7",
+   "state_hash_untagged": "4ef55cb451318b68e20ca65d7d3cd51f1b63f363a422d83e72bad3513d37d136"
+  },
+  "bcos24/sm1_42_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "01e1a7baa4089aeabdfd9f41a4d74553940864ab1f8707105e755d2c19c9c043",
+   "state_hash_untagged": "aeeb0943461c9eda74a100341dab98b4bb394b7a3d330305931723da2853aafd"
+  },
+  "bcos24/sm1_42_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "3adb9596b5e88b6a76297b3b098da5f168c455c4bde81ca5be14b7ede346ff07",
+   "state_hash_untagged": "cdfe3034938baed50f8fe766669eb7caf9f8ce0bbe060d65236e4b2baf5d2835"
+  },
+  "bcos24/sm1_777_off_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "ef5ff19fc2d7d848cb7c36f91c10944d58968e3c0f4cb73e4944eff2e2b777c3",
+   "state_hash_untagged": "299c6c7fb645f15041527b12a088c384964e32c0039da38e729003ba966392ab"
+  },
+  "bcos24/sm1_777_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "f5a5b4553c1402bd4b4c5a9861f7f864fff1d74b2ff8a8572ff5758a72856178",
+   "state_hash_untagged": "dd040e336a4b2b880f207e08cc4be4f9e1be3977c02aa459f316b859f6a210b9"
+  },
+  "full_bcos/s1957_1000_on_400": {
+   "weeks": 400,
+   "state_hash_tagged": "32c8bf08c765e64a2fdbba788765db63dde2e5549695f2e3ffb4947738020308",
+   "state_hash_untagged": "405a75d1faf41b03e346d5677ad00cf9bac99a2c8228087df76c2dc07f995572"
+  },
+  "full_bcos/s1957_777_off_400": {
+   "weeks": 400,
+   "state_hash_tagged": "4fe59395e65652d5fbf0cd83be27400c0311c3eb2877810e2ae13c260fe7d037",
+   "state_hash_untagged": "783dabfb58959b7bd6e5d196d2e26ce1e44cfd5caeec90a24a60fc9ce95ae5be"
+  },
+  "full_bcos/s2035_1000_on_1000": {
+   "weeks": 1000,
+   "state_hash_tagged": "400d00f08824068dc44f3a41226ffe3ffbba612a6e397f8df441b29feb92f5fa",
+   "state_hash_untagged": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf"
+  },
+  "full_bcos/s2035_42_off_400": {
+   "weeks": 400,
+   "state_hash_tagged": "1a846ae470a10e8ae4a72d069f1ca261446a0012b825171cc41af368c5d1d573",
+   "state_hash_untagged": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7"
+  },
+  "full_bcos/s2035_42_on_400": {
+   "weeks": 400,
+   "state_hash_tagged": "ca103e5f8bbfed8fd49e8d06149bc40c36b7339f9f43c8a5be7d949ba91a265e",
+   "state_hash_untagged": "2a175310145fa5c70dd9a623a9df6c58ffe0489f7b11a3ef1ea396dfe3ddfd51"
+  },
+  "full_bcos/s2035_777_off_400": {
+   "weeks": 400,
+   "state_hash_tagged": "00d92a7e17376460b9756e2ebe7c56ec82f918a28bf846e72ea1f31f6135be79",
+   "state_hash_untagged": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c"
+  }
+ }
+}
