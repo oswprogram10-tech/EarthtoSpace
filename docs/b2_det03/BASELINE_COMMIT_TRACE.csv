@@ -1,0 +1,12 @@
+kind,original_sha,rebased_sha,patch_id_check,subject
+rebased_from_02,8dacbf5a496b8f8a153236ec38d5edfdcdef1948,d9d6960023adaf75a6e320f1fe582d8ec72394a3,same_patch_id,feat(b2-det02): DETERMINISTIC_B_COS numeric contract as an opt-in product candidate
+rebased_from_02,415beead133b385481bf0256d2ee17e5716c7556,172ae34afaad5bdad8cee2ca3aa9aa4412d756bc,same_patch_id,tools(b2-det02): product-path evidence collector and verification matrix runner
+rebased_from_02,5857e365f10b8222eec61552bcfb25af5a8fa9c8,4272c984ea3a2712fdb156fbdb29d0e1c1b6f120,same_patch_id,test(b2-det02): the B_cos path and its host kernels are compiled without fastmath
+rebased_from_02,d94baea352869a0a168b58d196a4f82de47fb2b9,afb00a20fd3462115048085208b802bde0468a8c,same_patch_id,tools(b2-det02): IR/asm check; matrix comparison; save evidence; conversion CLI; candidate hashes
+rebased_from_02,80ef4beeaddb2d6c83123463dc12e78c57a9e5f2,0a863920d4f95611f19ae4b7b3a873861a7702c7,same_patch_id,tools(b2-det02): compare.py skips groups that were not run (Codex partial matrix)
+rebased_from_02,2fabb03160dffd4cd2127b283135dbdf974faad5,8cfc3791715dd6f10f5f2615222eda5ef9b1fc67,same_patch_id,docs(b2-det02): report; numeric contract; callsite audit; domain safety; saves; migration; regression matrix; candidate hashes
+new_det03,,73730f50ab60284fff5f2b44c14a259ccd3408fd,new,fix(b2-det03 B2-A06-D02): damaged current_week is refused with SaveLoadError; never OverflowError
+new_det03,,cbb146da09723af989efd68227b2e1b607a09218,new,fix(b2-det03 B2-A06-D01 D03): atomic no-clobber publication of converted saves; I/O errors and temp recovery
+new_det03,,77fea775eac70e11652f567c8eda18dfaf224c0d,new,test(b2-det03): D01 races in separate processes; D02 week range incl. UI controller; D03 I/O failures and temp recovery
+new_det03,,b2cd6867dfcb4ad221ec729e046fc73a1c5004d0,new,tools(b2-det03): conversion child driver; before/after findings repro; run-folder comparison
+base_main,1fa78d35e708d793836d1e63c8ee505259f3b305,9255a5451b233e8f633078e772fcbb16e6fd13db,main before -> after B2-MERGE-01,branch rebased onto new main (no force push of main; old branch b2-det-02 kept)

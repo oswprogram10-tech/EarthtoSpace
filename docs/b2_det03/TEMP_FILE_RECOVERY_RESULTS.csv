@@ -1,0 +1,5 @@
+case,det02_2fabb03_before,det02_observed,det03_after,det03_observed
+killed before publication (repro),PARTIAL,dst=False; temps=['kill.sav.tmp-32756'],PASS,dst=False; temps=['.kill.sav.e2s-convert-6380-a94157c9e630a9b9.tmp']
+pytest test_killed_before_publication_leaves_no_target_and_a_recoverable_temp,,"게시 전 강제 종료: dst 없음, 이름 있는 임시 파일 1개, --remove-stale-temps로 제거",PASS,
+pytest test_killed_right_after_publication_target_is_complete,,"게시 직후 강제 종료: dst 완전, 남은 임시 이름 제거해도 dst 유지",PASS,
+pytest test_running_converter_temp_is_not_removed,,실행 중인 다른 변환의 임시 파일은 지우지 않음,PASS,

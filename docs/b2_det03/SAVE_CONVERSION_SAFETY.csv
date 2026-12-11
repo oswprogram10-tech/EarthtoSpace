@@ -1,0 +1,19 @@
+case,det02_2fabb03_before,det02_observed,det03_after,det03_observed,requirement
+target created by another program after the checks,FAIL,rc=0; SUCCESS; other file kept=False,PASS,rc=5; ConversionError: 대상 경로에 이미 무언가 있습니다 (late.sav); 덮어쓰지 않았습니다; other file kept=True,"거부, 다른 파일 유지"
+sources unchanged,PASS,True,PASS,True,원본 SHA-256 불변
+pytest test_existing_target_file_is_kept,,,PASS,,"기존 파일 유지, 거부"
+pytest test_existing_target_directory_is_kept,,,PASS,,"기존 폴더 유지, 거부"
+pytest test_same_file_and_hardlink_alias_refused,,,PASS,,같은 파일·하드 링크 별칭 거부
+pytest test_symlink_targets_kept,,,LIMITED (skipped: symbolic links need a Windows privilege),,심볼릭 링크(살아 있음/끊어짐) 유지
+pytest test_target_created_by_another_program_after_the_check,,,PASS,,검사 뒤 생긴 대상 유지
+pytest test_dangling_symlink_created_after_the_check,,,LIMITED (skipped: symbolic links need a Windows privilege),,검사 뒤 생긴 끊어진 링크 유지
+pytest test_killed_right_after_publication_target_is_complete,,,PASS,,게시 직후 강제 종료: dst 완전
+pytest test_serialize_matches_save,,,PASS,,serialize_simulation == save_simulation 바이트
+"converted bytes DET-02 vs DET-03, fixed UTC: m1_scenario-w0.sav",31a3c7a61b68c13d,,PASS,31a3c7a61b68c13d untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: m1_scenario-w30.sav",b69baf059087bd94,,PASS,b69baf059087bd94 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_1836-w0.sav",97d88c1abc6c04fa,,PASS,97d88c1abc6c04fa untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_1836-w30.sav",4d55efc5255a20b8,,PASS,4d55efc5255a20b8 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_1957-w0.sav",80e34b4768fde158,,PASS,80e34b4768fde158 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_1957-w30.sav",5cbd7f85a30a84a5,,PASS,5cbd7f85a30a84a5 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_2035-w0.sav",7fd0328cb214eac4,,PASS,7fd0328cb214eac4 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)
+"converted bytes DET-02 vs DET-03, fixed UTC: scenario_2035-w30.sav",fffc4dd1a61b2629,,PASS,fffc4dd1a61b2629 untagged hash kept=True,변환 결과 바이트 동일(게시 방식만 바뀜)

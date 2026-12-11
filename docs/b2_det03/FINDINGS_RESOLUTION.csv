@@ -1,0 +1,5 @@
+id,severity,title,status_in_this_candidate,commit,fix,evidence,user_decision
+B2-A06-D01,P1,변환 결과 게시가 원자적 덮어쓰기 금지가 아님(경쟁·늦게 생긴 대상 덮어씀),RESOLVED_PENDING_AUDIT,cbb146d,O_EXCL 임시 파일 → fsync → 재검증 → link()/MoveFileExW(교체 없음) 한 번으로 게시. 덮어쓰는 rename 대체 없음,"CONCURRENT_CONVERSION_RESULTS.csv, SAVE_CONVERSION_SAFETY.csv, repro before FAIL → after PASS",B2-U10 (필수)
+B2-A06-D02,P1,B_cos 저장의 current_week 2^63 / 2^64-1이 OverflowError로 새어 나옴,RESOLVED_PENDING_AUDIT,73730f5,phase_domain_errors가 int64 변환 전에 형식·범위를 확인하고 사유를 반환. validate_loaded_state가 int64 밖 주차를 모든 형식에서 SaveLoadError로 거부,"WEEK_RANGE_VALIDATION.csv (형식 6/7 × 13값, UI 컨트롤러 포함)",B2-U10 (필수)
+B2-A06-D03,P2,"변환 CLI의 I/O 오류가 계약 밖 예외로 나옴, 강제 종료 시 익명 임시 파일",RESOLVED_PENDING_AUDIT,cbb146d,"처리 가능한 OSError를 모두 ConversionError(사유+원인)로. 임시 파일 이름에 pid·토큰, 목록·정리 명령(죽은 프로세스의 것만)","IO_FAILURE_TESTS.csv, TEMP_FILE_RECOVERY_RESULTS.csv",B2-U10
+B2-A06-D04,P2,주 524287 이후 물류 다음 창 조회가 NumericDomainError,OPEN (non-blocking follow-up),-,변경 없음,DEFERRED_ITEMS.md,B2-U11

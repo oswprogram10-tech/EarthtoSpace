@@ -1,0 +1,80 @@
+comparison,condition,files,identical_files,verdict
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_1000_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_1000_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_42_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_42_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_777_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1836_777_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_1000_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_1000_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_42_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_42_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_777_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s1957_777_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_1000_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_1000_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_42_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_42_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_777_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),s2035_777_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_1000_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_1000_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_42_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_42_on_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_777_off_1000,6,6,PASS
+main 코드 재실행 vs DET-02 때 main 코드 실행(환경 재현성),sm1_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1836_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s1957_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),s2035_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 1000주 vs DET-02 증거(같은 조건),sm1_777_on_1000,6,6,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s1957_1000_on_400,11,11,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s1957_777_off_400,10,10,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s2035_1000_on_1000,16,16,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s2035_42_off_400,12,12,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s2035_42_on_400,12,12,PASS
+DET-03 A0 전체 기록(배열 SHA·NPZ) vs DET-02 증거,s2035_777_off_400,12,12,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1836_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s1957_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),s2035_777_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_1000_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_1000_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_42_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_42_on_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_777_off_1000,6,6,PASS
+DET-03 LEGACY_A0 vs main 9255a54 코드(같은 실행 묶음),sm1_777_on_1000,6,6,PASS
+A0 저장 8쌍(4 시나리오 × 주 0/30): main 코드와 DET-03 코드가 쓴 파일 바이트,8 saves,8,8,PASS

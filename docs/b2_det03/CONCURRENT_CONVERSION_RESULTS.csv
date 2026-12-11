@@ -1,0 +1,5 @@
+case,det02_2fabb03_before,det02_observed,det03_after,det03_observed,requirement
+"race same source (2 real processes, barrier)",FAIL,"rc=[0, 6]; ['SUCCESS', ""PermissionError: [WinError 5] 액세스가 거부되었습니다: '<scratch>\\\\det03\\\\repro3_before\\\\race_same_source.sav.tmp-29592' -> '<scratch>\\\\det03\\\\repro3_before\\\\race_same_source.sav'""]; dst=True; temps=[]",PASS,"rc=[5, 0]; ['ConversionError: 대상 경로에 이미 무언가 있습니다 (race_same_source.sav); 덮어쓰지 않았습니다', 'SUCCESS']; dst=True; temps=[]","정확히 하나 성공, 나머지 ConversionError, dst 완전, 임시 파일 없음"
+"race different sources (2 real processes, barrier)",FAIL,"rc=[6, 0]; [""PermissionError: [WinError 5] 액세스가 거부되었습니다: '<scratch>\\\\det03\\\\repro3_before\\\\race_different_sources.sav.tmp-32324' -> '<scratch>\\\\det03\\\\repro3_before\\\\race_different_sources.sav'"", 'SUCCESS']; dst=True; temp",PASS,"rc=[5, 0]; ['ConversionError: 대상 경로에 이미 무언가 있습니다 (race_different_sources.sav); 덮어쓰지 않았습니다', 'SUCCESS']; dst=True; temps=[]",같음
+pytest test_two_processes_same_target_exactly_one_wins[same source],,,PASS,,같음
+pytest test_two_processes_same_target_exactly_one_wins[different sources],,,PASS,,같음

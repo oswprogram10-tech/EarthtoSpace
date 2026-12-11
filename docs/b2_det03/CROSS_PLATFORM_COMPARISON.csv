@@ -1,0 +1,5 @@
+platform,scope,result,note
+"Windows 11 x86-64 (AMD Zen3, Python 3.12.9, NumPy 2.2.6, Numba 0.68.1)","전체 시험, 행렬 86작업, 반례, 저장 증거",PASS,심볼릭 링크 시험 2개는 권한 부족으로 건너뜀(LIMITED)
+Linux x86-64,"link()+unlink() 게시 경로, 심볼릭 링크 시험, B_cos 해시 교차 비교",NOT RUN,Codex 재검 요청(CODEX_REQUEST.md). 로컬 Docker 미사용
+macOS / ARM,-,NOT RUN,범위 밖
+네트워크 파일 시스템(SMB/NFS),-,NOT RUN,지원 주장 없음

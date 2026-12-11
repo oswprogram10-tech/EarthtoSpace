@@ -1,0 +1,208 @@
+{
+ "legacy_a0_bytes": [
+  {
+   "save": "m1_scenario-w0.sav",
+   "main_sha256": "46998e06019f79a1bef8b32591692caccdf25b7f363fa3e6993197fc20b77788",
+   "branch_sha256": "46998e06019f79a1bef8b32591692caccdf25b7f363fa3e6993197fc20b77788",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "m1_scenario-w30.sav",
+   "main_sha256": "4262ea9644f2bf657877945d8baa64420ba43013b083e6e3996a87aed217254d",
+   "branch_sha256": "4262ea9644f2bf657877945d8baa64420ba43013b083e6e3996a87aed217254d",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_1836-w0.sav",
+   "main_sha256": "d8962a97149936080d8ee7e29c9693015dcbc34b3da0c94dd67b0dd1cbaeecb8",
+   "branch_sha256": "d8962a97149936080d8ee7e29c9693015dcbc34b3da0c94dd67b0dd1cbaeecb8",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_1836-w30.sav",
+   "main_sha256": "b910ccaedca686bbf3d92f99ebaef1221c8d86fc3383fa6018605cb4c6bfe64e",
+   "branch_sha256": "b910ccaedca686bbf3d92f99ebaef1221c8d86fc3383fa6018605cb4c6bfe64e",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_1957-w0.sav",
+   "main_sha256": "f8a56d58b06089cc0dcf83565829ce89913fe904dab3a352c53219cccafebdf7",
+   "branch_sha256": "f8a56d58b06089cc0dcf83565829ce89913fe904dab3a352c53219cccafebdf7",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_1957-w30.sav",
+   "main_sha256": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af",
+   "branch_sha256": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_2035-w0.sav",
+   "main_sha256": "d2c037f7e2f0524e27ae5bd4f700c30c308341e349c0a19c0faaefdaae96ccdb",
+   "branch_sha256": "d2c037f7e2f0524e27ae5bd4f700c30c308341e349c0a19c0faaefdaae96ccdb",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  },
+  {
+   "save": "scenario_2035-w30.sav",
+   "main_sha256": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd",
+   "branch_sha256": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd",
+   "bytes_identical": true,
+   "branch_reads_main_save": true,
+   "main_reads_branch_save": true,
+   "hash_equal": true
+  }
+ ],
+ "b_cos_continue": {
+  "scenario_2035": {
+   "save_sha256": "bfa8e97ddb375722ed21c6c8eb08f23a98a74f626b59113c5be1591bcac82feb",
+   "contract_after_load": 1,
+   "weeks_equal_to_straight_run": 50,
+   "weeks": 50,
+   "final_hash": "7122d6ca7220e29add6a3d9fc554bb420fc0b1aaab271414c89b615d95718159"
+  },
+  "scenario_1957": {
+   "save_sha256": "b738ddbe846c1231c9bfcd797ded330958b4db417b5a788fcdec71194f1e9ab9",
+   "contract_after_load": 1,
+   "weeks_equal_to_straight_run": 50,
+   "weeks": 50,
+   "final_hash": "2da838cce2f3166010ddcc5e6e48a50c239d5840cfd7ca94ddfcef9d6f080a85"
+  },
+  "m1_scenario": {
+   "save_sha256": "4cf87fc4b39223e36532ecc32a671d6a836ac0dc62b586a3b6e19df2f9bae6e0",
+   "contract_after_load": 1,
+   "weeks_equal_to_straight_run": 50,
+   "weeks": 50,
+   "final_hash": "5d08a5df320b5af6da5d927c3b80e5a22cbd021dba70b19705e0350de05babea"
+  }
+ },
+ "old_reader": {
+  "m1_scenario-bcos-w30.sav": {
+   "ok": false,
+   "error": "SaveLoadError",
+   "message": "더 새로운 게임 버전의 저장 파일입니다 (파일 형식 7, 지원 형식 6 이하)"
+  },
+  "scenario_1957-bcos-w30.sav": {
+   "ok": false,
+   "error": "SaveLoadError",
+   "message": "더 새로운 게임 버전의 저장 파일입니다 (파일 형식 7, 지원 형식 6 이하)"
+  },
+  "scenario_2035-bcos-w30.sav": {
+   "ok": false,
+   "error": "SaveLoadError",
+   "message": "더 새로운 게임 버전의 저장 파일입니다 (파일 형식 7, 지원 형식 6 이하)"
+  }
+ },
+ "conversion": {
+  "scenario_2035": {
+   "rc": 0,
+   "record": {
+    "ok": true,
+    "source": "scenario_2035-w30.sav",
+    "source_sha256": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd",
+    "source_sha256_after": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd",
+    "target": "scenario_2035-w30-bcos.sav",
+    "target_sha256": "6f783307c5781a535834ff98d82debb412671f9471ca6bb6ba1e621fd0a6a9b3",
+    "week": 30,
+    "utc": "2026-12-11T13:22:49+00:00",
+    "from": "LEGACY_A0",
+    "to": "DETERMINISTIC_B_COS",
+    "state_hash_before": "cc6ee6d83a69f32b63670234eccc3983867e388ef554d6e865be19b8eed1a6e4",
+    "state_hash_after_tagged": "050e9b66abbe71f9980662eb09d3bf5a35d37e38a8911a44eb8a827747582810",
+    "state_hash_untagged_before": "cc6ee6d83a69f32b63670234eccc3983867e388ef554d6e865be19b8eed1a6e4",
+    "state_hash_untagged_after": "cc6ee6d83a69f32b63670234eccc3983867e388ef554d6e865be19b8eed1a6e4"
+   },
+   "source_unchanged": true,
+   "converted_contract": 1,
+   "history": [
+    {
+     "from": "LEGACY_A0",
+     "to": "DETERMINISTIC_B_COS",
+     "week": 30,
+     "utc": "2026-12-11T13:22:49+00:00"
+    }
+   ],
+   "continued_10_weeks_final_hash": "e2715296338953dcebea7ac74a9eb13a957bb7b8e6dff3823c469c0741aceb27",
+   "refusals": {
+    "bcos_to_bcos": [
+     1,
+     "지원하지 않는 변환입니다 (DETERMINISTIC_B_COS -> DETERMINISTIC_B_COS)"
+    ],
+    "target_exists": [
+     1,
+     "대상 경로에 이미 무언가 있습니다 (scenario_2035-w30-bcos.sav); 덮어쓰지 않습니다"
+    ],
+    "missing_source": [
+     1,
+     "원본 저장 파일이 없습니다 (missing.sav)"
+    ]
+   },
+   "no_stray_files": true
+  },
+  "scenario_1957": {
+   "rc": 0,
+   "record": {
+    "ok": true,
+    "source": "scenario_1957-w30.sav",
+    "source_sha256": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af",
+    "source_sha256_after": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af",
+    "target": "scenario_1957-w30-bcos.sav",
+    "target_sha256": "ee85833a3c3a42ddd5a4810f87fed375648e0ed9461e8ae92721010b1f3f12f2",
+    "week": 30,
+    "utc": "2026-12-11T13:23:35+00:00",
+    "from": "LEGACY_A0",
+    "to": "DETERMINISTIC_B_COS",
+    "state_hash_before": "b539054d36ca39326de5d12114696901680ff7dacbefe40d17087843fe4accc8",
+    "state_hash_after_tagged": "daf75698e105043a11e8b908a254b4cbdebc361a20541af00a14f7824d3a484f",
+    "state_hash_untagged_before": "b539054d36ca39326de5d12114696901680ff7dacbefe40d17087843fe4accc8",
+    "state_hash_untagged_after": "b539054d36ca39326de5d12114696901680ff7dacbefe40d17087843fe4accc8"
+   },
+   "source_unchanged": true,
+   "converted_contract": 1,
+   "history": [
+    {
+     "from": "LEGACY_A0",
+     "to": "DETERMINISTIC_B_COS",
+     "week": 30,
+     "utc": "2026-12-11T13:23:35+00:00"
+    }
+   ],
+   "continued_10_weeks_final_hash": "4a411c0824931a51357a79d63c042dfec6d2ced292c36737692113058d4902b1",
+   "refusals": {
+    "bcos_to_bcos": [
+     1,
+     "지원하지 않는 변환입니다 (DETERMINISTIC_B_COS -> DETERMINISTIC_B_COS)"
+    ],
+    "target_exists": [
+     1,
+     "대상 경로에 이미 무언가 있습니다 (scenario_1957-w30-bcos.sav); 덮어쓰지 않습니다"
+    ],
+    "missing_source": [
+     1,
+     "원본 저장 파일이 없습니다 (missing.sav)"
+    ]
+   },
+   "no_stray_files": true
+  }
+ }
+}

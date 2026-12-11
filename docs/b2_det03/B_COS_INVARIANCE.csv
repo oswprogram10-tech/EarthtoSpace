@@ -1,0 +1,37 @@
+comparison,condition,files,identical_files,verdict
+B_cos 24조건 1000주 vs DET-02,s1836_1000_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1836_1000_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1836_42_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1836_42_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1836_777_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1836_777_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_1000_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_1000_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_42_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_42_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_777_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s1957_777_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_1000_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_1000_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_42_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_42_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_777_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,s2035_777_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_1000_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_1000_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_42_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_42_on_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_777_off_1000,6,6,PASS
+B_cos 24조건 1000주 vs DET-02,sm1_777_on_1000,6,6,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s1957_1000_on_400,11,11,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s1957_777_off_400,10,10,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s2035_1000_on_1000,16,16,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s2035_42_off_400,12,12,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s2035_42_on_400,12,12,PASS
+B_cos 전체 기록 6조건 vs DET-02 (감사06 증거 수 포함),s2035_777_off_400,12,12,PASS
+B_cos 반복 실행 vs DET-02 반복,s1957_1000_on_400,11,11,PASS
+B_cos 반복 실행 vs DET-02 반복,s2035_42_on_400,12,12,PASS
+full_bcos 증거 수(감사06 목록과 같은 값),6 conditions,rows 3006; array fingerprints 655308; ledger 243486; component 282965; AI commands 1695,all,PASS
+B_cos 저장→불러오기→계속 50주,2035/1957/M1,3,3,PASS
+"골든 벡터 88,512개(Numba = 순수 Python 비트 동일)",test_b2_det02_numeric_contract,,,PASS
+"LLVM IR/어셈블리: libm 0, FMA 0, fast-math 0 (DET-02와 함수별 수치 동일)",ir_check,,,PASS

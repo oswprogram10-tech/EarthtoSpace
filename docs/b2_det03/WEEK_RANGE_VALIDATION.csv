@@ -1,0 +1,32 @@
+source,format,value,det02_2fabb03_before,det02_observed,det03_after,det03_observed
+repro_findings (product load_simulation),6 (A0),9223372036854775808,PASS,SaveLoadError: 불러온 상태로 게임을 진행할 수 없습니다 (OverflowError: Python int too large to convert to C long),PASS,SaveLoadError: 저장 데이터가 맞지 않습니다: current_week가 64비트 정수 범위를 넘습니다 (9223372036854775808)
+repro_findings (product load_simulation),7 (B_cos),9223372036854775808,FAIL,OverflowError: int too big to convert,PASS,SaveLoadError: 저장 데이터가 맞지 않습니다: current_week가 64비트 정수 범위를 넘습니다 (9223372036854775808)
+repro_findings (product load_simulation),6 (A0),18446744073709551615,PASS,SaveLoadError: 불러온 상태로 게임을 진행할 수 없습니다 (OverflowError: Python int too large to convert to C long),PASS,SaveLoadError: 저장 데이터가 맞지 않습니다: current_week가 64비트 정수 범위를 넘습니다 (18446744073709551615)
+repro_findings (product load_simulation),7 (B_cos),18446744073709551615,FAIL,OverflowError: int too big to convert,PASS,SaveLoadError: 저장 데이터가 맞지 않습니다: current_week가 64비트 정수 범위를 넘습니다 (18446744073709551615)
+pytest test_damaged_week_is_save_load_error[-1-a0],6 (A0),-1,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[-1-bc],7 (B_cos),-1,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[-9223372036854775808-a0],6 (A0),-9223372036854775808,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[-9223372036854775808-bc],7 (B_cos),-9223372036854775808,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[9223372036854775808-a0],6 (A0),9223372036854775808,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[9223372036854775808-bc],7 (B_cos),9223372036854775808,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[18446744073709551615-a0],6 (A0),18446744073709551615,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[18446744073709551615-bc],7 (B_cos),18446744073709551615,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[1.0-a0],6 (A0),1.0,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[1.0-bc],7 (B_cos),1.0,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[nan-a0],6 (A0),nan,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[nan-bc],7 (B_cos),nan,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[inf-a0],6 (A0),inf,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[inf-bc],7 (B_cos),inf,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[True-a0],6 (A0),True,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[True-bc],7 (B_cos),True,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[False-a0],6 (A0),False,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[False-bc],7 (B_cos),False,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error['12'-a0],6 (A0),'12',,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error['12'-bc],7 (B_cos),'12',,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[None-a0],6 (A0),None,,,PASS,SaveLoadError (no other exception)
+pytest test_damaged_week_is_save_load_error[None-bc],7 (B_cos),None,,,PASS,SaveLoadError (no other exception)
+pytest test_b_cos_week_boundary,6/7,"B_cos 정의역 경계 주차: 안쪽 수락, 바깥 SaveLoadError",,,PASS,
+pytest test_a0_large_weeks_keep_their_old_verdict,6/7,A0 큰 주차: 이전과 같은 판정,,,PASS,
+pytest test_phase_domain_errors_never_raises_on_bad_inputs,6/7,phase_domain_errors: 잘못된 입력에도 예외 없음,,,PASS,
+pytest test_ui_controller_refuses_damaged_week_and_keeps_the_game,6/7,UI 컨트롤러 SimWorker._try_load: 거부 + 기존 게임 유지,,,PASS,
+pytest test_phase_domain_errors_boundary,6/7,"DET-02 기존 경계 시험 (±d, ±(d+1))",,,PASS,

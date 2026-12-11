@@ -1,0 +1,10 @@
+case,det02_2fabb03_before,det02_observed,det03_after,det03_observed
+publication raises OSError (EIO),FAIL,rc=6; OSError: [Errno 5] simulated publication failure; dst=False; temps=[],PASS,rc=5; ConversionError: 변환 저장을 게시하지 못했습니다 (OSError/EIO: simulated publication failure); dst=False; temps=[]
+pytest test_missing_target_directory (대상 폴더 없음),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_unreadable_source (원본 읽기 실패),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_temp_create_write_fsync_failures[open-13] (임시 파일 열기 EACCES),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_temp_create_write_fsync_failures[write-28] (쓰기 ENOSPC),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_temp_create_write_fsync_failures[fsync-5] (fsync EIO),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_publish_failure_after_complete_temp (완성된 임시 파일 게시 실패),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_temp_cleanup_failure_is_reported (임시 파일 정리 실패가 사유에 이름과 함께 보고),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
+pytest test_cli_exit_codes_and_json (CLI 종료 코드 0/1/4/2와 JSON),,,PASS,"ConversionError + __cause__, dst 없음, 이 실행의 임시 파일 없음(또는 이름 보고)"
