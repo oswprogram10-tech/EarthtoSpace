@@ -1,0 +1,13 @@
+id,condition,source,source_read,evidence_in_this_branch,result,note
+C01,SoL must be finite and > 0 at load; NaN/+-Inf/0/negative saves refused,design 11.8.7 B2-U05; Audit-04 B204-01 (fixtures boundary-*),yes,"persistence.validate_loaded_state; NORMAL/INVALID csv: boundary-zero/nan/infinite refused on branch, accepted on main",MET,
+C02,SoL length / UID damage refused (no zip truncation),Audit-04 B204-01,yes,shape check (existing) refuses boundary-short_sol on main and branch; sol_drift SolInputError on length mismatch and duplicate UID,MET,length check in the save path already existed on main
+C03,"M1 drift tool: invalid input gives an explicit error, never a number or a silent skip",Audit-04 B204-01,yes,build/sol_drift.py SolInputError; 37 tests in test_b2_validation01_sol_inputs.py,MET,
+C04,Normal saves and next tick unchanged (same hash),design 11.8.7 B2-U05,yes,"103 legal saves (Audit-03 evidence, Audit-04 m1 roundtrip, 8 fresh main saves): load, next week and round-trip hashes equal main",MET,
+C05,"15 % verdict unchanged (formula, denominator, limit)",design 11.8.7 B2-U05,yes,"diff: formula unchanged; tests test_b2_fix04_m1_sol (>15 % FAIL, normal <= 15 % PASS), test_build_m1_app, test_normal_input_gives_the_same_drift_as_before",MET,exact-boundary value (drift == 0.15) not separately tested; limit code untouched
+C06,UI / controller state preserved on a refused load,design 11.8.7 B2-U05,yes,"tests/test_b2_validation02_load_atomicity.py (SimWorker._try_load: same core object, hash, week, pause flag; load_failed); passes on branch, fails on main",MET,new in VALIDATION-02 (test only)
+C07,"No clamping, no value correction",design 11.8.7 B2-U05,yes,diff: values are only checked; no assignment to pop_sol,MET,
+C08,No swallowed exceptions,design 11.8.7 B2-U05,yes,diff: no try/except added; errors go through the existing SaveLoadError list,MET,
+C09,Normal game numbers unchanged (no hash change),design 11.8.7 B2-U05 / B2-U04,yes,reference_hashes --check: same 1 OK + 6 CANDIDATE as main,MET,
+C10,Audit-05 CLOSED recommendation scope matches the approved change,B2-AUDIT-05 report / logs,NOT_READ,"Audit-05 ZIP (about 155 MB) not accessible here (Drive connector limit 10 MB, not in Downloads)",NOT_VERIFIED,must be checked against the Audit-05 text by Codex or the user
+C11,Audit-05 listed residual conditions (if any) resolved,B2-AUDIT-05 report,NOT_READ,-,NOT_VERIFIED,same as C10
+C12,Merge / CLOSED is not declared automatically,design 11.8.7 B2-U05; this prompt,yes,"branch pushed only; no main merge; B204-01 stays 'recommended CLOSED, final decision pending'",MET,
