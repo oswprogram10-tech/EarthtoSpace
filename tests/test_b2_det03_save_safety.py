@@ -8,6 +8,8 @@ D02 (B2-A06-D02) a damaged current_week is refused with SaveLoadError (never Ove
     also through the real UI controller, which keeps the running game.
 D03 (B2-A06-D03) I/O failures become ConversionError / CLI exit 1 with a reason; the run's temporary file is
     removed; temporary files of killed runs can be listed and removed safely.
+B2-DET-04 changed the tests that encoded DET-03's automatic clean-up and path-based temporary file (see the
+    B2-DET-04 test commit for each one); every other test is unchanged.
 """
 
 from __future__ import annotations
@@ -32,7 +34,6 @@ from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, phase_domain_
 from game.core.numeric_contract_migration import (
     ConversionError,
     convert_save_numeric_contract,
-    remove_stale_conversion_temps,
     stale_conversion_temps,
 )
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation, serialize_simulation
@@ -187,7 +188,9 @@ def test_dangling_symlink_created_after_the_check(tmp_path):
     assert rc == 1 and dst.is_symlink() and not (tmp_path / "absent.sav").exists() and _temps(tmp_path) == []
 
 
-def test_killed_before_publication_leaves_no_target_and_a_recoverable_temp(tmp_path):
+def test_killed_before_publication_leaves_no_target_and_no_temp(tmp_path):
+    # B2-DET-04 (B2-U16/U17): the temporary file is deleted with its handle (Windows DELETE_ON_CLOSE) or never had a
+    # name (Linux O_TMPFILE), so a kill leaves nothing to clean up. DET-03 expected a named leftover and removed it.
     src = _a0_save(tmp_path)
     sha = _sha(src)
     dst, ctrl = tmp_path / "k.sav", tmp_path / "ctrl"
@@ -197,12 +200,8 @@ def test_killed_before_publication_leaves_no_target_and_a_recoverable_temp(tmp_p
     p.kill()
     p.communicate(timeout=60)
     assert not dst.exists()
-    child_pid = json.loads((ctrl / "ready-a").read_text())["pid"]  # the interpreter's pid (a venv launcher may sit between)
-    left = stale_conversion_temps(tmp_path)
-    assert len(left) == 1 and left[0]["pid"] == child_pid and left[0]["running"] is False and left[0]["target"] == "k.sav"
-    assert [r["action"] for r in remove_stale_conversion_temps(tmp_path, min_age_s=3600)] == ["kept: younger than 3600 s"]
-    assert [r["action"] for r in remove_stale_conversion_temps(tmp_path, min_age_s=0)] == ["removed"]
-    assert _temps(tmp_path) == [] and _sha(src) == sha
+    time.sleep(0.5)  # the system closes the killed process's handles
+    assert stale_conversion_temps(tmp_path) == [] and _temps(tmp_path) == [] and _sha(src) == sha
     convert_save_numeric_contract(src, dst, B)  # a normal rerun works
     assert load_simulation(dst).state.numeric_contract == NUMERIC_CONTRACT_DET_B_COS
 
@@ -217,18 +216,27 @@ def test_killed_right_after_publication_target_is_complete(tmp_path):
     p.communicate(timeout=60)
     assert load_simulation(dst).state.numeric_contract == NUMERIC_CONTRACT_DET_B_COS
     assert _temps(tmp_path) == []
-    rows = remove_stale_conversion_temps(tmp_path, min_age_s=0)  # the clean-up never touches the published file
-    assert rows == [] and dst.exists()
+    assert stale_conversion_temps(tmp_path) == [] and dst.exists()  # B2-DET-04: listing only (B2-U17)
 
 
-def test_running_converter_temp_is_not_removed(tmp_path):
+def test_running_converter_temp_cannot_be_touched(tmp_path):
+    # B2-DET-04: DET-03 checked that its clean-up kept a running converter's file. There is no clean-up now; what
+    # protects the running conversion is that nobody else can write, rename or delete its file (Windows share mode)
+    # or reach it at all (Linux: it has no name).
     src = _a0_save(tmp_path)
     dst, ctrl = tmp_path / "r.sav", tmp_path / "ctrl"
     ctrl.mkdir()
     p = _child("a", src, dst, ctrl, "--stop", "before")
     _wait_file(ctrl / "ready-a", [p])
-    rows = remove_stale_conversion_temps(tmp_path, min_age_s=0)
-    assert [r["action"] for r in rows] == ["kept: owner process running"]
+    rows = stale_conversion_temps(tmp_path)
+    if sys.platform == "win32":
+        assert len(rows) == 1 and rows[0]["pid_running_now"] is True and rows[0]["target"] == "r.sav"
+        t = tmp_path / rows[0]["name"]
+        for attempt in (lambda: os.unlink(t), lambda: os.rename(t, tmp_path / "moved"), lambda: open(t, "r+b")):
+            with pytest.raises(PermissionError):
+                attempt()
+    else:
+        assert rows == []
     (ctrl / "go").touch()
     (rc, out, _), = _finish([p])
     assert rc == 0 and load_simulation(dst).state.numeric_contract == NUMERIC_CONTRACT_DET_B_COS
@@ -275,11 +283,10 @@ def test_temp_create_write_fsync_failures(tmp_path, monkeypatch, where, err):
     target = getattr(os, where)
 
     def fail(*a, **k):
-        if where == "open" and mig.TEMP_TAG not in str(a[0]):
-            return target(*a, **k)
         raise OSError(err, os.strerror(err))
 
-    monkeypatch.setattr(mig.os, where, fail)
+    # B2-DET-04: the temporary file is created by _open_owned_temp (CreateFileW / O_TMPFILE), not os.open by name
+    monkeypatch.setattr(*((mig, "_open_owned_temp") if where == "open" else (mig.os, where)), fail)
     with pytest.raises(ConversionError, match="임시 파일") as ei:
         convert_save_numeric_contract(src, tmp_path / "x.sav", B)
     assert isinstance(ei.value.__cause__, OSError) and ei.value.__cause__.errno == err
@@ -287,26 +294,32 @@ def test_temp_create_write_fsync_failures(tmp_path, monkeypatch, where, err):
     assert not (tmp_path / "x.sav").exists() and _temps(tmp_path) == [] and _sha(src) == sha
 
 
-def test_temp_cleanup_failure_is_reported(tmp_path, monkeypatch):
+def test_publish_failure_discards_by_handle_and_reports_a_discard_problem(tmp_path, monkeypatch):
+    # B2-DET-04: DET-03 forced os.unlink of the temporary path to fail and then removed the leftover with its
+    # clean-up. The temporary file is now discarded through its own handle only (never os.unlink of a path), and a
+    # problem while discarding is still added to the reason.
     src = _a0_save(tmp_path)
     monkeypatch.setattr(mig, "_publish_no_clobber", lambda t, d: (_ for _ in ()).throw(OSError(errno.EIO, "io")))
+    unlinked = []
     real_unlink = os.unlink
-
-    def no_unlink(p, *a, **k):
-        if mig.TEMP_TAG in str(p):
-            raise PermissionError(errno.EACCES, "Permission denied")
-        return real_unlink(p, *a, **k)
-
-    monkeypatch.setattr(mig.os, "unlink", no_unlink)
+    monkeypatch.setattr(mig.os, "unlink", lambda p, *a, **k: (unlinked.append(str(p)), real_unlink(p, *a, **k))[1])
     with pytest.raises(ConversionError) as ei:
         convert_save_numeric_contract(src, tmp_path / "x.sav", B)
-    assert "게시하지 못했습니다" in str(ei.value) and "임시 파일을 지우지 못했습니다" in str(ei.value)
-    monkeypatch.undo()
-    assert not (tmp_path / "x.sav").exists()
-    left = _temps(tmp_path)
-    assert len(left) == 1 and left[0] in str(ei.value)  # the reason names the file it could not remove
-    rows = remove_stale_conversion_temps(tmp_path, min_age_s=0)
-    assert [r["action"] for r in rows] == ["kept: this process"]  # never this process's own (it may be active)
+    assert "게시하지 못했습니다" in str(ei.value) and ei.value.published is False
+    assert unlinked == [] and not (tmp_path / "x.sav").exists() and _temps(tmp_path) == []
+    real_open = mig._open_owned_temp
+
+    def opener(dst):
+        t = real_open(dst)
+        real_discard = t.discard
+        t.discard = lambda: (real_discard(), "임시 파일 정리 문제(주입)")[1]
+        return t
+
+    monkeypatch.setattr(mig, "_open_owned_temp", opener)
+    with pytest.raises(ConversionError) as ei:
+        convert_save_numeric_contract(src, tmp_path / "x.sav", B)
+    assert "게시하지 못했습니다" in str(ei.value) and "임시 파일 정리 문제(주입)" in str(ei.value)
+    assert not (tmp_path / "x.sav").exists() and _temps(tmp_path) == []
 
 
 def test_cli_exit_codes_and_json(tmp_path):
@@ -320,6 +333,8 @@ def test_cli_exit_codes_and_json(tmp_path):
     assert nodir.returncode == 1 and json.loads(nodir.stdout)["ok"] is False and "Traceback" not in nodir.stderr
     lst = subprocess.run(cli + ["--list-temps", str(tmp_path)], capture_output=True, text=True, encoding="utf-8")
     assert lst.returncode == 0 and json.loads(lst.stdout)["temps"] == []
+    rm = subprocess.run(cli + ["--remove-stale-temps", str(tmp_path)], capture_output=True, text=True, encoding="utf-8")
+    assert rm.returncode == 1 and json.loads(rm.stdout)["ok"] is False  # B2-U17: deletes nothing any more
 
 
 def test_serialize_matches_save(tmp_path):
