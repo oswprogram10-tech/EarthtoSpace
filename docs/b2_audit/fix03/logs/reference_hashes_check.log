@@ -1,0 +1,19 @@
+{
+ "commit": "0f7bfdfaa75a733f6095fa18e7be2b7eb523ffed",
+ "dirty": false,
+ "python": "3.12.9",
+ "numpy": "2.2.6",
+ "numba": "0.68.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "machine": "AMD64",
+ "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+ "numba_cpu": ""
+}
+CANDIDATE a0cffb8e300e  tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 42 --all-ai  (official 51225684d445; candidate: M42-006 + M42-012)
+CANDIDATE 953a3286fa8b  tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 777  (official 66e219881590; candidate: M42-012)
+CANDIDATE 69da1b5f41da  tools/run_headless.py --scenario data/scenario_1957.json --weeks 120 --seed 1000 --all-ai  (official 9c5aae958877; candidate: M42-006 + M42-012)
+OK        6d866c1541f8  tools/run_headless.py --scenario data/m1_scenario.json --weeks 120 --seed 42
+CANDIDATE 2a175310145f  tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 42 --all-ai  (official 7bb739bb1697; candidate: M42-006 + M42-012)
+CANDIDATE 50439d53a1f5  tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 777  (official 867ce8a137d6; candidate: M42-012)
+CANDIDATE 5d3ea3d7a333  tools/run_headless.py --scenario data/scenario_1957.json --weeks 400 --seed 1000 --all-ai  (official c7d3acebdaa7; candidate: M42-006 + M42-012)
+exit 0

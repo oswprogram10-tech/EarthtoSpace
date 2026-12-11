@@ -1,0 +1,6 @@
+tree: D:\e2s-fix03-base
+B202-02 week 2: in transit 41, distinct ids 40
+B202-02: DEFECT (duplicate active cargo id loaded)
+B202-04: DEFECT (pop_id on 2238 pops and bldg_id on 852 buildings changed owner)
+B202-05: DEFECT (accepted ['True,True->0.5', '1.9,True->0.5', "'2',True->1", '2.0,True->1', '2,1->1', '3,False->None'])
+B202-06: DEFECT (compile_dplus accepted monarchism power=0.5 without axis_basis)

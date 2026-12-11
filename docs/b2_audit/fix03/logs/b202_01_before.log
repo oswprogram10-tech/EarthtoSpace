@@ -1,0 +1,17 @@
+fixture: {'reuse': [{'region': 2, 'mid_row': 172, 'mid_uid': 173, 'src_uid': 5433}], 'append': [{'region': 9, 'src_uid': 5468}]}
+rows_at_stage7: 2274
+rows_after: 2275
+hire_rows: 2
+hire_people: 40
+start_mismatch_rows: 2056
+start_mismatch_first: [(174, 22883.51885363418, 0.0), (175, 9631.11022540803, 22883.51885363418), (176, 1926.2220257267436, 9631.11022540803)]
+new_uids: [5469, 5470]
+retired_uids: [173]
+audit_mismatch_uids: 0
+audit_mismatch_first: []
+ledger_rows_on_new_uids: 0
+IL.check: ['pop 172: 원장으로 계산 310.000000, 실제 23193.518854', 'pop 173: 원장으로 계산 22883.518854, 실제 9631.110225', 'pop 174: 원장으로 계산 9631.110225, 실제 1926.222026']
+M.check: []
+ok: False
+RESULT FAIL
+exit 1

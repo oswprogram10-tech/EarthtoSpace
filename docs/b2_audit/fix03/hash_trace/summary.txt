@@ -1,0 +1,10 @@
+c1_2035_noai_s777_w120.jsonl             head 519e4e4 clean True weeks 120 official@120/400 {120: '953a3286fa8b'} semantic@end c5e8a27caa7e cmds 0 cmd_cum 9afc04533e42 NUMBA {}
+c2_2035_noai_s777_w400.jsonl             head 519e4e4 clean True weeks 400 official@120/400 {120: '953a3286fa8b', 400: '50439d53a1f5'} semantic@end 72f4e6d03cd2 cmds 0 cmd_cum c1328d4929d0 NUMBA {}
+c3_2035_ai_s42_w400.jsonl                head 519e4e4 clean True weeks 400 official@120/400 {120: 'a0cffb8e300e', 400: '2a175310145f'} semantic@end a09ff0b570d9 cmds 514 cmd_cum 4291e3899e3f NUMBA {}
+c4_1957_ai_s1000_w400.jsonl              head 519e4e4 clean True weeks 400 official@120/400 {120: '69da1b5f41da', 400: '5d3ea3d7a333'} semantic@end 6966f2238b63 cmds 313 cmd_cum 862175de3b11 NUMBA {}
+k1_m1_noai_s42_w120.jsonl                head 519e4e4 clean True weeks 120 official@120/400 {120: '6d866c1541f8'} semantic@end a53d96a5d86d cmds 0 cmd_cum 9afc04533e42 NUMBA {}
+k2_repeat_2035_noai_s777_w120.jsonl      head 519e4e4 clean True weeks 120 official@120/400 {120: '953a3286fa8b'} semantic@end c5e8a27caa7e cmds 0 cmd_cum 9afc04533e42 NUMBA {}
+k3_threads1_2035_noai_s777_w120.jsonl    head 519e4e4 clean True weeks 120 official@120/400 {120: '953a3286fa8b'} semantic@end c5e8a27caa7e cmds 0 cmd_cum 9afc04533e42 NUMBA {'NUMBA_NUM_THREADS': '1'}
+k4_head_2035_noai_s777_w400.jsonl        head 0f7bfdf clean True weeks 400 official@120/400 {120: '953a3286fa8b', 400: '50439d53a1f5'} semantic@end 72f4e6d03cd2 cmds 0 cmd_cum c1328d4929d0 NUMBA {}
+k5_head_2035_ai_s42_w400.jsonl           head 0f7bfdf clean True weeks 400 official@120/400 {120: 'a0cffb8e300e', 400: '2a175310145f'} semantic@end a09ff0b570d9 cmds 514 cmd_cum 4291e3899e3f NUMBA {}
+k6_head_1957_ai_s1000_w400.jsonl         head 0f7bfdf clean True weeks 400 official@120/400 {120: '69da1b5f41da', 400: '5d3ea3d7a333'} semantic@end 6966f2238b63 cmds 313 cmd_cum 862175de3b11 NUMBA {}

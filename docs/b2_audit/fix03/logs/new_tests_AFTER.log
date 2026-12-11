@@ -1,0 +1,109 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.9, pytest-9.2.0, pluggy-1.7.0
+benchmark: 5.3.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: D:\지도 게임
+configfile: pyproject.toml
+plugins: benchmark-5.3.1
+collected 77 items
+
+tests\test_b2_fix03_ledgers.py ........                                  [ 10%]
+tests\test_b2_fix03_cargo_ids.py .....                                   [ 16%]
+tests\test_b2_fix03_rows.py ...                                          [ 20%]
+tests\test_b2_fix03_axis_codec.py ....................................   [ 67%]
+tests\test_b2_fix03_axis_basis.py ...............                        [ 87%]
+tests\test_b2_fix02_pkg.py .........s                                    [100%]
+
+=================================== PASSES ====================================
+_________________ test_without_preparation_the_compiler_fails _________________
+---------------------------- Captured stdout call -----------------------------
+== A compiler (approved r6) ==
+$ (cd <home>\AppData\Local\Temp\pytest-of-<user>\pytest-370\test_without_preparation_the_c0\scratch\A\r2a_dplus_final_release) D:\지도 게임\.venv\Scripts\python.exe -I <home>\AppData\Local\Temp\pytest-of-<user>\pytest-370\test_without_preparation_the_c0\scratch\A\r2a_dplus_final_release\r2a_dplus_release.py -> exit 0
+  SAME r2a_dplus_final_release/out/m.csv
+== B compiler (A+B) ==
+$ (cd <home>\AppData\Local\Temp\pytest-of-<user>\pytest-370\test_without_preparation_the_c0\scratch\B\r3) D:\지도 게임\.venv\Scripts\python.exe -I <home>\AppData\Local\Temp\pytest-of-<user>\pytest-370\test_without_preparation_the_c0\scratch\B\r3\r2b_dplus_final.py -> exit 1
+  ERR missing <home>\AppData\Local\Temp\pytest-of-<user>\pytest-370\test_without_preparation_the_c0\scratch\B\r3\ref\r6\SHA256SUMS.txt
+== approved inputs unchanged ==
+  A ZIP 7c4314135ae06fc7d25f192c2d066c8ae93cd635e2ad66f5b99a3b2551000342 == approved
+  B ZIP 875538e6198a76051dcd03fd10992df9791719a578cd4c72d6c0ec1c002da01b == approved
+  compiler r2a_dplus_final_release/r2a_dplus_release.py: unchanged
+  compiler r3/r2b_dplus_final.py: unchanged
+RESULT FAIL (1 problems)
+=========================== short test summary info ===========================
+PASSED tests/test_b2_fix03_ledgers.py::test_stage8_rows_keep_their_stage7_ledger[append_only]
+PASSED tests/test_b2_fix03_ledgers.py::test_stage8_rows_keep_their_stage7_ledger[reuse_only]
+PASSED tests/test_b2_fix03_ledgers.py::test_stage8_rows_keep_their_stage7_ledger[both_same_tick]
+PASSED tests/test_b2_fix03_ledgers.py::test_stage8_rows_keep_their_stage7_ledger[many_of_both]
+PASSED tests/test_b2_fix03_ledgers.py::test_ledgers_and_building_references_together
+PASSED tests/test_b2_fix03_ledgers.py::test_save_right_after_the_relayout_then_next_ticks_are_identical
+PASSED tests/test_b2_fix03_ledgers.py::test_a_reused_away_uid_keeps_its_stage7_records
+PASSED tests/test_b2_fix03_ledgers.py::test_income_check_uses_the_stage7_time_point
+PASSED tests/test_b2_fix03_cargo_ids.py::test_codex_41_active_40_ids_is_refused
+PASSED tests/test_b2_fix03_cargo_ids.py::test_duplicate_is_reported_by_the_check_itself
+PASSED tests/test_b2_fix03_cargo_ids.py::test_unique_ids_and_empty_or_settled_rows_load
+PASSED tests/test_b2_fix03_cargo_ids.py::test_saved_cargo_still_travels_and_settles
+PASSED tests/test_b2_fix03_cargo_ids.py::test_refused_duplicate_save_leaves_the_running_game_alone
+PASSED tests/test_b2_fix03_rows.py::test_independent_permutation_equals_the_product_one
+PASSED tests/test_b2_fix03_rows.py::test_independently_permuted_world_saves_and_runs_like_the_original
+PASSED tests/test_b2_fix03_rows.py::test_independently_permuted_world_400_weeks
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[bool:True]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[bool:False]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[bool:np.True_]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float:1.9]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float:2.0]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float64:np.float64(2.0)]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float32:np.float32(1.0)]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[str:'2']
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[NoneType:None]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[Decimal:Decimal('2')]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[uint8:np.uint8(2)]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float:nan]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[float:inf]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[list:[2]]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_of_other_types[complex:(2+0j)]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_outside_minus4_to_4[5]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_outside_minus4_to_4[-5]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_outside_minus4_to_4[127]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_outside_minus4_to_4[code3]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_codes_outside_minus4_to_4[code4]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool[1]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool[0]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool['True']
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool[None]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool[1.0]
+PASSED tests/test_b2_fix03_axis_codec.py::test_decoder_refuses_masks_that_are_not_bool[np.int8(1)]
+PASSED tests/test_b2_fix03_axis_codec.py::test_no_position_is_code_zero_only
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[4-2]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[-3--1.5]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[0-0]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[np.int8(1)-0.5]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[np.int16(-2)--1]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[np.int32(3)-1.5]
+PASSED tests/test_b2_fix03_axis_codec.py::test_accepted_integer_codes[np.int64(-4)--2]
+PASSED tests/test_b2_fix03_axis_codec.py::test_every_stored_registry_cell_decodes_with_its_own_numpy_types
+PASSED tests/test_b2_fix03_axis_codec.py::test_encode_and_decode_are_inverse_on_the_whole_grid
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[basis_is_a_list]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[basis_not_text]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[empty_basis_text]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[empty_source_text]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[no_basis]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[other_axis_basis_only]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[own_axis_basis]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[record_missing_source]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[record_with_extra_key]
+PASSED tests/test_b2_fix03_axis_basis.py::test_registry_and_direct_compile_give_the_same_verdict[unknown_axis_key]
+PASSED tests/test_b2_fix03_axis_basis.py::test_shared_function_is_the_one_contract
+PASSED tests/test_b2_fix03_axis_basis.py::test_null_and_valid_zero_survive_the_compile
+PASSED tests/test_b2_fix03_axis_basis.py::test_approved_integer_data_result_is_unchanged
+PASSED tests/test_b2_fix03_axis_basis.py::test_static_compile_cli_refuses_a_half_without_basis
+PASSED tests/test_b2_fix03_axis_basis.py::test_no_axis_basis_is_invented
+PASSED tests/test_b2_fix02_pkg.py::test_approved_hashes_are_the_audited_ones
+PASSED tests/test_b2_fix02_pkg.py::test_prepare_puts_the_a_manifest_under_the_compiler_root
+PASSED tests/test_b2_fix02_pkg.py::test_without_preparation_the_compiler_fails
+PASSED tests/test_b2_fix02_pkg.py::test_a_compiler_without_the_root_contract_is_refused
+PASSED tests/test_b2_fix02_pkg.py::test_r6_copy_that_is_not_the_a_release_is_refused
+PASSED tests/test_b2_fix02_pkg.py::test_text_reports_may_differ_only_in_line_ends_and_the_env_line
+PASSED tests/test_b2_fix02_pkg.py::test_unapproved_zip_is_refused
+PASSED tests/test_b2_fix02_pkg.py::test_zip_entry_leaving_its_folder_is_refused
+PASSED tests/test_b2_fix02_pkg.py::test_scratch_inside_the_repository_is_refused
+SKIPPED [1] tests\test_b2_fix02_pkg.py:156: set E2S_APPROVED_A_ZIP / E2S_APPROVED_B_ZIP to the approved ZIPs
+======================= 76 passed, 1 skipped in 33.26s ========================

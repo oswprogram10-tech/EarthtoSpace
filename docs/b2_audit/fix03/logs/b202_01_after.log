@@ -1,0 +1,35 @@
+fixture: {'reuse': [{'region': 2, 'mid_row': 172, 'mid_uid': 173, 'src_uid': 5433}], 'append': [{'region': 9, 'src_uid': 5468}]}
+rows_at_stage7: 2274
+rows_after: 2275
+hire_rows: 2
+hire_people: 40
+start_mismatch_rows: 0
+start_mismatch_first: []
+new_uids: [5469, 5470]
+retired_uids: [173]
+audit_mismatch_uids: 0
+audit_mismatch_first: []
+ledger_rows_on_new_uids: 0
+IL.check: []
+M.check: []
+ok: True
+RESULT PASS
+exit 0
+--- extra 3/3
+fixture: {'reuse': [{'region': 2, 'mid_row': 172, 'mid_uid': 173, 'src_uid': 5433}, {'region': 0, 'mid_row': 116, 'mid_uid': 117, 'src_uid': 5468}, {'region': 1, 'mid_row': 1024, 'mid_uid': 1025, 'src_uid': 5505}, {'region': 3, 'mid_row': 626, 'mid_uid': 627, 'src_uid': 5540}], 'append': [{'region': 9, 'src_uid': 5577}, {'region': 4, 'src_uid': 5578}, {'region': 5, 'src_uid': 5579}, {'region': 6, 'src_uid': 5580}]}
+rows_at_stage7: 2386
+rows_after: 2390
+hire_rows: 8
+hire_people: 160
+start_mismatch_rows: 0
+start_mismatch_first: []
+new_uids: [5581, 5582, 5583, 5584, 5585, 5586, 5587, 5588]
+retired_uids: [117, 173, 627, 1025]
+audit_mismatch_uids: 0
+audit_mismatch_first: []
+ledger_rows_on_new_uids: 0
+IL.check: []
+M.check: []
+ok: True
+RESULT PASS
+exit 0

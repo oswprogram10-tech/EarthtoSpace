@@ -1,0 +1,12 @@
+== c1_2035_noai_s777_w120 vs k2_repeat_2035_noai_s777_w120
+identical for 120 weeks (official, semantic, every field, AI commands)
+== c1_2035_noai_s777_w120 vs k3_threads1_2035_noai_s777_w120
+identical for 120 weeks (official, semantic, every field, AI commands)
+== c1_2035_noai_s777_w120 vs c2_2035_noai_s777_w400
+identical for the 120 common weeks; lengths 120 / 400
+== c2_2035_noai_s777_w400 vs k4_head_2035_noai_s777_w400
+identical for 400 weeks (official, semantic, every field, AI commands)
+== c3_2035_ai_s42_w400 vs k5_head_2035_ai_s42_w400
+identical for 400 weeks (official, semantic, every field, AI commands)
+== c4_1957_ai_s1000_w400 vs k6_head_1957_ai_s1000_w400
+identical for 400 weeks (official, semantic, every field, AI commands)

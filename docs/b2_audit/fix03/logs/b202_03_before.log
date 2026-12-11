@@ -1,0 +1,18 @@
+b_root: <scratch>\fix03\pkg_before\B
+compiler: <scratch>\fix03\pkg_before\B\r3\r2b_dplus_final.py
+manifest: <scratch>\fix03\pkg_before\B\ref\r6\SHA256SUMS.txt
+manifest_sha256: 4909b5e4024c50cdb41cf645233db39848934492714af3a39e1c180e7832f099
+
+Traceback (most recent call last):
+  File "<scratch>\fix03\pkg_before\B\r3\r2b_dplus_final.py", line 604, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "<scratch>\fix03\pkg_before\B\r3\r2b_dplus_final.py", line 405, in main
+    ok_int = r6_integrity(log)
+             ^^^^^^^^^^^^^^^^^
+  File "<scratch>\fix03\pkg_before\B\r3\r2b_dplus_final.py", line 74, in r6_integrity
+    for line in open(os.path.join(R6DIR, "SHA256SUMS.txt"), encoding="utf-8"):
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '<scratch>\\fix03\\pkg_before\\B\\r3\\ref\\r6\\SHA256SUMS.txt'
+
+exit 1

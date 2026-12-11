@@ -1,0 +1,25 @@
+m1_scenario_1000_ai.json           SAME ok=False w1000 hash=4ef55cb45131 below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+m1_scenario_1000_noai.json         SAME ok=False w1000 hash=14e5a8c5c626 below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+m1_scenario_42_ai.json             SAME ok=False w1000 hash=cdfe3034938b below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+m1_scenario_42_noai.json           SAME ok=False w1000 hash=aeeb0943461c below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+m1_scenario_777_ai.json            SAME ok=False w1000 hash=dd040e336a4b below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+m1_scenario_777_noai.json          SAME ok=False w1000 hash=299c6c7fb645 below0.8=2 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_1000_ai.json         SAME ok=True w1000 hash=bca3cb3c69a9 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_1000_noai.json       SAME ok=True w1000 hash=ea8cc64aa2b7 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_42_ai.json           SAME ok=True w1000 hash=de40b2b95f46 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_42_noai.json         SAME ok=True w1000 hash=622066191125 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_777_ai.json          SAME ok=True w1000 hash=fc75569fdab4 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1836_777_noai.json        SAME ok=True w1000 hash=33c676e7f568 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_1000_ai.json         SAME ok=True w1000 hash=44813f53ab70 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_1000_noai.json       SAME ok=True w1000 hash=dc266ecf4b83 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_42_ai.json           SAME ok=True w1000 hash=77d8fae9a9c6 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_42_noai.json         SAME ok=True w1000 hash=9cb3c75a3490 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_777_ai.json          SAME ok=True w1000 hash=507a6ae9511d below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_1957_777_noai.json        SAME ok=True w1000 hash=36869f611e29 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_1000_ai.json         SAME ok=True w1000 hash=82df1271ac4d below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_1000_noai.json       SAME ok=True w1000 hash=856734e1e0da below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_42_ai.json           SAME ok=True w1000 hash=bcaaec4e52a3 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_42_noai.json         SAME ok=True w1000 hash=e6ab5e2f0476 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_777_ai.json          SAME ok=True w1000 hash=9e5ecbc94af5 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+scenario_2035_777_noai.json        SAME ok=True w1000 hash=27f8c129b106 below0.8=0 money/move/income err=0/0/0 sameKindWeeks=0
+SAME 24 DIFF 0

@@ -1,0 +1,6 @@
+tree: D:\지도 게임
+B202-02 week 2: in transit 41, distinct ids 40
+B202-02: FIXED (refused: 저장 데이터가 맞지 않습니다: 운송 중 화물 번호 7가 2칸에서 겹칩니다 (칸 [6, 51]))
+B202-04: FIXED (pop_id / bldg_id stay with their UID)
+B202-05: FIXED (all six refused)
+B202-06: FIXED (refused: E-AXIS-BASIS 이념 monarchism: power 축의 0.5 값 0.5에 axis_basis 근거가 없습니다)
