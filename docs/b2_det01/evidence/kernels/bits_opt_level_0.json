@@ -1,0 +1,16 @@
+{
+ "label": "opt_level_0",
+ "env": {
+  "NUMBA_CPU_NAME": "",
+  "NUMBA_CPU_FEATURES": "",
+  "NUMBA_NUM_THREADS": "",
+  "NUMBA_OPT": "0"
+ },
+ "numba_threads": 12,
+ "llvm_host_cpu": "znver3",
+ "sha256_B_det_cos": "50447c2a1afc96bc753d573bb9d650e65882cf8e2c26c471ff0e81645f899b2a",
+ "sha256_B_det_cos_prange": "50447c2a1afc96bc753d573bb9d650e65882cf8e2c26c471ff0e81645f899b2a",
+ "sha256_A_platform_cos": "13b7a8cd4ad97a5e717c985f0bdddbb68a5e9f652b595c2b75508a8ce1be2654",
+ "sha256_B_det_cos_fastmath_TRUE_negative_control": "50447c2a1afc96bc753d573bb9d650e65882cf8e2c26c471ff0e81645f899b2a",
+ "fastmath_true_differs_from_B_count": 0
+}

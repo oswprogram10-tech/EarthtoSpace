@@ -1,0 +1,29 @@
+{
+ "B_det_cos": {
+  "llvm_cos_intrinsic": false,
+  "llvm_contract_or_fast_flags": false,
+  "asm_fma_instructions": 0,
+  "asm_calls": [
+   "ing",
+   "q"
+  ]
+ },
+ "B_det_cos_fastmath_TRUE": {
+  "llvm_cos_intrinsic": false,
+  "llvm_contract_or_fast_flags": true,
+  "asm_fma_instructions": 30,
+  "asm_calls": [
+   "ing",
+   "q"
+  ]
+ },
+ "A_platform_cos_loop": {
+  "llvm_cos_intrinsic": true,
+  "llvm_contract_or_fast_flags": false,
+  "asm_fma_instructions": 0,
+  "asm_calls": [
+   "q"
+  ]
+ },
+ "host_cpu": "znver3"
+}

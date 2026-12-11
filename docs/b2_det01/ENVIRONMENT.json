@@ -1,0 +1,9 @@
+{
+ "machine": "Windows 11 (10.0.26300), AMD Ryzen 5 5625U (znver3, 6 cores / 12 threads), 21.8 GB RAM",
+ "c_runtime": "C:/Windows/System32/ucrtbase.dll 10.0.26100.9711 (platform cos/sin used by the product on this machine)",
+ "python": "3.12.9", "numpy": "2.2.6", "numba": "0.68.1", "llvmlite": "0.50.0", "llvm_host_cpu": "znver3",
+ "numba_cache": "experiment runs use a fresh empty NUMBA_CACHE_DIR per process (game_impact.py); kernel comparisons compile with cache=False",
+ "linux": "NOT_TESTED in this task (no Linux environment without a large Docker image download). Linux glibc 2.41 values for the two counterexamples are taken from Codex B2-AUDIT-04 HASH_ROOT_CAUSE.md (EPYC 9V74 znver4, Python 3.12.14, same NumPy/Numba/llvmlite).",
+ "isa_variants_run_here": ["native znver3 (AVX2/FMA available)", "NUMBA_CPU_NAME=generic (SSE2 code, checked in the assembly)", "NUMBA_CPU_NAME=x86-64 with -sse3..-avx2,-fma", "NUMBA_CPU_NAME=znver3 with -fma,-fma4,-avx2,-avx", "NUMBA_OPT=0", "NUMBA_NUM_THREADS=1, 4, 12 (default)"],
+ "not_run": ["Linux", "macOS", "ARM (Windows on ARM, Apple silicon)", "Intel CPUs", "GPU", "fastmath=True in the product (only as a negative control in the experiment)"]
+}

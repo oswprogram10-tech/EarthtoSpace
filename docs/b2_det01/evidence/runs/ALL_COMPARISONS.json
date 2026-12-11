@@ -1,0 +1,2110 @@
+[
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_1957.json",
+  "seed": 1000,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "5d3ea3d7a333cad8",
+  "final_hash_variant": "405a75d1faf41b03",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 335,
+  "weeks_with_different_hash": 66,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 205423836.50000027,
+  "money_end_variant": 205423836.50000027,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   2.6856999975279905,
+   2.5064000001293607
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_1957.json",
+  "seed": 1000,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "5d3ea3d7a333cad8",
+  "final_hash_variant": "8b9c347db6bc67eb",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 400,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 205423836.50000027,
+  "money_end_variant": 205423836.50000033,
+  "max_rel_money_gap_vs_A0": 2.9015447180293783e-16,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   2.6856999975279905,
+   2.3736000002827495
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/scenario_1957.json",
+  "seed": 1000,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "5d3ea3d7a333cad8",
+  "final_hash_variant": "64db0fedbb90b660",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 28,
+  "weeks_with_different_hash": 373,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 205423836.50000027,
+  "money_end_variant": 205423836.50000027,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   2.6856999975279905,
+   2.2594000038225204
+  ]
+ },
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_1957.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "783dabfb58959b7b",
+  "final_hash_variant": "783dabfb58959b7b",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": null,
+  "weeks_with_different_hash": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 206060000.00000077,
+  "money_end_variant": 206060000.00000077,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 3.904992256953186e-15,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   1.8743999971775338,
+   1.9391000023460947
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_1957.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "783dabfb58959b7b",
+  "final_hash_variant": "15d532fa0bb0d7c8",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 400,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 206060000.00000077,
+  "money_end_variant": 206060000.00000077,
+  "max_rel_money_gap_vs_A0": 4.338880285503536e-16,
+  "variant_max_rel_money_drift_from_start_no_ai": 3.904992256953186e-15,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   1.8743999971775338,
+   1.892600004794076
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/scenario_1957.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "783dabfb58959b7b",
+  "final_hash_variant": "a28b53d2ea27cef9",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 12,
+  "weeks_with_different_hash": 389,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 206060000.0,
+  "money_end_A0": 206060000.00000077,
+  "money_end_variant": 206060000.00000077,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 3.904992256953186e-15,
+  "space_pop_end_A0": 0,
+  "space_pop_end_variant": 0,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 0,
+    "pop_end": 0,
+    "pop_max": 0
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   1.8743999971775338,
+   1.7483999981777743
+  ]
+ },
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_2035.json",
+  "seed": 1000,
+  "all_ai": true,
+  "weeks": 1000,
+  "final_hash_A0": "82df1271ac4d9c52",
+  "final_hash_variant": "82df1271ac4d9c52",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 278,
+  "weeks_with_different_hash": 174,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234365502.1999999,
+  "money_end_variant": 234365502.1999999,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "space_pop_end_A0": 37820,
+  "space_pop_end_variant": 37820,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 5083,
+    "pop_max": 5083
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 5078,
+    "pop_max": 5078
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 5093,
+    "pop_max": 5093
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 5050,
+    "pop_max": 5054
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 5060,
+    "pop_max": 5060
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 2292,
+    "pop_max": 2294
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 5083,
+    "pop_max": 5083
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 5078,
+    "pop_max": 5078
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 5093,
+    "pop_max": 5093
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 5050,
+    "pop_max": 5054
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 5060,
+    "pop_max": 5060
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 2292,
+    "pop_max": 2294
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.072700001415797,
+   4.433299996890128
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_2035.json",
+  "seed": 1000,
+  "all_ai": true,
+  "weeks": 1000,
+  "final_hash_A0": "82df1271ac4d9c52",
+  "final_hash_variant": "e996e9201183a35f",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 1000,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "bldg_alloc_in_qty",
+   "bldg_cash_reserve",
+   "bldg_input_cost",
+   "bldg_prev_tick_actual_output",
+   "bldg_reserved_cash",
+   "bldg_revenue",
+   "bldg_submitted_in_qty",
+   "bldg_taxes_paid",
+   "country_fiscal_balance_avg",
+   "country_investment_pool",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "escrow_qty",
+   "market_buy_orders",
+   "market_current_price",
+   "market_prev_price",
+   "market_sell_orders",
+   "pop_alloc_good_qty",
+   "pop_basket_fulfillment",
+   "pop_basket_spent",
+   "pop_basket_target_cost",
+   "pop_cash",
+   "pop_order_good_qty",
+   "pop_radical_ratio",
+   "region_local_goods",
+   "region_reorder_req",
+   "region_stockpile",
+   "region_turmoil",
+   "route_transport_cost",
+   "route_volume",
+   "tick_goods_consumed",
+   "tick_goods_produced"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234365502.1999999,
+  "money_end_variant": 234365502.1999997,
+  "max_rel_money_gap_vs_A0": 1.3987790147753596e-15,
+  "space_pop_end_A0": 37820,
+  "space_pop_end_variant": 37820,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 5083,
+    "pop_max": 5083
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 5078,
+    "pop_max": 5078
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 5093,
+    "pop_max": 5093
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 5050,
+    "pop_max": 5054
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 5060,
+    "pop_max": 5060
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 2292,
+    "pop_max": 2294
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 5083,
+    "pop_max": 5083
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 5078,
+    "pop_max": 5078
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 5093,
+    "pop_max": 5093
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 5082,
+    "pop_max": 5082
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 5050,
+    "pop_max": 5054
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 5060,
+    "pop_max": 5060
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 2292,
+    "pop_max": 2294
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.072700001415797,
+   3.980599998612888
+  ]
+ },
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "9239f99c28a02e3d",
+  "final_hash_variant": "9239f99c28a02e3d",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 278,
+  "weeks_with_different_hash": 72,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999998,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.668364017589883e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   3.4110000051441602,
+   3.600600000936538
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "9239f99c28a02e3d",
+  "final_hash_variant": "95ab4c2aec96a65a",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 400,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "bldg_alloc_in_qty",
+   "bldg_cash_reserve",
+   "bldg_input_cost",
+   "bldg_reserved_cash",
+   "bldg_revenue",
+   "bldg_submitted_in_qty",
+   "bldg_taxes_paid",
+   "country_fiscal_balance_avg",
+   "country_investment_pool",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "escrow_qty",
+   "market_buy_orders",
+   "market_current_price",
+   "market_prev_price",
+   "market_sell_orders",
+   "pop_cash",
+   "region_reorder_req",
+   "region_stockpile",
+   "route_transport_cost",
+   "route_volume",
+   "tick_goods_consumed",
+   "tick_goods_produced"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999999,
+  "max_rel_money_gap_vs_A0": 8.894546725299633e-16,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.033039251497054e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   3.4110000051441602,
+   3.5684000031324103
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "9239f99c28a02e3d",
+  "final_hash_variant": "5bafcfbdc7c39d59",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 25,
+  "weeks_with_different_hash": 376,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999998,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.668364017589883e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   3.4110000051441602,
+   3.40660000074422
+  ]
+ },
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "2a175310145fa5c7",
+  "final_hash_variant": "2a175310145fa5c7",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 335,
+  "weeks_with_different_hash": 38,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234356749.10000002,
+  "money_end_variant": 234356749.10000002,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "space_pop_end_A0": 23694,
+  "space_pop_end_variant": 23694,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.796299996087328,
+   4.786500001500826
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "2a175310145fa5c7",
+  "final_hash_variant": "6643d2f8848aeacd",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 400,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "bldg_alloc_in_qty",
+   "bldg_cash_reserve",
+   "bldg_input_cost",
+   "bldg_prev_tick_actual_output",
+   "bldg_reserved_cash",
+   "bldg_revenue",
+   "bldg_submitted_in_qty",
+   "bldg_taxes_paid",
+   "country_fiscal_balance_avg",
+   "country_investment_pool",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "escrow_qty",
+   "market_buy_orders",
+   "market_current_price",
+   "market_prev_price",
+   "market_sell_orders",
+   "pop_basket_fulfillment",
+   "pop_basket_spent",
+   "pop_basket_target_cost",
+   "pop_cash",
+   "region_reorder_req",
+   "region_stockpile",
+   "route_transport_cost",
+   "route_volume",
+   "tick_goods_consumed",
+   "tick_goods_produced"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234356749.10000002,
+  "money_end_variant": 234356749.10000005,
+  "max_rel_money_gap_vs_A0": 3.8149943411672757e-16,
+  "space_pop_end_A0": 23694,
+  "space_pop_end_variant": 23694,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.796299996087328,
+   4.774299995915499
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/scenario_2035.json",
+  "seed": 42,
+  "all_ai": true,
+  "weeks": 400,
+  "final_hash_A0": "2a175310145fa5c7",
+  "final_hash_variant": "13794e44640079b1",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 7,
+  "weeks_with_different_hash": 394,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "escrow_qty",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234356749.10000002,
+  "money_end_variant": 234356749.10000002,
+  "max_rel_money_gap_vs_A0": 1.2716647803890921e-16,
+  "space_pop_end_A0": 23694,
+  "space_pop_end_variant": 23694,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3211,
+    "pop_max": 3212
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3208,
+    "pop_max": 3208
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3224,
+    "pop_max": 3224
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3193,
+    "pop_max": 3193
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1236,
+    "pop_max": 1237
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.796299996087328,
+   4.09139999828767
+  ]
+ },
+ {
+  "variant": "B_cos",
+  "scenario": "data/scenario_2035.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "50439d53a1f55dae",
+  "final_hash_variant": "50439d53a1f55dae",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 278,
+  "weeks_with_different_hash": 72,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999998,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.668364017589883e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.134700000577141,
+   4.1013000009115785
+  ]
+ },
+ {
+  "variant": "B_cossin",
+  "scenario": "data/scenario_2035.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "50439d53a1f55dae",
+  "final_hash_variant": "b205cef86371426b",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 1,
+  "weeks_with_different_hash": 400,
+  "arrays_differing_at_first_divergence": [
+   "country_fiscal_balance_avg",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "bldg_alloc_in_qty",
+   "bldg_cash_reserve",
+   "bldg_input_cost",
+   "bldg_reserved_cash",
+   "bldg_revenue",
+   "bldg_submitted_in_qty",
+   "bldg_taxes_paid",
+   "country_fiscal_balance_avg",
+   "country_investment_pool",
+   "country_net_balance",
+   "country_treasury",
+   "country_weekly_expense",
+   "escrow_amount_money",
+   "escrow_qty",
+   "market_buy_orders",
+   "market_current_price",
+   "market_prev_price",
+   "market_sell_orders",
+   "pop_cash",
+   "region_reorder_req",
+   "region_stockpile",
+   "route_transport_cost",
+   "route_volume",
+   "tick_goods_consumed",
+   "tick_goods_produced"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999999,
+  "max_rel_money_gap_vs_A0": 8.894546725299633e-16,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.033039251497054e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.134700000577141,
+   4.05999999929918
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/scenario_2035.json",
+  "seed": 777,
+  "all_ai": false,
+  "weeks": 400,
+  "final_hash_A0": "50439d53a1f55dae",
+  "final_hash_variant": "aac317934a7749af",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": 25,
+  "weeks_with_different_hash": 376,
+  "arrays_differing_at_first_divergence": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "arrays_ever_differing": [
+   "escrow_amount_money",
+   "route_transport_cost"
+  ],
+  "first_ai_command_difference_week": null,
+  "weeks_with_different_ai_commands": 0,
+  "money_start": 234544000.0,
+  "money_end_A0": 234543999.9999998,
+  "money_end_variant": 234543999.9999998,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.668364017589883e-15,
+  "space_pop_end_A0": 23706,
+  "space_pop_end_variant": 23706,
+  "colonies_A0": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "earth_leo_hub",
+    "pop_start": 1950,
+    "pop_end": 3218,
+    "pop_max": 3219
+   },
+   {
+    "code": "earth_geo_station",
+    "pop_start": 1950,
+    "pop_end": 3202,
+    "pop_max": 3204
+   },
+   {
+    "code": "luna_shackleton",
+    "pop_start": 1950,
+    "pop_end": 3198,
+    "pop_max": 3198
+   },
+   {
+    "code": "luna_tranquillitatis",
+    "pop_start": 1950,
+    "pop_end": 3219,
+    "pop_max": 3219
+   },
+   {
+    "code": "mars_arcadia",
+    "pop_start": 1950,
+    "pop_end": 3227,
+    "pop_max": 3227
+   },
+   {
+    "code": "asteroid_ceres",
+    "pop_start": 1950,
+    "pop_end": 3195,
+    "pop_max": 3195
+   },
+   {
+    "code": "asteroid_psyche",
+    "pop_start": 1950,
+    "pop_end": 3185,
+    "pop_max": 3185
+   },
+   {
+    "code": "neo_bennu",
+    "pop_start": 200,
+    "pop_end": 1262,
+    "pop_max": 1262
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   4.134700000577141,
+   3.727999996044673
+  ]
+ }
+]

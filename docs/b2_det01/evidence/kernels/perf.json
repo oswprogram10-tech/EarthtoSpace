@@ -1,0 +1,38 @@
+{
+ "angles_0_2pi": {
+  "A_platform_cos": {
+   "median_ns_per_call": 11.39,
+   "min_ns": 11.13
+  },
+  "B_det_cos": {
+   "median_ns_per_call": 15.61,
+   "min_ns": 15.41
+  }
+ },
+ "angles_scenario_range": {
+  "A_platform_cos": {
+   "median_ns_per_call": 11.99,
+   "min_ns": 11.69
+  },
+  "B_det_cos": {
+   "median_ns_per_call": 16.25,
+   "min_ns": 16.08
+  }
+ },
+ "phase_1e6_calls": {
+  "A_platform_phase": {
+   "median_ns_per_call": 17.36
+  },
+  "B_det_phase": {
+   "median_ns_per_call": 21.85
+  },
+  "D_table_phase": {
+   "median_ns_per_call": 7.27
+  },
+  "E_cordic_phase": {
+   "median_ns_per_call": 58.89
+  }
+ },
+ "table_bytes_real_synodics": 2600,
+ "note": "single thread, warm (compiled before timing), median of 7; includes loop and array store; quiet machine not guaranteed"
+}

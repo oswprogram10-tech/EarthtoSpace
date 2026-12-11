@@ -1,0 +1,106 @@
+[
+ {
+  "variant": "B_cos",
+  "scenario": "data/m1_scenario.json",
+  "seed": 42,
+  "all_ai": false,
+  "weeks": 120,
+  "final_hash_A0": "6d866c1541f8cc7e",
+  "final_hash_variant": "6d866c1541f8cc7e",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": null,
+  "weeks_with_different_hash": 0,
+  "money_start": 248340000.0,
+  "money_end_A0": 248339999.9999996,
+  "money_end_variant": 248339999.9999996,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.7601409958806162e-15,
+  "space_pop_end_A0": 7239,
+  "space_pop_end_variant": 7239,
+  "colonies_A0": [
+   {
+    "code": "leo_station_alpha",
+    "pop_start": 5000,
+    "pop_end": 5170,
+    "pop_max": 5170
+   },
+   {
+    "code": "neo_asteroid_1",
+    "pop_start": 2000,
+    "pop_end": 2069,
+    "pop_max": 2070
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "leo_station_alpha",
+    "pop_start": 5000,
+    "pop_end": 5170,
+    "pop_max": 5170
+   },
+   {
+    "code": "neo_asteroid_1",
+    "pop_start": 2000,
+    "pop_end": 2069,
+    "pop_max": 2070
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   0.9116000001085922,
+   0.7935000030556694
+  ]
+ },
+ {
+  "variant": "D_table",
+  "scenario": "data/m1_scenario.json",
+  "seed": 42,
+  "all_ai": false,
+  "weeks": 120,
+  "final_hash_A0": "6d866c1541f8cc7e",
+  "final_hash_variant": "6d866c1541f8cc7e",
+  "smoke_failures_A0": [],
+  "smoke_failures_variant": [],
+  "first_divergence_week": null,
+  "weeks_with_different_hash": 0,
+  "money_start": 248340000.0,
+  "money_end_A0": 248339999.9999996,
+  "money_end_variant": 248339999.9999996,
+  "max_rel_money_gap_vs_A0": 0.0,
+  "variant_max_rel_money_drift_from_start_no_ai": 2.7601409958806162e-15,
+  "space_pop_end_A0": 7239,
+  "space_pop_end_variant": 7239,
+  "colonies_A0": [
+   {
+    "code": "leo_station_alpha",
+    "pop_start": 5000,
+    "pop_end": 5170,
+    "pop_max": 5170
+   },
+   {
+    "code": "neo_asteroid_1",
+    "pop_start": 2000,
+    "pop_end": 2069,
+    "pop_max": 2070
+   }
+  ],
+  "colonies_variant": [
+   {
+    "code": "leo_station_alpha",
+    "pop_start": 5000,
+    "pop_end": 5170,
+    "pop_max": 5170
+   },
+   {
+    "code": "neo_asteroid_1",
+    "pop_start": 2000,
+    "pop_end": 2069,
+    "pop_max": 2070
+   }
+  ],
+  "tick_ms_median_A0_variant": [
+   0.9116000001085922,
+   0.709599997207988
+  ]
+ }
+]

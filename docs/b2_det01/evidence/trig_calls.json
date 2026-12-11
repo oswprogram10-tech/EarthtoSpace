@@ -1,0 +1,466 @@
+{
+ "m1_scenario-off": {
+  "weeks": 4,
+  "calls_per_week_by_stage": {
+   "constants.compute_latitude_multiplier_rad": {
+    "?": 0.25
+   },
+   "market.compute_phase_penalty": {
+    "stage4_clear_markets_and_trade": 0.5
+   }
+  },
+  "distinct_inputs": {
+   "constants.compute_latitude_multiplier_rad": 1,
+   "market.compute_phase_penalty": 1
+  },
+  "phase_inputs_sample": {
+   "market.compute_phase_penalty": [
+    [
+     0,
+     0,
+     67
+    ]
+   ]
+  },
+  "latitude_inputs": {
+   "constants.compute_latitude_multiplier_rad": [
+    0.49741883681838395
+   ]
+  }
+ },
+ "scenario_2035-off": {
+  "weeks": 4,
+  "calls_per_week_by_stage": {
+   "constants.compute_latitude_multiplier_rad": {
+    "tick": 1.5
+   },
+   "escrow._phase_penalty_escrow": {
+    "stage1_clear_escrows": 23.0
+   },
+   "market.compute_latitude_multiplier": {
+    "stage4_clear_markets_and_trade": 60.75
+   },
+   "market.compute_phase_penalty": {
+    "stage4_clear_markets_and_trade": 250.0
+   }
+  },
+  "distinct_inputs": {
+   "constants.compute_latitude_multiplier_rad": 6,
+   "market.compute_latitude_multiplier": 6,
+   "market.compute_phase_penalty": 24,
+   "escrow._phase_penalty_escrow": 11
+  },
+  "phase_inputs_sample": {
+   "market.compute_phase_penalty": [
+    [
+     0,
+     0,
+     4
+    ],
+    [
+     0,
+     1,
+     4
+    ],
+    [
+     0,
+     4,
+     60
+    ],
+    [
+     0,
+     8,
+     67
+    ],
+    [
+     0,
+     12,
+     112
+    ],
+    [
+     0,
+     20,
+     72
+    ],
+    [
+     1,
+     0,
+     4
+    ],
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     1,
+     4,
+     60
+    ],
+    [
+     1,
+     8,
+     67
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     1,
+     20,
+     72
+    ]
+   ],
+   "escrow._phase_penalty_escrow": [
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     1,
+     4,
+     60
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     2,
+     0,
+     4
+    ],
+    [
+     2,
+     1,
+     4
+    ],
+    [
+     2,
+     4,
+     60
+    ],
+    [
+     2,
+     12,
+     112
+    ],
+    [
+     3,
+     0,
+     4
+    ],
+    [
+     3,
+     1,
+     4
+    ],
+    [
+     3,
+     4,
+     60
+    ],
+    [
+     3,
+     12,
+     112
+    ]
+   ]
+  },
+  "latitude_inputs": {
+   "constants.compute_latitude_multiplier_rad": [
+    -0.04014257196363174,
+    -0.017453292519943295,
+    0.09075711777475377,
+    0.23911010419427178,
+    0.3420845400487913,
+    0.49741883681838395
+   ],
+   "market.compute_latitude_multiplier": [
+    -0.04014257341623306,
+    -0.01745329238474369,
+    0.09075712412595749,
+    0.23911011219024658,
+    0.34208452701568604,
+    0.4974188506603241
+   ]
+  }
+ },
+ "scenario_2035-on": {
+  "weeks": 4,
+  "calls_per_week_by_stage": {
+   "constants.compute_latitude_multiplier_rad": {
+    "ai": 2.25,
+    "tick": 2.25
+   },
+   "escrow._phase_penalty_escrow": {
+    "stage1_clear_escrows": 23.0
+   },
+   "market.compute_latitude_multiplier": {
+    "stage4_clear_markets_and_trade": 61.25
+   },
+   "market.compute_phase_penalty": {
+    "stage4_clear_markets_and_trade": 256.75
+   }
+  },
+  "distinct_inputs": {
+   "constants.compute_latitude_multiplier_rad": 12,
+   "market.compute_latitude_multiplier": 6,
+   "market.compute_phase_penalty": 24,
+   "escrow._phase_penalty_escrow": 11
+  },
+  "phase_inputs_sample": {
+   "market.compute_phase_penalty": [
+    [
+     0,
+     0,
+     4
+    ],
+    [
+     0,
+     1,
+     4
+    ],
+    [
+     0,
+     4,
+     60
+    ],
+    [
+     0,
+     8,
+     67
+    ],
+    [
+     0,
+     12,
+     112
+    ],
+    [
+     0,
+     20,
+     72
+    ],
+    [
+     1,
+     0,
+     4
+    ],
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     1,
+     4,
+     60
+    ],
+    [
+     1,
+     8,
+     67
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     1,
+     20,
+     72
+    ]
+   ],
+   "escrow._phase_penalty_escrow": [
+    [
+     1,
+     1,
+     4
+    ],
+    [
+     1,
+     4,
+     60
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     2,
+     0,
+     4
+    ],
+    [
+     2,
+     1,
+     4
+    ],
+    [
+     2,
+     4,
+     60
+    ],
+    [
+     2,
+     12,
+     112
+    ],
+    [
+     3,
+     0,
+     4
+    ],
+    [
+     3,
+     1,
+     4
+    ],
+    [
+     3,
+     4,
+     60
+    ],
+    [
+     3,
+     12,
+     112
+    ]
+   ]
+  },
+  "latitude_inputs": {
+   "constants.compute_latitude_multiplier_rad": [
+    -0.04014257341623306,
+    -0.04014257196363174,
+    -0.017453292519943295,
+    -0.01745329238474369,
+    0.09075711777475377,
+    0.09075712412595749,
+    0.23911010419427178,
+    0.23911011219024658,
+    0.34208452701568604,
+    0.3420845400487913,
+    0.49741883681838395,
+    0.4974188506603241
+   ],
+   "market.compute_latitude_multiplier": [
+    -0.04014257341623306,
+    -0.01745329238474369,
+    0.09075712412595749,
+    0.23911011219024658,
+    0.34208452701568604,
+    0.4974188506603241
+   ]
+  }
+ },
+ "scenario_1957-on": {
+  "weeks": 4,
+  "calls_per_week_by_stage": {
+   "constants.compute_latitude_multiplier_rad": {
+    "ai": 4.25,
+    "tick": 4.5
+   },
+   "escrow._phase_penalty_escrow": {
+    "stage1_clear_escrows": 9.25
+   },
+   "market.compute_latitude_multiplier": {
+    "stage4_clear_markets_and_trade": 80.25
+   },
+   "market.compute_phase_penalty": {
+    "stage4_clear_markets_and_trade": 175.5
+   }
+  },
+  "distinct_inputs": {
+   "constants.compute_latitude_multiplier_rad": 12,
+   "market.compute_latitude_multiplier": 6,
+   "market.compute_phase_penalty": 6,
+   "escrow._phase_penalty_escrow": 4
+  },
+  "phase_inputs_sample": {
+   "market.compute_phase_penalty": [
+    [
+     0,
+     0,
+     4
+    ],
+    [
+     0,
+     8,
+     67
+    ],
+    [
+     0,
+     12,
+     112
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     2,
+     12,
+     112
+    ],
+    [
+     3,
+     12,
+     112
+    ]
+   ],
+   "escrow._phase_penalty_escrow": [
+    [
+     1,
+     0,
+     4
+    ],
+    [
+     1,
+     12,
+     112
+    ],
+    [
+     2,
+     0,
+     4
+    ],
+    [
+     3,
+     0,
+     4
+    ]
+   ]
+  },
+  "latitude_inputs": {
+   "constants.compute_latitude_multiplier_rad": [
+    -0.04014257341623306,
+    -0.04014257196363174,
+    -0.017453292519943295,
+    -0.01745329238474369,
+    0.09075711777475377,
+    0.09075712412595749,
+    0.49741883681838395,
+    0.4974188506603241,
+    0.7138396501541138,
+    0.7138396906972917,
+    0.8011061532970082,
+    0.8011061549186707
+   ],
+   "market.compute_latitude_multiplier": [
+    -0.04014257341623306,
+    -0.01745329238474369,
+    0.09075712412595749,
+    0.4974188506603241,
+    0.7138396501541138,
+    0.8011061549186707
+   ]
+  }
+ }
+}

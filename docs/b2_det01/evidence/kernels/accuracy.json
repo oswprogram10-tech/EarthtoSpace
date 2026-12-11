@@ -1,0 +1,1992 @@
+{
+ "cos": {
+  "counterexamples": {
+   "B_det_cos_numba": {
+    "n": 2,
+    "exact": 1,
+    "ulp1": 1,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 0
+   },
+   "B_det_cos_python": {
+    "n": 2,
+    "exact": 1,
+    "ulp1": 1,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 0
+   },
+   "A_platform_numba_np_cos": {
+    "n": 2,
+    "exact": 1,
+    "ulp1": 1,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 0
+   },
+   "A_platform_python_math_cos": {
+    "n": 2,
+    "exact": 1,
+    "ulp1": 1,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 0
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 2,
+    "exact": 1,
+    "ulp1": 1,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 0
+   }
+  },
+  "counterexample_neighbours": {
+   "B_det_cos_numba": {
+    "n": 34,
+    "exact": 32,
+    "ulp1": 2,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 1
+   },
+   "B_det_cos_python": {
+    "n": 34,
+    "exact": 32,
+    "ulp1": 2,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 1
+   },
+   "A_platform_numba_np_cos": {
+    "n": 34,
+    "exact": 32,
+    "ulp1": 2,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 1
+   },
+   "A_platform_python_math_cos": {
+    "n": 34,
+    "exact": 32,
+    "ulp1": 2,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 1
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 34,
+    "exact": 32,
+    "ulp1": 2,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1,
+    "minus1": 1
+   }
+  },
+  "scenario_phase_angles": {
+   "B_det_cos_numba": {
+    "n": 24742,
+    "exact": 24111,
+    "ulp1": 631,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 323,
+    "minus1": 308
+   },
+   "B_det_cos_python": {
+    "n": 24742,
+    "exact": 24111,
+    "ulp1": 631,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 323,
+    "minus1": 308
+   },
+   "A_platform_numba_np_cos": {
+    "n": 24742,
+    "exact": 24142,
+    "ulp1": 600,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 310,
+    "minus1": 290
+   },
+   "A_platform_python_math_cos": {
+    "n": 24742,
+    "exact": 24142,
+    "ulp1": 600,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 310,
+    "minus1": 290
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 24742,
+    "exact": 24142,
+    "ulp1": 600,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 310,
+    "minus1": 290
+   }
+  },
+  "reduction_boundaries": {
+   "B_det_cos_numba": {
+    "n": 3690,
+    "exact": 3500,
+    "ulp1": 190,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 95,
+    "minus1": 95
+   },
+   "B_det_cos_python": {
+    "n": 3690,
+    "exact": 3500,
+    "ulp1": 190,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 95,
+    "minus1": 95
+   },
+   "A_platform_numba_np_cos": {
+    "n": 3690,
+    "exact": 3508,
+    "ulp1": 182,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 88,
+    "minus1": 94
+   },
+   "A_platform_python_math_cos": {
+    "n": 3690,
+    "exact": 3508,
+    "ulp1": 182,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 88,
+    "minus1": 94
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 3690,
+    "exact": 3508,
+    "ulp1": 182,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 88,
+    "minus1": 94
+   }
+  },
+  "near_zero": {
+   "B_det_cos_numba": {
+    "n": 32,
+    "exact": 32,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "B_det_cos_python": {
+    "n": 32,
+    "exact": 32,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_numba_np_cos": {
+    "n": 32,
+    "exact": 32,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_python_math_cos": {
+    "n": 32,
+    "exact": 32,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 32,
+    "exact": 32,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   }
+  },
+  "domain_edge": {
+   "B_det_cos_numba": {
+    "n": 6,
+    "exact": 6,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "B_det_cos_python": {
+    "n": 6,
+    "exact": 6,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_numba_np_cos": {
+    "n": 6,
+    "exact": 6,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_python_math_cos": {
+    "n": 6,
+    "exact": 6,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 6,
+    "exact": 6,
+    "ulp1": 0,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 0,
+    "plus1": 0,
+    "minus1": 0
+   }
+  },
+  "random_pm_2pi": {
+   "B_det_cos_numba": {
+    "n": 20000,
+    "exact": 19360,
+    "ulp1": 640,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 316,
+    "minus1": 324
+   },
+   "B_det_cos_python": {
+    "n": 20000,
+    "exact": 19360,
+    "ulp1": 640,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 316,
+    "minus1": 324
+   },
+   "A_platform_numba_np_cos": {
+    "n": 20000,
+    "exact": 19332,
+    "ulp1": 668,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 326,
+    "minus1": 342
+   },
+   "A_platform_python_math_cos": {
+    "n": 20000,
+    "exact": 19332,
+    "ulp1": 668,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 326,
+    "minus1": 342
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 20000,
+    "exact": 19332,
+    "ulp1": 668,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 326,
+    "minus1": 342
+   }
+  },
+  "random_pm_1e4": {
+   "B_det_cos_numba": {
+    "n": 20000,
+    "exact": 19377,
+    "ulp1": 623,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 307,
+    "minus1": 316
+   },
+   "B_det_cos_python": {
+    "n": 20000,
+    "exact": 19377,
+    "ulp1": 623,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 307,
+    "minus1": 316
+   },
+   "A_platform_numba_np_cos": {
+    "n": 20000,
+    "exact": 19380,
+    "ulp1": 620,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 305,
+    "minus1": 315
+   },
+   "A_platform_python_math_cos": {
+    "n": 20000,
+    "exact": 19380,
+    "ulp1": 620,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 305,
+    "minus1": 315
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 20000,
+    "exact": 19380,
+    "ulp1": 620,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 305,
+    "minus1": 315
+   }
+  },
+  "random_log_magnitude": {
+   "B_det_cos_numba": {
+    "n": 20000,
+    "exact": 19794,
+    "ulp1": 206,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 101,
+    "minus1": 105
+   },
+   "B_det_cos_python": {
+    "n": 20000,
+    "exact": 19794,
+    "ulp1": 206,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 101,
+    "minus1": 105
+   },
+   "A_platform_numba_np_cos": {
+    "n": 20000,
+    "exact": 19767,
+    "ulp1": 233,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 103,
+    "minus1": 130
+   },
+   "A_platform_python_math_cos": {
+    "n": 20000,
+    "exact": 19767,
+    "ulp1": 233,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 103,
+    "minus1": 130
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 20000,
+    "exact": 19767,
+    "ulp1": 233,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 103,
+    "minus1": 130
+   }
+  },
+  "ALL_IN_DOMAIN": {
+   "B_det_cos_numba": {
+    "n": 88506,
+    "exact": 86213,
+    "ulp1": 2293,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1144,
+    "minus1": 1149
+   },
+   "B_det_cos_python": {
+    "n": 88506,
+    "exact": 86213,
+    "ulp1": 2293,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1144,
+    "minus1": 1149
+   },
+   "A_platform_numba_np_cos": {
+    "n": 88506,
+    "exact": 86200,
+    "ulp1": 2306,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1134,
+    "minus1": 1172
+   },
+   "A_platform_python_math_cos": {
+    "n": 88506,
+    "exact": 86200,
+    "ulp1": 2306,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1134,
+    "minus1": 1172
+   },
+   "A_platform_numpy_ufunc_cos": {
+    "n": 88506,
+    "exact": 86200,
+    "ulp1": 2306,
+    "ulp_gt1": 0,
+    "max_abs_ulp": 1,
+    "plus1": 1134,
+    "minus1": 1172
+   }
+  },
+  "python_vs_numba_det_bit_equal": true,
+  "det_vs_platform_numba_differ": 1183
+ },
+ "sin_latitude": {
+  "n_distinct_latitudes": 185,
+  "B_det_sin_numba": {
+   "n": 185,
+   "exact": 178,
+   "ulp1": 7,
+   "ulp_gt1": 0,
+   "max_abs_ulp": 1,
+   "plus1": 4,
+   "minus1": 3
+  },
+  "B_det_sin_python": {
+   "n": 185,
+   "exact": 178,
+   "ulp1": 7,
+   "ulp_gt1": 0,
+   "max_abs_ulp": 1,
+   "plus1": 4,
+   "minus1": 3
+  },
+  "A_platform_python_math_sin": {
+   "n": 185,
+   "exact": 175,
+   "ulp1": 10,
+   "ulp_gt1": 0,
+   "max_abs_ulp": 1,
+   "plus1": 2,
+   "minus1": 8
+  },
+  "A_platform_numpy_ufunc_sin": {
+   "n": 185,
+   "exact": 175,
+   "ulp1": 10,
+   "ulp_gt1": 0,
+   "max_abs_ulp": 1,
+   "plus1": 2,
+   "minus1": 8
+  },
+  "python_vs_numba_det_bit_equal": true
+ },
+ "special_values": {
+  "nan": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "nan",
+   "A_platform_python_math_cos": "nan",
+   "A_platform_numpy_ufunc_cos": "nan"
+  },
+  "inf": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "nan",
+   "A_platform_python_math_cos": "nan",
+   "A_platform_numpy_ufunc_cos": "nan"
+  },
+  "-inf": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "nan",
+   "A_platform_python_math_cos": "nan",
+   "A_platform_numpy_ufunc_cos": "nan"
+  },
+  "1647099.3291652855": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "1.0",
+   "A_platform_python_math_cos": "1.0",
+   "A_platform_numpy_ufunc_cos": "1.0"
+  },
+  "10000000.0": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "-0.9072703861817396",
+   "A_platform_python_math_cos": "-0.9072703861817396",
+   "A_platform_numpy_ufunc_cos": "-0.9072703861817396"
+  },
+  "1e+300": {
+   "B_det_cos_numba": "nan",
+   "B_det_cos_python": "nan",
+   "A_platform_numba_np_cos": "-0.5753861119575491",
+   "A_platform_python_math_cos": "-0.5753861119575491",
+   "A_platform_numpy_ufunc_cos": "-0.5753861119575491"
+  }
+ },
+ "counterexamples": [
+  {
+   "angle": "0x1.c9f971ff84fccp+2",
+   "reference": "0x1.491b7523c1625p-1",
+   "linux_glibc_2_41_codex": "0x1.491b7523c1625p-1",
+   "B_det_cos_numba": "0x1.491b7523c1626p-1",
+   "B_det_cos_python": "0x1.491b7523c1626p-1",
+   "A_platform_numba_np_cos": "0x1.491b7523c1626p-1",
+   "A_platform_python_math_cos": "0x1.491b7523c1626p-1",
+   "A_platform_numpy_ufunc_cos": "0x1.491b7523c1626p-1"
+  },
+  {
+   "angle": "0x1.00b68725dcf13p+3",
+   "reference": "-0x1.570d80b7c3355p-3",
+   "linux_glibc_2_41_codex": "-0x1.570d80b7c3354p-3",
+   "B_det_cos_numba": "-0x1.570d80b7c3355p-3",
+   "B_det_cos_python": "-0x1.570d80b7c3355p-3",
+   "A_platform_numba_np_cos": "-0x1.570d80b7c3355p-3",
+   "A_platform_python_math_cos": "-0x1.570d80b7c3355p-3",
+   "A_platform_numpy_ufunc_cos": "-0x1.570d80b7c3355p-3"
+  }
+ ],
+ "reference": {
+  "inputs": 88512,
+  "in_domain": 88506,
+  "rechecked_at_90_digits": 0,
+  "seconds": 2.7,
+  "method": "Decimal Taylor, 45 digits (90 near midpoints), 115-digit pi"
+ },
+ "disagreements_first_200": [
+  {
+   "set": "counterexamples",
+   "x": "0x1.c9f971ff84fccp+2",
+   "ref": "0x1.491b7523c1625p-1",
+   "B": "0x1.491b7523c1626p-1",
+   "A_win": "0x1.491b7523c1626p-1"
+  },
+  {
+   "set": "counterexample_neighbours",
+   "x": "0x1.c9f971ff84fccp+2",
+   "ref": "0x1.491b7523c1625p-1",
+   "B": "0x1.491b7523c1626p-1",
+   "A_win": "0x1.491b7523c1626p-1"
+  },
+  {
+   "set": "counterexample_neighbours",
+   "x": "0x1.c9f971ff84fd3p+2",
+   "ref": "0x1.491b7523c15fbp-1",
+   "B": "0x1.491b7523c15fap-1",
+   "A_win": "0x1.491b7523c15fap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "-0x1.1f3b3855544c8p-1",
+   "ref": "0x1.b185d590d5a44p-1",
+   "B": "0x1.b185d590d5a45p-1",
+   "A_win": "0x1.b185d590d5a45p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1f3b3855544c8p-1",
+   "ref": "0x1.b185d590d5a44p-1",
+   "B": "0x1.b185d590d5a45p-1",
+   "A_win": "0x1.b185d590d5a45p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.681c6531aaa4bp+0",
+   "ref": "0x1.4e98ca4f56b9bp-3",
+   "B": "0x1.4e98ca4f56b9cp-3",
+   "A_win": "0x1.4e98ca4f56b9bp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.fd5b5d123280dp+0",
+   "ref": "-0x1.a07f921061acep-2",
+   "B": "-0x1.a07f921061acfp-2",
+   "A_win": "-0x1.a07f921061acfp-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.09b060e887939p+1",
+   "ref": "-0x1.ef5401024c4f3p-2",
+   "B": "-0x1.ef5401024c4f2p-2",
+   "A_win": "-0x1.ef5401024c4f2p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.344b827011181p+1",
+   "ref": "-0x1.7c7d7a833bec0p-1",
+   "B": "-0x1.7c7d7a833bec1p-1",
+   "A_win": "-0x1.7c7d7a833bec1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.e025dc4238db9p+1",
+   "ref": "-0x1.a3c9b9e77049ap-1",
+   "B": "-0x1.a3c9b9e770499p-1",
+   "A_win": "-0x1.a3c9b9e770499p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.e28c731eb6950p+1",
+   "ref": "-0x1.9e3779b97f4a9p-1",
+   "B": "-0x1.9e3779b97f4a8p-1",
+   "A_win": "-0x1.9e3779b97f4a8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.06193d01101f6p+2",
+   "ref": "-0x1.28479aa873d03p-1",
+   "B": "-0x1.28479aa873d03p-1",
+   "A_win": "-0x1.28479aa873d02p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.067f5d701d654p+2",
+   "ref": "-0x1.25abcf87c4975p-1",
+   "B": "-0x1.25abcf87c4974p-1",
+   "A_win": "-0x1.25abcf87c4974p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.12c8ddffb6314p+2",
+   "ref": "-0x1.a07f921061addp-2",
+   "B": "-0x1.a07f921061adep-2",
+   "A_win": "-0x1.a07f921061adep-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6372e28331eb8p+2",
+   "ref": "0x1.7dc4cf5162387p-1",
+   "B": "0x1.7dc4cf5162386p-1",
+   "A_win": "0x1.7dc4cf5162386p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.bd35641ddc436p+2",
+   "ref": "0x1.904c37505de4dp-1",
+   "B": "0x1.904c37505de4cp-1",
+   "A_win": "0x1.904c37505de4cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.c823f7a54f9d6p+2",
+   "ref": "0x1.54359adf16df9p-1",
+   "B": "0x1.54359adf16df8p-1",
+   "A_win": "0x1.54359adf16df8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.c9f971ff84fccp+2",
+   "ref": "0x1.491b7523c1625p-1",
+   "B": "0x1.491b7523c1626p-1",
+   "A_win": "0x1.491b7523c1626p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d524fe24f89f1p+2",
+   "ref": "0x1.0000000000005p-1",
+   "B": "0x1.0000000000005p-1",
+   "A_win": "0x1.0000000000004p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1d6fa66198927p+3",
+   "ref": "-0x1.c01d48cb95264p-1",
+   "B": "-0x1.c01d48cb95263p-1",
+   "A_win": "-0x1.c01d48cb95263p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3aff3cecf0131p+3",
+   "ref": "-0x1.d3bc3aeff7f94p-1",
+   "B": "-0x1.d3bc3aeff7f95p-1",
+   "A_win": "-0x1.d3bc3aeff7f95p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7aaaa88f36632p+3",
+   "ref": "0x1.7c7d7a833bebcp-1",
+   "B": "0x1.7c7d7a833bebbp-1",
+   "A_win": "0x1.7c7d7a833bebbp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7d1e0d3af6bb2p+3",
+   "ref": "0x1.959651d8d6aacp-1",
+   "B": "0x1.959651d8d6aabp-1",
+   "A_win": "0x1.959651d8d6aabp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.9f872a3e00c76p+3",
+   "ref": "0x1.d3bc3aeff7f9bp-1",
+   "B": "0x1.d3bc3aeff7f9cp-1",
+   "A_win": "0x1.d3bc3aeff7f9cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a63ae4badfc26p+3",
+   "ref": "0x1.9e3779b97f4aap-1",
+   "B": "0x1.9e3779b97f4abp-1",
+   "A_win": "0x1.9e3779b97f4abp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.dabac437b2704p+3",
+   "ref": "-0x1.491b7523c161fp-1",
+   "B": "-0x1.491b7523c1620p-1",
+   "A_win": "-0x1.491b7523c1620p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.dbba154d539ebp+3",
+   "ref": "-0x1.552b60f035f2dp-1",
+   "B": "-0x1.552b60f035f2ep-1",
+   "A_win": "-0x1.552b60f035f2dp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.dd259fae9bb3dp+3",
+   "ref": "-0x1.65c51b3f826f9p-1",
+   "B": "-0x1.65c51b3f826f9p-1",
+   "A_win": "-0x1.65c51b3f826f8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.dd85a7410f58dp+3",
+   "ref": "-0x1.6a09e667f3bcfp-1",
+   "B": "-0x1.6a09e667f3bcep-1",
+   "A_win": "-0x1.6a09e667f3bcep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.039477e099f05p+4",
+   "ref": "-0x1.bd645e3827cf3p-1",
+   "B": "-0x1.bd645e3827cf2p-1",
+   "A_win": "-0x1.bd645e3827cf2p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.06193d01101f6p+4",
+   "ref": "-0x1.904c37505de59p-1",
+   "B": "-0x1.904c37505de58p-1",
+   "A_win": "-0x1.904c37505de59p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0d4784cfff07bp+4",
+   "ref": "-0x1.bc4c04d71abe8p-2",
+   "B": "-0x1.bc4c04d71abe9p-2",
+   "A_win": "-0x1.bc4c04d71abe8p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.2021014f32299p+4",
+   "ref": "0x1.552b60f035f39p-1",
+   "B": "0x1.552b60f035f39p-1",
+   "A_win": "0x1.552b60f035f38p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.2106ca4910069p+4",
+   "ref": "0x1.6a09e667f3bc2p-1",
+   "B": "0x1.6a09e667f3bc3p-1",
+   "A_win": "0x1.6a09e667f3bc2p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.35f8710f48d6dp+4",
+   "ref": "0x1.bb67ae8584cb1p-1",
+   "B": "0x1.bb67ae8584cb0p-1",
+   "A_win": "0x1.bb67ae8584cb0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3dbfe984cba7ep+4",
+   "ref": "0x1.106682221cd7cp-1",
+   "B": "0x1.106682221cd7cp-1",
+   "A_win": "0x1.106682221cd7bp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.44ee3153ba902p+4",
+   "ref": "0x1.ca9b4332d6fd9p-4",
+   "B": "0x1.ca9b4332d6fdap-4",
+   "A_win": "0x1.ca9b4332d6fd9p-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4885553b32045p+4",
+   "ref": "-0x1.ca9b4332d6f67p-4",
+   "B": "-0x1.ca9b4332d6f68p-4",
+   "A_win": "-0x1.ca9b4332d6f67p-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5421384134402p+4",
+   "ref": "-0x1.7c7d7a833beb9p-1",
+   "B": "-0x1.7c7d7a833bebap-1",
+   "A_win": "-0x1.7c7d7a833bebap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5928041edb7c5p+4",
+   "ref": "-0x1.d3bc3aeff7f8ap-1",
+   "B": "-0x1.d3bc3aeff7f89p-1",
+   "A_win": "-0x1.d3bc3aeff7f89p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.657184ae74487p+4",
+   "ref": "-0x1.e11f642522d20p-1",
+   "B": "-0x1.e11f642522d1fp-1",
+   "A_win": "-0x1.e11f642522d1fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6c9cc00f16606p+4",
+   "ref": "-0x1.65c51b3f826f7p-1",
+   "B": "-0x1.65c51b3f826f6p-1",
+   "A_win": "-0x1.65c51b3f826f6p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6ef02234b02c0p+4",
+   "ref": "-0x1.2cf2304755a57p-1",
+   "B": "-0x1.2cf2304755a58p-1",
+   "A_win": "-0x1.2cf2304755a58p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.82dd5cac8723ep+4",
+   "ref": "0x1.28479aa873d08p-1",
+   "B": "0x1.28479aa873d07p-1",
+   "A_win": "0x1.28479aa873d07p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.9be5cfe507ff8p+4",
+   "ref": "0x1.a367e59158746p-1",
+   "B": "0x1.a367e59158747p-1",
+   "A_win": "0x1.a367e59158747p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a0162473135c5p+4",
+   "ref": "0x1.491b7523c162ap-1",
+   "B": "0x1.491b7523c162bp-1",
+   "A_win": "0x1.491b7523c162ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a2a10270232c4p+4",
+   "ref": "0x1.06e616e8f8f28p-1",
+   "B": "0x1.06e616e8f8f28p-1",
+   "A_win": "0x1.06e616e8f8f27p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a42120b9f1c02p+4",
+   "ref": "0x1.b934587636d83p-2",
+   "B": "0x1.b934587636d84p-2",
+   "A_win": "0x1.b934587636d84p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.ae0c93a1e3e73p+4",
+   "ref": "-0x1.63a1a7e0b739cp-3",
+   "B": "-0x1.63a1a7e0b739dp-3",
+   "A_win": "-0x1.63a1a7e0b739cp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b3224f9c03870p+4",
+   "ref": "-0x1.e408749beb87fp-2",
+   "B": "-0x1.e408749beb880p-2",
+   "A_win": "-0x1.e408749beb87fp-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b52153550f7e0p+4",
+   "ref": "-0x1.28479aa873cedp-1",
+   "B": "-0x1.28479aa873cedp-1",
+   "A_win": "-0x1.28479aa873cecp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b8b8773c86f23p+4",
+   "ref": "-0x1.7dc4cf5162381p-1",
+   "B": "-0x1.7dc4cf5162382p-1",
+   "A_win": "-0x1.7dc4cf5162382p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.baa2e70d0c6a7p+4",
+   "ref": "-0x1.a3c9b9e770496p-1",
+   "B": "-0x1.a3c9b9e770495p-1",
+   "A_win": "-0x1.a3c9b9e770495p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d2a4cba9f5a8ap+4",
+   "ref": "-0x1.41e6a7212a1e3p-1",
+   "B": "-0x1.41e6a7212a1e4p-1",
+   "A_win": "-0x1.41e6a7212a1e4p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d2c03b8aa8fc5p+4",
+   "ref": "-0x1.3f3a0e28bedd9p-1",
+   "B": "-0x1.3f3a0e28bedd9p-1",
+   "A_win": "-0x1.3f3a0e28beddap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.e025dc4238db9p+4",
+   "ref": "0x1.4e98ca4f56b48p-3",
+   "B": "0x1.4e98ca4f56b49p-3",
+   "A_win": "0x1.4e98ca4f56b48p-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.e74bc1e1d486cp+4",
+   "ref": "0x1.25abcf87c496bp-1",
+   "B": "0x1.25abcf87c496ap-1",
+   "A_win": "0x1.25abcf87c496ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.00943b4cfcc89p+5",
+   "ref": "0x1.959651d8d6aa1p-1",
+   "B": "0x1.959651d8d6aa2p-1",
+   "A_win": "0x1.959651d8d6aa1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.04548705813a4p+5",
+   "ref": "0x1.b934587636d87p-2",
+   "B": "0x1.b934587636d88p-2",
+   "A_win": "0x1.b934587636d88p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.08d4e1e2ecf5fp+5",
+   "ref": "-0x1.df0c8b2f69797p-4",
+   "B": "-0x1.df0c8b2f69798p-4",
+   "A_win": "-0x1.df0c8b2f69797p-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0e2d4dc9dce4cp+5",
+   "ref": "-0x1.6a09e667f3bbfp-1",
+   "B": "-0x1.6a09e667f3bbfp-1",
+   "A_win": "-0x1.6a09e667f3bbep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0e988971aad47p+5",
+   "ref": "-0x1.7c7d7a833beb6p-1",
+   "B": "-0x1.7c7d7a833beb7p-1",
+   "A_win": "-0x1.7c7d7a833beb7p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1c16f8eacbc6ep+5",
+   "ref": "-0x1.28479aa873cffp-1",
+   "B": "-0x1.28479aa873cfep-1",
+   "A_win": "-0x1.28479aa873cfep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.26dc64a132236p+5",
+   "ref": "0x1.552b60f035f4bp-1",
+   "B": "0x1.552b60f035f4cp-1",
+   "A_win": "0x1.552b60f035f4bp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.329e93d0d9595p+5",
+   "ref": "0x1.9e3779b97f4c2p-1",
+   "B": "0x1.9e3779b97f4c3p-1",
+   "A_win": "0x1.9e3779b97f4c3p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.36987dae09947p+5",
+   "ref": "0x1.b934587636d8bp-2",
+   "B": "0x1.b934587636d8cp-2",
+   "A_win": "0x1.b934587636d8cp-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3b0e8e973210bp+5",
+   "ref": "-0x1.ca9b4332d6e34p-4",
+   "B": "-0x1.ca9b4332d6e35p-4",
+   "A_win": "-0x1.ca9b4332d6e34p-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3bd5b43c8bf26p+5",
+   "ref": "-0x1.a9cd9ac42582dp-3",
+   "B": "-0x1.a9cd9ac42582ep-3",
+   "A_win": "-0x1.a9cd9ac42582dp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3f8b7b788761fp+5",
+   "ref": "-0x1.3f3a0e28beddfp-1",
+   "B": "-0x1.3f3a0e28bede0p-1",
+   "A_win": "-0x1.3f3a0e28bede0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4059428dc855cp+5",
+   "ref": "-0x1.65c51b3f82715p-1",
+   "B": "-0x1.65c51b3f82715p-1",
+   "A_win": "-0x1.65c51b3f82714p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.41b2f769cf0e0p+5",
+   "ref": "-0x1.9e3779b97f49fp-1",
+   "B": "-0x1.9e3779b97f4a0p-1",
+   "A_win": "-0x1.9e3779b97f4a0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4a375f132a6cfp+5",
+   "ref": "-0x1.d0079302dd768p-1",
+   "B": "-0x1.d0079302dd769p-1",
+   "A_win": "-0x1.d0079302dd769p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4d02421c87558p+5",
+   "ref": "-0x1.6a09e667f3bd1p-1",
+   "B": "-0x1.6a09e667f3bd2p-1",
+   "A_win": "-0x1.6a09e667f3bd1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4f1a6c638d03fp+5",
+   "ref": "-0x1.ffffffffffff5p-2",
+   "B": "-0x1.ffffffffffff5p-2",
+   "A_win": "-0x1.ffffffffffff4p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4f40b88d31fe1p+5",
+   "ref": "-0x1.ef5401024c53fp-2",
+   "B": "-0x1.ef5401024c53fp-2",
+   "A_win": "-0x1.ef5401024c53ep-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.561af9bbfbb60p+5",
+   "ref": "0x1.60bbeb021bf67p-2",
+   "B": "0x1.60bbeb021bf67p-2",
+   "A_win": "0x1.60bbeb021bf68p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.59fe7b6e775bcp+5",
+   "ref": "0x1.7c7d7a833becap-1",
+   "B": "0x1.7c7d7a833becap-1",
+   "A_win": "0x1.7c7d7a833bec9p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5d9d482b0fcebp+5",
+   "ref": "0x1.ebfd5aefd404ep-1",
+   "B": "0x1.ebfd5aefd404fp-1",
+   "A_win": "0x1.ebfd5aefd404fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.62dbfb2f579f2p+5",
+   "ref": "0x1.dc65f283675d2p-1",
+   "B": "0x1.dc65f283675d1p-1",
+   "A_win": "0x1.dc65f283675d1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.66243d70cb82ap+5",
+   "ref": "0x1.6a09e667f3bbbp-1",
+   "B": "0x1.6a09e667f3bbbp-1",
+   "A_win": "0x1.6a09e667f3bbcp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6e1cde58e4f44p+5",
+   "ref": "-0x1.acef04385eb21p-3",
+   "B": "-0x1.acef04385eb22p-3",
+   "A_win": "-0x1.acef04385eb21p-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.711d1aec821c0p+5",
+   "ref": "-0x1.1b3401b2bba09p-1",
+   "B": "-0x1.1b3401b2bba09p-1",
+   "A_win": "-0x1.1b3401b2bba08p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.72b53b1aed992p+5",
+   "ref": "-0x1.6a09e667f3bbbp-1",
+   "B": "-0x1.6a09e667f3bbcp-1",
+   "A_win": "-0x1.6a09e667f3bbcp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7e0485cda5e0ap+5",
+   "ref": "-0x1.9e3779b97f4b2p-1",
+   "B": "-0x1.9e3779b97f4b1p-1",
+   "A_win": "-0x1.9e3779b97f4b1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7edafd1d41c00p+5",
+   "ref": "-0x1.7c7d7a833becap-1",
+   "B": "-0x1.7c7d7a833becap-1",
+   "A_win": "-0x1.7c7d7a833bec9p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7f5e3aa9ac98ep+5",
+   "ref": "-0x1.65c51b3f8272bp-1",
+   "B": "-0x1.65c51b3f8272bp-1",
+   "A_win": "-0x1.65c51b3f8272ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.8998bffe871dap+5",
+   "ref": "0x1.ef5401024c4cfp-2",
+   "B": "0x1.ef5401024c4cfp-2",
+   "A_win": "0x1.ef5401024c4cep-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.89bf0c282c17dp+5",
+   "ref": "0x1.ffffffffffff5p-2",
+   "B": "0x1.ffffffffffff5p-2",
+   "A_win": "0x1.ffffffffffff4p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.8bd7366f31c64p+5",
+   "ref": "0x1.6a09e667f3bd1p-1",
+   "B": "0x1.6a09e667f3bd2p-1",
+   "A_win": "0x1.6a09e667f3bd1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.8ec5d805d3540p+5",
+   "ref": "0x1.d3bc3aeff7f85p-1",
+   "B": "0x1.d3bc3aeff7f86p-1",
+   "A_win": "0x1.d3bc3aeff7f86p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.97268121ea0dcp+5",
+   "ref": "0x1.9e3779b97f49fp-1",
+   "B": "0x1.9e3779b97f4a0p-1",
+   "A_win": "0x1.9e3779b97f4a0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.994dfd1331b9dp+5",
+   "ref": "0x1.3f3a0e28beddfp-1",
+   "B": "0x1.3f3a0e28bede0p-1",
+   "A_win": "0x1.3f3a0e28bede0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a2babb52cb4abp+5",
+   "ref": "-0x1.ef5401024c495p-2",
+   "B": "-0x1.ef5401024c495p-2",
+   "A_win": "-0x1.ef5401024c494p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a5defabd53d06p+5",
+   "ref": "-0x1.904c37505de49p-1",
+   "B": "-0x1.904c37505de4ap-1",
+   "A_win": "-0x1.904c37505de49p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.a7c414ccd2dbep+5",
+   "ref": "-0x1.d0079302dd75ap-1",
+   "B": "-0x1.d0079302dd75bp-1",
+   "A_win": "-0x1.d0079302dd75bp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b1a2315234f32p+5",
+   "ref": "-0x1.65c51b3f826ffp-1",
+   "B": "-0x1.65c51b3f826fep-1",
+   "A_win": "-0x1.65c51b3f826fep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b3a259b49db84p+5",
+   "ref": "-0x1.0000000000036p-1",
+   "B": "-0x1.0000000000036p-1",
+   "A_win": "-0x1.0000000000035p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.b8a9259244f49p+5",
+   "ref": "0x1.ac2609b3c587ap-4",
+   "B": "0x1.ac2609b3c587bp-4",
+   "A_win": "0x1.ac2609b3c587ap-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.bcc27fa0ed54ep+5",
+   "ref": "0x1.28479aa873cffp-1",
+   "B": "0x1.28479aa873cfep-1",
+   "A_win": "0x1.28479aa873cfep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.bce3147bc2484p+5",
+   "ref": "0x1.2ee28d9313ad9p-1",
+   "B": "0x1.2ee28d9313adap-1",
+   "A_win": "0x1.2ee28d9313adap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.be1b2d17ba206p+5",
+   "ref": "0x1.6a09e667f3ba2p-1",
+   "B": "0x1.6a09e667f3ba3p-1",
+   "A_win": "0x1.6a09e667f3ba2p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.caac2ac1dc370p+5",
+   "ref": "0x1.6a09e667f3bbfp-1",
+   "B": "0x1.6a09e667f3bbep-1",
+   "A_win": "0x1.6a09e667f3bbep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d6d1ecc4305ddp+5",
+   "ref": "-0x1.5698496e20bc1p-1",
+   "B": "-0x1.5698496e20bc0p-1",
+   "A_win": "-0x1.5698496e20bc0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d73d286bfe4d8p+5",
+   "ref": "-0x1.6a09e667f3bb8p-1",
+   "B": "-0x1.6a09e667f3bb9p-1",
+   "A_win": "-0x1.6a09e667f3bb8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.d8a544d12ff83p+5",
+   "ref": "-0x1.a3c9b9e7704a2p-1",
+   "B": "-0x1.a3c9b9e7704a1p-1",
+   "A_win": "-0x1.a3c9b9e7704a1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.e35b419931758p+5",
+   "ref": "-0x1.7dc4cf51623abp-1",
+   "B": "-0x1.7dc4cf51623acp-1",
+   "A_win": "-0x1.7dc4cf51623abp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.eafc6de50f4c6p+5",
+   "ref": "0x1.ca9b4332d6ef5p-4",
+   "B": "0x1.ca9b4332d6ef6p-4",
+   "A_win": "0x1.ca9b4332d6ef5p-4"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.ebc3938a692e1p+5",
+   "ref": "0x1.a9cd9ac42588cp-3",
+   "B": "0x1.a9cd9ac42588dp-3",
+   "A_win": "0x1.a9cd9ac42588cp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.f144ecba2057ap+5",
+   "ref": "0x1.904c37505de33p-1",
+   "B": "0x1.904c37505de34p-1",
+   "A_win": "0x1.904c37505de34p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.fc84e5c296a17p+5",
+   "ref": "0x1.7c7d7a833bee3p-1",
+   "B": "0x1.7c7d7a833bee3p-1",
+   "A_win": "0x1.7c7d7a833bee2p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.00b68725dcf13p+6",
+   "ref": "0x1.c7b90e302455dp-3",
+   "B": "0x1.c7b90e302455ep-3",
+   "A_win": "0x1.c7b90e302455dp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.00e9975d63941p+6",
+   "ref": "0x1.63a1a7e0b741ap-3",
+   "B": "0x1.63a1a7e0b741bp-3",
+   "A_win": "0x1.63a1a7e0b741ap-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.03b47a66c07cap+6",
+   "ref": "-0x1.fffffffffffb4p-2",
+   "B": "-0x1.fffffffffffb4p-2",
+   "A_win": "-0x1.fffffffffffb3p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.041fb60e8e6c5p+6",
+   "ref": "-0x1.2cf2304755a3fp-1",
+   "B": "-0x1.2cf2304755a3ep-1",
+   "A_win": "-0x1.2cf2304755a3ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.044dab0d54655p+6",
+   "ref": "-0x1.3f3a0e28beda7p-1",
+   "B": "-0x1.3f3a0e28beda6p-1",
+   "A_win": "-0x1.3f3a0e28beda6p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.04c08f8a4353dp+6",
+   "ref": "-0x1.6a09e667f3b89p-1",
+   "B": "-0x1.6a09e667f3b8ap-1",
+   "A_win": "-0x1.6a09e667f3b8ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.05d4a54f4fce2p+6",
+   "ref": "-0x1.bd645e3827cd5p-1",
+   "B": "-0x1.bd645e3827cd4p-1",
+   "A_win": "-0x1.bd645e3827cd4p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0634ace1c3732p+6",
+   "ref": "-0x1.d314feabaa20dp-1",
+   "B": "-0x1.d314feabaa20ep-1",
+   "A_win": "-0x1.d314feabaa20ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.08f0e4184eb0cp+6",
+   "ref": "-0x1.ee8dd4748befep-1",
+   "B": "-0x1.ee8dd4748beffp-1",
+   "A_win": "-0x1.ee8dd4748beffp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0b090e5f545f2p+6",
+   "ref": "-0x1.6a09e667f3bd7p-1",
+   "B": "-0x1.6a09e667f3bd8p-1",
+   "A_win": "-0x1.6a09e667f3bd8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.0b626ac07ffc3p+6",
+   "ref": "-0x1.491b7523c1635p-1",
+   "B": "-0x1.491b7523c1636p-1",
+   "A_win": "-0x1.491b7523c1636p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.11181af5edf32p+6",
+   "ref": "0x1.552b60f035f13p-1",
+   "B": "0x1.552b60f035f14p-1",
+   "A_win": "0x1.552b60f035f14p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.11518d34656a6p+6",
+   "ref": "0x1.6a09e667f3b9fp-1",
+   "B": "0x1.6a09e667f3ba0p-1",
+   "A_win": "0x1.6a09e667f3b9fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.12aa3aab3235fp+6",
+   "ref": "0x1.cd4bca9cb5c58p-1",
+   "B": "0x1.cd4bca9cb5c59p-1",
+   "A_win": "0x1.cd4bca9cb5c59p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.184662c4dcdb7p+6",
+   "ref": "0x1.28479aa873d23p-1",
+   "B": "0x1.28479aa873d22p-1",
+   "A_win": "0x1.28479aa873d22p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.197c987c952c4p+6",
+   "ref": "0x1.3c6ef372fe97fp-2",
+   "B": "0x1.3c6ef372fe97ep-2",
+   "A_win": "0x1.3c6ef372fe97ep-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1a163e33b49aap+6",
+   "ref": "0x1.4e98ca4f56b56p-3",
+   "B": "0x1.4e98ca4f56b56p-3",
+   "A_win": "0x1.4e98ca4f56b55p-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1da918a01009bp+6",
+   "ref": "-0x1.552b60f035f2bp-1",
+   "B": "-0x1.552b60f035f2bp-1",
+   "A_win": "-0x1.552b60f035f2ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1e556f5b766f7p+6",
+   "ref": "-0x1.904c37505de1dp-1",
+   "B": "-0x1.904c37505de1ep-1",
+   "A_win": "-0x1.904c37505de1ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1eeea0020a582p+6",
+   "ref": "-0x1.bb67ae8584c81p-1",
+   "B": "-0x1.bb67ae8584c81p-1",
+   "A_win": "-0x1.bb67ae8584c80p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.1eeea0020a583p+6",
+   "ref": "-0x1.bb67ae8584cc1p-1",
+   "B": "-0x1.bb67ae8584cc0p-1",
+   "A_win": "-0x1.bb67ae8584cc0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.2316f3ee8c11fp+6",
+   "ref": "-0x1.bd645e3827cedp-1",
+   "B": "-0x1.bd645e3827cecp-1",
+   "A_win": "-0x1.bd645e3827cecp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.23d1ad526cef3p+6",
+   "ref": "-0x1.8836fa2cf5011p-1",
+   "B": "-0x1.8836fa2cf5010p-1",
+   "A_win": "-0x1.8836fa2cf5010p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.23f56bdfb1946p+6",
+   "ref": "-0x1.7c7d7a833becfp-1",
+   "B": "-0x1.7c7d7a833bed0p-1",
+   "A_win": "-0x1.7c7d7a833bed0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.249712385aa5dp+6",
+   "ref": "-0x1.41e6a7212a1efp-1",
+   "B": "-0x1.41e6a7212a1f0p-1",
+   "A_win": "-0x1.41e6a7212a1f0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.29c0cfc6525d5p+6",
+   "ref": "0x1.25abcf87c4929p-1",
+   "B": "0x1.25abcf87c492ap-1",
+   "A_win": "0x1.25abcf87c4929p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.29d77c3aadab6p+6",
+   "ref": "0x1.2ee28d9313aa1p-1",
+   "B": "0x1.2ee28d9313aa1p-1",
+   "A_win": "0x1.2ee28d9313aa0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.2a978b5f94f56p+6",
+   "ref": "0x1.768b4671e9d18p-1",
+   "B": "0x1.768b4671e9d17p-1",
+   "A_win": "0x1.768b4671e9d17p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.2e57d71819671p+6",
+   "ref": "0x1.f70554966425dp-1",
+   "B": "0x1.f70554966425cp-1",
+   "A_win": "0x1.f70554966425cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.30bc075dbaa2cp+6",
+   "ref": "0x1.6a09e667f3bf0p-1",
+   "B": "0x1.6a09e667f3bf1p-1",
+   "A_win": "0x1.6a09e667f3bf1p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.311563bee63fdp+6",
+   "ref": "0x1.491b7523c1651p-1",
+   "B": "0x1.491b7523c1650p-1",
+   "A_win": "0x1.491b7523c1650p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3419b906ba9fap+6",
+   "ref": "-0x1.cb544024fc351p-5",
+   "B": "-0x1.cb544024fc352p-5",
+   "A_win": "-0x1.cb544024fc351p-5"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.35abd8bbfee28p+6",
+   "ref": "-0x1.bc4c04d71abe7p-2",
+   "B": "-0x1.bc4c04d71abe6p-2",
+   "A_win": "-0x1.bc4c04d71abe6p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.36582f7765485p+6",
+   "ref": "-0x1.28479aa873d47p-1",
+   "B": "-0x1.28479aa873d46p-1",
+   "A_win": "-0x1.28479aa873d46p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.36cb13f45436dp+6",
+   "ref": "-0x1.552b60f035f59p-1",
+   "B": "-0x1.552b60f035f59p-1",
+   "A_win": "-0x1.552b60f035f58p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3896a5e80ff0ep+6",
+   "ref": "-0x1.d906bcf328d4cp-1",
+   "B": "-0x1.d906bcf328d4dp-1",
+   "A_win": "-0x1.d906bcf328d4dp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3998ba41a6bc4p+6",
+   "ref": "-0x1.faf15695eb528p-1",
+   "B": "-0x1.faf15695eb527p-1",
+   "A_win": "-0x1.faf15695eb527p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3d4d0507dcb95p+6",
+   "ref": "-0x1.6a09e667f3bdbp-1",
+   "B": "-0x1.6a09e667f3bdap-1",
+   "A_win": "-0x1.6a09e667f3bdbp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3db90d8c9ed2fp+6",
+   "ref": "-0x1.41e6a7212a1bfp-1",
+   "B": "-0x1.41e6a7212a1c0p-1",
+   "A_win": "-0x1.41e6a7212a1c0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.3e591a2b5f909p+6",
+   "ref": "-0x1.fffffffffff9dp-2",
+   "B": "-0x1.fffffffffff9dp-2",
+   "A_win": "-0x1.fffffffffff9cp-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.42896eb96aed6p+6",
+   "ref": "0x1.fffffffffffe1p-2",
+   "B": "0x1.fffffffffffe2p-2",
+   "A_win": "0x1.fffffffffffe1p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.435fe60906cccp+6",
+   "ref": "0x1.5698496e20bd3p-1",
+   "B": "0x1.5698496e20bd3p-1",
+   "A_win": "0x1.5698496e20bd2p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.43cef61b653bep+6",
+   "ref": "0x1.7dc4cf51623a0p-1",
+   "B": "0x1.7dc4cf516239fp-1",
+   "A_win": "0x1.7dc4cf516239fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.44086859dcb31p+6",
+   "ref": "0x1.904c37505de07p-1",
+   "B": "0x1.904c37505de08p-1",
+   "A_win": "0x1.904c37505de08p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.447b4cd6cba1ap+6",
+   "ref": "0x1.b185d590d5a39p-1",
+   "B": "0x1.b185d590d5a3ap-1",
+   "A_win": "0x1.b185d590d5a3ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.44b4bf154318ep+6",
+   "ref": "0x1.c01d48cb95250p-1",
+   "B": "0x1.c01d48cb9524fp-1",
+   "A_win": "0x1.c01d48cb9524fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4a1a076d87170p+6",
+   "ref": "0x1.54359adf16dd1p-1",
+   "B": "0x1.54359adf16dd0p-1",
+   "A_win": "0x1.54359adf16dd0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4ada16926e60ep+6",
+   "ref": "0x1.06e616e8f8f6fp-1",
+   "B": "0x1.06e616e8f8f70p-1",
+   "A_win": "0x1.06e616e8f8f6fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4dd8b96c2334ep+6",
+   "ref": "-0x1.a9cd9ac4258ebp-3",
+   "B": "-0x1.a9cd9ac4258ecp-3",
+   "A_win": "-0x1.a9cd9ac4258ebp-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4f1a6c638d03fp+6",
+   "ref": "-0x1.000000000000bp-1",
+   "B": "-0x1.000000000000cp-1",
+   "A_win": "-0x1.000000000000bp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4f5a716fda1c9p+6",
+   "ref": "-0x1.1b3401b2bb9fdp-1",
+   "B": "-0x1.1b3401b2bb9fep-1",
+   "A_win": "-0x1.1b3401b2bb9fdp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.4f7a2acba9756p+6",
+   "ref": "-0x1.28479aa873d11p-1",
+   "B": "-0x1.28479aa873d10p-1",
+   "A_win": "-0x1.28479aa873d10p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.507fdde83b784p+6",
+   "ref": "-0x1.8836fa2cf5068p-1",
+   "B": "-0x1.8836fa2cf5069p-1",
+   "A_win": "-0x1.8836fa2cf5069p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.519dd25260a20p+6",
+   "ref": "-0x1.d3bc3aeff7f74p-1",
+   "B": "-0x1.d3bc3aeff7f73p-1",
+   "A_win": "-0x1.d3bc3aeff7f73p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.567b014e6f5b1p+6",
+   "ref": "-0x1.65c51b3f826d9p-1",
+   "B": "-0x1.65c51b3f826d8p-1",
+   "A_win": "-0x1.65c51b3f826d8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.56a8729a985dap+6",
+   "ref": "-0x1.552b60f035f83p-1",
+   "B": "-0x1.552b60f035f84p-1",
+   "A_win": "-0x1.552b60f035f83p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.579b1805ca49fp+6",
+   "ref": "-0x1.e408749beb8c5p-2",
+   "B": "-0x1.e408749beb8c6p-2",
+   "A_win": "-0x1.e408749beb8c5p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5c449ab443032p+6",
+   "ref": "0x1.3f3a0e28bed87p-1",
+   "B": "0x1.3f3a0e28bed87p-1",
+   "A_win": "0x1.3f3a0e28bed88p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5cb77f3131f1ap+6",
+   "ref": "0x1.6a09e667f3b6dp-1",
+   "B": "0x1.6a09e667f3b6ep-1",
+   "A_win": "0x1.6a09e667f3b6ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5d63d5ec98577p+6",
+   "ref": "0x1.a19131b82799dp-1",
+   "B": "0x1.a19131b82799ep-1",
+   "A_win": "0x1.a19131b82799ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.5dd6ba6987460p+6",
+   "ref": "0x1.c01d48cb9526dp-1",
+   "B": "0x1.c01d48cb9526ep-1",
+   "A_win": "0x1.c01d48cb9526ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.60fbd55315663p+6",
+   "ref": "0x1.ebdeedccc9d08p-1",
+   "B": "0x1.ebdeedccc9d09p-1",
+   "A_win": "0x1.ebdeedccc9d09p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.61346c128742ep+6",
+   "ref": "0x1.e344ad05d3f8dp-1",
+   "B": "0x1.e344ad05d3f8ep-1",
+   "A_win": "0x1.e344ad05d3f8dp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.62c68bc7cb85bp+6",
+   "ref": "0x1.7dc4cf516239dp-1",
+   "B": "0x1.7dc4cf516239cp-1",
+   "A_win": "0x1.7dc4cf516239cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.62fffe0642fcfp+6",
+   "ref": "0x1.6a09e667f3bf4p-1",
+   "B": "0x1.6a09e667f3bf3p-1",
+   "A_win": "0x1.6a09e667f3bf3p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.681c6531aaa4bp+6",
+   "ref": "-0x1.e408749beb859p-2",
+   "B": "-0x1.e408749beb859p-2",
+   "A_win": "-0x1.e408749beb858p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.689c261feda27p+6",
+   "ref": "-0x1.28479aa873cdbp-1",
+   "B": "-0x1.28479aa873cdap-1",
+   "A_win": "-0x1.28479aa873cdap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6a67b813a95c8p+6",
+   "ref": "-0x1.c01d48cb9523ep-1",
+   "B": "-0x1.c01d48cb9523fp-1",
+   "A_win": "-0x1.c01d48cb9523fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.6edced7dcc3e2p+6",
+   "ref": "-0x1.a3c9b9e7704e4p-1",
+   "B": "-0x1.a3c9b9e7704e5p-1",
+   "A_win": "-0x1.a3c9b9e7704e5p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.703d526bcb795p+6",
+   "ref": "-0x1.28479aa873cdbp-1",
+   "B": "-0x1.28479aa873cdap-1",
+   "A_win": "-0x1.28479aa873cdap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.70bd135a0e771p+6",
+   "ref": "-0x1.e408749beb859p-2",
+   "B": "-0x1.e408749beb859p-2",
+   "A_win": "-0x1.e408749beb858p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.70e9a92731df1p+6",
+   "ref": "-0x1.bc4c04d71abdfp-2",
+   "B": "-0x1.bc4c04d71abdfp-2",
+   "A_win": "-0x1.bc4c04d71abdep-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7526c1c31ee4ap+6",
+   "ref": "0x1.25abcf87c4959p-1",
+   "B": "0x1.25abcf87c4958p-1",
+   "A_win": "0x1.25abcf87c4958p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.75d97a85761edp+6",
+   "ref": "0x1.6a09e667f3bf4p-1",
+   "B": "0x1.6a09e667f3bf3p-1",
+   "A_win": "0x1.6a09e667f3bf3p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7b3de75eb4823p+6",
+   "ref": "0x1.b110e650da35bp-1",
+   "B": "0x1.b110e650da35ap-1",
+   "A_win": "0x1.b110e650da35ap-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7b75a29f20c45p+6",
+   "ref": "0x1.a19131b82799dp-1",
+   "B": "0x1.a19131b82799ep-1",
+   "A_win": "0x1.a19131b82799ep-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7bfdf6839bcc3p+6",
+   "ref": "0x1.768b4671e9d14p-1",
+   "B": "0x1.768b4671e9d15p-1",
+   "A_win": "0x1.768b4671e9d15p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7c5dfe160f712p+6",
+   "ref": "0x1.54359adf16e33p-1",
+   "B": "0x1.54359adf16e34p-1",
+   "A_win": "0x1.54359adf16e33p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.7d7aa6d153f59p+6",
+   "ref": "0x1.bc4c04d71ac8dp-2",
+   "B": "0x1.bc4c04d71ac8ep-2",
+   "A_win": "0x1.bc4c04d71ac8dp-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.813e6085eed1dp+6",
+   "ref": "-0x1.e408749beb8c5p-2",
+   "B": "-0x1.e408749beb8c6p-2",
+   "A_win": "-0x1.e408749beb8c5p-2"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.825e773d49c0bp+6",
+   "ref": "-0x1.65c51b3f826d9p-1",
+   "B": "-0x1.65c51b3f826d8p-1",
+   "A_win": "-0x1.65c51b3f826d8p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.831d30f1ef6f7p+6",
+   "ref": "-0x1.a367e5915871bp-1",
+   "B": "-0x1.a367e5915871cp-1",
+   "A_win": "-0x1.a367e5915871cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.88401287ba521p+6",
+   "ref": "-0x1.904c37505de6ap-1",
+   "B": "-0x1.904c37505de6bp-1",
+   "A_win": "-0x1.904c37505de6bp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.88b2f704a9409p+6",
+   "ref": "-0x1.6a09e667f3c0dp-1",
+   "B": "-0x1.6a09e667f3c0cp-1",
+   "A_win": "-0x1.6a09e667f3c0cp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.88e894d890386p+6",
+   "ref": "-0x1.5698496e20c49p-1",
+   "B": "-0x1.5698496e20c49p-1",
+   "A_win": "-0x1.5698496e20c48p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.895f4dc00fa66p+6",
+   "ref": "-0x1.28479aa873d11p-1",
+   "B": "-0x1.28479aa873d10p-1",
+   "A_win": "-0x1.28479aa873d10p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.8b2adfb3cb607p+6",
+   "ref": "-0x1.570d80b7c3428p-3",
+   "B": "-0x1.570d80b7c3428p-3",
+   "A_win": "-0x1.570d80b7c3427p-3"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.8ebf711e3204cp+6",
+   "ref": "0x1.54359adf16dd1p-1",
+   "B": "0x1.54359adf16dd1p-1",
+   "A_win": "0x1.54359adf16dd0p-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.9424b9767602ep+6",
+   "ref": "0x1.c01d48cb95250p-1",
+   "B": "0x1.c01d48cb9524fp-1",
+   "A_win": "0x1.c01d48cb9524fp-1"
+  },
+  {
+   "set": "scenario_phase_angles",
+   "x": "0x1.950a827053dfep+6",
+   "ref": "0x1.7dc4cf51623a0p-1",
+   "B": "0x1.7dc4cf516239fp-1",
+   "A_win": "0x1.7dc4cf516239fp-1"
+  }
+ ],
+ "disagreements_total": 2891
+}
