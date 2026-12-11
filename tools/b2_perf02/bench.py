@@ -17,6 +17,7 @@ import json
 import os
 import pstats
 import sys
+from types import MappingProxyType
 import time
 import tracemalloc
 from pathlib import Path
@@ -91,7 +92,7 @@ def _deep_size(o, seen=None) -> int:
     n = sys.getsizeof(o)
     if isinstance(o, (tuple, list, set, frozenset)):
         n += sum(_deep_size(x, seen) for x in o)
-    elif isinstance(o, dict):
+    elif isinstance(o, (dict, MappingProxyType)):  # B2-PERF-04: current_store() is a read-only copy
         n += sum(_deep_size(k, seen) + _deep_size(v, seen) for k, v in o.items())
     return n
 
