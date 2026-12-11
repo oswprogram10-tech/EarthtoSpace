@@ -96,11 +96,17 @@ def _deep_size(o, seen=None) -> int:
     return n
 
 
+UNTRUSTED = False  # B2-PERF-03 --snapshot untrusted: the AI gets a dataclasses.replace() copy (never cache-eligible)
+
+
 def week(core: SimulationCore, ai: bool, prof_engine=None, prof_ai=None) -> dict:
     st = core.state
     t0 = time.perf_counter()
     c0 = time.process_time()
     snap = core.create_snapshot() if ai else None
+    if ai and UNTRUSTED:
+        import dataclasses
+        snap = dataclasses.replace(snap)  # same arrays, a new object that from_state did not issue
     t1 = time.perf_counter()
     if ai:
         if prof_ai:
@@ -180,7 +186,11 @@ def main(argv=None) -> int:
     ap.add_argument("--variant", default="")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--warmup", type=int, default=WARMUP)
+    ap.add_argument("--cache", choices=("on", "off"), default="on", help="B2-PERF-03: snapshot_cache.set_enabled")
+    ap.add_argument("--snapshot", choices=("issued", "untrusted"), default="issued", help="B2-PERF-03")
     a = ap.parse_args(argv)
+    global UNTRUSTED
+    UNTRUSTED = a.snapshot == "untrusted"
     import numba
     numba.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -193,6 +203,12 @@ def main(argv=None) -> int:
     first_ms = None
     rows = []
     rss = []
+    if a.cache == "off":
+        try:
+            import game.ai.snapshot_cache as _sc
+            _sc.set_enabled(False)
+        except ImportError:
+            pass
     for w in range(warmup):
         r = week(core, ai)
         if w == 0:
@@ -200,10 +216,12 @@ def main(argv=None) -> int:
     gc.collect()
     try:
         import game.ai.snapshot_cache as SC
+        SC.set_enabled(a.cache == "on")
         SC.reset_stats()
     except ImportError:
         SC = None
-    res = {"case": a.case, "variant": a.variant, "mode": a.mode, "rep": a.rep, "threads": numba.get_num_threads(), "threading_layer": None,
+    res = {"cache": a.cache, "snapshot_kind": a.snapshot, "snapshots_created_measured": (weeks - warmup) if ai else 0,
+           "case": a.case, "variant": a.variant, "mode": a.mode, "rep": a.rep, "threads": numba.get_num_threads(), "threading_layer": None,
            "load_import_s": load_s, "first_week_ms": first_ms, "warmup_excluded": warmup, "seed": a.seed, "measured_weeks": weeks - warmup,
            "size": {g: int(len(getattr(st, g + "_id"))) for g in ("country", "region", "pop", "bldg", "edge")}}
     try:
@@ -221,6 +239,7 @@ def main(argv=None) -> int:
         res["samples"] = rows
         if SC is not None:
             res["cache_stats"] = {k: {"hits": v[0], "misses": v[1], "bypass": v[2]} for k, v in sorted(SC.STATS.items())}
+            res["cache_bypass_reasons"] = dict(getattr(SC, "BYPASS_REASONS", {}))
             res["cache_entries_last"] = SC.current_entries()
             res["cache_bytes_last_deep"] = _deep_size(SC.current_store())
     elif a.mode == "cprofile":

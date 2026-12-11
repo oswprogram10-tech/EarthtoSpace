@@ -29,6 +29,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cases", default=",".join(CASES))
     ap.add_argument("--skip-cprofile", action="store_true")
     a = ap.parse_args(argv)
+    # name=ROOT or name=ROOT|extra bench.py args (B2-PERF-03: e.g. "p03off=D:/x|--cache off")
     variants = [tuple(v.split("=", 1)) for v in a.variants.split(",")]
     cases = a.cases.split(",")
     a.out.mkdir(parents=True, exist_ok=True)
@@ -36,12 +37,13 @@ def main(argv=None) -> int:
     env_base = {**os.environ, "B2PERF02_CASES": str(a.out / "cases")}
 
     def run(name, root, case, mode, rep, sub):
-        env = {**env_base, "NUMBA_CACHE_DIR": str(a.out / "nbcache" / name)}
+        env = {**env_base, "NUMBA_CACHE_DIR": str(a.out / "nbcache" / Path(root.partition("|")[0]).name)}
         d = a.out / sub
         d.mkdir(parents=True, exist_ok=True)
         t = time.perf_counter()
+        root, _, extra = root.partition("|")
         cp = subprocess.run([sys.executable, "-I", "-B", str(HERE / "bench.py"), "--root", root, "--variant", name, "--case", case,
-                             "--mode", mode, "--rep", str(rep), "--out", str(d)], env=env, capture_output=True, text=True)
+                             "--mode", mode, "--rep", str(rep), "--out", str(d), *extra.split()], env=env, capture_output=True, text=True)
         rec = {"variant": name, "case": case, "mode": mode, "rep": rep, "rc": cp.returncode, "wall_s": round(time.perf_counter() - t, 1),
                "stdout": cp.stdout.strip()[-300:], "stderr": cp.stderr.strip()[-600:] if cp.returncode else ""}
         log.write(json.dumps(rec) + "\n")
