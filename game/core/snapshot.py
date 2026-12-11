@@ -112,10 +112,15 @@ def _register_issued(snap: "StateSnapshot") -> None:
     B2-PERF-05 P05-01b, same records with less per-field overhead: the field names come from a tuple made once
     (dataclasses.fields() rebuilt it on every call); the IssuedField is built with tuple.__new__ (the generated
     NamedTuple __new__ is a Python-level call per field); has_immutable_memory is inlined (the same two facts:
-    the WRITEABLE flag is off and the base chain ends in a bytes object)."""
+    the WRITEABLE flag is off and the base chain ends in a bytes object).
+
+    B2-PERF-06 FIX06-01: the name tuple is StateSnapshot's own field list, so it is used only for an exact
+    StateSnapshot. Any other type from_state builds (a dataclass subclass that adds array fields) is read with
+    dataclasses.fields(snap) on every call, as in B2-PERF-04, so every array field it has is recorded."""
     recs = {}
     new = tuple.__new__
-    for name in _SNAPSHOT_FIELD_NAMES:
+    names = _SNAPSHOT_FIELD_NAMES if type(snap) is StateSnapshot else tuple(f.name for f in fields(snap))
+    for name in names:
         v = getattr(snap, name)
         if isinstance(v, np.ndarray):
             base = v.base
