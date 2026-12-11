@@ -547,13 +547,17 @@ def _research_warnings(core: SimulationCore) -> list[str]:
     return warnings
 
 
+def serialize_simulation(core: SimulationCore) -> bytes:
+    """The bytes save_simulation writes (msgpack + zstandard level 3), without touching any file."""
+    raw_bytes = msgpack.packb(_encode_state(core.state), use_bin_type=True)
+    return zstd.ZstdCompressor(level=3).compress(raw_bytes)
+
+
 def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     """Serialize SimulationCore state via msgpack + zstandard compressed binary."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    raw_bytes = msgpack.packb(_encode_state(core.state), use_bin_type=True)
-    compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
-    out_path.write_bytes(compressed)
+    out_path.write_bytes(serialize_simulation(core))
     return out_path
 
 
