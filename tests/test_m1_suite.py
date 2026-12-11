@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from build.sol_drift import capture_sol, sol_drift
 from game.core.constants import (
     LOCAL_ELECTRICITY,
     LOCAL_OXYGEN,
@@ -89,7 +90,7 @@ def test_m1_scenario_initial_balances():
 def test_m1_steady_state_100w():
     """3-node 100-week run: 0% bankruptcy, SoL within ±15%, market prices in 25%..175%."""
     core = SimulationCore.load_scenario(SCENARIO_PATH)
-    initial_sol = {pop.id: pop.standard_of_living for pop in core.pops}
+    initial_sol = capture_sol(core.state)  # B2-FIX-04 B203-ID02: per permanent pop UID, not the external id
     base_prices = {good: core.market.get_base_price(good) for good in core.registered_goods}
 
     for _ in range(100):
@@ -99,9 +100,11 @@ def test_m1_steady_state_100w():
         assert not building.is_bankrupt, f"Building bankrupt: {building.key} (id={building.id}) at week {core.current_week}"
         assert building.cash_reserve > 0.0, f"Cash reserve depleted: {building.key} (id={building.id})"
 
-    for pop in core.pops:
-        delta_sol = abs(pop.standard_of_living - initial_sol[pop.id]) / initial_sol[pop.id]
-        assert delta_sol <= 0.15, f"SoL drift exceeded +-15%: Pop {pop.id}, drift {delta_sol:.4f}"
+    drift = sol_drift(initial_sol, core.state)
+    assert drift.complete, f"pops retired during the run (check lifecycle / survival): {drift.retired_uids}"
+    assert drift.compared == len(initial_sol)
+    for uid, delta_sol in drift.by_uid.items():
+        assert delta_sol <= 0.15, f"SoL drift exceeded +-15%: Pop uid {uid}, drift {delta_sol:.4f}"
 
     for good in core.registered_goods:
         price = core.market.get_current_price(good)

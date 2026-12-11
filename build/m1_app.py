@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from build.numba_cache import configure_numba_cache, resolve_app_root
+from build.sol_drift import capture_sol, sol_drift
 
 # Ensure Numba cache directory is configured prior to importing engine kernels
 configure_numba_cache()
@@ -26,6 +27,11 @@ class M1VerificationResult:
     state_hash: str
     deterministic_match: bool
     summary: str
+    # B2-FIX-04 B203-ID02: SoL is matched per permanent pop UID (build/sol_drift.py); pops that appeared or
+    # disappeared are listed for the lifecycle / survival checks instead of being compared or skipped
+    sol_compared: int = 0
+    new_pop_uids: tuple[int, ...] = ()
+    retired_pop_uids: tuple[int, ...] = ()
 
 
 def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1VerificationResult:
@@ -39,7 +45,7 @@ def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1V
 
     # Run 1 (100 weeks + invariant checks + timing)
     core1 = SimulationCore.load_scenario(scen, seed=42)
-    init_sol = {p.id: p.standard_of_living for p in core1.pops}
+    init_sol = capture_sol(core1.state)  # per permanent pop UID, not the external scenario id
 
     t0 = time.perf_counter()
     for _ in range(100):
@@ -51,7 +57,8 @@ def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1V
     avg_tick_ms = elapsed_ms / 100.0
 
     bankrupt_count = sum(1 for b in core1.buildings if b.is_bankrupt or b.cash_reserve <= 0.0)
-    max_sol_drift = max(abs(p.standard_of_living - init_sol[p.id]) / init_sol[p.id] for p in core1.pops)
+    drift = sol_drift(init_sol, core1.state)
+    max_sol_drift = drift.max_drift
     hash1 = core1.get_state_hash()
 
     # Run 2 (determinism check)
@@ -64,6 +71,7 @@ def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1V
     passed = (
         bankrupt_count == 0
         and max_sol_drift <= 0.15
+        and drift.complete  # a retired pop's SoL cannot be checked: fail instead of skipping it
         and deterministic_match
         and avg_tick_ms < 10.0
     )
@@ -73,6 +81,7 @@ def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1V
         f"- Weeks Simulated: 100\n"
         f"- Bankrupt Buildings: {bankrupt_count}\n"
         f"- Max SoL Drift: {max_sol_drift * 100:.2f}% (limit <= 15.00%)\n"
+        f"- SoL Compared Per Pop UID: {drift.compared} (new {len(drift.new_uids)}, retired {len(drift.retired_uids)})\n"
         f"- Avg Tick Time: {avg_tick_ms:.3f} ms (limit < 10.000 ms)\n"
         f"- Deterministic Hash Match: {deterministic_match}\n"
         f"- SHA-256: {hash1}"
@@ -86,6 +95,9 @@ def run_m1_headless_verification(scenario_path: str | Path | None = None) -> M1V
         state_hash=hash1,
         deterministic_match=deterministic_match,
         summary=summary,
+        sol_compared=drift.compared,
+        new_pop_uids=drift.new_uids,
+        retired_pop_uids=drift.retired_uids,
     )
 
 
