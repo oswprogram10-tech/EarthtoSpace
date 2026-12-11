@@ -233,7 +233,24 @@ def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
 
 
 def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
-    """Return reachable foreign markets deterministically sorted by hop distance, market ID."""
+    """Return reachable foreign markets deterministically sorted by hop distance, market ID.
+
+    B2-PERF-02 P02: the market graph is built once per snapshot and each start market's result is cached per
+    (snapshot, start_market), returned as a fresh list. Every input is in _REACHABLE_INPUTS: the snapshot's edges
+    (capacity > 0, endpoints mapped to markets through region_market_id) and the market count. The search never
+    looked at the asking country, laws, diplomacy or ownership, so countries starting from the same market get
+    the same list, as before."""
+    arrays = tuple(getattr(snapshot, n) for n in _REACHABLE_INPUTS)
+    adj = _SC.cached(snapshot, "market_adj", None, arrays, lambda: _market_adjacency(snapshot))
+    found = _SC.cached(snapshot, "reachable", int(start_market), arrays, lambda: tuple(_bfs_markets(adj, start_market)))
+    return list(found)
+
+
+_REACHABLE_INPUTS = ("market_owner_country_id", "edge_from_region", "edge_to_region", "edge_capacity_max", "region_market_id")
+
+
+def _market_adjacency(snapshot: StateSnapshot) -> tuple[tuple[int, ...], ...]:
+    """Undirected market graph of the snapshot, neighbours ascending (the original construction, frozen)."""
     n_markets = int(snapshot.market_owner_country_id.shape[0])
     adj: list[list[int]] = [[] for _ in range(n_markets)]
     n_edges = snapshot.edge_from_region.shape[0]
@@ -249,7 +266,11 @@ def _reachable_markets(snapshot: StateSnapshot, start_market: int) -> list[int]:
                 adj[mb].append(ma)
     for m in range(n_markets):
         adj[m].sort()
+    return tuple(tuple(a) for a in adj)
 
+
+def _bfs_markets(adj: tuple[tuple[int, ...], ...], start_market: int) -> list[int]:
+    """The original breadth-first search (same visiting order)."""
     visited = {start_market}
     q: deque[int] = deque([start_market])
     out: list[int] = []
