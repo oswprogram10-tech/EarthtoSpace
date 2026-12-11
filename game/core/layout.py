@@ -9,7 +9,21 @@ Pop model 2 contract (checked by tests/test_b2_fix02_layout.py): the simulation'
 the row layout. A world and the same world with its pop or building rows permuted produce, week by week,
 the same state per UID and the same commands. The legacy model (pop model 1) keeps its row-ordered
 behaviour and its reference hashes; this module is only a tool there.
+
+Three kinds of number name a pop or a building (B2-FIX-03 B202-04):
+- the permanent UID (``pop_uid`` / ``bldg_uid``): the identity; unique, never re-used;
+- the external id (``pop_id`` / ``bldg_id``): the scenario file's "id" of the entity (loader.py; building owners
+  name pops by it, owners.py shows it, pre-UID saves derive UIDs from it). It belongs to the entity and moves
+  with its row like every other per-row value. Entities made during play get a number by the legacy rules
+  (append: the row count at that moment; region split: max + 1), which is not unique: it is never used to
+  find an entity;
+- the dense row index: a storage position, valid only until rows move. References between rows (building
+  owners, cargo buyers / sellers, the construction queue, the building key tables) are row indices and are
+  rewritten by ``permute_rows``. The weekly ledgers keep the UIDs they recorded and only re-read the layout
+  (``sync_ledgers``); see game.population.income_ledger / movement_ledger.
 """
+
+
 
 from __future__ import annotations
 
@@ -28,7 +42,8 @@ def _group_arrays(state: SimState, group: str) -> list[str]:
     n = int(getattr(state, key).shape[0])
     out = []
     for f in fields(SimState):
-        if f.name == key or not f.name.startswith(group + "_"):
+        # every per-row array of the group, the external id (pop_id / bldg_id) included: it belongs to the entity
+        if not f.name.startswith(group + "_") and f.name != key:
             continue
         v = getattr(state, f.name)
         if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == n:
