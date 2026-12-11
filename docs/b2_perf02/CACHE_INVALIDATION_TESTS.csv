@@ -1,0 +1,16 @@
+id,condition_from_prompt,test,what_it_checks,result
+INV-01,new week,tests/test_b2_perf02_ai_cache.py::test_new_week_new_snapshot_replaces_the_slot,after step_week a new snapshot gets a new cache store; an equal-looking other snapshot object too,PASS
+INV-02,new week (sequence),test_cached_ai_equals_uncached_over_weeks[2035] / [1957],16 consecutive weeks: cached AI commands == uncached on the same snapshot,PASS
+INV-03,territory ownership,test_region_ownership_change,region owner changed in state -> new snapshot -> cached == uncached commands,PASS
+INV-04,diplomacy / passage rights (blockade),test_edge_blockade_changes_reachable_markets,all edges capacity 0 -> reachable markets == uncached == [] (old snapshot had connections),PASS
+INV-05,laws / tech,test_tech_and_law_changes,all tech owned + trade law slot changed + treasury x3 -> cached == uncached,PASS
+INV-06,facilities / network,test_facility_change,building levels +1 and a third bankrupt -> cached == uncached,PASS
+INV-07,save / load,test_save_load_and_new_game,after save -> load the loaded game's AI cached == uncached,PASS
+INV-08,new game,test_save_load_and_new_game,a new 1957 game after a 2035 one: cached == uncached,PASS
+INV-09,country order,test_country_order_does_not_matter,evaluate countries reversed: same final command list,PASS
+INV-10,hand-built writable snapshot,test_writable_snapshot_is_never_cached,in-place edit between two calls is seen; cache counted bypass only,PASS
+INV-11,cached value immutability,test_cached_values_are_immutable_and_copies,returned reachable list is a copy; tolist tuples raise TypeError on assignment,PASS
+INV-12,P03 hash identity,test_hash_prefix_is_bit_identical,5000 random (seed country week layer): prefix form == hash_uint64,PASS
+INV-13,P03 deposit identity,(removed with P03b 5359e7e),deposit cache dropped (slower than recomputing); test removed with the function; passed while it existed (commit dba6480),REMOVED
+INV-14,threads,test_threads_do_not_share_a_slot,two threads with two snapshots: no cross-talk over 50 rounds,PASS
+INV-15,long-run invariance (not a unit test),tools/b2_perf02/invariance.py,9 case-seed runs x 7 variants (p01 p03 p02 combo p01b p03b combo2) vs base: AI commands and state hash every week (16485 weeks 27678 commands),63/63 identical

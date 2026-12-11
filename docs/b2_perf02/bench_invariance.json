@@ -1,0 +1,98 @@
+{
+ "1836/p01b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "1836/p03b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "1836/p02": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "1836/combo2": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "1836/base_repeat": {
+  "runs": 3,
+  "identical": true
+ },
+ "codex-500-1/p01b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-500-1/p03b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-500-1/p02": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-500-1/combo2": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-500-1/base_repeat": {
+  "runs": 3,
+  "identical": true
+ },
+ "m4-600-40/p01b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "m4-600-40/p03b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "m4-600-40/p02": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "m4-600-40/combo2": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "m4-600-40/base_repeat": {
+  "runs": 3,
+  "identical": true
+ },
+ "codex-1000-1/p01b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-1000-1/p03b": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-1000-1/p02": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-1000-1/combo2": {
+  "runs": 3,
+  "ai_commands_identical_all_runs": true,
+  "state_hash_identical_all_runs": true
+ },
+ "codex-1000-1/base_repeat": {
+  "runs": 3,
+  "identical": true
+ }
+}
