@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 import math
 
+from game.ai import snapshot_cache as _SC
 from game.ai.determinism import country_key, hash_uint64
 from game.ai.profiles import (
     DEFAULT_PROFILE,
@@ -89,14 +90,31 @@ _ESSENTIAL_SUPPLY_GOODS: tuple[int, ...] = (
 )
 
 
+def _freeze(v):
+    return tuple(_freeze(x) for x in v) if isinstance(v, list) else v
+
+
+def _snap_list(snapshot: StateSnapshot, name: str):
+    """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
+    snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
+    arr = getattr(snapshot, name)
+    return _SC.cached(snapshot, "tolist", name, (arr,), lambda: _freeze(arr.tolist()))
+
+
+def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
+    """``snapshot.<name>[:n].tolist()`` from the shared conversion (tuple slicing has the same bounds rules)."""
+    full = _snap_list(snapshot, name)
+    return full if len(full) == n else full[:n]
+
+
 def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) -> float:
     """Compute cash budget reserve required to fund upcoming life-support & fuel imports (BUG-01)."""
     n_regions = snapshot.region_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
     space_regs: list[int] = []
-    r_owner = snapshot.region_owner_country_id[:n_regions].tolist()
-    r_atmo = snapshot.region_has_atmosphere[:n_regions].tolist()
-    r_pop = snapshot.region_pop[:n_regions].tolist() if has_reg_pop else None
+    r_owner = _snap_list_prefix(snapshot, "region_owner_country_id", n_regions)
+    r_atmo = _snap_list_prefix(snapshot, "region_has_atmosphere", n_regions)
+    r_pop = _snap_list_prefix(snapshot, "region_pop", n_regions) if has_reg_pop else None
     for r in range(n_regions):
         if r_owner[r] == country_id and r_atmo[r] == 0:
             if r_pop is None or r_pop[r] > 0:
@@ -121,12 +139,12 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
     cons_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
     prod_by_reg: dict[int, dict[int, float]] = {r: {} for r in space_regs}
     # Python lists once: per-element NumPy indexing dominated this loop's cost (AI tick budget).
-    b_reg = snapshot.bldg_region_id[:n_bldgs].tolist()
-    b_lvl = snapshot.bldg_level[:n_bldgs].tolist()
-    b_bank = snapshot.bldg_is_bankrupt[:n_bldgs].tolist() if has_bank else None
-    b_emp = snapshot.bldg_employment_ratio[:n_bldgs].tolist() if has_emp else None
-    b_in = snapshot.bldg_in_good_ids
-    b_out = snapshot.bldg_out_good_ids
+    b_reg = _snap_list_prefix(snapshot, "bldg_region_id", n_bldgs)
+    b_lvl = _snap_list_prefix(snapshot, "bldg_level", n_bldgs)
+    b_bank = _snap_list_prefix(snapshot, "bldg_is_bankrupt", n_bldgs) if has_bank else None
+    b_emp = _snap_list_prefix(snapshot, "bldg_employment_ratio", n_bldgs) if has_emp else None
+    b_in = _snap_list(snapshot, "bldg_in_good_ids")
+    b_out = _snap_list(snapshot, "bldg_out_good_ids")
     for b in range(n_bldgs):
         r = b_reg[b]
         if r not in space_set:
@@ -140,8 +158,8 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
         scale = float(lvl) * max(0.1, emp)
         cr = cons_by_reg[r]
         pr = prod_by_reg[r]
-        in_ids = b_in[b].tolist()
-        out_ids = b_out[b].tolist()
+        in_ids = b_in[b]
+        out_ids = b_out[b]
         for slot in range(4):
             ig = in_ids[slot]
             if ig in _ESSENTIAL_SUPPLY_GOODS:
@@ -189,10 +207,10 @@ def _estimate_essential_supply_budget(snapshot: StateSnapshot, country_id: int) 
 def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
     """Return active (exp_market, imp_market, good_id) and reverse pairs for deduplication."""
     pairs: set[tuple[int, int, int]] = set()
-    act_py = snapshot.route_active.tolist()
-    em_py = snapshot.route_exporter_market.tolist()
-    im_py = snapshot.route_importer_market.tolist()
-    gid_py = snapshot.route_good_id.tolist()
+    act_py = _snap_list(snapshot, "route_active")
+    em_py = _snap_list(snapshot, "route_exporter_market")
+    im_py = _snap_list(snapshot, "route_importer_market")
+    gid_py = _snap_list(snapshot, "route_good_id")
     for tr, act in enumerate(act_py):
         if act == 1:
             em = int(em_py[tr])
@@ -286,8 +304,8 @@ def _diagnose_space_colony(
         and not h2o_low
         and not min_eta_by_gid
     ):
-        sp_r = snapshot.region_stockpile[r].tolist()
-        sp_max_r = snapshot.region_stockpile_max[r].tolist()
+        sp_r = _snap_list(snapshot, "region_stockpile")[r]
+        sp_max_r = _snap_list(snapshot, "region_stockpile_max")[r]
         all_healthy = True
         for gid in _STRATEGIC_EMERGENCY_GOODS:
             sp_i = gid - STOCKPILE_OFFSET
@@ -429,13 +447,13 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     n_bldgs = snapshot.bldg_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
 
-    reg_owner_py = snapshot.region_owner_country_id.tolist()
-    reg_atmo_py = snapshot.region_has_atmosphere.tolist()
-    reg_mkt_py = snapshot.region_market_id.tolist()
-    reg_pop_py = snapshot.region_pop.tolist() if has_reg_pop else None
-    sp_py = snapshot.region_stockpile.tolist()
-    sp_max_py = snapshot.region_stockpile_max.tolist()
-    bldg_reg_py = snapshot.bldg_region_id.tolist()
+    reg_owner_py = _snap_list(snapshot, "region_owner_country_id")
+    reg_atmo_py = _snap_list(snapshot, "region_has_atmosphere")
+    reg_mkt_py = _snap_list(snapshot, "region_market_id")
+    reg_pop_py = _snap_list(snapshot, "region_pop") if has_reg_pop else None
+    sp_py = _snap_list(snapshot, "region_stockpile")
+    sp_max_py = _snap_list(snapshot, "region_stockpile_max")
+    bldg_reg_py = _snap_list(snapshot, "bldg_region_id")
 
     my_regs: list[int] = []
     my_space_regs: set[int] = set()
@@ -581,7 +599,7 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                 if float(sp_r[gid - STOCKPILE_OFFSET]) + reg_transit_qty[r].get(gid, 0.0) >= reorder_g:
                     continue
             if free_route_slots is None:
-                free_route_slots = snapshot.route_active.tolist().count(0) if snapshot.route_active.shape[0] > 0 else 0
+                free_route_slots = _snap_list(snapshot, "route_active").count(0) if snapshot.route_active.shape[0] > 0 else 0
             if free_route_slots <= 0:
                 best_trim = -1
                 best_trim_vol = 1e18
@@ -713,8 +731,8 @@ def evaluate_l2_economy(
     n_bldgs = snapshot.bldg_ids.shape[0]
     n_markets = snapshot.market_owner_country_id.shape[0]
     # This country's buildings per region, ascending id (one pass instead of a region x building scan)
-    bldg_region_py = snapshot.bldg_region_id.tolist()
-    owner_py = snapshot.region_owner_country_id.tolist()
+    bldg_region_py = _snap_list(snapshot, "bldg_region_id")
+    owner_py = _snap_list(snapshot, "region_owner_country_id")
     bldgs_by_region: dict[int, list[int]] = {}
     for b_i, r_i in enumerate(bldg_region_py):
         if 0 <= r_i < n_regions and owner_py[r_i] == country_id:
@@ -1010,7 +1028,7 @@ def evaluate_l2_economy(
         snapshot.market_buy_orders.shape[0] >= n_markets
         and snapshot.market_sell_orders.shape[0] >= n_markets
     )
-    sell_orders_py = snapshot.market_sell_orders.tolist() if has_order_arrays else []
+    sell_orders_py = _snap_list(snapshot, "market_sell_orders") if has_order_arrays else []
 
     # Count healthy routes per (imp_m, gid) so last essential route isn't closed blindly
     import_route_counts: dict[tuple[int, int], int] = {}
@@ -1067,9 +1085,9 @@ def evaluate_l2_economy(
                 g = int(snapshot.route_good_id[tr])
                 good_route_counts[g] = good_route_counts.get(g, 0) + 1
 
-        base_prices_py = snapshot.market_base_price.tolist()
-        curr_prices_py = snapshot.market_current_price.tolist()
-        buy_orders_py = snapshot.market_buy_orders.tolist() if has_order_arrays else []
+        base_prices_py = _snap_list(snapshot, "market_base_price")
+        curr_prices_py = _snap_list(snapshot, "market_current_price")
+        buy_orders_py = _snap_list(snapshot, "market_buy_orders") if has_order_arrays else []
         best_margin = 0.0
         best_trade: tuple[int, int, int, bool] | None = None
 
