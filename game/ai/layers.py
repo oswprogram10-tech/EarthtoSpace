@@ -103,7 +103,7 @@ def _freeze(v):
 def _snap_list(snapshot: StateSnapshot, name: str):
     """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
     snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
-    return _SC.cached(snapshot, "tolist", name, (name,), _frozen_tolist)
+    return _SC.cached_field(snapshot, "tolist", name, _frozen_tolist)  # = cached(snapshot, "tolist", name, (name,), ...)
 
 
 def _frozen_tolist(arrays, _sub):

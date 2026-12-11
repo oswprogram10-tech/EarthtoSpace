@@ -169,6 +169,33 @@ def cached(snapshot: Any, family: str, key: Any, names: tuple, build: Callable[[
     return v
 
 
+_MISSING = object()
+
+
+def cached_field(snapshot: Any, family: str, name: str, build: Callable[[tuple, Callable], Any]) -> Any:
+    """``cached(snapshot, family, name, (name,), build)`` for a value computed from ONE field (B2-PERF-05 P05-02).
+
+    Only a hit is answered here, after exactly the eligibility checks of cached() for that field (same slot, same
+    pid, issued array, immutable memory, issue-time dtype / shape / strides / base) and with the same entry key
+    (family, (name,), name) and hit counter. Everything else (disabled, untrusted snapshot, any failed check, a
+    miss) is handed to cached() unchanged, which redoes the checks, records the bypass reason or the miss and
+    builds the value. So the returned value and the counters are those cached() would give; the hit just skips two
+    nested calls, a list and a tuple."""
+    if _enabled:
+        slot = getattr(_local, "slot", None)
+        if slot is not None and slot.snapshot is snapshot and slot.pid == os.getpid():
+            rec = slot.fields.get(name)
+            if rec is not None and rec.immutable:
+                a = getattr(snapshot, name, None)
+                if (a is rec.array and a.dtype == rec.dtype and a.shape == rec.shape and a.strides == rec.strides
+                        and a.base is rec.base):
+                    v = slot.store.get((family, (name,), name), _MISSING)
+                    if v is not _MISSING:
+                        STATS.setdefault(family, [0, 0, 0])[0] += 1
+                        return v
+    return cached(snapshot, family, name, (name,), build)
+
+
 def current_entries() -> int:
     slot = getattr(_local, "slot", None)
     return 0 if slot is None or slot.pid != os.getpid() else len(slot.store)
