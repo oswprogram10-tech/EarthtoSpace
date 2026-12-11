@@ -1,0 +1,31 @@
+run,variant,commit,mean_ms,peak_ms,limit_mean_ms,limit_peak_ms,result
+1,base,9255a54,1.546,2.757,2.0,8.0,PASSED
+1,merged,1893b6e,1.891,2.995,2.0,8.0,PASSED
+2,base,9255a54,1.568,5.918,2.0,8.0,PASSED
+2,merged,1893b6e,1.826,3.349,2.0,8.0,PASSED
+3,base,9255a54,1.381,2.540,2.0,8.0,PASSED
+3,merged,1893b6e,1.784,3.016,2.0,8.0,PASSED
+4,base,9255a54,1.288,2.669,2.0,8.0,PASSED
+4,merged,1893b6e,1.772,2.782,2.0,8.0,PASSED
+5,base,9255a54,1.332,2.592,2.0,8.0,PASSED
+5,merged,1893b6e,1.819,3.189,2.0,8.0,PASSED
+6,base,9255a54,1.305,2.468,2.0,8.0,PASSED
+6,merged,1893b6e,1.796,3.369,2.0,8.0,PASSED
+7,base,9255a54,1.349,2.246,2.0,8.0,PASSED
+7,merged,1893b6e,1.833,3.737,2.0,8.0,PASSED
+8,base,9255a54,1.294,2.261,2.0,8.0,PASSED
+8,merged,1893b6e,1.869,3.776,2.0,8.0,PASSED
+9,base,9255a54,1.350,2.530,2.0,8.0,PASSED
+9,merged,1893b6e,2.077,10.629,2.0,8.0,FAILED
+10,base,9255a54,1.350,2.793,2.0,8.0,PASSED
+10,merged,1893b6e,1.867,3.183,2.0,8.0,PASSED
+split1,base,9255a54,1.474,,,,snapshot 0.386 + ai_eval 1.088 ms (measurement only)
+split1,merged,1893b6e,1.668,,,,snapshot 0.489 + ai_eval 1.179 ms (measurement only)
+split2,base,9255a54,1.183,,,,snapshot 0.289 + ai_eval 0.894 ms (measurement only)
+split2,merged,1893b6e,2.042,,,,snapshot 0.613 + ai_eval 1.429 ms (measurement only)
+split3,base,9255a54,1.258,,,,snapshot 0.327 + ai_eval 0.931 ms (measurement only)
+split3,merged,1893b6e,1.443,,,,snapshot 0.430 + ai_eval 1.013 ms (measurement only)
+split4,base,9255a54,0.982,,,,snapshot 0.233 + ai_eval 0.749 ms (measurement only)
+split4,merged,1893b6e,1.351,,,,snapshot 0.434 + ai_eval 0.917 ms (measurement only)
+split5,base,9255a54,0.925,,,,snapshot 0.223 + ai_eval 0.702 ms (measurement only)
+split5,merged,1893b6e,1.349,,,,snapshot 0.399 + ai_eval 0.950 ms (measurement only)
