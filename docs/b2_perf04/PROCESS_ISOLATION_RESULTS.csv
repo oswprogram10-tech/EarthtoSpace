@@ -1,0 +1,8 @@
+case,operation,value_before_change,perf03_cache_on,perf03_cache_off,perf03_observation,perf04_cache_on,perf04_cache_off,perf04_observation,perf04_verdict,platform
+spawn child,parent snapshot passed to child,issued=False,"stats hits/misses/bypass=[0, 0, 2]",,BYPASS,"stats hits/misses/bypass=[0, 0, 2]",,BYPASS,PASS,Windows 11 (this PC)
+spawn child,new snapshot made in child,issued=True,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,PASS,Windows 11 (this PC)
+spawn child + simulated pid boundary,parent snapshot passed to child,issued=False,"stats hits/misses/bypass=[0, 0, 2]",,BYPASS,"stats hits/misses/bypass=[0, 0, 2]",,BYPASS,PASS,Windows 11 (this PC)
+spawn child + simulated pid boundary,new snapshot made in child,issued=True,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,PASS,Windows 11 (this PC)
+fork child,parent snapshot,,,,NOT_AVAILABLE,,,NOT_AVAILABLE,NOT_AVAILABLE,Windows 11 (this PC)
+in-process simulated pid change,snapshot issued before the change,issued=False,"stats hits/misses/bypass=[1, 0, 0]",,INHERITED,"stats hits/misses/bypass=[0, 0, 1]",,BYPASS,PASS,Windows 11 (this PC)
+in-process simulated pid change,snapshot issued after the change,issued=True,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,"stats hits/misses/bypass=[1, 1, 0]",,CACHE_USED,PASS,Windows 11 (this PC)

@@ -1,0 +1,5 @@
+tree,cache,case,weeks_recorded,resumed_equals_straight,final_hash,verdict
+PERF-04 dc05a08,on,scenario_2035,12,True,263c340235cfef7dfe1d0c887dff0df01310f07be15705dad5a6e4d1162432d7,PASS
+PERF-04 dc05a08,on,scenario_1836,12,True,af37ce6e00f5b6a7a6285608ec79811c649c65efcf3337176ef3887e5de95568,PASS
+PERF-04 dc05a08,off,scenario_2035,12,True,263c340235cfef7dfe1d0c887dff0df01310f07be15705dad5a6e4d1162432d7,PASS
+PERF-04 dc05a08,off,scenario_1836,12,True,af37ce6e00f5b6a7a6285608ec79811c649c65efcf3337176ef3887e5de95568,PASS

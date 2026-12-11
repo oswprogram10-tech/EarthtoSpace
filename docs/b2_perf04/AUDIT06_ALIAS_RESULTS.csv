@@ -1,0 +1,13 @@
+tree,case,first,cache_path,reference_path,verdict
+PERF-03 847f0e7 (=7b9e7f2 product code),audit06 read-only view of writable base (dataclasses.replace),0,9,9,PASS
+PERF-03 847f0e7 (=7b9e7f2 product code),read-only view swapped into the issued snapshot,0,9,9,PASS
+PERF-03 847f0e7 (=7b9e7f2 product code),nested views,0,3,3,PASS
+PERF-03 847f0e7 (=7b9e7f2 product code),"owner array: read-only flag reset to writable, changed, reset",0,4,4,PASS
+PERF-03 847f0e7 (=7b9e7f2 product code),frombuffer over a bytearray changed through another reference,0,6,6,PASS
+PERF-03 847f0e7 (=7b9e7f2 product code),"product snapshot, live state changed afterwards",0,0,0,PASS
+PERF-04 dc05a08,audit06 read-only view of writable base (dataclasses.replace),0,9,9,PASS
+PERF-04 dc05a08,read-only view swapped into the issued snapshot,0,9,9,PASS
+PERF-04 dc05a08,nested views,0,3,3,PASS
+PERF-04 dc05a08,"owner array: read-only flag reset to writable, changed, reset",0,4,4,PASS
+PERF-04 dc05a08,frombuffer over a bytearray changed through another reference,0,6,6,PASS
+PERF-04 dc05a08,"product snapshot, live state changed afterwards",0,0,0,PASS

@@ -1,0 +1,64 @@
+{
+ "root_commit": "847f0e7b4346cae054ba35ed81d836543b8cc324",
+ "python": "3.12.9",
+ "cases": {
+  "m4-600-40": {
+   "create_snapshot_us": 331.333999929484,
+   "tolist_hit_us": 0.7506100002501626,
+   "reachable_hit_us": 3.3199749996128958,
+   "uncached_tolist_us": 6.976650001888629,
+   "untrusted_bypass_us": 6.660250001004897,
+   "cached_calls_per_ai_week": {
+    "tolist": 672,
+    "market_adj": 11,
+    "reachable": 11
+   },
+   "hits_misses_bypass_per_ai_week": {
+    "tolist": [
+     657,
+     15,
+     0
+    ],
+    "market_adj": [
+     10,
+     1,
+     0
+    ],
+    "reachable": [
+     0,
+     11,
+     0
+    ]
+   }
+  },
+  "1836": {
+   "create_snapshot_us": 259.4439999666065,
+   "tolist_hit_us": 0.6568299999344163,
+   "reachable_hit_us": 2.954994999890914,
+   "uncached_tolist_us": 2.154299996618647,
+   "untrusted_bypass_us": 2.722800003539305,
+   "cached_calls_per_ai_week": {
+    "tolist": 65,
+    "market_adj": 3,
+    "reachable": 3
+   },
+   "hits_misses_bypass_per_ai_week": {
+    "tolist": [
+     50,
+     15,
+     0
+    ],
+    "market_adj": [
+     2,
+     1,
+     0
+    ],
+    "reachable": [
+     0,
+     3,
+     0
+    ]
+   }
+  }
+ }
+}
