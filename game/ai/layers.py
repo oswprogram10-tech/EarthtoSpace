@@ -91,7 +91,13 @@ _ESSENTIAL_SUPPLY_GOODS: tuple[int, ...] = (
 
 
 def _freeze(v):
-    return tuple(_freeze(x) for x in v) if isinstance(v, list) else v
+    """Nested list -> nested tuple. 1-D and 2-D (every array converted here) use C-level map/tuple; a per-element
+    Python call made the conversion about 7x slower than tolist() itself (B2-PERF-02 first measurement)."""
+    if not v or not isinstance(v[0], list):
+        return tuple(v)
+    if not isinstance(v[0][0] if v[0] else None, list):
+        return tuple(map(tuple, v))
+    return tuple(_freeze(x) for x in v)
 
 
 def _snap_list(snapshot: StateSnapshot, name: str):
