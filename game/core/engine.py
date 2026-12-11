@@ -65,6 +65,12 @@ from game.economy.accounting import (
 )
 from game.economy.escrow import stage1_clear_escrows, stage6_release_reserved_cash
 from game.economy.infrastructure import stage2_tiered_infrastructure
+from game.core.numeric_contract import (
+    NUMERIC_CONTRACT_DET_B_COS,
+    check_phase_domain,
+    parse_numeric_contract,
+    phase_penalty_b_cos_py,
+)
 from game.economy.logistics import find_market_connecting_path
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
@@ -241,6 +247,8 @@ class OrbitGraphView:
                 if syn <= 1:
                     return 0.0
                 off = int(self._s.edge_window_offset[e_idx])
+                if int(self._s.numeric_contract) == NUMERIC_CONTRACT_DET_B_COS:  # B2-DET-02 candidate contract
+                    return phase_penalty_b_cos_py(int(self._s.current_week), off, syn)
                 return float(0.5 * (1.0 - np.cos(2.0 * np.pi * (self._s.current_week - off) / syn)))
         raise KeyError(f"No edge between {from_code} and {to_code}")
 
@@ -383,8 +391,14 @@ class SimulationCore:
         path: str | Path,
         seed: int | None = None,
         m3_override: bool | None = None,
+        numeric_contract: int | str | None = None,
     ) -> "SimulationCore":
+        """numeric_contract: None = LEGACY_A0 (the product default, unchanged). An explicit contract id or name
+        (B2-DET-02 candidate: "DETERMINISTIC_B_COS") is a test / opt-in selection, not a product default."""
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override)
+        if numeric_contract is not None:
+            state.numeric_contract = parse_numeric_contract(numeric_contract)
+            check_phase_domain(state)
         return cls(state)
 
     @property
@@ -1307,6 +1321,9 @@ class SimulationCore:
         """Execute one full 8-stage weekly tick and return (produced, consumed, lost) maps."""
         import time
 
+        # B2-DET-02 B2-U03: a DETERMINISTIC_B_COS tick whose phase angles leave the det_cos domain is refused
+        # here, before anything in the state is touched (no platform-cos fallback, no NaN). No-op for LEGACY_A0.
+        check_phase_domain(self.state)
         t0 = time.perf_counter()
         _now = time.perf_counter
         # Thread-local in Numba: set on whichever thread runs the tick (the GUI uses a worker thread).

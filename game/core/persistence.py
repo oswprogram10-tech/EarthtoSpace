@@ -37,6 +37,15 @@ from game.core.state import SimState
 #     composites such as UBI mirrored into their v4.2 categories, new groups and institutions zero).
 SAVE_FORMAT_VERSION = 6  # 6: B2 pop model version and permanent country / pop / building UIDs
 _VERSION_KEY = "__save_format__"
+# B2-DET-02 (product candidate): a state whose numeric contract is not LEGACY_A0 is written as format 7 =
+# format 6 + the numeric contract header below. LEGACY_A0 states keep writing format 6, byte for byte as
+# before, so every existing reader still opens them; a reader that does not know format 7 refuses a
+# DETERMINISTIC_B_COS save instead of silently running it with the platform cos.
+NUMERIC_CONTRACT_SAVE_FORMAT = 7
+MAX_READABLE_SAVE_FORMAT = NUMERIC_CONTRACT_SAVE_FORMAT
+_CONTRACT_KEY = "__numeric_contract__"  # contract name (str), e.g. "DETERMINISTIC_B_COS"
+_CONTRACT_HISTORY_KEY = "__numeric_contract_history__"  # explicit conversions [{from, to, week, utc}]
+_CONTRACT_FIELDS = ("numeric_contract", "numeric_contract_history")  # SimState fields carried by the header
 # Design 11.8.5: the save format and the politics model version are independent numbers. The politics
 # model (game.politics.ideology_registry.POLITICS_MODEL_VERSION) is written beside the format; a save
 # from a newer politics model is refused, an older or absent one is the legacy model (0).
@@ -92,8 +101,19 @@ class SaveLoadError(Exception):
 def _encode_state(state: SimState) -> dict[str, Any]:
     from game.politics.ideology_registry import POLITICS_MODEL_VERSION
 
+    from game.core.numeric_contract import NUMERIC_CONTRACT_LEGACY_A0, contract_name
+
     payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION, _POLITICS_KEY: int(POLITICS_MODEL_VERSION)}
+    contract = int(state.numeric_contract)
+    if contract != NUMERIC_CONTRACT_LEGACY_A0:
+        payload[_VERSION_KEY] = NUMERIC_CONTRACT_SAVE_FORMAT
+        payload[_CONTRACT_KEY] = contract_name(contract)  # raises on an unknown contract: nothing is written
+        payload[_CONTRACT_HISTORY_KEY] = [dict(h) for h in state.numeric_contract_history]
+    elif state.numeric_contract_history:
+        raise SaveLoadError("LEGACY_A0 상태에 수치 규약 변환 기록이 있습니다(지원하지 않는 상태)")
     for f in fields(SimState):
+        if f.name in _CONTRACT_FIELDS:
+            continue
         val = getattr(state, f.name)
         if isinstance(val, np.ndarray):
             payload[f.name] = {
@@ -132,9 +152,9 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             present = [k for k in present if k != "province_uid"]
         if present:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
-    kwargs: dict[str, Any] = {}
+    kwargs: dict[str, Any] = _decode_numeric_contract(payload, version)
     for f in fields(SimState):
-        if f.name not in payload:
+        if f.name not in payload or f.name in _CONTRACT_FIELDS:
             continue
         raw = payload[f.name]
         try:
@@ -169,6 +189,49 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         if all(getattr(state, n).shape[0] == state.province_uid.shape[0] for n in STATIC_GEO_FIELDS):
             state.geo_static_hash = static_geo_hash(state)
     return state
+
+
+def _decode_numeric_contract(payload: dict[str, Any], version: int) -> dict[str, Any]:
+    """B2-DET-02: format <= 6 = LEGACY_A0 (no contract keys allowed); format 7 must name a known contract.
+    Never maps an unknown or malformed contract to A0 or B_cos."""
+    from game.core.numeric_contract import NumericContractError, parse_numeric_contract
+
+    stray = [k for k in (_CONTRACT_KEY, _CONTRACT_HISTORY_KEY) + _CONTRACT_FIELDS if k in payload]
+    if version < NUMERIC_CONTRACT_SAVE_FORMAT:
+        if stray:
+            raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 수치 규약 항목이 있습니다(손상): " + ", ".join(stray))
+        return {}
+    bad = [k for k in _CONTRACT_FIELDS if k in payload]
+    if bad:
+        raise SaveLoadError("수치 규약이 헤더가 아닌 곳에 있습니다(손상): " + ", ".join(bad))
+    if _CONTRACT_KEY not in payload:
+        raise SaveLoadError(f"형식 {version} 저장 파일에 수치 규약이 없습니다(손상)")
+    raw = payload[_CONTRACT_KEY]
+    if not isinstance(raw, str):
+        raise SaveLoadError(f"수치 규약 값의 형식이 맞지 않습니다 ({raw!r})")
+    try:
+        contract = parse_numeric_contract(raw)
+    except NumericContractError as exc:
+        raise SaveLoadError(f"알 수 없는 수치 규약의 저장 파일입니다 ({raw!r}); 이 버전은 열 수 없습니다") from exc
+    hist = payload.get(_CONTRACT_HISTORY_KEY, None)
+    if not isinstance(hist, list):
+        raise SaveLoadError("수치 규약 변환 기록이 없거나 목록이 아닙니다(손상)")
+    clean: list[dict[str, Any]] = []
+    for i, h in enumerate(hist):
+        ok = isinstance(h, dict) and set(h) == {"from", "to", "week", "utc"}
+        if ok:
+            try:
+                ok = (parse_numeric_contract(h["from"]) != parse_numeric_contract(h["to"])
+                      and isinstance(h["week"], int) and not isinstance(h["week"], bool) and h["week"] >= 0
+                      and isinstance(h["utc"], str))
+            except NumericContractError:
+                ok = False
+        if not ok:
+            raise SaveLoadError(f"수치 규약 변환 기록 {i}번이 손상되었습니다 ({h!r})")
+        clean.append({"from": h["from"], "to": h["to"], "week": int(h["week"]), "utc": h["utc"]})
+    if clean and parse_numeric_contract(clean[-1]["to"]) != contract:
+        raise SaveLoadError("수치 규약 변환 기록의 마지막 규약이 저장된 규약과 다릅니다(손상)")
+    return {"numeric_contract": contract, "numeric_contract_history": clean}
 
 
 def _widen_politics(kwargs: dict[str, Any]) -> None:
@@ -221,9 +284,9 @@ def _check_payload(payload: Any) -> None:
     version = payload.get(_VERSION_KEY, 0)
     if not isinstance(version, int) or isinstance(version, bool) or version < 0:
         raise SaveLoadError(f"저장 형식 버전을 읽을 수 없습니다 ({version!r})")
-    if version > SAVE_FORMAT_VERSION:
+    if version > MAX_READABLE_SAVE_FORMAT:
         raise SaveLoadError(
-            f"더 새로운 게임 버전의 저장 파일입니다 (파일 형식 {version}, 지원 형식 {SAVE_FORMAT_VERSION} 이하)"
+            f"더 새로운 게임 버전의 저장 파일입니다 (파일 형식 {version}, 지원 형식 {MAX_READABLE_SAVE_FORMAT} 이하)"
         )
     missing = [name for name in REQUIRED_FIELDS if name not in payload]
     if missing:
@@ -356,6 +419,10 @@ def validate_loaded_state(state: SimState) -> list[str]:
         errors.append(f"era 값이 범위를 벗어났습니다 ({state.era})")
     if int(state.pop_model_version) not in (1, 2):
         errors.append(f"인구 모델 버전이 1 또는 2가 아닙니다 ({state.pop_model_version})")
+    from game.core.numeric_contract import NUMERIC_CONTRACT_NAMES
+
+    if int(state.numeric_contract) not in NUMERIC_CONTRACT_NAMES:
+        errors.append(f"알 수 없는 수치 규약입니다 ({state.numeric_contract})")
     from game.core.uids import uid_errors
 
     errors.extend(uid_errors(state))
@@ -413,6 +480,12 @@ def validate_loaded_state(state: SimState) -> list[str]:
     _range("route_importer_market", state.route_importer_market[active_routes], 0, n_m)
     _range("route_edge_id", state.route_edge_id[active_routes], 0, sizes["edge"])
     errors.extend(escrow_errors(state, n_r, sizes["edge"]))
+    if int(state.numeric_contract) in NUMERIC_CONTRACT_NAMES:
+        from game.core.numeric_contract import phase_domain_errors
+
+        # B2-DET-02 B2-U03: a DETERMINISTIC_B_COS save whose next tick would leave the det_cos domain is refused
+        errors.extend(phase_domain_errors(int(state.current_week), state.edge_window_offset,
+                                          state.edge_synodic_weeks, int(state.numeric_contract)))
 
     for name, expected in (
         ("country_idx_to_code", n_c),

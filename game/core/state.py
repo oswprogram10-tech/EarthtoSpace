@@ -47,6 +47,12 @@ class SimState:
     rng_state: int = 42
     escrow_next_cargo_id: int = 1
     construction_next_queue_id: int = 1
+    # B2-DET-02 numeric contract (game.core.numeric_contract): 0 = LEGACY_A0 (platform cos, every existing
+    # save and scenario load), 1 = DETERMINISTIC_B_COS (product candidate, explicit opt-in only). Hashed only
+    # when not 0, so every LEGACY_A0 state keeps its existing hash. History of explicit conversions
+    # (list of {from, to, week, utc}); save metadata, never hashed.
+    numeric_contract: int = 0
+    numeric_contract_history: list = field(default_factory=list)
 
     # --- Country [C] ---
     country_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
@@ -640,8 +646,13 @@ class SimState:
             total += float(item.get("escrow_cash", 0.0))
         return total
 
-    def compute_state_hash(self) -> str:
-        """Compute deterministic SHA-256 hash over canonical little-endian SoA arrays."""
+    def compute_state_hash(self, include_numeric_contract: bool = True) -> str:
+        """Compute deterministic SHA-256 hash over canonical little-endian SoA arrays.
+
+        A LEGACY_A0 state (numeric_contract 0) hashes exactly as before B2-DET-02. Any other contract adds a
+        tagged block after the header, so two states with equal arrays under different contracts never share
+        a hash; include_numeric_contract=False leaves the tag out (state-only comparison with the B2-DET-01
+        experiment, never an official or candidate hash)."""
         h = hashlib.sha256()
         h.update(np.int32(self.current_week).tobytes())
         h.update(np.int8(self.era).tobytes())
@@ -650,6 +661,9 @@ class SimState:
             h.update(np.float64(self.research_frontier_cost_mult).tobytes())
         h.update(np.uint64(self.rng_state).tobytes())
         h.update(np.int64(self.escrow_next_cargo_id).tobytes())
+        if include_numeric_contract and int(self.numeric_contract) != 0:
+            h.update(b"numeric_contract")
+            h.update(np.int32(self.numeric_contract).tobytes())
 
         arrays = (
             self.country_treasury,
