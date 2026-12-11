@@ -31,17 +31,25 @@ import hashlib  # noqa: E402
 import numpy as np  # noqa: E402
 
 import game.core  # noqa: E402,F401
+
+if Path(game.core.__file__).resolve().parents[2] != ROOT:  # an editable install elsewhere must not stand in silently
+    raise SystemExit(f"game imported from {Path(game.core.__file__).resolve().parents[2]}, expected --root {ROOT}")
 from game.ai import evaluate_all_ai_countries  # noqa: E402
 from game.core.engine import SimulationCore  # noqa: E402
 from tools.bench_scale import _rss_mb, make_scenario  # noqa: E402
 
 CASES = {"1836": (None, None, True, 105), "codex-500-1": (500, 1, False, 65), "codex-1000-1": (1000, 1, False, 65),
-         "m4-600-40": (600, 40, True, 65)}
+         "m4-600-40": (600, 40, True, 65),
+         # invariance-only cases (AI command / state hash comparison, --warmup 0)
+         "2035": ("data/scenario_2035.json", None, True, 400), "1957": ("data/scenario_1957.json", None, True, 260),
+         "m1": ("data/m1_scenario.json", None, True, 400)}
 WARMUP = 5
 
 
-def load_case(case: str, cases_dir: Path) -> tuple[SimulationCore, bool, int]:
+def load_case(case: str, cases_dir: Path, seed: int = 42) -> tuple[SimulationCore, bool, int]:
     n, nc, ai, weeks = CASES[case]
+    if isinstance(n, str):
+        return SimulationCore.load_scenario(str(ROOT / n), seed=seed), ai, weeks
     if n is None:
         path = ROOT / "data" / "scenario_1836.json"
     else:
@@ -51,7 +59,7 @@ def load_case(case: str, cases_dir: Path) -> tuple[SimulationCore, bool, int]:
             raw = make_scenario(n, nc, ai)
             raw["pop_model_version"] = 2
             path.write_text(json.dumps(raw), encoding="utf-8")
-    return SimulationCore.load_scenario(str(path), seed=42), ai, weeks
+    return SimulationCore.load_scenario(str(path), seed=seed), ai, weeks
 
 
 def stats(x: list[float]) -> dict[str, float]:
@@ -170,19 +178,22 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--root", default=None)
     ap.add_argument("--variant", default="")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--warmup", type=int, default=WARMUP)
     a = ap.parse_args(argv)
     import numba
     numba.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
     t_load = time.perf_counter()
-    core, ai, weeks = load_case(a.case, Path(os.environ.get("B2PERF02_CASES", str(a.out.parent / "cases"))))
+    core, ai, weeks = load_case(a.case, Path(os.environ.get("B2PERF02_CASES", str(a.out.parent / "cases"))), a.seed)
+    warmup = a.warmup
     weeks = a.weeks or weeks
     load_s = time.perf_counter() - t_load
     st = core.state
     first_ms = None
     rows = []
     rss = []
-    for w in range(WARMUP):
+    for w in range(warmup):
         r = week(core, ai)
         if w == 0:
             first_ms = r["whole"]
@@ -193,14 +204,14 @@ def main(argv=None) -> int:
     except ImportError:
         SC = None
     res = {"case": a.case, "variant": a.variant, "mode": a.mode, "rep": a.rep, "threads": numba.get_num_threads(), "threading_layer": None,
-           "load_import_s": load_s, "first_week_ms": first_ms, "warmup_excluded": WARMUP, "measured_weeks": weeks - WARMUP,
+           "load_import_s": load_s, "first_week_ms": first_ms, "warmup_excluded": warmup, "seed": a.seed, "measured_weeks": weeks - warmup,
            "size": {g: int(len(getattr(st, g + "_id"))) for g in ("country", "region", "pop", "bldg", "edge")}}
     try:
         res["threading_layer"] = numba.threading_layer()
     except Exception:
         pass
     if a.mode == "timing":
-        for _ in range(weeks - WARMUP):
+        for _ in range(weeks - warmup):
             rows.append(week(core, ai))
             rss.append(_rss_mb())
         res["stats"] = {k: stats([r[k] for r in rows]) for k in rows[0] if not k.startswith("_")}
@@ -215,7 +226,7 @@ def main(argv=None) -> int:
     elif a.mode == "cprofile":
         res.update(wrap_dispatchers())
         pe, pa = cProfile.Profile(), cProfile.Profile()
-        for _ in range(weeks - WARMUP):
+        for _ in range(weeks - warmup):
             rows.append(week(core, ai, pe, pa if ai else None))
         n = len(rows)
         tick_mean = float(np.mean([r["whole"] - r["ai"] - r["snapshot"] for r in rows]))
@@ -228,7 +239,7 @@ def main(argv=None) -> int:
         tracemalloc.start(25)
         snap0 = tracemalloc.take_snapshot()
         peak = []
-        for _ in range(weeks - WARMUP):
+        for _ in range(weeks - warmup):
             tracemalloc.reset_peak()
             rows.append(week(core, ai))
             peak.append(tracemalloc.get_traced_memory()[1] / 1e6)
@@ -241,7 +252,7 @@ def main(argv=None) -> int:
         tracemalloc.stop()
     res["state_hash"] = st.compute_state_hash()
     res["root_commit"] = __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    (a.out / f"{a.mode}-{a.case}-{a.variant}-r{a.rep}.json").write_text(json.dumps(res), encoding="utf-8")
+    (a.out / f"{a.mode}-{a.case}-s{a.seed}-{a.variant}-r{a.rep}.json").write_text(json.dumps(res), encoding="utf-8")
     print(a.case, a.mode, a.rep, json.dumps({k: res[k] for k in ("first_week_ms", "measured_weeks", "size")}),
           round(res["stats"]["tick"]["mean"], 3) if "stats" in res else "", flush=True)
     return 0
