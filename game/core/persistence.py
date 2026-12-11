@@ -431,6 +431,16 @@ def validate_loaded_state(state: SimState) -> list[str]:
     money = np.concatenate([state.country_treasury, state.country_investment_pool])
     if money.size and not np.all(np.isfinite(money)):
         errors.append("국고 또는 투자금에 숫자가 아닌 값이 있습니다")
+    # B2-VALIDATION-01 (B204-01): a pop's standard of living is always finite and positive (the lifecycle keeps
+    # it in [1, 99] since the first save format; scenarios give positive values). NaN / Inf / zero / negative
+    # values can only come from a damaged file; they are refused, never corrected. Only the identified damage
+    # (non-finite or <= 0) is refused, not values outside [1, 99], so no legal save of any format is affected.
+    sol = state.pop_sol
+    bad_sol = np.flatnonzero(~(np.isfinite(sol) & (sol > 0.0)))
+    if bad_sol.size:
+        i = int(bad_sol[0])
+        errors.append(f"인구 생활수준(pop_sol)에 숫자가 아니거나 0 이하인 값이 {bad_sol.size}개 있습니다 "
+                      f"(첫 행 {i}, UID {int(state.pop_uid[i])}, 값 {float(sol[i])!r})")
     from game.politics.registry import politics_errors
 
     errors.extend(politics_errors(state))  # M42-003: law options, institutions, IG numbers, region overrides
