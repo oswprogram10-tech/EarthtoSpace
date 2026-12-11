@@ -117,12 +117,16 @@ def main(argv=None) -> int:
     summary = {}
 
     def conds(group):
+        if not (m / group).is_dir():
+            return []
         return sorted(d.name for d in (m / group).iterdir() if d.is_dir() and (d / "run.json").exists())
 
     # A
     ok_a = 0
     for c in conds("a0reg_main"):
         pa, pb = m / "a0reg_main" / c, m / "a0reg_det02" / c
+        if not (pb / "run.json").exists():
+            continue
         r = cmp_weekly(weekly(pa), weekly(pb), cols)
         r.update(ledger_equal=gz_sha(pa, "ledger.csv.gz") == gz_sha(pb, "ledger.csv.gz"),
                  pop_by_region_equal=gz_sha(pa, "pop_by_region.csv.gz") == gz_sha(pb, "pop_by_region.csv.gz"),
@@ -210,6 +214,9 @@ def main(argv=None) -> int:
                            "smoke_or_contract_failures": sum(r["smoke_failures"] + r["contract_failures"] for r in div),
                            "regions_failed_only_in_bcos": sum(r["regions_failed_only_in_bcos"] for r in div)}
 
+    if not rows:
+        print("nothing to compare")
+        return 1
     keys = []
     for r in rows:
         for k in r:
