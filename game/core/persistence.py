@@ -287,6 +287,14 @@ def escrow_errors(state: SimState, n_r: int, n_e: int) -> list[str]:
             bad.append(f"화물 번호 {cid}(다음 번호 {int(state.escrow_next_cargo_id)})")
         if bad:
             errors.append(f"운송 중 화물 칸 {i}: " + ", ".join(bad))
+    # B2-FIX-03 B202-02: a cargo id names one shipment in transit. Two in-transit rows with the same id would
+    # be one shipment counted twice (or two shipments one settlement could confuse); the save is refused as a
+    # whole, never renumbered or deduplicated.
+    live = np.nonzero(st == ESCROW_IN_TRANSIT)[0]
+    ids, first, counts = np.unique(state.escrow_cargo_id[live], return_index=True, return_counts=True)
+    for cid, cnt in zip(ids[counts > 1].tolist(), counts[counts > 1].tolist()):
+        rows = live[state.escrow_cargo_id[live] == cid].tolist()
+        errors.append(f"운송 중 화물 번호 {int(cid)}가 {int(cnt)}칸에서 겹칩니다 (칸 {rows[:5]})")
     return errors
 
 
