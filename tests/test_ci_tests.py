@@ -148,3 +148,26 @@ def test_ci_partitions_are_exact_and_disjoint():
     assert report["overlap"] == []
     assert report["missing_from_partitions"] == []
     assert report["extra_in_partitions"] == []
+
+
+# CLAUDE ASTRA-AUDIT-02 BE01-N01: every GL-dependent node that skips in the Linux ui job must be in a
+# suite that runs on a GL desktop, and skips must reach the job summary (a green job hid them).
+def test_gl_skips_in_linux_ui_job_are_covered_by_windows_gpu_suite():
+    gpu = set(ci_tests.SUITES["windows-gpu"])
+    for node in ("tests/test_d04_gpu_renderer.py::test_d04_real_window_uses_gpu_path",
+                 "tests/test_globe_widget.py::test_real_window_globe_image_and_picking_agree",
+                 "tests/test_m4_2_ui_1836.py::test_markers_are_painted_on_the_globe"):
+        assert node in gpu
+        assert (ROOT / node.split("::")[0]).is_file()
+        assert f"def {node.split('::')[1]}(" in (ROOT / node.split("::")[0]).read_text(encoding="utf-8")
+
+
+def test_step_summary_lists_skipped_nodes(tmp_path, monkeypatch):
+    summary = tmp_path / "step.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    rc, _ = _run_temp_suite(
+        tmp_path, monkeypatch, "audit_summary",
+        'import pytest\ndef test_ok():\n    pass\ndef test_gl():\n    pytest.skip("no GL")\n',
+    )
+    text = summary.read_text(encoding="utf-8")
+    assert rc == 0 and "PASS_WITH_SKIPS" in text and "test_gl" in text and "no GL" in text
