@@ -538,6 +538,50 @@ class Suite:
                     "exit 7; held [X, x] (the normalisation rule also holds two lawful names; UD10-01 impact)",
                     "UD10-01 (equivalence scope)")
 
+        # AUDIT-10 acl review (UD09-03): a plain directory whose listing is denied does not stop recovery; with no
+        # ROOT/releases the move of the staging must be reported (D10-F03)
+        def acl_setup(r):
+            d = os.path.join(r, "diagnostics", "x")
+            os.makedirs(d)
+            e.staging(r, "x.run")
+            if WIN:
+                user = subprocess.check_output(["whoami"]).decode().strip()
+                c = call(["icacls", d, "/deny", user + ":(RD,WD,AD)"])
+                if c["exit"]:
+                    return ("NOT_RUN", "icacls failed: " + c["out"] + c["err"])
+                self._acl2 = (d, user)
+                return "diagnostics/x denies list/write to this user (icacls (RD,WD,AD)); staging x.run; no releases"
+            os.chmod(d, 0)
+            self._acl2 = (d, None)
+            return "diagnostics/x mode 000; staging x.run; no releases"
+
+        def acl_run(r):
+            d, user = self._acl2
+            try:
+                os.listdir(d)
+                self._acl2_list = "listable"
+            except OSError as x:
+                self._acl2_list = type(x).__name__
+            try:
+                return e.recover(r)
+            finally:
+                if user:
+                    call(["icacls", d, "/remove:d", user])
+                else:
+                    os.chmod(d, 0o700)
+
+        def acl_chk(r, before, after, d, cli):
+            bad, rep, obs, _ = moved_checks("x")(r, before, after, d, cli)
+            if "HELD" in cli["out"]:
+                rep.append("a hold")
+            lim = "" if self._acl2_list != "listable" else "the listing was not denied here (root or ACL not effective)"
+            return bad, rep, f"{obs}; listing of diagnostics/x: {self._acl2_list}", lim
+        self._acl2, self._acl2_list = (None, None), ""
+        self.simple("ACL-diag", "UD09-03", "diagnostics/x a plain folder whose listing is denied, dead staging x.run, no "
+                    "releases (AUDIT-10 acl review)", acl_setup, acl_run, 0, acl_chk,
+                    "exit 0; staging moved (a plain folder's permissions do not stop it); the move listed",
+                    "UD09-03 A (path rule by path kind)")
+
         # FIX10-04 (D09-O01): a diagnostic build whose report cannot be written
         def o01_setup(r):
             d = os.path.join(r, "diagnostics", L)
