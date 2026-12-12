@@ -27,6 +27,7 @@ from game.core.constants import (
 )
 from game.core.engine import SimulationCore
 from game.core.state import SimState
+from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, phase_penalty_b_cos_py
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
@@ -870,12 +871,14 @@ def build_state_diff(
         cap_max = max(1.0, float(st.edge_capacity_max[e]))
         cap_used = float(st.edge_capacity_used[e])
         util = min(1.0, cap_used / cap_max)
-        if syn > 1:
+        if syn > 1 and int(st.numeric_contract) == NUMERIC_CONTRACT_DET_B_COS:  # B2-DET-02 candidate contract
+            phase = phase_penalty_b_cos_py(int(st.current_week), off, syn)
+        elif syn > 1:
             phase = float(0.5 * (1.0 - np.cos(2.0 * np.pi * (st.current_week - off) / syn)))
         else:
             phase = 0.0
         surcharge = dv * (prop_price / 100.0) * tech_base_mult * (1.0 + tech_swing_amp * phase)
-        win_open, next_w = compute_next_window_weeks(int(st.current_week), off, syn)
+        win_open, next_w = compute_next_window_weeks(int(st.current_week), off, syn, numeric_contract=int(st.numeric_contract))
         from_n = st.region_display_names[rf] if rf < len(st.region_display_names) else str(rf)
         to_n = st.region_display_names[rt] if rt < len(st.region_display_names) else str(rt)
         edge_endpoints[e, 0] = rf

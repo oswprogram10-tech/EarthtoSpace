@@ -36,6 +36,9 @@ from game.core.state import SimState
 #     sparse RegionLawOverride rows. Older saves are widened on load (new law categories unset, legacy
 #     composites such as UBI mirrored into their v4.2 categories, new groups and institutions zero).
 SAVE_FORMAT_VERSION = 6  # 6: B2 pop model version and permanent country / pop / building UIDs
+# Private H01 experiment marker, outside product version sequencing.
+_H01_FORMAT = 0x48303101
+_CONTRACT_KEY = "__numeric_contract__"
 _VERSION_KEY = "__save_format__"
 # Design 11.8.5: the save format and the politics model version are independent numbers. The politics
 # model (game.politics.ideology_registry.POLITICS_MODEL_VERSION) is written beside the format; a save
@@ -92,8 +95,16 @@ class SaveLoadError(Exception):
 def _encode_state(state: SimState) -> dict[str, Any]:
     from game.politics.ideology_registry import POLITICS_MODEL_VERSION
 
+    from game.core.numeric_contract import check_phase_domain, contract_name
+
+    check_phase_domain(state)
     payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION, _POLITICS_KEY: int(POLITICS_MODEL_VERSION)}
+    if state.numeric_contract:
+        payload[_VERSION_KEY] = _H01_FORMAT
+        payload[_CONTRACT_KEY] = contract_name(state.numeric_contract)
     for f in fields(SimState):
+        if f.name == "numeric_contract":
+            continue
         val = getattr(state, f.name)
         if isinstance(val, np.ndarray):
             payload[f.name] = {
@@ -132,7 +143,17 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             present = [k for k in present if k != "province_uid"]
         if present:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
+    from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, contract_name
+
     kwargs: dict[str, Any] = {}
+    if any(k in payload for k in ("numeric_contract", "__numeric_contract_history__", "numeric_contract_history")):
+        raise SaveLoadError("Unexpected numeric contract fields")
+    if version == _H01_FORMAT:
+        if payload.get(_CONTRACT_KEY) != contract_name(NUMERIC_CONTRACT_DET_B_COS):
+            raise SaveLoadError("Missing or unknown H01 numeric contract")
+        kwargs["numeric_contract"] = NUMERIC_CONTRACT_DET_B_COS
+    elif _CONTRACT_KEY in payload:
+        raise SaveLoadError("Unexpected numeric contract in legacy save")
     for f in fields(SimState):
         if f.name not in payload:
             continue
@@ -221,7 +242,7 @@ def _check_payload(payload: Any) -> None:
     version = payload.get(_VERSION_KEY, 0)
     if not isinstance(version, int) or isinstance(version, bool) or version < 0:
         raise SaveLoadError(f"저장 형식 버전을 읽을 수 없습니다 ({version!r})")
-    if version > SAVE_FORMAT_VERSION:
+    if version > SAVE_FORMAT_VERSION and version != _H01_FORMAT:
         raise SaveLoadError(
             f"더 새로운 게임 버전의 저장 파일입니다 (파일 형식 {version}, 지원 형식 {SAVE_FORMAT_VERSION} 이하)"
         )
@@ -475,7 +496,9 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     raw_bytes = msgpack.packb(_encode_state(core.state), use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
-    out_path.write_bytes(compressed)
+    # A candidate save must never replace a pre-existing file.
+    with out_path.open("xb" if core.state.numeric_contract else "wb") as stream:
+        stream.write(compressed)
     return out_path
 
 
@@ -516,6 +539,12 @@ def load_simulation(path: str | Path) -> SimulationCore:
 
     from game.geo.regions import freeze_static_geography
 
+    from game.core.numeric_contract import check_phase_domain
+
+    try:
+        check_phase_domain(state)
+    except ValueError as exc:
+        raise SaveLoadError(str(exc)) from exc
     freeze_static_geography(state)
     try:
         core = SimulationCore(state)
