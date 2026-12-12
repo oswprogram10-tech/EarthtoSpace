@@ -1,0 +1,25 @@
+item,what,tree,windows_result,windows_evidence,linux_result,note
+full_pytest,pytest 전체 (느린 시험 포함),f01 c4836c4,PASS 885 passed / 3 skipped,reg-fix01-1/logs/pytest_full.log+.xml,NOT_RUN (Codex),건너뜀 3: 승인 ZIP 환경 변수 없음 / os.fork 없음(test_real_fork_child) / 오프스크린 GL 없음
+fast_pytest_per_commit,pytest -m "not slow" (커밋마다),592702c 412d660 87c0379 c4836c4,PASS 876 passed / 2 skipped (각 상태),stepcheck/s1-s4(.log) s4b.log,NOT_RUN,c4836c4 상태 첫 실행에서 test_ai_tick_overhead 1회 실패(mean 2.633 peak 20.830); 단독 5/5 통과 후 전체 재실행 통과; 한도 변경 없음
+cache_contract,PERF-02..07 캐시 계약 시험 (제품 구성 = 기본 구성),f01,PASS 151 passed / 1 skipped,reg-fix01-1/logs/cache_contract.log+.xml,NOT_RUN,건너뜀 1 = test_real_fork_child (Linux 전용)
+C01_36,감사 C01 관련 36개 시험,f01,35 passed / 1 skipped,docs/b2_perf07_fix01/C01_TESTS.csv,NOT_RUN,eaf62a6 제품 구성에서는 35개 FAILED + 실제 fork KeyError
+perf03_test_text,tests/test_b2_perf03_cache_safety.py = PERF-06 원문,f01,IDENTICAL (git diff rc 0),reg-fix01-1/logs/perf03_test_vs_perf06_git.txt,—,같은 폴더의 cmp 불일치 기록은 CRLF 체크아웃 때문(core.autocrlf=true)
+C02_repro,실제 fork 자식 순서 단일 프로세스 재현,p07 / p06 / f01,p07 KeyError 'tolist' / p06 PASS / f01 PASS,reg-fix01-1/repro/c02_*.log,NOT_RUN (실제 fork 시험 포함),tools/b2_perf07_fix01/c02_repro.py
+repro_a07_perf04tool,PERF-04 repro_a07 (원래 도구),f01,meta MATCH 5 / ident MATCH 12 / diag MATCH 1 BLOCKED 7 / proc CACHE_USED 3 BYPASS 3 NA 1,reg-fix01-1/repro/a07_perf04tool.log,NOT_RUN,PERF-06(22bdf03) 기록과 완전히 같음; p07은 diag MATCH 3 BLOCKED 5 / proc NO_CACHE 3 (임계값 지름길)
+repro_a07_fix01tool,TOOL01 수정 repro_a07,f01,위와 같음 rc 0,reg-fix01-1/repro/a07_fix01tool.log,NOT_RUN (TOOL01 Linux 시간 초과 재확인 필요),--snap-list-threshold 지정 시 오류로 중단 (a07_threshold_flag.log rc 1 의도된 동작)
+repro_alias,PERF-03 별칭 사례,f01,PASS (모든 사례),reg-fix01-1/repro/alias.csv,NOT_RUN,
+resume,저장 후 이어하기 = 연속 실행 (캐시 on/off),f01,PASS 2035 263c340235cf / 1836 af37ce6e00f5,reg-fix01-1/repro/resume_on|off.json,NOT_RUN,PERF-07과 같은 최종 해시
+ext_probe,StateSnapshot 확장 하위 클래스 기록,f01,records_equal_perf04 true x3,reg-fix01-1/ext/ext_fix01.json,NOT_RUN,
+invariance_45,AI 명령·상태 해시 동등성 45개 비교 (main/f01/f01 off/f01 untrusted/p06/p05),f01,45/45 명령 동일 / 45/45 해시 동일 (11775주 / 19770 명령),reg-fix01-1/inv/I1/tables,NOT_RUN,
+A0_1000,1000주 LEGACY_A0 (cache on+restore / off+restore / on straight / main),f01 vs main,최종 해시 모두 bcaaec4e52a3; 주별 1001개 기록(명령·해시·총통화·화물 장부) 차이 0,reg-fix01-1/a0_1000/*.summary.json + a0_week_compare.txt,NOT_RUN,500주에서 저장·복원
+save_format6,저장 형식 6 교차 저장·불러오기 (main<->f01 8개),f01 / main,PASS 8,reg-fix01-1/logs/saves_compare.log + saves/SAVE_FORMAT6_COMPAT.json,NOT_RUN,
+race_check,케이스 파일 동시 생성 8프로세스 x3,f01,PASS x3 (all_rc0 / identical_results),reg-fix01-1/logs/race_check.log,NOT_RUN,
+refhash_check,tools/reference_hashes.py --check,f01,rc 0 (OK 1 / CANDIDATE 6),reg-fix01-1/logs/refhash_check.log,NOT_RUN,PERF-07 실행과 줄 단위 같음
+refhash_official,tools/reference_hashes.py --check --official,f01,rc 1 (공식 6건 불일치),reg-fix01-1/logs/refhash_official.log,NOT_RUN,H01: main부터 있던 문제; 별도 미해결 선행 조건으로 유지; 의미 변경 없음
+bench_hashes,bench 6사례 주별 명령·상태 해시 = main,base p06 p07 f01 f01off,TRUE (모든 반복),reg-fix01-1/PERFORMANCE_COMPARISON_CHECKS.json,NOT_RUN,
+L1_600_40,m4-600-40 AI 켬 f01/p06,f01,AI 0.8539 / 주 전체 0.8891 (유지 조건 <= 1.03 충족),reg-fix01-1/PERFORMANCE_COMPARISON.csv,NOT_RUN,
+R1_codepath,AI 끈 500/1·1000/1 측정 주의 변경 파일 호출 수,main p06 p07 f01,0 / 4542 호출 / 같은 최종 해시 (네 트리),reg-fix01-1/r1/codepath_*.json,NOT_RUN,
+R1_timing,codex-500-1 주 전체 p/p06 중앙값,p07 f01 f01off main,1.0257 / 1.0563 / 1.0593 / 1.071 (같은 코드끼리 반복 내 최대÷최소 1.03-1.22),reg-fix01-1/PERFORMANCE_COMPARISON.csv,NOT_RUN (감사: p07 1.0815),Linux A/A 재측정 필요
+G1_S1,test_ai_tick_overhead 24회 x 5변형 (Williams 5),main p04 p06 p07 f01,f01 24/24 PASS (main 24 p04 24 p06 23 p07 24),m02/formal-fix01-1/S1.csv + formal-fix01-1_analysis,NOT_RUN,이번 실행은 감사 때보다 조용했음 (p07도 24/24)
+T1_W,작업 비용 f01/main 중앙값 (12회 Williams 3),main p06 f01,1.1375 (95% 1.0904-1.2355) NOT_MET,m02/formal-fix01-1/W.csv + analysis,NOT_RUN (감사: p07 1.2315),진단(CPU 고정 번갈아) 1.069; 판정은 정식 값
+S2a_S3L1,진단 탐침 (판정 외),5변형 / 3변형,S2a f01 12/12 통과 / S3L1 f01 5/6 (main 4/6 p06 0/6),formal-fix01-1_analysis/M02_01_ANALYSIS.json,NOT_RUN,S2a 느린 주 원인 분류 CODE_WORK 0 (모든 변형)
