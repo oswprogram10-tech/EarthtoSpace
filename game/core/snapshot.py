@@ -60,6 +60,10 @@ def _ro_copy(arr: np.ndarray) -> np.ndarray:
         c = np.array(a, copy=True)
         c.setflags(write=False)
         return c
+    # No reshape or intermediate base for a vector. frombuffer requires
+    # nonzero itemsize, unlike the ndarray constructor (e.g. dtype V0).
+    if a.ndim == 1 and dt.itemsize:
+        return np.frombuffer(a.tobytes(), dt)
     return np.ndarray(a.shape, dt, a.tobytes())
 
 

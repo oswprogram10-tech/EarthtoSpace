@@ -117,6 +117,8 @@ def evaluate_country_ai(
         cmds.extend(l5_planner.evaluate_megaproject_budget(snapshot, cid))
 
     # Deduplicate same-tick redundant commands across layers (L1 wins over lower layers)
+    if len(cmds) < 2:
+        return cmds
     ordered = sort_commands(cmds)
     deduped: list[Command] = []
     seen_routes: set[tuple[int, int, int]] = set()
@@ -183,6 +185,8 @@ def evaluate_all_ai_countries(
         for cid in resolved:
             all_cmds.extend(evaluate_country_ai(snapshot, cid, l5_planner=l5_planner))
 
+    if not all_cmds:
+        return []
     ranks = country_order_ranks(snapshot.country_codes) if len(snapshot.country_codes) == snapshot.country_ids.shape[0] else None
     ordered = sort_commands(all_cmds, ranks)
     # Global single-tick slot, duplicate, & essential colony supply budget guard (BUG-01, P1-02)

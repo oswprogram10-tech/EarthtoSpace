@@ -228,17 +228,24 @@ def _active_route_pairs(snapshot: StateSnapshot) -> set[tuple[int, int, int]]:
 _ROUTE_PAIR_INPUTS = ("route_active", "route_exporter_market", "route_importer_market", "route_good_id")
 
 
-def _route_pairs_build(arrays, _sub) -> frozenset[tuple[int, int, int]]:
-    """The original construction on exactly the given (checked) arrays, frozen."""
-    pairs: set[tuple[int, int, int]] = set()
-    act_py, em_py, im_py, gid_py = (a.tolist() for a in arrays)
-    for tr, act in enumerate(act_py):
-        if act == 1:
-            em = int(em_py[tr])
-            im = int(im_py[tr])
-            gid = int(gid_py[tr])
-            pairs.add((em, im, gid))
-            pairs.add((im, em, gid))
+def _route_table(arrays):
+    """Active rows in route id order, plus genuinely free slots (not all inactive ids are zero)."""
+    active, exporters, importers, goods = (a.tolist() for a in arrays)
+    rows = tuple((tr, exporters[tr], importers[tr], goods[tr]) for tr, flag in enumerate(active) if flag == 1)
+    return rows, active.count(0)
+
+
+def _shared_routes(arrays, sub):
+    return sub("route_table", lambda: _route_table(arrays))
+
+
+def _route_pairs_build(arrays, sub) -> frozenset[tuple[int, int, int]]:
+    rows, _ = _shared_routes(arrays, sub)
+    pairs = set()
+    for _, exporter, importer, good in rows:
+        em, im, gid = int(exporter), int(importer), int(good)
+        pairs.add((em, im, gid))
+        pairs.add((im, em, gid))
     return frozenset(pairs)
 
 
@@ -324,6 +331,9 @@ def _diagnose_space_colony(
     r: int,
     reg_bldgs: list[int] | None = None,
     min_eta_by_gid: dict[int, float] | None = None,
+    *,
+    stock_row: tuple | None = None,
+    capacity_row: tuple | None = None,
 ) -> tuple[bool, list[str], list[int]]:
     """Diagnose root causes for a populated space region's life-support & supply risks (P0-02).
 
@@ -339,10 +349,16 @@ def _diagnose_space_colony(
     o2_def = float(snapshot.region_local_goods[r, LOCAL_OXYGEN, 3])
     h2o_def = float(snapshot.region_local_goods[r, LOCAL_WATER, 3])
 
-    o2_cap = float(snapshot.region_stockpile_max[r, 10])
-    o2_low = o2_cap > 0.0 and (float(snapshot.region_stockpile[r, 10]) / o2_cap) < 0.20
-    h2o_cap = float(snapshot.region_stockpile_max[r, 11])
-    h2o_low = h2o_cap > 0.0 and (float(snapshot.region_stockpile[r, 11]) / h2o_cap) < 0.20
+    # L1 already has both rows from its checked inputs. Standalone calls fetch them here.
+    if stock_row is None:
+        stock_row = _snap_list(snapshot, "region_stockpile")[r]
+    if capacity_row is None:
+        capacity_row = _snap_list(snapshot, "region_stockpile_max")[r]
+
+    o2_cap = float(capacity_row[10])
+    o2_low = o2_cap > 0.0 and (float(stock_row[10]) / o2_cap) < 0.20
+    h2o_cap = float(capacity_row[11])
+    h2o_low = h2o_cap > 0.0 and (float(stock_row[11]) / h2o_cap) < 0.20
 
     # Fast-path when colony has zero deficits and healthy buffers without pending in-transit ETA risks
     if (
@@ -354,13 +370,11 @@ def _diagnose_space_colony(
         and not h2o_low
         and not min_eta_by_gid
     ):
-        sp_r = _snap_list(snapshot, "region_stockpile")[r]
-        sp_max_r = _snap_list(snapshot, "region_stockpile_max")[r]
         all_healthy = True
         for gid in _STRATEGIC_EMERGENCY_GOODS:
             sp_i = gid - STOCKPILE_OFFSET
-            mc = sp_max_r[sp_i]
-            if mc > 0.0 and (sp_r[sp_i] / mc) < 0.65:
+            mc = capacity_row[sp_i]
+            if mc > 0.0 and (stock_row[sp_i] / mc) < 0.65:
                 all_healthy = False
                 break
         if all_healthy:
@@ -394,8 +408,8 @@ def _diagnose_space_colony(
         for slot in range(4):
             ig = in_ids_b[slot]
             if 0 <= ig < MARKET_GOOD_COUNT:
-                q = float(snapshot.bldg_in_qty_per_lvl[b, slot]) * scale
                 if ig >= STOCKPILE_OFFSET:
+                    q = float(snapshot.bldg_in_qty_per_lvl[b, slot]) * scale
                     strat_cons[ig] = strat_cons.get(ig, 0.0) + q
                 if min_in < 0.80:
                     tier_input_starved.setdefault(tier, []).append(ig)
@@ -420,10 +434,10 @@ def _diagnose_space_colony(
 
     for gid in _STRATEGIC_EMERGENCY_GOODS:
         sp_idx = gid - STOCKPILE_OFFSET
-        max_cap = float(snapshot.region_stockpile_max[r, sp_idx])
+        max_cap = float(capacity_row[sp_idx])
         if max_cap <= 0.0:
             continue
-        usable = float(snapshot.region_stockpile[r, sp_idx])
+        usable = float(stock_row[sp_idx])
         cons = strat_cons.get(gid, 0.0)
         prod = strat_prod.get(gid, 0.0)
         net_def = cons - prod
@@ -466,7 +480,7 @@ def _diagnose_space_colony(
 
     if o2_def > 0.05 or h2o_def > 0.05 or o2_low or h2o_low:
         ice_id = GOOD_ID_BY_CODE["goods.water_ice"]
-        ice_stock = float(snapshot.region_stockpile[r, ice_id - STOCKPILE_OFFSET])
+        ice_stock = float(stock_row[ice_id - STOCKPILE_OFFSET])
         ice_cons = strat_cons.get(ice_id, 0.0)
         ls_starved = tier_input_starved.get(TIER_LIFE_SUPPORT, [])
         input_bottleneck = bool(ls_starved) or (ice_cons > 0.0 and ice_stock <= max(1.0, ice_cons * 1.5))
@@ -497,6 +511,17 @@ def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
     return False
 
 
+# All countries read these columns together. One cache entry, with every
+# input checked on every call, including optional population when present.
+_L1_FIELDS = ("region_owner_country_id", "region_has_atmosphere", "region_market_id",
+              "region_stockpile", "region_stockpile_max")
+_L1_FIELDS_WITH_POP = _L1_FIELDS + ("region_pop",)
+
+
+def _frozen_columns(arrays, _sub):
+    return tuple(_freeze(a.tolist()) for a in arrays)
+
+
 def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Command]:
     """L1 Emergency Response (1w): root-cause space life-support, forecast procurement, bankruptcy guard."""
     cmds: list[Command] = []
@@ -504,12 +529,10 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     n_bldgs = snapshot.bldg_ids.shape[0]
     has_reg_pop = snapshot.region_pop.shape[0] >= n_regions
 
-    reg_owner_py = _snap_list(snapshot, "region_owner_country_id")
-    reg_atmo_py = _snap_list(snapshot, "region_has_atmosphere")
-    reg_mkt_py = _snap_list(snapshot, "region_market_id")
-    reg_pop_py = _snap_list(snapshot, "region_pop") if has_reg_pop else None
-    sp_py = _snap_list(snapshot, "region_stockpile")
-    sp_max_py = _snap_list(snapshot, "region_stockpile_max")
+    names = _L1_FIELDS_WITH_POP if has_reg_pop else _L1_FIELDS
+    rows = _SC.cached(snapshot, "l1_regions", None, names, _frozen_columns)
+    reg_owner_py, reg_atmo_py, reg_mkt_py, sp_py, sp_max_py = rows[:5]
+    reg_pop_py = rows[5] if has_reg_pop else None
 
     my_regs: list[int] = []
     my_space_regs: set[int] = set()
@@ -556,7 +579,8 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
         if r in my_space_regs:
             site_bldgs = reg_bldgs_map[r]
             in_crisis, deficient_modules, urgent_goods = _diagnose_space_colony(
-                snapshot, r, reg_bldgs=site_bldgs, min_eta_by_gid=reg_eta_map[r]
+                snapshot, r, reg_bldgs=site_bldgs, min_eta_by_gid=reg_eta_map[r],
+                stock_row=sp_py[r], capacity_row=sp_max_py[r],
             )
 
             # Conserve strategic inputs on space colonies facing forecast/low-stock shortage: step down pm.advanced -> pm.basic
@@ -793,11 +817,11 @@ def evaluate_l2_economy(
     owner_py = _snap_list(snapshot, "region_owner_country_id")
     atmo_py = _snap_list(snapshot, "region_has_atmosphere")  # B2-PERF-07 FIX01: int8 -> Python int, same comparisons
     bldgs_by_region: dict[int, list[int]] = {}
+    my_bldgs: list[int] = []
     for b_i, r_i in enumerate(bldg_region_py):
         if 0 <= r_i < n_regions and owner_py[r_i] == country_id:
             bldgs_by_region.setdefault(r_i, []).append(b_i)
-    my_bldgs = [b_i for r_i in sorted(bldgs_by_region) for b_i in bldgs_by_region[r_i]]
-    my_bldgs.sort()
+            my_bldgs.append(b_i)  # enumerate already visits ascending building ids
 
     # Restore throttled Tier 3 buildings when space node is healthy again
     for r in range(n_regions):
@@ -820,7 +844,7 @@ def evaluate_l2_economy(
 
     # Protect deep-space supply stability: reserve essential life-support/fuel import budget before discretionary expansion
     treasury = float(snapshot.country_treasury[country_id])
-    essential_reserve = _estimate_essential_supply_budget(snapshot, country_id)
+    essential_reserve = None
     has_populated_space = any(
         owner_py[r] == country_id
         and atmo_py[r] == 0
@@ -915,6 +939,8 @@ def evaluate_l2_economy(
                 est_deposit = estimate_construction_deposit(
                     cspec, snapshot.market_current_price[m] if 0 <= m < n_markets else None
                 )
+                if essential_reserve is None:
+                    essential_reserve = _estimate_essential_supply_budget(snapshot, country_id)
                 req_treas_floor = essential_reserve + max(est_deposit, 4.0 * spec.weekly_construction_cost)
                 if treasury < req_treas_floor:
                     continue
@@ -1088,38 +1114,27 @@ def evaluate_l2_economy(
         snapshot.market_buy_orders.shape[0] >= n_markets
         and snapshot.market_sell_orders.shape[0] >= n_markets
     )
-    sell_orders_py = _snap_list(snapshot, "market_sell_orders") if has_order_arrays else []
 
-    # B2-PERF-07 FIX01: route tables as per-snapshot lists (Python ints / floats equal to int() / float() of the
-    # elements; route_active is int8, compared with 1 exactly as before). Indexed by the same tr.
-    r_active_py = _snap_list(snapshot, "route_active")
-    r_imp_py = _snap_list(snapshot, "route_importer_market")
-    r_good_py = _snap_list(snapshot, "route_good_id")
-
-    # Count healthy routes per (imp_m, gid) so last essential route isn't closed blindly
+    # The two consumers use exactly the same checked inputs, so share their
+    # immutable intermediate. Country-specific closures and counts stay local.
+    active_routes, free_slots = _SC.cached(
+        snapshot, "l2_routes", None, _ROUTE_PAIR_INPUTS, _shared_routes,
+    )
     import_route_counts: dict[tuple[int, int], int] = {}
-    for tr in range(snapshot.route_active.shape[0]):
-        if r_active_py[tr] == 1:
-            im = r_imp_py[tr]
-            if im in my_market_set:
-                k = (im, r_good_py[tr])
-                import_route_counts[k] = import_route_counts.get(k, 0) + 1
+    for _, _, im, good in active_routes:
+        if im in my_market_set:
+            k = (im, good)
+            import_route_counts[k] = import_route_counts.get(k, 0) + 1
 
-    r_exp_py = _snap_list(snapshot, "route_exporter_market")
-    for tr in range(snapshot.route_active.shape[0]):
-        if r_active_py[tr] != 1:
-            continue
-        imp_m = r_imp_py[tr]
-        exp_m = r_exp_py[tr]
+    for tr, exp_m, imp_m, tgid in active_routes:
         if imp_m in my_market_set:
             active_routes_count += 1
             tvol = float(snapshot.route_volume[tr])
-            tgid = r_good_py[tr]
             streak = int(snapshot.route_deficit_streak[tr])
             is_essential_r = has_populated_space and tgid in _ESSENTIAL_SUPPLY_GOODS
-            exp_has_supply = (not has_order_arrays) or (sell_orders_py[exp_m][tgid] > 0.5)
-            same_good_routes = import_route_counts.get((imp_m, tgid), 1)
             if is_essential_r:
+                exp_has_supply = (not has_order_arrays) or float(snapshot.market_sell_orders[exp_m, tgid]) > 0.5
+                same_good_routes = import_route_counts.get((imp_m, tgid), 1)
                 # Close essential colony import route ONLY if exporter is empty AND alternative exists (or volume collapsed)
                 can_close_ess = (not exp_has_supply and same_good_routes > 1) or (tvol < 0.25 and same_good_routes > 1)
                 if can_close_ess:
@@ -1141,78 +1156,72 @@ def evaluate_l2_economy(
                 trimmable_vol = tvol
                 trimmable_route_id = tr
 
-    free_global_slots = (int((snapshot.route_active == 0).sum()) if snapshot.route_active.shape[0] > 0 else 0) + len(closed_l2_routes)
+    free_global_slots = free_slots + len(closed_l2_routes)
     max_routes = 5 + int(max(0.0, float(snapshot.country_bureaucracy[country_id])) // 20.0)
     effective_active = max(0, active_routes_count - len(closed_l2_routes))
     if effective_active < max_routes and my_markets and (free_global_slots > 4 or trimmable_route_id >= 0):
         active_pairs = _active_route_pairs(snapshot)
         good_route_counts: dict[int, int] = {}
-        for tr in range(snapshot.route_active.shape[0]):
-            if r_active_py[tr] == 1:
-                g = r_good_py[tr]
-                good_route_counts[g] = good_route_counts.get(g, 0) + 1
+        for _, _, _, g in active_routes:
+            good_route_counts[g] = good_route_counts.get(g, 0) + 1
 
-        base_prices_py = _snap_list(snapshot, "market_base_price")
-        curr_prices_py = _snap_list(snapshot, "market_current_price")
-        buy_orders_py = _snap_list(snapshot, "market_buy_orders") if has_order_arrays else []
         best_margin = 0.0
         best_trade: tuple[int, int, int, bool] | None = None
 
         for my_m in my_markets:
             reachable = _reachable_markets(snapshot, my_m)
-            base_row_my = base_prices_py[my_m]
-            curr_row_my = curr_prices_py[my_m]
-            buy_row_my = buy_orders_py[my_m] if has_order_arrays else ()
-            sell_row_my = sell_orders_py[my_m] if has_order_arrays else ()
-            # B2-PERF-07 FIX01: the price-band test depends on my_m and gid only, so it runs once per my_m instead
-            # of once per (other_m, gid). The goods outside the band keep ascending gid order and the same
-            # p_base / p_my / ratio values; the loops below visit exactly the (other_m, gid) pairs they visited.
-            out_of_band: list[tuple[int, float, float, float]] = []
-            if reachable:
-                for gid in range(MARKET_GOOD_COUNT):
-                    p_base = base_row_my[gid]
-                    if p_base <= 0.0:
+            if not reachable:
+                continue
+            # Only the domestic rows are scanned in full. Keep the original
+            # tolist conversion for them, read foreign cells only on demand.
+            base_row_my = snapshot.market_base_price[my_m].tolist()
+            curr_row_my = snapshot.market_current_price[my_m].tolist()
+            buy_row_my = snapshot.market_buy_orders[my_m].tolist() if has_order_arrays else ()
+            sell_row_my = snapshot.market_sell_orders[my_m].tolist() if has_order_arrays else ()
+            # Filter only on this market's side of the order test here. A rejected
+            # good would fail for every partner. Keep partner, then good id order
+            # and the strict margin comparison, including ties across markets.
+            offers = []
+            for gid in range(MARKET_GOOD_COUNT):
+                p_base = base_row_my[gid]
+                if p_base <= 0.0:
+                    continue
+                p_my = curr_row_my[gid]
+                ratio = p_my / p_base
+                check_orders = gid < 47 and has_order_arrays
+                if ratio > 1.15:
+                    if check_orders and (buy_row_my[gid] <= 1.0 or buy_row_my[gid] <= sell_row_my[gid]):
                         continue
-                    p_my = curr_row_my[gid]
-                    ratio = p_my / p_base
-                    # Cheap price-band test first: most goods sit inside it and need no further work
-                    if 0.85 <= ratio <= 1.15:
+                    importing = True
+                elif ratio < 0.85:
+                    if check_orders and (sell_row_my[gid] <= 1.0 or sell_row_my[gid] <= buy_row_my[gid]):
                         continue
-                    out_of_band.append((gid, p_base, p_my, ratio))
+                    importing = False
+                else:
+                    continue
+                weight = 1.0 / (1.0 + 0.35 * float(good_route_counts.get(gid, 0)))
+                offers.append((gid, p_my, 0.08 * p_base, weight, importing, check_orders))
+
             for other_m in reachable:
-                curr_row_oth = curr_prices_py[other_m]
-                buy_row_oth = buy_orders_py[other_m] if has_order_arrays else ()
-                sell_row_oth = sell_orders_py[other_m] if has_order_arrays else ()
-                for gid, p_base, p_my, ratio in out_of_band:
+                for gid, p_my, threshold, weight, importing, check_orders in offers:
                     if (my_m, other_m, gid) in active_pairs:
                         continue
-                    p_oth = curr_row_oth[gid]
-                    div_weight = 1.0 / (1.0 + 0.35 * float(good_route_counts.get(gid, 0)))
-
-                    # A general-good route only carries what the importer's market cannot supply itself
-                    # (the engine sizes it to that unmet demand), so skip pairs where the importer already
-                    # has as much supply as demand: such routes shrank to nothing and were closed and
-                    # reopened over and over (2035 400w: 448 opens / 532 closes).
-                    if ratio > 1.15:
-                        if gid < 47 and has_order_arrays:
-                            if sell_row_oth[gid] <= 1.0 or buy_row_my[gid] <= 1.0:
+                    if importing:
+                        if check_orders:
+                            supply = float(snapshot.market_sell_orders[other_m, gid])
+                            if supply <= 1.0 or supply <= float(snapshot.market_buy_orders[other_m, gid]):
                                 continue
-                            if buy_row_my[gid] <= sell_row_my[gid] or sell_row_oth[gid] <= buy_row_oth[gid]:
+                        spread = p_my - float(snapshot.market_current_price[other_m, gid])
+                    else:
+                        if check_orders:
+                            demand = float(snapshot.market_buy_orders[other_m, gid])
+                            if demand <= 1.0 or demand <= float(snapshot.market_sell_orders[other_m, gid]):
                                 continue
-                        margin = (p_my - p_oth) * div_weight
-                        if (p_my - p_oth) > 0.08 * p_base and margin > best_margin:
-                            best_margin = margin
-                            best_trade = (other_m, my_m, gid, True)
-                    elif ratio < 0.85:
-                        if gid < 47 and has_order_arrays:
-                            if sell_row_my[gid] <= 1.0 or buy_row_oth[gid] <= 1.0:
-                                continue
-                            if buy_row_oth[gid] <= sell_row_oth[gid] or sell_row_my[gid] <= buy_row_my[gid]:
-                                continue
-                        margin = (p_oth - p_my) * div_weight
-                        if (p_oth - p_my) > 0.08 * p_base and margin > best_margin:
-                            best_margin = margin
-                            best_trade = (my_m, other_m, gid, False)
+                        spread = float(snapshot.market_current_price[other_m, gid]) - p_my
+                    margin = spread * weight
+                    if spread > threshold and margin > best_margin:
+                        best_margin = margin
+                        best_trade = (other_m, my_m, gid, True) if importing else (my_m, other_m, gid, False)
 
         if best_trade is not None:
             if free_global_slots <= 4 and trimmable_route_id >= 0:
@@ -1406,9 +1415,10 @@ def _select_mission_command(
         mod_price = float(snapshot.market_current_price[m_site, 51])
     else:
         prop_price = mod_price = 0.0
-    supply_reserve = _estimate_essential_supply_budget(snapshot, country_id)
+    supply_reserve = None
 
     def _eligible(mid: str) -> bool:
+        nonlocal supply_reserve
         spec = ALL_MISSION_SPECS.get(mid)
         if spec is None or snapshot.era < spec.min_era:
             return False
@@ -1428,6 +1438,8 @@ def _select_mission_command(
                 if int(snapshot.country_mission_exp[country_id, exp_cat]) < min_cnt:
                     return False
         restock = spec.base_propellants * lat_mult * prop_price + spec.base_modules * mod_price
+        if supply_reserve is None:
+            supply_reserve = _estimate_essential_supply_budget(snapshot, country_id)
         if treasury <= spec.base_cost * lat_mult * 0.9 + restock + supply_reserve:
             return False
         if check_stocks:
