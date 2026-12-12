@@ -5,6 +5,9 @@ from math import isfinite
 from statistics import median
 
 
+SEVERITIES = ("CRITICAL", "WARNING", "INFO")
+
+
 @dataclass(frozen=True)
 class Rules:
     drop: float = .20  # verify_longrun tracks remaining population below 0.8
@@ -47,6 +50,8 @@ class Monitor:
 
     def emit(self, category, entity, metric, value, ref, threshold, evidence,
              severity="WARNING", cause="UNKNOWN"):
+        if severity not in SEVERITIES:  # BE03-N01: a cause passed positionally became a severity
+            raise ValueError(f"unknown severity {severity!r}")
         key = (category, entity, metric)
         if key in self.active:
             self.active[key].update(last_week=self.week, latest_value=value)
@@ -158,7 +163,7 @@ class Monitor:
         evidence = dict(proposed=proposals, applied=applied, rejected=rejected, window=r.window)
         idle = self.consecutive(("idle", code), not applied)
         if idle >= r.idle:
-            self.emit("ai", entity, "idle_weeks", idle, 0, r.idle, evidence, "UNKNOWN")
+            self.emit("ai", entity, "idle_weeks", idle, 0, r.idle, evidence, cause="UNKNOWN")
         history = self.history["commands", code]
         history.append((applied, rejected))
         recent = list(history)[-r.window:]
