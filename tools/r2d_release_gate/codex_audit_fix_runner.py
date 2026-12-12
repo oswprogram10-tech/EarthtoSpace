@@ -97,14 +97,14 @@ def main():
                 notes["adaptations"].append(f"{id}: NOT_RUN ({type(x).__name__})")
         ga.Audit.verify_reject = verify_reject
     spawned = []
-    if not a.no_reap:
-        orig_spawn = ga.Audit.spawn
+    # Observation is independent of intervention, including --no-reap.
+    orig_spawn = ga.Audit.spawn
 
-        def spawn(self, tag, hold, argv):
-            job = orig_spawn(self, tag, hold, argv)
-            spawned.append((tag, hold, job))
-            return job
-        ga.Audit.spawn = spawn
+    def spawn(self, tag, hold, argv):
+        job = orig_spawn(self, tag, hold, argv)
+        spawned.append((tag, hold, job))
+        return job
+    ga.Audit.spawn = spawn
     notes["reap"] = not a.no_reap
     notes["reaped_workers"] = []
     au = ga.Audit(Path(pkg), Path(a.scratch).resolve(), Path(a.output).resolve())
@@ -116,7 +116,8 @@ def main():
             err = repr(exc)
             au.rec(group.__name__, "all probes complete", repr(exc), "ERROR")
         finally:
-            for tag, hold, (p, log, cmd) in [x for x in spawned if x[2][0].poll() is None]:
+            pending = [] if a.no_reap else [x for x in spawned if x[2][0].poll() is None]
+            for tag, hold, (p, log, cmd) in pending:
                 try:
                     ev = ga.Audit.events(log)
                 except Exception:  # noqa: BLE001 - the record only
@@ -125,13 +126,20 @@ def main():
                          "last_event": ev[-1][0] if ev else None, "group_exception": err,
                          "cause": "harness: the worker waits at its injected hold stage for the release signal, which "
                                   "the group did not send" + (" because it raised" if err else "")}
-                Path(str(log) + ".release").touch()
+                try:
+                    Path(str(log) + ".release").touch()
+                except OSError as x:
+                    # Preserve the group result and still apply the normal grace period.
+                    entry["signal_error"] = repr(x)
                 t = time.monotonic() + 10
                 while p.poll() is None and time.monotonic() < t:
                     time.sleep(0.05)
                 if p.poll() is None:
-                    p.kill()
-                    entry["action"] = "killed after the release signal had no effect within 10 s"
+                    try:
+                        p.kill()
+                        entry["action"] = "killed after the release signal had no effect within 10 s"
+                    except OSError as x:
+                        entry["action"] = f"kill failed: {x!r}"
                 else:
                     entry["action"] = "released by the harness's own release signal"
                 try:
