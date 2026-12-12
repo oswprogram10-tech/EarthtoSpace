@@ -137,9 +137,24 @@ Not claimed: durability after power loss or an OS crash; atomicity beyond the op
 Test hook (only with environment D_GATE_TEST_MODE=1): D_GATE_TEST_FAULT=<stage>, D_GATE_TEST_FAULT_MODE=raise|exit,
   stages locked, compile, staging, write_file, manifest, validate, pre_promote, mid_promote, journal, pointer, post_pointer,
   unlock.
+R2D-DPLUS-10 (gate 3.4, DEC-0258 option A "the whole collision set is held"):
+  FIX10-01 (D09-O02, D10-F01): before anything is changed, recover and build identify every label name of the root in a
+    collision relation: two names equal after normalisation (NFC + casefold), or a name the file system resolves to an
+    entry of ROOT/releases or ROOT/diagnostics listed under another spelling (a case-insensitive volume such as
+    default NTFS). Every label of such a set is held: recover reads nothing of it for repair and changes nothing of it
+    (CURRENT, journal, temp files, version folders, staging; "RECOVER HELD", exit 7 when nothing else decides), build
+    publishes nothing for it (G-COLLISION, exit 2, nothing written under ROOT). Labels outside a set are recovered as
+    before. Original spellings are kept: the normalised name only groups names; approvals are looked up by the exact
+    name and nothing is renamed. There is no automatic release of a hold (the names are resolved by hand).
+  FIX10-02 (D10-F02): a staging owner that is not an entry of ROOT/releases under its exact spelling is measured as
+    having no label folder; it is never measured through another entry the file system resolves it to.
+  FIX10-03 (D10-F03): with no ROOT/releases folder the staging of every owner is still measured (a recover that moves
+    it reports the move).
+  FIX10-04 (D09-O01): build --diagnostic that cannot write its report ends DIAGNOSTIC_NOT_WRITTEN, exit 6 (a write
+    failure; CURRENT is never changed by a diagnostic build), instead of a traceback (exit 1).
 Exit codes: 0 released / already current / diagnostic written / verify OK / recover clean, 1 compile-semantic-consumer-
   output or approved-output error (and unexpected internal errors), 2 structure, argument, input value or root layout
-  error, 3 id not releasable, 4 input or policy mismatch or unusable policy, 5 version conflict, 6 write or promotion
+  error, or (gate 3.4) a label collision set held by build, 3 id not releasable, 4 input or policy mismatch or unusable policy, 5 version conflict, 6 write or promotion
   failure with CURRENT not changed by this command, 7 verify failed or recovery could not repair or a given policy is
   unusable or the root layout is not supported (verify/recover), 8 root lock not acquired, 9 CURRENT was changed by
   this command (published or restored), the change is confirmed by this command's own check, and a later step failed,
@@ -168,7 +183,7 @@ import unicodedata
 import uuid
 from fractions import Fraction
 
-GATE_VERSION = "r2d-dplus09-release-gate/3.3 (release tool only; release contract, policy schema and data unchanged)"
+GATE_VERSION = "r2d-dplus10-release-gate/3.4 (release tool only; release contract, policy schema and data unchanged)"
 POLICY_SCHEMA = "r2d-dplus06-release-policy/2"
 STATUS = "RELEASE_CANDIDATE_NOT_APPROVED"
 TIERS = ("core", "explicit", "tag", "vector", "none")
@@ -1840,13 +1855,18 @@ def staging_owner(name):
     return name.rsplit(".", 1)[0]
 
 
-def move_abandoned_staging(root, log, label=None, keep=()):
-    """Dead staging to .failed/. FIX08-02: staging of a label in `keep` (its recovery stopped) stays where it is."""
+def move_abandoned_staging(root, log, label=None, keep=(), held=()):
+    """Dead staging to .failed/. FIX08-02: staging of a label in `keep` (its recovery stopped) stays where it is.
+    FIX10-01: so does the staging of a label in `held` (a label collision set)."""
     sd = os.path.join(root, ".staging")
     if not os.path.isdir(sd):
         return
     for n in sorted(os.listdir(sd)):
         if label is not None and staging_owner(n) != label:
+            continue
+        if staging_owner(n) in held:
+            log.append(f"RECOVER kept staging {n} in place: label {staging_owner(n)} is held (label collision set; "
+                       f"state preserved)")
             continue
         if staging_owner(n) in keep:
             log.append(f"RECOVER kept staging {n} in place: the recovery of {staging_owner(n)} stopped (state preserved)")
@@ -1918,21 +1938,139 @@ def staging_entries(root):
     return out
 
 
+NO_FOLDER_STATE = {"folder": "missing", "current": "NO_LABEL_FOLDER", "journal": "NO_LABEL_FOLDER", "entries": [],
+                   "current_version": None, "journal_records": None}
+
+
+def _listing(root, d):
+    """FIX10-01: the exact entry names of ROOT/<d>: [] when it is absent, None when it is not a plain directory (a
+    layout problem, reported by layout_problems), "io:<error>" when it cannot be listed."""
+    p = os.path.join(root, d)
+    k = path_kind(p)
+    if k == "missing":
+        return []
+    if k != "dir":
+        return None
+    try:
+        return sorted(os.listdir(p))
+    except OSError as x:
+        return "io:" + type(x).__name__
+
+
+def label_collisions(root, ctx=None, extra=()):
+    """FIX10-01 (D09-O02, D10-F01; DEC-0258 option A: the whole collision set is held). Every label name of the root
+    in a collision relation with another one, identified before anything is changed:
+      normalisation  two different names whose norm_name (NFC + casefold) is equal;
+      same object    a name that is not an entry of ROOT/releases or ROOT/diagnostics under its exact spelling, but
+                     that the file system resolves to an entry listed there under another spelling (a case-insensitive
+                     volume or folder; measured with lstat and the file identity, nothing is followed).
+    Names that take part: the valid label names among the entries of ROOT/releases and ROOT/diagnostics and the owners
+    of ROOT/.staging entries, the labels of the given policy (release allowlist and diagnostic_only) and `extra` (the
+    label a build was asked for). The original spelling of every name is kept: the normalised name is used only to
+    group names, never to look up an approval or to name, rename or write anything.
+    Returns (groups, unexamined): groups is the sorted list of collision sets (sorted lists of 2 or more names, each
+    with at least one name found under ROOT or given in `extra`); unexamined maps a name whose identity could not be
+    established (its path cannot be examined, the file system gives no file identity, or it resolves to an object that
+    is not listed) to the reason."""
+    lists = {d: _listing(root, d) for d in ("releases", "diagnostics")}
+    found = set()
+    for listed in lists.values():
+        if isinstance(listed, list):
+            found.update(n for n in listed if label_ok(n))
+    found.update(n for n in staging_entries(root) if label_ok(n))
+    wanted = set(x for x in extra if label_ok(x))
+    pol = (set(ctx.allow) | set(ctx.diagnostic_only)) if ctx is not None else set()
+    parent = {n: n for n in found | wanted | set(x for x in pol if label_ok(x))}
+
+    def find(n):
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    def union(x, y):
+        parent.setdefault(x, x)
+        parent.setdefault(y, y)
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[max(rx, ry)] = min(rx, ry)
+    by_norm = {}
+    for n in sorted(parent):
+        by_norm.setdefault(norm_name(n), []).append(n)
+    for ns in by_norm.values():
+        for x in ns[1:]:
+            union(ns[0], x)
+    unexamined = {}
+    for d, listed in lists.items():
+        if not isinstance(listed, list) or not listed:
+            continue
+        ids = {}
+        for e in listed:
+            try:
+                st = os.lstat(os.path.join(root, d, e))
+            except OSError:
+                continue
+            if st.st_ino:
+                ids[(st.st_dev, st.st_ino)] = e
+        for n in sorted(found | wanted | set(x for x in pol if label_ok(x))):
+            if n in listed:
+                continue
+            try:
+                st = os.lstat(os.path.join(root, d, n))
+            except FileNotFoundError:
+                continue
+            except OSError as x:
+                unexamined.setdefault(n, f"ROOT/{d}/{n} cannot be examined ({type(x).__name__})")
+                continue
+            e = ids.get((st.st_dev, st.st_ino)) if st.st_ino else None
+            if e is None:
+                unexamined.setdefault(n, f"ROOT/{d}/{n} exists but is not an entry of ROOT/{d} under this spelling and "
+                                         f"its file identity matches no listed entry")
+            else:
+                union(n, e)
+    sets = {}
+    for n in parent:
+        sets.setdefault(find(n), []).append(n)
+    groups = sorted(sorted(g) for g in sets.values()
+                    if len(g) > 1 and any(x in found or x in wanted for x in g))
+    return groups, unexamined
+
+
+def label_hold_errors(root, label, ctx=None):
+    """FIX10-01: the reasons build holds `label` (empty: no hold): the label is in a collision set, or the identity of
+    its name cannot be established. Nothing is written for a held label (no publication, no own-label recovery, no
+    staging move, no report)."""
+    groups, unexamined = label_collisions(root, ctx, (label,))
+    e = [f"G-COLLISION label {label} is in a label collision set {g} (names equal after NFC + casefold, or resolving "
+         f"to the same file system object); publication and every change of this set are held (DEC-0258 A); "
+         f"resolve the names by hand" for g in groups if label in g]
+    if label in unexamined:
+        e.append(f"G-COLLISION the identity of label {label} cannot be established ({unexamined[label]}); held")
+    return e
+
+
 def all_label_states(root):
     """label_state of every entry of ROOT/releases (not followed when releases breaks the path rule), each with the
-    label's staging entries (FIX08-02); a label that has staging but no label folder is measured as well."""
+    label's staging entries (FIX08-02); a label that has staging but no label folder is measured as well.
+    FIX10-02 (D10-F02): such a staging owner is measured by its exact spelling: when it is not an entry of
+    ROOT/releases it has no label folder, even when the file system would resolve the name to an entry spelled
+    otherwise. FIX10-03 (D10-F03): with no ROOT/releases folder the staging owners are still measured."""
     rel = os.path.join(root, "releases")
-    if path_kind(rel) != "dir":
+    k = path_kind(rel)
+    if k == "missing":
+        names = []
+    elif k != "dir":
         return {}
-    try:
-        names = sorted(os.listdir(rel))
-    except OSError:
-        return {}
+    else:
+        try:
+            names = sorted(os.listdir(rel))
+        except OSError:
+            return {}
     stg = staging_entries(root)
     out = {n: label_state(root, n) for n in names}
     for n in stg:
         if n not in out:
-            out[n] = label_state(root, n)
+            out[n] = dict(NO_FOLDER_STATE)
     for n in out:
         out[n]["staging"] = stg.get(n, [])
     return out
@@ -1993,13 +2131,15 @@ def staging_only_stops(root, rel_names, problems, stopped):
             stopped.add(label)
 
 
-def recover(root, log, ctx=None, stopped=None, facts=None):
+def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
     """Runs only while the root lock is held. Returns the list of problems it could not repair (empty = clean).
     Leftovers of dead runs: pointer/journal temp files removed, staging moved to .failed/. FIX07-01: raises
     LayoutError, before anything is changed, when the managed root layout breaks the path rule. FIX08-02: the labels
     whose recovery stopped (read failure, path-rule problem of their own folders) are collected in `stopped` and
     keep their staging; every other label is recovered as before. FIX09-01: labels known only from their staging get
-    the same label path rule first, before any change. FIX09-02: `facts` collects what each label's recovery did."""
+    the same label path rule first, before any change. FIX09-02: `facts` collects what each label's recovery did.
+    FIX10-01: before any change, every label of a collision set (label_collisions) is collected in `held`; nothing of
+    it is read for repair or changed (CURRENT, journal, temp files, version folders, staging)."""
     if not isinstance(ctx, (PolicyCtx, type(None))):
         raise TypeError("recover() takes a PolicyCtx or None")
     lp = layout_problems(root)
@@ -2010,16 +2150,30 @@ def recover(root, log, ctx=None, stopped=None, facts=None):
     ensure_layout(root)
     stopped = set() if stopped is None else stopped
     facts = {} if facts is None else facts
+    held = set() if held is None else held
     rel_names = sorted(os.listdir(rel))
-    staging_only_stops(root, rel_names, problems, stopped)  # FIX09-01: before any change
+    groups, unexamined = label_collisions(root, ctx)  # FIX10-01: before any change
+    for g in groups:
+        problems.append(f"RECOVER HELD {g}: label collision set (names equal after NFC + casefold, or resolving to the "
+                        f"same file system object); nothing of these labels read for repair or changed (CURRENT, "
+                        f"journal, temp files, version folders, staging); automatic recovery, publication and moves of "
+                        f"the whole set are held until the names are resolved by hand (DEC-0258 A)")
+        held.update(g)
+    for n in sorted(unexamined):
+        problems.append(f"RECOVER HELD ['{n}']: the identity of this label name cannot be established "
+                        f"({unexamined[n]}); nothing of it read for repair or changed (DEC-0258 A)")
+        held.add(n)
+    staging_only_stops(root, sorted(set(rel_names) | held), problems, stopped)  # FIX09-01: before any change
     for n in sorted(os.listdir(root)):
         if n.startswith(LOCK_OWNER + ".tmp.") and path_kind(os.path.join(root, n)) == "file":
             os.remove(os.path.join(root, n))
     handled = []
     for label in rel_names:
+        if label in held:
+            continue
         if recover_label(root, label, log, problems, ctx, stopped, facts):
             handled.append(label)
-    move_abandoned_staging(root, log, keep=stopped)
+    move_abandoned_staging(root, log, keep=stopped, held=held)
     for label in handled:
         log.append(label_summary(root, label, ctx, facts.get(label, {}).get("quarantined", 0)))
     return problems
@@ -2151,12 +2305,12 @@ def cmd_recover(a):
         print(f"RECOVER: FAILED L-LAYOUT the managed root layout is not supported ({'; '.join(lp[:6])}); nothing read, "
               f"written or cleaned; {policy_word(ctx)}")
         return 7
-    log, problems, st, stopped, facts = [], [], {}, set(), {}
+    log, problems, st, stopped, facts, held = [], [], {}, set(), {}, set()
     try:
         with RootLock(a.root, "recover", None, getattr(a, "lock_timeout", DEFAULT_LOCK_TIMEOUT)):
             st["before"] = all_label_states(a.root)
             try:
-                problems = recover(a.root, log, ctx, stopped, facts)
+                problems = recover(a.root, log, ctx, stopped, facts, held)
             finally:
                 st["after"] = all_label_states(a.root)
     except LayoutError as x:  # raised by recover() under the lock before anything was changed
@@ -2169,12 +2323,12 @@ def cmd_recover(a):
     except (Fault, OSError) as x:
         if not isinstance(x, Fault):
             traceback.print_exc()  # shown in full; the changes made before it are listed below
-        return recover_report(st, log, problems, stopped, facts, ctx, x)
+        return recover_report(st, log, problems, stopped, facts, ctx, x, held)
     except BaseException:
         if "after" in st:
             print("\n".join(log + problems + recover_change_lines(st["before"], st["after"])[1]))
         raise
-    return recover_report(st, log, problems, stopped, facts, ctx)
+    return recover_report(st, log, problems, stopped, facts, ctx, None, held)
 
 
 def recover_judgement(before, after, facts, problems, exc=None, after_measured=True):
@@ -2209,7 +2363,7 @@ def recover_judgement(before, after, facts, problems, exc=None, after_measured=T
     return code, outcome, confirmed, unconfirmed, unk, lines
 
 
-def recover_report(st, log, problems, stopped, facts, ctx, exc=None):
+def recover_report(st, log, problems, stopped, facts, ctx, exc=None, held=()):
     """FIX09-02: prints the report of a recover run and returns its exit code. The same lines and the same judgement
     (recover_judgement) on the normal end and after an error: the log and problems, one RECOVER STOPPED line per
     stopped label, the RECOVER CHANGES lines, one RECOVER NOT CONFIRMED line per label whose state is not confirmed,
@@ -2229,6 +2383,11 @@ def recover_report(st, log, problems, stopped, facts, ctx, exc=None):
         nmc = "; CURRENT unreadable before and after, not compared by its bytes" if current_unknown(b) else ""
         print(f"RECOVER STOPPED {lb}: recovery of this label stopped (read failure or path-rule problem, see above); "
               f"measured: {'nothing changed for this label (CURRENT, journal, label folder entries, staging' + nmc + ')' if same else 'CHANGED, see RECOVER CHANGES ' + lb}")
+    for lb in sorted(held):  # FIX10-01: one line per held label, with its measured state (by its exact spelling)
+        b, f = before.get(lb, {}), after.get(lb, {})
+        same = all(b.get(k) == f.get(k) for k in ("current", "journal", "entries", "staging"))
+        print(f"RECOVER HELD {lb}: held with its label collision set (see above); measured by this exact name: "
+              f"{'nothing changed (CURRENT, journal, label folder entries, staging)' if same else 'CHANGED, see RECOVER CHANGES ' + lb}")
     print("\n".join(lines[:-1] + [lines[-1] + f"; {policy_word(ctx)}"]))
     for lb in sorted(unconfirmed):
         b, f = before.get(lb, {}), after.get(lb, {})
@@ -2238,7 +2397,8 @@ def recover_report(st, log, problems, stopped, facts, ctx, exc=None):
         print(f"RECOVER: FAILED ({type(exc).__name__}: {exc}); exit {code}; {policy_word(ctx)}")
     print(f"RECOVER OUTCOME: {outcome}; exit {code}; CURRENT changed and confirmed for {confirmed or 'no label'}; "
           f"state not confirmed for {sorted(unconfirmed) or 'no label'}; stopped {sorted(stopped) or 'no label'}; "
-          f"problems left {len(problems)}" + (f"; {REVERIFY}" if code == 10 else ""))
+          f"problems left {len(problems)}" + (f"; held {sorted(held)}" if held else "")
+          + (f"; {REVERIFY}" if code == 10 else ""))
     return code
 
 
@@ -2312,6 +2472,9 @@ def check_request(a, keep=False):
     lp = layout_problems(a.root, a.label)  # FIX07-01: the same path rule as verify and recover
     if lp:
         return rej(2, ["G-LAYOUT " + x for x in lp])
+    hold = label_hold_errors(a.root, a.label, q.ctx)  # FIX10-01: a label collision set is held
+    if hold:
+        return rej(2, hold)
     q.fingerprint = (q.ctx.sha, tuple(sorted((p, sha_bytes(b)) for p, b in files.items())), sha_bytes(compiler_raw),
                      sha_bytes(baseline_raw))
     if keep:
@@ -2378,7 +2541,7 @@ def write_report(a, run, log, code, errors, cells=None, src=None):
     written (OSError: a folder that does not accept new entries, a full disk) does not change the rejection: the
     rejection keeps its exit code and the result says "report not written (<error>)" or, when only part was written,
     "report diagnostics/<label>/<run> incomplete (<error>)". 3.2 ended such a build with a traceback (exit 1)."""
-    if layout_problems(a.root, a.label):
+    if layout_problems(a.root, a.label) or label_hold_errors(a.root, a.label):  # FIX10-01: never into a held set
         return None
     try:
         diag = ensure_dir(a.root, "diagnostics", a.label, run)
@@ -2412,7 +2575,7 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
     pol = policy_word(ctx) if ctx is not None else "policy not loaded"
     r = {"outcome": "REJECTED (stage A)", "code": code, "policy": pol,
          "change": "release state not touched: nothing written"}
-    if (code == 2 and errors and errors[0].startswith(("G-ARGS", "G-LAYOUT"))) or \
+    if (code == 2 and errors and errors[0].startswith(("G-ARGS", "G-LAYOUT", "G-COLLISION"))) or \
             (code == 4 and errors and errors[0].startswith("G-POLICY")):
         # FIX08-03: an unusable policy (like an argument or layout error) writes nothing under ROOT: no lock file, no
         # folder, no report (DPLUS-07 policy-argument contract; DIAGNOSTIC_REPORT_CONTRACT.md)
@@ -2424,6 +2587,12 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
     if lp:
         print_reject(a, code, errors + ["report not written: " + x for x in lp],
                      "nothing written under ROOT (the managed root layout is not supported)")
+        print_build_result(a, r)
+        return code
+    hold = label_hold_errors(a.root, a.label, ctx)  # FIX10-01
+    if hold:
+        print_reject(a, code, errors + ["report not written: " + x for x in hold],
+                     "nothing written under ROOT (label collision set held)")
         print_build_result(a, r)
         return code
     st = {}
@@ -2464,6 +2633,12 @@ def _build_locked(a, run, req0, res):
     lp = layout_problems(a.root, a.label)
     if lp:  # FIX07-01: the layout changed while this build waited for the lock
         print_reject(a, 2, ["G-LAYOUT " + x for x in lp], "nothing written; nothing read or cleaned under ROOT")
+        res.update(outcome="REJECTED (stage B)", code=2, cur_changed=False, policy=pol[0],
+                   change="release state not touched: nothing written")
+        return 2
+    hold = label_hold_errors(a.root, a.label, req0.ctx)  # FIX10-01: a collision set appeared while this build waited
+    if hold:
+        print_reject(a, 2, hold, "nothing written; nothing read or cleaned under ROOT")
         res.update(outcome="REJECTED (stage B)", code=2, cur_changed=False, policy=pol[0],
                    change="release state not touched: nothing written")
         return 2
@@ -2604,11 +2779,21 @@ def _build_locked(a, run, req0, res):
     if errors:
         return reject(1, errors, cells, src)
     if a.diagnostic:
-        diag = ensure_dir(a.root, "diagnostics", a.label, run)
-        for n, b in files_out.items():
-            write_bytes(os.path.join(diag, n), b)
-        write_bytes(os.path.join(diag, "DIAGNOSTIC_ONLY.json"), jbytes({"label": a.label, "status": "DIAGNOSTIC_ONLY_NOT_RELEASABLE",
-                                                                        "counts": cnt}))
+        # FIX10-04 (D09-O01): a report that cannot be written is a write failure of this diagnostic build (exit 6;
+        # a diagnostic build never changes CURRENT), reported with how far it got; 3.3 ended in a traceback (exit 1)
+        diag = None
+        try:
+            diag = ensure_dir(a.root, "diagnostics", a.label, run)
+            for n, b in files_out.items():
+                write_bytes(os.path.join(diag, n), b)
+            write_bytes(os.path.join(diag, "DIAGNOSTIC_ONLY.json"), jbytes({"label": a.label, "status": "DIAGNOSTIC_ONLY_NOT_RELEASABLE",
+                                                                            "counts": cnt}))
+        except OSError as x:
+            where = (f"diagnostics/{a.label}/{run} incomplete" if diag is not None
+                     else "not written (the report folder cannot be created)")
+            print(f"GATE {a.label}: DIAGNOSTIC_NOT_WRITTEN: the diagnostic report cannot be written "
+                  f"({type(x).__name__}); report {where}; never promoted; CURRENT not touched")
+            return finish(6, "DIAGNOSTIC_NOT_WRITTEN", extra=f"report {where} ({type(x).__name__})")
         print(f"GATE {a.label}: DIAGNOSTIC written to diagnostics/{a.label}/{run} (never promoted)")
         return finish(0, "DIAGNOSTIC_WRITTEN", extra=f"report diagnostics/{a.label}/{run}")
     files_out["INPUT_MANIFEST.json"] = expected_receipt(a.label, spec, ctx.sha)
