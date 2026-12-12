@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>EarthtoSpace · Asset Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --line: #2e393e;
+      --muted: #96a5ae;
+      --mint: #72e1c9;
+      margin: 0;
+      background: #131b20;
+      color: #e2e8eb;
+      font:
+        13px "Segoe UI",
+        "Malgun Gothic",
+        sans-serif;
+      height: 100vh;
+      display: grid;
+      grid-template: 62px 1fr 36px/248px 1fr 272px;
+      overflow: hidden;
+    }
+    header,
+    footer {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    header b {
+      font-size: 18px;
+      letter-spacing: -0.6px;
+    }
+    strong {
+      color: var(--mint);
+    }
+    small,
+    footer,
+    #help {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    header small {
+      letter-spacing: 2px;
+      border-left: 1px solid #53646c;
+      padding-left: 16px;
+      margin-left: 6px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      background: #202b32;
+      border: 1px solid #35424a;
+      color: inherit;
+      border-radius: 6px;
+      min-width: 0;
+      padding: 8px 10px;
+      outline-offset: 2px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus-visible,
+    select:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+    .go {
+      color: #101a1b;
+      background: var(--mint);
+      border-color: transparent;
+      font-weight: 700;
+    }
+    .go:hover {
+      color: black;
+      background: #a8f9e4;
+    }
+    aside {
+      min-height: 0;
+      padding: 18px 15px;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #45545b transparent;
+    }
+    aside:first-of-type {
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    aside:last-of-type {
+      border-left: 1px solid var(--line);
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 0;
+    }
+    h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+    section {
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #acbbc3;
+      font-size: 12px;
+      margin: 6px 0;
+    }
+    label input,
+    label select {
+      width: 62%;
+      color: white;
+      font-size: 12px;
+      padding: 6px;
+    }
+    input[type="checkbox"] {
+      width: auto;
+      accent-color: var(--mint);
+    }
+    #list {
+      overflow: auto;
+      flex: 1;
+      scrollbar-width: thin;
+      scrollbar-color: #45545b transparent;
+    }
+    #list button {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      gap: 10px;
+      padding: 9px 6px;
+    }
+    #list button.active,
+    .active {
+      color: var(--mint);
+      background: #1d3939 !important;
+      border-color: #295752 !important;
+    }
+    #list small {
+      margin-left: auto;
+      font: 11px monospace;
+    }
+    #list h4 {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      margin: 16px 0 6px;
+    }
+    i {
+      font-style: normal;
+      color: #829aa7;
+    }
+    main {
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      background: radial-gradient(
+        ellipse at 46% 47%,
+        #344759,
+        #101c29 75%,
+        #0a131f
+      );
+    }
+    main.earth {
+      background: radial-gradient(#eef0e9, #afbfbe);
+      color: #132b34;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .caption,
+    #help,
+    #viewtools {
+      position: absolute;
+      z-index: 2;
+      left: 24px;
+    }
+    .caption {
+      top: 24px;
+      pointer-events: none;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 6px 0;
+      font-weight: 600;
+    }
+    .caption span {
+      letter-spacing: 2px;
+      font: 11px monospace;
+      opacity: 0.8;
+    }
+    #help {
+      bottom: 20px;
+      color: inherit;
+      opacity: 0.77;
+    }
+    #viewtools {
+      top: 24px;
+      left: auto;
+      right: 20px;
+      color: #fff;
+    }
+    .stretch {
+      flex: 1;
+    }
+    footer {
+      font: 12px monospace;
+      border-top: 1px solid var(--line);
+      gap: 22px;
+    }
+    #notice {
+      color: #ffa77a;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      max-height: 120px;
+      overflow: auto;
+    }
+    #parts,
+    #add {
+      width: 100%;
+      margin-bottom: 6px;
+    }
+    #coords input {
+      width: 31%;
+      padding: 6px;
+    }
+    #mode button {
+      font-size: 12px;
+      padding: 8px 1px;
+    }
+    #preview {
+      position: absolute;
+      top: 62px;
+      right: 20px;
+      font: 11px monospace;
+      color: inherit;
+      opacity: 0.7;
+    }
+    #stats {
+      white-space: pre;
+    }
+    #stageid {
+      font-family: monospace;
+      color: var(--mint);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 1030px) {
+      body {
+        grid-template-columns: 200px 1fr 220px;
+      }
+      header small,
+      #help {
+        display: none;
+      }
+      .caption {
+        top: 58px;
+      }
+      header {
+        gap: 4px;
+      }
+      aside {
+        padding: 12px 8px;
+      }
+      #viewtools {
+        top: 12px;
+      }
+    }
+  </style>
+  <header>
+    <svg
+      width="33"
+      height="34"
+      viewBox="0 0 36 36"
+      fill="none"
+      stroke="#72e1c9"
+      stroke-width="1.8"
+    >
+      <circle cx="18" cy="18" r="11" />
+      <ellipse cx="18" cy="18" rx="18" ry="5.8" transform="rotate(-35 18 18)" />
+      <circle cx="27" cy="7" r="2.5" fill="#72e1c9" /></svg
+    ><b>EarthtoSpace</b><small>ASSET LAB &nbsp; / &nbsp; 01</small>
+    <div class="stretch"></div>
+    <button id="open">열기</button
+    ><input id="file" hidden type="file" accept=".json" /><button id="save">
+      조립 저장</button
+    ><button id="manifest">Manifest</button
+    ><select id="format">
+      <option>GLB</option>
+      <option>glTF</option></select
+    ><button id="export" class="go">내보내기 ↓</button>
+  </header>
+  <aside>
+    <div class="row">
+      <b>자산 라이브러리</b><small id="count" style="text-align: right"></small>
+    </div>
+    <div class="row" id="mode">
+      <button>조립</button><button>지상</button><button>우주</button
+      ><button>도시</button>
+    </div>
+    <input id="query" placeholder="이름 · ID · 계열 검색" />
+    <div class="row">
+      <select id="filter">
+        <option value="0">모든 시대</option></select
+      ><select id="family">
+        <option>전체 계열</option>
+      </select>
+    </div>
+    <div id="list"></div>
+    <small>항목을 선택하면 장면이 교체됩니다.</small>
+  </aside>
+  <main>
+    <div class="caption">
+      <span id="stage"></span>
+      <h1 id="title"></h1>
+      <span id="sub"></span>
+    </div>
+    <div class="row" id="viewtools">
+      <button id="fit" title="화면 맞춤 (F)">맞춤</button
+      ><button id="grid">격자</button>
+    </div>
+    <div id="help">
+      왼쪽 드래그 회전　·　오른쪽 이동　·　휠 확대　·　클릭 선택
+    </div>
+  </main>
+  <aside>
+    <section>
+      <h3>생성 설정</h3>
+      <label>시대<select id="era"></select></label
+      ><label>시드<input id="seed" type="number" /></label>
+      <label
+        >팔레트<select id="palette">
+          <option value="">시대 자동</option>
+        </select></label
+      >
+      <div id="ground">
+        <label>건축 변형<select id="style"></select></label
+        ><label>층수 0 자동<input type="number" id="floors" /></label>
+      </div>
+      <div id="city">
+        <label>인구 표본<input type="number" id="population" /></label
+        ><label>밀도<input type="number" step=".05" id="density" /></label
+        ><label
+          >산업 비중<input type="number" step=".05" id="industry"
+        /></label>
+        <div class="row">
+          <label>항만<input type="checkbox" id="port" /></label
+          ><label>철도<input type="checkbox" id="rail" /></label
+          ><label>도로<input type="checkbox" id="road" /></label>
+        </div>
+        <small>생성 설정 변경 시 도시 재배치</small>
+      </div>
+      <label
+        >상세도<select id="lod">
+          <option value="0">LOD 0　상세</option>
+          <option value="1">LOD 1　중간</option>
+          <option value="2">LOD 2　원경</option>
+        </select></label
+      >
+    </section>
+    <section>
+      <div class="row">
+        <h3>선택 모듈</h3>
+        <small id="stageid" style="text-align: right"></small>
+      </div>
+      <select id="parts"></select>
+      <small>위치　 X　 /　 Y　 /　 Z</small>
+      <div class="row" id="coords">
+        <input type="number" step=".5" id="x" /><input
+          type="number"
+          step=".5"
+          id="y"
+        /><input type="number" step=".5" id="z" />
+      </div>
+      <label>회전 Y °<input type="number" step="90" id="yaw" /></label
+      ><label>배율<input type="number" step=".1" id="scale" /></label>
+      <div class="row">
+        <button id="turn">↻ 90°</button><button id="del">삭제</button>
+      </div>
+    </section>
+    <h3>모듈 추가</h3>
+    <select id="add"></select>
+    <div id="connections">
+      <label>연결점 표시<input id="pins" type="checkbox" /></label
+      ><label>부모 소켓<select id="socket"></select></label
+      ><label>신규 소켓<select id="mate"></select></label>
+    </div>
+    <div class="row">
+      <button id="free">자유 배치</button
+      ><button id="snap" class="go">연결</button>
+    </div>
+    <p id="notice"></p>
+  </aside>
+  <footer>
+    <strong id="status"></strong><span id="stats"></span>
+    <div class="stretch"></div>
+    <span>VISUAL ONLY　/　GENERATED</span>
+  </footer>
+  <script src="lab.js"></script>
+</html>

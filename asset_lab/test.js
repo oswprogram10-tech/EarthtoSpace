@@ -1,0 +1,202 @@
+import { csv } from "./node-io.js";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  recipes,
+  assembly,
+  district,
+  growth,
+  library,
+  single,
+  attach,
+  remove,
+  node,
+  city,
+  socket,
+} from "./scenes.js";
+import { ground, space, styles } from "./kit.js";
+import { compile, encode } from "./model.js";
+import validator from "gltf-validator";
+const results = [];
+async function test(name, fn) {
+  await fn();
+  results.push({ name, result: "PASS" });
+  console.log("PASS", name);
+}
+function inspect(s, fn) {
+  let m = compile(s);
+  try {
+    fn(m);
+  } finally {
+    m.dispose();
+  }
+}
+const bad = (s, text) =>
+  inspect(s, (m) =>
+    assert(
+      m.errors.some((e) => e.startsWith(text)),
+      m.errors.join(" "),
+    ),
+  );
+const clean = (s) => inspect(s, (m) => assert.deepEqual(m.errors, [], s.name));
+await test("complete catalog, UV, unit normals, finite positions, pivot and bounds at three levels", () => {
+  for (let id in library)
+    for (let lod = 0; lod < 3; lod++)
+      inspect(single(id, { lod }), (m) => {
+        let g = [...m.cache.values()][0],
+          a = g.attributes;
+        for (let k of ["normal", "uv", "position", "color"]) {
+          assert.equal(a[k].count, a.position.count);
+          assert(a[k].array.every(Number.isFinite));
+        }
+        for (let i = 0; i < a.normal.count; i++)
+          assert(
+            Math.abs(
+              Math.hypot(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)) -
+                1,
+            ) < 0.002,
+            id,
+          );
+        if (
+          !["water", "land"].includes(id) &&
+          (ground[id] || space[id]?.surface)
+        )
+          assert(m.bounds.min.y >= -0.001, id);
+        if (space[id]) {
+          let h = space[id].length / 2;
+          assert(
+            m.bounds.max.x <= h + 0.001 && m.bounds.min.x >= -h - 0.001,
+            id,
+          );
+        }
+      });
+});
+await test("assemblies, districts, city stages and JSON round-trip", () => {
+  for (let s of [
+    ...Object.keys(recipes).map((x) => assembly(x)),
+    ...Array.from({ length: 6 }, (_, i) => district(i + 1)),
+    ...Array.from({ length: 7 }, (_, i) => growth(i + 1)),
+  ]) {
+    for (let lod = 0; lod < 3; lod++) {
+      s.c.lod = lod;
+      clean(JSON.parse(JSON.stringify(s)));
+    }
+  }
+});
+await test("same seed binary GLB + glTF conversion", async () => {
+  let models = [
+    compile(growth(3), false),
+    compile(JSON.parse(JSON.stringify(growth(3))), false),
+  ];
+  const bytes = await encode(models[0]);
+  assert.deepEqual(bytes, await encode(models[1]));
+  for (let data of [bytes, await encode(models[1], false)])
+    assert.equal((await validator.validateBytes(data)).issues.numErrors, 0);
+  for (let m of models) m.dispose();
+});
+await test("real registry subset and all candidate IDs", () => {
+  const b = readFileSync("../game/core/buildings.py", "utf8"),
+    t = readFileSync("../game/space/tech.py", "utf8");
+  const ids = [
+    ...b.matchAll(/"(building\.\w+)": BuildingConstructionSpec\(/g),
+  ].map((x) => x[1]);
+  assert.equal(ids.length, 16);
+  assert.equal([...t.matchAll(/TechDefinition\(\d+, "tech\./g)].length, 20);
+  for (let m of Object.values(library))
+    if (m.building) assert(ids.includes(m.building));
+});
+await test("occupied and incompatible sockets, remove edges", () => {
+  let s = single("hub");
+  let n = attach(s, "n0", "port", "array");
+  assert.throws(() => attach(s, "n0", "port", "arm"));
+  assert.throws(() => attach(s, "n0", "bow", "mine"));
+  clean(s);
+  remove(s, n.key);
+  assert.equal(s.links.length, 0);
+  clean(s);
+});
+await test("moved, rotated, blocked, disconnected and missing nodes", () => {
+  let s = assembly("pioneer");
+  s.nodes[1].yaw = 90;
+  bad(s, "direction");
+  bad(s, "gap");
+  s = single("dock");
+  s.nodes.push(node("extra", "arm", 4));
+  bad(s, "blocked");
+  bad(s, "detached");
+  s.nodes[1].pos = [0, 0, 0];
+  bad(s, "overlap");
+  s = assembly("discovery");
+  s.nodes.pop();
+  bad(s, "broken");
+  bad(single("missing"), "missing");
+});
+await test("water, slope, demolition, altered road and illegal placement", () => {
+  let s = city({
+    terrain: { "1,1": { water: true }, "2,1": { slope: 0.7 } },
+    density: 1,
+  });
+  clean(s);
+  assert(!s.nodes.some((n) => ["1,1", "2,1"].includes(n.key)));
+  s.nodes.find((n) => n.zone === "road").pos[1] += 1;
+  bad(s, "surface");
+  s.nodes.find((n) => n.zone === "center").pos[0] = -36;
+  bad(s, "terrain");
+  s = growth(7);
+  assert(!s.nodes.some((n) => n.key === "1,1"));
+  assert(s.nodes.some((n) => n.zone === "closed"));
+});
+await test("stable parcels and seeded variants", () => {
+  let a = growth(3),
+    b = growth(6);
+  assert.deepEqual(a, growth(3));
+  assert.notDeepEqual(a, growth(3, { seed: 927 }));
+  for (let n of a.nodes) {
+    let o = b.nodes.find((t) => t.key === n.key);
+    if (o) assert.deepEqual(n.pos, o.pos);
+  }
+  for (let style of Object.keys(styles))
+    clean(single("house", { style, era: 2 }));
+});
+await test("invalid inputs", () => {
+  for (let c of [
+    { era: 0 },
+    { lod: 4 },
+    { density: -1 },
+    { seed: NaN },
+    { floors: 1000 },
+    { style: "x" },
+    { terrain: { a: { height: Infinity } } },
+  ])
+    assert.throws(() => city(c));
+  let s = single("hub");
+  s.nodes[0].scale[2] = 0;
+  assert.throws(() => compile(s));
+});
+await test("instancing and shared material", () =>
+  inspect(city(), (m) => {
+    assert(m.root.children.length < m.boxes.size / 2);
+    assert(m.root.children.every((n) => n.material === m.material));
+  }));
+csv("out/review/FUNCTIONAL_TESTS.csv", results);
+let rows = [];
+for (let i = 0; i <= 100; i++) {
+  let m = compile(
+    growth((i % 7) + 1, {
+      seed: i,
+      lod: i % 3,
+      palette: i % 2 ? "Vector" : "Copperplate",
+    }),
+  );
+  m.dispose();
+  m = null;
+  if (i % 10 === 0) {
+    global.gc?.();
+    rows.push({
+      iteration: i,
+      ...process.memoryUsage(),
+      explicit_gc: !!global.gc,
+    });
+  }
+}
+csv("out/review/REPEAT_MEMORY.csv", rows);

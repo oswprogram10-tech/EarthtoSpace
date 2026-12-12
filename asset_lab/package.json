@@ -1,0 +1,17 @@
+{
+  "name": "ets-asset-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node bundle.js",
+    "test": "node --expose-gc test.js",
+    "samples": "node export.js"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}
