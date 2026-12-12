@@ -1,0 +1,40 @@
+id|name|ko|type|sources|parent|relation|location|note
+HHOM|Landgraviate of Hesse-Homburg|헤센홈부르크|landgraviate|HHB|H135|confederation|Meisenheim,7.67,49.707|본령과 마이젠하임 월경지를 구분해 대조.
+HSLP|Principality of Schaumburg-Lippe|샤움부르크리페|principality|GB|H135|confederation||리페와 분리.
+HSME|Duchy of Saxe-Meiningen|작센마이닝겐|duchy|GB|H135|confederation||1826년 재편 후 경계 정밀도 미확인.
+HSSD|Principality of Schwarzburg-Sondershausen|슈바르츠부르크존더스하우젠|principality|GB|H135|confederation||루돌슈타트와 구별.
+HREG|Reuss Elder Line|로이스 장자계|principality|GB|H135|confederation||그라이츠 중심 후보. 방계 합산 금지.
+HHEC|Hohenzollern-Hechingen|호엔촐레른헤힝겐|principality|HHE|H135|confederation|Hechingen,8.96,48.35|1850년 프로이센 편입 이전의 독립 구성국.
+HMSW|Mecklenburg-Schwerin|메클렌부르크슈베린|grand_duchy|MEC GB|H135|confederation|Schwerin,11.41,53.63|H131 공동 검색 범위의 구성국.
+HMST|Mecklenburg-Strelitz|메클렌부르크슈트렐리츠|grand_duchy|MEM GB|H135|confederation|Neustrelitz,13.06,53.36|H131 공동 검색 범위의 구성국.
+HADS|Anhalt-Dessau|안할트데사우|duchy|DESS GB|H135|confederation|Dessau,12.24,51.83|H045 내부 분계 미결.
+HAKT|Anhalt-Köthen|안할트쾨텐|duchy|KOTH GB|H135|confederation|Köthen,11.97,51.75|H045 내부 분계 미결.
+HABN|Anhalt-Bernburg|안할트베른부르크|duchy|BERN GB|H135|confederation|Bernburg,11.74,51.80|H045 내부 분계 미결.
+HBRG|Province of Brandenburg|브란덴부르크주|province|BRAN BER|H118|internal_jurisdiction|Potsdam,13.06,52.40|행정 관할 후보. 현대 주 경계로 대체 금지.
+HRHN|Rhine Province|라인주|province|RHI BON TRI|H118|internal_jurisdiction|Koblenz,7.59,50.36|코블렌츠와 트리어. 현대 라인란트팔츠 전체와 구분.
+HWES|Province of Westphalia|베스트팔렌주|province|WEST|H118|internal_jurisdiction|Münster,7.63,51.96|1815년 이후 서부 주.
+HPOS|Grand Duchy of Posen|포젠 대공국|grand_duchy|POS|H118|internal_jurisdiction|Poznań,16.93,52.41|프로이센 관할과 독일 연방 가입 범위를 분리.
+HBIR|Principality of Birkenfeld|비르켄펠트 후국|exclave|BIR OLD|H092|internal_jurisdiction|Birkenfeld,7.16,49.65|1817년 이후 올덴부르크 월경지. 프로이센 합병은 1937년.
+HPAL|Rhine district of Bavaria|바이에른 라인 지구|province|PAL SPE|H137|internal_jurisdiction|Speyer,8.43,49.32|1816년 이후 바이에른 관할. 후대 팔츠 명칭 소급 주의.
+HRHS|Rhenish Hesse|라인헤센|province|MAI RHHE|H055|internal_jurisdiction|Mainz,8.27,50|헤센 대공국 관할. 헤센 선제후국과 분리.
+HBEN|Bengal Presidency|벵골 관구|presidency|Bengal INDC|H113|company_administration|Calcutta,88.36,22.57|회사 행정 중심. 북서주 신설 및 번왕국 분리 필요.
+HBOM|Bombay Presidency|봄베이 관구|presidency|Bombay INDC|H113|company_administration|Bombay,72.83,18.94|항구·직할지와 주변 협약국 구별.
+HMAD|Madras Presidency|마드라스 관구|presidency|Madras INDC|H113|company_administration|Madras,80.28,13.08|직할지와 남부 동맹국 및 유럽 거점 구별.
+HGWA|Gwalior State|괄리오르|princely|GWA|H113|treaty_review|Gwalior,78.17,26.22|신디아 왕조 잔코지라오 2세 재위. 대외권 범위 보류.
+HBAR|Baroda State|바로다|princely|BAR|H113|protection|Baroda,73.18,22.30|1805년 이후 가이크와드 왕조와 회사 보호 관계.
+HBHO|Bhopal State|보팔|princely|BHO|H113|treaty_review|Bhopal,77.41,23.26|1818년 이후 번왕국. 협정 세부 권리 보류.
+HJAI|Jaipur State|자이푸르|princely|JAI|H113|treaty_review|Jaipur,75.82,26.92|1818년 이후 회사와의 관계. 후대 대리관구 경계 제외.
+HTRA|Travancore|트라방코르|princely|TRA|H113|treaty_review|Thiruvananthapuram,76.95,8.49|1805년 개정 협약. 왕실 행정과 대외권 분리.
+HCOC|Kingdom of Cochin|코친|princely|COC|H113|protection_review|Kochi,76.27,9.97|1809년 협약. 항구 권리와 왕국 내정 분리.
+HSTA|Satara State|사타라|princely|SAT2|H113|treaty_review|Satara,74.00,17.68|1818년 이후 존속. 1840년대 병합 소급 금지.
+HKAN|Kano Emirate|카노 토후국|emirate|KANO|H134|emirate_review|Kano,8.52,12|소코토 칼리프국 내 현지 에미르 관할.
+HDAH|Kingdom of Dahomey|다호메이|kingdom|DAH|||Abomey,1.99,7.19|오요와의 종속 관계 변화. 항구와 내륙 통제 범위는 보류.
+HBIN|Kingdom of Benin|베닌 왕국|kingdom|BEN|||Benin City,5.63,6.34|오바 왕권. 현대 베냉 국경 적용 금지.
+HBUN|Bunyoro-Kitara|부뇨로|kingdom|BUN|||Bunyoro,31.35,1.5|오무카마 왕권. 부간다와 분리. 중심지 좌표는 지역 탐색용.
+HYOG|Sultanate of Yogyakarta|욕야카르타 술탄국|sultanate|AS3|H104|restricted_autonomy|Yogyakarta,110.37,-7.8|1830년 자바 전쟁 후 할양 및 자치 제약.
+HSUR|Surakarta Sunanate|수라카르타|sunanate|AS4|H104|local_court_review|Surakarta,110.83,-7.57|1830년 이후 궁정과 네덜란드 통치 구별.
+HTIB|Tibet under Qing rule|티베트 지방정부|local_government|TIB|H093|imperial_oversight_review|Lhasa,91.13,29.65|현지 행정과 청 주재관 권한 분리. 주권 단정 보류.
+HXIN|Xinjiang under Qing rule|청대 신장 관할|military_jurisdiction|XIN|H093|internal_jurisdiction|Ili,81.32,43.92|이리 장군 관할과 현지 행정 분리. 1884년 성제 소급 금지.
+HSAL|Salaverry administration|살라베리 정부|contested_government|PER5 PE1|HPER|competing_authority|Lima,-77.04,-12.05|1835년 집권. 내전 관련 지명은 주둔·점령의 증거가 아님.
+HORB|Orbegoso administration|오르베고소 정부|contested_government|PER6 PE1|HPER|competing_authority|Arequipa,-71.54,-16.4|볼리비아 측 개입과 경쟁 정부의 정통성 주장 구별.
+HCAB|Cabanagem|카바나젱 반란 세력|insurgency|BRA2|H123|challenge_to_rule|Belém,-48.5,-1.45|1835년 시작. 파라 전역을 일괄 귀속하지 않음.

@@ -1,0 +1,18 @@
+claim|source_ids|check|finding|decision|remaining
+Berlin|CLI V2_BER V2_BRIT V2_GB|도시 연혁과 두 도형|H135에서 H118로 지점 일치|POINT_SUPPORTED|도시 경계 미검증
+Rhine|CLI V2_RHI V2_MAI V2_SPE V2_BIR V2_HHB V2_GB|여러 관할의 도시 표본|단일 주체 불가. 바덴·프랑스 교차 근거 부족|MULTIPLE|5% 미만도 별도 검토
+St Wendel|V2_HG V2_LICH V2_GB|양도 연도와 지도 기호|1834년 이후 프로이센|TIME_ADJUSTED|QIF4P는 메타데이터만, ZCBII 연도 불일치
+Erfurt|V2_ERF V2_GB|문헌 대조|1815년 복귀와 지점 불일치|CONFLICT|도시 경계 재정합
+Memel|V2_KLAB V2_KLA V2_GB CLI|도곽 한계|북동부 도곽 밖|CONFLICT|동프로이센 추가 자료
+Confederation|CSE GER V2_BGC CLI|연방과 구성국 구분|연방 면을 영토로 쓸 수 없음|RELATION_ONLY|회원별 범위 미결
+India|V2_IAX V2_IA37 V2_NWP|영국 법령 1833 §§38–39 및 1835 §§1–2|아그라 분할 유예 가능, 부총독 설치 권한|LEGAL_POWER_ONLY|실제 임명과 경계 고시 확인 필요
+EIC|CLI V2_HYG V2_HYD2 V2_GWA V2_JAI V2_BAR V2_BHO V2_SAT2|번왕국 지점 6개|회사 면이 모두 포함|QUARANTINE|개별 협정과 직할지 경계
+Texas|TEX V2_TX1 DK|선언 전사와 평의회 연혁|3월 선언과 1837년 미국 승인 구분|EXCLUDE_FUTURE|연초 지배선 미결
+Peru|V2_PERU V2_PER5 V2_PER6 V2_SAL V2_PER3 V2_PER4|연합 연도와 내전 순서|연도는 교차 대조. 세부 날짜는 공동편집 자료|LATER_ONLY|현지 공보와 헌법 원문
+Brazil|V2_CAB V2_BRA2 V2_BRA3 V2_RAG RIO|포르투갈어 해설과 사건 연표|파라 반란 기간과 남부 선포일 대조|LATER_REPUBLIC|실제 통제 도시 미확인
+Kano|V2_KANO V2_KAB CLI|카노 지점과 왕조 연혁|소코토 면만 포착|LOCAL_RECORD|에미르 권한과 경계
+Benin|V2_KAS V2_BEN CLI|베닌시티가 공백|정치체 존재와 GIS 포착 분리|LOCAL_RECORD|19세기 전반 경계
+Asante|V2_ACR ASH CLI|쿠마시 지점|H146 일치|POINT_SUPPORTED|변경 미정
+Java|V2_AS3 V2_AS4 CLI DEI|두 궁정 지점|네덜란드령 면만 포착|LOCAL_RECORD|1830년 이후 권리 대조
+Chiang Mai|V2_AS8 CLI|치앙마이 지점|H020 일치|POINT_SUPPORTED|종속 범위 미정
+Monaco|CLI MON V2_MON2 V2_MENT V2_ROQ|1848년 이전 공국 도시 3개|구 면 0개 일치|QUARANTINE|동시대 지적도 필요

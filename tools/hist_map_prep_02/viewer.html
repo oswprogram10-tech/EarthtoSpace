@@ -1,0 +1,181 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EarthtoSpace • 1836 지도 검수</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1e9;color:#142e38;font:14px/1.5 'Noto Sans CJK KR',sans-serif}
+header,.bar,.flex,footer,#legend{display:flex;align-items:center;gap:10px}
+header{height:68px;padding:0 24px;background:#122e39;color:#faf7ed}
+header b{font:600 25px Georgia}header i{height:25px;border-left:1px solid #597179;margin:0 8px}
+.cap{font:600 11px monospace;letter-spacing:1.4px;color:#447774}
+header span{color:#a6ded1;font:14px monospace;letter-spacing:1px}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid #cbd2ce;background:white;border-radius:5px;padding:7px 10px;min-width:0}
+button,select,label{cursor:pointer}button:hover,.on{background:#e0eee9}button:focus-visible{outline:2px solid #e9894c}
+.right{margin-left:auto}.primary{background:#13685f;color:white;border-color:#13685f}.primary:hover{background:#17524b}
+main{display:grid;grid-template-columns:minmax(0,1fr) 338px;height:calc(100dvh - 68px)}
+section{display:flex;flex-direction:column;min-width:0}.bar{padding:12px 18px;background:#fffdfa;flex-wrap:wrap}
+#layer{font-weight:700;border:1px solid #85a29e}input[type=checkbox]{accent-color:#13685f;vertical-align:middle}
+#map{flex:1;position:relative;min-height:240px;background:#d8e6e8;overflow:hidden}canvas{position:absolute;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#coords{position:absolute;bottom:12px;right:12px;background:#f9fbf6dd;padding:4px 10px;font:12px monospace;border-radius:4px;pointer-events:none}
+#legend{background:#fffdfa;padding:12px 18px;flex-wrap:wrap;font-size:13px}#legend b{width:12px;height:12px;display:inline-block;margin:0 6px 0 2px;border-radius:2px;vertical-align:middle}
+footer{padding:9px 18px;font-size:11px;color:#4f6366;flex-wrap:wrap}a{color:#13685f}
+aside{padding:19px;background:#f9f8f4;border-left:1px solid #d6dcd8;overflow:auto}h2{margin:6px 0;font-size:22px}h3{font-size:16px;margin:12px 0 5px}
+p{margin:5px 0 10px}small,.dim{color:#51676c;font-size:12px}hr{border:0;border-top:1px solid #d3dcd7;margin:16px 0}
+#q,#filter,#nation,textarea{width:100%;margin:4px 0}.result{display:block;width:100%;border:none;border-bottom:1px solid #e2e7e3;text-align:left;border-radius:0;background:transparent;font-size:13px}
+#list{max-height:152px;overflow:auto}.card{background:white;border:1px solid #dce2dc;padding:12px;margin:10px 0;border-radius:6px;overflow-wrap:anywhere}
+.tag{font:600 11px monospace;color:#8c431a;background:#fff0da;display:inline-block;padding:4px 6px;border-radius:3px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:15px 0}.facts div{background:#e7efeb;padding:10px;border-radius:4px}.facts strong{display:block;font:600 23px Georgia}
+textarea{resize:vertical}#saved{color:#167969;font-size:12px}
+@media(max-width:900px){main{display:block;height:auto}section{height:67dvh}aside{height:auto}header{padding:0 12px}header b{font-size:19px}.hide{display:none}.bar{gap:6px;padding:7px}#legend{padding:6px}footer{padding:5px 10px}}
+</style>
+<header><b>EarthtoSpace</b><i></i><span>1836.01.01</span><div class="hide">역사 지도 검수 　/　 PREP 02 · 고증 면적 0 km²</div><button class="right primary" id="save">제안 내보내기 · 0</button></header>
+<main><section><div class="bar"><select id="layer" aria-label="지도 종류"></select><label><input id="hist" type="checkbox" checked>역사 경계</label><label><input id="prov" type="checkbox">Province</label><label><input id="names" type="checkbox" checked>지명</label><label><input id="dots" type="checkbox" checked>검토 지점</label><button id="minus" class="right" aria-label="축소">−</button><button id="plus" aria-label="확대">＋</button><button id="reset">전역</button></div>
+<div id="map"><canvas id="c"></canvas><div id="coords">경도 · 위도</div></div><div id="legend"></div>
+<footer>Cliopatria · Bennett et al. / Seshat · 1835–36 경계 가공 <a href="https://doi.org/10.1038/s41597-025-04516-9" target="_blank">출처</a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a> · Made with Natural Earth · <a target="_blank" href="https://commons.wikimedia.org/wiki/File:Deutscher_Bund.svg">독일권 도해 가공 © ziegelbrenner</a> <a target="_blank" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></footer></section>
+<aside><div class="cap">SEARCH　/　검토 대상</div><input id="q" type="search" placeholder="UID, 지명, 정치체, 국가 코드" aria-label="검색">
+<select id="nation" aria-label="정치체"><option value="">모든 정치체</option></select>
+<select id="filter" aria-label="검토 유형"><option value="">모든 육지 Province</option><option value="split">분할 심사</option><option value="shared">면적 중첩</option><option value="multiple">복수 정치체</option><option value="dispute">분쟁 후보</option><option value="gap">일부 또는 전부 미포착</option><option value="none">경계 없음</option><option value="tiny">10픽셀 미만</option></select>
+<div class="flex"><small id="count"></small><button id="clear" class="right result" style="width:auto">검색 초기화</button></div><div id="list"></div>
+<hr><div id="info"></div><div id="edit" hidden><label for="note"><b>수정 제안</b></label><textarea id="note" rows="3" placeholder="검토 이유와 출처를 기록하세요"></textarea><div id="saved"></div></div></aside></main>
+<script>
+const D=/*DATA*/, P=D.rows,E=D.entities,B=D.borders,$=id=>document.getElementById(id),c=$('c'),ctx=c.getContext('2d'),xof=x=>(x+180)*4096/360,yof=y=>(90-y)*2048/180;
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const num=n=>n.toLocaleString('ko',{maximumFractionDigits:1}),pct=v=>(100*v).toFixed(2)+'%',name=k=>E[k]?.alternate_names[0]||E[k]?.canonical_name||k,who=k=>esc(k?name(k):'미확인');
+let W,H,s=1,ox=0,oy=0,z=1,selected=null,filtered=null,drag=null,notes={},pending=false;
+const storage='ets-hist-1836-9255a545-v2';try{notes=JSON.parse(localStorage.getItem(storage))||{}}catch{}
+const palette=['#cfa25f','#7bb59c','#ad94be','#dc8063','#7e9bc4','#a9b96a','#e1bf86','#a5c7c0','#cd95a1','#93a4a8','#9eaf7f','#b3a9d3'];
+const neutral='#c3cecc',ink='#213f4c',red='#b64338',orange='#ec9655',blue='#3879a4',green='#248479',violet='#825f98';
+const modes=[
+['정치체 후보',[[green,'정치체별 구분색'],[neutral,'후보 경계 밖'],['#d8e6e8','물']],'지도 포착률과 고증 면적 구분 · 귀속 미확정'],
+['실효 통치 후보',[[green,'중심 행정 주체 기록'],[violet,'지방·자치 행정'],[orange,'회사·관할 혼재'],[neutral,'미확인']],'도형 전체의 지배는 미검증'],
+['식민지와 종속 관계',[[red,'식민·거점'],[orange,'회사'],[violet,'보호·종주'],[green,'조공'],[blue,'동군연합 등']],'여러 관계는 상세 기록 참조'],
+['분쟁과 주권 주장',[[red,'분쟁 검토 범위'],[orange,'외부 주권 주장'],[blue,'자체 주장'],[neutral,'미기록']],'분쟁선과 군사 점령선은 별도'],
+['현대 경계와 차이',[[red,'복수 정치체 교차'],[orange,'단일 면 99% 미만'],[green,'단일 면 99% 이상'],[neutral,'경계 없음']],'면적 비율 기준'],
+['분할 검토',[[red,'분할 기준 충족'],[orange,'소규모 교차'],[violet,'면적 중첩'],[neutral,'그 외']],'각각 5% 및 1 km² 이상인 배타 면 2개 이상'],
+['경계 근거 신뢰도',[[green,'중간'],['#d5a058','낮음'],[neutral,'경계 없음']],'높음 판정 없음'],
+['자료 공백',[[red,'미포착 100%'],[orange,'25% 초과'],['#e7c978','1~25%'],[green,'1% 미만']],'공백은 UNKNOWN · 무주지 판정과 무관']
+];
+modes.forEach(([n],i)=>$('layer').add(new Option('0'+(i+1)+'  '+n,i)));
+const land=new Path2D(), modern=new Path2D();
+for(let p of P){p.path=new Path2D(p.svg);land.addPath(p.path);modern.addPath(p.path);p.query=[p.province_uid,p.code,p.name,p.name_ko,p.status,...p.entities.map(k=>[k,name(k),E[k].canonical_name,E[k].country_code].join(' '))].join(' ').toLowerCase()}
+const historic=Object.fromEntries(Object.entries(B).map(([k,v])=>[k,new Path2D(v)]));
+Object.keys(E).sort((a,b)=>E[a].canonical_name.localeCompare(E[b].canonical_name)).forEach(k=>$('nation').add(new Option(name(k)+' · '+k+(B[k]?'':'  (면 없음)'),k)));
+function color(k,m){
+ const e=E[k],r=e.subject_relationships.filter(t=>!t.includes('confederation')&&!t.includes('partial_membership')).join(' ');
+ if(m===0)return ({H129:"#82ae9b",H093:"#e4b870",H138:"#869cc5",H142:"#64a69d",H118:"#487cb1",H096:"#d98164",H063:"#cb7f70"})[k]||palette[(k.charCodeAt(1)*41+k.charCodeAt(2)*17+k.charCodeAt(3)*7)%palette.length];
+ if(m===1)return k==='H113'?orange:!e.actual_administrator?neutral:r?violet:green;
+ if(m===2)return /coloni|colony/.test(r)?red:/company/.test(r)?orange:/protect|suzer|vassal/.test(r)?violet:/tribute/.test(r)?green:/union|canton/.test(r)||k==='H054'?blue:neutral;
+ if(m===3)return e.disputed?red:e.sovereignty_claimants.some(x=>x!==k)?orange:e.sovereignty_claimants.length?blue:neutral;
+ return e.confidence==='MEDIUM'?green:'#d5a058'
+}
+function shade(p,m){
+ if(m===4)return p.entities.length>1?red:!p.entities.length?neutral:p.coverage<.99?orange:green;
+ if(m===5)return p.shared_km2>1e-6?violet:p.split_required?red:p.entities.length>1?orange:neutral;
+ return !p.coverage?red:p.coverage<.75?orange:p.coverage<=.99?'#e7c978':green;
+}
+const labels=[[-90,36,'미국'],[-103,22,'멕시코'],[-51,-11,'브라질'],[-66,-33,'아르헨티나'],[-75,-9,'페루'],[78,61,'러시아'],[107,37,'청'],[127,39,'조선'],[139,36,'막부'],[78,21,'인도 · 관할 미결'],[31,26,'이집트'],[35,39,'오스만'],[53,32,'카자르'],[45,-19,'메리나'],[6,12,'소코토'],[23,-32,'케이프'],[102,15,'시암'],[112,-7,'동인도'],[2,47,'프랑스'],[-3,54,'영국'],[16,48,'오스트리아'],[13,52,'프로이센'],[126,46,''],[14,41,'양시칠리아'],[-158,20,'하와이']];
+let spots=[];
+function draw(){
+ pending=false;const m=+$('layer').value;
+ ctx.setTransform(c.width/W,0,0,c.height/H,0,0);ctx.clearRect(0,0,W,H);
+ ctx.save();ctx.translate(ox,oy);ctx.scale(s,s);ctx.beginPath();ctx.rect(0,0,4096,2048);ctx.clip();
+ ctx.lineWidth=.65/s;ctx.strokeStyle='#c1d6da';ctx.beginPath();
+ for(let a=0;a<=12;a++){ctx.moveTo(a*4096/12,0);ctx.lineTo(a*4096/12,2048);ctx.moveTo(0,a*2048/6);ctx.lineTo(4096,a*2048/6)}ctx.stroke();
+ ctx.fillStyle=neutral;ctx.fill(land);
+ if([4,5,7].includes(m)){
+  for(let p of P){ctx.fillStyle=ctx.strokeStyle=shade(p,m);ctx.lineWidth=.48/s;ctx.fill(p.path);ctx.stroke(p.path)}
+ }else{
+  ctx.save();ctx.clip(land);
+  for(let k in historic){ctx.fillStyle=color(k,m);ctx.fill(historic[k],'evenodd')}
+  ctx.restore()
+ }
+ if($('prov').checked){ctx.lineWidth=.68/s;ctx.strokeStyle='#20394791';ctx.stroke(modern)}
+ if($('hist').checked){ctx.lineWidth=(z>3?1.45:.75)/s;ctx.strokeStyle=z>3?"#fff6c9":"#35413cbd";for(let k in historic)ctx.stroke(historic[k])}
+ if(filtered){ctx.lineWidth=1.6/s;ctx.strokeStyle='#fcfbe4';for(let p of filtered)ctx.stroke(p.path)}
+ if(selected){ctx.fillStyle='#f9feae88';ctx.fill(selected.path);ctx.strokeStyle='#fffcce';ctx.lineWidth=4/s;ctx.stroke(selected.path);ctx.strokeStyle='#102936';ctx.lineWidth=1.6/s;ctx.stroke(selected.path)}
+ ctx.restore();
+ if($('names').checked){
+  let placed=[];ctx.textAlign='center';ctx.font='600 12px sans-serif';ctx.lineWidth=3;ctx.lineJoin='round';
+  const local=z>12?[[7.59,50.36,'코블렌츠'],[6.64,49.75,'트리어'],[8.27,50,'마인츠'],[8.43,49.32,'슈파이어'],[7.16,49.65,'비르켄펠트'],[7.67,49.707,'마이젠하임'],[13.405,52.52,'베를린'],[7.424,43.731,'모나코빌'],[7.5,43.776,'망통'],[7.46,43.76,'로크브륀'],[11.03,50.98,'에르푸르트']]:[];
+  for(let [a,b,t] of [...local,...labels]){let x=ox+s*xof(a),y=oy+s*yof(b)-(local.some(l=>l[2]===t)?10:0),w=ctx.measureText(t).width/2;
+   if(!t||x<0||x>W||y<0||y>H||placed.some(([u,v,r])=>Math.abs(v-y)<17&&Math.abs(u-x)<w+r+6))continue;
+   placed.push([x,y,w]);ctx.strokeStyle='#f7f5e6db';ctx.strokeText(t,x,y);ctx.fillStyle=ink;ctx.fillText(t,x,y)
+  }
+ }
+ spots=[];
+ if($('dots').checked){
+ for(let p of D.places){
+ let x=ox+s*xof(+p.lon),y=oy+s*yof(+p.lat),k=p.historical_entity_id;
+ if($('nation').value&&$('nation').value!==k)continue;
+ if(m===3&&!E[k].disputed&&!['HALG','HCOM','HREB'].includes(k))continue;
+ if(m===2&&!E[k].subject_relationships.length)continue;
+ if([4,5,6,7].includes(m))continue;
+ if(spots.some(d=>Math.hypot(d.x-x,d.y-y)<10))continue;
+ ctx.beginPath();ctx.arc(x,y,4.1,0,2*Math.PI);ctx.strokeStyle='white';ctx.lineWidth=1.4;ctx.fillStyle=m===3?'#962924':ink;ctx.fill();ctx.stroke();spots.push({x,y,k,p});
+ }
+ }
+ $('legend').innerHTML=modes[m][1].map(([col,t])=>'<span><b style="background:'+col+'"></b>'+t+'</span>').join('')+'<small>'+modes[m][2]+(spots.length?' · ● 검토 지점은 근사 위치':'')+'</small>';
+}
+function schedule(){if(!pending){pending=true;requestAnimationFrame(draw)}}
+function focus(lon=0,lat=0,zoom=1){z=zoom;s=Math.min(W/4096,H/2048)*z;ox=W/2-s*xof(lon);oy=H/2-s*yof(lat);schedule()}
+function zoom(f,x=W/2,y=H/2){let nz=Math.max(1,Math.min(160,z*f));ox=x-(x-ox)*nz/z;oy=y-(y-oy)*nz/z;s*=nz/z;z=nz;if(z===1)focus();schedule()}
+new ResizeObserver(()=>{W=c.clientWidth;H=c.clientHeight;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;focus()}).observe(c);
+for(const k of ['hist','prov','names','dots'])$(k).onchange=schedule;
+$('layer').onchange=()=>{$('prov').checked=+$('layer').value===4;schedule()};
+$('reset').onclick=()=>focus();$('minus').onclick=()=>zoom(.6);$('plus').onclick=()=>zoom(1.75);
+c.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)};
+c.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,ox,oy];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{let x=e.offsetX,y=e.offsetY;if(drag){ox=drag[2]+x-drag[0];oy=drag[3]+y-drag[1];schedule()}
+ $('coords').textContent=((x-ox)/s/4096*360-180).toFixed(2)+'°  /  '+(90-(y-oy)/s/2048*180).toFixed(2)+'°  ·  ×'+z.toFixed(1)};
+c.onpointercancel=()=>drag=null;
+c.onpointerup=e=>{
+ if(!drag)return;let x=e.offsetX,y=e.offsetY,d=Math.hypot(x-drag[0],y-drag[1]);drag=null;if(d>4)return;
+ const dot=spots.find(t=>Math.hypot(x-t.x,y-t.y)<6);
+ if(dot){$('q').value=$('filter').value='';$('nation').value=dot.k;search();return}
+ x=Math.floor((x-ox)/s)+.5;y=Math.floor((y-oy)/s)+.5;
+ ctx.save();ctx.resetTransform();let p=P.find(t=>ctx.isPointInPath(t.path,x,y,'evenodd'));ctx.restore();
+ if(p)select(p);else{$('coords').textContent='육지 UID 없음'}
+};
+function card(k,share){
+ const e=E[k],many=arr=>arr.map(who).join(', ')||'미확인';
+ return '<div class="card"><b>'+who(k)+'</b>　<small>'+k+' · '+e.confidence+' · '+e.mapping_status+'</small><br><small>'+esc(e.canonical_name)+'</small>'+
+ D.places.filter(p=>p.historical_entity_id===k).map(p=>'<p>● '+esc(p.label)+' · '+esc(p.review_topic)+'<br><small>검토용 근사 위치 · 영토 판정 제외</small></p>').join('')+
+ (share?'<p>교차 '+pct(share.gross_ratio)+' · 배타 '+pct(share.exclusive_ratio)+'</p>':'')+
+ '<p>통치 후보　'+who(e.actual_administrator)+'<br>주권 주장　'+many(e.sovereignty_claimants)+'</p>'+
+ e.subject_relationships.map(t=>{let [a,b]=t.split(' → ');return esc(a)+' → '+who(b)+'<br>'}).join('')+
+ '<div class="dim">'+esc(e.uncertainty_notes)+'</div><p>'+[e.local_administrator,e.military_occupation,e.treaty_reference,e.facility_access,e.joint_authorities.join(', ')].filter(Boolean).map(esc).join(' · ')+'</p>'+
+ e.source_ids.map(t=>'<a target="_blank" rel="noopener" title="'+esc(D.sources[t].title)+'" href="'+esc(D.sources[t].url)+'">'+esc(t)+'</a>').join(' · ')+'</div>'
+}
+function jump(id){$('clear').click(); select(P.find(p=>p.province_uid===id),true)}
+function home(){
+ $('info').innerHTML='<div class="cap">ATLAS　/　1836</div><h2>세계 경계 후보</h2><p>전역 포착 '+pct(D.stats.global_footprint_pct/100)+' · 독립 경계 검증 0 km²</p><div class="flex"><button onclick="jump(829)">베를린</button><button onclick="jump(826)">라인란트</button><button onclick="jump(2443)">모나코</button></div><p>지도를 끌어 이동하고 휠로 확대하세요. 점을 누르면 문헌 기록이 열립니다. 육지를 선택하면 교차 면적과 통치 근거를 확인할 수 있습니다.</p><div class="facts">'+[['육지 Province',P.length],['정치체·권역 기록',Object.keys(E).length],['분할 검토',P.filter(p=>p.split_required).length],['경계 없음',P.filter(p=>!p.entities.length).length]].map(([a,b])=>'<div><strong>'+num(b)+'</strong>'+a+'</div>').join('')+'</div><p class="dim">연 단위 사료를 1월 1일 기준으로 검토한 후보입니다. 경계가 없는 곳에도 현지 사회가 존재할 수 있습니다. 통치 주체는 중심부 기준이며 지도상의 면 전체를 보증하지 않습니다.</p>'
+}
+function breakdown(p){
+ if(p.shares.length<2)return '';
+ return '<div class="card"><b>배타 면적 비율</b><small>　심사 기준 5% · 1 km²</small>'+
+ [...p.shares].sort((a,b)=>b.exclusive_ratio-a.exclusive_ratio).map(v=>{
+ const k=v.historical_entity_id,flag=v.exclusive_ratio>=.05&&v.exclusive_km2>=1;
+ return '<div style="margin:7px 0;display:flex;align-items:center;gap:6px;font-size:12px"><i style="background:'+color(k,0)+';width:10px;height:10px"></i>'+who(k)+'<b style="margin-left:auto;color:'+(flag?'#17524b':'#6e7271')+'">'+pct(v.exclusive_ratio)+'</b></div>'
+ }).join('')+'</div>'
+}
+function select(p,go=false){
+ selected=p;let id=p.province_uid;
+ $('info').innerHTML='<div class="cap">PROVINCE　/　'+id+'</div><h2>'+esc(p.name_ko||p.name)+'</h2><p class="dim">'+esc(p.name)+' · '+esc(p.code)+' · '+p.pixels+' px</p><span class="tag">'+p.status+'</span><p>면적 '+num(p.area_km2)+' km²　포착 '+pct(p.coverage)+'<br>공백 '+num(p.uncovered_km2)+'　중첩 '+num(p.shared_km2)+' km²</p><b>'+esc(p.review_note)+'</b><div class="dim">기존 지역　'+esc(p.scenario_region||'미배정')+'<br>현대 주　'+esc(p.state_region)+'</div>'+breakdown(p)+(p.shares.map(t=>card(t.historical_entity_id,t)).join('')||'<p>교차 사료 없음 · 소유 미정</p>')+p.context_ids.filter(k=>k!=='H135').map(k=>'<p>면적 제외 · 관련 기록</p>'+card(k)).join('');
+ $('edit').hidden=false;$('note').value=notes[id]||'';$('saved').textContent='';
+ if(go)focus(p.lon,p.lat,Math.max(4,Math.min(160,140/Math.max(p.bbox[2]-p.bbox[0],p.bbox[3]-p.bbox[1]))));
+ schedule()
+}
+function search(){
+ const q=$('q').value.trim().toLowerCase(),k=$('nation').value,t=$('filter').value;
+ let rows=P.filter(p=>(!k||p.entities.includes(k))&&(!q||p.query.includes(q))&&(!t||({split:p.split_required,shared:p.shared_km2>1e-6,multiple:p.entities.length>1,dispute:p.status==='DISPUTED',gap:p.uncovered_km2>0,none:!p.entities.length,tiny:p.pixels<10})[t]));
+ if(/^\d+$/.test(q))rows.sort((a,b)=>(b.province_uid==q)-(a.province_uid==q));
+ filtered=q||k||t?rows:null;
+ $('count').textContent=num(rows.length)+'개 일치';$('list').replaceChildren();
+ if(filtered)for(let p of rows){let b=document.createElement('button');b.className='result';b.textContent=p.province_uid+'　'+(p.name_ko||p.name)+' · '+p.code;b.onclick=()=>select(p,true);$('list').append(b)}
+ selected=null;$('edit').hidden=true;if(k)$('info').innerHTML=card(k);else home();schedule()
+}
+$('q').oninput=search;$('filter').onchange=search;$('nation').onchange=search;
+$('clear').onclick=()=>{$('nation').value=$('q').value=$('filter').value='';search()};
+function counter(){$('save').textContent='제안 내보내기 · '+Object.keys(notes).length}
+$('note').oninput=()=>{const id=selected.province_uid;if($('note').value.trim())notes[id]=$('note').value;else delete notes[id];counter();
+ try{localStorage.setItem(storage,JSON.stringify(notes));$('saved').textContent='로컬 저장됨 · JSON으로 내보내세요'}catch{$('saved').textContent='브라우저 저장 불가 · 종료 전에 내보내세요'}};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({base:'9255a5451b233e8f633078e772fcbb16e6fd13db',as_of:'1836-01-01',review_only:true,proposals:Object.entries(notes).map(([id,note])=>({province_uid:+id,note}))},null,2)],{type:'application/json'}));a.download='hist_prep02_1836_proposals.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+search();counter()
+</script></html>

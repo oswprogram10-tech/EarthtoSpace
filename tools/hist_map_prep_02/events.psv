@@ -1,0 +1,12 @@
+phase|date|precision|entities|event|source_ids
+INITIAL|1836-01-01|snapshot|HTEX H142|멕시코 주장과 임시정부, 공화국 면 없음|TEXG V2_TX1
+INITIAL|1836-01-01|snapshot|HPER HSAL HORB HBOL|경쟁 정부와 볼리비아 개입, 연합 이전|V2_PER5 V2_PER6 V2_PE1
+INITIAL|1836-01-01|snapshot|H123 HCAB HREB|파라와 남부 반란 지속, 공화국 수립 이전|BRA V2_BRA2 V2_CAB
+LATER|1836-02-07|day|HSAL HORB HBOL|소카바야 전투와 살라베리 패배|V2_SAL V2_PER5
+LATER|1836-03-02|day|HTEX H142|텍사스 독립 선언, 영토선과 승인일은 별개|TEX DK
+LATER|1836-03-17|day|HPER|남페루 성립|V2_PER3
+LATER|1836-08-11|day|HPER|북페루 성립|V2_PER4
+LATER|1836-09-10|day|HREB H123|세이발 전투|V2_BRA3
+LATER|1836-09-11|day|HREB H123|히우그란지 공화국 선포|RIO V2_BRA3 V2_RAG
+LATER|1836-10-28|day|HPER HBOL|페루·볼리비아 연합 창설|PER V2_PER3 V2_PER4 V2_PERU
+UNPLACED|1836|year|HBEN H113|북서주 시행 시점 미정, 연초 적용 보류|V2_NWP V2_IA37

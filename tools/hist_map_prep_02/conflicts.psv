@@ -1,0 +1,14 @@
+record|source_ids|conflict|candidate_and_reason
+829|CLI V2_GB V2_BER V2_BRIT CSE|연방 잔여 도형이 베를린 포함|H118 도해 사용. H135 관계만 유지. 뇌샤텔은 별개
+826|CLI V2_GB V2_MAI V2_SPE V2_HHB V2_BIR V2_RHI|현대 단일 UID에 여러 국가|교차 보존. 소면적과 외곽 오차 검토, 일괄 귀속 보류
+950 / SVG|V2_GB V2_HG V2_LICH|리히텐베르크 종전 관할 표기|1834년 양도에 따라 프로이센 후보
+Erfurt|V2_GB V2_ERF|1815년 복귀와 정합 도형 불일치|국지적 오차. 임의 보정 금지
+H026|CLI V2_GB V2_HHE V2_HHS|두 공국과 후대 편입 시점|기존 면 격리. 1850년 이후 귀속 제외
+45 125 131|V2_GB V2_REU V2_MEM V2_MEC V2_KOTH|내부 경계 미분리|복합 검색 범위만 유지
+H113|CLI EIC V2_IAX V2_IA37 V2_NWP|번왕국 및 외국 거점 포괄. 아그라 설치 규정과 유예 권한 병존|회사 면 제외. 관구와 협약국 구분
+HTEX|CLI TEX V2_TX1|3월 독립국을 1월에 소급|4건의 구 교차 보존, 초기 면 배제
+2443|CLI MON V2_MENT V2_ROQ V2_MON2|표제 및 위치 충돌|공국 존속. 3개 지점 불일치로 격리
+HPER|CLI V2_PER5 V2_PER6 V2_SAL|연초 지배권 경합|내전 양측 분리. 1835년 외곽만 참조
+H123|CLI BRA V2_BRA2 V2_BRA3|제국 단일 외곽 내 복수 반란|반란 세력 별도 등록. 9월 선포 제외
+H020|V2_AS8 V2_AS1 CLI|인접 왕국 존속과 종속 차이|치앙마이 검토, 비엔티안 왕국은 1828년 소멸
+2301|V2_KLAB V2_KLA CLI V2_GB|메멜 항구가 정합 도곽 밖. 잔존 러시아 면만 교차|동프로이센 관할 지점 근거 별도. UID 전체 대체 금지
