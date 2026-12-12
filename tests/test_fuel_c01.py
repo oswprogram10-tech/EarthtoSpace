@@ -21,3 +21,13 @@ def test_refill_priority(qty, refill, cash, reserve, price, expected):
 
 def test_guard_good():
     assert _NUCLEAR_FUEL == GOOD_ID_BY_CODE["goods.nuclear_fuel"]
+
+
+def test_successive_routes_do_not_reuse_priority():
+    cash, remaining, protected = 100., 7., 80.
+    for wanted, expected in [(5., 5.), (5., 2.), (3., 0.)]:
+        accepted = _earth_fuel_quantity(wanted, remaining, cash, protected, 10.)
+        assert accepted == expected
+        cash -= accepted * 10.
+        remaining = max(0., remaining - accepted)
+    assert cash == 30.

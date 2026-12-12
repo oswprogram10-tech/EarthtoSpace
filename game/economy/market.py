@@ -37,7 +37,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
-from game.economy.accounting import PUBLIC_CASH_TARGET_WEEKS, earth_grid_contract_value, space_upkeep_contract_value
+from game.economy.accounting import PUBLIC_CASH_TARGET_WEEKS, PUBLIC_SPEND_RATE, earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
 from game.economy.logistics import (
     build_market_path_tables,
@@ -991,7 +991,9 @@ def stage4_clear_markets_and_trade_kernel(
         for p in range(n_pops):
             owner = region_owner_country_id[pop_region_id[p]]
             if pop_size[p] > 0 and 0 <= owner < n_countries:
-                protected[owner] += max(0.0, PUBLIC_CASH_TARGET_WEEKS * pop_basket_target_cost[p] - pop_cash[p])
+                need = max(0.0, PUBLIC_CASH_TARGET_WEEKS * pop_basket_target_cost[p] - pop_cash[p])
+                # Gross liquidity needed at the current transfer rate, without the 26-week floor.
+                protected[owner] += need / PUBLIC_SPEND_RATE
 
         # Only successful dispatches use up refill priority. Keep route scores intact.
         refill = region_reorder_req[:, _NUCLEAR_FUEL - STOCKPILE_OFFSET].copy()
