@@ -1,0 +1,241 @@
+series,environment,load,round,position,variant,commit,mean_ms,peak_ms,verdict,fail_reason,system_busy_share,counts_for_verdict,evidence
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,1,1,main,9255a5451b,1.298,2.473,PASS,,0.341,yes,m02/s1_logs/r01-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,1,2,p04,1893b6e2a4,1.952,3.919,PASS,,0.3653,yes,m02/s1_logs/r01-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,1,3,p06,305723f (tree c7e0518),2.02,3.944,FAIL,mean>=2.0,0.4633,yes,m02/s1_logs/r01-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,1,4,p05,b70cf8a2cd,1.782,2.998,PASS,,0.4659,yes,m02/s1_logs/r01-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,2,1,p04,1893b6e2a4,1.814,3.384,PASS,,0.3589,yes,m02/s1_logs/r02-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,2,2,p05,b70cf8a2cd,2.428,15.582,FAIL,mean>=2.0 peak>=8.0,0.4314,yes,m02/s1_logs/r02-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,2,3,main,9255a5451b,1.225,2.888,PASS,,0.406,yes,m02/s1_logs/r02-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,2,4,p06,305723f (tree c7e0518),1.773,3.811,PASS,,0.3181,yes,m02/s1_logs/r02-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,3,1,p05,b70cf8a2cd,1.579,2.684,PASS,,0.3597,yes,m02/s1_logs/r03-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,3,2,p06,305723f (tree c7e0518),1.783,4.049,PASS,,0.3608,yes,m02/s1_logs/r03-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,3,3,p04,1893b6e2a4,2.592,9.269,FAIL,mean>=2.0 peak>=8.0,0.3964,yes,m02/s1_logs/r03-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,3,4,main,9255a5451b,1.311,3.58,PASS,,0.3769,yes,m02/s1_logs/r03-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,4,1,p06,305723f (tree c7e0518),1.811,3.862,PASS,,0.4016,yes,m02/s1_logs/r04-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,4,2,main,9255a5451b,1.389,2.616,PASS,,0.4661,yes,m02/s1_logs/r04-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,4,3,p05,b70cf8a2cd,2.044,4.573,FAIL,mean>=2.0,0.4859,yes,m02/s1_logs/r04-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,4,4,p04,1893b6e2a4,1.874,5.811,PASS,,0.3951,yes,m02/s1_logs/r04-4-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,5,1,main,9255a5451b,1.531,5.103,PASS,,0.4136,yes,m02/s1_logs/r05-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,5,2,p04,1893b6e2a4,1.592,2.75,PASS,,0.2861,yes,m02/s1_logs/r05-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,5,3,p06,305723f (tree c7e0518),1.356,2.506,PASS,,0.2654,yes,m02/s1_logs/r05-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,5,4,p05,b70cf8a2cd,1.442,2.271,PASS,,0.3189,yes,m02/s1_logs/r05-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,6,1,p04,1893b6e2a4,1.619,3.094,PASS,,0.2443,yes,m02/s1_logs/r06-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,6,2,p05,b70cf8a2cd,1.587,2.783,PASS,,0.2661,yes,m02/s1_logs/r06-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,6,3,main,9255a5451b,1.039,2.021,PASS,,0.2609,yes,m02/s1_logs/r06-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,6,4,p06,305723f (tree c7e0518),2.38,6.793,FAIL,mean>=2.0,0.3252,yes,m02/s1_logs/r06-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,7,1,p05,b70cf8a2cd,1.363,3.173,PASS,,0.2548,yes,m02/s1_logs/r07-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,7,2,p06,305723f (tree c7e0518),1.448,2.741,PASS,,0.2085,yes,m02/s1_logs/r07-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,7,3,p04,1893b6e2a4,1.295,2.388,PASS,,0.2575,yes,m02/s1_logs/r07-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,7,4,main,9255a5451b,0.885,1.464,PASS,,0.1803,yes,m02/s1_logs/r07-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,8,1,p06,305723f (tree c7e0518),1.081,1.633,PASS,,0.1841,yes,m02/s1_logs/r08-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,8,2,main,9255a5451b,1.027,1.696,PASS,,0.1618,yes,m02/s1_logs/r08-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,8,3,p05,b70cf8a2cd,1.089,1.929,PASS,,0.2301,yes,m02/s1_logs/r08-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,8,4,p04,1893b6e2a4,1.196,1.867,PASS,,0.1837,yes,m02/s1_logs/r08-4-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,9,1,main,9255a5451b,0.869,2.016,PASS,,0.2081,yes,m02/s1_logs/r09-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,9,2,p04,1893b6e2a4,1.254,2.122,PASS,,0.1888,yes,m02/s1_logs/r09-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,9,3,p06,305723f (tree c7e0518),1.233,2.316,PASS,,0.2194,yes,m02/s1_logs/r09-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,9,4,p05,b70cf8a2cd,1.248,1.95,PASS,,0.2178,yes,m02/s1_logs/r09-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,10,1,p04,1893b6e2a4,1.274,2.148,PASS,,0.208,yes,m02/s1_logs/r10-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,10,2,p05,b70cf8a2cd,1.147,2.02,PASS,,0.1964,yes,m02/s1_logs/r10-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,10,3,main,9255a5451b,0.864,1.465,PASS,,0.159,yes,m02/s1_logs/r10-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,10,4,p06,305723f (tree c7e0518),1.279,2.436,PASS,,0.2363,yes,m02/s1_logs/r10-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,11,1,p05,b70cf8a2cd,1.113,1.97,PASS,,0.2845,yes,m02/s1_logs/r11-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,11,2,p06,305723f (tree c7e0518),1.145,2.151,PASS,,0.19,yes,m02/s1_logs/r11-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,11,3,p04,1893b6e2a4,1.369,2.341,PASS,,0.1944,yes,m02/s1_logs/r11-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,11,4,main,9255a5451b,0.972,1.721,PASS,,0.2655,yes,m02/s1_logs/r11-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,12,1,p06,305723f (tree c7e0518),1.17,1.949,PASS,,0.2708,yes,m02/s1_logs/r12-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,12,2,main,9255a5451b,0.907,1.683,PASS,,0.2313,yes,m02/s1_logs/r12-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,12,3,p05,b70cf8a2cd,1.368,2.178,PASS,,0.2023,yes,m02/s1_logs/r12-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,12,4,p04,1893b6e2a4,1.517,2.865,PASS,,0.2738,yes,m02/s1_logs/r12-4-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,13,1,main,9255a5451b,1.087,2.112,PASS,,0.2467,yes,m02/s1_logs/r13-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,13,2,p04,1893b6e2a4,1.877,3.187,PASS,,0.4074,yes,m02/s1_logs/r13-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,13,3,p06,305723f (tree c7e0518),1.318,2.258,PASS,,0.2871,yes,m02/s1_logs/r13-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,13,4,p05,b70cf8a2cd,1.91,4.468,PASS,,0.3129,yes,m02/s1_logs/r13-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,14,1,p04,1893b6e2a4,1.591,3.087,PASS,,0.2818,yes,m02/s1_logs/r14-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,14,2,p05,b70cf8a2cd,2.01,5.036,FAIL,mean>=2.0,0.3362,yes,m02/s1_logs/r14-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,14,3,main,9255a5451b,1.408,2.743,PASS,,0.3774,yes,m02/s1_logs/r14-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,14,4,p06,305723f (tree c7e0518),1.85,3.639,PASS,,0.3362,yes,m02/s1_logs/r14-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,15,1,p05,b70cf8a2cd,1.772,5.265,PASS,,0.4165,yes,m02/s1_logs/r15-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,15,2,p06,305723f (tree c7e0518),1.758,4.515,PASS,,0.3674,yes,m02/s1_logs/r15-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,15,3,p04,1893b6e2a4,1.703,2.799,PASS,,0.4041,yes,m02/s1_logs/r15-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,15,4,main,9255a5451b,1.338,2.864,PASS,,0.4014,yes,m02/s1_logs/r15-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,16,1,p06,305723f (tree c7e0518),1.589,2.566,PASS,,0.3773,yes,m02/s1_logs/r16-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,16,2,main,9255a5451b,1.12,2.203,PASS,,0.3136,yes,m02/s1_logs/r16-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,16,3,p05,b70cf8a2cd,1.73,3.826,PASS,,0.3051,yes,m02/s1_logs/r16-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,16,4,p04,1893b6e2a4,1.572,2.719,PASS,,0.2848,yes,m02/s1_logs/r16-4-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,17,1,main,9255a5451b,0.947,1.92,PASS,,0.2155,yes,m02/s1_logs/r17-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,17,2,p04,1893b6e2a4,1.989,18.91,FAIL,peak>=8.0,0.3016,yes,m02/s1_logs/r17-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,17,3,p06,305723f (tree c7e0518),1.534,2.424,PASS,,0.2417,yes,m02/s1_logs/r17-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,17,4,p05,b70cf8a2cd,1.387,2.685,PASS,,0.2389,yes,m02/s1_logs/r17-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,18,1,p04,1893b6e2a4,1.324,2.578,PASS,,0.2452,yes,m02/s1_logs/r18-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,18,2,p05,b70cf8a2cd,1.541,2.342,PASS,,0.247,yes,m02/s1_logs/r18-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,18,3,main,9255a5451b,1.255,2.12,PASS,,0.3128,yes,m02/s1_logs/r18-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,18,4,p06,305723f (tree c7e0518),1.665,2.746,PASS,,0.3146,yes,m02/s1_logs/r18-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,19,1,p05,b70cf8a2cd,2.141,4.834,FAIL,mean>=2.0,0.3799,yes,m02/s1_logs/r19-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,19,2,p06,305723f (tree c7e0518),1.267,2.476,PASS,,0.2249,yes,m02/s1_logs/r19-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,19,3,p04,1893b6e2a4,1.317,2.228,PASS,,0.2351,yes,m02/s1_logs/r19-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,19,4,main,9255a5451b,0.885,1.67,PASS,,0.194,yes,m02/s1_logs/r19-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,20,1,p06,305723f (tree c7e0518),1.222,2.799,PASS,,0.2879,yes,m02/s1_logs/r20-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,20,2,main,9255a5451b,0.915,1.847,PASS,,0.2711,yes,m02/s1_logs/r20-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,20,3,p05,b70cf8a2cd,1.192,2.112,PASS,,0.2248,yes,m02/s1_logs/r20-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,20,4,p04,1893b6e2a4,1.626,4.262,PASS,,0.2675,yes,m02/s1_logs/r20-4-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,21,1,main,9255a5451b,0.938,1.657,PASS,,0.273,yes,m02/s1_logs/r21-1-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,21,2,p04,1893b6e2a4,1.362,2.6,PASS,,0.1849,yes,m02/s1_logs/r21-2-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,21,3,p06,305723f (tree c7e0518),1.161,2.141,PASS,,0.1981,yes,m02/s1_logs/r21-3-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,21,4,p05,b70cf8a2cd,1.214,2.282,PASS,,0.2127,yes,m02/s1_logs/r21-4-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,22,1,p04,1893b6e2a4,1.342,2.605,PASS,,0.2136,yes,m02/s1_logs/r22-1-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,22,2,p05,b70cf8a2cd,2.027,4.665,FAIL,mean>=2.0,0.3629,yes,m02/s1_logs/r22-2-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,22,3,main,9255a5451b,1.205,2.666,PASS,,0.3372,yes,m02/s1_logs/r22-3-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,22,4,p06,305723f (tree c7e0518),1.376,2.877,PASS,,0.3179,yes,m02/s1_logs/r22-4-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,23,1,p05,b70cf8a2cd,1.205,1.857,PASS,,0.2362,yes,m02/s1_logs/r23-1-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,23,2,p06,305723f (tree c7e0518),1.433,2.314,PASS,,0.3352,yes,m02/s1_logs/r23-2-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,23,3,p04,1893b6e2a4,1.317,2.825,PASS,,0.2203,yes,m02/s1_logs/r23-3-p04.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,23,4,main,9255a5451b,1.263,2.767,PASS,,0.3165,yes,m02/s1_logs/r23-4-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,24,1,p06,305723f (tree c7e0518),1.302,2.421,PASS,,0.2595,yes,m02/s1_logs/r24-1-p06.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,24,2,main,9255a5451b,0.92,2.463,PASS,,0.2204,yes,m02/s1_logs/r24-2-main.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,24,3,p05,b70cf8a2cd,1.495,2.434,PASS,,0.2575,yes,m02/s1_logs/r24-3-p05.log
+S1_actual_pytest,no concurrent own jobs; user programs running (busy share recorded),,24,4,p04,1893b6e2a4,1.367,2.84,PASS,,0.1882,yes,m02/s1_logs/r24-4-p04.log
+S2a,diagnostic probe,,1,1,main,9255a5451b,1.105,1.997,PASS,,0.5768,no (diagnostic),m02/s2a/r01-1-main.json
+S2a,diagnostic probe,,1,2,p04,1893b6e2a4,1.313,2.459,PASS,,0.3825,no (diagnostic),m02/s2a/r01-2-p04.json
+S2a,diagnostic probe,,1,3,p06,305723f (tree c7e0518),1.231,2.163,PASS,,0.3829,no (diagnostic),m02/s2a/r01-3-p06.json
+S2a,diagnostic probe,,1,4,p05,b70cf8a2cd,1.274,3.252,PASS,,0.3889,no (diagnostic),m02/s2a/r01-4-p05.json
+S2a,diagnostic probe,,2,1,p04,1893b6e2a4,2.332,8.882,FAIL,mean>=2.0 peak>=8.0,0.6601,no (diagnostic),m02/s2a/r02-1-p04.json
+S2a,diagnostic probe,,2,2,p05,b70cf8a2cd,1.818,4.013,PASS,,0.6333,no (diagnostic),m02/s2a/r02-2-p05.json
+S2a,diagnostic probe,,2,3,main,9255a5451b,1.404,3.086,PASS,,0.5362,no (diagnostic),m02/s2a/r02-3-main.json
+S2a,diagnostic probe,,2,4,p06,305723f (tree c7e0518),1.941,11.734,FAIL, peak>=8.0,0.6488,no (diagnostic),m02/s2a/r02-4-p06.json
+S2a,diagnostic probe,,3,1,p05,b70cf8a2cd,1.241,1.887,PASS,,0.4106,no (diagnostic),m02/s2a/r03-1-p05.json
+S2a,diagnostic probe,,3,2,p06,305723f (tree c7e0518),1.247,2.476,PASS,,0.3941,no (diagnostic),m02/s2a/r03-2-p06.json
+S2a,diagnostic probe,,3,3,p04,1893b6e2a4,1.333,2.278,PASS,,0.406,no (diagnostic),m02/s2a/r03-3-p04.json
+S2a,diagnostic probe,,3,4,main,9255a5451b,1.004,2.028,PASS,,0.4259,no (diagnostic),m02/s2a/r03-4-main.json
+S2a,diagnostic probe,,4,1,p06,305723f (tree c7e0518),1.235,2.334,PASS,,0.4124,no (diagnostic),m02/s2a/r04-1-p06.json
+S2a,diagnostic probe,,4,2,main,9255a5451b,1.029,2.167,PASS,,0.558,no (diagnostic),m02/s2a/r04-2-main.json
+S2a,diagnostic probe,,4,3,p05,b70cf8a2cd,1.25,2.059,PASS,,0.4196,no (diagnostic),m02/s2a/r04-3-p05.json
+S2a,diagnostic probe,,4,4,p04,1893b6e2a4,1.394,2.189,PASS,,0.4292,no (diagnostic),m02/s2a/r04-4-p04.json
+S2a,diagnostic probe,,5,1,main,9255a5451b,1.292,3.225,PASS,,0.5504,no (diagnostic),m02/s2a/r05-1-main.json
+S2a,diagnostic probe,,5,2,p04,1893b6e2a4,1.509,3.33,PASS,,0.4481,no (diagnostic),m02/s2a/r05-2-p04.json
+S2a,diagnostic probe,,5,3,p06,305723f (tree c7e0518),1.315,2.272,PASS,,0.4316,no (diagnostic),m02/s2a/r05-3-p06.json
+S2a,diagnostic probe,,5,4,p05,b70cf8a2cd,1.572,4.864,PASS,,0.5408,no (diagnostic),m02/s2a/r05-4-p05.json
+S2a,diagnostic probe,,6,1,p04,1893b6e2a4,1.653,3.766,PASS,,0.4891,no (diagnostic),m02/s2a/r06-1-p04.json
+S2a,diagnostic probe,,6,2,p05,b70cf8a2cd,1.278,2.177,PASS,,0.4083,no (diagnostic),m02/s2a/r06-2-p05.json
+S2a,diagnostic probe,,6,3,main,9255a5451b,1.323,2.616,PASS,,0.5064,no (diagnostic),m02/s2a/r06-3-main.json
+S2a,diagnostic probe,,6,4,p06,305723f (tree c7e0518),1.582,5.169,PASS,,0.5934,no (diagnostic),m02/s2a/r06-4-p06.json
+S2a,diagnostic probe,,7,1,p05,b70cf8a2cd,1.549,2.778,PASS,,0.5114,no (diagnostic),m02/s2a/r07-1-p05.json
+S2a,diagnostic probe,,7,2,p06,305723f (tree c7e0518),1.469,2.985,PASS,,0.5586,no (diagnostic),m02/s2a/r07-2-p06.json
+S2a,diagnostic probe,,7,3,p04,1893b6e2a4,2.15,6.156,FAIL,mean>=2.0,0.6318,no (diagnostic),m02/s2a/r07-3-p04.json
+S2a,diagnostic probe,,7,4,main,9255a5451b,1.156,2.373,PASS,,0.4614,no (diagnostic),m02/s2a/r07-4-main.json
+S2a,diagnostic probe,,8,1,p06,305723f (tree c7e0518),1.682,3.723,PASS,,0.578,no (diagnostic),m02/s2a/r08-1-p06.json
+S2a,diagnostic probe,,8,2,main,9255a5451b,1.289,2.325,PASS,,0.5593,no (diagnostic),m02/s2a/r08-2-main.json
+S2a,diagnostic probe,,8,3,p05,b70cf8a2cd,1.36,2.403,PASS,,0.4695,no (diagnostic),m02/s2a/r08-3-p05.json
+S2a,diagnostic probe,,8,4,p04,1893b6e2a4,1.128,2.228,PASS,,0.3522,no (diagnostic),m02/s2a/r08-4-p04.json
+S2a,diagnostic probe,,9,1,main,9255a5451b,0.799,1.407,PASS,,0.4337,no (diagnostic),m02/s2a/r09-1-main.json
+S2a,diagnostic probe,,9,2,p04,1893b6e2a4,1.265,2.691,PASS,,0.3701,no (diagnostic),m02/s2a/r09-2-p04.json
+S2a,diagnostic probe,,9,3,p06,305723f (tree c7e0518),1.008,1.784,PASS,,0.3608,no (diagnostic),m02/s2a/r09-3-p06.json
+S2a,diagnostic probe,,9,4,p05,b70cf8a2cd,0.952,1.767,PASS,,0.3351,no (diagnostic),m02/s2a/r09-4-p05.json
+S2a,diagnostic probe,,10,1,p04,1893b6e2a4,1.105,1.87,PASS,,0.3388,no (diagnostic),m02/s2a/r10-1-p04.json
+S2a,diagnostic probe,,10,2,p05,b70cf8a2cd,0.964,1.849,PASS,,0.3514,no (diagnostic),m02/s2a/r10-2-p05.json
+S2a,diagnostic probe,,10,3,main,9255a5451b,0.996,3.032,PASS,,0.509,no (diagnostic),m02/s2a/r10-3-main.json
+S2a,diagnostic probe,,10,4,p06,305723f (tree c7e0518),0.992,1.615,PASS,,0.4429,no (diagnostic),m02/s2a/r10-4-p06.json
+S2a,diagnostic probe,,11,1,p05,b70cf8a2cd,1.051,2.095,PASS,,0.4382,no (diagnostic),m02/s2a/r11-1-p05.json
+S2a,diagnostic probe,,11,2,p06,305723f (tree c7e0518),0.976,1.823,PASS,,0.4289,no (diagnostic),m02/s2a/r11-2-p06.json
+S2a,diagnostic probe,,11,3,p04,1893b6e2a4,1.146,2.237,PASS,,0.4192,no (diagnostic),m02/s2a/r11-3-p04.json
+S2a,diagnostic probe,,11,4,main,9255a5451b,0.763,1.484,PASS,,0.4528,no (diagnostic),m02/s2a/r11-4-main.json
+S2a,diagnostic probe,,12,1,p06,305723f (tree c7e0518),0.931,1.618,PASS,,0.3444,no (diagnostic),m02/s2a/r12-1-p06.json
+S2a,diagnostic probe,,12,2,main,9255a5451b,1.231,2.242,PASS,,0.5759,no (diagnostic),m02/s2a/r12-2-main.json
+S2a,diagnostic probe,,12,3,p05,b70cf8a2cd,1.219,2.172,PASS,,0.4425,no (diagnostic),m02/s2a/r12-3-p05.json
+S2a,diagnostic probe,,12,4,p04,1893b6e2a4,1.312,2.145,PASS,,0.4781,no (diagnostic),m02/s2a/r12-4-p04.json
+S2b,diagnostic probe + per-week context switches,,1,1,main,9255a5451b,1.959,7.596,PASS,,0.7523,no (diagnostic),m02/s2b/r01-1-main.json
+S2b,diagnostic probe + per-week context switches,,1,2,p04,1893b6e2a4,1.798,3.672,PASS,,0.4828,no (diagnostic),m02/s2b/r01-2-p04.json
+S2b,diagnostic probe + per-week context switches,,1,3,p06,305723f (tree c7e0518),1.448,2.215,PASS,,0.4255,no (diagnostic),m02/s2b/r01-3-p06.json
+S2b,diagnostic probe + per-week context switches,,1,4,p05,b70cf8a2cd,1.431,2.216,PASS,,0.3688,no (diagnostic),m02/s2b/r01-4-p05.json
+S2b,diagnostic probe + per-week context switches,,2,1,p04,1893b6e2a4,1.764,8.176,FAIL, peak>=8.0,0.4421,no (diagnostic),m02/s2b/r02-1-p04.json
+S2b,diagnostic probe + per-week context switches,,2,2,p05,b70cf8a2cd,1.676,2.543,PASS,,0.4398,no (diagnostic),m02/s2b/r02-2-p05.json
+S2b,diagnostic probe + per-week context switches,,2,3,main,9255a5451b,1.214,2.013,PASS,,0.4497,no (diagnostic),m02/s2b/r02-3-main.json
+S2b,diagnostic probe + per-week context switches,,2,4,p06,305723f (tree c7e0518),1.569,2.512,PASS,,0.4576,no (diagnostic),m02/s2b/r02-4-p06.json
+S2b,diagnostic probe + per-week context switches,,3,1,p05,b70cf8a2cd,1.542,2.329,PASS,,0.3862,no (diagnostic),m02/s2b/r03-1-p05.json
+S2b,diagnostic probe + per-week context switches,,3,2,p06,305723f (tree c7e0518),1.58,2.255,PASS,,0.4428,no (diagnostic),m02/s2b/r03-2-p06.json
+S2b,diagnostic probe + per-week context switches,,3,3,p04,1893b6e2a4,1.531,2.375,PASS,,0.3861,no (diagnostic),m02/s2b/r03-3-p04.json
+S2b,diagnostic probe + per-week context switches,,3,4,main,9255a5451b,1.22,3.413,PASS,,0.4138,no (diagnostic),m02/s2b/r03-4-main.json
+S2b,diagnostic probe + per-week context switches,,4,1,p06,305723f (tree c7e0518),1.451,1.958,PASS,,0.4138,no (diagnostic),m02/s2b/r04-1-p06.json
+S2b,diagnostic probe + per-week context switches,,4,2,main,9255a5451b,1.268,1.914,PASS,,0.4587,no (diagnostic),m02/s2b/r04-2-main.json
+S2b,diagnostic probe + per-week context switches,,4,3,p05,b70cf8a2cd,1.468,2.281,PASS,,0.3902,no (diagnostic),m02/s2b/r04-3-p05.json
+S2b,diagnostic probe + per-week context switches,,4,4,p04,1893b6e2a4,1.715,2.63,PASS,,0.4496,no (diagnostic),m02/s2b/r04-4-p04.json
+S2b,diagnostic probe + per-week context switches,,5,1,main,9255a5451b,1.336,2.395,PASS,,0.4538,no (diagnostic),m02/s2b/r05-1-main.json
+S2b,diagnostic probe + per-week context switches,,5,2,p04,1893b6e2a4,1.939,6.756,PASS,,0.5296,no (diagnostic),m02/s2b/r05-2-p04.json
+S2b,diagnostic probe + per-week context switches,,5,3,p06,305723f (tree c7e0518),1.913,3.075,PASS,,0.5235,no (diagnostic),m02/s2b/r05-3-p06.json
+S2b,diagnostic probe + per-week context switches,,5,4,p05,b70cf8a2cd,1.857,3.347,PASS,,0.503,no (diagnostic),m02/s2b/r05-4-p05.json
+S2b,diagnostic probe + per-week context switches,,6,1,p04,1893b6e2a4,2.013,3.51,FAIL,mean>=2.0,0.47,no (diagnostic),m02/s2b/r06-1-p04.json
+S2b,diagnostic probe + per-week context switches,,6,2,p05,b70cf8a2cd,1.727,2.995,PASS,,0.5,no (diagnostic),m02/s2b/r06-2-p05.json
+S2b,diagnostic probe + per-week context switches,,6,3,main,9255a5451b,1.549,3.202,PASS,,0.5851,no (diagnostic),m02/s2b/r06-3-main.json
+S2b,diagnostic probe + per-week context switches,,6,4,p06,305723f (tree c7e0518),1.778,3.187,PASS,,0.4773,no (diagnostic),m02/s2b/r06-4-p06.json
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,1,1,main,9255a5451b,2.636,8.683,FAIL,mean>=2.0 peak>=8.0,0.997,no (diagnostic),m02/s3/r01-1-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,1,2,p04,1893b6e2a4,2.911,5.846,FAIL,mean>=2.0,0.935,no (diagnostic),m02/s3/r01-2-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,1,3,p06,305723f (tree c7e0518),2.91,7.076,FAIL,mean>=2.0,0.9541,no (diagnostic),m02/s3/r01-3-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,1,4,p05,b70cf8a2cd,2.233,4.334,FAIL,mean>=2.0,0.8929,no (diagnostic),m02/s3/r01-4-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,2,1,p04,1893b6e2a4,2.36,4.366,FAIL,mean>=2.0,0.875,no (diagnostic),m02/s3/r02-1-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,2,2,p05,b70cf8a2cd,2.489,6.385,FAIL,mean>=2.0,0.9083,no (diagnostic),m02/s3/r02-2-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,2,3,main,9255a5451b,1.813,4.563,PASS,,0.8573,no (diagnostic),m02/s3/r02-3-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,2,4,p06,305723f (tree c7e0518),2.155,3.299,FAIL,mean>=2.0,0.8542,no (diagnostic),m02/s3/r02-4-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,3,1,p05,b70cf8a2cd,2.377,7.244,FAIL,mean>=2.0,0.8775,no (diagnostic),m02/s3/r03-1-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,3,2,p06,305723f (tree c7e0518),2.218,3.667,FAIL,mean>=2.0,0.8731,no (diagnostic),m02/s3/r03-2-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,3,3,p04,1893b6e2a4,2.491,6.349,FAIL,mean>=2.0,0.8471,no (diagnostic),m02/s3/r03-3-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,3,4,main,9255a5451b,1.757,3.166,PASS,,0.8667,no (diagnostic),m02/s3/r03-4-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,4,1,p06,305723f (tree c7e0518),2.291,5.46,FAIL,mean>=2.0,0.8685,no (diagnostic),m02/s3/r04-1-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,4,2,main,9255a5451b,1.765,3.03,PASS,,0.8708,no (diagnostic),m02/s3/r04-2-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,4,3,p05,b70cf8a2cd,2.213,5.054,FAIL,mean>=2.0,0.8616,no (diagnostic),m02/s3/r04-3-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,4,4,p04,1893b6e2a4,2.364,3.926,FAIL,mean>=2.0,0.8672,no (diagnostic),m02/s3/r04-4-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,5,1,main,9255a5451b,1.764,3.069,PASS,,0.8468,no (diagnostic),m02/s3/r05-1-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,5,2,p04,1893b6e2a4,2.456,4.978,FAIL,mean>=2.0,0.8564,no (diagnostic),m02/s3/r05-2-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,5,3,p06,305723f (tree c7e0518),2.208,3.568,FAIL,mean>=2.0,0.8497,no (diagnostic),m02/s3/r05-3-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,5,4,p05,b70cf8a2cd,2.516,4.962,FAIL,mean>=2.0,0.8786,no (diagnostic),m02/s3/r05-4-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,6,1,p04,1893b6e2a4,2.563,6.387,FAIL,mean>=2.0,0.8877,no (diagnostic),m02/s3/r06-1-p04.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,6,2,p05,b70cf8a2cd,2.317,5.687,FAIL,mean>=2.0,0.8738,no (diagnostic),m02/s3/r06-2-p05.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,6,3,main,9255a5451b,1.907,5.589,PASS,,0.8687,no (diagnostic),m02/s3/r06-3-main.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L1:6_busy_loops_of_12_logical_cpus,6,4,p06,305723f (tree c7e0518),2.138,3.639,FAIL,mean>=2.0,0.8756,no (diagnostic),m02/s3/r06-4-p06.json (per-week JSON overwritten by L2: runner bug; mean/max from stdout)
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,1,1,main,9255a5451b,2.25,7.966,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r01-1-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,1,2,p04,1893b6e2a4,3.344,6.225,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r01-2-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,1,3,p06,305723f (tree c7e0518),3.134,10.699,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r01-3-p06.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,1,4,p05,b70cf8a2cd,3.239,13.246,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r01-4-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,2,1,p04,1893b6e2a4,3.284,7.847,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r02-1-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,2,2,p05,b70cf8a2cd,3.316,15.29,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r02-2-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,2,3,main,9255a5451b,2.42,8.579,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r02-3-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,2,4,p06,305723f (tree c7e0518),3.128,6.062,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r02-4-p06.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,3,1,p05,b70cf8a2cd,3.251,12.144,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r03-1-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,3,2,p06,305723f (tree c7e0518),3.813,22.129,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r03-2-p06.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,3,3,p04,1893b6e2a4,2.703,5.44,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r03-3-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,3,4,main,9255a5451b,2.145,17.231,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r03-4-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,4,1,p06,305723f (tree c7e0518),2.7,4.363,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r04-1-p06.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,4,2,main,9255a5451b,2.316,11.411,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r04-2-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,4,3,p05,b70cf8a2cd,3.031,10.977,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r04-3-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,4,4,p04,1893b6e2a4,3.121,6.122,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r04-4-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,5,1,main,9255a5451b,2.311,4.665,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r05-1-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,5,2,p04,1893b6e2a4,3.074,16.183,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r05-2-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,5,3,p06,305723f (tree c7e0518),3.056,9.733,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r05-3-p06.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,5,4,p05,b70cf8a2cd,2.636,8.272,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r05-4-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,6,1,p04,1893b6e2a4,2.863,9.862,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r06-1-p04.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,6,2,p05,b70cf8a2cd,2.76,7.266,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r06-2-p05.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,6,3,main,9255a5451b,2.178,8.601,FAIL,mean>=2.0 peak>=8.0,1.0,no (diagnostic),m02/s3/r06-3-main.json
+S3,diagnostic probe under stated load,L2:12_busy_loops_of_12_logical_cpus,6,4,p06,305723f (tree c7e0518),2.575,4.066,FAIL,mean>=2.0,1.0,no (diagnostic),m02/s3/r06-4-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,1,1,main,9255a5451b,1.699,8.71,FAIL, peak>=8.0,0.942,no (diagnostic),m02/s3l1r/L1-r01-1-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,1,2,p04,1893b6e2a4,2.832,11.641,FAIL,mean>=2.0 peak>=8.0,0.9444,no (diagnostic),m02/s3l1r/L1-r01-2-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,1,3,p06,305723f (tree c7e0518),2.986,12.644,FAIL,mean>=2.0 peak>=8.0,0.9696,no (diagnostic),m02/s3l1r/L1-r01-3-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,1,4,p05,b70cf8a2cd,2.116,4.333,FAIL,mean>=2.0,0.857,no (diagnostic),m02/s3l1r/L1-r01-4-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,2,1,p04,1893b6e2a4,2.271,4.194,FAIL,mean>=2.0,0.8624,no (diagnostic),m02/s3l1r/L1-r02-1-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,2,2,p05,b70cf8a2cd,2.134,4.316,FAIL,mean>=2.0,0.8446,no (diagnostic),m02/s3l1r/L1-r02-2-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,2,3,main,9255a5451b,1.641,3.192,PASS,,0.8467,no (diagnostic),m02/s3l1r/L1-r02-3-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,2,4,p06,305723f (tree c7e0518),2.156,4.317,FAIL,mean>=2.0,0.9038,no (diagnostic),m02/s3l1r/L1-r02-4-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,3,1,p05,b70cf8a2cd,2.151,5.11,FAIL,mean>=2.0,0.8924,no (diagnostic),m02/s3l1r/L1-r03-1-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,3,2,p06,305723f (tree c7e0518),2.106,4.403,FAIL,mean>=2.0,0.8817,no (diagnostic),m02/s3l1r/L1-r03-2-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,3,3,p04,1893b6e2a4,2.687,7.798,FAIL,mean>=2.0,0.9136,no (diagnostic),m02/s3l1r/L1-r03-3-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,3,4,main,9255a5451b,1.713,4.289,PASS,,0.8611,no (diagnostic),m02/s3l1r/L1-r03-4-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,4,1,p06,305723f (tree c7e0518),2.149,4.558,FAIL,mean>=2.0,0.8927,no (diagnostic),m02/s3l1r/L1-r04-1-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,4,2,main,9255a5451b,1.711,4.65,PASS,,0.8714,no (diagnostic),m02/s3l1r/L1-r04-2-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,4,3,p05,b70cf8a2cd,2.128,4.302,FAIL,mean>=2.0,0.8513,no (diagnostic),m02/s3l1r/L1-r04-3-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,4,4,p04,1893b6e2a4,2.328,5.267,FAIL,mean>=2.0,0.8685,no (diagnostic),m02/s3l1r/L1-r04-4-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,5,1,main,9255a5451b,1.692,5.304,PASS,,0.8784,no (diagnostic),m02/s3l1r/L1-r05-1-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,5,2,p04,1893b6e2a4,2.439,8.159,FAIL,mean>=2.0 peak>=8.0,0.9101,no (diagnostic),m02/s3l1r/L1-r05-2-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,5,3,p06,305723f (tree c7e0518),2.072,3.775,FAIL,mean>=2.0,0.8905,no (diagnostic),m02/s3l1r/L1-r05-3-p06.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,5,4,p05,b70cf8a2cd,2.102,4.471,FAIL,mean>=2.0,0.8808,no (diagnostic),m02/s3l1r/L1-r05-4-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,6,1,p04,1893b6e2a4,2.38,4.762,FAIL,mean>=2.0,0.8611,no (diagnostic),m02/s3l1r/L1-r06-1-p04.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,6,2,p05,b70cf8a2cd,2.247,5.706,FAIL,mean>=2.0,0.8738,no (diagnostic),m02/s3l1r/L1-r06-2-p05.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,6,3,main,9255a5451b,1.692,3.795,PASS,,0.8975,no (diagnostic),m02/s3l1r/L1-r06-3-main.json
+S3L1R,diagnostic probe under stated load (L1 rerun),L1:6_busy_loops_of_12_logical_cpus,6,4,p06,305723f (tree c7e0518),2.469,5.862,FAIL,mean>=2.0,0.9383,no (diagnostic),m02/s3l1r/L1-r06-4-p06.json

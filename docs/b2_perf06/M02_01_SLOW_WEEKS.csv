@@ -1,0 +1,34 @@
+series,group,variant,load,round,week,wall_ms,snap_ms,ai_ms,cpu_ms,run_median_wall_ms,run_median_cpu_ms,not_running_ms,gc_in_span,ctx,alloc_blocks_delta,throttle_delta,over_8ms,class
+S2a,p04,p04,,2,19,8.8817,4.6299,4.2518,4.2355,2.1384,2.1232,4.6462,[],null,931,null,True,NOT_RUNNING
+S2a,p06,p06,,2,80,11.7342,0.7426,10.9916,2.9577,1.5684,1.5589,8.7765,[],null,-76,null,True,NOT_RUNNING
+S2a,p06,p06,,2,93,8.3388,0.7235,7.6153,3.0496,1.5684,1.5589,5.2892,[],null,-87,null,True,NOT_RUNNING
+S2b,p04,p04,,2,70,8.1764,1.1836,6.9928,3.4208,1.6987,1.6922,4.7556,[],"[70, 0, 156250]",-82,null,True,UNDETERMINED
+S3,main|L2,main,L2:12_busy_loops_of_12_logical_cpus,2,93,8.5792,0.7138,7.8654,2.1342,2.1956,2.0372,6.445,[],null,-18,null,True,NOT_RUNNING
+S3,main|L2,main,L2:12_busy_loops_of_12_logical_cpus,3,0,17.2309,14.7835,2.4474,2.9599,1.7401,1.6832,14.271,[],null,299,null,True,NOT_RUNNING
+S3,main|L2,main,L2:12_busy_loops_of_12_logical_cpus,3,53,8.5893,0.4663,8.123,1.7,1.7401,1.6832,6.8893,[],null,-14,null,True,NOT_RUNNING
+S3,main|L2,main,L2:12_busy_loops_of_12_logical_cpus,4,26,11.4112,9.8996,1.5116,1.9792,2.0299,1.9045,9.432,[],null,-18,null,True,NOT_RUNNING
+S3,main|L2,main,L2:12_busy_loops_of_12_logical_cpus,6,73,8.6009,7.1131,1.4878,2.1101,1.9686,1.8864,6.4908,[],null,-14,null,True,NOT_RUNNING
+S3,p04|L2,p04,L2:12_busy_loops_of_12_logical_cpus,5,0,16.1829,13.1944,2.9885,4.001,2.8079,2.7338,12.1819,[],null,413,null,True,NOT_RUNNING
+S3,p04|L2,p04,L2:12_busy_loops_of_12_logical_cpus,6,0,9.8625,0.9489,8.9136,4.0686,2.7138,2.5637,5.7939,[],null,413,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,1,95,10.6987,0.8587,9.84,2.8696,2.972,2.8309,7.8291,[],null,-80,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,3,1,14.1695,4.3028,9.8667,3.9941,3.0602,2.9052,10.1754,[],null,-1045,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,3,47,22.129,15.1217,7.0073,4.4921,3.0602,2.9052,17.6369,[],null,-79,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,3,49,9.3288,1.0849,8.2439,3.2162,3.0602,2.9052,6.1126,[],null,-86,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,3,52,10.1581,4.3226,5.8355,4.9869,3.0602,2.9052,5.1712,[],null,-84,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,3,72,10.092,1.0176,9.0744,3.5617,3.0602,2.9052,6.5303,[],null,-80,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,5,92,8.475,4.6189,3.8561,3.4549,2.7415,2.6286,5.0201,[],null,-76,null,True,NOT_RUNNING
+S3,p06|L2,p06,L2:12_busy_loops_of_12_logical_cpus,5,96,9.7326,7.4055,2.3271,3.5569,2.7415,2.6286,6.1757,[],null,-78,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,1,73,8.9193,3.943,4.9763,3.7549,2.8296,2.6554,5.1644,[],null,-84,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,1,83,8.091,3.0037,5.0873,3.8273,2.8296,2.6554,4.2637,[],null,-83,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,1,98,13.2458,6.579,6.6668,4.073,2.8296,2.6554,9.1728,"[[0, 0.3771]]",null,-77,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,2,32,8.3815,1.1934,7.1881,4.3252,2.7992,2.6599,4.0563,[],null,-76,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,2,93,15.2899,2.0427,13.2472,3.8,2.7992,2.6599,11.4899,[],null,-87,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,3,12,9.2307,1.1407,8.09,4.8049,2.889,2.7173,4.4258,"[[0, 0.2119]]",null,-47,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,3,13,12.1435,2.1037,10.0398,4.0001,2.889,2.7173,8.1434,[],null,-57,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,4,44,10.9768,0.7036,10.2732,3.4579,2.6189,2.5261,7.5189,[],null,-81,null,True,NOT_RUNNING
+S3,p05|L2,p05,L2:12_busy_loops_of_12_logical_cpus,5,27,8.2724,0.7232,7.5492,2.9112,2.5014,2.3698,5.3612,[],null,-81,null,True,NOT_RUNNING
+S3L1R,main|L1,main,L1:6_busy_loops_of_12_logical_cpus,1,10,8.7098,0.4147,8.2951,2.1984,1.5006,1.4701,6.5114,[],null,15,null,True,NOT_RUNNING
+S3L1R,p04|L1,p04,L1:6_busy_loops_of_12_logical_cpus,1,91,11.6406,7.771,3.8696,3.7667,2.4874,2.4667,7.8739,[],null,-74,null,True,NOT_RUNNING
+S3L1R,p04|L1,p04,L1:6_busy_loops_of_12_logical_cpus,5,83,8.1595,6.0813,2.0782,2.7012,2.2263,2.2131,5.4583,[],null,-83,null,True,NOT_RUNNING
+S3L1R,p06|L1,p06,L1:6_busy_loops_of_12_logical_cpus,1,8,9.3233,0.8045,8.5188,4.2948,2.4418,2.4125,5.0285,[],null,-59,null,True,NOT_RUNNING
+S3L1R,p06|L1,p06,L1:6_busy_loops_of_12_logical_cpus,1,15,12.6437,0.799,11.8447,3.0562,2.4418,2.4125,9.5875,[],null,-64,null,True,NOT_RUNNING

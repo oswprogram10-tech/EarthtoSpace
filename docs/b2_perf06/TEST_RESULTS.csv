@@ -1,0 +1,20 @@
+id,item,platform,result,detail,evidence
+T01,full suite (pytest -q -rs),Windows,PASS,"853 passed, 3 skipped (approved ZIP env, os.fork, GPU markers), rc 0; includes test_ai_tick_overhead which passed in this run",evidence/logs/pytest_full.log; pytest_full.xml
+T02,fast suite before each commit,Windows,PASS,"844 passed, 2 skipped, 10 deselected (3 runs: FIX06-01, protocol, amendment)",evidence/logs/pytest_fast_*.log
+T03,existing cache tests 78,Windows,PASS (77) / SKIP 1,os.fork not available on Windows,evidence/logs/cache_tests.log
+T04,PERF-05 tests 27,Windows,PASS,27 passed,evidence/logs/cache_tests.log
+T05,FIX06-01 extension tests 15,Windows,PASS,15 passed; without the fix 9 fail; on PERF-04 tree 13 contract tests pass (2 PERF-05-only fail),evidence/logs/cache_tests.log; evidence/fix06_01/*.log
+T06,extension probe 3 trees,Windows,PASS,"PERF-06 records = PERF-04 for StateSnapshot/Ext/Ext2; PERF-05 misses added fields; 101/101 standard snapshots equal",evidence/ext/*.json
+T07,A07 counterexamples,Windows,PASS,34 rows equal to PERF-05 (and PERF-04); no STALE,evidence/repro/a07/
+T08,alias counterexamples 6,Windows,PASS,6/6,evidence/repro/alias.csv
+T09,spawn / ProcessPool / pickle / simulated pid,Windows,PASS,inside cache tests,evidence/logs/cache_tests.log
+T10,real Linux fork,Linux,NOT_RUN,no Linux here; Codex audit environment,-
+T11,45 comparisons,Windows,PASS,"45/45 commands and hash equal, 11,775 weeks, 19,770 commands; one tool race (perf06 codex-500-1 first attempt rc 1, rerun by the tool, see OPEN_ISSUES P06-OI-02)",evidence/inv/
+T12,2035 A0 1000 weeks + week-500 restore + cache on/off,Windows,PASS,4/4 comparisons; final bcaaec4e52a3ba53; 828 commands,evidence/a0_1000/
+T13,save format 6 bytes + cross load,Windows,PASS,8 saves byte-identical; cross load and next tick equal,evidence/saves/
+T14,damaged save refused + state kept,Windows,PASS,"SoL NaN, week 2^63, 2^64-1",evidence/a0_1000/PERF06_A0_1000_RESULTS.json
+T15,reference_hashes --check / --check --official,Windows,PASS (same as main),rc 0 / rc 1 as before,evidence/logs/refhash_*.log
+T16,M02-01 S1 actual test 24 x 4,Windows,**FAIL for PERF-06 (22/24)**,"main 24/24, PERF-04 22/24, PERF-05 19/24, PERF-06 22/24 (both mean >= 2.0 ms)",M02_01_REGRESSION.csv
+T17,M02-01 diagnostics S2a/S2b/S3/S3L1R,Windows,diagnostic,see M02_01_CAUSAL_ANALYSIS.md,evidence/m02/
+T18,large benchmark 5 cases x 4 variants x 6,Windows,PASS (gains kept),600/40 AI 0.55x / whole 0.65x main; PERF-06/PERF-05 1.007 / 1.012,PERFORMANCE_COMPARISON.csv
+T19,M02-01 and all of the above,Linux,NOT_RUN,"scripts m02_probe.py (Linux path: thread CPU, getrusage, cgroup) and m02_runner.py provided",-
