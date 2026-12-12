@@ -5,3 +5,5 @@ data/geo/*.json -text
 # M4-2.1A: approved D+ release copies are hash-checked byte for byte (CRLF as released): never convert.
 data/politics/r2a_dplus/** -text
 tests/data/m4_2_1a/** -text
+# R2D release gate (tools/r2d_release_gate): the gate and its tests are hash-checked byte for byte: never convert.
+tools/r2d_release_gate/** -text
