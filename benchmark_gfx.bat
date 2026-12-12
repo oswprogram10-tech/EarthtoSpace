@@ -1,16 +1,15 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "PY=.venv-gfx\Scripts\python.exe"
-if not exist "%PY%" goto fail
-set "OUT=gfx_results_%RANDOM%"
-"%PY%" -m gfx_lab.experiment --baseline --out "%OUT%\before" || goto fail
-"%PY%" -m gfx_lab.experiment --out "%OUT%\after" || goto fail
-"%PY%" -m gfx_lab.widget_check --out "%OUT%\widget" || goto fail
-echo See %OUT% and check the renderer in environment.json
+set "PYTHONUTF8=1"
+if not exist ".venv-gfx\ready10.txt" (
+  call install_gfx.bat /quiet || goto fail
+)
+".venv-gfx\Scripts\python.exe" -m gfx_lab.winbench %* || goto fail
+echo Complete. Check result.json for hardware and latency status. No files were sent.
 pause
 exit /b 0
 :fail
-echo Check install_gfx.bat, asset extraction and OpenGL 3.3 support.
+echo Benchmark failed. Check the logs, Python 3.12 x64, assets and OpenGL 3.3 support.
 pause
 exit /b 1
