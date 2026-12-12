@@ -68,6 +68,9 @@ def reset_stats() -> None:
     BYPASS_REASONS.clear()
 
 
+_MISSING = object()  # "no entry" marker for store lookups
+
+
 def _drop_slot_after_fork() -> None:
     _local.__dict__.pop("slot", None)
 
@@ -128,34 +131,23 @@ def _no_memo(_name: str, fn: Callable[[], Any]) -> Any:
     return fn()
 
 
-def cached(snapshot: Any, family: str, key: Any, names: tuple, build: Callable[[tuple, Callable], Any]) -> Any:
-    """Value of build(arrays, sub) for (snapshot, family, names, key); cached only when eligible (see the contract).
+def _stats(family: str) -> list[int]:
+    """STATS[family], created on first use (B2-PERF-07 FIX01: no new [0, 0, 0] list per call as setdefault made)."""
+    st = STATS.get(family)
+    if st is None:
+        st = STATS.setdefault(family, [0, 0, 0])
+    return st
 
-    ``arrays`` are the snapshot's fields ``names`` in that order (the checked ones when eligible, the current ones
-    when bypassing). ``sub(name, fn)`` memoises an intermediate value derived from the same checked arrays in the
-    same slot (it just calls fn() on a bypass), so a value and its intermediates always come from one check."""
-    st = STATS.setdefault(family, [0, 0, 0])
-    if not _enabled:
-        _bypass(st, "disabled")
-        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
-    slot = _slot_for(snapshot)
-    if slot is None:
-        _bypass(st, "untrusted_snapshot")
-        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
-    arrays, why = _checked_inputs(slot, snapshot, names)
-    if why is not None:
-        _bypass(st, why)
-        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
+
+def _miss(slot: _Slot, st: list[int], k: tuple, names: tuple, arrays: tuple, build: Callable) -> Any:
+    """A miss after every check passed: count it, build from the checked arrays, store under k (one place for
+    cached() and the one-field paths, so all three count and store a miss identically)."""
     store = slot.store
-    k = (family, names, key)
-    if k in store:
-        st[0] += 1
-        return store[k]
     st[1] += 1
 
     def sub(name: str, fn: Callable[[], Any]) -> Any:
         sk = ("<sub>", name, names)  # never equal to a (family, names, key) entry key
-        sst = STATS.setdefault(name, [0, 0, 0])
+        sst = _stats(name)
         if sk in store:
             sst[0] += 1
             return store[sk]
@@ -169,31 +161,92 @@ def cached(snapshot: Any, family: str, key: Any, names: tuple, build: Callable[[
     return v
 
 
-_MISSING = object()
+def cached(snapshot: Any, family: str, key: Any, names: tuple, build: Callable[[tuple, Callable], Any]) -> Any:
+    """Value of build(arrays, sub) for (snapshot, family, names, key); cached only when eligible (see the contract).
+
+    ``arrays`` are the snapshot's fields ``names`` in that order (the checked ones when eligible, the current ones
+    when bypassing). ``sub(name, fn)`` memoises an intermediate value derived from the same checked arrays in the
+    same slot (it just calls fn() on a bypass), so a value and its intermediates always come from one check."""
+    st = _stats(family)
+    if not _enabled:
+        _bypass(st, "disabled")
+        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
+    slot = _slot_for(snapshot)
+    if slot is None:
+        _bypass(st, "untrusted_snapshot")
+        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
+    arrays, why = _checked_inputs(slot, snapshot, names)
+    if why is not None:
+        _bypass(st, why)
+        return build(tuple(getattr(snapshot, n) for n in names), _no_memo)
+    k = (family, names, key)
+    v = slot.store.get(k, _MISSING)  # stored values are never _MISSING
+    if v is not _MISSING:
+        st[0] += 1
+        return v
+    return _miss(slot, st, k, names, arrays, build)
 
 
 def cached_field(snapshot: Any, family: str, name: str, build: Callable[[tuple, Callable], Any]) -> Any:
     """``cached(snapshot, family, name, (name,), build)`` for a value computed from ONE field (B2-PERF-05 P05-02).
 
-    Only a hit is answered here, after exactly the eligibility checks of cached() for that field (same slot, same
-    pid, issued array, immutable memory, issue-time dtype / shape / strides / base) and with the same entry key
-    (family, (name,), name) and hit counter. Everything else (disabled, untrusted snapshot, any failed check, a
-    miss) is handed to cached() unchanged, which redoes the checks, records the bypass reason or the miss and
-    builds the value. So the returned value and the counters are those cached() would give; the hit just skips two
-    nested calls, a list and a tuple."""
+    A hit, and since B2-PERF-07 FIX01 also a miss, is answered here after exactly the eligibility checks of cached()
+    for that field (same slot, same pid, issued array, immutable memory, issue-time dtype / shape / strides / base)
+    with the same entry key (family, (name,), name) and the same counters; a miss is built and stored by the same
+    _miss() as cached(). Everything else (disabled, untrusted snapshot, any failed check) is handed to cached()
+    unchanged, which redoes the checks and records the bypass reason. So the returned value and the counters are
+    those cached() would give. A dtype is compared by identity first, then by equality (same result: a dtype
+    equals itself)."""
     if _enabled:
         slot = getattr(_local, "slot", None)
         if slot is not None and slot.snapshot is snapshot and slot.pid == os.getpid():
             rec = slot.fields.get(name)
             if rec is not None and rec.immutable:
                 a = getattr(snapshot, name, None)
-                if (a is rec.array and a.dtype == rec.dtype and a.shape == rec.shape and a.strides == rec.strides
-                        and a.base is rec.base):
-                    v = slot.store.get((family, (name,), name), _MISSING)
-                    if v is not _MISSING:
-                        STATS.setdefault(family, [0, 0, 0])[0] += 1
-                        return v
+                if a is rec.array:
+                    d = a.dtype
+                    if ((d is rec.dtype or d == rec.dtype) and a.shape == rec.shape and a.strides == rec.strides
+                            and a.base is rec.base):
+                        k = (family, (name,), name)
+                        v = slot.store.get(k, _MISSING)
+                        st = STATS.get(family) or _stats(family)  # _stats(): first use after reset_stats()
+                        if v is not _MISSING:
+                            st[0] += 1
+                            return v
+                        return _miss(slot, st, k, (name,), (a,), build)
     return cached(snapshot, family, name, (name,), build)
+
+
+def field_getter(family: str, build: Callable[[tuple, Callable], Any]) -> Callable[[Any, str], Any]:
+    """B2-PERF-07 FIX01: ``get(snapshot, name)`` equal to ``cached_field(snapshot, family, name, build)`` in value,
+    counters, bypass reasons and entry key, as ONE call (the AI's _snap_list ran two nested calls per lookup).
+    The entry key of each name is made once and reused: it is a constant (family, (name,), name), never a value.
+    Every check runs on every call, hit or miss, exactly as in cached_field."""
+    keys: dict[str, tuple] = {}
+
+    def get(snapshot: Any, name: str) -> Any:
+        if _enabled:
+            slot = getattr(_local, "slot", None)
+            if slot is not None and slot.snapshot is snapshot and slot.pid == os.getpid():
+                rec = slot.fields.get(name)
+                if rec is not None and rec.immutable:
+                    a = getattr(snapshot, name, None)
+                    if a is rec.array:
+                        d = a.dtype
+                        if ((d is rec.dtype or d == rec.dtype) and a.shape == rec.shape and a.strides == rec.strides
+                                and a.base is rec.base):
+                            k = keys.get(name)
+                            if k is None:
+                                k = keys[name] = (family, (name,), name)
+                            v = slot.store.get(k, _MISSING)
+                            st = STATS.get(family) or _stats(family)  # _stats(): first use after reset_stats()
+                            if v is not _MISSING:
+                                st[0] += 1
+                                return v
+                            return _miss(slot, st, k, (name,), (a,), build)
+        return cached(snapshot, family, name, (name,), build)
+
+    return get
 
 
 def current_entries() -> int:
