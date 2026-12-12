@@ -1,0 +1,131 @@
+"""BE-02: reference audit against loader inputs, with no edits to shipped files."""
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from game.core.loader import load_scenario_into_state
+from tools.check_scenario_refs import check_refs
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("name", ["m1_scenario", "scenario_1836", "scenario_1957", "scenario_2035"])
+def test_shipped_scenarios(name):
+    path = ROOT / "data" / f"{name}.json"
+    original = path.read_bytes()
+    data = json.loads(original)
+    state = load_scenario_into_state(path)
+    assert len(state.region_uid) == len(data["regions"])
+    assert check_refs(data, path) == []
+    assert path.read_bytes() == original
+
+
+@pytest.fixture
+def scenario():
+    return {
+        "countries": [{"id": 10, "code": "SOL"}, {"id": 20, "code": "USA"}],
+        "corps": [{"hq_country": 20}],
+        "markets": [{"id": 50, "code": "m", "owner_country_id": 10}],
+        "regions": [
+            {"id": 7, "code": "a", "uid": 1, "market_id": 50, "owner_country": "USA",
+             "buildings": [{"id": 3, "key": "plant", "owner": {"type": "POP", "pop_id": 90}}]},
+            {"id": 9, "code": "b", "market": "m", "pops": [{"id": 90}]},
+        ],
+        "edges": [{"from": "a", "to": "b"}],
+    }
+
+
+def test_external_ids_foreign_pop_and_dense_fallback(scenario):
+    assert check_refs(scenario) == []
+    scenario["regions"][0]["market_id"] = 0
+    scenario["regions"][0]["buildings"][0]["owner"] = {"type": "CORP", "index": 0}
+    assert check_refs(scenario) == []
+
+
+@pytest.mark.parametrize("path,value,reason", [
+    ("countries.1.uid", 1, "duplicate_identifier"),
+    ("countries.1.uid", 0, "invalid_uid"),
+    ("regions.1.uid", 1, "duplicate_identifier"),
+    ("regions.1.uid", 2**63, "invalid_uid"),
+    ("regions.1.id", 7, "duplicate_identifier"),
+    ("countries.1.id", 10, "duplicate_identifier"),
+    ("regions.0.owner_country", "ZZ", "unknown_country"),
+    ("markets.0.owner_country_id", 99, "unknown_country"),
+    ("corps.0.hq_country", "ZZ", "unknown_country"),
+    ("regions.0.market_id", 51, "unknown_market"),
+    ("regions.1.market", "missing", "unknown_market"),
+    ("edges.0.to", "missing", "unknown_region"),
+    ("regions.0.buildings.0.owner.pop_id", 0, "unknown_pop"),
+    ("regions.0.buildings.0.owner", 2 << 56 | 9, "invalid_encoded_owner"),
+    ("regions.0.buildings.0.owner.type", "ALIEN", "unknown_owner_type"),
+    ("regions.1.pops", {}, "expected_array"),
+])
+def test_bad_reference(scenario, path, value, reason):
+    *parts, key = path.split(".")
+    target = scenario
+    expected = "$"
+    for part in parts:
+        target = target[int(part) if part.isdigit() else part]
+        expected += f"[{part}]" if part.isdigit() else "." + part
+    target[key] = value
+    before = copy.deepcopy(scenario)
+    assert any(i["path"] == expected + "." + key and i["reason"] == reason
+               for i in check_refs(scenario))
+    assert scenario == before
+
+
+@pytest.mark.parametrize("entity", ["pops", "buildings"])
+def test_anchor_must_belong_to_its_region(scenario, entity):
+    table = json.loads((ROOT / "assets/maps/earth/earth_geo.json").read_bytes())
+    state = table["states"][0]
+    uid = state["province_uids"][0]
+    row = scenario["regions"][1 if entity == "pops" else 0][entity][0]
+    row["anchor"] = {"province_uid": uid}
+    assert check_refs(scenario)[0]["reason"] == "invalid_anchor_region"
+    scenario["geography"] = {"region_states": {"a": [state["code"]]}}
+    if entity == "pops":
+        assert check_refs(scenario)[0]["reason"] == "invalid_anchor_region"
+        scenario["geography"] = {"region_provinces": {"b": [uid]}}
+    assert check_refs(scenario) == []
+    row["anchor"]["kind"] = "none"
+    assert check_refs(scenario)[0]["reason"] == "unknown_anchor_kind"
+
+
+@pytest.mark.parametrize("content,status,exit_code", [
+    (b"{", "ERROR", 2), (b"\xff", "ERROR", 2), (b"[]", "FAIL", 1),
+    (b'{"countries":[{}],"markets":[{"code":"m"}],"regions":[{"id":0,"code":"a"}]}', "PASS", 0),
+])
+def test_cli_read_only(tmp_path, content, status, exit_code):
+    path = tmp_path / "input.json"
+    path.write_bytes(content)
+    result = subprocess.run([sys.executable, str(ROOT / "tools/check_scenario_refs.py"), str(path)],
+                            cwd=tmp_path, capture_output=True)
+    assert result.returncode == exit_code
+    assert json.loads(result.stdout)[0]["status"] == status
+    assert path.read_bytes() == content
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("block,reason", [
+    ({"map_id": "missing"}, "map_id_mismatch"),
+    ({"region_states": {"a": ["unknown"]}}, "unknown_state"),
+    ({"region_provinces": {"a": [-99]}}, "unknown_province"),
+    ({"region_provinces": {"missing": []}}, "unknown_region"),
+    ({"region_provinces": {"a": [486], "b": [486]}}, "duplicate_province_assignment"),
+])
+def test_map_reference_errors(scenario, block, reason):
+    scenario["geography"] = block
+    assert check_refs(scenario)[0]["reason"] == reason
+
+
+def test_market_duplicate_and_uid_override(scenario):
+    scenario["countries"][0]["uid"] = "2"
+    scenario["countries"][1]["uid"] = 9
+    assert check_refs(scenario) == []
+    scenario["markets"].append(dict(scenario["markets"][0]))
+    assert [i["path"] for i in check_refs(scenario)] == ["$.markets[1].id", "$.markets[1].code"]

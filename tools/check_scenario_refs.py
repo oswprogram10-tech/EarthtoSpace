@@ -10,7 +10,96 @@ import json
 from pathlib import Path
 
 
-def check_refs(data):
+ROOT = Path(__file__).resolve().parents[1]
+MAX_UID = (1 << 63) - 1
+
+
+def _numeric_id(value):
+    """The loader uses int() for UID fields, but market strings are codes."""
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            pass
+    return value
+
+
+def _province_owners(block, scenario_path, regions, issue):
+    """Project only the references used by game.geo.regions.bind_scenario_geography."""
+    if not isinstance(block, dict):
+        issue("$.geography", "expected_object")
+        return {}
+    directory = block.get("geo_dir", "assets/maps/earth")
+    if not isinstance(directory, str):
+        issue("$.geography.geo_dir", "expected_string")
+        return {}
+    candidates = [base / directory / "earth_geo.json" for base in (scenario_path.parent, ROOT)]
+    table = next((p for p in candidates if p.is_file()), None)
+    if table is None:
+        issue("$.geography.geo_dir", "map_not_found")
+        return {}
+    try:
+        geo = json.loads(table.read_text(encoding="utf-8"))
+        kinds = {int(p["uid"]): p["kind"] for p in geo["provinces"]}
+        states = {s["code"]: [int(u) for u in s["province_uids"]] for s in geo["states"]}
+        map_id = geo["map_id"]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        issue("$.geography", "invalid_map_table")
+        return {}
+    if block.get("map_id") and block["map_id"] != map_id:
+        issue("$.geography.map_id", "map_id_mismatch")
+
+    owners = {}
+    for key in ("region_provinces", "region_states"):
+        groups = block.get(key, {})
+        if not isinstance(groups, dict):
+            issue(f"$.geography.{key}", "expected_object")
+            continue
+        for code, refs in groups.items():
+            base = f"$.geography.{key}[{json.dumps(code)}]"
+            if code not in regions:
+                issue(base, "unknown_region")
+                continue
+            if not isinstance(refs, list):
+                issue(base, "expected_array")
+                continue
+            for i, ref in enumerate(refs):
+                path = f"{base}[{i}]"
+                if key == "region_states":
+                    if not isinstance(ref, str) or ref not in states:
+                        issue(path, "unknown_state", value=ref)
+                        continue
+                    members = states[ref]
+                else:
+                    members = [_numeric_id(ref)]
+                for uid in members:
+                    if type(uid) is not int or uid not in kinds:
+                        issue(path, "unknown_province", value=uid)
+                    elif uid in owners:
+                        issue(path, "duplicate_province_assignment", value=uid)
+                    elif kinds[uid] == "lake" or (kinds[uid] == "sea") != (regions[code] == "SEA_NODE"):
+                        issue(path, "province_kind_mismatch", value=uid)
+                    else:
+                        owners[uid] = code
+    return owners
+
+
+def _check_anchor(item, path, code, owners, issue):
+    spec = item.get("anchor")
+    if not spec:
+        return
+    path += ".anchor"
+    if not isinstance(spec, dict):
+        issue(path, "expected_object")
+        return
+    if spec.get("kind", "site") not in ("state_centroid", "coastal_province", "site"):
+        issue(path + ".kind", "unknown_anchor_kind")
+    uid = _numeric_id(spec.get("province_uid"))
+    if type(uid) is not int or uid not in owners or owners[uid] != code:
+        issue(path + ".province_uid", "invalid_anchor_region", value=uid)
+
+
+def check_refs(data, scenario_path=ROOT / "scenario.json"):
     issues = []
 
     def issue(path, reason, **details):
@@ -43,11 +132,32 @@ def check_refs(data):
 
     countries = rows(data, "countries", required=True)
     regions = rows(data, "regions", required=True)
+    def uid_ref(index, value, path):
+        value = _numeric_id(value)
+        if type(value) is not int or not 0 < value <= MAX_UID:
+            issue(path, "invalid_uid", value=value)
+        else:
+            register(index, value, path, int)
+
+    registry = json.loads((ROOT / "data/country_uids.json").read_text(encoding="utf-8"))["uids"]
+    country_uids, region_uids = {}, {}
     country_ids, codes = {}, {}
+    unmapped = 0
     for i, (path, country) in enumerate(countries):
         register(country_ids, country.get("id", i), path + ".id", int)
         code = country.get("code") or country.get("tag") or f"C{i}"
         register(codes, code, path + (".code" if country.get("code") else ".tag"), str)
+
+        if "uid" in country:
+            uid_ref(country_uids, country["uid"], path + ".uid")
+        elif isinstance(code, str) and code in registry:
+            uid_ref(country_uids, registry[code], path + ".code")
+        else:
+            unmapped += 1
+
+    # Unregistered codes receive consecutive UIDs above all resolved ones.
+    if max(999_999, max(country_uids, default=0)) + unmapped > MAX_UID:
+        issue("$.countries", "uid_overflow")
 
     def country_ref(path, value, *, external=True):
         # Numeric building owners are dense country rows, unlike region owners.
@@ -69,6 +179,23 @@ def check_refs(data):
         elif subject is not None and subject != -1:
             country_ref(path + ".subject_of", subject)
 
+    corps = rows(data, "corps")
+    for path, corp in corps:
+        country_ref(path + ".hq_country", corp.get("hq_country", "SOL"))
+
+    markets = rows(data, "markets")
+    market_ids, market_codes = {}, {}
+    for i, (path, market) in enumerate(markets):
+        register(market_ids, market.get("id", i), path + ".id", int)
+        register(market_codes, market.get("code"), path + ".code", str)
+        field = "owner_country" if "owner_country" in market else "owner_country_id"
+        country_ref(f"{path}.{field}", market.get(field, 0))
+
+    owners = {}
+    if "geography" in data:
+        nodes = {r["code"]: r.get("node_type") for _, r in regions if isinstance(r.get("code"), str)}
+        owners = _province_owners(data["geography"], Path(scenario_path), nodes, issue)
+
     region_ids, region_codes = {}, {}
     pops, buildings = [], []
     for path, region in regions:
@@ -76,10 +203,21 @@ def check_refs(data):
         register(region_codes, region.get("code"), path + ".code", str)
         field = "owner_country" if "owner_country" in region else "owner_country_id"
         country_ref(f"{path}.{field}", region.get(field, 0))
-        pops.extend(rows(region, "pops", path))
+        # Implicit region UIDs use collision probing, so only explicit ones can clash.
+        if "uid" in region:
+            uid_ref(region_uids, region["uid"], path + ".uid")
+        field = "market" if "market" in region else "market_id"
+        market = region.get(field, 0)
+        if not ((isinstance(market, str) and market in market_codes) or
+                (type(market) is int and (market in market_ids or 0 <= market < len(markets)))):
+            issue(f"{path}.{field}", "unknown_market", value=market)
+        for pp, pop in rows(region, "pops", path):
+            _check_anchor(pop, pp, region.get("code"), owners, issue)
+            pops.append((pp, pop))
         keys = {}
         for bp, building in rows(region, "buildings", path):
             register(keys, building.get("key"), bp + ".key", str)
+            _check_anchor(building, bp, region.get("code"), owners, issue)
             buildings.append((bp, building))
 
     for path, edge in rows(data, "edges"):
@@ -103,9 +241,7 @@ def check_refs(data):
 
     pop_ids = global_ids(pops)
     global_ids(buildings)
-    # Only check corp row bounds when a facility explicitly names a corp.
-    corps = data.get("corps", [])
-    limits = {1: len(countries), 2: len(pops), 3: len(corps) if isinstance(corps, list) else 0}
+    limits = {1: len(countries), 2: len(pops), 3: len(corps)}
     for bp, building in buildings:
         path = bp + ".owner"
         owner = building.get("owner", {})
@@ -136,6 +272,10 @@ def check_refs(data):
     return issues
 
 
+def _invalid_constant(token):
+    raise ValueError(f"Invalid JSON number: {token}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="+", type=Path)
@@ -143,8 +283,8 @@ def main():
     status = 0
     for path in parser.parse_args().files:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            issues = check_refs(data)
+            data = json.loads(path.read_text(encoding="utf-8"), parse_constant=_invalid_constant)
+            issues = check_refs(data, path)
         except (OSError, ValueError, RecursionError) as error:
             reports.append({"file": str(path), "status": "ERROR", "error": str(error)})
             status = 2
