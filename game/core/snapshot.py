@@ -48,16 +48,19 @@ def _ro_copy(arr: np.ndarray) -> np.ndarray:
     B2-PERF-03 (B2-U09): the copy's memory is an immutable ``bytes`` object. It shares no memory with the state, its
     WRITEABLE flag cannot be switched back on (NumPy refuses for a read-only buffer) and nothing else can write it,
     so the values stay what they were when the snapshot was made. Same dtype, shape and values as before (C order).
-    Object arrays cannot live in bytes: they get the plain read-only copy and are never cache-eligible."""
-    a = np.asarray(arr)
-    if a.dtype.hasobject:
+    Object arrays cannot live in bytes: they get the plain read-only copy and are never cache-eligible.
+
+    B2-PERF-07 FIX01: the array is made directly over the bytes object, ``np.ndarray(a.shape, a.dtype, bytes)``: the
+    same dtype, shape, C-order strides and values as PERF-05's ``np.frombuffer(...)`` (+ ``reshape`` for other
+    ranks), read-only, WRITEABLE cannot be switched on, memory is that bytes object (now the array's own base, no
+    intermediate 1-D array). One NumPy constructor call instead of two (three for 2-D and 3-D fields)."""
+    a = arr if type(arr) is np.ndarray else np.asarray(arr)
+    dt = a.dtype
+    if dt.hasobject:
         c = np.array(a, copy=True)
         c.setflags(write=False)
         return c
-    c = np.frombuffer(a.tobytes(), dtype=a.dtype)
-    # B2-PERF-05 P05-01a: frombuffer already gives a 1-D C-contiguous array of a.size elements, i.e. a's shape and
-    # strides when a is 1-D, so the reshape (a second array object per field) is only done for other ranks.
-    return c if a.ndim == 1 else c.reshape(a.shape)
+    return np.ndarray(a.shape, dt, a.tobytes())
 
 
 def has_immutable_memory(a) -> bool:
@@ -116,22 +119,29 @@ def _register_issued(snap: "StateSnapshot") -> None:
 
     B2-PERF-06 FIX06-01: the name tuple is StateSnapshot's own field list, so it is used only for an exact
     StateSnapshot. Any other type from_state builds (a dataclass subclass that adds array fields) is read with
-    dataclasses.fields(snap) on every call, as in B2-PERF-04, so every array field it has is recorded."""
+    dataclasses.fields(snap) on every call, as in B2-PERF-04, so every array field it has is recorded.
+
+    B2-PERF-07 FIX01: module names bound to locals once; a base that is a bytes object (every _ro_copy array since
+    FIX01) ends the chain at once, so only the WRITEABLE flag is read for it. Same two facts, same records."""
     recs = {}
     new = tuple.__new__
+    rec_type = IssuedField
+    ndarray = np.ndarray
     names = _SNAPSHOT_FIELD_NAMES if type(snap) is StateSnapshot else tuple(f.name for f in fields(snap))
     for name in names:
         v = getattr(snap, name)
-        if isinstance(v, np.ndarray):
+        if isinstance(v, ndarray):
             base = v.base
-            if v.flags.writeable:
+            if type(base) is bytes:
+                imm = not v.flags.writeable
+            elif v.flags.writeable:
                 imm = False
             else:
                 m = base
-                while isinstance(m, np.ndarray):
+                while isinstance(m, ndarray):
                     m = m.base
                 imm = type(m) is bytes
-            recs[name] = new(IssuedField, (name, v, v.dtype, v.shape, v.strides, base, imm))
+            recs[name] = new(rec_type, (name, v, v.dtype, v.shape, v.strides, base, imm))
     k = id(snap)
 
     def _gone(ref, k=k):
