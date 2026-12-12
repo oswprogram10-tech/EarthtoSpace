@@ -1,0 +1,6 @@
+series,variant,load,round,week,wall_ms,snap_ms,ai_ms,cpu_ms,run_median_wall_ms,run_median_cpu_ms,not_running_ms,gc_in_span,over_8ms,class
+S2a,main,,12,92,6.3639,0.2362,6.1277,1.8682,0.9592,0.9507,4.4957,[],False,NOT_RUNNING
+S2a,p04,,6,39,8.2025,5.6961,2.5064,3.484,1.6238,1.6055,4.7185,[],True,UNDETERMINED
+S2a,p04,,6,42,8.1912,6.3731,1.8181,2.9237,1.6238,1.6055,5.2675,[],True,NOT_RUNNING
+S2a,p04,,6,43,23.7366,8.9862,14.7504,3.4311,1.6238,1.6055,20.3055,[],True,UNDETERMINED
+S2a,p05,,10,96,8.391,0.4674,7.9236,8.1366,1.23,1.2218,0.2544,[],True,CODE_WORK

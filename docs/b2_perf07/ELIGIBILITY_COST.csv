@@ -1,0 +1,5 @@
+case,variant,rounds,create_snapshot_us_median,register_us_median,tolist_hit_us_median,reachable_hit_us_median,check_1_us_median,check_5_us_median,uncached_tolist_us_median,untrusted_bypass_us_median,tolist_calls_per_ai_week,tolist_hits_misses_bypass_per_ai_week
+1836,perf06,3,338.678,51.76,0.83,3.368,0.54,2.069,2.4,3.5,53,"[41, 12, 0]"
+1836,perf07,3,300.872,53.38,1.092,3.003,0.538,2.067,1.034,1.072,25,"[17, 8, 0]"
+m4-600-40,perf06,3,320.178,50.891,0.793,2.987,0.555,2.114,5.173,6.15,628,"[617, 11, 0]"
+m4-600-40,perf07,3,332.552,51.186,0.886,3.053,0.568,2.105,4.76,6.038,628,"[617, 11, 0]"

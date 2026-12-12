@@ -1,0 +1,133 @@
+{
+ "trees": [
+  "main_9255a54",
+  "perf07"
+ ],
+ "saves": {
+  "m1_scenario-w0.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "46998e06019f79a1bef8b32591692caccdf25b7f363fa3e6993197fc20b77788",
+    "perf07": "46998e06019f79a1bef8b32591692caccdf25b7f363fa3e6993197fc20b77788"
+   }
+  },
+  "m1_scenario-w30.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "4262ea9644f2bf657877945d8baa64420ba43013b083e6e3996a87aed217254d",
+    "perf07": "4262ea9644f2bf657877945d8baa64420ba43013b083e6e3996a87aed217254d"
+   }
+  },
+  "scenario_1836-w0.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "d8962a97149936080d8ee7e29c9693015dcbc34b3da0c94dd67b0dd1cbaeecb8",
+    "perf07": "d8962a97149936080d8ee7e29c9693015dcbc34b3da0c94dd67b0dd1cbaeecb8"
+   }
+  },
+  "scenario_1836-w30.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "b910ccaedca686bbf3d92f99ebaef1221c8d86fc3383fa6018605cb4c6bfe64e",
+    "perf07": "b910ccaedca686bbf3d92f99ebaef1221c8d86fc3383fa6018605cb4c6bfe64e"
+   }
+  },
+  "scenario_1957-w0.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "f8a56d58b06089cc0dcf83565829ce89913fe904dab3a352c53219cccafebdf7",
+    "perf07": "f8a56d58b06089cc0dcf83565829ce89913fe904dab3a352c53219cccafebdf7"
+   }
+  },
+  "scenario_1957-w30.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af",
+    "perf07": "fe1baa27d53d0fac9dcc1fbbf98f4c9422df30258e537b71d84ad40ae78f57af"
+   }
+  },
+  "scenario_2035-w0.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "d2c037f7e2f0524e27ae5bd4f700c30c308341e349c0a19c0faaefdaae96ccdb",
+    "perf07": "d2c037f7e2f0524e27ae5bd4f700c30c308341e349c0a19c0faaefdaae96ccdb"
+   }
+  },
+  "scenario_2035-w30.sav": {
+   "bytes_identical": true,
+   "sha256": {
+    "main_9255a54": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd",
+    "perf07": "3e403e5c8e4bcab8cb5e951810cec9e2d7f81d932bfeec5671154bf000ad93fd"
+   }
+  }
+ },
+ "main_9255a54_loads_other": {
+  "m1_scenario-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "m1_scenario-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1836-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1836-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1957-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1957-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_2035-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_2035-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  }
+ },
+ "perf07_loads_other": {
+  "m1_scenario-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "m1_scenario-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1836-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1836-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1957-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_1957-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_2035-w0.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  },
+  "scenario_2035-w30.sav": {
+   "hash_equal": true,
+   "next_week_equal": true
+  }
+ },
+ "verdict": "PASS"
+}

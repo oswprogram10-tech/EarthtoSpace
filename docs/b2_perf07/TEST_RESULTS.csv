@@ -1,0 +1,24 @@
+id,item,platform,result,detail,evidence
+T01,full suite (pytest -q -rs) on eaf62a6,Windows,PASS,"883 passed, 3 skipped (approved ZIP env, os.fork, GPU markers), rc 0; this run included test_ai_tick_overhead and it passed",regression/reg-20261212-1/logs/pytest_full.log; pytest_full.xml
+T02a,fast suite before P07-01 commit,Windows,FAIL (1),"873 passed, 2 skipped, 1 failed: test_ai_tick_overhead mean 2.079 ms peak 6.372 (load-dependent M02-01 gate); recorded in the commit message, not pushed then",dev/pytest_fast_p0701.log
+T02b,fast suite before tools and protocol commits,Windows,PASS,"874 passed, 2 skipped, 10 deselected",dev/pytest_fast_tools_protocol.log
+T02c,fast suite before the report commit (adds test_large_field_cached_values_are_immutable),Windows,PASS,"875 passed, 2 skipped, 10 deselected; test_ai_tick_overhead passed in this run",final/pytest_fast_final.log
+T03,ORIGINAL cache contract tests (B2-PERF-02..06 at threshold 0 + 30 new),Windows,PASS,"149 passed, 1 skipped (os.fork)",regression/reg-20261212-1/logs/cache_original.log; .xml
+T03b,ORIGINAL cache contract tests on the report commit (31 new),Windows,PASS,"150 passed, 1 skipped (os.fork)",final/cache_original_final.log
+T04,CONTRACT_ADJUSTED evidence run (B2-PERF-02..06 at the product threshold),Windows,EXPECTED_DIFFERENCES,"84 passed, 35 failed, 1 skipped; all 35 are counter/record (30), list instead of tuple (3) or a fresh unshared list being mutable (2); value assertions before the failing line passed; see ORIGINAL_VS_ADJUSTED_TESTS.csv",regression/reg-20261212-1/logs/cache_product_threshold.log; .xml
+T05,PERF-06 tree cache tests (reference),Windows,PASS,"119 passed, 1 skipped",regression/reg-20261212-1/logs/cache_tests_perf06_tree.log
+T06,reference_hashes --check,Windows,PASS,rc 0; output equal to PERF-06 apart from the commit,regression/reg-20261212-1/logs/refhash_check.log
+T07,reference_hashes --check --official,Windows,UNCHANGED (rc 1),same output as PERF-06 apart from the commit; official hashes not changed,regression/reg-20261212-1/logs/refhash_official.log
+T08,45 comparisons (AI commands and state hashes),Windows,PASS,"45/45 identical, 11,775 weeks, 19,770 commands (run reg-20261212-2; reg-20261212-1 step failed by a tool path error, kept)",AI_COMMAND_INVARIANCE.csv; STATE_HASH_INVARIANCE.csv
+T09,A07 counterexamples (PERF-04 tool),Windows,PASS,"no STALE; at threshold 0 all four tables equal PERF-06; at the product threshold 2 diagnostics MATCH instead of BLOCKED and 3 process rows NO_CACHE instead of CACHE_USED (small field not cached)",regression/reg-20261212-1/repro; regression/reg-20261212-1x
+T10,alias counterexamples,Windows,PASS,6/6 PASS; output equal to PERF-06,regression/reg-20261212-1/repro/alias.log
+T11,resume on/off,Windows,PASS,2035 and 1836 resumed = straight,regression/reg-20261212-1/repro/resume_*.json
+T12,snapshot extension (ext_probe),Windows,PASS,"93 / 94 / 96 array fields all recorded, equal to PERF-04",regression/reg-20261212-1/ext
+T13,A0 1000 weeks (2035),Windows,PASS,"p07 cache on + restore, off + restore, on straight, main straight: final hash bcaaec4e52a3… in all four",regression/reg-20261212-1/a0_1000
+T14,save format 6,Windows,PASS,"8 saves byte-identical main vs p07, cross-load 8/8",SAVE_FORMAT6_COMPAT.json
+T15,scale benchmark,Windows,PASS (L1 maintained; no R1 regression),"144/144 runs rc 0, hashes equal base; 600/40 p07/p06 AI 1.022 whole 1.017",PERFORMANCE_COMPARISON.csv
+T16,M02-01 S1 gate (24 x 5),Windows,FAIL (G1),"p07 21/24; main 24/24, p04 22/24, p05 20/24, p06 22/24",M02_01_S1_RUNS.csv; m02/formal-20261212-1/S1
+T17,M02-01 W work cost (target T1),Windows,NOT_MET,"p07/main 1.206 (CI 1.153-1.254); p06/main 1.257; 36/36 command hashes equal",M02_01_W_RUNS.csv
+T18,M02-01 S2a / S3L1 diagnostics,Windows,RECORDED,"S2a p07 12/12 pass, no slow weeks; S3L1 (stated load) p07 3/6, p06 3/6, main 6/6",M02_01_PROBE_SUMMARY.csv
+T19,case-file race (8 processes),Windows,PASS,6/6 runs (3 development + 3 regression),regression/reg-20261212-1/logs/race_check.log
+T20,Linux,Linux,NOT_RUN,Codex audit environment; commands in tools/b2_perf07/README.md,

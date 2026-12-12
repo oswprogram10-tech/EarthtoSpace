@@ -1,0 +1,18 @@
+{
+ "L1_600_40_ai_ratio_vs_perf06": 1.0215,
+ "L1_600_40_whole_ratio_vs_perf06": 1.017,
+ "L1_MAINTAINED": true,
+ "L1_600_40_ai_ratio_vs_main": 0.5431,
+ "L1_600_40_whole_ratio_vs_main": 0.6287,
+ "R1_whole_ratio_vs_perf06": {
+  "1836": 1.0224,
+  "1957": 0.9627,
+  "2035": 1.0171,
+  "codex-1000-1": 1.0175,
+  "codex-500-1": 0.8955,
+  "m4-600-40": 1.017
+ },
+ "R1_regressions_gt_1_05": [],
+ "hashes_all_equal_base": true,
+ "runs": 144
+}

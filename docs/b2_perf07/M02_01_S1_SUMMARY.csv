@@ -1,0 +1,6 @@
+variant,runs,pass,fail,fail_mean,fail_peak,mean_of_means_ms,median_of_means_ms,p95_of_means_ms,max_run_mean_ms,max_peak_ms,failed_runs,median_system_busy_share
+main,24,24,0,0,0,1.2079,1.169,1.6544,1.816,5.346,,0.3005
+p04,24,22,2,2,0,1.6603,1.656,2.0417,2.18,7.137,r3 mean 2.18 peak 3.917 busy 0.4156; r5 mean 2.068 peak 4.402 busy 0.4521,0.2692
+p05,24,20,4,4,0,1.6184,1.5005,2.1158,2.79,7.025,r1 mean 2.79 peak 7.025 busy 0.3602; r2 mean 2.023 peak 4.241 busy 0.4625; r4 mean 2.092 peak 4.633 busy 0.5029; r16 mean 2.12 peak 5.098 busy 0.401,0.2823
+p06,24,22,2,1,1,1.6013,1.52,1.8962,2.385,9.433,r3 mean 2.385 peak 6.07 busy 0.4722; r10 mean 1.737 peak 9.433 busy 0.2757,0.3296
+p07,24,21,3,2,3,1.5842,1.537,2.0314,3.029,11.084,r2 mean 2.052 peak 9.168 busy 0.3634; r3 mean 3.029 peak 9.225 busy 0.5056; r5 mean 1.915 peak 11.084 busy 0.2712,0.2879
