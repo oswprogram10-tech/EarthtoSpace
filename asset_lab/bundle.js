@@ -13,3 +13,12 @@ fs.copyFileSync(
   new URL("../LICENSE", import.meta.resolve("three")),
   "dist/THREE-LICENSE.txt",
 );
+await build({
+  entryPoints: ["benchmark.js"],
+  outfile: "dist/gpu.js",
+  bundle: true,
+  minify: true,
+  legalComments: "inline",
+});
+fs.copyFileSync("gpu.html", "dist/gpu.html");
+fs.copyFileSync("terrain/ATTRIBUTION.md", "dist/DEM-ATTRIBUTION.md");

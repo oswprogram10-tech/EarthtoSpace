@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><title>EarthtoSpace · GPU 검사</title>
+  <style>
+    body {
+      background: #131b20;
+      color: #d2dfed;
+      font: 15px system-ui;
+      max-width: 880px;
+      margin: 36px auto;
+    }
+    button {
+      background: #77dfca;
+      color: #132329;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      padding: 10px 16px;
+      margin-right: 12px;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    canvas {
+      width: 100%;
+      margin-top: 20px;
+    }
+    pre {
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+  </style>
+  <body>
+    <h1>EarthtoSpace · 렌더 검사</h1>
+    <p>
+      800 × 500 · WebGL 2 · 4회 예열 후 40프레임 동기 측정 · 완료까지 이 창을
+      활성 상태로 유지하세요.
+    </p>
+    <p id="device">
+      WebGL 초기화 중입니다. 계속 멈추면 WebGL 2 지원을 확인하세요.
+    </p>
+    <button id="run">측정 시작</button
+    ><button id="report" disabled>JSON 저장</button>
+    <pre id="progress"></pre>
+    <script src="gpu.js"></script>
+  </body>
+</html>
