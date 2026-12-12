@@ -100,15 +100,16 @@ def _freeze(v):
     return tuple(_freeze(x) for x in v)
 
 
-def _snap_list(snapshot: StateSnapshot, name: str):
-    """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
-    snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
-    return _SC.cached_field(snapshot, "tolist", name, _frozen_tolist)  # = cached(snapshot, "tolist", name, (name,), ...)
-
-
 def _frozen_tolist(arrays, _sub):
     """Build for _snap_list: the original ``arr.tolist()``, frozen (B2-PERF-04: on exactly the checked array)."""
     return _freeze(arrays[0].tolist())
+
+
+# B2-PERF-02 P01: _snap_list(snapshot, name) is ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D),
+# converted once per snapshot and shared by every country (same Python values, same order; read-only so nobody can
+# alter it). It equals _SC.cached_field(snapshot, "tolist", name, _frozen_tolist), i.e. cached(snapshot, "tolist",
+# name, (name,), ...), with every check on every call; B2-PERF-07 FIX01 makes it one call (_SC.field_getter).
+_snap_list = _SC.field_getter("tolist", _frozen_tolist)
 
 
 def _snap_list_prefix(snapshot: StateSnapshot, name: str, n: int):
@@ -372,6 +373,11 @@ def _diagnose_space_colony(
     tier_understaffed: dict[int, bool] = {}
 
     b_iter = reg_bldgs if reg_bldgs is not None else [b for b in range(n_bldgs) if int(snapshot.bldg_region_id[b]) == r]
+    # B2-PERF-07 FIX01: the slot loop's good ids from the per-snapshot lists (Python ints equal to int() of the
+    # int16 elements; read 8 times per building, so one checked lookup each costs less than the element reads)
+    if b_iter:
+        in_ids_py = _snap_list(snapshot, "bldg_in_good_ids")
+        out_ids_py = _snap_list(snapshot, "bldg_out_good_ids")
     for b in b_iter:
         if has_bank and int(snapshot.bldg_is_bankrupt[b]) != 0:
             continue
@@ -383,15 +389,17 @@ def _diagnose_space_colony(
         tier = int(snapshot.bldg_tier[b])
         min_in = float(snapshot.bldg_min_input_ratio[b]) if has_min_in else 1.0
 
+        in_ids_b = in_ids_py[b]
+        out_ids_b = out_ids_py[b]
         for slot in range(4):
-            ig = int(snapshot.bldg_in_good_ids[b, slot])
+            ig = in_ids_b[slot]
             if 0 <= ig < MARKET_GOOD_COUNT:
                 q = float(snapshot.bldg_in_qty_per_lvl[b, slot]) * scale
                 if ig >= STOCKPILE_OFFSET:
                     strat_cons[ig] = strat_cons.get(ig, 0.0) + q
                 if min_in < 0.80:
                     tier_input_starved.setdefault(tier, []).append(ig)
-            og = int(snapshot.bldg_out_good_ids[b, slot])
+            og = out_ids_b[slot]
             if STOCKPILE_OFFSET <= og < MARKET_GOOD_COUNT:
                 strat_prod[og] = strat_prod.get(og, 0.0) + float(snapshot.bldg_out_qty_per_lvl[b, slot]) * scale
 
@@ -502,7 +510,6 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     reg_pop_py = _snap_list(snapshot, "region_pop") if has_reg_pop else None
     sp_py = _snap_list(snapshot, "region_stockpile")
     sp_max_py = _snap_list(snapshot, "region_stockpile_max")
-    bldg_reg_py = _snap_list(snapshot, "bldg_region_id")
 
     my_regs: list[int] = []
     my_space_regs: set[int] = set()
@@ -523,10 +530,12 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
     reg_eta_map: dict[int, dict[int, float]] = {r: {} for r in my_space_regs}
     reg_transit_qty: dict[int, dict[int, float]] = {r: {} for r in my_space_regs}
     if my_space_regs:
+        bldg_reg_py = _snap_list(snapshot, "bldg_region_id")  # B2-PERF-07 FIX01: only read when it is used
         for b, rb in enumerate(bldg_reg_py):
-            rb_i = int(rb)
-            if rb_i in reg_bldgs_map:
-                reg_bldgs_map[rb_i].append(b)
+            # B2-PERF-07 FIX01: rb is already a Python number from the per-snapshot list; int() did not change the
+            # dict lookup (equal numbers hash equal), so the lookup uses rb itself
+            if rb in reg_bldgs_map:
+                reg_bldgs_map[rb].append(b)
         cur_wk = int(snapshot.current_week)
         for d_reg, g_id, qty_t, eta_abs in snapshot.in_transit_summary:
             dr = int(d_reg)
@@ -782,6 +791,7 @@ def evaluate_l2_economy(
     # This country's buildings per region, ascending id (one pass instead of a region x building scan)
     bldg_region_py = _snap_list(snapshot, "bldg_region_id")
     owner_py = _snap_list(snapshot, "region_owner_country_id")
+    atmo_py = _snap_list(snapshot, "region_has_atmosphere")  # B2-PERF-07 FIX01: int8 -> Python int, same comparisons
     bldgs_by_region: dict[int, list[int]] = {}
     for b_i, r_i in enumerate(bldg_region_py):
         if 0 <= r_i < n_regions and owner_py[r_i] == country_id:
@@ -791,9 +801,9 @@ def evaluate_l2_economy(
 
     # Restore throttled Tier 3 buildings when space node is healthy again
     for r in range(n_regions):
-        if int(snapshot.region_owner_country_id[r]) != country_id:
+        if owner_py[r] != country_id:
             continue
-        if snapshot.region_has_atmosphere[r] == 0 and not _is_space_node_in_crisis(snapshot, r):
+        if atmo_py[r] == 0 and not _is_space_node_in_crisis(snapshot, r):
             for b in bldgs_by_region.get(r, ()):
                 if (
                     int(snapshot.bldg_tier[b]) == TIER_INDUSTRY
@@ -812,8 +822,8 @@ def evaluate_l2_economy(
     treasury = float(snapshot.country_treasury[country_id])
     essential_reserve = _estimate_essential_supply_budget(snapshot, country_id)
     has_populated_space = any(
-        int(snapshot.region_owner_country_id[r]) == country_id
-        and snapshot.region_has_atmosphere[r] == 0
+        owner_py[r] == country_id
+        and atmo_py[r] == 0
         and (snapshot.region_pop.shape[0] <= r or int(snapshot.region_pop[r]) > 0)
         for r in range(n_regions)
     )
@@ -844,7 +854,7 @@ def evaluate_l2_economy(
         nf_sp_l2 = nf_id_l2 - STOCKPILE_OFFSET
 
         for r in range(n_regions):
-            if int(snapshot.region_owner_country_id[r]) != country_id:
+            if owner_py[r] != country_id:
                 continue
             m = int(snapshot.region_market_id[r])
             is_space = snapshot.region_has_atmosphere[r] == 0
@@ -1013,7 +1023,7 @@ def evaluate_l2_economy(
         # while the advanced PM burns 60% more fuel, ice and alloys. Upgrade it only when its own local
         # output is actually short at the site.
         utility_ok = True
-        if snapshot.region_has_atmosphere[r] == 0 and int(snapshot.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER, TIER_LIFE_SUPPORT):
+        if atmo_py[r] == 0 and int(snapshot.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER, TIER_LIFE_SUPPORT):
             utility_ok = False
             for slot in range(4):
                 og_u = int(snapshot.bldg_out_good_ids[b, slot])
@@ -1080,24 +1090,31 @@ def evaluate_l2_economy(
     )
     sell_orders_py = _snap_list(snapshot, "market_sell_orders") if has_order_arrays else []
 
+    # B2-PERF-07 FIX01: route tables as per-snapshot lists (Python ints / floats equal to int() / float() of the
+    # elements; route_active is int8, compared with 1 exactly as before). Indexed by the same tr.
+    r_active_py = _snap_list(snapshot, "route_active")
+    r_imp_py = _snap_list(snapshot, "route_importer_market")
+    r_good_py = _snap_list(snapshot, "route_good_id")
+
     # Count healthy routes per (imp_m, gid) so last essential route isn't closed blindly
     import_route_counts: dict[tuple[int, int], int] = {}
     for tr in range(snapshot.route_active.shape[0]):
-        if snapshot.route_active[tr] == 1:
-            im = int(snapshot.route_importer_market[tr])
+        if r_active_py[tr] == 1:
+            im = r_imp_py[tr]
             if im in my_market_set:
-                k = (im, int(snapshot.route_good_id[tr]))
+                k = (im, r_good_py[tr])
                 import_route_counts[k] = import_route_counts.get(k, 0) + 1
 
+    r_exp_py = _snap_list(snapshot, "route_exporter_market")
     for tr in range(snapshot.route_active.shape[0]):
-        if snapshot.route_active[tr] != 1:
+        if r_active_py[tr] != 1:
             continue
-        imp_m = int(snapshot.route_importer_market[tr])
-        exp_m = int(snapshot.route_exporter_market[tr])
+        imp_m = r_imp_py[tr]
+        exp_m = r_exp_py[tr]
         if imp_m in my_market_set:
             active_routes_count += 1
             tvol = float(snapshot.route_volume[tr])
-            tgid = int(snapshot.route_good_id[tr])
+            tgid = r_good_py[tr]
             streak = int(snapshot.route_deficit_streak[tr])
             is_essential_r = has_populated_space and tgid in _ESSENTIAL_SUPPLY_GOODS
             exp_has_supply = (not has_order_arrays) or (sell_orders_py[exp_m][tgid] > 0.5)
@@ -1131,8 +1148,8 @@ def evaluate_l2_economy(
         active_pairs = _active_route_pairs(snapshot)
         good_route_counts: dict[int, int] = {}
         for tr in range(snapshot.route_active.shape[0]):
-            if snapshot.route_active[tr] == 1:
-                g = int(snapshot.route_good_id[tr])
+            if r_active_py[tr] == 1:
+                g = r_good_py[tr]
                 good_route_counts[g] = good_route_counts.get(g, 0) + 1
 
         base_prices_py = _snap_list(snapshot, "market_base_price")
@@ -1147,10 +1164,11 @@ def evaluate_l2_economy(
             curr_row_my = curr_prices_py[my_m]
             buy_row_my = buy_orders_py[my_m] if has_order_arrays else ()
             sell_row_my = sell_orders_py[my_m] if has_order_arrays else ()
-            for other_m in reachable:
-                curr_row_oth = curr_prices_py[other_m]
-                buy_row_oth = buy_orders_py[other_m] if has_order_arrays else ()
-                sell_row_oth = sell_orders_py[other_m] if has_order_arrays else ()
+            # B2-PERF-07 FIX01: the price-band test depends on my_m and gid only, so it runs once per my_m instead
+            # of once per (other_m, gid). The goods outside the band keep ascending gid order and the same
+            # p_base / p_my / ratio values; the loops below visit exactly the (other_m, gid) pairs they visited.
+            out_of_band: list[tuple[int, float, float, float]] = []
+            if reachable:
                 for gid in range(MARKET_GOOD_COUNT):
                     p_base = base_row_my[gid]
                     if p_base <= 0.0:
@@ -1158,7 +1176,15 @@ def evaluate_l2_economy(
                     p_my = curr_row_my[gid]
                     ratio = p_my / p_base
                     # Cheap price-band test first: most goods sit inside it and need no further work
-                    if 0.85 <= ratio <= 1.15 or (my_m, other_m, gid) in active_pairs:
+                    if 0.85 <= ratio <= 1.15:
+                        continue
+                    out_of_band.append((gid, p_base, p_my, ratio))
+            for other_m in reachable:
+                curr_row_oth = curr_prices_py[other_m]
+                buy_row_oth = buy_orders_py[other_m] if has_order_arrays else ()
+                sell_row_oth = sell_orders_py[other_m] if has_order_arrays else ()
+                for gid, p_base, p_my, ratio in out_of_band:
+                    if (my_m, other_m, gid) in active_pairs:
                         continue
                     p_oth = curr_row_oth[gid]
                     div_weight = 1.0 / (1.0 + 0.35 * float(good_route_counts.get(gid, 0)))
@@ -1218,12 +1244,13 @@ def _select_best_tech_command(
     best_tech_score = -1.0
     best_tech_id: str | None = None
 
+    owned_row = _snap_list(snapshot, "country_tech_owned")[country_id]  # B2-PERF-07 FIX01: same values as int(...)
     for tech in TECH_CATALOG:
-        if int(snapshot.country_tech_owned[country_id, tech.idx]) == 1:
+        if owned_row[tech.idx] == 1:
             continue
         if tech.era > snapshot.era:
             continue
-        if not all(int(snapshot.country_tech_owned[country_id, pre]) == 1 for pre in tech.prerequisites):
+        if not all(owned_row[pre] == 1 for pre in tech.prerequisites):
             continue
         cost_ratio = tech.cost / innov
         era_urgency = 1.25 if tech.era <= snapshot.era else 0.8
