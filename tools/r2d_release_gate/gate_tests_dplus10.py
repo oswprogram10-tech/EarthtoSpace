@@ -412,7 +412,9 @@ class Suite:
         if "Traceback" in cli["err"]:
             rep = rep + ["traceback"]
         ok = cli["exit"] == expected_exit and not state_bad and not rep
-        res = "PASS" if ok else ("LIMITED" if lim else "FAIL")
+        # a fixture condition that could not be established here (root ignores permission bits) is LIMITED whatever
+        # the outcome: the case did not test what it names
+        res = "LIMITED" if lim else ("PASS" if ok else "FAIL")
         self.record(cid, group, title, pre if isinstance(pre, str) else "", expected, res, cli["exit"], not state_bad,
                     not rep, f"{obs}; state {'ok' if not state_bad else state_bad}; report {'ok' if not rep else rep}"
                     + (f"; {lim}" if lim else ""), choice,
