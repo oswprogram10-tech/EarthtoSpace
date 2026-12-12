@@ -44,6 +44,8 @@ BODIES = {
     "bennu": Body(0.24222, 1.13 * AU_KM, "sun", 0.36, 77.5, 5),
     "ceres": Body(469.7, 2.77 * AU_KM, "sun", 0.50, 260, 6),
     "pluto": Body(1188.3, 5.9e9, "sun", 1.00, 167.5, 7),
+    "haumea": Body(798, 43.1 * AU_KM, "sun", 0.95, 55, 6),
+    "ryugu": Body(0.448, 1.19 * AU_KM, "sun", 0.54, 342.5, 5),
     "sun": Body(700_000, 0.0, None, 0.0, 0, 26),
 }
 
@@ -81,7 +83,7 @@ def _fade(value: float, start: float, end: float) -> float:
 
 
 def layout(
-    body: str, distance: float, w: int, h: int
+    body: str, distance: float, w: int, h: int, extended: bool = True
 ) -> tuple[list[Disk], list[Orbit]]:
     """Return visible disks in paint order, followed separately by orbit lines.
 
@@ -106,6 +108,8 @@ def layout(
     pos = {"sun": (0.0, 0.0)}
     radii = {}
     for name, data in BODIES.items():
+        if not extended and name in ("haumea", "ryugu") and name != body:
+            continue
         if data.parent == "sun":
             radii[name] = data.ring * scale
             pos[name] = _offset(data, radii[name])

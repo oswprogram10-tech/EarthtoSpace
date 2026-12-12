@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from .hud import Overlay
+from . import reference, tiles
 from .orbits import BODIES, OVERVIEW, pick
 from .scene import ASSETS, SCREEN, Scene, View, wrap_deg
 from .themes import LENSES
@@ -38,6 +39,8 @@ class Globe(QOpenGLWidget):
         self.cursor = (0.0, 0.0)
         self.down = None
         self.scene = None
+        self.compare = False
+        self.scenes = {}
         self.last = None
         self.ms = 0.0
         self.process = psutil.Process()
@@ -50,6 +53,7 @@ class Globe(QOpenGLWidget):
             self.c = gl.create_context(require=330)
             self.scene = Scene(self.c)
             self.hud = Overlay(self.scene)
+            self.scenes[False] = self.scene
             self.blit = self.c.program(
                 vertex_shader=SCREEN,
                 fragment_shader="""#version 330
@@ -71,7 +75,9 @@ class Globe(QOpenGLWidget):
     def cleanup(self):
         if self.scene:
             self.makeCurrent()
-            self.scene.release()
+            for scene in self.scenes.values():
+                scene.release()
+            self.scenes.clear()
             if hasattr(self, "quad"):
                 self.quad.release()
                 self.blit.release()
@@ -106,6 +112,10 @@ class Globe(QOpenGLWidget):
             painter = QPainter(self)
             painter.beginNativePainting()
             screen = self.c.detect_framebuffer(self.defaultFramebufferObject())
+            if self.compare not in self.scenes:
+                self.scenes[True] = reference.Scene(self.c)
+            self.scene = self.scenes[self.compare]
+            self.hud.s = self.scene
             self.scene.render(self.v, size)
             screen.use()
             self.c.viewport = (0, 0, *size)
@@ -140,7 +150,10 @@ class Globe(QOpenGLWidget):
             0.04,
             min(
                 OVERVIEW,
-                self.goal * math.exp(-step * (0.18 if self.goal < 5 else 0.49)),
+                self.goal
+                * math.exp(
+                    -max(-8, min(8, step)) * (0.18 + 0.31 * self.goal / (self.goal + 8))
+                ),
             ),
         )
         e.accept()
@@ -243,7 +256,7 @@ class Window(QWidget):
         )
         combo(LENSES, 0, lambda i: setattr(v, "lens", i), "Earth test lens")
         bar.addStretch()
-        combo(
+        self.quality = combo(
             ["Low 1K", "Mid 2K", "High 4K"],
             1,
             lambda i: setattr(v, "quality", i),
@@ -272,6 +285,51 @@ class Window(QWidget):
         ]:
             button(tools, title, lambda d=distance: g.go(d))
 
+        inspector = QHBoxLayout()
+        inspector.setContentsMargins(12, 0, 12, 8)
+        self.box.addLayout(inspector)
+
+        def toggle(label, attr, obj=v):
+            control = QPushButton(label)
+            control.setCheckable(True)
+            control.setChecked(getattr(obj, attr))
+            control.setStyleSheet(
+                "QPushButton:checked {background:#184a51; color:#9df8d8; border-color:#378e89}"
+            )
+            control.toggled.connect(lambda flag: setattr(obj, attr, flag))
+            inspector.addWidget(control)
+            return control
+
+        self.baseline = toggle("Compare 01–06", "compare", g)
+        self.debug = toggle("Tile edges", "debug")
+        for label, attr in [
+            ("Prefetch", "prefetch"),
+            ("Atmosphere", "atmosphere"),
+            ("Reflection", "reflect"),
+            ("Rings", "rings"),
+            ("Shadows", "shadow"),
+        ]:
+            toggle(label, attr)
+        inspector.addStretch()
+        self.regions = QComboBox()
+        self.regions.addItems(["Terrain sites", *tiles.REGIONS])
+        inspector.addWidget(self.regions)
+
+        def jump(i):
+            if not i:
+                return
+            region = list(tiles.REGIONS)[i - 1]
+            west, north = tiles.REGIONS[region][:2]
+            self.bodies.setCurrentText("Earth")
+            v.yaw, v.pitch = west + 3, north - 3
+            if region == "Himalaya":
+                v.pitch = 28.0
+            v.light = v.yaw - 28.0
+            v.clouds = False
+            g.go(0.056)
+
+        self.regions.activated.connect(jump)
+
         def himalaya():
             self.bodies.setCurrentText("Earth")
             v.yaw, v.pitch, v.light = 85.6, 27.6, 64.0
@@ -284,6 +342,12 @@ class Window(QWidget):
             QLabel("Drag to rotate   ·   Scroll to zoom   ·   Click to inspect")
         )
         self.box.addWidget(self.status)
+
+    def closeEvent(self, event):
+        if hasattr(self, "globe"):
+            self.globe.timer.stop()
+            self.globe.cleanup()
+        super().closeEvent(event)
 
     def fallback(self, message):
         if hasattr(self, "globe"):

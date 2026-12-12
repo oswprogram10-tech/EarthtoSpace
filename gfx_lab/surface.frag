@@ -22,12 +22,13 @@ float grid(vec2 p){
     vec2 q=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.00001));
     return 1.-smoothstep(.1,.85,min(q.x,q.y));
 }
-uniform sampler2D localDem;
-uniform int localOn;
-vec2 tileUV(vec2 t){return (t*vec2(360.,180.)-vec2(260.,60.))/vec2(10.,6.);}
-float weight(vec2 a){
-    vec2 b=min(a,1.-a);
-    return smoothstep(.0,.065,min(b.x,b.y));
+// TILE_FUNCTIONS
+uniform int inspect,material;
+uniform vec4 effect;
+uniform sampler2D priorRelief,priorSurface,lakes;
+float ringBand(float r){
+    float v=(r-1.18)/1.07;
+    return step(.03,v)*step(v,1.)*(1.-step(.67,v)*step(v,.71));
 }
 void main(){
     vec3 N=normalize(n);
@@ -48,9 +49,35 @@ void main(){
             if((v>.67 && v<.71) || v<.03) discard;
             base=vec3(.92,.8,.62)*(.78+.07*cos(160.*v)+.1*cos(61.*v)-.27*step(.72,v));
             hit=vec4(0.);
-            light=abs(light);
+            float along=dot(world,sun);
+            float shade=step(along,0.)*(1.-smoothstep(.96,1.04,length(world-sun*along)));
+            color=vec4(base*(.47+.66*abs(light))*(1.-.82*effect.z*shade),1.);
+            return;
         }
-        color=vec4(mode==3?base*1.35+.08:base*(.21+.93*sqrt(max(0.,light)))+vec3(.15,.17,.21)*rim,1.);
+        if(mode==3){
+            float granules=noise(floor(t*vec2(2300.,1150.)));
+            color=vec4(base*(1.56-.53*rim+.11*granules)+vec3(.12,.045,.008),1.);
+            return;
+        }
+        float visibility=1.;
+        if(material==3 && abs(sun.y)>.001){
+            float a=-world.y/sun.y;
+            float r=length((world+sun*a).xz);
+            visibility-=.62*ringBand(r)*step(0.,a)*effect.z*effect.w;
+        }
+        if(material==4)base=vec3(.88,.89,.92);
+        if(material==5){
+            vec3 b=floor(world*164.);
+            float rough=noise(b.xy+b.z*13.);
+            base=vec3(.51,.48,.44)*(.78+.32*rough);
+        }
+        vec3 air=material==1?vec3(.93,.65,.3):material==2?vec3(.32,.13,.07):material==6||material==3?vec3(.22,.39,.58):vec3(0.);
+        float twilight=smoothstep(-.22,.27,light);
+        float glint=pow(max(0.,dot(N,normalize(sun+normalize(eye-world)))),24.);
+        float sheen=material==1?.23:material==6?.12:material==5?.008:.035;
+        vec3 lit=base*(.112+visibility*sqrt(max(.0,light))*.99)+effect.y*sheen*glint*twilight;
+        lit+=air*effect.x*(.13+.64*twilight)*(rim+.09);
+        color=vec4(lit,1.);
         return;
     }
     vec2 dx=dFdx(t),dy=dFdy(t);
@@ -58,14 +85,23 @@ void main(){
     vec4 field=textureGrad(relief,t,dx,dy);
     vec3 natural=textureGrad(surface,t,dx,dy).rgb;
     float km=textureGrad(dem,t,dx,dy).x;
+    if(transition<1.){
+        field=mix(textureGrad(priorRelief,t,dx,dy),field,transition);
+        natural=mix(textureGrad(priorSurface,t,dx,dy).rgb,natural,transition);
+        km=mix(textureGrad(priorDem,t,dx,dy).x,km,transition);
+    }
     float shade=field.r-.5;
+    float f=0.,page=0.;
+    vec2 q=tileUV(t);
     if(localOn==1){
-        vec2 q=tileUV(t);
-        vec2 hi=texture(localDem,q).rg;
-        float f=weight(q)*(1.-smoothstep(.14,.28,length(eye)-1.));
+        vec4 hi=terrain(q,length(eye)-1.,f,page);
         km=mix(km,hi.r,f);
-        shade=mix(shade,hi.g*1.62,f);
-        natural=mix(natural,vec3(.86,.87,.85),smoothstep(4.9,6.,km)*.68*f);
+        vec3 slope=normalize(vec3(-hi.y,-hi.z,1.));
+        float shadeLocal=dot(slope,normalize(vec3(-.58,.54,.61)))-.61;
+        shade=mix(shade,shadeLocal*1.48,f);
+        float snow=smoothstep(4.8,5.9,km)*(1.-smoothstep(.48,1.1,hi.w));
+        natural=mix(natural,vec3(.51,.44,.36),smoothstep(.08,.45,hi.w)*.43*f);
+        natural=mix(natural,vec3(.86,.87,.85),snow*.82*f);
     }
     int i=province(t);
     vec4 data=state(i);
@@ -96,7 +132,7 @@ void main(){
         vec3 paint=data.rgb;
         if(lens==7) paint=mix(vec3(.153,.412,.514),vec3(1.,.824,.447),sin(t.y*3.141593));
         base=mix(base,paint,(lens==0?tint:.68));
-        base=mix(base,river,min(.9,field.b*1.8)*smoothstep(.09,.75,length(eye)-1.));
+        base=mix(base,river,min(.9,field.b*1.8)*(.34+.66*smoothstep(.09,.75,length(eye)-1.)));
     }
     vec2 x=dx*border*.5,y=dy*border*.5;
     ivec4 neighbors=ivec4(province(t-x),province(t+x),province(t-y),province(t+y));
@@ -107,9 +143,22 @@ void main(){
             base=mix(base,shore?coast:ink,style==2?.57:.75);
         }else if(solid) base=mix(base,ink,detail*.39);
     }
+    float lake=textureGrad(lakes,t,dx,dy).x;
+    base=mix(base,river,lake*.67);
+    if(!solid){
+        float gloss=pow(max(0.,dot(N,normalize(sun+normalize(eye-world)))),64.);
+        base+=effect.y*gloss*.18+f*.12*exp(-abs(km)*9.)*vec3(.15,.87,.83);
+    }
     if(i==selected) base=mix(base,accent,.65);
     base=mix(base,vec3(1.),field.a*clouds*(style==2?.68:.21));
     float day=smoothstep(-.18,.65,light);
     base*=mix(style<2?.65:.32,1.05,day);
-    color=vec4(mix(base,sky,rim*.57),1.);
+    base=mix(base,sky,rim*.57*effect.x);
+    if(inspect==1 && localOn==1){
+        vec3 ramp=mix(vec3(1.,.34,.11),vec3(.14,.93,.69),page*.5);
+        base=mix(base,ramp,.24*f);
+        base=mix(base,ramp,grid(q*4.)*.85);
+        base=mix(base,vec3(1.),grid(q));
+    }
+    color=vec4(base,1.);
 }

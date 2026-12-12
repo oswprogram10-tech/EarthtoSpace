@@ -61,6 +61,7 @@ def test_theme_lens_invariant(scene):
     v = View()
     seen = set()
     ids = set()
+    scene.settle(v, (256, 174))
     for theme in "ABCD":
         v.pin = theme
         for lens in range(8):
@@ -100,11 +101,13 @@ def test_camera():
         assert level(r, 1, 1) == 1 and level(r, 0, 1) == 0
 
 
-def test_missing_mesh_and_map(scene, tmp_path, monkeypatch):
-    monkeypatch.setattr(scene, "root", tmp_path)
+def test_missing_mesh_and_map(scene, tmp_path):
+    other = Scene(scene.ctx)
+    other.stream.decoder.root = tmp_path
     try:
-        assert scene.mesh("missing", 2)[1] == 1520
-        scene.albedo("missing", 7)
-        assert "missing texture" in scene.issues
+        other.settle(View(body="moon"), (321, 241))
+        assert other.mesh("sphere", 0)[1] == 1520
+        assert other.albedo("moon", 100) == other.neutral
+        assert len(other.issues) == 2
     finally:
-        scene.issues.clear()
+        other.release()

@@ -83,7 +83,7 @@ class Overlay:
         earth = v.body == "earth"
         taken = [
             QRectF(0, 0, 292, 159),
-            QRectF(w - 262, 0, 262, 104),
+            QRectF(w - 390, 0, 390, 143),
             QRectF(0, h - 92, w, 92),
         ]
         self.count = 0
@@ -161,6 +161,12 @@ class Overlay:
             if BODIES[v.body].gas
             else "PHOTOSPHERE"
             if v.body == "sun"
+            else "RESEARCH SHAPE  /  MODEL UV"
+            if s.shape.startswith("research_")
+            else "TRIAXIAL MODEL"
+            if v.body == "haumea" and s.shape == "haumea"
+            else "SPHERE PROXY"
+            if v.body in ("ryugu", "haumea")
             else "GENERATED PROXY"
             if v.body in ("phobos", "bennu", "ceres", "pluto")
             else "TEXTURED GLOBE"
@@ -191,11 +197,33 @@ class Overlay:
                 muted,
                 True,
             )
+        if hasattr(s, "stream"):
+            cache = s.stream
+            pct = 100 * cache.gpu.hits / max(1, cache.gpu.hits + cache.gpu.misses)
+            text(
+                w - 29,
+                85,
+                f"CPU {cache.cpu.used / 2**20:.0f}   GL est. {(cache.gpu.used + 24 * cache.slot_bytes) / 2**20:.0f} MiB   HIT {pct:.0f}%   EVICT {cache.gpu.evictions}",
+                small,
+                muted,
+                True,
+            )
+            status = "READY" if s.ready else "LOADING"
+            text(
+                w - 29,
+                106,
+                f"{status}   {s.region or 'GLOBAL'}   {s.tile_count} TILES   UP {cache.upload_ms:.1f} ms",
+                small,
+                accent,
+                True,
+            )
+        else:
+            text(w - 29, 85, "REFERENCE  /  01–06", strong, accent, True)
         if s.issues or theme["fallback"]:
             text(
                 w - 29,
-                86,
-                "FALLBACK  " + (", ".join(sorted(s.issues)) or "theme"),
+                130,
+                "FALLBACK  " + (", ".join(sorted(s.issues))[:44] or "theme"),
                 small,
                 accent,
                 True,

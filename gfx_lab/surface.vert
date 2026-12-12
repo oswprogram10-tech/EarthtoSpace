@@ -10,13 +10,7 @@ uniform sampler2D dem;
 uniform int mode;
 uniform float exaggeration;
 uniform vec2 patchScale;
-uniform sampler2D localDem;
-uniform int localOn;
-vec2 tileUV(vec2 t){return (t*vec2(360.,180.)-vec2(260.,60.))/vec2(10.,6.);}
-float weight(vec2 a){
-    vec2 b=min(a,1.-a);
-    return smoothstep(.0,.065,min(b.x,b.y));
-}
+// TILE_FUNCTIONS
 void main(){
     vec3 p=pos;
     n=normal;
@@ -28,9 +22,11 @@ void main(){
             tex=vec2(atan(p.x,p.z)*0.159154943+0.5,0.5-asin(clamp(p.y,-1.,1.))*0.318309886);
         }
         float z=textureLod(dem,tex,0.).r;
+        if(transition<1.) z=mix(textureLod(priorDem,tex,0.).r,z,transition);
         if(localOn==1){
-            vec2 q=tileUV(tex);
-            z=mix(z,textureLod(localDem,q,1.).r,weight(q)*(1.-smoothstep(.14,.28,patchScale.y/.76)));
+            float f,l;
+            vec4 hi=terrain(tileUV(tex),patchScale.y/.76,f,l);
+            z=mix(z,hi.x,f);
         }
         p*=1.+max(0.,z)*exaggeration/6371.;
     }

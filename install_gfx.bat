@@ -9,6 +9,10 @@ if exist "game\core\engine.py" (
   ".venv-gfx\Scripts\python.exe" -m pip install numba msgpack zstandard
   if errorlevel 1 goto fail
 )
+if exist "gfx_assets\catalog.json" (
+  ".venv-gfx\Scripts\python.exe" -m gfx_lab.prime gfx_assets
+  if errorlevel 1 echo Optional cache preparation failed. Check the assets ZIP.
+)
 echo Ready. Open run_gfx.bat
 pause
 exit /b 0
