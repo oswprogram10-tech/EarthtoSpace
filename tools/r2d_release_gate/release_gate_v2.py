@@ -1648,6 +1648,13 @@ class RootLock:
             return "(no owner note)"
 
     def __enter__(self):
+        # A denied lock is an acquisition failure, before any release work.
+        try:
+            return self._acquire()
+        except OSError as x:
+            raise Fault(f"root lock acquisition failed ({type(x).__name__}: {x})") from x
+
+    def _acquire(self):
         os.makedirs(self.root, exist_ok=True)
         if is_link(self.path):
             raise LockBusy(f"{LOCK_FILE} is a link; refused")
@@ -1873,9 +1880,15 @@ def move_abandoned_staging(root, log, label=None, keep=(), held=()):
             continue
         src_p = os.path.join(sd, n)
         q = os.path.join(root, ".failed", n + ".abandoned")
+        # Do not replace earlier evidence, or truncate a pre-existing marker
+        # (including a link). All gate writers share the root lock.
+        if path_kind(q) != "missing":
+            raise Fault(f"abandoned staging {n} retained: destination not known to be absent")
+        if path_kind(src_p) == "dir" and path_kind(os.path.join(src_p, "FAILED.txt")) != "missing":
+            raise Fault(f"abandoned staging {n} retained: FAILED.txt not known to be absent")
         os.rename(src_p, q)
-        if os.path.isdir(q) and not is_link(q):
-            with open(os.path.join(q, "FAILED.txt"), "w", encoding="utf-8") as f:
+        if path_kind(q) == "dir":
+            with open(os.path.join(q, "FAILED.txt"), "x", encoding="utf-8") as f:
                 f.write("abandoned staging of a dead run (found while holding the root lock); never promoted\n")
         log.append(f"RECOVER moved abandoned staging {n} to .failed/")
 
@@ -1950,20 +1963,23 @@ def _listing(root, d):
     if k == "missing":
         return []
     if k != "dir":
-        return None
+        return k if k.startswith("io:") else None
     try:
         return sorted(os.listdir(p))
     except OSError as x:
         return "io:" + type(x).__name__
 
 
-def label_collisions(root, ctx=None, extra=()):
+def collision_lists(root):
+    return {d: _listing(root, d) for d in ("releases", "diagnostics", ".staging")}
+
+
+def label_collisions(root, ctx=None, extra=(), lists=None):
     """FIX10-01 (D09-O02, D10-F01; DEC-0258 option A: the whole collision set is held). Every label name of the root
     in a collision relation with another one, identified before anything is changed:
       normalisation  two different names whose norm_name (NFC + casefold) is equal;
-      same object    a name that is not an entry of ROOT/releases or ROOT/diagnostics under its exact spelling, but
-                     that the file system resolves to an entry listed there under another spelling (a case-insensitive
-                     volume or folder; measured with lstat and the file identity, nothing is followed).
+      same object    distinct names of the same listed object, or a spelling resolving to a listed object
+                     (measured with lstat and the file identity, nothing is followed).
     Names that take part: the valid label names among the entries of ROOT/releases and ROOT/diagnostics and the owners
     of ROOT/.staging entries, the labels of the given policy (release allowlist and diagnostic_only) and `extra` (the
     label a build was asked for). The original spelling of every name is kept: the normalised name is used only to
@@ -1972,12 +1988,13 @@ def label_collisions(root, ctx=None, extra=()):
     with at least one name found under ROOT or given in `extra`); unexamined maps a name whose identity could not be
     established (its path cannot be examined, the file system gives no file identity, or it resolves to an object that
     is not listed) to the reason."""
-    lists = {d: _listing(root, d) for d in ("releases", "diagnostics")}
+    if lists is None:
+        lists = collision_lists(root)
     found = set()
-    for listed in lists.values():
+    for d, listed in lists.items():
         if isinstance(listed, list):
-            found.update(n for n in listed if label_ok(n))
-    found.update(n for n in staging_entries(root) if label_ok(n))
+            names = map(staging_owner, listed) if d == ".staging" else listed
+            found.update(n for n in names if label_ok(n))
     wanted = set(x for x in extra if label_ok(x))
     pol = (set(ctx.allow) | set(ctx.diagnostic_only)) if ctx is not None else set()
     parent = {n: n for n in found | wanted | set(x for x in pol if label_ok(x))}
@@ -2001,17 +2018,35 @@ def label_collisions(root, ctx=None, extra=()):
         for x in ns[1:]:
             union(ns[0], x)
     unexamined = {}
+    objects = {}
     for d, listed in lists.items():
-        if not isinstance(listed, list) or not listed:
+        if not isinstance(listed, list):
+            # An unreadable namespace can hide a second spelling of *any*
+            # participating name, even if lookup of the exact child works.
+            for n in found | wanted:
+                unexamined.setdefault(n, f"ROOT/{d} cannot be listed ({listed})")
+            continue
+        if not listed:
             continue
         ids = {}
         for e in listed:
+            owner = staging_owner(e) if d == ".staging" else e
             try:
                 st = os.lstat(os.path.join(root, d, e))
-            except OSError:
+            except OSError as x:
+                if label_ok(owner):
+                    unexamined.setdefault(owner, f"ROOT/{d}/{e} cannot be examined ({type(x).__name__})")
                 continue
-            if st.st_ino:
-                ids[(st.st_dev, st.st_ino)] = e
+            if not st.st_ino:
+                if label_ok(owner):
+                    unexamined.setdefault(owner, f"ROOT/{d}/{e} has no file identity")
+                continue
+            identity = (st.st_dev, st.st_ino)
+            ids[identity] = e
+            if label_ok(owner):
+                union(owner, objects.setdefault(identity, owner))
+        if d == ".staging":
+            continue
         for n in sorted(found | wanted | set(x for x in pol if label_ok(x))):
             if n in listed:
                 continue
@@ -2151,19 +2186,25 @@ def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
     stopped = set() if stopped is None else stopped
     facts = {} if facts is None else facts
     held = set() if held is None else held
-    rel_names = sorted(os.listdir(rel))
-    groups, unexamined = label_collisions(root, ctx)  # FIX10-01: before any change
+    lists = collision_lists(root)
+    for d in ("releases", ".staging"):
+        if not isinstance(lists[d], list):
+            return [f"RECOVER HELD: cannot enumerate ROOT/{d} ({lists[d]}); no label recovery attempted"]
+    if not isinstance(lists["diagnostics"], list):
+        problems.append(f"RECOVER cannot enumerate ROOT/diagnostics ({lists['diagnostics']})")
+    rel_names = lists["releases"]
+    groups, unexamined = label_collisions(root, ctx, lists=lists)
     for g in groups:
         problems.append(f"RECOVER HELD {g}: label collision set (names equal after NFC + casefold, or resolving to the "
                         f"same file system object); nothing of these labels read for repair or changed (CURRENT, "
                         f"journal, temp files, version folders, staging); automatic recovery, publication and moves of "
                         f"the whole set are held until the names are resolved by hand (DEC-0258 A)")
         held.update(g)
+    staging_only_stops(root, sorted(set(rel_names) | held), problems, stopped)
     for n in sorted(unexamined):
         problems.append(f"RECOVER HELD ['{n}']: the identity of this label name cannot be established "
                         f"({unexamined[n]}); nothing of it read for repair or changed (DEC-0258 A)")
         held.add(n)
-    staging_only_stops(root, sorted(set(rel_names) | held), problems, stopped)  # FIX09-01: before any change
     for n in sorted(os.listdir(root)):
         if n.startswith(LOCK_OWNER + ".tmp.") and path_kind(os.path.join(root, n)) == "file":
             os.remove(os.path.join(root, n))
@@ -2591,6 +2632,8 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
         return code
     hold = label_hold_errors(a.root, a.label, ctx)  # FIX10-01
     if hold:
+        # The requested spelling participates even when it is not a policy key.
+        code = r["code"] = 2
         print_reject(a, code, errors + ["report not written: " + x for x in hold],
                      "nothing written under ROOT (label collision set held)")
         print_build_result(a, r)
