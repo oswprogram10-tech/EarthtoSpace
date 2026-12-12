@@ -847,7 +847,7 @@ class Runner:
             summary[r["verdict"]] = summary.get(r["verdict"], 0) + 1
         (self.out / "SUMMARY.json").write_text(json.dumps({"pkg": str(self.pkg), "summary": summary, "records": self.records}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("PROBE SUMMARY:", json.dumps(summary, sort_keys=True))
-        return 1 if summary.get("FAIL", 0) > 0 else 0
+        return 0 if set(summary) == {"PASS"} else 1
 
 
 if __name__ == "__main__":

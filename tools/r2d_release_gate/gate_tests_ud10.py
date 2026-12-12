@@ -201,4 +201,5 @@ if __name__ == "__main__":
     OUT = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
     if OUT:
         OUT.mkdir(parents=True)
-    unittest.main(verbosity=2)
+    result = unittest.main(verbosity=2, exit=False).result
+    sys.exit(0 if result.testsRun and result.wasSuccessful() and not result.skipped else 1)

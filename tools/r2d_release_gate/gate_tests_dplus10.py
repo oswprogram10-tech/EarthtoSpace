@@ -651,8 +651,14 @@ def main():
     s = Suite(Env(a.pkg, a.work, a.out), set(x for x in a.only.split(",") if x))
     s.ntfs()
     s.fix10()
+    if not s.rows:
+        print("NOT_RUN: no matching cases", file=sys.stderr)
+        return 1
     s.write()
+    observed = {r["id"] for r in s.rows}
+    complete = not s.only or s.only == observed
+    return 0 if complete and all(r["result"] == "PASS" for r in s.rows) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

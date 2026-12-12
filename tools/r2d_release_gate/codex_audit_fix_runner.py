@@ -174,7 +174,8 @@ def main():
         json.dump(notes, f, ensure_ascii=False, indent=1, sort_keys=True)
         f.write("\n")
     print("RESULT", json.dumps(counts, sort_keys=True), "probes", len(au.results))
+    return 0 if set(counts) == {"PASS"} and not notes["workers_running_at_end"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
