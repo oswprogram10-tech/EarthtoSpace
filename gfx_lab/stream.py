@@ -1,6 +1,6 @@
 """One CPU worker, immutable payloads, one context owner. No OpenGL on worker."""
 
-import hashlib, io, json, os, threading, tempfile
+import hashlib, io, json, os, threading, tempfile, mmap
 from collections import Counter, OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -56,6 +56,20 @@ def read_cache(path, size):
         header = f.read(32)
         data = f.read(size + 1)
     if len(data) != size or hashlib.sha256(data).digest() != header:
+        raise ValueError("damaged disk entry")
+    return data
+
+
+def mapped_cache(path, size):
+    """Read-only slices hold the mapping only through final upload."""
+    with path.open("rb") as f:
+        if os.fstat(f.fileno()).st_size != 32 + size:
+            raise ValueError("damaged disk entry")
+        mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    data = memoryview(mm)[32:]
+    if hashlib.sha256(data).digest() != mm[:32]:
+        data.release()
+        mm.close()
         raise ValueError("damaged disk entry")
     return data
 
@@ -169,7 +183,7 @@ class Decoder:
             path = self.cache / (version + f"-{j}.bin")
             if self.index:
                 try:
-                    raw = memoryview(read_cache(path, 9 * size))
+                    raw = mapped_cache(path, 9 * size)
                     mark("disk_ms")
                     costs["disk_hits"] = 1
                     return (
@@ -184,7 +198,8 @@ class Decoder:
             blocks = []
             for src in EARTH[:2]:
                 im = image(src)
-                blocks.append(resize(im, w).tobytes())
+                with im:
+                    blocks.append(resize(im, w).tobytes())
                 mark("prepare_ms")
             m = Image.fromarray(self.heights.astype("f4") * 0.001).resize(
                 (w, w // 2), Image.Resampling.BOX
@@ -421,8 +436,16 @@ class Stream:
             if a["part"] < len(a["blocks"]):
                 return
             self.gpu.put(k, tuple(objects), a["n"], release)
-        if kind == "earth" and j == 2:
+        # Keep GPU residents and avoid a redundant CPU copy of global layers.
+        if kind in ("earth", "mask"):
             self.cpu.drop(k)
+        # Payloads over the steady target may be staged within the hard limit.
+        # Do not remove a waiting upload, only already published duplicates.
+        for old in list(self.cpu.data):
+            if self.cpu.used <= 32 * MIB:
+                break
+            if old in self.gpu.data or old not in self.pending:
+                self.cpu.drop(old)
         self.stage = None
         self.stats["uploads"] += 1
         self.pending.pop(k, None)
@@ -440,6 +463,8 @@ class Stream:
         self.cpu.clear()
         self.gpu.clear()
         self.disposed = True
+        self.decoder.heights = None
+        self.scene = None
 
 
 if __name__ == "__main__":

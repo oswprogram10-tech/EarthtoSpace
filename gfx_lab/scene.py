@@ -34,6 +34,8 @@ class View(reference.View):
     rings: bool = True
     shadow: bool = True
     reflect: bool = True
+    direct_tiles: bool = True
+    smooth_coast: bool = True
 
     def zoom(self, distance, cursor=(0.0, 0.0), aspect=1.0):
         """Solve latitude in the camera meridian, then longitude about the pole."""
@@ -233,6 +235,16 @@ class Scene(reference.Scene):
                 else np.clip((error / (2 ** (depth - 1)) - 0.85) / 0.4, 0, 1)
             )
             entries[j] = (slot, progress * scale)
+        self.full_depth = -1
+        if (
+            view.direct_tiles
+            and len(visible) in (1, 5, 21)
+            and len(weights) == len(visible)
+        ):
+            if np.all(entries[: len(visible), 1] == 1):
+                self.full_depth = {1: 0, 5: 1, 21: 2}[len(visible)]
+        self.prog["fullDepth"].value = self.full_depth
+        self.prog["softShore"].value = int(view.smooth_coast)
         self.weights = weights
         self.region = region
         self.tile_count = len(weights)
@@ -296,15 +308,20 @@ class Scene(reference.Scene):
     def settle(self, v, size):
         """Only for tests or still export. The widget never waits for a decode."""
         deadline = time.monotonic() + 60
+        # Warm publication, not the driver command queue. Only submit the
+        # displayed frame. Interactive paint still renders every visible step.
+        self.disks, _ = orbits.layout(v.body, v.distance, *size)
         while True:
-            target = self.render(v, size)
+            self.prepare(v, *size)
             if self.ready:
-                return target
+                return self.render(v, size)
             if time.monotonic() > deadline:
                 raise TimeoutError(self.stream.pending)
             time.sleep(0.001)
 
     def release(self):
+        if self.stream.disposed:
+            return
         self.stream.close()
         self.earth = []
         super().release()

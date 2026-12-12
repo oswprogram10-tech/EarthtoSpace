@@ -75,13 +75,15 @@ class Globe(QOpenGLWidget):
     def cleanup(self):
         if self.scene:
             self.makeCurrent()
-            for scene in self.scenes.values():
+            for scene in reversed(self.scenes.values()):
                 scene.release()
             self.scenes.clear()
             if hasattr(self, "quad"):
                 self.quad.release()
                 self.blit.release()
             self.scene = None
+            self.hud = None
+            self.c.release()
             self.doneCurrent()
 
     def advance(self):
@@ -112,8 +114,10 @@ class Globe(QOpenGLWidget):
             painter = QPainter(self)
             painter.beginNativePainting()
             screen = self.c.detect_framebuffer(self.defaultFramebufferObject())
+            if not self.compare and True in self.scenes:
+                self.scenes.pop(True).release()
             if self.compare not in self.scenes:
-                self.scenes[True] = reference.Scene(self.c)
+                self.scenes[True] = reference.Scene(self.c, shared=self.scenes[False])
             self.scene = self.scenes[self.compare]
             self.hud.s = self.scene
             self.scene.render(self.v, size)

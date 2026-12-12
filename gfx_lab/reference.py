@@ -106,17 +106,32 @@ class Scene:
     def shader(self, name):
         return (self.folder / name).read_text()
 
-    def __init__(self, ctx, root=ASSETS):
+    def __init__(self, ctx, root=ASSETS, shared=None):
         self.ctx, self.root = ctx, Path(root)
         self.keep, self.meshes, self.maps, self.levels = [], {}, {}, {}
         self.issues, self.target, self.buffers = set(), None, []
-        self.geo, uid = load_geo(GEO)
-        self.dense = dense_id_map(uid, self.geo)
-        self.heights = (
-            np.asarray(Image.open(self.root / "earth/height.png"), "i4") - 32768
-        )
-        if self.heights.shape != (2048, 4096):
-            raise ValueError("Expected 4096 x 2048 height.png")
+        if shared is not None:
+            if shared.ctx is not ctx or shared.root != self.root:
+                raise ValueError("comparison must use the same context and source")
+            self.geo, self.dense, self.heights = (
+                shared.geo,
+                shared.dense,
+                shared.heights,
+            )
+        else:
+            self.geo, uid = load_geo(GEO)
+            # Only dense indices are compacted. Preserve the official UID table.
+            dtype = "i2" if self.geo.n_provinces <= 32768 else "i4"
+            self.dense = np.empty(uid.shape, dtype)
+            for y in range(0, len(uid), 64):
+                self.dense[y : y + 64] = dense_id_map(uid[y : y + 64], self.geo)
+            del uid
+            with Image.open(self.root / "earth/height.png") as im:
+                self.heights = np.array(im, dtype="u2").view("i2")
+                np.bitwise_xor(self.heights, np.int16(-32768), out=self.heights)
+            if self.heights.shape != (2048, 4096):
+                raise ValueError("Expected 4096 x 2048 height.png")
+            self.dense.flags.writeable = self.heights.flags.writeable = False
         self.prog = self.own(
             ctx.program(
                 vertex_shader=self.shader("surface.vert"),
@@ -141,8 +156,10 @@ class Scene:
         )
         self.rails = self.own(ctx.buffer(reserve=128 * 1024))
         self.paths = self.own(ctx.vertex_array(self.lines, [(self.rails, "2f", "p")]))
-        self.ids = self.own(
-            ctx.texture((4096, 2048), 1, self.dense.tobytes(), dtype="i4")
+        self.ids = (
+            shared.ids
+            if shared is not None
+            else self.own(ctx.texture((4096, 2048), 1, self.dense, dtype=dtype))
         )
         self.table = self.own(
             ctx.texture((1024, math.ceil(self.geo.n_provinces / 1024)), 4, dtype="f4")
@@ -443,3 +460,6 @@ class Scene:
         self.keep.clear()
         self.buffers.clear()
         self.earth.clear()
+        self.meshes.clear()
+        self.maps.clear()
+        self.target = self.local = None

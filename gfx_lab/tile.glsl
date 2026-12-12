@@ -1,9 +1,9 @@
 uniform sampler2DArray localDem;
 uniform sampler2D priorDem;
-uniform int localOn;
+uniform int localOn, fullDepth;
 uniform vec2 pages[21],region;
 uniform float transition;
-vec2 tileUV(vec2 t){return (t*vec2(360.,180.)-vec2(180.+region.x,90.-region.y))/6.;}
+vec2 tileUV(vec2 t){return vec2(mod(t.x*360.-180.-region.x+360.,360.),t.y*180.-90.+region.y)/6.;}
 // Child pages interpolate from the parent. At a shared edge, both sides
 // use the lesser readiness and sample matching cell-centred gutters.
 vec4 terrain(vec2 q, float distance, out float amount, out float level){
@@ -12,6 +12,16 @@ vec4 terrain(vec2 q, float distance, out float amount, out float level){
     if(any(lessThan(q,vec2(0.)))||any(greaterThanEqual(q,vec2(1.))))return result;
     vec2 edge=min(q,1.-q);
     float cover=smoothstep(0.,.055,min(edge.x,edge.y))*(1.-smoothstep(.16,.28,distance));
+    // A fully weighted child erases all parent contributions. Never take
+    // this branch while a page is missing or the SSE blend is fractional.
+    if(fullDepth>=0){
+        int side=1<<fullDepth;
+        vec2 at=q*float(side);
+        int index=(fullDepth==0?0:fullDepth==1?1:5)+int(at.x)+side*int(at.y);
+        amount=cover;
+        level=float(fullDepth);
+        return textureLod(localDem,vec3((fract(at)*360.+1.)/362.,pages[index].x),0.);
+    }
     for(int l=0;l<3;l++){
         int d=1<<l;
         vec2 cell=q*float(d);

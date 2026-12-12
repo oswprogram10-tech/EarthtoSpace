@@ -161,6 +161,10 @@ def test_missing_child(lab, monkeypatch):
     s = lab.stream
     original = s.decoder.decode
     key = s.key("tile", "Korea", 10)
+    # Fault injection must reach the loader even if a previous test cached it.
+    for cache in (s.cpu, s.gpu):
+        if key in cache.data:
+            cache.drop(key)
 
     def damaged(k):
         if k == key:
