@@ -1,16 +1,20 @@
-"""B2-PERF-07 P07-01: the tolist cache threshold (CONTRACT_ADJUSTED counterparts of the B2-PERF-02..06 contract tests).
+"""B2-PERF-07 FIX01 (DEC-0259, B2-AUDIT-10 C01/C02): the tolist cache contract of B2-PERF-02..06 for EVERY size.
 
-The product converts an array with fewer than SNAP_LIST_CACHE_MIN_SIZE elements with a fresh ``tolist()`` (the
-original pre-cache path) and uses the per-snapshot cache, unchanged, for larger ones. These tests run at the product
-threshold and check:
-- small arrays: the value equals ``tolist()`` of what the caller sees now, every call returns a new list that
-  nobody else holds, and the cache is not touched (no entry, no counter);
-- large arrays: every eligibility check of the B2-PERF-04 contract still applies (hit/miss, metadata change and put
-  back, foreign array, another field's array, an older snapshot's array, writable memory, untrusted snapshots,
-  another pid, another process), counted with the same reasons;
-- crossing the threshold through a metadata change never returns a stale value;
-- AI commands and state hashes equal those of the PERF-06 path (threshold 0) and of cache OFF.
-The B2-PERF-02..06 modules themselves run unchanged with threshold 0 (tests/conftest.py, ORIGINAL run).
+P07-01 converted arrays smaller than 256 elements with a fresh ``tolist()``. B2-AUDIT-10 found that this changed
+the contract for small fields (C01: a mutable list per call instead of the shared immutable tuple, no counters, no
+identity) and that a real fork child then read a missing counter (C02: KeyError at
+test_b2_perf04_cache_contract.py:344). FIX01 removes the size threshold: every array goes through the cache again,
+so the B2-PERF-02..06 modules run unchanged in the product configuration (tests/conftest.py and its pin are gone).
+
+These tests check, at product settings:
+- small arrays are cached exactly like large ones: one immutable tuple per snapshot, the same object on every
+  hit, hit / miss counters, every bypass reason (metadata change and put back, foreign array, another field's
+  array, an older snapshot's array, writable memory, untrusted snapshots, another pid, another process);
+- C02: the fork-child sequence of test_real_fork_child, with the at-fork hooks called in this process (Windows has
+  no fork; the real fork test runs on Linux and stays the reference);
+- AI commands and state hashes equal those with the cache OFF.
+Tests that asserted P07-01's fresh-list behaviour now assert the restored contract
+(docs/b2_perf07_fix01/TEST_CHANGES.csv lists each one).
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ from game.core.snapshot import StateSnapshot, _ro_copy, issued_fields
 ROOT = Path(__file__).resolve().parents[1]
 S1836 = str(ROOT / "data" / "scenario_1836.json")
 S2035 = str(ROOT / "data" / "scenario_2035.json")
-T = L.SNAP_LIST_CACHE_MIN_SIZE
+T = 256  # P07-01's former threshold: fields on both sides of it are checked
 BIG = "bldg_region_id"          # 1836: 853 elements
 BIG2D = "region_stockpile"      # 1836: 178 x 12
 SMALL = "region_owner_country_id"  # 1836: 178 elements
@@ -46,13 +50,14 @@ def test_imports_this_tree():
     assert Path(game.core.__file__).resolve().parents[2] == ROOT
 
 
-def test_threshold_is_the_product_value():
-    assert T == 256 and isinstance(T, int)
+def test_no_size_threshold_in_the_product():
+    """FIX01: P07-01's threshold is gone; there is no test-only switch either (tests/conftest.py removed)."""
+    assert not hasattr(L, "SNAP_LIST_CACHE_MIN_SIZE")
+    assert not (ROOT / "tests" / "conftest.py").exists()
 
 
 @pytest.fixture(autouse=True)
-def _cache_on_product_threshold():
-    assert L.SNAP_LIST_CACHE_MIN_SIZE == T  # this module never runs with the ORIGINAL pin
+def _cache_on():
     SC.set_enabled(True)
     SC.reset_stats()
     yield
@@ -82,9 +87,9 @@ def test_scenario_sizes_cover_both_paths(core1836):
     assert getattr(s, BIG).size >= T and getattr(s, BIG2D).size >= T and getattr(s, SMALL).size < T
 
 
-# --- small arrays: the original uncached path -------------------------------------------------------------------
+# --- small arrays: the B2-PERF-02..04 cached path (C01) ----------------------------------------------------------
 
-def test_small_arrays_are_fresh_lists_and_never_touch_the_cache(core2035):
+def test_small_arrays_are_cached_immutable_and_shared(core2035):
     snap = core2035.create_snapshot()
     small = [n for n in ("region_owner_country_id", "region_has_atmosphere", "region_market_id", "region_pop",
                          "region_stockpile", "region_stockpile_max", "bldg_region_id", "bldg_level",
@@ -94,18 +99,24 @@ def test_small_arrays_are_fresh_lists_and_never_touch_the_cache(core2035):
     for n in small:
         a = _snap_list(snap, n)
         b = _snap_list(snap, n)
-        assert type(a) is list and a == getattr(snap, n).tolist() and a == b and a is not b
+        ref = getattr(snap, n).tolist()
+        assert type(a) is tuple and a is b
+        assert [list(x) if isinstance(x, tuple) else x for x in a] == ref
         if a:
-            a[0] = "changed by a caller"
-            assert _snap_list(snap, n) == getattr(snap, n).tolist()  # nobody else sees a caller's change
-    assert SC.current_entries() == 0 and "tolist" not in SC.STATS and SC.BYPASS_REASONS == {}
+            with pytest.raises(TypeError):
+                a[0] = "changed by a caller"  # type: ignore[index]
+            if isinstance(a[0], tuple):
+                with pytest.raises(TypeError):
+                    a[0][0] = "changed by a caller"  # type: ignore[index]
+    assert SC.STATS["tolist"] == [len(small), len(small), 0] and SC.BYPASS_REASONS == {}
+    assert SC.current_entries() == len(small)
 
 
 def test_prefix_of_a_small_array_equals_the_original_slice(core2035):
     snap = core2035.create_snapshot()
     a = getattr(snap, "region_owner_country_id")
     for n in (0, 1, a.shape[0] - 1, a.shape[0]):
-        assert _snap_list_prefix(snap, "region_owner_country_id", n) == a[:n].tolist()
+        assert list(_snap_list_prefix(snap, "region_owner_country_id", n)) == a[:n].tolist()
 
 
 # --- boundary --------------------------------------------------------------------------------------------------
@@ -125,15 +136,13 @@ def edge(core2035):
     return EdgeSnapshot.from_state(core2035.state)
 
 
-def test_boundary_sizes(edge):
+def test_former_boundary_sizes_are_both_cached(edge):
     assert issued_fields(edge) is not None
-    _snap_list(edge, "below")
-    _snap_list(edge, "below")
-    assert "tolist" not in SC.STATS
-    v1 = _snap_list(edge, "at")
-    v2 = _snap_list(edge, "at")
-    assert v1 is v2 and type(v1) is tuple and list(v1) == edge.at.tolist()
-    assert SC.STATS["tolist"] == [1, 1, 0]
+    for n in ("below", "at"):
+        v1 = _snap_list(edge, n)
+        v2 = _snap_list(edge, n)
+        assert v1 is v2 and type(v1) is tuple and list(v1) == getattr(edge, n).tolist()
+    assert SC.STATS["tolist"] == [2, 2, 0]
 
 
 def test_large_writable_field_is_never_cached(edge):
@@ -142,16 +151,16 @@ def test_large_writable_field_is_never_cached(edge):
     assert SC.STATS["tolist"] == [0, 0, 2] and SC.BYPASS_REASONS == {"mutable_memory": 2}
 
 
-def test_metadata_change_across_the_threshold_never_returns_a_stale_value(edge):
+def test_metadata_change_never_returns_a_stale_value_at_any_size(edge):
     a = edge.big_f8                       # 300 int64 elements: cached
     before = _snap_list(edge, "big_f8")
     assert SC.STATS["tolist"] == [0, 1, 0]
-    a.dtype = np.complex128               # 150 elements now: below the threshold, fresh path on what is seen
+    a.dtype = np.complex128               # 150 elements now: refused as changed metadata, computed on what is seen
     now = _snap_list(edge, "big_f8")
-    assert type(now) is list and now == a.tolist() and now != list(before)
-    a.dtype = np.int8                     # 2400 elements: cached path, refused as changed metadata
+    assert list(now) == a.tolist() and list(now) != list(before)
+    a.dtype = np.int8                     # 2400 elements: refused as changed metadata
     now = _snap_list(edge, "big_f8")
-    assert list(now) == a.tolist() and SC.BYPASS_REASONS == {"metadata_changed": 1}
+    assert list(now) == a.tolist() and SC.BYPASS_REASONS == {"metadata_changed": 2}
     a.dtype = np.int64                    # put back: the stored value is valid again
     assert _snap_list(edge, "big_f8") is before
 
@@ -236,13 +245,13 @@ def test_large_field_of_an_older_snapshot_bypasses(core1836):
     assert SC.BYPASS_REASONS == {"foreign_array": 1}
 
 
-def test_small_field_swapped_returns_what_is_seen(core1836):
+def test_small_field_swapped_is_refused_as_foreign(core1836):
     snap = core1836.create_snapshot()
     _snap_list(snap, SMALL)
     swapped = np.arange(getattr(snap, SMALL).size, dtype=np.int32)
     object.__setattr__(snap, SMALL, swapped)
-    assert _snap_list(snap, SMALL) == swapped.tolist()
-    assert "tolist" not in SC.STATS
+    assert list(_snap_list(snap, SMALL)) == swapped.tolist()
+    assert SC.STATS["tolist"] == [0, 1, 1] and SC.BYPASS_REASONS == {"foreign_array": 1}
 
 
 @pytest.mark.parametrize("make", [
@@ -275,24 +284,21 @@ def test_large_field_separate_process_does_not_share_the_cache(core1836, tmp_pat
     p.write_bytes(pickle.dumps(snap))
     code = (
         "import pickle,sys; sys.path.insert(0, sys.argv[2]); import game.core;"
-        "from game.ai import snapshot_cache as SC; from game.ai.layers import _snap_list, SNAP_LIST_CACHE_MIN_SIZE;"
+        "from game.ai import snapshot_cache as SC; import game.ai.layers as L; from game.ai.layers import _snap_list;"
         "from game.core.snapshot import issued_arrays;"
         "s=pickle.loads(open(sys.argv[1],'rb').read());"
         f"v=_snap_list(s,{BIG!r});"
-        "print(SNAP_LIST_CACHE_MIN_SIZE, issued_arrays(s) is None, SC.current_entries(),"
+        "print(hasattr(L, 'SNAP_LIST_CACHE_MIN_SIZE'), issued_arrays(s) is None, SC.current_entries(),"
         " SC.BYPASS_REASONS.get('untrusted_snapshot',0), v[0])"
     )
     out = subprocess.run([sys.executable, "-c", code, str(p), str(ROOT)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.split() == [str(T), "True", "0", "1", str(int(getattr(snap, BIG)[0]))]
+    assert out.stdout.split() == ["False", "True", "0", "1", str(int(getattr(snap, BIG)[0]))]
 
 
-# --- AI capability: same commands and states at the product threshold, threshold 0 and cache OFF ------------------
+# --- AI capability: same commands and states with the cache ON and OFF -------------------------------------------
 
 def _run(path, weeks, mode, five=False):
-    saved = L.SNAP_LIST_CACHE_MIN_SIZE
-    if mode == "threshold0":
-        L.SNAP_LIST_CACHE_MIN_SIZE = 0
     SC.set_enabled(mode != "off")
     try:
         if five:
@@ -311,7 +317,6 @@ def _run(path, weeks, mode, five=False):
         trace.append(("final", core.state.compute_state_hash()))
         return trace
     finally:
-        L.SNAP_LIST_CACHE_MIN_SIZE = saved
         SC.set_enabled(True)
 
 
@@ -322,11 +327,10 @@ def _run(path, weeks, mode, five=False):
 ])
 def test_ai_commands_and_states_equal_across_paths(scenario, weeks, five):
     product = _run(scenario, weeks, "product", five)
-    assert product == _run(scenario, weeks, "threshold0", five)
     assert product == _run(scenario, weeks, "off", five)
 
 
-def test_five_country_counters_only_large_arrays():
+def test_five_country_every_field_through_the_cache():
     sys.path.insert(0, str(ROOT / "tests"))
     from test_ai_m2 import _build_m2_five_power_core
     core = _build_m2_five_power_core(seed=0x5EED_2035)
@@ -335,7 +339,37 @@ def test_five_country_counters_only_large_arrays():
         SC.reset_stats()
         cmds = evaluate_all_ai_countries(snap, list(range(5)))
         names = {k[1][0] for k in SC.current_store() if k[0] == "tolist"}
-        assert all(getattr(snap, n).size >= T for n in names)
+        assert names and any(getattr(snap, n).size < T for n in names)
+        st = SC.STATS["tolist"]
+        assert st[1] == len(names) and st[2] == 0 and st[0] > 0
         assert SC.BYPASS_REASONS == {}
         core.enqueue_commands(cmds)
         core.step_week()
+
+
+# --- C02: the real-fork child's sequence, with the at-fork hooks called in this process ---------------------------
+
+def test_fork_child_sequence_after_at_fork_hooks(core2035):
+    """B2-AUDIT-10 C02. test_real_fork_child (Linux) failed under P07-01 with KeyError: 'tolist' because a small
+    field never reached the counters. This replays the child's steps after the two at-fork hooks: the parent's
+    snapshot is untrusted (two bypasses), a snapshot issued after the "fork" caches normally (one miss, one hit)."""
+    import game.core.snapshot as SNAP
+    F = "region_owner_country_id"
+    snap = core2035.create_snapshot()
+    _snap_list(snap, F)
+    saved = dict(SNAP._ISSUED)
+    try:
+        SNAP._forget_issued_after_fork()
+        SC._drop_slot_after_fork()
+        SC.reset_stats()
+        _snap_list(snap, F)
+        _snap_list(snap, F)
+        parent = list(SC.STATS["tolist"])
+        s2 = core2035.create_snapshot()
+        SC.reset_stats()
+        _snap_list(s2, F)
+        _snap_list(s2, F)
+        child = list(SC.STATS["tolist"])
+        assert issued_fields(snap) is None and parent == [0, 0, 2] and child == [1, 1, 0]
+    finally:
+        SNAP._ISSUED.update(saved)

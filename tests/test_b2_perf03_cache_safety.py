@@ -313,20 +313,15 @@ def test_separate_process_does_not_share_the_cache(tmp_path):
     snap = _core().create_snapshot()
     p = tmp_path / "snap.pkl"
     p.write_bytes(pickle.dumps(snap))
-    # B2-PERF-07: the child gets the threshold this module runs with (tests/conftest.py cannot reach another
-    # interpreter): 0 in the ORIGINAL run, the product value with --snap-list-threshold=product. Assertions unchanged.
     code = (
-        "import os,pickle,sys; sys.path.insert(0, sys.argv[2]); import game.core;"
-        "import game.ai.layers as L; L.SNAP_LIST_CACHE_MIN_SIZE = int(sys.argv[3]);"
+        "import pickle,sys; sys.path.insert(0, sys.argv[2]); import game.core;"
         "from game.ai import snapshot_cache as SC; from game.ai.layers import _snap_list;"
         "from game.core.snapshot import issued_arrays;"
         "s=pickle.loads(open(sys.argv[1],'rb').read());"
         "v=_snap_list(s,'region_owner_country_id');"
         "print(issued_arrays(s) is None, SC.current_entries(), SC.BYPASS_REASONS.get('untrusted_snapshot',0), v[0])"
     )
-    import game.ai.layers as layers
-    out = subprocess.run([sys.executable, "-c", code, str(p), str(ROOT), str(layers.SNAP_LIST_CACHE_MIN_SIZE)],
-                         capture_output=True, text=True, timeout=300)
+    out = subprocess.run([sys.executable, "-c", code, str(p), str(ROOT)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr
     assert out.stdout.split() == ["True", "0", "1", str(int(getattr(snap, FIELD)[0]))]
 

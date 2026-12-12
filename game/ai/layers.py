@@ -100,23 +100,9 @@ def _freeze(v):
     return tuple(_freeze(x) for x in v)
 
 
-# B2-PERF-07 P07-01: arrays with fewer elements than this are converted on every call (the original uncached
-# ``tolist()``), larger ones through the per-snapshot cache. Below this size a fresh conversion costs less than
-# the cache's eligibility checks, lookup and frozen copy (measured: TARGETED_BOTTLENECK_ANALYSIS.md). Performance
-# only: both paths give the same values in the same order, and a fresh list is never shared with anyone.
-SNAP_LIST_CACHE_MIN_SIZE = 256
-
-
 def _snap_list(snapshot: StateSnapshot, name: str):
     """B2-PERF-02 P01: ``snapshot.<name>.tolist()`` as an immutable tuple (nested for 2-D), converted once per
-    snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it).
-
-    B2-PERF-07 P07-01: an array smaller than SNAP_LIST_CACHE_MIN_SIZE (its size as the caller sees it now) is
-    converted fresh with ``tolist()``, exactly the pre-cache code path: a new list per call, never stored or
-    shared, so there is nothing for the cache contract to protect. Larger arrays keep the cached path unchanged."""
-    arr = getattr(snapshot, name)
-    if arr.size < SNAP_LIST_CACHE_MIN_SIZE:
-        return arr.tolist()
+    snapshot and shared by every country (same Python values, same order; read-only so nobody can alter it)."""
     return _SC.cached_field(snapshot, "tolist", name, _frozen_tolist)  # = cached(snapshot, "tolist", name, (name,), ...)
 
 
