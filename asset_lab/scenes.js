@@ -353,7 +353,7 @@ export function city(c = {}, name = "city") {
         // Align the underlying land with the deck so uphill segments stay visible.
         if (!water) {
           tile.pos[1] = n.pos[1];
-          tile.grade = n.grade;
+          tile.grade = n.grade / tile.scale[1];
           tile.yaw = n.yaw;
         }
         s.routes.push({ key, vertical, lo, hi, x, z });

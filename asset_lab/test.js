@@ -146,6 +146,26 @@ await test("water, slope, demolition, altered road and illegal placement", () =>
   assert(!s.nodes.some((n) => n.key === "1,1"));
   assert(s.nodes.some((n) => n.zone === "closed"));
 });
+await test("scaled terrain meets both road endpoints", () => {
+  const s = growth(4);
+  inspect(s, (m) => {
+    for (let route of s.routes) {
+      const tile = s.nodes.find((n) => n.key === "t" + route.key);
+      if (tile.id === "water") continue;
+      const mesh = m.root.children.find((o) =>
+        o.userData.keys.includes(tile.key),
+      );
+      const pos = mesh.geometry.getAttribute("position");
+      for (let x of [-6, 6]) {
+        let top = -Infinity;
+        for (let i = 0; i < pos.count; i++)
+          if (pos.getX(i) === x)
+            top = Math.max(top, pos.getY(i) * tile.scale[1] + tile.pos[1]);
+        assert(Math.abs(top - (x < 0 ? route.lo : route.hi)) < 1e-5, route.key);
+      }
+    }
+  });
+});
 await test("stable parcels and seeded variants", () => {
   let a = growth(3),
     b = growth(6);
