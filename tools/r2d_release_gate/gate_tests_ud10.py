@@ -33,20 +33,28 @@ class Verify(unittest.TestCase):
         self.gate = runpy.run_path(str(PKG / "scripts/release_gate_v2.py"))["main"].__globals__
         self.calls = []
 
-    def snapshot(self):
-        return {p.relative_to(self.root).as_posix(): [p.stat().st_dev, p.stat().st_ino,
-                hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None]
-                for p in sorted(self.root.rglob("*"))}
+    def snapshot(self, *, lock_held=False):
+        state = {}
+        for p in sorted(self.root.rglob("*")):
+            key = p.relative_to(self.root).as_posix()
+            st = p.stat()
+            if lock_held and key == ".gate.lock":
+                # Windows denies reads of the locked byte through another handle.
+                value = [st.st_mode, st.st_size, st.st_mtime_ns]
+            else:
+                value = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+            state[key] = [st.st_dev, st.st_ino, value]
+        return state
 
-    def verify(self, code, word, label=LABEL, policy=True, injection=None, added=None):
+    def verify(self, code, word, label=LABEL, policy=True, injection=None, added=None, *, lock_held=False):
         args = ["gate", "verify", "--root", str(self.root), "--label", label, "--lock-timeout", "0.1"]
         if policy:
             args.extend(["--policy", str(self.policy)])
-        before = self.snapshot()
+        before = self.snapshot(lock_held=lock_held)
         output = io.StringIO()
         with patch.object(sys, "argv", args), contextlib.redirect_stdout(output), injection or contextlib.nullcontext():
             actual = self.gate["main"]()
-        after = self.snapshot()
+        after = self.snapshot(lock_held=lock_held)
         msg = output.getvalue()
         self.calls.append(dict(args=args, code=actual, stdout=msg, before=before, after=after))
         if OUT:
@@ -141,6 +149,7 @@ class Verify(unittest.TestCase):
             st = original(path, *args, **kw)
             if Path(path) == self.release:
                 return SimpleNamespace(st_mode=st.st_mode, st_ino=0, st_dev=st.st_dev,
+                                       st_reparse_tag=getattr(st, "st_reparse_tag", 0),
                                        st_file_attributes=getattr(st, "st_file_attributes", 0))
             return st
         self.verify(7, "V-IDENTITY", injection=patch.object(os, "lstat", unidentified))
@@ -170,8 +179,11 @@ class Verify(unittest.TestCase):
 
     def test_timeout_first(self):
         (self.stage / (LOWER + ".run")).mkdir()
+        lock = self.root / ".gate.lock"
+        contents = lock.read_bytes()
         with self.gate["RootLock"](str(self.root), "build"):
-            self.verify(8, "LOCK_TIMEOUT")
+            self.verify(8, "LOCK_TIMEOUT", lock_held=True)
+        self.assertEqual(lock.read_bytes(), contents)
 
     def test_external_alias_during_check(self):
         original = self.gate["evaluate_pointer"]
