@@ -1,3 +1,5 @@
+import { atlasPlugin, texture } from "./atlas.js";
+import { paletteFor } from "./kit.js";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { pen, rad, V, theme, ground, space } from "./kit.js";
@@ -17,6 +19,7 @@ export function compile(s, instanced = true) {
     byKey = new Map();
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
+    map: instanced ? texture() : null,
     roughness: 0.65,
     metalness: 0.16,
   });
@@ -43,24 +46,13 @@ export function compile(s, instanced = true) {
     if (id !== n.id) errors.push("missing " + n.key + " " + n.id);
     const key = JSON.stringify([id, n.variant || 0, n.grade || 0]);
     if (!cache.has(key)) {
-      const p = pen({ ...s.c, seed: s.c.seed + (n.variant || 0) });
+      const cfg = { ...s.c, seed: s.c.seed + (n.variant || 0) };
+      const p = pen({ ...cfg, palette: paletteFor(cfg, id) });
       library[id].build(p);
       let g = p.finish();
       if (n.grade) {
         g.applyMatrix4(new T.Matrix4().makeShear(n.grade, 0, 0, 0, 0, 0));
         g.computeBoundingBox();
-      }
-      if (
-        s.c.lod === 2 &&
-        g.index.count > 180 &&
-        library[id].group !== "교통"
-      ) {
-        const b = g.boundingBox,
-          sz = b.getSize(V()),
-          c = b.getCenter(V()),
-          simple = pen(s.c);
-        simple.box(space[id] ? 0 : 1, ...c.toArray(), ...sz.toArray());
-        g = simple.finish();
       }
       memory += bytes(g);
       cache.set(key, g);
@@ -98,6 +90,7 @@ export function compile(s, instanced = true) {
   const dispose = () => {
     for (let g of cache.values()) g.dispose();
     for (let m of root.children) m.dispose?.();
+    material.map?.dispose();
     material.dispose();
   };
   if (s.family !== "benchmark") validate(s, boxes, errors, byKey);
@@ -221,11 +214,13 @@ function validate(s, boxes, errors, map) {
   }
 }
 export async function encode(model, binary = true) {
-  const out = await new GLTFExporter().parseAsync(model.root, {
-    binary,
-    onlyVisible: true,
-    trs: true,
-  });
+  const out = await new GLTFExporter()
+    .register(atlasPlugin)
+    .parseAsync(model.root, {
+      binary,
+      onlyVisible: true,
+      trs: true,
+    });
   return binary
     ? new Uint8Array(out)
     : new TextEncoder().encode(JSON.stringify(out));
@@ -262,7 +257,13 @@ export async function manifest(s, m, data) {
       }),
     ),
     material_slots: m.slots,
-    texture_references: [],
+    texture_references: ["embedded:ets.detail"],
+    palette_by_node: Object.fromEntries(
+      s.nodes.map((n) => [
+        n.key,
+        paletteFor({ ...s.c, seed: s.c.seed + (n.variant || 0) }, n.id),
+      ]),
+    ),
     LOD: s.c.lod,
     source: "asset_lab procedural / " + s.name,
     license: "Original project artwork / rights reserved",

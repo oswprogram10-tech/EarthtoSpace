@@ -48,6 +48,11 @@ function set(group, rows) {
 function hull(p, l, r = 1.45, m = 0) {
   const { cyl, box, fine } = p;
   cyl(m, 0, 0, 0, r, r, l - 0.54, rad);
+  if (p.lod === 2) {
+    for (let s of sign)
+      cyl(2, s * (l / 2 - 0.135), 0, 0, r * 0.82, r * 0.82, 0.27, rad);
+    return;
+  }
   for (let s of sign) {
     cyl(2, s * (l / 2 - 0.135), 0, 0, r * 0.73, r * 0.73, 0.27, rad);
     cyl(7, s * (l / 2 - 0.34), 0, 0, r * 1.04, r * 1.04, 0.15, rad);
@@ -91,6 +96,7 @@ function hub(p, l) {
 }
 function living(p, l, m = 0) {
   hull(p, l, 1.56, m);
+  if (p.lod === 2) return;
   for (let s of sign)
     for (let i = -1; i <= 1; i++) {
       p.cyl(2, i * 1.06, 0.1, s * 1.52, 0.36, 0.36, 0.17, 0, 12, rad);
@@ -101,6 +107,10 @@ function living(p, l, m = 0) {
 function wing(p, l, m = 3) {
   p.box(7, 0, 0, 0, l, 0.23, 0.3);
   for (let s of sign) {
+    if (p.lod === 2) {
+      p.box(m, 0.36, 0, s * 1.37, l - 0.9, 0.16, 2.41);
+      continue;
+    }
     p.box(2, 0.36, 0, s * 1.37, l - 0.9, 0.12, 2.41);
     let n = p.lod ? 1 : 6;
     for (let i = 0; i < n; i++) {

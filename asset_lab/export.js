@@ -1,3 +1,4 @@
+import { png } from "./atlas.js";
 import { write, csv } from "./node-io.js";
 import { ground, space, palettes, theme } from "./kit.js";
 import {
@@ -75,7 +76,7 @@ async function output(make, module = false) {
       export_ms,
       rss_bytes: process.memoryUsage().rss,
       mesh_bytes: m.memory,
-      texture_bytes: 0,
+      texture_bytes: png.length,
       glb_bytes: data.length,
       instances: s.nodes.length,
       unique_meshes: m.cache.size,
@@ -125,6 +126,7 @@ for (let d of ["ground_assets", "space_assets", "city_samples"]) {
     root + d + "/manifest.json",
     assets.filter((a) => a.file.startsWith(d + "/")),
   );
+  write(root + d + "/atlas.png", png);
   write(root + d + "/materials.json", {
     slots: [
       "wall",

@@ -4,8 +4,14 @@ const set = (family, rows) => register(ground, family, rows),
 function roof(p, y, w, d, m = 1, x = 0, z = 0) {
   const { box, style } = p,
     [rise, lip] = styles[style],
-    r = (rise * d) / 6;
-  if (!r) return box(m, x, y + 0.16, z, w + 0.3, 0.32, d + 0.3);
+    r = ((rise * d) / 6) * (0.89 + 0.21 * noise(p.seed, 4, 7));
+  if (!r) {
+    box(m, x, y + 0.16, z, w + 0.3, 0.32, d + 0.3);
+    if (p.fine)
+      for (const s of sign)
+        box(0, x + (s * w) / 2, y + 0.44, z, 0.21, 0.37, d + 0.25);
+    return;
+  }
   for (const s of sign)
     box(
       m,
@@ -17,7 +23,7 @@ function roof(p, y, w, d, m = 1, x = 0, z = 0) {
       Math.hypot(d / 2 + lip, r) + 0.12,
       s * Math.atan2(r, d / 2 + lip),
     );
-  box(2, x, y + r, z, w + lip * 2 + 0.14, 0.25, 0.25);
+  if (p.lod < 2) box(2, x, y + r, z, w + lip * 2 + 0.14, 0.25, 0.25);
   p.gable(0, x, y, z, w, r, d + 2 * lip);
 }
 function floor(p, y, w, d, m = 0) {
@@ -53,14 +59,49 @@ function house(p, tower = false) {
         (noise(seed, 1, 1) > 0.62 ? 1 : 0);
   const w = tower ? 7.6 : 6.6,
     d = 5.4;
+  const wall = era === 2 ? 1 : era >= 4 ? 0 : noise(seed, 1, 3) < 0.42 ? 7 : 0;
   if (p.lod === 2) {
-    box(era < 3 ? 1 : 0, 0, 1.5 * n, 0, w, 3 * n, d);
-    return;
+    const setback = era >= 5 && n > 2 ? 2 : 0;
+    box(wall, 0, 1.5 * (n - setback), 0, w, 3 * (n - setback), d);
+    if (setback) box(7, 0, 3 * n - 3, 0, w - 1, 6, d);
+  } else {
+    for (let i = 0; i < n; i++)
+      floor(p, i * 3, w - (era >= 5 && i >= n - 2 ? 1 : 0), d, wall);
+    box(2, 0, 1.1, d / 2 + 0.1, 1.32, 2.2, 0.24);
+    box(4, 0, 2.3, d / 2 + 0.4, 1.9, 0.14, 0.9);
+    if (fine) {
+      for (const side of sign)
+        box(7, side * 0.74, 1.1, d / 2 + 0.2, 0.16, 2.2, 0.24);
+      box(3, 0, 1.53, d / 2 + 0.23, 0.92, 0.66, 0.08);
+      box(7, 0, 0.1, d / 2 + 0.57, 1.9, 0.2, 0.7);
+      for (const side of sign)
+        for (let i = 0; i < n; i++) {
+          for (let k = -1; k <= 1; k++)
+            box(
+              7,
+              k * w * 0.315,
+              3 * i + 1.59,
+              side * (d / 2 + 0.06),
+              0.075,
+              1.39,
+              0.06,
+            );
+          if (styles[p.style][2])
+            box(7, 0, 3 * i + 2.41, side * (d / 2 + 0.35), w, 0.16, 0.88);
+          else if (era <= 2)
+            for (let j of sign)
+              box(
+                2,
+                j * (w / 2 - 0.19),
+                3 * i + 1.5,
+                side * (d / 2 + 0.04),
+                0.17,
+                2.98,
+                0.16,
+              );
+        }
+    }
   }
-  for (let i = 0; i < n; i++)
-    floor(p, i * 3, w - (era >= 5 && i >= n - 2 ? 1 : 0), d, era === 2 ? 1 : 0);
-  box(2, 0, 1.1, d / 2 + 0.1, 1.32, 2.2, 0.24);
-  box(4, 0, 2.3, d / 2 + 0.4, 1.9, 0.14, 0.9);
   if (era < 4) {
     roof(p, n * 3, w, d, era === 2 ? 2 : 1);
     box(1, 1.7, n * 3 + 1.25, -1, 0.73, 2.8, 0.8);
@@ -78,8 +119,11 @@ function stack({ cyl, fine }, x = 0, z = 0, h = 11) {
 }
 function shed(p, x = 0, z = 0, w = 6, d = 6, h = 4) {
   p.box(p.era < 3 ? 1 : 7, x, h / 2, z, w, h, d);
+  roof(p, h, w, d, 2, x, z);
   if (p.lod < 2) {
-    roof(p, h, w, d, 2, x, z);
+    if (p.fine)
+      for (let i = 1; i < 6; i++)
+        p.box(7, x, i * h * 0.116, z + d / 2 + 0.09, w * 0.55, 0.06, 0.04);
     p.box(3, x, h * 0.36, z + d / 2, w * 0.56, h * 0.72, 0.14);
     if (p.fine)
       for (let i = -1; i <= 1; i++)
