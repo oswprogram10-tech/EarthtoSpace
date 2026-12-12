@@ -180,3 +180,43 @@ def test_subject_of_forward_id_detected_even_after_invalid_earlier_country_id(sc
     issues = check_refs(scenario)
     assert any(i["path"] == "$.countries[1].subject_of" and i["reason"] == "forward_country_id_use_code"
                for i in issues)
+
+
+# CLAUDE ASTRA-AUDIT-02 BE02-N01: map_markers references (capital/port lookup in game.ui.scenario_meta)
+@pytest.mark.parametrize("field,value,reason", [
+    ("region", "ZZZ", "unknown_region"),
+    ("owner", "ZZZ", "unknown_country"),
+    ("province_uid", 99999999, "invalid_marker_province"),
+    ("anchor_kind", "nope", "unknown_anchor_kind"),
+])
+def test_map_marker_dangling_references_are_reported(field, value, reason):
+    path = ROOT / "data" / "scenario_1836.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["map_markers"][0][field] = value
+    issues = check_refs(data, path)
+    assert any(i["path"] == f"$.map_markers[0].{field}" and i["reason"] == reason for i in issues), issues
+
+
+def test_map_marker_province_of_another_region_is_reported():
+    path = ROOT / "data" / "scenario_1836.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    other = next(m for m in data["map_markers"] if m["region"] != data["map_markers"][0]["region"])
+    data["map_markers"][0]["province_uid"] = other["province_uid"]
+    issues = check_refs(data, path)
+    assert [i["reason"] for i in issues] == ["invalid_marker_province"]
+
+
+# CLAUDE ASTRA-AUDIT-02 BE02-N02: the loader's int() accepts numeric-string ids; no false positive
+def test_numeric_string_ids_accepted_like_loader(scenario, tmp_path):
+    scenario["countries"][0]["id"] = "10"
+    scenario["regions"][0]["buildings"][0]["owner"]["pop_id"] = "90"
+    assert check_refs(scenario) == []
+    data = json.loads((ROOT / "data" / "scenario_2035.json").read_text(encoding="utf-8"))
+    data["countries"][0]["id"] = str(data["countries"][0]["id"])
+    owner = next(b["owner"] for r in data["regions"] for b in r.get("buildings", [])
+                 if isinstance(b.get("owner"), dict) and b["owner"].get("type") == "POP")
+    owner["pop_id"] = str(owner["pop_id"])
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    load_scenario_into_state(p)  # the loader accepts both
+    assert check_refs(data, p) == []

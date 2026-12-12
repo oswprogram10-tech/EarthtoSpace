@@ -154,7 +154,7 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
     country_rows = {}
     unmapped = 0
     for i, (path, country) in enumerate(countries):
-        cid = country.get("id", i)
+        cid = _numeric_id(country.get("id", i))  # loader: int(c.get("id", row))
         register(country_ids, cid, path + ".id", int)
         if type(cid) is int and cid not in country_rows:
             country_rows[cid] = i
@@ -293,16 +293,33 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
             if not isinstance(reg_code, str) or reg_code not in region_codes:
                 issue(path + ".host_region", "unknown_region", value=reg_code)
 
+    # map_markers: the loader copies them unchecked; game.ui.scenario_meta resolves a capital's
+    # owner/region/province_uid and silently drops or misplaces a dangling one.
+    if "map_markers" in data and data["map_markers"] is not None:
+        for path, marker in rows(data, "map_markers"):
+            if "owner" in marker and not (isinstance(marker["owner"], str) and marker["owner"] in codes):
+                issue(path + ".owner", "unknown_country", value=marker["owner"])
+            code = marker.get("region")
+            if "region" in marker and not (isinstance(code, str) and code in region_codes):
+                issue(path + ".region", "unknown_region", value=code)
+                code = None
+            if marker.get("anchor_kind", "site") not in ("state_centroid", "coastal_province", "site"):
+                issue(path + ".anchor_kind", "unknown_anchor_kind", value=marker.get("anchor_kind"))
+            if "province_uid" in marker and "geography" in data:
+                uid = _numeric_id(marker["province_uid"])
+                if type(uid) is not int or uid not in owners or (code is not None and owners[uid] != code):
+                    issue(path + ".province_uid", "invalid_marker_province", value=uid)
+
     def global_ids(items):
         # loader.py flattens each entity type and sorts by id before row defaults.
         index = {}
 
         def sort_key(pair):
-            value = pair[1].get("id")
+            value = _numeric_id(pair[1].get("id"))
             return value if type(value) is int else 0
 
         for row, (path, item) in enumerate(sorted(items, key=sort_key)):
-            register(index, item.get("id", row), path + ".id", int)
+            register(index, _numeric_id(item.get("id", row)), path + ".id", int)
         return index
 
     pop_ids = global_ids(pops)
@@ -326,7 +343,7 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
         if kind == "COUNTRY":
             country_ref(path + ".country", owner.get("country", "SOL"), external=False)
         elif kind == "POP":
-            pid = owner.get("pop_id")
+            pid = _numeric_id(owner.get("pop_id"))  # loader: int(owner["pop_id"])
             if type(pid) is not int or pid not in pop_ids:
                 issue(path + ".pop_id", "unknown_pop", value=pid)
         elif kind == "CORP":
