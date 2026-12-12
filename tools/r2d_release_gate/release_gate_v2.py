@@ -1884,12 +1884,26 @@ def move_abandoned_staging(root, log, label=None, keep=(), held=()):
         # (including a link). All gate writers share the root lock.
         if path_kind(q) != "missing":
             raise Fault(f"abandoned staging {n} retained: destination not known to be absent")
-        if path_kind(src_p) == "dir" and path_kind(os.path.join(src_p, "FAILED.txt")) != "missing":
-            raise Fault(f"abandoned staging {n} retained: FAILED.txt not known to be absent")
-        os.rename(src_p, q)
-        if path_kind(q) == "dir":
-            with open(os.path.join(q, "FAILED.txt"), "x", encoding="utf-8") as f:
-                f.write("abandoned staging of a dead run (found while holding the root lock); never promoted\n")
+        marker = None
+        if path_kind(src_p) == "dir":
+            m = os.path.join(src_p, "FAILED.txt")
+            if path_kind(m) != "missing":
+                raise Fault(f"abandoned staging {n} retained: FAILED.txt not known to be absent")
+            try:
+                with open(m, "x", encoding="utf-8") as f:
+                    f.write("abandoned staging of a dead run (found while holding the root lock); never promoted\n")
+            except OSError as x:
+                raise Fault(f"abandoned staging {n} retained: FAILED.txt cannot be written ({type(x).__name__})") from x
+            marker = m
+        try:
+            os.rename(src_p, q)
+        except OSError as x:
+            if marker is not None:
+                try:
+                    os.unlink(marker)
+                except OSError:
+                    pass
+            raise Fault(f"abandoned staging {n} retained: cannot move to .failed/ ({type(x).__name__})") from x
         log.append(f"RECOVER moved abandoned staging {n} to .failed/")
 
 
@@ -2205,7 +2219,12 @@ def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
         problems.append(f"RECOVER HELD ['{n}']: the identity of this label name cannot be established "
                         f"({unexamined[n]}); nothing of it read for repair or changed (DEC-0258 A)")
         held.add(n)
-    for n in sorted(os.listdir(root)):
+    try:
+        root_names = sorted(os.listdir(root))
+    except OSError as x:
+        problems.append(f"RECOVER cannot enumerate ROOT ({type(x).__name__}); lock-owner temp file cleanup skipped")
+        root_names = []
+    for n in root_names:
         if n.startswith(LOCK_OWNER + ".tmp.") and path_kind(os.path.join(root, n)) == "file":
             os.remove(os.path.join(root, n))
     handled = []
@@ -2624,9 +2643,9 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
         r["extra"] = "report not written (nothing is written under ROOT for this refusal)"
         print_build_result(a, r)
         return code
-    lp = layout_problems(a.root, a.label)
-    if lp:
-        print_reject(a, code, errors + ["report not written: " + x for x in lp],
+    lp_root = layout_problems(a.root)
+    if lp_root:
+        print_reject(a, code, errors + ["report not written: " + x for x in lp_root],
                      "nothing written under ROOT (the managed root layout is not supported)")
         print_build_result(a, r)
         return code
@@ -2636,6 +2655,12 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
         code = r["code"] = 2
         print_reject(a, code, errors + ["report not written: " + x for x in hold],
                      "nothing written under ROOT (label collision set held)")
+        print_build_result(a, r)
+        return code
+    lp = layout_problems(a.root, a.label)
+    if lp:
+        print_reject(a, code, errors + ["report not written: " + x for x in lp],
+                     "nothing written under ROOT (the managed root layout is not supported)")
         print_build_result(a, r)
         return code
     st = {}
