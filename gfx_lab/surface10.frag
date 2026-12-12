@@ -115,7 +115,12 @@ void main(){
     vec4 data=state(i);
     bool solid=data.a>0.;
     float depth=smoothstep(0.,5.,-km);
-    vec3 base=solid?land:mix(ocean,deep,.18+.82*depth);
+    // Fractional coverage blends from the global mask to regional samples.
+    // Never use this value to assign a geographic ID or move the pick.
+    float shoreZoom=softShore==1 ? 1.-smoothstep(.16,.35,length(eye)-1.) : 0.;
+    float area=mix(float(solid),smoothstep(.1,.9,mask),shoreZoom);
+    vec3 water=mix(ocean,deep,.18+.82*depth);
+    vec3 base=mix(water,land,area);
 
     float high=smoothstep(.15,4.,km);
     float line=0.;
@@ -126,14 +131,14 @@ void main(){
         float grain=noise(floor(gl_FragCoord.xy))-.5;
         float hatch=smoothstep(.15,.85,sin(dot(gl_FragCoord.xy,vec2(1.35,.81))));
         base+=vec3(.062*grain+.42*shade);
-        if(solid) base-=vec3(.21,.24,.24)*high*(.45+hatch);
+        base-=area*vec3(.21,.24,.24)*high*(.45+hatch);
         base=mix(base,ink,.13*line);
     }else if(style==1){
         base=mix(base,vec3(.73,.56,.39),high*.75)+shade*.55;
         if(km>.12) base=mix(base,ink,.29*contour);
         base=mix(base,ink,.22*line);
     }else if(style==2){
-        if(solid) base=natural*1.06;
+        base=mix(water,natural*1.06,area);
         base+=shade*.48;
     }else{
         base+=shade*.45+high*vec3(.21,.29,.28);
@@ -142,35 +147,28 @@ void main(){
     if(solid){
         vec3 paint=data.rgb;
         if(lens==7) paint=mix(vec3(.153,.412,.514),vec3(1.,.824,.447),sin(t.y*3.141593));
-        base=mix(base,paint,(lens==0?tint:.68));
-        base=mix(base,river,min(.9,field.b*1.8)*(.34+.66*smoothstep(.09,.75,length(eye)-1.)));
+        base=mix(base,paint,area*(lens==0?tint:.68));
+        base=mix(base,river,area*min(.9,field.b*1.8)*(.34+.66*smoothstep(.09,.75,length(eye)-1.)));
     }
-    // Fractional coverage from the existing filtered land channel.
-    // Never use this value to assign a geographic ID or move the pick.
-    float shoreZoom=softShore==1 ? 1.-smoothstep(.16,.35,length(eye)-1.) : 0.;
     vec2 x=dx*border*.5,y=dy*border*.5;
     ivec4 neighbors=ivec4(province(t-x),province(t+x),province(t-y),province(t+y));
     if(any(notEqual(neighbors,ivec4(i)))){
         vec4 groups=vec4(state(neighbors.x).a,state(neighbors.y).a,state(neighbors.z).a,state(neighbors.w).a);
         if(any(notEqual(groups,vec4(data.a)))){
             bool shore=!solid || any(equal(groups,vec4(0.)));
-            base=mix(base,shore?coast:ink,(style==2?.57:.75)*(shore?1.-shoreZoom:1.));
-        }else if(solid) base=mix(base,ink,detail*.39);
+            base=mix(base,shore?coast:ink,(style==2?.57:.75)*(shore?1.-shoreZoom:area));
+        }else if(solid) base=mix(base,ink,detail*.39*area);
     }
     if(shoreZoom>0.){
         float width=max(.055,min(.35,fwidth(mask)*border*.68));
         float band=1.-smoothstep(.0,width+.12,abs(mask-.5));
-        float coverage=smoothstep(.1,.9,mask);
-        vec3 other=solid?mix(ocean,deep,.18+.82*depth):((style==2?mix(land,natural,.35):land)+shade*.45);
-        float incoming=solid?1.-coverage:coverage;
-        base=mix(base,other,incoming*shoreZoom);
         base=mix(base,coast,band*shoreZoom*(style==2?.57:.75));
     }
     float lake=textureGrad(lakes,t,dx,dy).x;
     base=mix(base,river,lake*.67);
-    if(!solid){
+    if(area<1.){
         float gloss=pow(max(0.,dot(N,normalize(sun+normalize(eye-world)))),64.);
-        base+=(1.-mask*shoreZoom)*(effect.y*gloss*.18+f*.12*exp(-abs(km)*9.)*vec3(.15,.87,.83));
+        base+=(1.-area)*(effect.y*gloss*.18+f*.12*exp(-abs(km)*9.)*vec3(.15,.87,.83));
     }
     if(i==selected) base=mix(base,accent,.65);
     base=mix(base,vec3(1.),field.a*clouds*(style==2?.68:.21));
