@@ -207,3 +207,24 @@ def test_country_rejects_non_finite_and_compare_normalizes_paths():
     res = compare(a, b)
     assert res["delta"]["population"] == 0
     assert all(res["equal_hashes"].values())
+
+
+# CLAUDE ASTRA-AUDIT-02 BE03-N01: idle AI weeks were emitted with severity "UNKNOWN" (cause passed
+# positionally), so WARNING/CRITICAL filters never saw them.
+def test_idle_ai_weeks_is_a_warning_with_unknown_cause():
+    from tools.longrun_rules import Monitor, Rules
+    m = Monitor("s", 42, True)
+    for w in range(1, Rules().idle + 1):
+        m.begin(w)
+        m.commands("USA", [], [], [])
+        m.end()
+    ev = [e for e in m.events if e["metric"] == "idle_weeks"]
+    assert len(ev) == 1 and ev[0]["severity"] == "WARNING" and ev[0]["suspected_cause"] == "UNKNOWN"
+
+
+def test_emit_rejects_unknown_severity():
+    from tools.longrun_rules import Monitor
+    m = Monitor("s", 42, True)
+    m.begin(1)
+    with pytest.raises(ValueError):
+        m.emit("ai", ("country", "USA"), "x", 1, 0, 0, {}, "UNKNOWN")
