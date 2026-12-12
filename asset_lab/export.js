@@ -1,3 +1,5 @@
+import { sites } from "./gis.js";
+import { gisCity } from "./scenes.js";
 import { png } from "./atlas.js";
 import { write, csv } from "./node-io.js";
 import { ground, space, palettes, theme } from "./kit.js";
@@ -102,6 +104,7 @@ for (let e = 1; e <= 6; e++) {
 for (let k in recipes) await output(() => assembly(k));
 await output(inclined);
 for (let i = 1; i <= 7; i++) await output(() => growth(i));
+for (let k of Object.keys(sites)) await output(() => gisCity(k));
 write(review + "SAMPLE_ASSEMBLIES.json", samples);
 write(review + "ASSET_MANIFEST.json", assets);
 csv(review + "ERA_BUILDING_VARIANTS.csv", variants);

@@ -175,6 +175,25 @@ export function pen(config) {
       add(g, m, x + (side * w) / 2, y, z);
     }
   }
+  function surface(slot, positions, indices, tones) {
+    const geom = new T.BufferGeometry();
+    geom.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    const uv = [];
+    for (let j = 0; j < positions.length; j += 3)
+      uv.push(0.5 + positions[j] / 300, 0.5 + positions[j + 2] / 300);
+    geom.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    geom.setIndex(indices);
+    geom.computeVertexNormals();
+    const normals = geom.attributes.normal;
+    for (let i = 0; i < normals.count; i++)
+      if (normals.getY(i) === 0) normals.setXYZ(i, 0, 1, 0);
+    add(geom, slot, 0, 0, 0);
+    if (tones)
+      tones.forEach((f, i) => {
+        const col = new T.Color("#889668").lerp(new T.Color("#e1d9bf"), f);
+        geom.attributes.color.setXYZ(i, col.r, col.g, col.b);
+      });
+  }
   function finish() {
     const g = mergeGeometries(parts);
     g.userData.slots = [...slots];
@@ -182,6 +201,7 @@ export function pen(config) {
     return g;
   }
   return {
+    surface,
     floors: config.floors,
     box,
     cyl,

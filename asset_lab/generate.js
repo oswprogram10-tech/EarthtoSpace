@@ -1,3 +1,4 @@
+import { gisCity } from "./scenes.js";
 import { readFileSync } from "node:fs";
 import { single, city, district, recipes, assembly } from "./scenes.js";
 import { compile, manifest, encode } from "./model.js";
@@ -8,6 +9,7 @@ const spec = JSON.parse(readFileSync(input, "utf8")),
   c = spec.settings || {};
 function make() {
   if (spec.format === "ets.visual/1") return spec;
+  if (spec.type === "gis") return gisCity(spec.dem || spec.id, c);
   if (spec.type === "city") return city(c);
   if (spec.type === "district") return district(c.era || 4, c);
   if (spec.type === "assembly" && Object.hasOwn(recipes, spec.id))

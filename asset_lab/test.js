@@ -1,3 +1,7 @@
+import { gisCity } from "./scenes.js";
+import { sites, projection } from "./gis.js";
+import { visibleDensity } from "./visibility.js";
+import { PerspectiveCamera } from "three";
 import { moveBranch, rejoin } from "./transforms.js";
 import { inclined } from "./scenes.js";
 import { csv } from "./node-io.js";
@@ -248,6 +252,53 @@ await test("atlas embedded once and unique far profiles", async () => {
     assert.equal(json.textures.length, 1);
     m.dispose();
   }
+});
+await test("DEM projection, dry parcels, continuous curved transport and rejection", () => {
+  for (const name in sites) {
+    const s = gisCity(name);
+    clean(s);
+    assert(s.nodes.length > 50);
+    assert(s.junctions.length > 0, name);
+    for (const road of s.network)
+      for (let i = 1; i < road.chain.length; i++) {
+        const a = road.chain[i - 1],
+          b = road.chain[i];
+        assert(Math.hypot(a.x - b.x, a.z - b.z) < 2);
+      }
+    const { i, x, z } = s.junctions[0];
+    s.network[i].chain.find((a) => a.x === x && a.z === z).y += 2;
+    bad(s, "junction");
+  }
+  assert(gisCity("river").network.some((l) => l.chain.some((p) => p.wet)));
+  assert(gisCity("mountain").rejected.slope > 0);
+  const d = structuredClone(sites.plain);
+  d.routes = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { kind: "rail" },
+        geometry: { type: "LineString", coordinates: [d.nw, d.se] },
+      },
+    ],
+  };
+  clean(gisCity(d));
+  d.heights[0][0] = null;
+  assert.throws(() => projection(d));
+});
+await test("camera density changes visible prefix without mutating state", () => {
+  const s = gisCity("river"),
+    original = JSON.stringify(s),
+    camera = new PerspectiveCamera(35, 1, 0.1, 5000);
+  inspect(s, (m) => {
+    camera.position.z = 1500;
+    const far = visibleDensity(m, camera, 600);
+    camera.position.z = 70;
+    const near = visibleDensity(m, camera, 600);
+    assert(near.visible > far.visible);
+    assert.equal(near.total, near.visible);
+    assert.equal(original, JSON.stringify(s));
+  });
 });
 csv("out/review/FUNCTIONAL_TESTS.csv", results);
 let rows = [];

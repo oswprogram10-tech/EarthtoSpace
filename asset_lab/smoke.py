@@ -38,6 +38,15 @@ with sync_playwright() as driver:
  btn('#mode button:nth-child(4)')
  for i in range(7):
   p.locator('#list button').nth(i).click();shot('growth'+str(i+1))
+ for i,name in enumerate(['coast','river','mountain','plain']):
+  p.locator('#list button').nth(i+7).click()
+  assert p.inner_text('#notice')=='',p.inner_text('#notice')
+  shot(name)
+  if name=='river':
+   p.mouse.move(740,440)
+   p.mouse.wheel(0,1300);shot('river-far')
+   assert p.inner_text('#sub').split()[1]!=p.inner_text('#sub').split()[3]
+   btn('#fit')
  btn('#mode button:nth-child(3)');select('사방 결합')
  btn('#pins');p.select_option('#add','array');p.select_option('#socket','port');btn('#snap')
  assert p.locator('#parts option').count()==2,p.inner_text('#notice')

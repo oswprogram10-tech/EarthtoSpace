@@ -1,3 +1,6 @@
+import { visibleDensity } from "./visibility.js";
+import { labels } from "./gis.js";
+import { gisCity } from "./scenes.js";
 import { moveBranch, rejoin } from "./transforms.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -55,9 +58,25 @@ function draw() {
   camera.near = Math.max(0.01, camera.position.distanceTo(orbit.target) / 100);
   camera.far = Math.max(4000, camera.near * 500);
   camera.updateProjectionMatrix();
+  if (s?.family === "city") {
+    const { visible, total } = visibleDensity(
+      m,
+      camera,
+      main.clientHeight,
+      $("adaptive").checked,
+    );
+    $("sub").textContent =
+      "표시  " +
+      visible +
+      " / " +
+      total +
+      "  ·  " +
+      (s.gis ? "DEM  /  해석 배치" : "시험 격자");
+  }
   renderer.render(world, camera);
 }
 orbit.addEventListener("change", draw);
+$("adaptive").onchange = draw;
 function resize() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(main.clientWidth, main.clientHeight, false);
@@ -122,13 +141,22 @@ const catalogs = [
       () => single(id, { era: min }),
     ]),
   ),
-  stages.map((t, i) => [
-    "growth" + (i + 1),
-    t,
-    Math.min(6, i + 1),
-    "성장 단계",
-    () => growth(i + 1),
-  ]),
+  [
+    ...stages.map((t, i) => [
+      "growth" + (i + 1),
+      t,
+      Math.min(6, i + 1),
+      "성장 단계",
+      () => growth(i + 1),
+    ]),
+    ...Object.entries(labels).map(([id, label]) => [
+      id,
+      label,
+      4,
+      "실제 표고 · 시각 시안",
+      () => gisCity(id),
+    ]),
+  ],
 ];
 function list() {
   let count = 0,
@@ -306,7 +334,11 @@ function load(t, reset = true, k = null, record = true) {
   selected =
     k && m.boxes.has(k)
       ? k
-      : (s.nodes.find((n) => n.zone === "center") || s.nodes[0]).key;
+      : (
+          s.nodes.find((n) => n.zone === "center") ||
+          s.nodes.find((n) => n.id !== "scape") ||
+          s.nodes[0]
+        ).key;
   let orbital = s.family === "space";
   main.classList.toggle("earth", !orbital);
   $("ground").hidden = orbital;
@@ -318,7 +350,9 @@ function load(t, reset = true, k = null, record = true) {
     catalogs.flat().find((a) => a[0] === s.name)?.[1] || s.name;
   $("stage").textContent = s.family.toUpperCase() + "   /   ERA 0" + s.c.era;
   $("sub").textContent =
-    (s.c.palette || theme(s.c.era)).toUpperCase() +
+    (
+      s.c.palette || (s.c.era >= 5 ? "Role mix" : theme(s.c.era))
+    ).toUpperCase() +
     "    ·    " +
     s.nodes.length +
     " MODULES";
@@ -339,7 +373,9 @@ function load(t, reset = true, k = null, record = true) {
     " BATCH";
   options(
     "parts",
-    s.nodes.map((n) => [n.key, n.key + "   " + (library[n.id]?.label || n.id)]),
+    s.nodes
+      .filter((n) => n.id !== "scape")
+      .map((n) => [n.key, n.key + "   " + (library[n.id]?.label || n.id)]),
   );
   if (reset) {
     options(
@@ -387,7 +423,7 @@ for (let id of props)
       t.family === "city" &&
       !["lod", "palette", "style", "floors"].includes(id)
     )
-      Object.assign(t, city(t.c, t.name));
+      Object.assign(t, t.gis ? gisCity(t.gis, t.c) : city(t.c, t.name));
   });
 for (let [i, k] of ["x", "y", "z"].entries())
   $(k).onchange = edit((t, n) => {
@@ -454,7 +490,14 @@ $("save").onclick = () => download(JSON.stringify(s, null, 2), "json");
 $("file").onchange = guard(async () => {
   const file = $("file").files[0];
   $("file").value = "";
-  if (file) load(JSON.parse(await file.text()));
+  if (file) {
+    const input = JSON.parse(await file.text());
+    load(
+      input.type === "gis"
+        ? gisCity(input.dem || input.id, input.settings)
+        : input,
+    );
+  }
 });
 $("open").onclick = () => $("file").click();
 for (let id of ["export", "manifest"])
@@ -498,7 +541,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     camera,
   );
   let hit = ray.intersectObjects(m.root.children)[0];
-  if (hit) {
+  if (hit && hit.object.userData.keys[hit.instanceId] !== "site") {
     selected = hit.object.userData.keys[hit.instanceId];
     updateSelection();
   }

@@ -1,9 +1,17 @@
+import { populate, sites } from "./gis.js";
 import { align, socket } from "./transforms.js";
 export { socket };
 import { V, rad, ground, space, styles, palettes, noise } from "./kit.js";
 import "./ground.js";
 import "./space.js";
 export const library = { ...ground, ...space };
+Object.defineProperty(library, "scape", {
+  value: { label: "지형과 교통망", group: "지형" },
+});
+export function gisCity(site, c = {}) {
+  const d = typeof site === "string" ? sites[site] : site;
+  return populate(scene(d.name || "local", "city", { era: 4, ...c }), d, node);
+}
 export const defaults = {
   era: 4,
   seed: 1836,

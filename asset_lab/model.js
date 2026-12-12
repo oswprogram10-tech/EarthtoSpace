@@ -1,3 +1,5 @@
+import { priority } from "./visibility.js";
+import { landscape, projection, footprint } from "./gis.js";
 import { orientation } from "./transforms.js";
 import { OBB } from "three/addons/math/OBB.js";
 import { atlasPlugin, texture } from "./atlas.js";
@@ -57,7 +59,8 @@ export function compile(s, instanced = true) {
     if (!cache.has(key)) {
       const cfg = { ...s.c, seed: s.c.seed + (n.variant || 0) };
       const p = pen({ ...cfg, palette: paletteFor(cfg, id) });
-      library[id].build(p);
+      if (id === "scape") landscape(s, p);
+      else library[id].build(p);
       let g = p.finish();
       if (n.grade) {
         g.applyMatrix4(new T.Matrix4().makeShear(n.grade, 0, 0, 0, 0, 0));
@@ -98,9 +101,15 @@ export function compile(s, instanced = true) {
   if (instanced)
     for (let [key, items] of instances) {
       let mesh = new T.InstancedMesh(cache.get(key), material, items.length);
+      if (s.family === "city") {
+        items.forEach((row) => row.push(priority(byKey.get(row[1]))));
+        items.sort((a, b) => a[2] - b[2]);
+        mesh.userData.ranks = items.map((a) => a[2]);
+      }
       items.forEach(([m], i) => mesh.setMatrixAt(i, m));
       mesh.userData.keys = items.map((v) => v[1]);
       mesh.name = key;
+      mesh.computeBoundingSphere();
       root.add(mesh);
     }
   const bounds = new T.Box3();
@@ -167,7 +176,7 @@ function validate(s, boxes, errors, map, oriented) {
     }
   }
   const order = s.nodes
-    .filter((n) => !["water", "land"].includes(n.id))
+    .filter((n) => !["water", "land", "scape"].includes(n.id))
     .sort((a, b) => boxes.get(a.key).min.x - boxes.get(b.key).min.x);
   for (let [i, n] of order.entries()) {
     const b = boxes.get(n.key);
@@ -196,7 +205,42 @@ function validate(s, boxes, errors, map, oriented) {
         errors.push("overlap " + n.key + " " + o.key);
     }
   }
-  if (s.family === "city") {
+  if (s.gis) {
+    for (const { i, j, x, y, z } of s.junctions)
+      for (const idx of [i, j]) {
+        if (
+          !s.network[idx]?.chain.some(
+            (a) => Math.hypot(a.x - x, a.y - y, a.z - z) < 0.001,
+          )
+        )
+          errors.push("junction " + idx);
+      }
+    const geo = projection(s.gis);
+    const base = map.get("site");
+    if (
+      !base ||
+      base.id !== "scape" ||
+      base.pos.some(Boolean) ||
+      base.yaw ||
+      base.scale.some((n) => n !== 1)
+    )
+      errors.push("surface site");
+    for (const n of order) {
+      if (n.zone === "harbor") continue;
+      const [x, y, z] = n.pos,
+        b = boxes.get(n.key),
+        r = Math.max(4.8, b.max.x - x, b.max.z - z, x - b.min.x, z - b.min.z);
+      const f = footprint(geo, x, z, r);
+      if (
+        f.wet ||
+        f.slope > s.c.slopeLimit ||
+        Math.abs(x) + r > geo.w / 2 ||
+        Math.abs(z) + r > geo.l / 2 ||
+        Math.abs(f.max + 0.035 - y) > 0.05
+      )
+        errors.push("terrain " + n.key);
+    }
+  } else if (s.family === "city") {
     const cells = new Map(s.cells.map((c) => [c.key, c]));
     for (let n of order) {
       const b = boxes.get(n.key);
@@ -300,6 +344,15 @@ export async function manifest(s, m, data) {
     observed_or_interpretive: "GENERATED / interpretive",
     generation_seed: s.c.seed,
     settings: s.c,
+    terrain_source: s.gis
+      ? {
+          crs: s.gis.crs,
+          nw: s.gis.nw,
+          se: s.gis.se,
+          sources: s.gis.sources,
+          units: "scaled DEM / interpretive buildings",
+        }
+      : undefined,
     triangles: m.triangles,
     instances: s.nodes.length,
     mesh_bytes: m.memory,
