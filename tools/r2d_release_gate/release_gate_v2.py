@@ -1862,13 +1862,51 @@ def staging_owner(name):
     return name.rsplit(".", 1)[0]
 
 
+class MarkerCleanupFault(Fault):
+    """A newly created marker may still be inside a retained staging folder."""
+
+
+def move_failed_staging(src, dest, message):
+    """Under RootLock, mark a directory before rename and undo only our own exclusive create."""
+    name = os.path.basename(src)
+    retained = f"staging {name} retained"
+    if path_kind(dest) != "missing":
+        raise Fault(f"{retained}: destination not known to be absent")
+    kind = path_kind(src)
+    if kind == "missing" or kind.startswith("io:"):
+        raise Fault(f"{retained}: cannot confirm source ({kind})")
+    marker = None
+    action = "cannot move to .failed/"
+    try:
+        if kind == "dir" and message is not None:
+            path = os.path.join(src, "FAILED.txt")
+            if path_kind(path) != "missing":
+                raise Fault(f"{retained}: FAILED.txt not known to be absent")
+            action = "FAILED.txt cannot be written"
+            with open(path, "x", encoding="utf-8") as f:
+                marker = path
+                f.write(message)
+            action = "cannot move to .failed/"
+        os.rename(src, dest)
+    except OSError as x:
+        reason = f"{retained}: {action} ({type(x).__name__})"
+        if marker is not None:
+            try:
+                os.unlink(marker)
+            except OSError as cleanup:
+                raise MarkerCleanupFault(f"{reason}; FAILED.txt cleanup failed ({type(cleanup).__name__}); "
+                                         "inspect retained staging before retry") from cleanup
+        raise Fault(reason) from x
+
+
 def move_abandoned_staging(root, log, label=None, keep=(), held=()):
     """Dead staging to .failed/. FIX08-02: staging of a label in `keep` (its recovery stopped) stays where it is.
     FIX10-01: so does the staging of a label in `held` (a label collision set)."""
     sd = os.path.join(root, ".staging")
-    if not os.path.isdir(sd):
-        return
-    for n in sorted(os.listdir(sd)):
+    names = _listing(root, ".staging")
+    if not isinstance(names, list):
+        raise Fault(f"cannot enumerate ROOT/.staging before move ({names})")
+    for n in names:
         if label is not None and staging_owner(n) != label:
             continue
         if staging_owner(n) in held:
@@ -1880,30 +1918,8 @@ def move_abandoned_staging(root, log, label=None, keep=(), held=()):
             continue
         src_p = os.path.join(sd, n)
         q = os.path.join(root, ".failed", n + ".abandoned")
-        # Do not replace earlier evidence, or truncate a pre-existing marker
-        # (including a link). All gate writers share the root lock.
-        if path_kind(q) != "missing":
-            raise Fault(f"abandoned staging {n} retained: destination not known to be absent")
-        marker = None
-        if path_kind(src_p) == "dir":
-            m = os.path.join(src_p, "FAILED.txt")
-            if path_kind(m) != "missing":
-                raise Fault(f"abandoned staging {n} retained: FAILED.txt not known to be absent")
-            try:
-                with open(m, "x", encoding="utf-8") as f:
-                    f.write("abandoned staging of a dead run (found while holding the root lock); never promoted\n")
-            except OSError as x:
-                raise Fault(f"abandoned staging {n} retained: FAILED.txt cannot be written ({type(x).__name__})") from x
-            marker = m
-        try:
-            os.rename(src_p, q)
-        except OSError as x:
-            if marker is not None:
-                try:
-                    os.unlink(marker)
-                except OSError:
-                    pass
-            raise Fault(f"abandoned staging {n} retained: cannot move to .failed/ ({type(x).__name__})") from x
+        move_failed_staging(src_p, q, "abandoned staging of a dead run (found while holding the root lock); "
+                                      "never promoted\n")
         log.append(f"RECOVER moved abandoned staging {n} to .failed/")
 
 
@@ -2164,13 +2180,13 @@ def recover_change_lines(before, after, unknown=None, unconfirmed=None):
     return cur, lines + [head]
 
 
-def staging_only_stops(root, rel_names, problems, stopped):
+def staging_only_stops(root, rel_names, problems, stopped, staging_names):
     """FIX09-01 (D08-A01, UD07-05): a label that has dead staging but no ROOT/releases/<label> entry (a first build that
     died before its label folder existed) is checked with the same label path rule as every other label, before
     anything is changed. A label whose ROOT/diagnostics/<label> (or releases/<label>) is not absent or a plain
     directory is stopped: added to `stopped`, so all of its staging stays where it is. A staging owner that is not a
     valid label name is root management as before (its staging is moved; the gate never writes such names)."""
-    for label in sorted(set(staging_entries(root)) - set(rel_names)):
+    for label in sorted(set(map(staging_owner, staging_names)) - set(rel_names)):
         if not label_ok(label):
             continue
         lp = layout_problems(root, label)
@@ -2180,7 +2196,7 @@ def staging_only_stops(root, rel_names, problems, stopped):
             stopped.add(label)
 
 
-def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
+def recover(root, log, ctx=None, stopped=None, facts=None, held=None, problems=None):
     """Runs only while the root lock is held. Returns the list of problems it could not repair (empty = clean).
     Leftovers of dead runs: pointer/journal temp files removed, staging moved to .failed/. FIX07-01: raises
     LayoutError, before anything is changed, when the managed root layout breaks the path rule. FIX08-02: the labels
@@ -2194,8 +2210,8 @@ def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
     lp = layout_problems(root)
     if lp:
         raise LayoutError(lp)
-    problems = []
-    rel = os.path.join(root, "releases")
+    # Preserve earlier observations even when a later operation raises.
+    problems = [] if problems is None else problems
     ensure_layout(root)
     stopped = set() if stopped is None else stopped
     facts = {} if facts is None else facts
@@ -2203,7 +2219,8 @@ def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
     lists = collision_lists(root)
     for d in ("releases", ".staging"):
         if not isinstance(lists[d], list):
-            return [f"RECOVER HELD: cannot enumerate ROOT/{d} ({lists[d]}); no label recovery attempted"]
+            problems.append(f"RECOVER HELD: cannot enumerate ROOT/{d} ({lists[d]}); no label recovery attempted")
+            return problems
     if not isinstance(lists["diagnostics"], list):
         problems.append(f"RECOVER cannot enumerate ROOT/diagnostics ({lists['diagnostics']})")
     rel_names = lists["releases"]
@@ -2214,7 +2231,7 @@ def recover(root, log, ctx=None, stopped=None, facts=None, held=None):
                         f"journal, temp files, version folders, staging); automatic recovery, publication and moves of "
                         f"the whole set are held until the names are resolved by hand (DEC-0258 A)")
         held.update(g)
-    staging_only_stops(root, sorted(set(rel_names) | held), problems, stopped)
+    staging_only_stops(root, set(rel_names) | held, problems, stopped, lists[".staging"])
     for n in sorted(unexamined):
         problems.append(f"RECOVER HELD ['{n}']: the identity of this label name cannot be established "
                         f"({unexamined[n]}); nothing of it read for repair or changed (DEC-0258 A)")
@@ -2370,7 +2387,7 @@ def cmd_recover(a):
         with RootLock(a.root, "recover", None, getattr(a, "lock_timeout", DEFAULT_LOCK_TIMEOUT)):
             st["before"] = all_label_states(a.root)
             try:
-                problems = recover(a.root, log, ctx, stopped, facts, held)
+                recover(a.root, log, ctx, stopped, facts, held, problems)
             finally:
                 st["after"] = all_label_states(a.root)
     except LayoutError as x:  # raised by recover() under the lock before anything was changed
@@ -2432,6 +2449,8 @@ def recover_report(st, log, problems, stopped, facts, ctx, exc=None, held=()):
     after = st.get("after", before)
     measured = "after" in st or "before" not in st
     code, outcome, confirmed, unconfirmed, unk, lines = recover_judgement(before, after, facts, problems, exc, measured)
+    if isinstance(exc, MarkerCleanupFault) and lines[-1].startswith("RECOVER CHANGES: none"):
+        lines[-1] = "RECOVER CHANGES: no entry names or pointers changed; staging marker cleanup failed"
     if log or problems:
         print("\n".join(log + problems))
     elif exc is None:
@@ -2666,9 +2685,16 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
     st = {}
     try:
         with RootLock(a.root, "build", a.label, timeout, run):
-            st["before"] = label_state(a.root, a.label)
-            st["report"] = write_report(a, run, log, code, errors)
-            st["after"] = label_state(a.root, a.label)
+            # Another writer can introduce an alias while this refusal waits for the lock.
+            hold = label_hold_errors(a.root, a.label, ctx)
+            if hold:
+                code = r["code"] = 2
+                errors = hold + errors
+                r["extra"] = "report not written (label collision set held)"
+            else:
+                st["before"] = label_state(a.root, a.label)
+                st["report"] = write_report(a, run, log, code, errors)
+                st["after"] = label_state(a.root, a.label)
     except LockBusy:
         print_reject(a, code, errors, "releases/ untouched; report not written (root lock busy)")
         print_build_result(a, r)
@@ -2681,8 +2707,9 @@ def reject_request(a, run, timeout, code, errors, ctx=None):
         print_build_result(a, r)
         return code
     print_reject(a, code, errors)
-    r["change"] = state_change(st["before"], st["after"])[1]
-    r["extra"] = f"report {st['report'] or 'not written'}"
+    if not hold:
+        r["change"] = state_change(st["before"], st["after"])[1]
+        r["extra"] = f"report {st['report'] or 'not written'}"
     print_build_result(a, r)
     return code
 
@@ -2889,9 +2916,11 @@ def _build_locked(a, run, req0, res):
         return finish(6, "NOT_PUBLISHED", extra="error: read failure of the label's release state")
     stg = os.path.join(a.root, ".staging", f"{a.label}.{run}")
     version = msha = None
+    own_staging = False
     try:
         move_abandoned_staging(a.root, rlog, a.label)  # root management of dead runs of this label, not release state
         os.mkdir(stg)
+        own_staging = True
         for n in OUTPUTS:
             write_bytes(os.path.join(stg, n), files_out[n], inject=True)
             if n == OUTPUTS[0]:
@@ -2938,7 +2967,7 @@ def _build_locked(a, run, req0, res):
         if path_kind(target) != "missing":
             te = release_errors(target, a.label, a.root, msha, ctx)
             if te:
-                shutil.move(stg, os.path.join(a.root, ".failed", f"{a.label}.{run}.conflict"))
+                move_failed_staging(stg, os.path.join(a.root, ".failed", f"{a.label}.{run}.conflict"), None)
                 if only_io(te):  # FIX09-02/03: a folder that cannot be read is not shown to differ from this build
                     print(f"GATE {a.label}: NOT_PUBLISHED existing version {version} cannot be read "
                           f"({'; '.join(te[:3])}); a read failure is not damage: kept, nothing promoted")
@@ -2956,6 +2985,7 @@ def _build_locked(a, run, req0, res):
             os.rename(stg, target)
             fsync_dir(ld)
             state = "PROMOTED"
+        own_staging = False
         fault("mid_promote")
         te = release_errors(target, a.label, a.root, msha, ctx)
         if te:
@@ -2988,11 +3018,12 @@ def _build_locked(a, run, req0, res):
     except Exception as x:  # noqa: BLE001 - every failure is reported with the measured state
         if not isinstance(x, Fault):
             traceback.print_exc()  # FIX-06-05: an unexpected error is shown in full, never reduced to a contract message
-        if os.path.isdir(stg) and not is_link(stg):
+        if own_staging:
             q = os.path.join(a.root, ".failed", f"{a.label}.{run}")
-            shutil.move(stg, q)
-            with open(os.path.join(q, "FAILED.txt"), "w", encoding="utf-8") as f:
-                f.write(f"{type(x).__name__}: {x}\nnever promoted\n")
+            try:
+                move_failed_staging(stg, q, f"{type(x).__name__}: {x}\nnever promoted\n")
+            except Fault as cleanup:
+                x = Fault(f"{x}; {cleanup}")
         print(f"GATE {a.label}: FAILED during write/promotion ({type(x).__name__}: {x}); see BUILD RESULT for the "
               f"measured CURRENT, journal and version folders")
         return failed(x, version)
