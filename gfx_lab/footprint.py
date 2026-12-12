@@ -17,7 +17,7 @@ def trim():
             fn(0)
 
 
-def trace(out, variant, mode):
+def trace(out, variant, mode, fenced=False, separate=False):
     out.mkdir(exist_ok=True, parents=True)
     proc = psutil.Process()
     result = []
@@ -54,6 +54,8 @@ def trace(out, variant, mode):
 
     _app = QApplication([])
     point("qt")
+    if mode == "imports":
+        return
     tmp = tempfile.TemporaryDirectory()
     if mode == "decode":
         import numpy as np
@@ -127,6 +129,15 @@ def trace(out, variant, mode):
     legacy = mode == "legacy"
     s = reference.Scene(ctx) if legacy else scene.Scene(ctx, cache=Path(tmp.name))
     hud = Overlay(s)
+    if fenced:
+        original = s.render
+
+        def render_and_wait(*args):
+            target = original(*args)
+            ctx.finish()
+            return target
+
+        s.render = render_and_wait
     point("init", s)
     size = (960, 540)
     for n, q in enumerate([0, 1, 2, 0, 1, 2]):
@@ -150,7 +161,8 @@ def trace(out, variant, mode):
     if not legacy:
         old = (
             reference.Scene(ctx, shared=s)
-            if variant.startswith("v10")
+            if "shared" in __import__("inspect").signature(reference.Scene).parameters
+            and not separate
             else reference.Scene(ctx)
         )
         frame(old, Overlay(old), v, size)
@@ -165,6 +177,8 @@ def trace(out, variant, mode):
         s.stream.gpu.clear()
         ctx.finish()
         point("gpu_freed", s)
+    if fenced:
+        del s.render, original, render_and_wait
     for b in reversed(s.buffers):
         b.release()
     s.buffers.clear()
@@ -185,8 +199,12 @@ def trace(out, variant, mode):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--variant", required=True)
+    p.add_argument("--fenced", action="store_true")
+    p.add_argument("--separate", action="store_true")
     p.add_argument(
-        "--mode", choices=["legacy", "scene", "driver", "decode"], required=True
+        "--mode",
+        choices=["imports", "legacy", "scene", "driver", "decode"],
+        required=True,
     )
     p.add_argument("--out", type=Path, required=True)
     trace(**vars(p.parse_args()))
