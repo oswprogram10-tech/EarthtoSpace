@@ -1,0 +1,70 @@
+{
+  "theme_id": "gfx.meridian",
+  "schema_version": 1,
+  "game_version_compat": ">=0.3.6,<1.0",
+  "display_name": "Meridian",
+  "author": "EarthtoSpace Graphics Lab",
+  "license": "CC0-1.0",
+  "description": "Survey contours and fine slate lines on an uncoated chart",
+  "eras": [
+    3
+  ],
+  "views": [
+    "EARTH",
+    "ORBIT",
+    "SOLAR_SYSTEM"
+  ],
+  "lenses": [
+    "political",
+    "economic",
+    "population",
+    "resources",
+    "diplomatic",
+    "military",
+    "logistics",
+    "launch"
+  ],
+  "style": {
+    "paper": "#EDE8D8",
+    "ocean": "#A0CBD2",
+    "ocean_deep": "#54869D",
+    "lake": "#8CBAC8",
+    "unowned_land": "#D3DDB9",
+    "coast_line": "#335961",
+    "country_border": "#33362D",
+    "state_border": "#54615ACC",
+    "province_border": "#7B807899",
+    "river": "#317992",
+    "selection": "#FFAF61",
+    "background": "#141D24",
+    "atmosphere": "#D8F1F76B",
+    "label_color": "#212C2B",
+    "label_halo": "#EDEFE3D9",
+    "country_border_px": 1.4,
+    "state_border_px": 0.9,
+    "province_border_px": 0.55,
+    "font_family": "Bahnschrift",
+    "font_family_fallback": "Malgun Gothic",
+    "owner_tint_strength": 0.43,
+    "lod": {
+      "enter": [
+        1.8,
+        0.7,
+        0.2
+      ],
+      "hysteresis": 0.12,
+      "show_country_labels": [
+        0,
+        1
+      ],
+      "show_state_labels": [
+        1,
+        2
+      ],
+      "show_province_labels": [
+        2,
+        3
+      ]
+    }
+  }
+}

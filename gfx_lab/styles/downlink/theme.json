@@ -1,0 +1,70 @@
+{
+  "theme_id": "gfx.downlink",
+  "schema_version": 1,
+  "game_version_compat": ">=0.3.6,<1.0",
+  "display_name": "Downlink",
+  "author": "EarthtoSpace Graphics Lab",
+  "license": "CC0-1.0",
+  "description": "Earth colour imagery and high contrast telemetry over navy",
+  "eras": [
+    4
+  ],
+  "views": [
+    "EARTH",
+    "ORBIT",
+    "SOLAR_SYSTEM"
+  ],
+  "lenses": [
+    "political",
+    "economic",
+    "population",
+    "resources",
+    "diplomatic",
+    "military",
+    "logistics",
+    "launch"
+  ],
+  "style": {
+    "paper": "#E3EAEE",
+    "ocean": "#216EA0",
+    "ocean_deep": "#0C274C",
+    "lake": "#378CBC",
+    "unowned_land": "#759568",
+    "coast_line": "#A6D8E4",
+    "country_border": "#F3E6B7",
+    "state_border": "#C3DCE8BC",
+    "province_border": "#A4B4CE77",
+    "river": "#5FBBE8",
+    "selection": "#84CDFF",
+    "background": "#060F20",
+    "atmosphere": "#87CFFF8A",
+    "label_color": "#F1F6FF",
+    "label_halo": "#10213DE0",
+    "country_border_px": 1.3,
+    "state_border_px": 0.85,
+    "province_border_px": 0.5,
+    "font_family": "Segoe UI",
+    "font_family_fallback": "Malgun Gothic",
+    "owner_tint_strength": 0.24,
+    "lod": {
+      "enter": [
+        1.65,
+        0.65,
+        0.21
+      ],
+      "hysteresis": 0.12,
+      "show_country_labels": [
+        0,
+        1
+      ],
+      "show_state_labels": [
+        1,
+        2
+      ],
+      "show_province_labels": [
+        2,
+        3
+      ]
+    }
+  }
+}

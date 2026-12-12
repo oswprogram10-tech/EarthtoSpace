@@ -1,0 +1,5 @@
+numpy==2.2.6
+Pillow>=10,<14
+PySide6-Essentials>=6.7,<7
+moderngl>=5.10,<6
+psutil>=5.9,<8

@@ -1,0 +1,71 @@
+{
+  "theme_id": "gfx.copperplate",
+  "schema_version": 1,
+  "game_version_compat": ">=0.3.6,<1.0",
+  "display_name": "Copperplate",
+  "author": "EarthtoSpace Graphics Lab",
+  "license": "CC0-1.0",
+  "description": "Copper ink on buff paper, brass selection, engraved relief",
+  "eras": [
+    1,
+    2
+  ],
+  "views": [
+    "EARTH",
+    "ORBIT",
+    "SOLAR_SYSTEM"
+  ],
+  "lenses": [
+    "political",
+    "economic",
+    "population",
+    "resources",
+    "diplomatic",
+    "military",
+    "logistics",
+    "launch"
+  ],
+  "style": {
+    "paper": "#F0DDB2",
+    "ocean": "#B3C3B0",
+    "ocean_deep": "#699197",
+    "lake": "#A5B7A6",
+    "unowned_land": "#EAD3A1",
+    "coast_line": "#574632",
+    "country_border": "#532F21",
+    "state_border": "#705238D0",
+    "province_border": "#81654C88",
+    "river": "#416F75",
+    "selection": "#E7B365",
+    "background": "#231D18",
+    "atmosphere": "#F8D69F77",
+    "label_color": "#3D2A1D",
+    "label_halo": "#F2E2C6DE",
+    "country_border_px": 1.7,
+    "state_border_px": 1.0,
+    "province_border_px": 0.6,
+    "font_family": "Georgia",
+    "font_family_fallback": "Malgun Gothic",
+    "owner_tint_strength": 0.38,
+    "lod": {
+      "enter": [
+        1.6,
+        0.6,
+        0.18
+      ],
+      "hysteresis": 0.12,
+      "show_country_labels": [
+        0,
+        1
+      ],
+      "show_state_labels": [
+        1,
+        2
+      ],
+      "show_province_labels": [
+        2,
+        3
+      ]
+    }
+  }
+}

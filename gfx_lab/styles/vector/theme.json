@@ -1,0 +1,71 @@
+{
+  "theme_id": "gfx.vector",
+  "schema_version": 1,
+  "game_version_compat": ">=0.3.6,<1.0",
+  "display_name": "Vector",
+  "author": "EarthtoSpace Graphics Lab",
+  "license": "CC0-1.0",
+  "description": "Graphite relief with thin mint navigation accents",
+  "eras": [
+    5,
+    6
+  ],
+  "views": [
+    "EARTH",
+    "ORBIT",
+    "SOLAR_SYSTEM"
+  ],
+  "lenses": [
+    "political",
+    "economic",
+    "population",
+    "resources",
+    "diplomatic",
+    "military",
+    "logistics",
+    "launch"
+  ],
+  "style": {
+    "paper": "#AACAD5",
+    "ocean": "#103A52",
+    "ocean_deep": "#08152D",
+    "lake": "#165369",
+    "unowned_land": "#327074",
+    "coast_line": "#54BCBE",
+    "country_border": "#83EADF",
+    "state_border": "#61BEBCC5",
+    "province_border": "#588D9A77",
+    "river": "#54C2D0",
+    "selection": "#85F6D0",
+    "background": "#070F1C",
+    "atmosphere": "#6FDDDD73",
+    "label_color": "#E6FCFF",
+    "label_halo": "#08152DE6",
+    "country_border_px": 1.25,
+    "state_border_px": 0.8,
+    "province_border_px": 0.45,
+    "font_family": "Consolas",
+    "font_family_fallback": "Malgun Gothic",
+    "owner_tint_strength": 0.19,
+    "lod": {
+      "enter": [
+        1.7,
+        0.7,
+        0.22
+      ],
+      "hysteresis": 0.12,
+      "show_country_labels": [
+        0,
+        1
+      ],
+      "show_state_labels": [
+        1,
+        2
+      ],
+      "show_province_labels": [
+        2,
+        3
+      ]
+    }
+  }
+}
