@@ -18,12 +18,21 @@ from game.core import constants as C
 from game.core.semantic_hash import compute_semantic_hash
 from game.ai import evaluate_all_ai_countries
 from game.population import movement_ledger as moves, income_ledger
+from game.population.income_ledger import rows_of_uids
 from tools.bench_scale import _stats
 from tools.reference_hashes import environment
 from tools.longrun_rules import Monitor, Rules
 
 ICE = C.GOOD_ID_BY_CODE["goods.water_ice"] - C.STOCKPILE_OFFSET
 LOCAL = [C.LOCAL_OXYGEN, C.LOCAL_WATER, C.LOCAL_THERMAL, C.LOCAL_ELECTRICITY]
+LOCAL_DETAIL = (
+    ("oxygen", C.LOCAL_OXYGEN),
+    ("water", C.LOCAL_WATER),
+    ("thermal", C.LOCAL_THERMAL),
+    ("electricity", C.LOCAL_ELECTRICITY),
+    ("habitation", C.LOCAL_HABITATION),
+    ("shielding", C.LOCAL_SHIELDING),
+)
 
 
 def populations(st):
@@ -36,17 +45,21 @@ def routes(st):
 
 
 def weekly_flows(st):
-    """Weekly regional migration only when both UID endpoints still resolve."""
+    """Weekly regional migration only when both UID endpoints still resolve in current pop_uid."""
     ledger = moves.current(st)
     if ledger is None:
         return {}, None
     totals = ledger.totals()
     delta = np.zeros(len(st.region_id), dtype=np.int64)
     if totals.get("MIGRATION"):
-        a = ledger.arrays()
+        a = ledger.recorded()
         mask = a["kind"] == moves.MIGRATION
+        now_uid = np.asarray(st.pop_uid, dtype=np.int64)
         for name, sign in (("src", -1), ("dst", 1)):
-            rows = a[name][mask]
+            uids = a[name + "_uid"][mask]
+            if (uids < 0).any():
+                return totals, None
+            rows = rows_of_uids(now_uid, uids)
             if (rows < 0).any():
                 return totals, None
             np.add.at(delta, st.pop_region_id[rows], sign*a["n"][mask])
@@ -94,6 +107,7 @@ class Observer:
                        r.window, r.repeat, dict(active=key in current))
             if m.week-last >= r.window:
                 del self.changed[key]
+                m.history.pop(("route", key), None)
         self.routes = current
         for i in np.flatnonzero((st.escrow_status == C.ESCROW_IN_TRANSIT) &
                                 (st.escrow_waiting_window == 0)):
@@ -109,15 +123,21 @@ class Observer:
         pop = populations(st)
         births = np.bincount(st.pop_region_id, weights=st.pop_weekly_births, minlength=len(pop))
         deficits = st.region_local_goods[:, LOCAL, 3].max(axis=1)
+        lethal_deficits = st.region_local_goods[:, [C.LOCAL_OXYGEN, C.LOCAL_WATER], 3].max(axis=1)
         outposts = {}
         for i, code in enumerate(st.region_idx_to_code):
             n, ice, deaths = int(pop[i]), float(st.region_stockpile[i, ICE]), int(st.region_weekly_deaths[i])
             old, prev_ice, prev_deaths = self.old.get(code, (n, ice, deaths))
             space = bool(st.region_layer[i] != C.LAYER_EARTH)
-            deficit = float(deficits[i]) if not st.region_has_atmosphere[i] else 0.
+            no_atmo = not st.region_has_atmosphere[i]
+            deficit = float(deficits[i]) if no_atmo else 0.
+            lethal = float(lethal_deficits[i]) if no_atmo else 0.
+            detail = ({name: float(st.region_local_goods[i, idx, 3]) for name, idx in LOCAL_DETAIL}
+                      if no_atmo else None)
             flow = dict(births=int(births[i]), deaths=deaths,
                         migration=None if migration is None else int(migration[i]))
-            m.region(code, old, n, space, flow, deficit, ice, prev_ice, prev_deaths)
+            m.region(code, old, n, space, flow, deficit, ice, prev_ice, prev_deaths,
+                     lethal_shortage=lethal, local_deficits=detail)
             self.old[code] = n, ice, deaths
             if space:
                 supply, demand = map(float, st.region_local_goods[i, C.LOCAL_ELECTRICITY, :2])
@@ -127,7 +147,8 @@ class Observer:
                     m.emit("logistics", ("region", code), "power_lag_weeks", lag, 0, r.trend,
                            dict(supply=supply, demand=demand))
                 self.energy[code] = (supply, demand)
-                outposts[code] = dict(population=n, ice=ice, deficit=deficit, **flow)
+                outposts[code] = dict(population=n, ice=ice, deficit=deficit,
+                                      local_deficits=detail, **flow)
 
         self.logistics(st)
         money = float(st.total_system_money())
