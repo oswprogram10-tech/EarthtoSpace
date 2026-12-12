@@ -164,10 +164,21 @@ def test_gl_skips_in_linux_ui_job_are_covered_by_windows_gpu_suite():
 
 def test_step_summary_lists_skipped_nodes(tmp_path, monkeypatch):
     summary = tmp_path / "step.md"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    rc, _ = _run_temp_suite(
-        tmp_path, monkeypatch, "audit_summary",
-        'import pytest\ndef test_ok():\n    pass\ndef test_gl():\n    pytest.skip("no GL")\n',
-    )
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    test_file = tests_dir / "test_sample.py"
+    test_file.write_text('import pytest\ndef test_ok():\n    pass\ndef test_gl():\n    pytest.skip("no GL")\n', encoding="utf-8")
+    monkeypatch.setitem(ci_tests.SUITES, "audit_summary", [str(test_file)])
+    rc = ci_tests.run_suite("audit_summary", root=tmp_path, step_summary=str(summary))
     text = summary.read_text(encoding="utf-8")
     assert rc == 0 and "PASS_WITH_SKIPS" in text and "test_gl" in text and "no GL" in text
+
+
+def test_run_suite_ignores_the_job_summary_of_the_surrounding_ci_job(tmp_path, monkeypatch):
+    """The headless job runs these tests with GITHUB_STEP_SUMMARY set: their temporary suites (including
+    deliberate failures) must not appear in the real job summary."""
+    summary = tmp_path / "job-summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    rc, _ = _run_temp_suite(tmp_path, monkeypatch, "audit_fail_isolated", "def test_bad():\n    assert 1 == 2\n")
+    assert rc == 1
+    assert not summary.exists()

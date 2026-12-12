@@ -275,7 +275,7 @@ def verify_partitions(root: Path = ROOT) -> tuple[bool, dict]:
     return ok, report
 
 
-def run_suite(suite: str, root: Path = ROOT) -> int:
+def run_suite(suite: str, root: Path = ROOT, step_summary: str | None = None) -> int:
     """Execute one CI suite, validate JUnit XML, write summary+environment JSON, and return verdict exit code."""
     reports_dir = root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -315,7 +315,7 @@ def run_suite(suite: str, root: Path = ROOT) -> int:
         "error_tests": summary["error_tests"],
     }
     summary_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    write_step_summary(payload, os.environ.get("GITHUB_STEP_SUMMARY"))
+    write_step_summary(payload, step_summary)
     print(
         f"[ci_tests] suite={suite} verdict={verdict} exit={final_rc} pytest_rc={pytest_rc} "
         f"counts={json.dumps(payload['counts'])}",
@@ -343,7 +343,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("suite is required unless --verify-partitions is specified")
     if args.suite.startswith("windows") and sys.platform != "win32":
         parser.error("Windows required (NOT_RUN)")
-    return run_suite(args.suite, ROOT)
+    # Only the real CI run writes the job summary; run_suite() calls from tests (temporary roots) never do.
+    return run_suite(args.suite, ROOT, step_summary=os.environ.get("GITHUB_STEP_SUMMARY"))
 
 
 if __name__ == "__main__":
