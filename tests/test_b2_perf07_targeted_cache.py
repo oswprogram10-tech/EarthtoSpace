@@ -170,6 +170,22 @@ def test_large_field_hit_and_miss(core1836):
         assert v == _off(lambda: _snap_list(snap, n))
 
 
+def test_large_field_cached_values_are_immutable(core1836):
+    """The B2-PERF-02/03 immutability checks (test_cached_values_are_immutable_and_copies,
+    test_cached_results_cannot_be_changed) on fields above the threshold: the shared value cannot be changed."""
+    snap = core1836.create_snapshot()
+    t = _snap_list(snap, BIG2D)
+    with pytest.raises(TypeError):
+        t[0] = 0  # type: ignore[index]
+    with pytest.raises(TypeError):
+        t[0][0] = 0.0  # type: ignore[index]
+    u = _snap_list(snap, BIG)
+    with pytest.raises(TypeError):
+        u[0] = -1  # type: ignore[index]
+    assert _snap_list(snap, BIG2D) is t and t[0] == tuple(snap.region_stockpile[0].tolist())
+    assert u == tuple(snap.bldg_region_id.tolist())
+
+
 @pytest.mark.parametrize("field,change", [
     (BIG, lambda a: setattr(a, "dtype", np.uint8)),
     (BIG, lambda a: setattr(a, "dtype", np.float32)),
