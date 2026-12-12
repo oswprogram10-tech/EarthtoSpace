@@ -197,7 +197,7 @@ class Globe(QOpenGLWidget):
 
 
 class Window(QWidget):
-    def __init__(self, software=False):
+    def __init__(self, software=False, responsive=False):
         super().__init__()
         self.setWindowTitle("EarthtoSpace    /    Graphics Lab")
         self.resize(1340, 870)
@@ -217,7 +217,13 @@ class Window(QWidget):
         if software:
             self.fallback("OpenGL 3.3 unavailable or --flat selected")
             return
-        self.globe = g = Globe(v, self)
+        if responsive:
+            from .responsive import ResponsiveGlobe
+
+            g = ResponsiveGlobe(v, self)
+        else:
+            g = Globe(v, self)
+        self.globe = g
         bar = QHBoxLayout()
         bar.setContentsMargins(12, 10, 12, 10)
         self.box.addLayout(bar)
@@ -391,7 +397,7 @@ def main():
     software = (
         "--flat" in sys.argv or not probe.create() or probe.format().version() < (3, 3)
     )
-    window = Window(software)
+    window = Window(software, responsive="--responsive" in sys.argv)
     window.show()
     return app.exec()
 
