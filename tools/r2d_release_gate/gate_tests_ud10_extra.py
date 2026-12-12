@@ -308,10 +308,33 @@ class Extra(unittest.TestCase):
             else:
                 import fcntl
                 fcntl.flock(fd, fcntl.LOCK_UN)
-            events.append(event("holder_released", fd))
+            if os.name == "nt":
+                events.append(event("holder_released", fd))
+
+        def check_holder():
+            st = lock.lstat()
+            self.assertEqual([st.st_dev, st.st_ino], file_id)
+            self.assertEqual(identity(fd), file_id)
+            if sys.platform.startswith("linux"):
+                # Check this open description, not just contention on the path.
+                info = Path(f"/proc/self/fdinfo/{fd}").read_text()
+                locks = [line.split() for line in info.splitlines() if line.startswith("lock:")]
+                owner = ["FLOCK", "ADVISORY", "WRITE", str(os.getpid())]
+                if len(locks) != 1 or locks[0][2:6] != owner:
+                    events.append(event("holder_lost", fd, locks=locks))
+                else:
+                    major, minor, ino = locks[0][6].split(":")
+                    self.assertEqual([os.makedev(int(major, 16), int(minor, 16)), int(ino)], file_id)
+
+        def tracked_flock(target, operation):
+            result = native(target, operation)
+            if target == fd:
+                action = "holder_released" if operation == fcntl.LOCK_UN else "holder_changed"
+                events.append(event(action, fd))
+            return result
 
         try:
-            with lock.open("r+b", buffering=0) as holder:
+            with lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks:
                 fd = holder.fileno()
                 if os.name == "nt":
                     import msvcrt
@@ -319,6 +342,8 @@ class Extra(unittest.TestCase):
                 else:
                     import fcntl
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    native = fcntl.flock
+                    hooks.enter_context(patch.object(fcntl, "flock", tracked_flock))
                 events.append(event("held", fd))
                 file_id = before[".gate.lock"][1:3]
                 self.assertEqual(identity(fd), file_id)
@@ -338,15 +363,17 @@ class Extra(unittest.TestCase):
                     busy = (errno.EACCES, errno.EAGAIN, errno.EDEADLK) if os.name == "nt" else (
                         errno.EAGAIN, errno.EWOULDBLOCK)
                     self.assertIn(first[-1]["errno"], busy)
-                    self.assertEqual(events[-1]["action"], "held", "early holder release")
+                    check_holder()
                     self.assertIsNone(child.poll())
                     if alias is not None:
+                        self.assertFalse(os.path.lexists(alias), "pre-existing alias")
                         alias.mkdir()
                         added = alias.relative_to(self.root).as_posix()
                         self.assertNotIn(added, before)
                         st = alias.lstat()
                         expected[added] = [stat.filemode(st.st_mode), st.st_dev, st.st_ino, None, None]
                         events.append(event("alias_created", fd))
+                    check_holder()
                     release()
                 stdout, stderr = child.communicate(input=b"R" if first else None, timeout=120)
                 msg, err = (s.decode("utf-8", errors="replace") for s in (stdout, stderr))
@@ -356,15 +383,28 @@ class Extra(unittest.TestCase):
             if child is not None and child.returncode is None:
                 child.kill()
                 child.communicate()
+            reaped = child is not None and child.returncode is not None
+            if child is not None and os.name == "posix":
+                with self.assertRaises(ChildProcessError):
+                    os.waitpid(child.pid, os.WNOHANG)
             after = self.snapshot()
             observed = read_trace()
             self.save(args=args, code=child.returncode if child else None, stdout=msg, stderr=err,
-                      verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
+                      reaped=reaped, verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
                       events=sorted(events + observed, key=lambda e: e["ns"]), added=added,
                       before=before, after=after, unchanged=expected == after)
             self.assertEqual(expected, after)
         self.assertEqual(err, "")
         self.assertIsNotNone(first, "missing native lock contention before release")
+        self.assertTrue(reaped)
+        self.assertNotEqual(child.pid, os.getpid())
+        self.assertTrue(all(e["pid"] == os.getpid() and e["file_id"] == file_id for e in events))
+        timeline = sorted(events + observed, key=lambda e: e["ns"])
+        order = ["held", "attempt", "denied"]
+        if alias is not None:
+            order.append("alias_created")
+        order.extend(["holder_released", "attempt", "acquired", "unlock", "released"])
+        self.assertEqual([e["action"] for e in timeline], order, "broken lock continuity")
         self.assertLessEqual(events[0]["ns"], first[0]["ns"])
         self.assertLessEqual(first[-1]["ns"], events[1]["ns"])
         self.assertEqual(observed[:2], first)
@@ -397,4 +437,5 @@ if __name__ == "__main__":
     OUT = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
     if OUT:
         OUT.mkdir(parents=True)
-    unittest.main(verbosity=2)
+    runpy.run_path(str(Path(__file__).with_name("ud10_result.py")))["run"](
+        "Extra", OUT, len(sys.argv) > 1)

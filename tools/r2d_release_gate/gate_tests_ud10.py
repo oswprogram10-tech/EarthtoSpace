@@ -201,4 +201,5 @@ if __name__ == "__main__":
     OUT = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
     if OUT:
         OUT.mkdir(parents=True)
-    unittest.main(verbosity=2)
+    runpy.run_path(str(Path(__file__).with_name("ud10_result.py")))["run"](
+        "Verify", OUT, len(sys.argv) > 1)
