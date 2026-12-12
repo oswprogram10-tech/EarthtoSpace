@@ -513,6 +513,22 @@ def prepare(path, out):
                 "note": e["uncertainty_notes"],
             }
         )
+    places = []
+    for k, lon, lat, place, srcid, reason in lines("places.tsv"):
+        assert srcid in known and k in entities
+        places.append(
+            {
+                "historical_entity_id": key(k),
+                "lon": float(lon),
+                "lat": float(lat),
+                "label": place,
+                "source_id": srcid,
+                "review_topic": reason,
+                "coordinate_basis": "INFERRED • orientation only",
+                "as_of": DAY,
+            }
+        )
+    table(out / "REVIEW_LOCATORS.csv", places)
     features = []
     for k, e in entities.items():
         assert set(e["source_ids"]) <= known, e

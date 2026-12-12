@@ -357,7 +357,7 @@ def run(path, out, as_of, crs="EPSG:4326"):
         status=Counter(r["status"] for r in result),
         split=sum(r["split_required"] for r in result),
         small=sum(r["pixels"] < 10 for r in result),
-        shared_count=sum(r["shared_km2"] > 0 for r in result),
+        shared_count=sum(r["shared_km2"] > 1e-6 for r in result),
         lost=[k for k in full if not byid[k]],
         **{
             k: round(sum(r[k] for r in result), 6)
