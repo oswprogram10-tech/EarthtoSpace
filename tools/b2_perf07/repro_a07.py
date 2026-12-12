@@ -1,6 +1,7 @@
 """B2-PERF-07 copy of tools/b2_perf04/repro_a07.py (PERF-04 tools commit dc05a08) with one addition:
 --snap-list-threshold N sets game.ai.layers.SNAP_LIST_CACHE_MIN_SIZE in this process and in every child process
-(through the environment variable B2PERF07_SNAP_LIST_THRESHOLD, read only by this script). With N = 0 every array
+(through the environment variable B2PERF07_SNAP_LIST_THRESHOLD, read only by this script); only for the P07-01
+tree eaf62a6: on B2-PERF-07 FIX01 and later trees there is no threshold and the option stops with an error. With N = 0 every array
 goes through the per-snapshot cache, as before P07-01; without the option the product value is used. Cases,
 verdicts and output files are unchanged.
 
@@ -56,6 +57,8 @@ def _child_report(snap_or_none, scenario, field, q, fake_pid):
     _snap_list(s2, field)
     out["child_snapshot_issued"] = issued_arrays(s2) is not None
     out["child_snapshot_stats"] = list(SC.STATS.get("tolist", [0, 0, 0]))
+    if fake_pid:  # B2-AUDIT-10 TOOL01: give multiprocessing its real pid back before the Queue (Linux timed out)
+        os.getpid = real
     q.put(out)
 
 
@@ -82,8 +85,10 @@ def main(argv=None) -> int:
     from game.ai.layers import _reachable_markets, _snap_list
     import game.ai.layers as _L07
     if os.environ.get("B2PERF07_SNAP_LIST_THRESHOLD"):
+        if not hasattr(_L07, "SNAP_LIST_CACHE_MIN_SIZE"):  # FIX01 and later: no threshold, the option is an error
+            raise SystemExit("--snap-list-threshold: this tree has no SNAP_LIST_CACHE_MIN_SIZE (B2-PERF-07 FIX01)")
         _L07.SNAP_LIST_CACHE_MIN_SIZE = int(os.environ["B2PERF07_SNAP_LIST_THRESHOLD"])
-    print("snap_list_threshold", _L07.SNAP_LIST_CACHE_MIN_SIZE, flush=True)
+    print("snap_list_threshold", getattr(_L07, "SNAP_LIST_CACHE_MIN_SIZE", "none (every size cached)"), flush=True)
     from game.core.engine import SimulationCore
     from game.core.snapshot import issued_arrays
 
