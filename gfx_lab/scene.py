@@ -84,7 +84,7 @@ class Scene(reference.Scene):
     def shader(self, name):
         return (
             super()
-            .shader("surface10.frag" if name == "surface.frag" else name)
+            .shader(name)
             .replace("// TILE_FUNCTIONS", super().shader("tile.glsl"))
         )
 
