@@ -355,6 +355,9 @@ class Suite:
         def n3_checks(r, cli, n):
             rep = []
             v_low, v_can = e.verify(r, L.lower()), e.verify(r, L)
+            for check in (v_low, v_can):
+                if check["exit"] != 7 or "V-COLLISION" not in check["out"] or "approval APPROVED" in check["out"]:
+                    rep.append(f"verify did not refuse the collision: {check}")
             b = snap(r)
             bl = e.build(r, L)
             a2 = snap(r)
@@ -372,7 +375,7 @@ class Suite:
             with open(os.path.join(e.out, "evidence", "N3_verify_build.json"), "w", encoding="utf-8", newline="\n") as f:
                 json.dump(self._n3, f, ensure_ascii=False, indent=1)
             self.log.append(f"OBSERVED N3 verify {L.lower()} exit {self._n3['verify_lower']['exit']}; verify {L} exit "
-                            f"{self._n3['verify_canonical']['exit']} (verify is unchanged in 3.4: UD10-05)")
+                            f"{self._n3['verify_canonical']['exit']} (UD10-05 B: both spellings must fail with V-COLLISION)")
             print(self.log[-1])
         self.ntfs_case("N4", "registered folder F-111-R1-G2, lower-case alias staging, CURRENT unreadable, policy", L,
                        L.lower() + ".run", L + ".own", True, True)

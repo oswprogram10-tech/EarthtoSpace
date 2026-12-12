@@ -9,6 +9,10 @@ Commands and options are the same as the R2D-DPLUS-05/06 gate:
   recover --root ROOT [--policy P] [--lock-timeout S]
   contract                      print the release contract (JSON) and exit
 
+UD10-05 B: under the root lock, verify refuses a collision involving the requested spelling (V-COLLISION, 7)
+or unresolved identity (V-IDENTITY, 7). An unrelated collision does not prevent verification. Without --policy
+no policy keys participate. The namespace is checked again before success, without repairing or renaming entries.
+
 Validation levels (RELEASE_VALIDATION_CONTRACT.md). Every path (build staging and promoted folder, verify, recover,
 journal targets, the build's own recovery) evaluates a release with the same function, evaluate_release():
   L1 structure   the folder, MANIFEST.json and the trusted RELEASE_CONTRACT agree (files, names, types, links, keys)
@@ -2004,7 +2008,7 @@ def collision_lists(root):
     return {d: _listing(root, d) for d in ("releases", "diagnostics", ".staging")}
 
 
-def label_collisions(root, ctx=None, extra=(), lists=None):
+def label_collisions(root, ctx=None, extra=(), lists=None, *, lookup=()):
     """FIX10-01 (D09-O02, D10-F01; DEC-0258 option A: the whole collision set is held). Every label name of the root
     in a collision relation with another one, identified before anything is changed:
       normalisation  two different names whose norm_name (NFC + casefold) is equal;
@@ -2012,7 +2016,8 @@ def label_collisions(root, ctx=None, extra=(), lists=None):
                      (measured with lstat and the file identity, nothing is followed).
     Names that take part: the valid label names among the entries of ROOT/releases and ROOT/diagnostics and the owners
     of ROOT/.staging entries, the labels of the given policy (release allowlist and diagnostic_only) and `extra` (the
-    label a build was asked for). The original spelling of every name is kept: the normalised name is used only to
+    label a build was asked for). A verify lookup also probes the requested spelling, but cannot by itself turn
+    policy-only names into a collision. The original spelling of every name is kept: the normalised name is used only to
     group names, never to look up an approval or to name, rename or write anything.
     Returns (groups, unexamined): groups is the sorted list of collision sets (sorted lists of 2 or more names, each
     with at least one name found under ROOT or given in `extra`); unexamined maps a name whose identity could not be
@@ -2025,7 +2030,8 @@ def label_collisions(root, ctx=None, extra=(), lists=None):
         if isinstance(listed, list):
             names = map(staging_owner, listed) if d == ".staging" else listed
             found.update(n for n in names if label_ok(n))
-    wanted = set(x for x in extra if label_ok(x))
+    requested = {x for x in extra if label_ok(x)}
+    wanted = requested | {x for x in lookup if label_ok(x)}
     pol = (set(ctx.allow) | set(ctx.diagnostic_only)) if ctx is not None else set()
     parent = {n: n for n in found | wanted | set(x for x in pol if label_ok(x))}
 
@@ -2097,7 +2103,7 @@ def label_collisions(root, ctx=None, extra=(), lists=None):
     for n in parent:
         sets.setdefault(find(n), []).append(n)
     groups = sorted(sorted(g) for g in sets.values()
-                    if len(g) > 1 and any(x in found or x in wanted for x in g))
+                    if len(g) > 1 and any(x in found or x in requested for x in g))
     return groups, unexamined
 
 
@@ -2309,7 +2315,31 @@ def cmd_verify(a):
         return 8
 
 
+def _verify_name_error(root, label, ctx, *, require_release=False):
+    """Use the same locked namespace and equivalence rules as build and recover."""
+    lists = collision_lists(root)
+    groups, unknown = label_collisions(root, ctx, lists=lists, lookup=(label,))
+    for group in groups:
+        if label in group:
+            return f"V-COLLISION label collision set {group}"
+    if label in unknown:
+        return f"V-IDENTITY cannot establish label identity ({unknown[label]})"
+    # Even an empty listing can disagree with a direct lookup during external changes.
+    if require_release and label not in lists["releases"]:
+        return "V-IDENTITY release lookup does not match the directory listing"
+    return None
+
+
 def _verify_locked(a, ctx):
+    try:
+        os.listdir(a.root)
+    except OSError as x:
+        # Only the three managed namespaces participate in the collision check.
+        print(f"VERIFY {a.label}: NOTE cannot enumerate ROOT ({type(x).__name__})")
+    error = _verify_name_error(a.root, a.label, ctx)
+    if error:
+        print(f"VERIFY {a.label}: FAILED {error}")
+        return 7
     ld = label_dir(a.root, a.label)
     ptr, pe, ie, ae = evaluate_pointer(a.root, a.label, ctx)
     e = pe or ie or (ae or [])
@@ -2353,6 +2383,11 @@ def _verify_locked(a, ctx):
                 notes.append(f"  NOTE leftover temp file of a dead run {n} (recover removes it)")
             else:
                 notes.append(f"  NOTE unexpected entry {n} in the label folder")
+    if not e and not bad:
+        error = _verify_name_error(a.root, a.label, ctx, require_release=True)
+        if error:
+            print(f"VERIFY {a.label}: FAILED {error}")
+            return 7
     shown = ptr["version"] if ptr is not None and not pe and not ie and not ae else "invalid"
     ok_word = "OK" if ctx is not None else "OK (structure and integrity only; approval NOT_CHECKED without --policy)"
     print(f"VERIFY {a.label}: CURRENT {shown} {ok_word if not e else 'FAILED ' + '; '.join(e[:40])}")

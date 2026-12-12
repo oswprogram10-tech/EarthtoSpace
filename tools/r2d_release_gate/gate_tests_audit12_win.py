@@ -822,10 +822,18 @@ class Runner:
         cid = "C-verify-alias-observation"
         r = self.make_root(cid)
         shutil.copytree(self.src, r / "releases" / LABEL.lower())
+        (r / ".gate.lock").touch()
+        before = snap(r)
         v_low = self.run_cli(self.verify_cmd(r, LABEL.lower()))
+        middle = snap(r)
         v_can = self.run_cli(self.verify_cmd(r, LABEL))
-        ok = v_low["exit"] == 7 and v_can["exit"] == 0
-        self.record(cid, "C", "W1", f"releases/{LABEL.lower()} verified under lowercase vs canonical", "verify lowercase=7, canonical=0 (UD10-05)", "PASS" if ok else "FAIL", v_can, notes=f"v_low={v_low['exit']}, v_can={v_can['exit']}")
+        after = snap(r)
+        ok = before == middle == after and all(
+            v["exit"] == 7 and "V-COLLISION" in v["stdout"] and "approval APPROVED" not in v["stdout"]
+            for v in (v_low, v_can))
+        self.record(cid, "C", "W1", f"releases/{LABEL.lower()} verified under lowercase vs canonical",
+                    "both spellings 7, V-COLLISION, zero delta (UD10-05 B)", "PASS" if ok else "FAIL",
+                    v_can, before, after, diff_snap(before, after), notes=f"lowercase={v_low!r}, middle unchanged={middle == before}")
 
     def run_all(self):
         self.run_a11_01()
