@@ -96,7 +96,7 @@ for (let e = 1; e <= 6; e++) {
   await output(() => district(e));
   variants.push({
     era: e,
-    theme: theme(e),
+    theme: e >= 5 ? "Role mix" : theme(e),
     label: eras[e - 1][0],
     set: eras[e - 1][1],
   });

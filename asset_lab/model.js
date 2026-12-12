@@ -309,9 +309,11 @@ export async function manifest(s, m, data) {
     variant_id: sha.slice(0, 16),
     semantic_tags: [...new Set(groups)],
     era_candidate: s.c.era,
-    visual_style: s.c.palette || theme(s.c.era),
+    visual_style: s.c.palette || (s.c.era >= 5 ? "Role mix" : theme(s.c.era)),
     dimensions: m.bounds.getSize(V()).toArray(),
-    coordinate_system: "RH +Y up, metres (illustrative)",
+    coordinate_system: s.gis
+      ? "RH +Y up, local scaled DEM, +X east, +Z south"
+      : "RH +Y up, metres (illustrative)",
     pivot: [0, 0, 0],
     bounding_box: [m.bounds.min.toArray(), m.bounds.max.toArray()],
     sockets: s.nodes.flatMap((n) =>
@@ -336,12 +338,16 @@ export async function manifest(s, m, data) {
     ),
     LOD: s.c.lod,
     source: "asset_lab procedural / " + s.name,
-    license: "Original project artwork / rights reserved",
+    license: s.gis
+      ? "Original procedural artwork with separate DEM rights. See terrain_source and DEM-ATTRIBUTION.md"
+      : "Original project artwork / rights reserved",
     sha256: sha,
     compatible_building_ids: [
       ...new Set(ids.map((i) => library[i]?.building).filter(Boolean)),
     ],
-    observed_or_interpretive: "GENERATED / interpretive",
+    observed_or_interpretive: s.gis
+      ? "Input elevation grid / interpretive water, transport and buildings"
+      : "GENERATED / interpretive",
     generation_seed: s.c.seed,
     settings: s.c,
     terrain_source: s.gis

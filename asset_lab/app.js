@@ -1,7 +1,7 @@
 import { visibleDensity } from "./visibility.js";
 import { labels } from "./gis.js";
 import { gisCity } from "./scenes.js";
-import { moveBranch, rejoin } from "./transforms.js";
+import { moveBranch, rejoin, snapNearest } from "./transforms.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { V, ground, space, styles, palettes, theme, rad } from "./kit.js";
@@ -243,6 +243,7 @@ function updateSelection(outline = true) {
   $("roll").value = n.roll || 0;
   $("spatial").hidden = s.family !== "space";
   $("realign").disabled = !s.links.some(([, b]) => b[0] === n.key);
+  $("nearest").disabled = n === s.nodes[0] || !$("realign").disabled;
   $("scale").value = n.scale[0];
   const ports = space[n.id]?.sockets || [];
   options(
@@ -442,6 +443,7 @@ $("method").onchange = () => {
   $("twist").disabled = $("method").value === "ortho";
 };
 const twist = () => ($("twist").disabled ? 0 : +$("twist").value);
+$("nearest").onclick = edit((t, n) => snapNearest(t, n, twist()));
 $("realign").onclick = edit((t, n) => {
   rejoin(t, n, twist());
 });

@@ -48,6 +48,11 @@ with sync_playwright() as driver:
    assert p.inner_text('#sub').split()[1]!=p.inner_text('#sub').split()[3]
    btn('#fit')
  btn('#mode button:nth-child(3)');select('사방 결합')
+ p.select_option('#add','array');btn('#free')
+ assert 'detached' in p.inner_text('#notice')
+ btn('#nearest');assert p.inner_text('#notice')=='',p.inner_text('#notice')
+ btn('#undo');assert 'detached' in p.inner_text('#notice')
+ btn('#undo');assert p.locator('#parts option').count()==1
  btn('#pins');p.select_option('#add','array');p.select_option('#socket','port');btn('#snap')
  assert p.locator('#parts option').count()==2,p.inner_text('#notice')
  shot('sockets')

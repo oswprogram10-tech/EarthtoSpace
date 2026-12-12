@@ -99,3 +99,49 @@ export function rejoin(s, n, twist = 0) {
     twist,
   );
 }
+
+// A free component may join only the component reachable from the scene root.
+// Never steal an occupied socket or reparent part of the connected assembly.
+export function snapNearest(s, child, twist = 0) {
+  const root = s.nodes[0].key,
+    used = new Set(),
+    edges = new Map();
+  for (const [[a, p], [b, q]] of s.links) {
+    if (b === child.key) throw Error("상위 연결이 이미 있습니다");
+    used.add(JSON.stringify([a, p]));
+    used.add(JSON.stringify([b, q]));
+    if (!edges.has(a)) edges.set(a, []);
+    edges.get(a).push(b);
+  }
+  const connected = new Set([root]);
+  for (const key of connected)
+    for (const k of edges.get(key) || []) connected.add(k);
+  if (connected.has(child.key)) throw Error("분리된 모듈을 선택하세요");
+  const open = (n) =>
+    space[n.id].sockets
+      .filter((a) => !used.has(JSON.stringify([n.key, a.id])))
+      .map((a) => socket(n, a.id));
+  const mates = open(child);
+  let best;
+  for (const parent of s.nodes)
+    if (connected.has(parent.key))
+      for (const a of open(parent))
+        for (const b of mates) {
+          if (
+            !a.accepts.includes(b.type) ||
+            !b.accepts.includes(a.type) ||
+            !a.families.includes(space[child.id].group)
+          )
+            continue;
+          const distance = a.point.distanceToSquared(b.point);
+          if (!best || distance < best.distance)
+            best = { parent, a, b, distance };
+        }
+  if (!best) throw Error("호환되는 빈 소켓이 없습니다");
+  const { parent, a, b } = best;
+  align(s, parent, a.id, child, b.id, twist);
+  s.links.push([
+    [parent.key, a.id],
+    [child.key, b.id],
+  ]);
+}

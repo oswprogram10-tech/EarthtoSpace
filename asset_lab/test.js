@@ -2,7 +2,7 @@ import { gisCity } from "./scenes.js";
 import { sites, projection } from "./gis.js";
 import { visibleDensity } from "./visibility.js";
 import { PerspectiveCamera } from "three";
-import { moveBranch, rejoin } from "./transforms.js";
+import { moveBranch, rejoin, snapNearest } from "./transforms.js";
 import { inclined } from "./scenes.js";
 import { csv } from "./node-io.js";
 import assert from "node:assert/strict";
@@ -299,6 +299,18 @@ await test("camera density changes visible prefix without mutating state", () =>
     assert.equal(near.total, near.visible);
     assert.equal(original, JSON.stringify(s));
   });
+});
+await test("free branch snaps once to compatible vacant socket and preserves children", () => {
+  const s = single("hub"),
+    b = node("extra", "truss", 18);
+  s.nodes.push(b);
+  attach(s, "extra", "bow", "array");
+  bad(s, "detached");
+  snapNearest(s, b, 26);
+  clean(s);
+  assert.equal(s.links.length, 2);
+  assert.throws(() => snapNearest(s, b));
+  assert.throws(() => snapNearest(s, s.nodes[0]));
 });
 csv("out/review/FUNCTIONAL_TESTS.csv", results);
 let rows = [];
