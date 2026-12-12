@@ -3,6 +3,7 @@ import { write, csv } from "./node-io.js";
 import { ground, space, palettes, theme } from "./kit.js";
 import {
   recipes,
+  inclined,
   assembly,
   district,
   growth,
@@ -99,6 +100,7 @@ for (let e = 1; e <= 6; e++) {
   });
 }
 for (let k in recipes) await output(() => assembly(k));
+await output(inclined);
 for (let i = 1; i <= 7; i++) await output(() => growth(i));
 write(review + "SAMPLE_ASSEMBLIES.json", samples);
 write(review + "ASSET_MANIFEST.json", assets);

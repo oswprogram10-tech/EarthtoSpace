@@ -1,3 +1,5 @@
+import { align, socket } from "./transforms.js";
+export { socket };
 import { V, rad, ground, space, styles, palettes, noise } from "./kit.js";
 import "./ground.js";
 import "./space.js";
@@ -60,6 +62,8 @@ export const node = (key, id, x = 0, y = 0, z = 0, yaw = 0) => ({
   id,
   pos: [x, y, z],
   yaw,
+  pitch: 0,
+  roll: 0,
   scale: [1, 1, 1],
 });
 export function scene(name, family, c = {}) {
@@ -72,18 +76,7 @@ export function single(id, c = {}) {
   s.nodes.push(node("n0", id));
   return s;
 }
-export function socket(n, k) {
-  const m = space[n.id],
-    a = m?.sockets.find((s) => s.id === k);
-  if (!a) return null;
-  const rot = (v) => v.applyAxisAngle(V(0, 1, 0), (n.yaw * rad) / 90);
-  return {
-    ...a,
-    point: rot(V(...a.position).multiply(V(...n.scale))).add(V(...n.pos)),
-    dir: rot(V(...a.direction)),
-  };
-}
-export function attach(s, key, k, id, other = "aft") {
+export function attach(s, key, k, id, other = "aft", twist = 0) {
   let a = socket(
       s.nodes.find((t) => t.key === key),
       k,
@@ -101,16 +94,14 @@ export function attach(s, key, k, id, other = "aft") {
     throw Error("소켓 유형 불일치");
   if (s.links.some((l) => l.some(([u, v]) => u === key && v === k)))
     throw Error("이미 사용 중인 소켓");
-  b.yaw = Math.round(
-    ((Math.atan2(a.dir.x, a.dir.z) - Math.atan2(-mate.dir.x, -mate.dir.z)) *
-      180) /
-      Math.PI,
+  align(
+    s,
+    s.nodes.find((n) => n.key === key),
+    k,
+    b,
+    other,
+    twist,
   );
-  b.pos = a.point
-    .clone()
-    .sub(socket(b, other).point)
-    .toArray()
-    .map((x) => +x.toFixed(6));
   s.nodes.push(b);
   s.links.push([
     [key, k],
@@ -411,5 +402,16 @@ export function city(c = {}, name = "city") {
       n.variant = Math.floor(rand(x, z, 11) * 4);
       n.scale[1] = 0.82 + rand(x, z, 13) * 0.39;
     }
+  return s;
+}
+
+export function inclined() {
+  const s = single("hub", { era: 6 });
+  s.name = "inclined";
+  const arm = attach(s, "n0", "zenith", "truss", "aft", 32);
+  attach(s, arm.key, "bow", "array", "aft", 17);
+  attach(s, "n0", "nadir", "radiator", "aft", -24);
+  attach(s, "n0", "bow", "hab");
+  attach(s, "n0", "aft", "dock");
   return s;
 }

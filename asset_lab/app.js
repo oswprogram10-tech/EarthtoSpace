@@ -1,8 +1,10 @@
+import { moveBranch, rejoin } from "./transforms.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { V, ground, space, styles, palettes, theme, rad } from "./kit.js";
 import {
   library,
+  inclined,
   single,
   city,
   growth,
@@ -50,8 +52,8 @@ world.add(
   helper,
 );
 function draw() {
-  camera.near = Math.max(0.01, camera.position.distanceTo(orbit.target)/100);
-  camera.far = Math.max(4000, camera.near*500);
+  camera.near = Math.max(0.01, camera.position.distanceTo(orbit.target) / 100);
+  camera.far = Math.max(4000, camera.near * 500);
   camera.updateProjectionMatrix();
   renderer.render(world, camera);
 }
@@ -102,6 +104,7 @@ const catalogs = [
       "우주 조립",
       () => assembly(id),
     ]),
+    ["inclined", "입체 연구 노드", 6, "우주 조립", inclined],
     ...eras.map(([label], i) => [
       "era" + (i + 1),
       label,
@@ -208,6 +211,10 @@ function updateSelection(outline = true) {
   $("stageid").textContent = n.key;
   for (let [i, k] of ["x", "y", "z"].entries()) $(k).value = n.pos[i];
   $("yaw").value = n.yaw;
+  $("pitch").value = n.pitch || 0;
+  $("roll").value = n.roll || 0;
+  $("spatial").hidden = s.family !== "space";
+  $("realign").disabled = !s.links.some(([, b]) => b[0] === n.key);
   $("scale").value = n.scale[0];
   const ports = space[n.id]?.sockets || [];
   options(
@@ -254,9 +261,41 @@ const props = [
   "rail",
   "road",
 ];
-function load(t, reset = true, k = null) {
+const back = [],
+  forward = [],
+  storageKey = "ets.visual.lab02.recovery";
+function persist() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({ s, selected }));
+    $("autosave").textContent = "자동 저장됨";
+  } catch {
+    $("autosave").textContent = "저장 공간 부족 · JSON 저장 필요";
+  }
+}
+function historyStep(source, dest) {
+  if (!source.length) return;
+  let frame = source.at(-1),
+    old = { s, selected };
+  load(frame.s, true, frame.selected, false);
+  dest.push(old);
+  source.pop();
+  persist();
+}
+$("undo").onclick = guard(() => historyStep(back, forward));
+$("redo").onclick = guard(() => historyStep(forward, back));
+$("restore").onclick = guard(() => {
+  const frame = JSON.parse(localStorage.getItem(storageKey));
+  if (!frame) throw Error("자동 저장 기록이 없습니다");
+  load(frame.s, true, frame.selected);
+});
+function load(t, reset = true, k = null, record = true) {
   if (t.format !== "ets.visual/1") throw Error("ets.visual/1 JSON 필요");
   let next = compile(t);
+  if (m && record) {
+    back.push({ s, selected });
+    if (back.length > 35) back.shift();
+    forward.length = 0;
+  }
   if (m) {
     world.remove(m.root);
     m.dispose();
@@ -315,6 +354,7 @@ function load(t, reset = true, k = null) {
     fit();
   }
   updateSelection(!reset);
+  if (record) persist();
 }
 function guard(fn) {
   return async () => {
@@ -351,16 +391,26 @@ for (let id of props)
   });
 for (let [i, k] of ["x", "y", "z"].entries())
   $(k).onchange = edit((t, n) => {
-    n.pos[i] = +$(k).value;
+    const pos = [...n.pos];
+    pos[i] = +$(k).value;
+    moveBranch(t, n, { pos }, $("branch").checked);
   });
 $("scale").onchange = edit((t, n) => {
   n.scale = n.scale.map(() => +$("scale").value);
 });
-$("yaw").onchange = edit((t, n) => {
-  n.yaw = +$("yaw").value;
+for (let id of ["pitch", "yaw", "roll"])
+  $(id).onchange = edit((t, n) => {
+    moveBranch(t, n, { [id]: +$(id).value }, $("branch").checked);
+  });
+$("method").onchange = () => {
+  $("twist").disabled = $("method").value === "ortho";
+};
+const twist = () => ($("twist").disabled ? 0 : +$("twist").value);
+$("realign").onclick = edit((t, n) => {
+  rejoin(t, n, twist());
 });
 $("turn").onclick = edit((t, n) => {
-  n.yaw += 90;
+  moveBranch(t, n, { yaw: n.yaw + 90 }, $("branch").checked);
 });
 $("del").onclick = edit((t) => {
   remove(t, selected);
@@ -378,7 +428,14 @@ $("free").onclick = edit((t, n) => {
 });
 $("snap").onclick = edit(
   (t) =>
-    attach(t, selected, $("socket").value, $("add").value, $("mate").value).key,
+    attach(
+      t,
+      selected,
+      $("socket").value,
+      $("add").value,
+      $("mate").value,
+      twist(),
+    ).key,
 );
 $("fit").onclick = fit;
 $("grid").onclick = () => {
@@ -448,6 +505,11 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 });
 window.onkeydown = (e) => {
   if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    $(e.shiftKey || e.key.toLowerCase() === "y" ? "redo" : "undo").click();
+    return;
+  }
   if (e.key === "Delete") $("del").click();
   if (e.key === "f") fit();
   if (e.key === "r") $("turn").click();
@@ -457,4 +519,4 @@ window.onkeydown = (e) => {
   }
 };
 tab(0);
-load(assembly("discovery"));
+load(assembly("discovery"), true, null, false);

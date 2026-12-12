@@ -1,3 +1,5 @@
+import { moveBranch, rejoin } from "./transforms.js";
+import { inclined } from "./scenes.js";
 import { csv } from "./node-io.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -198,6 +200,55 @@ await test("instancing and shared material", () =>
     assert(m.root.children.length < m.boxes.size / 2);
     assert(m.root.children.every((n) => n.material === m.material));
   }));
+await test("rotated 3D assembly, twist, oriented bounds and branch repair", () => {
+  const s = inclined();
+  clean(s);
+  moveBranch(s, s.nodes[0], {
+    pitch: 37.5,
+    yaw: 78.2,
+    roll: -46,
+    pos: [-4, 9, 10],
+  });
+  clean(s);
+  for (const [[a, k], [b, l]] of s.links) {
+    const anchor = socket(
+        s.nodes.find((n) => n.key === a),
+        k,
+      ),
+      tip = socket(
+        s.nodes.find((n) => n.key === b),
+        l,
+      );
+    assert(anchor.point.distanceTo(tip.point) < 1e-7);
+    assert(anchor.dir.dot(tip.dir) < -0.999999);
+  }
+  moveBranch(s, s.nodes[1], { pos: [20, 20, 20], roll: 12 });
+  bad(s, "gap");
+  rejoin(s, s.nodes[1], 32);
+  clean(s);
+  const copy = JSON.parse(JSON.stringify(s));
+  clean(copy);
+  copy.nodes[1].pitch = NaN;
+  assert.throws(() => compile(copy));
+});
+await test("atlas embedded once and unique far profiles", async () => {
+  for (let id of [
+    "factory",
+    "wheel",
+    "wind",
+    "tower",
+    "cooler",
+    "launch",
+    "array",
+  ]) {
+    const m = compile(single(id, { lod: 2 }), false);
+    assert(m.triangles > 12, id);
+    const json = JSON.parse(new TextDecoder().decode(await encode(m, false)));
+    assert.equal(json.images.length, 1);
+    assert.equal(json.textures.length, 1);
+    m.dispose();
+  }
+});
 csv("out/review/FUNCTIONAL_TESTS.csv", results);
 let rows = [];
 for (let i = 0; i <= 100; i++) {

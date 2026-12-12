@@ -1,3 +1,5 @@
+import { orientation } from "./transforms.js";
+import { OBB } from "three/addons/math/OBB.js";
 import { atlasPlugin, texture } from "./atlas.js";
 import { paletteFor } from "./kit.js";
 import * as T from "three";
@@ -15,6 +17,7 @@ export function compile(s, instanced = true) {
     cache = new Map(),
     instances = new Map(),
     boxes = new Map(),
+    oriented = new Map(),
     errors = [],
     byKey = new Map();
   const material = new T.MeshStandardMaterial({
@@ -35,9 +38,15 @@ export function compile(s, instanced = true) {
       typeof n.id !== "string" ||
       n.pos.length !== 3 ||
       n.scale.length !== 3 ||
-      ![...n.pos, ...n.scale, n.yaw, n.grade ?? 0, n.variant ?? 0].every(
-        (a) => Number.isFinite(a) && Math.abs(a) < 1e6,
-      ) ||
+      ![
+        ...n.pos,
+        ...n.scale,
+        n.yaw,
+        n.pitch ?? 0,
+        n.roll ?? 0,
+        n.grade ?? 0,
+        n.variant ?? 0,
+      ].every((a) => Number.isFinite(a) && Math.abs(a) < 1e6) ||
       n.scale.some((v) => v <= 0)
     )
       throw Error("Invalid transform or duplicate key");
@@ -60,11 +69,23 @@ export function compile(s, instanced = true) {
     }
     let g = cache.get(key),
       mat = new T.Matrix4()
-        .makeRotationY((n.yaw * rad) / 90)
+        .makeRotationFromQuaternion(orientation(n))
         .scale(V(...n.scale))
         .setPosition(...n.pos);
     const box = g.boundingBox.clone().applyMatrix4(mat);
     boxes.set(n.key, box);
+    if (s.family !== "benchmark") {
+      const obb = new OBB().fromBox3(g.boundingBox);
+      obb.center.applyMatrix4(mat);
+      obb.halfSize
+        .multiply(V(...n.scale))
+        .addScalar(-0.0005)
+        .max(V());
+      obb.rotation.setFromMatrix4(
+        new T.Matrix4().makeRotationFromQuaternion(orientation(n)),
+      );
+      oriented.set(n.key, obb);
+    }
     triangles += g.index.count / 3;
     if (instanced) instances.get(key).push([mat, n.key]);
     else {
@@ -93,7 +114,7 @@ export function compile(s, instanced = true) {
     material.map?.dispose();
     material.dispose();
   };
-  if (s.family !== "benchmark") validate(s, boxes, errors, byKey);
+  if (s.family !== "benchmark") validate(s, boxes, errors, byKey, oriented);
   return {
     root,
     cache,
@@ -107,7 +128,7 @@ export function compile(s, instanced = true) {
     material,
   };
 }
-function validate(s, boxes, errors, map) {
+function validate(s, boxes, errors, map, oriented) {
   const used = new Set(),
     neighbors = new Map(),
     queue = [];
@@ -152,13 +173,14 @@ function validate(s, boxes, errors, map) {
     const b = boxes.get(n.key);
     if (space[n.id] && !seen.has(n.key)) errors.push("detached " + n.key);
     if (n.id === "dock") {
-      const dir = V(1, 0, 0).applyAxisAngle(V(0, 1, 0), (n.yaw * rad) / 90);
+      const dir = V(1, 0, 0).applyQuaternion(orientation(n));
       const front = V(...n.pos).addScaledVector(dir, n.scale[0] + 0.01);
       for (let o of order)
         if (
           o !== n &&
-          new T.Ray(front, dir)
-            .intersectBox(boxes.get(o.key), V())
+          oriented
+            .get(o.key)
+            .intersectRay(new T.Ray(front, dir), V())
             ?.distanceTo(front) < 3
         )
           errors.push("blocked " + n.key + " " + o.key);
@@ -167,7 +189,10 @@ function validate(s, boxes, errors, map) {
       let o = order[j],
         c = boxes.get(o.key);
       if (c.min.x >= b.max.x - 0.001) break;
-      if (b.clone().expandByScalar(-0.001).intersectsBox(c))
+      if (
+        b.intersectsBox(c) &&
+        oriented.get(n.key).intersectsOBB(oriented.get(o.key))
+      )
         errors.push("overlap " + n.key + " " + o.key);
     }
   }
@@ -253,6 +278,7 @@ export async function manifest(s, m, data) {
           node: n.key,
           position: u.point.toArray(),
           direction: u.dir.toArray(),
+          up: u.up.toArray(),
         };
       }),
     ),

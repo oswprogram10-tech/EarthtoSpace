@@ -310,8 +310,11 @@
       <circle cx="18" cy="18" r="11" />
       <ellipse cx="18" cy="18" rx="18" ry="5.8" transform="rotate(-35 18 18)" />
       <circle cx="27" cy="7" r="2.5" fill="#72e1c9" /></svg
-    ><b>EarthtoSpace</b><small>ASSET LAB &nbsp; / &nbsp; 01</small>
+    ><b>EarthtoSpace</b><small>ASSET LAB &nbsp; / &nbsp; 02</small>
     <div class="stretch"></div>
+    <button id="undo" title="실행 취소 Ctrl+Z">↶ 취소</button>
+    <button id="redo" title="다시 실행 Ctrl+Y">↷ 다시</button>
+    <button id="restore">자동 저장 복구</button>
     <button id="open">열기</button
     ><input id="file" hidden type="file" accept=".json" /><button id="save">
       조립 저장</button
@@ -403,6 +406,13 @@
           id="y"
         /><input type="number" step=".5" id="z" />
       </div>
+      <div id="spatial">
+        <label
+          >하위 함께 이동<input type="checkbox" checked id="branch"
+        /></label>
+        <label>회전 X °<input type="number" id="pitch" step="any" /></label>
+        <label>회전 Z °<input type="number" id="roll" step="any" /></label>
+      </div>
       <label>회전 Y °<input type="number" step="90" id="yaw" /></label
       ><label>배율<input type="number" step=".1" id="scale" /></label>
       <div class="row">
@@ -412,6 +422,16 @@
     <h3>모듈 추가</h3>
     <select id="add"></select>
     <div id="connections">
+      <label
+        >정렬 방식<select id="method">
+          <option value="ortho">직교 스냅</option>
+          <option value="twist">임의 비틀림</option>
+        </select></label
+      >
+      <label
+        >축 회전 °<input type="number" value="0" step="any" id="twist" disabled
+      /></label>
+      <button id="realign">상위 소켓에 다시 정렬</button>
       <label>연결점 표시<input id="pins" type="checkbox" /></label
       ><label>부모 소켓<select id="socket"></select></label
       ><label>신규 소켓<select id="mate"></select></label>
@@ -425,7 +445,7 @@
   <footer>
     <strong id="status"></strong><span id="stats"></span>
     <div class="stretch"></div>
-    <span>VISUAL ONLY　/　GENERATED</span>
+    <small id="autosave"></small><span>VISUAL ONLY　/　GENERATED</span>
   </footer>
   <script src="lab.js"></script>
 </html>

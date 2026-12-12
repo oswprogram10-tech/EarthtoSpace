@@ -9,6 +9,18 @@ function set(group, rows) {
     m.length = len;
     m.surface = surface;
     m.sockets = [];
+    if (id === "hub" || id === "frame")
+      for (let y of [-1, 1]) {
+        m.sockets.push({
+          id: y > 0 ? "zenith" : "nadir",
+          position: [0, y * (id === "hub" ? 1.68 : 0.8), 0],
+          direction: [0, y, 0],
+          up: [0, 0, 1],
+          type: "mount",
+          accepts: ["axial"],
+          families: ["구조", "거주·작업", "추진", "전력·열", "접근"],
+        });
+      }
     for (let [k, x, z] of [
       ["bow", 1, 0],
       ["aft", -1, 0],

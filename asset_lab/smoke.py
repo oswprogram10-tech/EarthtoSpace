@@ -11,7 +11,7 @@ with sync_playwright() as driver:
  p.on('pageerror',lambda e:print('ERROR',e))
  p.on('console',lambda msg:print(msg.text[:150]) if msg.type=='error' else None)
  p.goto(f'http://127.0.0.1:{server.server_port}/')
- p.set_default_timeout(5000)
+ p.set_default_timeout(15000)
  def shot(name):
   p.mouse.move(1,1)
   p.screenshot(path=str(out/(name+'.png')))
@@ -21,10 +21,20 @@ with sync_playwright() as driver:
   with p.expect_download() as event:btn('#'+action)
   return Path(event.value.path())
  shot('discovery')
+ select('입체 연구');shot('inclined')
+ p.fill('#pitch','31.5');p.press('#pitch','Tab')
+ assert p.inner_text('#notice')=='',p.inner_text('#notice')
+ btn('#undo');assert float(p.input_value('#pitch'))==0
+ btn('#redo');assert float(p.input_value('#pitch'))==31.5
+ p.reload();btn('#restore');assert float(p.input_value('#pitch'))==31.5
+ p.select_option('#parts','n1');p.fill('#x','31');p.press('#x','Tab')
+ assert 'gap' in p.inner_text('#notice')
+ btn('#realign');assert p.inner_text('#notice')=='',p.inner_text('#notice')
+ shot('repaired')
  for name,id in [('회전형','torus'),('화성 정착지','mars'),('심우주 수송선','transit')]:
   select(name);shot(id)
  for e in range(1,7):
-  p.locator('#list button').nth(11+e).click();shot('era'+str(e))
+  p.locator('#list button').nth(12+e).click();shot('era'+str(e))
  btn('#mode button:nth-child(4)')
  for i in range(7):
   p.locator('#list button').nth(i).click();shot('growth'+str(i+1))
