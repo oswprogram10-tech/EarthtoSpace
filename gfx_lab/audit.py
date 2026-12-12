@@ -7,6 +7,7 @@ import moderngl
 from .models_convert import load_npz, silhouettes, simplify
 from .models import sha
 from .orbits import BODIES
+from .celestial import PROFILES, POLES
 from .scene import Scene, View
 
 
@@ -166,6 +167,52 @@ def run(raw, private, assets, old, out):
                 notes=row["notes"],
             )
         )
+    registry = []
+    for name, record in POLES.items():
+        model = next((r for r in ledger if r["body_id"] == name), {})
+        texture = "textures/sun.jpg" if name == "sun" else model.get("texture", "")
+        params = PROFILES.get(name, ("", "", "", ""))
+        rec = record or {}
+        registry.append(
+            dict(
+                body=name,
+                frame="IAU_" + name.upper() if rec else "UNRESOLVED",
+                naif=rec.get("naif", ""),
+                ra_deg=rec.get("pole_ra_deg"),
+                dec_deg=rec.get("pole_dec_deg"),
+                pm_deg_day=rec.get("pm_rate_deg_per_day"),
+                mode="geographic"
+                if name == "earth"
+                else ("optional_J2000" if rec else "local")
+                if name in BODIES
+                else "ledger_only",
+                image=texture or ("Earth composite" if name == "earth" else "none"),
+                texture_sha=sha(assets / texture) if texture else "",
+                attribution="Solar System Scope / CC BY 4.0"
+                if texture
+                else "Natural Earth / NOAA"
+                if name == "earth"
+                else "n/a",
+                terms="https://creativecommons.org/licenses/by/4.0/"
+                if texture
+                else "THIRD_PARTY_ASSETS.md",
+                phase="geographic"
+                if name == "earth"
+                else "UV meridian unverified"
+                if texture
+                else "n/a",
+                original=model.get("original_file", ""),
+                license=model.get("license", ""),
+                credit=model.get("credit", ""),
+                source=model.get("source_page_url", ""),
+                external_mesh="HELD" if model.get("original_file") else "none",
+                air_rgb=params[0],
+                sheen=params[1],
+                exponent=params[2],
+                lod_radius_scale=params[3],
+            )
+        )
+    write(out / "AXES_MATERIALS_RIGHTS.csv", registry)
     for item in (
         "sphere",
         "haumea",
@@ -222,6 +269,33 @@ def run(raw, private, assets, old, out):
                 )
             )
     write(out / "research_frames.csv", evidence)
+    s.release()
+    del os.environ["GFX_RESEARCH_MODELS"]
+    s = Scene(ctx, assets)
+    runtime = []
+    for name in BODIES:
+        for lod in (0, 1, 2):
+            v = View(
+                body=name,
+                lod=lod,
+                quality=2,
+                j2000=True,
+                distance=3.95 if name == "saturn" else 2.08,
+            )
+            f = s.settle(v, (541, 401))
+            assert not s.issues and s.ready and s.lod == lod
+            runtime.append(
+                dict(
+                    body=name,
+                    lod=lod,
+                    shape=s.shape,
+                    triangles=s.mesh(s.shape, lod)[1],
+                    pixel_sha256=hashlib.sha256(f.read()).hexdigest(),
+                    pick=s.sample(270, 200),
+                    frame="J2000" if name != "earth" and POLES[name] else "local",
+                )
+            )
+    write(out / "SHIPPED_LOD_FRAMES.csv", runtime)
     s.release()
     assert ctx.error == "GL_NO_ERROR"
     ctx.release()
