@@ -68,15 +68,23 @@ class Monitor:
         history.append((self.week, hits))
         return sum(n for w, n in history if w > self.week - self.rules.window)
 
-    def region(self, code, old, new, space, flow, shortage, ice, previous_ice, prior_deaths):
+    def region(self, code, old, new, space, flow, shortage, ice, previous_ice, prior_deaths,
+               *, lethal_shortage=None, local_deficits=None):
         if any(type(x) not in (float, int) or not isfinite(x) or x < 0 for x in (old, new)):
             raise ValueError("population must be finite and nonnegative")
+        lethal = shortage if lethal_shortage is None else lethal_shortage
+        if any(type(x) not in (float, int) or not isfinite(x) or x < 0 for x in (shortage, lethal, ice, previous_ice)):
+            raise ValueError("shortage and ice metrics must be finite and nonnegative")
         r = self.rules
         entity = ("region", code)
         deaths = flow["deaths"]
         migration = flow["migration"]
         evidence = dict(flow, deficit=shortage, space=space)
-        cause = "NET_OUTFLOW" if migration is not None and migration < 0 and new-old == migration else "UNKNOWN"
+        if local_deficits is not None:
+            evidence["local_deficits"] = dict(local_deficits)
+        cause = ("NET_OUTFLOW"
+                 if migration is not None and migration < 0 and deaths == 0 and new - old == migration
+                 else "UNKNOWN")
         if old and new <= old * (1-r.drop):
             self.emit("population", entity, "weekly_drop", new, old, r.drop, evidence,
                       "INFO" if cause == "NET_OUTFLOW" else "WARNING", cause)
@@ -85,9 +93,11 @@ class Monitor:
             if not new:
                 self.emit("population", entity, "extinction", new, old, 0, evidence, "CRITICAL", cause)
         n = self.consecutive(("population", code), new < old)
+        outflow_n = self.consecutive(("population_outflow", code), new < old and cause == "NET_OUTFLOW")
         if n >= r.trend:
-            self.emit("population", entity, "declining_weeks", n, old, r.trend, evidence, cause=cause)
-        if shortage > r.deficit and deaths > prior_deaths:
+            trend_cause = "NET_OUTFLOW" if outflow_n >= n else "UNKNOWN"
+            self.emit("population", entity, "declining_weeks", n, old, r.trend, evidence, cause=trend_cause)
+        if lethal > r.deficit and deaths > prior_deaths:
             self.emit("population", entity, "deaths_with_deficit", deaths, prior_deaths,
                       r.deficit, evidence, "CRITICAL")
         if not space:
@@ -110,6 +120,15 @@ class Monitor:
     def country(self, code, old, row):
         r = self.rules
         entity = ("country", code)
+        for key in ("treasury", "balance_avg", "population", "pop_cash", "revenue", "investment"):
+            val = row[key]
+            if type(val) not in (int, float) or not isfinite(val):
+                raise ValueError(f"country {key} must be finite")
+        if type(old) not in (int, float) or not isfinite(old):
+            raise ValueError("country previous treasury must be finite")
+        dep = row.get("new_build_deposits", 0)
+        if type(dep) not in (int, float) or not isfinite(dep):
+            raise ValueError("country new_build_deposits must be finite")
         cash = row["treasury"]
         spending = self.history["funding", code]
         spending.append((old, row.get("new_build_deposits", 0)))

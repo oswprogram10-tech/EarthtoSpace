@@ -4,10 +4,15 @@ import json
 from pathlib import Path
 
 
+def _norm_scenario(value):
+    return value.replace("\\", "/") if isinstance(value, str) else value
+
+
 def compare(a, b):
-    for key in ("scenario", "rules"):
-        if a[key] != b[key]:
-            raise ValueError(f"different {key}")
+    if _norm_scenario(a["scenario"]) != _norm_scenario(b["scenario"]):
+        raise ValueError("different scenario")
+    if a["rules"] != b["rules"]:
+        raise ValueError("different rules")
     if a["summary"]["weeks"] != b["summary"]["weeks"]:
         raise ValueError("different horizons")
     changes = [k for k in ("ai_enabled", "seed", "environment") if a[k] != b[k]]

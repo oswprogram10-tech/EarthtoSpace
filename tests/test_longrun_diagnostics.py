@@ -129,3 +129,81 @@ def test_route_frequency_and_construction_pressure():
     for w in range(1, 6):
         m.begin(w)
         assert m.frequent("route", 1) == w
+
+
+def test_weekly_flows_returns_none_on_unsynced_uid_reuse():
+    from game.population import movement_ledger as moves
+    from tools.diagnose_longrun import weekly_flows
+
+    core = SimulationCore.load_scenario("data/scenario_2035.json", seed=42)
+    st = core.state
+    r0 = int(st.pop_region_id[0])
+    p1 = next(i for i in range(len(st.pop_region_id)) if int(st.pop_region_id[i]) != r0)
+    r1 = int(st.pop_region_id[p1])
+    moves.begin(st, 1)
+    moves.record(st, moves.MIGRATION, 0, p1, 25)
+    # Simulate row 0 reused for a new UID in another region without ledger.sync() (pop model 1).
+    st.pop_uid[0] = int(st.pop_uid.max()) + 1
+    st.pop_region_id[0] = r1
+    totals, delta = weekly_flows(st)
+    assert totals.get("MIGRATION") == 25
+    assert delta is None
+
+
+def test_declining_weeks_and_net_outflow_do_not_mask_deaths():
+    m = Monitor("fixture", 42, True)
+    for w in range(1, 8):
+        m.begin(w)
+        m.region("R", 100 - (w - 1) * 5, 100 - w * 5, True,
+                 {"births": 0, "deaths": 5, "migration": 0}, 0.0, 10.0, 10.0, 0)
+        m.end()
+    m.begin(8)
+    m.region("R", 65, 64, True, {"births": 0, "deaths": 0, "migration": -1}, 0.0, 10.0, 10.0, 5)
+    m.end()
+    decl = [e for e in m.events if e["metric"] == "declining_weeks"]
+    assert decl and decl[0]["suspected_cause"] == "UNKNOWN"
+
+    # Equal births and deaths during large outflow must not downgrade weekly_drop to NET_OUTFLOW/INFO.
+    ev, = trace([lambda mon: mon.region("R", 100, 70, True,
+                                        {"births": 10, "deaths": 10, "migration": -30}, 0.0, 10.0, 10.0, 0)])
+    assert ev["suspected_cause"] == "UNKNOWN"
+    assert ev["severity"] == "WARNING"
+
+
+def test_non_lethal_thermal_deficit_warns_without_false_critical_deaths():
+    events = trace([lambda m: m.region(
+        "neo_bennu", 1000, 999, True, {"births": 0, "deaths": 1, "migration": 0},
+        0.18, 1500.0, 1500.0, 0, lethal_shortage=0.0,
+        local_deficits={"oxygen": 0.0, "water": 0.0, "thermal": 0.18, "electricity": 0.0},
+    )])
+    metrics = {e["metric"] for e in events}
+    assert "life_support_deficit" in metrics
+    assert "deaths_with_deficit" not in metrics
+    ls = next(e for e in events if e["metric"] == "life_support_deficit")
+    assert ls["evidence"]["local_deficits"]["thermal"] == 0.18
+
+    # Lethal O2/H2O deficit (>5%) with deaths still emits CRITICAL deaths_with_deficit.
+    events2 = trace([lambda m: m.region(
+        "neo_bennu", 2271, 2188, True, {"births": 0, "deaths": 83, "migration": 0},
+        0.1815, 1162.16, 1163.9, 1, lethal_shortage=0.1815,
+        local_deficits={"oxygen": 0.1815, "water": 0.1815, "thermal": 0.0113, "electricity": 0.0},
+    )])
+    crit = [e for e in events2 if e["metric"] == "deaths_with_deficit"]
+    assert crit and crit[0]["severity"] == "CRITICAL"
+
+
+def test_country_rejects_non_finite_and_compare_normalizes_paths():
+    from tools.compare_longrun import compare
+
+    with pytest.raises(ValueError):
+        trace([lambda m: m.country("USA", 100.0, {
+            "treasury": float("nan"), "balance_avg": 0.0, "population": 100,
+            "pop_cash": 10.0, "revenue": 10.0, "investment": 10.0, "new_build_deposits": 0.0,
+        })])
+
+    a = run("data/scenario_1957.json", 1, 42, False)
+    b = json.loads(json.dumps(a))
+    b["scenario"] = "data\\scenario_1957.json"
+    res = compare(a, b)
+    assert res["delta"]["population"] == 0
+    assert all(res["equal_hashes"].values())
