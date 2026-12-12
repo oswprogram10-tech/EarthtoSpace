@@ -1,0 +1,28 @@
+{
+  "type": "gis",
+  "settings": {"era": 3, "style": "Tropical", "density": 0.55, "seed": 1836},
+  "dem": {
+    "name": "synthetic-basin",
+    "crs": "EPSG:4326",
+    "nw": [-97.60, 38.90],
+    "se": [-97.58, 38.884],
+    "waterLevel": 1.5,
+    "heights": [
+      [31, 19, 6, 0, 11, 18, 26],
+      [22, 14, 6, 0, 8, 17, 21],
+      [18, 10, 4, 0, 6, 14, 18],
+      [16, 8, 0, 0, 7, 13, 16],
+      [12, 6, 0, 8, 9, 14, 18],
+      [9, 4, 0, 7, 11, 15, 21],
+      [8, 5, 0, 8, 14, 20, 29]
+    ],
+    "routes": {
+      "type": "FeatureCollection",
+      "features": [
+        {"type": "Feature", "properties": {"kind":"road"}, "geometry":{"type":"LineString","coordinates":[[-97.599,38.892],[-97.592,38.894],[-97.585,38.893],[-97.581,38.891]]}},
+        {"type": "Feature", "properties": {"kind":"rail"}, "geometry":{"type":"LineString","coordinates":[[-97.599,38.889],[-97.588,38.888],[-97.582,38.885]]}},
+        {"type": "Feature", "properties": {"kind":"road"}, "geometry":{"type":"LineString","coordinates":[[-97.586,38.899],[-97.584,38.893],[-97.586,38.885]]}}
+      ]
+    }
+  }
+}

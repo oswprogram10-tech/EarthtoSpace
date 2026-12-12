@@ -96,3 +96,31 @@ window.capturePair = async (lod) => {
       });
   return results;
 };
+
+// Additional single views are for transport inspection, outside the paired IoU test.
+window.detail = async (file, center, delta) => {
+  const m = (await loader.loadAsync(file)).scene;
+  const target = new T.Vector3(...center);
+  m.traverse((o) => {
+    if (o.isMesh) o.frustumCulled = false;
+  });
+  camera.position.copy(target).add(new T.Vector3(...delta));
+  camera.near = 0.05;
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+  renderer.setSize(1440, 960);
+  world.background = new T.Color(0xd2dfdf);
+  world.add(m);
+  renderer.render(world, camera);
+  document.body.style.cssText = "margin:0;padding:0";
+  document.body.replaceChildren(renderer.domElement);
+  world.remove(m);
+  m.traverse((o) => {
+    if (o.isMesh) {
+      o.geometry.dispose();
+      o.material.map?.dispose();
+      o.material.dispose();
+    }
+  });
+  return renderer.info.render.triangles;
+};

@@ -7,7 +7,7 @@ await build({
   minify: true,
   legalComments: "inline",
 });
-for (let file of ["index.html", "start.bat", "README.md"])
+for (let file of ["index.html", "start.bat", "README.md", "gis-example.json"])
   fs.copyFileSync(file, "dist/" + file);
 fs.copyFileSync(
   new URL("../LICENSE", import.meta.resolve("three")),

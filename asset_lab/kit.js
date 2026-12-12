@@ -186,7 +186,12 @@ export function pen(config) {
     geom.computeVertexNormals();
     const normals = geom.attributes.normal;
     for (let i = 0; i < normals.count; i++)
-      if (normals.getY(i) === 0) normals.setXYZ(i, 0, 1, 0);
+      if (
+        normals.getX(i) === 0 &&
+        normals.getY(i) === 0 &&
+        normals.getZ(i) === 0
+      )
+        normals.setXYZ(i, 0, 1, 0);
     add(geom, slot, 0, 0, 0);
     if (tones)
       tones.forEach((f, i) => {

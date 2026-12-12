@@ -371,11 +371,45 @@ function drawRoute(p, { kind, chain }, g) {
       0,
       (a, i) => a.wet || profile[i - 1].wet,
     );
+  // Join side walls and soffit below the carriageway, with clearance above the pier caps.
+  const walls = [],
+    faces = [];
+  for (let i = 1; i < profile.length; i++) {
+    const a = profile[i - 1],
+      b = profile[i];
+    if (!a.wet && !b.wet) continue;
+    const pt = (v, side, dy) => [
+      v.x + side * width * v.ux,
+      v.y + dy,
+      v.z + side * width * v.uz,
+    ];
+    function quad(a, b, c, d) {
+      const j = walls.length / 3;
+      walls.push(...a, ...b, ...c, ...d);
+      faces.push(j, j + 1, j + 2, j, j + 2, j + 3);
+    }
+    for (const k of [-1, 1]) {
+      const [u, v] = k === 1 ? [a, b] : [b, a];
+      quad(pt(u, k, 0), pt(u, k, -0.38), pt(v, k, -0.38), pt(v, k, 0));
+    }
+    quad(pt(a, -1, -0.38), pt(b, -1, -0.38), pt(b, 1, -0.38), pt(a, 1, -0.38));
+  }
+  if (faces.length) p.surface(7, walls, faces);
   profile.forEach((a, i) => {
     if (rail && p.lod === 0 && i % 2 === 0)
       p.box(1, a.x, a.y + 0.05, a.z, 0.22, 0.08, 2.28, 0, -a.angle);
     if (a.wet && i % 6 === 0)
-      p.box(7, a.x, a.y / 2 - 0.1, a.z, 1, a.y + 0.2, width * 1.6, 0, -a.angle);
+      p.box(
+        7,
+        a.x,
+        a.y / 2 - 0.24,
+        a.z,
+        1,
+        a.y - 0.08,
+        width * 1.6,
+        0,
+        -a.angle,
+      );
   });
   if (kind === "tunnel") {
     const a = profile[0],
@@ -392,7 +426,37 @@ function drawRoute(p, { kind, chain }, g) {
         0.46,
       );
     }
-    p.box(3, a.x, a.y + 1.64, a.z, 0.18, 3.28, 3.6, 0, -a.angle);
+    p.box(3, a.x, a.y + 1.3, a.z, 0.32, 2.6, 3.7, 0, -a.angle);
+    // Recessed arched face, with terraced retaining walls behind the portal.
+    p.rod(
+      3,
+      [
+        a.x - 0.16 * Math.cos(a.angle),
+        a.y + 2.6,
+        a.z - 0.16 * Math.sin(a.angle),
+      ],
+      [
+        a.x + 0.16 * Math.cos(a.angle),
+        a.y + 2.6,
+        a.z + 0.16 * Math.sin(a.angle),
+      ],
+      1.91,
+    );
+    for (let j = 0; j < 3; j++) {
+      const h = 5.6 - j * 0.8,
+        depth = 1.6 * j + 1.1;
+      p.box(
+        7,
+        a.x - depth * Math.cos(a.angle),
+        a.y + h / 2 - 0.6,
+        a.z - depth * Math.sin(a.angle),
+        1.65,
+        h,
+        6.1 + j * 0.6,
+        0,
+        -a.angle,
+      );
+    }
   }
 }
 // Split both strips at each 2D intersection. The two polylines share a 3D centre.

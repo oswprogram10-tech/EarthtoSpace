@@ -67,5 +67,19 @@ with sync_playwright() as driver, (review/"SILHOUETTE.csv").open("w") as f:
             p.screenshot(path=dest/f"{id}-L{lod}.png")
         w.writerow([id]+stats+["" if id.startswith("growth") else round(v["iou"],5) for v in pair])
         f.flush()
+    p.set_viewport_size({"width":1440,"height":960})
+    for id,kind,delta in [("coast","port",[-29,20,31]),("river","rail",[15,15,27]),("river","road",[-12,12,31]),("mountain","tunnel",[18,8,7]),("plain","rail",[9,63,14])]:
+        scene=json.loads((new/f"city_samples/models/{id}.json").read_text())
+        chain=next(r["chain"] for r in scene["network"] if r["kind"]==kind)
+        wet=[point for point in chain if point["wet"]]
+        target=chain[0] if kind in ["tunnel","port"] else (wet or chain)[len(wet or chain)//2]
+        center=[target["x"],target["y"]+1,target["z"]]
+        path=f"city_samples/models/{id}.L0.glb"
+        shutil.copy(new/path,temp/"detail.glb")
+        name=id+"-"+kind
+        cameras[name]={"center":center,"delta":delta}
+        count=p.evaluate("a=>window.detail(...a)",["detail.glb?"+name,center,delta])
+        assert count==sets["new"][path]["triangles"]
+        p.screenshot(path=review/"screens"/(name+".png"))
     browser.close()
 (review/"CAMERAS.json").write_text(json.dumps(cameras,indent=2))
