@@ -235,6 +235,18 @@ def prepare(path, out):
         out / "QUARANTINE.geojson",
         {"type": "FeatureCollection", "credit": CREDIT, "features": removed},
     )
+    conflict(
+        "130 / Misiones",
+        "CLI BRA RIO",
+        "1835 브라질 대용 면과 1836 아르헨티나 면 중첩",
+        "배타 면에서 분리하고 별도 조약선 확인 전 귀속 보류",
+    )
+    conflict(
+        "1752 / Bengal",
+        "CLI EIC",
+        "회사 광역 면 안에 프랑스·덴마크 거점이 있음",
+        "포함관계가 실효권을 뜻하지 않아 배타 합산에서 제외",
+    )
     for line in [
         (
             "119",
@@ -244,7 +256,7 @@ def prepare(path, out):
         ),
         (
             "143",
-            "CLI TEX TEXG PLAN",
+            "CLI TEX TEXG PLAN DK BRAD",
             "3월 2일 독립 선언 전",
             "임시정부 관련 분쟁 탐색 범위로만 사용. 실제 통치 면적 미산정",
         ),
@@ -601,6 +613,9 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     entities, ledger = prepare(args.archive, out)
     land, g, r, d = run(out / "HISTORICAL_BOUNDARIES.geojson", out, DAY)
+    from compare import compare
+
+    compare(out, r, d, entities)
     if (HERE / "viewer.html").exists():
         from render import render
 

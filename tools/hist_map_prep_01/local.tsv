@@ -1,6 +1,6 @@
 PER	Republic of Peru	페루 공화국	republic	PER	1835 면 대용. 내전 및 남북 분화 전후 관할 미확정.
 BOL	Bolivia	볼리비아	republic	PER	1835 면 대용. 연합 창설 전.
-TEX	Texas provisional government	텍사스 임시정부	contested	TEX TEXG TREV	1835 협의회. 후대 공화국 외곽은 검색용 분쟁 범위로만 사용.
+TEX	Texas provisional government	텍사스 임시정부	contested	TEX TEXG TREV DK BRAD	1835 협의회. 후대 공화국 외곽은 검색용 분쟁 범위로만 사용.
 HAN	Kingdom of Hanover	하노버 왕국	kingdom	HAN GER	영국 관련 면의 독일 부분을 동군연합 후보로 분리.
 NEU	Principality of Neuchâtel	뇌샤텔 공국	principality	NEU	스위스 칸톤과 프로이센 국왕의 권리 병존.
 CEY	British Ceylon	실론	colony	CEY	회사 면에서 섬 분리. 영국 왕실 식민지.
@@ -22,7 +22,7 @@ LAK	Lakota bands	라코타 집단	indigenous	LAK	초원 생활권. 밴드별 범
 NAV	Diné communities	디네 공동체	indigenous	NAV	남서부 집단별 거주지 재조사.
 MAP	Mapuche communities	마푸체 공동체	indigenous	MAP	아라우카니아 공동체별 범위 미확정.
 INU	Inuit communities	이누이트 공동체	indigenous	INUIT	극지 전역에 하나의 국가를 가정하지 않음.
-MAO	United Tribes of New Zealand	뉴질랜드 연합 부족	indigenous	NY MAO	1835년 선언 서명 집단. 전체 마오리 대리 금지.
+MAO	United Tribes of New Zealand	뉴질랜드 연합 부족	indigenous	NY MAO NZR	1835년 선언 서명 집단. 전체 마오리 대리 금지.
 AUS	Noongar communities	눙아르 공동체	indigenous	AUS	호주 남서부. 정착지와 기존 권리 구분.
 TAS	Palawa communities	태즈메이니아 원주민 공동체	indigenous	ABR	강제 이주로 고정 영토 해석 불가.
 NSW	New South Wales	뉴사우스웨일스	colony	SYD	식민지 주장과 내륙 실효 지배 구별.

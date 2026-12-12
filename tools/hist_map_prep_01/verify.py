@@ -3,13 +3,19 @@
 import csv
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
+
+from pyproj import Transformer
+from shapely.geometry import mapping
 
 from overlay import (
     ROOT,
     Polygon,
     box,
+    classify,
+    dump,
     load_boundaries,
     measure,
     normalize,
@@ -194,6 +200,65 @@ def verify(out, repeat=None):
     check(
         "triple overlap counted once",
         sum(exc.values()) == 2 and shared == 3 and total == 5,
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture = Path(tmp) / "cases.geojson"
+        x, y = Transformer.from_crs(4326, 3857, always_xy=True).transform(1, 1)
+
+        def feature(tag, year, layer):
+            return {
+                "type": "Feature",
+                "geometry": mapping(box(0, 0, x, y)),
+                "properties": {
+                    "historical_entity_id": tag,
+                    "source_ids": ["test"],
+                    "valid_from": f"{year}-01-01",
+                    "valid_to": f"{year}-12-31",
+                    "layer": layer,
+                },
+            }
+
+        dump(
+            fixture,
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    feature("past", 1957, "extent"),
+                    feature("future", 2035, "extent"),
+                    feature("claim", 1957, "claim"),
+                ],
+            },
+        )
+        years, _ = load_boundaries(fixture, "1957-01-01", "EPSG:3857")
+        future, _ = load_boundaries(fixture, "2035-12-31", "EPSG:3857")
+        check(
+            "projected input, date selection, claims excluded",
+            set(years) == {"past"}
+            and set(future) == {"future"}
+            and abs(years["past"].area - 1) < 1e-8,
+        )
+    check(
+        "single high confidence requires evidence",
+        classify({"a": 1}, {"a": 1}, 1, 1, False, False, True)[0]
+        == "EXACT_OR_HIGH_CONFIDENCE"
+        and classify({"a": 1}, {"a": 1}, 1, 1, False, True, False)[0]
+        == "INSUFFICIENT_EVIDENCE",
+    )
+    check(
+        "review dots do not imply land",
+        all(
+            x["source_id"] in ids
+            and x["historical_entity_id"] in e
+            and -180 <= float(x["lon"]) <= 180
+            and -90 <= float(x["lat"]) <= 90
+            for x in rows("REVIEW_LOCATORS")
+        ),
+        len(rows("REVIEW_LOCATORS")),
+    )
+    check(
+        "conflict references",
+        all(set(r["source_ids"].split()) <= ids for r in rows("SOURCE_CONFLICTS")),
+        len(rows("SOURCE_CONFLICTS")),
     )
     if repeat:
         files = [
