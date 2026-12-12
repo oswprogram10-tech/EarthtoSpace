@@ -10,6 +10,7 @@ from game.core.constants import (
     GENERAL_GOOD_END,
     GOOD_BASE_PRICES,
     GOOD_COUNT,
+    GOOD_ID_BY_CODE,
     LAW_SLOT_TRADE,
     LOCAL_ELECTRICITY,
     LOCAL_GOOD_OFFSET,
@@ -36,7 +37,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
-from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
+from game.economy.accounting import PUBLIC_CASH_TARGET_WEEKS, earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
 from game.economy.logistics import (
     build_market_path_tables,
@@ -44,6 +45,17 @@ from game.economy.logistics import (
     build_region_supply_lead_weeks,
 )
 from game.economy.orders import space_reorder_levels
+
+_NUCLEAR_FUEL = GOOD_ID_BY_CODE["goods.nuclear_fuel"]
+
+
+@njit(cache=True)
+def _earth_fuel_quantity(qty: float, request: float, treasury: float, protected: float, unit: float) -> float:
+    """qty already satisfies the hard cash limit. Refill has priority within it."""
+    if unit <= 0.0:
+        return qty
+    discretionary = max(0.0, treasury - protected) / unit
+    return min(qty, max(request, discretionary))
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -214,6 +226,7 @@ def stage4_clear_markets_and_trade_kernel(
     pop_region_id: np.ndarray,
     pop_size: np.ndarray,
     pop_cash: np.ndarray,
+    pop_basket_target_cost: np.ndarray,
     pop_basket_spent: np.ndarray,
     pop_order_good_qty: np.ndarray,
     pop_alloc_good_qty: np.ndarray,
@@ -735,6 +748,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 market_surplus_after_local[m, g] = rem_surplus_m
 
+    # Estimate the next contract cycle at current levels, before cash caps.
+    protected = np.zeros(n_countries, dtype=np.float64)
     # 3) Local Infrastructure & Public Life-Support Revenue Settlement (1:1 closed loop)
     for r in range(n_regions):
         r_owner = region_owner_country_id[r]
@@ -809,6 +824,7 @@ def stage4_clear_markets_and_trade_kernel(
                         b, r, tier, eff, bldg_level, bldg_employment_ratio,
                         bldg_out_good_ids, bldg_out_qty_per_lvl, region_local_goods,
                     )
+                    protected[r_owner] += svc_val
                     contract = min(svc_val, country_treasury[r_owner])
                     if contract > 0.0:
                         country_treasury[r_owner] -= contract
@@ -819,11 +835,12 @@ def stage4_clear_markets_and_trade_kernel(
                 b = reg_bldg_idx[_ix]
                 if bldg_region_id[b] != r or bldg_is_bankrupt[b] != 0 or bldg_level[b] <= 0:
                     continue
-                if bldg_tier[b] == TIER_POWER and country_treasury[r_owner] > 50_000.0:
+                if bldg_tier[b] == TIER_POWER:
                     eff = float(bldg_efficiency[b])
                     if eff <= 0.0:
                         continue
                     grid_need = earth_grid_contract_value(b, eff, bldg_level, bldg_employment_ratio)
+                    protected[r_owner] += grid_need
                     contract = min(grid_need, max(0.0, country_treasury[r_owner] - 50_000.0))
                     if contract > 0.0:
                         country_treasury[r_owner] -= contract
@@ -970,6 +987,14 @@ def stage4_clear_markets_and_trade_kernel(
 
     # 5) Inter-Market TradeRoutes (General 0..46 + Strategic 47..56, full multi-hop & tariff fix)
     if n_markets >= 2 and n_edges > 0:
+        # Basket shortfall after local sales, before stage 7 income and transfers.
+        for p in range(n_pops):
+            owner = region_owner_country_id[pop_region_id[p]]
+            if pop_size[p] > 0 and 0 <= owner < n_countries:
+                protected[owner] += max(0.0, PUBLIC_CASH_TARGET_WEEKS * pop_basket_target_cost[p] - pop_cash[p])
+
+        # Only successful dispatches use up refill priority. Keep route scores intact.
+        refill = region_reorder_req[:, _NUCLEAR_FUEL - STOCKPILE_OFFSET].copy()
         active_by_country = np.zeros(n_countries, dtype=np.int32)
         for tr in range(n_routes):
             if route_active[tr] == 1:
@@ -1378,6 +1403,11 @@ def stage4_clear_markets_and_trade_kernel(
                     exp_c = market_owner_country_id[exp_m]
                     max_aff = country_treasury[imp_c] / total_unit if total_unit > 0.0 else qty
                     qty = min(qty, max_aff)
+                    earth_fuel = gid == _NUCLEAR_FUEL and region_has_atmosphere[dest_r] == 1
+                    if earth_fuel:
+                        qty = _earth_fuel_quantity(
+                            qty, refill[dest_r], country_treasury[imp_c], protected[imp_c], total_unit,
+                        )
                     if qty < 1e-6:
                         continue
 
@@ -1425,6 +1455,8 @@ def stage4_clear_markets_and_trade_kernel(
                         else:
                             # Unconsumed export cargo leaves local general pool into IN_TRANSIT escrow
                             tick_goods_consumed[gid] -= qty
+                        if earth_fuel:
+                            refill[dest_r] = max(0.0, refill[dest_r] - qty)
                         country_treasury[imp_c] -= total_debit
                         country_treasury[exp_c] += exp_tariff_total
                         if not is_strat_g:
@@ -1511,6 +1543,7 @@ def stage4_clear_markets_and_trade(
         state.pop_region_id,
         state.pop_size,
         state.pop_cash,
+        state.pop_basket_target_cost,
         state.pop_basket_spent,
         state.pop_order_good_qty,
         state.pop_alloc_good_qty,
