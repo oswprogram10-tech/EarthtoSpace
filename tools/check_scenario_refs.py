@@ -7,6 +7,7 @@ schema check. Nested POPs and buildings belong to their enclosing region.
 
 import argparse
 import json
+import zlib
 from pathlib import Path
 
 
@@ -46,8 +47,12 @@ def _province_owners(block, scenario_path, regions, issue):
     except (KeyError, TypeError, ValueError, OverflowError):
         issue("$.geography", "invalid_map_table")
         return {}
-    if block.get("map_id") and block["map_id"] != map_id:
-        issue("$.geography.map_id", "map_id_mismatch")
+    if "map_id" in block:
+        want = block["map_id"]
+        if not isinstance(want, str):
+            issue("$.geography.map_id", "map_id_mismatch", value=want)
+        elif want and want != map_id:
+            issue("$.geography.map_id", "map_id_mismatch", value=want)
 
     owners = {}
     for key in ("region_provinces", "region_states"):
@@ -77,7 +82,11 @@ def _province_owners(block, scenario_path, regions, issue):
                         issue(path, "unknown_province", value=uid)
                     elif uid in owners:
                         issue(path, "duplicate_province_assignment", value=uid)
-                    elif kinds[uid] == "lake" or (kinds[uid] == "sea") != (regions[code] == "SEA_NODE"):
+                    elif (
+                        kinds[uid] not in ("land", "sea", "lake")
+                        or kinds[uid] == "lake"
+                        or (kinds[uid] == "sea") != (regions[code] == "SEA_NODE")
+                    ):
                         issue(path, "province_kind_mismatch", value=uid)
                     else:
                         owners[uid] = code
@@ -142,16 +151,21 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
     registry = json.loads((ROOT / "data/country_uids.json").read_text(encoding="utf-8"))["uids"]
     country_uids, region_uids = {}, {}
     country_ids, codes = {}, {}
+    country_rows = {}
     unmapped = 0
     for i, (path, country) in enumerate(countries):
-        register(country_ids, country.get("id", i), path + ".id", int)
+        cid = country.get("id", i)
+        register(country_ids, cid, path + ".id", int)
+        if type(cid) is int and cid not in country_rows:
+            country_rows[cid] = i
         code = country.get("code") or country.get("tag") or f"C{i}"
-        register(codes, code, path + (".code" if country.get("code") else ".tag"), str)
+        code_field = ".code" if country.get("code") else ".tag"
+        register(codes, code, path + code_field, str)
 
         if "uid" in country:
             uid_ref(country_uids, country["uid"], path + ".uid")
         elif isinstance(code, str) and code in registry:
-            uid_ref(country_uids, registry[code], path + ".code")
+            uid_ref(country_uids, registry[code], path + code_field)
         else:
             unmapped += 1
 
@@ -170,7 +184,6 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
 
     # Numeric subject_of is resolved during the loader's country loop. A
     # forward external ID may silently resolve to a different dense row.
-    country_rows = {key: i for i, key in enumerate(country_ids)}
     for i, (path, country) in enumerate(countries):
         subject = country.get("subject_of")
         if (type(subject) is int and country_rows.get(subject, -1) > i
@@ -197,7 +210,7 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
         owners = _province_owners(data["geography"], Path(scenario_path), nodes, issue)
 
     region_ids, region_codes = {}, {}
-    pops, buildings = [], []
+    region_pops, region_buildings = [], []
     for path, region in regions:
         register(region_ids, region.get("id"), path + ".id", int)
         register(region_codes, region.get("code"), path + ".code", str)
@@ -211,14 +224,51 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
         if not ((isinstance(market, str) and market in market_codes) or
                 (type(market) is int and (market in market_ids or 0 <= market < len(markets)))):
             issue(f"{path}.{field}", "unknown_market", value=market)
+        r_pops = []
         for pp, pop in rows(region, "pops", path):
             _check_anchor(pop, pp, region.get("code"), owners, issue)
-            pops.append((pp, pop))
+            r_pops.append((pp, pop))
+        region_pops.append((region, r_pops))
         keys = {}
+        r_bldgs = []
         for bp, building in rows(region, "buildings", path):
             register(keys, building.get("key"), bp + ".key", str)
             _check_anchor(building, bp, region.get("code"), owners, issue)
-            buildings.append((bp, building))
+            r_bldgs.append((bp, building))
+        region_buildings.append((region, r_bldgs))
+
+    # Match loader.py region ordering before flattening pops/buildings for row-default IDs.
+    def _loader_region_order():
+        order = list(range(len(regions)))
+        order.sort(key=lambda idx: (
+            0 if type(_numeric_id(regions[idx][1].get("id"))) is int else 1,
+            _numeric_id(regions[idx][1].get("id")) if type(_numeric_id(regions[idx][1].get("id"))) is int else idx,
+        ))
+        pop_v = _numeric_id(data.get("pop_model_version", 1))
+        if pop_v == 2 and all(isinstance(regions[idx][1].get("code"), str) for idx in order):
+            by_code = sorted(order, key=lambda idx: str(regions[idx][1]["code"]))
+            used = set()
+            derived = {}
+            for idx in by_code:
+                reg = regions[idx][1]
+                if "uid" in reg:
+                    u = _numeric_id(reg["uid"])
+                    if type(u) is int and u > 0 and u not in used:
+                        derived[idx] = u
+                        used.add(u)
+            for idx in by_code:
+                if idx not in derived:
+                    u = (zlib.crc32(str(regions[idx][1]["code"]).encode("utf-8")) & 0x7FFFFFFF) or 1
+                    while u in used:
+                        u = (u % 0x7FFFFFFF) + 1
+                    derived[idx] = u
+                    used.add(u)
+            order = sorted(order, key=lambda idx: derived[idx])
+        return order
+
+    region_order = _loader_region_order()
+    pops = [pair for idx in region_order for pair in region_pops[idx][1]]
+    buildings = [pair for idx in region_order for pair in region_buildings[idx][1]]
 
     for path, edge in rows(data, "edges"):
         for end in ("from", "to"):
@@ -226,6 +276,22 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
             code = edge.get(field)
             if not isinstance(code, str) or code not in region_codes:
                 issue(f"{path}.{field}", "unknown_region", value=code)
+
+    if "law_overrides" in data and data["law_overrides"] is not None:
+        for path, ovr in rows(data, "law_overrides"):
+            code = ovr.get("region")
+            if not isinstance(code, str) or code not in region_codes:
+                issue(path + ".region", "unknown_region", value=code)
+
+    if "initial_leases" in data and data["initial_leases"] is not None:
+        for path, lease in rows(data, "initial_leases"):
+            for key in ("lessee_country", "host_country"):
+                code = lease.get(key)
+                if not isinstance(code, str) or code not in codes:
+                    issue(f"{path}.{key}", "unknown_country", value=code)
+            reg_code = lease.get("host_region")
+            if not isinstance(reg_code, str) or reg_code not in region_codes:
+                issue(path + ".host_region", "unknown_region", value=reg_code)
 
     def global_ids(items):
         # loader.py flattens each entity type and sorts by id before row defaults.

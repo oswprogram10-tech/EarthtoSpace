@@ -129,3 +129,54 @@ def test_market_duplicate_and_uid_override(scenario):
     assert check_refs(scenario) == []
     scenario["markets"].append(dict(scenario["markets"][0]))
     assert [i["path"] for i in check_refs(scenario)] == ["$.markets[1].id", "$.markets[1].code"]
+
+
+def test_unsorted_regions_match_loader_pop_id_defaults(scenario):
+    # Region id 20 listed before id 10; loader sorts regions by id before assigning pop defaults.
+    scenario["regions"][0]["id"] = 20
+    scenario["regions"][0]["buildings"] = []
+    scenario["regions"][0]["pops"] = [{}]
+    scenario["regions"][1]["id"] = 10
+    scenario["regions"][1]["pops"] = [{"id": 0}]
+    assert check_refs(scenario) == []
+
+
+def test_v2_regions_match_loader_uid_order_pop_id_defaults(scenario):
+    # Pop model 2 sorts regions by permanent region_uid before flattening pops.
+    scenario["pop_model_version"] = 2
+    scenario["regions"][0]["id"] = 1
+    scenario["regions"][0]["uid"] = 200
+    scenario["regions"][0]["buildings"] = []
+    scenario["regions"][0]["pops"] = [{}]
+    scenario["regions"][1]["id"] = 2
+    scenario["regions"][1]["uid"] = 100
+    scenario["regions"][1]["pops"] = [{"id": 0}]
+    assert check_refs(scenario) == []
+
+
+def test_geography_null_map_id_rejected(scenario):
+    scenario["geography"] = {"map_id": None}
+    issues = check_refs(scenario)
+    assert any(i["path"] == "$.geography.map_id" and i["reason"] == "map_id_mismatch" for i in issues)
+
+
+def test_law_overrides_and_initial_leases_validate_refs(scenario):
+    scenario["law_overrides"] = [{"region": "missing_region", "category": "C01", "option": "law.c01_abolished"}]
+    scenario["initial_leases"] = [{"lessee_country": "ZZZ", "host_country": "USA", "host_region": "missing_reg"}]
+    issues = check_refs(scenario)
+    assert any(i["path"] == "$.law_overrides[0].region" and i["reason"] == "unknown_region" for i in issues)
+    assert any(i["path"] == "$.initial_leases[0].lessee_country" and i["reason"] == "unknown_country" for i in issues)
+    assert any(i["path"] == "$.initial_leases[0].host_region" and i["reason"] == "unknown_region" for i in issues)
+
+
+def test_subject_of_forward_id_detected_even_after_invalid_earlier_country_id(scenario):
+    scenario["countries"] = [
+        {"id": "bad", "code": "SOL"},
+        {"id": 10, "code": "USA", "subject_of": 20},
+        {"id": 20, "code": "EUR"},
+    ]
+    scenario["corps"][0]["hq_country"] = "USA"
+    scenario["markets"][0] = {"id": 50, "code": "m", "owner_country": "SOL"}
+    issues = check_refs(scenario)
+    assert any(i["path"] == "$.countries[1].subject_of" and i["reason"] == "forward_country_id_use_code"
+               for i in issues)
