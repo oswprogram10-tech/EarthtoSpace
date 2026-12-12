@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib.metadata as importlib_metadata
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -44,6 +45,8 @@ SUITES = {
     "windows-gpu": [
         "tests/test_d04_gpu_renderer.py::test_d04_real_window_uses_gpu_path",
         "tests/test_globe_widget.py::test_real_window_globe_image_and_picking_agree",
+        # Skips on the Linux offscreen ui job (no GL) and the ui suite never runs on Windows (BE01-N01).
+        "tests/test_m4_2_ui_1836.py::test_markers_are_painted_on_the_globe",
     ],
 }
 
@@ -61,6 +64,26 @@ TRACKED_PACKAGES = (
 )
 
 EXIT_NO_PASSED = 6
+
+
+def write_step_summary(payload: dict, path: str | None) -> None:
+    """Append verdict, counts and every skipped/xfailed node to the GitHub job summary (BE01-N01).
+
+    A PASS_WITH_SKIPS job is green; without this the skips are visible only inside the artifact."""
+    if not path:
+        return
+    c = payload["counts"]
+    lines = [f"### ci_tests `{payload['suite']}`: **{payload['verdict']}** (exit {payload['exit_code']})", "",
+             "| total | passed | failed | errors | skipped | xfailed |", "|---|---|---|---|---|---|",
+             f"| {c['total']} | {c['passed']} | {c['failed']} | {c['errors']} | {c['skipped']} | {c['xfailed']} |", ""]
+    for key, title in (("skipped_tests", "Skipped (not verified in this job)"), ("xfailed_tests", "Expected failures"),
+                       ("failed_tests", "Failed"), ("error_tests", "Errors")):
+        if payload[key]:
+            lines.append(f"**{title}**")
+            lines += [f"- `{t['node']}`: {t['message']}" for t in payload[key]]
+            lines.append("")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def collect_environment(root: Path = ROOT) -> dict:
@@ -252,7 +275,7 @@ def verify_partitions(root: Path = ROOT) -> tuple[bool, dict]:
     return ok, report
 
 
-def run_suite(suite: str, root: Path = ROOT) -> int:
+def run_suite(suite: str, root: Path = ROOT, step_summary: str | None = None) -> int:
     """Execute one CI suite, validate JUnit XML, write summary+environment JSON, and return verdict exit code."""
     reports_dir = root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -292,6 +315,7 @@ def run_suite(suite: str, root: Path = ROOT) -> int:
         "error_tests": summary["error_tests"],
     }
     summary_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_step_summary(payload, step_summary)
     print(
         f"[ci_tests] suite={suite} verdict={verdict} exit={final_rc} pytest_rc={pytest_rc} "
         f"counts={json.dumps(payload['counts'])}",
@@ -319,7 +343,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("suite is required unless --verify-partitions is specified")
     if args.suite.startswith("windows") and sys.platform != "win32":
         parser.error("Windows required (NOT_RUN)")
-    return run_suite(args.suite, ROOT)
+    # Only the real CI run writes the job summary; run_suite() calls from tests (temporary roots) never do.
+    return run_suite(args.suite, ROOT, step_summary=os.environ.get("GITHUB_STEP_SUMMARY"))
 
 
 if __name__ == "__main__":
