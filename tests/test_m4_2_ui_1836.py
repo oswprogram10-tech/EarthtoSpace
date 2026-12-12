@@ -1,8 +1,10 @@
-"""M4-2f: 1836 on the earth globe (ownership, markers, click), A08 view locks, start screen. Offscreen."""
+"""M4-2f: 1836 on the earth globe (ownership, markers, click), A08 view locks, start screen."""
 
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -45,9 +47,7 @@ def test_view_unlock_rule(scenario, orbit, solar):
     assert view_unlocked(VIEW_LAYER_SOLAR, np.array([3]), np.array([1]), 3)
 
 
-@pytest.fixture()
-def win1836():
-    _app()
+def _window1836():
     from game.ui.main_window import MainWindow
     import json
 
@@ -55,6 +55,13 @@ def win1836():
     gbr = codes.index("GBR")
     w = MainWindow(str(S1836), player_country_id=gbr, start_worker=False)
     w.resize(1460, 900)
+    return w
+
+
+@pytest.fixture()
+def win1836():
+    _app()
+    w = _window1836()
     yield w
     w.close()
 
@@ -130,13 +137,67 @@ def test_start_screen_lists_1836():
     d.close()
 
 
-def test_markers_are_painted_on_the_globe(win1836):
-    w = win1836
-    if not w.globe.using_gpu:
-        pytest.skip("markers are drawn over the GPU globe; this offscreen platform has no GL")
-    w.globe.resize(900, 700)
-    w.globe.grabFramebuffer()
-    assert w.globe.markers_drawn >= 1
+def test_markers_are_painted_on_the_globe():
+    # Other UI tests can already own an offscreen QApplication. Select QPA before
+    # starting a fresh interpreter, even when the parent explicitly uses offscreen.
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONOPTIMIZE="0")
+    if sys.platform == "win32":
+        env.update(QT_QPA_PLATFORM="windows", QT_OPENGL="desktop")
+    elif env.get("QT_QPA_PLATFORM") in ("offscreen", "minimal"):
+        pytest.skip(f"Qt {env['QT_QPA_PLATFORM']} does not support QOpenGLWidget desktop rendering")
+    result = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve())], cwd=ROOT, timeout=180,
+        env=env, capture_output=True, encoding="utf-8", errors="replace",
+    )
+    assert result.returncode == 0 and "marker pixels verified" in result.stdout, result.stdout + result.stderr
+    print(result.stdout.strip())
+
+
+def _check_windows_driver(info):
+    # ModernGL can also run on CPU rasterizers. Fail closed for an unverified driver.
+    vendor, renderer = info["GL_VENDOR"], info["GL_RENDERER"]
+    print(f"GL_VENDOR={vendor} GL_RENDERER={renderer}", flush=True)
+    software = ("llvmpipe", "softpipe", "swiftshader", "software", "gdi generic", "basic render", "warp")
+    assert renderer and not any(tag in renderer.lower() for tag in software), f"software GL: {renderer}"
+    assert vendor.lower().startswith(("ati technologies", "amd", "nvidia", "intel", "qualcomm")), (
+        f"unverified Windows hardware GL driver: {vendor} / {renderer}"
+    )
+
+
+def _check_marker_frame():
+    from PySide6.QtTest import QTest
+
+    app = _app()
+    print(f"QPA={app.platformName()}", flush=True)
+    if sys.platform == "win32":
+        assert app.platformName() == "windows", "expected the Windows desktop QPA"
+    w = _window1836()
+    try:
+        w.show()
+        assert QTest.qWaitForWindowExposed(w, 10000), "1836 window never exposed"
+        app.processEvents()
+        globe = w.globe
+        previous = globe.frames_drawn
+        globe.markers_drawn = 0  # no credit for a previous paint
+        image = globe.grabFramebuffer()  # synchronous paintGL
+        ctx = globe.context()
+        status = globe.renderer_status()
+        print(f"{status} markers_drawn={globe.markers_drawn} size={image.size()}", flush=True)
+        assert ctx and ctx.isValid() and globe.isValid(), f"GL context initialization failed: {status}"
+        assert ctx.format().version() >= (3, 3), f"OpenGL 3.3 required, got {ctx.format().version()}"
+        assert globe.using_gpu and not globe.gpu_error, status  # includes initialization/draw stage
+        if sys.platform == "win32":
+            _check_windows_driver(globe._ctx.info)
+        frame = globe.last_record
+        assert not image.isNull() and frame and frame.gpu and frame.serial > previous, status
+        assert globe.markers_drawn >= 1, "no markers painted on the captured GPU frame"
+        # With the same camera and labels, removing only the markers must change pixels.
+        globe.set_markers([])
+        plain, control = globe.capture_frame()
+        assert control.gpu and control.serial > frame.serial and globe.markers_drawn == 0
+        assert plain.size() == image.size() and plain != image, "markers did not change the framebuffer"
+    finally:
+        w.close()
 
 
 def test_country_label_sits_on_the_core_not_overseas():
@@ -163,3 +224,9 @@ def test_country_label_sits_on_the_core_not_overseas():
         assert g.labels.country_labels(pri, owner, g.owner_names)
     finally:
         w.close()
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+    _check_marker_frame()
+    print("marker pixels verified")
