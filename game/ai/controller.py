@@ -46,10 +46,25 @@ def _resolve_country_index(snapshot: StateSnapshot, country_id: int | str) -> in
     raise KeyError(f"Unknown country_id: {country_id}")
 
 
+def _stagger_key_uncached(code: str) -> int:
+    return _mix64(zlib.crc32(code.encode("utf-8"))) & 0xFFFF
+
+
+_STAGGER_MEMO: dict[str, int] = {}
+
+
 def _stagger_key(code: str) -> int:
     """Stable per-country stagger offset from its tag (zlib.crc32 is identical across processes; the
-    SplitMix finaliser spreads the 2035 tags over all four L2 weeks)."""
-    return _mix64(zlib.crc32(code.encode("utf-8"))) & 0xFFFF
+    SplitMix finaliser spreads the 2035 tags over all four L2 weeks).
+
+    B2-PERF-07 FIX01: the value depends on the tag string only, so it is computed once per tag (str only; any
+    other type is computed every time, as before). Same value, same errors."""
+    if type(code) is str:
+        v = _STAGGER_MEMO.get(code)
+        if v is None:
+            v = _STAGGER_MEMO[code] = _stagger_key_uncached(code)
+        return v
+    return _stagger_key_uncached(code)
 
 
 def evaluate_country_ai(

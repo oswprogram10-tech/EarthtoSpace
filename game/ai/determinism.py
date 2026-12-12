@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import zlib
+
 _MASK64 = 0xFFFFFFFFFFFFFFFF
 _C1 = 0x9E3779B97F4A7C15
 _M1 = 0xBF58476D1CE4E5B9
@@ -36,12 +38,25 @@ def hash_uint64_with_prefix(prefix: int, current_week: int, layer_id: int) -> in
     return _mix64(h ^ (int(layer_id) & _MASK64))
 
 
+def _country_key_uncached(code) -> int:
+    return _mix64(zlib.crc32(str(code).encode("utf-8"))) & _MASK64
+
+
+_COUNTRY_KEY_MEMO: dict[str, int] = {}
+
+
 def country_key(code: str) -> int:
     """Stable per-country hash input from its tag, never its array index (M42-006: the 1836 AI picked a
-    different building when only the order of the country list changed, through the tie-break hash)."""
-    import zlib
+    different building when only the order of the country list changed, through the tie-break hash).
 
-    return _mix64(zlib.crc32(str(code).encode("utf-8"))) & _MASK64
+    B2-PERF-07 FIX01: computed once per tag string (the value depends on the string only); any other type is
+    converted and computed on every call, as before."""
+    if type(code) is str:
+        v = _COUNTRY_KEY_MEMO.get(code)
+        if v is None:
+            v = _COUNTRY_KEY_MEMO[code] = _country_key_uncached(code)
+        return v
+    return _country_key_uncached(code)
 
 
 def should_run_layer(current_week: int, country_id: int, period: int) -> bool:
