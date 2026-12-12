@@ -43,10 +43,62 @@ REGIONS = {
         15,
         "219d5232373f911caac573fa82c1f39f7277041ad89cc547ab5cba193aa5b495",
     ),
+    "Svalbard": (
+        15,
+        82,
+        "N90E015",
+        15,
+        90,
+        "294d1f4b6948728fbb9a7ad944a4e601d5b7442a953a5a490d433c26751e2cff",
+    ),
+    "Bering": (
+        177,
+        69,
+        "N75E165",
+        165,
+        75,
+        "4f594109f5715018ac9375ab471b91e29ecfed562ae366b2553980da51937ee9",
+    ),
 }
+# The Bering root crosses +180, stitch cell-centred samples BEFORE filtering.
+EAST_HALF = (
+    "N75W180",
+    -180,
+    75,
+    "35ac9a94ad05dd037f32958a25dbbdbc3c1410a85c064b2e195d1324c202654c",
+)
+ALPS_SOUTH = (
+    "N45E000",
+    0,
+    45,
+    "86f7ba59e904807fee7e035ada1ad8e761fd89d658574e91efa9e0e727f8d5d0",
+)
 N = 360
 SIDE = N + 2
 SLOTS = 24
+
+
+def source_pixels(raw, source, west, north, width, height=4 * N):
+    tag, x0, y0, digest = source
+    path = raw / (tag + ".tif")
+    url = URL.replace("N30E075", tag)
+    if not path.exists():
+        with urlopen(url, timeout=120) as stream:
+            path.write_bytes(stream.read())
+    if sha256_file(path) != digest:
+        raise ValueError(path)
+    with Image.open(path) as im:
+        if (
+            im.tag_v2[33922][3:5] != (x0, y0)
+            or im.size != (3600, 3600)
+            or not np.allclose(im.tag_v2[33550][:2], 1 / 240)
+        ):
+            raise ValueError("Unexpected registration")
+        x, y = (west - x0) * 240, (y0 - north) * 240
+        if x < 0 or y < 0 or x + width > 3600 or y + height > 3600:
+            raise ValueError("Outside source grid")
+        z = np.asarray(im.crop((x, y, x + width, y + height)), "f4")
+    return z, url
 
 
 def build(raw, assets, report):
@@ -57,22 +109,26 @@ def build(raw, assets, report):
     coverage = []
     manifest = []
     for region, (west, north, tag, x0, y0, digest) in REGIONS.items():
-        path = raw / (tag + ".tif")
-        url = URL.replace("N30E075", tag)
-        if not path.exists():
-            with urlopen(url, timeout=120) as stream:
-                path.write_bytes(stream.read())
-        if sha256_file(path) != digest:
-            raise ValueError(path)
-        with Image.open(path) as im:
-            if (
-                im.tag_v2[33922][3:5] != (x0, y0)
-                or im.size != (3600, 3600)
-                or not np.allclose(im.tag_v2[33550][:2], 1 / 240)
-            ):
-                raise ValueError("Unexpected registration")
-            x, y = (west - x0) * 240, (y0 - north) * 240
-            z = np.asarray(im.crop((x, y, x + 4 * N, y + 4 * N)), "f4")
+        source = (tag, x0, y0, digest)
+        split = west + 6 > 180
+        height = min(4 * N, (15 + north - y0) * 240)
+        z, url = source_pixels(
+            raw, source, west, north, 2 * N if split else 4 * N, height
+        )
+        if height < 4 * N:
+            south, url2 = source_pixels(
+                raw, ALPS_SOUTH, west, y0 - 15, 4 * N, 4 * N - height
+            )
+            z = np.concatenate([z, south])
+            url = [url, url2]
+            tag += "+" + ALPS_SOUTH[0]
+            digest = [digest, ALPS_SOUTH[-1]]
+        if split:
+            east, url2 = source_pixels(raw, EAST_HALF, -180, north, 2 * N)
+            z = np.concatenate([z, east], axis=1)
+            url = [url, url2]
+            tag += "+" + EAST_HALF[0]
+            digest = [digest, EAST_HALF[-1]]
         if not np.isfinite(z).all() or abs(z).max() > 12000:
             raise ValueError("NoData")
         coverage.append(
@@ -95,13 +151,13 @@ def build(raw, assets, report):
             dim = 2**level
             step = 4 // dim
             a = z.reshape(N * dim, step, N * dim, step).mean(axis=(1, 3))
-            padded = np.pad(np.rint(a).astype("i4") + 32768, 1, mode="edge").astype(
+            padded = np.pad(np.rint(a).astype("i4") + 32768, 2, mode="edge").astype(
                 "u2"
             )
             for i in range(dim**2):
                 x, y = i % dim * N, i // dim * N
                 tile = folder / f"{region}_{offset + i}.png"
-                Image.fromarray(padded[y : y + SIDE, x : x + SIDE]).save(tile)
+                Image.fromarray(padded[y : y + SIDE + 2, x : x + SIDE + 2]).save(tile)
                 manifest.append(
                     dict(
                         asset_id=tile.stem,
@@ -118,7 +174,7 @@ def build(raw, assets, report):
                         west=west + 6 * (i % dim) / dim,
                         north=north - 6 * (i // dim) / dim,
                         span_deg=6 / dim,
-                        encoding="PNG u16 metres +32768; cell centres; 1px gutter",
+                        encoding="PNG u16 metres +32768; cell centres; 2px gutter (central differences + bilinear)",
                     )
                 )
     with (report / "TERRAIN_REGION_COVERAGE.csv").open("w", newline="") as f:
@@ -150,7 +206,8 @@ def build(raw, assets, report):
 
 
 def decode(im, index, region):
-    if im.size != (SIDE, SIDE):
+    halo = im.size == (SIDE + 2, SIDE + 2)
+    if not halo and im.size != (SIDE, SIDE):
         raise ValueError("tile size")
     z = np.asarray(im, "f4") - 32768
     dim = 1 if index == 0 else 2 if index < 5 else 4
@@ -158,25 +215,77 @@ def decode(im, index, region):
     lat = REGIONS[region][1] - (row + (np.arange(SIDE) - 0.5) / N) * 6 / dim
     metres = 111195 * 6 / dim / N
     sy, sx = np.gradient(z)
-    sx /= metres * np.cos(np.radians(lat))[:, None]
+    if halo:
+        # Take the gradient before removing the extra source halo.
+        z, sy, sx = (a[1:-1, 1:-1] for a in (z, sy, sx))
+    # Gaussian metric at a cell centre. At the pole use the innermost
+    # half cell (longitude has no unique direction exactly at the pole).
+    limit = 90 - 3 / dim / N
+    sx /= metres * np.cos(np.radians(lat.clip(-limit, limit)))[:, None]
     sy /= metres
     return (
         np.stack((z * 0.001, sx, sy, np.hypot(sx, sy)), axis=-1).astype("f2").tobytes()
     )
 
 
+def wrap(angle):
+    return (angle + 180) % 360 - 180
+
+
+class RegionIndex:
+    """6 degree bins of root centres. Longitude wraps, latitude terminates."""
+
+    def __init__(self, regions):
+        self.centres = {
+            key: (wrap(v[0] + 3), v[1] - 3, i)
+            for i, (key, v) in enumerate(regions.items())
+        }
+        self.bins = {}
+        for key, (x, y, _) in self.centres.items():
+            self.bins.setdefault((math.floor(x / 6), math.floor(y / 6)), []).append(key)
+
+    def candidates(self, x, y, w, h):
+        x = wrap(x)
+        lo = math.floor((x - w - 3) / 6)
+        hi = min(lo + 59, math.floor((x + w + 3) / 6))
+        for j in range(math.floor((y - h - 3) / 6), math.floor((y + h + 3) / 6) + 1):
+            for i in range(lo, hi + 1):
+                yield from self.bins.get(((i + 30) % 60 - 30, j), ())
+
+    def closest(self, x, y, w, h, linear=False):
+        keys = self.centres if linear else self.candidates(x, y, w, h)
+        best = (math.inf, math.inf)
+        match = None
+        for key in keys:
+            cx, cy, i = self.centres[key]
+            dx, dy = abs(wrap(cx - x)), abs(cy - y)
+            if dx <= w + 3 and dy <= h + 3:
+                score = (math.hypot(dx / w, dy / h), i)
+                if score < best:
+                    best, match = score, key
+        return match
+
+
+INDEX = RegionIndex(REGIONS)
+
+
+def footprint(pitch, d, aspect):
+    radius = math.degrees(math.atan(0.49 * d)) * 1.12
+    # Cover the furthest latitude. A cap touching a pole spans all meridians.
+    edge = min(90, abs(pitch) + radius)
+    return (
+        180 if edge == 90 else min(180, radius * aspect / math.cos(math.radians(edge)))
+    ), radius
+
+
 def select(yaw, pitch, d, w, h, quality):
     """Conservative local footprint, with the camera facing down the radial vector."""
     if d >= 0.28 or not quality or w / h >= 3:
         return None, {}, 0
-    radius = math.degrees(math.atan(0.49 * d)) * 1.12
-    lon_span = radius * w / h / max(0.25, math.cos(math.radians(pitch)))
-
-    def distance(r):
-        west, north = REGIONS[r][:2]
-        return math.hypot((yaw - west - 3) / lon_span, (pitch - north + 3) / radius)
-
-    region = min(REGIONS, key=distance)
+    lon_span, radius = footprint(pitch, d, w / h)
+    region = INDEX.closest(yaw, pitch, lon_span, radius)
+    if region is None:
+        return None, {}, 0
     west, north = REGIONS[region][:2]
     # Approximate footprint of one root sample in screen pixels.
     error = h * math.radians(6 / N) / (d * 0.828427)
@@ -190,9 +299,9 @@ def select(yaw, pitch, d, w, h, quality):
             y = north - (i // dim + 0.5) * 6 / dim
             if (
                 abs(y - pitch) <= radius + 3 / dim
-                and abs(x - yaw) <= lon_span + 3 / dim
+                and abs(wrap(x - yaw)) <= lon_span + 3 / dim
             ):
-                visible[offset + i] = (level, math.hypot(x - yaw, y - pitch))
+                visible[offset + i] = (level, math.hypot(wrap(x - yaw), y - pitch))
     return (region if visible else None), visible, error
 
 

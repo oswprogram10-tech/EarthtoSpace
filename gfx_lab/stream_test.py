@@ -150,7 +150,10 @@ def test_pages_and_picking(lab, region):
     for a, b, axis in [(5, 6, 1), (5, 9, 0)]:
 
         def load(j):
-            return np.asarray(Image.open(ASSETS / f"tiles/{region}_{j}.png"))
+            with Image.open(ASSETS / f"tiles/{region}_{j}.png") as im:
+                return np.frombuffer(tiles.decode(im, j, region), dtype="f2").reshape(
+                    tiles.SIDE, tiles.SIDE, 4
+                )
 
         assert np.array_equal(
             np.take(load(a), [-2, -1], axis), np.take(load(b), [0, 1], axis)
@@ -209,3 +212,27 @@ def test_focus_meridian():
             np.testing.assert_allclose(
                 latlon_at_ndc(v.snap(), *cursor, 1.6), goal, atol=1e-8
             )
+
+
+def test_cap_and_wrap():
+    assert tiles.footprint(89.99, 0.04, 1.6)[0] == 180
+    assert tiles.footprint(-89.99, 0.04, 1.6)[0] == 180
+    for y in (-90, -89.8, 89.8, 90):
+        assert tiles.select(180, y, 0.05, 960, 540, 2)[0] is None
+    a, b = [tiles.select(x, 66, 0.068, 960, 540, 2) for x in (-180, 180)]
+    assert a == b and a[0] == "Bering"
+    assert tiles.select(32, 79, 0.098, 960, 540, 2)[0] == "Svalbard"
+    for lon in (-540, -180, 180, 540):
+        for y in (-89.9, 0, 89.9):
+            index = tiles.RegionIndex(
+                {"n": (-180, 90), "s": (174, -84), "mesh": (177, 3)}
+            )
+            q = (lon, y, *tiles.footprint(y, 0.12, 1.6))
+            assert index.closest(*q) == index.closest(*q, linear=True)
+
+
+def test_alps_stitched():
+    if not (ASSETS / "tiles/Alps_17.png").exists():
+        pytest.skip("requires GFX10 assets")
+    with Image.open(ASSETS / "tiles/Alps_17.png") as im:
+        assert np.std(np.asarray(im)[-201:-1, 1:-1]) > 10
