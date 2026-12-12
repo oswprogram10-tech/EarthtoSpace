@@ -47,3 +47,18 @@ In a "name=path" argument (`--variants`, the `inv_run.py` variant list), write W
 Git Bash converts a bare `/d/...` argument, but it does not convert one inside `name=/d/...,name2=/d/...`.
 If that happens, every variant except the first stops with rc 1 ("game imported from ..., expected --root ...").
 This is what happened in B2-PERF-07 run `reg-20261212-1`, recorded as P07-OI-06.
+
+## Helpers copied in for the B2-AUDIT-10 request (unchanged, review only)
+
+| File | Origin | Use |
+|---|---|---|
+| `merge02_check.py` | B2-MERGE-02 check (scratch, used by PERF-06/07) | 2035 A0 1,000 weeks, cache on/off, restore at week 500 |
+| `merge02_saves.py` | B2-MERGE-02 saves (scratch) | save format 6 byte comparison and cross-load |
+| `ext_probe.py` | B2-PERF-06 (scratch) | issued record of StateSnapshot subtypes |
+| `perf07_bench_table.py` | B2-PERF-07 (scratch) | PERFORMANCE_COMPARISON.csv and the protocol's L1 / R1 checks from a paired.py run |
+
+```sh
+python -I tools/b2_perf07/merge02_check.py --root <p07> --contract LEGACY_A0 --cache on --restore yes --extras yes --out a0_on_restore.jsonl.gz
+python -I tools/b2_perf07/merge02_saves.py --tree main_9255a54=<main> --out saves ; ... --tree perf07=<p07> --out saves
+python -I tools/b2_perf07/merge02_saves.py --tree perf07=<p07> --out saves --load-from saves/main_9255a54 ; --compare saves
+```
