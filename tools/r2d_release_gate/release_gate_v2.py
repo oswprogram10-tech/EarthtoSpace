@@ -152,11 +152,21 @@ R2D-DPLUS-10 (gate 3.4, DEC-0258 option A "the whole collision set is held"):
     it reports the move).
   FIX10-04 (D09-O01): build --diagnostic that cannot write its report ends DIAGNOSTIC_NOT_WRITTEN, exit 6 (a write
     failure; CURRENT is never changed by a diagnostic build), instead of a traceback (exit 1).
+UD10-05 B (gate 3.5, approved 2026-12-13 with UD10-01..07; the other six decisions keep the gate 3.4 behaviour):
+  verify, under the root lock, after its policy, layout and lock checks and before anything is read, identifies the
+  label name with the same collision rules as recover and build (UD10-01 equivalence, UD10-02 participants, UD10-07
+  uncertainty). A label in a collision set found under ROOT ends "V-COLLISION", exit 7, even when the release read
+  under the approved spelling is valid; a name whose identity cannot be established ends "V-IDENTITY", exit 7 (not a
+  confirmed collision, never a success). No CURRENT, approval or OK is printed for a held name and nothing is written.
+  The check runs again after the release is read; a spelling that appeared meanwhile discards the result (exit 7).
+  A label with no collision and no unknown identity verifies as before (same output, same exit code). Names that only
+  the policy and the request spell are not a collision; an unknown name outside the label's set does not hold it.
 Exit codes: 0 released / already current / diagnostic written / verify OK / recover clean, 1 compile-semantic-consumer-
   output or approved-output error (and unexpected internal errors), 2 structure, argument, input value or root layout
   error, or (gate 3.4) a label collision set held by build, 3 id not releasable, 4 input or policy mismatch or unusable policy, 5 version conflict, 6 write or promotion
   failure with CURRENT not changed by this command, 7 verify failed or recovery could not repair or a given policy is
-  unusable or the root layout is not supported (verify/recover), 8 root lock not acquired, 9 CURRENT was changed by
+  unusable or the root layout is not supported (verify/recover) or (gate 3.5) the verified label name is held
+  (V-COLLISION, V-IDENTITY), 8 root lock not acquired, 9 CURRENT was changed by
   this command (published or restored), the change is confirmed by this command's own check, and a later step failed,
   10 (DPLUS-08; DPLUS-09 for recover and for the own-label recovery of build) the release state after this command is
   not confirmed: CURRENT could not be read after a write (publication unknown), or a CURRENT this command changed
@@ -164,6 +174,7 @@ Exit codes: 0 released / already current / diagnostic written / verify OK / reco
   be measured; it takes priority over 0, 5, 6, 7 and 9; re-verify and recover under the approved policy.
 """
 import argparse
+import contextlib
 import csv
 import errno
 import hashlib
@@ -183,7 +194,8 @@ import unicodedata
 import uuid
 from fractions import Fraction
 
-GATE_VERSION = "r2d-dplus10-release-gate/3.4 (release tool only; release contract, policy schema and data unchanged)"
+GATE_VERSION = ("r2d-ud10-05-release-gate/3.5 (release tool only; release contract, policy schema and data unchanged; "
+                "verify holds label collision sets: UD10-05 B)")
 POLICY_SCHEMA = "r2d-dplus06-release-policy/2"
 STATUS = "RELEASE_CANDIDATE_NOT_APPROVED"
 TIERS = ("core", "explicit", "tag", "vector", "none")
@@ -2004,7 +2016,7 @@ def collision_lists(root):
     return {d: _listing(root, d) for d in ("releases", "diagnostics", ".staging")}
 
 
-def label_collisions(root, ctx=None, extra=(), lists=None):
+def label_collisions(root, ctx=None, extra=(), lists=None, extra_anchors=True):
     """FIX10-01 (D09-O02, D10-F01; DEC-0258 option A: the whole collision set is held). Every label name of the root
     in a collision relation with another one, identified before anything is changed:
       normalisation  two different names whose norm_name (NFC + casefold) is equal;
@@ -2015,7 +2027,9 @@ def label_collisions(root, ctx=None, extra=(), lists=None):
     label a build was asked for). The original spelling of every name is kept: the normalised name is used only to
     group names, never to look up an approval or to name, rename or write anything.
     Returns (groups, unexamined): groups is the sorted list of collision sets (sorted lists of 2 or more names, each
-    with at least one name found under ROOT or given in `extra`); unexamined maps a name whose identity could not be
+    with at least one name found under ROOT or, when extra_anchors is true, given in `extra`; UD10-05 B: verify passes
+    extra_anchors=False, as it reads and never creates the label, so a set of names that only the policy and the
+    request spell is not a collision found under ROOT); unexamined maps a name whose identity could not be
     established (its path cannot be examined, the file system gives no file identity, or it resolves to an object that
     is not listed) to the reason."""
     if lists is None:
@@ -2096,8 +2110,8 @@ def label_collisions(root, ctx=None, extra=(), lists=None):
     sets = {}
     for n in parent:
         sets.setdefault(find(n), []).append(n)
-    groups = sorted(sorted(g) for g in sets.values()
-                    if len(g) > 1 and any(x in found or x in wanted for x in g))
+    anchors = found | wanted if extra_anchors else found
+    groups = sorted(sorted(g) for g in sets.values() if len(g) > 1 and any(x in anchors for x in g))
     return groups, unexamined
 
 
@@ -2111,6 +2125,28 @@ def label_hold_errors(root, label, ctx=None):
          f"resolve the names by hand" for g in groups if label in g]
     if label in unexamined:
         e.append(f"G-COLLISION the identity of label {label} cannot be established ({unexamined[label]}); held")
+    return e
+
+
+def verify_hold_errors(root, label, ctx=None):
+    """UD10-05 B (approved 2026-12-13): the reasons verify does not report the release read under `label` (empty: no
+    hold), with the UD10-01 equivalence, the UD10-02 participants and the UD10-07 uncertainty rules of recover and
+    build (label_collisions). Two kinds, worded apart:
+      V-COLLISION  `label` is in a collision set found under ROOT (a confirmed collision);
+      V-IDENTITY   the identity of the name `label` cannot be established: its own path cannot be examined or has no
+                   file identity, it resolves to an object that is not listed, or a namespace that could hide another
+                   spelling of it (ROOT/releases, ROOT/diagnostics, ROOT/.staging) cannot be listed. Not a confirmed
+                   collision, but never a success (fail closed).
+    A name that only the policy and the request spell is not a collision (extra_anchors=False); an unexamined name
+    outside the set of `label` does not hold it (UD10-07: the provable minimum). Nothing is written."""
+    groups, unexamined = label_collisions(root, ctx, (label,), extra_anchors=False)
+    mine = [g for g in groups if label in g]
+    e = [f"V-COLLISION label {label} is in a label collision set {g} found under ROOT (names equal after NFC + "
+         f"casefold, or resolving to the same file system object)" for g in mine]
+    for n in sorted(set(x for g in mine for x in g) | {label}):
+        if n in unexamined:
+            e.append(f"V-IDENTITY the identity of label name {n} cannot be established ({unexamined[n]}); not a "
+                     f"confirmed collision, but the name cannot be shown to be free of one")
     return e
 
 
@@ -2300,13 +2336,40 @@ def cmd_verify(a):
                 print(f"VERIFY {a.label}: FAILED L-LAYOUT the managed root layout is not supported "
                       f"({'; '.join(lp[:6])}); nothing read or changed")
                 return 7
-            return _verify_locked(a, ctx)
+            held = verify_hold_errors(a.root, a.label, ctx)
+            if held:
+                return _verify_held(a, ctx, held, "")
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    code = _verify_locked(a, ctx)
+            except BaseException:
+                sys.stdout.write(buf.getvalue())
+                raise
+            # A process that ignores the root lock can add a spelling while the release is read: measured again.
+            held = verify_hold_errors(a.root, a.label, ctx)
+            if held:
+                return _verify_held(a, ctx, held, " (appeared while the release was read; its result is discarded)")
+            sys.stdout.write(buf.getvalue())
+            return code
     except Fault as x:
         print(f"VERIFY {a.label}: FAILED ({x})")
         return 6
     except LockBusy as x:
         print(f"VERIFY {a.label}: LOCK_TIMEOUT {x}; nothing read or changed")
         return 8
+
+
+def _verify_held(a, ctx, held, when):
+    """UD10-05 B: a held label name. No CURRENT, approval or OK is reported for it; exit 7."""
+    kinds = sorted(set(x.split(" ", 1)[0] for x in held))
+    print(f"VERIFY {a.label}: FAILED {' + '.join(kinds)}{when}; the label name is held (DEC-0258 A, UD10-05 B): the "
+          f"release under this name is not reported or approved; nothing changed")
+    for x in held:
+        print(f"  {x}")
+    print(f"  levels: not evaluated (label name held); approval not evaluated; {policy_word(ctx)}")
+    print("  resolve the names by hand (UD10-06), then verify again")
+    return 7
 
 
 def _verify_locked(a, ctx):
