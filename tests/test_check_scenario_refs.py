@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from game.core.constants import OWNER_CORP, decode_owner_entity_id
 from game.core.loader import load_scenario_into_state
 from tools.check_scenario_refs import check_refs
 
@@ -220,3 +221,95 @@ def test_numeric_string_ids_accepted_like_loader(scenario, tmp_path):
     p.write_text(json.dumps(data), encoding="utf-8")
     load_scenario_into_state(p)  # the loader accepts both
     assert check_refs(data, p) == []
+
+
+# BE02-N03: declarations, code references and dense owner rows have different contracts.
+@pytest.mark.parametrize("region_id,market_id,index", [
+    ("0", 0, 0), (0, "0", 0), (0, 0, "0"),
+    (" +0020 ", " +050 ", " +01 "),
+    ("-0", "0_0", "０"),
+    ("-2147483648", "-50", "-0"),
+    ("2147483647", str(2**80), "1"),
+])
+def test_loader_numeric_ids_and_owner_row(tmp_path, region_id, market_id, index):
+    data = json.loads((ROOT / "data/scenario_2035.json").read_bytes())
+    region = data["regions"][0]
+    region["id"] = region_id
+    data["markets"][0]["id"] = market_id
+    region["market"] = int(market_id)
+    building = region["buildings"][0]
+    building["owner"] = {"type": "CORP", "index": index}
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    state = load_scenario_into_state(path)
+    row = state.region_code_to_idx[region["code"]]
+    assert state.region_id[row] == int(region_id)
+    assert state.region_market_id[row] == 0
+    b = state.bldg_code_to_idx[row, building["key"]]
+    assert decode_owner_entity_id(int(state.bldg_owner_entity_id[b])) == (OWNER_CORP, int(index))
+    assert check_refs(data, path) == []
+    assert data == json.loads(path.read_bytes())
+
+
+@pytest.mark.parametrize("bad", [False, 0.75, None, [], {}, "abc", "", " ", "+ 0", "0.0"])
+def test_invalid_numeric_inputs_do_not_resolve(scenario, bad):
+    scenario["regions"][0]["id"] = bad
+    scenario["markets"][0]["id"] = bad
+    scenario["regions"][0]["market_id"] = "m"
+    scenario["regions"][0]["buildings"][0]["owner"] = {"type": "CORP", "index": bad}
+    assert {(i["path"], i["reason"]) for i in check_refs(scenario)} == {
+        ("$.regions[0].id", "invalid_identifier"),
+        ("$.markets[0].id", "invalid_identifier"),
+        ("$.regions[0].buildings[0].owner.index", "unknown_corp_row"),
+    }
+
+
+@pytest.mark.parametrize("value", [2**31, -(2**31)-1, "2147483648", "-2147483649"])
+def test_region_id_must_fit_state_int32(scenario, value):
+    scenario["regions"][0]["id"] = value
+    assert check_refs(scenario) == [
+        {"path": "$.regions[0].id", "reason": "invalid_identifier", "value": value}
+    ]
+
+
+@pytest.mark.parametrize("first,second", [(7, "007"), (" +07 ", 7), ("７", "+007")])
+def test_duplicate_numeric_declarations(scenario, first, second):
+    scenario["regions"][0]["id"] = scenario["markets"][0]["id"] = first
+    scenario["regions"][1]["id"] = second
+    scenario["markets"].append({"id": second, "code": "other"})
+    scenario["regions"][0]["market_id"] = 7
+    assert check_refs(scenario) == [
+        {"path": f"$.{name}[1].id", "first": f"$.{name}[0].id",
+         "reason": "duplicate_identifier", "value": 7}
+        for name in ("markets", "regions")
+    ]
+
+
+def test_numeric_looking_references_still_require_codes(scenario):
+    scenario["regions"][0]["id"] = "7"
+    scenario["markets"][0]["id"] = "50"
+    scenario["edges"][0]["from"] = "7"
+    scenario["regions"][0]["market_id"] = "50"
+    assert {(i["path"], i["reason"]) for i in check_refs(scenario)} == {
+        ("$.edges[0].from", "unknown_region"),
+        ("$.regions[0].market_id", "unknown_market"),
+    }
+    scenario["regions"][0]["code"] = "7"
+    scenario["markets"].append({"code": "50"})
+    assert check_refs(scenario) == []
+
+
+@pytest.mark.parametrize("index", ["-1", "1", "50", "4294967296", 1])
+def test_corp_index_must_be_an_existing_row_before_encoding(scenario, index):
+    scenario["corps"][0]["id"] = 50
+    scenario["regions"][0]["buildings"][0]["owner"] = {"type": "CORP", "index": index}
+    assert check_refs(scenario) == [
+        {"path": "$.regions[0].buildings[0].owner.index", "reason": "unknown_corp_row", "value": int(index)}
+    ]
+
+
+def test_default_corp_row_requires_a_corporation(scenario):
+    scenario["regions"][0]["buildings"][0]["owner"] = {"type": "CORP"}
+    assert check_refs(scenario) == []
+    scenario["corps"] = []
+    assert check_refs(scenario)[0]["reason"] == "unknown_corp_row"

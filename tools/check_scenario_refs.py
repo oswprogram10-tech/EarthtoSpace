@@ -16,7 +16,7 @@ MAX_UID = (1 << 63) - 1
 
 
 def _numeric_id(value):
-    """The loader uses int() for UID fields, but market strings are codes."""
+    """Parse strings only at loader int() sites. String references to codes stay literal."""
     if isinstance(value, str):
         try:
             return int(value)
@@ -199,7 +199,8 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
     markets = rows(data, "markets")
     market_ids, market_codes = {}, {}
     for i, (path, market) in enumerate(markets):
-        register(market_ids, market.get("id", i), path + ".id", int)
+        # External IDs are integer keys. String market references below are codes.
+        register(market_ids, _numeric_id(market.get("id", i)), path + ".id", int)
         register(market_codes, market.get("code"), path + ".code", str)
         field = "owner_country" if "owner_country" in market else "owner_country_id"
         country_ref(f"{path}.{field}", market.get(field, 0))
@@ -210,9 +211,16 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
         owners = _province_owners(data["geography"], Path(scenario_path), nodes, issue)
 
     region_ids, region_codes = {}, {}
+    region_sort_keys = []
     region_pops, region_buildings = [], []
     for path, region in regions:
-        register(region_ids, region.get("id"), path + ".id", int)
+        rid = _numeric_id(region.get("id"))
+        # The loader sorts by ID, then stores it in SimState.region_id (int32).
+        region_sort_keys.append((0, rid) if type(rid) is int else (1, 0))
+        if type(rid) is int and not -(1 << 31) <= rid < (1 << 31):
+            issue(path + ".id", "invalid_identifier", value=region["id"])
+        else:
+            register(region_ids, rid, path + ".id", int)
         register(region_codes, region.get("code"), path + ".code", str)
         field = "owner_country" if "owner_country" in region else "owner_country_id"
         country_ref(f"{path}.{field}", region.get(field, 0))
@@ -239,11 +247,7 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
 
     # Match loader.py region ordering before flattening pops/buildings for row-default IDs.
     def _loader_region_order():
-        order = list(range(len(regions)))
-        order.sort(key=lambda idx: (
-            0 if type(_numeric_id(regions[idx][1].get("id"))) is int else 1,
-            _numeric_id(regions[idx][1].get("id")) if type(_numeric_id(regions[idx][1].get("id"))) is int else idx,
-        ))
+        order = sorted(range(len(regions)), key=region_sort_keys.__getitem__)
         pop_v = _numeric_id(data.get("pop_model_version", 1))
         if pop_v == 2 and all(isinstance(regions[idx][1].get("code"), str) for idx in order):
             by_code = sorted(order, key=lambda idx: str(regions[idx][1]["code"]))
@@ -347,7 +351,8 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
             if type(pid) is not int or pid not in pop_ids:
                 issue(path + ".pop_id", "unknown_pop", value=pid)
         elif kind == "CORP":
-            row = owner.get("index", 0)
+            # Check the original row before the encoder masks it to 32 bits.
+            row = _numeric_id(owner.get("index", 0))
             if type(row) is not int or not 0 <= row < limits[3]:
                 issue(path + ".index", "unknown_corp_row", value=row)
         else:
