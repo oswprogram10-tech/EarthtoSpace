@@ -25,6 +25,19 @@ REORDER_SAFETY_WEEKS = 12.0
 # TODO(balance): minimum batch (fraction of stockpile cap) ordered once the reorder point is crossed.
 REORDER_MIN_BATCH_FRAC = 0.25
 
+# ENGINE-BE03-C01: an essential utility (tier <= TIER_LIFE_SUPPORT) in an airless region (where life
+# support failures kill) must be able to pay for its whole input order even when the Stage-4 clearing
+# price jumps far above the t-2 price that Stage 3 sees. Earth utilities keep the 1.5x rule: applying it
+# there drained Earth power-plant cash over 1,000 weeks (ENGINE-FIX-01 design comparison, variant A).
+# It therefore reserves up to the highest price Stage 4 can charge a buyer: the clearing-price cap
+# (market.compute_clearing_price: 1.75 x base) times the highest import tariff
+# (market._trade_law_tariffs: +25%). The reservation is capped by spendable cash (wages and tax are
+# kept back) and Stage 6 returns whatever is not spent, so no money is created and nothing is paid twice.
+# tests/test_engine_be03_c01.py checks that these stay in step with market.py.
+CLEARING_PRICE_CAP_MULT = 1.75
+MAX_IMPORT_TARIFF_RATE = 0.25
+ESSENTIAL_RESERVE_PRICE_MULT = CLEARING_PRICE_CAP_MULT * (1.0 + MAX_IMPORT_TARIFF_RATE)
+
 
 @njit(fastmath=False, nogil=True, cache=True)
 def _phase_penalty_numba(current_week: int, window_offset: int, synodic_weeks: int) -> float:
@@ -71,6 +84,7 @@ def stage3_aggregate_orders_kernel(
     region_market_id: np.ndarray,
     region_has_atmosphere: np.ndarray,
     market_prev_price: np.ndarray,
+    market_base_price: np.ndarray,
     market_buy_orders: np.ndarray,
     region_stockpile: np.ndarray,
     region_stockpile_max: np.ndarray,
@@ -128,6 +142,7 @@ def stage3_aggregate_orders_kernel(
         scale_factor = (lvl * emp_r) if int(bldg_tier[b]) <= TIER_LIFE_SUPPORT else (lvl * emp_r * eff)
 
         desired_cost = 0.0
+        ceiling_cost = 0.0
         has_market_input = False
         for slot in range(4):
             bldg_submitted_in_qty[b, slot] = 0.0
@@ -137,6 +152,7 @@ def stage3_aggregate_orders_kernel(
                 if q > 0.0:
                     has_market_input = True
                     desired_cost += q * market_prev_price[m, gid]
+                    ceiling_cost += q * market_base_price[m, gid] * ESSENTIAL_RESERVE_PRICE_MULT
 
         if not has_market_input:
             bldg_min_input_ratio[b] = np.float32(1.0)
@@ -149,6 +165,9 @@ def stage3_aggregate_orders_kernel(
         else:
             order_scale = 1.0
             buffered = desired_cost * 1.50
+            if int(bldg_tier[b]) <= TIER_LIFE_SUPPORT and region_has_atmosphere[r] == 0 and ceiling_cost > buffered:
+                # ENGINE-BE03-C01: cover the worst Stage-4 buyer price, still capped by spendable cash.
+                buffered = ceiling_cost
             reserved = spendable_cash if buffered > spendable_cash else buffered
 
         bldg_cash_reserve[b] -= reserved
@@ -267,6 +286,7 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.region_market_id,
         state.region_has_atmosphere,
         state.market_prev_price,
+        state.market_base_price,
         state.market_buy_orders,
         state.region_stockpile,
         state.region_stockpile_max,
