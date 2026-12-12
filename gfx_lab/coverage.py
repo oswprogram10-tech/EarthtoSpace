@@ -63,15 +63,26 @@ def run(root, out):
                     raise RuntimeError((q, a, b))
     with (out / "seams.csv").open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(("region", "a", "b", "axis", "gutter_error_m", "normal_delta_max"))
+        w.writerow(
+            (
+                "region",
+                "a",
+                "b",
+                "axis",
+                "gutter_error_m",
+                "normal_delta_max",
+                "mask_delta_max",
+            )
+        )
         for name in tiles.REGIONS:
             for off, dim in ((1, 2), (5, 4)):
                 maps = []
                 for j in range(dim * dim):
                     with Image.open(root / f"tiles/{name}_{off + j}.png") as im:
-                        data = np.frombuffer(
-                            tiles.decode(im, off + j, name), dtype="f2"
-                        ).reshape(tiles.SIDE, tiles.SIDE, 4)
+                        with Image.open(root / f"shore/{name}_{off + j}.png") as mask:
+                            data = np.frombuffer(
+                                tiles.decode(im, off + j, name, mask), dtype="f2"
+                            ).reshape(tiles.SIDE, tiles.SIDE, 4)
                         if not np.isfinite(data).all():
                             raise ValueError(name)
                         height = np.asarray(im, dtype="i4")
@@ -90,8 +101,22 @@ def run(root, out):
                             g.take([-2, -1], axis)[..., 1:3]
                             - gg.take([0, 1], axis)[..., 1:3]
                         ).max()
-                        w.writerow([name, j + off, j + off + step, axis, error, delta])
-                        if error or delta:
+                        mask_delta = np.abs(
+                            g.take([-2, -1], axis)[..., 3]
+                            - gg.take([0, 1], axis)[..., 3]
+                        ).max()
+                        w.writerow(
+                            [
+                                name,
+                                j + off,
+                                j + off + step,
+                                axis,
+                                error,
+                                delta,
+                                mask_delta,
+                            ]
+                        )
+                        if error or delta or mask_delta:
                             raise ValueError(name)
 
 

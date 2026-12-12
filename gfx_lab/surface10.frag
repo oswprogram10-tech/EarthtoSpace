@@ -95,17 +95,21 @@ void main(){
         km=mix(textureGrad(priorDem,t,dx,dy).x,km,transition);
     }
     float shade=field.r-.5;
-    float f=0.,page=0.;
+    float f=0.,page=0.,mask=field.g;
     vec2 q=tileUV(t);
     if(localOn==1){
         vec4 hi=terrain(q,length(eye)-1.,f,page);
         km=mix(km,hi.r,f);
+        if(hi.w>=0.)mask=mix(mask,hi.w,f);
         vec3 slope=normalize(vec3(-hi.y,-hi.z,1.));
         float shadeLocal=dot(slope,normalize(vec3(-.58,.54,.61)))-.61;
         shade=mix(shade,shadeLocal*1.48,f);
-        float snow=smoothstep(4.8,5.9,km)*(1.-smoothstep(.48,1.1,hi.w));
-        natural=mix(natural,vec3(.51,.44,.36),smoothstep(.08,.45,hi.w)*.43*f);
-        natural=mix(natural,vec3(.86,.87,.85),snow*.82*f);
+        if(style==2){
+            float grade=length(hi.yz);
+            float snow=smoothstep(4.8,5.9,km)*(1.-smoothstep(.48,1.1,grade));
+            natural=mix(natural,vec3(.51,.44,.36),smoothstep(.08,.45,grade)*.43*f);
+            natural=mix(natural,vec3(.86,.87,.85),snow*.82*f);
+        }
     }
     int i=province(t);
     vec4 data=state(i);
@@ -154,10 +158,10 @@ void main(){
         }else if(solid) base=mix(base,ink,detail*.39);
     }
     if(shoreZoom>0.){
-        float width=max(.055,fwidth(field.g)*border);
-        float band=1.-smoothstep(.0,width+.12,abs(field.g-.5));
-        float coverage=smoothstep(.18,.82,field.g);
-        vec3 other=solid?mix(ocean,deep,.18+.82*depth):(style==2?natural*1.06:land);
+        float width=max(.055,min(.35,fwidth(mask)*border*.68));
+        float band=1.-smoothstep(.0,width+.12,abs(mask-.5));
+        float coverage=smoothstep(.1,.9,mask);
+        vec3 other=solid?mix(ocean,deep,.18+.82*depth):((style==2?mix(land,natural,.35):land)+shade*.45);
         float incoming=solid?1.-coverage:coverage;
         base=mix(base,other,incoming*shoreZoom);
         base=mix(base,coast,band*shoreZoom*(style==2?.57:.75));
@@ -166,7 +170,7 @@ void main(){
     base=mix(base,river,lake*.67);
     if(!solid){
         float gloss=pow(max(0.,dot(N,normalize(sun+normalize(eye-world)))),64.);
-        base+=effect.y*gloss*.18+f*.12*exp(-abs(km)*9.)*vec3(.15,.87,.83);
+        base+=(1.-mask*shoreZoom)*(effect.y*gloss*.18+f*.12*exp(-abs(km)*9.)*vec3(.15,.87,.83));
     }
     if(i==selected) base=mix(base,accent,.65);
     base=mix(base,vec3(1.),field.a*clouds*(style==2?.68:.21));

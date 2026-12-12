@@ -205,7 +205,7 @@ def build(raw, assets, report):
     )
 
 
-def decode(im, index, region):
+def decode(im, index, region, shore=None):
     halo = im.size == (SIDE + 2, SIDE + 2)
     if not halo and im.size != (SIDE, SIDE):
         raise ValueError("tile size")
@@ -223,9 +223,10 @@ def decode(im, index, region):
     limit = 90 - 3 / dim / N
     sx /= metres * np.cos(np.radians(lat.clip(-limit, limit)))[:, None]
     sy /= metres
-    return (
-        np.stack((z * 0.001, sx, sy, np.hypot(sx, sy)), axis=-1).astype("f2").tobytes()
-    )
+    if shore is not None and (shore.size != (SIDE, SIDE) or shore.mode != "L"):
+        raise ValueError("Invalid shore tile")
+    alpha = np.asarray(shore, "f4") / 255 if shore is not None else np.full_like(z, -1)
+    return np.stack((z * 0.001, sx, sy, alpha), axis=-1).astype("f2").tobytes()
 
 
 def wrap(angle):

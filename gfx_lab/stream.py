@@ -215,7 +215,15 @@ class Decoder:
                     costs["cache_write_error"] += 1
                 mark("disk_ms")
         elif kind == "tile":
-            blocks = [tiles.decode(image(f"tiles/{name}_{j}.png"), j, name)]
+            coast = f"shore/{name}_{j}.png"
+            blocks = [
+                tiles.decode(
+                    image(f"tiles/{name}_{j}.png"),
+                    j,
+                    name,
+                    image(coast) if coast in self.index else None,
+                )
+            ]
         elif kind == "mask":
             blocks = [image("earth/lakes.png").convert("L").tobytes()]
         elif kind == "map":
