@@ -272,6 +272,32 @@ def test_region_id_must_fit_state_int32(scenario, value):
     ]
 
 
+@pytest.mark.parametrize("region,entity", [(1, "pops"), (0, "buildings")])
+@pytest.mark.parametrize("convert", [int, str])
+@pytest.mark.parametrize("number,valid", [
+    (-2147483649, False), (-2147483648, True), (2147483647, True), (2147483648, False),
+])
+def test_global_id_int32_bounds(scenario, region, entity, convert, number, valid):
+    value = convert(number)
+    scenario["regions"][region][entity][0]["id"] = value
+    if entity == "pops":
+        scenario["regions"][0]["buildings"][0]["owner"]["pop_id"] = value
+    expected = [] if valid else [
+        {"path": f"$.regions[{region}].{entity}[0].id", "reason": "invalid_identifier", "value": value}
+    ]
+    assert check_refs(scenario) == expected
+
+
+@pytest.mark.parametrize("region,entity", [(1, "pops"), (0, "buildings")])
+def test_duplicate_global_id_across_regions(scenario, region, entity):
+    value = scenario["regions"][region][entity][0]["id"]
+    scenario["regions"][1 - region][entity] = [{"id": f"0{value}", "key": "other"}]
+    assert check_refs(scenario) == [
+        {"path": f"$.regions[1].{entity}[0].id", "first": f"$.regions[0].{entity}[0].id",
+         "reason": "duplicate_identifier", "value": value}
+    ]
+
+
 @pytest.mark.parametrize("first,second", [(7, "007"), (" +07 ", 7), ("７", "+007")])
 def test_duplicate_numeric_declarations(scenario, first, second):
     scenario["regions"][0]["id"] = scenario["markets"][0]["id"] = first

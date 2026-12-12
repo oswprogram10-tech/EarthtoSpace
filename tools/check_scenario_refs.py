@@ -323,7 +323,12 @@ def check_refs(data, scenario_path=ROOT / "scenario.json"):
             return value if type(value) is int else 0
 
         for row, (path, item) in enumerate(sorted(items, key=sort_key)):
-            register(index, _numeric_id(item.get("id", row)), path + ".id", int)
+            raw = item.get("id", row)
+            value = _numeric_id(raw)
+            # Keep declared IDs resolvable even if SimState.pop_id or bldg_id cannot store them.
+            register(index, value, path + ".id", int)
+            if type(value) is int and not -(1 << 31) <= value < (1 << 31):
+                issue(path + ".id", "invalid_identifier", value=raw)
         return index
 
     pop_ids = global_ids(pops)
