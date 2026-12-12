@@ -66,6 +66,7 @@ def run(out, video):
             "body_" + name,
             View(
                 body=name,
+                j2000=True,
                 quality=2,
                 yaw=12,
                 pitch=24,

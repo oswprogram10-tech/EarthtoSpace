@@ -190,9 +190,16 @@ class Scene:
         self.keep.append(obj)
         return obj
 
+    def unbind_target(self):
+        # ModernGL restores the last bound object after FBO creation.
+        # Do not let it restore a deleted name after a resize or scene swap.
+        if self.target is not None and self.ctx.fbo is self.target:
+            self.ctx.detect_framebuffer(0).use()
+
     def resize(self, size):
         if self.target and self.target.size == size:
             return
+        self.unbind_target()
         for b in self.buffers[::-1]:
             b.release()
         self.buffers = [
@@ -455,6 +462,7 @@ class Scene:
         )
 
     def release(self):
+        self.unbind_target()
         for obj in (self.keep + self.earth + self.buffers)[::-1]:
             obj.release()
         self.keep.clear()

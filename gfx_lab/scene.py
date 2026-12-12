@@ -24,6 +24,7 @@ from .reference import (
 )
 from .stream import Stream, read_cache
 from .models import ellipsoid
+from .celestial import PROFILES, rotation
 
 
 @dataclass
@@ -36,6 +37,7 @@ class View(reference.View):
     reflect: bool = True
     direct_tiles: bool = True
     smooth_coast: bool = True
+    j2000: bool = False
 
     def zoom(self, distance, cursor=(0.0, 0.0), aspect=1.0):
         """Solve latitude in the camera meridian, then longitude about the pole."""
@@ -82,7 +84,7 @@ class Scene(reference.Scene):
     def shader(self, name):
         return (
             super()
-            .shader(name)
+            .shader("surface10.frag" if name == "surface.frag" else name)
             .replace("// TILE_FUNCTIONS", super().shader("tile.glsl"))
         )
 
@@ -149,7 +151,7 @@ class Scene(reference.Scene):
         for disk in self.disks:
             name = disk.name
             main = name == view.body
-            lod = level(disk.r, self.levels.get(name), view.quality)
+            lod = level(disk.r * PROFILES[name][3], self.levels.get(name), view.quality)
             self.levels[name] = lod
             if main and view.lod >= 0:
                 lod = view.lod
@@ -275,9 +277,15 @@ class Scene(reference.Scene):
         # Reserve a front depth interval for the focused object.
         if len(self.disks) > 1:
             proj[2] = 0.48 * proj[2] + (-0.5 if main else 0.5) * proj[3]
+        # Keep normals, UV, ring-plane shadows and picking in local coordinates.
+        r = rotation(name, view.j2000)
+        proj[:, :3] = proj[:, :3] @ r
         p["matrix"].write(proj.T.astype("f4").tobytes())
-        p["eye"].value = tuple(eye_position(snap))
-        p["sun"].value = light_direction(name, view.light)
+        p["eye"].value = tuple(r.T @ eye_position(snap))
+        p["sun"].value = tuple(r.T @ light_direction(name, view.light))
+        air, sheen, exponent, _ = PROFILES[name]
+        p["airSheen"].value = (*air, sheen)
+        p["exponent"].value = exponent
         patch = shape == "patch" and self.mesh(shape, lod) != self.bootstrap
         p["patchScale"].value = (d * 0.76 * w / h, d * 0.76) if patch else (0.0, 0.0)
         if patch:
@@ -286,6 +294,8 @@ class Scene(reference.Scene):
         p["mode"].value = 1 if name == "earth" else 3 if name == "sun" else 0
         p["material"].value = {
             "venus": 1,
+            "ceres": 7,
+            "pluto": 8,
             "mars": 2,
             "saturn": 3,
             "haumea": 4,

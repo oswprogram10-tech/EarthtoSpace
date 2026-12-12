@@ -314,6 +314,10 @@ class Window(QWidget):
             ("Shadows", "shadow"),
         ]:
             toggle(label, attr)
+        self.axes = toggle("J2000", "j2000")
+        self.axes.setToolTip(
+            "Inspect non-Earth IAU axes at ET 0. Earth stays geographic. Missing frames stay local."
+        )
         inspector.addStretch()
         self.regions = QComboBox()
         self.regions.addItems(["Terrain sites", *tiles.REGIONS])

@@ -10,6 +10,8 @@ from game.renderer.globe.picking import dense_at_latlon
 
 from .orbits import BODIES
 from .scene import QUALITY
+from .celestial import POLES, rotation
+from game.renderer.globe.camera import basis
 from .themes import LENSES, get_theme, legend
 
 
@@ -172,6 +174,39 @@ class Overlay:
             else "TEXTURED GLOBE"
         )
         text(30, 119, subtitle, strong, accent)
+        if (
+            not earth
+            and not space
+            and getattr(v, "j2000", False)
+            and hasattr(s, "stream")
+        ):
+            pole = POLES[v.body]
+            if pole:
+                ra = pole["pole_ra_deg"]
+                text(
+                    30,
+                    145,
+                    f"J2000   RA {ra:.2f}°   DEC {pole['pole_dec_deg']:+.2f}°",
+                    small,
+                    muted,
+                )
+                right, up, _ = basis(v.snap())
+                # Direction key. Foreshortening reflects the current camera.
+                centre = QPointF(84, 221)
+                p.setPen(QPen(QColor("#849aad"), 1))
+                p.drawEllipse(centre, 38, 38)
+                for col, tag, pen in (
+                    (1, "N", accent),
+                    (2, "0°", white),
+                    (0, "E", muted),
+                ):
+                    direction = rotation(v.body, True)[:, col]
+                    x, y = right @ direction, -up @ direction
+                    p.setPen(QPen(pen, 2.0))
+                    p.drawLine(centre, centre + QPointF(x * 36, y * 36))
+                    text(80 + 50 * x, 225 + 50 * y, tag, small, pen)
+            else:
+                text(30, 145, "LOCAL FRAME   /   NO PCK", small, muted)
         if earth and not space:
             text(
                 30,
