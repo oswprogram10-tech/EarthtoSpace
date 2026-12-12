@@ -1,5 +1,8 @@
 """Run python -IB gate_tests_ud10_extra.py PKG [NEW_EVIDENCE_DIR] against a prepared gate package.
 
+Negative control (expect two assertion failures, no contention):
+  python -IB gate_tests_ud10_extra.py --after-release PKG NEW_EVIDENCE_DIR Extra.test_alias_added_while_waiting Extra.test_contention_clean
+
 UD10-05 B (approved 2026-12-13): extra verify counterexamples that the 16 tests of gate_tests_ud10.py and the
 R2D-AUDIT-14/15 probes do not cover. Selected in R2D-UD10-05-COUNTEREXAMPLE-SELECTION.md from the separate Claude
 UD10-05 suite (gate_tests_ud10_05.py at c8cd1a5dc0821da9bcc2e6e47cb3f5f2e6785d86, branch
@@ -15,6 +18,7 @@ A fault that is injected must be shown to have been reached; a real permission d
 (POSIX root) skips the test (LIMITED), it is never counted as a pass.
 """
 import contextlib
+import errno
 import hashlib
 import io
 import json
@@ -33,25 +37,52 @@ from unittest.mock import patch
 LABEL = "F-111-R1-G2"
 LOWER = LABEL.lower()
 
-HOLDER = r'''
-import os, sys, time
-root, ready, release = sys.argv[1:4]
-fd = os.open(os.path.join(root, ".gate.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0))
-if os.name == "nt":
-    import msvcrt
-    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-else:
-    import fcntl
-    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-open(ready, "w").close()
-end = time.monotonic() + 120
-while not os.path.exists(release) and time.monotonic() < end:
-    time.sleep(0.05)
-if os.name == "nt":
-    os.lseek(fd, 0, 0)
-    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-os.close(fd)
-'''
+def identity(fd):
+    st = os.fstat(fd)
+    if not st.st_ino:
+        raise RuntimeError("lock file ID unavailable")
+    return [st.st_dev, st.st_ino]
+
+
+def event(action, fd, **details):
+    return dict(action=action, pid=os.getpid(), file_id=identity(fd), ns=time.monotonic_ns(), **details)
+
+
+def observe(trace):
+    """Child only. Forward the actual native call, including its original exception."""
+    if os.name == "nt":
+        import msvcrt as api
+        name, acquire, unlock = "locking", api.LK_NBLCK, api.LK_UNLCK
+    else:
+        import fcntl as api
+        name, acquire, unlock = "flock", api.LOCK_EX | api.LOCK_NB, api.LOCK_UN
+    native = getattr(api, name)
+
+    def record(item):
+        with trace.open("a", encoding="utf-8") as stream:
+            print(json.dumps(item), file=stream)
+
+    def observed(fd, op, *args):
+        if op not in (acquire, unlock):
+            raise AssertionError("unexpected lock operation")
+        if os.name == "nt" and (args != (1,) or os.lseek(fd, 0, os.SEEK_CUR) != 0):
+            raise AssertionError("expected byte [0,1)")
+        record(event("attempt" if op == acquire else "unlock", fd, api=name, op=op, args=args))
+        try:
+            result = native(fd, op, *args)
+        except OSError as exc:
+            record(event("denied", fd, errno=exc.errno, winerror=getattr(exc, "winerror", None)))
+            # Publish only after closing the trace. Let the parent finish unlocking
+            # before returning the real error to the gate's retry loop.
+            trace.with_suffix(".ready").touch()
+            if sys.stdin.buffer.read(1) != b"R":
+                raise AssertionError("holder did not confirm release") from exc
+            raise
+        record(event("acquired" if op == acquire else "released", fd))
+        return result
+
+    with patch.object(api, name, observed):
+        runpy.run_path(sys.argv[0], run_name="__main__")
 
 
 def norm(p):
@@ -246,43 +277,101 @@ class Extra(unittest.TestCase):
 
     def test_root_listing_denied_real(self):
         """U05-07b: only ROOT cannot really be listed, the subfolders are reachable: the release verifies."""
-        self.denied(self.root, 0, ["approval APPROVED"])
+        self.denied(self.root, 0, ["approval APPROVED", "NOTE cannot enumerate ROOT"])
 
-    def hold(self):
-        ready, release = self.work / "holder.ready", self.work / "holder.release"
-        p = subprocess.Popen([sys.executable, "-I", "-c", HOLDER, str(self.root), str(ready), str(release)])
-        self.addCleanup(lambda: (release.touch(), p.wait(timeout=60)))
-        end = time.monotonic() + 30
-        while not ready.exists() and time.monotonic() < end:
-            time.sleep(0.05)
-        self.assertTrue(ready.exists(), "the lock holder did not start")
-        return release
+    after_release = False  # Negative control changes scheduling only.
 
     def waited(self, alias):
-        """verify (its own process) waits for a lock another process holds; optionally an alias appears."""
         before = self.snapshot()
-        release = self.hold()
-        v = subprocess.Popen([sys.executable, "-I", "-B", str(self.gate_path)] + self.args(timeout="60"),
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                             errors="replace")
-        time.sleep(1.5)
-        waiting = v.poll() is None
-        if alias is not None:
-            alias.mkdir()
-        release.touch()
-        msg, err = v.communicate(timeout=120)
-        after = self.snapshot()
+        trace = self.work / "verify.jsonl"
+        args = self.args(timeout="60")
+        cmd = [sys.executable, "-IB", str(Path(__file__).resolve()), "--observe", str(trace),
+               str(self.gate_path), *args]
+        lock = self.root / ".gate.lock"
+        events = []
+        expected = before.copy()
         added = None
-        if alias is not None:
-            added = alias.relative_to(self.root).as_posix()
-            self.assertNotIn(added, before)
-            self.assertIsNone(after.pop(added)[4])
-        self.save(args=self.args(timeout="60"), code=v.returncode, stdout=msg, stderr=err, waiting=waiting,
-                  added=added, unchanged=before == after)
-        self.assertTrue(waiting, "verify did not wait for the held lock")
+        first = None
+        msg = err = ""
+        child = None
+
+        def read_trace():
+            if not trace.exists():
+                return []
+            return [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+
+        def release():
+            if os.name == "nt":
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            events.append(event("holder_released", fd))
+
+        try:
+            with lock.open("r+b", buffering=0) as holder:
+                fd = holder.fileno()
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                events.append(event("held", fd))
+                file_id = before[".gate.lock"][1:3]
+                self.assertEqual(identity(fd), file_id)
+                if self.after_release:
+                    release()
+                child = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                ready = trace.with_suffix(".ready")
+                end = time.monotonic() + 30
+                while not ready.exists() and child.poll() is None:
+                    if time.monotonic() >= end:
+                        self.fail("timeout waiting for native lock contention")
+                    time.sleep(0.01)
+                if ready.exists():
+                    first = read_trace()
+                    self.assertEqual([e["action"] for e in first], ["attempt", "denied"])
+                    self.assertTrue(all(e["pid"] == child.pid and e["file_id"] == file_id for e in first))
+                    busy = (errno.EACCES, errno.EAGAIN, errno.EDEADLK) if os.name == "nt" else (
+                        errno.EAGAIN, errno.EWOULDBLOCK)
+                    self.assertIn(first[-1]["errno"], busy)
+                    self.assertEqual(events[-1]["action"], "held", "early holder release")
+                    self.assertIsNone(child.poll())
+                    if alias is not None:
+                        alias.mkdir()
+                        added = alias.relative_to(self.root).as_posix()
+                        self.assertNotIn(added, before)
+                        st = alias.lstat()
+                        expected[added] = [stat.filemode(st.st_mode), st.st_dev, st.st_ino, None, None]
+                        events.append(event("alias_created", fd))
+                    release()
+                stdout, stderr = child.communicate(input=b"R" if first else None, timeout=120)
+                msg, err = (s.decode("utf-8", errors="replace") for s in (stdout, stderr))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            self.fail(f"contention trial failed: {exc}")
+        finally:
+            if child is not None and child.returncode is None:
+                child.kill()
+                child.communicate()
+            after = self.snapshot()
+            observed = read_trace()
+            self.save(args=args, code=child.returncode if child else None, stdout=msg, stderr=err,
+                      verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
+                      events=sorted(events + observed, key=lambda e: e["ns"]), added=added,
+                      before=before, after=after, unchanged=expected == after)
+            self.assertEqual(expected, after)
         self.assertEqual(err, "")
-        self.assertEqual(before, after)
-        return v.returncode, msg
+        self.assertIsNotNone(first, "missing native lock contention before release")
+        self.assertLessEqual(events[0]["ns"], first[0]["ns"])
+        self.assertLessEqual(first[-1]["ns"], events[1]["ns"])
+        self.assertEqual(observed[:2], first)
+        self.assertEqual([e["action"] for e in observed[2:]], ["attempt", "acquired", "unlock", "released"])
+        self.assertTrue(all(e["pid"] == child.pid and e["file_id"] == file_id for e in observed))
+        self.assertLessEqual(events[-1]["ns"], observed[2]["ns"])
+        return child.returncode, msg
 
     def test_alias_added_while_waiting(self):
         """U05-11c: an alias added while verify waits for a real cross-process lock is found after the wait."""
@@ -296,6 +385,14 @@ class Extra(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--observe":
+        trace = Path(sys.argv[2])
+        del sys.argv[:3]
+        observe(trace)
+        sys.exit(0)
+    if sys.argv[1] == "--after-release":
+        sys.argv.pop(1)
+        Extra.after_release = True
     PKG = Path(sys.argv.pop(1)).resolve()
     OUT = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
     if OUT:
