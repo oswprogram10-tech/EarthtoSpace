@@ -40,3 +40,10 @@ For the cache-contract suites, run the following in the p07 checkout:
 - the ORIGINAL run: `pytest tests/test_b2_perf0[2-7]*.py`
 - the product-threshold run: `pytest --snap-list-threshold=product tests/test_b2_perf0[2-6]*.py`. The expected differences are listed in `docs/b2_perf07/ORIGINAL_VS_ADJUSTED_TESTS.csv`.
 - on Linux the fork test is no longer skipped: `tests/test_b2_perf04_cache_contract.py::test_real_fork_child`.
+
+## Windows note (Git Bash)
+
+In a "name=path" argument (`--variants`, the `inv_run.py` variant list), write Windows paths as `D:/...`.
+Git Bash converts a bare `/d/...` argument, but it does not convert one inside `name=/d/...,name2=/d/...`.
+If that happens, every variant except the first stops with rc 1 ("game imported from ..., expected --root ...").
+This is what happened in B2-PERF-07 run `reg-20261212-1`, recorded as P07-OI-06.
