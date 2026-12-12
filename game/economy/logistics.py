@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from game.core.constants import MAX_ROUTE_HOPS
+from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, phase_penalty_b_cos_py
 from game.core.state import SimState
 
 _REGION_PATH_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
@@ -52,10 +53,13 @@ def get_country_propulsion_tier(state: SimState, country_idx: int) -> tuple[str,
     return PROPULSION_TIERS[0]
 
 
-def compute_edge_phase_penalty(current_week: int, window_offset: int, synodic_weeks: int) -> float:
-    """Compute orbital phase penalty in [0.0, 1.0] (Master Plan §9.5.3)."""
+def compute_edge_phase_penalty(current_week: int, window_offset: int, synodic_weeks: int, numeric_contract: int = 0) -> float:
+    """Compute orbital phase penalty in [0.0, 1.0] (Master Plan §9.5.3). numeric_contract 1 (B2-DET-02
+    DETERMINISTIC_B_COS) uses det_cos; 0 (LEGACY_A0, default) is unchanged."""
     if synodic_weeks <= 1:
         return 0.0
+    if numeric_contract == NUMERIC_CONTRACT_DET_B_COS:
+        return phase_penalty_b_cos_py(current_week, window_offset, synodic_weeks)
     return float(0.5 * (1.0 - math.cos(2.0 * math.pi * float(current_week - window_offset) / float(synodic_weeks))))
 
 
@@ -64,15 +68,16 @@ def compute_next_window_weeks(
     window_offset: int,
     synodic_weeks: int,
     threshold: float = 0.35,
+    numeric_contract: int = 0,
 ) -> tuple[bool, int]:
     """Return (window_open_now, weeks_until_next_open_window)."""
     if synodic_weeks <= 1:
         return True, 0
-    cur_pen = compute_edge_phase_penalty(current_week, window_offset, synodic_weeks)
+    cur_pen = compute_edge_phase_penalty(current_week, window_offset, synodic_weeks, numeric_contract)
     if cur_pen < threshold:
         return True, 0
     for dw in range(1, synodic_weeks + 2):
-        pen = compute_edge_phase_penalty(current_week + dw, window_offset, synodic_weeks)
+        pen = compute_edge_phase_penalty(current_week + dw, window_offset, synodic_weeks, numeric_contract)
         if pen < threshold:
             return False, dw
     return False, synodic_weeks
@@ -158,8 +163,8 @@ def compute_multihop_path(
         syn = int(state.edge_synodic_weeks[e])
         off = int(state.edge_window_offset[e])
         rem_cap = max(0.0, float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]))
-        phase = compute_edge_phase_penalty(int(state.current_week), off, syn)
-        _, next_w = compute_next_window_weeks(int(state.current_week), off, syn)
+        phase = compute_edge_phase_penalty(int(state.current_week), off, syn, int(state.numeric_contract))
+        _, next_w = compute_next_window_weeks(int(state.current_week), off, syn, numeric_contract=int(state.numeric_contract))
 
         total_dv += dv
         total_weeks += tw

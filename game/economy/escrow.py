@@ -18,6 +18,7 @@ from game.core.constants import (
     OWNER_POP,
     STOCKPILE_OFFSET,
 )
+from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, phase_penalty_b_cos
 from game.core.state import SimState
 
 
@@ -26,6 +27,14 @@ def _phase_penalty_escrow(current_week: int, window_offset: int, synodic_weeks: 
     if synodic_weeks <= 1:
         return 0.0
     return 0.5 * (1.0 - np.cos(2.0 * np.pi * float(current_week - window_offset) / float(synodic_weeks)))
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _phase_penalty_escrow_c(current_week: int, window_offset: int, synodic_weeks: int, numeric_contract: int) -> float:
+    """B2-DET-02: 0 (LEGACY_A0) = _phase_penalty_escrow unchanged; 1 (DETERMINISTIC_B_COS) = det_cos."""
+    if numeric_contract == NUMERIC_CONTRACT_DET_B_COS:
+        return phase_penalty_b_cos(current_week, window_offset, synodic_weeks)
+    return _phase_penalty_escrow(current_week, window_offset, synodic_weeks)
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -47,7 +56,7 @@ def _credit_owner_entity(
 
 
 @njit(fastmath=False, nogil=True, cache=True)
-def _stage1_advance_multihop_and_mark(
+def _stage1_advance_multihop_and_mark_c(
     current_week: int,
     escrow_status: np.ndarray,
     escrow_good_id: np.ndarray,
@@ -64,6 +73,7 @@ def _stage1_advance_multihop_and_mark(
     edge_capacity_max: np.ndarray,
     edge_capacity_used: np.ndarray,
     ready_flags: np.ndarray,
+    numeric_contract: int,
 ) -> None:
     """Advance multi-hop cargo legs, enforce intermediate synodic waiting, and mark deliveries/losses."""
     n_escrows = escrow_status.shape[0]
@@ -100,7 +110,7 @@ def _stage1_advance_multihop_and_mark(
                 if eid < 0 or edge_capacity_max[eid] <= 0.0:
                     ready_flags[i] = 2  # LOST: blockaded while waiting at hub
                     continue
-                pp = _phase_penalty_escrow(current_week, int(edge_window_offset[eid]), int(edge_synodic_weeks[eid]))
+                pp = _phase_penalty_escrow_c(current_week, int(edge_window_offset[eid]), int(edge_synodic_weeks[eid]), numeric_contract)
                 cap_rem = float(edge_capacity_max[eid]) - float(edge_capacity_used[eid])
                 if pp < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
                     escrow_waiting_window[i] = 0
@@ -120,8 +130,8 @@ def _stage1_advance_multihop_and_mark(
                     if next_eid < 0 or edge_capacity_max[next_eid] <= 0.0:
                         ready_flags[i] = 2  # LOST: next hop blockaded
                         continue
-                    pp_next = _phase_penalty_escrow(
-                        current_week, int(edge_window_offset[next_eid]), int(edge_synodic_weeks[next_eid])
+                    pp_next = _phase_penalty_escrow_c(
+                        current_week, int(edge_window_offset[next_eid]), int(edge_synodic_weeks[next_eid]), numeric_contract
                     )
                     cap_rem = float(edge_capacity_max[next_eid]) - float(edge_capacity_used[next_eid])
                     if pp_next < 0.35 and cap_rem >= escrow_qty[i] - 1e-9:
@@ -133,6 +143,33 @@ def _stage1_advance_multihop_and_mark(
                         escrow_waiting_window[i] = 1
                 else:
                     ready_flags[i] = 1  # DELIVERED at final destination
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _stage1_advance_multihop_and_mark(
+    current_week: int,
+    escrow_status: np.ndarray,
+    escrow_good_id: np.ndarray,
+    escrow_eta_week: np.ndarray,
+    escrow_edge_id: np.ndarray,
+    escrow_qty: np.ndarray,
+    escrow_path_edges: np.ndarray,
+    escrow_path_len: np.ndarray,
+    escrow_current_hop: np.ndarray,
+    escrow_waiting_window: np.ndarray,
+    edge_transit_weeks: np.ndarray,
+    edge_synodic_weeks: np.ndarray,
+    edge_window_offset: np.ndarray,
+    edge_capacity_max: np.ndarray,
+    edge_capacity_used: np.ndarray,
+    ready_flags: np.ndarray,
+) -> None:
+    """LEGACY_A0 entry point kept with its original signature (direct callers and tests)."""
+    _stage1_advance_multihop_and_mark_c(
+        current_week, escrow_status, escrow_good_id, escrow_eta_week, escrow_edge_id, escrow_qty, escrow_path_edges,
+        escrow_path_len, escrow_current_hop, escrow_waiting_window, edge_transit_weeks, edge_synodic_weeks,
+        edge_window_offset, edge_capacity_max, edge_capacity_used, ready_flags, 0,
+    )
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -306,7 +343,7 @@ def stage1_clear_escrows(state: SimState) -> None:
     state.edge_capacity_used.fill(0.0)
     n_escrows = state.escrow_status.shape[0]
     ready_flags = np.zeros(n_escrows, dtype=np.int8)
-    _stage1_advance_multihop_and_mark(
+    _stage1_advance_multihop_and_mark_c(
         state.current_week,
         state.escrow_status,
         state.escrow_good_id,
@@ -323,6 +360,7 @@ def stage1_clear_escrows(state: SimState) -> None:
         state.edge_capacity_max,
         state.edge_capacity_used,
         ready_flags,
+        int(state.numeric_contract),
     )
     _stage1_apply_escrows_serial(
         state.region_id.shape[0],

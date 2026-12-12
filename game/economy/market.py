@@ -36,6 +36,7 @@ from game.core.constants import (
     TRADE_LAW_PROTECTIONISM,
 )
 from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
+from game.core.numeric_contract import NUMERIC_CONTRACT_DET_B_COS, phase_penalty_b_cos
 from game.core.state import SimState
 from game.economy.accounting import PUBLIC_CASH_TARGET_WEEKS, PUBLIC_SPEND_RATE, earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
@@ -64,6 +65,15 @@ def compute_phase_penalty(current_week: int, window_offset: int, synodic_weeks: 
     if synodic_weeks <= 1:
         return 0.0
     return 0.5 * (1.0 - np.cos(2.0 * np.pi * float(current_week - window_offset) / float(synodic_weeks)))
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def compute_phase_penalty_c(current_week: int, window_offset: int, synodic_weeks: int, numeric_contract: int) -> float:
+    """B2-DET-02: phase penalty under the state's numeric contract. 0 (LEGACY_A0) is compute_phase_penalty
+    unchanged (platform cos); 1 (DETERMINISTIC_B_COS) uses det_cos on the same angle."""
+    if numeric_contract == NUMERIC_CONTRACT_DET_B_COS:
+        return phase_penalty_b_cos(current_week, window_offset, synodic_weeks)
+    return compute_phase_penalty(current_week, window_offset, synodic_weeks)
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -295,6 +305,7 @@ def stage4_clear_markets_and_trade_kernel(
     mg_out_idx: np.ndarray,
     mg_in_ptr: np.ndarray,
     mg_in_idx: np.ndarray,
+    numeric_contract: int,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -906,7 +917,7 @@ def stage4_clear_markets_and_trade_kernel(
 
                     # Check blockaded hops & bottleneck capacity; charge current-week capacity ONLY on hop 0 (P0-07)
                     e0 = int(reg_hops_tbl[orig_r, dest_r, 0])
-                    pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
+                    pp0 = compute_phase_penalty_c(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]), numeric_contract)
                     if pp0 >= 0.35:
                         continue
                     cap_rem = float(edge_capacity_max[e0]) - float(edge_capacity_used[e0])
@@ -928,7 +939,7 @@ def stage4_clear_markets_and_trade_kernel(
                     surcharge = 0.0
                     for hk in range(hlen):
                         eh = int(reg_hops_tbl[orig_r, dest_r, hk])
-                        pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                        pph = compute_phase_penalty_c(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]), numeric_contract)
                         rf = edge_from_region[eh]
                         lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                         surcharge += compute_effective_surcharge(float(edge_delta_v[eh]), prop_price, 0.05, 1.0, pph) * lat_m
@@ -1065,7 +1076,7 @@ def stage4_clear_markets_and_trade_kernel(
                     break
                 if float(edge_capacity_max[eh]) < max_cap:
                     max_cap = float(edge_capacity_max[eh])
-                pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                pph = compute_phase_penalty_c(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]), numeric_contract)
                 if pph >= 0.35:
                     any_hop_closed = True
                 rf = edge_from_region[eh]
@@ -1126,7 +1137,7 @@ def stage4_clear_markets_and_trade_kernel(
                 if hlen <= 0:
                     continue
                 e0 = int(mkt_hops_tbl[exp_m, imp_m, 0])
-                pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
+                pp0 = compute_phase_penalty_c(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]), numeric_contract)
                 if pp0 >= 0.35:
                     continue
 
@@ -1144,7 +1155,7 @@ def stage4_clear_markets_and_trade_kernel(
                     if eh < 0 or edge_capacity_max[eh] <= 0.0:
                         pair_ok = False
                         break
-                    pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                    pph = compute_phase_penalty_c(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]), numeric_contract)
                     rf = edge_from_region[eh]
                     lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                     t_cost += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p, 0.05, 1.0, pph) * lat_m
@@ -1254,7 +1265,7 @@ def stage4_clear_markets_and_trade_kernel(
                     if route_active[tr] == 1 and route_exporter_market[tr] == exp_m and int(route_good_id[tr]) == gid:
                         e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
                         if e0 >= 0 and edge_capacity_max[e0] > 0.0:
-                            pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
+                            pp0 = compute_phase_penalty_c(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]), numeric_contract)
                             if pp0 < 0.35 or is_strat_g:
                                 req_sum += route_volume[tr]
                 if req_sum <= 0.0:
@@ -1321,7 +1332,7 @@ def stage4_clear_markets_and_trade_kernel(
                                 ce0 = int(reg_hops_tbl[oa, db, 0])
                                 if ce0 < 0 or edge_capacity_max[ce0] <= 0.0:
                                     continue
-                                if compute_phase_penalty(current_week, int(edge_window_offset[ce0]), int(edge_synodic_weeks[ce0])) >= 0.35:
+                                if compute_phase_penalty_c(current_week, int(edge_window_offset[ce0]), int(edge_synodic_weeks[ce0]), numeric_contract) >= 0.35:
                                     continue
                                 c_blocked = False
                                 for chk in range(1, cand_len):
@@ -1351,12 +1362,12 @@ def stage4_clear_markets_and_trade_kernel(
                             t_cost_unit = 0.0
                             for hk in range(hlen):
                                 eh = int(path_buf[hk])
-                                pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+                                pph = compute_phase_penalty_c(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]), numeric_contract)
                                 rf = edge_from_region[eh]
                                 lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                                 t_cost_unit += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p2, 0.05, 1.0, pph) * lat_m
 
-                    pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
+                    pp0 = compute_phase_penalty_c(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]), numeric_contract)
                     if pp0 >= 0.35:
                         continue
 
@@ -1614,5 +1625,6 @@ def stage4_clear_markets_and_trade(
         mg_out_idx,
         mg_in_ptr,
         mg_in_idx,
+        int(state.numeric_contract),
     )
     state.escrow_next_cargo_id = int(next_id)
