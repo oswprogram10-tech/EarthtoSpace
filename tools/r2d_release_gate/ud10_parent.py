@@ -10,7 +10,7 @@ child's real return code and the UUID this process generated are handed to ud10_
 control="full"); nothing is read back from a file to learn what was expected.
 
 Exit 0 only when, for both suites: the child exited 0 within the timeout and left no process behind in its
-group (POSIX), consume accepted the run, the report printed after the receipt equals the published result, and
+group (POSIX) or job (Windows Job Object), consume accepted the run, the report printed after the receipt equals the published result, and
 the input/seal manifest (every entry under PKG plus the harness files) is identical before and after the child
 and, with --expect-manifest, identical to the pinned list. Any other outcome, including an error in this
 process, exits non-zero. --then runs only after all of that, as a list (shell=False), and its exit status is
@@ -97,6 +97,239 @@ def echoed(transcript, raw):
         raise Reject("printed report differs from result.json")
 
 
+class WinJob:
+    """Windows Job Object holding one suite child and every process it creates (B-WINJOB-FIX-01, F-01).
+
+    The child is created suspended, assigned to a new job with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE and no
+    breakaway permission, and resumed only after the assignment succeeded, so none of its code (and none of its
+    descendants) runs outside the job. Membership is inherited by every process created inside the job,
+    including processes created after the child itself exited. Any failure to create, configure, assign, query
+    or terminate the job raises Reject: there is no fallback to the untracked CREATE_NEW_PROCESS_GROUP mode.
+    Closing the last job handle, including when this parent dies, kills everything still in the job.
+    """
+
+    CREATE_SUSPENDED = 0x00000004
+    KILL_ON_JOB_CLOSE = 0x00002000
+    BREAKAWAY_OK = 0x00000800
+    SILENT_BREAKAWAY_OK = 0x00001000
+    BASIC_ACCOUNTING = 1
+    BASIC_PROCESS_ID_LIST = 3
+    EXTENDED_LIMIT = 9
+    TERMINATED_EXIT_CODE = 0xE0D10001  # exit code of processes killed by this parent through the job
+    _api = None
+
+    @classmethod
+    def api(cls):
+        if cls._api is None:
+            import ctypes
+            from ctypes import wintypes
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+            class BasicLimit(ctypes.Structure):
+                _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                            ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                            ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                            ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                            ("SchedulingClass", wintypes.DWORD)]
+
+            class IoCounters(ctypes.Structure):
+                _fields_ = [(name, ctypes.c_uint64) for name in ("ReadOperationCount", "WriteOperationCount",
+                            "OtherOperationCount", "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+
+            class ExtendedLimit(ctypes.Structure):
+                _fields_ = [("BasicLimitInformation", BasicLimit), ("IoInfo", IoCounters),
+                            ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                            ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+            class Accounting(ctypes.Structure):
+                _fields_ = [("TotalUserTime", ctypes.c_int64), ("TotalKernelTime", ctypes.c_int64),
+                            ("ThisPeriodTotalUserTime", ctypes.c_int64), ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+                            ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
+                            ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
+
+            class ThreadEntry(ctypes.Structure):
+                _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                            ("th32ThreadID", wintypes.DWORD), ("th32OwnerProcessID", wintypes.DWORD),
+                            ("tpBasePri", wintypes.LONG), ("tpDeltaPri", wintypes.LONG), ("dwFlags", wintypes.DWORD)]
+
+            sigs = {
+                "CreateJobObjectW": (wintypes.HANDLE, [ctypes.c_void_p, wintypes.LPCWSTR]),
+                "SetInformationJobObject": (wintypes.BOOL, [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                            wintypes.DWORD]),
+                "QueryInformationJobObject": (wintypes.BOOL, [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                              wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]),
+                "AssignProcessToJobObject": (wintypes.BOOL, [wintypes.HANDLE, wintypes.HANDLE]),
+                "TerminateJobObject": (wintypes.BOOL, [wintypes.HANDLE, wintypes.UINT]),
+                "IsProcessInJob": (wintypes.BOOL, [wintypes.HANDLE, wintypes.HANDLE,
+                                                   ctypes.POINTER(wintypes.BOOL)]),
+                "TerminateProcess": (wintypes.BOOL, [wintypes.HANDLE, wintypes.UINT]),
+                "GetCurrentProcess": (wintypes.HANDLE, []),
+                "CloseHandle": (wintypes.BOOL, [wintypes.HANDLE]),
+                "CreateToolhelp32Snapshot": (wintypes.HANDLE, [wintypes.DWORD, wintypes.DWORD]),
+                "Thread32First": (wintypes.BOOL, [wintypes.HANDLE, ctypes.POINTER(ThreadEntry)]),
+                "Thread32Next": (wintypes.BOOL, [wintypes.HANDLE, ctypes.POINTER(ThreadEntry)]),
+                "OpenThread": (wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]),
+                "ResumeThread": (wintypes.DWORD, [wintypes.HANDLE]),
+            }
+            for name, (restype, argtypes) in sigs.items():
+                fn = getattr(k32, name)
+                fn.restype, fn.argtypes = restype, argtypes
+            cls._api = dict(ctypes=ctypes, wintypes=wintypes, k32=k32, BasicLimit=BasicLimit,
+                            ExtendedLimit=ExtendedLimit, Accounting=Accounting, ThreadEntry=ThreadEntry)
+        return cls._api
+
+    def __init__(self):
+        self.handle = None
+        self.closed = False
+        self.terminated = False
+        api = self.api()
+        self.k32, self.ctypes = api["k32"], api["ctypes"]
+
+    def fail(self, what):
+        raise Reject(f"Windows job: {what} failed (winerror {self.ctypes.get_last_error()})")
+
+    @classmethod
+    def parent_in_job(cls):
+        api = cls.api()
+        flag = api["wintypes"].BOOL()
+        if not api["k32"].IsProcessInJob(api["k32"].GetCurrentProcess(), None, api["ctypes"].byref(flag)):
+            return None
+        return bool(flag.value)
+
+    def create(self):
+        handle = self.k32.CreateJobObjectW(None, None)
+        if not handle:
+            self.fail("CreateJobObjectW")
+        self.handle = handle
+        info = self.api()["ExtendedLimit"]()
+        info.BasicLimitInformation.LimitFlags = self.KILL_ON_JOB_CLOSE  # no BREAKAWAY_OK / SILENT_BREAKAWAY_OK
+        if not self.k32.SetInformationJobObject(handle, self.EXTENDED_LIMIT, self.ctypes.byref(info),
+                                                self.ctypes.sizeof(info)):
+            self.fail("SetInformationJobObject(KILL_ON_JOB_CLOSE)")
+        check = self.api()["ExtendedLimit"]()
+        if not self.k32.QueryInformationJobObject(handle, self.EXTENDED_LIMIT, self.ctypes.byref(check),
+                                                  self.ctypes.sizeof(check), None):
+            self.fail("QueryInformationJobObject(limits)")
+        flags = check.BasicLimitInformation.LimitFlags
+        if not flags & self.KILL_ON_JOB_CLOSE or flags & (self.BREAKAWAY_OK | self.SILENT_BREAKAWAY_OK):
+            raise Reject(f"Windows job: unexpected limit flags {flags:#x}")
+        return self
+
+    def assign(self, proc_handle):
+        if not self.k32.AssignProcessToJobObject(self.handle, proc_handle):
+            self.fail("AssignProcessToJobObject")
+        member = self.api()["wintypes"].BOOL()
+        if not self.k32.IsProcessInJob(proc_handle, self.handle, self.ctypes.byref(member)) or not member.value:
+            self.fail("IsProcessInJob after assignment")
+
+    def resume(self, pid):
+        """Resume the single primary thread of a process created with CREATE_SUSPENDED."""
+        api = self.api()
+        snap = self.k32.CreateToolhelp32Snapshot(0x00000004, 0)  # TH32CS_SNAPTHREAD
+        if not snap or snap == api["wintypes"].HANDLE(-1).value:
+            self.fail("CreateToolhelp32Snapshot")
+        threads = []
+        try:
+            entry = api["ThreadEntry"]()
+            entry.dwSize = self.ctypes.sizeof(entry)
+            ok = self.k32.Thread32First(snap, self.ctypes.byref(entry))
+            while ok:
+                if entry.th32OwnerProcessID == pid:
+                    threads.append(entry.th32ThreadID)
+                ok = self.k32.Thread32Next(snap, self.ctypes.byref(entry))
+        finally:
+            self.k32.CloseHandle(snap)
+        if len(threads) != 1:
+            raise Reject(f"Windows job: suspended child has {len(threads)} threads, expected 1")
+        thread = self.k32.OpenThread(0x0002, False, threads[0])  # THREAD_SUSPEND_RESUME
+        if not thread:
+            self.fail("OpenThread")
+        try:
+            if self.k32.ResumeThread(thread) != 1:  # previous suspend count must be exactly 1
+                self.fail("ResumeThread")
+        finally:
+            self.k32.CloseHandle(thread)
+
+    def accounting(self):
+        info = self.api()["Accounting"]()
+        if self.closed or not self.k32.QueryInformationJobObject(
+                self.handle, self.BASIC_ACCOUNTING, self.ctypes.byref(info), self.ctypes.sizeof(info), None):
+            self.fail("QueryInformationJobObject(accounting)")
+        return dict(active=info.ActiveProcesses, total=info.TotalProcesses,
+                    terminated=info.TotalTerminatedProcesses)
+
+    def pids(self):
+        """Process ids still assigned to the job (any process created inside it, at any depth)."""
+        c, wintypes = self.ctypes, self.api()["wintypes"]
+        size = 64
+        while True:
+            class ProcessIdList(c.Structure):  # JOBOBJECT_BASIC_PROCESS_ID_LIST with room for `size` ids
+                _fields_ = [("NumberOfAssignedProcesses", wintypes.DWORD),
+                            ("NumberOfProcessIdsInList", wintypes.DWORD), ("ProcessIdList", c.c_size_t * size)]
+
+            buf = ProcessIdList()
+            if self.closed:
+                self.fail("QueryInformationJobObject(process list) on a closed job")
+            ok = self.k32.QueryInformationJobObject(self.handle, self.BASIC_PROCESS_ID_LIST, c.byref(buf),
+                                                    c.sizeof(buf), None)
+            if ok:
+                listed = int(buf.NumberOfProcessIdsInList)
+                if listed >= int(buf.NumberOfAssignedProcesses):
+                    return sorted(int(buf.ProcessIdList[i]) for i in range(listed))
+            elif c.get_last_error() != 234:  # ERROR_MORE_DATA
+                self.fail("QueryInformationJobObject(process list)")
+            size *= 4
+            if size > 1 << 20:
+                raise Reject("Windows job: process list does not fit")
+
+    def terminate(self):
+        self.terminated = True
+        if not self.k32.TerminateJobObject(self.handle, self.TERMINATED_EXIT_CODE):
+            self.fail("TerminateJobObject")
+
+    def drain(self, timeout):
+        """Wait until no process is left in the job; True when empty within timeout."""
+        deadline = time.monotonic() + timeout
+        while True:
+            if self.accounting()["active"] == 0:
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.02)
+
+    def close(self):
+        if self.handle and not self.closed:
+            self.closed = True
+            self.k32.CloseHandle(self.handle)  # KILL_ON_JOB_CLOSE: anything left in the job dies here
+
+
+def win_start(cmd, record, **popen):
+    """Start cmd suspended, put it in a new kill-on-close job, then let it run. Fail closed on any error."""
+    record["parent_in_job"] = WinJob.parent_in_job()
+    job = WinJob().create()
+    popen["creationflags"] = popen.get("creationflags", 0) | WinJob.CREATE_SUSPENDED
+    try:
+        proc = subprocess.Popen(cmd, **popen)
+    except BaseException:
+        job.close()
+        raise
+    try:
+        job.assign(int(proc._handle))
+        job.resume(proc.pid)
+    except BaseException:
+        # Never let an unassigned or half-started child run: kill it while it is still suspended.
+        job.k32.TerminateProcess(int(proc._handle), WinJob.TERMINATED_EXIT_CODE)
+        job.close()
+        proc.wait()
+        for stream in (proc.stdout, proc.stderr):
+            if stream:
+                stream.close()
+        raise
+    record["job"] = dict(assigned=True, kill_on_job_close=True, breakaway=False)
+    return proc, job
+
+
 def group_alive(pid):
     if os.name != "posix":
         return None
@@ -109,27 +342,54 @@ def group_alive(pid):
     return True
 
 
-def kill_group(proc):
+def kill_group(proc, job=None):
     if os.name == "posix":
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
     else:
-        # Kill the whole tree while the child still exists: a surviving grandchild would keep the pipes open.
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=60)
-        proc.kill()
+        # The job holds the child and every descendant, also after the child exited (no PID lookups).
+        job.terminate()
 
 
-def collect(proc, timeout, record):
-    """Read both pipes while waiting; a descendant still holding them after the child exits is an orphan."""
+def job_after_exit(proc, job, record):
+    """Right after the child exited: anything else still in its job is an orphan, whatever its pipes."""
+    info = record["job"]
+    try:
+        left = [pid for pid in job.pids() if pid != proc.pid]  # the child's PID cannot be reused: handle open
+        info["left_after_child_exit"] = left
+        if left:
+            info.setdefault("terminated_for", []).append("orphans")
+            job.terminate()
+        if not job.drain(30.0):
+            record["collect_error"] = "processes still in the job after terminate"
+        info["accounting"] = job.accounting()
+    except Reject as exc:
+        record["collect_error"] = str(exc)
+        left = [None]
+    return bool(left)
+
+
+def collect(proc, timeout, record, job=None):
+    """Read both pipes while waiting; a descendant still holding them after the child exits is an orphan.
+
+    On Windows (job given) a descendant is an orphan when it is still in the child's job once the child
+    exited, whether or not it closed the pipes; the job is then terminated as a whole.
+    """
     chunks = {"stdout": [], "stderr": []}
 
     def pump(name):
         stream = getattr(proc, name)
         for block in iter(lambda: stream.read1(65536), b""):
             chunks[name].append(block)
+
+    def stop():
+        try:
+            kill_group(proc, job)
+        except Reject as exc:  # Windows only: the job can no longer be terminated; the run is rejected anyway
+            record["collect_error"] = str(exc)
+            proc.kill()
 
     threads = [threading.Thread(target=pump, args=(name,), daemon=True) for name in chunks]
     for thread in threads:
@@ -138,17 +398,22 @@ def collect(proc, timeout, record):
         proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         record["timed_out"] = True
-        kill_group(proc)
+        if job is not None:
+            record["job"].setdefault("terminated_for", []).append("timeout")
+        stop()
         proc.wait()
     record["returncode"] = proc.returncode
     record["ended"] = time.time()
+    if job is not None:
+        alive = job_after_exit(proc, job, record)
     for thread in threads:
         thread.join(GRACE)
     held = any(thread.is_alive() for thread in threads)
-    alive = group_alive(proc.pid)
+    if job is None:
+        alive = group_alive(proc.pid)
     record["orphans"] = bool(held or alive) if (held or alive is not None) else None
     if held or alive:
-        kill_group(proc)
+        stop()
         for thread in threads:
             thread.join(60)
         if any(thread.is_alive() for thread in threads):
@@ -165,11 +430,21 @@ def launch(suite, script, pkg, evidence, timeout, consume, before):
     env = dict(os.environ, UD10_RUN_ID=run_id)
     record = dict(suite=suite, run_id=run_id, cmd=cmd, out=str(out), timeout=timeout,
                   started=time.time(), returncode=None, timed_out=False, orphans=None)
-    options = dict(start_new_session=True) if os.name == "posix" else dict(
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-    proc = subprocess.Popen(cmd, shell=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, env=env, **options)
-    stdout, stderr = collect(proc, timeout, record)
+    popen = dict(shell=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    job = None
+    if os.name == "posix":
+        proc = subprocess.Popen(cmd, start_new_session=True, **popen)
+    else:
+        try:
+            proc, job = win_start(cmd, record, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **popen)
+        except Exception as exc:  # job unavailable: the child never ran; no fallback to an untracked launch
+            record.update(decision="REJECT", reason=f"{type(exc).__name__}: {exc}")
+            return record
+    try:
+        stdout, stderr = collect(proc, timeout, record, job)
+    finally:
+        if job is not None:
+            job.close()
     for name, data in (("stdout", stdout), ("stderr", stderr)):
         (run_dir / (name + ".bin")).write_bytes(data)
         record[name + "_sha256"] = digest(data)
