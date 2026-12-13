@@ -245,9 +245,9 @@ class StandIn(unittest.TestCase):
             alive = Path(f"/proc/{pid}").exists() and "Z" not in Path(f"/proc/{pid}/stat").read_text().split()[2]
             self.assertFalse(alive, "timeout must kill the whole child group")
 
-    @unittest.skipUnless(POSIX, "process groups are POSIX")
-    def test_orphan_left_running(self):
-        self.failed("Verify", "orphan", "left processes running")
+    def test_orphan_left_running(self):  # POSIX: group check; Windows: inherited pipes still held
+        report = self.failed("Verify", "orphan", "left processes running", timeout=180)
+        self.assertTrue(report["runs"][0]["orphans"])
 
     # 2.2: partial success is never total success
     def test_partial_claims_full(self):

@@ -26,6 +26,7 @@ import signal
 import stat
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
@@ -33,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 SUITES = (("Verify", "gate_tests_ud10.py"), ("Extra", "gate_tests_ud10_extra.py"))
 HARNESS = ("ud10_parent.py", "ud10_result.py") + tuple(script for _, script in SUITES)
 TIMEOUT = 900.0
+GRACE = 5.0  # seconds the pipes may stay open after the child itself exited
 RECEIPT = b"UD10-SHA256 "
 
 
@@ -120,6 +122,40 @@ def kill_group(proc):
         proc.kill()
 
 
+def collect(proc, timeout, record):
+    """Read both pipes while waiting; a descendant still holding them after the child exits is an orphan."""
+    chunks = {"stdout": [], "stderr": []}
+
+    def pump(name):
+        stream = getattr(proc, name)
+        for block in iter(lambda: stream.read1(65536), b""):
+            chunks[name].append(block)
+
+    threads = [threading.Thread(target=pump, args=(name,), daemon=True) for name in chunks]
+    for thread in threads:
+        thread.start()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        record["timed_out"] = True
+        kill_group(proc)
+        proc.wait()
+    record["returncode"] = proc.returncode
+    record["ended"] = time.time()
+    for thread in threads:
+        thread.join(GRACE)
+    held = any(thread.is_alive() for thread in threads)
+    alive = group_alive(proc.pid)
+    record["orphans"] = bool(held or alive) if (held or alive is not None) else None
+    if held or alive:
+        kill_group(proc)
+        for thread in threads:
+            thread.join(60)
+        if any(thread.is_alive() for thread in threads):
+            record["collect_error"] = "output pipes still open after kill"
+    return b"".join(chunks["stdout"]), b"".join(chunks["stderr"])
+
+
 def launch(suite, script, pkg, evidence, timeout, consume, before):
     run_id = uuid.uuid4().hex
     run_dir = evidence / f"{suite}-{run_id}"
@@ -133,22 +169,7 @@ def launch(suite, script, pkg, evidence, timeout, consume, before):
         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     proc = subprocess.Popen(cmd, shell=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, env=env, **options)
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        record["timed_out"] = True
-        kill_group(proc)
-        try:
-            stdout, stderr = proc.communicate(timeout=60)
-        except subprocess.TimeoutExpired:
-            record["collect_error"] = "output pipes still open after kill"
-            proc.kill()
-            stdout, stderr = b"", b""
-    record["returncode"] = proc.returncode
-    record["ended"] = time.time()
-    record["orphans"] = group_alive(proc.pid)
-    if record["orphans"]:
-        kill_group(proc)
+    stdout, stderr = collect(proc, timeout, record)
     for name, data in (("stdout", stdout), ("stderr", stderr)):
         (run_dir / (name + ".bin")).write_bytes(data)
         record[name + "_sha256"] = digest(data)
@@ -159,7 +180,9 @@ def launch(suite, script, pkg, evidence, timeout, consume, before):
         if proc.returncode != 0:
             raise Reject(f"child exit {proc.returncode}")
         if record["orphans"]:
-            raise Reject("child left processes running in its group")
+            raise Reject("child left processes running in its group or holding its output")
+        if record.get("collect_error"):
+            raise Reject(record["collect_error"])
         transcript = stdout + b"\n" + stderr
         data = consume(out, suite, run_id, proc.returncode, transcript, control="full")
         echoed(transcript, (out / "result.json").read_bytes())
