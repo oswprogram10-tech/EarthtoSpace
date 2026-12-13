@@ -131,6 +131,68 @@ class Deny:
         return False
 
 
+def verify_path_events(raw, watch, name):
+    """IN_IGNORED from our explicit removal must terminate the queue."""
+    import struct
+    header = struct.Struct("=iIII")
+    offset = 0
+    while offset + header.size <= len(raw):
+        wd, mask, cookie, size = header.unpack_from(raw, offset)
+        offset += header.size
+        if wd != watch or offset + size > len(raw):
+            break  # includes IN_Q_OVERFLOW (wd == -1)
+        if mask == 0x8000 and not size and not cookie and offset == len(raw):
+            return
+        entry = raw[offset:offset + size]
+        offset += size
+        if (not entry.endswith(b"\0") or not entry[0] or b"\0" in entry.rstrip(b"\0")
+                or (mask & ~0x40000000) not in (
+                0x40, 0x80, 0x100, 0x200)):
+            break  # directory moved/deleted, unmount or unknown record
+        if entry.rstrip(b"\0") == name:
+            raise AssertionError(f"broken lock path continuity: mask={mask:#x}")
+    raise AssertionError("NOT_VERIFIED: incomplete or invalid directory watch")
+
+
+@contextlib.contextmanager
+def observe_path(lock, evidence):
+    """Bracket open through close, including mutations inside the mkdir call."""
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    def checked(result):
+        if result < 0:
+            raise OSError(ctypes.get_errno(), "NOT_VERIFIED: inotify failed")
+        return result
+
+    queue = checked(libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC))
+    try:
+        # MOVED_FROM/TO, CREATE, DELETE, DELETE_SELF, MOVE_SELF, ONLYDIR, DONT_FOLLOW
+        mask = 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x01000000 | 0x02000000
+        watch = checked(libc.inotify_add_watch(queue, os.fsencode(lock.parent), mask))
+        evidence.update(watch=watch, mask=mask, name=lock.name)
+        yield
+        checked(libc.inotify_rm_watch(queue, watch))
+        raw = bytearray()
+        while True:
+            try:
+                chunk = os.read(queue, 65536)
+            except BlockingIOError:
+                break
+            if not chunk:
+                break
+            raw.extend(chunk)
+        evidence["raw_hex"] = raw.hex()
+        try:
+            verify_path_events(raw, watch, os.fsencode(lock.name))
+        except AssertionError as exc:
+            evidence["reason"] = str(exc)
+            raise
+        evidence["status"] = "verified"
+    finally:
+        os.close(queue)
+
+
 @contextlib.contextmanager
 def observe_kernel(prefix):
     """Attach before open. Separate PID logs avoid interleaved unfinished calls."""
@@ -406,6 +468,7 @@ class Extra(unittest.TestCase):
                str(self.gate_path), *args]
         lock = self.root / ".gate.lock"
         events = []
+        path_watch = {"status": "NOT_VERIFIED"}
         expected = before.copy()
         added = None
         first = None
@@ -452,7 +515,8 @@ class Extra(unittest.TestCase):
 
         prefix = (OUT or self.work) / (f"{self._testMethodName}.{self.work.name}.trace")
         try:
-            with observe_kernel(prefix), lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks:
+            with (observe_kernel(prefix), observe_path(lock, path_watch),
+                  lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks):
                 fd = holder.fileno()
                 if os.name == "nt":
                     import msvcrt
@@ -508,7 +572,7 @@ class Extra(unittest.TestCase):
             after = self.snapshot()
             observed = read_trace()
             self.save(args=args, code=child.returncode if child else None, stdout=msg, stderr=err,
-                      reaped=reaped, verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
+                      path_watch=path_watch, reaped=reaped, verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
                       events=sorted(events + observed, key=lambda e: e["ns"]), added=added,
                       before=before, after=after, unchanged=expected == after)
             self.assertEqual(expected, after)
