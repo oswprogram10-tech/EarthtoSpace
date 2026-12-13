@@ -1,5 +1,7 @@
 """Linux controls: python -IB gate_tests_a17.py PKG NEW_EVIDENCE_DIR."""
-import json
+import os
+import runpy
+import uuid
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ import tempfile
 def main(pkg, out):
     out.mkdir(parents=True)
     source = Path(__file__).resolve().parent
+    consume = runpy.run_path(str(source / "ud10_result.py"))["consume"]
     extra = source / "gate_tests_ud10_extra.py"
     original = extra.read_text(encoding="utf-8")
     listing = '("releases", "diagnostics", ".staging")'
@@ -40,26 +43,16 @@ def main(pkg, out):
             if name == "no_wait":
                 cmd.extend(args)
                 args = []
-            with dest.with_suffix(".log").open("wb") as log:
-                proc = subprocess.run([*cmd, pkg, dest, *args], stdout=log, stderr=subprocess.STDOUT,
-                                      timeout=180)
-            data = json.loads((dest / "result.json").read_text())
-            statuses = [status for key, status in data["results"]]
-            reason = {
-                "full": len(data["methods"]) == 9 and statuses == ["PASS"] * 11,
-                "no_wait": statuses.count("FAIL") == 2,
-                "early": "broken lock continuity" in dest.with_suffix(".log").read_text(),
-                "seeded": "pre-existing alias" in dest.with_suffix(".log").read_text(),
-                "skip": statuses.count("SKIP") == 1,
-                "error": statuses.count("ERROR") == 1,
-                "missing": data["missing"] == ["Extra.test_listing_denied_real/.staging"],
-                "duplicate": data["duplicate"] == ["Extra.test_listing_denied_real/.staging"],
-                "selected": len(data["NOT_RUN"]) == 8 and statuses == ["PASS"],
-                "duplicate_method": data["duplicate"] == ["Extra.test_contention_clean"],
-            }[name]
-            print(name, proc.returncode, statuses, flush=True)
-            if not reason or proc.returncode != int(name != "full") or data["complete"] != (name == "full"):
+            run_id = uuid.uuid4().hex
+            proc = subprocess.run([*cmd, pkg, dest, *args], stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, timeout=180,
+                                  env=dict(os.environ, UD10_RUN_ID=run_id))
+            dest.with_suffix(".log").write_bytes(proc.stdout)
+            data = consume(dest, "Extra", run_id, proc.returncode, proc.stdout, control=name)
+            reason = {"early": b"broken lock continuity", "seeded": b"pre-existing alias"}
+            if name in reason and reason[name] not in proc.stdout:
                 raise AssertionError(name)
+            print(name, proc.returncode, data["results"], flush=True)
 
 
 if __name__ == "__main__":

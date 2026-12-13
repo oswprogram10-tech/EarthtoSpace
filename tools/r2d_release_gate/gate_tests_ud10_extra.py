@@ -131,6 +131,123 @@ class Deny:
         return False
 
 
+@contextlib.contextmanager
+def observe_kernel(prefix):
+    """Attach before open. Separate PID logs avoid interleaved unfinished calls."""
+    if sys.platform != "linux":
+        raise AssertionError("NOT_VERIFIED: Linux syscall observer required")
+    import signal
+    calls = ("flock,close,close_range,dup,dup2,dup3,fcntl,mkdir,mkdirat,"
+             "openat,fstat,newfstatat,io_uring_setup,io_uring_enter,unshare")
+    pid = os.getpid()
+    if len(list(Path("/proc/self/task").iterdir())) != 1:
+        raise AssertionError("NOT_VERIFIED: expected a single holder thread")
+    cmd = ["strace", "-ff", "-ttt", "-yy", "-v", "-s", "4096", "-e", calls,
+           "-o", str(prefix), "-p", str(pid)]
+    with subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True,
+                          env=dict(os.environ, LC_ALL="C")) as tracer:
+        try:
+            end = time.monotonic() + 5
+            while True:
+                status = Path("/proc/self/status").read_text().splitlines()
+                if f"TracerPid:\t{tracer.pid}" in status:
+                    break
+                if tracer.poll() is not None or time.monotonic() >= end:
+                    raise AssertionError("NOT_VERIFIED: strace attach failed")
+                time.sleep(.01)
+            yield
+        finally:
+            tracer.send_signal(signal.SIGINT)
+            try:
+                diagnostics = tracer.communicate(timeout=5)[1]
+            except subprocess.TimeoutExpired:
+                tracer.kill()
+                tracer.wait()
+                raise
+            prefix.with_suffix(".observer").write_text(diagnostics)
+        if tracer.returncode != -signal.SIGINT:
+            raise AssertionError(f"NOT_VERIFIED: unexpected tracer exit {tracer.returncode}")
+
+
+def verify_kernel(prefix, lock, file_id, fd, child, alias):
+    """Require the entire native protocol, rejecting even transient extra locks."""
+    import re
+
+    def require(condition, detail):
+        if not condition:
+            raise AssertionError(f"broken lock continuity or NOT_VERIFIED: {detail}")
+
+    def path(pid):
+        return Path(f"{prefix}.{pid}")
+
+    parent = os.getpid()
+    files = set(prefix.parent.glob(prefix.name + ".*"))
+    require(files == {path(parent), path(child)}, files)
+    diagnostics = prefix.with_suffix(".observer").read_text().splitlines()
+    require(diagnostics == [f"strace: Process {parent} attached",
+                            f"strace: Process {child} attached",
+                            f"strace: Process {parent} detached"], diagnostics)
+    dev, ino = file_id
+    identity_pattern = re.compile(r"st_dev=makedev\((\w+), (\w+)\), st_ino=(\d+),")
+    sequence = []
+    for pid in (parent, child):
+        records = path(pid).read_text().splitlines()
+        locks = []
+        identities = {}
+        for index, line in enumerate(records):
+            stamp, call = line.split(maxsplit=1)
+            require("unfinished ..." not in call and "resumed>" not in call, line)
+            require("syscall_" not in call and "runs in " not in call, line)
+            if call.startswith(("fstat(", "newfstatat(")):
+                ident = identity_pattern.search(call)
+                target = call.split("(", 1)[1].split(",", 1)[0]
+                if ident and target.endswith(f"<{lock}>") and call.endswith("= 0"):
+                    major, minor, inode = (int(n, 0) for n in ident.groups())
+                    identities[target] = [
+                        os.makedev(major, minor), inode]
+            if call.startswith("close("):
+                identities.pop(call[6:].split(")", 1)[0], None)
+            if call.startswith("flock("):
+                if not locks:
+                    start = index
+                target, operation = call[6:].split(", ", 1)
+                locks.append((target, operation, identities.get(target)))
+                sequence.append((float(stamp), pid, operation))
+
+            if pid == parent and call.startswith(("mkdir(", "mkdirat(")):
+                require(alias is not None and
+                        re.fullmatch(r'mkdir\("' + re.escape(str(alias)) + r'", 0[0-7]+\)\s+= 0', call), line)
+                sequence.append((float(stamp), parent, "alias"))
+        require(bool(locks), pid)
+        target = locks[0][0]
+        require(target.endswith(f"<{lock}>"), target)
+        if pid == parent:
+            require(target == f"{fd}<{lock}>", target)
+        acquire = "LOCK_EX|LOCK_NB) = 0"
+        release = "LOCK_UN) = 0"
+        denied = "LOCK_EX|LOCK_NB) = -1 EAGAIN (Resource temporarily unavailable)"
+        operations = [acquire, release] if pid == parent else [denied, acquire, release]
+        require(locks == [(target, op, file_id) for op in operations], locks)
+        if pid == parent:
+            # Require explicit close after unlock and reject implicit replacements.
+            closes = [line for line in records[start:]
+                      if line.split(maxsplit=1)[1].startswith((f"close({fd}<", f"close({fd})"))]
+            require(len(closes) == 1 and f"close({target})" in closes[0]
+                    and float(closes[0].split()[0]) > sequence[-1][0], closes)
+            for line in records:
+                call = line.split(maxsplit=1)[1]
+                require(not call.startswith(("dup(", "dup2(", "dup3(", "close_range(",
+                                             "io_uring_", "unshare(", f"fcntl({target}, F_DUP")), line)
+        else:
+            require(records[-1].endswith(f"+++ exited with {7 if alias else 0} +++"), records[-1])
+    expected = [(parent, acquire), (child, denied)]
+    if alias is not None:
+        expected.append((parent, "alias"))
+    expected.extend([(parent, release), (child, acquire), (child, release)])
+    require(len(set(t for t, _, _ in sequence)) == len(sequence), sequence)
+    require([(pid, op) for _, pid, op in sorted(sequence)] == expected, sequence)
+
+
 class Extra(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -333,8 +450,9 @@ class Extra(unittest.TestCase):
                 events.append(event(action, fd))
             return result
 
+        prefix = (OUT or self.work) / (f"{self._testMethodName}.{self.work.name}.trace")
         try:
-            with lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks:
+            with observe_kernel(prefix), lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks:
                 fd = holder.fileno()
                 if os.name == "nt":
                     import msvcrt
@@ -411,6 +529,7 @@ class Extra(unittest.TestCase):
         self.assertEqual([e["action"] for e in observed[2:]], ["attempt", "acquired", "unlock", "released"])
         self.assertTrue(all(e["pid"] == child.pid and e["file_id"] == file_id for e in observed))
         self.assertLessEqual(events[-1]["ns"], observed[2]["ns"])
+        verify_kernel(prefix, lock, file_id, fd, child.pid, alias)
         return child.returncode, msg
 
     def test_alias_added_while_waiting(self):
