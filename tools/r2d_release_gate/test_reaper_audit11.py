@@ -37,11 +37,13 @@ Audit.concurrency = concurrency
                 raise PermissionError('injected signal denial')
             return touch(path, *a, **kw)
 
-        error = None
+        error = "runner did not propagate ERROR"
         try:
             with patch('builtins.audit_jobs', jobs, create=True), patch.object(sys, 'argv', args), \
                     patch.object(Path, 'touch', signal):
                 runpy.run_path(str(runner), run_name='__main__')
+        except SystemExit as exc:
+            error = None if exc.code == 1 else f"unexpected runner exit {exc.code}"
         except Exception:
             error = traceback.format_exc()
         finally:

@@ -1190,7 +1190,8 @@ def main():
     with open(os.path.join(a.out, "logs", "gate_tests_dplus09_trace.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"runs": E.trace, "cases": cases}, f, indent=1, ensure_ascii=False, default=str)
     print(summary)
-    return 0 if not any(r["result"] in ("FAIL", "ERROR") for r in rows) else 1
+    complete = only == {r["group"] for r in rows}
+    return 0 if complete and all(r["result"] == "PASS" for r in rows) else 1
 
 
 if __name__ == "__main__":
