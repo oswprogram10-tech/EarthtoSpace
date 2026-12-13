@@ -35,6 +35,9 @@ import unittest
 from unittest.mock import patch
 
 LABEL = "F-111-R1-G2"
+# Evidence clock. Windows: QueryPerformanceCounter (system-wide, ~100 ns); Python 3.12 monotonic_ns() there is
+# GetTickCount64 (~15.6 ms), whose ties reorder cross-process events (R2D-WIN-OBSERVER-01). Linux: unchanged.
+CLOCK = time.perf_counter_ns if os.name == "nt" else time.monotonic_ns
 LOWER = LABEL.lower()
 
 def identity(fd):
@@ -45,7 +48,7 @@ def identity(fd):
 
 
 def event(action, fd, **details):
-    return dict(action=action, pid=os.getpid(), file_id=identity(fd), ns=time.monotonic_ns(), **details)
+    return dict(action=action, pid=os.getpid(), file_id=identity(fd), ns=CLOCK(), **details)
 
 
 def observe(trace):
@@ -79,6 +82,11 @@ def observe(trace):
                 raise AssertionError("holder did not confirm release") from exc
             raise
         record(event("acquired" if op == acquire else "released", fd))
+        if os.name == "nt" and op == acquire:
+            # Windows observer: hold here until the lock witness is queued behind this hold.
+            trace.with_suffix(".acquired").touch()
+            if sys.stdin.buffer.read(1) != b"W":
+                raise AssertionError("NOT_VERIFIED: lock witness not armed")
         return result
 
     with patch.object(api, name, observed):
@@ -154,9 +162,28 @@ def verify_path_events(raw, watch, name):
     raise AssertionError("NOT_VERIFIED: incomplete or invalid directory watch")
 
 
+_WINOBS = {}
+
+
+def winobs():
+    """R2D-WIN-OBSERVER-01 (Windows only): ReadDirectoryChangesExW path journal and LockFileEx witness."""
+    if not _WINOBS:
+        _WINOBS.update(runpy.run_path(str(Path(__file__).with_name("win_lock_observer.py"))))
+    return _WINOBS
+
+
 @contextlib.contextmanager
 def observe_path(lock, evidence):
     """Bracket open through close, including mutations inside the mkdir call."""
+    if os.name == "nt":
+        ident = []
+        watch = winobs()["PathWatch"](lock.parent, evidence)
+        with watch.observe(lock.name, lambda: ident[0] if ident else None):
+            st = lock.lstat()
+            ident.append(st.st_ino)
+            evidence["lock_file_id"] = [st.st_dev, st.st_ino]
+            yield
+        return
     import ctypes
     libc = ctypes.CDLL(None, use_errno=True)
 
@@ -194,8 +221,17 @@ def observe_path(lock, evidence):
 
 
 @contextlib.contextmanager
-def observe_kernel(prefix):
+def observe_kernel(prefix, evidence=None):
     """Attach before open. Separate PID logs avoid interleaved unfinished calls."""
+    if os.name == "nt":
+        witness = winobs()["Witness"](evidence if evidence is not None else {})
+        try:
+            yield witness
+            if "armed2" in witness.marks:
+                witness.release_witness(2)
+        finally:
+            witness.close()
+        return
     if sys.platform != "linux":
         raise AssertionError("NOT_VERIFIED: Linux syscall observer required")
     import signal
@@ -469,6 +505,8 @@ class Extra(unittest.TestCase):
         lock = self.root / ".gate.lock"
         events = []
         path_watch = {"status": "NOT_VERIFIED"}
+        kernel_watch = {"status": "NOT_VERIFIED"}
+        kernel = None  # Windows: lock witness (R2D-WIN-OBSERVER-01); Linux: strace attached by observe_kernel
         expected = before.copy()
         added = None
         first = None
@@ -483,6 +521,8 @@ class Extra(unittest.TestCase):
         def release():
             if os.name == "nt":
                 import msvcrt
+                if kernel is not None:
+                    kernel.before_release()
                 os.lseek(fd, 0, os.SEEK_SET)
                 msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             else:
@@ -515,7 +555,7 @@ class Extra(unittest.TestCase):
 
         prefix = (OUT or self.work) / (f"{self._testMethodName}.{self.work.name}.trace")
         try:
-            with (observe_kernel(prefix), observe_path(lock, path_watch),
+            with (observe_kernel(prefix, kernel_watch) as kernel, observe_path(lock, path_watch),
                   lock.open("r+b", buffering=0) as holder, contextlib.ExitStack() as hooks):
                 fd = holder.fileno()
                 if os.name == "nt":
@@ -529,12 +569,16 @@ class Extra(unittest.TestCase):
                 events.append(event("held", fd))
                 file_id = before[".gate.lock"][1:3]
                 self.assertEqual(identity(fd), file_id)
+                if kernel is not None:
+                    kernel.start(lock, file_id)
+                    kernel.arm(1)
                 if self.after_release:
                     release()
                 child = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 ready = trace.with_suffix(".ready")
                 end = time.monotonic() + 30
-                while not ready.exists() and child.poll() is None:
+                acquired = trace.with_suffix(".acquired")
+                while not ready.exists() and child.poll() is None and not acquired.exists():
                     if time.monotonic() >= end:
                         self.fail("timeout waiting for native lock contention")
                     time.sleep(0.01)
@@ -557,7 +601,20 @@ class Extra(unittest.TestCase):
                         events.append(event("alias_created", fd))
                     check_holder()
                     release()
-                stdout, stderr = child.communicate(input=b"R" if first else None, timeout=120)
+                    if kernel is not None:
+                        kernel.release_witness(1)
+                if kernel is not None and first:
+                    child.stdin.write(b"R")
+                    child.stdin.flush()
+                    end = time.monotonic() + 30
+                    while not acquired.exists():
+                        if child.poll() is not None or time.monotonic() >= end:
+                            self.fail("verifier did not acquire the lock after release")
+                        time.sleep(0.01)
+                    kernel.arm(2)
+                    stdout, stderr = child.communicate(input=b"W", timeout=120)
+                else:
+                    stdout, stderr = child.communicate(input=b"R" if first else None, timeout=120)
                 msg, err = (s.decode("utf-8", errors="replace") for s in (stdout, stderr))
         except (OSError, subprocess.TimeoutExpired) as exc:
             self.fail(f"contention trial failed: {exc}")
@@ -574,7 +631,8 @@ class Extra(unittest.TestCase):
             self.save(args=args, code=child.returncode if child else None, stdout=msg, stderr=err,
                       path_watch=path_watch, reaped=reaped, verifier_pid=child.pid if child else None, holder_pid=os.getpid(),
                       events=sorted(events + observed, key=lambda e: e["ns"]), added=added,
-                      before=before, after=after, unchanged=expected == after)
+                      before=before, after=after, unchanged=expected == after,
+                      **({"kernel_watch": kernel_watch} if os.name == "nt" else {}))
             self.assertEqual(expected, after)
         self.assertEqual(err, "")
         self.assertIsNotNone(first, "missing native lock contention before release")
@@ -593,7 +651,13 @@ class Extra(unittest.TestCase):
         self.assertEqual([e["action"] for e in observed[2:]], ["attempt", "acquired", "unlock", "released"])
         self.assertTrue(all(e["pid"] == child.pid and e["file_id"] == file_id for e in observed))
         self.assertLessEqual(events[-1]["ns"], observed[2]["ns"])
-        verify_kernel(prefix, lock, file_id, fd, child.pid, alias)
+        if os.name == "nt":
+            self.assertEqual(path_watch["status"], "verified")
+            winobs()["verify_witness"](kernel_watch, events, observed)
+            kernel_watch["status"] = "verified"
+            self.save(kernel_watch=kernel_watch, verdict="witness verified")
+        else:
+            verify_kernel(prefix, lock, file_id, fd, child.pid, alias)
         return child.returncode, msg
 
     def test_alias_added_while_waiting(self):
