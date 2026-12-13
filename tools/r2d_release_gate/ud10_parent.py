@@ -132,7 +132,7 @@ def launch(suite, script, pkg, evidence, timeout, consume, before):
     options = dict(start_new_session=True) if os.name == "posix" else dict(
         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     proc = subprocess.Popen(cmd, shell=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, env=env, cwd=run_dir, **options)
+                            stderr=subprocess.PIPE, env=env, **options)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
