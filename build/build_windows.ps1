@@ -74,12 +74,17 @@ if ($Tool -eq "nuitka") {
         Remove-Item -Recurse -Force $NuitkaDist
     }
 } else {
+    # Keep PyInstaller's work/spec files out of the source 'build' package (its default workpath is .\build).
+    $PyWork = Join-Path $ProjectRoot "dist\_pyinstaller_work\$AppName"
     & $PythonExe -m PyInstaller `
         --noconfirm `
         --clean `
         --windowed `
         --name "$AppName" `
         --distpath "$ProjectRoot\dist" `
+        --workpath "$PyWork" `
+        --specpath "$PyWork" `
+        --paths "$ProjectRoot" `
         --add-data "$DataDir;data" `
         --add-data "$AssetsDir;assets" `
         --hidden-import "numba" `
