@@ -17,6 +17,43 @@ def resolve_app_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+class MissingResourceError(FileNotFoundError):
+    """A bundled data file required at startup was not found in any application root."""
+
+
+def resource_search_roots() -> list[Path]:
+    """Application roots searched for bundled data, independent of the working directory.
+
+    Order: resolve_app_root() (source tree, PyInstaller _MEIPASS / _internal, Nuitka exe dir),
+    then the frozen executable's own directory (installer layout that places data next to the exe).
+    """
+    roots = [resolve_app_root()]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        if exe_dir not in roots:
+            roots.append(exe_dir)
+    return roots
+
+
+def resolve_resource(rel_path: str | Path) -> Path:
+    """Return the absolute path of a bundled resource, or raise MissingResourceError listing every path tried.
+
+    Absolute paths are returned unchanged if they exist. Relative paths are never resolved against the
+    current working directory, so launching from a shortcut, another folder or a console behaves the same.
+    """
+    rel = Path(rel_path)
+    if rel.is_absolute():
+        if rel.exists():
+            return rel
+        raise MissingResourceError(f"Required resource not found: {rel}")
+    tried = [root / rel for root in resource_search_roots()]
+    for cand in tried:
+        if cand.exists():
+            return cand
+    listing = "\n".join(f"  - {p}" for p in tried)
+    raise MissingResourceError(f"Required resource '{rel.as_posix()}' not found. Searched:\n{listing}")
+
+
 def configure_numba_cache(cache_dir: str | Path | None = None) -> Path:
     """Set NUMBA_CACHE_DIR to a writable location before importing Numba-compiled kernels."""
     if cache_dir is not None:
