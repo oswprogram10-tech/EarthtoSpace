@@ -9,33 +9,30 @@ from pathlib import Path
 from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication
 
-from build.numba_cache import configure_numba_cache, warmup_numba_kernels
+from build.numba_cache import (
+    MissingResourceError,
+    configure_numba_cache,
+    resolve_resource,
+    warmup_numba_kernels,
+)
 from game.ui.country_select import CountrySelectDialog
 from game.ui.main_window import MainWindow
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS
 
 
-def resolve_data_path(rel_path: str) -> Path:
-    """Resolve bundled scenario path across source tree, Nuitka, and PyInstaller."""
-    candidates = [
-        Path(rel_path),
-        Path(__file__).resolve().parent.parent / rel_path,
-        Path(sys.executable).resolve().parent / rel_path,
-    ]
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        candidates.insert(0, Path(meipass) / rel_path)
-    for cand in candidates:
-        if cand.exists():
-            return cand
-    return Path(rel_path)
+def resolve_data_path(rel_path: str | Path) -> Path:
+    """Resolve a bundled data file for source, PyInstaller and Nuitka runs; never via the working directory.
+
+    Raises MissingResourceError (a FileNotFoundError) naming every searched path when the file is absent.
+    """
+    return resolve_resource(rel_path)
 
 
 def launch_m2_app() -> int:
     """Configure OpenGL 3.3 Core, Numba cache, and launch the M2 playable application."""
     configure_numba_cache()
     scenario = resolve_data_path("data/scenario_2035.json")
-    warmup_numba_kernels("data/m1_scenario.json" if resolve_data_path("data/m1_scenario.json").exists() else str(scenario))
+    warmup_numba_kernels(resolve_data_path("data/m1_scenario.json"))
 
     fmt = QSurfaceFormat()
     fmt.setVersion(3, 3)
@@ -60,5 +57,29 @@ def launch_m2_app() -> int:
     return int(app.exec())
 
 
+def _report_missing_resource(exc: MissingResourceError) -> None:
+    """Print the missing-file error and, in the windowed build, show it in a dialog instead of exiting silently."""
+    msg = f"SOLARIS M2 could not start: a required data file is missing.\n\n{exc}"
+    if sys.stderr is not None:
+        print(msg, file=sys.stderr)
+    if os.environ.get("SOLARIS_NO_ERROR_DIALOG") == "1":  # unattended packaging checks
+        return
+    try:
+        from PySide6.QtWidgets import QMessageBox
+
+        _app = QApplication.instance() or QApplication(sys.argv)
+        QMessageBox.critical(None, "SOLARIS M2 - missing data file", msg)
+    except Exception:  # noqa: BLE001 - the dialog is best effort; the exit code still reports failure
+        pass
+
+
+def main() -> int:
+    try:
+        return launch_m2_app()
+    except MissingResourceError as exc:
+        _report_missing_resource(exc)
+        return 2
+
+
 if __name__ == "__main__":
-    raise SystemExit(launch_m2_app())
+    raise SystemExit(main())
