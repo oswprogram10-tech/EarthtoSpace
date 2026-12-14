@@ -74,6 +74,10 @@ def test_pilot_rejects_other_scenarios(geo):
 
 
 def test_pilot_is_not_wired_into_the_game():
+    # ETS-M4-SPLIT-STATE-01: the UI may read the layer only through the candidate switch, which is off
+    # unless ETS_SPLIT_STATE_CANDIDATE=1 (tests/test_ets_m4_split_state_01.py::test_candidate_is_off_by_default).
+    allowed = {ROOT / "game" / "ui" / "split_state_candidate.py"}
     for rel in ("game/core", "game/ui", "game/ai", "game/economy", "build"):
         for f in (ROOT / rel).rglob("*.py"):
-            assert "era_map_pilot" not in f.read_text(encoding="utf-8"), f
+            if f not in allowed:
+                assert "era_map_pilot" not in f.read_text(encoding="utf-8"), f

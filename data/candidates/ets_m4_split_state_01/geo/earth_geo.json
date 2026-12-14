@@ -1,0 +1,868 @@
+{
+ "schema": "earth_geo/1",
+ "map_id": "synthetic_512x256_8x4",
+ "width": 512,
+ "height": 256,
+ "projection": "equirectangular",
+ "id_map": {
+  "file": "earth_provinces.png",
+  "sha256": "1763889c051fa29fe0cdd96f53f56eab3324b962a8afee46c17d90b10d560853"
+ },
+ "provinces": [
+  {
+   "uid": 1,
+   "code": "P0_0",
+   "kind": "land",
+   "state_code": "ST_0_W",
+   "name": "Province 0-0",
+   "name_ko": "Province 0-0",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": -157.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    2,
+    8,
+    9,
+    8388608
+   ]
+  },
+  {
+   "uid": 2,
+   "code": "P0_1",
+   "kind": "land",
+   "state_code": "ST_0_W",
+   "name": "Province 0-1",
+   "name_ko": "Province 0-1",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": -112.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    1,
+    3,
+    10,
+    8388608
+   ]
+  },
+  {
+   "uid": 3,
+   "code": "P0_2",
+   "kind": "land",
+   "state_code": "ST_0_W",
+   "name": "Province 0-2",
+   "name_ko": "Province 0-2",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": -67.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    2,
+    4,
+    11,
+    8388609
+   ]
+  },
+  {
+   "uid": 4,
+   "code": "P0_3",
+   "kind": "land",
+   "state_code": "ST_0_W",
+   "name": "Province 0-3",
+   "name_ko": "Province 0-3",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": -22.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    3,
+    5,
+    12,
+    8388609
+   ]
+  },
+  {
+   "uid": 5,
+   "code": "P0_4",
+   "kind": "land",
+   "state_code": "ST_0_E",
+   "name": "Province 0-4",
+   "name_ko": "Province 0-4",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": 22.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    4,
+    6,
+    13,
+    8388610
+   ]
+  },
+  {
+   "uid": 6,
+   "code": "P0_5",
+   "kind": "land",
+   "state_code": "ST_0_E",
+   "name": "Province 0-5",
+   "name_ko": "Province 0-5",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": 67.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    5,
+    7,
+    14,
+    8388610
+   ]
+  },
+  {
+   "uid": 7,
+   "code": "P0_6",
+   "kind": "land",
+   "state_code": "ST_0_E",
+   "name": "Province 0-6",
+   "name_ko": "Province 0-6",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": 112.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    6,
+    8,
+    15,
+    8388611
+   ]
+  },
+  {
+   "uid": 8,
+   "code": "P0_7",
+   "kind": "land",
+   "state_code": "ST_0_E",
+   "name": "Province 0-7",
+   "name_ko": "Province 0-7",
+   "adm0": "SYN",
+   "lat": 45.0,
+   "lon": 157.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    1,
+    7,
+    16,
+    8388611
+   ]
+  },
+  {
+   "uid": 9,
+   "code": "P1_0",
+   "kind": "land",
+   "state_code": "ST_1_W",
+   "name": "Province 1-0",
+   "name_ko": "Province 1-0",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": -157.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    1,
+    10,
+    16,
+    17
+   ]
+  },
+  {
+   "uid": 10,
+   "code": "P1_1",
+   "kind": "land",
+   "state_code": "ST_1_W",
+   "name": "Province 1-1",
+   "name_ko": "Province 1-1",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": -112.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    2,
+    9,
+    11,
+    18
+   ]
+  },
+  {
+   "uid": 11,
+   "code": "P1_2",
+   "kind": "land",
+   "state_code": "ST_1_W",
+   "name": "Province 1-2",
+   "name_ko": "Province 1-2",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": -67.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    3,
+    10,
+    12,
+    19
+   ]
+  },
+  {
+   "uid": 12,
+   "code": "P1_3",
+   "kind": "land",
+   "state_code": "ST_1_W",
+   "name": "Province 1-3",
+   "name_ko": "Province 1-3",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": -22.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    4,
+    11,
+    13,
+    20
+   ]
+  },
+  {
+   "uid": 13,
+   "code": "P1_4",
+   "kind": "land",
+   "state_code": "ST_1_E",
+   "name": "Province 1-4",
+   "name_ko": "Province 1-4",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": 22.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    5,
+    12,
+    14,
+    21
+   ]
+  },
+  {
+   "uid": 14,
+   "code": "P1_5",
+   "kind": "land",
+   "state_code": "ST_1_E",
+   "name": "Province 1-5",
+   "name_ko": "Province 1-5",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": 67.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    6,
+    13,
+    15,
+    22
+   ]
+  },
+  {
+   "uid": 15,
+   "code": "P1_6",
+   "kind": "land",
+   "state_code": "ST_1_E",
+   "name": "Province 1-6",
+   "name_ko": "Province 1-6",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": 112.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    7,
+    14,
+    16,
+    23
+   ]
+  },
+  {
+   "uid": 16,
+   "code": "P1_7",
+   "kind": "land",
+   "state_code": "ST_1_E",
+   "name": "Province 1-7",
+   "name_ko": "Province 1-7",
+   "adm0": "SYN",
+   "lat": 15.1172,
+   "lon": 157.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    8,
+    9,
+    15,
+    24
+   ]
+  },
+  {
+   "uid": 17,
+   "code": "P2_0",
+   "kind": "land",
+   "state_code": "ST_2_W",
+   "name": "Province 2-0",
+   "name_ko": "Province 2-0",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": -157.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    9,
+    18,
+    24,
+    25
+   ]
+  },
+  {
+   "uid": 18,
+   "code": "P2_1",
+   "kind": "land",
+   "state_code": "ST_2_W",
+   "name": "Province 2-1",
+   "name_ko": "Province 2-1",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": -112.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    10,
+    17,
+    19,
+    26
+   ]
+  },
+  {
+   "uid": 19,
+   "code": "P2_2",
+   "kind": "land",
+   "state_code": "ST_2_W",
+   "name": "Province 2-2",
+   "name_ko": "Province 2-2",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": -67.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    11,
+    18,
+    20,
+    27
+   ]
+  },
+  {
+   "uid": 20,
+   "code": "P2_3",
+   "kind": "land",
+   "state_code": "ST_2_W",
+   "name": "Province 2-3",
+   "name_ko": "Province 2-3",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": -22.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    12,
+    19,
+    21,
+    28
+   ]
+  },
+  {
+   "uid": 21,
+   "code": "P2_4",
+   "kind": "land",
+   "state_code": "ST_2_E",
+   "name": "Province 2-4",
+   "name_ko": "Province 2-4",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": 22.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    13,
+    20,
+    22,
+    29
+   ]
+  },
+  {
+   "uid": 22,
+   "code": "P2_5",
+   "kind": "land",
+   "state_code": "ST_2_E",
+   "name": "Province 2-5",
+   "name_ko": "Province 2-5",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": 67.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    14,
+    21,
+    23,
+    30
+   ]
+  },
+  {
+   "uid": 23,
+   "code": "P2_6",
+   "kind": "land",
+   "state_code": "ST_2_E",
+   "name": "Province 2-6",
+   "name_ko": "Province 2-6",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": 112.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    15,
+    22,
+    24,
+    31
+   ]
+  },
+  {
+   "uid": 24,
+   "code": "P2_7",
+   "kind": "land",
+   "state_code": "ST_2_E",
+   "name": "Province 2-7",
+   "name_ko": "Province 2-7",
+   "adm0": "SYN",
+   "lat": -15.1172,
+   "lon": 157.5,
+   "area_km2": 2752000.0,
+   "pixels": 2752,
+   "coastal": false,
+   "neighbors": [
+    16,
+    17,
+    23,
+    32
+   ]
+  },
+  {
+   "uid": 25,
+   "code": "P3_0",
+   "kind": "land",
+   "state_code": "ST_3_W",
+   "name": "Province 3-0",
+   "name_ko": "Province 3-0",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": -157.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    17,
+    26,
+    32,
+    8388608
+   ]
+  },
+  {
+   "uid": 26,
+   "code": "P3_1",
+   "kind": "land",
+   "state_code": "ST_3_W",
+   "name": "Province 3-1",
+   "name_ko": "Province 3-1",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": -112.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    18,
+    25,
+    27,
+    8388608
+   ]
+  },
+  {
+   "uid": 27,
+   "code": "P3_2",
+   "kind": "land",
+   "state_code": "ST_3_W",
+   "name": "Province 3-2",
+   "name_ko": "Province 3-2",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": -67.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    19,
+    26,
+    28,
+    8388609
+   ]
+  },
+  {
+   "uid": 28,
+   "code": "P3_3",
+   "kind": "land",
+   "state_code": "ST_3_W",
+   "name": "Province 3-3",
+   "name_ko": "Province 3-3",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": -22.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    20,
+    27,
+    29,
+    8388609
+   ]
+  },
+  {
+   "uid": 29,
+   "code": "P3_4",
+   "kind": "land",
+   "state_code": "ST_3_E",
+   "name": "Province 3-4",
+   "name_ko": "Province 3-4",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": 22.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    21,
+    28,
+    30,
+    8388610
+   ]
+  },
+  {
+   "uid": 30,
+   "code": "P3_5",
+   "kind": "land",
+   "state_code": "ST_3_E",
+   "name": "Province 3-5",
+   "name_ko": "Province 3-5",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": 67.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    22,
+    29,
+    31,
+    8388610
+   ]
+  },
+  {
+   "uid": 31,
+   "code": "P3_6",
+   "kind": "land",
+   "state_code": "ST_3_E",
+   "name": "Province 3-6",
+   "name_ko": "Province 3-6",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": 112.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    23,
+    30,
+    32,
+    8388611
+   ]
+  },
+  {
+   "uid": 32,
+   "code": "P3_7",
+   "kind": "land",
+   "state_code": "ST_3_E",
+   "name": "Province 3-7",
+   "name_ko": "Province 3-7",
+   "adm0": "SYN",
+   "lat": -45.0,
+   "lon": 157.5,
+   "area_km2": 2688000.0,
+   "pixels": 2688,
+   "coastal": true,
+   "neighbors": [
+    24,
+    25,
+    31,
+    8388611
+   ]
+  },
+  {
+   "uid": 8388608,
+   "code": "SEA0",
+   "kind": "sea",
+   "state_code": "",
+   "name": "Sea 0",
+   "name_ko": "Sea 0",
+   "adm0": "SYN",
+   "lat": 0.0,
+   "lon": -135.0,
+   "area_km2": 11008000.0,
+   "pixels": 11008,
+   "coastal": false,
+   "neighbors": [
+    1,
+    2,
+    25,
+    26,
+    8388609,
+    8388611
+   ]
+  },
+  {
+   "uid": 8388609,
+   "code": "SEA1",
+   "kind": "sea",
+   "state_code": "",
+   "name": "Sea 1",
+   "name_ko": "Sea 1",
+   "adm0": "SYN",
+   "lat": 0.0,
+   "lon": -45.0,
+   "area_km2": 11008000.0,
+   "pixels": 11008,
+   "coastal": false,
+   "neighbors": [
+    3,
+    4,
+    27,
+    28,
+    8388608,
+    8388610
+   ]
+  },
+  {
+   "uid": 8388610,
+   "code": "SEA2",
+   "kind": "sea",
+   "state_code": "",
+   "name": "Sea 2",
+   "name_ko": "Sea 2",
+   "adm0": "SYN",
+   "lat": 0.0,
+   "lon": 45.0,
+   "area_km2": 11008000.0,
+   "pixels": 11008,
+   "coastal": false,
+   "neighbors": [
+    5,
+    6,
+    29,
+    30,
+    8388609,
+    8388611
+   ]
+  },
+  {
+   "uid": 8388611,
+   "code": "SEA3",
+   "kind": "sea",
+   "state_code": "",
+   "name": "Sea 3",
+   "name_ko": "Sea 3",
+   "adm0": "SYN",
+   "lat": 0.0,
+   "lon": 135.0,
+   "area_km2": 11008000.0,
+   "pixels": 11008,
+   "coastal": false,
+   "neighbors": [
+    7,
+    8,
+    31,
+    32,
+    8388608,
+    8388610
+   ]
+  }
+ ],
+ "states": [
+  {
+   "code": "ST_0_E",
+   "name": "ST_0_E",
+   "adm0": "SYN",
+   "province_uids": [
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "code": "ST_0_W",
+   "name": "ST_0_W",
+   "adm0": "SYN",
+   "province_uids": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "code": "ST_1_E",
+   "name": "ST_1_E",
+   "adm0": "SYN",
+   "province_uids": [
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  {
+   "code": "ST_1_W",
+   "name": "ST_1_W",
+   "adm0": "SYN",
+   "province_uids": [
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "code": "ST_2_E",
+   "name": "ST_2_E",
+   "adm0": "SYN",
+   "province_uids": [
+    21,
+    22,
+    23,
+    24
+   ]
+  },
+  {
+   "code": "ST_2_W",
+   "name": "ST_2_W",
+   "adm0": "SYN",
+   "province_uids": [
+    17,
+    18,
+    19,
+    20
+   ]
+  },
+  {
+   "code": "ST_3_E",
+   "name": "ST_3_E",
+   "adm0": "SYN",
+   "province_uids": [
+    29,
+    30,
+    31,
+    32
+   ]
+  },
+  {
+   "code": "ST_3_W",
+   "name": "ST_3_W",
+   "adm0": "SYN",
+   "province_uids": [
+    25,
+    26,
+    27,
+    28
+   ]
+  }
+ ],
+ "sea_links": [
+  {
+   "a": 8388608,
+   "b": 8388609,
+   "kind": "open_sea",
+   "contact_px": 1
+  },
+  {
+   "a": 8388609,
+   "b": 8388610,
+   "kind": "open_sea",
+   "contact_px": 1
+  },
+  {
+   "a": 8388610,
+   "b": 8388611,
+   "kind": "open_sea",
+   "contact_px": 1
+  }
+ ],
+ "canals": [
+  {
+   "code": "canal.synthetic",
+   "name": "Synthetic canal",
+   "sea_a": 8388608,
+   "sea_b": 8388611,
+   "land_province_uids": [
+    1
+   ],
+   "lat": 0.0,
+   "lon": 0.0
+  }
+ ],
+ "source": {
+  "dataset": "synthetic (game.geo.fixtures)",
+  "license": "generated"
+ }
+}

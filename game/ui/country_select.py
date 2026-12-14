@@ -44,6 +44,10 @@ class CountrySelectDialog(QDialog):
             ("1957년 냉전 우주 경쟁 (M3)", base_dir / "scenario_1957.json"),
             ("1836년 지구 지도 시작 (M4-2 시험판, 6개국)", base_dir / "scenario_1836.json"),
         ]
+        from game.ui import split_state_candidate as _ssc
+
+        if _ssc.enabled():  # ETS-M4-SPLIT-STATE-01 isolated candidate (off by default)
+            candidates.append((_ssc.FIXTURE_LABEL, _ssc.fixture_scenario_path(base_dir)))
         for label, p in candidates:
             if p.exists():
                 self._scen_combo.addItem(label, str(p))

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -61,6 +61,9 @@ class RegionInspectorPanel(QWidget):
         self._edit_key: tuple | None = None
         self.split_dialog: SplitRegionDialog | None = None
         self.rename_dialog: RenameRegionDialog | None = None
+        # ETS-M4-SPLIT-STATE-01 candidate view (off unless set_state_region_layer is called)
+        self._state_view_on = False
+        self._state_layer = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
@@ -117,6 +120,11 @@ class RegionInspectorPanel(QWidget):
         self._overview_lbl = QLabel("거점 정보 로딩 중...")
         self._overview_lbl.setWordWrap(True)
         ov_l.addWidget(self._overview_lbl)
+        self._state_view_lbl = QLabel("")
+        self._state_view_lbl.setWordWrap(True)
+        self._state_view_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._state_view_lbl.setVisible(False)
+        ov_l.addWidget(self._state_view_lbl)
         ov_l.addStretch(1)
         self._tabs.addTab(ov_w, "개요")
 
@@ -164,6 +172,35 @@ class RegionInspectorPanel(QWidget):
         self._tabs.addTab(log_w, "물류")
 
         root.addWidget(self._tabs)
+
+    def set_state_region_layer(self, layer) -> None:
+        """ETS-M4-SPLIT-STATE-01 (isolated candidate): show the upper geographic state section, using
+        this era layer (None = snapshot only). Read-only."""
+        self._state_view_on = True
+        self._state_layer = layer
+        self._state_view_lbl.setVisible(True)
+        self._refresh_state_view()
+
+    @property
+    def state_view_text(self) -> str:
+        return self._state_view_lbl.text() if self._state_view_on else ""
+
+    def _refresh_state_view(self) -> None:
+        if not self._state_view_on:
+            return
+        from game.geo.state_regions import format_view_ko, state_region_view, state_regions_of_region
+
+        snap = self._snapshot()
+        if snap is None or not len(getattr(snap, "state_codes", ())):
+            self._state_view_lbl.setText("상위 지리 주: 이 시나리오는 지도에 연결되지 않았습니다.")
+            return
+        rid = int(self._selected_region_id)
+        states = state_regions_of_region(snap, rid)
+        if not states:
+            self._state_view_lbl.setText("상위 지리 주: 이 거점에는 지상 프로빈스가 없습니다.")
+            return
+        self._state_view_lbl.setText("\n\n".join(
+            format_view_ko(state_region_view(snap, s, self._state_layer), self._province_namer) for s in states))
 
     def set_edit_context(
         self,
@@ -348,6 +385,7 @@ class RegionInspectorPanel(QWidget):
         if r is None or self._diff is None:
             return
         self._refresh_edit_buttons()
+        self._refresh_state_view()
 
         self._space_strip.setVisible(r.is_space)
         if r.is_space:

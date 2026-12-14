@@ -1,0 +1,159 @@
+{
+ "schema": "ets.era_map_pilot.v1",
+ "task_id": "ETS-M4-SPLIT-STATE-01",
+ "sample": "합성 fixture (실제 역사 자료 아님)",
+ "reference_date": "fixture",
+ "scenario_file": "data/candidates/ets_m4_split_state_01/scenario.json",
+ "scenario_start_year": 2035,
+ "map_id": "synthetic_512x256_8x4",
+ "status": "fixture",
+ "inactive_reason_ko": "합성 구조 시험용. 공식 지도·시나리오에 적용하지 않는다.",
+ "policy": {
+  "geometry": "existing_province_uid_only",
+  "new_coordinates": false,
+  "new_uids": false,
+  "changes_play_regions": false,
+  "changes_ownership": false,
+  "changes_markets_population_saves": false
+ },
+ "sources": [
+  {
+   "id": "SYN_FIXTURE",
+   "class": "SYNTHETIC",
+   "title": "synthetic fixture (no historical meaning)"
+  }
+ ],
+ "entities": [
+  {
+   "id": "SYN_A",
+   "name": "SYN_A",
+   "name_ko": "SYN_A",
+   "sovereign": "C000",
+   "scenario_country": "C000",
+   "evidence": [
+    "SYN_FIXTURE"
+   ]
+  },
+  {
+   "id": "SYN_B",
+   "name": "SYN_B",
+   "name_ko": "SYN_B",
+   "sovereign": "C001",
+   "scenario_country": "C001",
+   "evidence": [
+    "SYN_FIXTURE"
+   ]
+  }
+ ],
+ "provinces": [
+  {
+   "uid": 4,
+   "code": "P0_3",
+   "name": "Province 0-3",
+   "presence_complete": false,
+   "effective_control": "UNKNOWN",
+   "claims": "DISPUTED",
+   "play_region": null,
+   "present_entities": [
+    "SYN_A",
+    "SYN_B"
+   ],
+   "legal_attribution": "DISPUTED",
+   "claimants": [
+    "C000",
+    "C001"
+   ]
+  },
+  {
+   "uid": 9,
+   "code": "P1_0",
+   "name": "Province 1-0",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN",
+   "claims": "UNKNOWN",
+   "play_region": "state_00001",
+   "present_entities": [
+    "SYN_A"
+   ],
+   "legal_attribution": "COUNTRY",
+   "attributed_country": "C000",
+   "attribution_evidence": [
+    "SYN_FIXTURE"
+   ],
+   "shape_matches_boundary": true
+  },
+  {
+   "uid": 10,
+   "code": "P1_1",
+   "name": "Province 1-1",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN_MIXED",
+   "claims": "UNKNOWN",
+   "play_region": "state_00001",
+   "present_entities": [
+    "SYN_A",
+    "SYN_B"
+   ],
+   "legal_attribution": "UNKNOWN_MIXED"
+  },
+  {
+   "uid": 11,
+   "code": "P1_2",
+   "name": "Province 1-2",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN",
+   "claims": "UNKNOWN",
+   "play_region": "state_00001",
+   "present_entities": [
+    "SYN_B"
+   ],
+   "legal_attribution": "COUNTRY",
+   "attributed_country": "C001",
+   "attribution_evidence": [
+    "SYN_FIXTURE"
+   ],
+   "shape_matches_boundary": true
+  },
+  {
+   "uid": 5,
+   "code": "P0_4",
+   "name": "Province 0-4",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN",
+   "claims": "UNKNOWN",
+   "play_region": "state_00003",
+   "present_entities": [
+    "SYN_B"
+   ],
+   "legal_attribution": "UNKNOWN"
+  },
+  {
+   "uid": 5,
+   "code": "P0_4",
+   "name": "Province 0-4",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN",
+   "claims": "UNKNOWN",
+   "play_region": "state_00003",
+   "present_entities": [
+    "SYN_A"
+   ],
+   "legal_attribution": "UNKNOWN"
+  },
+  {
+   "uid": 6,
+   "code": "P0_5",
+   "name": "Province 0-5",
+   "presence_complete": true,
+   "effective_control": "UNKNOWN",
+   "claims": "UNKNOWN",
+   "play_region": "state_00002",
+   "present_entities": [
+    "SYN_B"
+   ],
+   "legal_attribution": "UNKNOWN"
+  }
+ ],
+ "r03_a_units": [],
+ "missing_data": []
+}

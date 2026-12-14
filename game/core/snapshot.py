@@ -165,6 +165,10 @@ class StateSnapshot:
     bldg_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     province_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     province_region_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    # ETS-M4-SPLIT-STATE-01: upper geographic state (StateRegion) of each province [P] (-1 sea/lake) and
+    # the map's state codes; read-only copies of the static map tables (no save / hash change)
+    province_state_idx: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    state_codes: tuple[str, ...] = ()
     # M4-2 v4.2 politics: institution levels [C, 6] and sparse RegionLawOverride rows [K]
     country_institution_levels: np.ndarray = field(default_factory=lambda: np.zeros((0, 6), dtype=np.int8))
     lawovr_region_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
@@ -379,6 +383,8 @@ class StateSnapshot:
             bldg_uids=_ro_copy(state.bldg_uid),
             province_uids=_ro_copy(state.province_uid),
             province_region_id=_ro_copy(state.province_region_id),
+            province_state_idx=_ro_copy(state.province_state_idx),
+            state_codes=tuple(str(c) for c in state.state_codes),
             country_institution_levels=_ro_copy(state.country_institution_levels),
             lawovr_region_uid=_ro_copy(state.lawovr_region_uid),
             lawovr_slot=_ro_copy(state.lawovr_slot),

@@ -66,6 +66,7 @@ class MainWindow(QMainWindow):
 
         self.current_diff: StateDiff | None = None
         self.scenario_meta = read_scenario_meta(scenario_path)
+        self._scenario_path = Path(scenario_path)
         self.player_country_id = int(player_country_id)
         self.worker = SimWorker(
             scenario_path=scenario_path,
@@ -139,6 +140,14 @@ class MainWindow(QMainWindow):
         # when the split dialog is open so that map clicks toggle provinces in its checklist.
         self.region_inspector.set_edit_context(self._read_snapshot, self._province_name_of_uid)
         self.region_inspector.split_dialog_changed.connect(self._on_split_dialog_changed)
+        # ETS-M4-SPLIT-STATE-01: read-only StateRegion view, only with ETS_SPLIT_STATE_CANDIDATE=1
+        from game.ui import split_state_candidate as _ssc
+
+        self.split_state_layer, self._split_state_msg = _ssc.load_layer_for(scenario_path)
+        if _ssc.enabled():
+            self.region_inspector.set_state_region_layer(self.split_state_layer)
+            if self._split_state_msg:
+                self._lbl_status.setText(self._split_state_msg)
         self.viewport.unexplored_node_clicked.connect(self._on_unexplored_clicked)
 
         self.worker.state_diff_ready.connect(self._on_state_diff)
@@ -361,7 +370,10 @@ class MainWindow(QMainWindow):
             from game.themes.loader import ThemeRegistry
             from game.themes.settings import default_settings_path, load_settings
 
-            geo, uid_map = load_geo(EARTH_GEO_DIR)
+            from game.ui import split_state_candidate as _ssc
+
+            # ETS-M4-SPLIT-STATE-01: the synthetic fixture scenario draws its own synthetic map
+            geo, uid_map = load_geo(_ssc.globe_geo_dir(self._scenario_path) or EARTH_GEO_DIR)
             registry = ThemeRegistry()
             settings, warns = load_settings(default_settings_path())
             era = self.current_diff.tick.era if self.current_diff is not None else 1
