@@ -135,6 +135,11 @@ class MainWindow(QMainWindow):
             pnl.command_emitted.connect(self.worker.enqueue_command)
 
         self.viewport.region_selected.connect(self._on_region_selected)
+        # M4-1-REGION-EDIT-01: the inspector reads uids/provinces from a read-only snapshot and tells us
+        # when the split dialog is open so that map clicks toggle provinces in its checklist.
+        self._last_hover_dense = -1
+        self.region_inspector.set_edit_context(self._read_snapshot, self._province_name_of_uid)
+        self.region_inspector.split_dialog_changed.connect(self._on_split_dialog_changed)
         self.viewport.unexplored_node_clicked.connect(self._on_unexplored_clicked)
 
         self.worker.state_diff_ready.connect(self._on_state_diff)
@@ -388,7 +393,38 @@ class MainWindow(QMainWindow):
             log.warning("globe view unavailable: %s", self.globe_error, exc_info=exc)
             return False
 
+    def _read_snapshot(self):
+        """Read-only StateSnapshot for the region edit panel (never the live SimState)."""
+        return self.worker.read_snapshot()
+
+    def _province_name_of_uid(self, uid: int) -> str:
+        g = self.globe
+        if g is None or g.geo is None:
+            return f"프로빈스 {uid}"
+        d = int(g.geo.dense_of([uid])[0])
+        if d < 0:
+            return f"프로빈스 {uid}"
+        row = g.geo.raw.get("provinces", [])[d] if g.geo.raw else {}
+        return str(row.get("name_ko") or row.get("name") or g.geo.province_codes[d])
+
+    def _on_split_dialog_changed(self, dlg) -> None:
+        if dlg is not None:
+            self._lbl_status.setText("주 분할: 지도에서 프로빈스를 눌러 선택/해제할 수 있습니다.")
+
+    def pick_province_for_split(self, dense: int) -> bool:
+        """Map picking while the split dialog is open: toggle the province in the checklist."""
+        dlg = self.region_inspector.split_dialog
+        g = self.globe
+        if dlg is None or g is None or g.geo is None or dense < 0:
+            return False
+        uid = int(g.geo.province_uid[dense])
+        if dlg.toggle_province(uid):
+            return True
+        self._lbl_status.setText("이 주에 속하지 않은 프로빈스입니다.")
+        return True
+
     def _on_province_hovered(self, dense: int) -> None:
+        self._last_hover_dense = int(dense)
         if self.globe is None or self.globe.geo is None or dense < 0:
             return
         geo = self.globe.geo
@@ -406,6 +442,11 @@ class MainWindow(QMainWindow):
         self.worker.set_speed(speed)
 
     def _on_region_selected(self, region_id: int) -> None:
+        # A click on the globe while the split dialog is open picks a province (the click reuses the
+        # globe's region_selected signal; the province under the cursor is the last province_hovered one).
+        if self.region_inspector.split_dialog is not None and self.sender() is self.globe:
+            if self.pick_province_for_split(self._last_hover_dense):
+                return
         self.region_inspector.set_selected_region(region_id)
         self.switch_panel(0)
 

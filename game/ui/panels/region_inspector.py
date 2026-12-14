@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -20,6 +23,8 @@ from PySide6.QtWidgets import (
 
 from game.core.commands import BuildModuleCommand, ChangePMCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
+from game.geo import region_edit
+from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 
 
 def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, unit: str = "") -> None:
@@ -42,11 +47,20 @@ class RegionInspectorPanel(QWidget):
     """Unified RegionNode Inspector sharing 5 tabs between Earth & Space nodes."""
 
     command_emitted = Signal(object)
+    # The split dialog opened (dialog) or closed (None): the main window routes map clicks to it.
+    split_dialog_changed = Signal(object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._diff: StateDiff | None = None
         self._selected_region_id: int = 0
+        # The inspector sees a StateDiff; the permanent uids and province lists come from a read-only
+        # StateSnapshot that the main window supplies (never a SimState, never mutated here).
+        self._snapshot_provider: Callable[[], object] | None = None
+        self._province_namer: Callable[[int], str] | None = None
+        self._edit_key: tuple | None = None
+        self.split_dialog: SplitRegionDialog | None = None
+        self.rename_dialog: RenameRegionDialog | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
@@ -57,6 +71,18 @@ class RegionInspectorPanel(QWidget):
         self._region_combo.currentIndexChanged.connect(self._on_combo_changed)
         header_row.addWidget(self._region_combo, 1)
         root.addLayout(header_row)
+
+        edit_row = QHBoxLayout()
+        self._btn_split = QPushButton("주 분할")
+        self._btn_split.clicked.connect(self.open_split_dialog)
+        self._btn_rename = QPushButton("이름 변경")
+        self._btn_rename.clicked.connect(self.open_rename_dialog)
+        edit_row.addWidget(self._btn_split)
+        edit_row.addWidget(self._btn_rename)
+        root.addLayout(edit_row)
+        self._edit_reason = QLabel("")
+        self._edit_reason.setWordWrap(True)
+        root.addWidget(self._edit_reason)
 
         # Space-only pinned telemetry: Power MW + 5 Life-Support bars
         self._space_strip = QFrame()
@@ -139,6 +165,134 @@ class RegionInspectorPanel(QWidget):
 
         root.addWidget(self._tabs)
 
+    def set_edit_context(
+        self,
+        snapshot_provider: Callable[[], object] | None,
+        province_namer: Callable[[int], str] | None = None,
+    ) -> None:
+        """Where to read a StateSnapshot (uids, provinces) and how to name a province uid."""
+        self._snapshot_provider = snapshot_provider
+        self._province_namer = province_namer
+        self._edit_key = None
+        if self._diff is not None:
+            self._refresh_edit_buttons()
+
+    @property
+    def split_enabled(self) -> bool:
+        return self._btn_split.isEnabled()
+
+    @property
+    def rename_enabled(self) -> bool:
+        return self._btn_rename.isEnabled()
+
+    @property
+    def edit_reason_text(self) -> str:
+        return self._edit_reason.text()
+
+    @property
+    def split_tooltip(self) -> str:
+        return self._btn_split.toolTip()
+
+    def _snapshot(self):
+        if self._snapshot_provider is None:
+            return None
+        try:
+            return self._snapshot_provider()
+        except Exception:
+            return None
+
+    def _region_uid(self, snap, region_id: int) -> int | None:
+        uids = getattr(snap, "region_uids", None)
+        if uids is None or not (0 <= region_id < len(uids)):
+            return None
+        return int(uids[region_id])
+
+    def _set_edit_state(self, split: tuple[bool, str], rename: tuple[bool, str]) -> None:
+        self._btn_split.setEnabled(split[0])
+        self._btn_split.setToolTip("" if split[0] else split[1])
+        self._btn_rename.setEnabled(rename[0])
+        self._btn_rename.setToolTip("" if rename[0] else rename[1])
+        shown = []
+        for ok, why in (split, rename):
+            if not ok and why and why not in shown:
+                shown.append(why)
+        self._edit_reason.setText(" / ".join(shown))
+
+    def _refresh_edit_buttons(self) -> None:
+        r = self._get_selected()
+        if r is None or self._diff is None:
+            self._set_edit_state((False, ""), (False, ""))
+            return
+        player = int(self._diff.tick.player_country_id)
+        key = (r.region_id, r.owner_country_id, player, r.is_space, r.name)
+        if key == self._edit_key:
+            return
+        self._edit_key = key
+        text = region_edit.REASON_TEXT_KO
+        if r.is_space or r.node_type != 0:
+            why = text[region_edit.NOT_LAND]
+            self._set_edit_state((False, why), (False, why))
+            return
+        if r.owner_country_id != player:
+            why = text[region_edit.NOT_OWNER]
+            self._set_edit_state((False, why), (False, why))
+            return
+        snap = self._snapshot()
+        uid = self._region_uid(snap, r.region_id) if snap is not None else None
+        if uid is None:
+            why = "주 편집에 필요한 상태를 읽을 수 없습니다."
+            self._set_edit_state((False, why), (False, why))
+            return
+        results = []
+        for fn in (region_edit.split_support, region_edit.rename_support):
+            try:
+                v = fn(snap, player, uid)
+                results.append((bool(v.ok), "" if v.ok else reason_text(v.code, v.detail)))
+            except NotImplementedError:
+                results.append((False, "주 편집 기능이 아직 연결되지 않았습니다."))
+        self._set_edit_state(results[0], results[1])
+
+    def open_split_dialog(self) -> SplitRegionDialog | None:
+        r = self._get_selected()
+        snap = self._snapshot()
+        if r is None or self._diff is None or snap is None or not self._btn_split.isEnabled():
+            return None
+        uid = self._region_uid(snap, r.region_id)
+        if uid is None:
+            return None
+        pidx = np.flatnonzero(np.asarray(snap.province_region_id) == r.region_id)
+        namer = self._province_namer or (lambda u: f"프로빈스 {u}")
+        provinces = [(int(snap.province_uids[i]), namer(int(snap.province_uids[i]))) for i in pidx]
+        if self.split_dialog is not None:
+            self.split_dialog.close()
+        dlg = SplitRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, provinces, self)
+        dlg.command_ready.connect(self.command_emitted)
+        dlg.finished.connect(self._on_split_dialog_finished)
+        self.split_dialog = dlg
+        self.split_dialog_changed.emit(dlg)
+        dlg.show()
+        return dlg
+
+    def _on_split_dialog_finished(self, _result: int) -> None:
+        self.split_dialog = None
+        self._edit_key = None
+        self.split_dialog_changed.emit(None)
+
+    def open_rename_dialog(self) -> RenameRegionDialog | None:
+        r = self._get_selected()
+        snap = self._snapshot()
+        if r is None or self._diff is None or snap is None or not self._btn_rename.isEnabled():
+            return None
+        uid = self._region_uid(snap, r.region_id)
+        if uid is None:
+            return None
+        dlg = RenameRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, self)
+        dlg.command_ready.connect(self.command_emitted)
+        dlg.finished.connect(lambda _res: setattr(self, "rename_dialog", None))
+        self.rename_dialog = dlg
+        dlg.show()
+        return dlg
+
     @property
     def selected_region_id(self) -> int:
         return self._selected_region_id
@@ -174,6 +328,11 @@ class RegionInspectorPanel(QWidget):
                 self._region_combo.addItem(tag, r.region_id)
             self._region_combo.blockSignals(False)
             self.set_selected_region(self._selected_region_id)
+        else:  # a rename or an ownership change keeps the count: refresh the labels
+            for i, r in enumerate(diff.regions):
+                tag = f"[{r.owner_tag}] {r.name}"
+                if self._region_combo.itemText(i) != tag:
+                    self._region_combo.setItemText(i, tag)
         self._render_region()
 
     def _get_selected(self) -> RegionSummary | None:
@@ -188,6 +347,7 @@ class RegionInspectorPanel(QWidget):
         r = self._get_selected()
         if r is None or self._diff is None:
             return
+        self._refresh_edit_buttons()
 
         self._space_strip.setVisible(r.is_space)
         if r.is_space:
