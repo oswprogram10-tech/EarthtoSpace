@@ -1,0 +1,111 @@
+{
+  "schema": "ets.era_map_pilot.v1",
+  "task_id": "ETS-P0-MAP-PILOT-01",
+  "sample": "R03 라인란트·팔츠 (A 기본안)",
+  "reference_date": "1836-01-01",
+  "scenario_file": "data/scenario_1836.json",
+  "map_id": "earth_ne10m_v2",
+  "status": "inactive",
+  "inactive_reason_ko": "표본의 기존 province_uid 818·826·827은 1836-01-01 기준 모두 여러 정치체가 섞인 현대 행정구역이다. 이 중 어느 것도 근거로 한 나라·한 플레이 주에 통째로 연결할 수 없다. R03 A안 17개 구획은 기존 도형이 없다. 좌표와 UID를 새로 만들 수 없으므로 게임에 적용할 연결이 없다. 그래서 이 층은 비활성 기록으로만 둔다.",
+  "policy": {
+    "geometry": "existing_province_uid_only",
+    "new_coordinates": false,
+    "new_uids": false,
+    "changes_play_regions": false,
+    "changes_ownership": false,
+    "changes_markets_population_saves": false,
+    "applies_to_scenarios": ["1836"],
+    "not_connected_scenarios": ["1957", "2035"],
+    "unknown_policy_ko": "근거가 없는 경계·법적 귀속·실효 통제·영유권 주장은 UNKNOWN으로 둔다. 기존 플레이 주 소속(근사치)과 섞지 않는다."
+  },
+  "sources": [
+    {"id": "R03_DOC", "title": "EarthtoSpace M4-1 R03 | 라인란트·팔츠 프로빈스 비교안 (Google 문서, 2026-12-14)", "url": "https://docs.google.com/document/d/1zfqdw4Xedbu33Y1__HOSLWx9WRq4FAQ_bEALfB1Ruqs/edit", "use_ko": "A01~A17 구획, B 대응, 구획별 1836 소속 정치체(프로이센 라인란트 11, 바이에른 라인 지구 4, 별도 영토 2)", "rechecked_in_this_task": true},
+    {"id": "ROADMAP_R03_DECISION", "title": "EarthtoSpace Stable 1.0 헤드 프로듀서 출시 로드맵 (2026-12-15 개정), R02 규칙·R03 사용자 결정", "url": "https://docs.google.com/document/d/1pNu5EzTQNwtmlVEL6DU-w_boJluuL-0Xcs5MOr7pSwI/edit", "use_ko": "A안 기본, 기존 UID·도형 재사용, 시대별 귀속·통제·플레이 주를 도형과 분리, 미상 유지", "rechecked_in_this_task": true},
+    {"id": "PRU_STAATSHANDBUCH_1836", "title": "Handbuch über den Königlich Preußischen Hof und Staat 1836, pp. 394, 402–428 (R03 문서 인용)", "url": "https://dlibra.bibliotekaelblaska.pl/Content/53488/PDF/010516-1836.pdf", "use_ko": "쾰른·뒤셀도르프·코블렌츠·아헨·트리어 관구. 개별 경계는 입증하지 못함(R03 문서 기재)", "rechecked_in_this_task": false},
+    {"id": "HLB_PFALZ", "title": "Historisches Lexikon Bayerns: Pfalz (R03 문서 인용)", "url": "https://www.historisches-lexikon-bayerns.de/Lexikon/Artikel_44564", "use_ko": "1836년 Rheinkreis는 바이에른 소속, 1838년 Pfalz로 개칭", "rechecked_in_this_task": false},
+    {"id": "PFALZ_LANDKOMMISSARIATE", "title": "Landkreistag RLP, 팔츠 행정구역도와 설명 p.39 (R03 문서 인용)", "url": "https://landkreistag.de/images/stories/publikationen/Landkreis_100Jahre_Ansicht_3.pdf#page=39", "use_ko": "1818~1862 팔츠 12개 Landkommissariat 목록", "rechecked_in_this_task": false},
+    {"id": "HGISG_1834", "title": "HGIS Germany 경계 변경 1834 (R03 문서 인용)", "url": "https://www.hgisg-ekompendium.ieg-mainz.de/Dokumentation_Datensaetze/Grenzaenderungen/Grenzaenderungen_1834.htm", "use_ko": "장크트벤델(리히텐베르크)의 프로이센 귀속, 트리어 관구 소속", "rechecked_in_this_task": false},
+    {"id": "HGISG_1836", "title": "HGIS Germany 경계 변경 1836 (R03 문서 인용)", "url": "https://www.hgisg-ekompendium.ieg-mainz.de/Dokumentation_Datensaetze/Grenzaenderungen/Grenzaenderungen_1836.htm", "use_ko": "올덴부르크령 비르켄펠트, 헤센홈부르크령 마이젠하임. 관세권과 주권 구분", "rechecked_in_this_task": false},
+    {"id": "LVR_WETZLAR", "title": "Rheinische Geschichte (LVR): 베츨라어 월경지 (R03 문서 인용)", "url": "https://rheinische-geschichte.lvr.de/Orte-und-Raeume/evangelische-kirche-im-rheinland/DE-2086/lido/57d11b0c04fee3.27538800", "use_ko": "베츨라어는 프로이센 라인주의 월경지. 본역으로 바로 잇는 육로를 만들지 않음", "rechecked_in_this_task": false},
+    {"id": "HIST_MAP_PREP_02", "title": "미병합 검토 자료 origin/hist-map-prep-02 @ 7a17b70: tools/hist_map_prep_02/entities.psv, probes.psv, conflicts.psv", "url": "https://github.com/oswprogram10-tech/EarthtoSpace/tree/7a17b70/tools/hist_map_prep_02", "use_ko": "정치체 목록(HRHN·HPAL·HRHS·HBIR·HHOM·HWES)과 UID 826 '현대 단일 UID에 여러 국가, 일괄 귀속 보류' 판정. 검토 전용 기록이며 정본 승인 아님", "rechecked_in_this_task": true},
+    {"id": "M4_2_MAPPING", "title": "docs/m4_2_1836_mapping.md (main 915bbc4)", "url": "docs/m4_2_1836_mapping.md", "use_ko": "현재 1836 플레이 주는 admin-1 근사치. '라인란트팔츠·자를란트 포함, 팔츠는 실제 바이에른 땅'", "rechecked_in_this_task": true}
+  ],
+  "entities": [
+    {"id": "HRHN", "name": "Rhine Province (Prussia)", "name_ko": "프로이센 라인주", "sovereign": "Kingdom of Prussia", "scenario_country": "PRU", "evidence": ["R03_DOC", "PRU_STAATSHANDBUCH_1836", "HIST_MAP_PREP_02"]},
+    {"id": "HWES", "name": "Province of Westphalia (Prussia)", "name_ko": "프로이센 베스트팔렌주", "sovereign": "Kingdom of Prussia", "scenario_country": "PRU", "evidence": ["HIST_MAP_PREP_02"]},
+    {"id": "HPAL", "name": "Rheinkreis (Bavaria)", "name_ko": "바이에른 라인 지구", "sovereign": "Kingdom of Bavaria", "scenario_country": null, "evidence": ["R03_DOC", "HLB_PFALZ", "PFALZ_LANDKOMMISSARIATE", "HIST_MAP_PREP_02"]},
+    {"id": "HRHS", "name": "Rhenish Hesse (Hesse-Darmstadt)", "name_ko": "헤센 대공국 라인헤센", "sovereign": "Grand Duchy of Hesse", "scenario_country": null, "evidence": ["HIST_MAP_PREP_02"]},
+    {"id": "HBIR", "name": "Principality of Birkenfeld (Oldenburg)", "name_ko": "올덴부르크령 비르켄펠트", "sovereign": "Grand Duchy of Oldenburg", "scenario_country": null, "evidence": ["R03_DOC", "HGISG_1836", "HIST_MAP_PREP_02"]},
+    {"id": "HHOM", "name": "Meisenheim (Hesse-Homburg)", "name_ko": "헤센홈부르크령 마이젠하임", "sovereign": "Landgraviate of Hesse-Homburg", "scenario_country": null, "evidence": ["R03_DOC", "HGISG_1836", "HIST_MAP_PREP_02"]}
+  ],
+  "provinces": [
+    {
+      "uid": 818, "code": "DEU-1572", "name": "Nordrhein-Westfalen",
+      "play_region_1836": "hist1836.PRU_WESTPHALIA",
+      "present_entities": ["HRHN", "HWES"],
+      "presence_complete": false,
+      "legal_attribution": "UNKNOWN",
+      "effective_control": "UNKNOWN",
+      "claims": "UNKNOWN",
+      "note_ko": "R03 A01~A05(쾰른·뒤셀도르프·아헨 관구)는 이 UID 안에 있지만, 현재 1836 플레이 주는 '베스트팔렌'이다. 프로이센 외 정치체(예: 리페 계열)의 포함 여부는 이번 근거로 확인하지 않았다."
+    },
+    {
+      "uid": 826, "code": "DEU-1580", "name": "Rheinland-Pfalz",
+      "play_region_1836": "hist1836.PRU_RHINELAND",
+      "present_entities": ["HRHN", "HPAL", "HRHS", "HBIR", "HHOM"],
+      "presence_complete": false,
+      "legal_attribution": "UNKNOWN_MIXED",
+      "effective_control": "UNKNOWN",
+      "claims": "UNKNOWN",
+      "note_ko": "검토 자료(conflicts.psv 826)가 '현대 단일 UID에 여러 국가, 일괄 귀속 보류'로 판정. 현재 플레이 주는 전부 프로이센(근사치)."
+    },
+    {
+      "uid": 827, "code": "DEU-1581", "name": "Saarland",
+      "play_region_1836": "hist1836.PRU_RHINELAND",
+      "present_entities": ["HRHN", "HPAL"],
+      "presence_complete": false,
+      "legal_attribution": "UNKNOWN_MIXED",
+      "effective_control": "UNKNOWN",
+      "claims": "UNKNOWN",
+      "note_ko": "R03 A10·A11(자르·장크트벤델, 프로이센)과 A15의 홈부르크(바이에른 라인 지구)가 함께 있다. 경계 도형이 없어 나눌 수 없다."
+    },
+    {
+      "uid": 820, "code": "DEU-1574", "name": "Hessen",
+      "play_region_1836": null,
+      "present_entities": ["HRHN"],
+      "presence_complete": false,
+      "legal_attribution": "UNKNOWN",
+      "effective_control": "UNKNOWN",
+      "claims": "UNKNOWN",
+      "note_ko": "R03 A08 베츨라어 월경지만 해당. 1836 시나리오에 연결되지 않은 UID이며 이번 파일럿은 연결하지 않는다(가짜 육로 금지)."
+    }
+  ],
+  "r03_a_units": [
+    {"id": "A01", "label_ko": "뒤셀도르프 · 하류 북부", "entity": "HRHN", "b_parts": ["Kleve–Geldern", "Wesel–Rees", "Duisburg–Essen"], "host_uids": [818], "geometry": "NONE"},
+    {"id": "A02", "label_ko": "뒤셀도르프 · 뒤셀도르프·베르크", "entity": "HRHN", "b_parts": ["Krefeld–Neuss", "Düsseldorf–Elberfeld–Solingen"], "host_uids": [818], "geometry": "NONE"},
+    {"id": "A03", "label_ko": "아헨 · 아헨권", "entity": "HRHN", "b_parts": ["Aachen–Eupen", "Jülich–Düren", "Montjoie–Malmedy"], "host_uids": [818, 287], "geometry": "NONE"},
+    {"id": "A04", "label_ko": "쾰른 · 쾰른권", "entity": "HRHN", "b_parts": ["Köln–Bergheim", "Siegburg–Gummersbach"], "host_uids": [818], "geometry": "NONE"},
+    {"id": "A05", "label_ko": "쾰른 · 본·남부", "entity": "HRHN", "b_parts": ["Bonn–Rheinbach", "Euskirchen"], "host_uids": [818], "geometry": "NONE"},
+    {"id": "A06", "label_ko": "코블렌츠 · 코블렌츠·중류", "entity": "HRHN", "b_parts": ["Koblenz–Andernach", "Neuwied–Altenkirchen"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A07", "label_ko": "코블렌츠 · 훈스뤼크·나헤", "entity": "HRHN", "b_parts": ["Simmern–St. Goar", "Kreuznach"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A08", "label_ko": "코블렌츠 · 베츨라어 월경지", "entity": "HRHN", "b_parts": ["Wetzlar"], "host_uids": [820], "geometry": "NONE"},
+    {"id": "A09", "label_ko": "트리어 · 트리어·아이펠", "entity": "HRHN", "b_parts": ["Prüm–Bitburg", "Trier–Wittlich"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A10", "label_ko": "트리어 · 자르강 유역", "entity": "HRHN", "b_parts": ["Saarlouis–Merzig", "Saarbrücken–Ottweiler"], "host_uids": [827], "geometry": "NONE"},
+    {"id": "A11", "label_ko": "트리어 · 장크트벤델", "entity": "HRHN", "b_parts": ["St. Wendel"], "host_uids": [827], "geometry": "NONE"},
+    {"id": "A12", "label_ko": "라인 지구 · 팔츠 북동부", "entity": "HPAL", "b_parts": ["Kirchheimbolanden", "Frankenthal", "Speyer"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A13", "label_ko": "라인 지구 · 팔츠 남동부", "entity": "HPAL", "b_parts": ["Neustadt", "Landau", "Germersheim", "Bergzabern"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A14", "label_ko": "라인 지구 · 팔츠 중서부", "entity": "HPAL", "b_parts": ["Kaiserslautern", "Kusel"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A15", "label_ko": "라인 지구 · 팔츠 남서부", "entity": "HPAL", "b_parts": ["Homburg", "Zweibrücken", "Pirmasens"], "host_uids": [826, 827], "geometry": "NONE"},
+    {"id": "A16", "label_ko": "별도 역사 영토 · 비르켄펠트", "entity": "HBIR", "b_parts": ["Birkenfeld"], "host_uids": [826], "geometry": "NONE"},
+    {"id": "A17", "label_ko": "별도 역사 영토 · 마이젠하임", "entity": "HHOM", "b_parts": ["Meisenheim"], "host_uids": [826], "geometry": "NONE"}
+  ],
+  "host_uid_basis_ko": "host_uids는 기준 거점 지명이 속한 현대 행정구역(admin-1)이다. 역사 경계가 아니며 좌표를 담지 않는다. 지도 4096×2048 래스터에서는 경계 근처 지명(아헨·클레베·츠바이브뤼켄·비르켄펠트)이 이웃 UID 픽셀에 떨어질 수 있어, 거점 기반 자동 배정은 쓰지 않는다.",
+  "missing_data": [
+    {"id": "MD01", "need_ko": "A01~A17 구획의 역사 경계 도형(R03: 경계 좌표 작성·검수는 별도 승인)", "blocks_ko": "구획 단위 귀속·플레이 주 연결"},
+    {"id": "MD02", "need_ko": "UID 818·826·827 안 정치체별 면적 비율과 경계 근거", "blocks_ko": "UID 단위 다수 귀속 판정, 승계 면적 비율"},
+    {"id": "MD03", "need_ko": "1836-01-01 실효 통제와 영유권 주장의 동시기 근거", "blocks_ko": "effective_control·claims 값"},
+    {"id": "MD04", "need_ko": "UID 818·826 안 R03 범위 밖 정치체(리페 계열, 나사우 등)의 포함 여부 근거", "blocks_ko": "presence_complete=true"},
+    {"id": "MD05", "need_ko": "비르켄펠트 후국이 UID 827(자를란트)에도 걸치는지 근거", "blocks_ko": "A16 host_uids 확정"},
+    {"id": "MD06", "need_ko": "외부 사료 원문 재열람(이번 작업은 R03 문서의 인용만 확인)", "blocks_ko": "rechecked_in_this_task=false 출처의 확정"}
+  ]
+}

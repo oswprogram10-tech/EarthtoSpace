@@ -35,6 +35,8 @@ M4는 기획서 **v4.2**(구글 문서) 기준이다. **M4-1 완료, 검수 필�
 
 ## 2. 남은 문제 (2026-12-10 갱신, 남은 문제 일괄 처리 후)
 
+ETS-P0-MAP-PILOT-01(2026-12-15, 로컬 브랜치 `claude/ets-p0-map-pilot-01`, base 915bbc4, 미푸시·미병합, Codex 독립 검수 대기): 1836 라인란트·팔츠(R03 A안) 시대별 지도 연결 파일럿. 기존 UID 818·826·827이 모두 다국 혼합이고 A01~A17 도형이 없어 **비활성 파일럿**으로만 남김(`data/history/1836/map_pilot/`, 읽기 전용 검증기 `game/geo/era_map_pilot.py`, 게임 경로 미연결). 발견: 현재 1836 '라인란트' 주에 라인주 북부(818)가 빠지고 팔츠 등이 포함됨, 래스터 경계 근처 지명 오배정. 보고서 `docs/ets_p0_map_pilot_01_report.md`.
+
 M4-1-REGION-EDIT-01(2026-12-14, 브랜치 `claude/m4-1-region-edit-01`, main 미병합, Codex 독립 검수 대기): 플레이 중 자국 지상 주 분할(프로빈스 체크리스트·지도 클릭)과 주 이름 변경. 보고서 `docs/m4_1_region_edit_01_report.md`. 남은 것: (1) 실제 Windows 창·패키징·분할 후 1,000주 장기 실행 미검증, (2) ~~지도 클릭이 hover 프로빈스를 씀~~ → 해결(`province_clicked` 신호, 실제 Windows 창은 미검증), (3) 연결·보존 사유는 실행 후 엔진 거절로만 알려 줌, (4) 교역로·화물·대기열 등이 걸린 주는 보수적으로 분할 거절, (5) 주 이름은 해시에 들어가지 않음.
 
 B2-FIX-04 뒤 남은 것(자세히는 `docs/b2_fix_04_report.md` 4절): (1) Linux 해시 차이의 Linux 쪽 cos 직접 값·LLVM IR·CPU 영향 미검증(Windows 쪽은 `ucrtbase.dll` cos로 확인, `docs/b2_audit/fix04/WINDOWS_LINUX_RAW_COMPARISON.md`), (2) B2-ID-01 보류(사용자 결정, 카드 유지): 게임 중 생기는 인구 외부 ID 중복은 표시용으로 그대로, M1 도구는 UID 기준으로 수정됨, (3) M1 우주 거점 생존 문제(400주 LEO 17.7%, 1,000주 2곳 0, FIX-03과 해시 동일). B2 최종 GO·M4-2.1A 완료는 Codex 재검수 판정 대기.
