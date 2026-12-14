@@ -37,6 +37,8 @@ M4는 기획서 **v4.2**(구글 문서) 기준이다. **M4-1 완료, 검수 필�
 
 ETS-M4-SPLIT-STATE-01(2026-12-15, 로컬 브랜치 `claude/ets-m4-split-state-01`, base 8593d10, 미푸시·미병합, Codex 독립 검수 대기): 기존 StateRegion(지도 주 코드)·RegionNode(국가별 플레이 주) 모델을 재사용한 읽기 전용 '상위 지리 주 구성' 조회(`game/geo/state_regions.py`)와 `ETS_SPLIT_STATE_CANDIDATE=1`에서만 켜지는 화면 표시. 라인란트·팔츠 실자료의 확인된 연결 0건(826·827은 분할 후보), 두 국가 공존은 합성 fixture(`data/candidates/ets_m4_split_state_01/`)로 실행. 보고서 `docs/ets_m4_split_state_01_report.md`.
 
+ETS-M4-SPLIT-STATE-01-FIX-01(2026-12-15, 같은 로컬 브랜치, 후보 e8e7136 위, 미푸시·미병합, Codex 독립 재검수 대기): 저장을 불러올 때 지도 지문을 등록 자산(공식 지구, 스위치 ON일 때만 합성 표본)과 맞춰 지구본·피킹·인스펙터 레이어를 함께 바꾸고, 확인 못 한 지도(미등록, OFF의 합성)는 현재 게임을 바꾸기 전에 거절한다. 지도 키와 레이어 키를 분리하고, 같은 지도 복원과 독립 갱신은 지구본·카메라·선택(영구 UID)을 유지한다. 합성 PNG는 Pillow 없이 결정적으로 생성한다. 실제 Windows GPU 자원 해제와 패키징은 미검증. 보고서 `docs/ets_m4_split_state_01_fix01_report.md`.
+
 ETS-P0-MAP-PILOT-01(2026-12-15, 로컬 브랜치 `claude/ets-p0-map-pilot-01`, base 915bbc4, 미푸시·미병합, Codex 독립 검수 대기): 1836 라인란트·팔츠(R03 A안) 시대별 지도 연결 파일럿. 기존 UID 818·826·827이 모두 다국 혼합이고 A01~A17 도형이 없어 **비활성 파일럿**으로만 남김(`data/history/1836/map_pilot/`, 읽기 전용 검증기 `game/geo/era_map_pilot.py`, 게임 경로 미연결). 발견: 현재 1836 '라인란트' 주에 라인주 북부(818)가 빠지고 팔츠 등이 포함됨, 래스터 경계 근처 지명 오배정. 보고서 `docs/ets_p0_map_pilot_01_report.md`.
 
 M4-1-REGION-EDIT-01(2026-12-14, 브랜치 `claude/m4-1-region-edit-01`, main 미병합, Codex 독립 검수 대기): 플레이 중 자국 지상 주 분할(프로빈스 체크리스트·지도 클릭)과 주 이름 변경. 보고서 `docs/m4_1_region_edit_01_report.md`. 남은 것: (1) 실제 Windows 창·패키징·분할 후 1,000주 장기 실행 미검증, (2) ~~지도 클릭이 hover 프로빈스를 씀~~ → 해결(`province_clicked` 신호, 실제 Windows 창은 미검증), (3) 연결·보존 사유는 실행 후 엔진 거절로만 알려 줌, (4) 교역로·화물·대기열 등이 걸린 주는 보수적으로 분할 거절, (5) 주 이름은 해시에 들어가지 않음.

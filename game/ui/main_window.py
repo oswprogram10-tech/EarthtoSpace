@@ -66,7 +66,6 @@ class MainWindow(QMainWindow):
 
         self.current_diff: StateDiff | None = None
         self.scenario_meta = read_scenario_meta(scenario_path)
-        self._scenario_path = Path(scenario_path)
         self.player_country_id = int(player_country_id)
         self.worker = SimWorker(
             scenario_path=scenario_path,
@@ -143,7 +142,10 @@ class MainWindow(QMainWindow):
         # ETS-M4-SPLIT-STATE-01: read-only StateRegion view, only with ETS_SPLIT_STATE_CANDIDATE=1
         from game.ui import split_state_candidate as _ssc
 
-        self.split_state_layer, self._split_state_msg = _ssc.load_layer_for(scenario_path)
+        # FIX-01: the globe, picking and the inspector layer follow the identified map of the running game
+        # (game.ui.map_identity), never a scenario or save path.
+        self._map_identity, self._map_identity_error = self.worker.current_map_identity()
+        self.split_state_layer, self._split_state_msg = _ssc.load_layer_for_identity(self._map_identity)
         if _ssc.enabled():
             self.region_inspector.set_state_region_layer(self.split_state_layer)
             if self._split_state_msg:
@@ -153,6 +155,7 @@ class MainWindow(QMainWindow):
         self.worker.state_diff_ready.connect(self._on_state_diff)
         self.worker.status_message.connect(self._on_status_message)
         self.worker.load_failed.connect(self._on_load_failed)
+        self.worker.map_identity_changed.connect(self._on_map_identity_changed)  # before the meta
         self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
 
         # Apply initial state immediately so UI works even before first tick
@@ -370,10 +373,13 @@ class MainWindow(QMainWindow):
             from game.themes.loader import ThemeRegistry
             from game.themes.settings import default_settings_path, load_settings
 
-            from game.ui import split_state_candidate as _ssc
+            from game.ui.map_identity import KIND_NONE, MapIdentityError
 
-            # ETS-M4-SPLIT-STATE-01: the synthetic fixture scenario draws its own synthetic map
-            geo, uid_map = load_geo(_ssc.globe_geo_dir(self._scenario_path) or EARTH_GEO_DIR)
+            # FIX-01: draw the registered map the game runs on (a map-less game shows the plain earth map)
+            ident = self._map_identity
+            if ident is None:
+                raise MapIdentityError(self._map_identity_error or "지도를 확인하지 못했습니다")
+            geo, uid_map = load_geo(EARTH_GEO_DIR if ident.kind == KIND_NONE else ident.geo_dir)
             registry = ThemeRegistry()
             settings, warns = load_settings(default_settings_path())
             era = self.current_diff.tick.era if self.current_diff is not None else 1
@@ -404,6 +410,67 @@ class MainWindow(QMainWindow):
             self.globe_error = f"{type(exc).__name__}: {exc}"
             log.warning("globe view unavailable: %s", self.globe_error, exc_info=exc)
             return False
+
+    def _dispose_globe(self) -> None:
+        """Drop the globe of the previous game: leave its view, free its GL objects, delete the widget."""
+        g = self.globe
+        if g is None:
+            return
+        if self._view_stack.currentWidget() is g:
+            self._view_stack.setCurrentWidget(self.viewport)
+        self._view_stack.removeWidget(g)
+        g.release_gpu()
+        g.deleteLater()
+        self.globe = None
+
+    def _on_map_identity_changed(self, ident, old_region_uids=()) -> None:
+        """FIX-01: a loaded game replaced the running one.
+
+        Map and layer are decided separately. A different drawn map (shapes / uids / picking) rebuilds the
+        globe and frees the old one's GL objects in this same switch. A different layer on the same map
+        only swaps the inspector layer. The same map keeps the globe and its camera, and the selection is
+        kept when the selected region's permanent uid still exists. Edit dialogs of the old game close.
+        Independence and other same-game updates never come here (they only send scenario_meta_changed)."""
+        from game.ui import split_state_candidate as _ssc
+        from game.ui.map_identity import KIND_NONE, drawn_map_key
+
+        for dlg in (self.region_inspector.split_dialog, self.region_inspector.rename_dialog):
+            if dlg is not None:
+                dlg.reject()
+        old = self._map_identity
+        same_map = ident is not None and old is not None and ident.map_key == old.map_key
+        same_layer = _ssc.layer_key_for_identity(ident) == _ssc.layer_key_for_identity(old)
+        self._map_identity, self._map_identity_error = ident, ""
+        # the globe follows the map it draws (a map-less game draws the official earth: same globe, the
+        # names / markers / view follow through apply_scenario_meta)
+        same_globe = ident is not None and old is not None and drawn_map_key(ident) == drawn_map_key(old)
+        self._restore_selection(same_map, old_region_uids)
+        if not same_globe:
+            was_globe = self.globe is not None and self._view_stack.currentWidget() is self.globe
+            self._dispose_globe()
+            self.globe_error = None
+            if was_globe and ident is not None and ident.kind != KIND_NONE and self._ensure_globe():
+                self._view_stack.setCurrentWidget(self.globe)
+        if not same_layer or not same_map:
+            self.split_state_layer, self._split_state_msg = _ssc.load_layer_for_identity(ident)
+            if _ssc.enabled():
+                self.region_inspector.set_state_region_layer(self.split_state_layer)
+                if self._split_state_msg:
+                    self._lbl_status.setText(self._split_state_msg)
+
+    def _restore_selection(self, same_map: bool, old_region_uids) -> None:
+        """Keep the selected region across a load when the same map still holds its permanent region uid
+        (its index may differ); otherwise fall back to the first region and clear the globe highlight."""
+        insp = self.region_inspector
+        old_idx = int(insp.selected_region_id)
+        old_uid = int(old_region_uids[old_idx]) if 0 <= old_idx < len(old_region_uids) else None
+        uids = [int(u) for u in self.worker.read_snapshot().region_uids]
+        keep = same_map and old_uid is not None and old_uid in uids
+        new_idx = uids.index(old_uid) if keep else 0
+        insp.set_selected_region(new_idx)
+        self.viewport.set_selected_region(new_idx if keep else -1)
+        if self.globe is not None:
+            self.globe.set_selected_region(new_idx if keep else -1)
 
     def _read_snapshot(self):
         """Read-only StateSnapshot for the region edit panel (never the live SimState)."""

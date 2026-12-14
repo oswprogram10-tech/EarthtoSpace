@@ -254,6 +254,20 @@ class GlobeViewport(QOpenGLWidget):
         self.gpu_error = f"{stage} 실패 — {type(exc).__name__}: {exc}"
         log.warning("globe GPU path disabled (%s); using 2D software map", self.gpu_error, exc_info=exc)
 
+    def release_gpu(self) -> None:
+        """Free this globe's GL objects before the widget is discarded (FIX-01: map swap on load)."""
+        if self._renderer is not None:
+            try:
+                self.makeCurrent()
+                try:
+                    self._renderer.release()
+                finally:
+                    self.doneCurrent()
+            except Exception as exc:  # a lost context frees its objects anyway
+                log.warning("globe GPU release failed: %s", exc)
+        self._renderer = None
+        self.using_gpu = False
+
     def renderer_status(self) -> dict[str, object]:
         return {"gpu": self.using_gpu, "renderer": self.gl_renderer_name, "error": self.gpu_error,
                 "frames_drawn": self.frames_drawn, "last_frame_ms": round(self.last_frame_ms, 3),

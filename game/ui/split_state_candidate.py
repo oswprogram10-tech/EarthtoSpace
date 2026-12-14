@@ -42,42 +42,39 @@ def fixture_scenario_path(data_dir: Path | None = None) -> Path:
     return _resolve(FIXTURE_SCENARIO, near)
 
 
-def layer_path_for(scenario_path: str | Path) -> Path | None:
-    """The era layer the candidate view uses for this scenario, or None (no view)."""
-    p = Path(scenario_path).resolve()
-    if p.name == FIXTURE_SCENARIO.name and p.parent.name == FIXTURE_DIR.name:
-        return p.parent / FIXTURE_LAYER.name
-    if p.name == "scenario_1836.json":
-        return _resolve(PILOT_1836_LAYER, p.parent.parent)
-    return None
+def layer_key_for_identity(identity) -> tuple[str, str] | None:
+    """Which registered (layer, scenario) pair a game uses; separate from the map key, because one map can
+    carry different layers (e.g. the official map with and without the 1836 pilot). None = no layer."""
+    from game.ui.map_identity import KIND_FIXTURE, KIND_OFFICIAL
 
-
-def globe_geo_dir(scenario_path: str | Path) -> Path | None:
-    """The fixture's synthetic map folder when the candidate is on and the fixture scenario is open."""
-    if not enabled():
+    if not enabled() or identity is None:
         return None
-    p = Path(scenario_path).resolve()
-    if p.name == FIXTURE_SCENARIO.name and p.parent.name == FIXTURE_DIR.name and (p.parent / "geo").is_dir():
-        return p.parent / "geo"
+    if identity.kind == KIND_FIXTURE:
+        return str(FIXTURE_LAYER), str(FIXTURE_SCENARIO)
+    if identity.kind == KIND_OFFICIAL and identity.start_year == 1836:
+        return str(PILOT_1836_LAYER), str(Path("data") / "scenario_1836.json")
     return None
 
 
-def load_layer_for(scenario_path: str | Path):
-    """(layer or None, Korean message). Only when the candidate is enabled; never raises."""
+def load_layer_for_identity(identity):
+    """(layer or None, Korean message) for the map a game is drawn on (game.ui.map_identity).
+
+    The layer and the scenario it is checked against are registered files in this repository, chosen by
+    the identified map and start year, never by a save's name or path. Off: (None, ""). Never raises."""
     if not enabled():
         return None, ""
-    lp = layer_path_for(scenario_path)
-    if lp is None or not lp.is_file():
-        return None, "분할 주 후보: 이 시나리오에는 시대별 레이어가 없습니다."
+    if identity is None:
+        return None, "분할 주 후보: 지도를 확인하지 못해 레이어를 쓰지 않습니다."
+    key = layer_key_for_identity(identity)
+    if key is None:
+        return None, "분할 주 후보: 이 게임에는 시대별 레이어가 없습니다."
+    layer_rel, scen_rel = Path(key[0]), Path(key[1])
     try:
         from game.geo.era_map_pilot import inspect_layer
-        from game.geo.regions import _resolve_geo_dir
         from game.geo.schema import load_geo
 
-        sp = Path(scenario_path)
-        scenario = json.loads(sp.read_text(encoding="utf-8"))
-        geo_dir = _resolve_geo_dir(str((scenario.get("geography") or {}).get("geo_dir", "assets/maps/earth")), sp)
-        layer = inspect_layer(lp, load_geo(geo_dir, check_pixels=False)[0], scenario)
+        scenario = json.loads((REPO_ROOT / scen_rel).read_text(encoding="utf-8"))
+        layer = inspect_layer(REPO_ROOT / layer_rel, load_geo(identity.geo_dir, check_pixels=False)[0], scenario)
     except Exception as exc:  # candidate only: report, keep the game running unchanged
         return None, f"분할 주 후보 레이어를 읽지 못했습니다: {type(exc).__name__}: {exc}"
-    return layer, f"분할 주 후보 켜짐: {lp.name} (문제 {len(layer.issues)}건)"
+    return layer, f"분할 주 후보 켜짐: {(REPO_ROOT / layer_rel).name} (문제 {len(layer.issues)}건)"

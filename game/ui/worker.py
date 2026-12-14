@@ -38,6 +38,9 @@ class SimWorker(QThread):
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
     scenario_meta_changed = Signal(object)
+    # ETS-M4-SPLIT-STATE-01-FIX-01: the registered map of a newly loaded game (game.ui.map_identity),
+    # emitted before scenario_meta_changed so the UI swaps globe / picking / inspector layer together
+    map_identity_changed = Signal(object, object)  # (new MapIdentity, region uids of the replaced game)
 
     def __init__(
         self,
@@ -61,6 +64,21 @@ class SimWorker(QThread):
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
+        self._map_identity, self._map_identity_error = self._identify(self._core.state)
+
+    @staticmethod
+    def _identify(state):
+        from game.ui.map_identity import MapIdentityError, identify_state
+
+        try:
+            return identify_state(state), ""
+        except MapIdentityError as exc:
+            return None, str(exc)
+
+    def current_map_identity(self):
+        """(MapIdentity or None, Korean reason) of the game now running."""
+        with self._core_lock:
+            return self._map_identity, self._map_identity_error
 
     @property
     def player_country_id(self) -> int:
@@ -186,16 +204,30 @@ class SimWorker(QThread):
             new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
             new_diff = build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed)
             new_meta = scenario_meta_from_snapshot(new_core.create_snapshot())
+            # The UI must be able to draw, pick and inspect the loaded game's own map: a map that is not a
+            # registered asset (or the synthetic fixture while the candidate switch is off) is refused
+            # here, before the running game is touched.
+            from game.ui.map_identity import identify_state
+
+            new_identity = identify_state(new_core.state)
         except Exception as exc:
-            reason = str(exc) if isinstance(exc, SaveLoadError) else f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
+            from game.ui.map_identity import MapIdentityError
+
+            if isinstance(exc, (SaveLoadError, MapIdentityError)):
+                reason = str(exc)
+            else:
+                reason = f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
             self.load_failed.emit(reason)
             self.status_message.emit(f"불러오기 실패: {reason} — 현재 게임은 그대로입니다")
             return None
         with self._core_lock, self._control_lock:
+            old_region_uids = tuple(int(u) for u in self._core.state.region_uid)
             self._core = new_core
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
+            self._map_identity, self._map_identity_error = new_identity, ""
+        self.map_identity_changed.emit(new_identity, old_region_uids)
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)

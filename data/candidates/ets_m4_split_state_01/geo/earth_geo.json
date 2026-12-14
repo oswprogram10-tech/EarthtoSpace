@@ -6,7 +6,7 @@
  "projection": "equirectangular",
  "id_map": {
   "file": "earth_provinces.png",
-  "sha256": "1763889c051fa29fe0cdd96f53f56eab3324b962a8afee46c17d90b10d560853"
+  "sha256": "16f34c9e78ba8b57dedbf21b98099172abc2409720838ec6df18ac8cce502a81"
  },
  "provinces": [
   {

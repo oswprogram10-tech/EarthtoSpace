@@ -28,10 +28,48 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from game.geo.fixtures import write_synthetic_geo  # noqa: E402
+import struct  # noqa: E402
+import zlib  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+from game.geo.fixtures import make_synthetic_geo  # noqa: E402
+from game.geo.schema import GEO_JSON_NAME, encode_uid_rgb, parse_geo, sha256_file  # noqa: E402
 
 OUT = ROOT / "data" / "candidates" / "ets_m4_split_state_01"
 SRC = "SYN_FIXTURE"
+
+
+def _png_stored(rgb: np.ndarray) -> bytes:
+    """FIX-01 (P2): a byte-reproducible RGB PNG. The image data is a zlib stream of *stored* (uncompressed)
+    deflate blocks written here, so the bytes depend on the pixels only, not on the Pillow or zlib build
+    (a compressing encoder may emit different, equally valid bytes). Only crc32/adler32 checksums are used."""
+    h, w, _ = rgb.shape
+    raw = b"".join(b"\x00" + bytes(np.ascontiguousarray(rgb[y], dtype=np.uint8).tobytes()) for y in range(h))
+    blocks = []
+    for i in range(0, len(raw), 65535):
+        part = raw[i:i + 65535]
+        final = 1 if i + 65535 >= len(raw) else 0
+        blocks.append(struct.pack("<BHH", final, len(part), len(part) ^ 0xFFFF) + part)
+    idat = b"\x78\x01" + b"".join(blocks) + struct.pack(">I", zlib.adler32(raw) & 0xFFFFFFFF)
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
+
+
+def write_fixture_geo(folder: Path):
+    """Same map as game.geo.fixtures.write_synthetic_geo, with the reproducible PNG writer above."""
+    folder.mkdir(parents=True, exist_ok=True)
+    geo, uid_map = make_synthetic_geo()
+    png = folder / "earth_provinces.png"
+    png.write_bytes(_png_stored(encode_uid_rgb(uid_map)))
+    geo["id_map"]["sha256"] = sha256_file(png)
+    (folder / GEO_JSON_NAME).write_text(json.dumps(geo, ensure_ascii=False, indent=1), encoding="utf-8",
+                                        newline="\n")
+    return parse_geo(geo)
 
 
 def _row(geo, uid: int, **kw) -> dict:
@@ -48,7 +86,7 @@ def build(out: Path = OUT) -> Path:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    geo = write_synthetic_geo(out / "geo")
+    geo = write_fixture_geo(out / "geo")
     sc = bench_scale.make_scenario(4, 2, True)  # regions state_00000..3; 0,1 -> C000, 2,3 -> C001
     sc["scenario_id"] = "ets_m4_split_state_01_fixture"
     sc["_comment"] = "ETS-M4-SPLIT-STATE-01 synthetic fixture (isolated candidate, not a game scenario)"
@@ -62,7 +100,7 @@ def build(out: Path = OUT) -> Path:
             "state_00003": [5, 6, 7, 8],
         },
     }
-    (out / "scenario.json").write_text(json.dumps(sc, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "scenario.json").write_text(json.dumps(sc, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
 
     ent = lambda i, c: {"id": i, "name": i, "name_ko": i, "sovereign": c, "scenario_country": c, "evidence": [SRC]}  # noqa: E731
     layer = {
@@ -96,7 +134,7 @@ def build(out: Path = OUT) -> Path:
         "r03_a_units": [],
         "missing_data": [],
     }
-    (out / "layer.json").write_text(json.dumps(layer, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "layer.json").write_text(json.dumps(layer, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     return out
 
 

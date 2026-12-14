@@ -158,8 +158,11 @@ def test_candidate_is_off_by_default(monkeypatch):
 
     monkeypatch.delenv(C.ENV_VAR, raising=False)
     assert not C.enabled()
-    assert C.load_layer_for(S1836) == (None, "")
-    assert C.globe_geo_dir(FIX / "scenario.json") is None
+    from game.ui.map_identity import identify_state, registered_maps
+
+    ident = identify_state(SimulationCore.load_scenario(S1836, seed=1).state)
+    assert C.load_layer_for_identity(ident) == (None, "")
+    assert [k for k, _ in registered_maps()] == ["official"]  # the fixture map is not registered when off
 
 
 def test_ui_entry_path_shows_the_state_region(monkeypatch):
