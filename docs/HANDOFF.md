@@ -35,6 +35,8 @@ M4는 기획서 **v4.2**(구글 문서) 기준이다. **M4-1 완료, 검수 필�
 
 ## 2. 남은 문제 (2026-12-10 갱신, 남은 문제 일괄 처리 후)
 
+M4-1-REGION-EDIT-01(2026-12-14, 브랜치 `claude/m4-1-region-edit-01`, main 미병합, Codex 독립 검수 대기): 플레이 중 자국 지상 주 분할(프로빈스 체크리스트·지도 클릭)과 주 이름 변경. 보고서 `docs/m4_1_region_edit_01_report.md`. 남은 것: (1) 실제 Windows 창·패키징·분할 후 1,000주 장기 실행 미검증, (2) 지도 클릭은 직전 hover 프로빈스를 써서 클릭만 오면 어긋날 수 있음(지구본 클릭 신호 필요), (3) 연결·보존 사유는 실행 후 엔진 거절로만 알려 줌, (4) 교역로·화물·대기열 등이 걸린 주는 보수적으로 분할 거절, (5) 주 이름은 해시에 들어가지 않음.
+
 B2-FIX-04 뒤 남은 것(자세히는 `docs/b2_fix_04_report.md` 4절): (1) Linux 해시 차이의 Linux 쪽 cos 직접 값·LLVM IR·CPU 영향 미검증(Windows 쪽은 `ucrtbase.dll` cos로 확인, `docs/b2_audit/fix04/WINDOWS_LINUX_RAW_COMPARISON.md`), (2) B2-ID-01 보류(사용자 결정, 카드 유지): 게임 중 생기는 인구 외부 ID 중복은 표시용으로 그대로, M1 도구는 UID 기준으로 수정됨, (3) M1 우주 거점 생존 문제(400주 LEO 17.7%, 1,000주 2곳 0, FIX-03과 해시 동일). B2 최종 GO·M4-2.1A 완료는 Codex 재검수 판정 대기.
 
 B2-FIX-03 뒤 남은 것(자세히는 `docs/b2_fix_03_report.md` 4절): (1) 후속 과제 B2-ID-01(필수 수정 대상, 일정 미정): 게임 중 만든 인구의 시나리오 ID(`pop_id`)가 겹침(2035에서 2주부터). 표시용 메타데이터에 국한됨을 시험으로 확인(`tests/test_b2_fix03_external_ids.py`, UID·소유권·원장·저장·결정론·해시 영향 없음). 시나리오 ID는 해시에 들어가지 않으므로 정규화해도 공식 해시는 그대로일 것으로 예상. `build/m1_app.py`가 `p.id`를 키로 씀(잠재 위험, B2-FIX-04 `1f09ae2`에서 UID 기준으로 수정). 상세 `docs/b2_audit/fix03/EXTERNAL_ID_FOLLOWUP.md`, (2) `state_diff`의 `pop_id`/`bldg_id`는 UI용 행 번호, (3) Linux 해시 불일치 원인 미검증(Windows 추적만 있음), (4) M1 1,000주 우주 거점 2곳 소멸(B2 이전 문제).
