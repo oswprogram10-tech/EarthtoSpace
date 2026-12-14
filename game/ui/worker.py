@@ -114,6 +114,7 @@ class SimWorker(QThread):
         return cmds
 
     def _execute_one_week(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
+        self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
         player_cmds = self._drain_commands()
         if player_cmds:
             self._core.enqueue_commands(player_cmds)

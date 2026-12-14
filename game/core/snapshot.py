@@ -182,6 +182,11 @@ class StateSnapshot:
     country_display_names: tuple[str, ...] = ()
     country_short_names: tuple[str, ...] = ()
     map_markers: tuple[dict, ...] = ()
+    # M4-1-REGION-EDIT-01 (read-only for the UI): current region display names (a player may rename them),
+    # and the region layer / node type so the UI can tell ground regions from space nodes.
+    region_display_names: tuple[str, ...] = ()
+    region_layers: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    region_node_types: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
 
     @classmethod
     def from_state(
@@ -388,4 +393,10 @@ class StateSnapshot:
             country_display_names=tuple(str(n) for n in state.country_display_names),
             country_short_names=tuple(str(n) for n in state.country_short_names),
             map_markers=tuple(dict(m) for m in state.map_markers),
+            region_display_names=tuple(
+                str(state.region_display_names[i]) if i < len(state.region_display_names) else str(r_codes[i])
+                for i in range(n_r)
+            ),
+            region_layers=_ro_copy(state.region_layer),
+            region_node_types=_ro_copy(state.region_node_type),
         )
