@@ -71,7 +71,6 @@ from game.economy.logistics import find_market_connecting_path
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
-from game.geo.region_edit import apply_rename, apply_split
 from game.politics.independence import (
     release_region_as_subject,
     resolve_independence_crisis,
@@ -800,6 +799,9 @@ class SimulationCore:
                     _reject(cmd, "INVALID_REGION_RELEASE")
 
             elif isinstance(cmd, SplitRegionCommand):
+                # region_edit imports game.core.constants, which initializes this package.
+                from game.geo.region_edit import apply_split
+
                 verdict, new_r = apply_split(st, cmd, self.player_country_id)
                 if verdict.ok:
                     r_old = _region_index_of_uid(st, int(cmd.region_uid))
@@ -816,6 +818,8 @@ class SimulationCore:
                     _reject(cmd, f"REGION_EDIT_{verdict.code}")
 
             elif isinstance(cmd, RenameRegionCommand):
+                from game.geo.region_edit import apply_rename
+
                 verdict = apply_rename(st, cmd, self.player_country_id)
                 if verdict.ok:
                     r_idx = _region_index_of_uid(st, int(cmd.region_uid))
