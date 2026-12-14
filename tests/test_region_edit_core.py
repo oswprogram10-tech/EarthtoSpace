@@ -643,3 +643,84 @@ def test_release_path_result_is_byte_identical_to_before_the_change():
         if len(ps) > 1:
             split_region(st, r, ps[:1])
     assert st.compute_state_hash() == "82d2cada4b9b066df363ec388c4a4104422c294692a87a7b452fca6870c737c5"
+
+
+# ---------------------------------------------------------------- rollback safety net (apply_split except path)
+
+def _half_done_split(boom):
+    """A split_region stand-in that really changes arrays and counters, then fails."""
+    def fake(state, region_idx, province_uids, **kw):
+        pos = np.flatnonzero(state.province_region_id == region_idx)[:1]
+        state.province_region_id = state.province_region_id.copy()
+        state.province_region_id[pos] = 999
+        state.region_uid = np.append(state.region_uid, 424242).astype(state.region_uid.dtype)
+        state.region_display_names.append("half")
+        state.geo_split_log.append({"half": True})
+        state.next_region_uid += 7
+        state.next_pop_uid += 3
+        raise boom
+    return fake
+
+
+def test_rollback_restores_state_exactly_and_state_still_works(monkeypatch, sample):
+    from game.geo import regions
+
+    core = _core()
+    st = core.state
+    r, moved = sample
+    c = int(st.region_owner_country_id[r])
+    cmd = _cmd(st, r, moved)
+    fp, h = _fingerprint(st), st.compute_state_hash()
+    keep = (int(st.next_region_uid), int(st.next_pop_uid), list(st.region_display_names), len(st.geo_split_log))
+    with monkeypatch.context() as m:
+        m.setattr(regions, "split_region", _half_done_split(RuntimeError("boom")))
+        verdict, new_r = re_.apply_split(st, cmd, c)
+    assert (verdict.code, new_r) == ("UNCERTAIN_STATE", -1) and "RuntimeError" in verdict.detail
+    assert _fingerprint(st) == fp and st.compute_state_hash() == h
+    assert (int(st.next_region_uid), int(st.next_pop_uid), st.region_display_names, len(st.geo_split_log)) == keep
+    assert not st.province_uid.flags.writeable  # static map tables frozen again
+    # a normal split and a tick work afterwards
+    assert _run(core, [cmd], c) == []
+    core.step_week()
+
+
+def test_rollback_through_the_engine(monkeypatch, sample):
+    from game.geo import regions
+
+    core = _core()
+    st = core.state
+    r, moved = sample
+    c = int(st.region_owner_country_id[r])
+    fp = _fingerprint(st)
+    monkeypatch.setattr(regions, "split_region", _half_done_split(ValueError("x")))
+    rej = _run(core, [_cmd(st, r, moved)], c)
+    assert [x[1] for x in rej] == ["REGION_EDIT_UNCERTAIN_STATE"]
+    assert _fingerprint(st) == fp
+
+
+def test_restored_arrays_are_not_shared_with_anything_else(monkeypatch, sample):
+    from game.geo import regions
+
+    core = _core()
+    st = core.state
+    r, moved = sample
+    c = int(st.region_owner_country_id[r])
+    seen = {}
+    real_copy = re_.copy.deepcopy
+
+    def spy(obj):
+        out = real_copy(obj)
+        seen.setdefault("backup", out)  # the first copy is the backup; later ones are the restore copy
+        return out
+
+    monkeypatch.setattr(re_.copy, "deepcopy", spy)
+    monkeypatch.setattr(regions, "split_region", _half_done_split(RuntimeError("boom")))
+    assert re_.apply_split(st, _cmd(st, r, moved), c)[1] == -1
+    backup = seen["backup"]
+    for name in ("province_region_id", "region_uid", "pop_size", "region_stockpile"):
+        a, b = getattr(st, name), getattr(backup, name)
+        assert not np.shares_memory(a, b), name
+    fp_backup = _fingerprint(backup)
+    st.pop_size[:] += 1
+    st.region_display_names.append("later")
+    assert _fingerprint(backup) == fp_backup

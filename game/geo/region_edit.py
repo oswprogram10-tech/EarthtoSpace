@@ -246,7 +246,14 @@ def _geo_for(f: _Facts) -> GeoData | None:
     """The map table that matches the provinces of this state (neighbour lists), or None."""
     if f.prov_uid.shape[0] == 0:
         return None
-    geo = _load_geo_cached(str(_regions.REPO_ROOT / "assets" / "maps" / "earth"))
+    # Same search as the scenario loader (bind_scenario_geography): scenario folder first, then the repo root.
+    # A save does not remember the scenario path or geo_dir, so the shipped default "assets/maps/earth" and
+    # the shipped scenario folder (data/) are assumed; the province-uid and map-id checks below catch any mismatch.
+    try:
+        folder = _regions._resolve_geo_dir("assets/maps/earth", _regions.REPO_ROOT / "data" / "scenario.json")
+    except _regions.GeographyError:
+        return None
+    geo = _load_geo_cached(str(folder))
     if geo is None or not np.array_equal(geo.province_uid.astype(np.int64), f.prov_uid.astype(np.int64)):
         return None
     if f.map_id is not None and f.map_id != geo.map_id:
@@ -515,7 +522,7 @@ def apply_split(state, cmd, player_country_id: int) -> tuple[Verdict, int]:
         if plan.parent_name:
             state.region_display_names[plan.region_idx] = plan.parent_name
     except Exception as exc:  # an unforeseen failure must still leave the state untouched
-        state.__dict__.update(backup.__dict__)
+        state.__dict__.update(copy.deepcopy(backup).__dict__)  # own copies: nothing is shared with the backup
         _regions.freeze_static_geography(state)
         return Verdict(UNCERTAIN_STATE, f"분할 중 예상하지 못한 문제가 생겨 되돌렸습니다({type(exc).__name__}: {exc})."), -1
     state.geo_split_log[-1]["player_split"] = True
