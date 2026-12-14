@@ -137,7 +137,6 @@ class MainWindow(QMainWindow):
         self.viewport.region_selected.connect(self._on_region_selected)
         # M4-1-REGION-EDIT-01: the inspector reads uids/provinces from a read-only snapshot and tells us
         # when the split dialog is open so that map clicks toggle provinces in its checklist.
-        self._last_hover_dense = -1
         self.region_inspector.set_edit_context(self._read_snapshot, self._province_name_of_uid)
         self.region_inspector.split_dialog_changed.connect(self._on_split_dialog_changed)
         self.viewport.unexplored_node_clicked.connect(self._on_unexplored_clicked)
@@ -376,6 +375,7 @@ class MainWindow(QMainWindow):
             g.set_country_homes(self.scenario_meta.capital_province_uids)
             g.region_selected.connect(self._on_region_selected)
             g.province_hovered.connect(self._on_province_hovered)
+            g.province_clicked.connect(self._on_province_clicked)
             if self.current_diff is not None:
                 g.set_frame_data(self.current_diff.render_frame)
             self._view_stack.addWidget(g)
@@ -423,8 +423,13 @@ class MainWindow(QMainWindow):
         self._lbl_status.setText("이 주에 속하지 않은 프로빈스입니다.")
         return True
 
+    def _on_province_clicked(self, dense: int) -> None:
+        # The globe reports the province under the click point itself, so picking does not depend on
+        # where the mouse last moved (a click without moving the mouse picks the right province).
+        if self.region_inspector.split_dialog is not None:
+            self.pick_province_for_split(int(dense))
+
     def _on_province_hovered(self, dense: int) -> None:
-        self._last_hover_dense = int(dense)
         if self.globe is None or self.globe.geo is None or dense < 0:
             return
         geo = self.globe.geo
@@ -442,11 +447,10 @@ class MainWindow(QMainWindow):
         self.worker.set_speed(speed)
 
     def _on_region_selected(self, region_id: int) -> None:
-        # A click on the globe while the split dialog is open picks a province (the click reuses the
-        # globe's region_selected signal; the province under the cursor is the last province_hovered one).
+        # While the split dialog is open a globe click only picks a province (_on_province_clicked,
+        # emitted just before this); it does not change the selected region.
         if self.region_inspector.split_dialog is not None and self.sender() is self.globe:
-            if self.pick_province_for_split(self._last_hover_dense):
-                return
+            return
         self.region_inspector.set_selected_region(region_id)
         self.switch_panel(0)
 

@@ -53,7 +53,7 @@ SimState에 새 배열은 없다(규칙 4 해당 없음). 데이터 파일(`data
 
 ## 4. 남은 문제 · 미검증
 1. **미검증**: 실제 창(Windows)에서의 화면 배치·지도 클릭 느낌, 패키징(EXE), 1,000주 장기 실행과 분할 후 장기 안정성. 이 환경은 Linux offscreen.
-2. 지도 클릭 선택은 지구본의 `region_selected` 신호와 직전 `province_hovered` 프로빈스를 조합한다. 마우스 이동 없이 클릭만 오면 어긋날 수 있다. 정확히 하려면 지구본이 클릭한 프로빈스를 직접 알리는 신호가 필요(renderer 수정, 이번 범위 밖).
+2. ~~지도 클릭 선택이 직전 hover 프로빈스를 써서 어긋날 수 있음~~ → **해결(후속 커밋)**: 지구본이 클릭 지점의 프로빈스를 `province_clicked` 신호로 직접 알리고, 분할 대화상자가 열려 있으면 그 프로빈스만 토글한다(선택된 주는 바뀌지 않음). 회귀 테스트 `tests/test_globe_widget.py::test_click_reports_the_province_under_the_click_not_the_hovered_one`(옛 코드에서 실패 확인), `tests/test_region_edit_ui.py::test_map_picking_toggles_provinces`(hover와 클릭이 다른 경우 포함). 빠른 테스트 852 통과·3 건너뜀·0 실패. 실제 Windows 창 클릭은 미검증.
 3. 분할 대화상자는 `DISCONNECTED`·`CONNECTION_LOSS`·`UNCERTAIN_STATE`를 미리 알려 주지 않고, 실행 후 엔진 거절 사유로 보여 준다(사전 검사는 빈 선택·전부 선택·이름만).
 4. 보수적 거절: 교역로·운송 중 화물·건설 대기열 등이 걸린 주는 분할할 수 없다. 실제 보존 규칙을 만들면 완화할 수 있다.
 5. 지도 폴더는 출하 기본값(`assets/maps/earth`, 시나리오 폴더 `data/`)을 가정한다. 다른 `geo_dir`을 쓰는 사용자 시나리오는 uid·map_id 불일치로 `NO_GEOGRAPHY`가 된다(잘못된 지도를 쓰지는 않음).

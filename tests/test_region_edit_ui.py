@@ -180,17 +180,28 @@ def test_map_picking_toggles_provinces(win1836):
     geo = w.globe.geo
     uid = dlg.expected_province_uids[0]
     dense = int(geo.dense_of([uid])[0])
-    w.globe.province_hovered.emit(dense)  # the cursor is over the province
-    w.globe.region_selected.emit(r.region_id)  # ...and the click (existing globe signals)
+    w.globe.province_clicked.emit(dense)  # the click lands on the province
+    w.globe.region_selected.emit(r.region_id)  # ...followed by the globe's region signal
     assert dlg.selected_uids() == (uid,)
+    w.globe.province_clicked.emit(dense)
     w.globe.region_selected.emit(r.region_id)
     assert dlg.selected_uids() == ()  # second click un-picks
     assert w.region_inspector.selected_region_id == r.region_id
-    # a province of another region is not toggled
-    foreign = int(snap.province_uids[np.flatnonzero(snap.province_region_id != r.region_id)[0]])
-    w.globe.province_hovered.emit(int(geo.dense_of([foreign])[0]))
-    w.globe.region_selected.emit(r.region_id)
+    # a province of another region is not toggled, and the selected region does not change
+    other = np.flatnonzero((snap.province_region_id != r.region_id) & (snap.province_region_id >= 0))[0]
+    foreign = int(snap.province_uids[other])
+    w.globe.province_clicked.emit(int(geo.dense_of([foreign])[0]))
+    w.globe.region_selected.emit(int(snap.province_region_id[other]))
     assert dlg.selected_uids() == ()
+    assert w.region_inspector.selected_region_id == r.region_id
+    # hover is not a pick: the province under the click wins over the last hovered one
+    if len(dlg.expected_province_uids) >= 2:
+        uid2 = dlg.expected_province_uids[1]
+        w.globe.province_hovered.emit(int(geo.dense_of([uid2])[0]))
+        assert dlg.selected_uids() == ()
+        w.globe.province_clicked.emit(dense)
+        assert dlg.selected_uids() == (uid,)
+        w.globe.province_clicked.emit(dense)
     dlg.reject()
     assert w.region_inspector.split_dialog is None
     # dialog closed: a click selects the region again
