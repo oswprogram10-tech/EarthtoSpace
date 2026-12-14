@@ -15,6 +15,7 @@ import pytest
 import zstandard as zstd
 
 import game.core  # noqa: F401  (import order: core before politics)
+from game.politics import static_bundle
 from game.politics.ideology_compiler import dplus_matrix
 from game.politics.ideology_registry import DPLUS_DIR, ideology_registry
 from game.politics.static_bundle import (
@@ -202,3 +203,72 @@ def test_tool_write_and_check(tmp_path: Path, capsys):
     assert main(["--check", str(p)]) == 0
     out = capsys.readouterr().out
     assert "valid_zero=190 no_stance=579" in out and "OK same as a fresh compile" in out
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "saves/output.etspol", "occupied.etspol"])
+def test_write_protects_non_targets(tmp_path, name):
+    from tools.politics_static_bundle import main
+
+    p = tmp_path / name
+    if p.suffix != ".etspol" or "saves" in p.parts:
+        with pytest.raises(StaticBundleError, match="saves"):
+            write_static_bundle(p)
+        assert main(["--write", str(p)]) == 1
+        assert not p.exists()
+    p.parent.mkdir(exist_ok=True)
+    p.write_bytes(b"ordinary document")
+    with pytest.raises(StaticBundleError):
+        write_static_bundle(p)
+    assert main(["--write", str(p)]) == 1
+    assert p.read_bytes() == b"ordinary document"
+    assert not list(p.parent.glob("*.tmp"))
+
+
+def test_write_reuses_identical_bundle_without_replacing_it(tmp_path):
+    from tools.politics_static_bundle import main
+
+    p = tmp_path / "offline" / "r6.etspol"
+    digest = write_static_bundle(p)
+    before = p.stat()
+    assert main(["--write", str(p)]) == 0
+    assert write_static_bundle(p) == digest == read_static_bundle(p).content_sha256
+    assert p.stat().st_ino == before.st_ino and p.stat().st_mtime_ns == before.st_mtime_ns
+    assert list(p.parent.iterdir()) == [p]
+
+
+def test_write_validates_temp_readback_before_publication(tmp_path, monkeypatch):
+    p = tmp_path / "r6.etspol"
+    read_bytes = Path.read_bytes
+    seen = []
+
+    def observe(path):
+        data = read_bytes(path)
+        if path.parent == tmp_path and path.suffix == ".tmp":
+            seen.append(data)
+        return data
+
+    def validation_failure(data):
+        assert not p.exists() and len(seen) == 1 and data is seen[0]
+        raise StaticBundleError("readback validation failed")
+
+    monkeypatch.setattr(Path, "read_bytes", observe)
+    monkeypatch.setattr(static_bundle, "decode_bundle", validation_failure)
+    with pytest.raises(StaticBundleError, match="readback validation failed"):
+        write_static_bundle(p)
+    assert not list(tmp_path.iterdir())
+
+
+def test_write_io_failure_keeps_existing_bundle(tmp_path, monkeypatch):
+    from tools.politics_static_bundle import main
+
+    p = tmp_path / "r6.etspol"
+    digest = write_static_bundle(p)
+    original = p.read_bytes()
+
+    def sync_failure(fd):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(static_bundle.os, "fsync", sync_failure)
+    assert main(["--write", str(p)]) == 1
+    assert p.read_bytes() == original and read_static_bundle(p).content_sha256 == digest
+    assert list(tmp_path.iterdir()) == [p]

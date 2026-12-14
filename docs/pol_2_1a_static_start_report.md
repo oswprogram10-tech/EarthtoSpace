@@ -1,6 +1,15 @@
 # ETS-POL-2.1A-STATIC-START 보고서 (Codex 인계용)
 
-작성일: 2026-12-14. 기획서 v4.4 §11.8.6, §8.3.42, §0.3.1 기준. **구현 후보, 독립 검수 전.** 병합·푸시·배포 안 함.
+작성일: 2026-12-14. 기획서 v4.4 §11.8.6, §8.3.42, §0.3.1 기준. 아래 1~6절은 최초 구현 후보의 기록이다.
+
+## 독립 검수 후 저장 계약 수정 (POL-A-01, POL-A-02)
+
+후보 `210fa9eb8691a3ceb0af7eca17710e4ccadc34ea`의 A군 r6 오프라인 범위에만 적용한다.
+`write_static_bundle`과 CLI `--write`는 `saves` 폴더 밖의 `.etspol` 경로만 허용한다.
+같은 폴더의 임시 파일을 기록·동기화하고 닫은 뒤 다시 읽어 생성 바이트와 대조하고 정적 묶음 검증을 수행한다.
+검증 후 Windows에서는 이름 변경, 그 외 환경에서는 하드 링크로 새 파일을 게시한다. 이미 동일한 바이트의 일반 파일이 있으면 그대로 두고 성공한다.
+다른 내용은 덮어쓰지 않으므로 새 경로를 지정한다. 검증 또는 쓰기 실패 시 기존 파일을 보존하고 임시 파일을 정리한다.
+Windows 외 환경은 하드 링크를 지원하는 파일 시스템이 필요하며 CLI 계약·입출력 오류의 종료 코드는 1이다.
 
 ## 1. 위치
 
@@ -26,7 +35,7 @@ origin/main에 M4-2.1A 정적 구현이 이미 있다. 다시 만들지 않고 �
 
 | 파일 | 내용 |
 |---|---|
-| `game/politics/static_bundle.py` (신규) | 읽기: `verify_r6_sources()` — `SHA256SUMS.txt` 목록과 실제 바이트를 코드에 고정한 승인 r6 파일 해시(`APPROVED_R6_FILE_SHA256`)와 대조, 다른·없는·추가 파일 거부. 컴파일: `compile_static()`/`build_static_bundle()` — 검증한 바이트로 기존 등록부·D+ 컴파일러 실행(새 수치 없음). 저장: `write_static_bundle()`(원자적 교체, 쓰기 전 자체 재검증)/`read_static_bundle()`/`decode_bundle()`/`compare_with_live()` |
+| `game/politics/static_bundle.py` (신규) | `verify_r6_sources()`로 반입 목록과 승인 SHA를 대조하고 `compile_static()`과 `build_static_bundle()`로 기존 컴파일러를 실행한다. `write_static_bundle()`의 최종 동작은 위 저장 계약을 따른다. 읽기·비교는 `read_static_bundle()`, `decode_bundle()`, `compare_with_live()`가 담당한다. |
 | `tools/politics_static_bundle.py` (신규) | `--verify-sources`, `--write OUT`, `--check IN` (종료 코드 0/1/2) |
 | `tests/test_pol_2_1a_static_bundle.py` (신규) | 최소 자체 스모크 16개 |
 | `docs/pol_2_1a_static_start_report.md`, `docs/HANDOFF.md` | 이 보고서와 한 줄 기록 |

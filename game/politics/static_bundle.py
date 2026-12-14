@@ -217,25 +217,40 @@ def encode_bundle(content: dict[str, Any]) -> bytes:
 
 
 def write_static_bundle(path: str | Path, content: dict[str, Any] | None = None) -> str:
-    """Write atomically (temp file in the same folder, fsync, replace). Returns the content SHA-256.
+    """Publish a verified .etspol outside campaign saves and return its content SHA-256.
 
-    The written bytes are read back and fully validated before the temp file replaces the target, so a broken
-    bundle never lands at the path. The target must not be a game save; nothing else is touched."""
+    Never replace an existing file. Repeating the same write is a no-op for an identical bundle.
+    Different output requires a new path. Non-Windows filesystems must support hard links.
+    """
     out = Path(path)
+    if out.suffix.lower() != ".etspol" or any(p.casefold() == "saves" for p in out.parent.resolve().parts):
+        raise StaticBundleError("정적 묶음은 saves 폴더 밖의 .etspol 경로에만 쓸 수 있습니다")
     data = encode_bundle(content if content is not None else build_static_bundle())
-    bundle = decode_bundle(data)
     out.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=out.name + ".", suffix=".tmp", dir=out.parent)
+    fd, name = tempfile.mkstemp(prefix=out.name + ".", suffix=".tmp", dir=out.parent)
+    tmp = Path(name)
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, out)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-    return bundle.content_sha256
+        written = tmp.read_bytes()
+        if written != data:
+            raise StaticBundleError("임시 파일에 기록된 내용이 생성한 묶음과 다릅니다")
+        bundle = decode_bundle(written)
+        try:
+            # Create only if absent, even if another writer published while we were compiling.
+            if os.name == "nt":
+                os.rename(tmp, out)  # Windows rename refuses an existing destination.
+            else:
+                os.link(tmp, out)  # POSIX rename would replace the destination.
+        except FileExistsError:
+            if (out.is_symlink() or not out.is_file() or out.stat().st_size != len(written)
+                    or out.read_bytes() != written):
+                raise StaticBundleError(f"기존 파일을 덮어쓸 수 없습니다. 새 .etspol 경로를 지정하세요: {out}") from None
+        return bundle.content_sha256
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def read_static_bundle(path: str | Path) -> StaticPoliticsBundle:

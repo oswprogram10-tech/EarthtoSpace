@@ -4,12 +4,13 @@
     .venv\\Scripts\\python tools/politics_static_bundle.py --check IN.etspol
     .venv\\Scripts\\python tools/politics_static_bundle.py --verify-sources
 
---write          verify the vendored r6 release (pinned SHA-256), compile, write OUT atomically, print the content SHA.
+--write          publish a verified .etspol outside saves/ and print the content SHA. Identical output is a no-op.
+                 Use a new path for changed output. Outside Windows the filesystem must support hard links.
 --check          read IN, validate it, and compare it with a fresh compile of the repository data.
 --verify-sources only check data/politics/r2a_dplus/ against the approved r6 hashes.
 --dir            release folder (default data/politics/r2a_dplus).
 
-Exit codes: 0 ok, 1 contract error, 2 bundle differs from the repository data. Never touches game saves, the
+Exit codes: 0 ok, 1 contract or I/O error, 2 bundle differs from the repository data. Never touches game saves, the
 engine or any official hash. Not a review or benchmark tool.
 """
 
@@ -62,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("OK same as a fresh compile of the repository data")
         return 0
-    except StaticBundleError as e:
+    except (StaticBundleError, OSError) as e:
         print(f"ERROR {e}")
         return 1
 
