@@ -56,7 +56,7 @@ def _window(scenario: str, player_code: str | None = None, player: int = 0):
 
 
 def _own_region_with_provinces(w, n_min=3):
-    snap = w.worker._core.create_snapshot()
+    snap = w.worker.read_snapshot()
     player = w.current_diff.tick.player_country_id
     for r in w.current_diff.regions:
         if r.owner_country_id == player and not r.is_space and r.node_type == 0:
@@ -239,3 +239,36 @@ def test_rejection_reason_text_korean():
 
     assert reason_text("REGION_EDIT_STALE_SELECTION") == re_.REASON_TEXT_KO[re_.STALE_SELECTION]
     assert reason_text(re_.BAD_NAME, "너무 김").endswith("(너무 김)")
+
+
+def test_read_snapshot_waits_for_core_lock(patched):
+    import threading
+
+    w = _window("scenario_2035.json", player=0)
+    try:
+        assert w.worker.read_snapshot() is not None
+        held, release, done = threading.Event(), threading.Event(), threading.Event()
+
+        def hold():
+            with w.worker._core_lock:  # stands for a running tick / a core swap
+                held.set()
+                release.wait(5)
+
+        t = threading.Thread(target=hold)
+        t.start()
+        assert held.wait(5)
+        got = []
+        r = threading.Thread(target=lambda: (got.append(w.worker.read_snapshot()), done.set()))
+        r.start()
+        assert not done.wait(0.3)  # still waiting while the lock is held
+        release.set()
+        assert done.wait(5) and got[0] is not None
+        t.join()
+        r.join()
+    finally:
+        w.close()
+
+
+def test_ui_does_not_touch_worker_core_directly():
+    src = (ROOT / "game" / "ui" / "main_window.py").read_text(encoding="utf-8")
+    assert "worker._core" not in src and "._core." not in src

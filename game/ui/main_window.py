@@ -395,7 +395,7 @@ class MainWindow(QMainWindow):
 
     def _read_snapshot(self):
         """Read-only StateSnapshot for the region edit panel (never the live SimState)."""
-        return self.worker._core.create_snapshot()
+        return self.worker.read_snapshot()
 
     def _province_name_of_uid(self, uid: int) -> str:
         g = self.globe
