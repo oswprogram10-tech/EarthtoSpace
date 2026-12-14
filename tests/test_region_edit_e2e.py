@@ -190,7 +190,8 @@ def _ledger(st) -> dict:
         "region_uid": st.region_uid.copy(),
         "codes": list(st.region_idx_to_code),
         "prov_uid": st.province_uid.copy(),
-        "prov_region_uid": st.region_uid[st.province_region_id].copy(),
+        # sea / lake provinces have region -1: map them to -1, not region_uid[-1] (the last region, which a split changes)
+        "prov_region_uid": np.where(st.province_region_id >= 0, st.region_uid[np.maximum(st.province_region_id, 0)], -1),
         "owner": st.region_owner_country_id.copy(),
         "market": st.region_market_id.copy(),
         "pop_by_c": pop_by_c.copy(),
