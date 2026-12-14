@@ -29,6 +29,8 @@ from game.core.commands import (
     NegotiateLeaseCommand,
     OpenTradeRouteCommand,
     ReleaseRegionCommand,
+    RenameRegionCommand,
+    SplitRegionCommand,
     ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
@@ -356,6 +358,11 @@ def _construction_capacity_kernel(
     return new_cap
 
 
+def _region_index_of_uid(st: SimState, region_uid: int) -> int:
+    hit = np.flatnonzero(st.region_uid == int(region_uid))
+    return int(hit[0]) if hit.size else -1
+
+
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
 
@@ -376,6 +383,12 @@ class SimulationCore:
         self.last_tick_ms: float = 0.0
         self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
+        # M4-1-REGION-EDIT-01: the engine does not know who plays. The UI tells it every tick; region split /
+        # rename commands are only honoured for this country (-1 = nobody, every such command is refused).
+        # Not part of SimState: not hashed, not saved.
+        self.player_country_id: int = -1
+        # (command, Verdict) of every refused region-edit command of the last apply_pending_commands (UI detail text)
+        self.last_region_edit_verdicts: list[tuple[Command, object]] = []
 
     @classmethod
     def load_scenario(
@@ -428,6 +441,10 @@ class SimulationCore:
         """Queue CQRS commands to be deterministically sorted and applied at tick start."""
         self._command_queue.extend(commands)
 
+    def set_player_country(self, country_id: int) -> None:
+        """Tell the engine which country the human plays (-1 = none). Only that country may split / rename regions."""
+        self.player_country_id = int(country_id)
+
     def apply_pending_commands(self) -> list[Command]:
         """Sort and apply all pending CQRS commands deterministically at tick start."""
         # Reset every week so callers never see last week's refusals again.
@@ -475,6 +492,7 @@ class SimulationCore:
             "law.agentic_ai_charter": (2, LAW_SLOT_AI, 2),
         }
         self.last_command_rejections = []
+        self.last_region_edit_verdicts = []
 
         def _reject(c: Command, reason: str) -> None:
             self.last_command_rejections.append((c, reason))
@@ -779,6 +797,40 @@ class SimulationCore:
                     applied.append(cmd)
                 else:
                     _reject(cmd, "INVALID_REGION_RELEASE")
+
+            elif isinstance(cmd, SplitRegionCommand):
+                # region_edit imports game.core.constants, which initializes this package.
+                from game.geo.region_edit import apply_split
+
+                verdict, new_r = apply_split(st, cmd, self.player_country_id)
+                if verdict.ok:
+                    r_old = _region_index_of_uid(st, int(cmd.region_uid))
+                    self.last_week_events.append({
+                        "type": "REGION_SPLIT", "country_id": cid, "region_uid": int(cmd.region_uid),
+                        "region_id": r_old, "new_region_uid": int(st.region_uid[new_r]), "new_region_id": int(new_r),
+                        "new_region_name": str(st.region_display_names[new_r]),
+                        "region_name": str(st.region_display_names[r_old]),
+                        "provinces_moved": len({int(u) for u in cmd.province_uids}),
+                    })
+                    applied.append(cmd)
+                else:
+                    self.last_region_edit_verdicts.append((cmd, verdict))
+                    _reject(cmd, f"REGION_EDIT_{verdict.code}")
+
+            elif isinstance(cmd, RenameRegionCommand):
+                from game.geo.region_edit import apply_rename
+
+                verdict = apply_rename(st, cmd, self.player_country_id)
+                if verdict.ok:
+                    r_idx = _region_index_of_uid(st, int(cmd.region_uid))
+                    self.last_week_events.append({
+                        "type": "REGION_RENAMED", "country_id": cid, "region_uid": int(cmd.region_uid),
+                        "region_id": r_idx, "new_name": str(st.region_display_names[r_idx]),
+                    })
+                    applied.append(cmd)
+                else:
+                    self.last_region_edit_verdicts.append((cmd, verdict))
+                    _reject(cmd, f"REGION_EDIT_{verdict.code}")
 
         # Leased launch-site stock payments reach the host only after every command of the week
         for host_cid, amount in host_credits:

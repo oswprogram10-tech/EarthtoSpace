@@ -14,6 +14,7 @@ import hashlib
 import json
 import zlib
 from dataclasses import fields
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -336,12 +337,28 @@ def _append_rows(arr: np.ndarray, rows: np.ndarray) -> np.ndarray:
     return out
 
 
-def split_region(state: SimState, region_idx: int, province_uids: list[int] | tuple[int, ...]) -> int:
+def split_region(
+    state: SimState,
+    region_idx: int,
+    province_uids: list[int] | tuple[int, ...],
+    *,
+    links: Sequence[tuple[int, int, float, int]] | None = None,
+    new_name: str | None = None,
+) -> int:
     """Move the given provinces of a region into a new RegionNode and return its index.
 
     Conserves exactly: population, pop cash, stockpiles. Provinces must currently belong to the region
-    and must not be all of them. The new region keeps owner, market and character of the parent and is
-    linked to it by one LAND_RAIL edge.
+    and must not be all of them. The new region keeps owner, market and character of the parent.
+
+    Connections (M4-1-REGION-EDIT-01, RE-A):
+    - ``links=None`` (release path, unchanged): one LAND_RAIL edge parent -> new region.
+    - ``links=[(other_region_idx, route_type, capacity_max, transit_weeks), ...]`` (player split): exactly
+      these edges and no others. The caller derived them from real map adjacency. Each edge runs from the
+      region with the lower internal code to the higher one (the rule of game.geo.transport).
+    ``new_name`` overrides the derived "<parent> (분할)" display name of the new region.
+
+    Atomic: every check that can refuse runs before the first change (a refused split changes nothing and
+    consumes no uid).
     """
     n_r = int(state.region_id.shape[0])
     if int(state.province_uid.shape[0]) == 0:
@@ -362,12 +379,31 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
     area_new = float(state.province_area_km2[pos].sum())
     share = (area_new / area_all) if area_all > 0.0 else (pos.size / owned.size)
 
-    # --- region row
+    # --- every refusal comes before the first change (atomic)
     known = REGION_COPY | REGION_ZERO | REGION_SHARE | REGION_SPECIAL
     rfields = region_group_fields()
     unknown = sorted(set(rfields) - known)
     if unknown:
         raise GeographyError(f"split_region does not know how to split {unknown}")
+    pknown = POP_COPY | POP_ZERO | POP_SHARE | POP_SPECIAL
+    pfields = pop_group_fields()
+    punknown = sorted(set(pfields) - pknown)
+    if punknown:
+        raise GeographyError(f"split_region does not know how to split {punknown}")
+    link_rows: list[tuple[int, int, float, int]] = []
+    if links is not None:
+        for other, rtype, cap, weeks in links:
+            if not (0 <= int(other) < n_r):
+                raise GeographyError(f"link to unknown region {other}")
+            if not (np.isfinite(cap) and float(cap) >= 0.0):
+                raise GeographyError("link capacity must be finite and >= 0")
+            link_rows.append((int(other), int(rtype), float(cap), max(1, int(weeks))))
+        if len({o for o, _, _, _ in link_rows}) != len(link_rows):
+            raise GeographyError("duplicate link target")
+    if new_name is not None and not str(new_name):
+        raise GeographyError("empty region name")
+
+    # --- region row
     new_r = n_r
     for name in rfields:
         arr = getattr(state, name)
@@ -394,7 +430,7 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
     state.region_idx_to_code.append(code)
     state.region_code_to_idx[code] = new_r
     pname = state.region_display_names[region_idx] if region_idx < len(state.region_display_names) else parent_code
-    state.region_display_names.append(f"{pname} (분할)")
+    state.region_display_names.append(str(new_name) if new_name is not None else f"{pname} (분할)")
     pparent = state.region_parent_code[region_idx] if region_idx < len(state.region_parent_code) else ""
     state.region_parent_code.append(pparent)
 
@@ -429,11 +465,6 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
             setattr(state, name, _append_rows(arr, rows))
 
     # --- people without an anchor: area share (the recorded fallback)
-    pknown = POP_COPY | POP_ZERO | POP_SHARE | POP_SPECIAL
-    pfields = pop_group_fields()
-    punknown = sorted(set(pfields) - pknown)
-    if punknown:
-        raise GeographyError(f"split_region does not know how to split {punknown}")
     movers = [int(p) for p in np.flatnonzero(state.pop_region_id == region_idx)
               if int(state.pop_size[p]) > 0 and int(state.pop_anchor_uid[p]) < 0]
     n_fallback_pops = len(movers)
@@ -478,10 +509,15 @@ def split_region(state: SimState, region_idx: int, province_uids: list[int] | tu
         "pops_moved_by_anchor": int(p_move.size), "pops_split_by_area_fallback": n_fallback_pops,
         "law_overrides_inherited": int(inherit.size),
     })
-    graph.add_edge(
-        state, region_idx, new_r, ROUTE_TYPE_LAND_RAIL,
-        delta_v=SPLIT_LINK_DELTA_V, capacity_max=SPLIT_LINK_CAPACITY,
-    )
+    if links is None:
+        graph.add_edge(
+            state, region_idx, new_r, ROUTE_TYPE_LAND_RAIL,
+            delta_v=SPLIT_LINK_DELTA_V, capacity_max=SPLIT_LINK_CAPACITY,
+        )
+    else:
+        for other, rtype, cap, weeks in sorted(link_rows):
+            a, b = (other, new_r) if state.region_idx_to_code[other] < code else (new_r, other)
+            graph.add_edge(state, a, b, rtype, delta_v=0.0, capacity_max=cap, transit_weeks=weeks)
     return new_r
 
 

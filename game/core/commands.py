@@ -182,6 +182,50 @@ class ResolveIndependenceCommand(Command):
         return f"INDEP:{self.country_id}:{self.region_id}:{self.choice}"
 
 
+@dataclass(frozen=True, slots=True)
+class SplitRegionCommand(Command):
+    """M4-1-REGION-EDIT-01: the player splits provinces of one of its own land regions into a new region.
+
+    Separate from ReleaseRegionCommand: nothing is released, owner and market stay. ``region_uid`` and
+    ``province_uids`` are permanent ids (never array indexes), so a command built from an old snapshot is
+    refused as stale instead of hitting a different region. ``expected_province_uids`` is every province
+    the region held when the player chose (the stale-selection check). Names are optional display names
+    (empty = keep the current name / derive one for the new region).
+    """
+
+    country_id: int
+    region_uid: int
+    province_uids: tuple[int, ...]
+    expected_province_uids: tuple[int, ...]
+    new_region_name: str = ""
+    parent_region_name: str = ""
+    priority: int = PRIORITY_L3
+    type_id: int = 12
+
+    def to_log_key(self) -> str:
+        moved = ",".join(str(u) for u in sorted(self.province_uids))
+        return f"SPLITREGION:{self.country_id}:{self.region_uid}:{moved}"
+
+
+@dataclass(frozen=True, slots=True)
+class RenameRegionCommand(Command):
+    """M4-1-REGION-EDIT-01: the player changes the display name of one of its own land regions.
+
+    Only ``SimState.region_display_names`` changes; region uid, internal code and history data stay.
+    ``expected_name`` is the name the player saw (stale check).
+    """
+
+    country_id: int
+    region_uid: int
+    new_name: str
+    expected_name: str = ""
+    priority: int = PRIORITY_L3
+    type_id: int = 13
+
+    def to_log_key(self) -> str:
+        return f"RENAMEREGION:{self.country_id}:{self.region_uid}"
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

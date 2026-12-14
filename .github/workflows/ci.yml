@@ -72,7 +72,9 @@ jobs:
         run: |
           xvfb-run -a pytest -v --junitxml=reports/ui-junit.xml \
             tests/test_m3_ui.py \
-            tests/test_m2_playable.py
+            tests/test_m2_playable.py \
+            tests/test_region_edit_ui.py \
+            tests/test_region_edit_ui_integration.py
 
       - name: Upload UI test report
         if: always()

@@ -92,3 +92,34 @@ def test_click_selects_the_region_of_the_bound_map(fallback_widget):
         ev = QMouseEvent(kind, pos, pos, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         (w.mousePressEvent if kind == QMouseEvent.Type.MouseButtonPress else w.mouseReleaseEvent)(ev)
     assert got == [expect] and w.selected_region == expect
+
+
+def test_click_reports_the_province_under_the_click_not_the_hovered_one(fallback_widget):
+    """M4-1-REGION-EDIT-01 follow-up: province_clicked carries the province at the release point, even
+    when the mouse never moved there (no hover event) and another province was hovered before."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    w, _geo = fallback_widget
+    hover_at, click_at = QPointF(400.5, 250.5), QPointF(560.5, 180.5)
+    d_hover, d_click = w.pick_at(hover_at.x(), hover_at.y()), w.pick_at(click_at.x(), click_at.y())
+    assert d_hover >= 0 and d_click >= 0 and d_hover != d_click
+    hovered: list[int] = []
+    clicked: list[int] = []
+    w.province_hovered.connect(hovered.append)
+    w.province_clicked.connect(clicked.append)
+    w.mouseMoveEvent(QMouseEvent(QMouseEvent.Type.MouseMove, hover_at, hover_at, Qt.MouseButton.NoButton,
+                                 Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    assert hovered == [d_hover]
+    for kind, fn in ((QMouseEvent.Type.MouseButtonPress, w.mousePressEvent),
+                     (QMouseEvent.Type.MouseButtonRelease, w.mouseReleaseEvent)):
+        fn(QMouseEvent(kind, click_at, click_at, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                       Qt.KeyboardModifier.NoModifier))
+    assert clicked == [d_click]
+    # off the map: the click reports -1
+    off = QPointF(400, 10)
+    for kind, fn in ((QMouseEvent.Type.MouseButtonPress, w.mousePressEvent),
+                     (QMouseEvent.Type.MouseButtonRelease, w.mouseReleaseEvent)):
+        fn(QMouseEvent(kind, off, off, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                       Qt.KeyboardModifier.NoModifier))
+    assert clicked == [d_click, -1]

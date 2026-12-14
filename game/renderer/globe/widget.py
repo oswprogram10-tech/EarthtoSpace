@@ -78,6 +78,7 @@ def _qcolor(c) -> QColor:
 class GlobeViewport(QOpenGLWidget):
     region_selected = Signal(int)
     province_hovered = Signal(int)
+    province_clicked = Signal(int)  # dense province under the click point itself (-1 = none), before region_selected
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -526,7 +527,9 @@ class GlobeViewport(QOpenGLWidget):
         if ev.button() != Qt.MouseButton.LeftButton or self._press is None:
             return
         if not self._dragged:
-            region = self.region_at(ev.position().x(), ev.position().y())
+            dense = self.pick_at(ev.position().x(), ev.position().y())
+            self.province_clicked.emit(dense)
+            region = region_of_dense(dense, self._frame_arrays()[0])
             if region >= 0:
                 self.selected_region = region
                 self.region_selected.emit(region)

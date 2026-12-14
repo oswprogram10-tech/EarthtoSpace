@@ -51,6 +51,9 @@ class SimWorker(QThread):
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()
+        # Guards every access to self._core that can overlap a tick or a core swap. Lock order: when both
+        # are needed, _core_lock is taken first, then _control_lock (never the other way round).
+        self._core_lock = threading.RLock()
         self._paused: bool = True
         self._speed: int = 1
         self._step_once_budget: int = 0
@@ -66,6 +69,11 @@ class SimWorker(QThread):
     def set_player_country(self, country_id: int) -> None:
         with self._control_lock:
             self._player_country_id = int(country_id)
+
+    def read_snapshot(self):
+        """A read-only StateSnapshot taken between ticks (never during a tick or a load swap)."""
+        with self._core_lock:
+            return self._core.create_snapshot()
 
     def enqueue_command(self, cmd: Command) -> None:
         self._cmd_queue.put(cmd)
@@ -114,6 +122,11 @@ class SimWorker(QThread):
         return cmds
 
     def _execute_one_week(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
+        with self._core_lock:
+            return self._execute_one_week_locked(paused, speed, p_cid)
+
+    def _execute_one_week_locked(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
+        self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
         player_cmds = self._drain_commands()
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
@@ -153,6 +166,10 @@ class SimWorker(QThread):
                 if reason == "TECH_PREREQ_MISSING" and tid >= 0:
                     text += ": " + ", ".join(missing_tech_prerequisites(self._core.state, int(p_cid), tid))
                 self.status_message.emit(f"연구 착수 거부 — {name}: {text}")
+            elif str(reason).startswith("REGION_EDIT_"):
+                from game.ui.panels.region_edit_dialog import reason_text
+
+                self.status_message.emit(f"주 편집 거부 — {reason_text(str(reason))}")
             else:
                 self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
 
@@ -174,7 +191,7 @@ class SimWorker(QThread):
             self.load_failed.emit(reason)
             self.status_message.emit(f"불러오기 실패: {reason} — 현재 게임은 그대로입니다")
             return None
-        with self._control_lock:
+        with self._core_lock, self._control_lock:
             self._core = new_core
             self._player_country_id = new_pcid
             self._paused = True
