@@ -132,6 +132,7 @@ B2-FIX-03 뒤 남은 것(자세히는 `docs/b2_fix_03_report.md` 4절): (1) 후�
 
 ## 3.1 M4 작업 방식 (2026-12-10 사용자 확정. M4-0은 Claude Code 직접 완료, 워커는 아직 안 띄움)
 
+- **2026-12-14 갱신**: 앞으로 코드·문서를 바꾸는 명령은 모두 이 방식(Claude Code 분석·분할 → 오픈코드 워커 병렬 실행 → Claude Code 검수·병합)으로 처리한다. 절차는 `CLAUDE.md`의 "오픈코드 병렬 위임", 실행 도구는 `tools/opencode_worker.sh`(클라우드/리눅스용). 클라우드 시험 결과: OpenCode 2.0 이상 필요(1.x는 xingchi가 거절), 동시 12개 요청까지 거절 없음.
 - **실행 구조**: Claude Code(Opus)가 작업 카드·지시문을 쓰고 검수한다. 구현은 오픈코드 워커가 맡는다(`opencode run -m xingchi/gpt-6.1-sol`, 방식 B: `plan-handoff`로 지시문, `review-task`로 검수).
 - **모델**: 2026-12-10 연결 확인 결과 `xingchi/gpt-6.1-sol`만 응답함. `xingchi/gpt-6`, `xingchi/gpt-5.6`은 "이 그룹에 지원 계정 없음"으로 거절됨.
 - **동시 워커 수**: API 한도는 10개지만 **기본 4개, 최대 5개**. 이유: 서로 파일이 겹치지 않는 일이 한 시점에 4~5개뿐이고, 공통 파일(`state.py`, `snapshot.py`, `persistence.py`, `commands.py`, `engine.py`)을 여럿이 고치면 충돌과 결정론·보존 위반 위험이 크며, 검수가 병목이고, 이 PC(6코어 12스레드, 22GB)에서 워커마다 Numba 컴파일·테스트를 돌리면 5개를 넘을 때 서로 느려지고 성능 측정도 흐려진다. 남는 자리는 재시도·긴급 수정용.
