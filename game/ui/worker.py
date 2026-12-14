@@ -153,6 +153,10 @@ class SimWorker(QThread):
                 if reason == "TECH_PREREQ_MISSING" and tid >= 0:
                     text += ": " + ", ".join(missing_tech_prerequisites(self._core.state, int(p_cid), tid))
                 self.status_message.emit(f"연구 착수 거부 — {name}: {text}")
+            elif str(reason).startswith("REGION_EDIT_"):
+                from game.ui.panels.region_edit_dialog import reason_text
+
+                self.status_message.emit(f"주 편집 거부 — {reason_text(str(reason))}")
             else:
                 self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
 
