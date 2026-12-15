@@ -1,0 +1,122 @@
+name: Public baseline A-A diagnostic
+on:
+  push:
+    branches: [bench/r1-public-aa-20261215]
+    paths: [.github/workflows/r1-public-aa-20261215.yml]
+permissions:
+  contents: read
+concurrency:
+  group: r1-public-aa-20261215
+  cancel-in-progress: false
+jobs:
+  public-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NUMBA_THREADING_LAYER: tbb
+      NUMBA_NUM_THREADS: 4
+      EARTHTOSPACE_SIM_THREADS: 4
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+    steps:
+      - name: Prepare only the public pinned build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/reports"
+          [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux && "$(nproc)" -ge 4 ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libtbb12
+          cd "$RUNNER_TEMP"
+          GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/oswprogram10-tech/EarthtoSpace.git public-source
+          for side in A B; do
+            git -C public-source worktree add --quiet --detach "$RUNNER_TEMP/ets-$side" 915bbc4af63083e5cdf0d5d6c2ed50415294f953
+            [[ "$(git -C "$RUNNER_TEMP/ets-$side" rev-parse HEAD)" == 915bbc4af63083e5cdf0d5d6c2ed50415294f953 ]]
+          done
+          python3.12 -m venv "$RUNNER_TEMP/r1-venv"
+          "$RUNNER_TEMP/r1-venv/bin/python" -m pip install "numpy==2.2.6" "numba==0.68.1" "llvmlite==0.50.0" "msgpack==1.2.4" "zstandard==0.26.0"
+          {
+            "$RUNNER_TEMP/r1-venv/bin/python" --version
+            "$RUNNER_TEMP/r1-venv/bin/python" -m pip freeze
+            dpkg-query -W libtbb12
+            grep '^PRETTY_NAME=' /etc/os-release
+            echo "public_commit=915bbc4af63083e5cdf0d5d6c2ed50415294f953"
+          } > "$GITHUB_WORKSPACE/reports/runtime.txt"
+      - name: One sequential public A-A diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/reports"
+          py="$RUNNER_TEMP/r1-venv/bin/python"
+          [[ "$GITHUB_ACTIONS" == true && "$RUNNER_OS" == Linux && "$(uname -s)" == Linux ]]
+          [[ "$(nproc)" -ge 4 && -r /proc/pressure/cpu ]]
+          [[ "$(stat -fc %T /sys/fs/cgroup)" == cgroup2fs ]]
+          cg="/sys/fs/cgroup$(awk -F: '$1 == 0 {print $3}' /proc/self/cgroup)"
+          [[ -d "$cg" && -r "$cg/cpu.stat" ]]
+          folder="$cg"
+          while [[ "$folder" == /sys/fs/cgroup* ]]; do
+            if [[ -r "$folder/cpu.max" ]]; then
+              read -r quota period < "$folder/cpu.max"
+              echo "$quota $period" >> "$out/quota.txt"
+              [[ "$quota" == max ]] || (( quota >= 4 * period ))
+            fi
+            [[ "$folder" == /sys/fs/cgroup ]] && break
+            folder="$(dirname "$folder")"
+          done
+          snapshot() {
+            grep '^Cpus_allowed_list:' /proc/self/status
+            cat /proc/pressure/cpu
+            cat "$cg/cpu.stat"
+          }
+          measure() (
+            set -e
+            side="$1"
+            tag="$2"
+            cd "$RUNNER_TEMP/ets-$side"
+            [[ "$(git rev-parse HEAD)" == 915bbc4af63083e5cdf0d5d6c2ed50415294f953 && -z "$(git status --porcelain --untracked-files=normal)" ]]
+            echo "$tag $side" >> "$out/order.txt"
+            snapshot > "$out/$tag.cpu-before.txt"
+            export NUMBA_CACHE_DIR="$RUNNER_TEMP/ets-cache-$side"
+            export PYTHONPATH="$PWD"
+            "$py" - "$out/$tag.json" > "$out/$tag.log" 2>&1 <<'PY'
+          import sys, runpy
+          import numba as nb
+          @nb.njit(parallel=True, cache=False)
+          def probe(n):
+              total = 0
+              for i in nb.prange(n):
+                  total += i
+              return total
+          probe(10000)
+          assert nb.threading_layer() == "tbb" and nb.get_num_threads() == 4
+          target = sys.argv[1]
+          sys.argv = ["tools/bench_scale.py","--family","codex","--regions","500","1000","--countries","1","--weeks","65","--warmup","5","--seed","42","--pop-model","2","--out",target]
+          try:
+              runpy.run_path(sys.argv[0], run_name="__main__")
+          except SystemExit as e:
+              if e.code:
+                  raise
+          from game.core.engine import sim_thread_count
+          assert sim_thread_count() == 4 and nb.get_num_threads() == 4 and nb.threading_layer() == "tbb"
+          print("threading=tbb numba_threads=4 engine_threads=4")
+          PY
+            snapshot > "$out/$tag.cpu-after.txt"
+          )
+          printf 'AB\nBA\nAB\nBA\nAB\nBA\n' > "$out/plan.txt"
+          measure A warmup_A
+          measure B warmup_B
+          for i in 1 2 3 4 5 6; do
+            if (( i % 2 )); then sides=(A B); else sides=(B A); fi
+            for side in "${sides[@]}"; do measure "$side" "pair${i}_$side"; done
+          done
+          cd "$out"
+          sha256sum *.json *.log *.txt > SHA256SUMS.txt
+      - name: Preserve public baseline-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-baseline-aa-evidence
+          path: reports/
+          retention-days: 7
+          if-no-files-found: warn
