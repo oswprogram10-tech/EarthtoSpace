@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "revision": "jovian-1",
+  "body_id": "io",
+  "naif_id": 501,
+  "source": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+    "version": "pck00011.tpc 2022-12-27",
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "field": "BODY501_RADII",
+    "attribution": "N. Bachman / NASA NAIF, JPL; IAU 2015 constants"
+  },
+  "license": "Numeric axis facts only. Original game partitions. No SPICE software, kernel, image, DEM or third-party mesh redistributed. No agency endorsement.",
+  "target_province_km2": 1864.0930727486434,
+  "target_source": "EarthtoSpace previous design value 149078979.4/79974, land only. No Earth IDs imported.",
+  "count": 22367,
+  "province_count": 22367,
+  "radius_km": 1821.498154147915,
+  "surface_area_km2": 41693402.17913995,
+  "geometry_scale": {
+    "model": "triaxial ellipsoid",
+    "axes_abc_km": [
+      1829.4,
+      1819.4,
+      1815.7
+    ],
+    "axes_earthtospace_xyz_km": [
+      1819.4,
+      1815.7,
+      1829.4
+    ],
+    "radius_km_definition": "equal-area scale for unit camera, not a substitute for the axes"
+  },
+  "area_km2": {
+    "min": 1159.2420385984424,
+    "p05": 1547.5612277439602,
+    "median": 1859.939579940308,
+    "p95": 2195.6205185075164,
+    "max": 2684.7917473154403,
+    "mean": 1864.0587552707093,
+    "std": 196.8786454995571,
+    "total": 41693402.17913996
+  },
+  "area_method": "Gauss-Legendre 64x64 affine sphere surface integral, checked against 32x32; exact spherical case. Cells use solid angles and radial Jacobian at centers scaled to total.",
+  "coordinates": "Body-fixed planetocentric degrees, +east. X east 90, Y north, Z at 0. Latitude +90..-90; longitude [-180,180).",
+  "lookup": {
+    "file": "surface_provinces.npz",
+    "key": "province_index",
+    "shape": [
+      2048,
+      4096
+    ],
+    "dtype": "int32",
+    "order": "north-up; latitude descending, longitude ascending, cell centers",
+    "id_format": "io:{index}",
+    "first_index": 1,
+    "last_index": 22367,
+    "background": 0,
+    "dense": "index-1; arrays and CSR use zero-based dense indices, raster_neighbor_* for raster only",
+    "mode": "raster floor for exchange; refine with warped nearest seed on sphere for smooth boundaries and canonical picks."
+  },
+  "mesh": {
+    "method": "Pole-anchored, jittered equal-area Fibonacci sequence; dual convex hull; common inverse warp; radial projection onto PCK figure.",
+    "seed": 501000,
+    "frequency": [
+      -30.615004480066155,
+      184.43673430674002,
+      72.43062035527846
+    ],
+    "amplitude": 0.0013526047342884635,
+    "vertices": 44730,
+    "edges": 67095,
+    "faces": 22367,
+    "euler": 2,
+    "coordinates": "vertex_xyz in warped unit space. Physical shared curves in km via radial(body, warp.undo(norm(lerp(q0,q1,t)))).",
+    "degree_range": [
+      4,
+      8
+    ],
+    "raster_edges": 66962
+  },
+  "terrain": {
+    "available": false,
+    "description": "Neutral calculation figure, no elevations. No geological or political boundaries."
+  },
+  "precision": "Raster spacing 0.087890625 degrees. Per-cell areas approximate at vector outlines. Source axis constants quoted in km.",
+  "gaps": [
+    "No measured relief or natural boundary map included anywhere. Observation status not inferred. No jurisdiction, population or resource assignment."
+  ],
+  "arrays": {
+    "province_index": {
+      "shape": [
+        2048,
+        4096
+      ],
+      "dtype": "<i4",
+      "sha256": "745ef85e42995f1a6f67e1e42847b36b13f300ef4f58a557d821e7b2e0889e2f"
+    },
+    "latitude": {
+      "shape": [
+        2048
+      ],
+      "dtype": "<f8",
+      "sha256": "26256f1f589abbdc2daf588e0ddb1bb43ad4b1f20edd598f2d5770c8271f74fb"
+    },
+    "longitude": {
+      "shape": [
+        4096
+      ],
+      "dtype": "<f8",
+      "sha256": "db8e38c9e5f029d38f31527abb6e57dabad376dcca8383e8bd5dcbbdfa1a6552"
+    },
+    "area_km2": {
+      "shape": [
+        22367
+      ],
+      "dtype": "<f8",
+      "sha256": "7e01c9a8d6fdc463e39eeb2402a23e6621691b0b7efd8d497a7e01cef4cf5c9e"
+    },
+    "center_latlon": {
+      "shape": [
+        22367,
+        2
+      ],
+      "dtype": "<f8",
+      "sha256": "d17539a1aff80ce57174c3863feed130e98e9f3cef20700fe20e0a7d841574f5"
+    },
+    "neighbor_ptr": {
+      "shape": [
+        22368
+      ],
+      "dtype": "<i4",
+      "sha256": "94f1c7b115896269c0bbcd649e1e102646537d9b83832d94402f11fded7dec92"
+    },
+    "neighbor_idx": {
+      "shape": [
+        134190
+      ],
+      "dtype": "<i4",
+      "sha256": "25c5b5481e408782356294f94639f8198fc9c76460304f3a9d459b372dc215b8"
+    },
+    "raster_neighbor_ptr": {
+      "shape": [
+        22368
+      ],
+      "dtype": "<i4",
+      "sha256": "5dc29165623aa574a8b905df71f88209eb241a6689725111b7a4a2a21a6ba920"
+    },
+    "raster_neighbor_idx": {
+      "shape": [
+        133924
+      ],
+      "dtype": "<i4",
+      "sha256": "d95a13e71da6d49761a1f5a3d8be6c9df7f9aa4fe57436eaaeea6935fb335d38"
+    },
+    "seed_xyz": {
+      "shape": [
+        22367,
+        3
+      ],
+      "dtype": "<f4",
+      "sha256": "de3c3cc191c7fc50ff1a9e8d21b414a929503d559565a405ac09cc009856e35a"
+    },
+    "vertex_xyz": {
+      "shape": [
+        44730,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "ce95d070cc4a0d6bd3cdcebbd5027f822b63e3daab2793c20f4ad44ed835f516"
+    },
+    "edge_vertex": {
+      "shape": [
+        67095,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "8e5633ac94dcbcf68e83fa6328d1efae6295264cae1a081cb991494f01945782"
+    },
+    "edge_province": {
+      "shape": [
+        67095,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "d2d489020a1d9f6c37aeddecc368875b1f3e7a146e1e664110acea310ead812d"
+    }
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "77e6f0360f6befe02f9e7e482d0d9b1908796b8086ad7c86fcc61a7dc07fbf7a",
+      "bytes": 3676085
+    }
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "revision": "kbo5-v1",
+  "body_id": "haumea",
+  "ko": "하우메아",
+  "namespace": "haumea:{index}",
+  "count": 4699,
+  "target_province_km2": 1864.0930727486434,
+  "area_km2": 8758988.35308515,
+  "mean_area_km2": 1864.0111413247816,
+  "std_km2": 73.91960943350792,
+  "area_distribution_km2": {
+    "min": 1572.5226428122673,
+    "p05": 1724.3026226828797,
+    "median": 1869.000566936221,
+    "p95": 1980.362014550894,
+    "max": 2083.2277232276047
+  },
+  "source": {
+    "version": "Ortiz et al. Nature 550 (2017), occultation solution; axes as reported by Dunham et al. (2019) ±30,4,16 km",
+    "urls": [
+      "https://doi.org/10.1038/nature24051",
+      "https://doi.org/10.3847/1538-4357/ab13b3"
+    ],
+    "retrieved": "2026-12-17",
+    "use": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
+  },
+  "geometry_scale": "km, body-centred XYZ; +Z north, +X local 0, longitude atan2(Y,X), planetocentric latitude, arbitrary orientation",
+  "axes_km": [
+    1161.0,
+    852.0,
+    513.0
+  ],
+  "radius_km": 797.6206575106592,
+  "radius_definition": "volume-equivalent",
+  "shape": "triaxial approximation",
+  "terrain": "none; computational surface only",
+  "precision": "엄폐와 광도곡선에 의존하는 삼축 타원체 추정안이다. 실제 형상과 자전 위상은 확정하지 않았다.",
+  "gaps": "No elevation or geology applied anywhere. Coverage of fictional partitions is global.",
+  "license": "Independently calculated geometry. Attribution and limitations in README. No third-party asset license conveyed.",
+  "payload": "surface_provinces.npz",
+  "lookup": "province_index int32, 1-based; north-up cell centers, lon [-180,180), lat +90 to -90. Vector adjacency authoritative.",
+  "shape_hw": [
+    2048,
+    4096
+  ],
+  "adjacent_pairs": 14091,
+  "raster_pairs": 14072,
+  "edge_steps": 12,
+  "reference_main": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+  "payload_sha256": "f9d6e5378e85830edfc03d8f3cd0ffda1315217eff03511aa87deddc9c3af393",
+  "arrays": {
+    "seeds": {
+      "shape": [
+        4699,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "e97bc1abc3e373630535a216d82180796364a6905e7029faa5637dc694553388"
+    },
+    "centers_km": {
+      "shape": [
+        4699,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "aee3f44ff3fffba628c9775291e3fce75b2bbd97810077bf18db3a9f3b825f1e"
+    },
+    "adjacency": {
+      "shape": [
+        14091,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "51b72e79b705426fbb2c0957108b3cd871d4bdf5f22d331f0d5b7b01f71d6ff1"
+    },
+    "edge_corner_index": {
+      "shape": [
+        14091,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "7194e4e233adfa0450a023479da51262169f9beb66a5122db9c58602c6b99398"
+    },
+    "edge_xyz_km": {
+      "shape": [
+        14091,
+        13,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "f401da973efb9b9328631112a3eb4d2b13058d1745fcafe24eea89f210757581"
+    },
+    "vertex_xyz": {
+      "shape": [
+        9394,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "e6b7f5327a388ac640a6a6e7537bf85fbca87198471128bfe9e28cbde90cd216"
+    },
+    "edge_vertex": {
+      "shape": [
+        14091,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "7194e4e233adfa0450a023479da51262169f9beb66a5122db9c58602c6b99398"
+    },
+    "edge_province": {
+      "shape": [
+        14091,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "30bc6a5d852628b90f07c4466905f78d4f9bbd1d1f15bcd4e0d143735d7d549a"
+    },
+    "seed_xyz": {
+      "shape": [
+        4699,
+        3
+      ],
+      "dtype": "<f4",
+      "sha256": "69799c7dde2a921019ebadee14a8299e3e11f38d77a0cfa3c4ddc264dfcc7047"
+    },
+    "province_area_km2": {
+      "shape": [
+        4699
+      ],
+      "dtype": "<f8",
+      "sha256": "58f70f860b9510466fa0ab222666402159a051ad59466cd778fe914c630e8cc1"
+    },
+    "province_index": {
+      "shape": [
+        2048,
+        4096
+      ],
+      "dtype": "<i4",
+      "sha256": "28010b56a2a286c9817eb91c9013b79fdb365abbc3ca6b13b51f897dc0c0fa86"
+    },
+    "raster_adjacency": {
+      "shape": [
+        14072,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "33a02a53288b0c48c00861c42b4651b205c8f2bedeac9d11833bf3e0db66b210"
+    },
+    "axes_km": {
+      "shape": [
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "826135651efce67b216673a6aba7ce9d844e39a8d6652c933a49e4f080a6e5e5"
+    },
+    "area_km2": {
+      "shape": [
+        4699
+      ],
+      "dtype": "<f8",
+      "sha256": "58f70f860b9510466fa0ab222666402159a051ad59466cd778fe914c630e8cc1"
+    },
+    "center_latlon": {
+      "shape": [
+        4699,
+        2
+      ],
+      "dtype": "<f8",
+      "sha256": "9b2fb94e17675b9484db454f0d8fe27f01baf1cdc5fcf530b3dfa2fba8b912ef"
+    },
+    "neighbor_ptr": {
+      "shape": [
+        4700
+      ],
+      "dtype": "<i4",
+      "sha256": "dd83350abe9ddad04726354d23dc54e94d9a7605377e5a434500ebf28d640fe9"
+    },
+    "neighbor_idx": {
+      "shape": [
+        28182
+      ],
+      "dtype": "<i4",
+      "sha256": "71b77348a5fa95c3661fc6aac5d286cd7dcac4d64e4b102996d968f6278a312f"
+    },
+    "raster_neighbor_ptr": {
+      "shape": [
+        4700
+      ],
+      "dtype": "<i4",
+      "sha256": "f068cd12ca8c9df1b53338dd73945a9ca9145b2d8692886c85ee79b227785cfb"
+    },
+    "raster_neighbor_idx": {
+      "shape": [
+        28144
+      ],
+      "dtype": "<i4",
+      "sha256": "a6d70d239c62b44acf65a92f83b0a24163a906033078fa30d928fec16a4e0a2e"
+    },
+    "latitude": {
+      "shape": [
+        2048
+      ],
+      "dtype": "<f8",
+      "sha256": "26256f1f589abbdc2daf588e0ddb1bb43ad4b1f20edd598f2d5770c8271f74fb"
+    },
+    "longitude": {
+      "shape": [
+        4096
+      ],
+      "dtype": "<f8",
+      "sha256": "db8e38c9e5f029d38f31527abb6e57dabad376dcca8383e8bd5dcbbdfa1a6552"
+    },
+    "authalic_z": {
+      "shape": [
+        2049
+      ],
+      "dtype": "<f8",
+      "sha256": "ac99c4aab789c6f3309023ac27ef1b4484703d1c96b6ef5856ba7260df6f7720"
+    }
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "f9d6e5378e85830edfc03d8f3cd0ffda1315217eff03511aa87deddc9c3af393",
+      "bytes": 5309725
+    }
+  },
+  "province_id": "haumea:{index}",
+  "adapter": "pick.Surface; vector + raster CSR, local parameter frame, elevation unavailable"
+}

@@ -79,6 +79,51 @@ def check_faces(z, n, total):
     assert np.allclose(np.bincount(ids, area)[1:], z["province_area_km2"], rtol=1.0e-5)
 
 
+def check_regional(root_dir, original):
+    from game.surface_hub.regional import Region
+
+    rows = json.loads((root_dir / "assets/maps/provinces/catalog.json").read_bytes())
+    totals = json.loads((root_dir / "assets/maps/surface_credits/provinces27.json").read_bytes())
+    assert len(rows) == 27 and not (original.keys() & rows.keys())
+    assert sum(row["count"] for row in rows.values()) == 238490
+    for name, archive in totals.items():
+        assert sum(r["count"] for r in rows.values() if r["region"] == name) == archive["count"]
+    for key, row in rows.items():
+        base = root_dir / row["root"]
+        assert set(f.name for f in base.iterdir()) == set(row["files"]) | {"surface_runtime_manifest.json"}
+        for name, expected in row["files"].items():
+            assert hashlib.sha256((base / name).read_bytes()).hexdigest() == expected, (key, name)
+        s = Region(key, row, root_dir)
+        assert s.credits()
+        n, grid = s.count, s.grid
+        assert n == max(1, round(row["area_km2"] / (149078979.4 / 79974)))
+        assert (s.area > 0).all() and np.isclose(s.area.sum(), row["area_km2"], rtol=1e-7)
+        assert grid.shape[1] == 2 * grid.shape[0]
+        assert np.count_nonzero(np.bincount(grid.ravel())) == n and components(grid) == n
+        assert np.all(grid[0] == grid[0, 0]) and np.all(grid[-1] == grid[-1, 0])
+        assert all(s.cell(lat, 180) == s.cell(lat, -180) for lat in range(-90, 91))
+        if s.mesh:
+            ids = s.face_province_index
+            assert len(np.unique(ids)) == n and s.hit(len(ids) - 1)["index"] == ids[-1]
+        if s.region == "outer":
+            with np.load(base / "surface_runtime.npz", allow_pickle=False) as z:
+                ptr, adj = z["adjptr"][1:], z["adj"] - 1
+        elif s.mesh:
+            with np.load(base / "surface_provinces.npz", allow_pickle=False) as z:
+                ptr, adj = z["neighbor_ptr"], z["neighbor_idx"]
+        else:
+            ptr, adj = s.ptr, s.neighbors
+        assert len(ptr) == n + 1 and ptr[0] == 0 and ptr[-1] == len(adj)
+        assert ((adj >= 0) & (adj < n)).all() and (n == 1 or np.diff(ptr).min() > 0)
+        src = np.repeat(np.arange(n, dtype=np.int64), np.diff(ptr))
+        assert np.all(src != adj)
+        dst = adj.astype(np.int64)
+        edges = np.unique(src * n + dst)
+        assert len(edges) == len(src) and np.array_equal(edges, np.sort(dst * n + src))
+        print("PASS", key, n, grid.shape, "connected, symmetric", len(edges) // 2, "pairs")
+        del s, grid
+
+
 def main():
     root_dir = Path.cwd()
     audit = json.loads((root_dir / "assets/maps/surface_credits/terrain9.json").read_bytes())
@@ -110,6 +155,7 @@ def main():
                 mode = "periodic grid"
             print("PASS", key, n, grid.shape, mode, "connected")
             del grid
+    check_regional(root_dir, catalog)
 
 
 if __name__ == "__main__":

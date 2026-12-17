@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "body_id": "oberon",
+  "name_ko": "오베론",
+  "naif_id": 704,
+  "system": "uranus",
+  "target_province_km2": 1864.0930727486434,
+  "reference": "ETS design area: 149078979.4 km² / 79974 Earth land provinces",
+  "count": 3908,
+  "province_count": 3908,
+  "axes_km": [
+    761.4,
+    761.4,
+    761.4
+  ],
+  "radius_km": 761.4,
+  "surface_area_km2": 7285101.533607618,
+  "geometry_scale": {
+    "model": "mean-radius sphere",
+    "units": "km",
+    "radius_km": "equal-area radius for game camera only",
+    "frame": "PCK principal axes, X prime, Y east, Z north, planetocentric east-positive; game XYZ = PCK YZX",
+    "mesh": "surface_mesh.npz uses PCK XYZ km, indexed CCW triangles, one ID per face. Welded global mesh. No DEM.",
+    "area": "4πr² or 64x256 Gauss-Legendre/periodic quadrature. Grid distribution uses radial surface Jacobian."
+  },
+  "lookup": {
+    "format": "oberon:{index}",
+    "min_index": 1,
+    "max_index": 3908,
+    "index_base": 1,
+    "off_sphere": 0,
+    "grid_file": "surface_provinces.npz",
+    "array": "province_index",
+    "dtype": "int32",
+    "width": 2304,
+    "height": 1152,
+    "coords": "east longitude [-180,180), latitude north to south, pixel centers, nearest ID by containing texel",
+    "runtime": "surface_runtime.npz: rowptr / exclusive end / id, area_km2, symmetric edge CSR adjptr / adj, slot 0 reserved"
+  },
+  "source": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "field": "BODY704_RADII",
+    "version": "pck00011.tpc, 2022-12-27, IAU WGCCRE 2015",
+    "credit": "NASA/JPL NAIF, N. Bachman, IAU WGCCRE",
+    "rules": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "rights": "Factual axis values only. No kernel, toolkit, imagery or third-party mesh included. Original mathematical partitions."
+  },
+  "terrain": {
+    "description": "neutral geometric reference surface only",
+    "license": "No external terrain assets used.",
+    "observed_relief": false
+  },
+  "precision": {
+    "grid_lon_lat_step_deg": 0.15625,
+    "continuous_edges": "10 subdivisions per spherical dual edge, inverse area-preserving twist. Coarse raster and continuous surface can differ at boundaries. Use raster for gameplay."
+  },
+  "gaps": "No measured elevations or textures anywhere. Height unknown for all provinces. No political interpretation.",
+  "topology": {
+    "cell_count": 2654208,
+    "runs": 104645,
+    "raster_components": 3908,
+    "zero_cells": 0,
+    "polar_ids": [
+      1,
+      3908
+    ],
+    "seam_rows_joined": 1100,
+    "seam_rows_shared_boundary": 52,
+    "ambiguous_two_label_checkerboards": 0,
+    "undirected_edges": 11718,
+    "adjacency_components": 1,
+    "degree_range": [
+      4,
+      8
+    ],
+    "area_km2": {
+      "min": 1617.7200440422996,
+      "p01": 1683.1268608204302,
+      "p05": 1733.261005095018,
+      "median": 1864.7465064636986,
+      "p95": 1997.2949439142028,
+      "p99": 2057.3517449338406,
+      "max": 2134.9308862755697
+    },
+    "mean_km2": 1864.1508530213966,
+    "std_km2": 78.35198504076449,
+    "sum_km2": 7285101.533607618,
+    "junction_texels_adjusted": 51
+  },
+  "mesh": {
+    "vertices": 117182,
+    "triangles": 234360,
+    "shared_edges": 11718,
+    "planar_triangle_area_km2": 7284344.372922957,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "euler_characteristic": 2
+  },
+  "sha256": {
+    "surface_provinces.npz": "b7ffbdf6182a5bdfc71ddddf7764e90c87870aaa7d6f50b359b1b36e1fc3a87e",
+    "surface_runtime.npz": "64781dac3bac3e3dc13c781bfeb56424d8b893695327f41d677b55d9f5a61a93",
+    "surface_mesh.npz": "ba43e4de71758d3a2a3263c859a2b5071830f87710f64bb095e54e26a1321201"
+  },
+  "generator": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "ref_commit": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+    "grid_sha256": "57e97de79d3b547a784dfc8a87c6ec075674213f51be08a4bfd28220c34434fb"
+  }
+}

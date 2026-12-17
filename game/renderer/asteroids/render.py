@@ -19,11 +19,11 @@ uniform usampler2D labels;
 uniform uint selected;
 in vec3 N;
 layout(location=0) out vec4 color;
-layout(location=1) out uint identity;
+layout(location=1) out uvec2 identity;
 void main(){
     int i=gl_PrimitiveID;
     uint id=texelFetch(labels,ivec2(i%1024,i/1024),0).r;
-    identity=(uint(i+1)<<10u)|id;
+    identity=uvec2(id,uint(i+1));
     vec3 n=normalize(N);
     float diff=max(0.,dot(n,normalize(vec3(-.65,.54,.52))));
     float rim=pow(1.-clamp(n.z,0.,1.),3.);
@@ -46,7 +46,7 @@ uniform uint selected;
 in vec2 uv;
 out vec4 outColor;
 uint province(ivec2 p){
-    return texelFetch(ids,clamp(p,ivec2(0),textureSize(ids,0)-1),0).r & 1023u;
+    return texelFetch(ids,clamp(p,ivec2(0),textureSize(ids,0)-1),0).r;
 }
 void main(){
     ivec2 p=ivec2(uv*vec2(textureSize(ids,0)));
@@ -68,9 +68,12 @@ void main(){
 
 
 class Renderer:
+    vertex = VERT
+    fragment = FRAG
+
     def __init__(self, ctx):
         self.ctx = ctx
-        self.shader = ctx.program(vertex_shader=VERT, fragment_shader=FRAG)
+        self.shader = ctx.program(vertex_shader=self.vertex, fragment_shader=self.fragment)
         self.post = ctx.program(vertex_shader=SCREEN, fragment_shader=POST)
         self.screen = ctx.vertex_array(self.post, [])
         self.mesh = []
@@ -84,11 +87,14 @@ class Renderer:
         # Native XYZ -> GlobeViewport world YZX. A single scalar preserves physical ratios.
         self.world_km = float(np.max(np.linalg.norm(v, axis=1)))
         xyz = np.ascontiguousarray(v[:, [1, 2, 0]] / self.world_km)
-        a, b, c = xyz[f].transpose(1, 0, 2)
-        ns = np.cross(b - a, c - a)
+        # Bound temporary storage on dense meshes (Phobos has over 3M faces).
         n = np.zeros_like(xyz)
-        for j in range(3):
-            np.add.at(n, f[:, j], ns)
+        for start in range(0, len(f), 65536):
+            block = f[start : start + 65536]
+            a, b, c = xyz[block].transpose(1, 0, 2)
+            ns = np.cross(b - a, c - a)
+            for j in range(3):
+                np.add.at(n, block[:, j], ns)
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-16)
         packed = np.ascontiguousarray(np.column_stack((xyz, n)), dtype="f4")
         labels = np.zeros(((len(f) + 1023) // 1024, 1024), np.uint16)
@@ -115,7 +121,7 @@ class Renderer:
             for obj in self.targets:
                 obj.release()
             self.color = ctx.texture(size, 4)
-            self.face = ctx.texture(size, 1, dtype="u4")
+            self.face = ctx.texture(size, 2, dtype="u4")
             self.face.filter = gl.NEAREST, gl.NEAREST
             self.depth = ctx.depth_renderbuffer(size)
             self.fbo = ctx.framebuffer([self.color, self.face], self.depth)
@@ -127,12 +133,7 @@ class Renderer:
         ctx.front_face = "ccw"
         ctx.cull_face = "back"
         self.fbo.clear(0, 0, 0, 0, depth=1)
-        self.shader["clip"].write(mvp_matrix(snap, W / H).T.astype("f4").tobytes())
-        self.shader["eye"].write(view_matrix(snap)[:3, :3].T.astype("f4").tobytes())
-        self.labels.use(0)
-        self.shader["labels"] = 0
-        self.shader["selected"] = int(selected)
-        self.vao.render()
+        self.draw(snap, W / H, selected)
         target.use()
         ctx.viewport = (0, 0, W, H)
         ctx.enable_only(0)
@@ -145,6 +146,14 @@ class Renderer:
         self.screen.render(vertices=3)
         self.valid = not moving
 
+    def draw(self, snap, aspect, selected):
+        self.shader["clip"].write(mvp_matrix(snap, aspect).T.astype("f4").tobytes())
+        self.shader["eye"].write(view_matrix(snap)[:3, :3].T.astype("f4").tobytes())
+        self.labels.use(0)
+        self.shader["labels"] = 0
+        self.shader["selected"] = int(selected)
+        self.vao.render()
+
     def pick(self, x, y):
         """Device pixels from top left. Never return a stale moving frame."""
         if not self.valid:
@@ -152,14 +161,13 @@ class Renderer:
         w, h = self.size
         if not (0 <= x < w and 0 <= y < h):
             return None
-        data = self.fbo.read(
-            viewport=(int(x), h - 1 - int(y), 1, 1), attachment=1, components=1, dtype="u4"
-        )
-        value = int.from_bytes(data, "little")
-        if value == 0:
+        data = self.fbo.read(viewport=(int(x), h - 1 - int(y), 1, 1), attachment=1, components=2, dtype="u4")
+        # Separate 32-bit channels preserve face and province IDs without bit truncation.
+        index, sample = map(int, np.frombuffer(data, dtype=np.uint32))
+        if index == 0:
             return None
-        hit = self.surface.hit((value >> 10) - 1)
-        if hit["index"] != (value & 1023):
+        hit = self.surface.hit(sample - 1)
+        if hit["index"] != index:
             raise RuntimeError("pick buffer mismatch")
         return hit
 

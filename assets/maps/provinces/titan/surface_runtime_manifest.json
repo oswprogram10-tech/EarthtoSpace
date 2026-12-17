@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "body_id": "titan",
+  "naif_id": 606,
+  "stable_body_id": "naif:606",
+  "pack_version": "saturn-1",
+  "count": 44692,
+  "province_count": 44692,
+  "width": 6144,
+  "height": 3072,
+  "semiaxes_abc_km": [
+    2575.15,
+    2574.78,
+    2574.47
+  ],
+  "radius_km": 2574.7999849957146,
+  "geometry_scale": "Triaxial reference ellipsoid in km. radius_km is volume-equivalent only. Game X=B east 90, Y=C north, Z=A east 0.",
+  "surface_area_km2": 83309948.1015592,
+  "target_province_km2": 1864.0930727486434,
+  "target_source": "EarthtoSpace design land area 149078979.4 km² / 79974. Count is round(ellipsoid area / target).",
+  "area_method": "Gauss-Legendre ellipsoid integral and spherical triangle quadrature with ellipsoid Jacobian, normalized to total",
+  "area_quadrature_relative_residual": 1.78864127675153e-16,
+  "area_km2": {
+    "min": 1420.6644488192171,
+    "p05": 1698.7692545709929,
+    "median": 1863.7704804436785,
+    "p95": 2032.113393096208,
+    "max": 2313.732524132612,
+    "mean": 1864.0908462713503,
+    "sd": 101.50865905915971
+  },
+  "id_format": "titan:{index}, 1..count",
+  "coordinates": "Body-fixed planetocentric degrees, positive east [-180,180), latitude north up. Not west-positive IAU cartographic longitude.",
+  "terrain": "Calculation ellipsoid only. No DEM, imagery, high-resolution patch, geology or inferred ownership.",
+  "precision": "Nominal ellipsoid axes as published. All local relief unsupported. No observational coverage implied.",
+  "gaps": "No missing province. No measured height supplied anywhere.",
+  "source": {
+    "product": "NASA/JPL NAIF generic PCK pck00011.tpc",
+    "version": "2022-12-27",
+    "author": "Nat Bachman, NASA/JPL NAIF",
+    "field": "BODY606_RADII",
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "license_url": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "license": "Commercial use permitted under NAIF rules. Only numeric semiaxes used. No kernel or toolkit distributed. Original procedural game partitions."
+  },
+  "lookup": "Continuous: inverse triaxial scaling, normalize, inverse shear, closest seed. Grid: int32, latitude descending, longitude ascending, cell centres. CSR offsets 0-based, adjacent IDs 1-based.",
+  "topology": {
+    "method": "Equal-area spiral, seeded tangent jitter and damped centroidal relaxation, spherical Voronoi, six invertible sinusoidal twists, triaxial scale",
+    "vertex_count": 89380,
+    "face_count": 44692,
+    "edge_count": 134070,
+    "euler": 2,
+    "components_per_id": 1,
+    "adjacency_symmetric": true,
+    "grid_mesh_contact_difference": 0,
+    "snapped_centers": 561,
+    "island_cells_reassigned": 0
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "a1e27fb40507c94c4842b2f6acdc0e7f83ffed149e9a9ab6d2fbeabf01f2415a",
+      "arrays": {
+        "province_index": {
+          "dtype": "<i4",
+          "shape": [
+            3072,
+            6144
+          ],
+          "sha256": "9ff820c4c0bd2e7446771d314d5884724ebf52f94707b3dc888b7003aeeb2567"
+        },
+        "lat": {
+          "dtype": "<f8",
+          "shape": [
+            3072
+          ],
+          "sha256": "2c5e3ee472380db02b60afdb8ba1081dbe1630cb38b2ee22aee31a76f2692de9"
+        },
+        "lon": {
+          "dtype": "<f8",
+          "shape": [
+            6144
+          ],
+          "sha256": "8b9f15dfd9ba5aa029a06a0fe966ba2b9b489857a975c888d9b8e5fce0f28b98"
+        },
+        "center_latlon": {
+          "dtype": "<f8",
+          "shape": [
+            44692,
+            2
+          ],
+          "sha256": "84261ca917448d87db35c6b9db37fbf762274344f2c8fa51fd372ff9642bdfaa"
+        },
+        "area_km2": {
+          "dtype": "<f8",
+          "shape": [
+            44692
+          ],
+          "sha256": "52254b7577ecd5eda8c96f1667b10dcea9e9544eee16b8cb4473a79fd3cb1207"
+        },
+        "adjacency_offset": {
+          "dtype": "<i4",
+          "shape": [
+            44693
+          ],
+          "sha256": "2945e4e7aae54209f94f3d09cd821baec7374ca7114ba163403bba750384dced"
+        },
+        "adjacency_index": {
+          "dtype": "<i4",
+          "shape": [
+            268140
+          ],
+          "sha256": "0eea1146d34b95eecc14fbe14db88db8a5400367bbca92ff4f24872d0bba7bcc"
+        }
+      }
+    },
+    "surface_mesh.npz": {
+      "sha256": "5c2ed2414812fb61bc3c523c818879bd51d5cc3e550a5d6a116b598a3feff4a7",
+      "arrays": {
+        "vertex_xyz": {
+          "dtype": "<f8",
+          "shape": [
+            89380,
+            3
+          ],
+          "sha256": "5a718322cb426a0e945abe12df3fc360fd43a1fc0f4a261a8cb98bf2bfb9c774"
+        },
+        "seed_xyz": {
+          "dtype": "<f8",
+          "shape": [
+            44692,
+            3
+          ],
+          "sha256": "eb1a0dc487bb30c23d85bf5cf23ff41355cd5c6000a37af36451318dfe021ec4"
+        },
+        "ring_offset": {
+          "dtype": "<i4",
+          "shape": [
+            44693
+          ],
+          "sha256": "2945e4e7aae54209f94f3d09cd821baec7374ca7114ba163403bba750384dced"
+        },
+        "ring_vertex": {
+          "dtype": "<i4",
+          "shape": [
+            268140
+          ],
+          "sha256": "71adbe3193326deeeb58ace2b565726fcec1eb84d49f69b3b3e0a1f6a8ca31ea"
+        },
+        "twists": {
+          "dtype": "<f8",
+          "shape": [
+            6,
+            3
+          ],
+          "sha256": "e6559b068f4279167d4d640e257a81a569b7a1ad1fbc8f51082bb3dcfd855157"
+        },
+        "scale_xyz_km": {
+          "dtype": "<f8",
+          "shape": [
+            3
+          ],
+          "sha256": "376060636de7bbdcce93c33fd9f51f91488aaefeb4cfba3c9e01892000809199"
+        }
+      }
+    }
+  }
+}

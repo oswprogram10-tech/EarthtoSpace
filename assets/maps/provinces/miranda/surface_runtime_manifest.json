@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "body_id": "miranda",
+  "name_ko": "미란다",
+  "naif_id": 705,
+  "system": "uranus",
+  "target_province_km2": 1864.0930727486434,
+  "reference": "ETS design area: 149078979.4 km² / 79974 Earth land provinces",
+  "count": 375,
+  "province_count": 375,
+  "axes_km": [
+    240.4,
+    234.2,
+    232.9
+  ],
+  "radius_km": 235.82869209515786,
+  "surface_area_km2": 698880.8633257571,
+  "geometry_scale": {
+    "model": "triaxial reference ellipsoid",
+    "units": "km",
+    "radius_km": "equal-area radius for game camera only",
+    "frame": "PCK principal axes, X prime, Y east, Z north, planetocentric east-positive; game XYZ = PCK YZX",
+    "mesh": "surface_mesh.npz uses PCK XYZ km, indexed CCW triangles, one ID per face. Welded global mesh. No DEM.",
+    "area": "4πr² or 64x256 Gauss-Legendre/periodic quadrature. Grid distribution uses radial surface Jacobian."
+  },
+  "lookup": {
+    "format": "miranda:{index}",
+    "min_index": 1,
+    "max_index": 375,
+    "index_base": 1,
+    "off_sphere": 0,
+    "grid_file": "surface_provinces.npz",
+    "array": "province_index",
+    "dtype": "int32",
+    "width": 768,
+    "height": 384,
+    "coords": "east longitude [-180,180), latitude north to south, pixel centers, nearest ID by containing texel",
+    "runtime": "surface_runtime.npz: rowptr / exclusive end / id, area_km2, symmetric edge CSR adjptr / adj, slot 0 reserved"
+  },
+  "source": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "field": "BODY705_RADII",
+    "version": "pck00011.tpc, 2022-12-27, IAU WGCCRE 2015",
+    "credit": "NASA/JPL NAIF, N. Bachman, IAU WGCCRE",
+    "rules": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "rights": "Factual axis values only. No kernel, toolkit, imagery or third-party mesh included. Original mathematical partitions."
+  },
+  "terrain": {
+    "description": "neutral geometric reference surface only",
+    "license": "No external terrain assets used.",
+    "observed_relief": false
+  },
+  "precision": {
+    "grid_lon_lat_step_deg": 0.46875,
+    "continuous_edges": "10 subdivisions per spherical dual edge, inverse area-preserving twist. Coarse raster and continuous surface can differ at boundaries. Use raster for gameplay."
+  },
+  "gaps": "No measured elevations or textures anywhere. Height unknown for all provinces. No political interpretation.",
+  "topology": {
+    "cell_count": 294912,
+    "runs": 10859,
+    "raster_components": 375,
+    "zero_cells": 0,
+    "polar_ids": [
+      1,
+      375
+    ],
+    "seam_rows_joined": 371,
+    "seam_rows_shared_boundary": 13,
+    "ambiguous_two_label_checkerboards": 0,
+    "undirected_edges": 1119,
+    "adjacency_components": 1,
+    "degree_range": [
+      5,
+      7
+    ],
+    "area_km2": {
+      "min": 1580.2865224990285,
+      "p01": 1669.5107264512978,
+      "p05": 1721.3048734364445,
+      "median": 1872.7556602414736,
+      "p95": 1968.8967937182033,
+      "p99": 2003.401442530382,
+      "max": 2104.3224225117424
+    },
+    "mean_km2": 1863.6823022020192,
+    "std_km2": 76.69571890479854,
+    "sum_km2": 698880.8633257572,
+    "junction_texels_adjusted": 1
+  },
+  "mesh": {
+    "vertices": 11192,
+    "triangles": 22380,
+    "shared_edges": 1119,
+    "planar_triangle_area_km2": 698092.0389036541,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "euler_characteristic": 2
+  },
+  "sha256": {
+    "surface_provinces.npz": "8faf3838d90bdfa1c9eb76ddc3dc364b85e8fe2251a923554d73a0c997786ef5",
+    "surface_runtime.npz": "919d6e2694d2a443df31c6df00ca243746ae4e5c577666e905a07fbe5520cea7",
+    "surface_mesh.npz": "82cb0228cea98b7adfcd46331ef39490d46cecc96b82a571092e9c67b6bca9dc"
+  },
+  "generator": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "ref_commit": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+    "grid_sha256": "63cfa36f12310e07b97774fed35f9dc5103de846debf48bb13b6ac784304061b"
+  }
+}

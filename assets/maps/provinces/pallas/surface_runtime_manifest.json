@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "body_id": "pallas",
+  "target_province_km2": 1864.0930727486434,
+  "count": 452,
+  "surface_area_km2": 843258.595102472,
+  "area_km2": {
+    "min": 1393.7353198785577,
+    "p05": 1519.1318805138244,
+    "median": 1845.9228215095586,
+    "p95": 2244.861794803079,
+    "max": 2537.918179926901,
+    "mean": 1865.616360846177,
+    "std": 213.69981405426967
+  },
+  "radius_km": 259.0451444394254,
+  "radius_definition": "surface-area equivalent, for display only",
+  "geometry_scale": "km, original body-fixed +Z north +X zero +Y 90E; triangle cross-product area, no rescaling",
+  "source_vertices_faces": [
+    1602,
+    3200
+  ],
+  "vertices": 131373,
+  "faces": 262742,
+  "width": 1024,
+  "height": 512,
+  "checks": {
+    "grid_cells_cleaned": 0,
+    "connected_provinces": 452,
+    "uncovered": 0,
+    "non_manifold": 0,
+    "orphan_faces": 0,
+    "duplicate_ids": 0,
+    "euler": 2,
+    "adjacency_symmetric": true,
+    "undirected_neighbors": 1350,
+    "min_degree": 4,
+    "max_degree": 7,
+    "sum_error_km2": 0.0
+  },
+  "source": {
+    "file": "Pallas.shape",
+    "url": "https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt",
+    "sha256": "43a882fc1ced4d291b4fc566c4a8e17531f484dedf4d8e998f0ec1899122f3a6",
+    "product": "DAMIT model 4395, 2020-02-13, D = 513 ± 6 km",
+    "credit": "Marsset et al. (2020), 2020NatAs...4..569M · DAMIT, © Astronomical Institute of Charles University, Josef Ďurech, Vojtěch Sidorin · Ďurech et al. (2010) A&A 513 A46.",
+    "references": [
+      "https://damit.cuni.cz/projects/damit/asteroid_models/view/4395",
+      "https://damit.cuni.cz/projects/damit/references/view/679",
+      "https://damit.cuni.cz/projects/damit/pages/about_damit"
+    ],
+    "license": "CC BY 4.0. Commercial adaptation and sharing allowed with attribution, license link and indication of changes. No endorsement.",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "frame": "DAMIT model-local XYZ, not registered to IAU meridian",
+    "gaps": "Coarse Earth-based reconstruction. No regional accuracy or observation mask. Diameter uncertainty is not local height error. No high-resolution relief added."
+  },
+  "terrain": "original shape in km, no height raster or synthetic terrain",
+  "precision": "Coarse Earth-based reconstruction. No regional accuracy or observation mask. Diameter uncertainty is not local height error. No high-resolution relief added.",
+  "license": "CC BY 4.0. Commercial adaptation and sharing allowed with attribution, license link and indication of changes. No endorsement.",
+  "changes": "Reindex. Remove unreferenced rows. Planar subdivision on multi-province bodies. Original game partitions, lookup, projection and color styling.",
+  "id_format": "pallas:{index}",
+  "index_base": 1,
+  "lookup": {
+    "primary": "surface_mesh.npz, vertices_km, faces (0-based), face_province_index (1-based)",
+    "secondary": "surface_provinces.npz, province_index int32 [H,W] pixel centers north to south, lon [-180,180) east-positive; center_latlon in degrees. neighbor_ptr and neighbor_idx dense 0-based CSR from shared mesh edges. No raster ownership semantics."
+  },
+  "sha256": {
+    "surface_mesh.npz": "acc1b9b8b59b9792e2b5f45982f17066381a7c829b2fcf9011b10d693ac3ce99",
+    "surface_provinces.npz": "3b2088c70c69e8bca4469532d52b37546e29a253708db399fe1d738276fe2f79"
+  },
+  "array_sha256": {
+    "surface_mesh.npz/vertices_km": {
+      "dtype": "<f8",
+      "shape": [
+        131373,
+        3
+      ],
+      "sha256": "e061186df02c0c74f192cd36e5f326044add67c1b4dabe6447913c8cf9a31702"
+    },
+    "surface_mesh.npz/faces": {
+      "dtype": "<i4",
+      "shape": [
+        262742,
+        3
+      ],
+      "sha256": "de1793fac465a2026888d7675303666ef7c19392eb7429acf7c2853b822c8892"
+    },
+    "surface_mesh.npz/face_province_index": {
+      "dtype": "<i4",
+      "shape": [
+        262742
+      ],
+      "sha256": "aafa16e1c2e5011f969265fbe9ea3c17cc36d8ed2af56a3ffe542140b892358b"
+    },
+    "surface_provinces.npz/province_index": {
+      "dtype": "<i4",
+      "shape": [
+        512,
+        1024
+      ],
+      "sha256": "0b51ac442cc6537ce95e60fab3a19a825ccb9321de30870467726b006249d1da"
+    },
+    "surface_provinces.npz/longitude": {
+      "dtype": "<f8",
+      "shape": [
+        1024
+      ],
+      "sha256": "dc1c169a70f4420694ccda8261401b51684e5b8fcd85e1a648cb5097a4027118"
+    },
+    "surface_provinces.npz/latitude": {
+      "dtype": "<f8",
+      "shape": [
+        512
+      ],
+      "sha256": "c7d766411c7d009382a6c18cd5823e127d49ccf8937c4a088da08c0b9a8b4abc"
+    },
+    "surface_provinces.npz/area_km2": {
+      "dtype": "<f8",
+      "shape": [
+        452
+      ],
+      "sha256": "60d3c01bbe1dc7c7656c0aab39d2c5d262b497d173f543440bfb3f6736860bef"
+    },
+    "surface_provinces.npz/center_latlon": {
+      "dtype": "<f8",
+      "shape": [
+        452,
+        2
+      ],
+      "sha256": "afddb03241362a5b59e50db67f12a1fc9f558c55760c63d340d7d5ec1a2c45d3"
+    },
+    "surface_provinces.npz/neighbor_ptr": {
+      "dtype": "<i4",
+      "shape": [
+        453
+      ],
+      "sha256": "a506cc0d289156933ebecc100c9748f13ab7dababa4d492351a791ffc98d3743"
+    },
+    "surface_provinces.npz/neighbor_idx": {
+      "dtype": "<i4",
+      "shape": [
+        2700
+      ],
+      "sha256": "ede3556cc64f1a30d41767cd0bba85e2e1f4b5b3665bc8ca44db185f95e5879b"
+    }
+  }
+}

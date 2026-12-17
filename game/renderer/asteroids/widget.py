@@ -12,6 +12,7 @@ from .surface import load
 
 
 class AsteroidView(QOpenGLWidget):
+    renderer_type = Renderer
     province_selected = Signal(str)
     details = Signal(str)
 
@@ -54,7 +55,7 @@ class AsteroidView(QOpenGLWidget):
     def initializeGL(self):
         try:
             self.ctx = moderngl.create_context(require=330)
-            self.renderer = Renderer(self.ctx)
+            self.renderer = self.renderer_type(self.ctx)
             self.context().aboutToBeDestroyed.connect(self.release)
         except Exception as exc:
             self.error = str(exc)
@@ -103,14 +104,17 @@ class AsteroidView(QOpenGLWidget):
             return
         self.last_hit = hit
         self.selected = hit["index"]
-        self.details.emit(
+        self.details.emit(self.describe(hit))
+        self.province_selected.emit(hit["province_id"])
+        self.update()
+
+    def describe(self, hit):
+        return (
             f"{hit['province_id']}    ·    {hit['area_km2']:,.4f} km²    ·    "
             f"이웃 {len(self.surface.neighbors(self.selected))}개    ·    "
             f"DSK #{hit['plate_id']}    ·    λ {hit['longitude']:.2f}°  φ {hit['latitude']:.2f}°    ·    "
             f"Δh {hit['delta_km']:+.5f} km"
         )
-        self.province_selected.emit(hit["province_id"])
-        self.update()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:

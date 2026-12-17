@@ -33,7 +33,14 @@ def coords(lat, lon):
 
 
 def build(key, hub):
-    if key == "moon":
+    if key in hub.regional:
+        from .regional import RegionView
+
+        view = RegionView(key, hub.rows[key], ROOT)
+        model = view.surface
+        view.details.connect(hub.details.setText)
+        view.province_selected.connect(hub.publish)
+    elif key == "moon":
         from game.moon_runtime import MoonSurface
         from game.moon_runtime.ui import MoonGlobe
 
@@ -102,6 +109,12 @@ class Atlas(QDialog):
         self.selected_id = None
         self.key = None
         self.rows = json.loads(CATALOG.read_text(encoding="utf-8"))
+        extra = ROOT / "assets/maps/provinces/catalog.json"
+        self.regional = json.loads(extra.read_bytes()) if extra.is_file() else {}
+        if self.rows.keys() & self.regional.keys():
+            raise ValueError("Duplicate surface namespace")
+        self.rows.update(self.regional)
+        self.names = {**BODIES, **{k: r["title"] for k, r in self.regional.items()}}
         self.outer = QVBoxLayout(self)
         self.outer.setContentsMargins(14, 12, 14, 10)
         top = QHBoxLayout()
@@ -110,7 +123,8 @@ class Atlas(QDialog):
         self.combo.setObjectName("bodies")
         self.combo.setMinimumWidth(143)
         top.addWidget(self.combo)
-        for key, title in BODIES.items():
+        self.combo.setMaxVisibleItems(12)
+        for key, title in self.names.items():
             row = self.rows.get(key)
             if not row:
                 continue
@@ -244,7 +258,7 @@ class Atlas(QDialog):
                 raise ValueError("manifest SHA-256")
             self.model, self.view = build(k, self)
         except Exception as exc:
-            self.notice.setText(f"{BODIES[k]} 팩을 불러올 수 없습니다. {exc}")
+            self.notice.setText(f"{self.names[k]} 팩을 불러올 수 없습니다. {exc}")
             return
         count = row["count"]
         self.stats.setText(f"프로빈스 {count:,}개    ·    평균 {row['area_km2'] / count:,.4f} km²")
@@ -259,7 +273,9 @@ class Atlas(QDialog):
         self.quality.setVisible(k == "venus")
         self.shade.setVisible(k == "mercury")
         self.shade.setText("음영 9×")
-        if k in PLANETS:
+        if k in self.regional:
+            self.foot.setText(self.model.caption)
+        elif k in PLANETS:
             self.foot.setText(CREDITS[k])
             self.sites.addItem("지역 표식")
             if k == "moon":
@@ -455,7 +471,9 @@ class Atlas(QDialog):
     def credits(self):
         if not self.view:
             return
-        if self.key in PLANETS:
+        if self.key in self.regional:
+            text = self.model.credits()
+        elif self.key in PLANETS:
             text = CREDITS[self.key] + "\n\n"
             text += dict(
                 moon="LOLA 8 px/° · 아폴로 11 NAC 2 m\nNASA SVS / LROC PDS · 퍼블릭 도메인",

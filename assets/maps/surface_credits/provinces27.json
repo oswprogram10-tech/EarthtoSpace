@@ -1,0 +1,32 @@
+{
+  "belt": {
+    "archive": "EarthtoSpace-MarsBelt-v1.zip",
+    "sha256": "9dfc7232f2c6cbf189b6b8e8379dec2589f08e3234bc292335a1537a11e6c07e",
+    "catalog_sha256": "f84bd4c832a8694a16c49ebda1d063a716cd576b0d7279a0bef98e3c2055fcd0",
+    "count": 2263
+  },
+  "jovian": {
+    "archive": "EarthtoSpace-Jovian-Provinces-v1.zip",
+    "sha256": "9f29bb6ca12ccd5ffd3af5ec3216ed958e57a9db8a9c7002bd9d1659da2cd2b8",
+    "catalog_sha256": "7418a6b3255016c40637554066e36d71b5dee01ef3e806868cbe44761527f952",
+    "count": 124624
+  },
+  "saturn": {
+    "archive": "EarthtoSpace-Saturn-7-v1.zip",
+    "sha256": "7816b4c7486038b949dc08d494c54f860ce1014b3c09cdd9703f2e1038835a0b",
+    "catalog_sha256": "0d4e649994894e8f288c39d576c34a510a5449e6fcddb0912af914643fea0ad6",
+    "count": 56978
+  },
+  "outer": {
+    "archive": "ETS-Outer6-Provinces-v1.zip",
+    "sha256": "d20a32985e4efbc33bfea151ecc338b4d64cc283e68c8fc7de4f6d5897b6ea09",
+    "catalog_sha256": "4b80685e6e58067cc23b402f265ff66b5ba2ef879b5ff230f3b1428a51982537",
+    "count": 25376
+  },
+  "kuiper": {
+    "archive": "EarthtoSpace-Kuiper-5-v1.zip",
+    "sha256": "ae826c397f6a14b83c3b0b219f9a2b7caf1a2c3eb0e10b687a2b4194cb19195c",
+    "catalog_sha256": "afb0ccf52be93c3f5563e15c419a8ecb95a0a88525e1ba7d6073f41c5d6c44f3",
+    "count": 29249
+  }
+}

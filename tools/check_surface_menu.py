@@ -129,7 +129,7 @@ def operate(w):
     else:
         d = atlas(w)
         assert d and d.view, w._lbl_status.text()
-        assert d.combo.count() == 9
+        assert d.combo.count() == 36
         assert d.combo.model().item(d.combo.findData("mars")).isEnabled() == (year == "2035")
         assert "game.surface_venus" not in sys.modules and "game.renderer.asteroids" not in sys.modules
 
@@ -240,7 +240,7 @@ def operate(w):
                 key(d, Qt.Key.Key_Tab, Qt.KeyboardModifier.ControlModifier)
             assert d.key == "moon"
             key(d, Qt.Key.Key_Tab, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
-            assert d.key == "apophis"
+            assert d.key == "eris"
         else:
             select()
             d.combo.setCurrentIndex(d.combo.findData("mercury"))
@@ -250,7 +250,7 @@ def operate(w):
         key(d, Qt.Key.Key_Escape)
         assert not atlas(w) and prior is w._view_stack.currentWidget()
         if year == "2035":
-            for name in ["moon", "venus", "mercury", "mars", "apophis", "ryugu", "bennu", "psyche", "vesta"]:
+            for name in list(d.rows):
                 w.activateWindow()
                 w.raise_()
                 QTest.qWait(70)

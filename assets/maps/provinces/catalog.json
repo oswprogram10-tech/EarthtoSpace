@@ -1,0 +1,323 @@
+{
+  "phobos": {
+    "title": "포보스",
+    "region": "belt",
+    "root": "assets/maps/provinces/phobos",
+    "count": 1,
+    "area_km2": 1650.4546545082947,
+    "sha256": "4c56410a48a3ffa72bd454cbc9ddee2f4d8f53d01d0f658d8789a211338fb5b2",
+    "files": {
+      "surface_mesh.npz": "339481f34bb3de31cfe3eb750bc5bd7ec1cd390ebc727780d637e00f502e5588",
+      "surface_provinces.npz": "6ce1c6a6cce743ebe52ec2ecaddf9c32d9af9b69b664848a9f70b7158e0b1bde"
+    }
+  },
+  "deimos": {
+    "title": "데이모스",
+    "region": "belt",
+    "root": "assets/maps/provinces/deimos",
+    "count": 1,
+    "area_km2": 518.5879660260264,
+    "sha256": "74c4a148e27aa0bc5ac8f38245ccc968a5c25d7df44199594bc40de21f0105c5",
+    "files": {
+      "surface_mesh.npz": "7d82f2eb135bc0e447d157c01af21ed181ada11fefb3f0ab4b623bf1c8d0f53f",
+      "surface_provinces.npz": "470ced9b223471a20ff02ab99b0ca79908ab3b5eb52344c7f37392bfb03f46cd"
+    }
+  },
+  "ceres": {
+    "title": "세레스",
+    "region": "belt",
+    "root": "assets/maps/provinces/ceres",
+    "count": 1491,
+    "area_km2": 2780179.585206194,
+    "sha256": "73d466c098e6e5ad82748889fdf455be8d7b056c63e61ff205d57206ad429357",
+    "files": {
+      "surface_mesh.npz": "7aca47b3f48f5c0fe1bc106c1f6b63397f3e5d098c9094918c0d09976883031f",
+      "surface_provinces.npz": "5306db632b382e8777ab82999c4ee7e86b13c582d3ef1dff80e3a74e90d43392"
+    }
+  },
+  "pallas": {
+    "title": "팔라스",
+    "region": "belt",
+    "root": "assets/maps/provinces/pallas",
+    "count": 452,
+    "area_km2": 843258.595102472,
+    "sha256": "c94746ef528ac553672f3efe9fad18983a53c77eaf5597283e1c0ad42bd4003d",
+    "files": {
+      "surface_mesh.npz": "acc1b9b8b59b9792e2b5f45982f17066381a7c829b2fcf9011b10d693ac3ce99",
+      "surface_provinces.npz": "3b2088c70c69e8bca4469532d52b37546e29a253708db399fe1d738276fe2f79"
+    }
+  },
+  "hygiea": {
+    "title": "히기에이아",
+    "region": "belt",
+    "root": "assets/maps/provinces/hygiea",
+    "count": 318,
+    "area_km2": 593444.0544769454,
+    "sha256": "8d31a7dd2646a98780afb2545af06f4e38c50039c4070b302460239c380ac8ee",
+    "files": {
+      "surface_mesh.npz": "bd2be559ee9b8d72a9609a0c8eb01a4146cadb4c0ae473c11ef707731954dd1f",
+      "surface_provinces.npz": "43ee9b3c602276ca88775e438e0c5f50a7b30bebddeae6bbbb52962cfaa967e0"
+    }
+  },
+  "io": {
+    "title": "이오",
+    "region": "jovian",
+    "root": "assets/maps/provinces/io",
+    "count": 22367,
+    "area_km2": 41693402.17913995,
+    "sha256": "addcba6e4d2657a2e9fa1d7d6cf55f5c9bbfdad2aef6e0383a08cbadc415dbda",
+    "files": {
+      "surface_provinces.npz": "77e6f0360f6befe02f9e7e482d0d9b1908796b8086ad7c86fcc61a7dc07fbf7a"
+    }
+  },
+  "europa": {
+    "title": "유로파",
+    "region": "jovian",
+    "root": "assets/maps/provinces/europa",
+    "count": 16422,
+    "area_km2": 30612888.886206884,
+    "sha256": "d734348daaff59a2ef5a38e55c85ea8e69a07f86bcbd4058b6b51c5eb5e823b3",
+    "files": {
+      "surface_provinces.npz": "f5a939ecf6d3b187b9d55fe8488d9335b58c6525a3fe37fd8a109b48af988894"
+    }
+  },
+  "ganymede": {
+    "title": "가니메데",
+    "region": "jovian",
+    "root": "assets/maps/provinces/ganymede",
+    "count": 46671,
+    "area_km2": 86999665.92935248,
+    "sha256": "2f2a8ec7ffbf62a42ecd5341641b8df70bb8b4728e823bd204098cdfe5795ced",
+    "files": {
+      "surface_provinces.npz": "150561bcfb9cae19b64f2f5dbc1b025bd53a3d4356d51b80d8c463ba219ef363"
+    }
+  },
+  "callisto": {
+    "title": "칼리스토",
+    "region": "jovian",
+    "root": "assets/maps/provinces/callisto",
+    "count": 39164,
+    "area_km2": 73004909.26814124,
+    "sha256": "1da58aeebf95f4fa8a074ba7501c7049adf71323e5dc531793854bc51e29a2ec",
+    "files": {
+      "surface_provinces.npz": "dfc0563a3b0460f55ec3da007c854f466da18c407742b4ebe2d892ad92abcabe"
+    }
+  },
+  "titan": {
+    "title": "타이탄",
+    "region": "saturn",
+    "root": "assets/maps/provinces/titan",
+    "count": 44692,
+    "area_km2": 83309948.1015592,
+    "sha256": "45e3bd6a9d01e2a91d2a61161f294a9947b4ca8ad0cbe73550510efc985668b4",
+    "files": {
+      "surface_mesh.npz": "5c2ed2414812fb61bc3c523c818879bd51d5cc3e550a5d6a116b598a3feff4a7",
+      "surface_provinces.npz": "a1e27fb40507c94c4842b2f6acdc0e7f83ffed149e9a9ab6d2fbeabf01f2415a"
+    }
+  },
+  "enceladus": {
+    "title": "엔셀라두스",
+    "region": "saturn",
+    "root": "assets/maps/provinces/enceladus",
+    "count": 428,
+    "area_km2": 798618.4962785966,
+    "sha256": "4823dddb6e933ae67caa303a37139cacc1b72cda10899ecd284f8c98255a497f",
+    "files": {
+      "surface_mesh.npz": "c57450543588e1afb5a8f72cc16c5c95ef3479a0fabeeea2346f3d0d6f99dcf9",
+      "surface_provinces.npz": "58fdaa7052a73496c629142729bb3116e6f3fffee5fd994e26633476878196f6"
+    }
+  },
+  "rhea": {
+    "title": "레아",
+    "region": "saturn",
+    "root": "assets/maps/provinces/rhea",
+    "count": 3930,
+    "area_km2": 7325339.658297596,
+    "sha256": "f40646902bce20d466f2d76046a17f111470d10bff398ac550916a188513f85e",
+    "files": {
+      "surface_mesh.npz": "4756da2039c6b581d29d5e2bebe2eff8d6637625ab9f51f1d72290d6003fcb59",
+      "surface_provinces.npz": "9c59b63ef9186583000d1de9e7d47b9bad19110e509d89ef6a25d0b06c972d00"
+    }
+  },
+  "iapetus": {
+    "title": "이아페투스",
+    "region": "saturn",
+    "root": "assets/maps/provinces/iapetus",
+    "count": 3637,
+    "area_km2": 6778828.903887324,
+    "sha256": "1a0519c386b42f6a4531d7b5ba9e8cff1bce8c7b9ae9bb37bcba0ce0cdae5365",
+    "files": {
+      "surface_mesh.npz": "1f432952e5a7fa32c4d3f0e313c59e60bfb77ac5add86007d8c9b2ba392c5978",
+      "surface_provinces.npz": "4243cbbec0c9ee1faf91de3e33d373f08dea6fdfe5d9913f94eeb8da07a60112"
+    }
+  },
+  "mimas": {
+    "title": "미마스",
+    "region": "saturn",
+    "root": "assets/maps/provinces/mimas",
+    "count": 265,
+    "area_km2": 494347.0867074755,
+    "sha256": "c1684c57a4e03cba71061fde8144986082c6f79867c358f87ec0cc501827c66c",
+    "files": {
+      "surface_mesh.npz": "6c62fbce860027e4ef567d2a6285920aa189db5718ffa1cc6a38f45171d92c48",
+      "surface_provinces.npz": "f63e7398af962718c2ad14f3e081e556817be2bc34e27f95f9165dff24e8079b"
+    }
+  },
+  "tethys": {
+    "title": "테티스",
+    "region": "saturn",
+    "root": "assets/maps/provinces/tethys",
+    "count": 1901,
+    "area_km2": 3543154.799646066,
+    "sha256": "8a1dd9f2f17b8dd522b243452af71d8cbf704d52e21b90745ee0693bfb9fde66",
+    "files": {
+      "surface_mesh.npz": "f0f89a81af66dc84f8a5f60e488bee9cbea92c59d083c479b8dc4df693b463dc",
+      "surface_provinces.npz": "d92adcf12edd95fdb9584ed2fa51b7112f63140803e22d4be881777f4ce48635"
+    }
+  },
+  "dione": {
+    "title": "디오네",
+    "region": "saturn",
+    "root": "assets/maps/provinces/dione",
+    "count": 2125,
+    "area_km2": 3961006.778757315,
+    "sha256": "df697094b7204b00458990e81b8f795a2176b314cc86a83f3fdd2d528a5a5a6b",
+    "files": {
+      "surface_mesh.npz": "37aa8b5036dcb7559e39e26b2fa97114c806e65e09b4a673484309e70e306b22",
+      "surface_provinces.npz": "9051e8e0988b8c5e5c55f3912d38abd5120ef4d26f937c74fa0fe282733e9d43"
+    }
+  },
+  "miranda": {
+    "title": "미란다",
+    "region": "outer",
+    "root": "assets/maps/provinces/miranda",
+    "count": 375,
+    "area_km2": 698880.8633257571,
+    "sha256": "f9c3d41ed286854f8487c83db0b8267bfe7387b4017135d4e4a169eac27ecefe",
+    "files": {
+      "surface_mesh.npz": "82cb0228cea98b7adfcd46331ef39490d46cecc96b82a571092e9c67b6bca9dc",
+      "surface_provinces.npz": "8faf3838d90bdfa1c9eb76ddc3dc364b85e8fe2251a923554d73a0c997786ef5",
+      "surface_runtime.npz": "919d6e2694d2a443df31c6df00ca243746ae4e5c577666e905a07fbe5520cea7"
+    }
+  },
+  "ariel": {
+    "title": "아리엘",
+    "region": "outer",
+    "root": "assets/maps/provinces/ariel",
+    "count": 2259,
+    "area_km2": 4211301.46276658,
+    "sha256": "c2597ffb7e19aadfdfde4911d171b48415875fa8c3311efbbe2e6af5312e6177",
+    "files": {
+      "surface_mesh.npz": "3cb923be7a13346fdd1d5c17d0a386485645ccdfb1986269979ca37fbecc385f",
+      "surface_provinces.npz": "77efb09b22da1550a9bd8c2240dce355e0cc36195d7188623e11f57c25c8a889",
+      "surface_runtime.npz": "ce059395dfe4a7924c70c4be890d851025199fc854ddf4c0686effb9e9a651dc"
+    }
+  },
+  "umbriel": {
+    "title": "움브리엘",
+    "region": "outer",
+    "root": "assets/maps/provinces/umbriel",
+    "count": 2305,
+    "area_km2": 4296116.518386783,
+    "sha256": "024a1ce8cbcf47e3d3f35d395324be05be5145f06ef9b273be7a116bac8f29b7",
+    "files": {
+      "surface_mesh.npz": "3645568c23cfd42e458bc2424e0671e037507611f7b041297f916cd2d75a3870",
+      "surface_provinces.npz": "89cacf1074bd3817b0ff8783bb1269465cdd6b1291fba4db7879a9eca1bb66b1",
+      "surface_runtime.npz": "88e98b47630229d73dae9b3c9d6f3ba0e553b7f9b99d7984ef7078b0707bf6e7"
+    }
+  },
+  "titania": {
+    "title": "티타니아",
+    "region": "outer",
+    "root": "assets/maps/provinces/titania",
+    "count": 4196,
+    "area_km2": 7820846.753602246,
+    "sha256": "e1649a3770960f1e132e296cda4826effd4964004970f4ce782a30ca3099d808",
+    "files": {
+      "surface_mesh.npz": "4ee7c01b75716b18efac6e32ec31130faf1688a0d72ec719d97097aca6701225",
+      "surface_provinces.npz": "177a4ae8b4499ddc12920ab15c14aac851f2ec578b61a818a9021d0025b91acf",
+      "surface_runtime.npz": "edca0ffd60ab5c8c759a5f929926580abc2fec8a37fd5894ffee96bc0670c097"
+    }
+  },
+  "oberon": {
+    "title": "오베론",
+    "region": "outer",
+    "root": "assets/maps/provinces/oberon",
+    "count": 3908,
+    "area_km2": 7285101.533607618,
+    "sha256": "a854106538ed07c5f565319c46b995c649bf7248d10035fdb25f3f45a2fee63e",
+    "files": {
+      "surface_mesh.npz": "ba43e4de71758d3a2a3263c859a2b5071830f87710f64bb095e54e26a1321201",
+      "surface_provinces.npz": "b7ffbdf6182a5bdfc71ddddf7764e90c87870aaa7d6f50b359b1b36e1fc3a87e",
+      "surface_runtime.npz": "64781dac3bac3e3dc13c781bfeb56424d8b893695327f41d677b55d9f5a61a93"
+    }
+  },
+  "triton": {
+    "title": "트리톤",
+    "region": "outer",
+    "root": "assets/maps/provinces/triton",
+    "count": 12333,
+    "area_km2": 22990511.31504774,
+    "sha256": "87aacfc56d7795f9b163b2a903dbcb8298c3546561f3115a0a6d3d67c36932aa",
+    "files": {
+      "surface_mesh.npz": "281cd99a589a4488c8f1f91665cc209cf6d4206efe5a89f516d4abc4cea7fc3c",
+      "surface_provinces.npz": "293bbefb8177f451cbd4405c0dd7c86c51c90d50b4c2130b1c8193771d1fed02",
+      "surface_runtime.npz": "0af711b82c5c4d581ba6457e29aca0e45b0cfc666bc8378748b384ceee7129d1"
+    }
+  },
+  "pluto": {
+    "title": "명왕성",
+    "region": "kuiper",
+    "root": "assets/maps/provinces/pluto",
+    "count": 9519,
+    "area_km2": 17744430.208299402,
+    "sha256": "46b517de593f457022176d8362bb6f6a985ebd73a2e743544e815d5c6a59faa0",
+    "files": {
+      "surface_provinces.npz": "db96dee788db9d953861094bf3d828cbdf2bcdc69a4cb31aba9c286c760d1c19"
+    }
+  },
+  "charon": {
+    "title": "카론",
+    "region": "kuiper",
+    "root": "assets/maps/provinces/charon",
+    "count": 2476,
+    "area_km2": 4614823.678934805,
+    "sha256": "fc57d822f467d567451ea10513c5053467847e38eb4842a2fa6c575c1550914b",
+    "files": {
+      "surface_provinces.npz": "3f585114dbb0b39fa68441b0789eb52ce0c3f35754d30182048f77c410a024fc"
+    }
+  },
+  "haumea": {
+    "title": "하우메아",
+    "region": "kuiper",
+    "root": "assets/maps/provinces/haumea",
+    "count": 4699,
+    "area_km2": 8758988.35308515,
+    "sha256": "183040b4db8d527021c895fa65b702e01e2e24d2b546b1a30b2ff503e1633cd1",
+    "files": {
+      "surface_provinces.npz": "f9d6e5378e85830edfc03d8f3cd0ffda1315217eff03511aa87deddc9c3af393"
+    }
+  },
+  "makemake": {
+    "title": "마케마케",
+    "region": "kuiper",
+    "root": "assets/maps/provinces/makemake",
+    "count": 3437,
+    "area_km2": 6406285.473717849,
+    "sha256": "acf888d9895cdf999f20210be0b3975f9c2daa5072490624c75873ed9957e673",
+    "files": {
+      "surface_provinces.npz": "3d27adf34afa3ea812590ec68c02a4ab57eea05b26b81c9c8aef94688b779400"
+    }
+  },
+  "eris": {
+    "title": "에리스",
+    "region": "kuiper",
+    "root": "assets/maps/provinces/eris",
+    "count": 9118,
+    "area_km2": 16996883.33549317,
+    "sha256": "f017b5b555ff4ffdda5d22803f2a523d24b5db463137e521505c0b0d3a52c2f5",
+    "files": {
+      "surface_provinces.npz": "2e94957d108bee6414635e776ab949bc3aa1df1660bf6ae5b73bb036c7d2ffc9"
+    }
+  }
+}
