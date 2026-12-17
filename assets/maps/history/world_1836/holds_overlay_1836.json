@@ -1,0 +1,5848 @@
+{
+ "schema": "ets_1836_holds_overlay/1",
+ "task": "Earth independent Aral terrain and 1836 gameplay water",
+ "world_layer": {
+  "uid_grid_sha256": "21424f0311d928132df5b20b470ad3790f0f1da3056e71989d78e6cce169b2e8",
+  "geo_json_sha256": "5615b9941807aa17b72b3c346dd3cd0924413e9496466854f7163b2901e119e1"
+ },
+ "manifest_sha256": "265c65d67ed9ab409fc703212c997dc5f4bd9c6bdab710dbb2a86b3c2ed9d431",
+ "aral_water_default_sha256": "dcd6a61144835abcf75d9ea716f8dbf8c4d8e0003c83aa09e16731e6610700e5",
+ "source_zip_sha256": "7145834f582255a00dbb9cfcd92d794d641548f20ad13e0a5fe212c3bc05d438",
+ "readonly_binding": "used",
+ "redirects": [
+  {
+   "kind": "owner",
+   "row": 416,
+   "col": 2118,
+   "layer_uid": 1127007,
+   "target_uid": 1116261,
+   "country": "NLD",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 446,
+   "col": 2116,
+   "layer_uid": 1127008,
+   "target_uid": 1107002,
+   "country": "PRU",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 510,
+   "col": 2154,
+   "layer_uid": 1126796,
+   "target_uid": 1116902,
+   "country": "PAR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 510,
+   "col": 2305,
+   "layer_uid": 1127166,
+   "target_uid": 1126055,
+   "country": "WAL",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 516,
+   "col": 2209,
+   "layer_uid": 1126755,
+   "target_uid": 1200010,
+   "country": "HAB",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 545,
+   "col": 2522,
+   "layer_uid": 1126721,
+   "target_uid": 1073963,
+   "country": "RUS",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 551,
+   "col": 1947,
+   "layer_uid": 1127152,
+   "target_uid": 1074046,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 555,
+   "col": 1948,
+   "layer_uid": 1127154,
+   "target_uid": 1074080,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 560,
+   "col": 1948,
+   "layer_uid": 1127146,
+   "target_uid": 1074223,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 691,
+   "col": 2595,
+   "layer_uid": 1126827,
+   "target_uid": 1076164,
+   "country": "KUWAIT",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 726,
+   "col": 2624,
+   "layer_uid": 1127241,
+   "target_uid": 1076503,
+   "country": "BHR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 731,
+   "col": 2419,
+   "layer_uid": 985,
+   "target_uid": 1057475,
+   "country": "EGY_ADMIN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 766,
+   "col": 2724,
+   "layer_uid": 1127040,
+   "target_uid": 1076855,
+   "country": "OMN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 828,
+   "col": 1760,
+   "layer_uid": 1127504,
+   "target_uid": 1127649,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 848,
+   "col": 3286,
+   "layer_uid": 1127382,
+   "target_uid": 1085416,
+   "country": "VNM_NGUYEN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 852,
+   "col": 1771,
+   "layer_uid": 1127495,
+   "target_uid": 1127639,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 852,
+   "col": 1781,
+   "layer_uid": 1127497,
+   "target_uid": 1127642,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 853,
+   "col": 1777,
+   "layer_uid": 1127496,
+   "target_uid": 761,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 854,
+   "col": 1768,
+   "layer_uid": 1127494,
+   "target_uid": 1127637,
+   "country": "POR",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 856,
+   "col": 3422,
+   "layer_uid": 1127082,
+   "target_uid": 1073756,
+   "country": "ESP_COLONIAL_PH",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 857,
+   "col": 3423,
+   "layer_uid": 1127125,
+   "target_uid": 1073891,
+   "country": "ESP_COLONIAL_PH",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 859,
+   "col": 3425,
+   "layer_uid": 3198,
+   "target_uid": 3208,
+   "country": "ESP_COLONIAL_PH",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 870,
+   "col": 3292,
+   "layer_uid": 1127374,
+   "target_uid": 1085395,
+   "country": "VNM_NGUYEN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 871,
+   "col": 3187,
+   "layer_uid": 1127278,
+   "target_uid": 1093625,
+   "country": "SIA",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 906,
+   "col": 3263,
+   "layer_uid": 1127376,
+   "target_uid": 1085247,
+   "country": "VNM_NGUYEN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 912,
+   "col": 3260,
+   "layer_uid": 1127397,
+   "target_uid": 1085253,
+   "country": "VNM_NGUYEN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 919,
+   "col": 3251,
+   "layer_uid": 1127394,
+   "target_uid": 1085609,
+   "country": "VNM_NGUYEN",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 1236,
+   "col": 2582,
+   "layer_uid": 1126894,
+   "target_uid": 1049963,
+   "country": "MERINA",
+   "basis": "game_approximation"
+  },
+  {
+   "kind": "owner",
+   "row": 485,
+   "col": 2155,
+   "layer_uid": 2257,
+   "target_uid": 601,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 485,
+   "col": 2156,
+   "layer_uid": 2253,
+   "target_uid": 601,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 486,
+   "col": 2155,
+   "layer_uid": 2252,
+   "target_uid": 601,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 487,
+   "col": 2155,
+   "layer_uid": 2247,
+   "target_uid": 1116747,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 487,
+   "col": 2157,
+   "layer_uid": 2251,
+   "target_uid": 2255,
+   "country": "HAB",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 488,
+   "col": 2155,
+   "layer_uid": 2249,
+   "target_uid": 1116747,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 488,
+   "col": 2156,
+   "layer_uid": 2248,
+   "target_uid": 1116747,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 488,
+   "col": 2157,
+   "layer_uid": 2250,
+   "target_uid": 1116727,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 490,
+   "col": 2160,
+   "layer_uid": 1126769,
+   "target_uid": 1116727,
+   "country": "CHE",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 514,
+   "col": 2226,
+   "layer_uid": 1127319,
+   "target_uid": 1109147,
+   "country": "HAB",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 534,
+   "col": 2247,
+   "layer_uid": 1126753,
+   "target_uid": 1126224,
+   "country": "OTT",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "owner",
+   "row": 832,
+   "col": 3197,
+   "layer_uid": 1127269,
+   "target_uid": 1093760,
+   "country": "SIA",
+   "basis": "game_approximation_adjacent"
+  },
+  {
+   "kind": "aral_default",
+   "row": 490,
+   "col": 2737,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 490,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2733,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 491,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2732,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 492,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2737,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 493,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 494,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 495,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 495,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 495,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 495,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 496,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2732,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2733,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2734,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2735,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2738,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 497,
+   "col": 2751,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2732,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2733,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2734,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2735,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2736,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2737,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2738,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2751,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 498,
+   "col": 2752,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2732,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2737,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2738,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 499,
+   "col": 2751,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2727,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 500,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 501,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2722,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 502,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2721,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2722,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2725,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2726,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2738,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 503,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2721,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2722,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2724,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2730,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2731,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2732,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2738,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 504,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2728,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2729,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 505,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2719,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 506,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2719,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2720,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2721,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 507,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2721,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 508,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2723,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 509,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2710,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 510,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2710,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2734,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 511,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 512,
+   "col": 2751,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 513,
+   "col": 2750,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2748,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 514,
+   "col": 2749,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2746,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 515,
+   "col": 2747,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2710,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2739,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 516,
+   "col": 2745,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2740,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2741,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 517,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2709,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2742,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 518,
+   "col": 2743,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2710,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2743,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 519,
+   "col": 2744,
+   "layer_uid": 1126806,
+   "target_uid": 14680065,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2710,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 520,
+   "col": 2743,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 521,
+   "col": 2743,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 522,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2724,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2725,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 523,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2724,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2725,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 524,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2724,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2725,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 525,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2711,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2717,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2719,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2721,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2722,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2723,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2724,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2725,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 526,
+   "col": 2742,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2712,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2713,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2714,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2715,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2716,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2718,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2720,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2725,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2739,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2740,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 527,
+   "col": 2741,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2732,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2733,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2734,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2735,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2736,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2737,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 528,
+   "col": 2738,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2726,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2729,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2730,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 529,
+   "col": 2731,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 530,
+   "col": 2727,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 530,
+   "col": 2728,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 541,
+   "col": 2700,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 542,
+   "col": 2703,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 544,
+   "col": 2697,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  },
+  {
+   "kind": "aral_default",
+   "row": 546,
+   "col": 2696,
+   "layer_uid": 1127360,
+   "target_uid": 14680073,
+   "basis": "1836 uncertain Aral terrain: gameplay water"
+  }
+ ],
+ "coast_masks": [
+  {
+   "row": 864,
+   "col": 3163,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    32768,
+    32768,
+    49152,
+    57344,
+    57344,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    57344,
+    57344,
+    57344
+   ]
+  },
+  {
+   "row": 866,
+   "col": 3164,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65520,
+    65528,
+    65528,
+    65528,
+    65528,
+    65528,
+    65528,
+    65520,
+    65520,
+    65520,
+    65520,
+    65520,
+    65520,
+    65520,
+    65520,
+    65520
+   ]
+  },
+  {
+   "row": 867,
+   "col": 3164,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65520,
+    65526,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65534,
+    65534,
+    65534,
+    65528,
+    65504,
+    65504,
+    65504,
+    65520
+   ]
+  },
+  {
+   "row": 869,
+   "col": 3167,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65534,
+    65532,
+    65532,
+    65532,
+    65532,
+    65520,
+    65472,
+    65408,
+    65280,
+    65024
+   ]
+  },
+  {
+   "row": 870,
+   "col": 3167,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65024,
+    64512,
+    64512,
+    63488,
+    63488,
+    61440,
+    57344,
+    49152,
+    49152,
+    32768,
+    32768,
+    32768,
+    49152,
+    57344,
+    57344,
+    57344
+   ]
+  },
+  {
+   "row": 873,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    57344,
+    57344,
+    57344,
+    57344,
+    61440
+   ]
+  },
+  {
+   "row": 873,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63488,
+    63488,
+    63488,
+    61440,
+    61440,
+    57344,
+    32768,
+    14336,
+    31744,
+    65024,
+    65024,
+    65024,
+    65024,
+    64512,
+    64512,
+    64512
+   ]
+  },
+  {
+   "row": 874,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    57344,
+    57344,
+    57344,
+    57344,
+    49152,
+    49152,
+    49152
+   ]
+  },
+  {
+   "row": 874,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    3,
+    3,
+    3,
+    3,
+    7,
+    7,
+    7,
+    7,
+    7,
+    15,
+    15,
+    15,
+    15,
+    15,
+    31,
+    31
+   ]
+  },
+  {
+   "row": 875,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    31,
+    1599,
+    8191,
+    8191,
+    8191,
+    8190,
+    4094,
+    2046,
+    1020,
+    508,
+    252,
+    124,
+    124,
+    120,
+    120,
+    120
+   ]
+  },
+  {
+   "row": 875,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    61440,
+    61440,
+    63488,
+    63488,
+    64512,
+    64512,
+    64512,
+    64512,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    61440
+   ]
+  },
+  {
+   "row": 881,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    32768,
+    49152,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    64512,
+    64512,
+    63488,
+    63488,
+    61440,
+    49152,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 881,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63,
+    63,
+    63,
+    63,
+    63,
+    63,
+    63,
+    63,
+    63,
+    63,
+    2111,
+    2079,
+    7199,
+    15391,
+    15903,
+    15903
+   ]
+  },
+  {
+   "row": 882,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    61440,
+    61440,
+    57344,
+    57344,
+    49152,
+    49152,
+    49152,
+    57344,
+    57344,
+    57344,
+    57344,
+    57344,
+    61440,
+    61440,
+    63488,
+    63488
+   ]
+  },
+  {
+   "row": 882,
+   "col": 3167,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    32767,
+    16383,
+    16383,
+    8191,
+    4095,
+    4095
+   ]
+  },
+  {
+   "row": 883,
+   "col": 3162,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    49152,
+    61440,
+    65024,
+    65408,
+    65472,
+    65472,
+    65472,
+    63712,
+    63584,
+    64608,
+    65024,
+    65280,
+    65408,
+    65408,
+    65408,
+    57600
+   ]
+  },
+  {
+   "row": 883,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63488,
+    63488,
+    64512,
+    64512,
+    64512,
+    65024,
+    65024,
+    65024,
+    65280,
+    65280,
+    64512,
+    49152,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 884,
+   "col": 3163,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    3,
+    1,
+    1,
+    61441,
+    63489,
+    64512,
+    64512,
+    65024,
+    65024,
+    65280,
+    65280,
+    65408,
+    65408,
+    65408,
+    65408,
+    65408
+   ]
+  },
+  {
+   "row": 884,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    61440,
+    65280,
+    65472,
+    65504,
+    65520,
+    65520,
+    65528,
+    65528,
+    65528,
+    65528,
+    65528,
+    65528,
+    65520,
+    65520,
+    65504
+   ]
+  },
+  {
+   "row": 885,
+   "col": 3163,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65408,
+    65280,
+    65280,
+    65024,
+    64512,
+    63488,
+    61440,
+    57344,
+    57344,
+    49152,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 886,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    3,
+    7,
+    15,
+    31,
+    127,
+    127,
+    255,
+    511,
+    510,
+    1022,
+    2046
+   ]
+  },
+  {
+   "row": 887,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    2046,
+    4094,
+    4094,
+    8190,
+    8190,
+    16382,
+    32764,
+    65528,
+    65504,
+    65472,
+    65472,
+    65408,
+    65472,
+    65472,
+    65504,
+    65504
+   ]
+  },
+  {
+   "row": 887,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    255,
+    1023,
+    2047,
+    4095,
+    8191,
+    16383,
+    65535,
+    65535
+   ]
+  },
+  {
+   "row": 888,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65520,
+    65520,
+    65520,
+    65520,
+    65520,
+    65504,
+    65504,
+    65472,
+    65472,
+    65408,
+    16256,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 890,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    252,
+    508,
+    508,
+    1020,
+    1020,
+    1022,
+    1022,
+    2046,
+    2047,
+    2047,
+    511,
+    127,
+    127,
+    127,
+    127,
+    127
+   ]
+  },
+  {
+   "row": 890,
+   "col": 3167,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63488,
+    63488,
+    64512,
+    65280,
+    65472,
+    65472,
+    65504,
+    65504,
+    65472,
+    65408,
+    65280,
+    65024,
+    64512,
+    65472,
+    65472,
+    65472
+   ]
+  },
+  {
+   "row": 890,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    32799,
+    32799,
+    49183,
+    49183,
+    49183,
+    32799,
+    32799,
+    31,
+    31,
+    31,
+    31,
+    15,
+    15,
+    15,
+    15,
+    15
+   ]
+  },
+  {
+   "row": 890,
+   "col": 3171,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    8191,
+    8191,
+    4095,
+    32895,
+    32831,
+    31,
+    15,
+    3,
+    3,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 891,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    61440,
+    61440,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440,
+    63488,
+    65024,
+    65024,
+    65280
+   ]
+  },
+  {
+   "row": 891,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    127,
+    127,
+    127,
+    127,
+    127,
+    63,
+    63,
+    63,
+    63,
+    31,
+    31,
+    31,
+    31,
+    31,
+    31,
+    31
+   ]
+  },
+  {
+   "row": 891,
+   "col": 3167,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65472,
+    65472,
+    65408,
+    65408,
+    65280,
+    65280,
+    65024,
+    63488,
+    61440,
+    61440,
+    57344,
+    61440,
+    61440,
+    61440,
+    61440,
+    61440
+   ]
+  },
+  {
+   "row": 891,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    7
+   ]
+  },
+  {
+   "row": 892,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65280,
+    65472,
+    65504,
+    65504,
+    65504,
+    65504,
+    65472,
+    65408,
+    65408,
+    65472,
+    65504,
+    65528,
+    65528,
+    65528,
+    65528,
+    65520
+   ]
+  },
+  {
+   "row": 892,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65511,
+    65411,
+    63489,
+    61440,
+    57344,
+    49152,
+    32768,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 895,
+   "col": 3171,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65504,
+    65504,
+    65504,
+    65472,
+    65472,
+    65408,
+    65408,
+    65280,
+    65280,
+    65280,
+    65024,
+    64512,
+    63488,
+    64512,
+    65024,
+    65024
+   ]
+  },
+  {
+   "row": 899,
+   "col": 3164,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    30720,
+    64512,
+    65024,
+    65024,
+    65024,
+    65024,
+    65280,
+    65408,
+    65504,
+    65520,
+    59384,
+    33788,
+    33278,
+    33278,
+    33023
+   ]
+  },
+  {
+   "row": 899,
+   "col": 3165,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    0,
+    0,
+    3,
+    15,
+    31,
+    63,
+    127,
+    127,
+    255,
+    255,
+    255,
+    511,
+    511,
+    511,
+    511,
+    511
+   ]
+  },
+  {
+   "row": 901,
+   "col": 3166,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    1,
+    1,
+    3,
+    3,
+    3,
+    63,
+    31,
+    31,
+    15,
+    15,
+    15,
+    15,
+    31,
+    31,
+    31,
+    31
+   ]
+  },
+  {
+   "row": 901,
+   "col": 3169,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    49159,
+    57351,
+    61447,
+    61441,
+    63488,
+    64512,
+    64512,
+    64512,
+    65024,
+    65024,
+    65024,
+    65024,
+    65295,
+    65311,
+    65470,
+    65532
+   ]
+  },
+  {
+   "row": 903,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65504,
+    65504,
+    65472,
+    65472,
+    65472,
+    65408,
+    65408,
+    65280,
+    65280,
+    65024,
+    65024,
+    64512,
+    64512,
+    64512,
+    63488,
+    63488
+   ]
+  },
+  {
+   "row": 904,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63488,
+    63488,
+    63488,
+    63488,
+    61440,
+    61440,
+    61440,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    63488,
+    64512,
+    64512,
+    64512
+   ]
+  },
+  {
+   "row": 905,
+   "col": 3168,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    63488,
+    63488,
+    63488,
+    61440,
+    61440,
+    57344,
+    49152,
+    49152,
+    49152,
+    32768,
+    32768,
+    32768,
+    32768,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "row": 911,
+   "col": 3164,
+   "layer_uid": 1126925,
+   "mask_rows": [
+    65408,
+    65408,
+    65472,
+    32704,
+    32704,
+    32704,
+    32704,
+    32704,
+    16320,
+    8128,
+    8128,
+    4032,
+    1792,
+    1536,
+    512,
+    0
+   ]
+  }
+ ],
+ "aral_neutral_land": [
+  {
+   "row": 497,
+   "col": 2749,
+   "layer_uid": 1126806
+  },
+  {
+   "row": 497,
+   "col": 2750,
+   "layer_uid": 1126806
+  },
+  {
+   "row": 543,
+   "col": 2704,
+   "layer_uid": 1127360
+  }
+ ],
+ "counts": {
+  "adjacent_applied": 12,
+  "adjacent_held": 100,
+  "adjacent_kept": 11,
+  "adjacent_scope": 123,
+  "aral_default_water": 556,
+  "aral_held_unchanged": 0,
+  "aral_land_neutral": 3,
+  "aral_source_held": 559,
+  "aral_water": 0,
+  "owner_applied": 28,
+  "owner_excluded_tumen": 1,
+  "owner_kept_game_state": 2,
+  "single_cell_held_unchanged": 208,
+  "tenasserim_masks": 43,
+  "tenasserim_unchanged": 123
+ },
+ "content_sha256": "6b713a6d623bacc3c548099084361efdf419c42ac070bb70a7e3ddfd07800c57"
+}

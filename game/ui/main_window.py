@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 from pathlib import Path
 
 import logging
 
-from PySide6.QtCore import Qt
+import numpy as np
+
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -46,6 +50,15 @@ log = logging.getLogger(__name__)
 # M4-1: the 3D province globe is a fourth view next to the three node layers.
 VIEW_LAYER_GLOBE = 100  # not a region layer (LAYER_* are 0..3)
 EARTH_GEO_DIR = Path(__file__).resolve().parents[2] / "assets" / "maps" / "earth"
+
+
+@dataclasses.dataclass(frozen=True)
+class MapDetail:
+    """SB-05: a map-only detail shown read-only in the region panel (never simulated)."""
+    region_uid: int
+    kind: str  # "state", "area" or "water"
+    title: str
+    lines: tuple[str, ...]
 
 
 class MainWindow(QMainWindow):
@@ -118,10 +131,46 @@ class MainWindow(QMainWindow):
         # The globe is created on first use (it loads a 4096x2048 map).
         self.globe = None
         self.globe_error = ""
+        self.review_overlay_error = ""
+        self._base_geo = self._base_uid_map = None
+        self._world_layer = None
+        self.world_layer_error = ""
+        self.readonly_binding = None
+        self.readonly_binding_error = ""
+        self.holds_overlay = None  # HOLDS-APPLY-01
+        self.holds_overlay_error = ""
+        self.world_display = None  # CLOSURE-04: the scenario year's display table (map names only)
+        self.world_display_error = ""
+        self.state_bindings = None  # SB-05: the scenario year's states for the detail panel (never simulated)
+        self.state_bindings_error = ""
+        self._map_notice = ("", "")  # M4-1-1836-TRIAL
         self._view_stack = QStackedWidget()
         self._view_stack.addWidget(self.viewport)
         c_layout.addWidget(self._view_stack, 1)
         c_layout.addWidget(self._build_lens_bar())
+        # M4-1-1836-TRIAL: opt-in display-only review map, shown only in 1836 games (hidden otherwise).
+        # It floats over the map's top-left corner, outside every layout, so it never widens the window
+        # (M42-011: the bars already use the whole 1364 px).
+        self._btn_review_1836 = QPushButton("1836 검토지도(시험)", center_box)  # above the stack: page switches cannot bury it
+        self._btn_review_1836.setObjectName("ReviewMapToggle")
+        self._btn_review_1836.setCheckable(True)
+        # LABELS-01 correction: no source/approximation/history wording anywhere in the game.
+        self._btn_review_1836.setToolTip("1836 검토 구획을 겹쳐 봅니다(표시 전용 시험판). 게임 데이터는 바뀌지 않습니다.")
+        self._btn_review_1836.toggled.connect(self.set_review_overlay_visible)
+        self._btn_review_1836.adjustSize()
+        self._btn_review_1836.move(8, 8)
+        # JOSEON-REVIEW-FIX-01 / FALLBACK-WIDTH-02: the short map warning badge (full text in its tooltip).
+        # Like the review button it floats over the map (top-right corner), outside every layout: it is
+        # never cut by a narrow status line and never raises the window's minimum width.
+        self._center_box = center_box
+        self._lbl_map_notice = QLabel("", center_box)
+        self._lbl_map_notice.setObjectName("MapNotice")
+        self._lbl_map_notice.setStyleSheet("QLabel#MapNotice { color: #F2C14E; font-weight: bold; padding: 3px 8px;"
+                                           " background: rgba(16, 20, 28, 215); border: 1px solid #F2C14E; border-radius: 4px; }")
+        self._lbl_map_notice.setVisible(False)
+        center_box.installEventFilter(self)
+        self._hover_status = ""  # last text the hover wrote to the status line (other messages are kept)
+        self._refresh_review_button()
         body.addWidget(center_box, 1)
 
         # Right Outliner
@@ -349,6 +398,64 @@ class MainWindow(QMainWindow):
         self._view_stack.setCurrentWidget(self.viewport)
         self.viewport.set_layer(layer)
 
+    # ------------------------------------------------------------------ M4-1-1836-TRIAL review overlay
+    def review_overlay_available(self) -> bool:
+        """The review map is offered only for 1836 games on the earth map."""
+        if not (self.scenario_meta.start_year == 1836 and self.scenario_meta.has_geography):
+            return False
+        # a developer/review tool: offered only where its local review data exists (never in a public build)
+        from game.geo.review_overlay import NPZ_NAME, overlay_dir
+        return (overlay_dir() / NPZ_NAME).is_file()
+
+    def _refresh_review_button(self) -> None:
+        ok = self.review_overlay_available()
+        if not ok and self._btn_review_1836.isChecked():
+            self._btn_review_1836.setChecked(False)
+        self._btn_review_1836.setVisible(ok)
+        if ok:
+            self._btn_review_1836.raise_()  # stay above the map pages of the stack
+
+    def set_review_overlay_visible(self, on: bool) -> bool:
+        """Show/hide the 1836 review overlay on the globe. Loads it on first use; False (with a status
+        message) when it is missing, damaged or not for this map. Never touches the simulation."""
+        on = bool(on)
+        if not on:
+            if self.globe is not None:
+                self.globe.set_review_overlay_visible(False)
+            self._sync_review_button(False)
+            return True
+        if not self.review_overlay_available():
+            self._sync_review_button(False)
+            return False
+        if self._view_stack.currentWidget() is not self.globe:
+            self.switch_layer(VIEW_LAYER_GLOBE)
+        if not self._ensure_globe():
+            self._sync_review_button(False)
+            return False
+        g = self.globe
+        if g.review_overlay is None:
+            from game.geo.review_overlay import try_load_overlay
+
+            ov, why = try_load_overlay(grid=g.dense_map.shape if g.dense_map is not None else None)
+            if ov is None:
+                self.review_overlay_error = why
+                self._lbl_status.setText(f"1836 검토 지도를 열 수 없습니다: {why}")
+                self._lbl_status.setToolTip("만들기: .venv\\Scripts\\python tools/build_1836_review_overlay.py")
+                self._sync_review_button(False)
+                return False
+            g.set_review_overlay(ov)
+        g.set_review_overlay_visible(True)
+        self._sync_review_button(True)
+        self._lbl_status.setText("1836 검토 지도(시험) 표시 중 — 표시 전용, 게임 데이터 변화 없음")
+        return True
+
+    def _sync_review_button(self, on: bool) -> None:
+        b = self._btn_review_1836
+        if b.isChecked() != on:
+            b.blockSignals(True)
+            b.setChecked(on)
+            b.blockSignals(False)
+
     def _ensure_globe(self) -> bool:
         """Create the globe view once: earth map + the player's map theme. False (with a reason) on failure."""
         if self.globe is not None:
@@ -362,6 +469,7 @@ class MainWindow(QMainWindow):
             from game.themes.settings import default_settings_path, load_settings
 
             geo, uid_map = load_geo(EARTH_GEO_DIR)
+            self._base_geo, self._base_uid_map = geo, uid_map
             registry = ThemeRegistry()
             settings, warns = load_settings(default_settings_path())
             era = self.current_diff.tick.era if self.current_diff is not None else 1
@@ -376,36 +484,206 @@ class MainWindow(QMainWindow):
             g.region_selected.connect(self._on_region_selected)
             g.province_hovered.connect(self._on_province_hovered)
             g.province_clicked.connect(self._on_province_clicked)
+            g.readonly_state_selected.connect(self._on_readonly_state_selected)
             if self.current_diff is not None:
                 g.set_frame_data(self.current_diff.render_frame)
             self._view_stack.addWidget(g)
             self.globe = g
+            self._btn_review_1836.raise_()
             problems = registry.problems()
-            if problems:  # A04: broken add-ons are listed, never fatal
-                self._lbl_status.setToolTip("\n".join(problems))
+            tip = "\n".join(problems)
             msgs = [*warns, *([f"지도 테마 애드온 문제 {len(problems)}건 (마우스를 올리면 목록)"] if problems else []), reason]
             for msg in msgs:
-                if msg:
-                    self._lbl_status.setText(msg)
+                if msg:  # A04: broken add-ons are listed in the tooltip of their own message, never fatal
+                    self._lbl_status.setText(msg, tooltip=tip if "애드온" in msg else "")
+            self._apply_geo_variant()
             return True
         except Exception as exc:  # missing/damaged map asset: keep playing on the node views
             self.globe_error = f"{type(exc).__name__}: {exc}"
             log.warning("globe view unavailable: %s", self.globe_error, exc_info=exc)
             return False
 
+    # ------------------------------------------------------------------ WORLD-APPLY-01 1836 world layer
+    def wants_world_layer(self) -> bool:
+        """The confirmed province layer is used by 1836 games on the earth map and, CLOSURE-04, by 1957 and
+        2035 games for their year's display table (the developer switch EARTHTOSPACE_1836_WORLD_LAYER=off
+        keeps the base map)."""
+        from game.geo.world1836 import layer_disabled
+        from game.geo.world_display import display_disabled
+
+        y = self.scenario_meta.start_year
+        return (y == 1836 and self.scenario_meta.has_geography
+                or y in (1957, 2035) and not display_disabled()) and not layer_disabled()
+
+    def _apply_geo_variant(self) -> None:
+        """Show the 1836 layer for 1836 games and the base map otherwise; switch when a loaded save comes
+        from another scenario. A missing or damaged layer is reported: the base map is used, never silently."""
+        g = self.globe
+        if g is None or self._base_geo is None:
+            return
+        layer = None
+        year = self.scenario_meta.start_year
+        display, display_why = None, ""
+        if self.wants_world_layer():
+            if self._world_layer is None and not self.world_layer_error:
+                from game.geo.world1836 import try_load_world_layer
+
+                self._world_layer, self.world_layer_error = try_load_world_layer(self._base_geo, self._base_uid_map)
+            layer = self._world_layer
+            from game.geo.world_display import display_disabled
+
+            if layer is not None and not display_disabled():
+                display, display_why = self._year_display(layer, year)
+                if display is not None:
+                    layer = self._year_layer(layer, display)
+                elif year != 1836:
+                    layer = None  # 1957/2035 use the layer only for their table: without it, the base map
+        self.world_display, self.world_display_error = display, display_why
+        want = f"world{year}" if layer is not None else "base"  # world1836 / world1957 / world2035
+        if g.geo_variant != want:
+            if layer is not None:
+                g.set_geo(layer.geo, layer.uid_map, layer.parent_dense, layer.parent_uid, want, layer.dense_map)
+            else:
+                g.set_geo(self._base_geo, self._base_uid_map)
+            g.set_country_homes(self.scenario_meta.capital_province_uids)
+            if self.current_diff is not None:
+                g.set_frame_data(self.current_diff.render_frame)
+        self._hover_status = ""
+        self._map_notice = ("", "")
+        if self.wants_world_layer() and self._world_layer is None:
+            from game.geo.world1836 import BUILD_HINT
+
+            what = "1836 확정 구획" if year == 1836 else f"{year}년 소속 표시에 쓰는 확정 구획"
+            self._map_notice = (f"{what}을 쓸 수 없어 기본 지도로 표시합니다: {self.world_layer_error}",
+                                f"지도 파일 확인: {BUILD_HINT}")
+        elif layer is not None:
+            if year == 1836:
+                self._apply_readonly_binding(layer)
+                self._apply_holds_overlay(layer)
+            else:  # nothing of 1836 is carried into another year
+                self.readonly_binding, self.holds_overlay = None, None
+        if g.world_display is not display:
+            g.set_world_display(display if layer is not None else None)
+        bindings, bindings_why = None, ""
+        if display is not None and layer is not None:
+            bindings, bindings_why = self._year_bindings(layer, display, year)
+        self.state_bindings, self.state_bindings_error = bindings, bindings_why
+        g.set_bindings(bindings)
+        if (self.wants_world_layer() and self._world_layer is not None and display is None and not self._map_notice[0]
+                and display_why):
+            from game.geo.world_display import BUILD_HINT as DISPLAY_HINT
+
+            what = "기본 지도로" if year != 1836 else "소속 표시 없이"
+            self._map_notice = (f"{year}년 소속 표시 자료를 쓸 수 없어 {what} 표시합니다: {display_why}",
+                                f"지도 파일 확인: {DISPLAY_HINT.format(year=year)}")
+        if bindings_why and not self._map_notice[0]:
+            from game.geo.state_bindings import BUILD_HINT as SB_HINT
+
+            self._map_notice = (f"{year}년 주 편성 자료를 쓸 수 없어 주 상세 없이 표시합니다: {bindings_why}",
+                                f"지도 파일 확인: {SB_HINT.format(year=year)}")
+        if self._map_notice[0]:
+            self._lbl_status.setText(self._map_notice[0], tooltip=f"{self._map_notice[0]}\n{self._map_notice[1]}")
+        self._show_map_notice()
+
+    def _year_display(self, layer, year: int):
+        """CLOSURE-04: the year's display table, loaded once per year and layer (never another year's)."""
+        from game.geo.world_display import try_load_world_display
+
+        cache = self.__dict__.setdefault("_display_cache", {})
+        if year not in cache:
+            cache[year] = try_load_world_display(layer, year)
+        return cache[year]
+
+    def _year_bindings(self, layer, display, year: int):
+        """SB-05: the year's approved state bindings, checked against the running game's play regions."""
+        from game.geo.state_bindings import try_load_year_bindings
+
+        snap = self._read_snapshot()
+        codes = {str(c): int(u) for c, u in zip(snap.region_codes, np.asarray(snap.region_uids).tolist())}
+        reserved = set(codes.values())
+        key = (year, display.meta.get("content_sha256"), tuple(sorted(codes.items())))
+        cache = self.__dict__.setdefault("_bindings_cache", {})
+        if key not in cache:
+            cache[key] = try_load_year_bindings(layer, display, year, game_codes=codes, reserved_uids=reserved)
+        return cache[key]
+
+    def _year_layer(self, layer, display):
+        """The layer as the year shows it (historical water that year has as land), cached per year."""
+        from game.geo.world_display import layer_for_year
+
+        cache = self.__dict__.setdefault("_year_layer_cache", {})
+        if display.year not in cache:
+            cache[display.year] = layer_for_year(layer, display, self._base_geo)
+        return cache[display.year]
+
+    def _apply_readonly_binding(self, layer) -> None:
+        """JOSEON-BIND-01: read-only countries/states on the 1836 layer (map, names, detail; not simulated).
+        Checked against the running game: no shared state uid, never on a province of a game state."""
+        from game.geo.readonly_polities import BUILD_HINT, try_load_readonly_binding
+
+        g = self.globe
+        kw = {}
+        try:
+            snap = self.worker.read_snapshot()
+            kw["game_region_uids"] = {int(u) for u in np.asarray(snap.region_uids).tolist()}
+            pr = np.asarray(snap.province_region_id)
+            kw["game_bound_base_uids"] = {int(u) for u in np.asarray(snap.province_uids)[pr >= 0].tolist()}
+        except Exception:  # noqa: BLE001 - no game state yet: the map-time rule (game states win) still holds
+            pass
+        binding, why = try_load_readonly_binding(layer, **kw)
+        self.readonly_binding, self.readonly_binding_error = binding, why
+        if g.readonly is not binding:
+            g.set_readonly_binding(binding)
+        if binding is None:
+            self._map_notice = (f"읽기 전용 국가 자료를 쓸 수 없어 표시하지 않습니다: {why}", f"지도 파일 확인: {BUILD_HINT}")
+
+    def _apply_holds_overlay(self, layer) -> None:
+        """HOLDS-APPLY-01: approved 1836 hold corrections (cell redirects, coast masks; display/selection
+        only). Checked against the running game: no redirect touches a province of a game state."""
+        from game.geo.holds_overlay import BUILD_HINT, try_load_holds_overlay
+
+        g = self.globe
+        kw = {}
+        try:
+            snap = self.worker.read_snapshot()
+            pr = np.asarray(snap.province_region_id)
+            kw["game_bound_base_uids"] = {int(u) for u in np.asarray(snap.province_uids)[pr >= 0].tolist()}
+        except Exception:  # noqa: BLE001 - no game state yet: the overlay's own build-time checks still hold
+            pass
+        if self.readonly_binding is not None:
+            kw["readonly_state_of_dense"] = self.readonly_binding.state_of_dense
+        overlay, why = try_load_holds_overlay(layer, **kw)
+        self.holds_overlay, self.holds_overlay_error = overlay, why
+        if g.holds is not overlay:
+            g.set_holds_overlay(overlay)
+        if overlay is None and not self._map_notice[0]:
+            self._map_notice = (f"1836 미결 보정 자료를 쓸 수 없어 보정 없이 표시합니다: {why}", f"지도 파일 확인: {BUILD_HINT}")
+
+    def _on_readonly_state_selected(self, region_uid: int) -> None:
+        """A read-only state was clicked: found by its permanent uid, shown in the detail panel."""
+        if self.region_inspector.split_dialog is not None:
+            return
+        b = self.readonly_binding
+        st = b.state_by_uid(region_uid) if b is not None else None
+        if st is None:
+            self._lbl_status.setText("주 정보가 없는 지역입니다")
+            return
+        self.region_inspector.show_readonly_state(st, b.countries[st.country])
+        self.switch_panel(0)
+
     def _read_snapshot(self):
         """Read-only StateSnapshot for the region edit panel (never the live SimState)."""
         return self.worker.read_snapshot()
 
     def _province_name_of_uid(self, uid: int) -> str:
-        g = self.globe
-        if g is None or g.geo is None:
+        geo = self._base_geo  # names of the game's (base) provinces, whatever layer the globe shows
+        if geo is None:
             return f"프로빈스 {uid}"
-        d = int(g.geo.dense_of([uid])[0])
+        d = int(geo.dense_of([uid])[0])
         if d < 0:
             return f"프로빈스 {uid}"
-        row = g.geo.raw.get("provinces", [])[d] if g.geo.raw else {}
-        return str(row.get("name_ko") or row.get("name") or g.geo.province_codes[d])
+        row = geo.raw.get("provinces", [])[d] if geo.raw else {}
+        return str(row.get("name_ko") or row.get("name") or geo.province_codes[d])
 
     def _on_split_dialog_changed(self, dlg) -> None:
         if dlg is not None:
@@ -417,8 +695,10 @@ class MainWindow(QMainWindow):
         g = self.globe
         if dlg is None or g is None or g.geo is None or dense < 0:
             return False
-        uid = int(g.geo.province_uid[dense])
-        if dlg.toggle_province(uid):
+        uid = g.base_uid_of_dense(dense)  # a 1836 piece toggles its parent (the unit the game splits by)
+        if g.parent_dense is not None and g.parent_dense[dense] < 0:
+            uid = -1  # restored water and sea are never part of a state
+        if uid >= 0 and dlg.toggle_province(uid):
             return True
         self._lbl_status.setText("이 주에 속하지 않은 프로빈스입니다.")
         return True
@@ -428,14 +708,117 @@ class MainWindow(QMainWindow):
         # where the mouse last moved (a click without moving the mouse picks the right province).
         if self.region_inspector.split_dialog is not None:
             self.pick_province_for_split(int(dense))
+            return
+        g = self.globe
+        if g is not None and g.geo is not None and dense >= 0 and g.bindings is not None \
+                and not g.is_game_or_readonly_at(int(dense)):
+            self._open_map_detail(int(dense))  # SB-05: the era's own state, status area or water body
+            return
+        if g is not None and g.geo is not None and dense >= 0 and int(g.geo.province_kind[dense]) == 0:
+            pri = g._frame_arrays()[0]
+            ent = g.display_entity_at(int(dense))
+            if ent is not None:  # CLOSURE-04: a display polity/status: named, nothing to open or play
+                self._lbl_status.setText(f"{ent.name}: 이 시나리오에서는 지도 표시만 하는 지역입니다")
+            elif pri.shape[0] == g.geo.n_provinces and int(pri[dense]) < 0:
+                # no state in this game: the detail panel keeps its state, no name is invented
+                self._lbl_status.setText("주 정보가 없는 지역입니다")
+
+    def map_detail_of(self, dense: int):
+        """SB-05: what a click on a map-only piece opens: a play region code (str) for a linked state, or a
+        MapDetail (historical state, status area, water). None when nothing applies."""
+        from game.geo.world_display import STATUSES
+
+        g = self.globe
+        if g is None or g.geo is None or not 0 <= dense < g.geo.n_provinces:
+            return None
+        row = g.geo.raw.get("provinces", [])[dense] if g.geo.raw else {}
+        kind = int(g.geo.province_kind[dense])
+        if kind != 0:
+            name = str(row.get("name_ko") or row.get("name") or "이름 없는 수역")
+            what = {"lake": "호수", "sea": "바다"}.get(str(row.get("kind", "")), "수면")
+            if row.get("role") == "hist_water":
+                what = f"{self.scenario_meta.start_year}년의 수면"
+            return MapDetail(int(g.geo.province_uid[dense]), "water", name,
+                             (f"<b>{name}</b>", f"수면: {what}", "물 위에는 주가 없습니다."))
+        st = g.bound_state_at(dense)
+        if st is None:
+            return None
+        if st.link == "game":
+            return st.code
+        ents = {e.key: e for e in (g.world_display.entities if g.world_display is not None else ())}
+        owner = ents[st.entity_key].name if st.entity_key in ents else ""
+        size = f"프로빈스 {st.pieces:,}개 | 면적 {st.area_km2:,.0f} km²"
+        if st.kind == "area":
+            label = STATUSES.get(st.entity_key, (owner, ""))[0]
+            return MapDetail(st.region_uid, "area", st.name,
+                             (f"<b>{st.name}</b>", f"상태: {label}", size,
+                              "이 시나리오에서 플레이하지 않는 지역입니다. 인구·산업·재정 계산에 들어가지 않습니다."))
+        lines = [f"<b>{st.name}</b>", f"소속: {owner}", size]
+        note = {"split": "분열주: 같은 옛 행정구역이 국경으로 나뉜 한 부분입니다.",
+                "same_admin": "같은 통치국의 한 행정 단위에 속한 떨어진 지역입니다.",
+                "outside_game": "같은 이름의 플레이 주에 들어가지 않은 바깥 부분입니다(국경으로 나뉜 분열주가 아닙니다).",
+                }.get(st.group_kind, "")
+        if note:
+            lines.append(note)
+        lines.append("역사 주(읽기 전용): 이 시나리오에서 플레이하지 않으며 인구·산업·재정 계산에 들어가지 않습니다.")
+        return MapDetail(st.region_uid, "state", f"{st.name} [{owner}]" if owner else st.name, tuple(lines))
+
+    def _open_map_detail(self, dense: int) -> None:
+        d = self.map_detail_of(dense)
+        g = self.globe
+        if isinstance(d, str):  # a play region of this game
+            reg = next((r for r in (self.current_diff.regions if self.current_diff else ()) if r.code == d), None)
+            if reg is None:
+                self._lbl_status.setText("주 정보가 없는 지역입니다")
+                return
+            rid = reg.region_id
+            # SB-REVIEW-FIX-06: the era's own state is named apart from the scenario's play-site name; the
+            # play region, its owner and its simulation data are unchanged
+            st = g.bound_state_at(dense) if g is not None else None
+            note = ""
+            if st is not None:
+                year = self.scenario_meta.start_year
+                note = (f"지도 주: {st.name} ({year}년 행정 구역). 이 플레이 거점은 시나리오에서 "
+                        f"'{reg.name}'(으)로 불립니다." if st.name != reg.name else f"지도 주: {st.name} ({year}년 행정 구역)")
+            self.region_inspector.set_selected_region(int(rid), map_note=note)
+            self.viewport.set_selected_region(int(rid))
+            self.switch_panel(0)
+            return
+        if d is None:
+            return
+        if g is not None:
+            g.select_readonly(-1)
+        self.region_inspector.show_map_detail(d)
+        self.switch_panel(0)
+
+    def country_name_at(self, dense: int) -> str | None:
+        """LABELS-01: the current owner's name of a province, from the simulation's region owner only.
+        None when the land has no owner in this game (or no name): no country is guessed from the map."""
+        g = self.globe
+        if g is None or g.geo is None or dense < 0:
+            return None
+        pri, _rgba, owner = g._frame_arrays()
+        if pri.shape[0] != g.geo.n_provinces or owner.size == 0:
+            return None
+        reg = int(pri[dense])
+        if reg < 0 or reg >= owner.shape[0]:
+            return None
+        return g.owner_names.get(int(owner[reg])) or None
 
     def _on_province_hovered(self, dense: int) -> None:
-        if self.globe is None or self.globe.geo is None or dense < 0:
+        """LABELS-01: hover names the owning country only (no state, province or place names)."""
+        g = self.globe
+        if g is None or g.geo is None:
             return
-        geo = self.globe.geo
-        row = geo.raw.get("provinces", [])[dense] if geo.raw else {}
-        name = row.get("name_ko") or row.get("name") or geo.province_codes[dense]
-        self._lbl_status.setText(f"{name} ({row.get('adm0', '') or geo.province_codes[dense]})")
+        if dense < 0 or int(g.geo.province_kind[dense]) != 0:
+            text = ""  # water or off the globe: nothing to name
+        else:
+            name = self.country_name_at(dense)
+            ent = g.display_entity_at(dense) if not name else None
+            text = name if name else (ent.name if ent is not None else "소속 국가 정보 없음")
+        if text or self._lbl_status.text() == self._hover_status:  # leaving land clears only our own text
+            self._lbl_status.setText(text)  # no caller tooltip: nothing of the hover outlives its text
+        self._hover_status = text
 
     def switch_panel(self, panel_idx: int) -> None:
         btn = self._rail_group.button(panel_idx)
@@ -469,18 +852,85 @@ class MainWindow(QMainWindow):
             self.switch_panel(0)
 
     def _on_status_message(self, msg: str) -> None:
+        notice, tip = getattr(self, "_map_notice", ("", ""))
+        if notice and msg.startswith("불러오기 완료"):
+            # JOSEON-REVIEW-FIX-01: the warning comes first (a narrow status line cuts the end) and the
+            # tooltip carries the whole of it; the separate badge stays visible at any width
+            self._lbl_status.setText(f"{notice} — {msg}", tooltip=f"{notice}\n{msg}\n{tip}")
+            return
         self._lbl_status.setText(msg)
+
+    def _show_map_notice(self) -> None:
+        """The map warning badge over the map's top-right corner: shown while a map warning is in force."""
+        notice, tip = getattr(self, "_map_notice", ("", ""))
+        lbl = getattr(self, "_lbl_map_notice", None)
+        if lbl is None:
+            return
+        if notice:
+            lbl.setText("⚠ 기본 지도로 대체" if "기본 지도로" in notice else "⚠ 지도 자료 경고")
+            lbl.setToolTip(f"{notice}\n{tip}")
+        lbl.setVisible(bool(notice))
+        self._place_map_notice()
+
+    def _place_map_notice(self) -> None:
+        lbl = getattr(self, "_lbl_map_notice", None)
+        if lbl is None or not lbl.isVisible():
+            return
+        lbl.adjustSize()
+        lbl.move(max(0, self._center_box.width() - lbl.width() - 8), 8)
+        lbl.raise_()
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt API
+        if obj is getattr(self, "_center_box", None) and event.type() == QEvent.Type.Resize:
+            self._place_map_notice()
+        return super().eventFilter(obj, event)
 
     def apply_scenario_meta(self, meta) -> None:
         """M42-010: the game now running (a loaded save, a new country) brings its own names, markers
         and capitals; the globe is refreshed, and a game without a map leaves the globe view."""
         self.scenario_meta = meta
+        self._refresh_review_button()
+        self._hover_status = ""
         if self.globe is not None:
+            self._apply_geo_variant()
+            self.globe.hover_dense = -1
             self.globe.set_owner_names(meta.short_names or meta.country_names)
             self.globe.set_markers(list(meta.markers))
             self.globe.set_country_homes(meta.capital_province_uids)
             if not meta.has_geography and self._view_stack.currentWidget() is self.globe:
                 self.switch_layer(VIEW_LAYER_EARTH)
+        self._reconcile_readonly_selection()
+
+    def _reconcile_readonly_selection(self) -> None:
+        """JOSEON-REVIEW-FIX-01: after another game is loaded (or the same one again) a read-only state stays
+        shown only when the map now shown still has it, by its permanent uid, and then the map highlights it
+        too; otherwise the detail and the map selection are both dropped and the current game state shows."""
+        insp = self.region_inspector
+        uid = insp.readonly_state_uid
+        if uid < 0:
+            return
+        g = self.globe
+        md = insp.map_detail
+        if md is not None:  # SB-05: a map-only detail stays only if the era now shown has the same state
+            sb = self.state_bindings if g is not None and g.bindings is self.state_bindings else None
+            st = sb.by_uid(uid) if sb is not None and md.kind != "water" else None
+            if st is not None and st.link != "game":
+                hit = np.flatnonzero(sb.state_of_dense == sb.states.index(st))
+                d = int(hit[0]) if hit.size else -1
+                nd = self.map_detail_of(d)
+                if nd is not None and not isinstance(nd, str):
+                    insp.show_map_detail(nd)
+                    return
+            insp.clear_readonly()
+            return
+        b = self.readonly_binding if g is not None and g.readonly is self.readonly_binding else None
+        st = b.state_by_uid(uid) if b is not None else None
+        if st is not None and g.select_readonly(uid):
+            insp.show_readonly_state(st, b.countries[st.country])
+            return
+        insp.clear_readonly()
+        if g is not None:
+            g.select_readonly(-1)
 
     def _on_load_failed(self, reason: str) -> None:
         QMessageBox.warning(

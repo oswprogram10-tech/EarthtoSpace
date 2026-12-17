@@ -1,0 +1,89 @@
+{
+ "schema": "ets_1836_holds_corrections_manifest/1",
+ "task": "ETS-M4-1-HOLDS-APPLY-01",
+ "decided": "Approved historical scenario display rules",
+ "rights": "Legacy non-Aral review packet checksums are retained for audit only. See assets/maps/history/ATTRIBUTION.md and docs/sb05/earth-audit.md.",
+ "source": {
+  "zip": "ETS-1836-Holds-Corrections-v1.zip",
+  "zip_sha256": "7145834f582255a00dbb9cfcd92d794d641548f20ad13e0a5fe212c3bc05d438",
+  "where": "Private source archive, not included",
+  "files": {
+   "single_cell_zip": {
+    "path": "ETS-1836-Holds-SingleCell-v1/EarthtoSpace-1836-single-cell-hold-overlay-v1.zip",
+    "sha256": "d9573d2113f6022f34d0690ab010447d4c1a612263bf819d86f904716b9cb1da"
+   },
+   "single_cell_owner_overlay": {
+    "path": "02-game-approx-cell-owner-overlay.tsv (inside single_cell_zip)",
+    "sha256": "3ebca7825744c93167b93c1a4c964758f6584acef5280b62322a8db49b8c6dc5"
+   },
+   "tenasserim_mask": {
+    "path": "ETS-1836-Holds-Tenasserim-v1/tenasserim-overlay-local-only.csv",
+    "sha256": "eb697baf39ef32e9be9dbfd720e7721e43ae83cfc89dba918f4431c42bca82cd"
+   },
+   "tenasserim_table": {
+    "path": "ETS-1836-Holds-Tenasserim-v1/tenasserim-coast-only-1126925.tsv",
+    "sha256": "64ecd9b7a9c467e479e0b70bb4a201c07f8a1969e7d7d7042e2d454dac9b4de8"
+   },
+   "single_cell_remaining": {
+    "path": "03-remaining-holds.tsv (inside single_cell_zip; the same bytes as Downloads/ETS-1836-Holds-SingleCell-v1/03-remaining-holds.tsv)",
+    "sha256": "82c9893d575b9739baeb38b155c0417d30a12c8e77936dc4dd929e83dec3d22b"
+   }
+  }
+ },
+ "world_layer": {
+  "uid_grid_sha256": "21424f0311d928132df5b20b470ad3790f0f1da3056e71989d78e6cce169b2e8",
+  "geo_json_sha256": "5615b9941807aa17b72b3c346dd3cd0924413e9496466854f7163b2901e119e1"
+ },
+ "rules": {
+  "common": "The base map, the approved 1836 uid grid, the uids, the shapes, the 6 game countries / 178 states, the simulation and saves stay unchanged. Every change is a per-cell display/selection overlay of the 1836 game map, checked against the grid on load.",
+  "owner_cells": "02-game-approx-cell-owner-overlay.tsv: the Tumen cell (row 537, col 3530) is already applied by ETS-M4-1-JOSEON-TUMEN-01 and is left out. Each other cell is shown and picked as its checked neighbouring donor piece of the same game-approximation country, and the country is recorded per cell. A cell is NOT changed when it or its donor lies on a province of a game state or a read-only state, or when the donor does not touch it: such cells are recorded with the reason. Nothing becomes playable: no country, state, owner or economy is created; countries that are not game countries stay unnamed on the map.",
+  "tenasserim": "tenasserim-overlay-local-only.csv: 43 cells of uid 1126925 get a 16x16 display mask (bit set = land; row 0 north, bit 0 west). Unmasked parts are drawn as sea. Ownership (British Tenasserim), picking and the uid stay as they are.",
+  "aral": "Independent terrain model. Only the signed 1836 coordinate set uses approximation water. No Gallica or Esri inputs."
+ },
+ "aral_water_default": {
+  "task": "ARAL-OPEN",
+  "uids": {
+   "1126806": 14680065,
+   "1127360": 14680073
+  },
+  "cells": 556,
+  "coords_sha256": "dcd6a61144835abcf75d9ea716f8dbf8c4d8e0003c83aa09e16731e6610700e5",
+  "rule": "Only listed indeterminate cells use 1836 approximation water. Same-parent lake required.",
+  "model_sha256": "1d4e032f86b98c5be7ca6b24fa9e8e3da96b4cec983a3bc96af11aadf8256ace"
+ },
+ "adjacent_holds": {
+  "task": "ETS-M4-1-ADJACENT-HOLDS-123",
+  "decided": "Single-cell game assignment by adjacent land area",
+  "scope": "rows of 03-remaining-holds.tsv with face_land_neighbors > 0 (123 unique cells); the 97 others stay held",
+  "rule": [
+   "Neighbours: only the packet's FACE neighbours (a real land edge across the shared cell side, Natural Earth physical check), each re-checked as a 4-neighbour land partition piece in the approved 1836 grid.",
+   "Confirmed neighbour country: the packet's verification tier is 2 or 3 AND the approved 1836 historical partition (owner_ref) names the same country. Anything else is 'neighbour owner not confirmed'.",
+   "Dated 1836 source: the packet's Cliopatria shares of the cell (target_historical_polygon_shares).",
+   "ADJACENT-LARGEST-03 (independent review of 7befeae): no share or margin threshold. Among the confirmed neighbour countries the one with the larger dated 1836 area in the cell, by any margin, is attached, but only if no gap can reverse it: the uncovered part of the cell (1 - the dated shares) given entirely to any other confirmed neighbour must still leave it strictly behind. A polity of the dated source without a confirmed land edge here that has at least as much area holds the cell; a tie holds the cell. One confirmed country without any dated polygon in the cell is attached.",
+   "Unconfirmed data is never turned into a confirmed owner: the uncovered area is not given to anyone, it only decides whether the lead could be reversed.",
+   "A cell listed in the 1836 closure record of unresolved disputes / separate local authority (closure_holds: Persistent-Europe closure/remaining-holds.csv, all rows no_transfer) is held with the named case, apart from the area rule.",
+   "Held: documented separate rule or border dispute (seam_multi / seam_disputed / separate_historical_authority / frontier or local-authority holds, mueang / umbrella / protectorate statuses), uncertain water or hydrology, an unconfirmed neighbour owner, no confirmed neighbour, a donor or the cell on a game state or a read-only state.",
+   "Never by modern borders or the nearest country; the donor is the confirmed country's FACE piece with the most shared sides (then the smallest uid)."
+  ],
+  "closure_holds": {
+   "path": "Downloads/EarthtoSpace-1836-Persistent-Europe/closure/remaining-holds.csv",
+   "sha256": "06759f596d3e85249b06646484b3567a1f985a1445b120243b8a4b07760ec6e5",
+   "use": "a cell listed here (decision no_transfer) is held with its review_case"
+  },
+  "cells": 123
+ },
+ "expected": {
+  "owner_rows": 31,
+  "owner_rows_excluding_tumen": 30,
+  "tenasserim_masks": 43,
+  "aral_water": 0,
+  "aral_land_neutral": 3,
+  "aral_source_held": 559,
+  "aral_default_water": 556,
+  "aral_held_unchanged": 0,
+  "adjacent_scope": 123,
+  "adjacent_applied": 12,
+  "single_cell_held_unchanged": 208
+ },
+ "build": "See docs/sb05/earth-audit.md"
+}

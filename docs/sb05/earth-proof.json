@@ -1,0 +1,112 @@
+{
+ "allowlist_sha256": "a1b38540c2e00040a3f87e10e953b6d21b678abcf7bb8fb622c8ce6c4c49757f",
+ "credits_sha256": "fb3f7af615b36830990259f19ce5dddbe95c92427e5d6bd2b24553ecb06b84ca",
+ "legacy_register_sha256": "dd7a64b6afaa9d053e3db420d48bfdedf96af598ccc0893e3562f511059e2b08",
+ "ledger_sha256": "2701f6c947806cdefce3cded20f1045929d947f20aa615a7f204e6f6ad679cf1",
+ "aral_inputs": {
+  "ne_10m_lakes_historic.json": "9b0b486ceaecb801111c6ff6036d278dbcfb1f6bb9dcf0b619e41d9306bbe4ca",
+  "baseline_masks.npz": "7aae6e6669cc7b3b62807ec5902d6d47145777012ea6e97125037a0fe9ba7941",
+  "candidate_map.npz": "aa2cf5af624be640ba3aab501deea373cdec2516e2b82e2c75a1735e666af479",
+  "terrarium-8-168-94.png": "4e410c06bcb598dfdb5c13afc875c3d228c0a91df8bc1d0360a3b5575fcb08ec",
+  "terrarium-8-168-95.png": "0139c87042cd5a72d699d9ce373050d43d61be22ae428c200809d23c6d09f869",
+  "terrarium-8-169-91.png": "9813cf299446340f6df2e8d03f7109e69d22ed02b8e61797093df39315b10fc2",
+  "terrarium-8-169-92.png": "3ef1467686922c7f10ef540a14a0dee66b4d3784d328f1b916586b31e2792cf9",
+  "terrarium-8-169-93.png": "60ceb7e770cfb63a7350a379b9cdab5f7fb777018ebed05a634ea90c4a6dff0b",
+  "terrarium-8-169-94.png": "95cc2d7cda1cda88c5cf0458a5f8d52a02a07973e5e1fee051d90d3dff0c61cb",
+  "terrarium-8-170-90.png": "29eae73e13ff6a36f241214ff84a2cc8a7d4c2486dde781ead403ea6f558ffc2",
+  "terrarium-8-170-91.png": "d212dfd36b26448d1326ecce24c8abd3a4a6be753d43a5493eb8c841275eb924",
+  "terrarium-8-170-92.png": "fe8c80734aa3072f9c77bc9a4702533e3e1e420c5c7a892401a5627f4da63cb0",
+  "terrarium-8-170-93.png": "a8fb8afa8da647bb420bb0699a0ac7e51f3b4e6482e5c5b48903d23661398ef8",
+  "terrarium-8-171-90.png": "010bb7b8d428cc932f6b02df5eff524a5c8428680d03c0ccb20095dab39d4cec",
+  "terrarium-8-171-91.png": "b9f1935f50e99aec16db430c0a1afad00be9132dc03ff5b7d7e3d605a0db28cd",
+  "terrarium-8-171-92.png": "35f9cf4e63763029e4c6654578706bc2e948811226025d30706eb87c8299f330",
+  "terrarium-8-171-93.png": "9b23b1fca48b3d71cdffbf605e1d3fac6553e5955e108537ffaa56d65732aef2",
+  "terrarium-8-172-90.png": "6c325bfa2656683e75083d202af6833bfdcecdac55fe1536f0655554d9086c10",
+  "independent.tsv": "1d4e032f86b98c5be7ca6b24fa9e8e3da96b4cec983a3bc96af11aadf8256ace"
+ },
+ "aral_model_sha256": "1d4e032f86b98c5be7ca6b24fa9e8e3da96b4cec983a3bc96af11aadf8256ace",
+ "aral_verified_water": 78,
+ "full_diff": {
+  "1836": {
+   "uid_changes": 1,
+   "states": 1,
+   "owners": {
+    "('KAZAKH', 'water')": 1
+   },
+   "grid": "3edc2e6805829a41505ba2433444086f905c687c606fbe124c0056b6cb399611"
+  },
+  "1957": {
+   "uid_changes": 104,
+   "states": 99,
+   "owners": {
+    "('SOV', 'water')": 78,
+    "('water', 'SOV')": 21,
+    "('SOV', 'SOV')": 5
+   },
+   "grid": "b81b21b34e6ac130109c41e3887e4b9e8b93ac061fb2d242a23a483c02689a9a"
+  },
+  "2035": {
+   "uid_changes": 104,
+   "states": 0,
+   "owners": {
+    "('UZB', 'UZB')": 51,
+    "('KAZ', 'KAZ')": 53
+   },
+   "grid": "b81b21b34e6ac130109c41e3887e4b9e8b93ac061fb2d242a23a483c02689a9a"
+  }
+ },
+ "south": {
+  "inputs": {
+   "anchor1.psv": "9bb042524b96843514790cdccc26a4c93f4da37783e5a79e4042c1755e787de9",
+   "anchor2.psv": "d36b57c75fca15c68303d5b30de94a59f10ca539ed56753792f2df6dfd9a0a6a",
+   "build.py": "31184ff1db6ebaa642cab3454ab22b7e6c16f7a6b8aa6d9147f2e77d58f3b140",
+   "screen.csv": "3626d39453b1bbef8a9fba8866955e322910d916dc7541cbe009173649da6a05",
+   "screen.json": "32ea9856190a08a838e9a86e0439e7f23452bfbe6f471bea8bf6ce3f0b008d70",
+   "sources.psv": "3effaeccd20a15d6165f5805272f761d71ca4938bdb4ce1014b8f156501e3fa8",
+   "dry64.npz": "80aff13eb5aec2644fade93b959c3ec3a6138a4fc4409c8eec340aca679d6412",
+   "terrain_inputs.npz": "c98718201495894640b7aa0d8bf9e87575985793e83fe5218044d681080f6424",
+   "tanner_check.py": "391b59f4b4a91b51ebda34bced45fa6b9e798ba342f3c8e594dcb6965d0169f9",
+   "earth_geo.json": "70f5d315c77f9940cfb1d488e73516be554f48ab9cafe25bc2dfe64ea29b0d6b",
+   "1836-world-polity-draft-data.zip": "40db375347ad0cd2adcc29e0bc99ea4139e74809c3280c53d2f0c03cc1b4b15c"
+  },
+  "reference": {
+   "changed_fields": {},
+   "output": "9602c319ff169837aafdfad84aec47e74a11b431e88e9cba4250388bfa1b01f6"
+  },
+  "citation_ablation": {
+   "changed_fields": {
+    "basis": 3307
+   },
+   "output": "2469432e62797d2848ee6dd0ce7c49683230a0c734bac950c9fa7f867d3ce3dc"
+  },
+  "direct_labels": 3148,
+  "matched_group_and_parent": 38180,
+  "direct_uids": 154,
+  "partition_decisions_sha256": "bd6335c8fee8e4e953711c1fced037baadcdcbdc1da94910cd7b638b4863550c"
+ },
+ "assets": {
+  "bindings/AFR/state_binding_1836.json": "a93211591b1188f1706b7551b47d21721aa2a24d07328330927f64dbd57be29d",
+  "bindings/AFR/state_binding_1957.json": "6d69e864a0eedbcd9720cb094c80c23616a499ae7c685d351679f46cdd3632ab",
+  "bindings/AFR/state_binding_2035.json": "d90b0fb084dbc5ad145adb54eb3ad3b88b7607a54ca8788240467acc2c943d4b",
+  "bindings/ASI/state_binding_1836.json": "482593cc2515e2cbccf405af5098f58a89b3505b7e086bf3d7afc4caa4a80dcc",
+  "bindings/ASI/state_binding_1957.json": "86f8511d6c8354ee69a39a32febbf1377a8ba58f757d8abea9d6e69e1477b11a",
+  "bindings/ASI/state_binding_2035.json": "8300e26b8d28d275f6719039ded2c4695f51ddbe5c60f2f34fb25812a2a358ad",
+  "bindings/EUR/state_binding_1836.json": "74bfa89c5dcd0feea464dce3341f69ce9036b4d709078bcc3d0f4efb8963b4ce",
+  "bindings/EUR/state_binding_1957.json": "d6a75dbe10c2a9a422808737184584e5e16f581df10c3966967252d2f519044d",
+  "bindings/EUR/state_binding_2035.json": "742788a3fc49ca2e4dfa39644e3fc01dd2311e1bc628ec4e21e3123cb8398042",
+  "bindings/NAO/state_binding_1836.json": "34f49a4055b45fb2aae6406535aaf84378544351ac0465029aa7d2ae222a45ec",
+  "bindings/NAO/state_binding_1957.json": "0ca39be2d9a6e351ae3067641ad3700af3683f407d8d814b380b4b9c8392c09c",
+  "bindings/NAO/state_binding_2035.json": "d329ffafb37aceeaf9a27181f42e9b0a341b3ad1185082858dfd9292e97eb200",
+  "bindings/SAM/state_binding_1836.json": "38c2692d79f34b5ac139842d312e7f700e4e26f950ad54024d44f6b9a1362ac2",
+  "bindings/SAM/state_binding_1957.json": "69c045e2d7d41ce49ca754daa8358d2eb1da55b63072c8d13a405a81eb857cd0",
+  "bindings/SAM/state_binding_2035.json": "8d15b4e7fbb93178cf4eb7122bc565aebeb89b7a693c5dd953afbfdfd61ad0ae",
+  "display/world_display_1836.json": "ce5be244123deedaf65bdd34cae606dd6ba22729623e26c86fa4bda65d4ce6e3",
+  "display/world_display_1957.json": "f8f9c7d308c11abc7b25705dbfe054b0fbc8c9e3e78cb830e88040fb9a9c6b61",
+  "display/world_display_2035.json": "d8df346632386a0139fd09f8a45cbc0952da9917af9f15da7fa47b38ac78f457",
+  "world_1836/holds_overlay_1836.json": "6f9d01ca7f101edb9ffd5a8c22cd4d6681927e76a0ba658314fbf041f078b399",
+  "world_1836/readonly_binding_1836.json": "37c51d64ec05e7534072053d920633f455f4d0db6ca16c600a2434ef4ae7e672",
+  "world_1836/world_1836_geo.json": "5615b9941807aa17b72b3c346dd3cd0924413e9496466854f7163b2901e119e1",
+  "world_1836/world_1836_meta.json": "71570d7dcd7c3b66a34406fb2dd20c6225152c01c37ab24bc972626fd327a73b",
+  "world_1836/world_1836_uid.npz": "811057aca7f7e59fbd9901d8f9d0858fda758ee5eb868a2b879c8cfd5327dc78"
+ }
+}
