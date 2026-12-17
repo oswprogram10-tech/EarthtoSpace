@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "body_id": "ryugu",
+  "source": {
+    "asset_id": "sol:asteroid:162173",
+    "mpc": 162173,
+    "name": "Ryugu",
+    "ko": "류구",
+    "scenario_node_hint": null,
+    "naif_body": 2162173,
+    "naif_surface": 300200045,
+    "frame_id": 2162173,
+    "frame": "RYUGU_FIXED",
+    "method": "Hayabusa2 · SfM",
+    "observed_or_inferred": "탐사선 영상 복원",
+    "limitations": "여러 방향에서 촬영한 ONC 영상으로 복원했습니다. 음영이 짙고 영상이 겹치지 않는 곳은 형태가 불확실합니다.",
+    "missing": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth.",
+    "provider": "DARTS / ISAS / JAXA",
+    "author_credit": "Naru Hirata (University of Aizu), Hayabusa2 Shape Model Team. Murakami, S., Y. Yamamoto, Y. Ishihara, M. K. Crombie, Hayabusa2 SPICE Kernel Archive Bundle v1.0, urn:jaxa:darts:hyb2_spice::1.0, DARTS, C-SODA, ISAS/JAXA, 2025. https://doi.org/10.17597/isas.darts/hyb2-00600",
+    "source_page_url": "https://doi.org/10.17597/isas.darts/hyb2-00600",
+    "download_url": "https://data.darts.isas.jaxa.jp/pub/pds4/data/hyb2/hyb2_spice/spice_kernels/dsk/ryugu_shape_sfm_200k_v20200815.bds",
+    "original_format": "SPICE DSK type 2",
+    "version": "ryugu_shape_sfm_200k_v20200815.bds",
+    "original_sha256": "560c41c4c6122b26f3d642aaac83895a1ba211834c3cb444a014ba59fe7bcfde",
+    "retrieval_date": "2026-12-17",
+    "license_id": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "redistribution_status": "Commercial use with attribution and change notice. Converted numerical mesh only. No kernel or tools redistributed.",
+    "vertex_count": 100002,
+    "plate_count": 200000,
+    "coincident_duplicates": 0,
+    "edge_count": 300000,
+    "radius_km": 0.4490650098994549,
+    "vertex_radius_range_km": [
+      0.3793041327101512,
+      0.5285549937149397
+    ],
+    "axis_spans_km": [
+      1.0221040000000001,
+      1.024586,
+      0.961076
+    ],
+    "edge_km_p10_median_p90": [
+      0.003511065650197308,
+      0.005859189705068886,
+      0.009187206724563057
+    ],
+    "initial_view_deg": [
+      39,
+      9
+    ],
+    "markers": [
+      {
+        "id": "mpc:162173:demo:A",
+        "code": "A",
+        "virtual": true,
+        "plate": 162418,
+        "xyz_km": [
+          0.34193466666666666,
+          0.196036,
+          0.10944433333333332
+        ]
+      },
+      {
+        "id": "mpc:162173:demo:B",
+        "code": "B",
+        "virtual": true,
+        "plate": 126088,
+        "xyz_km": [
+          0.19884,
+          0.4663103333333333,
+          -0.03141566666666667
+        ]
+      },
+      {
+        "id": "mpc:162173:demo:C",
+        "code": "C",
+        "virtual": true,
+        "plate": 127836,
+        "xyz_km": [
+          0.45078066666666666,
+          0.045631000000000005,
+          -0.12055633333333333
+        ]
+      }
+    ],
+    "mesh_sha256": "b893f7340266f2abbeefee98bf0397728990710b37cbb3c8600f2187802eb535"
+  },
+  "geometry_scale": "Cartesian DSK km, +Z north, atan2(Y,X), origin unchanged",
+  "radius_km": 0.4490650098994549,
+  "target_province_km2": 1864.0930727486434,
+  "count": 1,
+  "area_km2": 2.7981932607417326,
+  "area_distribution_km2": {
+    "min": 2.798193260741704,
+    "p05": 2.798193260741704,
+    "median": 2.798193260741704,
+    "p95": 2.798193260741704,
+    "max": 2.798193260741704
+  },
+  "mean_area_km2": 2.798193260741704,
+  "std_km2": 0.0,
+  "adjacent_pairs": 0,
+  "geometry_faces": 200000,
+  "lod": "Full geometry; reduced raster cost during drag. Full resolution for picking.",
+  "terrain": "탐사선 영상 복원 / Hayabusa2 · SfM",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "precision": [
+    0.003511065650197308,
+    0.005859189705068886,
+    0.009187206724563057
+  ],
+  "gaps": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth. 여러 방향에서 촬영한 ONC 영상으로 복원했습니다. 음영이 짙고 영상이 겹치지 않는 곳은 형태가 불확실합니다.",
+  "lookup": "surface_provinces.npz; authoritative triangles 0-based, plate_id 1-based DSK, face_province_index 1-based, province_index int32[256,512] north-up cell centers, longitude [-180,180), latitude +90 to -90. Adjacency exclusive shared edges, 1-based.",
+  "province_id": "ryugu:{index}",
+  "scenario_alias": null,
+  "owner": null,
+  "payload_sha256": "d5402c030983f4c6bb4bd0f28bc719d993952eceb879f8b403d5e2622962a57e",
+  "assignment_sha256": "998524ee238cdb7af83fb6333e114125462d4e08f0a282159b7e4872c42951e1",
+  "changes": "Independent EarthtoSpace asteroid adapter. Original R1 numerical surface, welded seams. Planar triangle splits, visual LOD, fictional province geometry and IDs. No new terrain measurements."
+}

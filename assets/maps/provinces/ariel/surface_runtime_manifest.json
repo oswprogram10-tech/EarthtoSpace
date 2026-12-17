@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "body_id": "ariel",
+  "name_ko": "아리엘",
+  "naif_id": 701,
+  "system": "uranus",
+  "target_province_km2": 1864.0930727486434,
+  "reference": "ETS design area: 149078979.4 km² / 79974 Earth land provinces",
+  "count": 2259,
+  "province_count": 2259,
+  "axes_km": [
+    581.1,
+    577.9,
+    577.7
+  ],
+  "radius_km": 578.8995787912747,
+  "surface_area_km2": 4211301.46276658,
+  "geometry_scale": {
+    "model": "triaxial reference ellipsoid",
+    "units": "km",
+    "radius_km": "equal-area radius for game camera only",
+    "frame": "PCK principal axes, X prime, Y east, Z north, planetocentric east-positive; game XYZ = PCK YZX",
+    "mesh": "surface_mesh.npz uses PCK XYZ km, indexed CCW triangles, one ID per face. Welded global mesh. No DEM.",
+    "area": "4πr² or 64x256 Gauss-Legendre/periodic quadrature. Grid distribution uses radial surface Jacobian."
+  },
+  "lookup": {
+    "format": "ariel:{index}",
+    "min_index": 1,
+    "max_index": 2259,
+    "index_base": 1,
+    "off_sphere": 0,
+    "grid_file": "surface_provinces.npz",
+    "array": "province_index",
+    "dtype": "int32",
+    "width": 1664,
+    "height": 832,
+    "coords": "east longitude [-180,180), latitude north to south, pixel centers, nearest ID by containing texel",
+    "runtime": "surface_runtime.npz: rowptr / exclusive end / id, area_km2, symmetric edge CSR adjptr / adj, slot 0 reserved"
+  },
+  "source": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "field": "BODY701_RADII",
+    "version": "pck00011.tpc, 2022-12-27, IAU WGCCRE 2015",
+    "credit": "NASA/JPL NAIF, N. Bachman, IAU WGCCRE",
+    "rules": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "rights": "Factual axis values only. No kernel, toolkit, imagery or third-party mesh included. Original mathematical partitions."
+  },
+  "terrain": {
+    "description": "neutral geometric reference surface only",
+    "license": "No external terrain assets used.",
+    "observed_relief": false
+  },
+  "precision": {
+    "grid_lon_lat_step_deg": 0.21634615384615385,
+    "continuous_edges": "10 subdivisions per spherical dual edge, inverse area-preserving twist. Coarse raster and continuous surface can differ at boundaries. Use raster for gameplay."
+  },
+  "gaps": "No measured elevations or textures anywhere. Height unknown for all provinces. No political interpretation.",
+  "topology": {
+    "cell_count": 1384448,
+    "runs": 57307,
+    "raster_components": 2259,
+    "zero_cells": 0,
+    "polar_ids": [
+      1,
+      2259
+    ],
+    "seam_rows_joined": 803,
+    "seam_rows_shared_boundary": 29,
+    "ambiguous_two_label_checkerboards": 0,
+    "undirected_edges": 6771,
+    "adjacency_components": 1,
+    "degree_range": [
+      4,
+      8
+    ],
+    "area_km2": {
+      "min": 1609.6686138883167,
+      "p01": 1707.1361119901178,
+      "p05": 1756.2191103723233,
+      "median": 1866.3975907012436,
+      "p95": 1962.3679137967315,
+      "p99": 2027.9189997016183,
+      "max": 2101.910893930035
+    },
+    "mean_km2": 1864.2326085730767,
+    "std_km2": 63.43971544070728,
+    "sum_km2": 4211301.46276658,
+    "junction_texels_adjusted": 17
+  },
+  "mesh": {
+    "vertices": 67712,
+    "triangles": 135420,
+    "shared_edges": 6771,
+    "planar_triangle_area_km2": 4210521.090728652,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "euler_characteristic": 2
+  },
+  "sha256": {
+    "surface_provinces.npz": "77efb09b22da1550a9bd8c2240dce355e0cc36195d7188623e11f57c25c8a889",
+    "surface_runtime.npz": "ce059395dfe4a7924c70c4be890d851025199fc854ddf4c0686effb9e9a651dc",
+    "surface_mesh.npz": "3cb923be7a13346fdd1d5c17d0a386485645ccdfb1986269979ca37fbecc385f"
+  },
+  "generator": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "ref_commit": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+    "grid_sha256": "baaf0db04eb7915e55f02e34f890d05bb429b6b9e99ac79f2637faeaa509b72c"
+  }
+}

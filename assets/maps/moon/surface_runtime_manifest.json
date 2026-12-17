@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "body_id": "moon",
+  "body_naif": 301,
+  "radius_km": 1737.4,
+  "source": "EarthtoSpace design input EARTH_LAND_PROVINCE_AREA_KM2 = 149078979.4 / 79974. Terrain sources in terrain.*.source",
+  "source_ref": "EarthtoSpace 915bbc4af63083e5cdf0d5d6c2ed50415294f953",
+  "geometry_scale": {
+    "shape": "sphere",
+    "units": "km",
+    "radius_km": 1737.4,
+    "area_rule": "4*pi*r^2 datum sphere, no relief inflation",
+    "axis": "+Y north, +Z lon 0, +X east 90; mesh unit vectors"
+  },
+  "geometry": "Spherical Voronoi of equal-height golden-angle sites with fixed poles. Six area-preserving spherical shears deform shared edges. Fictional gameplay subdivision.",
+  "terrain": {
+    "schema": "earthtospace.lunar.offline/1.0",
+    "body": {
+      "id": "naif:301",
+      "name": "Moon",
+      "radius_km": 1737.4,
+      "surface": "solid including basaltic maria"
+    },
+    "coordinates": "Mean Earth/polar axis (ME), planetocentric degrees, east positive [-180,180), north positive. Bounds W,S,E,N.",
+    "height": "Metres relative to 1737.4 km sphere. Signed int16 little endian, north to south rows, west to east columns. h=code*scale_m+offset_m.",
+    "marker": {
+      "id": "naif:301/apollo11-lm",
+      "kind": "historical",
+      "lon": 23.47314,
+      "lat": 0.67416,
+      "publishedHeight_m": -1926,
+      "reference": "https://www.lroc.asu.edu/data/support/downloads/2016_LROC_Coordinates_of_Human_Features.pdf",
+      "edition": "LROC Science Operations Team, 2016-07-28"
+    },
+    "independent": true,
+    "scenarioBinding": null,
+    "writesSaveData": false,
+    "globalGrid": {
+      "path": "data/lola8.i16le",
+      "sha256": "d1806d3f0d2fa1d97868e8d90d3a39af64cff809cedc77ef60234a4833845af2",
+      "bytes": 8294400,
+      "width": 2880,
+      "height": 1440,
+      "scale_m": 0.5,
+      "offset_m": 0,
+      "range_m": [
+        -8729.0,
+        10552.5
+      ],
+      "nodataCount": 0,
+      "source": {
+        "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16.tif",
+        "sha256": "1ea42bf44f7e9d694f79c3afa7145f97fbf06cc67372067d9fe73dce43bad796",
+        "bytes": 66378634
+      },
+      "product": "LRO-L-LOLA-4-GDR-V1.0 / LDEM_16 via NASA SVS CGI Moon Kit #4720, spring 2019 / TIFF 2019-06-04",
+      "credit": "NASA GSFC / LOLA Science Team / Scientific Visualization Studio, Ernie Wright",
+      "catalog": "https://science.nasa.gov/svs/cgi-moon-kit/",
+      "doi": "https://doi.org/10.17189/1520642",
+      "terms": "https://science.nasa.gov/svs/svs-help/",
+      "rights": "Public domain, NASA SVS. Derived grid. No endorsement.",
+      "coverageEdges_deg": [
+        -180,
+        -90,
+        180,
+        90
+      ],
+      "firstCenterLonLat_deg": [
+        -179.9375,
+        89.9375
+      ],
+      "ppd": 8,
+      "sourcePpd": 16,
+      "equatorialSpacing_km": 3.790418803018685,
+      "method": "2 by 2 mean, nearest 0.5 m ties to even. North-up cylindrical, x wraps. Gridded LOLA includes interpolation. Individual shot coverage unknown."
+    },
+    "patch": {
+      "path": "data/apollo11.i16le",
+      "sha256": "1687833a91cc47889fd70edb0db7c540975068f65fab9becf89c1b90ee3126e3",
+      "bytes": 1283202,
+      "width": 801,
+      "height": 801,
+      "scale_m": 0.01,
+      "offset_m": -1900,
+      "range_m": [
+        -1966.42,
+        -1911.12
+      ],
+      "nodataCount": 0,
+      "source": {
+        "url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/APOLLO11/NAC_DTM_APOLLO11.TIF",
+        "sha256": "920da622e3d7c3f047c67a970b5429aaadf00f886804e3fc6c72f6e5298043e9",
+        "bytes": 118142727
+      },
+      "product": "LRO-L-LROC-5-RDR-V1.0 / LROLRC_2001 / NAC_DTM_APOLLO11 / 2012-09-17",
+      "credit": "NASA/GSFC/Arizona State University · LROC PDS / NASA/GSFC/Intuitive Machines",
+      "catalog": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11",
+      "readme": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/APOLLO11/NAC_DTM_APOLLO11_README.TXT",
+      "terms": "https://www.lroc.im-ldi.com/about/terms",
+      "rights": "Public domain, LROC PDS archive. Derived grid. No endorsement.",
+      "sourceImages": [
+        "M150361817 L/R",
+        "M150368601 L/R"
+      ],
+      "lolaTrackRms_m": 1.81,
+      "projection": "Equirectangular: lon0 180 E, standard parallel 1 N, lat0 0; no false offsets",
+      "sourceUpperLeftEdge_m": [
+        -4748754.0000014,
+        37496.000000011
+      ],
+      "sourcePixelIsArea": true,
+      "sourceSize": [
+        2111,
+        13978
+      ],
+      "sourceFirstColumnRow": [
+        1129,
+        8126
+      ],
+      "firstCenterLonLat_deg": [
+        23.446784148248753,
+        0.7005492369038556
+      ],
+      "stepLonLat_deg": [
+        6.596581934743514e-05,
+        -6.595577243363591e-05
+      ],
+      "siteColumnRow": [
+        399.53800334735547,
+        400.10503903063545
+      ],
+      "coverageCenters_deg": [
+        23.446784148248753,
+        0.647784618956947,
+        23.4995568037267,
+        0.7005492369038556
+      ],
+      "spacing_m": 2,
+      "extent_km": [
+        1.6,
+        1.6
+      ],
+      "method": "Native posts cropped, cm encoding (not accuracy). Use only inside outermost centers. Else use global grid. No boundary blending."
+    },
+    "mediaPolicy": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  },
+  "license": "Numerical DEM products: public domain per NASA SVS and LROC PDS terms cited in terrain. Derived render, retain credit. No implied endorsement.",
+  "precision": "4096 x 2048 cells, 0.087890625 deg, 2.665 km equator. Raster is canonical for picks and adjacency. Mesh areas before grid rounding are also provided.",
+  "gaps": "No province gaps. LOLA includes interpolation; individual laser-shot mask unavailable. NAC only inside its declared post bounds. No high-resolution fill elsewhere.",
+  "lookup": {
+    "payload": "surface_provinces.npz",
+    "north_up": true,
+    "longitude_edges": [
+      -180,
+      180
+    ],
+    "latitude_edges": [
+      90,
+      -90
+    ],
+    "row_order": "north_to_south",
+    "lat": "pixel centre deg N descending",
+    "lon": "pixel centre deg E ascending",
+    "province_index": "int32 [2048,4096], one-based",
+    "id": "moon:{index}",
+    "dense": "index - 1 int16 [0,20348], -1 miss",
+    "area_km2": "float64 [20349] exact sum of spherical raster cells",
+    "adjacency": "adjacency_offset CSR 0-based pointers; adjacency_index one-based neighbors; rook, X periodic",
+    "center_latlon": "[count,2] warped site latitude,longitude degrees"
+  },
+  "mesh": {
+    "payload": "moon_mesh.npz",
+    "vertices": "vertex_xyz float64 pre-warp",
+    "rings": "ring_offset CSR, ring_vertex zero based. Arc between consecutive vertices by normalized linear interpolation, then apply twists in order. Last closes to first.",
+    "twists": "rows [axis, amplitude, frequency]. Angle = amplitude*sin(frequency*point[axis]); right-handed rotation around axis. See MoonSurface.mesh_ring().",
+    "scale": "unit vectors * (1737.4 + elevation_m/1000) km if exporting relief. Host ID surface is reference sphere."
+  },
+  "simulation_binding": null,
+  "count": 20349,
+  "surface_area_km2": 37932328.09938046,
+  "target_province_km2": 1864.0930727486434,
+  "area_km2": {
+    "min": 1514.1551436981258,
+    "p05": 1845.7757832856655,
+    "median": 1864.203612243814,
+    "p95": 1882.135028336531,
+    "max": 2084.170050042264,
+    "mean": 1864.0880681792949,
+    "std": 12.05822784901862
+  },
+  "continuous_area_km2": {
+    "min": 1518.4111973971121,
+    "p05": 1863.0200308380329,
+    "median": 1864.1312782268535,
+    "p95": 1865.3622373000958,
+    "max": 2076.701202485777,
+    "mean": 1864.088068179315,
+    "std": 5.391191310410266
+  },
+  "area_sum_km2": 37932328.09938047,
+  "undirected_edges": 61041,
+  "component_repairs": 0,
+  "contact_snaps": 194,
+  "degree_range": [
+    5,
+    7
+  ],
+  "mesh_vertices": 40694,
+  "mesh_edges": 61041,
+  "mesh_faces": 20349,
+  "province_index_sha256": "05713884fb1aae8aed536b649ab83f40f0b9652731feccc5ac65e328e133a8f1",
+  "sha256": {
+    "surface_provinces.npz": "7eaccb11c22301a84dcf0acb39756bc1c32e43cfaaee97ac5fc80d568bd1cccf",
+    "moon_mesh.npz": "5bbc930a672f73fdbd303ab569f9c849933a231e7ef1101217978969fae4abda",
+    "manifest.json": "76e724010768eda0fd983b30a00c70365dc818ee792d03ff7acc35062e0a7981",
+    "geometry.json": "9d12d38f80abc929dad82c9ada37b31db04f1cc57d6d77177e6662e55346cb20",
+    "data/lola8.i16le": "d1806d3f0d2fa1d97868e8d90d3a39af64cff809cedc77ef60234a4833845af2",
+    "data/apollo11.i16le": "1687833a91cc47889fd70edb0db7c540975068f65fab9becf89c1b90ee3126e3"
+  }
+}

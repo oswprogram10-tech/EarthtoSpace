@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "body_id": "bennu",
+  "source": {
+    "asset_id": "sol:asteroid:101955",
+    "mpc": 101955,
+    "name": "Bennu",
+    "ko": "베누",
+    "scenario_node_hint": "neo_bennu",
+    "naif_body": 2101955,
+    "naif_surface": 303250021,
+    "frame_id": 10106,
+    "frame": "IAU_BENNU",
+    "method": "OSIRIS-REx · OLA",
+    "observed_or_inferred": "레이저 고도계 관측",
+    "limitations": "전체 형상을 레이저 거리 자료로 복원했습니다. 작은 암석과 빈틈은 이 격자에서 구분하기 어렵습니다.",
+    "missing": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth.",
+    "provider": "NASA / JPL / NAIF",
+    "author_credit": "OSIRIS-REx AltWG, O. Barnouin (JHUAPL), M. Daly & J. Seabrook (York University), NASA / CSA. Daly et al. 2020.",
+    "source_page_url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/",
+    "download_url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds",
+    "original_format": "SPICE DSK type 2",
+    "version": "bennu_g_03250mm_alt_obj_0000n00000_v021.bds",
+    "original_sha256": "19aa822be6b85e2bcbbc7006e8d2ce841b9f66e8079cbf01abbd52c748c8cbcc",
+    "retrieval_date": "2026-12-17",
+    "license_id": "NAIF Rules Regarding Use of SPICE",
+    "license_url": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "redistribution_status": "Commercial use with attribution and change notice. Converted numerical mesh only. No kernel or tools redistributed.",
+    "vertex_count": 99846,
+    "plate_count": 196608,
+    "coincident_duplicates": 1540,
+    "edge_count": 294912,
+    "radius_km": 0.24461483683673454,
+    "vertex_radius_range_km": [
+      0.2136445756345322,
+      0.29132443603072344
+    ],
+    "axis_spans_km": [
+      0.5674645304679871,
+      0.5457700788974762,
+      0.49859300255775446
+    ],
+    "edge_km_p10_median_p90": [
+      0.0025567378940228565,
+      0.0030897322401618847,
+      0.00418751018217753
+    ],
+    "initial_view_deg": [
+      -24,
+      14
+    ],
+    "markers": [
+      {
+        "id": "mpc:101955:demo:A",
+        "code": "A",
+        "virtual": true,
+        "plate": 135226,
+        "xyz_km": [
+          0.19167048235734305,
+          -0.12447734425465266,
+          0.08381346116463344
+        ]
+      },
+      {
+        "id": "mpc:101955:demo:B",
+        "code": "B",
+        "virtual": true,
+        "plate": 148861,
+        "xyz_km": [
+          0.28045037388801575,
+          0.01802787370979787,
+          0.005419971188530334
+        ]
+      },
+      {
+        "id": "mpc:101955:demo:C",
+        "code": "C",
+        "virtual": true,
+        "plate": 61604,
+        "xyz_km": [
+          0.14933697382609049,
+          -0.21724731723467508,
+          -0.04608157525459927
+        ]
+      }
+    ],
+    "mesh_sha256": "0bcc8fa023ab3a0c527542197625faeb85c59123d0a0d4efce0b1ce7bf7605e9"
+  },
+  "geometry_scale": "Cartesian DSK km, +Z north, atan2(Y,X), origin unchanged",
+  "radius_km": 0.24461483683673454,
+  "target_province_km2": 1864.0930727486434,
+  "count": 1,
+  "area_km2": 0.8383296237287766,
+  "area_distribution_km2": {
+    "min": 0.8383296237287767,
+    "p05": 0.8383296237287767,
+    "median": 0.8383296237287767,
+    "p95": 0.8383296237287767,
+    "max": 0.8383296237287767
+  },
+  "mean_area_km2": 0.8383296237287767,
+  "std_km2": 0.0,
+  "adjacent_pairs": 0,
+  "geometry_faces": 196608,
+  "lod": "Full geometry; reduced raster cost during drag. Full resolution for picking.",
+  "terrain": "레이저 고도계 관측 / OSIRIS-REx · OLA",
+  "license": "https://naif.jpl.nasa.gov/naif/rules.html",
+  "precision": [
+    0.0025567378940228565,
+    0.0030897322401618847,
+    0.00418751018217753
+  ],
+  "gaps": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth. 전체 형상을 레이저 거리 자료로 복원했습니다. 작은 암석과 빈틈은 이 격자에서 구분하기 어렵습니다.",
+  "lookup": "surface_provinces.npz; authoritative triangles 0-based, plate_id 1-based DSK, face_province_index 1-based, province_index int32[256,512] north-up cell centers, longitude [-180,180), latitude +90 to -90. Adjacency exclusive shared edges, 1-based.",
+  "province_id": "bennu:{index}",
+  "scenario_alias": "neo_bennu",
+  "owner": null,
+  "payload_sha256": "b525a8e279749448dd86945257e102934f8072745f2d1b3d55ed78cc8dde28f3",
+  "assignment_sha256": "f0d7fa4e6d870d70919c0783dc06b1de15155b84ebfa6abe9ebfd3182f12aa1b",
+  "changes": "Independent EarthtoSpace asteroid adapter. Original R1 numerical surface, welded seams. Planar triangle splits, visual LOD, fictional province geometry and IDs. No new terrain measurements."
+}

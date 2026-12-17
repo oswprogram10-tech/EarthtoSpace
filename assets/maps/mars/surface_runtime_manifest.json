@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "body_id": "mars",
+  "pack_version": "1.0.0",
+  "target_province_km2": 1864.0930727486434,
+  "count": 77449,
+  "radius_km": 3389.5,
+  "surface_area_km2": 144371390.88248703,
+  "true_area_km2": {
+    "min": 1309.5931217008676,
+    "p05": 1643.4181089986573,
+    "median": 1866.7355079644412,
+    "p95": 2076.630840674025,
+    "max": 2474.894713188869,
+    "mean": 1864.0833436518376,
+    "sd": 134.5721263290214
+  },
+  "raster_area_km2": {
+    "min": 1295.1896658633118,
+    "p05": 1641.2190648794167,
+    "median": 1866.464734449549,
+    "p95": 2078.8784111944706,
+    "max": 2476.959224458695,
+    "mean": 1864.0833436517846,
+    "sd": 135.63829313128267
+  },
+  "neighbors": {
+    "min": 4.0,
+    "p05": 5.0,
+    "median": 6.0,
+    "p95": 7.0,
+    "max": 8.0,
+    "mean": 5.998992885640873,
+    "sd": 0.5270010795374817
+  },
+  "undirected_links": 232308,
+  "connected_provinces": 77449,
+  "island_pixels_reassigned": 0,
+  "raster_sha256": "5065e7cbedebfb5fa3fa87e61dff4f27dfe0442c3dfaa92329b7d5df1eafbb9f",
+  "width": 6144,
+  "height": 3072,
+  "area_reference": "horizontal area on sphere; no surface roughness correction",
+  "canonical_adjacency": "surface_mesh.npz: 232341 links; exchange raster 232308 links, 38 unique to raster, 71 unique to mesh",
+  "stable_body_id": "naif:499",
+  "game_node": "mars_arcadia",
+  "source": "NASA GSFC MOLA Team / USGS MEGDR 2003 and NASA/JPL/University of Arizona / USGS HiRISE U01; procedural game borders",
+  "geometry_scale": "mean-radius horizontal sphere, R=3389.5 km; xyz km = unit vector times R; +Y north, 0° +Z, 90°E +X",
+  "radius_source": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+  "target_source": "ETS-SPACE-FULL-RUNTIME-01 Earth land only: 149078979.4 km² / 79974 (design value supplied by integration lead)",
+  "coordinates": "planetocentric degrees, longitude east [-180,180), north-up pixel centres; clamp row, wrap column, exact poles single IDs",
+  "terrain": {
+    "description": "MOLA 8 px/deg full sphere + HiRISE Jezero subset 4.066 m projected spacing; colours and hillshade on reference sphere",
+    "license": "CC0-1.0",
+    "details": "terrain.json",
+    "sources": [
+      {
+        "id": "mola",
+        "sourceFile": "Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+        "sourceSHA256": "38a4eb0b4452855b8dabfac40a367b458555ab4c01b31235807ad0a53c031f4c",
+        "sourceTransform": [
+          -10669675.197320545,
+          463.0935415503709,
+          0.0,
+          5334837.598660273,
+          0.0,
+          -463.0935415503709
+        ],
+        "sourceSize": [
+          46080,
+          23040
+        ],
+        "windowXYWH": [
+          0,
+          0,
+          46080,
+          23040
+        ],
+        "sourceNodata": -32768.0,
+        "block": 16,
+        "metresPerUnit": 1.0,
+        "bboxWSEN": [
+          -180,
+          -90,
+          180,
+          90
+        ],
+        "width": 2880,
+        "height": 1440,
+        "minM": -8144.0,
+        "maxM": 21157.0,
+        "missingInWindow": 0,
+        "path": "data/mola.i16",
+        "sha256": "550c201375b5f8b64062cf78c711bf783276f706c562a4204d1488f2549801cc",
+        "title": "Mars MGS MOLA DEM 463m",
+        "dataset": "mola128_mola64_merge_90Nto90S_clon0",
+        "edition": "MEGDR 2003-03-21, ProductVersionId 2003",
+        "license": "CC0 (public domain), use constraints none",
+        "credit": "MOLA Team, NASA GSFC / USGS Astrogeology Science Center",
+        "catalog": "https://astrogeology.usgs.gov/search/map/mars_mgs_mola_dem_463m",
+        "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+        "label": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.lbl",
+        "md5": "e7920a303f46707d57fe72eab5f6b1aa",
+        "vertical": "m above GMM-2B areoid, degree/order 50. Original elevation uncertainty at least ±3 m.",
+        "sampling": "USGS 128/64 ppd merged product. Label extent and 128 ppd used, 8 ppd output. Polar caps beyond ±88° are outside PDS 128 ppd coverage. Interpolated cells possible throughout. No individual laser footprint mask.",
+        "resolutionMetresAtEquator": 7409.337190413277
+      },
+      {
+        "id": "jezero",
+        "sourceFile": "DTEEC_045994_1985_046060_1985_U01.tif",
+        "sourceSHA256": "b710df2893d0c668e58ec6e4c3fffa4e1b8b1759b71fdb4c582dfe56ef479822",
+        "sourceTransform": [
+          4586874.845967728,
+          1.0165533020257713,
+          0.0,
+          1099451.5897741036,
+          0.0,
+          -1.0165533020257713
+        ],
+        "sourceSize": [
+          6864,
+          14175
+        ],
+        "windowXYWH": [
+          1100,
+          4000,
+          4096,
+          4096
+        ],
+        "sourceNodata": -3.4028226550889045e+38,
+        "block": 4,
+        "metresPerUnit": 0.1,
+        "bboxWSEN": [
+          77.4022179159329,
+          18.409567991668712,
+          77.47246377966691,
+          18.479813855402735
+        ],
+        "width": 1024,
+        "height": 1024,
+        "minM": -2616.6,
+        "maxM": -2444.9,
+        "missingInWindow": 0,
+        "path": "data/jezero.i16",
+        "sha256": "cfc8d0057fd761216c939ea08faabb84c3c04c46054145730c130d42a3bc0408",
+        "title": "Jezero | ESP_045994_1985 + ESP_046060_1985",
+        "dataset": "MRO-M-HIRISE-5-DTM-V1.0",
+        "edition": "DTEEC_045994_1985_046060_1985_U01 / USGS STAC updated 2023-07-09T01:29:09.186Z",
+        "license": "CC0-1.0",
+        "credit": "NASA/JPL/University of Arizona, HiRISE Team / USGS Astrogeology Science Center",
+        "catalog": "https://stac.astrogeology.usgs.gov/api/collections/mro_hirise_socet_dtms/items/DTEEC_045994_1985_046060_1985_U01",
+        "documentation": "https://stac.astrogeology.usgs.gov/docs/data/mars/hirise_dtms/",
+        "url": "https://astrogeo-ard.s3-us-west-2.amazonaws.com/mars/mro/hirise/controlled/dtm/ESP_045994_1985_ESP_046060_1985/DTEEC_045994_1985_046060_1985_U01.tif",
+        "vertical": "m above Mars areoid, MOLA controlled. Typical collection accuracy ±100 m horizontal, ±1.3 m vertical. Separate solution, no forced offset to MOLA.",
+        "sampling": "IAU 2015:49910 equirectangular crop. Stereo, edited and resampled. No high-resolution layer outside crop.",
+        "projectedSpacingMetres": 4.066213208103085
+      }
+    ]
+  },
+  "license": "CC0-1.0 applies to source DEMs. Borders are new game geometry without ownership semantics. No upstream game files redistributed.",
+  "precision": "Angular cells 0.05859375 deg, 3.47 km at equator. Continuous curved Voronoi refinement in CPU/GPU. Heights relative to areoid (m).",
+  "gaps": "0 missing province or input DEM cells in selected windows. MOLA includes interpolation and merged caps beyond 88°. Exact pole altitudes suppressed. HiRISE only inside stated bbox. No synthetic local relief.",
+  "payload": "surface_provinces.npz",
+  "mesh": "surface_mesh.npz",
+  "id_format": "mars:{index}",
+  "index_base": 1,
+  "lookup": {
+    "province_index": "int32 [3072,6144] 1-based; 0 reserved for off body",
+    "latitude": "descending centres",
+    "longitude": "ascending centres",
+    "dense": "index minus one",
+    "area_km2": "continuous cell area; inverse twists preserve area",
+    "neighbor_ptr/neighbor_idx": "0-based CSR. surface_provinces.npz for raster (4-neighbour); surface_mesh.npz for continuous runtime.",
+    "polygon_ptr/corner_index": "0-based ordered shared arcs in surface_mesh.npz. Inverse twist normalized lerp between adjacent unit_corner positions.",
+    "vector_links": 232341,
+    "vector_vertices": 154894,
+    "triangulation": "fan of each polygon loop around unit_seed before inverse twist",
+    "runtime": "game.renderer.mars.surface.MarsSurface.at(lat,lon) -> 1-based local index; .uid(index) -> namespaced string"
+  },
+  "sha256": {
+    "data/grids.json": "229a94e1d4fa61fb725fadbe30eac00d1c7d4bed144a96efe6e849f9c50f4917",
+    "data/jezero.i16": "cfc8d0057fd761216c939ea08faabb84c3c04c46054145730c130d42a3bc0408",
+    "data/mola.i16": "550c201375b5f8b64062cf78c711bf783276f706c562a4204d1488f2549801cc",
+    "geometry.json": "724684ed885c89326399d5ea1f560170b3f89ccee4f424baa18c82042bb4e8cf",
+    "surface_mesh.npz": "be71797ef2e7d41ebdcbc45c44a3bd0423556602edde4a9c7ee9a99185dd0350",
+    "surface_provinces.npz": "0a2c60f725ae7645e3848770ee2de95421344c8085da9a8692995ea69e352e5b",
+    "terrain.json": "d3d983ba27779b51d96e961b055fab8a18a46b299601fb5c5795d4e364dedaff"
+  }
+}

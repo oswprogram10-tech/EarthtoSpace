@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "body_id": "deimos",
+  "target_province_km2": 1864.0930727486434,
+  "count": 1,
+  "surface_area_km2": 518.5879660260264,
+  "area_km2": {
+    "min": 518.5879660260271,
+    "p05": 518.5879660260271,
+    "median": 518.5879660260271,
+    "p95": 518.5879660260271,
+    "max": 518.5879660260271,
+    "mean": 518.5879660260271,
+    "std": 0.0
+  },
+  "radius_km": 6.424011138728434,
+  "radius_definition": "surface-area equivalent, for display only",
+  "geometry_scale": "km, original body-fixed +Z north +X zero +Y 90E; triangle cross-product area, no rescaling",
+  "source_vertices_faces": [
+    2522,
+    5040
+  ],
+  "vertices": 2522,
+  "faces": 5040,
+  "width": 128,
+  "height": 64,
+  "checks": {
+    "grid_cells_cleaned": 0,
+    "connected_provinces": 1,
+    "uncovered": 0,
+    "non_manifold": 0,
+    "orphan_faces": 0,
+    "duplicate_ids": 0,
+    "euler": 2,
+    "adjacency_symmetric": true,
+    "undirected_neighbors": 0,
+    "min_degree": 0,
+    "max_degree": 0,
+    "sum_error_km2": 6.821210263296962e-13
+  },
+  "source": {
+    "file": "deimos.BDS",
+    "url": "https://naif.jpl.nasa.gov/pub/naif/MEX/kernels/dsk/DEIMOS_K005_THO_V02.BDS",
+    "sha256": "7580135c67da5a937d762d81531a9d0953d157544de95928375fcb103e377197",
+    "product": "EAR-A-5-DDR-SHAPE-MODELS-V2.1 · M2DEIMOS.TAB · DEIMOS_K005_THO_V02 v0.2 (2023-05-11) · urn:nasa:pds:ast-sat.thomas.shape-models::1.0",
+    "credit": "P. C. Thomas (1993) Icarus 105, 326–344, Viking Orbiter, PDS SBN. DSK by A. Escalante Lopez, ESA SPICE Service via JPL NAIF.",
+    "references": [
+      "https://sbn.psi.edu/pds/resource/oshape.html",
+      "https://data.nasa.gov/dataset/small-body-shape-models-v2-1-6b98a",
+      "https://naif.jpl.nasa.gov/naif/rules.html",
+      "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/Tutorials/pdf/individual_docs/03_spice_overview.pdf"
+    ],
+    "license": "JPL NAIF, An Overview of SPICE, April 2023 p.22: SPICE kernels free of licensing restrictions. Numerical geometry only. No software, artwork or kernel redistributed.",
+    "license_url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/Tutorials/pdf/individual_docs/03_spice_overview.pdf#page=22",
+    "frame": "IAU_DEIMOS",
+    "gaps": "5 degree radial table. Roughly 400 m uncertainty over much of original 200–355 degree range. V02 corrects rotation and west-positive input. Catalog summary also mentions Stooke, attribution here follows embedded product label."
+  },
+  "terrain": "original shape in km, no height raster or synthetic terrain",
+  "precision": "5 degree radial table. Roughly 400 m uncertainty over much of original 200–355 degree range. V02 corrects rotation and west-positive input. Catalog summary also mentions Stooke, attribution here follows embedded product label.",
+  "license": "JPL NAIF, An Overview of SPICE, April 2023 p.22: SPICE kernels free of licensing restrictions. Numerical geometry only. No software, artwork or kernel redistributed.",
+  "changes": "Reindex. Remove unreferenced rows. Planar subdivision on multi-province bodies. Original game partitions, lookup, projection and color styling.",
+  "id_format": "deimos:{index}",
+  "index_base": 1,
+  "lookup": {
+    "primary": "surface_mesh.npz, vertices_km, faces (0-based), face_province_index (1-based)",
+    "secondary": "surface_provinces.npz, province_index int32 [H,W] pixel centers north to south, lon [-180,180) east-positive; center_latlon in degrees. neighbor_ptr and neighbor_idx dense 0-based CSR from shared mesh edges. No raster ownership semantics."
+  },
+  "sha256": {
+    "surface_mesh.npz": "7d82f2eb135bc0e447d157c01af21ed181ada11fefb3f0ab4b623bf1c8d0f53f",
+    "surface_provinces.npz": "470ced9b223471a20ff02ab99b0ca79908ab3b5eb52344c7f37392bfb03f46cd"
+  },
+  "array_sha256": {
+    "surface_mesh.npz/vertices_km": {
+      "dtype": "<f8",
+      "shape": [
+        2522,
+        3
+      ],
+      "sha256": "3ecf2b1d2dcd913ce0080f5177825c4a033550619627364ff867b89f16e884d0"
+    },
+    "surface_mesh.npz/faces": {
+      "dtype": "<i4",
+      "shape": [
+        5040,
+        3
+      ],
+      "sha256": "15fa61b7484b4a23d44bfe9e7c25094a2bb1738c04cf47cb16608703ce7aed65"
+    },
+    "surface_mesh.npz/face_province_index": {
+      "dtype": "<i4",
+      "shape": [
+        5040
+      ],
+      "sha256": "8c2a9f3f744e309c5c98c5cccf2afc337ee444b4b0d9db706c415fef17aa4c21"
+    },
+    "surface_provinces.npz/province_index": {
+      "dtype": "<i4",
+      "shape": [
+        64,
+        128
+      ],
+      "sha256": "20991320440caacea16b70e9f59131dae5c3de673bb8330d6680fc5332af196f"
+    },
+    "surface_provinces.npz/longitude": {
+      "dtype": "<f8",
+      "shape": [
+        128
+      ],
+      "sha256": "a4e8c6bb262e4d338037b66c8730cc025fd41ff1d6a9bfb50de2a3b21d12145f"
+    },
+    "surface_provinces.npz/latitude": {
+      "dtype": "<f8",
+      "shape": [
+        64
+      ],
+      "sha256": "74335392688b263b74569197f54e195dc1c2692981007fdc6629412dc6867829"
+    },
+    "surface_provinces.npz/area_km2": {
+      "dtype": "<f8",
+      "shape": [
+        1
+      ],
+      "sha256": "3a21734e2379528d258c2771a1052641d24ba31de94e114050dc3c4b81c677c0"
+    },
+    "surface_provinces.npz/center_latlon": {
+      "dtype": "<f8",
+      "shape": [
+        1,
+        2
+      ],
+      "sha256": "1c6a42fc540791bfbbd13b1216a8eed8874faa7db26860ccba569bc3dc804d9c"
+    },
+    "surface_provinces.npz/neighbor_ptr": {
+      "dtype": "<i4",
+      "shape": [
+        2
+      ],
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    "surface_provinces.npz/neighbor_idx": {
+      "dtype": "<i4",
+      "shape": [
+        0
+      ],
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

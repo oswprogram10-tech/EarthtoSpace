@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "bodies": [
+    "bennu",
+    "ryugu",
+    "vesta",
+    "psyche",
+    "apophis"
+  ],
+  "source_commit": "915bbc4af63083e5cdf0d5d6c2ed50415294f953",
+  "target_province_km2": 1864.0930727486434
+}

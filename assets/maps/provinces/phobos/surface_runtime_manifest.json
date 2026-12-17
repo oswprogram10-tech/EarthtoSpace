@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "body_id": "phobos",
+  "target_province_km2": 1864.0930727486434,
+  "count": 1,
+  "surface_area_km2": 1650.4546545082947,
+  "area_km2": {
+    "min": 1650.4546545084438,
+    "p05": 1650.4546545084438,
+    "median": 1650.4546545084438,
+    "p95": 1650.4546545084438,
+    "max": 1650.4546545084438,
+    "mean": 1650.4546545084438,
+    "std": 0.0
+  },
+  "radius_km": 11.460323220006089,
+  "radius_definition": "surface-area equivalent, for display only",
+  "geometry_scale": "km, original body-fixed +Z north +X zero +Y 90E; triangle cross-product area, no rescaling",
+  "source_vertices_faces": [
+    1579014,
+    3145728
+  ],
+  "vertices": 1572866,
+  "faces": 3145728,
+  "width": 128,
+  "height": 64,
+  "checks": {
+    "grid_cells_cleaned": 0,
+    "connected_provinces": 1,
+    "uncovered": 0,
+    "non_manifold": 0,
+    "orphan_faces": 0,
+    "duplicate_ids": 0,
+    "euler": 2,
+    "adjacency_symmetric": true,
+    "undirected_neighbors": 0,
+    "min_degree": 0,
+    "max_degree": 0,
+    "sum_error_km2": 1.4915713109076023e-10
+  },
+  "source": {
+    "file": "phobos.bds",
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/dsk/satellites/phobos512.bds",
+    "sha256": "0dd5fc807667df0935a285e6db057aef5c5b2f5007fbad04bd0e30d9c864c995",
+    "product": "Gaskell Phobos shape model v1.0 · urn:nasa:pds:gaskell.phobos.shape-model::1.0 · phobos_q512.txt · MKDSK 2010-06-30T16:52:12",
+    "credit": "R. Gaskell (2006), Viking Orbiter 1 and Phobos 2, NASA PDS SBN / JPL NAIF",
+    "references": [
+      "https://sbn.psi.edu/pds/resource/phobosshape.html",
+      "https://data.nasa.gov/dataset/gaskell-phobos-shape-model-v1-0-30355",
+      "https://naif.jpl.nasa.gov/naif/rules.html",
+      "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/Tutorials/pdf/individual_docs/03_spice_overview.pdf"
+    ],
+    "license": "JPL NAIF, An Overview of SPICE, April 2023 p.22: SPICE kernels free of licensing restrictions. Numerical geometry only. No software, artwork or kernel redistributed.",
+    "license_url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/Tutorials/pdf/individual_docs/03_spice_overview.pdf#page=22",
+    "frame": "IAU_PHOBOS",
+    "gaps": "Q512 reconstruction. No per-facet observation mask or local uncertainty available here. Sampling density does not establish local accuracy."
+  },
+  "terrain": "original shape in km, no height raster or synthetic terrain",
+  "precision": "Q512 reconstruction. No per-facet observation mask or local uncertainty available here. Sampling density does not establish local accuracy.",
+  "license": "JPL NAIF, An Overview of SPICE, April 2023 p.22: SPICE kernels free of licensing restrictions. Numerical geometry only. No software, artwork or kernel redistributed.",
+  "changes": "Reindex. Remove unreferenced rows. Planar subdivision on multi-province bodies. Original game partitions, lookup, projection and color styling.",
+  "id_format": "phobos:{index}",
+  "index_base": 1,
+  "lookup": {
+    "primary": "surface_mesh.npz, vertices_km, faces (0-based), face_province_index (1-based)",
+    "secondary": "surface_provinces.npz, province_index int32 [H,W] pixel centers north to south, lon [-180,180) east-positive; center_latlon in degrees. neighbor_ptr and neighbor_idx dense 0-based CSR from shared mesh edges. No raster ownership semantics."
+  },
+  "sha256": {
+    "surface_mesh.npz": "339481f34bb3de31cfe3eb750bc5bd7ec1cd390ebc727780d637e00f502e5588",
+    "surface_provinces.npz": "6ce1c6a6cce743ebe52ec2ecaddf9c32d9af9b69b664848a9f70b7158e0b1bde"
+  },
+  "array_sha256": {
+    "surface_mesh.npz/vertices_km": {
+      "dtype": "<f8",
+      "shape": [
+        1572866,
+        3
+      ],
+      "sha256": "1e5d11bb3d43f5b9ee57b0f933d83a1c88a4da8115d9ea41206b270d69f7fe77"
+    },
+    "surface_mesh.npz/faces": {
+      "dtype": "<i4",
+      "shape": [
+        3145728,
+        3
+      ],
+      "sha256": "02faf917a9239a1eaca7c8ed083dfadf87d591c442a6c70414e7426f5a906636"
+    },
+    "surface_mesh.npz/face_province_index": {
+      "dtype": "<i4",
+      "shape": [
+        3145728
+      ],
+      "sha256": "7efb03e7a540d1f08acd60a981693c71bfd0f818d023fd218b0af244c9ad90ea"
+    },
+    "surface_provinces.npz/province_index": {
+      "dtype": "<i4",
+      "shape": [
+        64,
+        128
+      ],
+      "sha256": "20991320440caacea16b70e9f59131dae5c3de673bb8330d6680fc5332af196f"
+    },
+    "surface_provinces.npz/longitude": {
+      "dtype": "<f8",
+      "shape": [
+        128
+      ],
+      "sha256": "a4e8c6bb262e4d338037b66c8730cc025fd41ff1d6a9bfb50de2a3b21d12145f"
+    },
+    "surface_provinces.npz/latitude": {
+      "dtype": "<f8",
+      "shape": [
+        64
+      ],
+      "sha256": "74335392688b263b74569197f54e195dc1c2692981007fdc6629412dc6867829"
+    },
+    "surface_provinces.npz/area_km2": {
+      "dtype": "<f8",
+      "shape": [
+        1
+      ],
+      "sha256": "bdb8b2e9f6a733247cd989014991fbedb728a60fa5667ab272187eac8a079780"
+    },
+    "surface_provinces.npz/center_latlon": {
+      "dtype": "<f8",
+      "shape": [
+        1,
+        2
+      ],
+      "sha256": "f1d07e134bdf82e728690e06fed419fb75b772f391d0612188c8857b847ae9a5"
+    },
+    "surface_provinces.npz/neighbor_ptr": {
+      "dtype": "<i4",
+      "shape": [
+        2
+      ],
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    "surface_provinces.npz/neighbor_idx": {
+      "dtype": "<i4",
+      "shape": [
+        0
+      ],
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

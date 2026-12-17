@@ -1,0 +1,80 @@
+[
+  {
+    "id": "mola",
+    "sourceFile": "Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+    "sourceSHA256": "38a4eb0b4452855b8dabfac40a367b458555ab4c01b31235807ad0a53c031f4c",
+    "sourceTransform": [
+      -10669675.197320545,
+      463.0935415503709,
+      0.0,
+      5334837.598660273,
+      0.0,
+      -463.0935415503709
+    ],
+    "sourceSize": [
+      46080,
+      23040
+    ],
+    "windowXYWH": [
+      0,
+      0,
+      46080,
+      23040
+    ],
+    "sourceNodata": -32768.0,
+    "block": 16,
+    "metresPerUnit": 1.0,
+    "bboxWSEN": [
+      -180,
+      -90,
+      180,
+      90
+    ],
+    "width": 2880,
+    "height": 1440,
+    "minM": -8144.0,
+    "maxM": 21157.0,
+    "missingInWindow": 0,
+    "path": "data/mola.i16",
+    "sha256": "550c201375b5f8b64062cf78c711bf783276f706c562a4204d1488f2549801cc"
+  },
+  {
+    "id": "jezero",
+    "sourceFile": "DTEEC_045994_1985_046060_1985_U01.tif",
+    "sourceSHA256": "b710df2893d0c668e58ec6e4c3fffa4e1b8b1759b71fdb4c582dfe56ef479822",
+    "sourceTransform": [
+      4586874.845967728,
+      1.0165533020257713,
+      0.0,
+      1099451.5897741036,
+      0.0,
+      -1.0165533020257713
+    ],
+    "sourceSize": [
+      6864,
+      14175
+    ],
+    "windowXYWH": [
+      1100,
+      4000,
+      4096,
+      4096
+    ],
+    "sourceNodata": -3.4028226550889045e+38,
+    "block": 4,
+    "metresPerUnit": 0.1,
+    "bboxWSEN": [
+      77.4022179159329,
+      18.409567991668712,
+      77.47246377966691,
+      18.479813855402735
+    ],
+    "width": 1024,
+    "height": 1024,
+    "minM": -2616.6,
+    "maxM": -2444.9,
+    "missingInWindow": 0,
+    "path": "data/jezero.i16",
+    "sha256": "cfc8d0057fd761216c939ea08faabb84c3c04c46054145730c130d42a3bc0408"
+  }
+]

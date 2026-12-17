@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "body_id": "vesta",
+  "source": {
+    "asset_id": "sol:asteroid:4",
+    "mpc": 4,
+    "name": "Vesta",
+    "ko": "베스타",
+    "scenario_node_hint": null,
+    "naif_body": 2000004,
+    "naif_surface": 20101,
+    "frame_id": 10099,
+    "frame": "IAU_VESTA",
+    "method": "Dawn · SPC",
+    "observed_or_inferred": "탐사선 영상 복원",
+    "limitations": "여러 영상의 시차와 밝기로 복원했습니다. 북쪽은 조명 제약으로 원자료의 공간 해상도가 낮습니다.",
+    "missing": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth.",
+    "provider": "NASA / JPL / NAIF",
+    "author_credit": "NASA / JPL-Caltech, Dawn Gravity Team, Dawn Framing Camera, Ryan S. Park. Gravity delivery 2022-12-07.",
+    "source_page_url": "https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/",
+    "download_url": "https://naif.jpl.nasa.gov/pub/naif/DAWN/kernels/dsk/dawn_vesta_grv_icq0128_v1.bds",
+    "original_format": "SPICE DSK type 2",
+    "version": "dawn_vesta_grv_icq0128_v1.bds",
+    "original_sha256": "c7f75ea3d2ea671e76ff5e523b5f648c1e12360b5a37912d2a7522e0273fe4ad",
+    "retrieval_date": "2026-12-17",
+    "license_id": "NAIF Rules Regarding Use of SPICE",
+    "license_url": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "redistribution_status": "Commercial use with attribution and change notice. Converted numerical mesh only. No kernel or tools redistributed.",
+    "vertex_count": 99846,
+    "plate_count": 196608,
+    "coincident_duplicates": 1540,
+    "edge_count": 294912,
+    "radius_km": 261.4594088224467,
+    "vertex_radius_range_km": [
+      212.4517477173784,
+      292.21262074759625
+    ],
+    "axis_spans_km": [
+      575.21952,
+      555.25922,
+      463.28681
+    ],
+    "edge_km_p10_median_p90": [
+      2.319929977012684,
+      3.193611406501468,
+      4.449299050227479
+    ],
+    "initial_view_deg": [
+      105,
+      -43
+    ],
+    "markers": [
+      {
+        "id": "mpc:4:demo:A",
+        "code": "A",
+        "virtual": true,
+        "plate": 191235,
+        "xyz_km": [
+          -17.710763333333333,
+          201.03675333333334,
+          -150.18503666666666
+        ]
+      },
+      {
+        "id": "mpc:4:demo:B",
+        "code": "B",
+        "virtual": true,
+        "plate": 194184,
+        "xyz_km": [
+          -156.07935999999998,
+          76.93742333333334,
+          -181.63166666666666
+        ]
+      },
+      {
+        "id": "mpc:4:demo:C",
+        "code": "C",
+        "virtual": true,
+        "plate": 175405,
+        "xyz_km": [
+          119.85228666666666,
+          86.83750333333334,
+          -184.63463333333334
+        ]
+      }
+    ],
+    "mesh_sha256": "bc5ca1b81c59b041847aff8118071b0994615520daaba3486954f7c862c675b1"
+  },
+  "geometry_scale": "Cartesian DSK km, +Z north, atan2(Y,X), origin unchanged",
+  "radius_km": 261.4594088224467,
+  "target_province_km2": 1864.0930727486434,
+  "count": 481,
+  "area_km2": 896566.6177175131,
+  "area_distribution_km2": {
+    "min": 1777.0655561265107,
+    "p05": 1817.5887024387787,
+    "median": 1861.8380252204504,
+    "p95": 1927.7414221053268,
+    "max": 1977.887105888444
+  },
+  "mean_area_km2": 1863.9638618033423,
+  "std_km2": 32.825362488574896,
+  "adjacent_pairs": 1437,
+  "geometry_faces": 253730,
+  "lod": "Full geometry; reduced raster cost during drag. Full resolution for picking.",
+  "terrain": "탐사선 영상 복원 / Dawn · SPC",
+  "license": "https://naif.jpl.nasa.gov/naif/rules.html",
+  "precision": [
+    2.319929977012684,
+    3.193611406501468,
+    4.449299050227479
+  ],
+  "gaps": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth. 여러 영상의 시차와 밝기로 복원했습니다. 북쪽은 조명 제약으로 원자료의 공간 해상도가 낮습니다.",
+  "lookup": "surface_provinces.npz; authoritative triangles 0-based, plate_id 1-based DSK, face_province_index 1-based, province_index int32[256,512] north-up cell centers, longitude [-180,180), latitude +90 to -90. Adjacency exclusive shared edges, 1-based.",
+  "province_id": "vesta:{index}",
+  "scenario_alias": null,
+  "owner": null,
+  "payload_sha256": "e916517a3dbad8c39ec8ee7058b39585dec113eeb6a0d1cbcfecdeb75370a076",
+  "assignment_sha256": "c7a93e34fd8e04c49c24cb6c61445d1383469da3f23913179ea5f60364ddf75f",
+  "changes": "Independent EarthtoSpace asteroid adapter. Original R1 numerical surface, welded seams. Planar triangle splits, visual LOD, fictional province geometry and IDs. No new terrain measurements."
+}

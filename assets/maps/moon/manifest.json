@@ -1,0 +1,131 @@
+{
+  "schema": "earthtospace.lunar.offline/1.0",
+  "body": {
+    "id": "naif:301",
+    "name": "Moon",
+    "radius_km": 1737.4,
+    "surface": "solid including basaltic maria"
+  },
+  "coordinates": "Mean Earth/polar axis (ME), planetocentric degrees, east positive [-180,180), north positive. Bounds W,S,E,N.",
+  "height": "Metres relative to 1737.4 km sphere. Signed int16 little endian, north to south rows, west to east columns. h=code*scale_m+offset_m.",
+  "marker": {
+    "id": "naif:301/apollo11-lm",
+    "kind": "historical",
+    "lon": 23.47314,
+    "lat": 0.67416,
+    "publishedHeight_m": -1926,
+    "reference": "https://www.lroc.asu.edu/data/support/downloads/2016_LROC_Coordinates_of_Human_Features.pdf",
+    "edition": "LROC Science Operations Team, 2016-07-28"
+  },
+  "independent": true,
+  "scenarioBinding": null,
+  "writesSaveData": false,
+  "globalGrid": {
+    "path": "data/lola8.i16le",
+    "sha256": "d1806d3f0d2fa1d97868e8d90d3a39af64cff809cedc77ef60234a4833845af2",
+    "bytes": 8294400,
+    "width": 2880,
+    "height": 1440,
+    "scale_m": 0.5,
+    "offset_m": 0,
+    "range_m": [
+      -8729.0,
+      10552.5
+    ],
+    "nodataCount": 0,
+    "source": {
+      "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16.tif",
+      "sha256": "1ea42bf44f7e9d694f79c3afa7145f97fbf06cc67372067d9fe73dce43bad796",
+      "bytes": 66378634
+    },
+    "product": "LRO-L-LOLA-4-GDR-V1.0 / LDEM_16 via NASA SVS CGI Moon Kit #4720, spring 2019 / TIFF 2019-06-04",
+    "credit": "NASA GSFC / LOLA Science Team / Scientific Visualization Studio, Ernie Wright",
+    "catalog": "https://science.nasa.gov/svs/cgi-moon-kit/",
+    "doi": "https://doi.org/10.17189/1520642",
+    "terms": "https://science.nasa.gov/svs/svs-help/",
+    "rights": "Public domain, NASA SVS. Derived grid. No endorsement.",
+    "coverageEdges_deg": [
+      -180,
+      -90,
+      180,
+      90
+    ],
+    "firstCenterLonLat_deg": [
+      -179.9375,
+      89.9375
+    ],
+    "ppd": 8,
+    "sourcePpd": 16,
+    "equatorialSpacing_km": 3.790418803018685,
+    "method": "2 by 2 mean, nearest 0.5 m ties to even. North-up cylindrical, x wraps. Gridded LOLA includes interpolation. Individual shot coverage unknown."
+  },
+  "patch": {
+    "path": "data/apollo11.i16le",
+    "sha256": "1687833a91cc47889fd70edb0db7c540975068f65fab9becf89c1b90ee3126e3",
+    "bytes": 1283202,
+    "width": 801,
+    "height": 801,
+    "scale_m": 0.01,
+    "offset_m": -1900,
+    "range_m": [
+      -1966.42,
+      -1911.12
+    ],
+    "nodataCount": 0,
+    "source": {
+      "url": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/APOLLO11/NAC_DTM_APOLLO11.TIF",
+      "sha256": "920da622e3d7c3f047c67a970b5429aaadf00f886804e3fc6c72f6e5298043e9",
+      "bytes": 118142727
+    },
+    "product": "LRO-L-LROC-5-RDR-V1.0 / LROLRC_2001 / NAC_DTM_APOLLO11 / 2012-09-17",
+    "credit": "NASA/GSFC/Arizona State University · LROC PDS / NASA/GSFC/Intuitive Machines",
+    "catalog": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11",
+    "readme": "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/DATA/SDP/NAC_DTM/APOLLO11/NAC_DTM_APOLLO11_README.TXT",
+    "terms": "https://www.lroc.im-ldi.com/about/terms",
+    "rights": "Public domain, LROC PDS archive. Derived grid. No endorsement.",
+    "sourceImages": [
+      "M150361817 L/R",
+      "M150368601 L/R"
+    ],
+    "lolaTrackRms_m": 1.81,
+    "projection": "Equirectangular: lon0 180 E, standard parallel 1 N, lat0 0; no false offsets",
+    "sourceUpperLeftEdge_m": [
+      -4748754.0000014,
+      37496.000000011
+    ],
+    "sourcePixelIsArea": true,
+    "sourceSize": [
+      2111,
+      13978
+    ],
+    "sourceFirstColumnRow": [
+      1129,
+      8126
+    ],
+    "firstCenterLonLat_deg": [
+      23.446784148248753,
+      0.7005492369038556
+    ],
+    "stepLonLat_deg": [
+      6.596581934743514e-05,
+      -6.595577243363591e-05
+    ],
+    "siteColumnRow": [
+      399.53800334735547,
+      400.10503903063545
+    ],
+    "coverageCenters_deg": [
+      23.446784148248753,
+      0.647784618956947,
+      23.4995568037267,
+      0.7005492369038556
+    ],
+    "spacing_m": 2,
+    "extent_km": [
+      1.6,
+      1.6
+    ],
+    "method": "Native posts cropped, cm encoding (not accuracy). Use only inside outermost centers. Else use global grid. No boundary blending."
+  },
+  "mediaPolicy": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+}

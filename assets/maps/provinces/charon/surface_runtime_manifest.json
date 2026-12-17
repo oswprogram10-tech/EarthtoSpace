@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "revision": "kbo5-v1",
+  "body_id": "charon",
+  "ko": "카론",
+  "namespace": "charon:{index}",
+  "count": 2476,
+  "target_province_km2": 1864.0930727486434,
+  "area_km2": 4614823.678934805,
+  "mean_area_km2": 1863.8221643516983,
+  "std_km2": 49.70665581484799,
+  "area_distribution_km2": {
+    "min": 1658.5081370106248,
+    "p05": 1775.7961212461194,
+    "median": 1862.2840750666926,
+    "p95": 1951.5058028673898,
+    "max": 2064.6433795397757
+  },
+  "source": {
+    "version": "Nimmo et al. Icarus 287 (2017), New Horizons limb fit, 606.0 ±1.0 km",
+    "urls": [
+      "https://doi.org/10.1016/j.icarus.2016.06.027"
+    ],
+    "retrieved": "2026-12-17",
+    "use": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
+  },
+  "geometry_scale": "km, body-centred XYZ; +Z north, +X local 0, longitude atan2(Y,X), planetocentric latitude, arbitrary orientation",
+  "axes_km": [
+    606.0,
+    606.0,
+    606.0
+  ],
+  "radius_km": 605.9999999999998,
+  "radius_definition": "volume-equivalent",
+  "shape": "reference sphere",
+  "terrain": "none; computational surface only",
+  "precision": "탐사선 윤곽 측정 기반 구. 근접 관측 반구의 부분 표고는 적용하지 않았다.",
+  "gaps": "No elevation or geology applied anywhere. Coverage of fictional partitions is global.",
+  "license": "Independently calculated geometry. Attribution and limitations in README. No third-party asset license conveyed.",
+  "payload": "surface_provinces.npz",
+  "lookup": "province_index int32, 1-based; north-up cell centers, lon [-180,180), lat +90 to -90. Vector adjacency authoritative.",
+  "shape_hw": [
+    1024,
+    2048
+  ],
+  "adjacent_pairs": 7422,
+  "raster_pairs": 7421,
+  "edge_steps": 12,
+  "reference_main": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+  "payload_sha256": "3f585114dbb0b39fa68441b0789eb52ce0c3f35754d30182048f77c410a024fc",
+  "arrays": {
+    "seeds": {
+      "shape": [
+        2476,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "309cc38be6c01a01d7688f3920f2d9a734502ace775ab9f359d31007f5b63d63"
+    },
+    "centers_km": {
+      "shape": [
+        2476,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "51bdc18e0bd4545e5fef10d029b5a9404007efb6092e7d028a42018c530064bc"
+    },
+    "adjacency": {
+      "shape": [
+        7422,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "c3a877aef9ac05ddc442456e474218e9b2076a8d2b869303beb0f3e24ad4f51e"
+    },
+    "edge_corner_index": {
+      "shape": [
+        7422,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "c23d62ced84e9b741074aa423db712ce0bc34946f5104224c8f83de15c0e9820"
+    },
+    "edge_xyz_km": {
+      "shape": [
+        7422,
+        13,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "81a3106324b9226f0268527b2221f8dc4af540981145f464fea071ff7df0b91b"
+    },
+    "vertex_xyz": {
+      "shape": [
+        4948,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "191a6481a39c69a2e78366edaf0dc8b44ab95c08442ff8ed490d86eb5cb6ca4e"
+    },
+    "edge_vertex": {
+      "shape": [
+        7422,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "c23d62ced84e9b741074aa423db712ce0bc34946f5104224c8f83de15c0e9820"
+    },
+    "edge_province": {
+      "shape": [
+        7422,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "8bb1209afb1c5137569c53b348b80760520735f76e48494871c96690922360c6"
+    },
+    "seed_xyz": {
+      "shape": [
+        2476,
+        3
+      ],
+      "dtype": "<f4",
+      "sha256": "f58d4cb5f84e525eb87ef487bf30a1a5955f523257730af4dd96ddce8e5805bf"
+    },
+    "province_area_km2": {
+      "shape": [
+        2476
+      ],
+      "dtype": "<f8",
+      "sha256": "a84ff5544feabfb37a93bb1af0cba9d77e4fe859b6d4e3824574f128bf5ad576"
+    },
+    "province_index": {
+      "shape": [
+        1024,
+        2048
+      ],
+      "dtype": "<i4",
+      "sha256": "19e80096c41052070d6989df800647da14f4f24e6166793352a268b7c9e38a9e"
+    },
+    "raster_adjacency": {
+      "shape": [
+        7421,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "c2d02ebea6e0cf270203950a2416c39fd7c005ac223822fed43cd7125cbc81e0"
+    },
+    "axes_km": {
+      "shape": [
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "e9fe4212f7e1c80db8cf6deb611ca2004517dd693a1683b5b9bb8266fc1ee9fb"
+    },
+    "area_km2": {
+      "shape": [
+        2476
+      ],
+      "dtype": "<f8",
+      "sha256": "a84ff5544feabfb37a93bb1af0cba9d77e4fe859b6d4e3824574f128bf5ad576"
+    },
+    "center_latlon": {
+      "shape": [
+        2476,
+        2
+      ],
+      "dtype": "<f8",
+      "sha256": "8ff0c433e583719ec5ce31dab8561af46bb3a47d56076b7df69cdd392fc4a5f8"
+    },
+    "neighbor_ptr": {
+      "shape": [
+        2477
+      ],
+      "dtype": "<i4",
+      "sha256": "0c04aedcc6ecf5c4032c29e736f6d577e6a93f9a2a936e32776210cf1aca67fd"
+    },
+    "neighbor_idx": {
+      "shape": [
+        14844
+      ],
+      "dtype": "<i4",
+      "sha256": "68c071b2a52e26a8d1c4fbc6b5862c06bb28c88859174ba84174078954bf8eff"
+    },
+    "raster_neighbor_ptr": {
+      "shape": [
+        2477
+      ],
+      "dtype": "<i4",
+      "sha256": "dba29ac06b8e2db7f209ce1ec2789663d604c8369a8c17695edfc19578bceeb4"
+    },
+    "raster_neighbor_idx": {
+      "shape": [
+        14842
+      ],
+      "dtype": "<i4",
+      "sha256": "ac012346463360d6d2c4d05aaf7724f10d2aa57de5a2140d1249d7601726be83"
+    },
+    "latitude": {
+      "shape": [
+        1024
+      ],
+      "dtype": "<f8",
+      "sha256": "34d878896cc47826bd55233fb4b43bebea66121154c42793b057465af9cbbce4"
+    },
+    "longitude": {
+      "shape": [
+        2048
+      ],
+      "dtype": "<f8",
+      "sha256": "876874ec24247979e4f865e095a0f2fda7c48d2fae3708e059003db18973039c"
+    }
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "3f585114dbb0b39fa68441b0789eb52ce0c3f35754d30182048f77c410a024fc",
+      "bytes": 2686710
+    }
+  },
+  "province_id": "charon:{index}",
+  "adapter": "pick.Surface; vector + raster CSR, local parameter frame, elevation unavailable"
+}

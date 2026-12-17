@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "revision": "kbo5-v1",
+  "body_id": "makemake",
+  "ko": "마케마케",
+  "namespace": "makemake:{index}",
+  "count": 3437,
+  "target_province_km2": 1864.0930727486434,
+  "area_km2": 6406285.473717849,
+  "mean_area_km2": 1863.917798579531,
+  "std_km2": 69.39703964107684,
+  "area_distribution_km2": {
+    "min": 1637.2679929216672,
+    "p05": 1745.0723938744798,
+    "median": 1864.4014974797822,
+    "p95": 1981.0572019002293,
+    "max": 2104.174103207657
+  },
+  "source": {
+    "version": "JPL Planetary Physical Parameters, Makemake mean radius 714 ±7 km, reference T, sampled 2026-12-17",
+    "urls": [
+      "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+      "https://authors.library.caltech.edu/records/38gzg-cjq43"
+    ],
+    "retrieved": "2026-12-17",
+    "use": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
+  },
+  "geometry_scale": "km, body-centred XYZ; +Z north, +X local 0, longitude atan2(Y,X), planetocentric latitude, arbitrary orientation",
+  "axes_km": [
+    714.0,
+    714.0,
+    714.0
+  ],
+  "radius_km": 713.9999999999998,
+  "radius_definition": "volume-equivalent",
+  "shape": "reference sphere",
+  "terrain": "none; computational surface only",
+  "precision": "체적 등가 반경으로 둔 계산용 구. 편평도와 세부 지형은 모델링하지 않았다.",
+  "gaps": "No elevation or geology applied anywhere. Coverage of fictional partitions is global.",
+  "license": "Independently calculated geometry. Attribution and limitations in README. No third-party asset license conveyed.",
+  "payload": "surface_provinces.npz",
+  "lookup": "province_index int32, 1-based; north-up cell centers, lon [-180,180), lat +90 to -90. Vector adjacency authoritative.",
+  "shape_hw": [
+    1024,
+    2048
+  ],
+  "adjacent_pairs": 10305,
+  "raster_pairs": 10300,
+  "edge_steps": 12,
+  "reference_main": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+  "payload_sha256": "3d27adf34afa3ea812590ec68c02a4ab57eea05b26b81c9c8aef94688b779400",
+  "arrays": {
+    "seeds": {
+      "shape": [
+        3437,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "3eae24cd27e0ff9bd07a486fb9fbfbca84080f48cd2bb67558fcf49737687d57"
+    },
+    "centers_km": {
+      "shape": [
+        3437,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "ac8fdf7b423cc71a59ea766847ee4d78c50144dea3dceb1438be4efc7d1b3e8d"
+    },
+    "adjacency": {
+      "shape": [
+        10305,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "805b3c379ae54d17771b2f28e10a98ca1d383f1d306681cab4189fef5e343eb3"
+    },
+    "edge_corner_index": {
+      "shape": [
+        10305,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "4877aa93529bbc32f6dc5c975536e8b3abea2c641b85389381bf3c5b6502933f"
+    },
+    "edge_xyz_km": {
+      "shape": [
+        10305,
+        13,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "c1ce01c2d0af75262a5d857502964c8c7518553883b42b1f97a8d5b4ce5ac4d3"
+    },
+    "vertex_xyz": {
+      "shape": [
+        6870,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "41ccbde9096a75aecf7515b32f521b5188faa29a6255e126c9e66911c659e1ae"
+    },
+    "edge_vertex": {
+      "shape": [
+        10305,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "4877aa93529bbc32f6dc5c975536e8b3abea2c641b85389381bf3c5b6502933f"
+    },
+    "edge_province": {
+      "shape": [
+        10305,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "cc4b66fd49fe9af17af7b3503ca80a57817ac5de236c16d1627687cdf8e5df25"
+    },
+    "seed_xyz": {
+      "shape": [
+        3437,
+        3
+      ],
+      "dtype": "<f4",
+      "sha256": "6c17b45e8a5a193def4389fcb383071055db72b35c02f5c57f55729902c2d363"
+    },
+    "province_area_km2": {
+      "shape": [
+        3437
+      ],
+      "dtype": "<f8",
+      "sha256": "a67006fba6a424391503994ca524df66a2015cd2f871526e9658753fb56c49cb"
+    },
+    "province_index": {
+      "shape": [
+        1024,
+        2048
+      ],
+      "dtype": "<i4",
+      "sha256": "97a745d62f7c73695c462ce8d40c019acf87e53418d521fe4aba9550f0bca947"
+    },
+    "raster_adjacency": {
+      "shape": [
+        10300,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "7b2a96a982ee00cde15cf6ac4ddd4d95fc4a4c54f37a370c3e318ca4040c3d5b"
+    },
+    "axes_km": {
+      "shape": [
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "ca41bf073c65e97013c04df9fbcae67fa848eb0a63ec54795be0fb282f09a14f"
+    },
+    "area_km2": {
+      "shape": [
+        3437
+      ],
+      "dtype": "<f8",
+      "sha256": "a67006fba6a424391503994ca524df66a2015cd2f871526e9658753fb56c49cb"
+    },
+    "center_latlon": {
+      "shape": [
+        3437,
+        2
+      ],
+      "dtype": "<f8",
+      "sha256": "2aaa979037792b8d641fa989b26f00387a38c1e9966a3d4892148d16e79024d0"
+    },
+    "neighbor_ptr": {
+      "shape": [
+        3438
+      ],
+      "dtype": "<i4",
+      "sha256": "ecfe71c3ffc335ee4d44d9a1f6f051c0863c767344718dfb1d5e661b3d3b385e"
+    },
+    "neighbor_idx": {
+      "shape": [
+        20610
+      ],
+      "dtype": "<i4",
+      "sha256": "97de0b27dc0cc7a7e681e6277b5af71c1105f7f0ee337d1a49447e0ba9384422"
+    },
+    "raster_neighbor_ptr": {
+      "shape": [
+        3438
+      ],
+      "dtype": "<i4",
+      "sha256": "a729c1b339aa83235b1afe45c438aaf2a76978ce5a596ba27801f5ec386a3126"
+    },
+    "raster_neighbor_idx": {
+      "shape": [
+        20600
+      ],
+      "dtype": "<i4",
+      "sha256": "f563476a56fa2d2e7316bfdedf8ddaedb3299596c4ab9a59078b849f9decb66a"
+    },
+    "latitude": {
+      "shape": [
+        1024
+      ],
+      "dtype": "<f8",
+      "sha256": "34d878896cc47826bd55233fb4b43bebea66121154c42793b057465af9cbbce4"
+    },
+    "longitude": {
+      "shape": [
+        2048
+      ],
+      "dtype": "<f8",
+      "sha256": "876874ec24247979e4f865e095a0f2fda7c48d2fae3708e059003db18973039c"
+    }
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "3d27adf34afa3ea812590ec68c02a4ab57eea05b26b81c9c8aef94688b779400",
+      "bytes": 3702962
+    }
+  },
+  "province_id": "makemake:{index}",
+  "adapter": "pick.Surface; vector + raster CSR, local parameter frame, elevation unavailable"
+}

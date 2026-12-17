@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "revision": "kbo5-v1",
+  "body_id": "eris",
+  "ko": "에리스",
+  "namespace": "eris:{index}",
+  "count": 9118,
+  "target_province_km2": 1864.0930727486434,
+  "area_km2": 16996883.33549317,
+  "mean_area_km2": 1864.1021425195404,
+  "std_km2": 47.80041160869487,
+  "area_distribution_km2": {
+    "min": 1584.838354940995,
+    "p05": 1787.139173766636,
+    "median": 1863.394823889047,
+    "p95": 1942.7821664513785,
+    "max": 2069.3904696068735
+  },
+  "source": {
+    "version": "Sicardy et al. Nature 478 (2011), 2010 stellar occultation, 1163 ±6 km",
+    "urls": [
+      "https://doi.org/10.1038/nature10550"
+    ],
+    "retrieved": "2026-12-17",
+    "use": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
+  },
+  "geometry_scale": "km, body-centred XYZ; +Z north, +X local 0, longitude atan2(Y,X), planetocentric latitude, arbitrary orientation",
+  "axes_km": [
+    1163.0,
+    1163.0,
+    1163.0
+  ],
+  "radius_km": 1162.9999999999995,
+  "radius_definition": "volume-equivalent",
+  "shape": "reference sphere",
+  "terrain": "none; computational surface only",
+  "precision": "엄폐 관측에 부합하는 계산용 구. 실제 편평도와 세부 지형은 확정하지 않았다.",
+  "gaps": "No elevation or geology applied anywhere. Coverage of fictional partitions is global.",
+  "license": "Independently calculated geometry. Attribution and limitations in README. No third-party asset license conveyed.",
+  "payload": "surface_provinces.npz",
+  "lookup": "province_index int32, 1-based; north-up cell centers, lon [-180,180), lat +90 to -90. Vector adjacency authoritative.",
+  "shape_hw": [
+    2048,
+    4096
+  ],
+  "adjacent_pairs": 27348,
+  "raster_pairs": 27334,
+  "edge_steps": 12,
+  "reference_main": "fe446476b2fba5ff76270024b7bdce6029dfbf4f",
+  "payload_sha256": "2e94957d108bee6414635e776ab949bc3aa1df1660bf6ae5b73bb036c7d2ffc9",
+  "arrays": {
+    "seeds": {
+      "shape": [
+        9118,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "07b4790d9bee1174cc237547857cd0b8b5aa025d830d764361affd68f729d3ae"
+    },
+    "centers_km": {
+      "shape": [
+        9118,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "acbd9036ea968a5a3c35467dc3966a837fb4f1295e2d7746beb839257f830605"
+    },
+    "adjacency": {
+      "shape": [
+        27348,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "f0d11e95d6617cbc3766ac90a40cf4aa7955daab42fd7976dac9f93372d27757"
+    },
+    "edge_corner_index": {
+      "shape": [
+        27348,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "15f4c016cb1fa1c89006fc305c2bf6685a987193eec7b3d915ad97480f00b054"
+    },
+    "edge_xyz_km": {
+      "shape": [
+        27348,
+        13,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "473235173c458f3a99cfbccfa9641e811669938b7ea40cc9b050ca5136a28f35"
+    },
+    "vertex_xyz": {
+      "shape": [
+        18232,
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "218f02bc8587126e92653126bfcf03d2166e88a3f5d39586be3deaa47d5b4100"
+    },
+    "edge_vertex": {
+      "shape": [
+        27348,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "15f4c016cb1fa1c89006fc305c2bf6685a987193eec7b3d915ad97480f00b054"
+    },
+    "edge_province": {
+      "shape": [
+        27348,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "bfa9e3c880b440216eba833a71167cbd25e89d36065be0ea366a88ea51ffb0e9"
+    },
+    "seed_xyz": {
+      "shape": [
+        9118,
+        3
+      ],
+      "dtype": "<f4",
+      "sha256": "016c6804fcbd4791cecf0102ef5590b95bb36905b925170abc686b9da047821b"
+    },
+    "province_area_km2": {
+      "shape": [
+        9118
+      ],
+      "dtype": "<f8",
+      "sha256": "eb3a54cb25ded1353527884d8f4f93f87b4aa5c61d4fd0096bdfada3c4bafbc9"
+    },
+    "province_index": {
+      "shape": [
+        2048,
+        4096
+      ],
+      "dtype": "<i4",
+      "sha256": "656c7f6e1887310e1f9ee554b6d17f18e8b8d2f2c1d706efbf3207b705dd19d3"
+    },
+    "raster_adjacency": {
+      "shape": [
+        27334,
+        2
+      ],
+      "dtype": "<i4",
+      "sha256": "781152d6ca86973e45fd9f6e7adcbb2f22db47ab1cd8912a5414dfb791447cd5"
+    },
+    "axes_km": {
+      "shape": [
+        3
+      ],
+      "dtype": "<f8",
+      "sha256": "0e7f4d5c706a61ecec597311089076a1115faab9a40e7ac12b3a6b86ea82931e"
+    },
+    "area_km2": {
+      "shape": [
+        9118
+      ],
+      "dtype": "<f8",
+      "sha256": "eb3a54cb25ded1353527884d8f4f93f87b4aa5c61d4fd0096bdfada3c4bafbc9"
+    },
+    "center_latlon": {
+      "shape": [
+        9118,
+        2
+      ],
+      "dtype": "<f8",
+      "sha256": "90feabdd010678c7ba69a363410cc1af257238c8227621221febce4ee9a301ad"
+    },
+    "neighbor_ptr": {
+      "shape": [
+        9119
+      ],
+      "dtype": "<i4",
+      "sha256": "c90375f23a321f07b13730f956aeddd59f90677b078e2ccf3a8d75c1336e42f7"
+    },
+    "neighbor_idx": {
+      "shape": [
+        54696
+      ],
+      "dtype": "<i4",
+      "sha256": "52be337fc173f811b27513895c539be8700637e942ee9b4c65ac45d6f93d21ff"
+    },
+    "raster_neighbor_ptr": {
+      "shape": [
+        9119
+      ],
+      "dtype": "<i4",
+      "sha256": "af955f18be48d62a2b154b5d6079ae10a433265614e7b7fb9dcf4a5b82774f6b"
+    },
+    "raster_neighbor_idx": {
+      "shape": [
+        54668
+      ],
+      "dtype": "<i4",
+      "sha256": "0ea24c774462504f41c74d4b606766046e71a93e712b2c9c0d662272bca73362"
+    },
+    "latitude": {
+      "shape": [
+        2048
+      ],
+      "dtype": "<f8",
+      "sha256": "26256f1f589abbdc2daf588e0ddb1bb43ad4b1f20edd598f2d5770c8271f74fb"
+    },
+    "longitude": {
+      "shape": [
+        4096
+      ],
+      "dtype": "<f8",
+      "sha256": "db8e38c9e5f029d38f31527abb6e57dabad376dcca8383e8bd5dcbbdfa1a6552"
+    }
+  },
+  "files": {
+    "surface_provinces.npz": {
+      "sha256": "2e94957d108bee6414635e776ab949bc3aa1df1660bf6ae5b73bb036c7d2ffc9",
+      "bytes": 10090500
+    }
+  },
+  "province_id": "eris:{index}",
+  "adapter": "pick.Surface; vector + raster CSR, local parameter frame, elevation unavailable"
+}

@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "body_id": "venus",
+  "naif_id": 299,
+  "radius_km": 6051.8,
+  "surface_area_km2": 460234316.6791032,
+  "geometry_scale": {
+    "model": "mean-radius reference sphere, normalized game world radius 1",
+    "km_per_world_unit": 6051.8,
+    "axes": "Y north, +Z at 0 E, +X at 90 E",
+    "area": "4*pi*r^2; no topographic roughness correction",
+    "equator_cell_km": 3.0944483107087746
+  },
+  "target_province_km2": 1864.0930727486434,
+  "count": 246894,
+  "province_count": 246894,
+  "reference": {
+    "earth_land_area_km2": 149078979.4,
+    "land_provinces": 79974,
+    "source": "ETS-SPACE-FULL-RUNTIME-01 design input, not the legacy Earth asset"
+  },
+  "source": {
+    "dataSetId": "MGN-V-RDRS-5-GDR-TOPOGRAPHIC-V1.0",
+    "volume": "MG_3002",
+    "imageIds": [
+      "GTDR-SINUS.3;1",
+      "GTDR-ERROR.3;1"
+    ],
+    "productionDate": "1993-04-01",
+    "orbitRange": [
+      376,
+      5747
+    ],
+    "credit": "Peter G. Ford (MIT), Magellan Team / NASA PDS, JPL Imaging Node",
+    "base": "https://pds-imaging.jpl.nasa.gov/data/magellan/mg_3002/",
+    "files": "source-lock.json includes 32 SINUS pairs, ERROR pairs 09 and 17, DSMAP, GTDRDS and cumulative notes",
+    "rights": "US public domain (us-pd) per NASA Open Data for this dataset. Reprojected, subsampled, colorized and shaded independently. No agency marks or endorsement.",
+    "rightsUrl": "https://data.nasa.gov/dataset/mgn-v-rdrs-5-global-data-record-topographic-v1-0",
+    "dimensions": [
+      8192,
+      4096
+    ],
+    "gridSpacingKm": 4.6410589,
+    "catalogSamplingResolutionKm": 9.282,
+    "altimeterFootprint": "Approximately 10–30 km, variable with spacecraft altitude. No individual shot footprint supplied by GTDR.",
+    "footprintRef": "https://ntrs.nasa.gov/api/citations/19940013181/downloads/19940013181.pdf#page=25",
+    "featureRef": "https://www.jpl.nasa.gov/images/pia00106-venus-3-d-perspective-view-of-maat-mons/",
+    "validCenterLatitudeExtrema": [
+      -86.19873046875,
+      86.15478515625
+    ],
+    "sha256Lock": "3d47d2c24c26054044bf6b4db617b45372c0fbe539069158e5b6e4b5341bc182"
+  },
+  "radius_source": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+  "geometry_source": "Original gameplay grid, equal-area Fibonacci initialization with deterministic perturbation, 14 repulsion passes, 3 smooth equal-area axial twists, nearest angular site. Not observed borders.",
+  "lookup": {
+    "format": "venus:{index}",
+    "min_index": 1,
+    "max_index": 246894,
+    "index_base": 1,
+    "off_sphere": 0,
+    "grid_file": "surface_provinces.npz",
+    "array": "province_index",
+    "dtype": "int32",
+    "width": 12288,
+    "height": 6144,
+    "coords": "planetocentric degrees, east positive, pixel centers, rows N to S, columns -180 to 180",
+    "axis_arrays": [
+      "latitude_deg",
+      "longitude_deg"
+    ],
+    "sampling": "floor, wrap longitude, clamp latitude. No ID interpolation.",
+    "runtime": "surface_runtime.npz, RLE exclusive uint16 end, rowptr, id int32, area_km2 float64, symmetric 4-edge CSR adjptr/adj, slot 0 reserved"
+  },
+  "terrain": {
+    "description": "Radar altimetry only; mean radius datum. North up, east 0..360. Includes Maat Mons high-resolution patch.",
+    "license": "US public domain (us-pd) per NASA Open Data for this dataset. Reprojected, subsampled, colorized and shaded independently. No agency marks or endorsement.",
+    "metadata": "terrain/manifest.json",
+    "grids": {
+      "world": {
+        "file": "world.i16le",
+        "width": 2048,
+        "height": 1024,
+        "westE": 0,
+        "north": 90,
+        "eastE": 360.0,
+        "south": -90.0,
+        "stepDeg": 0.17578125,
+        "noData": -32768,
+        "noDataCount": 172956,
+        "minRaw": -3789,
+        "maxRaw": 10779,
+        "sha256": "a22e8ebbef77bce104cecc8257cfd09ed9bc99346dd6c847b35cfc85ee36836e"
+      },
+      "maat": {
+        "file": "maat.i16le",
+        "width": 384,
+        "height": 256,
+        "westE": 186.064453125,
+        "north": 6.328125,
+        "eastE": 202.939453125,
+        "south": -4.921875,
+        "stepDeg": 0.0439453125,
+        "noData": -32768,
+        "noDataCount": 0,
+        "minRaw": -2226,
+        "maxRaw": 8873,
+        "sha256": "5f1381556f4424166a97449277eef16c633ff2e915a4c141ecf81bfaff7ca901"
+      },
+      "error": {
+        "file": "error.u8",
+        "width": 384,
+        "height": 256,
+        "westE": 186.064453125,
+        "north": 6.328125,
+        "eastE": 202.939453125,
+        "south": -4.921875,
+        "stepDeg": 0.0439453125,
+        "noData": 0,
+        "noDataCount": 0,
+        "minRaw": 1,
+        "maxRaw": 32,
+        "sha256": "5674794d3e0ba5e38e1e7e384b24167c51a4b11bb8a11056b6c89383fb666014"
+      }
+    },
+    "height_datum": "radius_m - 6051800. GTDR radius_m = DN + 6039999. Source projection sphere 6051.0 km."
+  },
+  "precision": {
+    "terrain": "GTDR 4.641 km native spacing; estimated 10-30 km footprint. Global 18.56 km, Maat 4.64 km. ID grid independent of altimetry.",
+    "boundaries": "Shared raster edges, angular cell size 360/12288 degrees; approximate gameplay geometry."
+  },
+  "gaps": "GTDR DN 0 or 65531..65535. Blank polar margins and interior gaps encoded per sample in world.i16le. Outside Maat only the global grid is available. No jurisdiction, suitability or occupancy implied.",
+  "topology": {
+    "cell_count": 75497472,
+    "runs": 4348989,
+    "raster_components": 246894,
+    "zero_cells": 0,
+    "polar_ids": [
+      1,
+      246894
+    ],
+    "seam_rows_joined": 5795,
+    "seam_rows_shared_boundary": 349,
+    "ambiguous_two_label_checkerboards": 0,
+    "undirected_edges": 739790,
+    "adjacency_components": 1,
+    "degree_range": [
+      4,
+      8
+    ],
+    "area_km2": {
+      "min": 1552.7574317752205,
+      "p01": 1714.1802154276822,
+      "p05": 1761.8551276111493,
+      "median": 1866.5150830117796,
+      "p95": 1957.6473708834603,
+      "p99": 2011.6987066579184,
+      "max": 2203.471889932315
+    },
+    "mean_km2": 1864.0968054270384,
+    "std_km2": 58.36835413388907,
+    "sum_km2": 460234316.6791032
+  },
+  "sha256": {
+    "surface_provinces.npz": "16283d1da529d319d29f1020470ce860103f596680135002719ceaabfed5d2a3",
+    "surface_runtime.npz": "92382f3b5867f99a1bba0a7ca0aac1ef8a7c34a696831f86dc904a4ad939c58d",
+    "terrain/error.u8": "5674794d3e0ba5e38e1e7e384b24167c51a4b11bb8a11056b6c89383fb666014",
+    "terrain/maat.i16le": "5f1381556f4424166a97449277eef16c633ff2e915a4c141ecf81bfaff7ca901",
+    "terrain/manifest.json": "705e63c29f82d4f8d83139fdcf2faa7d93ac3241f4014b5001e099f0e43a64cd",
+    "terrain/source-lock.json": "3d47d2c24c26054044bf6b4db617b45372c0fbe539069158e5b6e4b5341bc182",
+    "terrain/world.i16le": "a22e8ebbef77bce104cecc8257cfd09ed9bc99346dd6c847b35cfc85ee36836e"
+  },
+  "runtime_array_bytes": 34999578,
+  "generator": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "grid_sha256": "228780267e904fc8e0adc805b665580c3560c37ffe5ae9f6790e66268fc5f507"
+  }
+}

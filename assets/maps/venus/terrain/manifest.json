@@ -1,0 +1,154 @@
+{
+  "version": "1.0.0",
+  "bodyId": "naif:299",
+  "target": "Venus",
+  "mainIntegration": false,
+  "meanRadiusKm": 6051.8,
+  "averageSunDistanceKmApprox": 108000000,
+  "radiusRef": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+  "distanceRef": "https://science.nasa.gov/venus/venus-facts/",
+  "heightDatum": "radius_m - 6051800. GTDR radius_m = DN + 6039999. Source projection sphere 6051.0 km.",
+  "distance": "great circle on the 6051.8 km reference sphere, in km",
+  "coordinates": "Venus body-fixed IAU 1985 as archived, positive east [0,360), planetocentric latitude north positive, no epoch transform",
+  "projection": "Equirectangular. Grid coordinates are outer edges, north up, sample centers +0.5. Row major, indices zero-based. Heights signed little-endian int16 m. Error uint8, (DN-1)*5 m when valid.",
+  "method": "Nearest sinusoidal GTDR center at each output center, ties east/south. No gap filling. Global spacing 4 times patch spacing. Patch pixel indices and original source centers are recorded separately.",
+  "missing": "GTDR DN 0 or 65531..65535. Blank polar margins and interior gaps encoded per sample in world.i16le. Outside Maat only the global grid is available. No jurisdiction, suitability or occupancy implied.",
+  "source": {
+    "dataSetId": "MGN-V-RDRS-5-GDR-TOPOGRAPHIC-V1.0",
+    "volume": "MG_3002",
+    "imageIds": [
+      "GTDR-SINUS.3;1",
+      "GTDR-ERROR.3;1"
+    ],
+    "productionDate": "1993-04-01",
+    "orbitRange": [
+      376,
+      5747
+    ],
+    "credit": "Peter G. Ford (MIT), Magellan Team / NASA PDS, JPL Imaging Node",
+    "base": "https://pds-imaging.jpl.nasa.gov/data/magellan/mg_3002/",
+    "files": "source-lock.json includes 32 SINUS pairs, ERROR pairs 09 and 17, DSMAP, GTDRDS and cumulative notes",
+    "rights": "US public domain (us-pd) per NASA Open Data for this dataset. Reprojected, subsampled, colorized and shaded independently. No agency marks or endorsement.",
+    "rightsUrl": "https://data.nasa.gov/dataset/mgn-v-rdrs-5-global-data-record-topographic-v1-0",
+    "dimensions": [
+      8192,
+      4096
+    ],
+    "gridSpacingKm": 4.6410589,
+    "catalogSamplingResolutionKm": 9.282,
+    "altimeterFootprint": "Approximately 10–30 km, variable with spacecraft altitude. No individual shot footprint supplied by GTDR.",
+    "footprintRef": "https://ntrs.nasa.gov/api/citations/19940013181/downloads/19940013181.pdf#page=25",
+    "featureRef": "https://www.jpl.nasa.gov/images/pia00106-venus-3-d-perspective-view-of-maat-mons/",
+    "validCenterLatitudeExtrema": [
+      -86.19873046875,
+      86.15478515625
+    ],
+    "sha256Lock": "3d47d2c24c26054044bf6b4db617b45372c0fbe539069158e5b6e4b5341bc182"
+  },
+  "grids": {
+    "world": {
+      "file": "world.i16le",
+      "width": 2048,
+      "height": 1024,
+      "westE": 0,
+      "north": 90,
+      "eastE": 360.0,
+      "south": -90.0,
+      "stepDeg": 0.17578125,
+      "noData": -32768,
+      "noDataCount": 172956,
+      "minRaw": -3789,
+      "maxRaw": 10779,
+      "sha256": "a22e8ebbef77bce104cecc8257cfd09ed9bc99346dd6c847b35cfc85ee36836e"
+    },
+    "maat": {
+      "file": "maat.i16le",
+      "width": 384,
+      "height": 256,
+      "westE": 186.064453125,
+      "north": 6.328125,
+      "eastE": 202.939453125,
+      "south": -4.921875,
+      "stepDeg": 0.0439453125,
+      "noData": -32768,
+      "noDataCount": 0,
+      "minRaw": -2226,
+      "maxRaw": 8873,
+      "sha256": "5f1381556f4424166a97449277eef16c633ff2e915a4c141ecf81bfaff7ca901"
+    },
+    "error": {
+      "file": "error.u8",
+      "width": 384,
+      "height": 256,
+      "westE": 186.064453125,
+      "north": 6.328125,
+      "eastE": 202.939453125,
+      "south": -4.921875,
+      "stepDeg": 0.0439453125,
+      "noData": 0,
+      "noDataCount": 0,
+      "minRaw": 1,
+      "maxRaw": 32,
+      "sha256": "5674794d3e0ba5e38e1e7e384b24167c51a4b11bb8a11056b6c89383fb666014"
+    }
+  },
+  "markers": [
+    {
+      "id": "venus.maat.A",
+      "label": "구역 최고 격자점",
+      "tag": "A",
+      "pixel": [
+        193,
+        129
+      ],
+      "sourcePixel": [
+        331,
+        2033
+      ],
+      "lonE": 194.55763985783432,
+      "lat": 0.63720703125,
+      "heightM": 8873,
+      "radiusErrorM": 10,
+      "distanceFromAKm": 0.0,
+      "kind": "virtual_observation_only"
+    },
+    {
+      "id": "venus.maat.B",
+      "label": "북서쪽 비교점",
+      "tag": "B",
+      "pixel": [
+        100,
+        65
+      ],
+      "sourcePixel": [
+        245,
+        1969
+      ],
+      "lonE": 190.4814066878805,
+      "lat": 3.44970703125,
+      "heightM": 1222,
+      "radiusErrorM": 20,
+      "distanceFromAKm": 522.826,
+      "kind": "virtual_observation_only"
+    },
+    {
+      "id": "venus.maat.C",
+      "label": "남동쪽 비교점",
+      "tag": "C",
+      "pixel": [
+        290,
+        155
+      ],
+      "sourcePixel": [
+        428,
+        2059
+      ],
+      "lonE": 198.82429677075322,
+      "lat": -0.50537109375,
+      "heightM": 2341,
+      "radiusErrorM": 20,
+      "distanceFromAKm": 466.532,
+      "kind": "virtual_observation_only"
+    }
+  ]
+}

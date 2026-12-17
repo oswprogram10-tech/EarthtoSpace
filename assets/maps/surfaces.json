@@ -1,0 +1,56 @@
+{
+  "apophis": {
+    "root": "assets/maps/asteroids/apophis",
+    "count": 1,
+    "area_km2": 0.3873762632436153,
+    "sha256": "5c80717d71cec32d41d4c78497683fadcb6a103292b38939de34a93004b0db10"
+  },
+  "bennu": {
+    "root": "assets/maps/asteroids/bennu",
+    "count": 1,
+    "area_km2": 0.8383296237287766,
+    "sha256": "2f672413d8d1f087fa96819bf1e5c38cd60e612707d2016eb971817a4d0221ef"
+  },
+  "psyche": {
+    "root": "assets/maps/asteroids/psyche",
+    "count": 87,
+    "area_km2": 162114.60447340983,
+    "sha256": "bdd8f9c42e212e612b621d8520673db009c52654e8776900ce7e3705e267b11a"
+  },
+  "ryugu": {
+    "root": "assets/maps/asteroids/ryugu",
+    "count": 1,
+    "area_km2": 2.7981932607417326,
+    "sha256": "0ce6de41b03d70f9536bc2ac56dd8a0d1c44f6b8b6e3b51c3f4fc2d591d8441f"
+  },
+  "vesta": {
+    "root": "assets/maps/asteroids/vesta",
+    "count": 481,
+    "area_km2": 896566.6177175131,
+    "sha256": "e4c306393624c369e182fae8e9a79a0bcfbc033840a3db2c7a358b4487e2abb1"
+  },
+  "mercury": {
+    "root": "assets/maps/mercury",
+    "count": 40115,
+    "area_km2": 74778354.28038335,
+    "sha256": "7ec133c5944495eb4ccb04d47257831561a483a2e57f982a43e7953cba155ac1"
+  },
+  "moon": {
+    "root": "assets/maps/moon",
+    "count": 20349,
+    "area_km2": 37932328.09938046,
+    "sha256": "3b88ab4ed375ff089ade1e72c6f2a483cfbaef48cd01c29e0d5e82083917a6dc"
+  },
+  "mars": {
+    "root": "assets/maps/mars",
+    "count": 77449,
+    "area_km2": 144371390.88248703,
+    "sha256": "f78c525c1b232d1fd0d497036a2506ff8744e086e05211b856fe2c0522cd4394"
+  },
+  "venus": {
+    "root": "assets/maps/venus",
+    "count": 246894,
+    "area_km2": 460234316.6791032,
+    "sha256": "3046f33b2bbc09d00624be21e68155636fa4f1ea0fd1b6ef3be4c8c08a81753b"
+  }
+}

@@ -1,0 +1,3 @@
+## 출처와 사용 근거
+
+NASA MESSENGER MDIS NAC/WAC, Kris J. Becker / USGS Astrogeology Science Center, NASA PDS [MESS-H-MDIS-5-DEM-ELEVATION-V1.0](https://doi.org/10.17189/1520282), [MSGR_DEM_USG_SC_I_V02 라벨](https://planetarydata.jpl.nasa.gov/img/data/messenger/messdem_1001/DEM/GLOBAL/IMG/MSGR_DEM_USG_SC_I_V02.LBL), 제품 v2, 2016-07-18. [USGS 제품 공개 표기](https://www.usgs.gov/media/images/mercury-messenger-global-dem-665m-64ppd-v2-oct-2016)와 [기관 이용 정책](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits)에 따라 미국 퍼블릭 도메인인 USGS 제작 수치 자료를 가공했다. 해당 조건에서 상업적 수정·재배포에 별도 허가가 필요하지 않다. 지명 사실은 IAU WGPSN / USGS Gazetteer의 칼로리스와 Atget을 사용했고 위치별 출처, 제품 URL과 SHA-256은 manifest에 있다. 타 기관의 별도 지역 모델·사진·로고·폰트는 포함하지 않았다. 해외 관할권 법률 검토나 공개 배포 승인은 별도다.

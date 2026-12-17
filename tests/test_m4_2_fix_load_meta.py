@@ -81,7 +81,17 @@ def test_cross_scenario_load_replaces_the_map_meta(tmp_path, monkeypatch):
         # 2035 window -> 1836 save: names, 73 markers and capitals follow the save
         assert win.worker._try_load(str(p1836), 0, 1) == 0
         assert len(got) == 1 and _strip(win.scenario_meta) == want_1836
-        assert win.globe.owner_names == win.scenario_meta.short_names and win.globe.owner_names[3] == "영국"
+        # Shipped historical layers add map-only names. Check both namespaces in full.
+        from game.renderer.globe.widget import DISPLAY_OWNER0, READONLY_OWNER0
+        g = win.globe
+        assert g._sim_owner_names == win.scenario_meta.short_names
+        expected = dict(win.scenario_meta.short_names)
+        if g.readonly is not None:
+            expected.update({READONLY_OWNER0 + i: c.name for i, c in enumerate(g.readonly.countries)})
+        if g.world_display is not None:
+            expected.update({DISPLAY_OWNER0 + i: e.name for i, e in enumerate(g.world_display.entities)
+                             if e.kind == "polity"})
+        assert g.owner_names == expected and g.owner_names[3] == "영국"
         assert win.globe.marker_lat.shape[0] == 73
         assert win.globe._capital_uids == win.scenario_meta.capital_province_uids and len(win.globe._capital_uids) == 6
         assert win.worker._core.state.start_year == 1836
