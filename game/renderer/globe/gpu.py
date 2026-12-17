@@ -11,6 +11,10 @@ CPU picking share one definition of the surface. The fragment then finds the id 
 game.geo.schema.pixel_of_latlon and draws screen-width borders by sampling the id map half a line width
 away (width measured in screen pixels, so lines stay crisp at every zoom).
 
+M4-1-1836-TRIAL: an optional display-only review overlay (int32 code per id-map texel, partition * 16 +
+class, see game.geo.review_overlay) tints the normal frame and draws its partition edges. It is read
+only in mode 0; modes 1 and 2 (picking, flat colours) never sample it, so picks stay province picks.
+
 Mode 1 encodes (dense+1) as RGB8. GlobeRenderer.pick_pixel draws that mode for a single pixel with the
 same arithmetic as the full frame (u_pixel_offset), so a GPU pick returns exactly the province the
 visible frame drew at that pixel, edges included. That is the canonical pick; the CPU sphere pick is the
@@ -69,6 +73,14 @@ uniform vec4 u_province;
 uniform vec4 u_selection;
 uniform vec4 u_hover;
 uniform vec3 u_widths;   // country, state, province (screen px)
+uniform isampler2D u_overlay;   // review overlay code (M4-1-1836-TRIAL), 1x1 zero when absent
+uniform int u_overlay_on;
+uniform vec4 u_ov_colors[16];
+uniform vec4 u_ov_edge;
+uniform usampler2D u_cmask_idx;  // HOLDS-APPLY-01 coast masks: per id texel 0 = none, k = row k-1 of u_cmask_rows
+uniform isampler2D u_cmask_rows; // 16 x N: bit x of row y = land at sub-cell (x from west, y from north)
+uniform int u_cmask_on;
+uniform vec4 u_sea;
 out vec4 f_color;
 
 const float PI = 3.14159265358979;
@@ -104,6 +116,17 @@ ivec2 texel_of(vec2 tc) {
 }
 int id_at(vec2 tc) { return texelFetch(u_ids, texel_of(tc), 0).r; }
 vec4 fetch_row(sampler2D t, int d) { return texelFetch(t, ivec2(d % 1024, d / 1024), 0); }
+int ov_at(vec2 tc) { return texelFetch(u_overlay, texel_of(tc), 0).r; }
+// HOLDS-APPLY-01: the part of a masked cell drawn as sea (display only: ids, picking and owners unchanged)
+bool cm_water(vec2 tc) {
+    uint k = texelFetch(u_cmask_idx, texel_of(tc), 0).r;
+    if (k == 0u) return false;
+    vec2 f = tc - floor(tc);
+    int sx = min(int(f.x * 16.0), 15);
+    int sy = min(int(f.y * 16.0), 15);
+    int bits = texelFetch(u_cmask_rows, ivec2(sy, int(k) - 1), 0).r;
+    return ((bits >> sx) & 1) == 0;
+}
 vec4 info_of(int d) { return d < 0 ? vec4(-1.0, -1.0, -1.0, -1.0) : fetch_row(u_info, d); }
 
 // 0 none, 1 province, 2 state, 3 country, 4 coast
@@ -166,7 +189,9 @@ void main() {
     vec4 col = d0 < 0 ? vec4(1.0, 0.0, 1.0, 1.0) : fetch_row(u_color, d0);
     if (u_mode == 2) { f_color = hit ? vec4(col.rgb, 1.0) : u_background; return; }
 
-    if (i0.z == 1.0) {  // sea: simple latitude gradient towards ocean_deep
+    bool cmw = u_cmask_on == 1 && cm_water(tc);
+    if (cmw) col = u_sea;
+    if (i0.z == 1.0 || cmw) {  // sea: simple latitude gradient towards ocean_deep
         col.rgb = mix(col.rgb, u_ocean_deep.rgb, 0.15 + 0.55 * smoothstep(15.0, 75.0, abs(lat)));
     }
     if (u_has_paper == 1) {
@@ -177,17 +202,44 @@ void main() {
     float arc = length(fwidth(v_pos));
     float cl = max(cos(radians(lat)), 0.02);
     vec2 tpp = vec2(arc / (2.0 * PI * cl / float(u_map_size.x)), arc / (PI / float(u_map_size.y)));
+    if (u_overlay_on == 1) {
+        int oc = ov_at(tc);
+        int ocls = oc & 15;
+        int opart = oc >> 4;
+        if (ocls > 0) {
+            vec4 cc = u_ov_colors[ocls];
+            if (opart > 0) {  // neighbouring display partitions get slightly different shades
+                uint hsh = uint(opart) * 2654435761u;
+                cc.rgb *= 0.82 + 0.36 * float((hsh >> 24) & 255u) / 255.0;
+            }
+            col.rgb = mix(col.rgb, cc.rgb, cc.a);
+            if (u_show_state == 1) {
+                vec2 o = tpp * (u_widths.z * 0.5 + 0.25);
+                int n0 = ov_at(tc + vec2(o.x, 0.0)), n1 = ov_at(tc - vec2(o.x, 0.0));
+                int n2 = ov_at(tc + vec2(0.0, o.y)), n3 = ov_at(tc - vec2(0.0, o.y));
+                bool edge = (n0 > 0 && (n0 >> 4) != opart) || (n1 > 0 && (n1 >> 4) != opart)
+                         || (n2 > 0 && (n2 >> 4) != opart) || (n3 > 0 && (n3 >> 4) != opart);
+                if (edge && opart > 0) col.rgb = mix(col.rgb, u_ov_edge.rgb, u_ov_edge.a);
+            }
+        }
+    }
 
-    int e = edge_within(tc, tpp, u_widths.x * 0.5, d0, i0, 3);
-    if (e == 4) col = mix(col, u_coast, u_coast.a);
+    int e = cmw ? 0 : edge_within(tc, tpp, u_widths.x * 0.5, d0, i0, 3);
+    if (!cmw && u_cmask_on == 1 && e < 4) {  // coast line along a mask's land/sea edge
+        vec2 o = tpp * (u_widths.x * 0.5);
+        if (cm_water(tc + vec2(o.x, 0.0)) || cm_water(tc - vec2(o.x, 0.0))
+            || cm_water(tc + vec2(0.0, o.y)) || cm_water(tc - vec2(0.0, o.y))) e = 4;
+    }
+    if (cmw) { /* masked sea: no borders */ }
+    else if (e == 4) col = mix(col, u_coast, u_coast.a);
     else if (e == 3) col = mix(col, u_country, u_country.a);
     else {
         int es = u_show_state == 1 ? edge_within(tc, tpp, u_widths.y * 0.5, d0, i0, 2) : 0;
         if (es >= 2) col = mix(col, u_state, u_state.a);
         else if (u_show_province == 1 && edge_within(tc, tpp, u_widths.z * 0.5, d0, i0, 1) >= 1) col = mix(col, u_province, u_province.a);
     }
-    if (u_selected_region >= 0 && int(i0.x) == u_selected_region) col.rgb = mix(col.rgb, u_selection.rgb, 0.35);
-    if (u_hover_dense >= 0 && d0 == u_hover_dense) col.rgb = mix(col.rgb, u_hover.rgb, u_hover.a * 0.5);
+    if (!cmw && u_selected_region >= 0 && int(i0.x) == u_selected_region) col.rgb = mix(col.rgb, u_selection.rgb, 0.35);
+    if (!cmw && u_hover_dense >= 0 && d0 == u_hover_dense) col.rgb = mix(col.rgb, u_hover.rgb, u_hover.a * 0.5);
 
     vec3 to_eye = normalize(u_eye - v_pos);
     vec3 light = normalize(to_eye + vec3(-0.3, 0.4, 0.0));
@@ -244,11 +296,15 @@ def province_fill(style: MapStyle, geo: GeoData, province_region_index: np.ndarr
     return out
 
 
-def province_info(geo: GeoData, province_region_index: np.ndarray, region_owner: np.ndarray) -> np.ndarray:
+def province_info(geo: GeoData, province_region_index: np.ndarray, region_owner: np.ndarray,
+                  state_ids: np.ndarray | None = None) -> np.ndarray:
+    """Per province: region index, state-border id, kind, owner group. A state line is drawn where two land
+    provinces of one owner have different state-border ids (SB-REVIEW-FIX-06: the id of the state a click
+    opens; without one, the map's own state index)."""
     p = geo.n_provinces
     info = np.zeros((p, 4), dtype=np.float32)
     info[:, 0] = province_region_index if province_region_index.shape[0] == p else -1
-    info[:, 1] = geo.province_state_idx
+    info[:, 1] = geo.province_state_idx if state_ids is None or state_ids.shape[0] != p else state_ids
     info[:, 2] = geo.province_kind
     info[:, 3] = owner_groups(geo, province_region_index, region_owner)
     return info
@@ -272,6 +328,16 @@ class GlobeRenderer:
         self.color_tex: moderngl.Texture | None = None
         self.info_tex: moderngl.Texture | None = None
         self.paper_tex: moderngl.Texture | None = None
+        self.overlay_tex: moderngl.Texture | None = None
+        self.overlay_key: str = ""  # code sha256 of the uploaded overlay ("" = none)
+        self._overlay_dummy = ctx.texture((1, 1), 1, np.zeros(1, np.int32).tobytes(), dtype="i4")
+        self._overlay_dummy.filter = (moderngl.NEAREST, moderngl.NEAREST)
+        self.cmask_idx_tex: moderngl.Texture | None = None  # HOLDS-APPLY-01 coast masks
+        self.cmask_rows_tex: moderngl.Texture | None = None
+        self._cmask_dummy_idx = ctx.texture((1, 1), 1, np.zeros(1, np.uint8).tobytes(), dtype="u1")
+        self._cmask_dummy_rows = ctx.texture((1, 1), 1, np.zeros(1, np.int32).tobytes(), dtype="i4")
+        for t_ in (self._cmask_dummy_idx, self._cmask_dummy_rows):
+            t_.filter = (moderngl.NEAREST, moderngl.NEAREST)
         self._paper_path = ""
         self.geo: GeoData | None = None
         self._color_key: bytes = b""
@@ -284,9 +350,14 @@ class GlobeRenderer:
 
         t0 = time.perf_counter()
         h, w = dense_map.shape
-        for t in (self.id_tex, self.color_tex, self.info_tex):
+        for t in (self.id_tex, self.color_tex, self.info_tex, self.overlay_tex):
             if t is not None:
                 t.release()
+        self.overlay_tex, self.overlay_key = None, ""  # a new map drops the review overlay; the widget re-uploads it
+        for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
+            if t_ is not None:
+                t_.release()
+        self.cmask_idx_tex = self.cmask_rows_tex = None  # and the coast masks (the widget re-uploads them)
         self.id_tex = self.ctx.texture((w, h), 1, np.ascontiguousarray(dense_map, dtype=np.int32).tobytes(), dtype="i4")
         self.id_tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
         rows = rows_for(geo.n_provinces)
@@ -328,6 +399,41 @@ class GlobeRenderer:
         self.paper_tex.repeat_x = self.paper_tex.repeat_y = True
         self.paper_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
+    def set_coast_masks(self, textures: tuple[np.ndarray, np.ndarray] | None) -> None:
+        """HOLDS-APPLY-01: (index map uint8 [H, W], mask table int32 [N, 16]) or None to drop them."""
+        for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
+            if t_ is not None:
+                t_.release()
+        self.cmask_idx_tex = self.cmask_rows_tex = None
+        if textures is None:
+            return
+        idx, table = textures
+        if self.id_tex is None or (idx.shape[1], idx.shape[0]) != (self.id_tex.width, self.id_tex.height):
+            raise ValueError("coast mask grid differs from the province id map")
+        self.cmask_idx_tex = self.ctx.texture((idx.shape[1], idx.shape[0]), 1, np.ascontiguousarray(idx, dtype=np.uint8).tobytes(), dtype="u1")
+        self.cmask_rows_tex = self.ctx.texture((table.shape[1], table.shape[0]), 1,
+                                               np.ascontiguousarray(table, dtype=np.int32).tobytes(), dtype="i4")
+        for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
+            t_.filter = (moderngl.NEAREST, moderngl.NEAREST)
+
+    def set_overlay(self, code: np.ndarray | None, key: str = "") -> None:
+        """Upload (or drop, with None) the review overlay code; it must match the id map size."""
+        if code is None:
+            if self.overlay_tex is not None:
+                self.overlay_tex.release()
+            self.overlay_tex, self.overlay_key = None, ""
+            return
+        if key and key == self.overlay_key and self.overlay_tex is not None:
+            return
+        if self.id_tex is None or (code.shape[1], code.shape[0]) != (self.id_tex.width, self.id_tex.height):
+            raise ValueError("review overlay grid differs from the province id map")
+        if self.overlay_tex is not None:
+            self.overlay_tex.release()
+        self.overlay_tex = self.ctx.texture((code.shape[1], code.shape[0]), 1,
+                                            np.ascontiguousarray(code, dtype=np.int32).tobytes(), dtype="i4")
+        self.overlay_tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+        self.overlay_key = key
+
     # ------------------------------------------------------------------ draw
     def _set_camera(self, snapshot: CameraSnapshot, target_size: tuple[int, int], pixel_offset: tuple[float, float]) -> None:
         r, u, f = basis(snapshot)
@@ -355,7 +461,8 @@ class GlobeRenderer:
 
     def render(self, fbo: moderngl.Framebuffer, viewport: tuple[int, int, int, int], snapshot: CameraSnapshot,
                style: MapStyle, lod_level: int, mode: int = MODE_NORMAL, selected_region: int = -1,
-               hover_dense: int = -1) -> None:
+               hover_dense: int = -1, overlay_colors: np.ndarray | None = None) -> None:
+        """overlay_colors: RGBA [16, 4] per overlay class to show the uploaded review overlay; None hides it."""
         if self.id_tex is None or self.geo is None:
             raise RuntimeError("globe map not set")
         fbo.use()
@@ -381,6 +488,22 @@ class GlobeRenderer:
                           ("u_selection", style.selection), ("u_hover", style.hover)):
             self._set(p, name, tuple(float(x) for x in val))
         self._set(p, "u_widths", (float(style.country_border_px), float(style.state_border_px), float(style.province_border_px)))
+        ov_on = mode == MODE_NORMAL and overlay_colors is not None and self.overlay_tex is not None
+        (self.overlay_tex if ov_on else self._overlay_dummy).use(4)
+        self._set(p, "u_overlay", 4)
+        self._set(p, "u_overlay_on", 1 if ov_on else 0)
+        if ov_on and "u_ov_colors" in p:
+            cols = np.zeros((16, 4), np.float32)
+            cols[: min(16, len(overlay_colors))] = np.asarray(overlay_colors, np.float32)[:16]
+            p["u_ov_colors"].write(cols.tobytes())
+            self._set(p, "u_ov_edge", (0.10, 0.10, 0.12, 0.75))
+        cm_on = mode == MODE_NORMAL and self.cmask_idx_tex is not None
+        (self.cmask_idx_tex if cm_on else self._cmask_dummy_idx).use(5)
+        (self.cmask_rows_tex if cm_on else self._cmask_dummy_rows).use(6)
+        self._set(p, "u_cmask_idx", 5)
+        self._set(p, "u_cmask_rows", 6)
+        self._set(p, "u_cmask_on", 1 if cm_on else 0)
+        self._set(p, "u_sea", tuple(float(x) for x in style.ocean))
         self.vao.render(moderngl.TRIANGLES, vertices=3)
 
     def pick_pixel(self, snapshot: CameraSnapshot, target_size: tuple[int, int], px: int, py: int) -> int:
@@ -398,6 +521,14 @@ class GlobeRenderer:
         self.ctx.viewport = (0, 0, 1, 1)
         self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE | moderngl.BLEND)
         self._bind_map(MODE_ID)
+        self._overlay_dummy.use(4)
+        self._set(self.prog, "u_overlay", 4)
+        self._set(self.prog, "u_overlay_on", 0)
+        self._cmask_dummy_idx.use(5)
+        self._cmask_dummy_rows.use(6)
+        self._set(self.prog, "u_cmask_idx", 5)
+        self._set(self.prog, "u_cmask_rows", 6)
+        self._set(self.prog, "u_cmask_on", 0)
         self._set_camera(snapshot, (w, h), (float(px), float(h - 1 - py)))  # GL rows count from the bottom
         self.vao.render(moderngl.TRIANGLES, vertices=3)
         rgb = np.frombuffer(self._pick_fbo.read(viewport=(0, 0, 1, 1), components=3), dtype=np.uint8).reshape(1, 3)
@@ -409,6 +540,8 @@ class GlobeRenderer:
             prog[name].value = value
 
     def release(self) -> None:
-        for o in (self.vao, self.prog, self.id_tex, self.color_tex, self.info_tex, self.paper_tex, self._pick_fbo):
+        for o in (self.vao, self.prog, self.id_tex, self.color_tex, self.info_tex, self.paper_tex, self._pick_fbo,
+                  self.overlay_tex, self._overlay_dummy, self.cmask_idx_tex, self.cmask_rows_tex,
+                  self._cmask_dummy_idx, self._cmask_dummy_rows):
             if o is not None:
                 o.release()

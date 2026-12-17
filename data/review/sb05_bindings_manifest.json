@@ -1,0 +1,119 @@
+{
+ "schema": "ets_sb05_bindings_manifest/1",
+ "note": "Earth era table content hashes for assets/maps/history. No political simulation changes.",
+ "years": {
+  "1836": {
+   "EUR": "034952944b8296b0993ae2eaed9bb6685f4f5d008444f037b7e41660002c5906",
+   "ASI": "410bd7bd2d20c4a92ddfd3e809a71fde06d6ba78b76bd752f1c0b22bd4908e7b",
+   "AFR": "ae5b6b3174d5047cb72f043b1006496dccd0bafebc753c8694e05956c88595f7",
+   "SAM": "67f9f7ad60c53f772e20e011d975d6be4be1dad4a92cfd6b493bdcdb035e610d",
+   "NAO": "5e94c7af80f70bdefe8f96f6acd51fff4a6c310744975079494b43b8ea53f68a"
+  },
+  "1957": {
+   "EUR": "84001f6df67eac64a1399fc157406407d0735558a14b817fa87893f5652bee0a",
+   "ASI": "1fdf80845ecc6ef4ec41990ace6220e55f285a07cda6cad5ff14c12fed1feeaa",
+   "AFR": "be7c865364681a8dd711a0be93d44edad59ab00bb3f1860878697a63ea3f6738",
+   "SAM": "efc75477f48696ffc2658302ececca101a82c9bd95b052d8ef79904c04ccfde0",
+   "NAO": "1d14c13bf0c95a13478c6322048369d11824768aa0f18d69dcfbd03ab1e7147b"
+  },
+  "2035": {
+   "EUR": "fa73b372f63f2806f53f1ace96661a116404a9b811a0d7b4f33be52b88db9861",
+   "ASI": "7ea1a2e988e40945b949dae197b3097a87c587f2ffca1ecdc95be1eba37f0883",
+   "AFR": "5fd5885c7a878561f65e4f856c8defe2d7bf390ff08d8e7f59e23530460a1895",
+   "SAM": "c7af5167a8ab8b1ca1d00d2ae729bd79aa53a24c8ece2302a49ae18fa436da77",
+   "NAO": "3b2b6e2cce61ddd8bf4d9a8b945fe34f6914e7c2182bdab6c247cec8a6954e1d"
+  }
+ },
+ "counts": {
+  "1836": {
+   "display_content_sha256": "762a35afd4824429537df987c7c3b7e2c835f6b6269afed7b4dbe0df4ec61bf6",
+   "teams": {
+    "EUR": {
+     "states": 615,
+     "areas": 14,
+     "pieces": 36830
+    },
+    "ASI": {
+     "states": 257,
+     "areas": 40,
+     "pieces": 20479
+    },
+    "AFR": {
+     "states": 169,
+     "areas": 190,
+     "pieces": 9924
+    },
+    "SAM": {
+     "states": 136,
+     "areas": 8,
+     "pieces": 1481
+    },
+    "NAO": {
+     "states": 118,
+     "areas": 44,
+     "pieces": 11274
+    }
+   }
+  },
+  "1957": {
+   "display_content_sha256": "acac3978112e929dafb6640cceb4d1f2478c96fadab60e913ece9806f39a26e5",
+   "teams": {
+    "EUR": {
+     "states": 940,
+     "areas": 1,
+     "pieces": 37248
+    },
+    "ASI": {
+     "states": 563,
+     "areas": 2,
+     "pieces": 20270
+    },
+    "AFR": {
+     "states": 444,
+     "areas": 0,
+     "pieces": 9673
+    },
+    "SAM": {
+     "states": 226,
+     "areas": 0,
+     "pieces": 1346
+    },
+    "NAO": {
+     "states": 346,
+     "areas": 1,
+     "pieces": 11451
+    }
+   }
+  },
+  "2035": {
+   "display_content_sha256": "6394ba89e970f459fd3e0acd7d861d816b5064866830e40de4df39092f63ddba",
+   "teams": {
+    "EUR": {
+     "states": 1684,
+     "areas": 2,
+     "pieces": 36499
+    },
+    "ASI": {
+     "states": 798,
+     "areas": 6,
+     "pieces": 21030
+    },
+    "AFR": {
+     "states": 737,
+     "areas": 3,
+     "pieces": 9674
+    },
+    "SAM": {
+     "states": 237,
+     "areas": 3,
+     "pieces": 1346
+    },
+    "NAO": {
+     "states": 552,
+     "areas": 1,
+     "pieces": 11449
+    }
+   }
+  }
+ }
+}

@@ -177,9 +177,15 @@ def test_map_picking_toggles_provinces(win1836):
     w.region_inspector.set_selected_region(r.region_id)
     dlg = w.region_inspector.open_split_dialog()
     assert w.globe is not None
-    geo = w.globe.geo
+    # The dialog edits base provinces. Click their actual pieces on the displayed year layer.
+    def displayed_piece(base_uid):
+        index = w.globe.dense_of_base_uid(base_uid)
+        assert index >= 0
+        assert w.globe.base_uid_of_dense(index) == base_uid
+        return index
+
     uid = dlg.expected_province_uids[0]
-    dense = int(geo.dense_of([uid])[0])
+    dense = displayed_piece(uid)
     w.globe.province_clicked.emit(dense)  # the click lands on the province
     w.globe.region_selected.emit(r.region_id)  # ...followed by the globe's region signal
     assert dlg.selected_uids() == (uid,)
@@ -190,14 +196,14 @@ def test_map_picking_toggles_provinces(win1836):
     # a province of another region is not toggled, and the selected region does not change
     other = np.flatnonzero((snap.province_region_id != r.region_id) & (snap.province_region_id >= 0))[0]
     foreign = int(snap.province_uids[other])
-    w.globe.province_clicked.emit(int(geo.dense_of([foreign])[0]))
+    w.globe.province_clicked.emit(displayed_piece(foreign))
     w.globe.region_selected.emit(int(snap.province_region_id[other]))
     assert dlg.selected_uids() == ()
     assert w.region_inspector.selected_region_id == r.region_id
     # hover is not a pick: the province under the click wins over the last hovered one
     if len(dlg.expected_province_uids) >= 2:
         uid2 = dlg.expected_province_uids[1]
-        w.globe.province_hovered.emit(int(geo.dense_of([uid2])[0]))
+        w.globe.province_hovered.emit(displayed_piece(uid2))
         assert dlg.selected_uids() == ()
         w.globe.province_clicked.emit(dense)
         assert dlg.selected_uids() == (uid,)

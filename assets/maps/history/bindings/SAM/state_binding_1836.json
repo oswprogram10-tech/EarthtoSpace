@@ -1,0 +1,2789 @@
+{
+ "schema": "ets_state_binding/1",
+ "year": 1836,
+ "team": "SAM",
+ "world_layer": {
+  "uid_grid_sha256": "21424f0311d928132df5b20b470ad3790f0f1da3056e71989d78e6cce169b2e8",
+  "geo_json_sha256": "5615b9941807aa17b72b3c346dd3cd0924413e9496466854f7163b2901e119e1"
+ },
+ "display_content_sha256": "762a35afd4824429537df987c7c3b7e2c835f6b6269afed7b4dbe0df4ec61bf6",
+ "states": [
+  {
+   "code": "hist1836.BRZ_ALAGOAS",
+   "region_uid": 539833731,
+   "name_ko": "알라고아스",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061809,
+    1061815,
+    1061818,
+    1061852,
+    1061867
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_BAHIA",
+   "region_uid": 611037452,
+   "name_ko": "바이아",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061807,
+    1061832,
+    1061838,
+    1061841,
+    1061843,
+    1061854,
+    1061868,
+    1061881,
+    1061887,
+    1061888,
+    1061889,
+    1061890,
+    1061891,
+    1061892,
+    1061893,
+    1061894,
+    1061895,
+    1061896,
+    1061897,
+    1061901,
+    1061904,
+    1061909,
+    1061910,
+    1061911,
+    1061913,
+    1061926,
+    1061933,
+    1061942,
+    1061948,
+    1061955,
+    1061959,
+    1061960,
+    1061969,
+    1061974,
+    1061976,
+    1061978,
+    1061991,
+    1061993,
+    1062001,
+    1062003,
+    1062036,
+    1062042,
+    1062052
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_CEARA",
+   "region_uid": 814678014,
+   "name_ko": "세아라",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061687,
+    1061692,
+    1061705,
+    1061720,
+    1061730,
+    1061735,
+    1061745,
+    1061750,
+    1061759,
+    1061765,
+    1061778
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_ESPIRITO_SANTO",
+   "region_uid": 338394070,
+   "name_ko": "이스피리투산투",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062043,
+    1062053,
+    1062087,
+    1062134,
+    1062147,
+    1127439
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_GOIAS",
+   "region_uid": 922146872,
+   "name_ko": "고이아스",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061679,
+    1061775,
+    1061790,
+    1061844,
+    1061846,
+    1061898,
+    1061900,
+    1061902,
+    1061905,
+    1061906,
+    1061925,
+    1061931,
+    1061932,
+    1061956,
+    1061957,
+    1061958,
+    1061989,
+    1061997,
+    1061998,
+    1062009,
+    1062025,
+    1062026,
+    1062044,
+    1062063,
+    1062079,
+    1062088
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_GRAO_PARA",
+   "region_uid": 1863154481,
+   "name_ko": "그랑파라",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061354,
+    1061399,
+    1061456,
+    1061466,
+    1061476,
+    1061477,
+    1061488,
+    1061494,
+    1061498,
+    1061506,
+    1061507,
+    1061515,
+    1061516,
+    1061519,
+    1061520,
+    1061523,
+    1061524,
+    1061525,
+    1061535,
+    1061541,
+    1061545,
+    1061546,
+    1061552,
+    1061553,
+    1061555,
+    1061556,
+    1061575,
+    1061576,
+    1061579,
+    1061580,
+    1061581,
+    1061588,
+    1061603,
+    1061604,
+    1061634,
+    1061635,
+    1061644,
+    1061645,
+    1061647,
+    1061657,
+    1061660,
+    1061662,
+    1061664,
+    1061675,
+    1061678,
+    1061680,
+    1061681,
+    1061683,
+    1061684,
+    1061685,
+    1061693,
+    1061694,
+    1061695,
+    1061704,
+    1061712,
+    1061722,
+    1061727,
+    1061749,
+    1061757,
+    1061763,
+    1061774,
+    1061785,
+    1061794,
+    1061797,
+    1061801,
+    1061833,
+    1061845
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_MARANHAO",
+   "region_uid": 856920320,
+   "name_ko": "마라냥",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061554,
+    1061646,
+    1061665,
+    1061677,
+    1061686,
+    1061703,
+    1061713,
+    1061728,
+    1061743,
+    1061758,
+    1061783,
+    1061788,
+    1061789,
+    1061827,
+    1061839,
+    1061899
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_MATO_GROSSO",
+   "region_uid": 2072330782,
+   "name_ko": "마투그로수",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061682,
+    1061723,
+    1061776,
+    1061786,
+    1061787,
+    1061802,
+    1061834,
+    1061835,
+    1061847,
+    1061850,
+    1061863,
+    1061864,
+    1061907,
+    1061954,
+    1061967,
+    1061968,
+    1061972,
+    1061973,
+    1061983,
+    1061995,
+    1061996,
+    1061999,
+    1062010,
+    1062011,
+    1062023,
+    1062062,
+    1062065,
+    1062072,
+    1062073,
+    1062076,
+    1062077,
+    1062086,
+    1062117,
+    1062119,
+    1062158,
+    1062160,
+    1062168,
+    1062175,
+    1062211
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_MINAS_GERAIS",
+   "region_uid": 1944618886,
+   "name_ko": "미나스제라이스",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061975,
+    1061977,
+    1061990,
+    1061992,
+    1062000,
+    1062002,
+    1062016,
+    1062024,
+    1062027,
+    1062035,
+    1062040,
+    1062041,
+    1062045,
+    1062050,
+    1062051,
+    1062059,
+    1062066,
+    1062078,
+    1062080,
+    1062090,
+    1062091,
+    1062100,
+    1062107,
+    1062112,
+    1062118,
+    1062123,
+    1062124,
+    1062133,
+    1062144,
+    1062146,
+    1062151,
+    1062182,
+    1062196
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_PARAIBA",
+   "region_uid": 52977040,
+   "name_ko": "파라이바",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061725,
+    1061751,
+    1061766,
+    1061769,
+    1061781,
+    1061810,
+    1061816
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_PARANA",
+   "region_uid": 586866701,
+   "name_ko": "파라나",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062153,
+    1062169,
+    1062176,
+    1062185,
+    1062214,
+    1062220,
+    1062249,
+    1062262,
+    1062266,
+    1062269
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_PERNAMBUCO",
+   "region_uid": 950066601,
+   "name_ko": "페르남부쿠",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061764,
+    1061768,
+    1061777,
+    1061780,
+    1061808,
+    1061814,
+    1061817,
+    1061819,
+    1061831,
+    1061836,
+    1061842,
+    1061851
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_PIAUI",
+   "region_uid": 478327777,
+   "name_ko": "피아우이",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061688,
+    1061714,
+    1061721,
+    1061729,
+    1061736,
+    1061744,
+    1061760,
+    1061779,
+    1061784,
+    1061806,
+    1061820,
+    1061828,
+    1061837,
+    1061840,
+    1061903,
+    1061908
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_RIO_DE_JANEIRO",
+   "region_uid": 533624389,
+   "name_ko": "리우데자네이루",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062135,
+    1062145,
+    1062148,
+    1062177,
+    1062183,
+    1062197,
+    1062198
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_RIO_GRANDE_DO_NORTE",
+   "region_uid": 386307063,
+   "name_ko": "히우그란지두노르치",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061724,
+    1061726,
+    1061731,
+    1061746,
+    1061752,
+    1061767,
+    1061770,
+    1061782,
+    1127440
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_RIO_GRANDE_DO_SUL",
+   "region_uid": 1248868803,
+   "name_ko": "히우그란지두술",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062265,
+    1062268,
+    1062291,
+    1062303,
+    1062318,
+    1062319,
+    1062320,
+    1062326,
+    1062336,
+    1062339,
+    1062342,
+    1062361,
+    1062377
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_SANTA_CATARINA",
+   "region_uid": 198764485,
+   "name_ko": "산타카타리나",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062221,
+    1062250,
+    1062267,
+    1062270,
+    1062292,
+    1062312,
+    1062321
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_SAO_PAULO",
+   "region_uid": 2111805725,
+   "name_ko": "상파울루",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1062064,
+    1062085,
+    1062089,
+    1062099,
+    1062106,
+    1062120,
+    1062121,
+    1062122,
+    1062152,
+    1062174,
+    1062181,
+    1062184,
+    1062195,
+    1062213
+   ]
+  },
+  {
+   "code": "hist1836.BRZ_SERGIPE",
+   "region_uid": 1940123149,
+   "name_ko": "세르지피",
+   "entity_key": "GAME_BRZ",
+   "link": "game",
+   "piece_uids": [
+    1061853,
+    1061869,
+    1061882
+   ]
+  },
+  {
+   "code": "hist1836.FRA_FRENCH_GUIANA",
+   "region_uid": 858432581,
+   "name_ko": "프랑스령 기아나",
+   "entity_key": "GAME_FRA",
+   "link": "game",
+   "piece_uids": [
+    1061433,
+    1061448,
+    1061463,
+    1061465,
+    1061487,
+    1061512,
+    1061514,
+    1061517,
+    1061543
+   ]
+  },
+  {
+   "code": "hist1836.GBR_BRITISH_GUIANA",
+   "region_uid": 197785317,
+   "name_ko": "영국령 기아나",
+   "entity_key": "GAME_GBR",
+   "link": "game",
+   "piece_uids": [
+    1579,
+    1061303,
+    1061319,
+    1061349,
+    1061350,
+    1061351,
+    1061352,
+    1061353,
+    1061364,
+    1061365,
+    1061366,
+    1061367,
+    1061368,
+    1061369,
+    1061370,
+    1061389,
+    1061390,
+    1061391,
+    1061396,
+    1061422,
+    1061423,
+    1061424,
+    1061425,
+    1061444,
+    1061449,
+    1061453,
+    1061454,
+    1061455,
+    1061492,
+    1061493,
+    1061495,
+    1061496,
+    1061497,
+    1061499,
+    1061521,
+    1061522,
+    1061533,
+    1061547,
+    1061548,
+    1061550
+   ]
+  },
+  {
+   "code": "hist1836.GBR_FALKLANDS",
+   "region_uid": 1885903820,
+   "name_ko": "포클랜드 제도",
+   "entity_key": "GAME_GBR",
+   "link": "game",
+   "piece_uids": [
+    1062534,
+    1062535
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_BUENOS_AIRES",
+   "region_uid": 1260703402,
+   "name_ko": "부에노스아이레스 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    131,
+    1062362,
+    1062383,
+    1062416,
+    1062431,
+    1062452,
+    1062471
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_CATAMARCA",
+   "region_uid": 891801156,
+   "name_ko": "카타마르카 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062244,
+    1062247,
+    1062248,
+    1062274,
+    1062294,
+    1062298,
+    1062308,
+    1062310,
+    1062314,
+    1062328
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_CORDOBA",
+   "region_uid": 2135962225,
+   "name_ko": "코르도바 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062327,
+    1062331,
+    1062357,
+    1062381,
+    1062384,
+    1062398,
+    1062418,
+    1062450
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_CORRIENTES",
+   "region_uid": 10773954,
+   "name_ko": "코리엔테스 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062255,
+    1062256,
+    1062257,
+    1062259,
+    1062277,
+    1062278,
+    1062279,
+    1062280,
+    1062281,
+    1062304,
+    1062305,
+    1062322,
+    1062343
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_ENTRE_RIOS",
+   "region_uid": 1977776023,
+   "name_ko": "엔트레리오스 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062323,
+    1062344,
+    1062363,
+    1062365,
+    1062366,
+    1062385,
+    1062453
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_JUJUY",
+   "region_uid": 1072055063,
+   "name_ko": "후후이 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062178,
+    1062180,
+    1062186,
+    1062188,
+    1062189,
+    1062190,
+    1062199,
+    1062251
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_LA_RIOJA",
+   "region_uid": 1614971482,
+   "name_ko": "라리오하 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062295,
+    1062309,
+    1062315,
+    1062329,
+    1062349,
+    1062382
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_MENDOZA",
+   "region_uid": 704612496,
+   "name_ko": "멘도사 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062347,
+    1062379,
+    1062392,
+    1062395,
+    1062396,
+    1062415,
+    1062425,
+    1062426,
+    1062427,
+    1062428,
+    1062446,
+    1062455,
+    1062465,
+    1062466,
+    1062481
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_SALTA",
+   "region_uid": 60269449,
+   "name_ko": "살타 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062179,
+    1062187,
+    1062191,
+    1062194,
+    1062200,
+    1062201,
+    1062202,
+    1062245,
+    1062252,
+    1062253,
+    1062271,
+    1062275
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_SANTA_FE",
+   "region_uid": 1884915145,
+   "name_ko": "산타페 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062258,
+    1062301,
+    1062306,
+    1062324,
+    1062333,
+    1062345,
+    1062358,
+    1062364,
+    1062386,
+    1062419,
+    1062451
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_SANTIAGO_DEL_ESTERO",
+   "region_uid": 698650415,
+   "name_ko": "산티아고델에스테로 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062192,
+    1062193,
+    1062254,
+    1062272,
+    1062296,
+    1062299,
+    1062330,
+    1062332
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_SAN_JUAN",
+   "region_uid": 93124928,
+   "name_ko": "산후안 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062307,
+    1062311,
+    1062313,
+    1062346,
+    1062350,
+    1062378,
+    1062391,
+    1062394
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_SAN_LUIS",
+   "region_uid": 188235853,
+   "name_ko": "산루이스 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062348,
+    1062380,
+    1062393,
+    1062397,
+    1062417,
+    1062449
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ARG_TUCUMAN",
+   "region_uid": 1918346552,
+   "name_ko": "투쿠만 주",
+   "entity_key": "ARGENTINE_CONFEDERATION",
+   "link": "readonly",
+   "piece_uids": [
+    1062246,
+    1062273,
+    1062276,
+    1062297,
+    1062300
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_CHUQUISACA",
+   "region_uid": 229198600,
+   "name_ko": "추키사카 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1062082,
+    1062092,
+    1062096,
+    1062103,
+    1062109,
+    1062129
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_COCHABAMBA",
+   "region_uid": 618455517,
+   "name_ko": "코차밤바 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1061939,
+    1062006,
+    1062028,
+    1062037,
+    1062046,
+    1062058,
+    1062081
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_LA_PAZ",
+   "region_uid": 288102864,
+   "name_ko": "라파스 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1061791,
+    1061792,
+    1061793,
+    1061795,
+    1061796,
+    1061799,
+    1061800,
+    1061855,
+    1061856,
+    1061857,
+    1061858,
+    1061859,
+    1061860,
+    1061915,
+    1061916,
+    1061918,
+    1061919,
+    1061979,
+    1061980,
+    1062004,
+    1062005,
+    1062008,
+    1062030,
+    1062031,
+    1062032,
+    1062034,
+    1062047,
+    1062067,
+    1062070
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_LITORAL",
+   "region_uid": 260390653,
+   "name_ko": "리토랄 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1062116,
+    1062142,
+    1062143,
+    1062149,
+    1062150,
+    1062170,
+    1062172
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_ORURO",
+   "region_uid": 436895680,
+   "name_ko": "오루로 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1062033,
+    1062048,
+    1062068,
+    1062069,
+    1062083,
+    1062110,
+    1062113,
+    1062115
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_POTOSI",
+   "region_uid": 1715025680,
+   "name_ko": "포토시 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1062049,
+    1062084,
+    1062108,
+    1062111,
+    1062114,
+    1062127,
+    1062130,
+    1062141,
+    1062171
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_SANTA_CRUZ",
+   "region_uid": 1512991299,
+   "name_ko": "산타크루스 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1061798,
+    1061917,
+    1061940,
+    1061941,
+    1061952,
+    1061953,
+    1061981,
+    1061982,
+    1061994,
+    1062007,
+    1062022,
+    1062029,
+    1062038,
+    1062039,
+    1062060,
+    1062061,
+    1062071,
+    1062093,
+    1062097,
+    1062101,
+    1062104,
+    1062136,
+    1062137,
+    1062138,
+    1062140,
+    1062162,
+    1062164,
+    1062217,
+    1062260,
+    1062261
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BOL_TARIJA",
+   "region_uid": 1990576419,
+   "name_ko": "타리하 주",
+   "entity_key": "BOLIVIA",
+   "link": "readonly",
+   "piece_uids": [
+    1062094,
+    1062095,
+    1062098,
+    1062102,
+    1062105,
+    1062128,
+    1062131,
+    1062161,
+    1062163,
+    1062165
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BRZ_GRAO_PARA_FRONTIER",
+   "region_uid": 588613919,
+   "name_ko": "그랑파라 접경 지역",
+   "entity_key": "BRAZIL",
+   "link": "readonly",
+   "group": "hist1836.BRZ_GRAO_PARA",
+   "piece_uids": [
+    1061505,
+    1061544,
+    1061551,
+    1061587,
+    1061661,
+    1061663,
+    1061747,
+    1061748
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BRZ_MATO_GROSSO_FRONTIER",
+   "region_uid": 1895461575,
+   "name_ko": "마투그로수 접경 지역",
+   "entity_key": "BRAZIL",
+   "link": "readonly",
+   "group": "hist1836.BRZ_MATO_GROSSO",
+   "piece_uids": [
+    1061848,
+    1061849,
+    1061861,
+    1061862,
+    1061966,
+    1062074,
+    1062075,
+    1062132
+   ]
+  },
+  {
+   "code": "hist1836.SAM.BRZ_RIO_GRANDE_DO_SUL_FRONTIER",
+   "region_uid": 320391747,
+   "name_ko": "히우그란지두술 접경 지역",
+   "entity_key": "BRAZIL",
+   "link": "readonly",
+   "group": "hist1836.BRZ_RIO_GRANDE_DO_SUL",
+   "piece_uids": [
+    1062263,
+    1062264,
+    1062302,
+    1062316,
+    1062317,
+    1062325,
+    1062334,
+    1062335,
+    1062337,
+    1062338,
+    1062340,
+    1062341,
+    1062359,
+    1062360
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_ACONCAGUA",
+   "region_uid": 1366083297,
+   "name_ko": "아콩카과 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062227,
+    1062389
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_CHILOE",
+   "region_uid": 353156527,
+   "name_ko": "칠로에 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062522
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_COLCHAGUA",
+   "region_uid": 1385415546,
+   "name_ko": "콜차과 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062390,
+    1062414,
+    1062437,
+    1062438,
+    1062460
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_CONCEPCION",
+   "region_uid": 1409467047,
+   "name_ko": "콘셉시온 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062469,
+    1062479,
+    1062491
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_COQUIMBO",
+   "region_uid": 353426573,
+   "name_ko": "코킴보 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062222,
+    1062223,
+    1062224,
+    1062225,
+    1062226,
+    1062387
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_MAULE",
+   "region_uid": 189538122,
+   "name_ko": "마울레 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062457,
+    1062468,
+    1062470,
+    1062472,
+    1062478
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_SANTIAGO",
+   "region_uid": 35193380,
+   "name_ko": "산티아고 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062290,
+    1062293,
+    1062388,
+    1062413,
+    1062429,
+    1062430,
+    1062436,
+    1078521,
+    1127449
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_TALCA",
+   "region_uid": 1975429776,
+   "name_ko": "탈카 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062459,
+    1062461,
+    1062473
+   ]
+  },
+  {
+   "code": "hist1836.SAM.CHL_VALDIVIA",
+   "region_uid": 126062517,
+   "name_ko": "발디비아 주",
+   "entity_key": "CHILE",
+   "link": "readonly",
+   "piece_uids": [
+    1062505,
+    1062506,
+    1062507,
+    1062508
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_CHIMBORAZO",
+   "region_uid": 1033009529,
+   "name_ko": "침보라소 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061583,
+    1061595,
+    1061597,
+    1061609,
+    1061610,
+    1061614,
+    1061615,
+    1061621,
+    1061637,
+    1061640,
+    1061642,
+    1061651,
+    1061670
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_CUENCA",
+   "region_uid": 55167685,
+   "name_ko": "쿠엥카 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061592,
+    1061607,
+    1061636,
+    1061638,
+    1061641,
+    1061649,
+    1061652,
+    1061666,
+    1061669,
+    1061671,
+    1061708
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_GUAYAQUIL",
+   "region_uid": 2134842661,
+   "name_ko": "과야킬 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061567,
+    1061568,
+    1061589,
+    1061591,
+    1061605,
+    1061606,
+    1061617,
+    1061618,
+    1061619,
+    1061620,
+    1061623,
+    1061624,
+    1061626,
+    1061633,
+    1061648,
+    1061650,
+    1061653,
+    1061654,
+    1061655,
+    1061659,
+    1061667,
+    1061707,
+    1061709
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_IMBABURA",
+   "region_uid": 2089046530,
+   "name_ko": "임바부라 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061572,
+    1061573,
+    1061584,
+    1061585,
+    1061599
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_LOJA",
+   "region_uid": 481683035,
+   "name_ko": "로하 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061668,
+    1061706,
+    1061710,
+    1061711
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_MANABI",
+   "region_uid": 1740563384,
+   "name_ko": "마나비 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061569,
+    1061625
+   ]
+  },
+  {
+   "code": "hist1836.SAM.ECU_PICHINCHA",
+   "region_uid": 76826840,
+   "name_ko": "피친차 주",
+   "entity_key": "ECUADOR",
+   "link": "readonly",
+   "piece_uids": [
+    1061570,
+    1061571,
+    1061574,
+    1061582,
+    1061586,
+    1061590,
+    1061593,
+    1061594,
+    1061596,
+    1061598,
+    1061600,
+    1061608,
+    1061611,
+    1061612,
+    1061613,
+    1061616,
+    1061622,
+    1061627,
+    1061639,
+    1061643
+   ]
+  },
+  {
+   "code": "hist1836.SAM.FRA_GUIANA_FRONTIER",
+   "region_uid": 1540477374,
+   "name_ko": "프랑스령 기아나 접경 지역",
+   "entity_key": "FRANCE",
+   "link": "readonly",
+   "group": "hist1836.FRA_FRENCH_GUIANA",
+   "piece_uids": [
+    1061434,
+    1061464,
+    1061513,
+    1061518
+   ]
+  },
+  {
+   "code": "hist1836.SAM.GBR_GUIANA_FRONTIER",
+   "region_uid": 1717292807,
+   "name_ko": "영국령 기아나 접경 지역",
+   "entity_key": "UNITED_KINGDOM",
+   "link": "readonly",
+   "group": "hist1836.GBR_BRITISH_GUIANA",
+   "piece_uids": [
+    1061392,
+    1061426
+   ]
+  },
+  {
+   "code": "hist1836.SAM.GBR_SOUTH_GEORGIA",
+   "region_uid": 35964133,
+   "name_ko": "사우스조지아",
+   "entity_key": "UNITED_KINGDOM",
+   "link": "readonly",
+   "piece_uids": [
+    1062542
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_ANTIOQUIA",
+   "region_uid": 397519779,
+   "name_ko": "안티오키아 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061260,
+    1061337,
+    1061343,
+    1061346,
+    1061373,
+    1061374,
+    1061378,
+    1061379,
+    1061400,
+    1061402
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_BOGOTA",
+   "region_uid": 1673794443,
+   "name_ko": "보고타 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061361,
+    1061385,
+    1061403,
+    1061410,
+    1061419,
+    1061421,
+    1061435,
+    1061436,
+    1061438,
+    1061441,
+    1061489,
+    1061491,
+    1061501,
+    1061502,
+    1061504,
+    1061511,
+    1061531
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_BUENAVENTURA",
+   "region_uid": 1720925685,
+   "name_ko": "부에나벤투라 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061481,
+    1061482,
+    1061484,
+    1061485
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_CARTAGENA",
+   "region_uid": 635057763,
+   "name_ko": "카르타헤나 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061240,
+    1061261,
+    1061262,
+    1061263,
+    1061265,
+    1061294,
+    1061344,
+    1061347
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_CASANARE",
+   "region_uid": 393038200,
+   "name_ko": "카사나레 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061381,
+    1061383,
+    1061384,
+    1061386,
+    1061407,
+    1061408,
+    1061409,
+    1061411,
+    1061420,
+    1061440,
+    1061443,
+    1061490,
+    1061534,
+    1061538
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_CAUCA",
+   "region_uid": 721906581,
+   "name_ko": "카우카 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061375,
+    1061376,
+    1061380,
+    1061404,
+    1061405,
+    1061467,
+    1061468,
+    1061474
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_CHOCO",
+   "region_uid": 537276350,
+   "name_ko": "초코 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061338,
+    1061345,
+    1061377,
+    1061483
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_MARIQUITA",
+   "region_uid": 1905784733,
+   "name_ko": "마리키타 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061406,
+    1061437,
+    1061469
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_MOMPOS",
+   "region_uid": 819601317,
+   "name_ko": "몸포스 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061291,
+    1061292,
+    1061317,
+    1061348,
+    1061357,
+    1061362,
+    1061363
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_NEIVA",
+   "region_uid": 2122089587,
+   "name_ko": "네이바 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061472,
+    1061503,
+    1061508,
+    1061510
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_PAMPLONA",
+   "region_uid": 1082711724,
+   "name_ko": "팜플로나 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061243,
+    1061290,
+    1061295,
+    1061314,
+    1061316,
+    1061318,
+    1061358
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_PANAMA",
+   "region_uid": 2122106338,
+   "name_ko": "파나마 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1073240,
+    1073243,
+    1073244,
+    1073245,
+    1073246,
+    1073249,
+    1073253,
+    1073254,
+    1073255,
+    1073259,
+    1073260,
+    1073261,
+    1073262,
+    1073265,
+    1073266,
+    1073267,
+    1073268,
+    1073269,
+    1073270,
+    1073271,
+    1073272,
+    1073278,
+    1073279,
+    1073280,
+    1073281,
+    1073282,
+    1073283,
+    1073285,
+    1073286,
+    1073287,
+    1073293,
+    1073294,
+    1073295,
+    1073296,
+    1073303,
+    1073305,
+    1073306,
+    1073307,
+    1073308,
+    1073309,
+    1073310,
+    1073311,
+    1073315,
+    1073318,
+    1073319,
+    1073320,
+    1073325,
+    1073327,
+    1073328,
+    1073329,
+    1073330,
+    1073331,
+    1073336,
+    1073337,
+    1073338,
+    1073339,
+    1073346,
+    1073347,
+    1073349,
+    1073350,
+    1073351,
+    1073352,
+    1073358,
+    1073359,
+    1073362,
+    1073364,
+    1073365,
+    1073366,
+    1073367,
+    1073368,
+    1073369,
+    1073370,
+    1073371,
+    1073373,
+    1073375,
+    1073376,
+    1073378,
+    1073379,
+    1073382,
+    1073383,
+    1073384,
+    1073385,
+    1073387,
+    1073389,
+    1073391,
+    1073393
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_PASTO",
+   "region_uid": 1794200548,
+   "name_ko": "파스토 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061473,
+    1061526,
+    1061529,
+    1061558,
+    1061559,
+    1061560,
+    1061561,
+    1061562,
+    1061565,
+    1061566,
+    1061578,
+    1061601,
+    1061602
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_POPAYAN",
+   "region_uid": 1936277428,
+   "name_ko": "포파얀 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061439,
+    1061442,
+    1061470,
+    1061471,
+    1061480,
+    1061486,
+    1061509,
+    1061527,
+    1061528,
+    1061530,
+    1061532,
+    1061536,
+    1061537,
+    1061539,
+    1061557,
+    1061563,
+    1061564,
+    1061577,
+    1061656,
+    1061658
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_RIOHACHA",
+   "region_uid": 19950785,
+   "name_ko": "리오아차 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061228,
+    1061236,
+    1061239
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_SANTA_MARTA",
+   "region_uid": 1649131624,
+   "name_ko": "산타마르타 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061241,
+    1061242,
+    1061264,
+    1061293
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_SOCORRO",
+   "region_uid": 530784685,
+   "name_ko": "소코로 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061356
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_TUNJA",
+   "region_uid": 1728911127,
+   "name_ko": "툰하 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061315,
+    1061355,
+    1061359,
+    1061382,
+    1061401,
+    1061418
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_VELEZ",
+   "region_uid": 1135415973,
+   "name_ko": "벨레스 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1061360
+   ]
+  },
+  {
+   "code": "hist1836.SAM.NGR_VERAGUAS",
+   "region_uid": 1866019172,
+   "name_ko": "베라과스 주",
+   "entity_key": "NEW_GRANADA",
+   "link": "readonly",
+   "piece_uids": [
+    1073242,
+    1073248,
+    1073252,
+    1073258,
+    1073264,
+    1073274,
+    1073275,
+    1073276,
+    1073277,
+    1073290,
+    1073291,
+    1073292,
+    1073298,
+    1073299,
+    1073300,
+    1073301,
+    1073302,
+    1073304,
+    1073313,
+    1073314,
+    1073316,
+    1073317,
+    1073322,
+    1073323,
+    1073324,
+    1073333,
+    1073334,
+    1073335,
+    1073341,
+    1073342,
+    1073343,
+    1073344,
+    1073345,
+    1073348,
+    1073354,
+    1073356,
+    1073357,
+    1073360,
+    1073361,
+    1073363,
+    1073372,
+    1073374,
+    1073377,
+    1073380,
+    1073381,
+    1073386,
+    1073388,
+    1073390,
+    1073392,
+    1073394
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_AMAZONAS",
+   "region_uid": 1347973834,
+   "name_ko": "아마소나스 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061628,
+    1061629,
+    1061630,
+    1061631,
+    1061632,
+    1061672,
+    1061673,
+    1061674,
+    1061676,
+    1061689,
+    1061690,
+    1061691,
+    1061698,
+    1061699,
+    1061700,
+    1061701,
+    1061702,
+    1061732,
+    1061733,
+    1061734,
+    1061739,
+    1061741,
+    1061742,
+    1061761,
+    1061762,
+    1061824,
+    1061826,
+    1061830
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_AREQUIPA",
+   "region_uid": 923016908,
+   "name_ko": "아레키파 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061944,
+    1061961,
+    1061985,
+    1062012,
+    1062014,
+    1062015,
+    1062017,
+    1062020,
+    1062021,
+    1062054,
+    1062055,
+    1062056,
+    1062057,
+    1062125,
+    1062126
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_AYACUCHO",
+   "region_uid": 1552350282,
+   "name_ko": "아야쿠초 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061923,
+    1061928,
+    1061929,
+    1061934,
+    1061935,
+    1061962,
+    1061963,
+    1061987
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_CALLAO",
+   "region_uid": 91428313,
+   "name_ko": "칼라오 연안주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    3070
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_CUSCO",
+   "region_uid": 829318262,
+   "name_ko": "쿠스코 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061870,
+    1061871,
+    1061883,
+    1061884,
+    1061886,
+    1061920,
+    1061921,
+    1061922,
+    1061927,
+    1061943,
+    1061945,
+    1061946,
+    1061949,
+    1061950,
+    1061970,
+    1061984,
+    1061986,
+    1062013,
+    1062018
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_HUAYLAS",
+   "region_uid": 1285963536,
+   "name_ko": "우아일라스 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061803,
+    1061811,
+    1061821,
+    1061865,
+    1061874
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_JUNIN",
+   "region_uid": 627633720,
+   "name_ko": "후닌 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061737,
+    1061738,
+    1061740,
+    1061822,
+    1061825,
+    1061829,
+    1061872,
+    1061873,
+    1061875,
+    1061876,
+    1061877,
+    1061878,
+    1061880,
+    1061885,
+    1061914,
+    1061924,
+    1061930,
+    1061937
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_LA_LIBERTAD",
+   "region_uid": 1056329189,
+   "name_ko": "라리베르타드 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061696,
+    1061697,
+    1061715,
+    1061716,
+    1061717,
+    1061718,
+    1061719,
+    1061753,
+    1061754,
+    1061755,
+    1061756,
+    1061771,
+    1061772,
+    1061773,
+    1061804,
+    1061805,
+    1061812,
+    1061813,
+    1061823
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_LIMA",
+   "region_uid": 502740707,
+   "name_ko": "리마 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    3091,
+    1061866,
+    1061879,
+    1061912,
+    1061936,
+    1061938,
+    1061964,
+    1061965,
+    1061988
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PER_PUNO",
+   "region_uid": 1586625044,
+   "name_ko": "푸노 주",
+   "entity_key": "PERU",
+   "link": "readonly",
+   "piece_uids": [
+    1061947,
+    1061951,
+    1061971,
+    1062019
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_ALTO_PARAGUAY",
+   "region_uid": 1079221132,
+   "name_ko": "알토파라과이 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062154,
+    1062173
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_ALTO_PARANA",
+   "region_uid": 981409308,
+   "name_ko": "알토파라나 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062208,
+    1062212,
+    1062241,
+    1062287
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_AMAMBAY",
+   "region_uid": 1152187045,
+   "name_ko": "아맘바이 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062157,
+    1062159,
+    1062166,
+    1062207
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_ASUNCION",
+   "region_uid": 665790019,
+   "name_ko": "아순시온",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062215,
+    1062233,
+    1062234
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CAAGUAZU",
+   "region_uid": 1177417766,
+   "name_ko": "카과수 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062209,
+    1062242
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CAAZAPA",
+   "region_uid": 734806478,
+   "name_ko": "카사파 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062243,
+    1062288
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CANINDEYU",
+   "region_uid": 1277890186,
+   "name_ko": "카닌데유 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062167,
+    1062210
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CENTRAL",
+   "region_uid": 1641718206,
+   "name_ko": "센트랄 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062219,
+    1062237
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CONCEPCION",
+   "region_uid": 1412595968,
+   "name_ko": "콘셉시온 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062139,
+    1062155,
+    1062216
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_CORDILLERA",
+   "region_uid": 1459206573,
+   "name_ko": "코르디예라 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    3304
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_GUAIRA",
+   "region_uid": 1824465856,
+   "name_ko": "과이라 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062238,
+    1062284
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_ITAPUA",
+   "region_uid": 929260856,
+   "name_ko": "이타푸아 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062283,
+    1062289
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_MISIONES",
+   "region_uid": 27779823,
+   "name_ko": "미시오네스 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    3309,
+    1062282
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_NEEMBUCU",
+   "region_uid": 900161217,
+   "name_ko": "녜엠부쿠 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062203,
+    1062204,
+    1062205,
+    1062228,
+    1062229,
+    1062230,
+    1062232,
+    1062239,
+    1062285
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_PARAGUARI",
+   "region_uid": 162618,
+   "name_ko": "파라과리 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062240,
+    1062286
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_PRESIDENTE_HAYES",
+   "region_uid": 2064765661,
+   "name_ko": "프레시덴테아예스 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062231,
+    1062235
+   ]
+  },
+  {
+   "code": "hist1836.SAM.PRY_SAN_PEDRO",
+   "region_uid": 1297918333,
+   "name_ko": "산페드로 주",
+   "entity_key": "PARAGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062156,
+    1062206,
+    1062218,
+    1062236
+   ]
+  },
+  {
+   "code": "hist1836.SAM.SUR_COLONY",
+   "region_uid": 213796109,
+   "name_ko": "수리남 식민지",
+   "entity_key": "DUTCH_SURINAME",
+   "link": "readonly",
+   "piece_uids": [
+    3612,
+    3614,
+    3615,
+    3616,
+    1061427,
+    1061428,
+    1061429,
+    1061430,
+    1061431,
+    1061432,
+    1061445,
+    1061446,
+    1061447,
+    1061450,
+    1061451,
+    1061452,
+    1061460,
+    1061461,
+    1061462,
+    1061478,
+    1061479,
+    1061500,
+    1061549
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_CANELONES",
+   "region_uid": 138853898,
+   "name_ko": "카넬로네스 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062421,
+    1062442,
+    1062443,
+    1062462
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_CERRO_LARGO",
+   "region_uid": 1032582736,
+   "name_ko": "세로라르고 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062368,
+    1062372,
+    1062373,
+    1062402,
+    1062420
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_COLONIA",
+   "region_uid": 1872363973,
+   "name_ko": "콜로니아 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062408,
+    1062410,
+    1062433,
+    1062439,
+    1062441
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_DURAZNO",
+   "region_uid": 78245898,
+   "name_ko": "두라스노 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062369,
+    1062400,
+    1062403,
+    1062422
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_MALDONADO",
+   "region_uid": 1696436370,
+   "name_ko": "말도나도 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    4350,
+    1062374,
+    1062423,
+    1062424
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_MONTEVIDEO",
+   "region_uid": 166470421,
+   "name_ko": "몬테비데오 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062444,
+    1062463
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_PAYSANDU",
+   "region_uid": 1446621280,
+   "name_ko": "파이산두 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062351,
+    1062352,
+    1062353,
+    1062354,
+    1062355,
+    1062356,
+    1062367,
+    1062370,
+    1062371,
+    1062375,
+    1062376,
+    1062401,
+    1062406,
+    1062407,
+    1062412
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_SAN_JOSE",
+   "region_uid": 1298272613,
+   "name_ko": "산호세 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062404,
+    1062405,
+    1062411,
+    1062434,
+    1062435,
+    1062445,
+    1062464
+   ]
+  },
+  {
+   "code": "hist1836.SAM.URY_SORIANO",
+   "region_uid": 1364858825,
+   "name_ko": "소리아노 주",
+   "entity_key": "URUGUAY",
+   "link": "readonly",
+   "piece_uids": [
+    1062399,
+    1062409,
+    1062432,
+    1062440
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_APURE",
+   "region_uid": 412483240,
+   "name_ko": "아푸레 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061309,
+    1061321,
+    1061326,
+    1061334,
+    1061335,
+    1061336,
+    1061395
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_BARCELONA",
+   "region_uid": 632752432,
+   "name_ko": "바르셀로나 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061266,
+    1061276,
+    1061286,
+    1061307,
+    1061340
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_BARINAS",
+   "region_uid": 638399830,
+   "name_ko": "바리나스 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061274,
+    1061285,
+    1061301,
+    1061310,
+    1061313,
+    1061322,
+    1061327,
+    1061331
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_BARQUISIMETO",
+   "region_uid": 828374792,
+   "name_ko": "바르키시메토 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061230,
+    1061248,
+    1061255,
+    1061256,
+    1061273,
+    1061275,
+    1061284,
+    1061302
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_CARABOBO",
+   "region_uid": 1501868165,
+   "name_ko": "카라보보 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061253,
+    1061254,
+    1061280,
+    1061296,
+    1061297,
+    1061300,
+    1061330
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_CARACAS",
+   "region_uid": 1293321566,
+   "name_ko": "카라카스 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    4450,
+    4454,
+    1061257,
+    1061258,
+    1061277,
+    1061278,
+    1061279,
+    1061287,
+    1061298,
+    1061299,
+    1061308,
+    1061333
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_CORO",
+   "region_uid": 1501606649,
+   "name_ko": "코로 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061229,
+    1061244,
+    1061252,
+    1061271
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_CUMANA",
+   "region_uid": 1717417286,
+   "name_ko": "쿠마나 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061267,
+    1061269,
+    1061288,
+    1061289,
+    1061305,
+    1061341
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_GUAYANA",
+   "region_uid": 1683409419,
+   "name_ko": "과야나 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061270,
+    1061304,
+    1061306,
+    1061320,
+    1061332,
+    1061339,
+    1061342,
+    1061371,
+    1061372,
+    1061387,
+    1061388,
+    1061393,
+    1061394,
+    1061397,
+    1061398,
+    1061412,
+    1061413,
+    1061414,
+    1061415,
+    1061416,
+    1061417,
+    1061457,
+    1061458,
+    1061459,
+    1061475,
+    1061540,
+    1061542
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_MARACAIBO",
+   "region_uid": 90985518,
+   "name_ko": "마라카이보 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061227,
+    1061237,
+    1061238,
+    1061247,
+    1061249,
+    1061250,
+    1061251,
+    1061283
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_MARGARITA",
+   "region_uid": 276399346,
+   "name_ko": "마르가리타 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061259,
+    1061268
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_MERIDA",
+   "region_uid": 1077001551,
+   "name_ko": "메리다 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061245,
+    1061246,
+    1061281,
+    1061311,
+    1061323,
+    1061324,
+    1061325,
+    1061328,
+    1061329
+   ]
+  },
+  {
+   "code": "hist1836.SAM.VEN_TRUJILLO",
+   "region_uid": 1490885531,
+   "name_ko": "트루히요 주",
+   "entity_key": "VENEZUELA",
+   "link": "readonly",
+   "piece_uids": [
+    1061272,
+    1061282,
+    1061312
+   ]
+  }
+ ],
+ "areas": [
+  {
+   "code": "area1836.SAM.ARAUCANIA",
+   "region_uid": 798671324,
+   "name_ko": "아라우카니아",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    1062458,
+    1062480,
+    1062487,
+    1062488,
+    1062489,
+    1062490,
+    1062493,
+    1062494,
+    1062502,
+    1062503,
+    1062504,
+    1062513,
+    1062514,
+    1062515,
+    1062518,
+    1062519,
+    1062523,
+    1062525
+   ]
+  },
+  {
+   "code": "area1836.SAM.AYSEN",
+   "region_uid": 1763464522,
+   "name_ko": "아이센·초노스 지역",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    1062501,
+    1062512,
+    1062516,
+    1062517,
+    1062524
+   ]
+  },
+  {
+   "code": "area1836.SAM.MALPELO",
+   "region_uid": 1273366402,
+   "name_ko": "말펠로 섬",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    713
+   ]
+  },
+  {
+   "code": "area1836.SAM.PAMPAS_PATAGONIA",
+   "region_uid": 1031746829,
+   "name_ko": "팜파스·북부 파타고니아",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    1062447,
+    1062448,
+    1062454,
+    1062456,
+    1062467,
+    1062474,
+    1062475,
+    1062476,
+    1062477,
+    1062482,
+    1062483,
+    1062484,
+    1062485,
+    1062486,
+    1062492,
+    1062495,
+    1062496,
+    1062497,
+    1062498,
+    1062499,
+    1062500,
+    1062509,
+    1062510,
+    1062511,
+    1062520,
+    1062521
+   ]
+  },
+  {
+   "code": "area1836.SAM.SAN_ANDRES",
+   "region_uid": 819385941,
+   "name_ko": "산안드레스·프로비덴시아 제도",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    1072994,
+    1073013,
+    1073068
+   ]
+  },
+  {
+   "code": "area1836.SAM.SOUTH_GEORGIA",
+   "region_uid": 634553724,
+   "name_ko": "사우스조지아·사우스샌드위치 제도",
+   "entity_key": "NEUTRAL",
+   "piece_uids": [
+    1057783,
+    1062540,
+    1062541,
+    1062547,
+    1127204
+   ]
+  },
+  {
+   "code": "area1836.SAM.SOUTH_PATAGONIA",
+   "region_uid": 2108060304,
+   "name_ko": "남부 파타고니아·티에라델푸에고",
+   "entity_key": "NEUTRAL",
+   "piece_uids": [
+    1062526,
+    1062527,
+    1062528,
+    1062529,
+    1062530,
+    1062531,
+    1062532,
+    1062533,
+    1062536,
+    1062537,
+    1062538,
+    1062539,
+    1062543,
+    1062544,
+    1062545,
+    1062546
+   ]
+  },
+  {
+   "code": "area1836.SAM.VEN_ISLANDS",
+   "region_uid": 885004211,
+   "name_ko": "베네수엘라 앞바다 섬들",
+   "entity_key": "LOCAL_RULE",
+   "piece_uids": [
+    4432,
+    1061231,
+    1061232,
+    1061233,
+    1061234,
+    1061235
+   ]
+  }
+ ],
+ "content_sha256": "67f9f7ad60c53f772e20e011d975d6be4be1dad4a92cfd6b493bdcdb035e610d"
+}

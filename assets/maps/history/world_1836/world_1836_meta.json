@@ -1,0 +1,147 @@
+{
+ "schema": "ets_1836_world_layer/1",
+ "status": "EARTH_INDEPENDENT_ARAL_GRID",
+ "inputs": {
+  "approved_inputs": {
+   "path": "EarthtoSpace-1836-Unified-Residual-Review/approved-inputs.json",
+   "sha256": "ca0bd469b1b4c12393debf666eb82f585ccdf839ad140dccfde15295e917e3ff"
+  },
+  "baseline_masks": {
+   "path": "EarthtoSpace-1836-Global-Expansion/baseline_masks.npz",
+   "sha256": "7aae6e6669cc7b3b62807ec5902d6d47145777012ea6e97125037a0fe9ba7941"
+  },
+  "candidate_groups": {
+   "path": "EarthtoSpace-1836-Global-Expansion/candidate_groups.json",
+   "sha256": "855ed6ad48da5c4e8d7621a7c0351bf036b9e0d809d6088b85f276f4fa8e251c"
+  },
+  "candidate_map": {
+   "path": "EarthtoSpace-1836-Global-Expansion/candidate_map.npz",
+   "sha256": "aa2cf5af624be640ba3aab501deea373cdec2516e2b82e2c75a1735e666af479"
+  },
+  "global_review_data_zip": {
+   "path": "EarthtoSpace-1836-Global-New-Review/EarthtoSpace-1836-World-Expansion-Review-Data.zip",
+   "sha256": "0fe833e4f674bf8d9944e00cc01284b1bb91108ea7589cbc48ea686ea668d5ed"
+  },
+  "joseon_pilot_audit": {
+   "path": "EarthtoSpace-1836-Joseon-Pilot/audit.json",
+   "sha256": "cf07f267d4956d8ccf1bba244f2d35b292549cc28a21073dc26bbf5feaf7c585"
+  },
+  "joseon_pilot_cells": {
+   "path": "EarthtoSpace-1836-Joseon-Pilot/all-cells-reference.csv",
+   "sha256": "06693328c057beac11cf3ad1c2b7a81c61b7d70249c2b244b760cbba7976a8fb"
+  },
+  "legacy_wave1": {
+   "path": "EarthtoSpace-1836-Persistent-Wave1-Snapshot/EarthtoSpace-1836-Persistent-Wave1-Data.zip",
+   "sha256": "758ceef250a56db2cf661ca753e09898e4ef512f9776986a37bb45aedff29f25"
+  },
+  "legacy_wave3": {
+   "path": "EarthtoSpace-1836-Persistent-Wave3/EarthtoSpace-1836-Persistence-Closure-Data.zip",
+   "sha256": "adcb76a19dd7ae71a2028568eaa2245a35f6fe2a668ee0feae8d6dc0ed615e81"
+  },
+  "residual_disposition": {
+   "path": "EarthtoSpace-1836-Unified-Residual-Review/EarthtoSpace-1836-Residual-Disposition-Working.csv",
+   "sha256": "0e0dcbdda2abf9ebde3624cc283a1a16aee01a31a40cd677a519e271ea9fd624"
+  },
+  "residual_review_zip": {
+   "path": "EarthtoSpace-1836-Unified-Residual-Review/EarthtoSpace-1836-Residual-Review-Data.zip",
+   "sha256": "eeff6e24d1d0eeeaf06dac436055fdecdd252cb9f867101c9bfa33cc0769758b"
+  },
+  "water_land_display_audit": {
+   "path": "EarthtoSpace-1836-Unified-Residual-Review/water-land-display-audit.json",
+   "sha256": "e460397ad3cfc3cae184016f709a4850827f3ef95ffa840e7fda5a5be112d47d"
+  },
+  "working_review_audit": {
+   "path": "EarthtoSpace-1836-Unified-Residual-Review/working-review-audit.json",
+   "sha256": "28a26563a66fc6e7644f9d535305032c5586b948603a3eaaa62bf22e5345da12"
+  }
+ },
+ "base_province_image_sha256": "191464c2ea44c6b42af0384a84cc285acb1867ad5f30b62c9c917ed8b47209e3",
+ "grid": [
+  2048,
+  4096
+ ],
+ "counts": {
+  "base_provinces": 4755,
+  "layer_provinces": 80157,
+  "layer_land_provinces": 79988,
+  "pieces": 79998,
+  "pieces_by_role": {
+   "partition": 78812,
+   "hold": 1046,
+   "reference": 130,
+   "hist_water": 10
+  },
+  "cells_by_role": {
+   "partition": 2799917,
+   "hold": 16514,
+   "reference": 2491,
+   "hist_water": 482
+  },
+  "unchanged_base_provinces": 897,
+  "new_land_uids": 79091,
+  "new_water_uids": 10,
+  "partitions": 69568,
+  "partitions_by_source": {
+   "candidate": 27363,
+   "legacy_wave1": 39851,
+   "residual_geometry": 258,
+   "legacy_wave3": 1377,
+   "rebuild10_eur": 183,
+   "public_rebuild": 190,
+   "rebuild10": 241,
+   "earth741": 105
+  },
+  "partitions_cut_by_base_edges": 6883,
+  "land_cells": 2819346,
+  "nonpolar_land": 2028438,
+  "nonpolar_covered_by_partitions": 2009009,
+  "antarctic_context_cells": 790908,
+  "residual_by_role": {
+   "hist_water": 482,
+   "hold": 16514,
+   "partition": 4698,
+   "reference": 2491
+  },
+  "pieces_with_more_than_one_component": 2557,
+  "base_states_kept": 600,
+  "base_states_without_land_in_layer": [],
+  "registry_entries": 80740,
+  "registry_retired": 742,
+  "override_cells": {
+   "partition": 44180
+  }
+ },
+ "joseon_sample": {
+  "provinces": 395,
+  "cells": 3376,
+  "preserved_provinces": 77,
+  "preserved_cells": 552,
+  "jeju_partitions": 4,
+  "keys_identical_in_final": false,
+  "owner_reference_in_final": [
+   ""
+  ]
+ },
+ "uid_rules": {
+  "unchanged": "A land province of the base map whose land cells form exactly one 1836 piece keeps its base UID.",
+  "piece": "Every 1836 partition is cut along base-province edges: one piece per (partition, parent base UID). Each piece has exactly one parent base UID.",
+  "new_land_uid": "Pieces that are not unchanged get a new land UID from 0x100000 upward, allocated in sorted piece-key order and kept in an append-only registry (local_data/m4_1_1836_world/uid_registry.json). A UID is never reused, even when a piece disappears (it is marked retired).",
+  "hist_water_uid": "Restored-water pieces get lake UIDs from 0xE00000 upward under the same registry rule.",
+  "sea_and_lake": "Base sea and lake provinces keep their UIDs.",
+  "resolution": "Simulation, saves, state lists (region_provinces) and the state-split tool use base UIDs. A 1836 piece resolves to its parent base UID; a base UID resolves to all of its pieces. A piece never belongs to two parents."
+ },
+ "excluded": [
+  "sub-cell shoreline masks of partial-land cells (GSHHG/Natural Earth comparison; display only)",
+  "per-packet evidence, anchors, sources and notes (kept in the review packets for documentation/wiki use; never shown in the game)",
+  "regional draft packets (Joseon/Jeolla/Gyeongsang/Japan pilots, W4, Persistent-* working folders) other than as verification samples: their accepted content is already inside ranks 2-5",
+  "G7 individual work folders",
+  "Australia: no territory polygons; evidence points are documentation only",
+  "owner/admin reference text: stored internally for audit, never used to create a country, a state, population or ownership"
+ ],
+ "uid_grid_sha256": "21424f0311d928132df5b20b470ad3790f0f1da3056e71989d78e6cce169b2e8",
+ "geo_json_sha256": "5615b9941807aa17b72b3c346dd3cd0924413e9496466854f7163b2901e119e1",
+ "independent_units_sha256": "806a2b250a731676aaca5ee6e8f281466e2980e7c39bf8104a552c971e1c235a",
+ "additional_model_sha256": "83c77e0ab04dba1dac40f15051cf8ad794fa9fd8f03b10486cf28c209d4bb556",
+ "aral_model_sha256": "1d4e032f86b98c5be7ca6b24fa9e8e3da96b4cec983a3bc96af11aadf8256ace",
+ "legacy_build_manifest_sha256": "e3fbc4083646495b06d27dfdc50d3079081560ae07f241a96d6bcc275d2f3be9"
+}

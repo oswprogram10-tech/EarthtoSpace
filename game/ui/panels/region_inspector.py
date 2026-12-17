@@ -60,10 +60,28 @@ class RegionInspectorPanel(QWidget):
         self._province_namer: Callable[[int], str] | None = None
         self._edit_key: tuple | None = None
         self.split_dialog: SplitRegionDialog | None = None
+        # JOSEON-BIND-01: a read-only state (1836 map only) shown instead of a game state: (state, country)
+        self._readonly: tuple | None = None
         self.rename_dialog: RenameRegionDialog | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
+
+        # LABELS-01: the map shows country names only; the selected state's name is the title here. It is
+        # the game's current name of that state (renames and splits included); no state, no title name.
+        self._title_lbl = QLabel("")
+        self._title_lbl.setObjectName("RegionTitle")
+        self._title_lbl.setWordWrap(True)
+        self._title_lbl.setStyleSheet("font-size: 15px; font-weight: bold;")
+        root.addWidget(self._title_lbl)
+        # SB-REVIEW-FIX-06: a play region opened from the era map names the era's own state separately
+        # (e.g. 1957 Inner Mongolia for the play site the scenario calls Gansu); hidden otherwise.
+        self._map_note_lbl = QLabel("")
+        self._map_note_lbl.setObjectName("RegionMapNote")
+        self._map_note_lbl.setWordWrap(True)
+        self._map_note_lbl.setVisible(False)
+        root.addWidget(self._map_note_lbl)
+        self._map_note: tuple[int, str] | None = None
 
         header_row = QHBoxLayout()
         header_row.addWidget(QLabel("거점 선택:"))
@@ -134,6 +152,7 @@ class RegionInspectorPanel(QWidget):
         btn_up.clicked.connect(self._on_upgrade_building)
         btn_pm = QPushButton("PM 전환 (기본↔고급)")
         btn_pm.clicked.connect(self._on_toggle_pm)
+        self._btn_upgrade, self._btn_pm = btn_up, btn_pm  # JOSEON-REVIEW-FIX-01: off for read-only states
         b_btns.addWidget(btn_up)
         b_btns.addWidget(btn_pm)
         b_l.addLayout(b_btns)
@@ -219,6 +238,10 @@ class RegionInspectorPanel(QWidget):
         self._edit_reason.setText(" / ".join(shown))
 
     def _refresh_edit_buttons(self) -> None:
+        if self._readonly is not None:
+            why = "읽기 전용 지역은 편집할 수 없습니다."
+            self._set_edit_state((False, why), (False, why))
+            return
         r = self._get_selected()
         if r is None or self._diff is None:
             self._set_edit_state((False, ""), (False, ""))
@@ -301,8 +324,90 @@ class RegionInspectorPanel(QWidget):
     def space_strip_visible(self) -> bool:
         return self._space_strip.isVisible()
 
-    def set_selected_region(self, region_id: int) -> None:
+    # ------------------------------------------------------------------ JOSEON-BIND-01 read-only states
+    def show_readonly_state(self, state, country) -> None:
+        """Show a read-only state (game.geo.readonly_polities.ReadonlyState + ReadonlyCountry): its name,
+        country and size only. It has no population, buildings, goods or logistics in this game."""
+        self._readonly = (state, country)
+        self._region_combo.blockSignals(True)
+        self._region_combo.setCurrentIndex(-1)
+        self._region_combo.blockSignals(False)
+        self._render_readonly()
+
+    def show_map_detail(self, detail) -> None:
+        """SB-05: a map-only detail (a historical state, a status area or a water body of the shown era):
+        detail has region_uid, kind ("state" | "area" | "water"), title and lines; nothing can be edited."""
+        self._readonly = (detail, None)
+        self._region_combo.blockSignals(True)
+        self._region_combo.setCurrentIndex(-1)
+        self._region_combo.blockSignals(False)
+        self._render_readonly()
+
+    @property
+    def map_detail(self):
+        """The shown map-only detail (None when a game or read-only state is shown)."""
+        return self._readonly[0] if self._readonly is not None and self._readonly[1] is None else None
+
+    @property
+    def readonly_state_uid(self) -> int:
+        return -1 if self._readonly is None else int(self._readonly[0].region_uid)
+
+    def map_note_text(self) -> str:
+        """SB-REVIEW-FIX-06: the era-state line shown under a play region's title ("" when none)."""
+        return self._map_note_lbl.text()
+
+    def _render_readonly(self) -> None:
+        self._map_note_lbl.setText("")
+        self._map_note_lbl.setVisible(False)
+        state, country = self._readonly
+        why = "읽기 전용 지역은 편집할 수 없습니다."
+        self._edit_key = None
+        self._set_edit_state((False, why), (False, why))
+        self._set_building_actions(False, why)
+        self._space_strip.setVisible(False)
+        if country is None:  # SB-05 map-only detail
+            self._title_lbl.setText(state.title)
+            self._overview_lbl.setText("<br>".join(state.lines))
+            for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
+                table.setRowCount(0)
+            self._tabs.setCurrentIndex(0)
+            return
+        self._title_lbl.setText(f"{state.name} [{country.tag}]")
+        self._overview_lbl.setText(
+            f"<b>{state.name}</b><br>"
+            f"소속: {country.name} ({country.tag})<br>"
+            f"프로빈스 {state.pieces:,}개 | 면적 {state.area_km2:,.0f} km²<br>"
+            "읽기 전용 지역: 인구·산업·재정 자료가 아직 없어 경제 계산에 들어가지 않습니다."
+        )
+        for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
+            table.setRowCount(0)
+        self._tabs.setCurrentIndex(0)
+
+    def _set_building_actions(self, enabled: bool, why: str = "") -> None:
+        for b in (self._btn_upgrade, self._btn_pm):
+            b.setEnabled(enabled)
+            b.setToolTip("" if enabled else why)
+
+    @property
+    def building_actions_enabled(self) -> bool:
+        return self._btn_upgrade.isEnabled() and self._btn_pm.isEnabled()
+
+    def clear_readonly(self) -> None:
+        """JOSEON-REVIEW-FIX-01: drop a shown read-only state (e.g. after a save of another game was loaded)
+        and show the current game's selected state again."""
+        if self._readonly is None:
+            return
+        self._readonly = None
+        self.set_selected_region(self._selected_region_id)
+        if self._diff is None:
+            self._title_lbl.setText("")
+            self._overview_lbl.setText("")
+            self._set_building_actions(True)
+
+    def set_selected_region(self, region_id: int, map_note: str = "") -> None:
+        self._readonly = None
         self._selected_region_id = int(region_id)
+        self._map_note = (int(region_id), map_note) if map_note else None
         for i in range(self._region_combo.count()):
             if int(self._region_combo.itemData(i)) == self._selected_region_id:
                 self._region_combo.blockSignals(True)
@@ -314,6 +419,8 @@ class RegionInspectorPanel(QWidget):
 
     def _on_combo_changed(self, idx: int) -> None:
         if idx >= 0:
+            self._readonly = None
+            self._map_note = None
             self._selected_region_id = int(self._region_combo.itemData(idx))
             if self._diff is not None:
                 self._render_region()
@@ -327,7 +434,8 @@ class RegionInspectorPanel(QWidget):
                 tag = f"[{r.owner_tag}] {r.name}"
                 self._region_combo.addItem(tag, r.region_id)
             self._region_combo.blockSignals(False)
-            self.set_selected_region(self._selected_region_id)
+            if self._readonly is None:
+                self.set_selected_region(self._selected_region_id)
         else:  # a rename or an ownership change keeps the count: refresh the labels
             for i, r in enumerate(diff.regions):
                 tag = f"[{r.owner_tag}] {r.name}"
@@ -343,11 +451,23 @@ class RegionInspectorPanel(QWidget):
                 return r
         return self._diff.regions[0] if self._diff.regions else None
 
+    def title_text(self) -> str:
+        return self._title_lbl.text()
+
     def _render_region(self) -> None:
-        r = self._get_selected()
-        if r is None or self._diff is None:
+        if self._readonly is not None:  # weekly updates keep a shown read-only state
+            self._render_readonly()
             return
+        r = self._get_selected()
+        note = self._map_note[1] if self._map_note is not None and r is not None and self._map_note[0] == r.region_id else ""
+        self._map_note_lbl.setText(note)
+        self._map_note_lbl.setVisible(bool(note))
+        if r is None or self._diff is None:
+            self._title_lbl.setText("")
+            return
+        self._title_lbl.setText(f"{r.name} [{r.owner_tag}]" if r.name else "")
         self._refresh_edit_buttons()
+        self._set_building_actions(True)
 
         self._space_strip.setVisible(r.is_space)
         if r.is_space:
@@ -423,16 +543,24 @@ class RegionInspectorPanel(QWidget):
             for col, v in enumerate(vals):
                 self._log_table.setItem(row, col, QTableWidgetItem(v))
 
-    def _on_upgrade_building(self) -> None:
+    def _selected_building(self):
+        """The building the actions apply to, or None: never for a read-only state or an empty table."""
+        if self._readonly is not None or self._diff is None:
+            return None, None
         r = self._get_selected()
-        if r is None or self._diff is None:
-            return
+        if r is None:
+            return None, None
         row = self._bldg_table.currentRow()
         if row < 0 and r.buildings:
             row = 0
-        if row < 0:
+        item = self._bldg_table.item(row, 0) if row >= 0 else None
+        b = item.data(256) if item is not None else None
+        return (r, b) if b is not None else (None, None)
+
+    def _on_upgrade_building(self) -> None:
+        r, b = self._selected_building()
+        if b is None:
             return
-        b = self._bldg_table.item(row, 0).data(256)
         self.command_emitted.emit(
             BuildModuleCommand(
                 country_id=self._diff.tick.player_country_id,
@@ -443,15 +571,9 @@ class RegionInspectorPanel(QWidget):
         )
 
     def _on_toggle_pm(self) -> None:
-        r = self._get_selected()
-        if r is None or self._diff is None:
+        _r, b = self._selected_building()
+        if b is None:
             return
-        row = self._bldg_table.currentRow()
-        if row < 0 and r.buildings:
-            row = 0
-        if row < 0:
-            return
-        b = self._bldg_table.item(row, 0).data(256)
         target_pm = "pm.basic" if b.active_pm == 1 else "pm.advanced"
         self.command_emitted.emit(
             ChangePMCommand(

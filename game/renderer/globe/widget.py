@@ -75,10 +75,16 @@ def _qcolor(c) -> QColor:
     return QColor.fromRgbF(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
 
 
+
+READONLY_OWNER0 = 1_000_000  # owner ids of read-only countries on the map (never a game country index)
+DISPLAY_OWNER0 = 2_000_000  # CLOSURE-04: owner ids of the year's display polities/statuses (never simulated)
+
+
 class GlobeViewport(QOpenGLWidget):
     region_selected = Signal(int)
     province_hovered = Signal(int)
     province_clicked = Signal(int)  # dense province under the click point itself (-1 = none), before region_selected
+    readonly_state_selected = Signal(int)  # JOSEON-BIND-01: permanent region uid of a clicked read-only state
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -96,6 +102,17 @@ class GlobeViewport(QOpenGLWidget):
         self.lod = LodTracker(self.style.lod)
         self.geo: GeoData | None = None
         self.dense_map: np.ndarray | None = None
+        self.parent_dense: np.ndarray | None = None  # WORLD-APPLY-01: shown province -> base province (finer layer)
+        self.parent_uid: np.ndarray = np.zeros(0, dtype=np.int64)
+        self.geo_variant = "base"  # "base", "world1836", "world1957" or "world2035"
+        self.readonly = None  # JOSEON-BIND-01: ReadonlyBinding of the 1836 layer (map + detail only, not simulated)
+        self.holds = None  # HOLDS-APPLY-01: HoldsOverlay of the 1836 layer (display/selection only)
+        self.world_display = None  # CLOSURE-04: WorldDisplay of the scenario year (map names only)
+        self.bindings = None  # SB-05: YearBindings of the scenario year (states for the detail panel only)
+        self._coast_dirty = True
+        self._ro_selected_uid = -1  # permanent region uid of the selected read-only state (-1 none)
+        self._sim_owner_names: dict[int, str] = {}
+        self._mapped_frame = None
         self.labels: LabelIndex | None = None
         self.frame: RendererFrameData | None = None
         self.owner_names: dict[int, str] = {}
@@ -108,6 +125,11 @@ class GlobeViewport(QOpenGLWidget):
         self.hover_dense = -1
         self.show_labels = True
         self.debug_id_mode = False  # draw encoded province ids (I03 checks)
+        # M4-1-1836-TRIAL display-only review overlay (never touches picking, frame data or the simulation)
+        self.review_overlay = None
+        self.review_overlay_visible = False
+        self._overlay_dirty = False
+        self.labels_drawn: list[str] = []
 
         self._renderer = None
         self._ctx = None
@@ -128,9 +150,27 @@ class GlobeViewport(QOpenGLWidget):
         self._label_fonts: dict[str, QFont] = {}
 
     # ------------------------------------------------------------------ data
-    def set_geo(self, geo: GeoData, uid_map: np.ndarray) -> None:
+    def set_geo(self, geo: GeoData, uid_map: np.ndarray, parent_dense: np.ndarray | None = None,
+                parent_uid: np.ndarray | None = None, variant: str = "base",
+                dense_map: np.ndarray | None = None) -> None:
+        """WORLD-APPLY-01: with parent_dense (layer dense -> base dense, -1 = none) the globe draws a finer
+        province layer (the confirmed 1836 world) while the game's frame data stay on the base provinces:
+        each layer province shows what its parent province has. parent_uid: base uid of each province."""
         self.geo = geo
-        self.dense_map = dense_id_map(uid_map, geo)
+        self.dense_map = dense_id_map(uid_map, geo) if dense_map is None else dense_map
+        self._geo_dense_map = self.dense_map  # the map's own cells; read-only cell assignments use a copy
+        self.parent_dense = None if parent_dense is None else np.asarray(parent_dense, dtype=np.int32)
+        self.parent_uid = (np.asarray(geo.province_uid, dtype=np.int64) if parent_uid is None
+                           else np.asarray(parent_uid, dtype=np.int64))
+        self.geo_variant = variant
+        self._mapped_frame = None
+        self.hover_dense = -1
+        self.readonly = None  # a binding belongs to one layer; the caller sets it again for the new map
+        self.holds = None  # HOLDS-APPLY-01: so does the hold-correction overlay
+        self.world_display = None  # CLOSURE-04: and the year's display table
+        self.bindings = None  # SB-05: and its state bindings
+        self._ro_selected_uid = -1
+        self.owner_names = dict(self._sim_owner_names)
         self.labels = LabelIndex(geo)
         self._resolve_homes()
         self._label_cache = None
@@ -140,13 +180,151 @@ class GlobeViewport(QOpenGLWidget):
 
     def set_frame_data(self, frame: RendererFrameData) -> None:
         self.frame = frame
+        self._mapped_frame = None
         self._state_dirty = True
         self._fallback_img = None
         self.update()
 
     def set_owner_names(self, names: dict[int, str]) -> None:
-        self.owner_names = dict(names)
+        self._sim_owner_names = dict(names)
+        self.owner_names = self._all_owner_names()
         self.update()
+
+    def _all_owner_names(self) -> dict[int, str]:
+        """Game countries, then read-only countries, then the year's display polities (statuses get no
+        country label: they are not countries)."""
+        wd = self.world_display
+        shown = {} if wd is None else {DISPLAY_OWNER0 + i: e.name for i, e in enumerate(wd.entities) if e.kind == "polity"}
+        return {**self._sim_owner_names, **self._readonly_owner_names(), **shown}
+
+    # ------------------------------------------------------------------ JOSEON-BIND-01 read-only polities
+    def _readonly_owner_names(self) -> dict[int, str]:
+        b = self.readonly
+        return {} if b is None else {READONLY_OWNER0 + i: c.name for i, c in enumerate(b.countries)}
+
+    def set_readonly_binding(self, binding) -> None:
+        """Read-only countries/states of the 1836 layer (None: none). They are drawn where the game has
+        no state, named like any country, and a click reports their permanent region uid."""
+        if binding is not None and (self.geo is None or binding.state_of_dense.shape[0] != self.geo.n_provinces):
+            raise ValueError("read-only binding does not fit the shown map")
+        self.readonly = binding
+        self._ro_selected_uid = -1
+        self._mapped_frame = None
+        self._refresh_display_cells()
+        self.owner_names = self._all_owner_names()
+        self._resolve_homes()
+        self._label_cache = None
+        self._state_dirty = True
+        self.update()
+
+    def _refresh_display_cells(self) -> None:
+        """JOSEON-TUMEN-01 / HOLDS-APPLY-01: single cells shown and picked as another piece (read-only cell
+        assignments, approved hold redirects) live in a display copy of the cell -> province map; the
+        map's own grid is never changed."""
+        base = getattr(self, "_geo_dense_map", self.dense_map)
+        cells = []
+        if self.readonly is not None:
+            cells += [(r_, c_, d) for r_, c_, d, _k in self.readonly.cells]
+        if getattr(self, "holds", None) is not None:
+            cells += list(self.holds.redirects)
+        want = base
+        if cells and base is not None:
+            want = base.copy()
+            for r_, c_, d in cells:
+                want[r_, c_] = d
+        if want is not self.dense_map:
+            self.dense_map = want
+            self._geo_dirty = True
+            self._fallback_img = None
+
+    def set_holds_overlay(self, overlay) -> None:
+        """HOLDS-APPLY-01: approved 1836 hold corrections (None: none): cell redirects and coast masks."""
+        if overlay is not None and (self.dense_map is None or getattr(self, "_geo_dense_map", None) is None):
+            raise ValueError("hold overlay without a map")
+        self.holds = overlay
+        self._refresh_display_cells()
+        self._coast_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_world_display(self, display) -> None:
+        """CLOSURE-04: the scenario year's table "land piece -> polity or status" (None: none). It fills
+        only land that no game state and no read-only state has; clicking it selects nothing."""
+        if display is not None and (self.geo is None or display.entity_of_dense.shape[0] != self.geo.n_provinces):
+            raise ValueError("year display table does not fit the shown map")
+        self.world_display = display
+        self._mapped_frame = None
+        self.owner_names = self._all_owner_names()
+        self._label_cache = None
+        self._state_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_bindings(self, bindings) -> None:
+        """SB-05: the year's state bindings (None: none): which state a click on a map-only piece opens, and
+        (SB-REVIEW-FIX-06) where the state lines are drawn; colours and game selection are unchanged."""
+        if bindings is not None and (self.geo is None or bindings.state_of_dense.shape[0] != self.geo.n_provinces):
+            raise ValueError("state bindings do not fit the shown map")
+        self.bindings = bindings
+        self._state_dirty = True  # state lines follow the bound states (SB-REVIEW-FIX-06)
+        self._fallback_img = None
+        self.update()
+
+    def bound_state_at(self, dense: int):
+        """The bound state/area of a shown piece (None: water, no bindings)."""
+        b = self.bindings
+        return None if b is None else b.state_at(int(dense))
+
+    def is_game_or_readonly_at(self, dense: int) -> bool:
+        """True where a click selects a game state or a read-only (Joseon) state itself."""
+        if self.readonly_state_at(dense) is not None:
+            return True
+        region = region_of_dense(dense, self._frame_arrays()[0])
+        return 0 <= region < self._n_game_regions()
+
+    def display_entity_at(self, dense: int):
+        """The year's display polity/status shown at a province (None where a game or read-only state is
+        shown, on water, or when there is no table)."""
+        wd = self.world_display
+        if wd is None or self.geo is None or not 0 <= dense < self.geo.n_provinces:
+            return None
+        pri, _rgba, owner = self._frame_arrays()
+        if pri.shape[0] != self.geo.n_provinces:
+            return None
+        reg = int(pri[dense])
+        k = reg - (owner.shape[0] - len(wd.entities))
+        return wd.entities[k] if reg >= 0 and 0 <= k < len(wd.entities) else None
+
+    def coast_mask_textures(self):
+        from game.geo.holds_overlay import mask_textures
+
+        base = getattr(self, "_geo_dense_map", None)
+        return None if base is None else mask_textures(getattr(self, "holds", None), base.shape)
+
+    def readonly_state_at(self, dense: int):
+        """The read-only state shown at a province (None when the game has a state there or none at all)."""
+        b = self.readonly
+        if b is None or self.geo is None or not 0 <= dense < self.geo.n_provinces:
+            return None
+        pri = self._frame_arrays()[0]
+        n = self._n_game_regions()
+        if pri.shape[0] != self.geo.n_provinces or not n <= int(pri[dense]) < n + len(b.states):
+            return None
+        return b.states[int(pri[dense]) - n]
+
+    def _n_game_regions(self) -> int:
+        f = self.frame
+        return 0 if f is None else int(f.region_owner_id.shape[0])
+
+    def selected_readonly_uid(self) -> int:
+        return self._ro_selected_uid
+
+    def _effective_selected(self) -> int:
+        if self._ro_selected_uid >= 0 and self.readonly is not None:
+            k = self.readonly.state_index_by_uid(self._ro_selected_uid)
+            if k >= 0:
+                return self._n_game_regions() + k
+        return self.selected_region
 
     def set_markers(self, markers: list[dict]) -> None:
         """Static map markers from the scenario ("map_markers": kind, lat, lon); unknown kinds are skipped."""
@@ -165,12 +343,73 @@ class GlobeViewport(QOpenGLWidget):
 
     def _resolve_homes(self) -> None:
         uids = getattr(self, "_capital_uids", {})
-        if self.geo is None or not uids:
+        if self.geo is None or (not uids and self.readonly is None):
             self.country_homes = {}
             return
         keys = sorted(uids)
-        dense = self.geo.dense_of(np.array([uids[k] for k in keys], dtype=np.int64))
-        self.country_homes = {k: int(d) for k, d in zip(keys, dense.tolist()) if d >= 0}
+        self.country_homes = {}
+        if self.readonly is not None:  # read-only countries: the piece holding their capital
+            for i, d in self.readonly.capital_dense.items():
+                self.country_homes[READONLY_OWNER0 + i] = int(d)
+        for k in keys:  # capitals are base uids; on a finer layer the largest piece of the capital stands in
+            d = self.dense_of_base_uid(int(uids[k]))
+            if d >= 0:
+                self.country_homes[k] = d
+
+    def dense_of_base_uid(self, uid: int) -> int:
+        """Dense index on the shown map of a base province uid (its largest piece on a finer layer)."""
+        if self.geo is None:
+            return -1
+        d = int(self.geo.dense_of([uid])[0])
+        if d >= 0 or self.parent_dense is None:
+            return d
+        kids = np.flatnonzero((self.parent_uid == int(uid)) & (self.parent_dense >= 0))
+        return int(kids[np.argmax(self.geo.province_area_km2[kids])]) if kids.size else -1
+
+    def base_uid_of_dense(self, dense: int) -> int:
+        """The base (game) province uid a shown province resolves to; -1 for none."""
+        if self.geo is None or not 0 <= dense < self.geo.n_provinces:
+            return -1
+        return int(self.parent_uid[dense])
+
+    def set_review_overlay(self, overlay) -> None:
+        """Attach (or with None detach) a game.geo.review_overlay.ReviewOverlay; it starts hidden."""
+        if overlay is not None and self.dense_map is not None and overlay.shape != self.dense_map.shape:
+            raise ValueError("review overlay grid differs from the province map")
+        self.review_overlay = overlay
+        self.review_overlay_visible = False if overlay is None else self.review_overlay_visible
+        self._overlay_dirty = True
+        self._fallback_img = None
+        self.update()
+
+    def set_review_overlay_visible(self, on: bool) -> None:
+        on = bool(on) and self.review_overlay is not None
+        if on != self.review_overlay_visible:
+            self.review_overlay_visible = on
+            self._fallback_img = None
+            self.update()
+
+    def review_info_at(self, px: float, py: float) -> dict | None:
+        """Overlay record under a widget point (CPU sphere hit of the last frame's camera), or None."""
+        ov = self.review_overlay
+        if ov is None:
+            return None
+        if not self.using_gpu:
+            if self.dense_map is None:
+                return None
+            r = self._fallback_rect(max(1, self.width()), max(1, self.height()))
+            if not r.contains(QPointF(px, py)):
+                return None
+            mh, mw = ov.shape
+            x = min(mw - 1, int((px - r.x()) / r.width() * mw))
+            y = min(mh - 1, int((py - r.y()) / r.height() * mh))
+            return ov.info_at(x, y)
+        from game.renderer.globe.picking import surface_hit_at_ndc
+
+        rec = self._frame_for_pick()
+        dx, dy = self.device_pixel(rec, px, py)
+        hit = surface_hit_at_ndc(rec.snapshot, *ndc_of_pixel(dx, dy, *rec.device_size), rec.aspect)
+        return None if hit is None else ov.info_at_latlon(hit.lat, hit.lon)
 
     def set_style(self, style: MapStyle) -> None:
         self.style = style
@@ -206,7 +445,19 @@ class GlobeViewport(QOpenGLWidget):
 
     def set_selected_region(self, region: int) -> None:
         self.selected_region = int(region)
+        self._ro_selected_uid = -1
         self.update()
+
+    def select_readonly(self, region_uid: int) -> bool:
+        """Highlight a read-only state by its permanent uid; False (and nothing highlighted) when the shown
+        map has no such state."""
+        b = self.readonly
+        ok = b is not None and b.state_by_uid(int(region_uid)) is not None
+        self._ro_selected_uid = int(region_uid) if ok else -1
+        if ok:
+            self.selected_region = -1
+        self.update()
+        return ok
 
     def reset_view(self) -> None:
         self.camera.reset()
@@ -222,14 +473,76 @@ class GlobeViewport(QOpenGLWidget):
 
         assert self.geo is not None
         pri, rgba, owner = self._frame_arrays()
-        return province_fill(self.style, self.geo, pri, rgba), province_info(self.geo, pri, owner)
+        return province_fill(self.style, self.geo, pri, rgba), province_info(self.geo, pri, owner, self.state_border_ids())
+
+    def state_border_ids(self) -> np.ndarray:
+        """SB-REVIEW-FIX-06: one id per shown province, equal exactly where a click opens the same state, so
+        the GPU state lines follow what is clicked: the current game state (splits included), then the
+        read-only (Joseon) state, then the era's bound state/area; a land piece with none of these keeps
+        the map's own state index (negative ids, never equal to the others); water is -1."""
+        assert self.geo is not None
+        geo = self.geo
+        n = geo.n_provinces
+        kind = np.asarray(geo.province_kind)
+        out = np.full(n, -1.0, dtype=np.float32)
+        land = kind == 0
+        out[land] = -2.0 - np.asarray(geo.province_state_idx, dtype=np.float32)[land]
+        pri, _rgba, owner = self._frame_arrays()
+        n_reg = int(owner.shape[0])
+        if pri.shape[0] == n:
+            n_game = self._n_game_regions()
+            n_ro = 0 if self.readonly is None else len(self.readonly.states)
+            own = land & (pri >= 0) & (pri < n_game + n_ro)  # a game state or a read-only state
+            out[own] = pri[own]
+        b = self.bindings
+        if b is not None and b.state_of_dense.shape[0] == n:
+            done = out >= 0
+            m = land & ~done & (b.state_of_dense >= 0)
+            out[m] = n_reg + b.state_of_dense[m]
+        return out
 
     def _frame_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         f = self.frame
         empty = np.zeros(0, dtype=np.int32)
-        if f is None or self.geo is None or f.province_region_index.shape[0] != self.geo.n_provinces:
+        if f is None or self.geo is None:
             return empty, np.zeros((0, 4), np.float32), empty
-        return f.province_region_index, f.node_owner_rgba, f.region_owner_id
+        pri = f.province_region_index
+        if self.parent_dense is not None:  # finer layer: each piece takes its parent's region
+            if self._mapped_frame is None or self._mapped_frame[0] is not f:
+                pd_ = self.parent_dense
+                ok = (pd_ >= 0) & (pd_ < pri.shape[0])
+                mapped = np.full(pd_.shape[0], -1, dtype=np.int32)
+                mapped[ok] = pri[pd_[ok]]
+                rgba, owner = f.node_owner_rgba, f.region_owner_id
+                b = self.readonly
+                if b is not None and rgba.shape[0] == owner.shape[0]:
+                    # read-only states get region indexes after the game's own; the game's states always win
+                    n = owner.shape[0]
+                    ro = b.state_of_dense
+                    m = (ro >= 0) & (mapped < 0)
+                    mapped[m] = n + ro[m]
+                    rgba = np.vstack([rgba, np.asarray([b.countries[s.country].rgba for s in b.states], dtype=rgba.dtype)])
+                    owner = np.concatenate([owner, np.asarray([READONLY_OWNER0 + s.country for s in b.states], dtype=owner.dtype)])
+                wd = self.world_display
+                fits = int(pd_.max(initial=-1)) < pri.shape[0]
+                if wd is not None and rgba.shape[0] == owner.shape[0]:
+                    # CLOSURE-04: the year's display polities/statuses fill every land piece nobody else has
+                    if pri.shape[0] == 0:  # a scenario without province geography: only the display is drawn
+                        fits = True
+                    n = owner.shape[0]
+                    e = wd.entity_of_dense
+                    m = (e >= 0) & (mapped < 0)
+                    mapped[m] = n + e[m]
+                    rgba = np.vstack([rgba.reshape(-1, 4), np.asarray([x.rgba for x in wd.entities], dtype=np.float32)]).astype(rgba.dtype)
+                    owner = np.concatenate([owner, DISPLAY_OWNER0 + np.arange(len(wd.entities), dtype=owner.dtype)])
+                self._mapped_frame = (f, mapped, fits, rgba, owner)
+            _f, mapped, fits, rgba, owner = self._mapped_frame
+            if not fits:
+                return empty, np.zeros((0, 4), np.float32), empty
+            return mapped, rgba, owner
+        if pri.shape[0] != self.geo.n_provinces:
+            return empty, np.zeros((0, 4), np.float32), empty
+        return pri, f.node_owner_rgba, f.region_owner_id
 
     # ------------------------------------------------------------------ GL
     def initializeGL(self) -> None:
@@ -278,16 +591,31 @@ class GlobeViewport(QOpenGLWidget):
                     self._renderer.set_geo(self.geo, self.dense_map)
                     self._geo_dirty = False
                     self._state_dirty = True
+                    self._coast_dirty = True
+                if getattr(self, "_coast_dirty", True):
+                    self._renderer.set_coast_masks(self.coast_mask_textures())
+                    self._coast_dirty = False
                 if self._state_dirty:
                     self._renderer.set_province_state(*self._province_arrays())
                     self._renderer.set_paper(self.style.paper_texture)
                     self._state_dirty = False
+                ov = self.review_overlay
+                want_key = ov.meta.get("code_sha256", "") if ov is not None else ""
+                if self._overlay_dirty or (ov is not None and self.review_overlay_visible
+                                           and self._renderer.overlay_key != want_key):
+                    if ov is None:
+                        self._renderer.set_overlay(None)
+                    elif self.review_overlay_visible:  # upload lazily, on first show
+                        self._renderer.set_overlay(ov.code, want_key)
+                    self._overlay_dirty = False
                 fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
                 if fbo.size[0] > 0 and fbo.size[1] > 0:
                     dev = (int(fbo.size[0]), int(fbo.size[1]))  # Qt's own framebuffer size wins
                 self._renderer.render(fbo, (0, 0, dev[0], dev[1]), snap, self.style, level,
                                       mode=MODE_ID if self.debug_id_mode else MODE_NORMAL,
-                                      selected_region=self.selected_region, hover_dense=self.hover_dense)
+                                      selected_region=self._effective_selected(), hover_dense=self.hover_dense,
+                                      overlay_colors=(ov.class_rgba if ov is not None and self.review_overlay_visible
+                                                      else None))
                 drew_gpu = True
             except Exception as exc:
                 self._disable_gpu("그리기", exc)
@@ -322,16 +650,29 @@ class GlobeViewport(QOpenGLWidget):
         return img, self.last_record
 
     # ------------------------------------------------------------------ labels
-    def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int, aspect: float) -> None:
-        if self.labels is None:
-            return
-        key = (level, id(self.frame), self.style.lod, tuple(sorted(self.owner_names.items())),
-               tuple(sorted(self.country_homes.items())))
+    def map_label_candidates(self) -> list[Label]:
+        """LABELS-01: every text the map may draw, whatever the zoom level, map mode or review overlay."""
+        return [] if self.labels is None else list(self._map_label_cache()[1])
+
+    def _map_label_cache(self):
+        key = (id(self.frame), tuple(sorted(self.owner_names.items())), tuple(sorted(self.country_homes.items())))
         if self._label_cache is None or self._label_cache[0] != key:
             pri, _rgba, owner = self._frame_arrays()
-            cands = self.labels.candidates(level, self.style.lod, pri, owner, self.owner_names, self.country_homes)
+            named = {v for v in self.owner_names.values() if v}  # an owner without a name gets no label (no "#id")
+            cands = sorted((lb for lb in self.labels.country_labels(pri, owner, self.owner_names, self.country_homes)
+                            if lb.text in named), key=lambda lb: (-lb.weight, lb.text))
             self._label_cache = (key, cands, np.array([c.lat for c in cands]), np.array([c.lon for c in cands]))
-        _key, cands, lat, lon = self._label_cache
+        return self._label_cache
+
+    def _paint_labels(self, painter: QPainter, snap: CameraSnapshot, level: int, w: int, h: int, aspect: float) -> None:
+        self.labels_drawn = []  # texts actually placed in the last frame (checked by tests and the smoke run)
+        if self.labels is None:
+            return
+        # LABELS-01: the map shows country names only, at every zoom level and in every map mode. State,
+        # province and place names appear in the detail panel of a clicked state, never on the map. A
+        # country label needs a real current owner (the simulation's region owner); unowned or unbound
+        # land gets no name, so a modern adm0 is never presented as a country.
+        _key, cands, lat, lon = self._map_label_cache()
         if not cands:
             return
         x, y, vis = project_latlon(snap, lat, lon, aspect)
@@ -353,6 +694,7 @@ class GlobeViewport(QOpenGLWidget):
             if any(rect.intersects(r) for r in placed):
                 continue
             placed.append(rect)
+            self.labels_drawn.append(lb.text)
             painter.save()
             painter.translate(float(sx[k]), float(sy[k]))
             painter.strokePath(path, halo_pen)  # paper-coloured outline keeps text readable over border ink
@@ -429,7 +771,13 @@ class GlobeViewport(QOpenGLWidget):
         if self._fallback_img is None:
             colors, _info = self._province_arrays()
             small = self.dense_map[::2, ::2]
-            rgb = np.ascontiguousarray((np.clip(colors[np.maximum(small, 0), :3], 0, 1) * 255).astype(np.uint8))
+            rgbf = np.clip(colors[np.maximum(small, 0), :3], 0, 1)
+            ov = self.review_overlay
+            if ov is not None and self.review_overlay_visible:
+                cl = ov.code[::2, ::2] & 15
+                c = ov.class_rgba[cl]
+                rgbf = rgbf * (1 - c[..., 3:4]) + c[..., :3] * c[..., 3:4]
+            rgb = np.ascontiguousarray((rgbf * 255).astype(np.uint8))
             hh, ww = rgb.shape[:2]
             self._fallback_img = QImage(rgb.data, ww, hh, ww * 3, QImage.Format.Format_RGB888).copy()
         painter.drawImage(self._fallback_rect(w, h), self._fallback_img)
@@ -530,7 +878,14 @@ class GlobeViewport(QOpenGLWidget):
             dense = self.pick_at(ev.position().x(), ev.position().y())
             self.province_clicked.emit(dense)
             region = region_of_dense(dense, self._frame_arrays()[0])
-            if region >= 0:
+            ro = self.readonly_state_at(dense)
+            if ro is not None:  # a read-only state: reported by its permanent uid, never as a game region
+                self.selected_region = -1
+                self._ro_selected_uid = ro.region_uid
+                self.readonly_state_selected.emit(ro.region_uid)
+                self.update()
+            elif 0 <= region < self._n_game_regions():  # display polities/statuses select nothing
+                self._ro_selected_uid = -1
                 self.selected_region = region
                 self.region_selected.emit(region)
                 self.update()

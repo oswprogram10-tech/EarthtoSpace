@@ -1,0 +1,97 @@
+{
+ "schema": "ets_world_display_manifest/1",
+ "note": "Earth era table content hashes for assets/maps/history. No political simulation changes.",
+ "years": {
+  "1836": {
+   "file": "local_data/m4_1_world_display/world_display_1836.json",
+   "content_sha256": "762a35afd4824429537df987c7c3b7e2c835f6b6269afed7b4dbe0df4ec61bf6",
+   "sources": {
+    "cliopatria_1836": "40db375347ad0cd2adcc29e0bc99ea4139e74809c3280c53d2f0c03cc1b4b15c"
+   },
+   "names_ko_sha256": "68dcb5d95d201dcfe71f64c124cba6f5fcb9075a5c31a94ef90cd743bd4eeace",
+   "expected": {
+    "land_pieces": 79988,
+    "land_from_water": 0,
+    "entities": 217,
+    "polities": 213,
+    "unknown": 0,
+    "by_step": {
+     "0": 12243,
+     "1": 54706,
+     "2": 1520,
+     "4": 11505
+    },
+    "by_status": {
+     "LOCAL_RULE": 10649,
+     "NEUTRAL": 126,
+     "SEPARATE_ADMIN": 71,
+     "UNEXPLORED": 733
+    }
+   },
+   "targeted20": "ETS-M4-1-TARGETED-20: re-bound to the replaced 1836 pieces (owners carried, no owner change)",
+   "waldeck": "SR1836-WAL, OLD:HES:TEST:820:WA_ARO/KOR/WIL only",
+   "rebuild": "Independent replacement of 2468 scoped cells. Historical approximation.",
+   "earth741": "Additional independent 741-cell reconstruction. Historical approximation."
+  },
+  "1957": {
+   "file": "local_data/m4_1_world_display/world_display_1957.json",
+   "content_sha256": "acac3978112e929dafb6640cceb4d1f2478c96fadab60e913ece9806f39a26e5",
+   "sources": {
+    "ref_v1": "a62c795392eac67242535ba829dfe9dc94e68d9edf727e6b21f952e1cd9922e6",
+    "ref_v2": "0b103000a04199b7e406786ed79493dc8074c6c1a98f41d46656d05ce9e5646d",
+    "ne_alaska_yukon": "634c248c581ad5b0cc4ca7b36fd02b880043a26ebfb8b31c8b4a101469f0b808"
+   },
+   "names_ko_sha256": "68dcb5d95d201dcfe71f64c124cba6f5fcb9075a5c31a94ef90cd743bd4eeace",
+   "expected": {
+    "land_pieces": 79988,
+    "land_from_water": 0,
+    "entities": 143,
+    "polities": 140,
+    "unknown": 0,
+    "by_step": {
+     "1": 77351,
+     "2": 1993,
+     "3": 349,
+     "4": 281
+    },
+    "by_status": {
+     "ANTARCTIC": 263,
+     "DISPUTED": 1,
+     "SEPARATE_ADMIN": 17
+    }
+   },
+   "targeted20": "ETS-M4-1-TARGETED-20: re-bound to the replaced 1836 pieces (owners carried, no owner change)",
+   "rebuild": "Independent replacement of 2468 scoped cells. Historical approximation.",
+   "earth741": "Additional independent 741-cell reconstruction. Historical approximation."
+  },
+  "2035": {
+   "file": "local_data/m4_1_world_display/world_display_2035.json",
+   "content_sha256": "6394ba89e970f459fd3e0acd7d861d816b5064866830e40de4df39092f63ddba",
+   "sources": {
+    "ref_v1": "8e8d5ab8a89aae01a0ecc6df273e8e5adc99b3bf71f688b2686478f42bf0da8d",
+    "ref_v2": "634c248c581ad5b0cc4ca7b36fd02b880043a26ebfb8b31c8b4a101469f0b808"
+   },
+   "names_ko_sha256": "68dcb5d95d201dcfe71f64c124cba6f5fcb9075a5c31a94ef90cd743bd4eeace",
+   "expected": {
+    "land_pieces": 79988,
+    "land_from_water": 10,
+    "entities": 198,
+    "polities": 196,
+    "unknown": 0,
+    "by_step": {
+     "1": 78929,
+     "2": 701,
+     "3": 91,
+     "4": 263
+    },
+    "by_status": {
+     "ANTARCTIC": 263,
+     "DISPUTED": 267
+    }
+   },
+   "targeted20": "ETS-M4-1-TARGETED-20: re-bound to the replaced 1836 pieces (owners carried, no owner change)",
+   "rebuild": "Independent replacement of 2468 scoped cells. Historical approximation.",
+   "earth741": "Additional independent 741-cell reconstruction. Historical approximation."
+  }
+ }
+}

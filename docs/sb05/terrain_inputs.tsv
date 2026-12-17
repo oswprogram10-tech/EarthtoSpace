@@ -1,0 +1,23 @@
+# Historical terrain inventory. Counts refer to the earlier packet review. For the current Aral selection see earth-audit.md.
+# Terrain Tiles (AWS elevation-tiles-prod, Terrarium) inputs actually fetched by the 1836 packets. Raw tiles are never bundled.
+# Zoom sources per tilezen/joerd docs/data-sources.md: z4-6 land GMTED2010, water ETOPO1; z7 land SRTM (+NRCAN only in Canada, GMTED above 60N), water ETOPO1; z8 land SRTM (+NRCAN only in Canada, GMTED above 60N), water ETOPO1; z9 as z8 plus EU-DEM only in Europe. Regional sources (3DEP, ArcticDEM, Austria, Australia, INEGI, LINZ, Kartverket, UK EA) start at z10 or above: none were fetched.
+# GMTED2010 and SRTM: USGS, public domain. ETOPO1: NOAA, not subject to copyright in the US (Amante and Eakins 2009, doi:10.7289/V5C8276M).
+# final_provinces counts provinces in world_1836_geo.json whose group carries the prefix (a packet's terrain shaped only part of them; cell counts from Dot's registry check are in the note column).
+packet	script	zoom	area	dem_sources_at_that_zoom_and_area	final_group_prefix	final_provinces	note
+EarthtoSpace-1836-Terrain-Split	fetch_terrain.py	5	x22-28 y10-13 (Mongolia, Manchuria)	GMTED2010 land, ETOPO1 water	ETS1836-QM / ETS1836-MAN	1001 / 387	changed keys 9,321 Mongolia + 1,116 Manchuria cells, all 10,437 inherited by current UIDs (legacy_wave1)
+EarthtoSpace-1836-Persistent-Central	fetch_terrain.py	5	Central Asia	GMTED2010, ETOPO1	ETS1836-PC	342
+EarthtoSpace-1836-Persistent-Maritime	fetch_terrain.py	5	Maritime SE Asia	GMTED2010, ETOPO1	W4-IDN / ETS1836-PM	2713 / 335
+EarthtoSpace-1836-Persistent-Europe	terrain.py	5	Europe	GMTED2010, ETOPO1	PE36	1750	z5, so EU-DEM (z9+) not involved
+EarthtoSpace-1836-Persistent-Qing	fetch_south.py	5	South Qing	GMTED2010, ETOPO1	ETS1836-PQ	1759
+EarthtoSpace-1836-New-India	fetch_terrain.py	5	South Asia	GMTED2010, ETOPO1	ETS1836-G1S1 / G1S2	1934 / 53
+EarthtoSpace-1836-New-NorthAmerica	fetch_terrain.py, fetch_arctic.py	5, 4	North America, Arctic	GMTED2010, ETOPO1 (NRCAN starts at z7: not involved)	ETS1836-NA	9036
+EarthtoSpace-1836-New-Pacific	fetch_dem.py	5	Pacific	GMTED2010, ETOPO1	PAC1836	1517
+EarthtoSpace-1836-New-SEAsia-Islands	fetch_dem.py	5	SE Asian islands	GMTED2010, ETOPO1	MSEA1836	517
+EarthtoSpace-1836-New-West	terrain_w.py	5	West Asia, N Africa, Europe edge	GMTED2010, ETOPO1	NW36	3634
+EarthtoSpace-1836-New-Africa	build_terrain.py	6	Africa	GMTED2010, ETOPO1	AF36	9152
+EarthtoSpace-1836-Persistent-Outer	physical_inputs.py	7 (and 5)	Outer Manchuria (to 46.7 N)	SRTM land, GMTED above 60N, ETOPO1 water (NRCAN is Canada only)	ETS1836-PIM / ETS1836-POM	341 / 328
+EarthtoSpace-1836-Persistent-Outer-Phase2	physical_source.py	9	lon 118-142 E, lat 38-56 N (Manchuria, Liaodong)	SRTM land, GMTED above 60N, ETOPO1 water (not Europe, not Canada)	P2OM	2	physical re-check of coast/estuary cells
+EarthtoSpace-1836-Aral-Sea-Review	fetch_support.py	8	lon 57.9-62.2 E, lat 43-47 N	SRTM, ETOPO1	hist_water (Aral)	3	elevation guard for the 1836 Aral water pieces (384 cells)
+EarthtoSpace-1836-Middle-Syr-Darya-653-Review	download_terrain.py	9	lon 66.0-68.5 E, lat 40.4-41.3 N	SRTM, ETOPO1	-	0	display/research only; not in the final grid
+EarthtoSpace-1836-Western-African-Coast-Review	fetch_dem.py	8	listed coast tiles	SRTM, ETOPO1	ETS1836-WA	3
+EarthtoSpace-1836-New-Africa	coast_recheck.py	8	African coast	SRTM, ETOPO1	AF36	unknown	coast re-check; final effect not traced

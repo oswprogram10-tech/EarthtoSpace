@@ -21,11 +21,12 @@ class ElidedLabel(QLabel):
         self.setText(text)
 
     def setText(self, text: str, tooltip: str | None = None) -> None:  # noqa: N802 (Qt name)
-        """Show ``text`` (cut to fit). The tooltip is ``tooltip`` when given (else the one set with
-        setToolTip), and the full text when the shown one is cut and no tooltip is set."""
+        """Show ``text`` (cut to fit). The tooltip is ``tooltip`` when given, and the full text when the
+        shown one is cut and no tooltip is set. A new text always drops the previous caller tooltip
+        (WORLD-APPLY-01: a hover/country tooltip must not outlive its message); setToolTip after setText
+        attaches one to the new text."""
         self._full = str(text)
-        if tooltip is not None:
-            self._tip = str(tooltip)
+        self._tip = "" if tooltip is None else str(tooltip)
         self._apply()
         self.updateGeometry()
 
