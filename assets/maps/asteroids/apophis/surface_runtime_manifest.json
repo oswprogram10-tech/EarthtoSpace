@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "body_id": "apophis",
+  "source": {
+    "asset_id": "sol:asteroid:99942",
+    "mpc": 99942,
+    "name": "Apophis",
+    "ko": "아포피스",
+    "scenario_node_hint": null,
+    "naif_body": 2099942,
+    "naif_surface": 425000001,
+    "frame_id": -2099942000,
+    "frame": "APOPHIS_CK",
+    "method": "Goldstone · Arecibo",
+    "observed_or_inferred": "지상 레이더 추정",
+    "limitations": "2012~2013년 레이더로 추정한 형상입니다. 자전 자세는 고정하지 않았고 국지 지형은 확인되지 않았습니다.",
+    "missing": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth.",
+    "provider": "NASA / JPL / NAIF",
+    "author_credit": "M. Brozović et al. 2018, Icarus 300, 115–128, https://doi.org/10.1016/j.icarus.2017.08.032 · DSK by M. C. Nolan, OSIRIS-REx/APEX.",
+    "source_page_url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/",
+    "download_url": "https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/apophis_g_25000mm_rad_obj_0000n00000_v001.bds",
+    "original_format": "SPICE DSK type 2",
+    "version": "apophis_g_25000mm_rad_obj_0000n00000_v001.bds",
+    "original_sha256": "1d37677ca5b694589590eb9f8b465eff4f077b7d2470b546f5487b2e811b3cce",
+    "retrieval_date": "2026-12-17",
+    "license_id": "NAIF Rules Regarding Use of SPICE",
+    "license_url": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "redistribution_status": "Commercial use with attribution and change notice. Converted numerical mesh only. No kernel or tools redistributed.",
+    "vertex_count": 2000,
+    "plate_count": 3996,
+    "coincident_duplicates": 0,
+    "edge_count": 5994,
+    "radius_km": 0.16789865433240755,
+    "vertex_radius_range_km": [
+      0.125365965620658,
+      0.22163988436651016
+    ],
+    "axis_spans_km": [
+      0.409741,
+      0.349074,
+      0.318034
+    ],
+    "edge_km_p10_median_p90": [
+      0.010802994951912883,
+      0.015505333517489495,
+      0.020930761054100126
+    ],
+    "initial_view_deg": [
+      77,
+      27
+    ],
+    "markers": [
+      {
+        "id": "mpc:99942:demo:A",
+        "code": "A",
+        "virtual": true,
+        "plate": 490,
+        "xyz_km": [
+          0.05814366666666667,
+          0.13131766666666667,
+          0.08636033333333333
+        ]
+      },
+      {
+        "id": "mpc:99942:demo:B",
+        "code": "B",
+        "virtual": true,
+        "plate": 1068,
+        "xyz_km": [
+          -0.07331933333333333,
+          0.12014333333333334,
+          0.005024333333333333
+        ]
+      },
+      {
+        "id": "mpc:99942:demo:C",
+        "code": "C",
+        "virtual": true,
+        "plate": 1161,
+        "xyz_km": [
+          0.13659466666666667,
+          0.12659299999999998,
+          -0.0030433333333333332
+        ]
+      }
+    ],
+    "mesh_sha256": "b48316fd13ed480d6ae077baf91454fa4eb07a7588e3ac62edb357c7ff6c1759"
+  },
+  "geometry_scale": "Cartesian DSK km, +Z north, atan2(Y,X), origin unchanged",
+  "radius_km": 0.16789865433240755,
+  "target_province_km2": 1864.0930727486434,
+  "count": 1,
+  "area_km2": 0.3873762632436153,
+  "area_distribution_km2": {
+    "min": 0.3873762632436145,
+    "p05": 0.3873762632436145,
+    "median": 0.3873762632436145,
+    "p95": 0.3873762632436145,
+    "max": 0.3873762632436145
+  },
+  "mean_area_km2": 0.3873762632436145,
+  "std_km2": 0.0,
+  "adjacent_pairs": 0,
+  "geometry_faces": 3996,
+  "lod": "Full geometry; reduced raster cost during drag. Full resolution for picking.",
+  "terrain": "지상 레이더 추정 / Goldstone · Arecibo",
+  "license": "https://naif.jpl.nasa.gov/naif/rules.html",
+  "precision": [
+    0.010802994951912883,
+    0.015505333517489495,
+    0.020930761054100126
+  ],
+  "gaps": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth. 2012~2013년 레이더로 추정한 형상입니다. 자전 자세는 고정하지 않았고 국지 지형은 확인되지 않았습니다.",
+  "lookup": "surface_provinces.npz; authoritative triangles 0-based, plate_id 1-based DSK, face_province_index 1-based, province_index int32[256,512] north-up cell centers, longitude [-180,180), latitude +90 to -90. Adjacency exclusive shared edges, 1-based.",
+  "province_id": "apophis:{index}",
+  "scenario_alias": null,
+  "owner": null,
+  "payload_sha256": "e455e93ddd3224efa4b56a16936374f80aadf05c3b44e690faf1ed8c3ba746f1",
+  "assignment_sha256": "ff99889d12e16b8df940014ae2d39694bcfba397cd9c7d9a01a46d60559a19eb",
+  "changes": "Independent EarthtoSpace asteroid adapter. Original R1 numerical surface, welded seams. Planar triangle splits, visual LOD, fictional province geometry and IDs. No new terrain measurements."
+}

@@ -1,0 +1,5 @@
+## 지형의 범위와 사용 조건
+
+- 기존 달 지도와 같은 수치 파일을 원본 해시 그대로 유지했습니다. NASA GSFC / LOLA Science Team / SVS, Ernie Wright. [CGI Moon Kit 4720](https://science.nasa.gov/svs/cgi-moon-kit/)의 2019년 LDEM_16 TIFF에서 2×2 평균으로 만든 전역 2,880×1,440, 8 px/°, 적도 약 3.7904 km입니다. [공개 조건](https://science.nasa.gov/svs/svs-faq/)과 [원 데이터 DOI](https://doi.org/10.17189/1520642). LOLA 격자는 관측 간 보간을 포함하며 개별 발사점 마스크는 없습니다.
+- NASA/GSFC/Arizona State University, LROC PDS / Intuitive Machines. [NAC_DTM_APOLLO11](https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_DTM_APOLLO11), LRO-L-LROC-5-RDR-V1.0. 2 m 간격 801×801, 1.6×1.6 km, 23.44678415°~23.49955680° E, 0.64778462°~0.70054924° N. [LROC PDS 이용 조건](https://www.lroc.im-ldi.com/about/terms). 이 구역 밖은 전역 해상도만 제공합니다. 확대 단계에서 패치 경계의 해상도 차이가 보입니다. 착륙점 고도는 기준구 대비 NAC −1,927.44 m, LOLA −1,918.35 m입니다. [역사 좌표 기준](https://www.lroc.asu.edu/data/support/downloads/2016_LROC_Coordinates_of_Human_Features.pdf).
+- 두 데이터는 위 기관이 퍼블릭 도메인으로 명시한 배포 경로에서 확보했습니다. 배포 시 출처와 가공 사실을 유지하고 [NASA 매체 지침](https://www.nasa.gov/nasa-brand-center/images-and-media/)에 따라 기관의 보증이나 후원을 암시하지 마세요. 비PDS 이미지, 원본 사진, 로고, 제3자 게임 자산은 포함하지 않았습니다.

@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "body_id": "psyche",
+  "source": {
+    "asset_id": "sol:asteroid:16",
+    "mpc": 16,
+    "name": "Psyche",
+    "ko": "프시케",
+    "scenario_node_hint": "asteroid_psyche",
+    "naif_body": 2000016,
+    "naif_surface": 2000016,
+    "frame_id": 2000016,
+    "frame": "PSYCHE_FIXED",
+    "method": "Shepard et al. · 2021",
+    "observed_or_inferred": "지상 관측 추정",
+    "limitations": "지상 레이더와 망원경 자료로 추정한 큰 윤곽입니다. 국지 지형이나 착륙 가능성을 판단할 수 없습니다.",
+    "missing": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth.",
+    "provider": "NASA / JPL / NAIF",
+    "author_credit": "M. K. Shepard et al., 2021, PSJ 2, 125, https://doi.org/10.3847/PSJ/abfdba · Psyche MDNAV / B. Semenov, NAIF/JPL.",
+    "source_page_url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/",
+    "download_url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/dsk/psyche_shepard2021_k003_v1.bds",
+    "original_format": "SPICE DSK type 2",
+    "version": "psyche_shepard2021_k003_v1.bds",
+    "original_sha256": "b1d71a82b68d299413886575cde90e6846fa1f573909b9b41b71eaa54f976349",
+    "retrieval_date": "2026-12-17",
+    "license_id": "NAIF Rules Regarding Use of SPICE",
+    "license_url": "https://naif.jpl.nasa.gov/naif/rules.html",
+    "redistribution_status": "Commercial use with attribution and change notice. Converted numerical mesh only. No kernel or tools redistributed.",
+    "vertex_count": 1652,
+    "plate_count": 3300,
+    "coincident_duplicates": 0,
+    "edge_count": 4950,
+    "radius_km": 111.21227559332603,
+    "vertex_radius_range_km": [
+      78.99629372153763,
+      142.29519846072162
+    ],
+    "axis_spans_km": [
+      279.18172000000004,
+      237.970687,
+      170.438538
+    ],
+    "edge_km_p10_median_p90": [
+      8.37962095710327,
+      10.690174825709807,
+      13.628287290911919
+    ],
+    "initial_view_deg": [
+      66,
+      26
+    ],
+    "markers": [
+      {
+        "id": "mpc:16:demo:A",
+        "code": "A",
+        "virtual": true,
+        "plate": 722,
+        "xyz_km": [
+          53.899439666666666,
+          77.18758533333333,
+          58.038778
+        ]
+      },
+      {
+        "id": "mpc:16:demo:B",
+        "code": "B",
+        "virtual": true,
+        "plate": 1404,
+        "xyz_km": [
+          -23.248900333333335,
+          108.22323933333332,
+          12.92085166666667
+        ]
+      },
+      {
+        "id": "mpc:16:demo:C",
+        "code": "C",
+        "virtual": true,
+        "plate": 1663,
+        "xyz_km": [
+          106.40738300000002,
+          65.673502,
+          -3.6057893333333335
+        ]
+      }
+    ],
+    "mesh_sha256": "9982ce7ad78d8ddfef44c1c35fda52c7cd04cb04c66de0a2abc9a478f583cdd7"
+  },
+  "geometry_scale": "Cartesian DSK km, +Z north, atan2(Y,X), origin unchanged",
+  "radius_km": 111.21227559332603,
+  "target_province_km2": 1864.0930727486434,
+  "count": 87,
+  "area_km2": 162114.60447340983,
+  "area_distribution_km2": {
+    "min": 1803.6626656606854,
+    "p05": 1820.715142187894,
+    "median": 1865.9467939248693,
+    "p95": 1899.5032154597052,
+    "max": 1909.2815674190306
+  },
+  "mean_area_km2": 1863.3862583773366,
+  "std_km2": 24.201179148122517,
+  "adjacent_pairs": 255,
+  "geometry_faces": 19434,
+  "lod": "Full geometry; reduced raster cost during drag. Full resolution for picking.",
+  "terrain": "지상 관측 추정 / Shepard et al. · 2021",
+  "license": "https://naif.jpl.nasa.gov/naif/rules.html",
+  "precision": [
+    8.37962095710327,
+    10.690174825709807,
+    13.628287290911919
+  ],
+  "gaps": "No open boundaries after exact coordinate weld. No per-plate observation or uncertainty mask. No local ground truth. 지상 레이더와 망원경 자료로 추정한 큰 윤곽입니다. 국지 지형이나 착륙 가능성을 판단할 수 없습니다.",
+  "lookup": "surface_provinces.npz; authoritative triangles 0-based, plate_id 1-based DSK, face_province_index 1-based, province_index int32[256,512] north-up cell centers, longitude [-180,180), latitude +90 to -90. Adjacency exclusive shared edges, 1-based.",
+  "province_id": "psyche:{index}",
+  "scenario_alias": "asteroid_psyche",
+  "owner": null,
+  "payload_sha256": "c66de5ce10378300b9369b87aec30eb7bf93c55476dab5116e94702a24f04abb",
+  "assignment_sha256": "89a61148bb41c6acbea88c7d675cdc753372a71dfdadcd535616f7f5411ff698",
+  "changes": "Independent EarthtoSpace asteroid adapter. Original R1 numerical surface, welded seams. Planar triangle splits, visual LOD, fictional province geometry and IDs. No new terrain measurements."
+}

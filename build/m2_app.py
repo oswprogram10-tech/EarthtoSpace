@@ -53,6 +53,10 @@ def launch_m2_app() -> int:
         start_worker=True,
         enable_m3=dlg.enable_m3,
     )
+    # Optional, body-local terrain package. No source or data imports when absent.
+    if (Path(__file__).resolve().parents[1] / "assets/maps/surfaces.json").is_file():
+        from game.surface_hub import install
+        install(win)
     win.show()
     return int(app.exec())
 

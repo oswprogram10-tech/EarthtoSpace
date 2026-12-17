@@ -1,0 +1,175 @@
+{
+  "schema": "EarthtoSpace.mars.terrain/1.0",
+  "body": {
+    "id": "naif:499",
+    "name": "Mars",
+    "meanRadiusKm": 3389.5,
+    "projectionRadiusKm": 3396.19,
+    "source": "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  },
+  "coordinates": "Planetocentric latitude, east-positive longitude [0,360), degrees. Grid bbox edges use signed E. North up. Exact poles not sampled. Distances km on mean-radius sphere.",
+  "gridEncoding": "row-major signed int16 little endian, north to south, west to east. Pixel centres. Multiply by metresPerUnit. Block means float64, nearest ties to even. No holes in selected windows.",
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "integration": "Terrain for optional read-only game layer. No ownership, hydrology or persistence.",
+  "layers": [
+    {
+      "id": "mola",
+      "sourceFile": "Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+      "sourceSHA256": "38a4eb0b4452855b8dabfac40a367b458555ab4c01b31235807ad0a53c031f4c",
+      "sourceTransform": [
+        -10669675.197320545,
+        463.0935415503709,
+        0.0,
+        5334837.598660273,
+        0.0,
+        -463.0935415503709
+      ],
+      "sourceSize": [
+        46080,
+        23040
+      ],
+      "windowXYWH": [
+        0,
+        0,
+        46080,
+        23040
+      ],
+      "sourceNodata": -32768.0,
+      "block": 16,
+      "metresPerUnit": 1.0,
+      "bboxWSEN": [
+        -180,
+        -90,
+        180,
+        90
+      ],
+      "width": 2880,
+      "height": 1440,
+      "minM": -8144.0,
+      "maxM": 21157.0,
+      "missingInWindow": 0,
+      "path": "data/mola.i16",
+      "sha256": "550c201375b5f8b64062cf78c711bf783276f706c562a4204d1488f2549801cc",
+      "title": "Mars MGS MOLA DEM 463m",
+      "dataset": "mola128_mola64_merge_90Nto90S_clon0",
+      "edition": "MEGDR 2003-03-21, ProductVersionId 2003",
+      "license": "CC0 (public domain), use constraints none",
+      "credit": "MOLA Team, NASA GSFC / USGS Astrogeology Science Center",
+      "catalog": "https://astrogeology.usgs.gov/search/map/mars_mgs_mola_dem_463m",
+      "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+      "label": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.lbl",
+      "md5": "e7920a303f46707d57fe72eab5f6b1aa",
+      "vertical": "m above GMM-2B areoid, degree/order 50. Original elevation uncertainty at least ±3 m.",
+      "sampling": "USGS 128/64 ppd merged product. Label extent and 128 ppd used, 8 ppd output. Polar caps beyond ±88° are outside PDS 128 ppd coverage. Interpolated cells possible throughout. No individual laser footprint mask.",
+      "resolutionMetresAtEquator": 7409.337190413277
+    },
+    {
+      "id": "jezero",
+      "sourceFile": "DTEEC_045994_1985_046060_1985_U01.tif",
+      "sourceSHA256": "b710df2893d0c668e58ec6e4c3fffa4e1b8b1759b71fdb4c582dfe56ef479822",
+      "sourceTransform": [
+        4586874.845967728,
+        1.0165533020257713,
+        0.0,
+        1099451.5897741036,
+        0.0,
+        -1.0165533020257713
+      ],
+      "sourceSize": [
+        6864,
+        14175
+      ],
+      "windowXYWH": [
+        1100,
+        4000,
+        4096,
+        4096
+      ],
+      "sourceNodata": -3.4028226550889045e+38,
+      "block": 4,
+      "metresPerUnit": 0.1,
+      "bboxWSEN": [
+        77.4022179159329,
+        18.409567991668712,
+        77.47246377966691,
+        18.479813855402735
+      ],
+      "width": 1024,
+      "height": 1024,
+      "minM": -2616.6,
+      "maxM": -2444.9,
+      "missingInWindow": 0,
+      "path": "data/jezero.i16",
+      "sha256": "cfc8d0057fd761216c939ea08faabb84c3c04c46054145730c130d42a3bc0408",
+      "title": "Jezero | ESP_045994_1985 + ESP_046060_1985",
+      "dataset": "MRO-M-HIRISE-5-DTM-V1.0",
+      "edition": "DTEEC_045994_1985_046060_1985_U01 / USGS STAC updated 2023-07-09T01:29:09.186Z",
+      "license": "CC0-1.0",
+      "credit": "NASA/JPL/University of Arizona, HiRISE Team / USGS Astrogeology Science Center",
+      "catalog": "https://stac.astrogeology.usgs.gov/api/collections/mro_hirise_socet_dtms/items/DTEEC_045994_1985_046060_1985_U01",
+      "documentation": "https://stac.astrogeology.usgs.gov/docs/data/mars/hirise_dtms/",
+      "url": "https://astrogeo-ard.s3-us-west-2.amazonaws.com/mars/mro/hirise/controlled/dtm/ESP_045994_1985_ESP_046060_1985/DTEEC_045994_1985_046060_1985_U01.tif",
+      "vertical": "m above Mars areoid, MOLA controlled. Typical collection accuracy ±100 m horizontal, ±1.3 m vertical. Separate solution, no forced offset to MOLA.",
+      "sampling": "IAU 2015:49910 equirectangular crop. Stereo, edited and resampled. No high-resolution layer outside crop.",
+      "projectedSpacingMetres": 4.066213208103085
+    }
+  ],
+  "markers": [
+    {
+      "id": "mars.perseverance",
+      "ko": "퍼서비어런스 착륙지",
+      "en": "Octavia E. Butler Landing",
+      "lonE": 77.45088,
+      "lat": 18.44463,
+      "layers": [
+        "mola",
+        "jezero"
+      ],
+      "source": "https://ntrs.nasa.gov/citations/20210024644"
+    },
+    {
+      "id": "mars.olympus",
+      "ko": "올림푸스산",
+      "en": "Olympus Mons",
+      "lonE": 226.9375,
+      "lat": 17.3125,
+      "layers": [
+        "mola"
+      ],
+      "source": "mola column 375, row 581, zero-based cell centre"
+    },
+    {
+      "id": "mars.hellas",
+      "ko": "헬라스 분지",
+      "en": "Hellas Planitia",
+      "lonE": 62.1875,
+      "lat": -32.8125,
+      "layers": [
+        "mola"
+      ],
+      "source": "mola column 1937, row 982, zero-based cell centre"
+    },
+    {
+      "id": "mars.nw",
+      "ko": "북서쪽 표본",
+      "en": "NW sample",
+      "lonE": 77.41693250359984,
+      "lat": 18.46448187244907,
+      "layers": [
+        "jezero"
+      ],
+      "source": "jezero column 214, row 223, zero-based cell centre"
+    },
+    {
+      "id": "mars.se",
+      "ko": "남동쪽 표본",
+      "en": "SE sample",
+      "lonE": 77.45918978100232,
+      "lat": 18.429015943200543,
+      "layers": [
+        "jezero"
+      ],
+      "source": "jezero column 830, row 740, zero-based cell centre"
+    }
+  ]
+}
