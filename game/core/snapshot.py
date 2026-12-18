@@ -38,6 +38,14 @@ def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, 
                 c_space_rad[c] += np.float64(sz) * rad
 
 
+def _farm_pilot_view(state: SimState):
+    if not state.m43_farm:
+        return None
+    from game.economy.farm_pilot import view
+
+    return view(state)
+
+
 def _pol21_view(state: SimState):
     if not state.pol21:
         return None
@@ -207,6 +215,8 @@ class StateSnapshot:
     # view (game.politics.bills.BillsView) with the same support / block reasons the UI shows and the AI reads.
     pol21: object | None = None
     bills: object | None = None
+    # ETS-M43-C isolated 1836 farm pilot (None = OFF): game.economy.farm_pilot.FarmPilotView, read-only
+    farm_pilot: object | None = None
 
     @classmethod
     def from_state(
@@ -421,4 +431,5 @@ class StateSnapshot:
             region_node_types=_ro_copy(state.region_node_type),
             pol21=_pol21_view(state),
             bills=_bills_view(state),
+            farm_pilot=_farm_pilot_view(state),
         )

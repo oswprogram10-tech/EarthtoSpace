@@ -73,6 +73,7 @@ from game.economy.logistics import find_market_connecting_path
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
+from game.economy import farm_pilot as _farm
 from game.politics.independence import (
     release_region_as_subject,
     resolve_independence_crisis,
@@ -405,9 +406,10 @@ class SimulationCore:
         m3_override: bool | None = None,
         pol21: bool | None = None,
         pol21_profile: str | Path | None = None,
+        farm_pilot: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
-                                         pol21_profile=pol21_profile)
+                                         pol21_profile=pol21_profile, farm_pilot=farm_pilot)
         return cls(state)
 
     @property
@@ -454,6 +456,12 @@ class SimulationCore:
     def set_player_country(self, country_id: int) -> None:
         """Tell the engine which country the human plays (-1 = none). Only that country may split / rename regions."""
         self.player_country_id = int(country_id)
+
+    def _append_event(self, ev: dict) -> None:
+        """Record an event; pilot farms restored by an owner change (ETS-M43-C) become events of their own."""
+        restored = ev.pop("m43c_farms_restored", ())
+        self.last_week_events.append(ev)
+        self.last_week_events.extend(restored)
 
     def apply_pending_commands(self) -> list[Command]:
         """Sort and apply all pending CQRS commands deterministically at tick start."""
@@ -610,8 +618,22 @@ class SimulationCore:
                 if st.bldg_is_bankrupt[fid] != 0:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
+                if st.m43_farm and cmd.target_pm_id in _farm.PM_IDS:
+                    # ETS-M43-C pilot farm method, chosen by the player per farm (OFF: INVALID_PM_ID below)
+                    why = _farm.pm_block(st, cid, fid, cmd.target_pm_id, self.player_country_id)
+                    if why is not None:
+                        _reject(cmd, why)
+                        continue
+                    if _refused(cmd, building_action(st, cid, fid, PERM_PRIVATE_PRODUCTION_METHOD)):
+                        continue
+                    self.last_week_events.append(_farm.apply_pm(st, fid, cmd.target_pm_id))
+                    applied.append(cmd)
+                    continue
                 if cmd.target_pm_id not in ("pm.tier3_throttle_50", "pm.tier3_normal_100", "pm.advanced", "pm.basic"):
                     _reject(cmd, "INVALID_PM_ID")
+                    continue
+                if st.m43_farm and cmd.target_pm_id in ("pm.advanced", "pm.basic") and _farm.is_intensive(st, fid):
+                    _reject(cmd, "M43C_PILOT_PM_ACTIVE")  # never stack on (or undo) the pilot's recorded recipe
                     continue
                 if cmd.target_pm_id == "pm.advanced" and (st.m2_space_enabled or st.m3_space_race_enabled):
                     if st.country_tech_owned[cid, 1] == 0:
@@ -757,11 +779,21 @@ class SimulationCore:
             elif isinstance(cmd, SelectTechCommand):
                 # D01: the canonical research rule (prerequisites, era, ownership) from game/space/tech.py.
                 # A refused order leaves the current research and all progress untouched.
+                if st.m43_farm and cmd.tech_id == _farm.PILOT_TECH.tech_id:
+                    # ETS-M43-C pilot tech (OFF: an unknown id, refused below as before)
+                    block = _farm.select_research(st, cid, self.player_country_id)
+                    if block is not None:
+                        _reject(cmd, block)
+                    else:
+                        applied.append(cmd)
+                    continue
                 tid, block = select_tech_block(st, cid, cmd.tech_id)
                 if block is not None:
                     _reject(cmd, block)
                 else:
                     st.country_active_tech_id[cid] = np.int16(tid)
+                    if st.m43_farm:
+                        _farm.on_runtime_tech_selected(st, cid)
                     applied.append(cmd)
 
             elif isinstance(cmd, LaunchMissionCommand):
@@ -790,7 +822,7 @@ class SimulationCore:
             elif isinstance(cmd, ResolveIndependenceCommand):
                 res = resolve_independence_crisis(st, cmd)
                 if res is not None:
-                    self.last_week_events.append(res)
+                    self._append_event(res)
                     applied.append(cmd)
                 else:
                     _reject(cmd, "INVALID_INDEPENDENCE_RESOLUTION")
@@ -798,7 +830,7 @@ class SimulationCore:
             elif isinstance(cmd, ReleaseRegionCommand):
                 res = release_region_as_subject(st, cmd)
                 if res is not None:
-                    self.last_week_events.append(res)
+                    self._append_event(res)
                     applied.append(cmd)
                 else:
                     _reject(cmd, "INVALID_REGION_RELEASE")
@@ -1383,6 +1415,9 @@ class SimulationCore:
         # record on the state object, never saved or hashed. Commands (region splits) already move people.
         _moves.begin(st, int(st.current_week))
         self.apply_pending_commands()
+        if st.m43_farm:
+            # ETS-M43-C owner check after the commands, before stage 3 orders and stage 5 production
+            self.last_week_events.extend(_farm.reconcile_owners(st))
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
         treasury_ops_start = st.country_treasury.copy()
@@ -1501,6 +1536,9 @@ class SimulationCore:
             lease_events = advance_leases_week(st)
             for le in lease_events:
                 self.last_week_events.append(le)
+        if st.m43_farm:
+            # ETS-M43-C pilot research: same weekly innovation gain as a runtime tech (OFF: nothing runs)
+            self.last_week_events.extend(_farm.advance_week(st))
 
         if st.m2_politics_enabled or st.m3_politics_enabled:
             update_interest_groups_week(st)
@@ -1511,7 +1549,10 @@ class SimulationCore:
         if st.m3_independence_enabled:
             ind_events = update_independence_week(st)
             for ie in ind_events:
-                self.last_week_events.append(ie)
+                self._append_event(ie)
+        if st.m43_farm:
+            # ETS-M43-C owner check after the weekly independence step (the release itself already restores)
+            self.last_week_events.extend(_farm.reconcile_owners(st))
 
         # B2-FIX-02 N01: a re-used empty pop row took a new UID mid-array; leave the tick canonical too, so
         # the AI, the UI and a save between ticks all see the same layout (ledgers are rewritten with it).

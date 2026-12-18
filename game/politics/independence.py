@@ -581,7 +581,15 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_bureaucracy[overlord_cid] = np.float32(float(state.country_bureaucracy[overlord_cid]) + 25.0 * len(valid_rids))
     state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) not in valid_rids]
 
-    return {
+    restored: list[dict] = []
+    if state.m43_farm:
+        # ETS-M43-C isolated farm pilot (OFF: never runs): a pilot farm that left the pilot country goes back to
+        # its recorded pre-switch recipe right here, before the new owner's first production or payment.
+        from game.economy.farm_pilot import reconcile_owners
+
+        restored = reconcile_owners(state)
+
+    evt = {
         "type": "SUBJECT_RELEASED",
         "overlord_id": overlord_cid,
         "new_country_id": new_cid,
@@ -591,3 +599,6 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
         "region_ids": tuple(valid_rids),
         "play_as": bool(cmd.play_as),
     }
+    if restored:
+        evt["m43c_farms_restored"] = restored
+    return evt

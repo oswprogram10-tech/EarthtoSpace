@@ -107,6 +107,7 @@ def load_scenario_into_state(
     m3_override: bool | None = None,
     pol21: bool | None = None,
     pol21_profile: str | Path | None = None,
+    farm_pilot: bool | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -547,6 +548,10 @@ def load_scenario_into_state(
                 })
 
     _maybe_enable_pol21(state, pol21, pol21_profile, str(raw.get("scenario_id", "")))
+    # ETS-M43-C: the isolated 1836 farm-research pilot (OFF unless farm_pilot=True or ETS_M43C_FARM_PILOT=1)
+    from game.economy.farm_pilot import maybe_enable as _farm_maybe_enable
+
+    _farm_maybe_enable(state, farm_pilot, str(raw.get("scenario_id", "")))
     return state
 
 

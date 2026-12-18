@@ -46,6 +46,7 @@ class ExperimentContext:
     opt_in: bool
     scenario_id: str
     geo_map_id: str
+    kind: str = "pol21"  # ETS-M43-C: "m43c_farm" for an opted-in farm-pilot session (opens only its own saves)
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")
@@ -56,6 +57,11 @@ def context_of(core) -> ExperimentContext:
     st = getattr(core, "state", None)
     d = getattr(st, "pol21", None) if st is not None else None
     if not d:
+        farm = getattr(st, "m43_farm", None) if st is not None else None
+        if farm and str(farm.get("scenario_id", "")) == "scenario_1836":
+            from game.economy.farm_pilot import CONTEXT_KIND
+
+            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), CONTEXT_KIND)
         return NO_CONTEXT
     from game.politics.pol21 import SCENARIO_1836
 
@@ -96,7 +102,7 @@ def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
     from game.core.persistence import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
-    if ctx is None or not ctx.opt_in:
+    if ctx is None or not ctx.opt_in or ctx.kind != "pol21":
         raise SaveLoadError(MSG_NEEDS_OPT_IN)
     if env.get("__experiment__") != EXPERIMENT_TAG or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
         raise SaveLoadError("알 수 없는 실험 저장 형식입니다")

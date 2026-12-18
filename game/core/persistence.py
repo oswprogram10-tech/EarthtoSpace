@@ -101,6 +101,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _pol21_encode(state)
             continue
+        if f.name == "m43_farm":
+            if val:  # M4-3C farm pilot block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.economy.farm_pilot import encode as _farm_encode
+
+                payload[f.name] = _farm_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -140,7 +146,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload or f.name == "pol21":
+        if f.name not in payload or f.name in ("pol21", "m43_farm"):
             continue
         raw = payload[f.name]
         try:
@@ -175,6 +181,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.pol21 = _pol21_decode(payload["pol21"], state)
         except (Pol21Error, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"정치 런타임(2.1B/C) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m43_farm"):
+        from game.economy.farm_pilot import FarmPilotError, decode as _farm_decode
+
+        try:
+            state.m43_farm = _farm_decode(payload["m43_farm"], state)
+        except (FarmPilotError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"농업 시험판(M4-3C) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -463,6 +476,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.politics.pol21 import errors as pol21_errors
 
     errors.extend(pol21_errors(state))  # M4-2.1B/C runtime block (empty when OFF)
+    from game.economy.farm_pilot import errors as farm_errors
+
+    errors.extend(farm_errors(state))  # M4-3C farm pilot block (empty when OFF)
     return errors
 
 
@@ -496,6 +512,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.core.experiment_save import encode as _xs_encode
 
         payload = _xs_encode(core, payload)
+    elif core.state.m43_farm:
+        # ETS-M43-C: the farm pilot gets its own envelope too (never a normal format-6 save)
+        from game.economy.farm_pilot import wrap as _farm_wrap
+
+        payload = _farm_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
@@ -531,11 +552,19 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     from game.core import experiment_save as _xs
 
+    from game.economy import farm_pilot as _farm
+
     player = None
-    if _xs.is_experiment_payload(payload):
+    farm_player = False
+    if _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
+        payload, player = _farm.unwrap(payload, experiment)
+        farm_player = True
+    elif _xs.is_experiment_payload(payload):
         payload, player = _xs.unwrap(payload, experiment)
     elif isinstance(payload, dict) and "pol21" in payload:
         raise SaveLoadError(_xs.MSG_LEGACY_V6)
+    elif isinstance(payload, dict) and "m43_farm" in payload:
+        raise SaveLoadError(_farm.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -549,7 +578,17 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
-    player_row = _xs.resolve_player(state, player) if player is not None else -1
+    if player is None:
+        player_row = -1
+    elif farm_player:
+        player_row = _farm.resolve_player(state, player)
+    else:
+        player_row = _xs.resolve_player(state, player)
+
+    # ETS-M43-C-FARM-OWNER-FIX: a farm-pilot save written before the owner fix can hold a pilot farm that
+    # already left the pilot country. Its record was just verified byte for byte (errors() above, else the
+    # load was refused), so the exact pre-switch recipe is put back in memory only; the file is never written.
+    farm_restored = _farm.reconcile_owners(state) if state.m43_farm else []
 
     from game.geo.regions import freeze_static_geography
 
@@ -559,6 +598,10 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         if player is not None:
             core.set_player_country(player_row)
         core.load_warnings = _research_warnings(core)
+        for ev in farm_restored:
+            core.load_warnings.append(
+                f"농업 시험판: 다른 나라로 넘어간 집약 농장(UID {ev['bldg_uid']})을 전환 전 농법으로 되돌렸습니다"
+                " (이전 주 생산·결제는 그대로, 파일은 바꾸지 않음)")
         if "map_markers" not in payload:  # FX-N02: saves written before markers were saved
             from game.core.map_markers import restore_map_markers
 

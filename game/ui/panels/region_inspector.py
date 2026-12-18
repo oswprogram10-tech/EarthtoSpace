@@ -155,6 +155,13 @@ class RegionInspectorPanel(QWidget):
         self._btn_upgrade, self._btn_pm = btn_up, btn_pm  # JOSEON-REVIEW-FIX-01: off for read-only states
         b_btns.addWidget(btn_up)
         b_btns.addWidget(btn_pm)
+        # ETS-M43-C: shown only in the isolated 1836 farm pilot; the player switches one farm at a time
+        self._btn_farm_pilot = QPushButton("집약 농법 전환/복귀 (시험)")
+        self._btn_farm_pilot.setObjectName("FarmPilotPM")
+        self._btn_farm_pilot.clicked.connect(self._on_farm_pilot_pm)
+        self._btn_farm_pilot.setVisible(False)
+        b_btns.addWidget(self._btn_farm_pilot)
+        self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
         b_l.addLayout(b_btns)
         self._tabs.addTab(b_w, "건물·PM")
 
@@ -387,6 +394,9 @@ class RegionInspectorPanel(QWidget):
         for b in (self._btn_upgrade, self._btn_pm):
             b.setEnabled(enabled)
             b.setToolTip("" if enabled else why)
+        self._btn_farm_pilot.setEnabled(enabled)
+        if not enabled:
+            self._btn_farm_pilot.setToolTip(why)
 
     @property
     def building_actions_enabled(self) -> bool:
@@ -487,7 +497,7 @@ class RegionInspectorPanel(QWidget):
         # Buildings table
         self._bldg_table.setRowCount(len(r.buildings))
         for row, b in enumerate(r.buildings):
-            pm_txt = "고급" if b.active_pm == 1 else "기본"
+            pm_txt = "고급" if b.active_pm == 1 else ("집약(시험)" if b.pilot_pm == "intensive" else "기본")
             items = (
                 QTableWidgetItem(b.name),
                 QTableWidgetItem(f"T{b.tier}"),
@@ -499,6 +509,7 @@ class RegionInspectorPanel(QWidget):
             items[0].setData(256, b)
             for col, it in enumerate(items):
                 self._bldg_table.setItem(row, col, it)
+        self._update_farm_pilot_btn()
 
         # Pops table
         self._pop_table.setRowCount(len(r.pops))
@@ -567,6 +578,36 @@ class RegionInspectorPanel(QWidget):
                 site_id=r.region_id,
                 module_type_id=b.key,
                 priority_slot=1,
+            )
+        )
+
+    def _update_farm_pilot_btn(self) -> None:
+        """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""
+        on = self._diff is not None and getattr(self._diff, "farm_pilot", None) is not None
+        self._btn_farm_pilot.setVisible(on)
+        if not on or not self._btn_farm_pilot.isEnabled():
+            return
+        _r, b = self._selected_building()
+        if b is None or not b.pilot_pm:
+            self._btn_farm_pilot.setToolTip("프로이센의 기존 농장을 고르세요")
+        elif b.pilot_lock:
+            self._btn_farm_pilot.setToolTip(f"바꿀 수 없음: {b.pilot_lock}")
+        else:
+            self._btn_farm_pilot.setToolTip("전통 농법으로 되돌립니다" if b.pilot_pm == "intensive"
+                                            else "집약 농법: 농기구를 사서 쓰고 곡물을 더 거둡니다(임시 시험 계수)")
+
+    def _on_farm_pilot_pm(self) -> None:
+        _r, b = self._selected_building()
+        if b is None or self._diff is None or getattr(self._diff, "farm_pilot", None) is None:
+            return
+        from game.economy.farm_pilot import PM_INTENSIVE, PM_TRADITIONAL
+
+        # Refusals (not researched, another country's farm, ...) come back from the engine with a reason.
+        self.command_emitted.emit(
+            ChangePMCommand(
+                country_id=self._diff.tick.player_country_id,
+                facility_id=b.bldg_id,
+                target_pm_id=PM_TRADITIONAL if b.pilot_pm == "intensive" else PM_INTENSIVE,
             )
         )
 

@@ -8,6 +8,7 @@ prerequisites; ``research_block_reason`` is the only research-eligibility rule. 
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -77,13 +78,23 @@ def research_block_reason(owned_row: np.ndarray, era: int, tech_idx: int) -> str
     """
     if not (0 <= tech_idx < TECH_COUNT):
         return "INVALID_TECH"
-    if int(owned_row[tech_idx]) != 0:
-        return "TECH_ALREADY_OWNED"
     spec = TECH_SPECS[tech_idx]
-    if int(spec.era) > int(era):
+    return spec_block_reason(int(owned_row[tech_idx]) != 0, era, spec.era,
+                             (int(owned_row[p]) != 0 for p in spec.prerequisites))
+
+
+def spec_block_reason(owned: bool, era: int, spec_era: int, prereqs_owned: Iterable[bool]) -> str | None:
+    """The rule itself, for one tech described by its era and its prerequisites' ownership.
+
+    Shared by the 20 runtime techs (above) and the isolated M4-3C pilot tech (game.economy.farm_pilot), so a
+    pilot tech is judged by exactly the same order of checks: owned, then era, then prerequisites.
+    """
+    if owned:
+        return "TECH_ALREADY_OWNED"
+    if int(spec_era) > int(era):
         return "TECH_ERA_LOCKED"
-    for prereq in spec.prerequisites:
-        if int(owned_row[prereq]) == 0:
+    for ok in prereqs_owned:
+        if not ok:
             return "TECH_PREREQ_MISSING"
     return None
 
