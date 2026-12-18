@@ -533,6 +533,11 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     state.country_milestone_research_bonus_weeks = _append_row(state.country_milestone_research_bonus_weeks, 0)
     state.country_milestone_influence_bonus_weeks = _append_row(state.country_milestone_influence_bonus_weeks, 0)
 
+    if state.pol21:  # M4-2.1B/C runtime rows of the new country (nothing available, no leader, no bills)
+        from game.politics.pol21 import on_country_added
+
+        on_country_added(state)
+
     state.country_code_to_idx[new_tag] = new_cid
     state.country_idx_to_code.append(new_tag)
     state.country_display_names.append(base_name)

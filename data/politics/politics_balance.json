@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "source": "master design v4.4 8.3.25, 8.3.27 (politics_balance.json initial values), 8.3.29-8.3.30 (bill limits)",
+  "note": "One place for the M4-2.1B/C runtime constants. Every value is the design's initial experimental value, not a tuned or historical number - TODO(balance). M4-2.1B/C are experimental and OFF by default (ETS_POL21_EXPERIMENT / --pol21).",
+  "spread": {
+    "tau": 1.25,
+    "eta": 0.5,
+    "lambda_base": 0.02,
+    "lambda_crisis": 0.05,
+    "crisis_threshold": 0.4,
+    "lambda_max": 0.1,
+    "utility_floor": -1.0,
+    "utility_clip": 8.0,
+    "base_clip": 2.0,
+    "economic_clip": 2.5,
+    "economic_axis_factor": 0.5,
+    "stagger_weeks": 4
+  },
+  "participation": {
+    "base": 0.1,
+    "literacy": 0.35,
+    "crisis": 0.25,
+    "organization": 0.15,
+    "min": 0.05,
+    "max": 0.9
+  },
+  "unused_initial_values": {
+    "mu": 2.0,
+    "kappa": 0.25,
+    "rho": 0.5,
+    "rho2": 0.75,
+    "phi": 0.3,
+    "note": "Kept as recorded in the design; their inputs (M/D/R, organisation, exposure, government responsibility, coalition negotiation cost for w_oppose) are not implemented, so these terms are 0 / unused.",
+    "w_oppose": 1.25
+  },
+  "ig": {
+    "leader_weight": 0.35
+  },
+  "bill": {
+    "deliberation_weeks": 4,
+    "max_negotiation_failures": 3,
+    "renegotiation_cooldown_weeks": 26,
+    "note": "deliberation 4 weeks (8.3.39), deadlock after 3 failed negotiations (8.3.29), 26-week renegotiation limit (8.3.30). No quorum number: the canon names INQUORATE for a legal vote of the final-approval authority but gives no number and no executable authority rule, so the interest-group support determination uses none and final approval stays pending (ETS-M421BC-FIX). Money cost of a bill is not decided by the design (8.3.30: absolute cost in a later spec): cost 0 and shown as undecided."
+  }
+}

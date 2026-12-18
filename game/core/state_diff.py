@@ -412,12 +412,45 @@ class ColonyIndependenceEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class BillOptionEntry:
+    """M4-2.1C: one option of the 23 priority categories, with the same eligibility answer the AI reads."""
+
+    law_id: str
+    name: str
+    category: str
+    category_name: str
+    status: str  # SUPPORTED / LOCKED (support table)
+    code: str  # eligibility code for the player (OK = may propose)
+    reason: str
+    is_current: bool
+    yes: float  # interest-group power share supporting (demand), -1 when not judged; not a vote, not seats
+    no: float  # interest-group power share opposing
+    outcome: str  # IG support determination now: SUPPORTED / OPPOSED / UNDETERMINED ("" when not judged)
+
+
+@dataclass(frozen=True, slots=True)
+class BillsSummary:
+    """M4-2.1C experimental bills of the player's country (None in PoliticsSummary when OFF)."""
+
+    body: str  # the regime that holds final approval and whether its rule is defined
+    pref_source: str
+    pref_missing: str
+    gate_010: tuple[str, ...]
+    options: tuple[BillOptionEntry, ...]
+    active_bill_id: int
+    active_text: str
+    history: tuple[str, ...]
+    input_status: tuple[tuple[str, str, str], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PoliticsSummary:
     igs: tuple[IGEntry, ...]
     law_groups: tuple[LawGroupEntry, ...]
     revolution_risk: float
     colonies: tuple[ColonyIndependenceEntry, ...] = ()
     releasable_regions: tuple[tuple[int, str], ...] = ()
+    bills: BillsSummary | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +511,66 @@ def _format_week_date(week: int, start_year: int = 2035) -> str:
     yr = start_year + (week // 52)
     wk = (week % 52) + 1
     return f"{yr}년 W{wk:02d}"
+
+
+def _pause_found(st, bill: dict) -> str:
+    """What the last PAUSED record of this bill found (missing file / a different file), for the bill line."""
+    for rec in reversed(st.pol21["bills"]["ledger"]):
+        if int(rec["bill_id"]) == int(bill["bill_id"]) and rec["event"] == "PAUSED":
+            found = rec["detail"].get("found", "")
+            return f" ({found})" if found else ""
+    return ""
+
+
+def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
+    """M4-2.1C: the read-only BillsView (the same one the AI gets in the snapshot) for the player's country."""
+    if not st.pol21 or "bills" not in st.pol21:
+        return None
+    from game.politics import bills as _bills
+    from game.politics.pol21 import INPUT_STATUS
+    from game.politics.registry import registry
+
+    v = _bills.view(st, p_cid)
+    reg = registry()
+    dem = {lid: (y, n, o) for lid, y, n, o in v.demands.get(p_cid, ())}
+    opts: list[BillOptionEntry] = []
+    for row in v.support:
+        cat = reg.category(row["category"])
+        cur = int(st.country_laws[p_cid, cat.slot])
+        for o in cat.options:
+            code, why = v.eligibility(p_cid, o.id, True)
+            y, n, out = dem.get(o.id, (-1.0, -1.0, ""))
+            opts.append(BillOptionEntry(law_id=o.id, name=o.name_ko, category=cat.id, category_name=cat.name_ko,
+                                        status=row["status"], code=code, reason=why, is_current=(o.value == cur),
+                                        yes=float(y), no=float(n), outcome=out))
+    active = next((b for b in v.bills if int(b["country"]) == p_cid and b["stage"] in _bills.ACTIVE_STAGES), None)
+    if active is not None:
+        sup = active.get("last_support") or {}
+        paused = active.get("paused") or ""
+        act = (f"법안 #{active['bill_id']} {active['law_id']} — {_bills.STAGE_KO[active['stage']]} "
+               f"(심의 {active['progress']}/{int(_bills.balance()['deliberation_weeks'])}주, {active['round']}차 협상, "
+               f"실패 {active['failures']}회, 최근 이해집단 지지 판정 "
+               f"{_bills.SUPPORT_KO.get(sup.get('outcome', ''), '-')}, 선호 원천 {active['pref']['name']} 고정, 비용 0·미정)")
+        if paused:
+            if active["stage"] == _bills.APPROVED:
+                act += (f" — 시행 멈춤(최종 승인은 그대로, 재승인 없음): {_bills.REASON_KO.get(paused, paused)}"
+                        f"{_pause_found(st, active)}")
+            else:
+                act += f" — 판정 멈춤: {_bills.REASON_KO.get(paused, paused)}{_pause_found(st, active)}"
+        if active["stage"] == _bills.AWAITING and active.get("result"):
+            act += f" — {active['result']}"
+    else:
+        act = "진행 중인 법안 없음"
+    hist = tuple(
+        f"#{b['bill_id']} {b['law_id']}: {_bills.STAGE_KO[b['stage']]}" + (f" — {b['result']}" if b.get("result") else "")
+        for b in v.bills if int(b["country"]) == p_cid)
+    auth = v.authority[p_cid]
+    body = (f"체제: {v.body[p_cid]} — 이해집단 지지 판정은 정당·의석·표결이 아님(정당 M4-6). 최종 승인: "
+            + (f"합성 시험 기관 {auth['authority']} ({auth['source']})" if auth["executable"]
+               else "규칙 미정의 → 승인 대기(이해집단 지지만으로 승인·시행 안 함)"))
+    return BillsSummary(body=body, pref_source=v.pref_source, pref_missing=v.pref_missing, gate_010=v.gate_010,
+                        options=tuple(opts), active_bill_id=int(active["bill_id"]) if active is not None else -1,
+                        active_text=act, history=hist[-8:], input_status=INPUT_STATUS)
 
 
 def build_state_diff(
@@ -1145,6 +1238,7 @@ def build_state_diff(
         revolution_risk=float(st.country_revolution_risk[p_cid]),
         colonies=tuple(colonies_out),
         releasable_regions=tuple(releasable_out),
+        bills=_bills_summary(st, p_cid),
     )
 
     outliner_summary = OutlinerSummary(
