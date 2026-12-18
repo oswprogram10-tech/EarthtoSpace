@@ -115,7 +115,49 @@
    ],
    "programs": "A01 왕정 유지 +2; 공화정 -2",
    "emergence": "왕정 또는 그 역사; 왕위 계승·공화 개혁",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Includes constitutional monarchism at +1 without assigning absolutist restoration to the entire monarchy category.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01; approved Round 1B design, discussion lines 591, 626"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "tradition": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 왕정 유지·군주권 계승과 왕조 정통성이 정체성의 핵심이다. 전통 권위를 이 방향으로 코딩하는 설계와 일치한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "regional_power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] A commitment to a crown does not set the distribution of territorial authority; retain federal or otherwise layered monarchies.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01; approved Round 1B design, discussion lines 654, 692"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 왕당주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 01"
+    }
+   }
   },
   {
    "ordinal": 1,
@@ -139,7 +181,49 @@
    ],
    "programs": "A08 신분 특권 +2; B03 대지주 +2; A04 보통 참정권 -2",
    "emergence": "실제 귀족·지주·특권층; 토지·참정권 개혁",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 귀족·지주가 기존 특권을 유지한다는 규정은 권력이 엘리트에 집중된다는 게임 해석을 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 귀족·과두주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 누진 자산·상속 부담 확대와 전국 현금이전을 핵심 반대 항목으로 두되 기본 지역 구휼은 허용.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 대지주와 지주 특권을 핵심으로 두어 민간 토지 소유 축에 방향 근거가 된다. 산업 재산권 전반의 강령이라는 증거는 아니다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 신분 특권 지지와 보통 참정권 반대는 권리를 더 제한하는 방향을 지지한다. 시민권 전체를 선거권에 환원하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "tradition": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 세습적 신분 특권과 지주 질서 유지는 기존 전통적 권위 지지 방향을 설명한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지방 귀족에게 조세 집행과 생활 행정의 일부를 남기고 군사·외교는 중앙 유지.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 귀족·과두주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 귀족·과두주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 귀족·과두주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 02"
+    }
+   }
   },
   {
    "ordinal": 2,
@@ -163,7 +247,49 @@
    ],
    "programs": "현행 제도 유지·점진 개혁(동적 목표)",
    "emergence": "존속하는 제도; 제도 변화 및 개혁 논쟁",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 기존 급여는 유지하면서 신규 전국 보편급여보다 제한된 대상 지원을 우선.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 기존 민간 권리를 기본으로 존중하고 이미 공영인 시설의 자동 민영화를 요구하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "tradition": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 제도 연속성을 기본으로 두고 점진 개혁을 허용하므로 전통 권위 쪽이지만 복고와 같은 강령은 아니라는 방향 설명이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 보수주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 03"
+    }
+   }
   },
   {
    "ordinal": 3,
@@ -187,7 +313,49 @@
    ],
    "programs": "상실된 실제 특권·전통 권위 복원(동적 목표)",
    "emergence": "복원 가능한 이전 제도; 기존 권력·특권 상실",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The game puts authoritarian restoration at the concentrated endpoint, distinct from the broader monarchy category.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04; approved Round 1B design, discussion lines 657, 754"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 복원된 특권층 자산에 대한 재분배성 조세 확대를 억제하되 비상 구휼은 막지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 상실된 신분상 특권을 되돌린다는 모델은 동등한 권리보다 차등 권리 쪽에 가깝다. 권리 제한 내용을 모든 반동 운동에 일반화하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "tradition": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 이전 질서와 전통 권위 회복이 식별 강령이라 세속·현대화보다는 전통 권위 방향에 놓인다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 반동주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 04"
+    }
+   }
   },
   {
    "ordinal": 4,
@@ -210,7 +378,49 @@
    ],
    "programs": "A11 종교기관의 사회·정치 역할 확대",
    "emergence": "성직자·종교기관; 국가와 종교 관계 변화",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Treat institutional religious authority as this design category's defining traditional-authority axis, leaving unrelated axes open.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05; approved Round 1B design, discussion lines 624, 654"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 종교적 정치주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05"
+    },
+    "automation": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The religion-and-state doctrine does not set an industrial automation position.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 05; approved Round 1B design, discussion lines 592, 624, 627"
+    }
+   }
   },
   {
    "ordinal": 5,
@@ -234,7 +444,49 @@
    ],
    "programs": "B01 자유방임 +2/중앙계획 -2; B02 민간 소유 +2; A07 독립 사법 +2",
    "emergence": "상업·민간 재산·교육; 시장·권리·헌정 개혁",
-   "family": "liberal_market"
+   "family": "liberal_market",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 법치·독립 사법(A07)·시민 자유를 권력의 제약으로 취급한 설계다. 강한 중앙행정까지 직접 반대한다는 뜻은 아니다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 시장 자율을 전제하고 B01 자유방임에 명시 찬성·중앙계획에 명시 반대하므로 시장 쪽 방향이 명확하다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 광범위한 누진세와 보편 현금이전 반대를 핵심에 두고, 최소 안전망은 다른 법률의 선택지로 남김.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 재산권 및 B02 민간 소유 지지를 핵심으로 명시하므로 민간 소유 방향을 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 시민 자유는 제한을 완화하는 비교 방향을 지지한다. 개별 개혁기의 선거권·재산 요건은 자유주의 전체의 시민권이나 수치를 실증하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 개인 신앙을 보호하면서 성직·세습 권위에 대한 공권력 특례를 제한.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 고전적 자유주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] §8.3.14의 B06 자유무역 강령은 경제적 국제 협력 쪽 비교 근거다. 관세 개방을 주권 이양 전반으로 넓히지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 고전적 자유주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 고전적 자유주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 06"
+    }
+   }
   },
   {
    "ordinal": 6,
@@ -258,7 +510,49 @@
    ],
    "programs": "A08 평등 시민권 +2; A09 언론 자유 +2; C08 사회보장 확대",
    "emergence": "시민사회·사회 문제; 복지·권리 확대 요구",
-   "family": "liberal_market"
+   "family": "liberal_market",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 평등 시민권·언론 자유를 보호하는 강령은 국가 권력을 제한하는 방향의 근거다. 행정상 중앙집권 여부는 별개다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] Round 1 Gemini는 regulated_market으로 규정했다. 사회보호를 병행하되 시장을 유지하는 게임 모형이라 시장 쪽 방향을 뒷받침한다. 지향의 수치는 증명되지 않았다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정의의 사회안전망과 C08의 사회보장 확대가 재분배 확대의 방향 근거다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 민간 소유로 사업 진입을 기본 허용하고 공공서비스·자연독점의 공영 예외를 둠.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] A08 평등 시민권이 핵심으로 명시되어 포괄적 권리 방향이 직접 드러난다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공직·교육 자격을 개인 신앙이나 신분과 분리하되 종교의 민간 활동을 보호.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 사회자유주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 통상·권리 기준에 대한 국제 공동 협약을 선호하되 정치 주권의 의무 이양은 지지하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 사회자유주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 사회자유주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 07"
+    }
+   }
   },
   {
    "ordinal": 7,
@@ -282,7 +576,49 @@
    ],
    "programs": "A01 공화정 +2/세습군주제 -2",
    "emergence": "공화 정치사상; 군주권·정부 형태 논쟁",
-   "family": "liberal_market"
+   "family": "liberal_market",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] A01 세습 권위를 폐지하고 공화정을 채택한다. 게임의 세습 권력 제한 비교에서만 분산 방향을 설명하며 공화정의 무조건적인 권력분산을 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 군주제 반대와 별도로 주민의 기본 정치참여 범위를 넓히되 귀화 규정을 자동으로 바꾸지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 세습·종교 권위가 시민기관의 결정을 거부하지 못하게 하되 개인 신앙을 정치 배제 사유로 쓰지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 공화주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 08"
+    }
+   }
   },
   {
    "ordinal": 8,
@@ -306,7 +642,49 @@
    ],
    "programs": "민주적 대표·사회보험·종교 자유·분권",
    "emergence": "종교기관 및 대중 정치 기반; 민주적 대표·사회개혁",
-   "family": "traditional"
+   "family": "traditional",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 민주적 대표와 분권을 함께 제시하고, 민주정이 지배 권력을 제약하는 방향임을 표시한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "coordination": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The authors retained an explicit midpoint rather than an unspecified position.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09; approved Round 1B design, discussion lines 620, 621, 624"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] §8.3.13 사회보험과 §8.3.24 사회개혁은 적극 분배 쪽 방향의 근거다. 당시 CDU의 개별 정책을 전체 전통과 동일시하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 사회적 시장경제를 기본으로 삼아 사회화가 아니라 민간 시장 기반을 두는 게임 해석이다. 시장조정과 소유권은 서로 다른 축이며 사회적 시장이라는 말만으로 수치를 정할 수 없다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 종교를 이유로 기본 시민참여를 제한하지 않되, 이민·귀화 개방은 별도 설정으로 둠.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 종교기관이 대중 정치 기반이고 종교 자유를 보존하므로 전통 종교권위를 일부 인정하는 방향이다. 강제적 국교 지지를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] subsidiarity 태그와 분권 강령이 지방 권한 방향을 직접 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 기독교 민주주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 기독교 민주주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 기독교 민주주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 09"
+    }
+   }
   },
   {
    "ordinal": 9,
@@ -330,7 +708,49 @@
    ],
    "programs": "A04 보통선거 +2; C05 단체교섭 +2; B05 누진세 +2; C08 보편 복지 +2",
    "emergence": "산업 노동·개혁 운동; 노동권·선거·사회보장 요구",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 의회 개혁과 보통선거를 핵심 강령으로 두므로 권력 독점 완화 방향을 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "coordination": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The authors retained the design example's explicit midpoint on this axis, not an unspecified position.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10; approved Round 1B design, discussion lines 620, 621, 624"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 누진세·보편 복지에 핵심적으로 찬성하므로 적극 재분배 방향이 직접 드러난다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "ownership": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The authors retained the design example's explicit midpoint on this axis, not an unspecified position.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10; approved Round 1B design, discussion lines 620, 621, 624"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 보통선거가 핵심 강령이어서 다수의 참여 포괄 방향을 지지한다. 전체 시민권은 선거법 이외의 추가 권리를 포함한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 사회민주주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 사회민주주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 사회민주주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 사회민주주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 사회민주주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 10"
+    }
+   }
   },
   {
    "ordinal": 10,
@@ -353,7 +773,49 @@
    ],
    "programs": "민주정·사회적 소유 +2; 권력 독점 -2",
    "emergence": "사회화 사상·민주 정치 기반; 소유권·대표성 논쟁",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 민주적 절차와 권력 독점 반대를 핵심으로 삼아 권력 집중을 제약하는 방향이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "coordination": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 필수재·공공투자만 다년도 계획 대상으로 지정하고 일반 상품은 시장 배분.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 누진 부담과 보편 급여를 핵심 강령에 함께 채택하고 사회적 소유와 별도로 판정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 생산수단의 사회화가 정의이며 사회적 소유가 핵심 강령이라 사회적 소유 방향을 직접 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] §8.3.14 보통선거·다당 예시가 민주적 참여 포괄 방향을 뒷받침한다. 시민권 전체나 정확한 강도는 따로 검증해야 한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 민주사회주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 민주사회주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 민주사회주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 민주사회주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 민주사회주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 11"
+    }
+   }
   },
   {
    "ordinal": 11,
@@ -377,7 +839,49 @@
    ],
    "programs": "B02 협동 소유 +2; C05 독립 노조·교섭권 +2",
    "emergence": "산업 노동 및 노동조직; 산업 자치·노사 갈등",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 독립 노조와 노동자 자율이 정치·산업의 중앙 권한을 제한하는 게임 방향을 지지한다. 노조 조직 자체의 권력과는 별개다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12"
+    },
+    "coordination": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노조 연합이 실제 생산량이나 조달을 정하는 경우만 계획 조정으로 인정한다. 국가 중앙계획과는 구분한다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노조에 속하지 않은 노동자까지 포함하는 공동급여·재원 이전을 핵심으로 둘지 채택. 노조 임금협상만으로는 가점 없음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] B02 협동 소유와 노동조합 중심 산업 관리가 사회적 소유 방향을 지지한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노동조합 가입 여부에 의존하지 않는 기본 정치참여 자격과 동일 투표 요건을 채택.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 생디칼리슴의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노조 운영권과 구별해 지방·행성 공공서비스 예산을 지역 평의회에 강하게 이양하는 형태에 한정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 생디칼리슴의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 생디칼리슴의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12"
+    },
+    "automation": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Worker and union self-management is not a fixed opposition to machinery or automation.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 12; approved Round 1B design, discussion lines 658, 755"
+    }
+   }
   },
   {
    "ordinal": 12,
@@ -401,7 +905,49 @@
    ],
    "programs": "생산수단 사회화 +2; 자본의 독점적 소유 -2",
    "emergence": "산업화·계급 정치사상; 산업 소유·노동 문제",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 마르크스주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 생산수단 사회화라는 강령의 게임상 조정 방향이며, 『공산당 선언』 제2장의 생산수단 집중 제안이 역사적 사례다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 계급관계 변혁을 적극 재분배 방향으로 해석한다. 『공산당 선언』 제2장의 강한 누진세 제안은 한 가지 구체 사례다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 생산수단 사회화와 자본 독점 소유 반대에 따른 사회적 소유 방향이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 계급·재산 요건 없이 기본 시민권을 인정하는 게임형으로 한정. 역사적 마르크스주의 전체의 시민권 정책이라는 주장은 제외.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 법·공교육의 결정에 세습·종교기관이 갖는 독점 승인권을 없애는 게임형으로 한정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 마르크스주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노동자 연대나 교류를 넘어 상설 공동 대표기관과 구속력 있는 공동 정책을 선호하는 게임형에 한정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 마르크스주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 마르크스주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 13"
+    }
+   }
   },
   {
    "ordinal": 13,
@@ -425,7 +971,49 @@
    ],
    "programs": "전위당 중심 정치·국가 소유·계획적 경제 전환",
    "emergence": "마르크스주의·혁명 조직 사상; 권력 전환 정치운동",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 전위당 중심 정치라는 정본 강령에 따라 권력 집중 방향으로 둔다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 계획적 경제 전환이라는 정본 강령의 조정 방향이다. 1917년 4월 테제의 은행 단일화·통제는 제한된 당시 정책 사례다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 중앙이 필수재·기초 서비스 예산을 보편 공급에 재배분하도록 하되 국유화 자체는 계산에서 제외.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본에 국가 소유가 명시된다. 1917년 4월 테제의 토지 국유화와 단일 국민은행 제안은 한 시기의 제한된 역사 사례다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14"
+    },
+    "citizenship": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Do not count single-party rule again as a citizenship restriction; represent it under power and party law.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14; approved Round 1B design, discussion lines 659, 725, 760, 838"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공공 교육·법 집행의 국가 권한을 독립 세속 기관에 집중시키되 지도당 통치와 별개로 계산.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지방 정부의 주요 예산·행정 임명에 중앙의 최종 승인권을 두고 당 조직 집중은 따로 집계.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 혁명 연대·공조와 별개로 국제 공동기구의 한정된 조정 권한을 인정할 때만 반영.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 레닌주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 레닌주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 14"
+    }
+   }
   },
   {
    "ordinal": 14,
@@ -449,7 +1037,49 @@
    ],
    "programs": "노동자 평의회·분권·협동 소유",
    "emergence": "노동자 자치·사회화 사상; 평의회·산업 민주화 요구",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 노동자 평의회와 반전위당 강령이 권력 분산 방향을 뒷받침한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 노동자 평의회의 생산 조직을 계획 지향으로 해석한다. 국가 중앙계획이 아니라 평의회 간 조정이라는 의미다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지역·산업 평의회 간 공동기금으로 부족 지역의 기초 소비를 보전하도록 채택.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본이 노동자 평의회와 분권적 사회화, 협동 소유를 명시한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 평의회 선출·대표권을 특정 직장이나 조직 소속에만 묶지 않고 공통 자격의 주민에게 부여.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 평의회 운영에서 세습·성직 자격을 인정하지 않는 강령을 채택하되 민간 신앙 활동에는 자동 효과 없음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본 강령은 분권과 A06을 명시한다. 노동 현장의 평의회 권한을 실제 지방정부 정책으로 단정하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 평의회 간 연대와 구별해 공동 정책을 의결하는 초국가 평의회까지 정식 지지하는 유형일 때만 유지.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 평의회 공산주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 평의회 공산주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 15"
+    }
+   }
   },
   {
    "ordinal": 15,
@@ -473,7 +1103,49 @@
    ],
    "programs": "국가 권력 축소·자치·결사의 자유",
    "emergence": "반국가·자치 사상; 중앙 권력과 공동체의 갈등",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 국가 권력 축소·자발 결사라는 정본 정의에 따라 권력을 분산하는 방향이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 무정부주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 자발적 상호부조 공동금고가 취약 구성원에게 급여를 이전하는 형태만 가점. 강제 국가이전과 구분.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 자발적 공동체·협동조합의 소유를 우대하고 중앙 국가의 일괄 강제 국유화와 분리.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 국적·신분을 불문하고 가입과 정치 참여가 열려 있는 무국가 공동체만 포괄 시민권 비교에 포함한다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 자발 종교결사를 금지하지 않고 공공 의사결정에 세습·성직 위계가 강제력을 갖지 못하도록 설정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 자치 공동체 연합이 지역 권력 분산 방향을 뒷받침한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 자치공동체 사이 상설 제도가 구속력을 가질 때만 국제 제도 통합으로 인정한다. 임시 연대는 제외한다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 무정부주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 무정부주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 16"
+    }
+   }
   },
   {
    "ordinal": 16,
@@ -496,7 +1168,49 @@
    ],
    "programs": "민족 공동체의 주권·통일(정책 목표)",
    "emergence": "국가·민족 공동체 의식; 통일·주권·대표 요구",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 민족주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17"
+    },
+    "coordination": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Nationalist platforms can differ across market, protective and social variants; sovereignty is not encoded as a fixed position on this economic axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; approved Round 1B design, discussion lines 593, 654"
+    },
+    "redistribution": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Nationalist platforms can differ across market, protective and social variants; sovereignty is not encoded as a fixed position on this economic axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; approved Round 1B design, discussion lines 593, 654"
+    },
+    "ownership": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Nationalist platforms can differ across market, protective and social variants; sovereignty is not encoded as a fixed position on this economic axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; approved Round 1B design, discussion lines 593, 654"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지배 민족의 우월성을 가정하지 않고 시민 등록에 공동 언어·교육의 동화 조건을 두는 하위 유형으로 한정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 상징·언어·공식 의례의 유지에 가점을 두고 성직자의 정책 거부권은 자동 부여하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 통일국가의 국방·관세·통화는 중앙에 두되 지방 교육·생활 행정의 법적 재량은 유지.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 민족 공동체 주권·통일 목표가 국가 독자성 방향을 뒷받침한다. 외교 고립이나 조약 반대와 동일시하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 민족주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 민족주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 17"
+    }
+   }
   },
   {
    "ordinal": 17,
@@ -520,7 +1234,49 @@
    ],
    "programs": "식민 지배 종식·민족 자결(정책 목표)",
    "emergence": "실제 외부 지배·종속; 자결·독립 운동",
-   "family": "self_determination"
+   "family": "self_determination",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "ownership": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The independence goal leaves post-independence private or social ownership unresolved.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18; approved Round 1B design, discussion lines 594, 624, 627"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "regional_power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Self-determination and independence were treated as defining autonomy commitments at the decentralizing endpoint.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18; approved Round 1B design, discussion lines 660, 756"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 식민 지배 종식·민족 자결의 정본 정책 목표를 국가 독자성 방향으로 나타낸다. 국제 협력 반대나 1836년 상황을 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 민족해방주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 18"
+    }
+   }
   },
   {
    "ordinal": 18,
@@ -543,7 +1299,49 @@
    ],
    "programs": "배타적 국가 우선 및 권력 집중",
    "emergence": "급진적 국가주의 사상; 국가 갈등과 조직 형성",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본에 명시된 배타적 국가 우선 및 권력 집중 중, 후자를 권력 집중 방향으로 반영한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 초국가주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 초국가주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 초국가주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 배타적 국가 우선주의를 시민권 제한 방향으로 해석한다. 확정된 개별 권리제한은 별도 법률에 따른다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 국가 상징·의례를 공교육과 공적 기념에 우선하되 모든 종교를 한 방식으로 강제하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지방 임명권과 주요 지출 승인권을 중앙에 모으고 일부 현장 집행만 위임.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 극단적 국가·민족 우선주의는 국가 독자성 방향의 게임 표현이다. 외교 단절로 확대하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 초국가주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 초국가주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 19"
+    }
+   }
   },
   {
    "ordinal": 19,
@@ -567,7 +1365,49 @@
    ],
    "programs": "지도자 중심 통치·일당 체제·다원주의 반대",
    "emergence": "대중 정치·관련 권위주의 사상; 위기 및 해당 조직 등장",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 지도자 중심 통치·일당 체제·반다원주의를 권력 집중 방향에 반영한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20"
+    },
+    "coordination": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 민간 기업의 일반 영업은 두되 국가가 전략품 생산 목표·조달 우선순위를 정함.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 파시즘의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 민간 등기 소유는 기본 유지하고 산업 생산 지시·가격 규제는 소유 전환으로 세지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The game distinguishes an assimilation-and-restriction model here from the stronger racial-exclusion representation used for Nazism.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20; approved Round 1B design, discussion lines 661, 757"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 국가 승인 전통·의례를 공식기관에서 우대하되 종교 헌정 여부는 별도 법률로 판정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 전국 행정 구역의 간부 임명과 핵심 예산 집행을 중앙이 지휘하도록 설정.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본 정의의 국가주의 동원을 독자성 방향으로 해석한다. 팽창과 국제 제도 불참을 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 파시즘의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 파시즘의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 20"
+    }
+   }
   },
   {
    "ordinal": 20,
@@ -591,7 +1431,49 @@
    ],
    "programs": "인종주의적 배타성·전체주의 통치",
    "emergence": "관련 인종주의·초국가주의 사상; 해당 사상과 조직 형성",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 전체주의 통치·일당 체제를 권력 집중 방향에 반영한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21"
+    },
+    "coordination": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 민간 명의를 유지하더라도 지정 생산량·원자재 배정·국가조달 명령으로 전략품을 조정하는 시나리오 유형.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 나치즘의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 법적 기업 명의와 통제는 분리하고 특정 집단의 재산 박탈을 소유축의 일반 잣대로 사용하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The game assigns the stronger racial-exclusion representation to the citizenship endpoint.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21; approved Round 1B design, discussion lines 661, 757"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Record racial exclusion on citizenship and its explicit tag instead of asserting a common tradition rating.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21; approved Round 1B design, discussion lines 661, 757"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지역 정부의 독립 예산·임명 권한을 중앙 승인 아래 두는 행정 모형으로 제한.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 인종주의적 초국가주의라는 정본 정의를 국가 독자성 방향으로 표현한다. 구체 외교 정책이나 행위를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 나치즘의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 나치즘의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 21"
+    }
+   }
   },
   {
    "ordinal": 21,
@@ -614,7 +1496,49 @@
    ],
    "programs": "직능별 대표·노사 조직 조정",
    "emergence": "직능·산업별 대표 조직; 노사관계·정치 대표 논쟁",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 전국 직능위원회에 노동·산업 대표 간 합의의 최종 승인권을 주고 의회의 개별 대표제는 유지.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본은 직능·산업 조직을 통한 국가와 노사의 조정을 명시한다. 국가 중앙계획을 본질로 보는 것은 아니다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 노사 공동보험을 두어 고용 충격의 소득 손실을 공동 적립금으로 보전.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 직능단체의 교섭·대표권과 별개로 기업의 민간 소유를 기본값으로 둠.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 조합주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 현지의 승인 공동체·직능 관행을 대표기관의 자격 기준에 일부 인정하는 유형으로 제한.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 직능별 대표 구조와 분리해 지역 공통 기준과 산업분쟁 조정권을 중앙 협의체에 둠.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 조합주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 조합주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 조합주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 22"
+    }
+   }
   },
   {
    "ordinal": 22,
@@ -637,7 +1561,49 @@
    ],
    "programs": "B01 국가 산업계획·전략 투자",
    "emergence": "실제 산업·행정·생산 기반; 산업 발전 논쟁",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 전략 산업 인허가와 투자 우선순위의 최종 결정은 중앙 산업원에 두되 선거·일반 입법 권한은 그대로 둠.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 정본의 국가 산업계획·전략 투자 강령을 경제의 계획·조정 방향으로 반영한다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 국가산업주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    },
+    "ownership": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공영·민영·혼합 소유를 모두 허용하고 산업 육성 대상 선정에 소유형태 가점을 주지 않는 명시 중립.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 국가산업주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 국가산업주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 국가산단 입지와 기반시설 지원을 중앙이 배분하되 지방의 운영·생활 행정은 남김.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 전략 산업에 관한 투자·조달의 독자 결정권을 중시하되 일반 무역 협정은 막지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 국가산업주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 국가산업주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 23"
+    }
+   }
   },
   {
    "ordinal": 23,
@@ -660,7 +1626,49 @@
    ],
    "programs": "A06 분권·연방 +2; 과도한 중앙집권 반대",
    "emergence": "지역 단위·자치 기반; 중앙·지방 권한 갈등",
-   "family": "self_determination"
+   "family": "self_determination",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] A06의 과도한 중앙집권 반대와 권한 분배라는 정본 강령에 따라 권력 분산 방향이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "citizenship": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24; approved Round 1B reconciliation"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 중앙·지역 권한 분배 및 A06 분권·연방이라는 정본 강령에 따른 방향이다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 연방·지방자치주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 24"
+    }
+   }
   },
   {
    "ordinal": 24,
@@ -683,7 +1691,49 @@
    ],
    "programs": "전문 행정·기술 중심 정책 결정",
    "emergence": "전문인력·기술사회; 기술적 정책 결정 요구",
-   "family": "technology"
+   "family": "technology",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 전문가 집단에 정책 결정권을 부여하는 설정은 일반 분산보다 전문 권한 집중 방향에 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 전문 행정과 데이터 기반 계획이라는 Round 1 설정은 계획 쪽 방향에 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 기술관료주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 기술관료주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 기술관료주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공권력의 판단 근거를 전승보다 검증 가능한 전문 기준에 두되 개인 신앙의 제한으로 확대하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공통 기술 규격과 위험 관리의 결정권만 중앙 기술위원회가 맡고 지방에서 집행.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공동 기술인증·데이터 규칙은 선호하되 국제 기구에 일반 정치 권한을 넘기지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 기술관료주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25"
+    },
+    "automation": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 안전·생산성 실증을 통과한 산업부터 자동화를 장려하고 장치 변경과 비상 조치에 인간 승인을 남김.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 25; M4-2.1A game-design review (2026-12-18 KST)"
+    }
+   }
   },
   {
    "ordinal": 25,
@@ -706,7 +1756,49 @@
    ],
    "programs": "D06 환경 보존·생태적 개발 규제",
    "emergence": "환경 문제 또는 보존 운동; 환경·자원 정책 갈등",
-   "family": "preservation"
+   "family": "preservation",
+   "axis_basis": {
+    "power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The revised category does not make an institutional power-distribution commitment merely from its environmental goal.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B design, discussion lines 665"
+    },
+    "coordination": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Conservation is compatible with market and planned approaches; D06 expresses the environmental policy separately.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B design, discussion lines 595, 665"
+    },
+    "redistribution": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The revision deliberately avoids prescribing an economy-wide arrangement simply from the conservation goal.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B design, discussion lines 665"
+    },
+    "ownership": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The revision deliberately avoids prescribing an economy-wide arrangement simply from the conservation goal.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B design, discussion lines 665"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 생태주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26"
+    },
+    "tradition": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B reconciliation"
+    },
+    "regional_power": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; approved Round 1B reconciliation"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 공유 생태계·월경 오염에 한해서만 공통 감시·규제 제도를 선호.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] D06 생태 보존과 개발 규제 강령이 보존 방향을 직접 지지한다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 생태주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 26"
+    }
+   }
   },
   {
    "ordinal": 26,
@@ -729,7 +1821,49 @@
    ],
    "programs": "지구 본국 복지·재정·통치 우선",
    "emergence": "실제 지구 본국과 우주 거점; 재정·권한 논쟁",
-   "family": "national_state"
+   "family": "national_state",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 지구 본국의 복지·재정 우선이라는 게임 강령은 본국 공공서비스 지출의 재분배 방향과 부합한다. 범지구적/보편적 재분배에 대한 역사적 주장 아님. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 지구 본국 시민에게 일부 정치 참여 우선권을 부여하되 정착민의 기본권은 자동 박탈하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 우주 거점보다 지구 본국 통치권을 우선한다는 설정이 본국 중심화 방향을 직접 지지한다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 본국 우선과 국가·행성 주권 독자성은 약한 방향 일치가 가능하지만, 본국 우선 자체가 대외 통합 반대를 요구하지 않는다. 해석 범위는 본국 정책 독자성만이다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 지구 중심주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 27"
+    }
+   }
   },
   {
    "ordinal": 27,
@@ -752,7 +1886,49 @@
    ],
    "programs": "D03 자치·연방; D08 영주권",
    "emergence": "장기 우주 정착 사회; 자치·거주권 요구",
-   "family": "self_determination"
+   "family": "self_determination",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 자치 거점에 결정을 분산하는 강령은 단일 중심에 권력을 모으지 않는 방향과 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "citizenship": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28; approved Round 1B reconciliation"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] D03 지방·행성 자치 및 연방 강령은 지역 자치 방향과 직접 일치한다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 자치주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 28"
+    }
+   }
   },
   {
    "ordinal": 28,
@@ -775,7 +1951,49 @@
    ],
    "programs": "우주 거점 주권 및 독립(정책 목표)",
    "emergence": "실제 종속 우주 거점 및 사회; 현지 주권 요구",
-   "family": "self_determination"
+   "family": "self_determination",
+   "axis_basis": {
+    "power": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29; approved Round 1B reconciliation"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "citizenship": {
+     "basis": "[ORIGINAL_DESIGN_REASON] An independent planetary settlement can still adopt inclusive citizenship; independence does not fix this axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29; approved Round 1B design, discussion lines 597, 627"
+    },
+    "tradition": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 tradition 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "regional_power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 상위 중심에 종속된 우주 거점의 독립·자치를 주장하므로 기존 중심 대비 현지 자치 방향이다. 신생국 국내 권력구조의 가정은 아니다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 현지 주권과 독립이라는 별도 정책 목표가 국가·행성 독자성 방향에 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 행성 분리독립주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 29"
+    }
+   }
   },
   {
    "ordinal": 29,
@@ -798,7 +2016,49 @@
    ],
    "programs": "행성 연방·공동시장·공동 거주권",
    "emergence": "복수 행성 공동체; 공동시장·통합 논의",
-   "family": "solar_digital"
+   "family": "solar_digital",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 태양계 통합주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30"
+    },
+    "coordination": {
+     "basis": "[ORIGINAL_DESIGN_REASON] A solar federation is not limited to a fixed market or welfare settlement; economic axes remain open.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30; approved Round 1B design, discussion lines 598, 627"
+    },
+    "redistribution": {
+     "basis": "[ORIGINAL_DESIGN_REASON] A solar federation is not limited to a fixed market or welfare settlement; economic axes remain open.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30; approved Round 1B design, discussion lines 598, 627"
+    },
+    "ownership": {
+     "basis": "[ORIGINAL_DESIGN_REASON] A solar federation is not limited to a fixed market or welfare settlement; economic axes remain open.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30; approved Round 1B design, discussion lines 598, 627"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 복수 행성의 공통 거주권 강령은 더 포괄적인 권리 방향과 일치한다. 모든 주체에 대한 동일 권리를 정한 것은 아니다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Do not add a common tradition preference without a defining reason; under weighted averaging it would dilute the defining axes.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30; approved Round 1B design, discussion lines 763, 813"
+    },
+    "regional_power": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30; approved Round 1B reconciliation"
+    },
+    "international_order": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 행성 연방·공동시장이라는 목표가 행성 사이 통합 방향과 직접 일치한다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 태양계 통합주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30"
+    },
+    "automation": {
+     "basis": "[CANONICAL_NO_STANCE] 태양계 통합주의의 automation 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 30"
+    }
+   }
   },
   {
    "ordinal": 30,
@@ -821,7 +2081,49 @@
    ],
    "programs": "D02 기업 특허·B04 민간 채굴권·기업 통치",
    "emergence": "실제 기업 자산·통치 논쟁; 기업 특허·권력 갈등",
-   "family": "liberal_market"
+   "family": "liberal_market",
+   "axis_basis": {
+    "power": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 기업 통치 강령은 권한을 거대 기업 의사결정체에 집중시키는 게임 설계 방향이다. 모든 민영기업의 속성을 뜻하지 않는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 기업 특허와 민간 채굴권을 우선하는 강령은 국가의 계획보다는 민간 의사결정 방향을 지지한다. 독점 특허와 경쟁 자유를 같은 것으로 간주하지 않는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31"
+    },
+    "redistribution": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 기업 귀속 배당을 강하게 우선하고 전국적 이전지출 의무 확대에 반대하되 지역 구호를 금지하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 민간 채굴권과 기업 재산·통치를 우선하는 게임 강령은 민간 소유 방향이다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31"
+    },
+    "citizenship": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 특허령 참여권에 고용·정주 자격 차등을 둘지 채택. 기업의 존재만으로 차등을 만들지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Do not add a common tradition preference without a defining reason; under weighted averaging it would dilute the defining axes.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; approved Round 1B design, discussion lines 763, 813"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 기업패권주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31"
+    },
+    "international_order": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 궤도 상업 규칙과 특허 상호 승인에 한해서 통합을 선호하며 정치 통합이나 치외법권은 포함하지 않음.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "environment": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; approved Round 1B reconciliation"
+    },
+    "automation": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 +1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 31; approved Round 1B reconciliation"
+    }
+   }
   },
   {
    "ordinal": 31,
@@ -844,7 +2146,49 @@
    ],
    "programs": "D05 자동화 확대",
    "emergence": "실제 자동화 기술·산업; 자동화 도입 논쟁",
-   "family": "technology"
+   "family": "technology",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] Do not add a common tradition preference without a defining reason; under weighted averaging it would dilute the defining axes.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32; approved Round 1B design, discussion lines 763, 813"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 자동화주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    },
+    "automation": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] D05 노동·산업 자동화 확대 강령이 자동화 방향을 직접 지지한다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 32"
+    }
+   }
   },
   {
    "ordinal": 32,
@@ -867,7 +2211,49 @@
    ],
    "programs": "D09 증강 자율 확대",
    "emergence": "증강 기술 또는 연구; 증강 허용·제한 논쟁",
-   "family": "technology"
+   "family": "technology",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "citizenship": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33; approved Round 1B reconciliation"
+    },
+    "tradition": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -2와 -1가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33; approved Round 1B reconciliation"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "international_order": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33; approved Round 1B reconciliation"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 초인간주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33"
+    },
+    "automation": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The game separates policy on industrial labor automation from enhancement and digital legal rights.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 33; approved Round 1B design, discussion lines 762, 813"
+    }
+   }
   },
   {
    "ordinal": 33,
@@ -890,7 +2276,49 @@
    ],
    "programs": "인간의 결정권·노동·정체성 보호",
    "emergence": "자동화·증강·AI 관련 사회 문제; 인간 결정권 보호",
-   "family": "preservation"
+   "family": "preservation",
+   "axis_basis": {
+    "power": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "citizenship": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 citizenship 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 새 제도가 인간 중심 기존 의사결정 절차와 충돌할 때 기존 절차를 우선하는 성향으로 좁혀 정의.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "international_order": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 international_order 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 인간 중심주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    },
+    "automation": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 인간 결정권과 노동의 보호 강령은 자동화 대신 사람의 역할을 보전하는 방향과 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 34"
+    }
+   }
   },
   {
    "ordinal": 34,
@@ -913,7 +2341,49 @@
    ],
    "programs": "D10 디지털 주체 법적 권리",
    "emergence": "고도 AI 관련 법적 지위 논의; 권리 요구",
-   "family": "solar_digital"
+   "family": "solar_digital",
+   "axis_basis": {
+    "power": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35; approved Round 1B reconciliation"
+    },
+    "coordination": {
+     "basis": "[CANONICAL_NO_STANCE] 디지털 권리주의의 coordination 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "redistribution": {
+     "basis": "[CANONICAL_NO_STANCE] 디지털 권리주의의 redistribution 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "ownership": {
+     "basis": "[CANONICAL_NO_STANCE] 디지털 권리주의의 ownership 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "citizenship": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] D10 디지털 주체도 법적 권리를 가져야 한다는 강령은 더 포괄적 권리 방향과 맞는다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "tradition": {
+     "basis": "[OWNER_RATIFIED_GAME_DESIGN] 디지털 인격 심사에서 종전 생물학 신분 관행보다 공개 증거와 이의제기 절차를 우선.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35; M4-2.1A game-design review (2026-12-18 KST)"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 디지털 권리주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "international_order": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -1와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35; approved Round 1B reconciliation"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 디지털 권리주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35"
+    },
+    "automation": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The game separates policy on industrial labor automation from enhancement and digital legal rights.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 35; approved Round 1B design, discussion lines 762, 813"
+    }
+   }
   },
   {
    "ordinal": 35,
@@ -936,7 +2406,49 @@
    ],
    "programs": "자동화 잉여의 사회적 소유·C08 UBI·보편 서비스",
    "emergence": "높은 자동화 및 실질 생산 잉여; 잉여 분배 논쟁",
-   "family": "socialist"
+   "family": "socialist",
+   "axis_basis": {
+    "power": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The final discussion found no qualifying basis to impose a fixed position on this unrelated axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36; approved Round 1B design, discussion lines 841, 893"
+    },
+    "coordination": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 자동화 잉여를 보편 서비스로 배분하는 게임 강령을 일부 공동 조정과 연결할 수 있다. 보편 서비스 자체가 중앙계획을 요구하지 않으며 중간 수준의 정확한 사유는 원전 미확인. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    },
+    "redistribution": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 자동화 잉여를 사회적으로 분배하고 UBI·보편 서비스를 지향하므로 적극 재분배 방향이다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    },
+    "ownership": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 자동화 잉여의 사회적 소유를 표방하므로 소유의 사회화 방향과 직접 연결된다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    },
+    "citizenship": {
+     "basis": "[ADOPTED_DISPUTED_NULL] Round 1B 제안 값 -2와 미지정가 달라, 정본에서 이 축은 비교에 넣지 않는 미지정으로 채택했다. 명시 중립 0이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36; approved Round 1B reconciliation"
+    },
+    "tradition": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The final discussion found no qualifying basis to impose a fixed position on this unrelated axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36; approved Round 1B design, discussion lines 841, 893"
+    },
+    "regional_power": {
+     "basis": "[CANONICAL_NO_STANCE] 탈희소성 사회주의의 regional_power 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    },
+    "international_order": {
+     "basis": "[ORIGINAL_DESIGN_REASON] The final discussion found no qualifying basis to impose a fixed position on this unrelated axis.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36; approved Round 1B design, discussion lines 841, 893"
+    },
+    "environment": {
+     "basis": "[CANONICAL_NO_STANCE] 탈희소성 사회주의의 environment 축은 정본에서 미지정이다. 이 축을 비교에서 제외하고, 명시 중립 0으로 계산하지 않는다. 당시의 별도 사유나 역사적 입장 부재는 단정하지 않는다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    },
+    "automation": {
+     "basis": "[MASTER_DOCTRINE_DIRECTION] 높은 자동화와 생산 잉여를 전제로 한 자동화 배당 강령은 자동화 확대 방향에 부합한다. 노동 보호 조항을 자동 제거한다는 뜻은 아니다. 이는 게임 강령과 축 방향의 대조이며 정확한 실험 계수의 사유를 뜻하지 않는다. 정본 수치의 강도는 채택된 게임 보정값이며 사료 정량값이 아니다.",
+     "source": "EarthtoSpace master design v4.4 §§8.3.14, 8.3.24 row 36"
+    }
+   }
   }
  ]
 }
