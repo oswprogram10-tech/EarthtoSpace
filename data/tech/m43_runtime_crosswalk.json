@@ -1,0 +1,739 @@
+{
+ "schema": "ets.m43.runtime_crosswalk",
+ "version": 2,
+ "changes_ko": "v2(ETS-M43-A-FIX): 궤도 이동 헬퍼(get_country_transfer_mult)는 게임 경로 호출이 없어 효과에서 빼고 미연결 보조 계산으로 따로 적음. 추진 단계는 화면 표시 경로로, 정산 효과는 확인되지 않음으로 구분",
+ "status_ko": "오프라인 대조표. 런타임 20종의 ID·슬롯·비용·선행·효과를 바꾸지 않는다. 후보는 같은 기술이라는 확정이 아니다.",
+ "classes_ko": {
+  "CONFIRMED_SAME": "확정 동일: 이름·시대·분야에 더해 효과·선행·저장 근거가 모두 같음(설계의 영구 ID·정확한 선행 ID가 정해져야 가능)",
+  "CANDIDATE": "후보: 런타임 1종 ↔ 설계 1행이 같은 기술일 가능성. 확정 아님",
+  "ONE_TO_MANY": "1:N: 런타임 1종이 설계 여러 행의 역할을 함께 맡음(이름 후보 + 역할 대리)",
+  "MANY_TO_ONE": "N:1: 런타임 여러 종이 설계 1행에 대응",
+  "DESIGN_ONLY": "설계만: 런타임에 없음(연구·보유·효과 없음)",
+  "RUNTIME_ONLY": "기존 전용: 설계에 대응 행이 없는 런타임 기술"
+ },
+ "effect_status_ko": {
+  "ACTIVE": "보유하면 실제 게임 동작이 바뀜",
+  "PREREQ_ONLY": "다른 기술의 선행으로만 쓰임",
+  "NONE": "보유해도 실제 게임 동작 없음(설명 문구만)"
+ },
+ "effect_kind_paths": {
+  "mission_gate": {
+   "scope": "SIM",
+   "where_ko": "미션 시작 조건 can_country_launch_mission(required_techs) — 발사 명령 start_mission과 화면·AI가 같은 함수 사용"
+  },
+  "mission_reliability": {
+   "scope": "SIM",
+   "where_ko": "missions.preview_launch의 기술 1 신뢰도 +0.04 — 발사 명령 start_mission이 이 값을 씀"
+  },
+  "advanced_pm_gate": {
+   "scope": "SIM",
+   "where_ko": "engine 고급 PM 잠금(기술 1), AI layers의 같은 조건"
+  },
+  "prereq_of": {
+   "scope": "SIM",
+   "where_ko": "tech_research_block_reason — 엔진·화면·AI 공통 연구 조건"
+  },
+  "reliability_on_complete": {
+   "scope": "SIM",
+   "where_ko": "advance_research_week 연구 완료 시 발사 신뢰도 증가"
+  },
+  "launch_cost_mult": {
+   "scope": "SIM",
+   "where_ko": "missions.preview_launch 발사 현금 비용 — 발사 명령 start_mission이 이 값으로 결제"
+  },
+  "research_mult": {
+   "scope": "SIM",
+   "where_ko": "advance_research_week 주간 연구 진척"
+  },
+  "ai_rlv": {
+   "scope": "AI",
+   "where_ko": "ai/layers의 RLV 보유 판단(AI 선택만)"
+  },
+  "propulsion_tier": {
+   "scope": "UI_DISPLAY",
+   "settlement": "UNCONFIRMED",
+   "where_ko": "state_diff.build_state_diff → 물류 패널 간선 비용(기본 배율 × (1 + 주기 보정 진폭 × 위상))과 '활성 추진 기술' 표시",
+   "settlement_ko": "주간 운송비·교역 정산(market.py의 compute_effective_surcharge 호출 4곳)은 기본 0.05·진폭 1.0 고정 — 기술을 읽지 않음. 정산 효과로 확정하지 않음",
+   "path_helper_ko": "logistics.compute_multihop_path도 추진 단계를 읽지만 게임 경로 호출이 없음(시험만 호출)"
+  }
+ },
+ "unwired_helpers_ko": "값이 기술에 따라 바뀌지만 게임 코드가 부르지 않는 보조 계산. 실제 효과·실효 개수에 넣지 않음",
+ "common_effects_ko": "모든 기술: 연구 완료 시 위신 +15, 1957의 최전선 비용 배율(12배)·타국 보유 할인(최대 50%)",
+ "runtime": [
+  {
+   "slot": 0,
+   "runtime_id": "tech.multistage_rockets",
+   "name_ko": "다단 로켓",
+   "era": 4,
+   "cost": 2500.0,
+   "prerequisites": [],
+   "track": "LAUNCH",
+   "effect_summary": "궤도 발사 기본 해금",
+   "class": "ONE_TO_MANY",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.mil.01",
+     "name_ko": "다단 로켓·궤도 역학(태양계 개방)",
+     "basis_ko": "이름·§8.1 최초 위성 필요 기술 일치"
+    },
+    {
+     "review_key": "review.e3.mil.05",
+     "name_ko": "액체연료 로켓 공학(발사장·궤도 개방)",
+     "basis_ko": "런타임 효과 '궤도 발사 기본 해금'이 설계 Era 3 행의 궤도 개방 역할을 겸함"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "런타임 Era 4, 선행 없음. 설계는 Era 3 액체연료 로켓 공학이 따로 있어 선행·시대가 다를 수 있음"
+  },
+  {
+   "slot": 1,
+   "runtime_id": "tech.solid_state_semiconductors",
+   "name_ko": "고체 반도체",
+   "era": 4,
+   "cost": 3000.0,
+   "prerequisites": [],
+   "track": "COMPUTE",
+   "effect_summary": "반도체 파운드리 생산성 +15%",
+   "class": "ONE_TO_MANY",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.prd.01",
+     "name_ko": "트랜지스터·반도체",
+     "basis_ko": "이름 유사(고체 반도체)"
+    },
+    {
+     "review_key": "review.e4.mil.02",
+     "name_ko": "유인 캡슐·ECLSS",
+     "basis_ko": "런타임 최초 유인 궤도 미션이 이 기술을 요구(§8.1은 유인 캡슐·ECLSS를 요구) — 역할 대리"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate",
+    "mission_reliability",
+    "advanced_pm_gate",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설계 효과 '반도체 파운드리 생산성 +15%'는 코드에 없음. 실제 효과는 미션 요구·신뢰도 +0.04·고급 PM 잠금"
+  },
+  {
+   "slot": 2,
+   "runtime_id": "tech.commercial_fission",
+   "name_ko": "상용 핵분열",
+   "era": 4,
+   "cost": 3500.0,
+   "prerequisites": [],
+   "track": "ENERGY",
+   "effect_summary": "상용 원자력 발전 해금",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.prd.03",
+     "name_ko": "상업 원자력",
+     "basis_ko": "이름 유사(상용 핵분열)"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '상용 원자력 발전 해금'에 해당하는 건물 잠금은 없음(모든 건물 required_tech_idx=-1). 달 착륙 미션 요구·NTP 선행으로만 작동"
+  },
+  {
+   "slot": 3,
+   "runtime_id": "tech.pv_and_rtg",
+   "name_ko": "태양전지 및 RTG",
+   "era": 4,
+   "cost": 2800.0,
+   "prerequisites": [],
+   "track": "ENERGY",
+   "effect_summary": "우주 태양광·방사성동위원소 전원",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.prd.04",
+     "name_ko": "태양광·RTG",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "심우주·정거장·달 착륙 미션 요구로 작동"
+  },
+  {
+   "slot": 4,
+   "runtime_id": "tech.rendezvous_docking",
+   "name_ko": "궤도 랑데부·도킹",
+   "era": 4,
+   "cost": 3200.0,
+   "prerequisites": [
+    0
+   ],
+   "track": "SPACE_OPS",
+   "effect_summary": "궤도 도킹·위성 신뢰도 +3%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.mil.03",
+     "name_ko": "랑데부·도킹",
+     "basis_ko": "이름 유사, §8.1 영구 정거장 필요 기술 일치"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate",
+    "reliability_on_complete",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "완료 시 발사 신뢰도 +0.03"
+  },
+  {
+   "slot": 5,
+   "runtime_id": "tech.deep_space_probes",
+   "name_ko": "심우주 탐사선",
+   "era": 4,
+   "cost": 4000.0,
+   "prerequisites": [
+    4
+   ],
+   "track": "SPACE_OPS",
+   "effect_summary": "심우주 무인 탐사 및 베누 탐사선",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.mil.04",
+     "name_ko": "달 착륙·심우주 탐사선",
+     "basis_ko": "§8.1 달 착륙 필요 기술 일치, 이름 부분 일치"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "mission_gate",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": ""
+  },
+  {
+   "slot": 6,
+   "runtime_id": "tech.equatorial_launch_leases",
+   "name_ko": "적도 발사장 조차",
+   "era": 4,
+   "cost": 3000.0,
+   "prerequisites": [],
+   "track": "LAUNCH",
+   "effect_summary": "적도 조차 협상·발사비 -10%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.soc.02",
+     "name_ko": "적도 발사장 조차 외교",
+     "basis_ko": "이름 유사, 분야 다름(런타임 LAUNCH, 설계 사회)"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "launch_cost_mult"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "발사비 x0.90"
+  },
+  {
+   "slot": 7,
+   "runtime_id": "tech.global_reserve_currency",
+   "name_ko": "글로벌 기축 통화",
+   "era": 4,
+   "cost": 3500.0,
+   "prerequisites": [],
+   "track": "INDUSTRY",
+   "effect_summary": "국채 조달 및 세수 안정 +5%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e4.soc.03",
+     "name_ko": "글로벌 금융·다국적 기업",
+     "basis_ko": "주제만 유사(기축 통화 vs 글로벌 금융) — 약한 후보"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "PREREQ_ONLY",
+   "runtime_effects": [
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '국채 조달 및 세수 안정 +5%'는 코드에 없음. 상업 우주 특허령의 선행으로만 작동"
+  },
+  {
+   "slot": 8,
+   "runtime_id": "tech.reusable_launch_vehicles",
+   "name_ko": "재사용 발사체(RLV)",
+   "era": 5,
+   "cost": 8000.0,
+   "prerequisites": [
+    0,
+    1
+   ],
+   "track": "LAUNCH",
+   "effect_summary": "재사용 로켓: 발사비 -30%, 신뢰도 +5%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.mil.01",
+     "name_ko": "재사용 발사체 (RLV)",
+     "basis_ko": "이름 일치"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "launch_cost_mult",
+    "reliability_on_complete",
+    "ai_rlv",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "런타임 발사비 x0.70·신뢰도 +0.05, 설계는 발사 비용 60% 절감·민간 우주 투자 기금 개방 — 효과 다름"
+  },
+  {
+   "slot": 9,
+   "runtime_id": "tech.nuclear_thermal_propulsion",
+   "name_ko": "핵열 추진(NTP)",
+   "era": 5,
+   "cost": 10000.0,
+   "prerequisites": [
+    2,
+    4
+   ],
+   "track": "LAUNCH",
+   "effect_summary": "핵열 추진(NTP): 델타-V 수송비 -40%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.mil.02",
+     "name_ko": "핵열 추진 (NTP / DRACO)",
+     "basis_ko": "이름 일치"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "propulsion_tier",
+    "prereq_of"
+   ],
+   "unwired_helpers": [
+    {
+     "kind": "transfer_mult",
+     "function": "get_country_transfer_mult",
+     "status_ko": "미연결 보조 계산: game/·build/ 어디서도 호출하지 않음. 실제 효과로 세지 않음",
+     "value_when_owned": 0.6
+    }
+   ],
+   "note_ko": "추진 단계 NTP — 화면 표시 경로(물류 패널 간선 비용·'활성 추진 기술'): 기본 배율 x0.60, 주기 보정 진폭 3.00→1.80. 주간 운송비·교역 정산은 기술과 무관한 고정 계수라 정산 효과는 확인되지 않음. 런타임 설명 '델타-V 수송비 -40%'는 화면 표시에만 맞음. 궤도 이동 헬퍼 x0.60은 미연결 보조 계산(효과 아님)"
+  },
+  {
+   "slot": 10,
+   "runtime_id": "tech.orbital_propellant_depots",
+   "name_ko": "궤도 추진제 저장소",
+   "era": 5,
+   "cost": 9000.0,
+   "prerequisites": [
+    8
+   ],
+   "track": "SPACE_OPS",
+   "effect_summary": "궤도 연료 저장소·비축 효율 +20%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.mil.03",
+     "name_ko": "궤도 추진제 저장소·급유망",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "launch_cost_mult",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "런타임 발사비 x0.90, 설계는 궤도 수송선 용량 +100% — 효과 다름"
+  },
+  {
+   "slot": 11,
+   "runtime_id": "tech.orbital_shipyard_complexes",
+   "name_ko": "궤도 조선소 단지",
+   "era": 5,
+   "cost": 12000.0,
+   "prerequisites": [
+    10
+   ],
+   "track": "INDUSTRY",
+   "effect_summary": "궤도 무중력 조선소 효율 +25%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.mil.04",
+     "name_ko": "궤도 조선소 (무중력 건조)",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "PREREQ_ONLY",
+   "runtime_effects": [
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '효율 +25%'는 코드에 없음"
+  },
+  {
+   "slot": 12,
+   "runtime_id": "tech.lunar_regolith_3d_printing",
+   "name_ko": "달 표토 3D 프린팅",
+   "era": 5,
+   "cost": 8500.0,
+   "prerequisites": [
+    5
+   ],
+   "track": "INDUSTRY",
+   "effect_summary": "달 표토 3D 프린팅·기지 건설비 절감",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.prd.04",
+     "name_ko": "달 표토 소결 3D 프린팅",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "NONE",
+   "runtime_effects": [],
+   "unwired_helpers": [],
+   "note_ko": "설명 '기지 건설비 절감'은 코드에 없음. 보유해도 게임 동작 없음(완료 위신 +15 공통만)"
+  },
+  {
+   "slot": 13,
+   "runtime_id": "tech.centrifugal_artificial_gravity",
+   "name_ko": "원심 인공중력",
+   "era": 5,
+   "cost": 11000.0,
+   "prerequisites": [
+    11
+   ],
+   "track": "SPACE_OPS",
+   "effect_summary": "원심 인공중력·장기 체류 SoL 개선",
+   "class": "ONE_TO_MANY",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.prd.05",
+     "name_ko": "회전 인공중력 정거장 (0.67G+)",
+     "basis_ko": "이름 유사"
+    },
+    {
+     "review_key": "review.e6.mil.01",
+     "name_ko": "MW급 핵전기·MPD 추진",
+     "basis_ko": "런타임 추진 단계 'MPD'의 대리 조건(logistics 주석 'advanced orbital ops proxy for MPD')"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "propulsion_tier"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '장기 체류 SoL 개선'은 코드에 없음. 실제 효과는 추진 단계(MPD) 대리 — 화면 표시 경로만: 기본 배율 x0.35, 주기 보정 진폭 1.00. 정산 효과는 확인되지 않음"
+  },
+  {
+   "slot": 14,
+   "runtime_id": "tech.agentic_ai_automation",
+   "name_ko": "에이전틱 AI 자동화",
+   "era": 5,
+   "cost": 13000.0,
+   "prerequisites": [
+    1
+   ],
+   "track": "COMPUTE",
+   "effect_summary": "에이전틱 AI 자동화·연구 속도 +15%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.prd.01",
+     "name_ko": "에이전트 AI (Agentic AI)",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "research_mult",
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "연구 x1.15"
+  },
+  {
+   "slot": 15,
+   "runtime_id": "tech.early_agi_systems",
+   "name_ko": "초기 AGI 시스템",
+   "era": 5,
+   "cost": 20000.0,
+   "prerequisites": [
+    14
+   ],
+   "track": "COMPUTE",
+   "effect_summary": "초기 AGI 시스템·연구 속도 +25%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.prd.02",
+     "name_ko": "초기 AGI 및 자율 연구소",
+     "basis_ko": "이름 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "research_mult"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "연구 x1.25"
+  },
+  {
+   "slot": 16,
+   "runtime_id": "tech.dt_fusion_breakthrough",
+   "name_ko": "D-T 핵융합 돌파",
+   "era": 5,
+   "cost": 25000.0,
+   "prerequisites": [
+    9
+   ],
+   "track": "ENERGY",
+   "effect_summary": "D-T 핵융합 돌파·심우주 물류비 -35%",
+   "class": "ONE_TO_MANY",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.prd.06",
+     "name_ko": "상업 핵융합 (D-T 방식)",
+     "basis_ko": "이름 유사"
+    },
+    {
+     "review_key": "review.e6.mil.06",
+     "name_ko": "핵융합 토치 드라이브 및 궤도 함대",
+     "basis_ko": "런타임 추진 단계 '핵융합'(화면 표시 경로) — 설계상 Era 6 토치 드라이브 역할"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "ACTIVE",
+   "runtime_effects": [
+    "propulsion_tier"
+   ],
+   "unwired_helpers": [
+    {
+     "kind": "transfer_mult",
+     "function": "get_country_transfer_mult",
+     "status_ko": "미연결 보조 계산: game/·build/ 어디서도 호출하지 않음. 실제 효과로 세지 않음",
+     "value_when_owned": 0.65
+    }
+   ],
+   "note_ko": "설계 D-T는 지구 에너지·전력 PM, 런타임 효과는 추진 — 효과 다름. 화면 표시 경로만: 단계 이름 'D-He3 핵융합 토치', 기본 배율 x0.15, 주기 보정 진폭 0.40(9·13보다 우선). 정산 효과는 확인되지 않음. 궤도 이동 헬퍼 x0.65는 미연결 보조 계산(효과 아님)"
+  },
+  {
+   "slot": 17,
+   "runtime_id": "tech.commercial_space_charters",
+   "name_ko": "상업 우주 특허령",
+   "era": 5,
+   "cost": 7500.0,
+   "prerequisites": [
+    7
+   ],
+   "track": "INDUSTRY",
+   "effect_summary": "상업 우주 특허령·민간 투자 풀 +10%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.soc.01",
+     "name_ko": "상업 우주법 및 민간 채굴권",
+     "basis_ko": "주제 유사(상업 우주 특허령). 법률 선택지 '초국가 기업 특허령'과 이름이 겹치니 혼동 금지"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "PREREQ_ONLY",
+   "runtime_effects": [
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '민간 투자 풀 +10%'는 코드에 없음"
+  },
+  {
+   "slot": 18,
+   "runtime_id": "tech.belter_labor_unions",
+   "name_ko": "소행성 노동 협약",
+   "era": 5,
+   "cost": 9500.0,
+   "prerequisites": [
+    17
+   ],
+   "track": "SPACE_OPS",
+   "effect_summary": "소행성 노동 협약·벨터 급진화 완화",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.soc.02",
+     "name_ko": "우주 노조 및 벨터 정체성",
+     "basis_ko": "주제 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "PREREQ_ONLY",
+   "runtime_effects": [
+    "prereq_of"
+   ],
+   "unwired_helpers": [],
+   "note_ko": "설명 '벨터 급진화 완화'는 코드에 없음"
+  },
+  {
+   "slot": 19,
+   "runtime_id": "tech.ai_tripartite_compact",
+   "name_ko": "노사정 AI 대타협",
+   "era": 5,
+   "cost": 16000.0,
+   "prerequisites": [
+    14,
+    18
+   ],
+   "track": "COMPUTE",
+   "effect_summary": "노사정 AI 대타협·자동화 반발 -30%",
+   "class": "CANDIDATE",
+   "design_candidates": [
+    {
+     "review_key": "review.e5.soc.04",
+     "name_ko": "AI·자동화 노사 합의제",
+     "basis_ko": "주제 유사"
+    }
+   ],
+   "evidence": {
+    "name": "candidate",
+    "effect": "differs_or_unconfirmed",
+    "prereq": "unconfirmed_design_has_no_exact_prereq_ids",
+    "save": "runtime_slot_only_design_has_no_permanent_id"
+   },
+   "runtime_effect_status": "NONE",
+   "runtime_effects": [],
+   "unwired_helpers": [],
+   "note_ko": "설명 '자동화 반발 -30%'는 코드에 없음"
+  }
+ ]
+}

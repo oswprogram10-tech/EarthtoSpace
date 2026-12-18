@@ -1,4 +1,10 @@
-"""M2 Era 4-5 20-technology tree, prerequisites, modifiers, and weekly research progression."""
+"""M2 Era 4-5 20-technology tree, prerequisites, modifiers, and weekly research progression.
+
+Single source for the 20 runtime techs (ETS-M43-B): ``TECH_SPECS`` is the only table of ids, order, era, cost and
+prerequisites; ``research_block_reason`` is the only research-eligibility rule. The engine's research command
+(``select_tech_block``), both weekly research paths (``advance_research_week`` for M2/M3 scenarios and
+``advance_research_week_legacy`` for the older M1 path), the UI state diff and the AI tech choice all read these.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from game.core.constants import LAW_SLOT_AI
+from game.core.constants import LAW_SLOT_AI, TECH_SLOT_COUNT
 from game.core.state import SimState
 
 
@@ -48,6 +54,9 @@ TECH_SPECS: tuple[TechDefinition, ...] = (
 )
 
 TECH_INDEX_BY_ID: dict[str, int] = {t.tech_id: t.idx for t in TECH_SPECS}
+TECH_COUNT = len(TECH_SPECS)
+if TECH_COUNT != TECH_SLOT_COUNT or [t.idx for t in TECH_SPECS] != list(range(TECH_COUNT)):
+    raise RuntimeError("TECH_SPECS must fill slots 0..TECH_SLOT_COUNT-1 in order (save format 6 width)")
 
 
 # Reasons a research order is refused; shown to the player (D01/D06).
@@ -60,23 +69,46 @@ TECH_REJECT_REASON_TEXT: dict[str, str] = {
 }
 
 
+def research_block_reason(owned_row: np.ndarray, era: int, tech_idx: int) -> str | None:
+    """The research rule on one country's ownership row: why it cannot start this tech now, or None.
+
+    Reads only arrays and scalars, so the engine (SimState) and the AI (StateSnapshot) apply the same rule:
+    the tech must exist, be unowned, belong to the scenario's era or earlier, and have every prerequisite.
+    """
+    if not (0 <= tech_idx < TECH_COUNT):
+        return "INVALID_TECH"
+    if int(owned_row[tech_idx]) != 0:
+        return "TECH_ALREADY_OWNED"
+    spec = TECH_SPECS[tech_idx]
+    if int(spec.era) > int(era):
+        return "TECH_ERA_LOCKED"
+    for prereq in spec.prerequisites:
+        if int(owned_row[prereq]) == 0:
+            return "TECH_PREREQ_MISSING"
+    return None
+
+
 def tech_research_block_reason(state: SimState, country_idx: int, tech_idx: int) -> str | None:
     """Return why a country cannot start this tech now, or None if it can.
 
-    The one canonical research rule for player commands, AI, active research and loaded saves: the
-    tech must exist, be unowned, belong to the scenario's era or earlier, and have every prerequisite.
+    The one canonical research rule for player commands, AI, active research, loaded saves and the UI.
     """
-    if not (0 <= country_idx < state.country_id.shape[0]) or not (0 <= tech_idx < len(TECH_SPECS)):
+    if not (0 <= country_idx < state.country_id.shape[0]) or not (0 <= tech_idx < TECH_COUNT):
         return "INVALID_TECH"
-    if int(state.country_tech_owned[country_idx, tech_idx]) != 0:
-        return "TECH_ALREADY_OWNED"
-    spec = TECH_SPECS[tech_idx]
-    if int(spec.era) > int(state.era):
-        return "TECH_ERA_LOCKED"
-    for prereq in spec.prerequisites:
-        if int(state.country_tech_owned[country_idx, prereq]) == 0:
-            return "TECH_PREREQ_MISSING"
-    return None
+    return research_block_reason(state.country_tech_owned[country_idx], int(state.era), tech_idx)
+
+
+def select_tech_block(state: SimState, country_idx: int, tech_id: object) -> tuple[int, str | None]:
+    """A research order by tech id: (tech index or -1, refusal reason or None).
+
+    An id that is not one of the 20 runtime ids (unknown text, a design review key, a non-text value) is
+    ``UNKNOWN_TECH``; otherwise the canonical rule decides. Refusals change nothing (the caller keeps the
+    current research and its progress).
+    """
+    tid = TECH_INDEX_BY_ID.get(tech_id, -1) if isinstance(tech_id, str) else -1
+    if tid < 0:
+        return -1, "UNKNOWN_TECH"
+    return tid, tech_research_block_reason(state, country_idx, tid)
 
 
 def can_research_tech(state: SimState, country_idx: int, tech_idx: int) -> bool:
@@ -182,6 +214,23 @@ def get_country_research_mult(state: SimState, country_idx: int) -> float:
     if state.country_milestone_research_bonus_weeks.shape[0] > country_idx and int(state.country_milestone_research_bonus_weeks[country_idx]) > 0:
         mult *= 1.05
     return mult
+
+
+def advance_research_week_legacy(state: SimState) -> None:
+    """Weekly research for scenarios without the M2/M3 space layer (M1): moved here unchanged from the engine.
+
+    Deliberately different from ``advance_research_week`` (kept as it was): plain innovation (no research
+    multiplier), base cost (no frontier multiplier or catch-up discount), progress not capped at the cost, no
+    prestige or reliability bonus, no completion event, and an already-owned active tech still accrues once
+    before it is cleared.
+    """
+    for c in range(state.country_id.shape[0]):
+        tid = int(state.country_active_tech_id[c])
+        if 0 <= tid < TECH_COUNT:
+            state.country_tech_progress[c, tid] += float(state.country_innovation_per_week[c])
+            if state.country_tech_progress[c, tid] >= TECH_SPECS[tid].cost:
+                state.country_tech_owned[c, tid] = 1
+                state.country_active_tech_id[c] = -1
 
 
 def advance_research_week(state: SimState) -> list[tuple[int, str]]:

@@ -23,6 +23,7 @@ from game.core.constants import (
     LEGACY_LAW_SLOT_COUNT,
     LOCAL_GOOD_COUNT,
     MAX_ROUTE_HOPS,
+    TECH_SLOT_COUNT,
     PROFESSION_COUNT,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
@@ -69,8 +70,8 @@ class SimState:
     country_revolution_risk: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_innovation_per_week: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_active_tech_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
-    country_tech_owned: np.ndarray = field(default_factory=lambda: np.zeros((0, 20), dtype=np.int8))
-    country_tech_progress: np.ndarray = field(default_factory=lambda: np.zeros((0, 20), dtype=np.float64))
+    country_tech_owned: np.ndarray = field(default_factory=lambda: np.zeros((0, TECH_SLOT_COUNT), dtype=np.int8))
+    country_tech_progress: np.ndarray = field(default_factory=lambda: np.zeros((0, TECH_SLOT_COUNT), dtype=np.float64))
     country_launchpad_free_slots: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
     country_rocket_reliability: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     country_enacting_law_id: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int16))
@@ -392,8 +393,8 @@ class SimState:
         state.country_revolution_risk = np.full(n_countries, 0.15, dtype=np.float32)
         state.country_innovation_per_week = np.full(n_countries, 300.0, dtype=np.float64)
         state.country_active_tech_id = np.full(n_countries, -1, dtype=np.int16)
-        state.country_tech_owned = np.zeros((n_countries, 20), dtype=np.int8)
-        state.country_tech_progress = np.zeros((n_countries, 20), dtype=np.float64)
+        state.country_tech_owned = np.zeros((n_countries, TECH_SLOT_COUNT), dtype=np.int8)
+        state.country_tech_progress = np.zeros((n_countries, TECH_SLOT_COUNT), dtype=np.float64)
         state.country_launchpad_free_slots = np.full(n_countries, 2, dtype=np.int16)
         state.country_rocket_reliability = np.full(n_countries, 0.85, dtype=np.float32)
         state.country_enacting_law_id = np.full(n_countries, -1, dtype=np.int16)

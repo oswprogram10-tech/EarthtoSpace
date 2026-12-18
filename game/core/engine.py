@@ -97,7 +97,12 @@ from game.core import layout as _layout
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
-from game.space.tech import advance_research_week, clear_invalid_active_research, tech_research_block_reason
+from game.space.tech import (
+    advance_research_week,
+    advance_research_week_legacy,
+    clear_invalid_active_research,
+    select_tech_block,
+)
 
 
 BUILDING_KEY_ALIASES_UNUSED = BUILDING_KEY_ALIASES
@@ -464,33 +469,6 @@ class SimulationCore:
         st = self.state
         applied: list[Command] = []
         host_credits: list[tuple[int, float]] = []
-        tech_costs = (
-            2500.0, 3000.0, 3500.0, 2800.0, 3200.0, 4000.0, 3000.0, 3500.0,
-            8000.0, 10000.0, 9000.0, 12000.0, 8500.0, 11000.0, 13000.0, 20000.0,
-            25000.0, 7500.0, 9500.0, 16000.0,
-        )
-        tech_id_map = {
-            "tech.multistage_rockets": 0,
-            "tech.solid_state_semiconductors": 1,
-            "tech.commercial_fission": 2,
-            "tech.pv_and_rtg": 3,
-            "tech.rendezvous_docking": 4,
-            "tech.deep_space_probes": 5,
-            "tech.equatorial_launch_leases": 6,
-            "tech.global_reserve_currency": 7,
-            "tech.reusable_launch_vehicles": 8,
-            "tech.nuclear_thermal_propulsion": 9,
-            "tech.orbital_propellant_depots": 10,
-            "tech.orbital_shipyard_complexes": 11,
-            "tech.lunar_regolith_3d_printing": 12,
-            "tech.centrifugal_artificial_gravity": 13,
-            "tech.agentic_ai_automation": 14,
-            "tech.early_agi_systems": 15,
-            "tech.dt_fusion_breakthrough": 16,
-            "tech.commercial_space_charters": 17,
-            "tech.belter_labor_unions": 18,
-            "tech.ai_tripartite_compact": 19,
-        }
         law_map = {
             "law.ppp_space_consortium": (0, LAW_SLOT_SPACE, 1),
             "law.public_life_support": (1, LAW_SLOT_LIFE_SUPPORT, 1),
@@ -777,18 +755,14 @@ class SimulationCore:
                 applied.append(cmd)
 
             elif isinstance(cmd, SelectTechCommand):
-                # D01: the canonical research rule (prerequisites, era, ownership). A refused order
-                # leaves the current research and all progress untouched.
-                if cmd.tech_id not in tech_id_map:
-                    _reject(cmd, "UNKNOWN_TECH")
+                # D01: the canonical research rule (prerequisites, era, ownership) from game/space/tech.py.
+                # A refused order leaves the current research and all progress untouched.
+                tid, block = select_tech_block(st, cid, cmd.tech_id)
+                if block is not None:
+                    _reject(cmd, block)
                 else:
-                    tid = tech_id_map[cmd.tech_id]
-                    block = tech_research_block_reason(st, cid, tid)
-                    if block is not None:
-                        _reject(cmd, block)
-                    else:
-                        st.country_active_tech_id[cid] = np.int16(tid)
-                        applied.append(cmd)
+                    st.country_active_tech_id[cid] = np.int16(tid)
+                    applied.append(cmd)
 
             elif isinstance(cmd, LaunchMissionCommand):
                 if st.m2_space_enabled or st.m3_space_race_enabled:
@@ -866,8 +840,6 @@ class SimulationCore:
         # Leased launch-site stock payments reach the host only after every command of the week
         for host_cid, amount in host_credits:
             st.country_treasury[host_cid] += amount
-        # Advance active research progress once at command-checked week boundary if active
-        _ = tech_costs
         if applied:
             self.executed_commands_history.append((int(st.current_week), applied))
         # keep notes only for commands that were actually applied (a later check may still refuse one)
@@ -1506,11 +1478,6 @@ class SimulationCore:
             marks.append(("pol21", _now()))
 
         # Update country fiscal tracking & active research progress
-        tech_costs = (
-            2500.0, 3000.0, 3500.0, 2800.0, 3200.0, 4000.0, 3000.0, 3500.0,
-            8000.0, 10000.0, 9000.0, 12000.0, 8500.0, 11000.0, 13000.0, 20000.0,
-            25000.0, 7500.0, 9500.0, 16000.0,
-        )
         # D01: research that breaks the rule (e.g. restored from an old save) stops before it can progress.
         for c_id, t_idx, reason in clear_invalid_active_research(st):
             self.last_week_events.append(
@@ -1521,13 +1488,8 @@ class SimulationCore:
             net_d = float(st.country_treasury[c] - t_prev)
             st.country_net_balance[c] = net_d
             st.country_weekly_expense[c] = max(0.0, -net_d)
-            if not (st.m2_space_enabled or st.m3_space_race_enabled):
-                tid = int(st.country_active_tech_id[c])
-                if 0 <= tid < 20:
-                    st.country_tech_progress[c, tid] += float(st.country_innovation_per_week[c])
-                    if st.country_tech_progress[c, tid] >= tech_costs[tid]:
-                        st.country_tech_owned[c, tid] = 1
-                        st.country_active_tech_id[c] = -1
+        if not (st.m2_space_enabled or st.m3_space_race_enabled):
+            advance_research_week_legacy(st)  # M1 path, kept apart from the M2/M3 rules below
 
         if st.m2_space_enabled or st.m3_space_race_enabled:
             completed_techs = advance_research_week(st)

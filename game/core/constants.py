@@ -8,6 +8,9 @@ import numpy as np
 
 # Good category bounds (contiguous 0..65)
 GOOD_COUNT = 66
+# Runtime tech slots: width of country_tech_owned / country_tech_progress (save format 6). The 20 techs
+# themselves are defined once in game/space/tech.py TECH_SPECS, which checks its length against this.
+TECH_SLOT_COUNT = 20
 MAX_ROUTE_HOPS = 6
 GENERAL_GOOD_START = 0
 GENERAL_GOOD_END = 47
