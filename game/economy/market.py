@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 from numba import njit
 
@@ -282,6 +284,17 @@ def stage4_clear_markets_and_trade_kernel(
     mg_out_idx: np.ndarray,
     mg_in_ptr: np.ndarray,
     mg_in_idx: np.ndarray,
+    pair_export_waiver: np.ndarray,
+    pair_waived_duty: np.ndarray,
+    pair_charged_duty: np.ndarray,
+    cu_market_union: np.ndarray,
+    cu_union_cet: np.ndarray,
+    cu_union_scope: np.ndarray,
+    cu_arrived_union: np.ndarray,
+    cu_dispatch_union: np.ndarray,
+    cu_dispatch_free_qty: np.ndarray,
+    cu_cet_charged: np.ndarray,
+    cu_waived_export: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -331,6 +344,12 @@ def stage4_clear_markets_and_trade_kernel(
     # sell. Routes used to grow 10% a week on price margin alone (BRZ shipped ~3,000 electronics a week
     # for ~300 of demand and its treasury paid for cargo that expired unsold).
     market_import_need = np.zeros((n_markets, MARKET_GOOD_COUNT), dtype=np.float64)
+    # ETS-M44 customs union: the share of a union member market's pool of a general good this week that is in free
+    # circulation in its union (own production in union territory plus the free parts of arrivals). The rest
+    # is external goods not yet cleared. Buyers take both pro rata, so whatever leaves the pool unsold (re-export)
+    # keeps the same composition: a departing cargo carries qty x share free and qty x (1 - share) not cleared.
+    # 0 where no union is in force or the pool is empty (fail-closed: nothing is free unless shown).
+    cu_free_frac = np.zeros((n_markets, MARKET_GOOD_COUNT), dtype=np.float64)
 
     # 2) Clear each market in ascending order (0..n_markets-1) and each market good (0..56)
     for m in range(n_markets):
@@ -361,6 +380,11 @@ def stage4_clear_markets_and_trade_kernel(
                     arrived_gen = market_inbound_general_supply[m, g]
                     market_inbound_general_supply[m, g] = 0.0
                     supply_gen += arrived_gen
+                if cu_market_union[m] >= 0 and supply_gen > 0.0:
+                    cu_ext = arrived_gen - cu_arrived_union[m, g]
+                    if cu_ext < 0.0:
+                        cu_ext = 0.0
+                    cu_free_frac[m, g] = max(0.0, min(1.0, (supply_gen - cu_ext) / supply_gen))
                 supply_ls = supply_gen
                 # All general 47 good supply clears/expires unless exported via Escrow below
                 tick_goods_consumed[g] += supply_gen
@@ -463,7 +487,20 @@ def stage4_clear_markets_and_trade_kernel(
                         imp_route_vol += route_volume[tr]
                 if imp_route_vol > 0.0:
                     imp_share = min(1.0, imp_route_vol / supply_ls)
-            eff_buyer_tariff_mult = 1.0 + m_imp_rate * imp_share
+            cu_u = cu_market_union[m]
+            cu_on_g = (not is_strategic) and cu_u >= 0 and cu_union_scope[cu_u, g] != 0
+            if cu_on_g:
+                # ETS-M44 customs union in force here: arrivals in free circulation in the union pay no import duty;
+                # every other arrival (non-member, excluded territory, the not-yet-cleared external part of a bonded
+                # transit or re-export) pays the common external tariff instead of this member's own trade-law
+                # rate, on the units bought here only. Same buyer settlement path.
+                ext_arr = arrived_gen - cu_arrived_union[m, g]
+                if ext_arr < 0.0:
+                    ext_arr = 0.0
+                imp_share = min(1.0, ext_arr / supply_gen) if (ext_arr > 0.0 and supply_gen > 0.0) else 0.0
+                eff_buyer_tariff_mult = 1.0 + cu_union_cet[cu_u] * imp_share
+            else:
+                eff_buyer_tariff_mult = 1.0 + m_imp_rate * imp_share
             p_buyer = p_curr * eff_buyer_tariff_mult
 
             if not is_strategic:
@@ -563,6 +600,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                 if total_tariff_paid > 0.0:
                     country_treasury[m_owner] += total_tariff_paid
+                    if cu_on_g:
+                        cu_cet_charged[m] += total_tariff_paid
 
                 if total_money_paid > 0.0 and supply_gen > 0.0:
                     credited_local = 0.0
@@ -1009,6 +1048,16 @@ def stage4_clear_markets_and_trade_kernel(
             imp_c = market_owner_country_id[imp_m]
             exp_ok, exp_rate, _ = _trade_law_tariffs(int(country_laws[exp_c, LAW_SLOT_TRADE]))
             imp_ok, _, imp_rate = _trade_law_tariffs(int(country_laws[imp_c, LAW_SLOT_TRADE]))
+            if pair_export_waiver[exp_c, imp_c] != 0:
+                exp_rate = 0.0  # ETS-M44-A: a treaty in force between the two countries waives the export duty
+            cu_ue = cu_market_union[exp_m]
+            cu_ui = cu_market_union[imp_m]
+            if cu_ui >= 0 and gid < STRATEGIC_MARKET_START and cu_union_scope[cu_ui, gid] != 0:
+                if cu_ue == cu_ui:
+                    exp_rate = 0.0  # ETS-M44 internal leg: no export duty between members' union territory
+                    imp_rate = cu_union_cet[cu_ui] * (1.0 - cu_free_frac[exp_m, gid])
+                else:
+                    imp_rate = cu_union_cet[cu_ui]
             if not exp_ok or not imp_ok:
                 route_active[tr] = 0
                 route_volume[tr] = 0.0
@@ -1168,8 +1217,15 @@ def stage4_clear_markets_and_trade_kernel(
                     p_base = market_base_price[exp_m, gid]
                     p_exp = market_current_price[exp_m, gid]
                     p_imp = market_current_price[imp_m, gid]
-                    exp_t = p_exp * exp_rate
+                    exp_t = p_exp * (0.0 if pair_export_waiver[exp_c, imp_c] != 0 else exp_rate)
                     imp_t = p_imp * imp_rate
+                    cu_ui = cu_market_union[imp_m]
+                    if cu_ui >= 0 and gid < STRATEGIC_MARKET_START and cu_union_scope[cu_ui, gid] != 0:
+                        if cu_market_union[exp_m] == cu_ui:
+                            exp_t = 0.0
+                            imp_t = p_imp * cu_union_cet[cu_ui] * (1.0 - cu_free_frac[exp_m, gid])
+                        else:
+                            imp_t = p_imp * cu_union_cet[cu_ui]
                     net_margin = p_imp - (p_exp + t_cost + exp_t + imp_t)
 
                     if gid < STRATEGIC_MARKET_START and market_import_need[imp_m, gid] <= 0.0:
@@ -1427,12 +1483,59 @@ def stage4_clear_markets_and_trade_kernel(
                             tick_goods_consumed[gid] -= qty
                         country_treasury[imp_c] -= total_debit
                         country_treasury[exp_c] += exp_tariff_total
+                        # ETS-M44-A: the export duty actually transferred on this departed cargo (output only)
+                        pair_charged_duty[exp_c, imp_c] += exp_tariff_total
+                        cu_ui = cu_market_union[imp_m]
+                        cu_internal = (
+                            cu_ui >= 0
+                            and cu_market_union[exp_m] == cu_ui
+                            and not is_strat_g
+                            and cu_union_scope[cu_ui, gid] != 0
+                        )
+                        if cu_internal:
+                            # ETS-M44 customs union: the export duty not collected on this internal leg, booked once
+                            # here (never also as a bilateral treaty waiver), and the cargo's customs composition:
+                            # its free-circulation quantity (pool share), the rest external and not yet cleared.
+                            _, cu_law_rate, _ = _trade_law_tariffs(int(country_laws[exp_c, LAW_SLOT_TRADE]))
+                            cu_waived_export[exp_c, imp_c] += qty * p_exp * cu_law_rate
+                            cu_free_q = qty * cu_free_frac[exp_m, gid]
+                            if cu_free_q > 0.0:
+                                cu_dispatch_union[slot] = cu_ui
+                                cu_dispatch_free_qty[slot] = cu_free_q
+                        elif pair_export_waiver[exp_c, imp_c] != 0:
+                            # ETS-M44-A implementation ledger: the duty the exporter did not collect on this cargo
+                            _, waived_rate, _ = _trade_law_tariffs(int(country_laws[exp_c, LAW_SLOT_TRADE]))
+                            pair_waived_duty[exp_c, imp_c] += qty * p_exp * waived_rate
                         if not is_strat_g:
                             market_import_need[imp_m, gid] = max(0.0, market_import_need[imp_m, gid] - qty)
                         edge_capacity_used[e0] += np.float32(qty)
                         market_surplus_after_local[exp_m, gid] = max(0.0, market_surplus_after_local[exp_m, gid] - qty)
 
     return escrow_next_cargo_id
+
+
+@dataclass(slots=True)
+class CustomsUnionArrays:
+    """Inputs (first four) and outputs (last four) of the ETS-M44 customs-union path of the stage 4 kernel."""
+
+    market_union: np.ndarray  # int16 [market] union index in force there, -1 none
+    union_cet: np.ndarray  # float64 [union] common external tariff, ad valorem
+    union_scope: np.ndarray  # int8 [union, market good] 1 = the union's rules apply to this good
+    arrived_union: np.ndarray  # float64 [market, market good] this week's arrivals in free circulation (cargo free parts)
+    dispatch_union: np.ndarray  # int16 [escrow slot] union index of an internal-leg cargo dispatched now with a
+    #                             free-circulation part, else -1
+    dispatch_free_qty: np.ndarray  # float64 [escrow slot] that cargo's free-circulation quantity (rest not cleared)
+    cet_charged: np.ndarray  # float64 [market] CET the market's buyers paid this week
+    waived_export: np.ndarray  # float64 [exporter, importer] export duty not collected on internal legs
+
+    @classmethod
+    def neutral(cls, n_markets: int, n_countries: int, n_escrows: int) -> CustomsUnionArrays:
+        return cls(np.full(n_markets, -1, dtype=np.int16), np.zeros(1, dtype=np.float64),
+                   np.zeros((1, MARKET_GOOD_COUNT), dtype=np.int8),
+                   np.zeros((n_markets, MARKET_GOOD_COUNT), dtype=np.float64),
+                   np.full(n_escrows, -1, dtype=np.int16), np.zeros(n_escrows, dtype=np.float64),
+                   np.zeros(n_markets, dtype=np.float64),
+                   np.zeros((n_countries, n_countries), dtype=np.float64))
 
 
 def stage4_clear_markets_and_trade(
@@ -1442,8 +1545,32 @@ def stage4_clear_markets_and_trade(
     cproj_order_qty: np.ndarray | None = None,
     cproj_alloc_qty: np.ndarray | None = None,
     cproj_escrow_cash: np.ndarray | None = None,
+    export_waiver: np.ndarray | None = None,
+    waived_duty_out: np.ndarray | None = None,
+    charged_duty_out: np.ndarray | None = None,
+    customs: CustomsUnionArrays | None = None,
 ) -> None:
-    """Execute strictly serial Stage 4 barrier."""
+    """Execute strictly serial Stage 4 barrier.
+
+    ``export_waiver`` [exporter, importer] (ETS-M44-A, treaties in force) waives the export duty between two
+    countries; ``waived_duty_out`` receives the duty so waived and ``charged_duty_out`` the duty actually
+    transferred, both summed over the cargo that really departed this week (the settlement's own quantities and
+    rates). All default to zeros: no route changes, nothing is read back.
+
+    ``customs`` (ETS-M44 customs union, game.diplomacy.customs_union) carries the union of each market in force, the
+    common external tariff and scope of each union and this week's free-circulation arrivals; the kernel fills its
+    outputs (CET collected, internal export duty waived, free quantity of each internal-leg cargo). None = no union:
+    every array is empty/neutral and the kernel takes exactly the old path.
+    """
+    n_c = int(state.country_id.shape[0])
+    if customs is None:
+        customs = CustomsUnionArrays.neutral(int(state.market_id.shape[0]), n_c, int(state.escrow_status.shape[0]))
+    if export_waiver is None:
+        export_waiver = np.zeros((n_c, n_c), dtype=np.int8)
+    if waived_duty_out is None:
+        waived_duty_out = np.zeros((n_c, n_c), dtype=np.float64)
+    if charged_duty_out is None:
+        charged_duty_out = np.zeros((n_c, n_c), dtype=np.float64)
     mkt_orig, mkt_dest, mkt_hops, mkt_len = build_market_path_tables(state)
     reg_hops, reg_len = build_region_path_tables(state)
     six = SpatialIndex(state)  # M4-0 derived index, rebuilt from the current arrays every tick
@@ -1579,5 +1706,16 @@ def stage4_clear_markets_and_trade(
         mg_out_idx,
         mg_in_ptr,
         mg_in_idx,
+        np.ascontiguousarray(export_waiver, dtype=np.int8),
+        waived_duty_out,
+        charged_duty_out,
+        customs.market_union,
+        customs.union_cet,
+        customs.union_scope,
+        customs.arrived_union,
+        customs.dispatch_union,
+        customs.dispatch_free_qty,
+        customs.cet_charged,
+        customs.waived_export,
     )
     state.escrow_next_cargo_id = int(next_id)

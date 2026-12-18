@@ -97,6 +97,18 @@ def evaluate_country_ai(
         if mission_cmd is not None:
             cmds.append(mission_cmd)
 
+    # ETS-M44-A (isolated test setting, None when OFF): answer treaties every week, with the engine's own codes
+    if snapshot.treaty is not None:
+        from game.ai.treaty_ai import evaluate_treaty_responses
+
+        cmds.extend(evaluate_treaty_responses(snapshot, cid))
+
+    # ETS-M44-CIVIL-TRANSITION (isolated test setting, None when OFF): answer own political movements
+    if getattr(snapshot, "civil", None) is not None:
+        from game.ai.civil_ai import evaluate_civil_responses
+
+        cmds.extend(evaluate_civil_responses(snapshot, cid))
+
     # L5: M3+ hook only
     if l5_planner is not None:
         cmds.extend(l5_planner.evaluate_megaproject_budget(snapshot, cid))

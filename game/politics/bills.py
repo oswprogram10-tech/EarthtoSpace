@@ -86,6 +86,7 @@ REASON_KO = {
     "COOLDOWN": "교착 후 26주 재발의 제한 중입니다",
     "LEGACY_ACTIVE": "R01: 같은 칸의 기존 경로 제정이 진행 중입니다(진척 승계 없음)",
     "NO_SUCH_BILL": "철회할 진행 중 법안이 없습니다",
+    "CIVIL_DEADLOCK": "정치적 교착(정치운동·헌정 전환 시험) 중이라 입법 절차가 멈췄습니다(해소되면 그 자리에서 재개)",
     "R01_USE_BILL": "R01: 2.1C가 켜진 동안 이 법 칸은 법안 4단계로만 바꿀 수 있습니다(기존 즉시 제정 경로 닫힘)",
 }
 
@@ -560,9 +561,26 @@ def advance_week(state) -> list[dict]:
     weeks = int(balance()["deliberation_weeks"])
     max_fail = int(balance()["max_negotiation_failures"])
     cool = int(balance()["renegotiation_cooldown_weeks"])
+    civil = "civil" in state.pol21
     for b in sorted(block["bills"], key=lambda x: int(x["bill_id"])):
         stage = b["stage"]
         bid = int(b["bill_id"])
+        if civil and stage in ACTIVE_STAGES:
+            # ETS-M44-CIVIL-TRANSITION: while a movement of the country is in political deadlock the legislative
+            # process stands still (nothing advances, nothing is counted or charged); it resumes where it stopped.
+            from game.politics.civil_transition import bill_block
+
+            blk = bill_block(state, int(b["country"]))
+            if blk:
+                if b["paused"] != blk:
+                    b["paused"] = blk
+                    _log(block, week, bid, "PAUSED", {"reason": blk, "stage": stage, "step": "civil_deadlock"})
+                    events.append({"type": "BILL_PAUSED", "country_id": int(b["country"]), "bill_id": bid,
+                                   "reason": blk, "stage": stage})
+                continue
+            if b["paused"] == "CIVIL_DEADLOCK":
+                _log(block, week, bid, "RESUMED", {"after": "CIVIL_DEADLOCK", "stage": stage, "step": "civil_deadlock"})
+                b["paused"] = ""
         if stage == PROPOSED and int(b["stage_week"]) < week:
             # the proposal stays visible as PROPOSED for the week it was made; deliberation starts the next week
             b["stage"], b["stage_week"], b["progress"] = DELIBERATION, week, 0
@@ -688,7 +706,8 @@ def errors(state) -> list[str]:
         pin = b.get("pref")
         if not isinstance(pin, dict) or pin.get("name") not in ("2E", "A_r6") or len(str(pin.get("sha256", ""))) != 64:
             out.append(f"법안 {b.get('bill_id')}: 고정된 선호 원천 기록이 없습니다")
-        if b.get("paused", "") not in ("", "PREF_SOURCE_MISSING", "PREF_SOURCE_CHANGED"):
+        if b.get("paused", "") not in ("", "PREF_SOURCE_MISSING", "PREF_SOURCE_CHANGED") and not (
+                b.get("paused") == "CIVIL_DEADLOCK" and "civil" in state.pol21):
             out.append(f"법안 {b.get('bill_id')}: 알 수 없는 멈춤 사유 {b.get('paused')!r}")
         if b["stage"] in ACTIVE_STAGES:
             active[c] = active.get(c, 0) + 1

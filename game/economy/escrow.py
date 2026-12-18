@@ -301,8 +301,11 @@ def stage6_release_reserved_cash_kernel(
             bldg_reserved_cash[b] = 0.0
 
 
-def stage1_clear_escrows(state: SimState) -> None:
-    """Run Stage 1: reset weekly capacity, advance multi-hop legs, and serially settle arrivals."""
+def stage1_clear_escrows(state: SimState) -> np.ndarray:
+    """Run Stage 1: reset weekly capacity, advance multi-hop legs, and serially settle arrivals.
+
+    Returns each slot's flag this week (1 delivered, 2 lost, 0 neither): read only by the ETS-M44 customs-union
+    pilot to keep the customs status of the cargo that arrived; callers that ignore it are unchanged."""
     state.edge_capacity_used.fill(0.0)
     n_escrows = state.escrow_status.shape[0]
     ready_flags = np.zeros(n_escrows, dtype=np.int8)
@@ -348,6 +351,7 @@ def stage1_clear_escrows(state: SimState) -> None:
         state.tick_goods_lost,
         state.escrow_settled_count_by_region,
     )
+    return ready_flags
 
 
 def dispatch_escrow_cargo(

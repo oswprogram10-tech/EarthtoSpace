@@ -327,6 +327,10 @@ def on_country_added(state) -> None:
         from game.politics import bills as _bills
 
         _bills.on_country_added(state)
+    if "civil" in d:
+        from game.politics import civil_transition as _civil
+
+        _civil.on_country_added(state)
 
 
 # --------------------------------------------------------------------------------------------- kernels
@@ -635,6 +639,10 @@ def encode(state) -> dict:
         from game.politics import bills as _bills
 
         out["bills"] = _bills.encode(d["bills"])
+    if "civil" in d:
+        from game.politics import civil_transition as _civil  # ETS-M44-CIVIL-TRANSITION (absent = OFF)
+
+        out["civil"] = _civil.encode(d["civil"])
     return out
 
 
@@ -666,6 +674,15 @@ def decode(raw, state) -> dict:
         from game.politics import bills as _bills
 
         d["bills"] = _bills.decode(raw["bills"])
+    if "civil" in raw:
+        from game.politics import civil_transition as _civil
+
+        if "bills" not in d:
+            raise Pol21Error("정치운동·헌정 블록은 2.1C 법안 블록 없이 쓸 수 없습니다")
+        try:
+            d["civil"] = _civil.decode(raw["civil"], int(state.current_week))
+        except _civil.CivilError as exc:
+            raise Pol21Error(str(exc)) from exc
     return d
 
 
@@ -682,6 +699,10 @@ def hash_update(h, state) -> None:
         from game.politics import bills as _bills
 
         _bills.hash_update(h, d["bills"])
+    if "civil" in d:
+        from game.politics import civil_transition as _civil
+
+        _civil.hash_update(h, state)
 
 
 def errors(state) -> list[str]:
@@ -732,6 +753,13 @@ def errors(state) -> list[str]:
         from game.politics import bills as _bills
 
         out.extend(_bills.errors(state))
+    if "civil" in d and not out:
+        from game.politics import civil_transition as _civil
+
+        try:
+            out.extend(_civil.errors(state))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            out.append(f"정치운동·헌정 블록 항목이 손상되었습니다({exc!r})")
     return out
 
 

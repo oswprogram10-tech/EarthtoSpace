@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "source": "master design v4.4 8.3.18 (PoliticalMovement, common path demand -> organisation -> government accept/negotiate/refuse -> branch; no single threshold), 8.3.29 (crisis government: temporary cooperation, existence-denial HARD refused, conflicting laws frozen and reviewed at expiry; constitutional reform: atomic multi-change, constitutional quorum; Friction, T' = .9T + .1Friction every 4 weeks, tension threshold .75, deadlock after 3 consecutive failed negotiations), 8.3.30 (common command intake: authority -> target -> real funds/staff -> cost -> atomic commit; refusal changes nothing; cmd.negotiate_movement 26-week renegotiation limit), 8.3.39 (apply_constitutional_change, INQUORATE never bypassed, 4-week deliberation), user instruction ETS-M44-CIVIL-TRANSITION",
+  "status": "TEST RULES of the user-approved M4-4 civil transition step (isolated, OFF by default). Canon gives the structure and the 8.3.29 tension numbers only; every other number and the regime approval table below is an experimental value chosen for this step, not an adopted rule - TODO(balance). Non-violent constitutional path only: no coup, revolution, civil war, armed action or tactics.",
+  "scope_categories": ["A01", "A02", "A03", "A04", "A05", "A09", "A10"],
+  "core_categories": ["A01", "A02", "A03", "A05"],
+  "soft_categories": ["A04", "A09", "A10"],
+  "hard_existence_categories": ["A01"],
+  "movement": {
+    "min_supporter_share": 0.10,
+    "min_organized_share": 0.02,
+    "organize_weeks": 8,
+    "full_organization_share": 0.1,
+    "decline_weeks": 8,
+    "note": "TODO(balance): a movement is recorded when an available ideology's real supporters reach min_supporter_share of the country's population and its package is not empty; its organisation (canon §8.3.18 'organization', 0..1) grows each week both shares are met by min(1, organized_share / full_organization_share) / organize_weeks, so a movement organises in organize_weeks weeks at full_organization_share and proportionally slower below it (no single threshold, no fixed common date); it declines after decline_weeks consecutive weeks without them."
+  },
+  "assembly_organization": {
+    "law.a10_restricted": 0.25,
+    "law.a10_permit": 0.6,
+    "law.a10_guaranteed": 1.0,
+    "note": "TODO(balance): A10 is the canon's organisation/assembly contract (8.3.36 A10); the factor scales organised supporters (participation x share x factor). No legal channel is closed by it."
+  },
+  "tension": {
+    "update_weeks": 4,
+    "decay": 0.9,
+    "gain": 0.1,
+    "threshold": 0.75,
+    "max_failures": 3,
+    "friction": {"base": 0.05, "d": 0.35, "core": 0.30, "soft": 0.20},
+    "note": "8.3.29 initial values (experimental in the canon). d = 10-axis distance between the movement ideology and the power-weighted mean ideology of the opposing interest groups over common valid axes (axis weight 1, TODO(balance)); undetermined -> the canon fallback, the unresolved share of the demanded clauses."
+  },
+  "response": {
+    "window_weeks": 4,
+    "deliberation_weeks": 4,
+    "resubmit_cooldown_weeks": 26,
+    "agreement_weeks": 52,
+    "note": "window: weeks the government has to answer a round before it counts as no answer (a failed negotiation); deliberation 4 weeks (8.3.39); a rejected, inquorate or failed package (refused before the vote or before the commit) may not be resubmitted for 26 weeks (8.3.30); a temporary agreement lasts agreement_weeks, freezes its clauses until its own expiry week even if its movement declines or resolves, and is then reviewed. TODO(balance)."
+  },
+  "cost": {
+    "maintain": 0.0,
+    "agreement": 2000.0,
+    "amendment": 5000.0,
+    "note": "TODO(balance): administrative cost paid from the treasury to the country's real administrative staff (bureaucrat pops, by size) when the response is accepted; refused without the money or without staff. Money is moved, never created or destroyed."
+  },
+  "approval": {
+    "quorum": 0.5,
+    "constitutional_majority": 0.6667,
+    "decree_executives": ["law.a02_personal_autocracy", "law.a02_elite_council", "law.a02_military_council"],
+    "legislatures": {
+      "law.a03_none": {"binding": false, "advisory": false, "bodies": 0},
+      "law.a03_advisory": {"binding": false, "advisory": true, "bodies": 1},
+      "law.a03_estates": {"binding": true, "advisory": false, "bodies": 1},
+      "law.a03_unicameral": {"binding": true, "advisory": false, "bodies": 1},
+      "law.a03_bicameral": {"binding": true, "advisory": false, "bodies": 2}
+    },
+    "note": "TODO(balance), test rule: a binding legislature must vote; the vote is the 2.1C interest-group proxy (8.3.39: no parties or seats before M4-6), so the chambers of a bicameral legislature cast the same proxy vote (composition by chamber is not modelled). INQUORATE when the power share that takes a position is below the quorum: never bypassed. Without a binding legislature only a decree executive may enact (the advisory body's proxy vote is recorded, not binding); any other combination has no executable rule and is refused, and no amendment may produce such a combination."
+  }
+}

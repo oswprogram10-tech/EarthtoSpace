@@ -30,12 +30,18 @@ from game.core.commands import (
     OpenTradeRouteCommand,
     ReleaseRegionCommand,
     ProposeBillCommand,
+    ProposeTreatyCommand,
+    RespondMovementCommand,
+    ProposeCustomsUnionCommand,
+    ProposePeaceAgreementCommand,
+    CustomsUnionActionCommand,
     RenameRegionCommand,
     SplitRegionCommand,
     ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
     StartLawCommand,
+    TreatyActionCommand,
     WithdrawBillCommand,
     sort_commands,
 )
@@ -74,6 +80,9 @@ from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.economy import farm_pilot as _farm
+from game.diplomacy import customs_union as _customs
+from game.diplomacy import peace_civil as _peace
+from game.diplomacy import treaties as _treaties
 from game.politics.independence import (
     release_region_as_subject,
     resolve_independence_crisis,
@@ -407,9 +416,14 @@ class SimulationCore:
         pol21: bool | None = None,
         pol21_profile: str | Path | None = None,
         farm_pilot: bool | None = None,
+        treaty_pilot: bool | None = None,
+        civil: bool | None = None,
+        ideology_diplomacy: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
-                                         pol21_profile=pol21_profile, farm_pilot=farm_pilot)
+                                         pol21_profile=pol21_profile, farm_pilot=farm_pilot,
+                                         treaty_pilot=treaty_pilot, civil=civil,
+                                         ideology_diplomacy=ideology_diplomacy)
         return cls(state)
 
     @property
@@ -774,6 +788,71 @@ class SimulationCore:
                     continue
                 self.last_week_events.append({"type": "BILL_PROPOSED" if isinstance(cmd, ProposeBillCommand)
                                               else "BILL_WITHDRAWN", "country_id": cid, "bill_id": bid})
+                applied.append(cmd)
+
+            elif isinstance(cmd, RespondMovementCommand):
+                # ETS-M44-CIVIL-TRANSITION (OFF: refused with CIVIL_OFF and nothing changes). Any government, player
+                # or AI, answers its own movements through the same rule the UI and the AI read.
+                from game.politics import civil_transition as _civil
+
+                code, evs = _civil.respond(st, cid, int(cmd.movement_id), str(cmd.response),
+                                           list(cmd.categories) if cmd.categories else None)
+                if code != _civil.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, (ProposeTreatyCommand, TreatyActionCommand)):
+                # ETS-M44-A (isolated test setting, OFF: refused with M44A_OFF and nothing changes). One rule for
+                # every country, player or AI: game.diplomacy.treaties.action_block, the codes the UI and AI see.
+                if isinstance(cmd, ProposeTreatyCommand):
+                    code, evs = _treaties.apply(st, cid, "propose", partner=int(cmd.partner_country_id),
+                                                clause=str(cmd.clause_id), entry_delay=cmd.entry_delay_weeks,
+                                                duration=cmd.duration_weeks)
+                else:
+                    code, evs = _treaties.apply(st, cid, str(cmd.action), int(cmd.treaty_id))
+                if code != _treaties.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, ProposePeaceAgreementCommand):
+                # ETS-M44 peace agreement, civil implementation (same isolated setting; OFF: M44A_OFF). The terms
+                # are checked first, then the one treaty rule; a refusal changes nothing.
+                rep = grant = admin = None
+                if cmd.reparation_payer_id >= 0:
+                    rep = _peace.Reparation(int(cmd.reparation_payer_id), float(cmd.reparation_amount),
+                                            int(cmd.reparation_count), int(cmd.reparation_first_offset),
+                                            int(cmd.reparation_interval_weeks))
+                if cmd.grant_funder_id >= 0:
+                    grant = _peace.Reconstruction(int(cmd.grant_funder_id), tuple(int(r) for r in cmd.grant_region_ids),
+                                                  float(cmd.grant_weekly), int(cmd.grant_weeks))
+                if cmd.admin_country_id >= 0:
+                    admin = _peace.CivilAdmin(int(cmd.admin_country_id), tuple(int(r) for r in cmd.admin_region_ids))
+                code, evs = _peace.propose(st, cid, int(cmd.partner_country_id), int(cmd.entry_delay_weeks),
+                                           int(cmd.duration_weeks), rep, grant, admin)
+                if code != _treaties.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, (ProposeCustomsUnionCommand, CustomsUnionActionCommand)):
+                # ETS-M44 customs union (same isolated setting; OFF: M44A_OFF, nothing changes). One rule for every
+                # country, player or AI: game.diplomacy.customs_union.action_block, the codes the UI and AI see.
+                if isinstance(cmd, ProposeCustomsUnionCommand):
+                    code, evs = _customs.apply(st, cid, "cu_propose", invitees=tuple(cmd.invitee_country_ids),
+                                               cet_rate=cmd.cet_rate, excluded_goods=tuple(cmd.excluded_goods),
+                                               excluded_regions=tuple(cmd.excluded_region_uids),
+                                               entry_delay=cmd.entry_delay_weeks, duration=cmd.duration_weeks)
+                else:
+                    code, evs = _customs.apply(st, cid, str(cmd.action), int(cmd.union_id))
+                if code != _treaties.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
                 applied.append(cmd)
 
             elif isinstance(cmd, SelectTechCommand):
@@ -1418,13 +1497,30 @@ class SimulationCore:
         if st.m43_farm:
             # ETS-M43-C owner check after the commands, before stage 3 orders and stage 5 production
             self.last_week_events.extend(_farm.reconcile_owners(st))
+        treaty_waiver = treaty_waived = treaty_charged = None
+        customs = None
+        if st.m44_treaty:
+            # ETS-M44-A calendar after this week's treaty commands, before any market: scheduled entry into force
+            # and end. The duty waiver of the treaties in force this week goes to stage 4 below.
+            self.last_week_events.extend(_treaties.advance_week_start(st))
+            treaty_waiver = _treaties.export_waiver_matrix(st)
+            treaty_waived = np.zeros(treaty_waiver.shape, dtype=np.float64)
+            treaty_charged = np.zeros(treaty_waiver.shape, dtype=np.float64)
+            # ETS-M44 peace agreements (only once one has been proposed): this week's civil contracts, once
+            self.last_week_events.extend(_peace.advance_week(st))
+            # ETS-M44 customs unions (only once one has been proposed): calendar, then this week's union markets
+            self.last_week_events.extend(_customs.advance_week_start(st))
+            customs = _customs.market_arrays(st)
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
         treasury_ops_start = st.country_treasury.copy()
         marks.append(("commands_capacity", _now()))
 
         # Stage 1: Inbound logistics & escrow clearance
-        stage1_clear_escrows(st)
+        s1_flags = stage1_clear_escrows(st)
+        if customs is not None:
+            # customs composition of the cargo that arrived (or was lost): free-circulation arrivals by market, good
+            _customs.take_arrivals(st, s1_flags, customs)
         marks.append(("s1_escrow", _now()))
 
         # Stage 2: 4-tier infrastructure & thermal allocation
@@ -1452,7 +1548,18 @@ class SimulationCore:
             cproj_order_qty,
             cproj_alloc_qty,
             cproj_escrow_cash,
+            export_waiver=treaty_waiver,
+            waived_duty_out=treaty_waived,
+            charged_duty_out=treaty_charged,
+            customs=customs[0] if customs is not None else None,
         )
+        if treaty_waived is not None:
+            # ETS-M44-A: one source, the cargo that actually departed in this week's settlement. The implementation
+            # ledger books the waived duty once per treaty and week; the same week's charged/waived duty by country
+            # pair is kept as the measured record the treaty screen and the AI read (never the planned volumes).
+            self.last_week_events.extend(_treaties.record_week(st, treaty_charged, treaty_waived))
+        if customs is not None:
+            self.last_week_events.extend(_customs.record_week(st, customs))
         marks.append(("s4_market_trade", _now()))
 
         # Stage 5: Actual-input-constrained production finalization
@@ -1510,6 +1617,11 @@ class SimulationCore:
                 from game.politics import bills as _bills
 
                 self.last_week_events.extend(_bills.advance_week(st))
+            if "civil" in st.pol21:
+                # ETS-M44-CIVIL-TRANSITION: amendments, then movements, on this week's interest groups
+                from game.politics import civil_transition as _civil
+
+                self.last_week_events.extend(_civil.advance_week(st))
             marks.append(("pol21", _now()))
 
         # Update country fiscal tracking & active research progress

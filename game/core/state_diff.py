@@ -29,6 +29,7 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
+from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
 from game.politics.laws import (
@@ -54,6 +55,20 @@ from game.space.tech import (
     missing_tech_prerequisites,
     tech_research_block_reason,
 )
+
+
+def _cu_member(st, union_id: int, p_cid: int) -> bool:
+    """True when the player country is (or was) a member of this customs union (ETS-M44 alerts only)."""
+    d = getattr(st, "m44_treaty", None) or {}
+    b = d.get("customs_unions")
+    if not b or not (0 <= p_cid < len(st.country_uid)):
+        return False
+    me = int(st.country_uid[p_cid])
+    return any(int(u["id"]) == union_id and any(int(m["uid"]) == me for m in u["members"]) for u in b["unions"])
+
+
+def _treaty_event_ko(kind: str) -> str:
+    return _TREATY_EVENT_KO.get(kind, kind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +493,10 @@ class PoliticsSummary:
     colonies: tuple[ColonyIndependenceEntry, ...] = ()
     releasable_regions: tuple[tuple[int, str], ...] = ()
     bills: BillsSummary | None = None
+    # ETS-M44-A isolated treaty pilot (None = OFF): game.diplomacy.treaties.TreatyView, the codes the engine applies
+    treaties: object | None = None
+    # ETS-M44-CIVIL-TRANSITION (None = OFF): game.politics.civil_transition.CivilView, the codes the engine applies
+    civil: object | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -548,6 +567,14 @@ def _pause_found(st, bill: dict) -> str:
             found = rec["detail"].get("found", "")
             return f" ({found})" if found else ""
     return ""
+
+
+def _civil_view(st: SimState):
+    if not st.pol21 or "civil" not in st.pol21:
+        return None
+    from game.politics.civil_transition import view
+
+    return view(st)
 
 
 def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
@@ -833,6 +860,27 @@ def build_state_diff(
                                                                      int(ev.get("new_owner_id", -1))):
             alerts.append(AlertItem(severity="WARN", category="TECH", region_id=-1,
                                     message="집약 농법(시험) 농장이 다른 나라로 넘어가 전환 전 농법으로 돌아갔습니다"))
+        elif str(ev.get("type", "")).startswith("TREATY_") and ev.get("type") != "TREATY_IMPLEMENTED" \
+                and 0 <= p_cid < len(st.country_idx_to_code) and st.country_idx_to_code[p_cid] in ev.get("parties", ()):
+            # ETS-M44-A: life-cycle steps of a treaty the player is party to (weekly implementation is in the tab)
+            kind = str(ev["type"])[len("TREATY_"):]
+            text = {"REJECTED": "거절", "SCHEDULED": f"양국 비준 완료, {ev.get('entry_week')}주 발효 예약",
+                    "NOTICE": f"종료 통보, {ev.get('end_week')}주 종료"}.get(kind, _treaty_event_ko(kind))
+            alerts.append(AlertItem(severity="INFO", category="LAW", region_id=-1,
+                                    message=f"조약 {ev.get('treaty_id')} ({' ↔ '.join(ev.get('parties', ()))}): {text}"))
+        elif str(ev.get("type", "")).startswith("CU_") and ev.get("type") != "CU_IMPLEMENTED" \
+                and _cu_member(st, int(ev.get("union_id", -1)), p_cid):
+            # ETS-M44: life-cycle steps of a customs union the player is in (weekly implementation is in the tab)
+            from game.diplomacy.customs_union import EVENT_KO as _CU_EVENT_KO
+
+            kind = str(ev["type"])[len("CU_"):]
+            who = ""
+            if int(ev.get("country_uid", -1)) >= 0:
+                rows = np.nonzero(np.asarray(st.country_uid) == int(ev["country_uid"]))[0]
+                who = f" {st.country_idx_to_code[int(rows[0])]}" if rows.shape[0] == 1 else ""
+            alerts.append(AlertItem(severity="INFO", category="LAW", region_id=-1,
+                                    message=f"관세동맹 {ev.get('union_id')}:{who} {_CU_EVENT_KO.get(kind, kind)}"
+                                            f" (동맹 상태: {ev.get('status', '')})"))
         elif ev.get("type") == "M43C_TECH_COMPLETED" and int(ev.get("country_id", -1)) == p_cid:
             alerts.append(AlertItem(severity="INFO", category="TECH", region_id=-1,
                                     message=f"기술 연구 완료: {_farm_mod.PILOT_TECH.name} — 농장에서 집약 농법을 고를 수 있습니다"))
@@ -1284,6 +1332,8 @@ def build_state_diff(
         colonies=tuple(colonies_out),
         releasable_regions=tuple(releasable_out),
         bills=_bills_summary(st, p_cid),
+        treaties=_treaty_view(st) if st.m44_treaty else None,
+        civil=_civil_view(st),
     )
 
     outliner_summary = OutlinerSummary(

@@ -46,6 +46,14 @@ def _farm_pilot_view(state: SimState):
     return view(state)
 
 
+def _treaty_view(state: SimState):
+    if not state.m44_treaty:
+        return None
+    from game.diplomacy.treaties import view
+
+    return view(state)
+
+
 def _pol21_view(state: SimState):
     if not state.pol21:
         return None
@@ -58,6 +66,14 @@ def _bills_view(state: SimState):
     if not state.pol21 or "bills" not in state.pol21:
         return None
     from game.politics.bills import view
+
+    return view(state)
+
+
+def _civil_view(state: SimState):
+    if not state.pol21 or "civil" not in state.pol21:
+        return None
+    from game.politics.civil_transition import view
 
     return view(state)
 
@@ -217,6 +233,12 @@ class StateSnapshot:
     bills: object | None = None
     # ETS-M43-C isolated 1836 farm pilot (None = OFF): game.economy.farm_pilot.FarmPilotView, read-only
     farm_pilot: object | None = None
+    # ETS-M44-A isolated 1836 treaty pilot (None = OFF): game.diplomacy.treaties.TreatyView with the permission codes
+    # the UI shows and the AI reads (the engine applies commands with the same rule)
+    treaty: object | None = None
+    # ETS-M44-CIVIL-TRANSITION (None = OFF): game.politics.civil_transition.CivilView with the response codes the UI
+    # shows and the AI reads (the engine applies commands with the same rule)
+    civil: object | None = None
 
     @classmethod
     def from_state(
@@ -432,4 +454,6 @@ class StateSnapshot:
             pol21=_pol21_view(state),
             bills=_bills_view(state),
             farm_pilot=_farm_pilot_view(state),
+            treaty=_treaty_view(state),
+            civil=_civil_view(state),
         )

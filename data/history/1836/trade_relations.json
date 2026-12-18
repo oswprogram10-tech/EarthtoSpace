@@ -1,0 +1,84 @@
+{
+  "schema": "ets.m44.trade_relations.v1",
+  "start_date": "1836-01-01",
+  "purpose": "M4-4 read-only historical comparison fixture (roadmap section 4 M4-4: compare 1836 Zollverein and Steuerverein by territory, entry date, internal exemption and common external tariff). It is never applied to the game: none of these polities except PRU is a country of the 1836 scenario, and no date here is scheduled or forced in the sandbox.",
+  "tariff_policy": {
+    "historical_rates_entered": false,
+    "reason_ko": "역사 관세액은 이번에 검증하지 못했다. 1836년 후기에 발행된 1837–39 관세표는 시작값으로 쓰지 않고, 역사적 중량당 관세를 퍼센트로 바꾸어 넣지 않는다. 시험판의 공동 대외관세는 합성 시험값이다."
+  },
+  "relations": [
+    {
+      "id": "zollverein",
+      "kind": "customs_union",
+      "name_ko": "독일 관세동맹(졸페라인)",
+      "internal_exemption": true,
+      "common_external_tariff": "unverified",
+      "sources": ["M4-4 사용자 지시(ETS-M44-END-TO-END)", "2차 자료: Zollverein 개관(위키백과·독일역사박물관 LeMO 1836 지도 설명)"],
+      "members": [
+        {"polity": "PRU", "game_country": "PRU", "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "game_regions_of_PRU", "note_ko": "창설 회원. 1833년 3월 조약(일자 미기록). 게임 지역 단위로 영토를 대조하지는 않았다."},
+        {"polity": "HED", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "창설 회원(1828 프로이센-헤센 관세동맹에서 이어짐)."},
+        {"polity": "HES", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "창설 회원(1831 가입 조약을 거쳐 1834 통합). 가입 조약 일자는 기록하지 않음."},
+        {"polity": "BAV", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "창설 회원."},
+        {"polity": "WUR", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "창설 회원."},
+        {"polity": "SAX", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "창설 회원."},
+        {"polity": "THURINGIA", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1834-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "튀링겐 소국들(개별 국가 목록은 기록하지 않음)."},
+        {"polity": "BAD", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": "1836-01-01", "historical_entry_reference": null, "territory": "polity_only", "note_ko": "1836-01-01 유효(사용자 지시, 2차 자료 일치). 서명일은 기록하지 않음."},
+        {"polity": "NAS", "game_country": null, "status_at_start": "SIGNED", "signed_date": null, "entry_date": null, "historical_entry_reference": "1836-04-01", "territory": "polity_only", "note_ko": "시작일에 서명만 된 상태(사용자 지시). 역사상 발효 1836-04-01은 기록만 하며 샌드박스에서 강제하지 않는다. 일부 2차 자료는 1836-01-01로 적어 자료가 갈린다(미확정)."},
+        {"polity": "FRM", "game_country": null, "status_at_start": "UNSIGNED", "signed_date": null, "entry_date": null, "historical_entry_reference": "1836-04-01", "territory": "polity_only", "note_ko": "시작일에 미서명(사용자 지시). 역사상 발효 1836-04-01은 기록만 하며 강제하지 않는다. 일부 2차 자료는 1836-02-01로 적어 자료가 갈린다(미확정)."}
+      ]
+    },
+    {
+      "id": "steuerverein",
+      "kind": "customs_union",
+      "name_ko": "세무동맹(슈토이어페라인)",
+      "internal_exemption": true,
+      "common_external_tariff": "unverified",
+      "sources": ["M4-4 사용자 지시(ETS-M44-END-TO-END)", "2차 자료: Steuerverein 개관(위키백과)"],
+      "members": [
+        {"polity": "HAN", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "1834년 결성 회원. 조약·발효 일자는 확인하지 못해 비워 둔다."},
+        {"polity": "BRA", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "1834년 결성 회원. 조약·발효 일자는 확인하지 못해 비워 둔다."},
+        {"polity": "OLD", "game_country": null, "status_at_start": "NOT_YET", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "undetermined_date": "1836-05-07", "undetermined_date_kind_ko": "종류 미확인(서명·비준·발효 중 무엇인지 확인하지 못함). 발효일로 추정하지 않는다.", "note_ko": "1836년 가입. 시작일에는 아직 회원이 아니다."}
+      ]
+    },
+    {
+      "id": "german_confederation",
+      "kind": "political_defence_confederation",
+      "name_ko": "독일 연방(정치·방위)",
+      "internal_exemption": false,
+      "common_external_tariff": "none",
+      "sources": ["마스터 §12.1 독일 연방 제후국 목록", "마스터 §8.3.45: 관세동맹과 별도 관리"],
+      "members": [
+        {"polity": "PRU", "game_country": "PRU", "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "federal_lands_only", "note_ko": "연방 소속 영토만 해당(지역 단위 대조는 하지 않음). 관세 효과 없음."},
+        {"polity": "AUS", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "federal_lands_only", "note_ko": "연방 소속 영토만 해당. 졸페라인 회원 아님. 관세 효과 없음."},
+        {"polity": "HAN", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "연방 회원이면서 슈토이어페라인 회원: 두 관계는 서로 다른 기록이다."},
+        {"polity": "BAD", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "연방 회원이면서 졸페라인 회원: 두 관계는 서로 다른 기록이다."},
+        {"polity": "FRM", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "연방 회원(자유시). 시작일에 졸페라인 미서명: 연방 소속이 관세동맹 가입을 뜻하지 않는다."},
+        {"polity": "LUX", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "네덜란드 동군연합(마스터 §12.1). 연방 회원."}
+      ],
+      "members_note_ko": "마스터 §12.1 목록의 나머지 제후국은 이 비교 fixture에 옮기지 않았다(관세 비교에 필요한 대표 사례만)."
+    },
+    {
+      "id": "personal_union_gbr_han",
+      "kind": "personal_union",
+      "name_ko": "영국-하노버 동군연합",
+      "internal_exemption": false,
+      "common_external_tariff": "none",
+      "sources": ["마스터 §8.3.45: 동군연합은 관세동맹과 별도 관리", "일반 역사 사실: 1837년까지 같은 군주"],
+      "members": [
+        {"polity": "GBR", "game_country": "GBR", "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "relation_only", "note_ko": "같은 군주. 관세 관계가 아니다: 영국은 슈토이어페라인 회원이 아니다."},
+        {"polity": "HAN", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "같은 군주."}
+      ]
+    },
+    {
+      "id": "habsburg_internal",
+      "kind": "internal_administration",
+      "name_ko": "합스부르크 내부 행정·관할",
+      "internal_exemption": false,
+      "common_external_tariff": "none",
+      "sources": ["로드맵 6A", "마스터 §8.3.45: 합스부르크 내부 관할과 별도 관리"],
+      "members": [
+        {"polity": "AUS", "game_country": null, "status_at_start": "IN_FORCE", "signed_date": null, "entry_date": null, "historical_entry_reference": null, "territory": "polity_only", "note_ko": "제국 내부 관할(왕관령·왕국 사이의 행정·종속). 조약이 아니며 관세동맹 회원 관계로 다루지 않는다. 내부 관세선 세부는 이번에 기록하지 않음."}
+      ]
+    }
+  ]
+}
