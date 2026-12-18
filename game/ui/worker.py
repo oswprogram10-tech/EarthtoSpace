@@ -11,6 +11,7 @@ from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
 from game.core.commands import Command, SelectTechCommand
+from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
@@ -159,7 +160,14 @@ class SimWorker(QThread):
         for cmd, reason in self._core.last_command_rejections:
             if int(getattr(cmd, "country_id", -1)) != int(p_cid):
                 continue
-            if isinstance(cmd, SelectTechCommand):
+            if str(reason).startswith("M43C_") or (
+                    isinstance(cmd, SelectTechCommand) and self._core.state.m43_farm
+                    and cmd.tech_id == _farm.PILOT_TECH.tech_id):
+                # ETS-M43-C farm pilot (research and farm method refusals, Korean text)
+                what = "연구 착수 거부 — " + _farm.PILOT_TECH.name if isinstance(cmd, SelectTechCommand) else "농장 생산 방식 거부"
+                text = _farm.REASON_KO.get(str(reason), TECH_REJECT_REASON_TEXT.get(str(reason), str(reason)))
+                self.status_message.emit(f"{what}: {text}")
+            elif isinstance(cmd, SelectTechCommand):
                 tid = TECH_INDEX_BY_ID.get(cmd.tech_id, -1)
                 name = TECH_SPECS[tid].name if tid >= 0 else cmd.tech_id
                 text = TECH_REJECT_REASON_TEXT.get(reason, reason)
@@ -191,7 +199,7 @@ class SimWorker(QThread):
                 ctx = context_of(self._core)
             new_core = load_simulation(load_p, experiment=ctx)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if new_core.state.pol21:
+            if new_core.state.pol21 or new_core.state.m43_farm:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

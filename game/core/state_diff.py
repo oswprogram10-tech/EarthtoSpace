@@ -28,6 +28,7 @@ from game.core.constants import (
 from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
+from game.economy import farm_pilot as _farm_mod
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
 from game.politics.laws import (
@@ -129,6 +130,10 @@ class BuildingSummary:
     cash_reserve: float
     profit: float
     is_bankrupt: bool
+    # ETS-M43-C farm pilot (OFF: ""): "traditional" / "intensive" on the pilot country's farms, and why the
+    # player cannot switch it now ("" = can)
+    pilot_pm: str = ""
+    pilot_lock: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,6 +326,28 @@ class TechEntry:
     lock_reason: str = ""  # why the player cannot start it now ("" if available), D01
 
 
+def _farm_pilot_pm(st: SimState, b: int, owner: int, p_cid: int, farm_c: int) -> tuple[str, str]:
+    """ETS-M43-C: (method, lock text) of one building for the pilot button; ("", "") when not a pilot farm."""
+    if not st.m43_farm or owner != farm_c or farm_c < 0 or str(st.bldg_idx_to_key[b]) != _farm_mod.FARM_KEY:
+        return "", ""
+    on = _farm_mod.is_intensive(st, b)
+    target = _farm_mod.PM_TRADITIONAL if on else _farm_mod.PM_INTENSIVE
+    why = "BUILDING_BANKRUPT" if st.bldg_is_bankrupt[b] != 0 else _farm_mod.pm_block(st, p_cid, b, target, p_cid)
+    return ("intensive" if on else "traditional"), ("" if why is None else _farm_mod.REASON_KO.get(why, why))
+
+
+def _farm_pilot_tech_entries(st: SimState, p_cid: int) -> tuple["TechEntry", ...]:
+    """ETS-M43-C: the pilot tech row of the research window (none when OFF)."""
+    if not st.m43_farm:
+        return ()
+    pt, r = _farm_mod.PILOT_TECH, st.m43_farm["research"]
+    why = _farm_mod.research_block(st, p_cid, p_cid)
+    return (TechEntry(idx=-1, tech_id=pt.tech_id, name=pt.name, era=pt.era, cost=float(pt.cost),
+                      progress=float(r["progress"]), owned=bool(r["owned"]), available=why is None,
+                      active=bool(r["active"]), effect_summary=pt.effect_summary,
+                      lock_reason="" if why is None else _farm_mod.REASON_KO.get(why, why)),)
+
+
 def tech_lock_reason_text(st: SimState, country_idx: int, tech_idx: int) -> str:
     """Player-facing reason a tech cannot be started now, or "" if it can."""
     reason = tech_research_block_reason(st, country_idx, tech_idx)
@@ -495,6 +522,7 @@ class StateDiff:
     politics: PoliticsSummary
     outliner: OutlinerSummary
     render_frame: RendererFrameData
+    farm_pilot: object | None = None  # ETS-M43-C: game.economy.farm_pilot.FarmPilotView (None = OFF)
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -589,6 +617,7 @@ def build_state_diff(
     # Aggregate GDP & pop SoL per country
     n_r = int(st.region_id.shape[0])
     n_b = int(st.bldg_id.shape[0])
+    farm_c = _farm_mod.pilot_country(st) if st.m43_farm else -1  # ETS-M43-C (OFF: -1)
     n_p = int(st.pop_id.shape[0])
 
     # Build regions
@@ -619,6 +648,7 @@ def build_state_diff(
         for b in range(n_b):
             if int(st.bldg_region_id[b]) != r:
                 continue
+            pilot_pm, pilot_lock = _farm_pilot_pm(st, b, oc, p_cid, farm_c)
             b_rev = float(st.bldg_revenue[b])
             b_cost = float(st.bldg_input_cost[b] + st.bldg_wages_paid[b] + st.bldg_taxes_paid[b])
             if 0 <= oc < n_c:
@@ -638,6 +668,8 @@ def build_state_diff(
                     cash_reserve=float(st.bldg_cash_reserve[b]),
                     profit=b_rev - b_cost,
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
+                    pilot_pm=pilot_pm,
+                    pilot_lock=pilot_lock,
                 )
             )
 
@@ -797,6 +829,13 @@ def build_state_diff(
                     message=f"기술 연구 완료: {ev.get('tech_id')}",
                 )
             )
+        elif ev.get("type") == "M43C_FARM_RESTORED" and p_cid in (int(ev.get("pilot_country_id", -1)),
+                                                                     int(ev.get("new_owner_id", -1))):
+            alerts.append(AlertItem(severity="WARN", category="TECH", region_id=-1,
+                                    message="집약 농법(시험) 농장이 다른 나라로 넘어가 전환 전 농법으로 돌아갔습니다"))
+        elif ev.get("type") == "M43C_TECH_COMPLETED" and int(ev.get("country_id", -1)) == p_cid:
+            alerts.append(AlertItem(severity="INFO", category="TECH", region_id=-1,
+                                    message=f"기술 연구 완료: {_farm_mod.PILOT_TECH.name} — 농장에서 집약 농법을 고를 수 있습니다"))
         elif ev.get("type") == "LAW" and int(ev.get("country_id", -1)) == p_cid:
             alerts.append(
                 AlertItem(
@@ -852,6 +891,12 @@ def build_state_diff(
         t_name = "없음"
         t_prog = 0.0
         t_cost = 1.0
+    if st.m43_farm and st.m43_farm["research"]["active"] and farm_c == p_cid:
+        # ETS-M43-C: the pilot tech holds the player's research slot
+        t_code = _farm_mod.PILOT_TECH.tech_id
+        t_name = _farm_mod.PILOT_TECH.name
+        t_prog = float(st.m43_farm["research"]["progress"])
+        t_cost = float(_farm_mod.PILOT_TECH.cost)
     unlocked = tuple(i for i in range(len(TECH_SPECS)) if int(st.country_tech_owned[p_cid, i]) != 0)
     en_opt_idx = int(st.country_enacting_law_option[p_cid])
     en_law_name = "없음"
@@ -1119,7 +1164,7 @@ def build_state_diff(
             lock_reason=tech_lock_reason_text(st, p_cid, t.idx),
         )
         for t in TECH_SPECS
-    )
+    ) + _farm_pilot_tech_entries(st, p_cid)
     leases_out = tuple(
         LeaseTreatyEntry(
             lessee_tag=str(tr["lessee_tag"]),
@@ -1302,4 +1347,5 @@ def build_state_diff(
         politics=politics_summary,
         outliner=outliner_summary,
         render_frame=render_frame,
+        farm_pilot=_farm_mod.view(st) if st.m43_farm else None,
     )
