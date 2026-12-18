@@ -66,7 +66,16 @@ def test_1836_opens_on_the_globe_with_owners_and_markers(win1836):
     assert w.globe is not None and w._view_stack.currentWidget() is w.globe
     assert w._btn_layer_globe.isChecked()
     f = w.globe.frame
-    assert f.province_region_index.shape[0] == w.globe.geo.n_provinces
+    # WORLD-APPLY-01: the globe draws the finer 1836 layer while the game's frame stays on the base
+    # provinces; every shown piece maps to a base province (or none) and the mapped table covers the map.
+    pd_ = w.globe.parent_dense
+    if pd_ is None:
+        assert f.province_region_index.shape[0] == w.globe.geo.n_provinces
+    else:
+        assert pd_.shape[0] == w.globe.geo.n_provinces
+        assert int(pd_.max()) < f.province_region_index.shape[0]
+    shown_pri = w.globe._frame_arrays()[0]
+    assert shown_pri.shape[0] == w.globe.geo.n_provinces
     owned = f.province_region_index >= 0
     import json
 
@@ -74,7 +83,11 @@ def test_1836_opens_on_the_globe_with_owners_and_markers(win1836):
     assert int(owned.sum()) == sum(len(v) for v in raw["geography"]["region_provinces"].values())  # 841
     assert set(np.unique(f.region_owner_id[f.province_region_index[owned]])) == set(range(6))
     # map labels use the short names since M42-011 (full names stay in the state and tooltips)
-    assert len(w.globe.owner_names) == 6 and "프로이센" in w.globe.owner_names.values()
+    # the 1836 layer also names read-only and display polities (owner ids >= READONLY_OWNER0)
+    from game.renderer.globe.widget import READONLY_OWNER0
+
+    game_names = {k: v for k, v in w.globe.owner_names.items() if k < READONLY_OWNER0}
+    assert sorted(game_names) == list(range(6)) and "프로이센" in game_names.values()
     kinds = w.globe.marker_kind
     assert kinds.count("capital") == 6 and kinds.count("port") > 50
     # camera starts on London; the centre pixel is the London state
@@ -83,7 +96,7 @@ def test_1836_opens_on_the_globe_with_owners_and_markers(win1836):
     dense = w.globe.pick_at_cpu(cx, cy)
     from game.renderer.globe.picking import region_of_dense
 
-    rid = region_of_dense(dense, f.province_region_index)
+    rid = region_of_dense(dense, shown_pri)  # the pick is a piece of the shown layer
     assert rid >= 0 and f.node_codes[rid] == "hist1836.GBR_LONDON"
     assert w.region_inspector._get_selected().region_id == rid  # inspector opens on the capital
     w._on_region_selected(rid)  # what a click does
@@ -151,8 +164,17 @@ def test_country_label_sits_on_the_core_not_overseas():
     try:
         g = w.globe
         pri, _rgba, owner = g._frame_arrays()
-        assert len(g.country_homes) == 6
-        lab = {lb.text: lb for lb in g.labels.country_labels(pri, owner, g.owner_names, g.country_homes)}
+        # read-only countries on the 1836 layer (JOSEON-BIND-01) get homes too, under READONLY_OWNER0;
+        # every one of the 6 game countries must have its own
+        from game.renderer.globe.widget import READONLY_OWNER0
+
+        assert {k for k in g.country_homes if k < READONLY_OWNER0} == set(range(6))
+        assert all(k >= READONLY_OWNER0 for k in g.country_homes if k not in range(6))
+        # CLOSURE-04 display polities share names with game countries (e.g. British North America is also
+        # "영국"), so the game countries' own labels are taken with every non-game owner masked out
+        game_owner = np.where(owner < READONLY_OWNER0, owner, -1)
+        lab = {lb.text: lb for lb in g.labels.country_labels(pri, game_owner, g.owner_names, g.country_homes)}
+        assert len(lab) == 6
         fra = lab["프랑스"]  # short names on the map since M42-011
         assert 43.0 < fra.lat < 50.0 and -2.0 < fra.lon < 7.0, (fra.lat, fra.lon)
         gbr = lab["영국"]

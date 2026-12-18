@@ -288,8 +288,11 @@ def test_tags_differ_from_dplus_source_raises():
 def test_half_value_or_out_of_range_vector_raises():
     # B2-FIX-02 A-N01 (design 8.3.24): a 0.5 is a legal value only with a recorded axis_basis; without one it is
     # still refused. Off-grid and out-of-range values are refused as before.
+    # Since PR #8 every ideology records an axis_basis for every axis, so the record of this axis is removed
+    # first: otherwise the 0.5 is legal and only the D+ source cross-check (a different error) fires.
     def m(ideo, *_):
         ideo["ideologies"][0]["vector"][0] = 0.5
+        ideo["ideologies"][0].get("axis_basis", {}).pop(ideo["axes"][0], None)
     _expect_error(m, "axis_basis 근거가 없습니다")
 
     for bad, why in ((0.25, "0.5 단위"), (2.5, "범위 밖"), (3, "범위 밖"), (True, "숫자 또는 null")):
