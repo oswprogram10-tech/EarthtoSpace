@@ -21,10 +21,12 @@ from PySide6.QtWidgets import (
 )
 
 from game.core.commands import (
+    ProposeBillCommand,
     ReleaseRegionCommand,
     ResolveIndependenceCommand,
     SetTaxRateCommand,
     StartLawCommand,
+    WithdrawBillCommand,
 )
 from game.core.state_diff import StateDiff
 
@@ -73,6 +75,35 @@ class PoliticsPanel(QWidget):
         tax_btn.clicked.connect(self._on_apply_tax)
         tax_l.addWidget(tax_btn)
         pol_l.addWidget(tax_box)
+
+        # M4-2.1C (experimental, shown only when the isolated switch is on): bills of the 23 priority categories
+        self._bill_box = QGroupBox("법안 발의 · 심의 · 승인 · 시행 (실험 2.1C)")
+        bill_l = QVBoxLayout(self._bill_box)
+        self._bill_info_lbl = QLabel("")
+        self._bill_info_lbl.setWordWrap(True)
+        bill_l.addWidget(self._bill_info_lbl)
+        self._bill_combo = QComboBox()
+        self._bill_combo.currentIndexChanged.connect(self._on_bill_selection)
+        bill_l.addWidget(self._bill_combo)
+        self._bill_reason_lbl = QLabel("")
+        self._bill_reason_lbl.setWordWrap(True)
+        bill_l.addWidget(self._bill_reason_lbl)
+        bill_row = QHBoxLayout()
+        self._bill_propose_btn = QPushButton("법안 발의")
+        self._bill_propose_btn.setObjectName("PrimaryAction")
+        self._bill_propose_btn.clicked.connect(self._on_propose_bill)
+        self._bill_withdraw_btn = QPushButton("법안 철회")
+        self._bill_withdraw_btn.clicked.connect(self._on_withdraw_bill)
+        bill_row.addWidget(self._bill_propose_btn)
+        bill_row.addWidget(self._bill_withdraw_btn)
+        bill_l.addLayout(bill_row)
+        self._bill_status_lbl = QLabel("")
+        self._bill_status_lbl.setWordWrap(True)
+        bill_l.addWidget(self._bill_status_lbl)
+        self._bill_box.setVisible(False)
+        self._bill_options: dict[str, object] = {}
+        self._bill_active_id = -1
+        pol_l.addWidget(self._bill_box)
 
         law_box = QGroupBox("핵심 법률 제정")
         law_l = QVBoxLayout(law_box)
@@ -203,6 +234,8 @@ class PoliticsPanel(QWidget):
         self._law_option_combo.blockSignals(False)
         self._law_summary_lbl.setText("<br>".join(lines))
 
+        self._update_bills(diff)
+
         # Colony 2-Axis Independence Table
         cols = diff.politics.colonies
         self._colony_table.setRowCount(len(cols))
@@ -244,6 +277,56 @@ class PoliticsPanel(QWidget):
                 law_id=law_id,
             )
         )
+
+    # ------------------------------------------------------------------ M4-2.1C bills
+    def _update_bills(self, diff: StateDiff) -> None:
+        bs = getattr(diff.politics, "bills", None)
+        self._bill_box.setVisible(bs is not None)
+        if bs is None:
+            return
+        src = "승인 2E 정본" if bs.pref_source == "2E" else f"A군 r6만({bs.pref_missing})"
+        gate = "통과" if not bs.gate_010 else "미통과: " + "; ".join(bs.gate_010)
+        self._bill_info_lbl.setText(f"승인 구조: {bs.body}<br>선호 원천: {src}<br>010 관문: {gate}")
+        self._bill_options = {o.law_id: o for o in bs.options}
+        keep = self._bill_combo.currentData()
+        self._bill_combo.blockSignals(True)
+        self._bill_combo.clear()
+        for o in bs.options:
+            if o.is_current:
+                continue
+            mark = "" if o.code == "OK" else " [불가]"
+            demand = (f" 이해집단 지지 {o.yes*100:.0f}%·반대 {o.no*100:.0f}% → {o.outcome}" if o.outcome else "")
+            self._bill_combo.addItem(f"[{o.category} {o.category_name}] {o.name}{mark}{demand}", o.law_id)
+        if keep:
+            i = self._bill_combo.findData(keep)
+            if i >= 0:
+                self._bill_combo.setCurrentIndex(i)
+        self._bill_combo.blockSignals(False)
+        self._bill_active_id = int(bs.active_bill_id)
+        self._bill_withdraw_btn.setEnabled(self._bill_active_id >= 0)
+        self._bill_status_lbl.setText("<br>".join([bs.active_text, *bs.history]))
+        self._on_bill_selection()
+
+    def _on_bill_selection(self, *_a) -> None:
+        o = self._bill_options.get(self._bill_combo.currentData())
+        if o is None:
+            self._bill_reason_lbl.setText("")
+            self._bill_propose_btn.setEnabled(False)
+            return
+        self._bill_reason_lbl.setText(f"{o.code}: {o.reason}")
+        self._bill_propose_btn.setEnabled(o.code == "OK")
+
+    def _on_propose_bill(self) -> None:
+        if self._diff is None or self._bill_combo.count() == 0:
+            return
+        self.command_emitted.emit(ProposeBillCommand(country_id=self._diff.tick.player_country_id,
+                                                     law_id=str(self._bill_combo.currentData())))
+
+    def _on_withdraw_bill(self) -> None:
+        if self._diff is None or self._bill_active_id < 0:
+            return
+        self.command_emitted.emit(WithdrawBillCommand(country_id=self._diff.tick.player_country_id,
+                                                      bill_id=self._bill_active_id))
 
     def _on_resolve_crisis(self, choice: str) -> None:
         if self._diff is None:

@@ -451,7 +451,7 @@ def split_region(
     p_move = p_in[np.isin(state.pop_anchor_uid[p_in], moved_uids)]
     state.pop_region_id[p_move] = new_r
     for p in p_move.tolist():  # B2 movement ledger: the whole cohort changes region, head count unchanged
-        _moves.record(state, _moves.REGION_MOVE, p, p, int(state.pop_size[p]))
+        _moves.record(state, _moves.REGION_MOVE, p, p, int(state.pop_size[p]), src_region=region_idx)
 
     # --- law overrides of the parent apply to the split-off part too (M42-004)
     inherit = np.flatnonzero(state.lawovr_region_uid == parent_uid)

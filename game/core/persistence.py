@@ -95,6 +95,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
     payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION, _POLITICS_KEY: int(POLITICS_MODEL_VERSION)}
     for f in fields(SimState):
         val = getattr(state, f.name)
+        if f.name == "pol21":
+            if val:  # M4-2.1B/C runtime block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.politics.pol21 import encode as _pol21_encode
+
+                payload[f.name] = _pol21_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -134,7 +140,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload:
+        if f.name not in payload or f.name == "pol21":
             continue
         raw = payload[f.name]
         try:
@@ -162,6 +168,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         state.next_region_uid = int(state.region_uid.max()) + 1 if n_r else 1
     if "country_uid" not in payload or "pop_uid" not in payload or "bldg_uid" not in payload:
         _add_uids(state, payload)
+    if payload.get("pol21"):
+        from game.politics.pol21 import Pol21Error, decode as _pol21_decode
+
+        try:
+            state.pol21 = _pol21_decode(payload["pol21"], state)
+        except (Pol21Error, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"정치 런타임(2.1B/C) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -447,6 +460,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.core.owners import owner_errors
 
     errors.extend(owner_errors(state))  # M42-012: building owners point at a real country / pop / corporation
+    from game.politics.pol21 import errors as pol21_errors
+
+    errors.extend(pol21_errors(state))  # M4-2.1B/C runtime block (empty when OFF)
     return errors
 
 
@@ -473,17 +489,29 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     """Serialize SimulationCore state via msgpack + zstandard compressed binary."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    raw_bytes = msgpack.packb(_encode_state(core.state), use_bin_type=True)
+    payload = _encode_state(core.state)
+    if core.state.pol21:
+        # ETS-M421BC-FIX P0: an opted-in experimental game is never written as a normal format-6 save (an older
+        # version would drop its political block); it gets its own envelope every existing loader refuses.
+        from game.core.experiment_save import encode as _xs_encode
+
+        payload = _xs_encode(core, payload)
+    raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
     return out_path
 
 
-def load_simulation(path: str | Path) -> SimulationCore:
+def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     """Restore a SimulationCore from a save file, or raise SaveLoadError without side effects.
 
     The returned core is new; nothing about any running core is changed here. Research that breaks
     the research rule is stopped and listed in core.load_warnings.
+
+    ``experiment`` is the running session's ``experiment_save.ExperimentContext``. Only an opted-in 1836 isolated
+    run may open an experimental M4-2.1B/C save; its player country is then restored by permanent UID into
+    ``core.player_country_id``. Without it (the default, every OFF session) such a file is refused, and a normal
+    format-6 file carrying a political block (first candidate) is always refused unchanged.
     """
     p = Path(path)
     try:
@@ -501,6 +529,13 @@ def load_simulation(path: str | Path) -> SimulationCore:
     except Exception as exc:
         raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
 
+    from game.core import experiment_save as _xs
+
+    player = None
+    if _xs.is_experiment_payload(payload):
+        payload, player = _xs.unwrap(payload, experiment)
+    elif isinstance(payload, dict) and "pol21" in payload:
+        raise SaveLoadError(_xs.MSG_LEGACY_V6)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -514,11 +549,15 @@ def load_simulation(path: str | Path) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
+    player_row = _xs.resolve_player(state, player) if player is not None else -1
+
     from game.geo.regions import freeze_static_geography
 
     freeze_static_geography(state)
     try:
         core = SimulationCore(state)
+        if player is not None:
+            core.set_player_country(player_row)
         core.load_warnings = _research_warnings(core)
         if "map_markers" not in payload:  # FX-N02: saves written before markers were saved
             from game.core.map_markers import restore_map_markers

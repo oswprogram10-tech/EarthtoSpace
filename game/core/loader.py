@@ -105,8 +105,15 @@ def load_scenario_into_state(
     path: str | Path,
     seed: int | None = None,
     m3_override: bool | None = None,
+    pol21: bool | None = None,
+    pol21_profile: str | Path | None = None,
 ) -> SimState:
-    """Parse scenario JSON file and populate a contiguous SimState."""
+    """Parse scenario JSON file and populate a contiguous SimState.
+
+    ``pol21`` switches the experimental M4-2.1B/C political runtime on (game.politics.pol21); None reads the
+    isolated-run switch ETS_POL21_EXPERIMENT=1 (and ETS_POL21_PROFILE). OFF is the default. Only pop model 2
+    scenarios (1836) support it: an explicit True elsewhere is an error, the environment switch is ignored there
+    (1957 / 2035 / M1 always run their legacy politics)."""
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
 
     countries = raw.get("countries", [])
@@ -539,4 +546,22 @@ def load_scenario_into_state(
                     "signed_week": 0,
                 })
 
+    _maybe_enable_pol21(state, pol21, pol21_profile, str(raw.get("scenario_id", "")))
     return state
+
+
+def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path | None, scenario_id: str = "") -> None:
+    from game.politics import pol21 as _pol21
+
+    requested = _pol21.env_requested() if pol21 is None else bool(pol21)
+    if not requested:
+        return
+    if profile is None and pol21 is None:
+        profile = _pol21.env_profile()
+    if int(state.pop_model_version) != 2:
+        if pol21:
+            raise _pol21.Pol21Error("M4-2.1B 정치 런타임은 인구 모델 2(1836 시나리오)에서만 켤 수 있습니다")
+        _pol21.log.warning("ETS_POL21_EXPERIMENT ignored: pop model %s scenario keeps legacy politics",
+                           state.pop_model_version)
+        return
+    _pol21.enable(state, profile, scenario_id=scenario_id)

@@ -166,6 +166,10 @@ class SimWorker(QThread):
                 if reason == "TECH_PREREQ_MISSING" and tid >= 0:
                     text += ": " + ", ".join(missing_tech_prerequisites(self._core.state, int(p_cid), tid))
                 self.status_message.emit(f"연구 착수 거부 — {name}: {text}")
+            elif type(cmd).__name__ in ("ProposeBillCommand", "WithdrawBillCommand") or reason == "R01_USE_BILL":
+                from game.politics.bills import REASON_KO  # M4-2.1C: the same text the panel shows
+
+                self.status_message.emit(f"법안 명령 거부 — {REASON_KO.get(str(reason), reason)}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -181,9 +185,16 @@ class SimWorker(QThread):
         country id is returned and the game is paused.
         """
         try:
-            new_core = load_simulation(load_p)
+            from game.core.experiment_save import context_of
+
+            with self._core_lock:  # ETS-M421BC-FIX P0: only an opted-in 1836 session may open an experimental save
+                ctx = context_of(self._core)
+            new_core = load_simulation(load_p, experiment=ctx)
             n_c_new = int(new_core.state.country_id.shape[0])
-            new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
+            if new_core.state.pol21:
+                new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
+            else:
+                new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
             new_diff = build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed)
             new_meta = scenario_meta_from_snapshot(new_core.create_snapshot())
         except Exception as exc:
@@ -225,7 +236,9 @@ class SimWorker(QThread):
 
             if save_p is not None:
                 try:
-                    out = save_simulation(self._core, save_p)
+                    with self._core_lock:
+                        self._core.set_player_country(p_cid)  # an experimental save records the player by UID
+                        out = save_simulation(self._core, save_p)
                     self.save_finished.emit(str(out))
                     self.status_message.emit(f"저장 완료: {out.name}")
                 except Exception as exc:

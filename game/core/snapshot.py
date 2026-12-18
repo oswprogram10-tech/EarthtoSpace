@@ -38,6 +38,22 @@ def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, 
                 c_space_rad[c] += np.float64(sz) * rad
 
 
+def _pol21_view(state: SimState):
+    if not state.pol21:
+        return None
+    from game.politics.pol21 import view
+
+    return view(state)
+
+
+def _bills_view(state: SimState):
+    if not state.pol21 or "bills" not in state.pol21:
+        return None
+    from game.politics.bills import view
+
+    return view(state)
+
+
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
     """Create a read-only copy of a NumPy array so AI cannot mutate simulation state."""
     c = np.array(arr, copy=True)
@@ -187,6 +203,10 @@ class StateSnapshot:
     region_display_names: tuple[str, ...] = ()
     region_layers: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     region_node_types: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    # M4-2.1B experimental political runtime (None = OFF): game.politics.pol21.Pol21View, and the M4-2.1C bill
+    # view (game.politics.bills.BillsView) with the same support / block reasons the UI shows and the AI reads.
+    pol21: object | None = None
+    bills: object | None = None
 
     @classmethod
     def from_state(
@@ -399,4 +419,6 @@ class StateSnapshot:
             ),
             region_layers=_ro_copy(state.region_layer),
             region_node_types=_ro_copy(state.region_node_type),
+            pol21=_pol21_view(state),
+            bills=_bills_view(state),
         )

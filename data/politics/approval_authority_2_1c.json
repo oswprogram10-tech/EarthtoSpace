@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "source": "master design v4.4 8.3.39 (final approval by regime: vote / monarch's sanction / council; INQUORATE never bypassed), 8.3.40 A02/A03 option text, 11.8.6",
+  "note": "M4-2.1C final-approval authority, display only. The canon names WHO approves by regime but gives no executable rule yet (no constitutional_rules.json / ConstitutionalProfile, no legal quorum, no veto/sanction procedure; parties and seats are M4-6, constitutional packages M4-4). Every combination is therefore NOT executable: a bill whose interest-group support passed waits at 'final approval pending' and is never approved or implemented by interest-group support alone. Only an explicit SYNTHETIC institution fixture (test profile, synthetic: true) may stand in for the authority in tests and isolated demos.",
+  "executable": false,
+  "reason_ko": "최종 승인권 규칙 미정의: 정본 8.3.39는 체제별 승인기관(표결·군주 재가·평의회)을 요구하지만 실행 가능한 규칙(헌정 프로필, 법적 정족수, 재가·거부 절차)이 아직 없습니다(M4-4·M4-6). 이해집단 지지만으로 승인·시행하지 않습니다.",
+  "a02_ko": {
+    "law.a02_personal_autocracy": "원수 결정·궁정 견제",
+    "law.a02_elite_council": "엘리트 합의",
+    "law.a02_military_council": "군부 지지",
+    "law.a02_parliamentary": "의회 신임",
+    "law.a02_presidential": "선출 행정부·독립 입법부",
+    "law.a02_semi_presidential": "원수와 내각/의회 분담"
+  },
+  "a03_ko": {
+    "law.a03_none": "입법기관 없음(행정 중심)",
+    "law.a03_advisory": "자문기관(비구속 자문)",
+    "law.a03_estates": "신분제 의회(신분·엘리트 대표와 제한적 동의)",
+    "law.a03_unicameral": "단원제 의회(단원 승인)",
+    "law.a03_bicameral": "양원제 의회(복수 원·별도 대표/동의)"
+  }
+}

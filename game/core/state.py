@@ -347,6 +347,10 @@ class SimState:
     next_bldg_uid: int = 1
     lease_treaties: list[dict] = field(default_factory=list)
     independence_crises: list[dict] = field(default_factory=list)
+    # M4-2.1B/C experimental political runtime (game.politics.pol21 / bills). Empty dict = OFF (the default):
+    # nothing computed, saved or hashed. ON only by an explicit isolated choice (pol21=True, --pol21,
+    # ETS_POL21_EXPERIMENT=1) on a pop model 2 scenario. Saved as one block, hashed only when on.
+    pol21: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -768,6 +772,11 @@ class SimState:
             for arr in (self.country_uid, self.pop_uid, self.bldg_uid):
                 h.update(np.ascontiguousarray(arr).astype("<i8").tobytes())
             h.update(np.asarray([self.next_country_uid, self.next_pop_uid, self.next_bldg_uid], dtype="<i8").tobytes())
+        if self.pol21:
+            # M4-2.1B/C runtime; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.politics.pol21 import hash_update
+
+            hash_update(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

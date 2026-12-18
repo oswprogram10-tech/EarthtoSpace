@@ -111,9 +111,13 @@ def run_headless(
     seed: int | None = None,
     enable_m3: bool | None = None,
     all_ai: bool = True,
+    pol21: bool | None = None,
+    pol21_profile: str | None = None,
 ) -> dict:
-    core = SimulationCore.load_scenario(scenario, seed=seed)
+    core = SimulationCore.load_scenario(scenario, seed=seed, pol21=pol21, pol21_profile=pol21_profile)
     st = core.state
+    pol21_errors: list[str] = []
+    pol21_ms: list[float] = []
     if enable_m3 is not None:
         st.m3_space_race_enabled = bool(enable_m3)
         st.m3_politics_enabled = bool(enable_m3)
@@ -217,6 +221,11 @@ def run_headless(
         before_q = {int(item.get("queue_id", idx)) for idx, item in enumerate(st.construction_queue) if not item.get("completed")}
         core.step_week()
         tick_times_ms.append(float(core.last_tick_ms))
+        if st.pol21:  # M4-2.1B experimental runtime (OFF unless --pol21)
+            from game.politics.pol21 import diagnostics as _pol21_diag
+
+            pol21_errors.extend(f"w={int(st.current_week) - 1} {e}" for e in _pol21_diag(st).get("errors", ()))
+            pol21_ms.append(float(core.last_stage_ms.get("pol21", 0.0)))
 
         for item in core.last_command_rejections:
             rejected_commands += 1
@@ -416,7 +425,24 @@ def run_headless(
         for c in range(n_final_countries)
     }
 
+    pol21_report = None
+    if st.pol21:
+        from game.politics.pol21 import view as _pol21_view
+
+        _v = _pol21_view(st)
+        pol21_report = {
+            "errors": pol21_errors[:20],
+            "error_count": len(pol21_errors),
+            "initial_source": _v.initial_source,
+            "available_ideologies": int(_v.available.sum()),
+            "neutral_share_by_country": {st.country_idx_to_code[c]: round(float(_v.country_share[c, 36]), 6)
+                                         for c in range(int(st.country_id.shape[0]))},
+            "ms_mean": round(float(np.mean(pol21_ms)), 3) if pol21_ms else 0.0,
+            "ms_p95": round(float(np.percentile(pol21_ms, 95)), 3) if pol21_ms else 0.0,
+        }
+
     return {
+        "pol21": pol21_report,
         "scenario": scenario,
         "weeks": weeks,
         "seed": int(st.seed),
@@ -633,6 +659,9 @@ def main() -> int:
     parser.add_argument("--no-m3", dest="m3", action="store_false", help="Force disable M3 flags")
     parser.add_argument("--all-ai", action="store_true", default=False, help="Enable AI for all countries")
     parser.add_argument("--assert", dest="run_assert", action="store_true", help="Assert M3 completion gates")
+    parser.add_argument("--pol21", action="store_true", default=None,
+                        help="Isolated run: switch the experimental M4-2.1B/C political runtime on (1836 only)")
+    parser.add_argument("--pol21-profile", default=None, help="Synthetic isolated test profile (JSON) for --pol21")
     args = parser.parse_args()
 
     res = run_headless(
@@ -641,11 +670,22 @@ def main() -> int:
         seed=args.seed,
         enable_m3=args.m3,
         all_ai=args.all_ai,
+        pol21=args.pol21,
+        pol21_profile=args.pol21_profile,
     )
     print_report(res)
+    if res.get("pol21") is not None:
+        p = res["pol21"]
+        print(f"Pol21 (experimental): ledger errors={p['error_count']} source={p['initial_source']} "
+              f"available={p['available_ideologies']} ms mean={p['ms_mean']} p95={p['ms_p95']}")
+        print(f"  neutral share by country: {p['neutral_share_by_country']}")
+        for e in p["errors"]:
+            print(f"  - {e}")
 
     if args.run_assert:
         errs = _check_smoke_assertions(res)
+        if res.get("pol21") is not None and res["pol21"]["error_count"]:
+            errs.append(f"pol21 ledger/bucket mismatches: {res['pol21']['error_count']}")
         if errs:
             print("ASSERTIONS FAILED:")
             for e in errs:

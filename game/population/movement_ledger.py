@@ -34,6 +34,12 @@ UIDs only: a UID whose row was re-used for a new cohort keeps its own start, dea
 0 people), a new UID starts at 0. ``sync(state)`` (game.core.layout, whenever rows move) records the current
 layout; ``arrays()["src"]`` / ``["dst"]`` and ``start_size`` are then a view in the current rows (-1 where the
 UID has no row now).
+
+M4-2.1B bucket keys (design 8.3.31). Only when the experimental political runtime is on (``state.pol21`` not empty)
+every entry also stores the (permanent region_uid, profession) bucket of its source and destination AS RECORDED
+(``src_key`` / ``dst_key`` = region_uid * 16 + profession, -1 for none), and ``begin`` keeps the bucket of every
+start row (``start_key``). The political runtime replays the ledger from these keys, in recording order. OFF, the
+key columns are -1 and ``start_key`` is None: nothing else changes.
 """
 
 from __future__ import annotations
@@ -48,9 +54,11 @@ KIND_NAMES = {BIRTH: "BIRTH", DEATH: "DEATH", HIRE: "HIRE", MIGRATION: "MIGRATIO
 _CHANGES_SIZE = (BIRTH, DEATH, HIRE, MIGRATION, REGION_SPLIT)
 
 
-_COLS = ("kind", "src", "dst", "n", "cash", "merged_incompatible", "src_uid", "dst_uid")
+_COLS = ("kind", "src", "dst", "n", "cash", "merged_incompatible", "src_uid", "dst_uid", "src_key", "dst_key")
 _DTYPES = {"kind": np.int8, "src": np.int64, "dst": np.int64, "n": np.int64, "cash": np.float64,
-           "merged_incompatible": bool, "src_uid": np.int64, "dst_uid": np.int64}
+           "merged_incompatible": bool, "src_uid": np.int64, "dst_uid": np.int64, "src_key": np.int64,
+           "dst_key": np.int64}
+KEY_MULT = 16  # bucket key = region_uid * KEY_MULT + profession (13 professions fit)
 
 
 @dataclass
@@ -61,16 +69,17 @@ class PopMovementLedger:
     week: int = 0
     start_uid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     frame_start_size: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    start_key: np.ndarray | None = None  # M4-2.1B: bucket of every start row (None when the runtime is off)
     _buf: list[tuple] = field(default_factory=list)
     _chunks: list[dict[str, np.ndarray]] = field(default_factory=list)
     _now_uid: np.ndarray | None = None
 
     def add(self, kind: int, src: int, dst: int, n: int, cash: float = 0.0, incompatible: bool = False,
-            src_uid: int = -1, dst_uid: int = -1) -> None:
+            src_uid: int = -1, dst_uid: int = -1, src_key: int = -1, dst_key: int = -1) -> None:
         if n <= 0 and kind != REGION_MOVE:
             return
         self._buf.append((int(kind), int(src), int(dst), int(n), float(cash), bool(incompatible),
-                          int(src_uid), int(dst_uid)))
+                          int(src_uid), int(dst_uid), int(src_key), int(dst_key)))
 
     def _flush(self) -> None:
         if self._buf:
@@ -80,7 +89,8 @@ class PopMovementLedger:
 
     def add_many(self, kind: int, src: np.ndarray, dst: np.ndarray, n: np.ndarray,
                  cash: np.ndarray | None = None, incompatible: np.ndarray | None = None,
-                 src_uid: np.ndarray | None = None, dst_uid: np.ndarray | None = None) -> None:
+                 src_uid: np.ndarray | None = None, dst_uid: np.ndarray | None = None,
+                 src_key: np.ndarray | None = None, dst_key: np.ndarray | None = None) -> None:
         n = np.asarray(n)
         keep = n > 0
         m = int(keep.sum())
@@ -101,6 +111,8 @@ class PopMovementLedger:
             else np.asarray(incompatible, dtype=bool)[keep],
             "src_uid": uid(src_uid),
             "dst_uid": uid(dst_uid),
+            "src_key": uid(src_key),
+            "dst_key": uid(dst_key),
         })
 
     def recorded(self) -> dict[str, np.ndarray]:
@@ -151,10 +163,31 @@ class PopMovementLedger:
         return out
 
 
+def keys_on(state) -> bool:
+    """Bucket keys are recorded only while the M4-2.1B political runtime is on."""
+    return bool(getattr(state, "pol21", None))
+
+
+def bucket_keys(state, rows: np.ndarray, region_rows: np.ndarray | None = None) -> np.ndarray:
+    """(region_uid * 16 + profession) of pop rows as they are now; -1 for rows that do not exist. ``region_rows``
+    replaces the rows' current region (a cohort recorded after it already moved)."""
+    rows = np.asarray(rows, dtype=np.int64)
+    n_rows = int(state.pop_id.shape[0])
+    ok = (rows >= 0) & (rows < n_rows)
+    out = np.full(rows.shape[0], -1, dtype=np.int64)
+    if not ok.any():
+        return out
+    r = state.pop_region_id[rows[ok]].astype(np.int64) if region_rows is None else np.asarray(region_rows, dtype=np.int64)[ok]
+    out[ok] = state.region_uid[r].astype(np.int64) * KEY_MULT + state.pop_profession[rows[ok]].astype(np.int64)
+    return out
+
+
 def begin(state, week: int) -> PopMovementLedger:
     """Start this week's ledger on the state (a plain attribute, not a SimState field: never saved/hashed)."""
     led = PopMovementLedger(week=int(week), start_uid=np.asarray(state.pop_uid, dtype=np.int64).copy(),
                             frame_start_size=state.pop_size.astype(np.int64))
+    if keys_on(state):
+        led.start_key = bucket_keys(state, np.arange(int(state.pop_id.shape[0]), dtype=np.int64))
     object.__setattr__(state, "_pop_moves", led)
     return led
 
@@ -167,10 +200,16 @@ def _uid_of(state, row: int) -> int:
     return int(state.pop_uid[row]) if 0 <= row < state.pop_uid.shape[0] else -1
 
 
-def record(state, kind: int, src: int, dst: int, n: int, cash: float = 0.0, incompatible: bool = False) -> None:
+def record(state, kind: int, src: int, dst: int, n: int, cash: float = 0.0, incompatible: bool = False,
+           src_region: int | None = None) -> None:
+    """``src_region``: the region the source cohort was in (a whole cohort that already changed region)."""
     led = current(state)
     if led is not None:
-        led.add(kind, src, dst, n, cash, incompatible, _uid_of(state, src), _uid_of(state, dst))
+        sk = dk = -1
+        if keys_on(state):
+            sk = int(bucket_keys(state, np.asarray([src]), None if src_region is None else np.asarray([src_region]))[0])
+            dk = int(bucket_keys(state, np.asarray([dst]))[0])
+        led.add(kind, src, dst, n, cash, incompatible, _uid_of(state, src), _uid_of(state, dst), sk, dk)
 
 
 def record_many(state, kind: int, src: np.ndarray, dst: np.ndarray, n: np.ndarray,
@@ -187,7 +226,11 @@ def record_many(state, kind: int, src: np.ndarray, dst: np.ndarray, n: np.ndarra
         ok = (rows >= 0) & (rows < n_rows)
         return np.where(ok, uid[np.clip(rows, 0, max(n_rows - 1, 0))] if n_rows else -1, -1)
 
-    led.add_many(kind, src, dst, n, cash, incompatible, uids(src), uids(dst))
+    if keys_on(state):
+        led.add_many(kind, src, dst, n, cash, incompatible, uids(src), uids(dst),
+                     bucket_keys(state, src), bucket_keys(state, dst))
+    else:
+        led.add_many(kind, src, dst, n, cash, incompatible, uids(src), uids(dst))
 
 
 def check(state, ledger: PopMovementLedger | None = None, prev_sizes: np.ndarray | None = None) -> list[str]:

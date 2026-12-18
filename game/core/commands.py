@@ -226,6 +226,33 @@ class RenameRegionCommand(Command):
         return f"RENAMEREGION:{self.country_id}:{self.region_uid}"
 
 
+@dataclass(frozen=True, slots=True)
+class ProposeBillCommand(Command):
+    """M4-2.1C (experimental, OFF by default): the player's country proposes one law option of the 23 priority
+    categories as a bill (game.politics.bills). Refused unless country_id is the engine's player country."""
+
+    country_id: int
+    law_id: str
+    priority: int = PRIORITY_L3
+    type_id: int = 14
+
+    def to_log_key(self) -> str:
+        return f"BILL:{self.country_id}:{self.law_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class WithdrawBillCommand(Command):
+    """M4-2.1C: the player withdraws its own bill (permanent bill_id) before it is implemented."""
+
+    country_id: int
+    bill_id: int
+    priority: int = PRIORITY_L3
+    type_id: int = 15
+
+    def to_log_key(self) -> str:
+        return f"BILLWD:{self.country_id}:{self.bill_id}"
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

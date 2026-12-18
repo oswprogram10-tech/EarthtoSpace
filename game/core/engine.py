@@ -29,12 +29,14 @@ from game.core.commands import (
     NegotiateLeaseCommand,
     OpenTradeRouteCommand,
     ReleaseRegionCommand,
+    ProposeBillCommand,
     RenameRegionCommand,
     SplitRegionCommand,
     ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
     StartLawCommand,
+    WithdrawBillCommand,
     sort_commands,
 )
 from game.core.constants import (
@@ -396,8 +398,11 @@ class SimulationCore:
         path: str | Path,
         seed: int | None = None,
         m3_override: bool | None = None,
+        pol21: bool | None = None,
+        pol21_profile: str | Path | None = None,
     ) -> "SimulationCore":
-        state = load_scenario_into_state(path, seed=seed, m3_override=m3_override)
+        state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
+                                         pol21_profile=pol21_profile)
         return cls(state)
 
     @property
@@ -736,6 +741,15 @@ class SimulationCore:
                 applied.append(cmd)
 
             elif isinstance(cmd, StartLawCommand):
+                if st.pol21:
+                    # R01 (11.8.6): while M4-2.1C is on, the 23 priority slots change only through bills; the old
+                    # immediate path (and its progress carry-over) is closed for every country, player or AI.
+                    from game.politics.bills import legacy_command_block
+
+                    blk = legacy_command_block(st, cmd.law_id)
+                    if blk is not None:
+                        _reject(cmd, blk)
+                        continue
                 if st.m2_politics_enabled or st.m3_politics_enabled:
                     if start_law_enactment(st, cid, cmd.law_id):
                         applied.append(cmd)
@@ -744,6 +758,23 @@ class SimulationCore:
                     st.country_enacting_law_id[cid] = np.int16(lid_num)
                     st.country_laws[cid, slot] = np.int16(val)
                     applied.append(cmd)
+
+            elif isinstance(cmd, (ProposeBillCommand, WithdrawBillCommand)):
+                # M4-2.1C (experimental): only the player's own country; the same codes the UI and AI see
+                from game.politics import bills as _bills
+
+                is_player = cid == int(self.player_country_id)
+                if isinstance(cmd, ProposeBillCommand):
+                    code, why, bid = _bills.propose(st, cid, cmd.law_id, is_player)
+                else:
+                    code, why = _bills.withdraw(st, cid, int(cmd.bill_id), is_player)
+                    bid = int(cmd.bill_id)
+                if code != _bills.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.append({"type": "BILL_PROPOSED" if isinstance(cmd, ProposeBillCommand)
+                                              else "BILL_WITHDRAWN", "country_id": cid, "bill_id": bid})
+                applied.append(cmd)
 
             elif isinstance(cmd, SelectTechCommand):
                 # D01: the canonical research rule (prerequisites, era, ownership). A refused order
@@ -1459,6 +1490,20 @@ class SimulationCore:
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
         stage8_pops_lifecycle(st)
         marks.append(("s8_pops", _now()))
+
+        if st.pol21:
+            # M4-2.1B (experimental, OFF by default): this tick's movement ledger -> region x profession ideology
+            # buckets -> frozen inputs -> 4-week staggered spread -> interest-group aggregates (design 8.3.31
+            # order). Runs after the real stage 8; the stage order itself is unchanged.
+            from game.politics import pol21 as _pol21
+
+            self.last_week_events.extend(_pol21.step_week(st))
+            if "bills" in st.pol21:
+                # M4-2.1C bills: deliberation / vote / implementation on this week's interest groups
+                from game.politics import bills as _bills
+
+                self.last_week_events.extend(_bills.advance_week(st))
+            marks.append(("pol21", _now()))
 
         # Update country fiscal tracking & active research progress
         tech_costs = (
