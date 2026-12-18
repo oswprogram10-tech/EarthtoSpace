@@ -108,13 +108,23 @@ def load_scenario_into_state(
     pol21: bool | None = None,
     pol21_profile: str | Path | None = None,
     farm_pilot: bool | None = None,
+    treaty_pilot: bool | None = None,
+    civil: bool | None = None,
+    ideology_diplomacy: bool | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
     ``pol21`` switches the experimental M4-2.1B/C political runtime on (game.politics.pol21); None reads the
     isolated-run switch ETS_POL21_EXPERIMENT=1 (and ETS_POL21_PROFILE). OFF is the default. Only pop model 2
     scenarios (1836) support it: an explicit True elsewhere is an error, the environment switch is ignored there
-    (1957 / 2035 / M1 always run their legacy politics)."""
+    (1957 / 2035 / M1 always run their legacy politics).
+
+    ``civil`` (ETS-M44-CIVIL-TRANSITION) additionally switches the political movement / constitutional transition
+    test on top of the 2.1B/C runtime; None reads ETS_M44_CIVIL_TRANSITION=1. OFF by default.
+
+    ``ideology_diplomacy`` (ETS-M44, None reads ETS_M44_IDEOLOGY_DIPLOMACY=1) lets ``treaty_pilot`` run together
+    with ``pol21``; an explicit True without both is an error (game.diplomacy.ideology_diplomacy). With ``civil``
+    as well the session is the combined kind (game.core.experiment_save.ENVELOPES, envelope version 4)."""
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
 
     countries = raw.get("countries", [])
@@ -547,19 +557,33 @@ def load_scenario_into_state(
                     "signed_week": 0,
                 })
 
-    _maybe_enable_pol21(state, pol21, pol21_profile, str(raw.get("scenario_id", "")))
+    _maybe_enable_pol21(state, pol21, pol21_profile, str(raw.get("scenario_id", "")), civil)
     # ETS-M43-C: the isolated 1836 farm-research pilot (OFF unless farm_pilot=True or ETS_M43C_FARM_PILOT=1)
     from game.economy.farm_pilot import maybe_enable as _farm_maybe_enable
 
     _farm_maybe_enable(state, farm_pilot, str(raw.get("scenario_id", "")))
+    # ETS-M44-A: the isolated 1836 treaty pilot (OFF unless treaty_pilot=True or ETS_M44A_TREATY_PILOT=1)
+    from game.diplomacy.treaties import maybe_enable as _treaty_maybe_enable
+
+    # ETS-M44 ideology diplomacy: the only switch that lets the treaty pilot run with the political experiment
+    from game.diplomacy import ideology_diplomacy as _ideo
+
+    _treaty_maybe_enable(state, treaty_pilot, str(raw.get("scenario_id", "")),
+                         allow_pol21=_ideo.requested(ideology_diplomacy))
+    _ideo.check_enabled(state, ideology_diplomacy)
     return state
 
 
-def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path | None, scenario_id: str = "") -> None:
+def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path | None, scenario_id: str = "",
+                        civil: bool | None = None) -> None:
+    from game.politics import civil_transition as _civil
     from game.politics import pol21 as _pol21
 
     requested = _pol21.env_requested() if pol21 is None else bool(pol21)
+    want_civil = _civil.env_requested() if civil is None else bool(civil)
     if not requested:
+        if civil:
+            raise _civil.CivilError("정치운동·헌정 전환은 2.1B/C 정치 실험(1836)을 함께 켤 때만 쓸 수 있습니다")
         return
     if profile is None and pol21 is None:
         profile = _pol21.env_profile()
@@ -570,3 +594,5 @@ def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path
                            state.pop_model_version)
         return
     _pol21.enable(state, profile, scenario_id=scenario_id)
+    if want_civil:
+        _civil.enable(state)  # ETS-M44-CIVIL-TRANSITION: its own block inside pol21 (absent = OFF)

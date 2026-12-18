@@ -1,0 +1,45 @@
+{
+  "ideology_diplomacy_m44": 1,
+  "source": "EarthtoSpace master design v4.4 §8.3.19, §8.3.29, DIP-07, DIP-08 (roadmap M4-4: 행동별 이념 외교)",
+  "note": "Isolated test setting, OFF by default. Canonical numbers are copied with their section; every number the canon does not give is marked TODO(balance) and is a placeholder, not an adopted rule.",
+  "observation": {
+    "basis": "ig_leader_declared_ideology_and_census_power",
+    "source_ko": "공개 관측: 이익집단 지도자의 공개 선언 이념(정치 실험 지도자 기록)과 직업 인구 통계로 센 이익집단 세력. 비공개 이념 분포·참여율·급진도·내부 정확값은 읽지 않음",
+    "representative_rule_ko": "지도자를 공개 선언한 이익집단 중 세력이 가장 큰 집단의 선언 이념을 그 나라의 공개 대표 이념으로 본다. 선언 지도자 없음·세력 0·최대 세력 집단들이 서로 다른 이념(동률)이면 미측정",
+    "representative_rule_status": "TODO(balance): 정본에 국가 대표 이념 규칙이 없어 시험용 근사(설계 승인 필요)"
+  },
+  "distance": {
+    "canon": "§8.3.29 d(i,j)=Σ_common w|v_i−v_j|/(4Σ_common w); 공통축 0이면 미정, 거리 0으로 간주 금지",
+    "axis_weight_rule": "uniform",
+    "axis_weight_status": "TODO(balance): 정본 후보 country_ideology_weight[C,10](§8.3.31)가 엔진에 없어 모든 공통 축 w=1 균등 근사"
+  },
+  "actions": [
+    {"id": "trade_market", "name_ko": "통상(무역·시장)", "m": 0.2, "canon": "§8.3.29 외교 이념 배율 무역/시장 .2",
+     "security_cooperation": false, "connected": true,
+     "engine_objects": ["treaty.trade_agreement"],
+     "connected_ko": "양자 통상 협정(수출세 상호 면제) 서명·거절 판단"},
+    {"id": "defense_alliance", "name_ko": "방위동맹", "m": 1.0, "canon": "§8.3.29 방위동맹 1",
+     "security_cooperation": true, "connected": false,
+     "why_ko": "엔진에 방위동맹 행동·공동 위협(H) 측정이 없음(M4-5 이후 범위)"},
+    {"id": "regime_conflict", "name_ko": "체제 관련 갈등", "m": 1.5, "canon": "§8.3.29 체제 관련 갈등 1.5",
+     "security_cooperation": false, "connected": false,
+     "why_ko": "엔진에 외교 갈등·제재 행동이 없음"},
+    {"id": "federation_integration", "name_ko": "연방·정치 통합", "m": 1.8, "canon": "§8.3.29 연방/정치통합 1.8",
+     "security_cooperation": false, "connected": false,
+     "why_ko": "엔진에 연방·정치 통합 행동이 없음"}
+  ],
+  "customs_union": {
+    "connected": false,
+    "why_ko": "다자 관세동맹의 이념 항은 회원국 여러 쌍을 합치는 정본 규칙이 없어 제외(미연결). 경제 항만 기존 규칙대로 사용"
+  },
+  "mediation": {
+    "connected": false,
+    "why_ko": "중재: 엔진에 분쟁·중재 객체가 없고 정본 외교 이념 배율에 중재 항목이 없어 미연결(선호를 지어내지 않음)"
+  },
+  "decision": {
+    "econ_term": "x_econ=(pays−collects)/(pays+collects), 둘 다 0이면 0",
+    "econ_term_status": "TODO(balance): 정본 Σ w_(a,k) x_k의 통상 가중치·정규화가 없어 시험용 단일 경제 항(기존 pays≥collects 선호와 같은 부호)",
+    "threshold": 0.0,
+    "threshold_status": "TODO(balance): 점수 0 이상이면 서명(시험용)"
+  }
+}

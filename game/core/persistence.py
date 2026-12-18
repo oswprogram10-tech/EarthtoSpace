@@ -107,6 +107,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _farm_encode(state)
             continue
+        if f.name == "m44_treaty":
+            if val:  # M4-4A treaty pilot block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.diplomacy.treaties import encode as _treaty_encode
+
+                payload[f.name] = _treaty_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -146,7 +152,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload or f.name in ("pol21", "m43_farm"):
+        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty"):
             continue
         raw = payload[f.name]
         try:
@@ -188,6 +194,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m43_farm = _farm_decode(payload["m43_farm"], state)
         except (FarmPilotError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"농업 시험판(M4-3C) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m44_treaty"):
+        from game.diplomacy.treaties import TreatyPilotError, decode as _treaty_decode
+
+        try:
+            state.m44_treaty = _treaty_decode(payload["m44_treaty"], state)
+        except (TreatyPilotError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"조약 시험판(M4-4A) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -479,6 +492,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.economy.farm_pilot import errors as farm_errors
 
     errors.extend(farm_errors(state))  # M4-3C farm pilot block (empty when OFF)
+    from game.diplomacy.treaties import errors as treaty_errors
+
+    errors.extend(treaty_errors(state))  # M4-4A treaty pilot block (empty when OFF)
     return errors
 
 
@@ -517,6 +533,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.economy.farm_pilot import wrap as _farm_wrap
 
         payload = _farm_wrap(core, payload)
+    elif core.state.m44_treaty:
+        # ETS-M44-A: the treaty pilot gets its own envelope too (never a normal format-6 save)
+        from game.diplomacy.treaties import wrap as _treaty_wrap
+
+        payload = _treaty_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
@@ -553,18 +574,24 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     from game.core import experiment_save as _xs
 
     from game.economy import farm_pilot as _farm
+    from game.diplomacy import treaties as _treaty
 
     player = None
-    farm_player = False
+    farm_player = treaty_player = False
     if _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
         payload, player = _farm.unwrap(payload, experiment)
         farm_player = True
+    elif _treaty.is_payload(payload):  # ETS-M44-A treaty pilot envelope: only an opted-in 1836 treaty session
+        payload, player = _treaty.unwrap(payload, experiment)
+        treaty_player = True
     elif _xs.is_experiment_payload(payload):
         payload, player = _xs.unwrap(payload, experiment)
     elif isinstance(payload, dict) and "pol21" in payload:
         raise SaveLoadError(_xs.MSG_LEGACY_V6)
     elif isinstance(payload, dict) and "m43_farm" in payload:
         raise SaveLoadError(_farm.MSG_PLAIN_BLOCK)
+    elif isinstance(payload, dict) and "m44_treaty" in payload:
+        raise SaveLoadError(_treaty.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -582,6 +609,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         player_row = -1
     elif farm_player:
         player_row = _farm.resolve_player(state, player)
+    elif treaty_player:
+        player_row = _treaty.resolve_player(state, player)
     else:
         player_row = _xs.resolve_player(state, player)
 

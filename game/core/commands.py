@@ -253,6 +253,126 @@ class WithdrawBillCommand(Command):
         return f"BILLWD:{self.country_id}:{self.bill_id}"
 
 
+@dataclass(frozen=True, slots=True)
+class ProposeTreatyCommand(Command):
+    """ETS-M44-A (isolated test setting, OFF by default): propose a peacetime treaty with one clause to another
+    country (row index). The offer is the proposer's signature. Judged by game.diplomacy.treaties.action_block."""
+
+    country_id: int
+    partner_country_id: int
+    clause_id: str
+    entry_delay_weeks: int
+    duration_weeks: int
+    priority: int = PRIORITY_L3
+    type_id: int = 16
+
+    def to_log_key(self) -> str:
+        return (f"TREATYPROP:{self.country_id}:{self.partner_country_id}:{self.clause_id}:"
+                f"{self.entry_delay_weeks}:{self.duration_weeks}")
+
+
+@dataclass(frozen=True, slots=True)
+class TreatyActionCommand(Command):
+    """ETS-M44-A: a party acts on a treaty (permanent treaty_id): sign, decline, ratify, withdraw or terminate."""
+
+    country_id: int
+    treaty_id: int
+    action: str
+    priority: int = PRIORITY_L3
+    type_id: int = 17
+
+    def to_log_key(self) -> str:
+        order = {"sign": 0, "decline": 1, "ratify": 2, "withdraw": 3, "terminate": 4}.get(self.action, 9)
+        return f"TREATYACT:{self.country_id}:{self.treaty_id}:{order}:{self.action}"
+
+
+@dataclass(frozen=True, slots=True)
+class ProposePeaceAgreementCommand(Command):
+    """ETS-M44 (isolated test setting, OFF by default): propose a peace agreement with civil implementation terms
+    (rows of the current state). The offer is the proposer's signature; the other treaty steps use
+    TreatyActionCommand. Judged by game.diplomacy.peace_civil.terms_block, then treaties.action_block.
+    A payer / funder / administrator of -1 leaves that part out."""
+
+    country_id: int
+    partner_country_id: int
+    entry_delay_weeks: int = 4
+    duration_weeks: int = 52
+    reparation_payer_id: int = -1
+    reparation_amount: float = 0.0
+    reparation_count: int = 0
+    reparation_first_offset: int = 0
+    reparation_interval_weeks: int = 4
+    grant_funder_id: int = -1
+    grant_region_ids: tuple[int, ...] = ()
+    grant_weekly: float = 0.0
+    grant_weeks: int = 0
+    admin_country_id: int = -1
+    admin_region_ids: tuple[int, ...] = ()
+    priority: int = PRIORITY_L3
+    type_id: int = 20
+
+    def to_log_key(self) -> str:
+        return (f"PEACEPROP:{self.country_id}:{self.partner_country_id}:{self.entry_delay_weeks}:"
+                f"{self.duration_weeks}:{self.reparation_payer_id}:{self.reparation_amount!r}:"
+                f"{self.reparation_count}:{self.reparation_first_offset}:{self.reparation_interval_weeks}:"
+                f"{self.grant_funder_id}:{','.join(str(r) for r in self.grant_region_ids)}:{self.grant_weekly!r}:"
+                f"{self.grant_weeks}:{self.admin_country_id}:{','.join(str(r) for r in self.admin_region_ids)}")
+
+
+@dataclass(frozen=True, slots=True)
+class ProposeCustomsUnionCommand(Command):
+    """ETS-M44 (isolated test setting, OFF by default): propose a multilateral customs union to other countries
+    (row indexes). The offer is the proposer's signature. Judged by game.diplomacy.customs_union.action_block."""
+
+    country_id: int
+    invitee_country_ids: tuple[int, ...]
+    cet_rate: float
+    excluded_goods: tuple[int, ...] = ()
+    excluded_region_uids: tuple[int, ...] = ()
+    entry_delay_weeks: int = 4
+    duration_weeks: int = 52
+    priority: int = PRIORITY_L3
+    type_id: int = 18
+
+    def to_log_key(self) -> str:
+        return (f"CUPROP:{self.country_id}:{','.join(map(str, self.invitee_country_ids))}:{self.cet_rate!r}:"
+                f"{','.join(map(str, self.excluded_goods))}:{','.join(map(str, self.excluded_region_uids))}:"
+                f"{self.entry_delay_weeks}:{self.duration_weeks}")
+
+
+@dataclass(frozen=True, slots=True)
+class CustomsUnionActionCommand(Command):
+    """ETS-M44: a member acts on a customs union (permanent union id): cu_sign, cu_decline, cu_ratify,
+    cu_withdraw (before its entry into force) or cu_leave (notice of withdrawal while in force)."""
+
+    country_id: int
+    union_id: int
+    action: str
+    priority: int = PRIORITY_L3
+    type_id: int = 19
+
+    def to_log_key(self) -> str:
+        order = {"cu_sign": 0, "cu_decline": 1, "cu_ratify": 2, "cu_withdraw": 3, "cu_leave": 4}.get(self.action, 9)
+        return f"CUACT:{self.country_id}:{self.union_id}:{order}:{self.action}"
+
+
+@dataclass(frozen=True, slots=True)
+class RespondMovementCommand(Command):
+    """ETS-M44-CIVIL-TRANSITION (isolated test setting, OFF by default): a country's government answers one of its
+    own political movements (permanent movement id): MAINTAIN, AGREEMENT or AMENDMENT (with the demanded A-group
+    category ids to amend; empty = every unresolved clause). Judged by game.politics.civil_transition.response_block."""
+
+    country_id: int
+    movement_id: int
+    response: str
+    categories: tuple[str, ...] = ()
+    priority: int = PRIORITY_L3
+    type_id: int = 20
+
+    def to_log_key(self) -> str:
+        return f"CIVIL:{self.country_id}:{self.movement_id}:{self.response}:{','.join(self.categories)}"
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

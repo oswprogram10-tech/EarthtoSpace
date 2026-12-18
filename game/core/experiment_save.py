@@ -31,12 +31,41 @@ import numpy as np
 EXPERIMENT_SAVE_FORMAT = 2101  # never a normal format number; any loader with SAVE_FORMAT_VERSION < 2101 refuses it
 EXPERIMENT_TAG = "ets.experiment.pol21.m4_2_1bc"
 EXPERIMENT_VERSION = 1
+# ETS-M44-CIVIL-TRANSITION: a game with the civil-transition block is envelope version 2. Earlier candidates accept
+# version 1 only and refuse it; a version-1 save opens only in a plain 2.1B/C session, a version-2 save only in a
+# civil-transition session (each opted-in session opens only its own saves).
+EXPERIMENT_VERSION_CIVIL = 2
 BASE_FORMAT = 6  # the inner payload is a complete normal format-6 payload plus its "pol21" block
+
+# ETS-M44 local integration: the opted-in 1836 political session kinds, one envelope each. A session opens only
+# saves of its own kind; every older candidate refuses the versions it does not know (88ec978: 1 only; civil
+# candidates: 1, 2; ideology diplomacy 66e4eb9: 1, 3). Version 4 is new here and no earlier candidate opens it.
+KIND_POL21 = "pol21"
+KIND_CIVIL = "pol21_civil"
+KIND_TREATY = "pol21_treaty"  # = game.diplomacy.ideology_diplomacy.CONTEXT_KIND (checked by the tests)
+KIND_CIVIL_TREATY = "pol21_civil_treaty"
+EXPERIMENT_VERSION_TREATY = 3  # = game.diplomacy.ideology_diplomacy.ENVELOPE_VERSION (checked by the tests)
+EXPERIMENT_VERSION_CIVIL_TREATY = 4
+# kind -> (envelope version, value of the "__experiment_kind__" key or None for no key, civil block, treaty block)
+ENVELOPES = {
+    KIND_POL21: (EXPERIMENT_VERSION, None, False, False),
+    KIND_CIVIL: (EXPERIMENT_VERSION_CIVIL, None, True, False),
+    KIND_TREATY: (EXPERIMENT_VERSION_TREATY, KIND_TREATY, False, True),
+    KIND_CIVIL_TREATY: (EXPERIMENT_VERSION_CIVIL_TREATY, KIND_CIVIL_TREATY, True, True),
+}
+KIND_KO = {KIND_POL21: "정치 실험", KIND_CIVIL: "정치 실험 + 정치운동·헌정",
+           KIND_TREATY: "정치 실험 + 조약 시험(이념 외교)",
+           KIND_CIVIL_TREATY: "정치 실험 + 정치운동·헌정 + 조약 시험(이념 외교)"}
 
 MSG_NEEDS_OPT_IN = ("M4-2.1B/C 실험 정치 런타임 저장입니다. 이 실험을 명시적으로 켠 1836 격리 실행에서만 열 수 "
                     "있습니다(현재 게임은 그대로)")
 MSG_LEGACY_V6 = ("이전 M4-2.1B/C 후보가 일반 형식 6으로 쓴 실험 저장입니다. 구버전이 정치 블록을 버리고 다시 쓸 수 "
                  "있는 형식이라 열지 않고 파일도 바꾸지 않습니다. 1836 격리 실행을 새로 시작하세요")
+
+MSG_CIVIL_MISMATCH = ("정치운동·헌정 전환 시험 저장입니다. 이 시험(ETS_M44_CIVIL_TRANSITION)을 함께 켠 1836 격리 실행에서만 "
+                      "열 수 있습니다(현재 게임은 그대로)")
+MSG_PLAIN_IN_CIVIL = ("정치운동·헌정 전환 블록이 없는 2.1B/C 실험 저장입니다. 이 시험을 켜지 않은 2.1B/C 격리 실행에서 "
+                      "여세요(현재 게임은 그대로)")
 
 
 @dataclass(frozen=True)
@@ -46,7 +75,7 @@ class ExperimentContext:
     opt_in: bool
     scenario_id: str
     geo_map_id: str
-    kind: str = "pol21"  # ETS-M43-C: "m43c_farm" for an opted-in farm-pilot session (opens only its own saves)
+    kind: str = "pol21"  # ETS-M43-C "m43c_farm" / ETS-M44-A "m44a_treaty": an opted-in pilot opens only its own saves
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")
@@ -62,13 +91,32 @@ def context_of(core) -> ExperimentContext:
             from game.economy.farm_pilot import CONTEXT_KIND
 
             return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), CONTEXT_KIND)
+        treaty = getattr(st, "m44_treaty", None) if st is not None else None
+        if treaty and str(treaty.get("scenario_id", "")) == "scenario_1836":
+            from game.diplomacy.treaties import CONTEXT_KIND as _TREATY_KIND
+
+            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _TREATY_KIND)
         return NO_CONTEXT
     from game.politics.pol21 import SCENARIO_1836
 
     sid = str(d.get("scenario_id", ""))
     if sid != SCENARIO_1836:
         return NO_CONTEXT
-    return ExperimentContext(True, sid, str(st.geo_map_id))
+    return ExperimentContext(True, sid, str(st.geo_map_id), session_kind(st))
+
+
+def _with_treaty(st) -> bool:
+    """ETS-M44 ideology diplomacy: the political experiment runs together with the treaty pilot."""
+    treaty = getattr(st, "m44_treaty", None)
+    return bool(treaty) and str(treaty.get("scenario_id", "")) == "scenario_1836"
+
+
+def session_kind(st) -> str:
+    """The envelope kind of an opted-in 1836 political session (ENVELOPES): civil block and/or treaty pilot."""
+    civil = "civil" in st.pol21
+    treaty = _with_treaty(st)
+    return {(False, False): KIND_POL21, (True, False): KIND_CIVIL, (False, True): KIND_TREATY,
+            (True, True): KIND_CIVIL_TREATY}[(civil, treaty)]
 
 
 def is_experiment_payload(payload: Any) -> bool:
@@ -90,11 +138,21 @@ def encode(core, inner: dict) -> dict:
     n_c = int(st.country_id.shape[0])
     if not (0 <= p < n_c):
         raise SaveLoadError("조작국이 정해지지 않아 실험 저장을 쓸 수 없습니다")
-    return {"__save_format__": EXPERIMENT_SAVE_FORMAT, "__experiment__": EXPERIMENT_TAG,
-            "__experiment_version__": EXPERIMENT_VERSION, "base_format": BASE_FORMAT,
-            "scenario_id": SCENARIO_1836, "geo_map_id": str(st.geo_map_id),
-            "player": {"uid": int(st.country_uid[p]), "code": str(st.country_idx_to_code[p])},
-            "state": inner}
+    kind = session_kind(st)
+    version, key = ENVELOPES[kind][:2]
+    env = {"__save_format__": EXPERIMENT_SAVE_FORMAT, "__experiment__": EXPERIMENT_TAG,
+           "__experiment_version__": version, "base_format": BASE_FORMAT,
+           "scenario_id": SCENARIO_1836, "geo_map_id": str(st.geo_map_id),
+           "player": {"uid": int(st.country_uid[p]), "code": str(st.country_idx_to_code[p])},
+           "state": inner}
+    if key is not None:
+        # ETS-M44 ideology diplomacy (political experiment + treaty pilot, with or without the civil block): its
+        # own version and kind, so every other session and every older candidate refuse it; versions 1 and 2 are
+        # written exactly as before.
+        from game.diplomacy.ideology_diplomacy import ENVELOPE_KIND_KEY
+
+        env[ENVELOPE_KIND_KEY] = key
+    return env
 
 
 def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
@@ -102,12 +160,27 @@ def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
     from game.core.persistence import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
-    if ctx is None or not ctx.opt_in or ctx.kind != "pol21":
+    from game.diplomacy.ideology_diplomacy import ENVELOPE_KIND_KEY
+
+    if ctx is None or not ctx.opt_in or ctx.kind not in ENVELOPES:
         raise SaveLoadError(MSG_NEEDS_OPT_IN)
     if env.get("__experiment__") != EXPERIMENT_TAG or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
         raise SaveLoadError("알 수 없는 실험 저장 형식입니다")
-    if env.get("__experiment_version__") != EXPERIMENT_VERSION or env.get("base_format") != BASE_FORMAT:
+    want_version, want_key, want_civil, want_treaty = ENVELOPES[ctx.kind]
+    ver = env.get("__experiment_version__")
+    file_kind = next((k for k, v in ENVELOPES.items() if v[0] == ver and not isinstance(ver, bool)), None)
+    if file_kind is not None and file_kind != ctx.kind and env.get("base_format") == BASE_FORMAT:
+        # each opted-in session opens only its own kind (the file and the running game stay as they are)
+        if (file_kind, ctx.kind) == (KIND_CIVIL, KIND_POL21):
+            raise SaveLoadError(MSG_CIVIL_MISMATCH)
+        if (file_kind, ctx.kind) == (KIND_POL21, KIND_CIVIL):
+            raise SaveLoadError(MSG_PLAIN_IN_CIVIL)
+        raise SaveLoadError(f"실험 저장의 종류({KIND_KO[file_kind]})가 현재 실행({KIND_KO[ctx.kind]})과 다릅니다"
+                            "(현재 게임은 그대로)")
+    if ver != want_version or env.get("base_format") != BASE_FORMAT:
         raise SaveLoadError(f"지원하지 않는 실험 저장 판입니다({env.get('__experiment_version__')!r}/{env.get('base_format')!r})")
+    if (ENVELOPE_KIND_KEY in env) != (want_key is not None) or env.get(ENVELOPE_KIND_KEY) != want_key:
+        raise SaveLoadError(f"실험 저장의 종류가 현재 실행({KIND_KO[ctx.kind]})과 다릅니다")
     sid = env.get("scenario_id")
     if sid != SCENARIO_1836 or sid != ctx.scenario_id:
         raise SaveLoadError(f"다른 시나리오의 실험 저장입니다(파일 {sid!r}, 현재 {ctx.scenario_id!r})")
@@ -117,6 +190,10 @@ def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
     player = env.get("player")
     if not isinstance(inner, dict) or inner.get("__save_format__") != BASE_FORMAT or not inner.get("pol21"):
         raise SaveLoadError("실험 저장의 게임 상태가 형식 6 + 정치 블록이 아닙니다(손상)")
+    if not isinstance(inner["pol21"], dict) or ("civil" in inner["pol21"]) != want_civil:
+        raise SaveLoadError("실험 저장 판과 정치운동·헌정 블록 유무가 맞지 않습니다(손상)")
+    if bool(inner.get("m44_treaty")) != want_treaty or inner.get("m43_farm") or ("m44_treaty" in inner) != want_treaty:
+        raise SaveLoadError("실험 저장의 블록 구성이 저장 종류와 맞지 않습니다(손상)")
     if not isinstance(player, dict) or not isinstance(player.get("uid"), int) or isinstance(player.get("uid"), bool) \
             or not isinstance(player.get("code"), str):
         raise SaveLoadError("실험 저장의 조작국 기록이 없습니다(손상)")
