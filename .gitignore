@@ -19,3 +19,6 @@ build/*.build/
 # Save files
 saves/
 *.sgs
+
+# Approved 2E inputs are verified locally; never vendored or added to Git.
+/.m421a-inputs/
