@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from game.core.buildings import canonical_building_key
+from game.space.tech import TECH_SPECS
 from game.core.constants import (
     GOOD_ID_BY_CODE,
     PROF_CLERK,
@@ -243,27 +244,13 @@ class TechSpec:
     unblocks_pm: bool = False
 
 
-TECH_CATALOG: tuple[TechSpec, ...] = (
-    TechSpec(0, "tech.multistage_rockets", 4, 2500.0, (), "LAUNCH", False),
-    TechSpec(1, "tech.solid_state_semiconductors", 4, 3000.0, (), "COMPUTE", True),
-    TechSpec(2, "tech.commercial_fission", 4, 3500.0, (), "ENERGY", False),
-    TechSpec(3, "tech.pv_and_rtg", 4, 2800.0, (), "ENERGY", False),
-    TechSpec(4, "tech.rendezvous_docking", 4, 3200.0, (0,), "SPACE_OPS", False),
-    TechSpec(5, "tech.deep_space_probes", 4, 4000.0, (4,), "SPACE_OPS", False),
-    TechSpec(6, "tech.equatorial_launch_leases", 4, 3000.0, (), "LAUNCH", False),
-    TechSpec(7, "tech.global_reserve_currency", 4, 3500.0, (), "INDUSTRY", False),
-    TechSpec(8, "tech.reusable_launch_vehicles", 5, 8000.0, (0, 1), "LAUNCH", True),
-    TechSpec(9, "tech.nuclear_thermal_propulsion", 5, 10000.0, (2, 4), "LAUNCH", False),
-    TechSpec(10, "tech.orbital_propellant_depots", 5, 9000.0, (8,), "SPACE_OPS", False),
-    TechSpec(11, "tech.orbital_shipyard_complexes", 5, 12000.0, (10,), "INDUSTRY", True),
-    TechSpec(12, "tech.lunar_regolith_3d_printing", 5, 8500.0, (5,), "INDUSTRY", True),
-    TechSpec(13, "tech.centrifugal_artificial_gravity", 5, 11000.0, (11,), "SPACE_OPS", False),
-    TechSpec(14, "tech.agentic_ai_automation", 5, 13000.0, (1,), "COMPUTE", True),
-    TechSpec(15, "tech.early_agi_systems", 5, 20000.0, (14,), "COMPUTE", False),
-    TechSpec(16, "tech.dt_fusion_breakthrough", 5, 25000.0, (9,), "ENERGY", False),
-    TechSpec(17, "tech.commercial_space_charters", 5, 7500.0, (7,), "INDUSTRY", False),
-    TechSpec(18, "tech.belter_labor_unions", 5, 9500.0, (17,), "SPACE_OPS", False),
-    TechSpec(19, "tech.ai_tripartite_compact", 5, 16000.0, (14, 18), "COMPUTE", False),
+# AI-only priority data: techs whose completion unblocks production methods (score x1.5). Everything else
+# about a tech (id, order, era, cost, prerequisites, track) comes from game/space/tech.py TECH_SPECS.
+AI_UNBLOCKS_PM_TECH_IDX: frozenset[int] = frozenset({1, 8, 11, 12, 14})
+
+TECH_CATALOG: tuple[TechSpec, ...] = tuple(
+    TechSpec(t.idx, t.tech_id, t.era, t.cost, t.prerequisites, t.track, t.idx in AI_UNBLOCKS_PM_TECH_IDX)
+    for t in TECH_SPECS
 )
 
 RLV_TECH_IDX = 8

@@ -63,6 +63,7 @@ from game.economy.accounting import earth_grid_contract_value, space_upkeep_cont
 from game.economy.orders import space_reorder_levels
 from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
 from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
+from game.space.tech import research_block_reason
 
 # Space life-support critical local resource -> emergency module mapping
 _SPACE_RESOURCE_MODULES: tuple[tuple[int, int, str], ...] = (
@@ -1150,12 +1151,9 @@ def _select_best_tech_command(
     best_tech_score = -1.0
     best_tech_id: str | None = None
 
-    for tech in TECH_CATALOG:
-        if int(snapshot.country_tech_owned[country_id, tech.idx]) == 1:
-            continue
-        if tech.era > snapshot.era:
-            continue
-        if not all(int(snapshot.country_tech_owned[country_id, pre]) == 1 for pre in tech.prerequisites):
+    owned_row = snapshot.country_tech_owned[country_id]
+    for tech in TECH_CATALOG:  # catalogue order = TECH_SPECS order; ties keep the first (strict >)
+        if research_block_reason(owned_row, snapshot.era, tech.idx) is not None:  # same rule as UI/commands
             continue
         cost_ratio = tech.cost / innov
         era_urgency = 1.25 if tech.era <= snapshot.era else 0.8
