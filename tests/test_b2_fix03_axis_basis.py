@@ -79,6 +79,7 @@ def _apply(case):
     row = next(r for r in ideo["ideologies"] if r["ordinal"] == ordinal)
     srow = next(r for r in dsrc["ideologies"] if r["ordinal"] == ordinal + 1)
     row["vector"][a] = srow["vector"][a] = half
+    row.pop("axis_basis", None)  # synthetic fixture must not inherit shipped notes
     if make is not None:
         row["axis_basis"] = make(axis)
         srow["axis_basis"] = copy.deepcopy(row["axis_basis"])
@@ -145,8 +146,32 @@ def test_static_compile_cli_refuses_a_half_without_basis(tmp_path):
     assert r.returncode == 1 and "E-AXIS-BASIS" in r.stdout, r.stdout[-1500:]
 
 
-def test_no_axis_basis_is_invented():
+def test_axis_basis_source_release_not_changed_by_registry_annotation():
     reg = ideology_registry()
-    assert len(reg.axis_basis_missing()) == 360
+    assert len(reg.axis_basis_missing()) == 0
     src = _docs()[4]
     assert not any("axis_basis" in i for i in src["ideologies"])
+
+
+def test_approved_axis_projection_and_provenance_dispositions():
+    import hashlib
+    from collections import Counter
+
+    reg = ideology_registry()
+    keys = [(i.id, i.ordinal, list(i.vector)) for i in reg.ideologies]
+    payload = json.dumps(keys, ensure_ascii=False, separators=(",", ":")).encode()
+    assert hashlib.sha256(payload).hexdigest() == "0772496d39201c0057d57db65b2281ceb89771836dcd869e7932e25449e8970f"
+    counts = Counter()
+    for row in reg.ideologies:
+        for value, note in zip(row.vector, row.axis_basis, strict=True):
+            assert note is not None
+            kind, sep, detail = note.basis.partition("] ")
+            assert sep and detail and note.source.startswith("EarthtoSpace master design v4.4")
+            category = kind.removeprefix("[")
+            counts[category] += 1
+            if category in ("CANONICAL_NO_STANCE", "ADOPTED_DISPUTED_NULL"):
+                assert value is None
+    assert counts == {
+        "ORIGINAL_DESIGN_REASON": 34, "MASTER_DOCTRINE_DIRECTION": 78,
+        "CANONICAL_NO_STANCE": 167, "OWNER_RATIFIED_GAME_DESIGN": 67, "ADOPTED_DISPUTED_NULL": 14,
+    }

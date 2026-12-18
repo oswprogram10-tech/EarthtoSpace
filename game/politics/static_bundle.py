@@ -222,10 +222,20 @@ def write_static_bundle(path: str | Path, content: dict[str, Any] | None = None)
     Never replace an existing file. Repeating the same write is a no-op for an identical bundle.
     Different output requires a new path. Non-Windows filesystems must support hard links.
     """
+    return publish_bundle_bytes(path, lambda: encode_bundle(content if content is not None else build_static_bundle()),
+                                lambda b: decode_bundle(b).content_sha256)
+
+
+def publish_bundle_bytes(path: str | Path, make_bytes, check_readback) -> str:
+    """The shared publication contract of every static politics bundle (A r6 and the 2E bundle of r2e_static):
+    a .etspol outside saves/, temp file + fsync + read back + full decode before it is published, never replace an
+    existing different file. ``make_bytes()`` builds the encoded bytes (after the path check, so a refused path does
+    no work); ``check_readback(bytes)`` decodes the read-back bytes, raises on any contract break and returns the
+    content SHA-256."""
     out = Path(path)
     if out.suffix.lower() != ".etspol" or any(p.casefold() == "saves" for p in out.parent.resolve().parts):
         raise StaticBundleError("정적 묶음은 saves 폴더 밖의 .etspol 경로에만 쓸 수 있습니다")
-    data = encode_bundle(content if content is not None else build_static_bundle())
+    data = make_bytes()
     out.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix=out.name + ".", suffix=".tmp", dir=out.parent)
     tmp = Path(name)
@@ -237,7 +247,7 @@ def write_static_bundle(path: str | Path, content: dict[str, Any] | None = None)
         written = tmp.read_bytes()
         if written != data:
             raise StaticBundleError("임시 파일에 기록된 내용이 생성한 묶음과 다릅니다")
-        bundle = decode_bundle(written)
+        content_sha = check_readback(written)
         try:
             # Create only if absent, even if another writer published while we were compiling.
             if os.name == "nt":
@@ -248,7 +258,7 @@ def write_static_bundle(path: str | Path, content: dict[str, Any] | None = None)
             if (out.is_symlink() or not out.is_file() or out.stat().st_size != len(written)
                     or out.read_bytes() != written):
                 raise StaticBundleError(f"기존 파일을 덮어쓸 수 없습니다. 새 .etspol 경로를 지정하세요: {out}") from None
-        return bundle.content_sha256
+        return content_sha
     finally:
         tmp.unlink(missing_ok=True)
 
