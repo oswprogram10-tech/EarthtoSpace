@@ -4,6 +4,13 @@ assets/** -text
 data/geo/*.json -text
 # M4-2.1A: approved D+ release copies are hash-checked byte for byte (CRLF as released): never convert.
 data/politics/r2a_dplus/** -text
+# M4-2.1A: the registry files whose raw-byte SHA-256 the static bundles record (A r6 REGISTRY_FILES, 2E
+# REGISTRY_FILES). Stored and checked out as the canonical LF bytes under any core.autocrlf: never convert.
+data/politics/ideologies.json -text
+data/politics/ig_ideology_affinity.json -text
+data/politics/profession_politics.json -text
+data/politics/interest_groups.json -text
+data/politics/laws.json -text
 tests/data/m4_2_1a/** -text
 # Earth source proof and binding manifests are byte-pinned.
 docs/sb05/*.tsv -text
