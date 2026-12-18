@@ -68,15 +68,15 @@ def test_decode_refuses_codes_outside_int8x2_range():
         decode_axis_value(5, True)
 
 
-def test_shipped_registry_is_unchanged_and_has_no_invented_basis():
+def test_shipped_registry_preserves_vectors_and_records_basis():
     reg = ideology_registry()
     assert reg.vectors_x2.dtype == np.int8 and int(np.abs(reg.vectors_x2).max()) <= 4
     assert not (reg.vectors_x2 % 2).any(), "the approved data is whole-valued"
     src = {"ideo." + i["id"]: i["vector"] for i in _docs()[4]["ideologies"]}
     for i in reg.ideologies:
         assert list(i.vector) == src[i.id]  # decoded values equal the approved source exactly
-        assert all(b is None for b in i.axis_basis)
-    assert len(reg.axis_basis_missing()) == 360
+        assert all(b is not None for b in i.axis_basis)
+    assert len(reg.axis_basis_missing()) == 0
 
 
 def _vector_axis():
@@ -100,6 +100,7 @@ def _with_half(ideo_doc, dsrc, ordinal, axis, value, basis=True):
     a = AXES.index(axis)
     row = next(r for r in ideo_doc["ideologies"] if r["ordinal"] == ordinal)
     row["vector"][a] = value
+    row.pop("axis_basis", None)  # synthetic fixture must not inherit shipped notes
     if basis:
         row["axis_basis"] = {axis: {"basis": "test fixture: documented half position", "source": "pytest"}}
     srow = next(r for r in dsrc["ideologies"] if r["ordinal"] == ordinal + 1)
@@ -120,7 +121,7 @@ def test_half_value_with_basis_goes_through_registry_and_compile():
     assert float(reg.vectors[r, a]) == half
     assert reg.axis_value(iid, axis) == half and reg.ideologies[r].vector[a] == half
     assert reg.ideologies[r].axis_basis[a].source == "pytest"
-    assert len(reg.axis_basis_missing()) == 359
+    assert len(reg.axis_basis_missing()) == 9
 
     x = load_dplus_inputs()
     base = compile_dplus(x["source"], x["exceptions"], x["constraints"])
