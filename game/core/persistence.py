@@ -119,6 +119,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _relief_encode(state)
             continue
+        if f.name == "m5a_journal":
+            if val:  # M5-A civilian journal block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.history.civil_journal import encode as _journal_encode
+
+                payload[f.name] = _journal_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -158,7 +164,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief"):
+        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal"):
             continue
         raw = payload[f.name]
         try:
@@ -214,6 +220,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m45_relief = _relief_decode(payload["m45_relief"], state)
         except (ReliefPilotError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"구호 조달 시험판(M4-5) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m5a_journal"):
+        from game.history.civil_journal import JournalPilotError, decode as _journal_decode
+
+        try:
+            state.m5a_journal = _journal_decode(payload["m5a_journal"], state)
+        except (JournalPilotError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"역사 저널 시험판(M5-A) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -511,6 +524,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.economy.relief_pilot import errors as relief_errors
 
     errors.extend(relief_errors(state))  # M4-5 relief pilot block (empty when OFF)
+    from game.history.civil_journal import errors as journal_errors
+
+    errors.extend(journal_errors(state))  # M5-A civilian journal block (empty when OFF)
     return errors
 
 
@@ -559,6 +575,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.economy.relief_pilot import wrap as _relief_wrap
 
         payload = _relief_wrap(core, payload)
+    elif core.state.m5a_journal:
+        # ETS-M5A-CIVIL-JOURNAL-R1: the 1957 journal gets its own envelope too (never a normal format-6 save)
+        from game.history.civil_journal import wrap as _journal_wrap
+
+        payload = _journal_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
@@ -591,6 +612,12 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         payload = msgpack.unpackb(raw_bytes, raw=False)
     except Exception as exc:
         raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
+    from game.history import civil_journal as _journal
+
+    if _journal.is_payload(payload) or _journal.raw_marks_envelope(raw_bytes):
+        # ETS-M5A-CIVIL-JOURNAL-R3: a journal envelope is decoded again from the same bytes with a repeated-key check on
+        # every map, so no recorded value can be silently replaced by a later copy of its key. Other saves: unchanged.
+        payload = _journal.strict_unpack(raw_bytes)
 
     from game.core import experiment_save as _xs
 
@@ -599,8 +626,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     from game.economy import relief_pilot as _relief
 
     player = None
-    farm_player = treaty_player = relief_player = False
-    if _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
+    farm_player = treaty_player = relief_player = journal_player = False
+    if _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
+        payload, player = _journal.unwrap(payload, experiment)
+        journal_player = True
+    elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
         payload, player = _relief.unwrap(payload, experiment)
         relief_player = True
     elif _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
@@ -620,6 +650,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
         # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
         raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
+    if not journal_player and isinstance(payload, dict) and "m5a_journal" in payload:
+        # a journal block outside its own envelope (a normal save or another experiment's envelope) is never opened
+        raise SaveLoadError(_journal.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -635,6 +668,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     if player is None:
         player_row = -1
+    elif journal_player:
+        player_row = _journal.resolve_player(state, player)
     elif relief_player:
         player_row = _relief.resolve_player(state, player)
     elif farm_player:

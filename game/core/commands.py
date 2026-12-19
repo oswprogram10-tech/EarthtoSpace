@@ -404,6 +404,23 @@ class CancelReliefOrderCommand(Command):
         return f"RELIEFCANCEL:{self.country_id}:{self.order_id}"
 
 
+@dataclass(frozen=True, slots=True)
+class AckJournalCommand(Command):
+    """ETS-M5A-CIVIL-JOURNAL-R1 (isolated 1957 test setting, OFF by default): the player acknowledges ("확인") its own
+    opened journal entry. Changes only the entry's record; judged by game.history.civil_journal.ack_block."""
+
+    country_id: int
+    entry_id: str
+    # R2: the UI worker's load generation the click was made on (game.ui.worker.SimWorker drops the command when a
+    # different save was loaded since); the engine itself does not read it. -1 = not from the window.
+    timeline: int = -1
+    priority: int = PRIORITY_L4
+    type_id: int = 23
+
+    def to_log_key(self) -> str:
+        return f"JOURNALACK:{self.country_id}:{self.entry_id}"
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

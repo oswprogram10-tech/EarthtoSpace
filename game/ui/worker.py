@@ -10,12 +10,21 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import Command, SelectTechCommand
+from game.core.commands import AckJournalCommand, Command, SelectTechCommand
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
 from game.ui.scenario_meta import scenario_meta_from_snapshot
+
+
+def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
+    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged)."""
+    if getattr(diff, "journal", None) is None:
+        return diff
+    import dataclasses
+
+    return dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
@@ -62,6 +71,9 @@ class SimWorker(QThread):
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
+        # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Only journal "확인"
+        # commands carry it; other commands keep their existing queue semantics.
+        self._timeline = 0
 
     @property
     def player_country_id(self) -> int:
@@ -93,12 +105,26 @@ class SimWorker(QThread):
             self._step_once_budget += 1
 
     def request_initial_snapshot(self) -> StateDiff:
-        return build_state_diff(
+        return _stamp_timeline(build_state_diff(
             self._core,
             player_country_id=self._player_country_id,
             paused=self._paused,
             speed=self._speed,
-        )
+        ), self._timeline)
+
+    @property
+    def timeline(self) -> int:
+        return self._timeline
+
+    def _drop_stale_journal_acks(self, cmds: list[Command]) -> list[Command]:
+        """ETS-M5A-CIVIL-JOURNAL-R2: a journal "확인" clicked on a timeline that a successful load has since replaced
+        is dropped (and reported), never applied to the loaded game. Every other command is kept as before."""
+        stale = [c for c in cmds if isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline]
+        if not stale:
+            return cmds
+        self.status_message.emit(f"불러오기 전 화면에서 누른 역사 저널 '확인' {len(stale)}건은 적용하지 않았습니다"
+                                 " — 불러온 게임에서 다시 누르세요")
+        return [c for c in cmds if not (isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline)]
 
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:
@@ -128,7 +154,7 @@ class SimWorker(QThread):
 
     def _execute_one_week_locked(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
         self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
-        player_cmds = self._drain_commands()
+        player_cmds = self._drop_stale_journal_acks(self._drain_commands())
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 
@@ -148,12 +174,12 @@ class SimWorker(QThread):
                 p_cid = int(ev["new_country_id"])
                 with self._control_lock:
                     self._player_country_id = p_cid
-        return build_state_diff(
+        return _stamp_timeline(build_state_diff(
             self._core,
             player_country_id=p_cid,
             paused=paused,
             speed=speed,
-        )
+        ), self._timeline)
 
     def _report_player_rejections(self, p_cid: int) -> None:
         """Tell the player why one of their orders was refused (D01; tech reasons in Korean)."""
@@ -187,6 +213,10 @@ class SimWorker(QThread):
                 from game.economy.relief_pilot import REASON_KO as _RELIEF_KO  # the same text the relief tab shows
 
                 self.status_message.emit(f"구호 조달 명령 거부 — {_RELIEF_KO.get(str(reason), reason)}")
+            elif type(cmd).__name__ == "AckJournalCommand" or str(reason).startswith("M5A_"):
+                from game.history.civil_journal import REASON_KO as _JOURNAL_KO  # the same text the journal tab shows
+
+                self.status_message.emit(f"역사 저널 확인 거부 — {_JOURNAL_KO.get(str(reason), reason)}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -209,11 +239,13 @@ class SimWorker(QThread):
             new_core = load_simulation(load_p, experiment=ctx)
             n_c_new = int(new_core.state.country_id.shape[0])
             if new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief:
+                    or new_core.state.m45_relief or new_core.state.m5a_journal:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
-            new_diff = build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed)
+            new_timeline = self._timeline + 1  # only this thread changes it
+            new_diff = _stamp_timeline(build_state_diff(new_core, player_country_id=new_pcid, paused=True, speed=speed),
+                                       new_timeline)
             new_meta = scenario_meta_from_snapshot(new_core.create_snapshot())
         except Exception as exc:
             reason = str(exc) if isinstance(exc, SaveLoadError) else f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
@@ -222,6 +254,7 @@ class SimWorker(QThread):
             return None
         with self._core_lock, self._control_lock:
             self._core = new_core
+            self._timeline = new_timeline  # journal "확인" clicks made before this load are now stale
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new

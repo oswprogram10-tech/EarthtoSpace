@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from game.core.commands import (
+    AckJournalCommand,
     CustomsUnionActionCommand,
     ProposeBillCommand,
     ProposeCustomsUnionCommand,
@@ -76,6 +77,9 @@ def _peace_text(row, pv) -> str:
     tail = [x for x, tid in zip(pv.ledger_tail, pv.ledger_tail_treaty) if tid == int(row.treaty_id)]
     lines.append("<b>최근 이행 장부</b><br>" + ("<br>".join(tail) or "없음"))
     return "<br>".join(lines)
+
+
+MSG_JOURNAL_PENDING = "확인 요청함 — 다음 주 진행 때 반영됩니다"
 
 
 def _wrap_label(text: str) -> QLabel:
@@ -297,8 +301,38 @@ class PoliticsPanel(QWidget):
         # political movements. Every button is enabled by the code the engine applies the command with.
         self._civil_tab_index = tabs.addTab(self._build_civil_tab(), "정치운동 · 헌정 (시험)")
         tabs.setTabVisible(self._civil_tab_index, False)
+        # Tab 4 (ETS-M5A-CIVIL-JOURNAL-R1, isolated 1957 test setting only): one civilian journal entry. Shown only when
+        # the journal is on; the "확인" button is enabled by the rule the engine applies the command with.
+        self._journal_tab_index = tabs.addTab(self._build_journal_tab(), "역사 저널 (시험)")
+        tabs.setTabVisible(self._journal_tab_index, False)
 
         root.addWidget(tabs)
+
+    def _build_journal_tab(self) -> QWidget:
+        outer = QScrollArea()
+        outer.setWidgetResizable(True)
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self._journal_title_lbl = _wrap_label("")
+        self._journal_status_lbl = _wrap_label("")
+        self._journal_status_lbl.setObjectName("JournalStatus")
+        self._journal_when_lbl = _wrap_label("")
+        self._journal_cond_lbl = _wrap_label("")
+        self._journal_ref_lbl = _wrap_label("")
+        self._journal_effect_lbl = _wrap_label("")
+        for lbl in (self._journal_title_lbl, self._journal_status_lbl, self._journal_when_lbl, self._journal_cond_lbl,
+                    self._journal_ref_lbl, self._journal_effect_lbl):
+            lay.addWidget(lbl)
+        self._journal_pending: tuple[int, int] | None = None  # R2: (timeline, week) of a click still waiting
+        self._journal_ack_btn = QPushButton("확인")
+        self._journal_ack_btn.setObjectName("JournalAck")
+        self._journal_ack_btn.clicked.connect(self._on_journal_ack)
+        lay.addWidget(self._journal_ack_btn)
+        self._journal_ack_lbl = _wrap_label("")
+        lay.addWidget(self._journal_ack_lbl)
+        lay.addStretch(1)
+        outer.setWidget(w)
+        return outer
 
     def _build_civil_tab(self) -> QWidget:
         # Same layout rules as the treaty tab: wrapped labels, one button per row, a two-column checkbox grid and the
@@ -602,6 +636,7 @@ class PoliticsPanel(QWidget):
         self._update_bills(diff)
         self._update_treaties(diff)
         self._update_civil(diff)
+        self._update_journal(diff)
 
         # Colony 2-Axis Independence Table
         cols = diff.politics.colonies
@@ -694,6 +729,56 @@ class PoliticsPanel(QWidget):
             return
         self.command_emitted.emit(WithdrawBillCommand(country_id=self._diff.tick.player_country_id,
                                                       bill_id=self._bill_active_id))
+
+    # ------------------------------------------------------------------ ETS-M5A-CIVIL-JOURNAL-R1
+    def _update_journal(self, diff: StateDiff) -> None:
+        jv = getattr(diff, "journal", None)
+        self._tabs.setTabVisible(self._journal_tab_index, jv is not None)
+        self._journal_view = jv
+        if jv is None:
+            self._journal_pending = None
+            return
+        from game.history.civil_journal import OK, REASON_KO
+
+        # R2: a click waits for the engine; it is forgotten when the timeline changed (a save was loaded: the worker
+        # drops such a click), when the entry can no longer be confirmed (done) or two weeks later (handled)
+        pend = getattr(self, "_journal_pending", None)
+        if pend is not None and (jv.timeline != pend[0] or jv.ack_code != OK or int(diff.tick.week) > pend[1] + 1):
+            pend = self._journal_pending = None
+
+        status = {"PENDING": "미발생", "OCCURRED": "발생", "MET_AT_START": "시작 시 이미 충족",
+                  "NOT_TRACKED": "기록 대상 아님"}.get(jv.status, jv.status)
+        self._journal_title_lbl.setText(f"<b>{jv.title}</b> — {jv.country_code} · 연구 '{jv.tech_name}'")
+        self._journal_status_lbl.setText(f"상태: {status} — {jv.cause_text}")
+        self._journal_when_lbl.setText(f"발생 시점(시뮬레이션): {jv.occurred_label}" if jv.occurred_week >= 0
+                                       else "발생 시점(시뮬레이션): 아직 없음")
+        self._journal_cond_lbl.setText(jv.condition_text)
+        self._journal_ref_lbl.setText(jv.reference_text)
+        self._journal_effect_lbl.setText(jv.effect_text)
+        ok = jv.ack_code == OK and pend is None
+        self._journal_ack_btn.setEnabled(ok)
+        if pend is not None:
+            self._journal_ack_btn.setToolTip(MSG_JOURNAL_PENDING)
+            self._journal_ack_lbl.setText(MSG_JOURNAL_PENDING)
+            return
+        why = "" if ok else REASON_KO.get(jv.ack_code, jv.ack_code)
+        self._journal_ack_btn.setToolTip(why)
+        self._journal_ack_lbl.setText("" if ok else f"확인 불가: {why}")
+
+    def _on_journal_ack(self) -> None:
+        jv = getattr(self, "_journal_view", None)
+        if self._diff is None or jv is None or not self._journal_ack_btn.isEnabled():
+            return
+        from game.history.civil_journal import ENTRY_ID
+
+        # one request per opened entry and timeline: the button stays off while it waits (R2: also across the diffs of
+        # a running game), and the click carries the timeline it was made on
+        self._journal_pending = (int(jv.timeline), int(self._diff.tick.week))
+        self._journal_ack_btn.setEnabled(False)
+        self._journal_ack_btn.setToolTip(MSG_JOURNAL_PENDING)
+        self._journal_ack_lbl.setText(MSG_JOURNAL_PENDING)
+        self.command_emitted.emit(AckJournalCommand(country_id=self._diff.tick.player_country_id, entry_id=ENTRY_ID,
+                                                    timeline=int(jv.timeline)))
 
     # ------------------------------------------------------------------ ETS-M44-CIVIL-TRANSITION
     def _update_civil(self, diff: StateDiff) -> None:

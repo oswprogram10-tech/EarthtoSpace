@@ -112,6 +112,7 @@ def load_scenario_into_state(
     civil: bool | None = None,
     ideology_diplomacy: bool | None = None,
     relief_pilot: bool | None = None,
+    civil_journal: bool | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -577,6 +578,11 @@ def load_scenario_into_state(
     from game.economy.relief_pilot import maybe_enable as _relief_maybe_enable
 
     _relief_maybe_enable(state, relief_pilot, str(raw.get("scenario_id", "")))
+    # ETS-M5A-CIVIL-JOURNAL-R1: the isolated 1957 civilian journal entry (OFF unless civil_journal=True or
+    # ETS_M5A_CIVIL_JOURNAL=1); 1957 only, never together with the other experimental settings above
+    from game.history.civil_journal import maybe_enable as _journal_maybe_enable
+
+    _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
     return state
 
 
