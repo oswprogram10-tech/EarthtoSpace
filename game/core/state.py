@@ -364,6 +364,10 @@ class SimState:
     # default): nothing computed, saved or hashed. ON only by an explicit isolated choice (relief_pilot=True,
     # ETS_M45_RELIEF_PILOT=1) on the 1836 scenario; saved only inside its own experimental envelope.
     m45_relief: dict = field(default_factory=dict)
+    # ETS-M5A-CIVIL-JOURNAL-R1 isolated 1957 civilian journal entry (game.history.civil_journal). Empty dict = OFF (the
+    # default): nothing computed, saved or hashed. ON only by an explicit isolated choice (civil_journal=True,
+    # ETS_M5A_CIVIL_JOURNAL=1) on the 1957 scenario; saved only inside its own experimental envelope.
+    m5a_journal: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -811,6 +815,11 @@ class SimState:
             from game.economy.relief_pilot import hash_update as _relief_hash
 
             _relief_hash(h, self)
+        if self.m5a_journal:
+            # M5-A civilian journal; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.history.civil_journal import hash_update as _journal_hash
+
+            _journal_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

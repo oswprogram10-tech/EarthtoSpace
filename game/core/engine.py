@@ -22,6 +22,7 @@ from game.core.buildings import (
 from game.core.commands import (
     country_order_ranks,
     BuildModuleCommand,
+    AckJournalCommand,
     CancelReliefOrderCommand,
     ChangePMCommand,
     CloseTradeRouteCommand,
@@ -83,6 +84,7 @@ from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.economy import farm_pilot as _farm
 from game.economy import relief_pilot as _relief
+from game.history import civil_journal as _journal
 from game.diplomacy import customs_union as _customs
 from game.diplomacy import peace_civil as _peace
 from game.diplomacy import treaties as _treaties
@@ -423,11 +425,13 @@ class SimulationCore:
         civil: bool | None = None,
         ideology_diplomacy: bool | None = None,
         relief_pilot: bool | None = None,
+        civil_journal: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
                                          treaty_pilot=treaty_pilot, civil=civil,
-                                         ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot)
+                                         ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
+                                         civil_journal=civil_journal)
         return cls(state)
 
     @property
@@ -869,6 +873,16 @@ class SimulationCore:
                 else:
                     code, evs = _relief.cancel(st, cid, self.player_country_id, int(cmd.order_id))
                 if code != _relief.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, AckJournalCommand):
+                # ETS-M5A-CIVIL-JOURNAL-R1 (isolated 1957 test setting, OFF: refused with M5A_OFF, nothing changes). The
+                # player's "확인" of its own journal entry; only the entry's record changes (no money, goods, effect).
+                code, evs = _journal.ack(st, cid, self.player_country_id, str(cmd.entry_id))
+                if code != _journal.OK:
                     _reject(cmd, code)
                     continue
                 self.last_week_events.extend(evs)
@@ -1685,6 +1699,10 @@ class SimulationCore:
         if st.m43_farm:
             # ETS-M43-C pilot research: same weekly innovation gain as a runtime tech (OFF: nothing runs)
             self.last_week_events.extend(_farm.advance_week(st))
+        if st.m5a_journal:
+            # ETS-M5A civilian journal: read the persisted research ownership after this week's research step; a
+            # pending entry whose condition is now met is recorded once with this week (OFF: nothing runs)
+            self.last_week_events.extend(_journal.advance_week(st))
 
         if st.m2_politics_enabled or st.m3_politics_enabled:
             update_interest_groups_week(st)

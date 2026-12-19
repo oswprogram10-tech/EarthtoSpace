@@ -989,6 +989,13 @@ class MainWindow(QMainWindow):
             it = QListWidgetItem(w.message)
             it.setData(256, w.region_id)
             self._out_warnings.addItem(it)
+        # ETS-M5A civilian journal (isolated 1957 test setting): its alert exists only in the diff of the week the
+        # condition was met, so it is shown once (status line + this week's outliner list), never again on reload
+        for a in (x for x in diff.alerts if x.category == "JOURNAL"):
+            it = QListWidgetItem(a.message)
+            it.setData(256, -1)
+            self._out_warnings.addItem(it)
+            self._lbl_status.setText(a.message)
 
         # Update 4 panels & ModernGL viewport
         self.region_inspector.update_state(diff)
