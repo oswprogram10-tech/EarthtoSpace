@@ -54,6 +54,14 @@ def _treaty_view(state: SimState):
     return view(state)
 
 
+def _relief_view(state: SimState):
+    if not state.m45_relief:
+        return None
+    from game.economy.relief_pilot import view
+
+    return view(state)
+
+
 def _pol21_view(state: SimState):
     if not state.pol21:
         return None
@@ -239,6 +247,8 @@ class StateSnapshot:
     # ETS-M44-CIVIL-TRANSITION (None = OFF): game.politics.civil_transition.CivilView with the response codes the UI
     # shows and the AI reads (the engine applies commands with the same rule)
     civil: object | None = None
+    # ETS-M45-CIVIL-SLICE isolated 1836 relief procurement pilot (None = OFF): game.economy.relief_pilot.ReliefView
+    relief: object | None = None
 
     @classmethod
     def from_state(
@@ -456,4 +466,5 @@ class StateSnapshot:
             farm_pilot=_farm_pilot_view(state),
             treaty=_treaty_view(state),
             civil=_civil_view(state),
+            relief=_relief_view(state),
         )

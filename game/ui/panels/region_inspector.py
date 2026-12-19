@@ -8,12 +8,14 @@ import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QDoubleSpinBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -21,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from game.core.commands import BuildModuleCommand, ChangePMCommand
+from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.geo import region_edit
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
@@ -188,6 +190,56 @@ class RegionInspectorPanel(QWidget):
         self._log_table.setHorizontalHeaderLabels(["연결 구간", "Δv(km/s)", "회합(주)", "위상 할증", "점유율"])
         log_l.addWidget(self._log_table)
         self._tabs.addTab(log_w, "물류")
+
+        # Tab 5 (ETS-M45-CIVIL-SLICE): relief procurement, shown only in the isolated 1836 relief pilot. The player
+        # orders relief grain for the stricken region; refusals come back from the engine with the same reasons.
+        # ETS-M45-CIVIL-SLICE-FIX P2: the current order and its reasons come first, above the order controls; past
+        # orders are a separate history below them, and the whole tab scrolls vertically, so nothing is cut off.
+        rel_inner = QWidget()
+        rel_l = QVBoxLayout(rel_inner)
+        self._relief_lbl = QLabel("")
+        self._relief_lbl.setObjectName("ReliefStatus")
+        self._relief_lbl.setWordWrap(True)
+        rel_l.addWidget(self._relief_lbl)
+        rel_form = QGridLayout()
+        rel_form.addWidget(QLabel("발주량(곡물):"), 0, 0)
+        self._relief_qty = QDoubleSpinBox()
+        self._relief_qty.setObjectName("ReliefQty")
+        self._relief_qty.setDecimals(0)
+        self._relief_qty.setRange(1.0, 100000.0)
+        self._relief_qty.setValue(3000.0)
+        rel_form.addWidget(self._relief_qty, 0, 1)
+        rel_form.addWidget(QLabel("주간 배급 용량 예약:"), 1, 0)
+        self._relief_cap = QDoubleSpinBox()
+        self._relief_cap.setObjectName("ReliefCapacity")
+        self._relief_cap.setDecimals(0)
+        self._relief_cap.setRange(1.0, 2000.0)
+        self._relief_cap.setValue(1000.0)
+        rel_form.addWidget(self._relief_cap, 1, 1)
+        rel_l.addLayout(rel_form)
+        rel_btns = QHBoxLayout()
+        self._btn_relief_order = QPushButton("구호 곡물 발주 (시험)")
+        self._btn_relief_order.setObjectName("ReliefOrder")
+        self._btn_relief_order.clicked.connect(self._on_relief_order)
+        self._btn_relief_cancel = QPushButton("진행 중 발주 취소")
+        self._btn_relief_cancel.setObjectName("ReliefCancel")
+        self._btn_relief_cancel.clicked.connect(self._on_relief_cancel)
+        rel_btns.addWidget(self._btn_relief_order)
+        rel_btns.addWidget(self._btn_relief_cancel)
+        rel_l.addLayout(rel_btns)
+        self._relief_hist_lbl = QLabel("")
+        self._relief_hist_lbl.setObjectName("ReliefHistory")
+        self._relief_hist_lbl.setWordWrap(True)
+        rel_l.addWidget(self._relief_hist_lbl)
+        rel_l.addStretch(1)
+        rel_w = QScrollArea()
+        rel_w.setObjectName("ReliefScroll")
+        rel_w.setWidgetResizable(True)
+        rel_w.setFrameShape(QFrame.Shape.NoFrame)
+        rel_w.setWidget(rel_inner)
+        self._relief_scroll = rel_w
+        self._relief_tab_index = self._tabs.addTab(rel_w, "구호 조달(시험)")
+        self._tabs.setTabVisible(self._relief_tab_index, False)
 
         root.addWidget(self._tabs)
 
@@ -537,6 +589,8 @@ class RegionInspectorPanel(QWidget):
             for col, v in enumerate(vals):
                 self._local_table.setItem(row, col, QTableWidgetItem(v))
 
+        self._render_relief(r)
+
         # Connected logistics edges
         rel_edges = [
             e for e in self._diff.markets.edges
@@ -581,6 +635,53 @@ class RegionInspectorPanel(QWidget):
             )
         )
 
+    # ------------------------------------------------------------------ ETS-M45 relief procurement (pilot only)
+    def relief_tab_visible(self) -> bool:
+        return self._tabs.isTabVisible(self._relief_tab_index)
+
+    def relief_text(self) -> str:
+        """The relief tab's whole text: current status and order first, then the past-order history."""
+        return self._relief_lbl.text() + "<br>" + self._relief_hist_lbl.text()
+
+    def relief_current_text(self) -> str:
+        return self._relief_lbl.text()
+
+    def relief_history_text(self) -> str:
+        return self._relief_hist_lbl.text()
+
+    def _render_relief(self, r: RegionSummary) -> None:
+        v = getattr(self._diff, "relief", None) if self._diff is not None else None
+        self._tabs.setTabVisible(self._relief_tab_index, v is not None)
+        if v is None:
+            return
+        self._relief_qty.setMaximum(max(1.0, float(v.max_order_qty)))
+        self._relief_cap.setMaximum(max(1.0, float(v.max_service_capacity)))
+        self._relief_lbl.setText(relief_status_text(v, r.region_id, self._diff.tick.week))
+        self._relief_hist_lbl.setText(relief_history_text(v))
+        open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
+        self._btn_relief_cancel.setEnabled(open_o is not None)
+        self._btn_relief_cancel.setToolTip("" if open_o is not None else "취소할 수 있는 진행 중 발주가 없습니다")
+
+    def _on_relief_order(self) -> None:
+        r = self._get_selected()
+        if r is None or self._diff is None or getattr(self._diff, "relief", None) is None or self._readonly is not None:
+            return
+        # Every check (authority, jurisdiction, disaster, open order, budget) is the engine's; a refusal comes back
+        # with its reason in the status bar.
+        self.command_emitted.emit(PlaceReliefOrderCommand(
+            country_id=self._diff.tick.player_country_id, region_id=r.region_id,
+            qty=float(self._relief_qty.value()), capacity=float(self._relief_cap.value())))
+
+    def _on_relief_cancel(self) -> None:
+        v = getattr(self._diff, "relief", None) if self._diff is not None else None
+        if v is None:
+            return
+        open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
+        if open_o is None:
+            return
+        self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
+                                                           order_id=open_o.order_id))
+
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""
         on = self._diff is not None and getattr(self._diff, "farm_pilot", None) is not None
@@ -623,3 +724,92 @@ class RegionInspectorPanel(QWidget):
                 target_pm_id=target_pm,
             )
         )
+
+
+def _relief_order_lines(o) -> list[str]:
+    """ETS-M45: one order's ledger lines (the engine's own records)."""
+    from game.economy.relief_pilot import why_text
+
+    state = "진행 중" if o.status == "open" else "종료"
+    ship = "출고 중" if o.dispatch_open else f"출고 종료({why_text(o.close_reason)})"
+    lines = [
+        f"<b>발주 {o.order_id}</b> [{state}, {ship}] 발주 {o.qty:,.0f} · 출고 {o.dispatched:,.0f} · "
+        f"운송 중 {o.in_transit:,.0f} · 도착 {o.delivered:,.0f} · 미인도(손실) {o.lost:,.0f}",
+        f"구호 재고 {o.stock:,.0f} · 급식 제공 {o.served:,.0f} · 지역 반환 {o.returned:,.0f} · "
+        f"창고 한도 초과 소실 {o.overflow:,.2f} · 배급 용량 예약 주 {o.capacity:,.0f}",
+        f"약정 {o.budget:,.0f} · 지출(운송 중 대금 포함) {o.spent:,.0f} · 판매자 정산 {o.settled:,.0f} · "
+        f"반환 {o.refunded:,.0f} · 약정 해제 {o.released:,.0f}",
+    ]
+    if o.last_dispatch_week >= 0 and o.dispatch_open is not None:
+        why = why_text(o.last_dispatch_why)
+        lines.append(f"최근 출고({o.last_dispatch_week}주): {o.last_shipped:,.0f}" + (f" — 모자란 이유: {why}" if why else ""))
+        if o.protect_horizon > 0:
+            # ETS-M45-CIVIL-SUPPLY-PROTECT: the purchase decision, in the engine's own numbers
+            # ETS-M45-CIVIL-FINALFIX: numbers kept from an earlier full check are labelled with its week, never shown
+            # as this week's
+            kept = o.protect_reused_weeks > 0 and 0 <= o.protect_checked_week != o.last_dispatch_week
+            when = f", {o.protect_checked_week}주 계산값" if kept else ""
+            txt = (f"공급 보호 판정({o.protect_horizon}주 앞 계산{when}): 이번 주 살 수 있던 {o.last_possible:,.0f} 중 "
+                   f"실제 잉여 {o.protect_surplus:,.0f}")
+            if o.protect_need >= 0.0:
+                txt += (f" · 구호로 채울 주민 부족분 {o.protect_need:,.0f}" if o.protect_need >= 1.0
+                        else " · 구호로 채울 주민 부족분 없음")
+            txt += f" · {o.last_allowed:,.0f} 허용"
+            if o.protect_blocked_qty > 0.0 and o.protect_region_id >= 0 and o.protect_fall >= 0.5e-4:  # shown from 0.01 %p
+                txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 {o.protect_region_name} "
+                        f"{o.protect_week}주 주민 곡물 충족률 −{o.protect_fall * 100:.2f}%p")
+            if o.protect_blocked_qty > 0.0 and o.protect_reorder_run >= 0.0:
+                ref = f"{o.protect_reorder_ref:,.1f}주" if o.protect_reorder_ref >= 0.0 else "계산 기간 뒤"
+                txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 다음 일반 재주문 {ref} → "
+                        f"{o.protect_reorder_run:,.1f}주({o.protect_reorder_run_region_name})로 앞당겨짐")
+            if o.protect_blocked_qty > 0.0 and o.protect_overflow_run > 0.0:
+                txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 창고 한도 초과로 "
+                        f"{o.protect_overflow_run:,.0f} 소실")
+            if o.protect_blocked_qty > 0.0 and o.protect_unused_run > 0.0:
+                txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 {o.protect_unused_run:,.0f}이 이 지역 주민에게 "
+                        f"나눠지지 않고 남음")
+            if o.protect_reused_weeks > 0:
+                # ETS-M45-CIVIL-LONGWAIT: waiting weeks decided without a new projection
+                txt += (f" · 재고·수요·운송·경로·운송 용량·예산 변화 없어 재계산 생략 {o.protect_reused_weeks}주"
+                        + (f"(실제 잉여·부족분은 {o.protect_checked_week}주 계산값)" if kept else ""))
+            lines.append(txt)
+    if o.last_service_week >= 0:
+        why = why_text(o.last_service_why)
+        lines.append(f"최근 급식({o.last_service_week}주): 부족분 {o.last_need:,.0f} 중 {o.last_served:,.0f} 제공"
+                     + (f" — {why}" if why else ""))
+    return lines
+
+
+def relief_status_text(v, region_id: int, week: int) -> str:
+    """ETS-M45: the relief tab's top text for the selected region: the disaster, the budget, then the current
+    (open) order with its reasons. Past orders are in relief_history_text, below the order controls."""
+    lines: list[str] = ["<b>구호 곡물 조달 (시험판 · 합성 후보값)</b>"]
+    if region_id == v.disaster_region_id:
+        if v.disaster_struck:
+            lines.append(f"홍수 발생 ({v.disaster_week}주): 곡물 비축 {v.disaster_destroyed:,.0f} 손실")
+        else:
+            lines.append(f"홍수 예보: {v.disaster_week}주 발생 예정 — 구호 곡물을 미리 비축할 수 있습니다")
+    else:
+        lines.append("이 지역은 재해 예보·발생 지역이 아닙니다(발주하면 거부 사유가 표시됩니다)")
+    est = "경로 없음" if v.unit_estimate < 0 else f"{v.unit_estimate:,.2f}"
+    lines.append(f"가용 예산(국고 - 진행 중 약정): {v.available_budget:,.0f} · 예상 단가(가격+운송): {est}")
+    current = [o for o in v.orders if o.status == "open"]
+    if current:
+        for o in current:
+            lines.append("<br><b>현재 발주</b>")
+            lines.extend(_relief_order_lines(o))
+    else:
+        lines.append("<br><b>현재 발주</b>: 진행 중 발주 없음")
+    return "<br>".join(lines)
+
+
+def relief_history_text(v) -> str:
+    """ETS-M45: past (closed) orders, newest first, kept apart from the current order."""
+    past = [o for o in v.orders if o.status != "open"]
+    if not past:
+        return ""
+    lines: list[str] = [f"<b>지난 발주 기록</b> ({len(past)}건, 최근 것부터)"]
+    for o in sorted(past, key=lambda o: -o.order_id):
+        lines.append("")
+        lines.extend(_relief_order_lines(o))
+    return "<br>".join(lines)

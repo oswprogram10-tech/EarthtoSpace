@@ -22,12 +22,14 @@ from game.core.buildings import (
 from game.core.commands import (
     country_order_ranks,
     BuildModuleCommand,
+    CancelReliefOrderCommand,
     ChangePMCommand,
     CloseTradeRouteCommand,
     Command,
     LaunchMissionCommand,
     NegotiateLeaseCommand,
     OpenTradeRouteCommand,
+    PlaceReliefOrderCommand,
     ReleaseRegionCommand,
     ProposeBillCommand,
     ProposeTreatyCommand,
@@ -80,6 +82,7 @@ from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.economy import farm_pilot as _farm
+from game.economy import relief_pilot as _relief
 from game.diplomacy import customs_union as _customs
 from game.diplomacy import peace_civil as _peace
 from game.diplomacy import treaties as _treaties
@@ -419,11 +422,12 @@ class SimulationCore:
         treaty_pilot: bool | None = None,
         civil: bool | None = None,
         ideology_diplomacy: bool | None = None,
+        relief_pilot: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
                                          treaty_pilot=treaty_pilot, civil=civil,
-                                         ideology_diplomacy=ideology_diplomacy)
+                                         ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot)
         return cls(state)
 
     @property
@@ -850,6 +854,21 @@ class SimulationCore:
                 else:
                     code, evs = _customs.apply(st, cid, str(cmd.action), int(cmd.union_id))
                 if code != _treaties.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, (PlaceReliefOrderCommand, CancelReliefOrderCommand)):
+                # ETS-M45-CIVIL-SLICE (isolated 1836 test setting, OFF: refused with M45_OFF, nothing changes). The
+                # player's own orders only; one rule (game.economy.relief_pilot.place_block / cancel_block) that the
+                # UI also shows. A refusal changes nothing.
+                if isinstance(cmd, PlaceReliefOrderCommand):
+                    code, evs = _relief.place(st, cid, self.player_country_id, int(cmd.region_id), float(cmd.qty),
+                                              float(cmd.capacity))
+                else:
+                    code, evs = _relief.cancel(st, cid, self.player_country_id, int(cmd.order_id))
+                if code != _relief.OK:
                     _reject(cmd, code)
                     continue
                 self.last_week_events.extend(evs)
@@ -1511,6 +1530,11 @@ class SimulationCore:
             # ETS-M44 customs unions (only once one has been proposed): calendar, then this week's union markets
             self.last_week_events.extend(_customs.advance_week_start(st))
             customs = _customs.market_arrays(st)
+        relief_pre = None
+        if st.m45_relief:
+            # ETS-M45 relief pilot: the scheduled disaster and the jurisdiction check, after this week's commands
+            self.last_week_events.extend(_relief.week_start(st))
+            relief_pre = _relief.pre_arrivals(st)
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
         treasury_ops_start = st.country_treasury.copy()
@@ -1521,6 +1545,9 @@ class SimulationCore:
         if customs is not None:
             # customs composition of the cargo that arrived (or was lost): free-circulation arrivals by market, good
             _customs.take_arrivals(st, s1_flags, customs)
+        if relief_pre is not None:
+            # ETS-M45: relief cargo the escrow delivered (seller paid once) or lost (buyer refunded) this week
+            self.last_week_events.extend(_relief.take_arrivals(st, s1_flags, relief_pre))
         marks.append(("s1_escrow", _now()))
 
         # Stage 2: 4-tier infrastructure & thermal allocation
@@ -1538,6 +1565,9 @@ class SimulationCore:
             cproj_escrow_cash,
             prep_meta,
         ) = self._prepare_construction_orders()
+        if st.m45_relief:
+            # ETS-M45: relief cargo is not part of the stricken region's normal inventory position (existing rule)
+            self.last_week_events.extend(_relief.after_orders(st))
         marks.append(("s3_orders", _now()))
 
         # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
@@ -1560,6 +1590,10 @@ class SimulationCore:
             self.last_week_events.extend(_treaties.record_week(st, treaty_charged, treaty_waived))
         if customs is not None:
             self.last_week_events.extend(_customs.record_week(st, customs))
+        if st.m45_relief:
+            # ETS-M45: after the normal market used its share (essential demand, shared transport capacity), ship the
+            # relief order from real surplus over leftover capacity, then give the relief stock to unmet need
+            self.last_week_events.extend(_relief.after_market(st))
         marks.append(("s4_market_trade", _now()))
 
         # Stage 5: Actual-input-constrained production finalization

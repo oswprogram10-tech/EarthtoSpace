@@ -75,7 +75,8 @@ class ExperimentContext:
     opt_in: bool
     scenario_id: str
     geo_map_id: str
-    kind: str = "pol21"  # ETS-M43-C "m43c_farm" / ETS-M44-A "m44a_treaty": an opted-in pilot opens only its own saves
+    kind: str = "pol21"  # ETS-M43-C "m43c_farm" / ETS-M44-A "m44a_treaty" / ETS-M45 "m45_relief": an opted-in pilot
+    # opens only its own saves
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")
@@ -96,6 +97,11 @@ def context_of(core) -> ExperimentContext:
             from game.diplomacy.treaties import CONTEXT_KIND as _TREATY_KIND
 
             return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _TREATY_KIND)
+        relief = getattr(st, "m45_relief", None) if st is not None else None
+        if relief and str(relief.get("scenario_id", "")) == "scenario_1836":
+            from game.economy.relief_pilot import CONTEXT_KIND as _RELIEF_KIND
+
+            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _RELIEF_KIND)
         return NO_CONTEXT
     from game.politics.pol21 import SCENARIO_1836
 

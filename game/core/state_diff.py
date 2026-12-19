@@ -29,6 +29,8 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
+from game.economy import relief_pilot as _relief_mod
+from game.economy.relief_pilot import view as _relief_view
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
@@ -65,6 +67,27 @@ def _cu_member(st, union_id: int, p_cid: int) -> bool:
         return False
     me = int(st.country_uid[p_cid])
     return any(int(u["id"]) == union_id and any(int(m["uid"]) == me for m in u["members"]) for u in b["unions"])
+
+
+def _relief_event_text(ev: dict) -> str:
+    """ETS-M45: one line for a relief pilot event (the same words the relief tab uses)."""
+    kind = str(ev.get("type", ""))
+    head = _relief_mod.EVENT_KO.get(kind, kind)
+    oid = int(ev.get("order_id", 0))
+    parts = [f"구호 발주 {oid}: {head}" if oid else head]
+    for key, label in (("destroyed", "손실"), ("possible", "살 수 있던 양"), ("qty", "수량"), ("need", "부족분"),
+                       ("served", "제공"),
+                       ("money", "금액"), ("released", "약정 해제"), ("returned", "반환")):
+        if key in ev:
+            parts.append(f"{label} {float(ev[key]):,.0f}")
+    # ETS-M45-CIVIL-SLICE-FIX P2: grain over the destination's storage limit is lost; the ledger's figure is shown
+    over = float(ev["qty"]) - float(ev["stored"]) if "stored" in ev and "qty" in ev else float(ev.get("excess", 0.0))
+    if over > 1e-9:
+        parts.append(f"창고 한도 초과 소실 {over:,.2f}")
+    why = _relief_mod.why_text(str(ev.get("why", "")))
+    if why:
+        parts.append(f"사유: {why}")
+    return " · ".join(parts)
 
 
 def _treaty_event_ko(kind: str) -> str:
@@ -542,6 +565,7 @@ class StateDiff:
     outliner: OutlinerSummary
     render_frame: RendererFrameData
     farm_pilot: object | None = None  # ETS-M43-C: game.economy.farm_pilot.FarmPilotView (None = OFF)
+    relief: object | None = None  # ETS-M45: game.economy.relief_pilot.ReliefView (None = OFF)
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -881,6 +905,11 @@ def build_state_diff(
             alerts.append(AlertItem(severity="INFO", category="LAW", region_id=-1,
                                     message=f"관세동맹 {ev.get('union_id')}:{who} {_CU_EVENT_KO.get(kind, kind)}"
                                             f" (동맹 상태: {ev.get('status', '')})"))
+        elif str(ev.get("type", "")).startswith("M45_") and st.m45_relief \
+                and _relief_mod.pilot_country(st) == p_cid and ev.get("type") != "M45_DISPATCHED":
+            # ETS-M45 relief pilot: disaster, order, arrival/loss, service and closing steps of the player's order
+            alerts.append(AlertItem(severity="WARN" if ev["type"] in ("M45_DISASTER", "M45_LOST", "M45_SERVICE_SHORT")
+                                    else "INFO", category="LAW", region_id=-1, message=_relief_event_text(ev)))
         elif ev.get("type") == "M43C_TECH_COMPLETED" and int(ev.get("country_id", -1)) == p_cid:
             alerts.append(AlertItem(severity="INFO", category="TECH", region_id=-1,
                                     message=f"기술 연구 완료: {_farm_mod.PILOT_TECH.name} — 농장에서 집약 농법을 고를 수 있습니다"))
@@ -1398,4 +1427,5 @@ def build_state_diff(
         outliner=outliner_summary,
         render_frame=render_frame,
         farm_pilot=_farm_mod.view(st) if st.m43_farm else None,
+        relief=_relief_view(st) if st.m45_relief else None,
     )
