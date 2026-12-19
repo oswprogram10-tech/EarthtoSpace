@@ -360,6 +360,10 @@ class SimState:
     # nothing computed, saved or hashed. ON only by an explicit isolated choice (treaty_pilot=True,
     # ETS_M44A_TREATY_PILOT=1) on the 1836 scenario; saved only inside its own experimental envelope.
     m44_treaty: dict = field(default_factory=dict)
+    # ETS-M45-CIVIL-SLICE isolated 1836 relief procurement pilot (game.economy.relief_pilot). Empty dict = OFF (the
+    # default): nothing computed, saved or hashed. ON only by an explicit isolated choice (relief_pilot=True,
+    # ETS_M45_RELIEF_PILOT=1) on the 1836 scenario; saved only inside its own experimental envelope.
+    m45_relief: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -635,6 +639,12 @@ class SimState:
         if self.market_inbound_general_supply.shape[0] > 0:
             totals[:GENERAL_GOOD_END] += np.sum(self.market_inbound_general_supply, axis=0)
 
+        # 4) ETS-M45 relief pilot (ON only): delivered relief grain held for the relief service
+        if self.m45_relief:
+            from game.economy.relief_pilot import _good as _relief_good, relief_stock
+
+            totals[_relief_good()] += relief_stock(self)
+
         return totals
 
     def total_system_money(self) -> float:
@@ -796,6 +806,11 @@ class SimState:
             from game.diplomacy.treaties import hash_update as _treaty_hash
 
             _treaty_hash(h, self)
+        if self.m45_relief:
+            # M4-5 relief pilot; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.economy.relief_pilot import hash_update as _relief_hash
+
+            _relief_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

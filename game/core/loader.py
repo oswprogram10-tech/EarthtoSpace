@@ -111,6 +111,7 @@ def load_scenario_into_state(
     treaty_pilot: bool | None = None,
     civil: bool | None = None,
     ideology_diplomacy: bool | None = None,
+    relief_pilot: bool | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -571,6 +572,11 @@ def load_scenario_into_state(
     _treaty_maybe_enable(state, treaty_pilot, str(raw.get("scenario_id", "")),
                          allow_pol21=_ideo.requested(ideology_diplomacy))
     _ideo.check_enabled(state, ideology_diplomacy)
+    # ETS-M45-CIVIL-SLICE: the isolated 1836 relief procurement pilot (OFF unless relief_pilot=True or
+    # ETS_M45_RELIEF_PILOT=1); never together with the other experimental settings above
+    from game.economy.relief_pilot import maybe_enable as _relief_maybe_enable
+
+    _relief_maybe_enable(state, relief_pilot, str(raw.get("scenario_id", "")))
     return state
 
 

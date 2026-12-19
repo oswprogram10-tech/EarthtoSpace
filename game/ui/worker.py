@@ -182,6 +182,11 @@ class SimWorker(QThread):
                 from game.diplomacy.treaties import REASON_KO as _TREATY_KO  # the same text the treaty tab shows
 
                 self.status_message.emit(f"조약 명령 거부 — {_TREATY_KO.get(str(reason), reason)}")
+            elif type(cmd).__name__ in ("PlaceReliefOrderCommand", "CancelReliefOrderCommand") \
+                    or str(reason).startswith("M45_"):
+                from game.economy.relief_pilot import REASON_KO as _RELIEF_KO  # the same text the relief tab shows
+
+                self.status_message.emit(f"구호 조달 명령 거부 — {_RELIEF_KO.get(str(reason), reason)}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -203,7 +208,8 @@ class SimWorker(QThread):
                 ctx = context_of(self._core)
             new_core = load_simulation(load_p, experiment=ctx)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty:
+            if new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
+                    or new_core.state.m45_relief:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

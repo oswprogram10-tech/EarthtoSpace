@@ -113,6 +113,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _treaty_encode(state)
             continue
+        if f.name == "m45_relief":
+            if val:  # M4-5 relief pilot block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.economy.relief_pilot import encode as _relief_encode
+
+                payload[f.name] = _relief_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -152,7 +158,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty"):
+        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief"):
             continue
         raw = payload[f.name]
         try:
@@ -201,6 +207,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m44_treaty = _treaty_decode(payload["m44_treaty"], state)
         except (TreatyPilotError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"조약 시험판(M4-4A) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m45_relief"):
+        from game.economy.relief_pilot import ReliefPilotError, decode as _relief_decode
+
+        try:
+            state.m45_relief = _relief_decode(payload["m45_relief"], state)
+        except (ReliefPilotError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"구호 조달 시험판(M4-5) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -495,6 +508,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.diplomacy.treaties import errors as treaty_errors
 
     errors.extend(treaty_errors(state))  # M4-4A treaty pilot block (empty when OFF)
+    from game.economy.relief_pilot import errors as relief_errors
+
+    errors.extend(relief_errors(state))  # M4-5 relief pilot block (empty when OFF)
     return errors
 
 
@@ -538,6 +554,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.diplomacy.treaties import wrap as _treaty_wrap
 
         payload = _treaty_wrap(core, payload)
+    elif core.state.m45_relief:
+        # ETS-M45-CIVIL-SLICE: the relief pilot gets its own envelope too (never a normal format-6 save)
+        from game.economy.relief_pilot import wrap as _relief_wrap
+
+        payload = _relief_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
@@ -575,10 +596,14 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     from game.economy import farm_pilot as _farm
     from game.diplomacy import treaties as _treaty
+    from game.economy import relief_pilot as _relief
 
     player = None
-    farm_player = treaty_player = False
-    if _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
+    farm_player = treaty_player = relief_player = False
+    if _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
+        payload, player = _relief.unwrap(payload, experiment)
+        relief_player = True
+    elif _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
         payload, player = _farm.unwrap(payload, experiment)
         farm_player = True
     elif _treaty.is_payload(payload):  # ETS-M44-A treaty pilot envelope: only an opted-in 1836 treaty session
@@ -592,6 +617,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         raise SaveLoadError(_farm.MSG_PLAIN_BLOCK)
     elif isinstance(payload, dict) and "m44_treaty" in payload:
         raise SaveLoadError(_treaty.MSG_PLAIN_BLOCK)
+    if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
+        # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
+        raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -607,6 +635,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     if player is None:
         player_row = -1
+    elif relief_player:
+        player_row = _relief.resolve_player(state, player)
     elif farm_player:
         player_row = _farm.resolve_player(state, player)
     elif treaty_player:

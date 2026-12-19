@@ -373,6 +373,37 @@ class RespondMovementCommand(Command):
         return f"CIVIL:{self.country_id}:{self.movement_id}:{self.response}:{','.join(self.categories)}"
 
 
+@dataclass(frozen=True, slots=True)
+class PlaceReliefOrderCommand(Command):
+    """ETS-M45-CIVIL-SLICE (isolated 1836 test setting, OFF by default): the player's state orders relief grain for a
+    stricken region it governs (row index), reserving a weekly relief distribution capacity once. Judged by
+    game.economy.relief_pilot.place_block, the rule the UI shows."""
+
+    country_id: int
+    region_id: int
+    qty: float
+    capacity: float
+    priority: int = PRIORITY_L3
+    type_id: int = 21
+
+    def to_log_key(self) -> str:
+        return f"RELIEFORDER:{self.country_id}:{self.region_id}:{self.qty!r}:{self.capacity!r}"
+
+
+@dataclass(frozen=True, slots=True)
+class CancelReliefOrderCommand(Command):
+    """ETS-M45-CIVIL-SLICE: cancel the rest of an open relief order (permanent order id). Unspent budget is released;
+    cargo already on the way still arrives (paid once) or is refunded if lost. Judged by relief_pilot.cancel_block."""
+
+    country_id: int
+    order_id: int
+    priority: int = PRIORITY_L3
+    type_id: int = 22
+
+    def to_log_key(self) -> str:
+        return f"RELIEFCANCEL:{self.country_id}:{self.order_id}"
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 
