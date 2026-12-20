@@ -1,0 +1,90 @@
+{
+ "spot": {
+  "x": 658.0,
+  "y": 530.0,
+  "moved_from": [
+   658.0,
+   530.0
+  ],
+  "cells_under_floor": [
+   [
+    132,
+    164
+   ]
+  ]
+ },
+ "natural_slope_pct_under_floor": 7.8,
+ "before_floor_height_diff_m": 0.1561,
+ "after_floor_height_diff_m": 0.0,
+ "after_landing_height_diff_m": 0.0,
+ "anchor_z": 35.393,
+ "floor_min_z": 35.394,
+ "door_z": 35.394,
+ "site": {
+  "pad_z": 35.394,
+  "group": 24,
+  "houses_in_group": 1,
+  "pad_points": 4,
+  "cut_max_m": 0.165,
+  "fill_max_m": 0.147
+ },
+ "validation_nonzero": {},
+ "grading_extent": {
+  "interp_margin_m": 5.657,
+  "band_m_by_terrace": [
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0,
+   12.0
+  ],
+  "changed_grid_points": 1206,
+  "grid_points_outside_band": 0,
+  "changed_drawn_samples": 91574,
+  "beyond_margin_samples": 0,
+  "max_change_beyond_margin_m": 0.0,
+  "max_reach_from_pad_m": 16.62,
+  "max_reach_past_band_m": 4.62,
+  "max_reach_from_footprint_m": 22.33
+ },
+ "facility_sites": 1,
+ "houses_same_as_r3": true,
+ "fields_same_as_r3": true,
+ "moves": [
+  {
+   "id": "h025",
+   "reason": "site_on_shore_stream_or_facility",
+   "from": [
+    581.209,
+    554.286
+   ],
+   "action": "moved",
+   "to": [
+    579.695,
+    550.403
+   ]
+  }
+ ],
+ "dropped": [],
+ "protected_points_changed": 0
+}

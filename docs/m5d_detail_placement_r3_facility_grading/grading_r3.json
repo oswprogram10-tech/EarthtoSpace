@@ -1,0 +1,188 @@
+{
+ "jeolla_beopseongpo": {
+  "validation_nonzero": {},
+  "validation_keys": 67,
+  "grading": {
+   "sites": 14,
+   "house_sites": 14,
+   "facility_sites": 0,
+   "terraces": 13,
+   "changed_points": 650,
+   "cut_max_m": 0.869,
+   "fill_max_m": 0.859,
+   "moved": [
+    {
+     "id": "h002",
+     "reason": "site_cut_fill_over_limit",
+     "from": [
+      504.731,
+      529.705
+     ],
+     "action": "moved",
+     "to": [
+      512.72,
+      529.705
+     ]
+    },
+    {
+     "id": "h001",
+     "reason": "site_band_too_steep",
+     "from": [
+      504.731,
+      544.295
+     ],
+     "action": "moved",
+     "to": [
+      508.726,
+      544.295
+     ]
+    },
+    {
+     "id": "h002",
+     "reason": "site_band_too_steep",
+     "from": [
+      512.72,
+      529.705
+     ],
+     "action": "moved",
+     "to": [
+      508.726,
+      527.205
+     ]
+    }
+   ],
+   "dropped": [],
+   "extent": {
+    "interp_margin_m": 5.657,
+    "band_m_by_terrace": [
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0
+    ],
+    "changed_grid_points": 650,
+    "grid_points_outside_band": 0,
+    "changed_drawn_samples": 48725,
+    "beyond_margin_samples": 0,
+    "max_change_beyond_margin_m": 0.0,
+    "max_reach_from_pad_m": 16.62,
+    "max_reach_past_band_m": 4.62,
+    "max_reach_from_footprint_m": 22.57
+   }
+  }
+ },
+ "gangwon_jeongseon": {
+  "validation_nonzero": {},
+  "validation_keys": 67,
+  "grading": {
+   "sites": 11,
+   "house_sites": 11,
+   "facility_sites": 0,
+   "terraces": 11,
+   "changed_points": 577,
+   "cut_max_m": 0.49,
+   "fill_max_m": 0.457,
+   "moved": [],
+   "dropped": [],
+   "extent": {
+    "interp_margin_m": 5.657,
+    "band_m_by_terrace": [
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0
+    ],
+    "changed_grid_points": 577,
+    "grid_points_outside_band": 0,
+    "changed_drawn_samples": 46689,
+    "beyond_margin_samples": 0,
+    "max_change_beyond_margin_m": 0.0,
+    "max_reach_from_pad_m": 16.62,
+    "max_reach_past_band_m": 4.62,
+    "max_reach_from_footprint_m": 22.02
+   }
+  }
+ },
+ "gyeonggi_anseong": {
+  "validation_nonzero": {},
+  "validation_keys": 67,
+  "grading": {
+   "sites": 31,
+   "house_sites": 31,
+   "facility_sites": 0,
+   "terraces": 24,
+   "changed_points": 1162,
+   "cut_max_m": 0.487,
+   "fill_max_m": 0.678,
+   "moved": [
+    {
+     "id": "h025",
+     "reason": "site_on_shore_stream_or_facility",
+     "from": [
+      581.209,
+      554.286
+     ],
+     "action": "moved",
+     "to": [
+      579.695,
+      550.403
+     ]
+    }
+   ],
+   "dropped": [],
+   "extent": {
+    "interp_margin_m": 5.657,
+    "band_m_by_terrace": [
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0,
+     12.0
+    ],
+    "changed_grid_points": 1162,
+    "grid_points_outside_band": 0,
+    "changed_drawn_samples": 87904,
+    "beyond_margin_samples": 0,
+    "max_change_beyond_margin_m": 0.0,
+    "max_reach_from_pad_m": 16.62,
+    "max_reach_past_band_m": 4.62,
+    "max_reach_from_footprint_m": 22.33
+   }
+  }
+ }
+}
