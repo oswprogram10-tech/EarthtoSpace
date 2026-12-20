@@ -1,0 +1,144 @@
+{
+ "r1_evac1_after_departure": {
+  "week": 17,
+  "residents": 0,
+  "have": {},
+  "held": {
+   "4": 1
+  },
+  "voyages": [
+   {
+    "id": 1,
+    "kind": "SETTLE",
+    "status": "ARRIVED",
+    "n": 1,
+    "profession": 4,
+    "boarded_week": 8,
+    "arrived_week": 13
+   },
+   {
+    "id": 2,
+    "kind": "RETURN",
+    "status": "EN_ROUTE",
+    "n": 1,
+    "profession": 4,
+    "boarded_week": 16,
+    "arrived_week": -1
+   }
+  ],
+  "r1_next_week_wages_paid": 1.6150420059889559,
+  "r1_next_week_paid_by_building": {
+   "54": 1.6150420059889559
+  },
+  "r1_next_week_employed_after_stage8": 0,
+  "sha256": "8e1f1996e38b464919316ad98bb2ae1c8919cc9eae50c3624f636ffa491c5234"
+ },
+ "r1_crewed": {
+  "week": 18,
+  "residents": 10,
+  "have": {
+   "6": 10
+  },
+  "held": {
+   "6": 10
+  },
+  "voyages": [
+   {
+    "id": 1,
+    "kind": "SETTLE",
+    "status": "ARRIVED",
+    "n": 10,
+    "profession": 6,
+    "boarded_week": 8,
+    "arrived_week": 13
+   }
+  ],
+  "sha256": "69868ba9ad48b6c39acca657591fc3aa894fe8c799cd6e53d726016553e7ae58"
+ },
+ "r1_partial_after_departure": {
+  "week": 21,
+  "residents": 6,
+  "have": {
+   "6": 6
+  },
+  "held": {
+   "6": 10
+  },
+  "voyages": [
+   {
+    "id": 1,
+    "kind": "SETTLE",
+    "status": "ARRIVED",
+    "n": 10,
+    "profession": 6,
+    "boarded_week": 8,
+    "arrived_week": 13
+   },
+   {
+    "id": 2,
+    "kind": "RETURN",
+    "status": "EN_ROUTE",
+    "n": 4,
+    "profession": 6,
+    "boarded_week": 20,
+    "arrived_week": -1
+   }
+  ],
+  "sha256": "55a32c81362a8f606a6e83b36ca8e771a941fd1caf683e29eca95910374dcf1a"
+ },
+ "r1_partial_two_weeks_later": {
+  "week": 23,
+  "residents": 6,
+  "have": {
+   "6": 6
+  },
+  "held": {
+   "6": 6
+  },
+  "voyages": [
+   {
+    "id": 1,
+    "kind": "SETTLE",
+    "status": "ARRIVED",
+    "n": 10,
+    "profession": 6,
+    "boarded_week": 8,
+    "arrived_week": 13
+   },
+   {
+    "id": 2,
+    "kind": "RETURN",
+    "status": "ARRIVED",
+    "n": 4,
+    "profession": 6,
+    "boarded_week": 20,
+    "arrived_week": 22
+   }
+  ],
+  "sha256": "d318c02f106ea52a4057261296591d394ebdc69c7bc37903f883df91ba06d6df"
+ },
+ "r1_in_transit": {
+  "week": 9,
+  "residents": 0,
+  "have": {},
+  "held": {},
+  "voyages": [
+   {
+    "id": 1,
+    "kind": "SETTLE",
+    "status": "EN_ROUTE",
+    "n": 5,
+    "profession": 6,
+    "boarded_week": 8,
+    "arrived_week": -1
+   }
+  ],
+  "sha256": "53392e66573491ac07cf2c3a60cced5e54fe921d854b5123fb9a5baf70b96e60"
+ },
+ "_made_by": {
+  "code": "e06a61df3fb7209601c6d608d42a3c98e01d1a05",
+  "seed": 1000,
+  "scenario": "data/scenario_2035.json",
+  "ai": false
+ }
+}

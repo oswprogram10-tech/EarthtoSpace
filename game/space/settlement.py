@@ -1569,6 +1569,66 @@ def is_payload(payload: Any) -> bool:
                                           or payload.get("__save_format__") == EXPERIMENT_SAVE_FORMAT)
 
 
+# ------------------------------------------------------------------------- ETS-M5B-R1-LEGACY-PAYROLL (load only)
+# Written into the envelope by this candidate on: the saving code releases the jobs of people who leave at the moment
+# they leave (R2 rule, _board). Saves without it were written before (R1 e06a61d .. R6 5d7ff95); R1 and R2..R6 files
+# cannot be told apart, so the load-time step below is limited to what an R1 file left unpaid-for but still payable.
+LEAVER_JOBS_KEY = "leaver_jobs_rule"
+LEAVER_JOBS_RULE = 2
+
+
+def leaver_jobs_rule(env: Any) -> int | None:
+    """The envelope's leaver-jobs rule: None for a save written before this candidate; a wrong value is damage."""
+    from game.core.persistence import SaveLoadError
+
+    if not isinstance(env, dict) or LEAVER_JOBS_KEY not in env:
+        return None
+    v = env.get(LEAVER_JOBS_KEY)
+    if not _int(v) or v != LEAVER_JOBS_RULE:
+        raise SaveLoadError(f"섀클턴 정착 시험 저장의 일자리 규칙 표시가 알 수 없는 값입니다({v!r}, 손상)")
+    return int(v)
+
+
+def r1_leaver_jobs(state) -> list[dict]:
+    """Jobs an R1 save still holds for people who left Shackleton in the tick just before the save.
+
+    R1 (e06a61d) did not release the jobs of people leaving (R2 _board does). The departure runs at the end of the
+    tick, after stage 8, so a save made right after a withdrawal departure (current_week == boarded_week + 1) still
+    lists the leavers' jobs, and the next week's stage 7 would pay them although nobody holds them (Windows review:
+    1 resident withdrawn, 0 residents, 1 job, 1.615042 paid). Per profession, the cut is what R2 would have released
+    at that departure: max(0, excess) - max(0, excess - leavers), excess = jobs - residents of that profession at the
+    site. Older departures are not touched (their weeks were paid and stage 8 has run since: not determinable), nor
+    the Earth regions settlers left, nor anything but the site's employment (no ledger, money, stock or people).
+    Returns one row per profession with jobs to release; changes nothing."""
+    if not is_on(state):
+        return []
+    r = site_region(state)
+    if r < 0:
+        return []
+    site_uid, week = int(state.region_uid[r]), int(state.current_week)
+    left: dict[int, int] = {}
+    for v in _voyages(state):
+        if v["kind"] == RETURN and int(v["from_uid"]) == site_uid and int(v["boarded_week"]) == week - 1:
+            left[int(v["profession"])] = left.get(int(v["profession"]), 0) + int(v["n"])
+    rows = []
+    for prof in sorted(left):
+        x = _job_excess(state, r, prof)
+        cut = max(0, x) - max(0, x - left[prof])
+        if cut > 0:
+            rows.append({"profession": prof, "left": left[prof], "excess": x, "cut": cut})
+    return rows
+
+
+def release_r1_leaver_jobs(state) -> list[dict]:
+    """Applies :func:`r1_leaver_jobs` to the loaded state (memory only; the file is never written). The same order as
+    R2's release at departure: industry, other tier-2, power/cooling, oxygen/water plants last."""
+    rows = r1_leaver_jobs(state)
+    r = site_region(state) if rows else -1
+    for row in rows:
+        row["released"] = _release_jobs(state, r, int(row["profession"]), int(row["cut"]))
+    return rows
+
+
 def wrap(core, inner: dict) -> dict:
     from game.core.persistence import SaveLoadError
 
@@ -1582,6 +1642,7 @@ def wrap(core, inner: dict) -> dict:
             "__experiment_version__": EXPERIMENT_VERSION, "base_format": BASE_FORMAT,
             "scenario_id": SCENARIO_2035, "geo_map_id": str(st.geo_map_id),
             "player": {"uid": int(st.country_uid[p]), "code": str(st.country_idx_to_code[p])},
+            LEAVER_JOBS_KEY: LEAVER_JOBS_RULE,  # (R1-LEGACY-PAYROLL: this save releases leavers' jobs as they leave)
             "state": inner}
 
 
