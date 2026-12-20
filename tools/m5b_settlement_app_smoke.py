@@ -223,14 +223,43 @@ def main() -> int:
         tab.back_spin.setValue(20)
         QTest.mouseClick(tab.back_btn, Qt.MouseButton.LeftButton)
         back = None
+        over = []  # R2: jobs held beyond the qualified residents left, every week of the withdrawal
         for _ in range(12):
             yield step(w)
             sv = w.current_diff.settlement
+            st = w.worker._core.state
+            emp_p = st.bldg_employed_by_prof[bs].sum(axis=0)
+            have = np.zeros_like(emp_p)
+            for p in np.flatnonzero(st.pop_region_id == r):
+                have[int(st.pop_profession[p])] += int(st.pop_size[p])
+            over.append(int(np.maximum(0, emp_p - have).sum()))
             if sv.returned_total == 20:
                 back = int(sv.week)
                 break
         check("귀환 20명 도착", back is not None, {"week": back, "residents": sv.residents})
+        check("R2: 귀환 중 매주 직업별 고용 ≤ 남은 주민", max(over or [0]) == 0, over)
         w.grab().save(str(a.out / "m5b_settlement_app_end.png"))
+        # R2: cut every edge of the base (a test lever on the paused game), refresh the screen from the worker
+        st = w.worker._core.state
+        cut = [e for e in range(st.edge_id.shape[0]) if r in (int(st.edge_from_region[e]), int(st.edge_to_region[e]))]
+        keep = st.edge_capacity_max[cut].copy()
+        st.edge_capacity_max[cut] = 0.0
+        w._on_state_diff(w.worker.request_initial_snapshot())
+        app.processEvents()
+        tab.origin_combo.setCurrentIndex(tab.origin_combo.findData(0))
+        tab.home_combo.setCurrentIndex(tab.home_combo.findData(0))
+        app.processEvents()
+        eng = S.dispatch_check(st, 0, 0, 0, int(tab.prof_combo.currentData()), int(tab.count_spin.value()))[0]
+        check("R2: 경로 끊김 — 엔진 M5B_NO_ROUTE, 화면은 '경로 없음' 하나, 보내기·귀환 버튼 꺼짐",
+              eng == "M5B_NO_ROUTE" and not tab.send_btn.isEnabled() and not tab.back_btn.isEnabled()
+              and "경로 없음" in tab.preview_lbl.text() and "보낼 수 있음" not in tab.preview_lbl.text()
+              and "경로 없음" in tab.back_lbl.text(),
+              {"engine": eng, "preview": tab.preview_lbl.text(), "route": tab.route_lbl.text(),
+               "withdraw": tab.back_lbl.text()})
+        w.grab().save(str(a.out / "m5b_settlement_app_no_route.png"))
+        st.edge_capacity_max[cut] = keep
+        w._on_state_diff(w.worker.request_initial_snapshot())
+        app.processEvents()
         rep["final"] = {"residents": sv.residents, "arrived_total": sv.arrived_total,
                         "returned_total": sv.returned_total, "gates": [t.text() for t in tab.gate_lbls.values()]}
 
