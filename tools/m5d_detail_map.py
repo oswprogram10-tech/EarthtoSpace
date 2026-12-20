@@ -60,6 +60,12 @@ DEFAULT_OUT = ROOT / "local_data" / "m5d_detail_scenes"
 SCENE_SCHEMA = "ets.m5d.detail_scene/1"
 TERRAIN_STEP_M = 4.0
 STREAM_GRID_M = 3.0  # a drawn-grid point is stream when it lies within 3 m of a derived stream cell
+# R3: the drawn sea / still water is the bilinear mask of (water & ~stream) on the same 4 m grid (scene.ground_overlay).
+SEA_VISIBLE = STREAM_VISIBLE  # the water tint (and its shore wash band) shows above this value
+SEA_HALF = 0.5  # the drawn shoreline: half water colour, half ground
+LANDING_END_SEA = 0.75  # the landing road ends a little into the drawn water, so it visibly meets it
+LANDING_MAX_EXTENSION_M = 20.0  # TODO(balance): longest straight run added past the routed shore cell
+SHORE_SHIFT_MAX_M = 8.0  # TODO(balance): how far a shore plant may move inland off the drawn water before it is dropped
 
 
 def sha_file(p: Path) -> str:
@@ -316,6 +322,17 @@ class Drawn:
     def on_stream(self, x, y) -> bool:
         return bool((self.stream_value(x, y) > STREAM_VISIBLE).any())
 
+    @property
+    def sea(self) -> np.ndarray:
+        """What the ground overlay paints as water (sea, still water): water grid points that are not stream."""
+        return self.water & ~self.stream
+
+    def sea_value(self, x, y) -> np.ndarray:
+        return mask_value(self.sea, self.step, x, y)
+
+    def on_sea(self, x, y, thr: float = SEA_VISIBLE) -> bool:
+        return bool((self.sea_value(x, y) > thr).any())
+
     def poly_points(self, poly: np.ndarray, edge_step: float = 0.25, grid: float = 1.0) -> np.ndarray:
         """Dense samples of a convex quad: its edges every edge_step, an interior grid, and the drawn grid's
         vertices inside it (where the drawn surface can have its lowest / highest point)."""
@@ -367,6 +384,33 @@ def stream_crossings(roads: list[dict], D: Drawn) -> list[dict]:
 
 
 FORD_CLASSES = ("main", "lane", "farm", "landing")  # door paths never cross a stream
+
+
+def landing_to_drawn_water(points: list, T: "Terrain") -> list:
+    """R3: the landing was routed to the last dry cell of the source DEM, which can stop several metres short of
+    the water the detail view draws (the bilinear sea mask of the 4 m grid). Continue it in a straight run to the
+    nearest point where the drawn water reaches LANDING_END_SEA, so the road meets the visible shore; the end cap
+    then lies in the shore wash. Points every ~2 m, heights from the source DEM like the rest of the road."""
+    D = T.drawn
+    p = np.array([q[:2] for q in points], dtype=np.float64)
+    e = p[-1]
+    if float(D.sea_value([e[0]], [e[1]])[0]) >= LANDING_END_SEA:
+        return points
+    g = np.arange(-LANDING_MAX_EXTENSION_M, LANDING_MAX_EXTENSION_M + 1e-9, 0.25)
+    gx, gy = np.meshgrid(e[0] + g, e[1] + g)
+    gx, gy = gx.ravel(), gy.ravel()
+    d = np.hypot(gx - e[0], gy - e[1])
+    ok = (d <= LANDING_MAX_EXTENSION_M) & (D.sea_value(gx, gy) >= LANDING_END_SEA)
+    ok &= (gx >= 0) & (gy >= 0) & (gx <= T.W) & (gy <= T.W)
+    if not ok.any():
+        raise ValueError("landing: no drawn water within %.0f m of the routed shore cell" % LANDING_MAX_EXTENSION_M)
+    k = np.flatnonzero(ok)
+    i = int(k[np.lexsort((gy[k], gx[k], d[k]))[0]])  # nearest; ties by position (deterministic)
+    q = np.array([gx[i], gy[i]])
+    n = max(1, int(math.ceil(float(np.hypot(*(q - e))) / 2.0)))
+    ext = e + (q - e) * np.linspace(0, 1, n + 1)[1:, None]
+    z = T.height(ext[:, 0], ext[:, 1])
+    return list(points) + [[round(float(x), 3), round(float(y), 3), round(float(h), 3)] for (x, y), h in zip(ext, z)]
 
 
 class StateMap:
@@ -674,7 +718,7 @@ class Layout:
             if lp is None:
                 raise ValueError(f"{st['id']}: landing road could not be routed")
             r = make_road("lane", "landing", lp, T, widths)
-            self.roads.append(r)
+            self.roads.append(r)  # continued to the drawn water by extend_landing() once houses and fields stand
             end = r["points"][-1]
             self.facilities.append({"id": "landing", "type": "landing", "label": "포구 접안로·선창 터",
                                     "road": "landing", "shore_point": end[:2], "status": "ground_only",
@@ -731,6 +775,18 @@ class Layout:
             made += 1
 
     # market ----------------------------------------------------------------
+    def extend_landing(self) -> None:
+        """R3: continue the landing road to the water the detail view draws (landing_to_drawn_water). Done after
+        houses and fields, which were laid out along the routed road: their plan does not move; the validator
+        re-checks the longer road against them."""
+        r = next((x for x in self.roads if x["id"] == "landing"), None)
+        if r is None:
+            return
+        r["points"] = landing_to_drawn_water(r["points"], self.T)
+        for f in self.facilities:
+            if f.get("road") == "landing":
+                f["shore_point"] = r["points"][-1][:2]
+
     def market(self, anchor):
         st, T = self.st, self.T
         if not st.get("market"):
@@ -1023,6 +1079,41 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
     rad = np.array([radius[o[0]] * o[3] for o in out])
     bad = np.zeros(len(out), dtype=bool)
     why = np.array([""] * len(out), dtype=object)
+    # R3: the drawn water (sea mask of the 4 m grid). Only catalog shore_ok entries (salt-marsh / brackish
+    # plants, tide-line driftwood) may stand in its shore wash, with their centre on the shore side (mask <=
+    # SEA_HALF); everything else keeps its whole disc off the visible water. An object over it moves straight
+    # inland (down the mask gradient) to the first spot that satisfies its rule, or is dropped.
+    shore_ok = {e["id"]: bool(e.get("shore_ok")) for e in entries}
+    shifted = 0
+    D = T.drawn
+    for i in range(len(out)):
+        okf = shore_ok[out[i][0]]
+        r6 = rad[i] * 0.6
+
+        def fits(x, y):
+            if okf:
+                return float(D.sea_value([x], [y])[0]) <= SEA_HALF
+            return not D.on_sea(*disc_points(x, y, r6))
+
+        if fits(xs[i], ys[i]):
+            continue
+        h = 0.75
+        gxv = float(D.sea_value([xs[i] + h], [ys[i]])[0] - D.sea_value([xs[i] - h], [ys[i]])[0])
+        gyv = float(D.sea_value([xs[i]], [ys[i] + h])[0] - D.sea_value([xs[i]], [ys[i] - h])[0])
+        gn = math.hypot(gxv, gyv)
+        moved = False
+        if gn > 1e-9:
+            ux, uy = -gxv / gn, -gyv / gn  # inland
+            for t in np.arange(0.25, SHORE_SHIFT_MAX_M + 1e-9, 0.25):
+                x2, y2 = xs[i] + ux * t, ys[i] + uy * t
+                if 0 <= x2 <= T.W and 0 <= y2 <= T.W and fits(x2, y2):
+                    xs[i], ys[i] = round(float(x2), 3), round(float(y2), 3)
+                    moved = True
+                    shifted += 1
+                    break
+        if not moved:
+            bad[i] = True
+            why[i] = "drawn_water"
     for poly in house_polys:
         c = poly.mean(axis=0)
         near = np.hypot(xs - c[0], ys - c[1]) < 25
@@ -1054,7 +1145,6 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
             why[idx[hit]] = "road"
     # the drawn stream: only declared emergent wetland plants (catalog stream_ok) may stand in it
     stream_ok = {e["id"]: bool(e.get("stream_ok")) for e in entries}
-    D = T.drawn
     for i in range(len(out)):
         if bad[i] or stream_ok[out[i][0]]:
             continue
@@ -1092,7 +1182,8 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
     z = T.drawn.z(xs, ys) if len(out) else np.zeros(0)  # instance origin on the drawn surface
     nat_rows = [{"e": out[i][0], "x": round(xs[i], 3), "y": round(ys[i], 3), "z": round(float(z[i]), 3),
                  "s": round(out[i][3], 4), "yaw": round(out[i][4], 3)} for i in keep]
-    return nat_rows, {"groups": stats, "removed_for_layout": removed, "kept": len(nat_rows), "proposed": len(out)}
+    return nat_rows, {"groups": stats, "removed_for_layout": removed, "kept": len(nat_rows), "proposed": len(out),
+                      "moved_inland_off_drawn_water": shifted}
 
 
 # ----------------------------------------------------------------------------- validation
@@ -1110,7 +1201,11 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                           "houses_on_drawn_stream", "house_buried_over_relief",
                           "fields_on_drawn_stream", "facilities_on_drawn_stream", "nature_on_drawn_stream",
                           "nature_off_drawn_surface", "undeclared_stream_crossings", "door_paths_on_drawn_stream",
-                          "ford_on_wrong_road_class")}
+                          "ford_on_wrong_road_class",
+                          # R3: against the drawn water (sea / still water mask) and its shore
+                          "houses_on_drawn_water", "fields_on_drawn_water", "facilities_on_drawn_water",
+                          "nature_on_drawn_water", "nature_centre_over_drawn_shoreline",
+                          "landing_short_of_drawn_water", "landing_run_into_water_long", "roads_on_drawn_water")}
     D = T.drawn
     roads = {r["id"]: r for r in scene["roads"]}
     for h in scene["houses"]:
@@ -1126,6 +1221,7 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
         dense = D.poly_points(fp)
         zd = D.z(dense[:, 0], dense[:, 1])
         bad["houses_on_drawn_stream"] += int(D.on_stream(dense[:, 0], dense[:, 1]))
+        bad["houses_on_drawn_water"] += int(D.on_sea(dense[:, 0], dense[:, 1]))
         bad["house_floating"] += int(h["z"] > zd.min() + 1e-4)  # against the drawn surface (R1: the DEM)
         bad["house_buried_over_relief"] += int(zd.max() - h["z"] > hr["max_relief_m"] + 0.25)
         if h["model"] not in kit["models"]:
@@ -1179,13 +1275,32 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
         bad["fields_without_access"] += int(min(poly_dist_to_polyline(pts, road_xy(r)) for r in access) > fr["access_m"] + 1e-6)
         dp = D.poly_points(poly, 1.0, 1.0)
         bad["fields_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
+        bad["fields_on_drawn_water"] += int(D.on_sea(dp[:, 0], dp[:, 1]))
     for fac in scene.get("facilities", []):
         if "polygon" in fac:
             dp = D.poly_points(np.array(fac["polygon"]), 1.0, 2.0)
             bad["facilities_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
+            bad["facilities_on_drawn_water"] += int(D.on_sea(dp[:, 0], dp[:, 1]))
     for r in scene["roads"]:
         xy = road_xy(r)
-        bad["roads_in_sea"] += int(T.field("water", xy[:, 0], xy[:, 1]).sum() > (1 if r["id"] == "landing" else 0))
+        wet = T.field("water", xy[:, 0], xy[:, 1]).astype(bool)
+        if r["id"] == "landing":  # only its last run may go into the water (the slipway end), nothing before it
+            tail = len(wet) - (np.flatnonzero(~wet)[-1] + 1 if (~wet).any() else 0)
+            wet = wet[:len(wet) - tail]
+        bad["roads_in_sea"] += int(wet.any())
+        # the drawn water: every road stays off it, except the landing's end run (dense samples every 0.5 m)
+        seg = np.hypot(*np.diff(xy, axis=0).T) if len(xy) > 1 else np.zeros(0)
+        dense = (np.vstack([np.linspace(xy[i], xy[i + 1], max(2, int(seg[i] / 0.5) + 1)) for i in range(len(xy) - 1)])
+                 if len(xy) > 1 else xy)
+        sv = D.sea_value(dense[:, 0], dense[:, 1])
+        if r["id"] == "landing":
+            dry = np.flatnonzero(sv <= SEA_VISIBLE)
+            run = dense[(dry[-1] + 1 if dry.size else 0):]
+            bad["landing_short_of_drawn_water"] += int(sv[-1] < SEA_HALF)
+            run_m = float(np.hypot(*np.diff(run, axis=0).T).sum()) if len(run) > 1 else 0.0
+            bad["landing_run_into_water_long"] += int(run_m > LANDING_MAX_EXTENSION_M)
+            sv = sv[:(dry[-1] + 1 if dry.size else 0)]
+        bad["roads_on_drawn_water"] += int((sv > SEA_HALF).any())
     main = np.array(roads["main"]["points"])
     run = np.hypot(*np.diff(main[:, :2], axis=0).T)
     grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
@@ -1209,10 +1324,15 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
     # nature against the drawn stream and surface
     ok_ids = set(scene.get("stream_ok_entries", ()))
     rad = {e: kit["models"][m].get("footprint_r_m", 1.0) for e, m in scene["nature_models"].items() if m in kit["models"]}
+    shore_ids = set(scene.get("shore_ok_entries", ()))
     for n in scene["nature"]:
+        px_, py_ = disc_points(n["x"], n["y"], rad.get(n["e"], 1.0) * n["s"] * 0.6)
         if n["e"] not in ok_ids:
-            px_, py_ = disc_points(n["x"], n["y"], rad.get(n["e"], 1.0) * n["s"] * 0.6)
             bad["nature_on_drawn_stream"] += int(D.on_stream(px_, py_))
+        if n["e"] not in shore_ids:
+            bad["nature_on_drawn_water"] += int(D.on_sea(px_, py_))
+    if nx.size:
+        bad["nature_centre_over_drawn_shoreline"] = int((D.sea_value(nx, ny) > SEA_HALF).sum())
     if nx.size:
         zs = D.z(nx, ny)
         bad["nature_off_drawn_surface"] = int((np.abs(np.array([n["z"] for n in scene["nature"]]) - zs) > 2e-3).sum())
@@ -1269,6 +1389,7 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
         L.farm_tracks(anchor)
         L.place_houses(anchor)
         L.place_fields(anchor)
+        L.extend_landing()
         rows, nstats = nature(st, T, L, entries, seed, T.W)
         # window cells of the world layer under the window (boundary record)
         g, gx, gy = T.window_grid(100.0)
@@ -1294,6 +1415,13 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
                           "crossings": "declared fords, ground only (no approved bridge model)"},
             "nature": rows, "nature_models": {e["id"]: e["_model"] for e in entries},
             "stream_ok_entries": sorted(e["id"] for e in entries if e.get("stream_ok")),
+            "shore_ok_entries": sorted(e["id"] for e in entries if e.get("shore_ok")),
+            "shore": {"drawn_water": f"bilinear mask of (water & ~stream) on the {TERRAIN_STEP_M} m grid; visible above "
+                                     f"{SEA_VISIBLE}, shoreline at {SEA_HALF}",
+                      "rule": "only shore_ok entries (salt-marsh / brackish plants, tide-line driftwood) in the shore "
+                              "wash with their centre on the land side of the drawn shoreline; every other object keeps "
+                              "its whole disc off the visible water",
+                      "landing_end_sea": LANDING_END_SEA},
             "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
             "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
             "inputs": {"placement_seed": seed, "rules_semantic_sha256": cfg_sem,

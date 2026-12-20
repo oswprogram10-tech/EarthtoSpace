@@ -248,3 +248,68 @@ def test_drawn_surface_matches_the_renderer():
     assert abs(D.z([41.0], [41.0])[0] - 2.0) < 1e-9  # lower-right triangle of cell (10, 10): fx + fy = 0.5
     pts = D.poly_points(np.array([[38.0, 38.0], [46.0, 38.0], [46.0, 46.0], [38.0, 46.0]]))
     assert D.z(pts[:, 0], pts[:, 1]).max() == 4.0  # the grid vertex inside the footprint is sampled
+
+
+def _coast(T):
+    """Drawn water from grid row 80 (y = 320 m) south: shoreline (mask 0.5) at y = 318, visible from y = 316.4."""
+    T.drawn.water[80:, :] = True
+    return T
+
+
+def test_landing_is_continued_to_the_drawn_water():
+    """M5-D R3 (Codex): the landing stopped at the last dry DEM cell, 3.4-5.5 m short of the drawn sea."""
+    cfg = dm.load_states()
+    T = _coast(_FlatTerrain())
+    r = dm.make_road("lane", "landing", np.array([[200.0, 150.0], [200.0, 250.0], [203.0, 309.0]]), T, cfg["roads"],
+                     smooth=False)
+    pts = dm.landing_to_drawn_water(r["points"], T)
+    assert pts[:len(r["points"])] == r["points"]  # the routed road is kept, only continued
+    end = np.array(pts[-1][:2])
+    assert T.drawn.sea_value([end[0]], [end[1]])[0] >= dm.LANDING_END_SEA
+    ext = np.array([p[:2] for p in pts[len(r["points"]) - 1:]])
+    assert np.hypot(*(ext[-1] - ext[0])) <= dm.LANDING_MAX_EXTENSION_M
+    d = np.diff(ext, axis=0)  # one straight run, points about 2 m apart
+    assert np.allclose(d[0, 0] * d[:, 1] - d[0, 1] * d[:, 0], 0.0, atol=1e-6) and (np.hypot(*d.T) <= 2.0 + 1e-6).all()
+    assert dm.landing_to_drawn_water(pts, T) == pts  # already in the water: unchanged
+    # nothing to reach within the limit: refused, never a long invented pier
+    far = dm.make_road("lane", "landing", np.array([[200.0, 100.0], [200.0, 200.0]]), T, cfg["roads"], smooth=False)
+    with pytest.raises(ValueError):
+        dm.landing_to_drawn_water(far["points"], T)
+
+
+def test_validator_checks_the_drawn_water_and_the_landing():
+    cfg, _T, kit, scene = _scene_with_one_house()
+    T = _coast(_FlatTerrain())
+    kit = {"models": {"house_tile": {}, "grass_sward_a": {"footprint_r_m": 0.6}, "dune_sedge": {"footprint_r_m": 0.8},
+                      "marsh_grass_tussock": {"footprint_r_m": 0.8}}}
+    S = _OneState("X")
+    scene = dict(scene, nature_models={"sward": "grass_sward_a", "dune": "dune_sedge", "marsh": "marsh_grass_tussock"},
+                 shore_ok_entries=["marsh"])
+    landing = dm.make_road("lane", "landing", np.array([[200.0, 102.0], [200.0, 309.0]]), T, cfg["roads"], smooth=False)
+    landing["points"] = dm.landing_to_drawn_water(landing["points"], T)
+    scene["roads"] = scene["roads"] + [landing]
+    assert sum(dm.validate(scene, T, S, kit, cfg).values()) == 0
+    import copy
+
+    # the routed road alone (short of the drawn water) is caught
+    bad = copy.deepcopy(scene)
+    bad["roads"][-1]["points"] = bad["roads"][-1]["points"][:-5]
+    assert dm.validate(bad, T, S, kit, cfg)["landing_short_of_drawn_water"] == 1
+    # dry-land plants keep off the visible water; a salt-marsh plant may stand in the wash on the land side only
+    bad = copy.deepcopy(scene)
+    bad["nature"] = [{"e": "dune", "x": 100.0, "y": 317.0, "z": 0.0, "s": 1.0, "yaw": 0.0},   # in the wash
+                     {"e": "sward", "x": 120.0, "y": 330.0, "z": 0.0, "s": 1.0, "yaw": 0.0},  # in the water
+                     {"e": "marsh", "x": 140.0, "y": 317.0, "z": 0.0, "s": 1.0, "yaw": 0.0},  # wash, land side: ok
+                     {"e": "dune", "x": 160.0, "y": 312.0, "z": 0.0, "s": 1.0, "yaw": 0.0}]   # dry: ok
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["nature_on_drawn_water"] == 2 and v["nature_centre_over_drawn_shoreline"] == 1
+    bad["nature"][2]["y"] = 319.0  # the marsh plant past the shoreline
+    assert dm.validate(bad, T, S, kit, cfg)["nature_centre_over_drawn_shoreline"] == 2
+    # any other road on the water, a field on it
+    bad = copy.deepcopy(scene)
+    bad["roads"].append(dm.make_road("farm", "farm_x", np.array([[300.0, 300.0], [300.0, 340.0]]), T, cfg["roads"],
+                                     smooth=False))
+    bad["fields"].append({"id": "f9", "type": "dry", "polygon": dm.obb_corners(60.0, 318.0, 0.0, 6.0, 6.0, 6.0).tolist(),
+                          "z": 0.0})
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["roads_on_drawn_water"] == 1 and v["fields_on_drawn_water"] == 1

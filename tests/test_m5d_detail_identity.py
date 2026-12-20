@@ -1,4 +1,4 @@
-"""M5-D detail map R2: placement identity is stable.
+"""M5-D detail map R2/R3: placement identity is stable.
 
 Codex (R1 review): the layout seed was hashed from the raw bytes of the config and catalog, so re-indenting a
 file, or changing an unused lod.far, re-drew every layout. Now every random stream derives from the state's
@@ -26,9 +26,42 @@ STATE = "jeolla_beopseongpo"
 # dm.plan_sha. R2 re-seats heights on the drawn surface (layout_sha256 moves by those millimetres-centimetres) and,
 # in this coastal window without a drawn stream, removes nothing: the whole plan is kept.
 R1_PLAN = "ffd61da90d761807dfb54568257c8d6a183ebc3ea04a92ee7e07736be285cffd"
+# R3 (Codex): the landing now continues past its routed end (R1: 33 points) to the drawn water, and shore objects
+# over the drawn water move inland or go. Everything else is the R1 plan: houses, fields, every other road, the
+# routed part of the landing and every nature object with no drawn water within 10 m (core_plan_sha, 4,010 objects).
+R1_CORE = "7d7a4a82ac09591edf4493cc6b536b25b22f684db933e48df5c5ee7166f15024"
+R1_LANDING_POINTS = 33
+R3_PLAN = "7e6d9bcf3c32d63eea99ceb11851a7c3de82b972e016ca75247f73ddb0a94a66"
 
 need_data = pytest.mark.skipif(not (DEM.is_dir() and any(DEM.glob("15_*.png")) and (KIT / "kit_manifest.json").is_file()),
                                reason="local DEM cache / model kit not built")
+
+
+def core_plan_sha(scene: dict, terrain: Path) -> tuple[str, int]:
+    """Plan of what R3 must not move (see R1_CORE)."""
+    import hashlib
+
+    import numpy as np
+
+    from game.renderer.detail_map.scene import mask_value
+
+    t = np.load(terrain)
+    sea, step = t["water"] & ~t["stream"], float(t["step_m"])
+    xs = np.array([n["x"] for n in scene["nature"]])
+    ys = np.array([n["y"] for n in scene["nature"]])
+    ang = np.linspace(0, 2 * np.pi, 17)[:-1]
+    near = np.zeros(len(xs), bool)
+    for r in (0.0, 2.0, 4.0, 6.0, 8.0, 10.0):
+        for a in ang:
+            near |= mask_value(sea, step, xs + r * np.cos(a), ys + r * np.sin(a)) > 0
+    roads = [[r["id"], r["class"], r["width_m"],
+              [p[:2] for p in (r["points"][:R1_LANDING_POINTS] if r["id"] == "landing" else r["points"])]]
+             for r in scene["roads"]]
+    body = {"houses": [[h["id"], h["model"], h["x"], h["y"], h["yaw_deg"], h["scale"]] for h in scene["houses"]],
+            "fields": [[f["id"], f["type"], f["polygon"]] for f in scene["fields"]], "roads": roads,
+            "nature_away_from_water": sorted([n["e"], n["x"], n["y"], n["s"], n["yaw"]]
+                                             for n, m in zip(scene["nature"], near) if not m)}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(), int((~near).sum())
 
 
 def _cfg():
@@ -82,7 +115,9 @@ def _build(tmp: Path, name: str, cfg: dict | None = None, cat: dict | None = Non
     sf.write_text(json.dumps(cfg or _cfg(), indent=indent, ensure_ascii=False), encoding="utf-8")
     cf.write_text(json.dumps(cat or _cat(), indent=indent, ensure_ascii=False), encoding="utf-8")
     dm.build(DEM, KIT, d / "out", only=[STATE], states_file=sf, catalog_file=cf)
-    return json.loads((d / "out" / f"{STATE}.json").read_text(encoding="utf-8"))
+    scene = json.loads((d / "out" / f"{STATE}.json").read_text(encoding="utf-8"))
+    scene["_terrain_path"] = str(d / "out" / scene["terrain"]["file"])  # (test only, not in the file)
+    return scene
 
 
 @pytest.fixture(scope="module")
@@ -100,8 +135,12 @@ def _by_entry(scene):
 
 
 @need_data
-def test_base_build_keeps_the_r1_plan(base_scene):
-    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R1_PLAN
+def test_base_build_keeps_the_r1_plan_away_from_the_drawn_water(base_scene):
+    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R3_PLAN != R1_PLAN
+    assert core_plan_sha(base_scene, Path(base_scene["_terrain_path"])) == (R1_CORE, 4010)
+    landing = next(r for r in base_scene["roads"] if r["id"] == "landing")
+    assert len(landing["points"]) > R1_LANDING_POINTS  # continued to the drawn water
+    assert base_scene["nature_stats"]["moved_inland_off_drawn_water"] > 0
     assert sum(base_scene["validation"].values()) == 0
 
 

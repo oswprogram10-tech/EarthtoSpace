@@ -501,6 +501,47 @@ def test_local_scene_instances_sit_on_the_drawn_surface_and_off_drawn_streams():
             assert c["kind"] == "ford" and c["status"] == "ground_only" and c["class"] != "door"
 
 
+@pytest.mark.skipif(not (LOCAL_SCENES / "summary.json").is_file() or not (LOCAL_KIT / "kit_manifest.json").is_file(),
+                    reason="local scenes / kit not built")
+def test_local_scenes_meet_the_drawn_water_and_keep_dry_plants_off_it():
+    """M5-D R3 (Codex): Beopseongpo's landing ended 3.4-5.5 m short of the drawn sea and 20 nature centres stood
+    on the drawn water (mask > 0.5). Checked here against the mask the ground overlay paints (water & ~stream)."""
+    from game.renderer.detail_map.scene import ROAD, SEA, STREAM_VISIBLE, ground_overlay, mask_value
+
+    kitm = json.loads((LOCAL_KIT / "kit_manifest.json").read_text(encoding="utf-8"))["models"]
+    summary = json.loads((LOCAL_SCENES / "summary.json").read_text(encoding="utf-8"))
+    ang = np.linspace(0, 2 * np.pi, 9)[:-1]
+    for sid in sorted(summary["states"]):
+        sc = json.loads((LOCAL_SCENES / f"{sid}.json").read_text(encoding="utf-8"))
+        t = np.load(LOCAL_SCENES / sc["terrain"]["file"])
+        sea, step = t["water"] & ~t["stream"], float(t["step_m"])
+        shore_ok = set(sc["shore_ok_entries"])
+        assert shore_ok == {"marsh_grass_tussock", "wet_reed_a", "driftwood_split"}
+        n = sc["nature"]
+        x, y = np.array([o["x"] for o in n]), np.array([o["y"] for o in n])
+        assert (mask_value(sea, step, x, y) <= 0.5).all(), sid  # no centre past the drawn shoreline
+        for o in n:
+            if o["e"] in shore_ok:
+                continue
+            r = kitm[sc["nature_models"][o["e"]]]["footprint_r_m"] * o["s"] * 0.6
+            v = mask_value(sea, step, np.r_[o["x"], o["x"] + r * np.cos(ang)], np.r_[o["y"], o["y"] + r * np.sin(ang)])
+            assert (v <= STREAM_VISIBLE).all(), (sid, o)
+        for r in sc["roads"]:
+            if r["id"] != "landing":
+                continue
+            end = r["points"][-1]
+            assert mask_value(sea, step, [end[0]], [end[1]])[0] >= 0.5, sid  # the landing meets the drawn water
+            # and the texture the GPU gets is water-coloured there (the sea colour is painted over the road end)
+            tex = ground_overlay(sc, t["water"], t["stream"], float(sc["window_m"]), size=1024)
+            k = 1024 / float(sc["window_m"])
+            px = tex[int(end[1] * k), int(end[0] * k)][:3].astype(float)
+            d_sea = np.linalg.norm(px - np.array(SEA[:3]))
+            d_road = np.linalg.norm(px - np.array(ROAD["landing"][:3]))
+            assert d_sea < d_road, (sid, px.tolist())  # the water colour dominates the road end
+            fac = next(f for f in sc["facilities"] if f.get("road") == "landing")
+            assert fac["shore_point"] == end[:2]
+
+
 def _press(w, btn):
     """A real mouse press on a top-bar / page button."""
     from PySide6.QtCore import Qt
