@@ -1,0 +1,7 @@
+{
+ "schema": "ets.m46.resource_deposits.v1",
+ "scenario_id": "scenario_1836",
+ "synthetic": false,
+ "note": "ETS-M46-RESOURCE-DISCOVERY-R1: 정식 1836 광상 자료. 검증된 역사 행(R3 재분류)이 별도 자료 세션에서 확정되면 행 단위로 추가한다. 그 전까지 비어 있다(가짜 광상 금지). 규격: docs/m46_resource_discovery_r1_report.md 3절, 점검: tools/m46_resource_check.py",
+ "deposits": []
+}
