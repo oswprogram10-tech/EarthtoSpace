@@ -1,0 +1,548 @@
+"""M5-D giants runtime R1: default-OFF observation view for Jupiter, Saturn, Uranus and Neptune.
+
+Covers the switch, the spec (rings only where the concept has values, no game objects), the picture (Jupiter
+bands, Saturn ring, Uranus tilt with ring/planet occlusion both ways, Neptune's blue distinct from Uranus),
+GPU/CPU agreement, and the window flow (solar view mark -> observation -> back) with the game state, save bytes,
+viewport transform and existing node clicks unchanged. The real GL window path is driven by
+tools/m5d_giants_capture.py (xvfb / Windows).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+ROOT = Path(__file__).resolve().parents[1]
+S2035 = ROOT / "data" / "scenario_2035.json"
+S1957 = ROOT / "data" / "scenario_1957.json"
+S1836 = ROOT / "data" / "scenario_1836.json"
+
+
+def _app():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+# ----------------------------------------------------------------------------- switch
+def test_switch_values_and_default_off():
+    from game.giants_view import ENV, enabled, mode
+
+    assert ENV == "EARTHTOSPACE_GIANTS_VIEW"
+    assert mode({}) == "off" and not enabled({})
+    for v in ("", "0", "off", "no", "garbage"):
+        assert mode({ENV: v}) == "off"
+    for v in ("1", "on", "GPU", " true "):
+        assert mode({ENV: v}) == "gpu"
+    assert mode({ENV: "low"}) == "low"
+
+
+def test_entry_point_imports_the_package_only_behind_the_switch():
+    src = (ROOT / "build" / "m2_app.py").read_text(encoding="utf-8")
+    guard = src.index('if os.environ.get("EARTHTOSPACE_GIANTS_VIEW"):')
+    imp = src.index("from game.giants_view import install")
+    assert guard < imp and src.count("from game.giants_view") == 1
+    # nothing else in the game references the package
+    for p in list((ROOT / "game").rglob("*.py")):
+        if "giants_view" in p.parts:
+            continue
+        assert "giants_view" not in p.read_text(encoding="utf-8"), p
+
+
+def test_shared_render_and_window_files_are_not_touched_by_the_package():
+    """The package hooks in from outside: viewport, main window, picking, surface atlas and detail map code
+    never name it, and it never imports the detail map, the globe or the surface atlas."""
+    pkg = ROOT / "game" / "giants_view"
+    text = "\n".join(p.read_text(encoding="utf-8") for p in pkg.glob("*.py"))
+    for banned in ("detail_map", "renderer.globe", "surface_hub", "game.core.commands", "enqueue", "save_simulation",
+                   "persistence"):
+        assert banned not in text, banned
+
+
+# ----------------------------------------------------------------------------- spec
+def test_spec_scope_rings_and_provenance():
+    from game.giants_view.spec import load_spec
+
+    s = load_spec()
+    b = s["bodies"]
+    assert tuple(b) == ("jupiter", "saturn", "uranus", "neptune")
+    assert b["saturn"]["rings"]["kind"] == "saturn_concept" and b["uranus"]["rings"]["kind"] == "thin_set"
+    for k in ("jupiter", "neptune"):
+        assert b[k]["rings"] is None
+        prior = b[k]["rings_in_prior_concept"]
+        assert prior["present"] is True and prior["drawn_here"] is False
+    # physics copied unchanged from the R2 contract (tools/m5d_preview/gas_giants_contract.json @ 1960e8e)
+    assert [b[k]["flattening"] for k in b] == [0.06487, 0.09796, 0.02293, 0.01708]
+    assert [b[k]["obliquity_deg"] for k in b] == [3.13, 26.73, 97.77, 28.32]
+    assert b["uranus"]["presentation"]["pole_azimuth_deg"] == 55.0
+    assert len(b["uranus"]["rings"]["bands"]) == 10
+    pv = s["provenance"]
+    assert pv["contract_commit"] == "1960e8e732baa960bd4a783ab0955f39e2438c48"
+    assert len(pv["contract_sha256"]) == 64
+    assert "self-made candidate" in s["status"] and "does NOT replace" in s["status"]
+    # no game objects: no province, facility, city, picking or owner field anywhere in the spec
+    keys: list[str] = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                keys.append(k.lower())
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(s)
+    tokens = {t for k in keys for t in k.split("_")}
+    for word in ("province", "provinces", "facility", "facilities", "city", "cities", "building", "buildings",
+                 "owner", "picking", "landing", "settlement"):
+        assert word not in tokens, word
+
+
+def test_spec_refuses_a_ring_without_values(tmp_path):
+    from game.giants_view.spec import SpecError, load_spec
+
+    s = json.loads((ROOT / "assets" / "giants" / "giants_spec.json").read_text(encoding="utf-8"))
+    s["bodies"]["jupiter"]["rings_in_prior_concept"]["drawn_here"] = True
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps(s), encoding="utf-8")
+    with pytest.raises(SpecError):
+        load_spec(p)
+    s["schema"] = "other"
+    p.write_text(json.dumps(s), encoding="utf-8")
+    with pytest.raises(SpecError):
+        load_spec(p)
+
+
+def test_uranus_pole_is_tilted_by_its_obliquity():
+    from game.giants_view.spec import _rot_y, _rot_z, load_spec
+
+    s = load_spec()
+    for k, b in s["bodies"].items():
+        m = _rot_y(b["presentation"]["pole_azimuth_deg"]) @ _rot_z(b["obliquity_deg"])
+        pole_w = m @ np.array([0.0, 1.0, 0.0])
+        assert math.degrees(math.acos(np.clip(pole_w[1], -1, 1))) == pytest.approx(b["obliquity_deg"], abs=1e-9)
+
+
+# ----------------------------------------------------------------------------- picture
+def _egl():
+    try:
+        import moderngl
+
+        return moderngl.create_standalone_context(require=330, backend="egl")
+    except Exception as exc:  # pragma: no cover - CI machines without EGL
+        pytest.skip(f"no EGL context: {exc}")
+
+
+@pytest.fixture(scope="module")
+def gl():
+    ctx = _egl()
+    yield ctx
+    ctx.release()
+
+
+def _render(gl, key, layers=None, cam=None, size=256):
+    from game.giants_view.shading import ALL_LAYERS, render_offscreen
+    from game.giants_view.spec import Camera, load_spec
+
+    s = load_spec()
+    return render_offscreen(s, key, cam or Camera.default(s), size, size, ALL_LAYERS if layers is None else layers, ctx=gl)
+
+
+def _ring_plane_hit(key, cam, size):
+    """Independent ray / ring-annulus test in the body frame (not the shader's code)."""
+    from game.giants_view.spec import frames, load_spec, ring_params
+
+    s = load_spec()
+    fr, rp = frames(s, key, cam), ring_params(s, key)
+    xs = (np.arange(size) + 0.5) / size * 2 - 1
+    nx, ny = np.meshgrid(xs, -xs)
+    d = fr["fwd"] + (nx * fr["tan_half"])[..., None] * fr["right"] + (ny * fr["tan_half"])[..., None] * fr["up"]
+    t = -fr["eye"][1] / d[..., 1]
+    p = fr["eye"] + d * t[..., None]
+    r = np.hypot(p[..., 0], p[..., 2])
+    return (t > 0) & (r >= rp["r_in"] + 0.05) & (r <= rp["r_out"] - 0.05)
+
+
+def test_jupiter_has_latitude_bands(gl):
+    img = _render(gl, "jupiter", layers=1, size=320)
+    lum = img[..., :3] @ np.array([0.2126, 0.7152, 0.0722])
+    lit = img[..., 3] > 0.99
+    rows, cols = np.nonzero(lit)
+    cy, cx = int(rows.mean()), int(cols.mean())
+    col = lum[lit[:, cx], cx]
+    col_profile = lum[:, cx][lit[:, cx]]
+    row_profile = lum[cy, :][lit[cy, :]]
+    # many alternating bands along the meridian; smooth along a parallel (only lighting)
+    trimmed = col_profile[len(col_profile) // 6: -len(col_profile) // 6]
+    swings = np.sum(np.abs(np.diff(np.sign(np.diff(np.convolve(trimmed, np.ones(3) / 3, "valid"))))) > 0)
+    assert swings >= 8
+    detrend = lambda v: v - np.convolve(v, np.ones(15) / 15, "same")  # noqa: E731
+    assert np.std(detrend(col_profile)[10:-10]) > 2.5 * np.std(detrend(row_profile)[10:-10])
+    assert col.size > 50
+
+
+def test_saturn_ring_front_covers_the_planet_and_back_is_hidden(gl):
+    from game.giants_view.spec import Camera, load_spec
+
+    s = load_spec()
+    cam = Camera.default(s)
+    B = _render(gl, "saturn", layers=1, cam=cam)[..., 3] > 0.5
+    body = _render(gl, "saturn", layers=3, cam=cam)  # planet with its atmosphere, no ring
+    rings = _render(gl, "saturn", layers=4, cam=cam)
+    comp = _render(gl, "saturn", layers=7, cam=cam)
+    R = rings[..., 3] > 0.5
+    annulus = _ring_plane_hit("saturn", cam, 256)
+    front = B & R
+    hidden = B & annulus & ~R
+    outside = R & ~B
+    assert front.sum() > 200 and hidden.sum() > 200 and outside.sum() > 2000
+    # opaque concept ring: where it is in front the picture is the ring; behind, the planet
+    assert np.abs(comp[front][:, :3] - rings[front][:, :3]).max() < 1e-4
+    assert np.abs(comp[hidden][:, :3] - body[hidden][:, :3]).max() < 1e-4
+
+
+def test_uranus_ring_is_tilted_and_occludes_both_ways_when_turned(gl):
+    from game.giants_view.spec import Camera, load_spec
+
+    s = load_spec()
+    rings = _render(gl, "uranus", layers=4)
+    ys, xs = np.nonzero(rings[..., 3] > 0.05)
+    cov = np.cov(np.stack([xs - xs.mean(), -(ys - ys.mean())]))
+    w, v = np.linalg.eigh(cov)
+    major = v[:, np.argmax(w)]
+    angle = abs(math.degrees(math.atan2(major[1], major[0])))
+    angle = min(angle, 180 - angle)
+    assert angle > 55.0  # the 97.77 deg pole puts the ring near upright on screen (Saturn's is near flat)
+    srings = _render(gl, "saturn", layers=4)
+    ys2, xs2 = np.nonzero(srings[..., 3] > 0.05)
+    w2, v2 = np.linalg.eigh(np.cov(np.stack([xs2 - xs2.mean(), -(ys2 - ys2.mean())])))
+    m2 = v2[:, np.argmax(w2)]
+    a2 = abs(math.degrees(math.atan2(m2[1], m2[0])))
+    assert min(a2, 180 - a2) < 35.0
+    # turned toward edge-on the thin ring crosses the disc: its near arc covers the planet, its far arc is hidden
+    cam = Camera(30.0, 14.0, 12.5)
+    B = _render(gl, "uranus", layers=1, cam=cam)[..., 3] > 0.5
+    body = _render(gl, "uranus", layers=3, cam=cam)
+    rings = _render(gl, "uranus", layers=4, cam=cam)
+    comp = _render(gl, "uranus", layers=7, cam=cam)
+    R = rings[..., 3] > 0.3
+    annulus = _ring_plane_hit("uranus", cam, 256) & (rings[..., 3] >= 0)  # plane hit inside the ring set span
+    front = B & R
+    hidden = B & annulus & (rings[..., 3] == 0)
+    assert front.sum() > 20 and hidden.sum() > 200
+    ring_rgb = np.array(s["bodies"]["uranus"]["presentation"]["ring_colour"])
+    # in front: the grey ring blends over the planet (closer to grey than the bare planet)
+    d_comp = np.linalg.norm(comp[front][:, :3] - body[front][:, :3], axis=1)
+    assert np.median(d_comp) > 0.03
+    assert np.abs(comp[hidden][:, :3] - body[hidden][:, :3]).max() < 1e-4
+    assert ring_rgb.std() < 0.05  # the contract's neutral grey
+
+
+@pytest.mark.parametrize("yaw", [30.0, 45.0, 60.0, 240.0])
+def test_thin_rings_stay_on_the_ring_set_near_edge_on(gl, yaw):
+    """Regression: near edge-on, rays almost along the ring plane must not draw a line across the screen."""
+    from game.giants_view.spec import Camera, frames, load_spec, ring_params
+
+    s = load_spec()
+    cam = Camera(yaw, 14.0, 9.0)
+    size = 256
+    a = _render(gl, "uranus", layers=4, cam=cam, size=size)[..., 3]
+    fr, rp = frames(s, "uranus", cam), ring_params(s, "uranus")
+    xs = (np.arange(size) + 0.5) / size * 2 - 1
+    nx, ny = np.meshgrid(xs, -xs)
+    d = fr["fwd"] + (nx * fr["tan_half"])[..., None] * fr["right"] + (ny * fr["tan_half"])[..., None] * fr["up"]
+    t = -fr["eye"][1] / d[..., 1]
+    p = fr["eye"] + d * t[..., None]
+    r = np.hypot(p[..., 0], p[..., 2])
+    near = (t > 0) & (r > rp["r_in"] - 0.25) & (r < rp["r_out"] + 0.25)
+    assert (a > 0.02).sum() > 50
+    assert not ((a > 0.02) & ~near).any()
+
+
+def _disc_hue(img):
+    import colorsys
+
+    m = img[..., 3] > 0.99
+    rgb = img[m][:, :3].mean(axis=0)
+    h, _, sat = colorsys.rgb_to_hls(*np.clip(rgb, 0, 1))
+    return h * 360.0, rgb
+
+
+def test_neptune_blue_is_distinct_from_uranus_cyan(gl):
+    hu, rgb_u = _disc_hue(_render(gl, "uranus", layers=3))
+    hn, rgb_n = _disc_hue(_render(gl, "neptune", layers=3))
+    assert 165 < hu < 195 and 205 < hn < 235 and hn - hu > 20
+    assert rgb_n[2] > 1.5 * rgb_n[1] and abs(rgb_u[1] - rgb_u[2]) < 0.12 * rgb_u[2]
+    from game.giants_view.spec import load_spec
+
+    t = load_spec()["bodies"]
+    assert t["neptune"]["atmosphere"]["tint"][2] > 2 * t["neptune"]["atmosphere"]["tint"][1]
+
+
+def test_jupiter_and_neptune_draw_no_ring(gl):
+    for k in ("jupiter", "neptune"):
+        assert float(_render(gl, k, layers=4)[..., 3].max()) == 0.0
+
+
+def test_gpu_and_low_spec_cpu_paths_agree(gl):
+    from game.giants_view.shading import render_cpu, to_rgb8
+    from game.giants_view.spec import Camera, load_spec
+
+    s = load_spec()
+    for k in s["bodies"]:
+        g = to_rgb8(_render(gl, k, size=160)).astype(int)
+        c = to_rgb8(render_cpu(s, k, Camera.default(s), 160, 160, quality="normal")).astype(int)
+        d = np.abs(g - c)
+        assert d.mean() < 0.3 and np.percentile(d, 99.5) <= 6, (k, d.mean())
+
+
+def test_low_spec_render_is_fast_and_deterministic():
+    import time
+
+    from game.giants_view.shading import render_cpu
+    from game.giants_view.spec import Camera, load_spec
+
+    s = load_spec()
+    t = time.perf_counter()
+    a = render_cpu(s, "saturn", Camera.default(s), 300, 200)
+    elapsed = time.perf_counter() - t
+    b = render_cpu(s, "saturn", Camera.default(s), 300, 200)
+    assert np.array_equal(a, b) and elapsed < 3.0
+
+
+# ----------------------------------------------------------------------------- window flow
+@pytest.fixture()
+def win2035():
+    _app()
+    from game.ui.main_window import MainWindow
+
+    w = MainWindow(str(S2035), player_country_id=0, start_worker=False)
+    w.resize(1460, 900)
+    w.show()
+    yield w
+    ctl = getattr(w, "giants_view", None)
+    if ctl is not None:
+        ctl.dispose()
+    w.close()
+
+
+def _click(widget, x, y):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(round(x)), int(round(y))))
+
+
+def _pump():
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    for _ in range(3):
+        QApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_install_is_none_when_off(win2035, monkeypatch):
+    from game.giants_view import install
+
+    monkeypatch.delenv("EARTHTOSPACE_GIANTS_VIEW", raising=False)
+    assert install(win2035) is None and not hasattr(win2035, "giants_view")
+
+
+def test_marks_only_on_the_solar_layer_and_click_opens_then_back(win2035):
+    from game.giants_view import install
+    from game.renderer.picking import VIEW_LAYER_EARTH, VIEW_LAYER_ORBIT, VIEW_LAYER_SOLAR
+
+    w = win2035
+    ctl = install(w, force_mode="low")
+    assert ctl is not None and w.giants_view is ctl
+    vp = w.viewport
+    core = w.worker._core
+    h0 = core.state.compute_state_hash()
+    for layer in (VIEW_LAYER_EARTH, VIEW_LAYER_ORBIT):
+        w.switch_layer(layer)
+        _pump()
+        assert not ctl.solar_active()
+        for _k, x, y in ctl.marks():
+            _click(vp, x, y)
+        assert ctl.page is None and ctl.counters["opened"] == 0
+    w.switch_layer(VIEW_LAYER_SOLAR)
+    vp.zoom_at(1.3, 300.0, 200.0)
+    vp.pan_by(12.0, -7.0)
+    _pump()
+    t0 = vp.view_transform()
+    assert ctl.solar_active()
+    keys = []
+    for key, x, y in ctl.marks():
+        _click(vp, x, y)
+        _pump()
+        page = ctl.page
+        assert page is not None and w._view_stack.currentWidget() is page and page.key == key
+        assert page.surface.frames_drawn >= 0 and "자체 제작 후보" in page.lbl_info.text()
+        keys.append(key)
+        page.btn_back.click()
+        assert w._view_stack.indexOf(page) == -1
+        _pump()
+        assert ctl.page is None and w._view_stack.currentWidget() is vp
+    assert keys == ["jupiter", "saturn", "uranus", "neptune"]
+    assert vp.view_transform() == t0 and vp._view_layer == VIEW_LAYER_SOLAR
+    assert ctl.counters == {"opened": 4, "closed": 4, "failed": 0, "clicks_consumed": 4}
+    assert core.state.compute_state_hash() == h0
+
+
+def test_esc_layer_switch_and_body_combo(win2035):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from game.giants_view import install
+    from game.renderer.picking import VIEW_LAYER_ORBIT, VIEW_LAYER_SOLAR
+
+    w = win2035
+    ctl = install(w, force_mode="low")
+    w.switch_layer(VIEW_LAYER_SOLAR)
+    _pump()
+    assert ctl.open("uranus")
+    page = ctl.page
+    page.combo_body.setCurrentIndex(page.combo_body.findData("neptune"))
+    assert page.key == "neptune" and page.surface.key == "neptune"
+    QTest.keyClick(page, Qt.Key.Key_Escape)
+    _pump()
+    assert ctl.page is None and w._view_stack.currentWidget() is w.viewport
+    assert ctl.open("saturn")
+    w.switch_layer(VIEW_LAYER_ORBIT)  # a layer button while observing leaves and frees the page
+    _pump()
+    assert ctl.page is None and w._view_stack.currentWidget() is w.viewport
+    assert ctl.open("saturn") is False  # not on the solar layer
+
+
+def test_existing_node_click_is_never_taken(win2035):
+    from game.giants_view import install
+    from game.renderer.picking import VIEW_LAYER_SOLAR, ScreenNode
+
+    w = win2035
+    ctl = install(w, force_mode="low")
+    w.switch_layer(VIEW_LAYER_SOLAR)
+    _pump()
+    key, x, y = ctl.marks()[0]
+    assert ctl.hit(x, y) == key
+    vp = w.viewport
+    fake = ScreenNode(region_idx=7, px=x + 3, py=y, radius_px=15.0, name="n", explored=True, has_alert=False)
+    vp.last_paint = (vp.paint_serial, (vp.width(), vp.height()), (fake,))
+    assert ctl.hit(x, y) is None
+    got = []
+    vp.region_selected.connect(got.append)
+    vp._screen_nodes = [fake]
+    _click(vp, x, y)
+    _pump()
+    assert ctl.page is None and got == [7]
+
+
+def test_gpu_failure_returns_to_the_solar_view_and_load_failure_stays(win2035, monkeypatch):
+    from game.giants_view import install
+    from game.giants_view import view as gv
+    from game.renderer.picking import VIEW_LAYER_SOLAR
+
+    w = win2035
+    ctl = install(w, force_mode="gpu")
+    w.switch_layer(VIEW_LAYER_SOLAR)
+    _pump()
+    h0 = w.worker._core.state.compute_state_hash()
+    assert ctl.open("jupiter")
+    page = ctl.page
+    page.surface._fail("초기화", RuntimeError("no GL 3.3"))
+    _pump()
+    assert ctl.page is None and w._view_stack.currentWidget() is w.viewport
+    assert ctl.counters["failed"] == 1 and "태양계 화면으로 돌아왔습니다" in w._lbl_status.text()
+    assert "EARTHTOSPACE_GIANTS_VIEW=low" in w._lbl_status.text()
+
+    class Broken(gv.GiantObservePage):
+        def __init__(self, *a, **k):
+            raise OSError("missing file")
+
+    monkeypatch.setattr(gv, "GiantObservePage", Broken)
+    assert ctl.open("saturn") is False
+    assert w._view_stack.currentWidget() is w.viewport and ctl.counters["failed"] == 2
+    assert w.worker._core.state.compute_state_hash() == h0
+
+
+def test_broken_spec_leaves_the_game_as_before(win2035, monkeypatch, tmp_path):
+    from game.giants_view import install, spec
+
+    bad = tmp_path / "bad.json"
+    bad.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(spec, "SPEC_FILE", bad)
+    monkeypatch.setattr(spec.load_spec, "__defaults__", (bad,))
+    assert install(win2035, force_mode="gpu") is None
+    assert "거대행성 관측을 켤 수 없습니다" in win2035._lbl_status.text()
+    from PySide6.QtWidgets import QWidget
+
+    assert win2035.viewport.findChild(QWidget, "GiantsSolarMarks") is None
+
+
+def test_1836_has_no_solar_view_so_nothing_opens():
+    _app()
+    from game.giants_view import install
+    from game.ui.main_window import MainWindow
+
+    codes = [c["code"] for c in json.loads(S1836.read_text(encoding="utf-8"))["countries"]]
+    w = MainWindow(str(S1836), player_country_id=codes.index("GBR"), start_worker=False)
+    try:
+        ctl = install(w, force_mode="low")
+        assert ctl is not None and not ctl.solar_active()
+        assert ctl.open("jupiter") is False and ctl.page is None
+        ctl.dispose()
+    finally:
+        w.close()
+
+
+SAVE_SCRIPT = r"""
+import os, sys, json, tempfile
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+sys.path.insert(0, sys.argv[1])
+scen, use_view = sys.argv[2], sys.argv[3] == "1"
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from game.core.persistence import save_simulation
+from game.ui.main_window import MainWindow
+from game.renderer.picking import VIEW_LAYER_SOLAR
+w = MainWindow(scen, player_country_id=0, start_worker=False)
+w.show(); app.processEvents()
+core = w.worker._core
+if use_view:
+    from game.giants_view import install
+    ctl = install(w, force_mode="low")
+    w.switch_layer(VIEW_LAYER_SOLAR); app.processEvents()
+for week in range(6):
+    if use_view:
+        for k in ("jupiter", "saturn", "uranus", "neptune"):
+            assert ctl.open(k); app.processEvents(); ctl.page.surface.image(); ctl.close(); app.processEvents()
+    core.step_week()
+out = os.path.join(tempfile.mkdtemp(), "s.sav")
+save_simulation(core, out)
+print(json.dumps({"hash": str(core.state.compute_state_hash()), "bytes": open(out, "rb").read().hex()}))
+w.close()
+"""
+
+
+@pytest.mark.parametrize("scenario", [S2035, S1957])
+def test_game_state_and_save_bytes_are_unchanged(scenario):
+    _app()
+    outs = []
+    for flag in ("0", "1"):
+        r = subprocess.run([sys.executable, "-c", SAVE_SCRIPT, str(ROOT), str(scenario), flag],
+                           capture_output=True, text=True, timeout=600)
+        assert r.returncode == 0, r.stderr[-2000:]
+        outs.append(json.loads(r.stdout.strip().splitlines()[-1]))
+    assert outs[0]["hash"] == outs[1]["hash"]
+    assert outs[0]["bytes"] == outs[1]["bytes"]

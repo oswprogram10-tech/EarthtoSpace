@@ -57,6 +57,11 @@ def launch_m2_app() -> int:
     if (Path(__file__).resolve().parents[1] / "assets/maps/surfaces.json").is_file():
         from game.surface_hub import install
         install(win)
+    # M5-D giant planet observation (display only): a separate graphics option, default OFF. Unset means the
+    # package is never imported; "1" = GPU view, "low" = low-spec CPU view (game.giants_view.mode).
+    if os.environ.get("EARTHTOSPACE_GIANTS_VIEW"):
+        from game.giants_view import install as install_giants
+        install_giants(win)
     win.show()
     return int(app.exec())
 
