@@ -22,6 +22,9 @@ def _app():
 
 
 def _window(monkeypatch, on: bool, scenario: str = S2035):
+    # R2: import the engine before game.space (game.space.leases <-> game.core.engine is circular when game.space is
+    # imported first, a pre-existing quirk); without this the file failed when run on its own.
+    import game.core.engine  # noqa: F401
     from game.space import supply_readiness as sr
 
     if on:
@@ -129,9 +132,9 @@ def test_weekly_updates_turn_arrival_into_receipt_in_the_tab(monkeypatch):
             w._on_state_diff(d)
             seen[int(d.tick.week)] = insp.supply_text()
         assert "다음 알려진 도착: 화물 #13" in seen[1] and "모호" in seen[1]
-        assert "화물 #13 293.0단위: 실제 입고(원장)" in seen[2]
+        assert "화물 #13 원장 화물량 293.0단위: 실제 입고(원장)" in seen[2] and "전량(넘침 불가 확인)" in seen[2]
         assert "화물 #47" in seen[3] and "발사 창 대기" in seen[3]
         assert "다음 알려진 도착: 화물 #47" in seen[5]
-        assert "화물 #47 454.5단위: 실제 입고(원장)" in seen[6] and "예상 유지 약" in seen[6]
+        assert "화물 #47 원장 화물량 454.5단위: 실제 입고(원장)" in seen[6] and "가공식품 비축 추세 기준 약" in seen[6]
     finally:
         w.close()

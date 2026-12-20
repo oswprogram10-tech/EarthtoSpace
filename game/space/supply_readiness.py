@@ -1,4 +1,4 @@
-"""ETS-M5B-SHACKLETON-SUPPLY-R1: read-only supply readiness of the 2035 Shackleton lunar base (opt-in trial).
+"""ETS-M5B-SHACKLETON-SUPPLY-R1/R2: read-only supply readiness of the 2035 Shackleton lunar base (opt-in trial).
 
 Nothing here changes the game. ``supply_view`` reads the SimState inside the worker's existing weekly StateDiff build
 (``game.core.state_diff.build_state_diff``: the same pass, the same lock, no extra snapshot) and only when the trial is
@@ -10,27 +10,33 @@ markets, transport, automatic orders, the AI and the RNG are untouched; the save
 What is shown, per item (food = goods.packaged_food, plus goods.grain only when the base holds or awaits some; water =
 the local.water tank; oxygen = the local.oxygen tank):
 
-* stock now (after this week's processing), the part the residents cannot use (food only: the regional emergency
-  reserve, 20% of the storage capacity, below which pops and industry may not buy: ``game.economy.market``), and the
-  available amount. The O2/H2O tanks have no such reserve (stage 6 draws the whole tank). Cargo in transit is never
-  added to the stock; cargo leaving the base was already taken out of it when it was dispatched.
+* stock now (after this week's processing), the regional emergency reserve (food only: 20% of the storage capacity,
+  below which pops and industry may not draw: ``game.economy.market``), and the available amount above it. The O2/H2O
+  tanks have no such reserve (stage 6 draws the whole tank). Cargo in transit is never added to the stock; cargo leaving the base was already taken out of it when it was dispatched.
 * the consumption basis, when there is one:
   - the game's normal consumption rule, for O2/H2O at a base with no building that makes them: every resident uses 1
     per week (``game.population.lifecycle._stage6_life_support_parallel``), so the net use is the residents' demand;
   - otherwise the recent net use measured from the base's own weekly stock readings in this session's StateDiffs
-    (``SupplyTracker``): stock drop plus the cargo the ledger delivered in between, per week, over the last weeks. An
-    interval where a delivery left the store full is skipped (the ledger keeps the cargo amount, not what was stored).
+    (``SupplyTracker``): stock drop plus the cargo the ledger delivered in between, per week, over the last weeks.
+    R2: the ledger keeps the cargo's manifest amount, not what the store took (stage 1 stores ``min(qty, cap - stock)``
+    and drops the rest unrecorded). An interval counts only when the store provably took the whole manifest: one
+    week apart (delivery is the first thing in the step, so the store then held exactly the earlier reading) and
+    earlier stock + manifest <= capacity (or no capacity limit). Any interval where overflow could have happened, a
+    gap of more than one week, or an inbound ledger entry that vanished from view (its slot reused) is left out; with
+    nothing left the basis is unknown, never zero.
   With neither (a save just opened, food), the panel says so and estimates nothing.
 * the cargo ledger (``escrow_*``) entries whose FINAL destination is this base, as the ledger records them: on the last
   leg with a known arrival week, on an earlier leg (final arrival not known), waiting at a hub for a launch window
   (not known), past its arrival week, delivered, or lost. A delivered or arriving cargo goes into the stock at the start
   of the weekly step that processes its arrival week, before that step's consumption.
 
-Status order (each kept apart): uncrewed (no residents); actual depletion (O2/H2O: the game recorded a shortage this
-week; food: this session's reading a week earlier already had nothing above the reserve, so the residents could buy
-none in the last step); zero stock (nothing available now, no shortage recorded yet); no data; no consumption (net use
-<= 0); estimate. A caution is raised only with a consumption basis AND a known next arrival that comes after the
-projected shortfall step; the same step is shown as ambiguous. No known arrival: no caution, only the estimate.
+Status order (each kept apart): uncrewed (no residents); actual depletion (O2/H2O only: the game recorded a shortage
+this week); packaged food / grain available 0 in two consecutive readings (R2: only that observation; residents
+substitute grain, packaged food and fish and may still have bought cargo that arrived in between, so it is never
+called food exhaustion); zero (nothing available in this reading); no data; no consumption (net use <= 0); estimate
+(for food rows: the trend of that row's stock only, not overall food or survival). A caution is raised only with a
+consumption basis AND a known next arrival that comes after the projected shortfall step; the same step is shown as
+ambiguous. No known arrival: no caution, only the estimate.
 """
 
 from __future__ import annotations
@@ -70,10 +76,24 @@ ITEMS: tuple[tuple[str, str, str, str, int, bool], ...] = (
     ("oxygen", "local.oxygen", "산소(O2)", "kg", LOCAL_OXYGEN, False),
 )
 _OPTIONAL = frozenset({"grain"})  # listed only when the base holds or awaits some
+# Food rows: short names for the status words (the residents' basket substitutes grain, packaged food and fish).
+_FOOD_SHORT = {"food": "가공식품", "grain": "곡물"}
+FOOD_BASKET_NOTE = ("주민 식량 바구니는 곡물·가공식품·생선을 서로 대체함 — 이 줄은 {name} 비축만 보여 주며 "
+                    "전체 식량 부족·생존 판단이 아님")
+
+CREDIT_FULL = "full"  # the store provably took the whole manifest
+CREDIT_OVERFLOW_POSSIBLE = "overflow_possible"
+CREDIT_UNKNOWN = "unknown"  # no reading of the week before, or the ledger view of that week is incomplete
+CREDIT_TEXT = {
+    CREDIT_FULL: "비축 반영량: 전량(넘침 불가 확인)",
+    CREDIT_OVERFLOW_POSSIBLE: "비축 반영량 미확인(넘침 가능)",
+    CREDIT_UNKNOWN: "비축 반영량 미확인(직전 주 관측·원장 기록으로 확인 불가)",
+}
 
 STATUS_UNCREWED = "uncrewed"
 STATUS_DEPLETED = "depleted"
 STATUS_ZERO_STOCK = "zero_stock"
+STATUS_ZERO_TWICE = "zero_available_twice"  # food rows only: available 0 in two consecutive readings (not exhaustion)
 STATUS_NO_DATA = "no_data"
 STATUS_NO_CONSUMPTION = "no_consumption"
 STATUS_ESTIMATE = "estimate"
@@ -90,6 +110,8 @@ CARGO_DELIVERED = "delivered"
 CARGO_LOST = "lost"
 CARGO_OUTBOUND = "outbound"  # leaving this base: already out of the stock
 CARGO_OUTBOUND_DONE = "outbound_done"  # left this base and arrived or was lost elsewhere (kept for the net-use sums)
+
+_INBOUND_OPEN = frozenset({CARGO_ARRIVING, CARGO_VIA, CARGO_WAITING, CARGO_OVERDUE})
 
 CARGO_TEXT = {
     CARGO_ARRIVING: "운송 중(마지막 구간)",
@@ -309,6 +331,7 @@ class ItemStatus:
     lost: tuple[CargoLine, ...]
     outbound: tuple[CargoLine, ...]
     notes: tuple[str, ...] = ()
+    receipt_credit: tuple[str, ...] = ()  # per receipt: CREDIT_* (manifest vs what the store provably took)
 
 
 @dataclass
@@ -331,23 +354,60 @@ class SupplyTracker:
         while len(self.samples) > 1 and self.samples[-1].week - self.samples[0].week > MAX_HISTORY_WEEKS:
             self.samples.pop(0)
 
+    def _pair(self, a: SupplyView, b: SupplyView, key: str):
+        ia = next((x for x in a.items if x.key == key), None)
+        ib = next((x for x in b.items if x.key == key), None)
+        return ia, ib
+
+    def interval_check(self, a: SupplyView, b: SupplyView, key: str) -> tuple[bool, float, str]:
+        """(trusted, manifest delivered in between, why not) for one pair of readings.
+
+        The ledger records each cargo's manifest amount; the store takes min(qty, capacity - stock) at the start of
+        the step and the overflow is not recorded. Trusted only when the whole manifest provably went in."""
+        ia, ib = self._pair(a, b, key)
+        if ia is None or ib is None or b.week <= a.week:
+            return False, 0.0, ""
+        span = week_span(a.week, b.week)
+        if b.week - a.week != 1:
+            return False, 0.0, f"{span}: 빠진 주가 있어(입고·넘침 여부 확인 불가) 계산에서 뺌"
+        ids_b = {c.cargo_id for c in ib.cargo}
+        if any(c.status in _INBOUND_OPEN and c.cargo_id not in ids_b for c in ia.cargo):
+            return False, 0.0, f"{span}: 운송 중이던 화물 기록이 원장에서 사라져(칸 재사용) 입고 여부를 알 수 없어 계산에서 뺌"
+        manifest = sum(c.qty for c in ib.cargo if c.status == CARGO_DELIVERED and a.week < c.in_stock_week <= b.week)
+        if manifest > EPS and ib.capacity > 0.0 and ia.stock + manifest > ib.capacity + EPS:
+            return False, manifest, (f"{span}: 입고 전 비축 {ia.stock:,.1f} + 원장 화물량 {manifest:,.1f} > 저장 용량 "
+                                     f"{ib.capacity:,.0f} — 넘쳐 버려졌을 수 있는 양을 알 수 없어 계산에서 뺌")
+        return True, manifest, ""
+
+    def credit_of(self, key: str, in_stock_week: int) -> str:
+        """Whether the store provably took the whole manifest of the cargo that went in at that week's reading."""
+        a = next((v for v in self.samples if v.week == in_stock_week - 1), None)
+        b = next((v for v in self.samples if v.week == in_stock_week), None)
+        if a is None or b is None:
+            return CREDIT_UNKNOWN
+        ok, manifest, _why = self.interval_check(a, b, key)
+        if ok:
+            return CREDIT_FULL
+        return CREDIT_OVERFLOW_POSSIBLE if manifest > EPS else CREDIT_UNKNOWN
+
     def measured_rate(self, key: str) -> tuple[float | None, str, tuple[str, ...]]:
         """(net use per week, basis words, notes) from consecutive readings; (None, words, notes) without a basis.
 
-        Net use over a pair of readings = stock before + cargo the ledger delivered here in between - stock after
-        - cargo dispatched from here in between (first seen in the later reading; exports are not use)."""
+        Net use over a trusted pair of readings = stock before + manifest the ledger delivered here in between (all
+        of it provably stored) - stock after - cargo dispatched from here in between (first seen in the later
+        reading; exports are not use). Untrusted pairs add neither weeks nor use: nothing trusted -> unknown."""
         notes: list[str] = []
         used_weeks = 0
         drawn = 0.0
         first = last = -1
         for a, b in zip(self.samples, self.samples[1:]):
-            ia = next((x for x in a.items if x.key == key), None)
-            ib = next((x for x in b.items if x.key == key), None)
+            ia, ib = self._pair(a, b, key)
             if ia is None or ib is None or b.week <= a.week:
                 continue
-            delivered = sum(c.qty for c in ib.cargo if c.status == CARGO_DELIVERED and a.week < c.in_stock_week <= b.week)
-            if delivered > EPS and ib.capacity > 0.0 and ib.stock >= ib.capacity - EPS:
-                notes.append(f"W{a.week}→W{b.week}: 입고 뒤 저장고가 가득 차 넘친 양을 알 수 없어 계산에서 뺌")
+            ok, delivered, why = self.interval_check(a, b, key)
+            if not ok:
+                if why:
+                    notes.append(why)
                 continue
             seen = {c.cargo_id for c in ia.cargo if c.status in (CARGO_OUTBOUND, CARGO_OUTBOUND_DONE)}
             dispatched = sum(c.qty for c in ib.cargo
@@ -357,14 +417,17 @@ class SupplyTracker:
             first = a.week if first < 0 else first
             last = b.week
         if used_weeks <= 0:
+            if notes:
+                return None, "최근 순소비 근거 없음 — 믿을 수 있는 관측 구간이 없음(넘침 가능 구간 제외)", tuple(notes)
             return None, "최근 순소비 근거 없음(이번 세션에서 1주 이상 진행한 기록이 필요)", tuple(notes)
         rate = drawn / used_weeks
-        return rate, (f"최근 순소비 실측: {week_span(first, last)} {used_weeks}주 평균"
+        return rate, (f"최근 순소비 실측: {week_span(first, last)} 중 믿을 수 있는 {used_weeks}주 평균"
                       "(비축 감소 + 원장 입고량 - 이 기지에서 출고한 양)"), tuple(notes)
 
 
 def week_span(a: int, b: int) -> str:
-    return f"W{a}→W{b}"
+    """Two readings' weeks in the HUD's numbering (R2: the same W01.. as the dates; R1 showed the internal 0-based)."""
+    return f"W{(a % 52) + 1:02d}→W{(b % 52) + 1:02d}"
 
 
 def _depletion_step(available: float, rate: float) -> int:
@@ -406,24 +469,30 @@ def readiness(view: SupplyView, tracker: SupplyTracker | None = None) -> tuple[I
             rate, basis = None, "최근 순소비 근거 없음"
 
         weeks = -1.0
-        food_dry = it.reserve > EPS or it.key in ("food", "grain")
+        short = _FOOD_SHORT.get(it.key, "")
+        if short:
+            notes = (FOOD_BASKET_NOTE.format(name=short),) + tuple(notes)
         if view.pop <= 0:
             status, text = STATUS_UNCREWED, "무인 — 주민 소비 없음(유지 주수 계산 안 함)"
-        elif it.deficit_ratio > EPS:
+        elif not short and it.deficit_ratio > EPS:
             status, text = STATUS_DEPLETED, f"실제 고갈 — 이번 주 게임이 부족을 기록함(부족 {it.deficit_ratio * 100:.0f}%)"
-        elif food_dry and it.available <= EPS and tracker is not None and _was_dry_last_step(tracker, view, it.key):
-            status = STATUS_DEPLETED
-            text = "실제 고갈 — 지난주 처리 시작 때부터 주민이 살 수 있는 양이 0(비상 비축분 아래로는 구매 불가)"
+        elif short and it.available <= EPS and tracker is not None and _was_dry_last_step(tracker, view, it.key):
+            status, text = STATUS_ZERO_TWICE, f"{short} 가용량 0 (연속 두 관측)"
         elif it.available <= EPS:
             status = STATUS_ZERO_STOCK
-            text = ("비축 0" if it.stock <= EPS else "가용 0 — 비상 비축분만 남음(주민 구매 불가)")
+            if short:
+                text = f"{short} 비축 0 (이번 관측)" if it.stock <= EPS else f"{short} 가용량 0 (이번 관측)"
+            else:
+                text = "비축 0"
         elif rate is None:
             status, text = STATUS_NO_DATA, "데이터 없음 — 예상 유지 주수를 추정하지 않음"
         elif rate <= EPS:
             status, text = STATUS_NO_CONSUMPTION, "순소비 0 이하(비축 유지·증가) — 소진 예상 없음"
         else:
             weeks = it.available / rate
-            status, text = STATUS_ESTIMATE, f"예상 유지 약 {weeks:,.1f}주"
+            status = STATUS_ESTIMATE
+            text = (f"{short} 비축 추세 기준 약 {weeks:,.1f}주 ({short}만 — 전체 식량·생존 판단 아님)" if short
+                    else f"예상 유지 약 {weeks:,.1f}주")
 
         if nxt is not None:
             steps = nxt.in_stock_week - now
@@ -435,21 +504,32 @@ def readiness(view: SupplyView, tracker: SupplyTracker | None = None) -> tuple[I
             arr_text = "알려진 예정 도착 없음"
 
         caution, c_text = CAUTION_NONE, ""
-        if status in (STATUS_ESTIMATE, STATUS_ZERO_STOCK) and rate is not None and rate > EPS and nxt is not None:
+        if (status in (STATUS_ESTIMATE, STATUS_ZERO_STOCK, STATUS_ZERO_TWICE) and rate is not None and rate > EPS
+                and nxt is not None):
             d_step = _depletion_step(it.available, rate)
             a_step = nxt.in_stock_week - now
-            if a_step > d_step:
+            when = week_label(nxt.in_stock_week, view.start_year)
+            if a_step > d_step and short:
                 caution = CAUTION_LATE
-                c_text = (f"주의: 비축은 {d_step}주 뒤 처리에서 모자랄 것으로 보이는데, 다음 알려진 도착은 {a_step}주 뒤"
-                          f"({week_label(nxt.in_stock_week, view.start_year)})")
+                c_text = (f"주의({short}만): {short} 가용량이 {d_step}주 뒤 처리에서 0에 닿을 추세인데, "
+                          f"다음 알려진 {short} 도착은 {a_step}주 뒤({when}) — 다른 식품 대체는 계산하지 않음")
+            elif a_step > d_step:
+                caution = CAUTION_LATE
+                c_text = f"주의: 비축은 {d_step}주 뒤 처리에서 모자랄 것으로 보이는데, 다음 알려진 도착은 {a_step}주 뒤({when})"
+            elif a_step == d_step and short:
+                caution = CAUTION_AMBIGUOUS
+                c_text = (f"모호({short}만): {short} 도착과 가용량 0 추세가 같은 주({a_step}주 뒤 처리) — "
+                          "추정 오차 안에서 어느 쪽이 먼저일지 알 수 없음")
             elif a_step == d_step:
                 caution = CAUTION_AMBIGUOUS
                 c_text = f"모호: 도착과 소진 예상이 같은 주({a_step}주 뒤 처리) — 추정 오차 안에서 어느 쪽이 먼저일지 알 수 없음"
+        credits = tuple(tracker.credit_of(it.key, c.in_stock_week) if tracker is not None else CREDIT_UNKNOWN
+                        for c in receipts)
         out.append(ItemStatus(
             key=it.key, name=it.name, unit=it.unit, stock=it.stock, reserve=it.reserve, available=it.available,
             capacity=it.capacity, status=status, status_text=text, weeks=weeks, rate=rate, basis_text=basis,
             next_arrival=nxt, next_arrival_qty=nxt_qty, arrival_text=arr_text, caution=caution, caution_text=c_text,
-            receipts=receipts, unknown_eta=unknown, lost=lost, outbound=outbound, notes=notes))
+            receipts=receipts, unknown_eta=unknown, lost=lost, outbound=outbound, notes=notes, receipt_credit=credits))
     return tuple(out)
 
 
@@ -462,10 +542,11 @@ def panel_html(view: SupplyView | None, statuses: tuple[ItemStatus, ...]) -> str
     sy = view.start_year
     head = (f"<b>{view.region_name}</b> 보급 현황 (읽기 전용 시험 화면 — 게임에 아무것도 바꾸지 않음)<br>"
             f"근거 시점: {week_label(view.week, sy)} 주간 처리 후 비축 | 주민 {view.pop:,}명<br>"
-            "운송 중인 화물은 지금 비축에 더하지 않습니다.")
+            "운송 중인 화물은 지금 비축에 더하지 않습니다. 원장 화물량은 실려 온 양이며, 저장고가 가득 차면 "
+            "실제 비축 반영량은 더 적을 수 있습니다.")
     parts = [head]
     for s in statuses:
-        res = (f", 비상 비축 {s.reserve:,.1f}은 주민이 쓸 수 없음 → 가용 {s.available:,.1f}" if s.reserve > EPS
+        res = (f", 지역 비상 비축분 {s.reserve:,.1f}(저장 용량의 20%) 제외 가용 {s.available:,.1f}" if s.reserve > EPS
                else f", 가용 {s.available:,.1f}")
         cap = f" / 저장 용량 {s.capacity:,.0f}" if s.capacity > EPS else ""
         lines = [f"<b>{s.name}</b> — {s.status_text}",
@@ -482,9 +563,10 @@ def panel_html(view: SupplyView | None, statuses: tuple[ItemStatus, ...]) -> str
             lines.append(f"<b>{s.caution_text}</b>")
         for c in s.unknown_eta:
             lines.append(f"화물 #{c.cargo_id} {c.qty:,.1f}{s.unit}: {CARGO_TEXT[c.status]} (구간 {c.hop + 1}/{c.path_len})")
-        for c in s.receipts:
-            lines.append(f"화물 #{c.cargo_id} {c.qty:,.1f}{s.unit}: {CARGO_TEXT[c.status]}, "
-                         f"{week_label(c.in_stock_week, sy)} 갱신분에 반영")
+        for n, c in enumerate(s.receipts):
+            credit = s.receipt_credit[n] if n < len(s.receipt_credit) else CREDIT_UNKNOWN
+            lines.append(f"화물 #{c.cargo_id} 원장 화물량 {c.qty:,.1f}{s.unit}: {CARGO_TEXT[c.status]}, "
+                         f"{week_label(c.in_stock_week, sy)} 갱신분 — {CREDIT_TEXT[credit]}")
         for c in s.lost:
             lines.append(f"화물 #{c.cargo_id} {c.qty:,.1f}{s.unit}: {CARGO_TEXT[c.status]}")
         if s.outbound:
