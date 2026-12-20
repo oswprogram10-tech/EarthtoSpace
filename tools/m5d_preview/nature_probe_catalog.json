@@ -6,7 +6,7 @@
  "entries": [
   {"id": "probe.heavy_tree_hold", "kind": "probe", "habit": "tree", "preview_rgb": [214, 40, 40],
    "climates": ["Cf", "Cs", "Df", "Dw", "Cw"], "moisture": ["humid"], "elevation_m": [0, 3200], "slope_max_deg": 32,
-   "water_buffer_m": 30, "spacing_m": 12, "density_per_ha": 40, "far_cap_per_km2": 4000, "priority": 10,
+   "water_buffer_m": 30, "spacing_m": 12, "crown_radius_m": 12, "density_per_ha": 40, "far_cap_per_km2": 4000, "priority": 10,
    "dense_use": "hold", "hold_reason": "stands for the heaviest model (the fir) until it is verified; catalog asks dense, the tool keeps it sparse",
    "lod": {"lod0": null, "lod1": null, "far": null}, "cost": {"triangles_lod0": null}},
   {"id": "probe.needle_tree", "kind": "probe", "habit": "tree", "preview_rgb": [24, 110, 70],

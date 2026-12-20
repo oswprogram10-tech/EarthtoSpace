@@ -14,7 +14,8 @@ the slope and the coast distance derived from it, and the zone's climate class:
 * far view (whole window): instanced, one draw call per entry, thinned deterministically to the entry's
   ``far_cap_per_km2``
 * entries marked ``dense_use: "hold"`` (the heaviest model, the fir, until it is verified) are capped at
-  HOLD_MAX_PER_HA and HOLD_FAR_CAP whatever the catalog asks
+  HOLD_MAX_PER_HA (an integer count, 56 per 225 ha) and HOLD_FAR_CAP whatever the catalog asks, keep a true
+  distance of HOLD_MIN_SPACING_M between their own copies, and keep later entries out of crown_radius_m
 
 The default catalog (tools/m5d_preview/nature_probe_catalog.json) holds rule probes only: no species, no
 models. The real 56-entry catalog must follow tools/m5d_preview/nature_catalog.schema.json.
@@ -86,9 +87,10 @@ def validate_catalog(cat: dict) -> list[dict]:
 def effective(e: dict) -> dict:
     """The density limits actually used: a held entry stays sparse whatever the catalog asks.
 
-    spacing_m is the candidate grid step (a held entry's copies stay far apart); footprint_m is the ground the
-    object itself covers, which later entries avoid. Keeping the footprint at the catalog value stops a held
-    tree from punching a 60 m clearing into everything placed after it."""
+    spacing_m is the grid step, and for a held entry the minimum true distance between its own copies;
+    footprint_m is the ground the object itself covers, which later entries avoid. Keeping the footprint at
+    the catalog value stops a held tree from punching a 60 m clearing into everything placed after it (the
+    crown keep-out is crown_radius_m, see place)."""
     if e["dense_use"] != "hold":
         return {"density_per_ha": e["density_per_ha"], "far_cap_per_km2": e["far_cap_per_km2"],
                 "spacing_m": e["spacing_m"], "footprint_m": e["spacing_m"]}
@@ -247,47 +249,110 @@ def seed_of(*parts: str) -> int:
     return int.from_bytes(hashlib.sha256("|".join(parts).encode()).digest()[:8], "little")
 
 
+def hold_cap(window_m: float) -> int:
+    """Integer ceiling for a held entry in the whole window: floor(HOLD_MAX_PER_HA * area), 56 for 225 ha."""
+    return int(math.floor(HOLD_MAX_PER_HA * (window_m / 100.0) ** 2 + 1e-9))
+
+
+def _window_cells(ok: np.ndarray, px_m: float, x0: float, y0: float, window_m: float) -> int:
+    h, w = ok.shape
+    r0, c0 = int(np.clip(y0 / px_m, 0, h - 1)), int(np.clip(x0 / px_m, 0, w - 1))
+    return int(np.count_nonzero(ok[r0:int((y0 + window_m) / px_m) + 1, c0:int((x0 + window_m) / px_m) + 1]))
+
+
 def place(zone: dict, entries: list[dict], f: dict[str, np.ndarray], px_m: float, centre: tuple[float, float],
           window_m: float, seed: int) -> tuple[np.ndarray, dict]:
     """Placements in the window around the zone centre: structured array (entry, x_m, y_m, elevation, slope,
-    scale, yaw), x east and y south of the window's north-west corner. Entries in priority order; a later
-    entry never lands inside an earlier placement's spacing."""
-    rng = np.random.Generator(np.random.PCG64(seed))
+    scale, yaw), x east and y south of the window's north-west corner.
+
+    Entries go in priority order, each from its own random stream (seed, entry id), so adding or removing an
+    entry never shifts the others. A later entry never lands inside an earlier placement's footprint, nor
+    closer than crown_radius_m (true distance) to an earlier entry that declares a crown.
+
+    A held entry (dense_use "hold") is placed by dart throwing instead of the jittered grid: true
+    centre-to-centre distance >= its spacing (at least HOLD_MIN_SPACING_M) between its own copies, and an
+    integer count of at most floor(min(density, HOLD_MAX_PER_HA) * allowed hectares) and hold_cap(window).
+    """
     h, w = f["elevation"].shape
     occ_res = 2.0
     n_occ = int(window_m / occ_res)
     occ = np.zeros((n_occ, n_occ), dtype=bool)
     out, stats = [], {}
+    crowns = np.zeros((0, 3))  # x, y, radius of earlier entries that declare a crown
     cx_m, cy_m = centre[0] * px_m, centre[1] * px_m
     x0, y0 = cx_m - window_m / 2, cy_m - window_m / 2
+
+    def cells_of(xs, ys):
+        col = np.clip(((x0 + xs) / px_m).astype(int), 0, w - 1)
+        row = np.clip(((y0 + ys) / px_m).astype(int), 0, h - 1)
+        return row, col
+
+    def clear_of_crowns(xs, ys):
+        if not crowns.shape[0]:
+            return np.ones(xs.shape, dtype=bool)
+        d = np.hypot(xs[:, None] - crowns[None, :, 0], ys[:, None] - crowns[None, :, 1])
+        return (d >= crowns[None, :, 2]).all(axis=1)
+
+    def mark(x, y, r_cells):
+        ox, oy = int(x / occ_res), int(y / occ_res)
+        occ[max(0, oy - r_cells):oy + r_cells + 1, max(0, ox - r_cells):ox + r_cells + 1] = True
+
     for k, e in enumerate(entries):
         lim = effective(e)
         ok, removed = suitability(e, zone, f, px_m)
-        spacing = lim["spacing_m"]
-        grid = np.arange(spacing / 2, window_m, spacing)
-        gx, gy = np.meshgrid(grid, grid)
-        jitter = rng.uniform(-0.45, 0.45, size=(2, *gx.shape)) * spacing
-        xs, ys = (gx + jitter[0]).ravel(), (gy + jitter[1]).ravel()
-        keep_p = min(1.0, lim["density_per_ha"] * spacing * spacing / 1e4)
-        draw = rng.uniform(size=xs.shape)
-        scale = rng.uniform(0.85, 1.15, size=xs.shape)
-        yaw = rng.uniform(0.0, 360.0, size=xs.shape)
-        col = np.clip(((x0 + xs) / px_m).astype(int), 0, w - 1)
-        row = np.clip(((y0 + ys) / px_m).astype(int), 0, h - 1)
-        cand = (draw < keep_p) & ok[row, col] & (xs >= 0) & (ys >= 0) & (xs < window_m) & (ys < window_m)
+        rng = np.random.Generator(np.random.PCG64(seed_of(str(seed), e["id"])))
         r_cells = max(1, int(round(lim["footprint_m"] * 0.5 / occ_res)))
-        placed = 0
-        for i in np.flatnonzero(cand):
-            ox, oy = int(xs[i] / occ_res), int(ys[i] / occ_res)
-            if occ[oy, ox]:
-                continue
-            occ[max(0, oy - r_cells):oy + r_cells + 1, max(0, ox - r_cells):ox + r_cells + 1] = True
+        allowed = _window_cells(ok, px_m, x0, y0, window_m)
+        placed_xy = []
+        if e["dense_use"] == "hold":
+            spacing = lim["spacing_m"]
+            target = min(hold_cap(window_m),
+                         int(math.floor(lim["density_per_ha"] * allowed * px_m * px_m / 1e4 + 1e-9)))
+            n_try = 64 * max(target, 1) + 256
+            xs, ys = rng.uniform(0.0, window_m, size=(2, n_try))
+            scale, yaw = rng.uniform(0.85, 1.15, size=n_try), rng.uniform(0.0, 360.0, size=n_try)
+            row, col = cells_of(xs, ys)
+            cand = ok[row, col] & clear_of_crowns(xs, ys)
+            mine = np.zeros((0, 2))
+            for i in np.flatnonzero(cand):
+                if len(placed_xy) >= target:
+                    break
+                if occ[int(ys[i] / occ_res), int(xs[i] / occ_res)]:
+                    continue
+                if mine.shape[0] and np.hypot(mine[:, 0] - xs[i], mine[:, 1] - ys[i]).min() < spacing:
+                    continue
+                mine = np.vstack([mine, [xs[i], ys[i]]])
+                placed_xy.append(i)
+        else:
+            spacing = lim["spacing_m"]
+            grid = np.arange(spacing / 2, window_m, spacing)
+            gx, gy = np.meshgrid(grid, grid)
+            jitter = rng.uniform(-0.45, 0.45, size=(2, *gx.shape)) * spacing
+            xs, ys = (gx + jitter[0]).ravel(), (gy + jitter[1]).ravel()
+            keep_p = min(1.0, lim["density_per_ha"] * spacing * spacing / 1e4)
+            draw = rng.uniform(size=xs.shape)
+            scale = rng.uniform(0.85, 1.15, size=xs.shape)
+            yaw = rng.uniform(0.0, 360.0, size=xs.shape)
+            inside = (xs >= 0) & (ys >= 0) & (xs < window_m) & (ys < window_m)
+            xs, ys = np.clip(xs, 0, window_m - 1e-6), np.clip(ys, 0, window_m - 1e-6)
+            row, col = cells_of(xs, ys)
+            cand = (draw < keep_p) & inside & ok[row, col] & clear_of_crowns(xs, ys)
+            for i in np.flatnonzero(cand):
+                if occ[int(ys[i] / occ_res), int(xs[i] / occ_res)]:
+                    continue
+                mark(xs[i], ys[i], r_cells)
+                placed_xy.append(i)
+        for i in placed_xy:
+            if e["dense_use"] == "hold":
+                mark(xs[i], ys[i], r_cells)
             out.append((k, xs[i], ys[i], f["elevation"][row[i], col[i]], f["slope"][row[i], col[i]], scale[i], yaw[i]))
-            placed += 1
-        cells = int(np.count_nonzero(ok[np.clip(int(y0 / px_m), 0, h - 1):int((y0 + window_m) / px_m) + 1,
-                                        np.clip(int(x0 / px_m), 0, w - 1):int((x0 + window_m) / px_m) + 1]))
-        stats[e["id"]] = {"placed": placed, "removed_cells_mosaic": removed, "allowed_cells_window": cells,
+        if e.get("crown_radius_m") and placed_xy:
+            idx = np.array(placed_xy)
+            crowns = np.vstack([crowns, np.column_stack([xs[idx], ys[idx], np.full(idx.size, float(e["crown_radius_m"]))])])
+        stats[e["id"]] = {"placed": len(placed_xy), "removed_cells_mosaic": removed, "allowed_cells_window": allowed,
                           "effective": lim, "held": e["dense_use"] == "hold"}
+        if e["dense_use"] == "hold":
+            stats[e["id"]].update(cap=hold_cap(window_m), target=target, min_spacing_m=spacing)
     dt = np.dtype([("entry", "i4"), ("x_m", "f8"), ("y_m", "f8"), ("elevation", "f8"), ("slope", "f8"),
                    ("scale", "f8"), ("yaw", "f8")])
     return np.array(out, dtype=dt), stats
@@ -447,14 +512,24 @@ def run(cache: Path, out: Path, catalog_path: Path) -> dict:
     return report
 
 
+def min_pair_distance(xy: np.ndarray) -> float:
+    if xy.shape[0] < 2:
+        return math.inf
+    d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    np.fill_diagonal(d, np.inf)
+    return float(d.min())
+
+
 def violations(pl, entries, f, px_m, centre, window, zone) -> dict:
-    """Re-check every placement against its own rules (must all be 0)."""
+    """Re-check every placement against its own rules with true distances (must all be 0)."""
     h, w = f["elevation"].shape
     x0 = centre[0] * px_m - window / 2
     y0 = centre[1] * px_m - window / 2
     col = np.clip(((x0 + pl["x_m"]) / px_m).astype(int), 0, w - 1)
     row = np.clip(((y0 + pl["y_m"]) / px_m).astype(int), 0, h - 1)
-    bad = {"water": 0, "slope": 0, "elevation": 0, "climate": 0, "coast_distance": 0, "hold_density": 0}
+    bad = {"water": 0, "slope": 0, "elevation": 0, "climate": 0, "coast_distance": 0,
+           "hold_count": 0, "hold_spacing_pairs": 0, "crown_intrusions": 0}
+    xy_all = np.column_stack([pl["x_m"], pl["y_m"]])
     for k, e in enumerate(entries):
         m = pl["entry"] == k
         if not m.any():
@@ -469,8 +544,17 @@ def violations(pl, entries, f, px_m, centre, window, zone) -> dict:
         if e.get("coast_m"):
             cm = f["coast_m"][r, c]
             bad["coast_distance"] += int(np.count_nonzero((cm < e["coast_m"][0]) | (cm > e["coast_m"][1])))
-        if e["dense_use"] == "hold" and m.sum() / ((window / 100.0) ** 2) > HOLD_MAX_PER_HA + 1e-9:
-            bad["hold_density"] += 1
+        xy = xy_all[m]
+        if e["dense_use"] == "hold":
+            bad["hold_count"] += max(0, int(m.sum()) - hold_cap(window))
+            sp = effective(e)["spacing_m"]
+            d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+            bad["hold_spacing_pairs"] += int(np.count_nonzero(np.triu(d < sp, 1)))
+        if e.get("crown_radius_m"):
+            later = pl["entry"] > k
+            if later.any():
+                d = np.hypot(xy_all[later, None, 0] - xy[None, :, 0], xy_all[later, None, 1] - xy[None, :, 1])
+                bad["crown_intrusions"] += int(np.count_nonzero((d < float(e["crown_radius_m"])).any(axis=1)))
     return bad
 
 

@@ -1,7 +1,7 @@
 {
  "tool": "tools/m5d_nature_preview.py",
  "catalog": "nature_probe_catalog.json",
- "catalog_sha256": "b3eb4f3b900473940cb5cde01a89ae549b00eb14c3d6e9824692e904ad22604e",
+ "catalog_sha256": "fdbec0daa9cc21f833cafb4a24b5e3c592e7240683c22e2940f626bf6b4aad6d",
  "catalog_kind": [
   "probe"
  ],
@@ -18,90 +18,95 @@
      66.0
     ]
    },
-   "seed": 7756279803840751301,
-   "placements": 16636,
-   "placements_sha256": "dbd39e7738a3a0d47c034bc09d4129bb7387dc4aeb6dd3a3be573492d8f2a299",
+   "seed": 10744955556302823683,
+   "placements": 16459,
+   "placements_sha256": "500027026d49bd34f013f80f71d5b9b333f30790f7b4e1351ed683f910c00197",
    "far": {
     "draw_calls": 6,
-    "instances": 12842,
+    "instances": 12703,
     "calls": [
      {
       "entry": "probe.heavy_tree_hold",
-      "instances": 20,
-      "of": 20,
+      "instances": 29,
+      "of": 29,
       "cap": 56,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.needle_tree",
       "instances": 2700,
-      "of": 6205,
+      "of": 6142,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.broadleaf_tree",
       "instances": 2700,
-      "of": 2989,
+      "of": 3014,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.coastal_shrub",
-      "instances": 2704,
-      "of": 2704,
+      "instances": 2663,
+      "of": 2663,
       "cap": 3375,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 4551,
-      "of": 4551,
+      "instances": 4448,
+      "of": 4448,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 167,
-      "of": 167,
+      "instances": 163,
+      "of": 163,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 536,
+    "instances": 532,
     "rows": [
      {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 2,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
       "entry": "probe.needle_tree",
-      "instances": 199,
+      "instances": 189,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.broadleaf_tree",
-      "instances": 111,
+      "instances": 107,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.coastal_shrub",
-      "instances": 74,
+      "instances": 84,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 146,
+      "instances": 148,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 6,
+      "instances": 2,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
    },
    "entries": {
     "probe.heavy_tree_hold": {
-     "placed": 20,
+     "placed": 29,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 182418,
@@ -115,10 +120,13 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 29,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
-     "placed": 6205,
+     "placed": 6142,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 182418,
@@ -135,7 +143,7 @@
      "held": false
     },
     "probe.broadleaf_tree": {
-     "placed": 2989,
+     "placed": 3014,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 178199,
@@ -186,7 +194,7 @@
      "held": false
     },
     "probe.coastal_shrub": {
-     "placed": 2704,
+     "placed": 2663,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 166403,
@@ -204,7 +212,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 4551,
+     "placed": 4448,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 166403,
@@ -221,7 +229,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 167,
+     "placed": 163,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 166403,
@@ -244,7 +252,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "opole": {
@@ -259,58 +269,53 @@
      179.3
     ]
    },
-   "seed": 14679494591665955475,
-   "placements": 26636,
-   "placements_sha256": "8171e0ff0e294ff405d7c7a3c6a6c303e806e9c717e4e384f54f0423d8c977f4",
+   "seed": 6933213394682386550,
+   "placements": 26406,
+   "placements_sha256": "afca3816f05cee6ec422f14d025b576890dd5fa8ccbbf18c28cb34fd3bbc0bac",
    "far": {
     "draw_calls": 5,
-    "instances": 11365,
+    "instances": 11440,
     "calls": [
      {
       "entry": "probe.heavy_tree_hold",
-      "instances": 53,
-      "of": 53,
+      "instances": 56,
+      "of": 56,
       "cap": 56,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.needle_tree",
       "instances": 2700,
-      "of": 11959,
+      "of": 11776,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.broadleaf_tree",
       "instances": 2700,
-      "of": 5509,
+      "of": 5591,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 8828,
+      "of": 8624,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 287,
-      "of": 287,
+      "instances": 359,
+      "of": 359,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 460,
+    "instances": 451,
     "rows": [
-     {
-      "entry": "probe.heavy_tree_hold",
-      "instances": 1,
-      "mesh": "(probe: no model, silhouette not verifiable)"
-     },
      {
       "entry": "probe.needle_tree",
       "instances": 220,
@@ -318,24 +323,24 @@
      },
      {
       "entry": "probe.broadleaf_tree",
-      "instances": 89,
+      "instances": 92,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 146,
+      "instances": 131,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 4,
+      "instances": 8,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
    },
    "entries": {
     "probe.heavy_tree_hold": {
-     "placed": 53,
+     "placed": 56,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -349,10 +354,13 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 56,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
-     "placed": 11959,
+     "placed": 11776,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -369,7 +377,7 @@
      "held": false
     },
     "probe.broadleaf_tree": {
-     "placed": 5509,
+     "placed": 5591,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -438,7 +446,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 8828,
+     "placed": 8624,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -455,7 +463,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 287,
+     "placed": 359,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -478,7 +486,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "djenne": {
@@ -493,31 +503,31 @@
      285.0
     ]
    },
-   "seed": 3865106320730513201,
-   "placements": 25017,
-   "placements_sha256": "c33c419722bd808702f0c8fbd959228e45f493bd8b9b13096510305160d7f151",
+   "seed": 7741685456888857925,
+   "placements": 24913,
+   "placements_sha256": "766ef9227c456b10689b366fd7f322c35e0f3fe187cf1deebea2f74d0fc517d5",
    "far": {
     "draw_calls": 3,
-    "instances": 8325,
+    "instances": 8249,
     "calls": [
      {
       "entry": "probe.dry_shrub",
       "instances": 2025,
-      "of": 6139,
+      "of": 6186,
       "cap": 2025,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 18191,
+      "of": 18128,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 675,
-      "of": 687,
+      "instances": 599,
+      "of": 599,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
@@ -528,17 +538,17 @@
     "rows": [
      {
       "entry": "probe.dry_shrub",
-      "instances": 104,
+      "instances": 105,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 321,
+      "instances": 324,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 18,
+      "instances": 14,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
@@ -559,7 +569,10 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 0,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
      "placed": 0,
@@ -613,7 +626,7 @@
      "held": false
     },
     "probe.dry_shrub": {
-     "placed": 6139,
+     "placed": 6186,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -648,7 +661,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 18191,
+     "placed": 18128,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -665,7 +678,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 687,
+     "placed": 599,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -688,7 +701,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "lamu": {
@@ -703,61 +718,61 @@
      30.0
     ]
    },
-   "seed": 2576379233235448019,
-   "placements": 22616,
-   "placements_sha256": "d4a05e54c49fc9264042079fc8b95dcefc37e21a6645dc66465ad83ec71111f5",
+   "seed": 2634523280279262698,
+   "placements": 22576,
+   "placements_sha256": "35229ba733ff16b38d436b88dc2d4b81e8c9d527c1062c8f2f645ea3019306e8",
    "far": {
     "draw_calls": 5,
-    "instances": 12618,
+    "instances": 12639,
     "calls": [
      {
       "entry": "probe.broadleaf_tree",
       "instances": 2700,
-      "of": 8359,
+      "of": 8459,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.tropical_tree",
       "instances": 2250,
-      "of": 3644,
+      "of": 3607,
       "cap": 2250,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.coastal_shrub",
-      "instances": 1726,
-      "of": 1726,
+      "instances": 1767,
+      "of": 1767,
       "cap": 3375,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 8570,
+      "of": 8446,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 317,
-      "of": 317,
+      "instances": 297,
+      "of": 297,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 450,
+    "instances": 462,
     "rows": [
      {
       "entry": "probe.broadleaf_tree",
-      "instances": 171,
+      "instances": 193,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.tropical_tree",
-      "instances": 64,
+      "instances": 69,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
@@ -767,12 +782,12 @@
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 205,
+      "instances": 188,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 7,
+      "instances": 9,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
@@ -793,7 +808,10 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 0,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
      "placed": 0,
@@ -813,7 +831,7 @@
      "held": false
     },
     "probe.broadleaf_tree": {
-     "placed": 8359,
+     "placed": 8459,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 140788,
@@ -830,7 +848,7 @@
      "held": false
     },
     "probe.tropical_tree": {
-     "placed": 3644,
+     "placed": 3607,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 133404,
@@ -864,7 +882,7 @@
      "held": false
     },
     "probe.coastal_shrub": {
-     "placed": 1726,
+     "placed": 1767,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 133404,
@@ -882,7 +900,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 8570,
+     "placed": 8446,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 133404,
@@ -899,7 +917,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 317,
+     "placed": 297,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 133404,
@@ -922,7 +940,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "cusco": {
@@ -937,64 +957,64 @@
      3537.0
     ]
    },
-   "seed": 12215340132671351163,
-   "placements": 26009,
-   "placements_sha256": "ad3a7c4a2a4e7d6f6bf03df7cd256eeac0648956776ab4f8fa3ab28fa49b9630",
+   "seed": 6956337833808636667,
+   "placements": 26152,
+   "placements_sha256": "66a52e1fa7256a1cdc94caadcf41d7a686d10a28ca594c9f64526553d4855684",
    "far": {
     "draw_calls": 4,
-    "instances": 10708,
+    "instances": 10751,
     "calls": [
      {
       "entry": "probe.needle_tree",
       "instances": 2700,
-      "of": 11836,
+      "of": 11958,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.dry_shrub",
       "instances": 2025,
-      "of": 3379,
+      "of": 3280,
       "cap": 2025,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 10436,
+      "of": 10513,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 358,
-      "of": 358,
+      "instances": 401,
+      "of": 401,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 482,
+    "instances": 457,
     "rows": [
      {
       "entry": "probe.needle_tree",
-      "instances": 224,
+      "instances": 220,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.dry_shrub",
-      "instances": 66,
+      "instances": 59,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 188,
+      "instances": 169,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 4,
+      "instances": 9,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
@@ -1015,10 +1035,13 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 0,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
-     "placed": 11836,
+     "placed": 11958,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1069,7 +1092,7 @@
      "held": false
     },
     "probe.dry_shrub": {
-     "placed": 3379,
+     "placed": 3280,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1104,7 +1127,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 10436,
+     "placed": 10513,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1121,7 +1144,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 358,
+     "placed": 401,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1144,7 +1167,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "cusco_slope": {
@@ -1159,64 +1184,64 @@
      4136.0
     ]
    },
-   "seed": 8937296871909049393,
-   "placements": 23124,
-   "placements_sha256": "9d87a3893e700044ee35abb7f1853e7ba424008b2e48db1bad4386a00e71c09a",
+   "seed": 5392824213633606812,
+   "placements": 23033,
+   "placements_sha256": "549837b167e4735da26b8bb0c441ac9b24b6ee724c1653387cebe0de2f06b286",
    "far": {
     "draw_calls": 4,
-    "instances": 10968,
+    "instances": 11025,
     "calls": [
      {
       "entry": "probe.needle_tree",
       "instances": 2700,
-      "of": 3622,
+      "of": 3588,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.dry_shrub",
       "instances": 2025,
-      "of": 4533,
+      "of": 4520,
       "cap": 2025,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 14351,
+      "of": 14243,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 618,
-      "of": 618,
+      "instances": 675,
+      "of": 682,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 473,
+    "instances": 445,
     "rows": [
      {
       "entry": "probe.needle_tree",
-      "instances": 203,
+      "instances": 204,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.dry_shrub",
-      "instances": 69,
+      "instances": 52,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 196,
+      "instances": 183,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 5,
+      "instances": 6,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
@@ -1237,10 +1262,13 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 0,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
-     "placed": 3622,
+     "placed": 3588,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1291,7 +1319,7 @@
      "held": false
     },
     "probe.dry_shrub": {
-     "placed": 4533,
+     "placed": 4520,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1326,7 +1354,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 14351,
+     "placed": 14243,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1343,7 +1371,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 618,
+     "placed": 682,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 0,
@@ -1366,7 +1394,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   },
   "akaroa": {
@@ -1381,90 +1411,90 @@
      248.5
     ]
    },
-   "seed": 15616855971062947348,
-   "placements": 25126,
-   "placements_sha256": "1d55cf8791ae39f0e0c0cfa8da122d5e49ee475cdf6fa953bbec56de7fb42a10",
+   "seed": 1241788575790141131,
+   "placements": 24831,
+   "placements_sha256": "139849f3c91140d7bb7ef63e7692984f79cc151125b9afe118592b525394b6f7",
    "far": {
     "draw_calls": 6,
-    "instances": 12434,
+    "instances": 12412,
     "calls": [
      {
       "entry": "probe.heavy_tree_hold",
-      "instances": 43,
-      "of": 43,
+      "instances": 51,
+      "of": 51,
       "cap": 56,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.needle_tree",
       "instances": 2700,
-      "of": 10735,
+      "of": 10701,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.broadleaf_tree",
       "instances": 2700,
-      "of": 5067,
+      "of": 5034,
       "cap": 2700,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.coastal_shrub",
-      "instances": 1078,
-      "of": 1078,
+      "instances": 1015,
+      "of": 1015,
       "cap": 3375,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.grass_tuft",
       "instances": 5625,
-      "of": 7915,
+      "of": 7709,
       "cap": 5625,
       "mesh": "(probe: no far mesh)"
      },
      {
       "entry": "probe.rock",
-      "instances": 288,
-      "of": 288,
+      "instances": 321,
+      "of": 321,
       "cap": 675,
       "mesh": "(probe: no far mesh)"
      }
     ]
    },
    "near": {
-    "instances": 495,
+    "instances": 468,
     "rows": [
      {
       "entry": "probe.heavy_tree_hold",
-      "instances": 1,
+      "instances": 3,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.needle_tree",
-      "instances": 215,
+      "instances": 223,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.broadleaf_tree",
-      "instances": 91,
+      "instances": 83,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.grass_tuft",
-      "instances": 184,
+      "instances": 151,
       "mesh": "(probe: no model, silhouette not verifiable)"
      },
      {
       "entry": "probe.rock",
-      "instances": 4,
+      "instances": 8,
       "mesh": "(probe: no model, silhouette not verifiable)"
      }
     ]
    },
    "entries": {
     "probe.heavy_tree_hold": {
-     "placed": 43,
+     "placed": 51,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 103245,
@@ -1478,10 +1508,13 @@
       "spacing_m": 60.0,
       "footprint_m": 12
      },
-     "held": true
+     "held": true,
+     "cap": 56,
+     "target": 51,
+     "min_spacing_m": 60.0
     },
     "probe.needle_tree": {
-     "placed": 10735,
+     "placed": 10701,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 103245,
@@ -1498,7 +1531,7 @@
      "held": false
     },
     "probe.broadleaf_tree": {
-     "placed": 5067,
+     "placed": 5034,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 100966,
@@ -1549,7 +1582,7 @@
      "held": false
     },
     "probe.coastal_shrub": {
-     "placed": 1078,
+     "placed": 1015,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 96823,
@@ -1567,7 +1600,7 @@
      "held": false
     },
     "probe.grass_tuft": {
-     "placed": 7915,
+     "placed": 7709,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 96823,
@@ -1584,7 +1617,7 @@
      "held": false
     },
     "probe.rock": {
-     "placed": 288,
+     "placed": 321,
      "removed_cells_mosaic": {
       "climate": 0,
       "water": 96823,
@@ -1607,7 +1640,9 @@
     "elevation": 0,
     "climate": 0,
     "coast_distance": 0,
-    "hold_density": 0
+    "hold_count": 0,
+    "hold_spacing_pairs": 0,
+    "crown_intrusions": 0
    }
   }
  }

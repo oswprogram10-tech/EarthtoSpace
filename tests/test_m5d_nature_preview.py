@@ -86,6 +86,83 @@ def test_held_entry_is_capped_but_keeps_its_own_footprint():
     assert lim["footprint_m"] == e["spacing_m"]  # no clearing punched around it
 
 
+FLAT_225HA = (1500.0, 10.0, 200)  # window m, px m, cells (2 km square)
+
+
+def fir_only() -> list[dict]:
+    return [entry(probes(), "probe.heavy_tree_hold")]
+
+
+def pair_distances(pl: np.ndarray) -> np.ndarray:
+    xy = np.column_stack([pl["x_m"], pl["y_m"]])
+    d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    return d[np.triu_indices(len(xy), 1)]
+
+
+def test_codex_control_flat_225ha_tongyeong_fir_only_seed0():
+    """Codex review control: flat 225 ha, Tongyeong climate, fir only, seed 0 gave 68 (cap 56, pairs < 60 m)."""
+    window, px, n = FLAT_225HA
+    f = nat.fields(np.full((n, n), 50.0), px)
+    zone = {"id": "flat", "koppen": "Cfa"}
+    pl, stats = nat.place(zone, fir_only(), f, px, (n / 2, n / 2), window, 0)
+    assert nat.hold_cap(window) == 56
+    assert len(pl) <= 56 and float(len(pl)).is_integer()
+    assert len(pl) == stats["probe.heavy_tree_hold"]["target"] == 56  # flat land fits the full cap
+    assert pair_distances(pl).min() >= nat.HOLD_MIN_SPACING_M
+    again, _ = nat.place(zone, fir_only(), f, px, (n / 2, n / 2), window, 0)
+    assert pl.tobytes() == again.tobytes()
+    bad = nat.violations(pl, fir_only(), f, px, (n / 2, n / 2), window, zone)
+    assert bad == {k: 0 for k in bad}
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 42, 777, 1000])
+def test_fir_rules_hold_for_many_seeds_with_all_entries(field, seed):
+    entries = nat.validate_catalog(probes())
+    pl, stats = nat.place(ZONE, entries, field, PX_M, CENTRE, WINDOW, seed)
+    k = next(i for i, e in enumerate(entries) if e["id"] == "probe.heavy_tree_hold")
+    firs = pl[pl["entry"] == k]
+    assert 0 < len(firs) <= nat.hold_cap(WINDOW)
+    assert pair_distances(firs).min() >= nat.HOLD_MIN_SPACING_M
+    # crown radius 12 m: nothing placed after the fir has its centre closer than 12 m
+    others = pl[pl["entry"] > k]
+    d = np.hypot(others["x_m"][:, None] - firs["x_m"][None], others["y_m"][:, None] - firs["y_m"][None])
+    assert d.min() >= entry(probes(), "probe.heavy_tree_hold")["crown_radius_m"] == 12
+    # elevation, slope and water exclusion still apply to the fir
+    bad = nat.violations(pl, entries, field, PX_M, CENTRE, WINDOW, ZONE)
+    assert bad == {k2: 0 for k2 in bad}
+    fir = entry(probes(), "probe.heavy_tree_hold")
+    x0 = CENTRE[0] * PX_M - WINDOW / 2
+    col = ((x0 + firs["x_m"]) / PX_M).astype(int)
+    assert (col >= 60).all()  # never in the sea band
+    assert (firs["slope"] <= fir["slope_max_deg"]).all()  # never on the 45 degree ramp
+
+
+def test_fir_count_scales_with_allowed_area_and_stays_integer():
+    window, px, n = FLAT_225HA
+    dem = np.full((n, n), 50.0)
+    dem[:, : n // 2] = 4000.0  # half of the window above the fir's 3,200 m ceiling
+    f = nat.fields(dem, px)
+    pl, stats = nat.place({"id": "half", "koppen": "Cfa"}, fir_only(), f, px, (n / 2, n / 2), window, 0)
+    s = stats["probe.heavy_tree_hold"]
+    allowed_ha = s["allowed_cells_window"] * px * px / 1e4
+    assert len(pl) == s["target"] == int(np.floor(nat.HOLD_MAX_PER_HA * allowed_ha + 1e-9)) < 56
+    assert (pl["elevation"] <= 3200).all()
+
+
+def test_violation_check_catches_the_old_failure():
+    """Negative control: placements like the reviewed build (68 firs, pairs 42 m apart) must be reported."""
+    window, px, n = FLAT_225HA
+    f = nat.fields(np.full((n, n), 50.0), px)
+    dt = np.dtype([("entry", "i4"), ("x_m", "f8"), ("y_m", "f8"), ("elevation", "f8"), ("slope", "f8"),
+                   ("scale", "f8"), ("yaw", "f8")])
+    xs = np.r_[np.arange(66) % 11 * 130.0 + 40.0, 500.0, 542.4]
+    ys = np.r_[np.arange(66) // 11 * 200.0 + 60.0, 1300.0, 1300.0]
+    pl = np.array([(0, x, y, 50.0, 0.0, 1.0, 0.0) for x, y in zip(xs, ys)], dtype=dt)
+    bad = nat.violations(pl, fir_only(), f, px, (n / 2, n / 2), window, {"id": "flat", "koppen": "Cfa"})
+    assert bad["hold_count"] == 68 - 56
+    assert bad["hold_spacing_pairs"] >= 1
+
+
 def test_sea_mask_majority_fills_checkered_shallow_band(field):
     raw = synthetic_dem() < nat.SEA_LEVEL_M
     water = field["water"]
