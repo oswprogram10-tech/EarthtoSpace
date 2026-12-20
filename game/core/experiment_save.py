@@ -76,7 +76,7 @@ class ExperimentContext:
     scenario_id: str
     geo_map_id: str
     kind: str = "pol21"  # ETS-M43-C "m43c_farm" / ETS-M44-A "m44a_treaty" / ETS-M45 "m45_relief" / ETS-M5A
-    # "m5a_journal" (1957): an opted-in pilot
+    # "m5a_journal" (1957) / ETS-M5B "m5b_settlement" (2035): an opted-in pilot
     # opens only its own saves
     data_sha256: str = ""  # ETS-M46 resource discovery: the hash of the deposit data the running session loaded
 
@@ -109,6 +109,12 @@ def context_of(core) -> ExperimentContext:
             from game.history.civil_journal import CONTEXT_KIND as _JOURNAL_KIND
 
             return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
+        settle = getattr(st, "m5b_settlement", None) if st is not None else None
+        if settle and str(settle.get("scenario_id", "")) == "scenario_2035":
+            # ETS-M5B: a running Shackleton settlement test start opens only settlement test saves
+            from game.space.settlement import CONTEXT_KIND as _SETTLE_KIND
+
+            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _SETTLE_KIND)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

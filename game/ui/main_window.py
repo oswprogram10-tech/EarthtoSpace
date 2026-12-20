@@ -72,6 +72,7 @@ class MainWindow(QMainWindow):
         start_worker: bool = True,
         enable_m3: bool | None = None,
         parent=None,
+        start_variant: str = "",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("SOLARIS — 우주 개척 대전략 시뮬레이션 (M2/M3)")
@@ -86,6 +87,7 @@ class MainWindow(QMainWindow):
             player_country_id=player_country_id,
             enable_m3=enable_m3,
             parent=self,
+            start_variant=start_variant,
         )
 
         central = QWidget(self)
@@ -193,10 +195,13 @@ class MainWindow(QMainWindow):
         outer.addLayout(body, 1)
 
         # Wire signals
-        self.region_inspector.set_load_generation(self.worker.timeline)
-        self.worker.timeline_changed.connect(self.region_inspector.set_load_generation)
+        # ETS-M5B-LOAD-CONSTRUCTION-R4: the load generation of the game this window shows (the worker announces a new
+        # one before the loaded game's first diff); construction clicks carry it so a successful load drops them
+        self._ui_timeline = int(self.worker.timeline)
+        self.region_inspector.set_load_generation(self._ui_timeline)
+        self.worker.timeline_changed.connect(self._on_timeline_changed)
         for pnl in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
-            pnl.command_emitted.connect(self.worker.enqueue_command)
+            pnl.command_emitted.connect(self._enqueue_ui_command)
 
         self.viewport.region_selected.connect(self._on_region_selected)
         # M4-1-REGION-EDIT-01: the inspector reads uids/provinces from a read-only snapshot and tells us
@@ -1089,6 +1094,19 @@ class MainWindow(QMainWindow):
         insp.clear_readonly()
         if g is not None:
             g.select_readonly(-1)
+
+    def _on_timeline_changed(self, timeline: int) -> None:
+        self._ui_timeline = int(timeline)
+        self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
+
+    def _enqueue_ui_command(self, cmd) -> None:
+        """Every panel command goes to the worker; a construction order is stamped with the load generation of the game
+        on screen when it was clicked (ETS-M5B-LOAD-CONSTRUCTION-R4), unless its panel already did."""
+        from game.core.commands import BuildModuleCommand
+
+        if isinstance(cmd, BuildModuleCommand) and int(cmd.timeline) < 0:
+            cmd = dataclasses.replace(cmd, timeline=int(self._ui_timeline))
+        self.worker.enqueue_command(cmd)
 
     def _on_load_failed(self, reason: str) -> None:
         QMessageBox.warning(

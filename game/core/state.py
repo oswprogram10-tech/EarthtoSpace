@@ -368,6 +368,10 @@ class SimState:
     # default): nothing computed, saved or hashed. ON only by an explicit isolated choice (civil_journal=True,
     # ETS_M5A_CIVIL_JOURNAL=1) on the 1957 scenario; saved only inside its own experimental envelope.
     m5a_journal: dict = field(default_factory=dict)
+    # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1 2035 Shackleton settlement test start (game.space.settlement). Empty dict =
+    # OFF (the default): nothing computed, saved or hashed. ON only by the explicit test start (m5b_settlement=True);
+    # saved only inside its own experimental envelope.
+    m5b_settlement: dict = field(default_factory=dict)
     # ETS-M46-RESOURCE-DISCOVERY-R1 isolated 1836 resource visibility and yearly hidden-deposit discovery
     # (game.history.resource_discovery). Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
@@ -670,6 +674,11 @@ class SimState:
             total += float(np.sum(self.escrow_amount_money[in_transit]))
         for item in self.construction_queue:
             total += float(item.get("escrow_cash", 0.0))
+        if self.m5b_settlement:
+            # ETS-M5B settlement test (ON only): cash travelling with settlers who left their cohort and have not landed
+            from game.space.settlement import cash_in_transit
+
+            total += cash_in_transit(self)
         return total
 
     def compute_state_hash(self) -> str:
@@ -825,6 +834,11 @@ class SimState:
             from game.history.civil_journal import hash_update as _journal_hash
 
             _journal_hash(h, self)
+        if self.m5b_settlement:
+            # M5-B settlement test; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.space.settlement import hash_update as _settle_hash
+
+            _settle_hash(h, self)
         if self.m46_resources:
             # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
             from game.history.resource_discovery import hash_update as _resource_hash

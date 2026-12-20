@@ -58,6 +58,8 @@ class RegionInspectorPanel(QWidget):
         super().__init__(parent)
         self._diff: StateDiff | None = None
         self._selected_region_id: int = 0
+        # ETS-M5B-LOAD-CONSTRUCTION-R5: load generation of the game on screen (the window sets it) and the one the
+        # upgrade button's press began on: a press begun on a game a successful load has since replaced never orders
         self._load_generation = 0
         # The inspector sees a StateDiff; the permanent uids and province lists come from a read-only
         # StateSnapshot that the main window supplies (never a SimState, never mutated here).
@@ -154,8 +156,9 @@ class RegionInspectorPanel(QWidget):
         b_btns = QHBoxLayout()
         btn_up = QPushButton("증설 (+1 레벨)")
         btn_up.setObjectName("PrimaryAction")
+        # R6: the load generation of the button's physical press, kept until release (moves never replace it)
         self._upgrade_guard = ConstructionPressGuard(btn_up, lambda: self._load_generation)
-        btn_up.pressed.connect(self._upgrade_guard.on_pressed)
+        btn_up.pressed.connect(self._on_upgrade_pressed)
         btn_up.clicked.connect(self._on_upgrade_building)
         btn_pm = QPushButton("PM 전환 (기본↔고급)")
         btn_pm.clicked.connect(self._on_toggle_pm)
@@ -675,13 +678,21 @@ class RegionInspectorPanel(QWidget):
         return (r, b) if b is not None else (None, None)
 
     def set_load_generation(self, generation: int) -> None:
-        self._load_generation = generation
+        """R5: a successful load replaced the game on screen: a press of the upgrade button still held from the old
+        game is cancelled (its release clicks nothing), and the generation is checked again on click.
+        R6: it stays cancelled until released, even if the mouse moves off and back onto the button."""
+        self._load_generation = int(generation)
         self._upgrade_guard.cancel_held_press()
 
+    def _on_upgrade_pressed(self) -> None:
+        # Space key or click(): the generation shown now. A mouse press keeps its press event's generation (R6)
+        self._upgrade_guard.on_pressed()
+
     def _on_upgrade_building(self) -> None:
-        press = self._upgrade_guard.take()
-        if press is not None and press != self._load_generation:
-            return
+        press_gen = self._upgrade_guard.take()
+        gen = self._load_generation if press_gen is None else int(press_gen)
+        if gen != self._load_generation:
+            return  # R5: pressed on the game before a successful load, released on the loaded one: no order
         r, b = self._selected_building()
         if b is None:
             return
@@ -691,7 +702,7 @@ class RegionInspectorPanel(QWidget):
                 site_id=r.region_id,
                 module_type_id=b.key,
                 priority_slot=1,
-                timeline=self._load_generation,
+                timeline=gen,  # (R4: the worker also drops it if a load lands before the next week)
             )
         )
 

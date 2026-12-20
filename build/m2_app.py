@@ -52,6 +52,7 @@ def launch_m2_app() -> int:
         player_country_id=dlg.selected_country_id,
         start_worker=True,
         enable_m3=dlg.enable_m3,
+        start_variant=getattr(dlg, "selected_start_variant", ""),
     )
     # Optional, body-local terrain package. No source or data imports when absent.
     if (Path(__file__).resolve().parents[1] / "assets/maps/surfaces.json").is_file():

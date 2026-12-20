@@ -1,0 +1,39 @@
+{
+ "mode": "off",
+ "checks": [
+  {
+   "check": "플래그 없으면 시험 시작 항목 없음",
+   "ok": true,
+   "detail": [
+    "2035년 태양계 산업화 (M2/M3)",
+    "1957년 냉전 우주 경쟁 (M3)",
+    "1836년 지구 지도 시작 (M4-2 시험판, 6개국)"
+   ]
+  },
+  {
+   "check": "정상 2035 시작: 시험 블록 없음·섀클턴 1,950명",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "지역 정보 증설 클릭 → 대기열 1건(세대 0)",
+   "ok": true,
+   "detail": [
+    "building.earth_farm"
+   ]
+  },
+  {
+   "check": "불러오기 전 증설 주문은 적용 안 됨(건설 없음, 안내)",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "check": "불러온 게임에서 같은 클릭 → 건설 1건",
+   "ok": true,
+   "detail": 1
+  }
+ ],
+ "steps": [],
+ "exit_code": 0,
+ "passed": true
+}

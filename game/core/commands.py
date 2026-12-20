@@ -39,7 +39,9 @@ class BuildModuleCommand(Command):
     priority_slot: int = 1
     priority: int = PRIORITY_L2
     type_id: int = 1
-    # UI load generation only. AI and tools are unscoped, and the replay key stays unchanged.
+    # ETS-M5B-LOAD-CONSTRUCTION-R4: the UI worker's load generation of the game the click was made on (the window
+    # stamps it; game.ui.worker.SimWorker drops the order once a successful load replaced that game). The engine does
+    # not read it and the log key does not include it. -1 = not from the window (AI, tools): handled as before.
     timeline: int = -1
 
     def to_log_key(self) -> str:
@@ -421,6 +423,31 @@ class AckJournalCommand(Command):
 
     def to_log_key(self) -> str:
         return f"JOURNALACK:{self.country_id}:{self.entry_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class SettlementCommand(Command):
+    """ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1 (2035 Shackleton test start only, OFF by default): the base owner sends
+    real people of one profession from its Earth region over the real route ("dispatch"), brings residents home
+    ("withdraw", region_id = home region) or stops a group ("cancel", voyage_id). ``request_id`` makes a retried order
+    count once. Judged by game.space.settlement.apply_command; a refusal changes nothing."""
+
+    country_id: int
+    action: str
+    region_id: int = -1
+    profession: int = -1
+    count: int = 0
+    voyage_id: int = -1
+    request_id: str = ""
+    # R2: the UI worker's load generation the click was made on (game.ui.worker.SimWorker drops it once another save
+    # was loaded); the engine itself does not read it. -1 = not from the window.
+    timeline: int = -1
+    priority: int = PRIORITY_L4
+    type_id: int = 51
+
+    def to_log_key(self) -> str:
+        return (f"M5BSETTLE:{self.country_id}:{self.action}:{self.region_id}:{self.profession}:{self.count}:"
+                f"{self.voyage_id}:{self.request_id}")
 
 
 def country_order_ranks(codes: Sequence[str]) -> list[int]:

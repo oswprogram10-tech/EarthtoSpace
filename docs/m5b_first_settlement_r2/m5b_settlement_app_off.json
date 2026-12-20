@@ -1,0 +1,43 @@
+{
+ "mode": "off",
+ "checks": [
+  {
+   "check": "플래그 없으면 시험 시작 항목 없음",
+   "ok": true,
+   "detail": [
+    "2035년 태양계 산업화 (M2/M3)",
+    "1957년 냉전 우주 경쟁 (M3)",
+    "1836년 지구 지도 시작 (M4-2 시험판, 6개국)"
+   ]
+  },
+  {
+   "check": "정상 2035 시작: 섀클턴 주민 1,950명",
+   "ok": true,
+   "detail": 1950
+  },
+  {
+   "check": "정상 2035 시작: 시험 블록 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "정상 2035 시작: 정착 탭 숨김",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "1주 진행 후에도 정착 탭 숨김",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "steps": [
+  {
+   "step": "dialog",
+   "variant": "",
+   "scenario": "scenario_2035.json"
+  }
+ ],
+ "exit_code": 0,
+ "passed": true
+}

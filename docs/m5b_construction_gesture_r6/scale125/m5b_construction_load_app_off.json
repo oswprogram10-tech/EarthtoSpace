@@ -1,0 +1,161 @@
+{
+ "mode": "off",
+ "checks": [
+  {
+   "check": "플래그 없으면 시험 시작 항목 없음",
+   "ok": true,
+   "detail": [
+    "2035년 태양계 산업화 (M2/M3)",
+    "1957년 냉전 우주 경쟁 (M3)",
+    "1836년 지구 지도 시작 (M4-2 시험판, 6개국)"
+   ]
+  },
+  {
+   "check": "정상 2035 시작: 시험 블록 없음·섀클턴 1,950명",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 1
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 2
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 3
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 4
+    }
+   ]
+  },
+  {
+   "check": "R6: 일반 증설 버튼 누른 채 2px 이동·원위치 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 5
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 6
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 7
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 8
+    }
+   ]
+  },
+  {
+   "check": "R6: 일반 증설 버튼 누른 채 버튼 밖·안 왕복 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 9
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 10
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 11
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 12
+    }
+   ]
+  },
+  {
+   "check": "R5: W10 증설 건물 레벨·건설·해시 = 무주문 대조",
+   "ok": true,
+   "detail": {
+    "level": 6,
+    "control": 6
+   }
+  },
+  {
+   "check": "지역 정보 증설 클릭 → 대기열 1건(지금 게임의 세대)",
+   "ok": true,
+   "detail": [
+    "building.earth_farm"
+   ]
+  },
+  {
+   "check": "불러오기 전 증설 주문은 적용 안 됨(건설 없음, 안내)",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "check": "불러온 게임에서 같은 클릭 → 건설 1건",
+   "ok": true,
+   "detail": 1
+  }
+ ],
+ "steps": [],
+ "exit_code": 0,
+ "passed": true
+}

@@ -1,0 +1,21 @@
+{
+ "steps": "test start, save B at week 0 (module unbuilt) -> click 거주 모듈 건설 주문 on A (week not played) -> open B -> play to week 10 (worker weekly loop)",
+ "runs": [
+  {
+   "code": "R2 db38581 (Windows-reviewed)",
+   "week": 10,
+   "hab_level": 1,
+   "hab_construction_items": 0,
+   "treasury_usa": 1422845.65,
+   "hash": "097d52945c70576d"
+  },
+  {
+   "code": "R4",
+   "week": 10,
+   "hab_level": 0,
+   "hab_construction_items": 0,
+   "treasury_usa": 1423818.42,
+   "hash": "85853b2f435357b0"
+  }
+ ]
+}

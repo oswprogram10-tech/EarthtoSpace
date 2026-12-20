@@ -113,6 +113,7 @@ def load_scenario_into_state(
     ideology_diplomacy: bool | None = None,
     relief_pilot: bool | None = None,
     civil_journal: bool | None = None,
+    m5b_settlement: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -585,6 +586,11 @@ def load_scenario_into_state(
     from game.history.civil_journal import maybe_enable as _journal_maybe_enable
 
     _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
+    # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the 2035 Shackleton uncrewed test start (OFF unless m5b_settlement=True;
+    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting
+    from game.space.settlement import maybe_enable as _settle_maybe_enable
+
+    _settle_maybe_enable(state, m5b_settlement, str(raw.get("scenario_id", "")))
     # ETS-M46-RESOURCE-DISCOVERY-R1: 1836 resource visibility and yearly discovery (OFF unless resource_discovery=True or
     # ETS_M46_RESOURCE_DISCOVERY=1); 1836 only, never together with the other experimental settings above
     from game.history.resource_discovery import maybe_enable as _resource_maybe_enable

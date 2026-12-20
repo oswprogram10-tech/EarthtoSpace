@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import AckJournalCommand, BuildModuleCommand, Command, SelectTechCommand
+from game.core.commands import AckJournalCommand, BuildModuleCommand, Command, SelectTechCommand, SettlementCommand
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -20,14 +20,17 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
     """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
-    ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load."""
+    ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load.
+    ETS-M5B-FIRST-SETTLEMENT-R2: the same for the settlement view."""
     import dataclasses
 
     if getattr(diff, "supply", None) is not None:
         diff = dataclasses.replace(diff, supply=dataclasses.replace(diff.supply, timeline=int(timeline)))
-    if getattr(diff, "journal", None) is None:
-        return diff
-    return dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "journal", None) is not None:
+        diff = dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "settlement", None) is not None:
+        diff = dataclasses.replace(diff, settlement=dataclasses.replace(diff.settlement, timeline=int(timeline)))
+    return diff
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
@@ -54,6 +57,8 @@ class SimWorker(QThread):
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
     scenario_meta_changed = Signal(object)
+    # ETS-M5B-LOAD-CONSTRUCTION-R4: the new load generation after a successful load, emitted right after the swap and
+    # before the loaded game's first state diff, so the window stamps later clicks with the game they were made on
     timeline_changed = Signal(int)
 
     def __init__(
@@ -62,9 +67,15 @@ class SimWorker(QThread):
         player_country_id: int = 0,
         enable_m3: bool | None = None,
         parent=None,
+        start_variant: str = "",
     ) -> None:
         super().__init__(parent)
-        self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3)
+        from game.space.settlement import START_VARIANT as _SETTLE_VARIANT  # ETS-M5B test start (explicit only)
+
+        if start_variant and start_variant != _SETTLE_VARIANT:
+            raise ValueError(f"알 수 없는 시작 방식입니다: {start_variant!r}")
+        self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3,
+                                                  m5b_settlement=True if start_variant else None)
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()
@@ -78,7 +89,9 @@ class SimWorker(QThread):
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
-        # Journal acknowledgements and inspector upgrades use this successful-load counter.
+        # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
+        # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
+        # their existing queue semantics.
         self._timeline = 0
 
     @property
@@ -126,11 +139,28 @@ class SimWorker(QThread):
         """ETS-M5A-CIVIL-JOURNAL-R2: a journal "확인" clicked on a timeline that a successful load has since replaced
         is dropped (and reported), never applied to the loaded game. Every other command is kept as before."""
         stale = [c for c in cmds if isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline]
-        if not stale:
+        if stale:
+            self.status_message.emit(f"불러오기 전 화면에서 누른 역사 저널 '확인' {len(stale)}건은 적용하지 않았습니다"
+                                     " — 불러온 게임에서 다시 누르세요")
+        # ETS-M5B-FIRST-SETTLEMENT-R2: a settlement order (dispatch / withdraw / cancel) made on a game that a
+        # successful load has since replaced never reaches the loaded game. A failed load keeps the timeline, so
+        # its orders go ahead; orders made on the loaded game carry its timeline and go ahead as usual.
+        old_settle = [c for c in cmds if isinstance(c, SettlementCommand) and int(c.timeline) != self._timeline]
+        if old_settle:
+            self.status_message.emit(f"불러오기 전 게임에서 낸 섀클턴 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
+                                     "않았습니다 — 필요하면 불러온 게임에서 다시 내리세요")
+        # ETS-M5B-LOAD-CONSTRUCTION-R4: the same boundary for construction orders the window stamped (-1 = not from the
+        # window: AI and tools keep their existing semantics). (main #22 _drop_stale_upgrades below applies the same
+        # rule afterwards; it finds nothing left to drop here, so the player sees one message.)
+        old_build = [c for c in cmds if isinstance(c, BuildModuleCommand) and int(c.timeline) >= 0
+                     and int(c.timeline) != self._timeline]
+        if old_build:
+            self.status_message.emit(f"불러오기 전 게임에서 낸 건설 주문 {len(old_build)}건은 불러온 게임에 적용하지 않았습니다"
+                                     " — 필요하면 불러온 게임에서 다시 주문하세요")
+        if not stale and not old_settle and not old_build:
             return cmds
-        self.status_message.emit(f"불러오기 전 화면에서 누른 역사 저널 '확인' {len(stale)}건은 적용하지 않았습니다"
-                                 " — 불러온 게임에서 다시 누르세요")
-        return [c for c in cmds if not (isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline)]
+        drop = {id(c) for c in stale + old_settle + old_build}
+        return [c for c in cmds if id(c) not in drop]
 
     def _drop_stale_upgrades(self, cmds: list[Command]) -> list[Command]:
         """Discard only inspector orders from a game replaced by a successful load."""
@@ -237,6 +267,14 @@ class SimWorker(QThread):
                 from game.history.civil_journal import REASON_KO as _JOURNAL_KO  # the same text the journal tab shows
 
                 self.status_message.emit(f"역사 저널 확인 거부 — {_JOURNAL_KO.get(str(reason), reason)}")
+            elif type(cmd).__name__ == "SettlementCommand" or str(reason).startswith("M5B_"):
+                from game.space import settlement as _settle  # the same rule and text the settlement tab shows
+
+                text = _settle.REASON_KO.get(str(reason), str(reason))
+                if str(reason) == "M5B_SUPPORT":
+                    text += ": " + " / ".join(_settle.support_failures(
+                        _settle.support_gates(self._core.state, int(getattr(cmd, "count", 0)))))
+                self.status_message.emit(f"섀클턴 정착 명령 거부 — {text}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -265,7 +303,8 @@ class SimWorker(QThread):
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m46_resources:
+                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
+                    or new_core.state.m46_resources:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
