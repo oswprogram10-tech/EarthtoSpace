@@ -1,10 +1,11 @@
-"""ETS-M5B-LOAD-CONSTRUCTION-R4/R5: construction orders and loading, through the player's entry point build/m2_app.py.
+"""ETS-M5B-LOAD-CONSTRUCTION-R4/R5/R6: construction orders and loading, through the player's entry point build/m2_app.py.
 
 launch_m2_app() runs unchanged (country dialog, MainWindow, its simulation worker thread). Timers act like the player
 with the window's own buttons; the file dialogs are answered with temp files and weeks are played one at a time.
 
   R5 (both modes, first): press a construction button while A is on screen right after asking for B, release at the
       same spot once B is shown, 4 times each (settlement build button ON, region inspector upgrade both): no order.
+  R6: the same with the held mouse moved 2 px and back, and off the button and back, before the release (4 times each).
   --mode on  (ETS_M5B_SETTLEMENT=1 set here, test start "2035년 섀클턴 첫 정착 시험"):
       1 저장 B (week 0, module unbuilt) -> "거주 모듈 건설 주문" on A -> 불러오기 B -> to week 10: no module, no
         construction, the treasury and state hash of B played alone (the Windows review case: 1 module before R4)
@@ -47,7 +48,7 @@ def main() -> int:
     os.chdir(ROOT)
     import game.core.engine  # noqa: F401  (engine before game.space)
     import numpy as np
-    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtCore import QPoint, Qt, QTimer
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -156,20 +157,44 @@ def main() -> int:
             core.step_week()
         return core
 
-    def gesture(w, btn, path, out, n=4):
+    def gesture(w, btn, path, out, n=4, motion="still"):
         """R5 (Windows review of R4): press the button while A is on screen right after asking for ``path``, release
-        at the same spot once the loaded game is shown; ``out`` gets one row per try."""
+        at the same spot once the loaded game is shown; ``out`` gets one row per try.
+        R6 (Windows review of R5): ``motion`` "2px" moves the held mouse 2 px and back before the release, "out" off
+        the button and back. The mouse events go to the window, so Qt's own grab routes them as for a real mouse."""
+        win = btn.window().windowHandle()
+        at = lambda dx=0: btn.mapTo(btn.window(), btn.rect().center()) + QPoint(dx, 0)  # noqa: E731
         for _ in range(n):
-            QTest.mousePress(btn, Qt.MouseButton.LeftButton)
+            QTest.mousePress(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at())
+            app.processEvents()
             down = btn.isDown()
             yield load(w, path)
             app.processEvents()
             held = btn.isDown()
-            QTest.mouseRelease(btn, Qt.MouseButton.LeftButton)
+            if motion == "2px":
+                QTest.mouseMove(win, at(2))
+                app.processEvents()
+                QTest.mouseMove(win, at())
+            elif motion == "out":
+                QTest.mouseMove(win, btn.mapTo(btn.window(), QPoint(btn.width() + 40, btn.height() // 2)))
+                app.processEvents()
+                QTest.mouseMove(win, at())
+            app.processEvents()
+            back = btn.isDown()
+            QTest.mouseRelease(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at())
             app.processEvents()
             q = [c for c in list(w.worker._cmd_queue.queue) if isinstance(c, BuildModuleCommand)]
-            out.append({"pressed_on_a": down, "still_down_after_load": held, "queued_orders": len(q),
-                        "timeline": w.worker.timeline})
+            out.append({"motion": motion, "pressed_on_a": down, "still_down_after_load": held,
+                        "down_after_moving_back": back, "queued_orders": len(q), "timeline": w.worker.timeline})
+
+    def none_ordered(rows, n=4):
+        return len(rows) == n and all(x["pressed_on_a"] and not x["still_down_after_load"]
+                                      and not x["down_after_moving_back"] and x["queued_orders"] == 0 for x in rows)
+
+    def same_goods(w, ctl):
+        st, cs = w.worker._core.state, ctl.state
+        return ((st.region_stockpile == cs.region_stockpile).all() and st.escrow_cargo_id.tolist() == cs.escrow_cargo_id.tolist()
+                and (st.bldg_level == cs.bldg_level).all() and len(st.construction_queue) == len(cs.construction_queue))
 
     def farm(w):
         w.switch_panel(0)
@@ -199,18 +224,20 @@ def main() -> int:
         b_path = tmp / "b_week0.sgs"
         yield save(w, b_path)
         # R5: press on A, load B, release on B -- the settlement build button, then the general upgrade, 4 times each
-        rows: list = []
-        yield from gesture(w, tab.hab_btn, b_path, rows)
-        check("R5: 정착 건설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
-              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
-                                     for x in rows) and tab.hab_btn.isEnabled() and tab._pending is None, rows)
+        motions = (("still", "R5: {} A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)"),
+                   ("2px", "R6: {} A에서 누름 → B 표시 → 누른 채 2px 이동·원위치 → 해제 4/4 주문 없음"),
+                   ("out", "R6: {} A에서 누름 → B 표시 → 누른 채 버튼 밖·안 왕복 → 해제 4/4 주문 없음"))
+        for motion, label in motions:
+            rows: list = []
+            yield from gesture(w, tab.hab_btn, b_path, rows, motion=motion)
+            check(label.format("정착 건설 버튼"), none_ordered(rows) and tab.hab_btn.isEnabled() and tab._pending is None,
+                  rows)
         ubtn, fb = farm(w)
         f_lvl0 = int(w.worker._core.state.bldg_level[fb])
-        rows = []
-        yield from gesture(w, ubtn, b_path, rows)
-        check("R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
-              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
-                                     for x in rows), rows)
+        for motion, label in motions:
+            rows = []
+            yield from gesture(w, ubtn, b_path, rows, motion=motion)
+            check(label.format("일반 증설 버튼"), none_ordered(rows), rows)
         w.switch_panel(1)
         pnl._tabs.setCurrentIndex(pnl._settlement_tab_index)
         app.processEvents()
@@ -235,6 +262,8 @@ def main() -> int:
               int(st.bldg_level[fb]) == int(ctl.state.bldg_level[fb]) == f_lvl0
               and len(jobs(w, fb)) == len([x for x in ctl.state.construction_queue if int(x.get("building_id", -1)) == fb])
               and lvl() == 0, {"farm_level": int(st.bldg_level[fb]), "control": int(ctl.state.bldg_level[fb])})
+        check("R6: B W10 국고·자재(재고·운송 중)·시설 레벨·건설 수 = B 무주문 대조", same_goods(w, ctl)
+              and float(st.country_treasury[0]) == float(ctl.state.country_treasury[0]), {"week": week_of(w)})
         check("A 주문을 버렸다는 안내", any("건설 주문 1건은 불러온 게임에 적용하지 않았습니다" in m for m in msgs),
               [m for m in msgs if "건설" in m])
         w.grab().save(str(a.out / "m5b_construction_load_app_b_w10.png"))
@@ -304,17 +333,19 @@ def main() -> int:
         yield save(w, s0)
         ubtn, fb = farm(w)
         f_lvl0 = int(w.worker._core.state.bldg_level[fb])
-        rows: list = []
-        yield from gesture(w, ubtn, s0, rows)
-        check("R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
-              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
-                                     for x in rows), rows)
+        for motion, label in (("still", "R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)"),
+                              ("2px", "R6: 일반 증설 버튼 누른 채 2px 이동·원위치 → 해제 4/4 주문 없음"),
+                              ("out", "R6: 일반 증설 버튼 누른 채 버튼 밖·안 왕복 → 해제 4/4 주문 없음")):
+            rows: list = []
+            yield from gesture(w, ubtn, s0, rows, motion=motion)
+            check(label, none_ordered(rows), rows)
         while week_of(w) < 10:
             yield step(w)
         ctl = control(w, s0, 10)
         check("R5: W10 증설 건물 레벨·건설·해시 = 무주문 대조",
               int(w.worker._core.state.bldg_level[fb]) == int(ctl.state.bldg_level[fb]) == f_lvl0
-              and w.worker._core.get_state_hash() == ctl.get_state_hash(),
+              and w.worker._core.get_state_hash() == ctl.get_state_hash() and same_goods(w, ctl)
+              and float(w.worker._core.state.country_treasury[0]) == float(ctl.state.country_treasury[0]),
               {"level": int(w.worker._core.state.bldg_level[fb]), "control": int(ctl.state.bldg_level[fb])})
         yield load(w, s0)
         w._on_region_selected(0)  # Kennedy (USA)
