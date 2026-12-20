@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import AckJournalCommand, Command, SelectTechCommand
+from game.core.commands import AckJournalCommand, BuildModuleCommand, Command, SelectTechCommand
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -54,6 +54,7 @@ class SimWorker(QThread):
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
     scenario_meta_changed = Signal(object)
+    timeline_changed = Signal(int)
 
     def __init__(
         self,
@@ -77,8 +78,7 @@ class SimWorker(QThread):
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
-        # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Only journal "확인"
-        # commands carry it; other commands keep their existing queue semantics.
+        # Journal acknowledgements and inspector upgrades use this successful-load counter.
         self._timeline = 0
 
     @property
@@ -132,6 +132,19 @@ class SimWorker(QThread):
                                  " — 불러온 게임에서 다시 누르세요")
         return [c for c in cmds if not (isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline)]
 
+    def _drop_stale_upgrades(self, cmds: list[Command]) -> list[Command]:
+        """Discard only inspector orders from a game replaced by a successful load."""
+        keep = [
+            c for c in cmds
+            if not (isinstance(c, BuildModuleCommand) and c.timeline >= 0 and c.timeline != self._timeline)
+        ]
+        if len(keep) != len(cmds):
+            self.status_message.emit(
+                f"불러오기 전 게임에서 낸 건설 주문 {len(cmds) - len(keep)}건은 불러온 게임에 적용하지 않았습니다"
+                " — 필요하면 불러온 게임에서 다시 주문하세요"
+            )
+        return keep
+
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:
             self._pending_save_path = str(path)
@@ -161,6 +174,7 @@ class SimWorker(QThread):
     def _execute_one_week_locked(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
         self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
         player_cmds = self._drop_stale_journal_acks(self._drain_commands())
+        player_cmds = self._drop_stale_upgrades(player_cmds)
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 
@@ -270,6 +284,8 @@ class SimWorker(QThread):
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
+        # Deliver the generation on the GUI thread before the new game is displayed.
+        self.timeline_changed.emit(new_timeline)
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)

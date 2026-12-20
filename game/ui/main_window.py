@@ -193,6 +193,8 @@ class MainWindow(QMainWindow):
         outer.addLayout(body, 1)
 
         # Wire signals
+        self.region_inspector.set_load_generation(self.worker.timeline)
+        self.worker.timeline_changed.connect(self.region_inspector.set_load_generation)
         for pnl in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
             pnl.command_emitted.connect(self.worker.enqueue_command)
 

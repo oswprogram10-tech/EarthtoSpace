@@ -27,6 +27,7 @@ from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, Cha
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.geo import region_edit
 from game.space import supply_readiness as _supply
+from game.ui.construction_press import ConstructionPressGuard
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 
 
@@ -57,6 +58,7 @@ class RegionInspectorPanel(QWidget):
         super().__init__(parent)
         self._diff: StateDiff | None = None
         self._selected_region_id: int = 0
+        self._load_generation = 0
         # The inspector sees a StateDiff; the permanent uids and province lists come from a read-only
         # StateSnapshot that the main window supplies (never a SimState, never mutated here).
         self._snapshot_provider: Callable[[], object] | None = None
@@ -152,6 +154,8 @@ class RegionInspectorPanel(QWidget):
         b_btns = QHBoxLayout()
         btn_up = QPushButton("증설 (+1 레벨)")
         btn_up.setObjectName("PrimaryAction")
+        self._upgrade_guard = ConstructionPressGuard(btn_up, lambda: self._load_generation)
+        btn_up.pressed.connect(self._upgrade_guard.on_pressed)
         btn_up.clicked.connect(self._on_upgrade_building)
         btn_pm = QPushButton("PM 전환 (기본↔고급)")
         btn_pm.clicked.connect(self._on_toggle_pm)
@@ -670,7 +674,14 @@ class RegionInspectorPanel(QWidget):
         b = item.data(256) if item is not None else None
         return (r, b) if b is not None else (None, None)
 
+    def set_load_generation(self, generation: int) -> None:
+        self._load_generation = generation
+        self._upgrade_guard.cancel_held_press()
+
     def _on_upgrade_building(self) -> None:
+        press = self._upgrade_guard.take()
+        if press is not None and press != self._load_generation:
+            return
         r, b = self._selected_building()
         if b is None:
             return
@@ -680,6 +691,7 @@ class RegionInspectorPanel(QWidget):
                 site_id=r.region_id,
                 module_type_id=b.key,
                 priority_slot=1,
+                timeline=self._load_generation,
             )
         )
 

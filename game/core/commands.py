@@ -39,6 +39,8 @@ class BuildModuleCommand(Command):
     priority_slot: int = 1
     priority: int = PRIORITY_L2
     type_id: int = 1
+    # UI load generation only. AI and tools are unscoped, and the replay key stays unchanged.
+    timeline: int = -1
 
     def to_log_key(self) -> str:
         return f"BUILD:{self.country_id}:{self.site_id}:{self.module_type_id}:{self.priority_slot}"
