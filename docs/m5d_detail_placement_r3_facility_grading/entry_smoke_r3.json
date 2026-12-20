@@ -1,0 +1,189 @@
+{
+ "steps": [
+  {
+   "step": "dialog",
+   "scenario": "scenario_1836.json",
+   "country": "[BRZ] 브라질 제국  |  주 19개\n     초기 국고: $426,471   |   연구력: 64 pt/wk"
+  },
+  {
+   "step": "window",
+   "gpu": true,
+   "renderer": "llvmpipe (LLVM 20.1.2, 256 bits) / GL 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+   "year": 1836
+  },
+  {
+   "step": "click Jeolla",
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "enter",
+   "entered": true,
+   "gl_error": "",
+   "stats": {
+    "frame_ms": 66.5,
+    "draw_calls": 14,
+    "instances": 79,
+    "near_instances": 0,
+    "far_instances": 79,
+    "culled": 3992,
+    "triangles": 608072
+   },
+   "title": "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 표시 전용, 게임 데이터 변화 없음"
+  },
+  {
+   "step": "back",
+   "on_globe": true,
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "qa views",
+   "state": "jeolla_beopseongpo",
+   "selected": "hist1836.JOS_JEOLLA",
+   "entered": true,
+   "title": "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 표시 전용, 게임 데이터 변화 없음",
+   "assets": "모델: 통영 1836 승인 초가·기와 모델 재사용(남해안 형식) — 서해안 법성포 고유 민가 모델 아님\n자연물: 승인 자연물 팩(해안·습지·초지·암석) 중 이 기후·서식지 규칙에 맞는 것만\n지면 표현만: 나루 길 끝 (지면 표현만 — 선창·접안 시설·배 모델 없음), 논(물 댄 논 색·논둑)과 밭(고랑) 지면 표현, 길이 물길을 지나는 곳: 지면 표현의 여울\n미배치(승인 모델 없음):\n · 포구 선창(돌 접안 시설) 모델\n · 조운선·어선 모델\n · 객주 창고·염막 모델\n · 서해안 소나무 해송림 모델 (temperate-02~08 / 통영 나무 키트)\n · 계절 작물(벼·보리·콩·조) 모델 — 논밭은 지면 표현만\n · 담장·대문·싸리 울타리·사립문 모델\n · 다리(돌다리·나무다리·섶다리) 모델 — 길이 물길을 지나는 곳은 지면 표현의 여울만\n · 마을 숲·당산나무·소나무 숲 모델",
+   "shots": {
+    "h000_long_door": {
+     "triangles": 240934,
+     "draw_calls": 5,
+     "instances": 5
+    },
+    "h004_long_door": {
+     "triangles": 213267,
+     "draw_calls": 5,
+     "instances": 4
+    },
+    "h005_small_door": {
+     "triangles": 279768,
+     "draw_calls": 7,
+     "instances": 9
+    },
+    "h001_steps": {
+     "triangles": 651121,
+     "draw_calls": 20,
+     "instances": 69
+    },
+    "h003_steps": {
+     "triangles": 811856,
+     "draw_calls": 28,
+     "instances": 83
+    },
+    "overview": {
+     "triangles": 746390,
+     "draw_calls": 20,
+     "instances": 93
+    }
+   }
+  },
+  {
+   "step": "qa views",
+   "state": "gyeonggi_anseong",
+   "selected": "hist1836.JOS_GYEONGGI",
+   "entered": true,
+   "title": "상세 지도(시험) · 경기도 · 안성 (내륙 장시 고을) — 표시 전용, 게임 데이터 변화 없음",
+   "assets": "모델: 통영 1836 승인 초가·기와 모델 재사용(남해안 형식) — 안성 장옥·경기 반가 고유 모델 아님\n자연물: 승인 자연물 팩(해안·습지·초지·암석) 중 이 기후·서식지 규칙에 맞는 것만\n지면 표현만: 장터 마당 (빈 마당 지면 표현만 — 장옥·좌판 모델 없음), 논(물 댄 논 색·논둑)과 밭(고랑) 지면 표현, 길이 물길을 지나는 곳: 지면 표현의 여울\n미배치(승인 모델 없음):\n · 장옥·가가(장터 점포) 모델\n · 관아·객사 모델\n · 중부 내륙 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)\n · 장터 좌판·차일 모델\n · 계절 작물(벼·보리·콩·조) 모델 — 논밭은 지면 표현만\n · 담장·대문·싸리 울타리·사립문 모델\n · 다리(돌다리·나무다리·섶다리) 모델 — 길이 물길을 지나는 곳은 지면 표현의 여울만\n · 마을 숲·당산나무·소나무 숲 모델",
+   "shots": {
+    "h005_long_door": {
+     "triangles": 192931,
+     "draw_calls": 3,
+     "instances": 3
+    },
+    "h006_long_door": {
+     "triangles": 195698,
+     "draw_calls": 3,
+     "instances": 3
+    },
+    "h015_small_door": {
+     "triangles": 215234,
+     "draw_calls": 7,
+     "instances": 6
+    },
+    "h014_steps": {
+     "triangles": 1180742,
+     "draw_calls": 26,
+     "instances": 94
+    },
+    "h019_steps": {
+     "triangles": 638916,
+     "draw_calls": 23,
+     "instances": 104
+    },
+    "h030_steps": {
+     "triangles": 438568,
+     "draw_calls": 21,
+     "instances": 64
+    },
+    "overview": {
+     "triangles": 428328,
+     "draw_calls": 16,
+     "instances": 90
+    }
+   }
+  },
+  {
+   "step": "qa views",
+   "state": "gangwon_jeongseon",
+   "selected": "hist1836.JOS_GANGWON",
+   "entered": true,
+   "title": "상세 지도(시험) · 강원도 · 정선 (영서 산간 분지) — 표시 전용, 게임 데이터 변화 없음",
+   "assets": "모델: 통영 1836 승인 초가 모델 재사용(남해안 형식) — 정선 산간 너와집·굴피집 아님\n자연물: 승인 자연물 팩(해안·습지·초지·암석) 중 이 기후·서식지 규칙에 맞는 것만\n지면 표현만: 논(물 댄 논 색·논둑)과 밭(고랑) 지면 표현, 길이 물길을 지나는 곳: 지면 표현의 여울\n미배치(승인 모델 없음):\n · 강원 산간 너와집·굴피집 모델\n · 물레방아 모델\n · 산간 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)\n · 계단식 밭 석축 모델\n · 계절 작물(벼·보리·콩·조) 모델 — 논밭은 지면 표현만\n · 담장·대문·싸리 울타리·사립문 모델\n · 다리(돌다리·나무다리·섶다리) 모델 — 길이 물길을 지나는 곳은 지면 표현의 여울만\n · 마을 숲·당산나무·소나무 숲 모델",
+   "shots": {
+    "h000_long_door": {
+     "triangles": 184132,
+     "draw_calls": 2,
+     "instances": 1
+    },
+    "h001_long_door": {
+     "triangles": 213787,
+     "draw_calls": 3,
+     "instances": 2
+    },
+    "h002_small_door": {
+     "triangles": 188487,
+     "draw_calls": 3,
+     "instances": 2
+    },
+    "overview": {
+     "triangles": 855420,
+     "draw_calls": 15,
+     "instances": 77
+    }
+   }
+  },
+  {
+   "step": "after qa views",
+   "camera": [
+    128.66200000000003,
+    37.379,
+    0.35
+   ],
+   "selected": "hist1836.JOS_GANGWON",
+   "tab": "지구본 3D",
+   "page_globe": true,
+   "button": true
+  },
+  {
+   "step": "지구 tab",
+   "on_viewport": true,
+   "earth_tab": true,
+   "button": false,
+   "stale_press_opened": false,
+   "direct_call_opened": false
+  },
+  {
+   "step": "지구본 3D tab",
+   "on_globe": true,
+   "globe_tab": true,
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "click water 35N 125E",
+   "selected": "",
+   "button": false
+  }
+ ],
+ "exit_code": 0
+}

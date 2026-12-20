@@ -1,0 +1,37 @@
+{
+ "note": "load_scene median of 3 (JSON + terrain + model kit + ground overlay), same machine, llvmpipe box; R4 code + R4 scenes vs P1 code + P1 scenes",
+ "R4": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 0.735,
+   "ground_overlay_s": 0.567,
+   "fields": 134
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.662,
+   "ground_overlay_s": 0.584,
+   "fields": 211
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.681,
+   "ground_overlay_s": 0.556,
+   "fields": 228
+  }
+ },
+ "P1": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 0.728,
+   "ground_overlay_s": 0.579,
+   "fields": 222
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.7,
+   "ground_overlay_s": 0.607,
+   "fields": 280
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.71,
+   "ground_overlay_s": 0.599,
+   "fields": 301
+  }
+ }
+}

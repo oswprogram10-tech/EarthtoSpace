@@ -1,0 +1,83 @@
+{
+ "space_2035": {
+  "start": {
+   "page": "viewport",
+   "tab": "지구 궤도",
+   "detail_button": false
+  },
+  "orbit": {
+   "page": "viewport",
+   "tab": "지구 궤도",
+   "detail_button": false,
+   "unlocked": true,
+   "frame_sha256": "1c31170a4e7ac56dd4b9c46a1b747ec2b6c31dfcc146d5484ada204fdcc8e83c"
+  },
+  "solar": {
+   "page": "viewport",
+   "tab": "태양계",
+   "detail_button": false,
+   "unlocked": true,
+   "frame_sha256": "f06ba2fa52d3d6f0a411d10688216c2442a5af4395a8a3b8fc8548589f836891"
+  },
+  "earth": {
+   "page": "viewport",
+   "tab": "지구",
+   "detail_button": false,
+   "unlocked": true,
+   "frame_sha256": "56326bc47d4363358e409b5c40ffec10b7e2f712a02f92f9e869a79f2320ce3b"
+  },
+  "orbit_again": {
+   "page": "viewport",
+   "tab": "지구 궤도",
+   "detail_button": false,
+   "unlocked": true,
+   "frame_sha256": "1c31170a4e7ac56dd4b9c46a1b747ec2b6c31dfcc146d5484ada204fdcc8e83c"
+  },
+  "detail_modules": [],
+  "sim_hash": "bb78bfe6f4ad524c1f9e80a878689218895878b743f5c2578194a96d4545d8b8"
+ },
+ "tongyeong_switch_off": {
+  "distance": 0.12,
+  "frame_sha256": "2074004614f6f26795f2998960154e125a13cd9aa35494214da0b8abed785d3f",
+  "page": "globe",
+  "tab": "지구본 3D",
+  "detail_button": false,
+  "detail_modules": []
+ },
+ "save_1836": {
+  "before_sha256": "2fbb9c338e83c06466fda6162e10360e1bf4c46a16ac62b8f338b16462b90d5d",
+  "after_sha256": "2fbb9c338e83c06466fda6162e10360e1bf4c46a16ac62b8f338b16462b90d5d",
+  "bytes_equal": true,
+  "sim_hash_equal": true,
+  "sim_hash": "486b159e085882b37bff90918ef86732b4032a9a37c85cbe61ecc3e19eb3be59",
+  "steps": {
+   "jeolla": {
+    "page": "globe",
+    "tab": "지구본 3D",
+    "detail_button": true
+   },
+   "entered": true,
+   "back": {
+    "page": "globe",
+    "tab": "지구본 3D",
+    "detail_button": true
+   },
+   "earth": {
+    "page": "viewport",
+    "tab": "지구",
+    "detail_button": false
+   },
+   "direct_call_from_earth": false,
+   "after_direct_call": {
+    "page": "viewport",
+    "tab": "지구",
+    "detail_button": false
+   },
+   "globe": {
+    "page": "globe",
+    "tab": "지구본 3D",
+    "detail_button": true
+   }
+  }
+ }
+}

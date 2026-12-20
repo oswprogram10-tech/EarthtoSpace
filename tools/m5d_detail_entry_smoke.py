@@ -9,7 +9,11 @@ water at 35N 125E (the button must go), then close the window. Writes entry_smok
     --inject-gl-failure (R4, test only): the first detail entry's GL context creation fails (in this process
     only, no game code involved); the page must say so in Korean, go back, and the next entry must be normal.
 
-    EARTHTOSPACE_DETAIL_MAP=1 is set by this script.
+    --qa-views FILE (R2-QA): after the first round trip, for every state of the file (tools/m5d_detail_compare.py
+    --views format) click that state on the globe at its scene's centre, press the detail button, set each fixed
+    camera on the page's own GL widget, grab real_<state>_<view>.jpg, and go back to the globe.
+
+    EARTHTOSPACE_DETAIL_MAP=1 is set by this script (EARTHTOSPACE_DETAIL_SCENES picks the scene folder).
     Linux/cloud: QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1600x1000x24" .venv/bin/python tools/m5d_detail_entry_smoke.py --out OUT
     Windows:     .venv\\Scripts\\python tools/m5d_detail_entry_smoke.py --out OUT
 """
@@ -31,6 +35,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--inject-gl-failure", action="store_true")
+    ap.add_argument("--qa-views", type=Path)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     os.environ["EARTHTOSPACE_DETAIL_MAP"] = "1"
@@ -146,6 +151,36 @@ def main() -> int:
             pump(3)
         log("back after re-entry", **globe_state(w))
 
+    def qa_round(w):
+        from game.renderer.detail_map import scenes_dir
+
+        views = json.loads(a.qa_views.read_text(encoding="utf-8"))
+        for sid, vs in views.items():
+            raw = json.loads((scenes_dir() / f"{sid}.json").read_text(encoding="utf-8"))
+            lat, lon = raw["centre_latlon"]
+            click_globe(w, lat, lon)
+            sel = w._selected_readonly_code()
+            QTest.mouseClick(w._btn_detail_map, Qt.MouseButton.LeftButton)
+            pump(5)
+            v = w._detail_view
+            ok = v is not None and v.gl is not None and v.gl.camera is not None
+            shots = {}
+            for name, c in vs.items():
+                if not ok:
+                    break
+                cam = v.gl.camera
+                cam.tx, cam.tz = c["target"]
+                cam.ty, cam.distance, cam.pitch_deg, cam.yaw_deg = c["ty"], c["distance"], c["pitch_deg"], c["yaw_deg"]
+                img = v.gl.grabFramebuffer()
+                img.save(str(a.out / f"real_{sid}_{name}.jpg"), "JPG", 90)
+                shots[name] = {k: v.gl.last_stats.get(k) for k in ("triangles", "draw_calls", "instances")}
+            log("qa views", state=sid, selected=sel, entered=ok, title=(v.lbl_title.text() if v is not None else ""),
+                assets=(v.lbl_assets.toolTip() if v is not None else ""), shots=shots)
+            if v is not None:
+                QTest.mouseClick(v.btn_back, Qt.MouseButton.LeftButton)
+                pump(3)
+        log("after qa views", **globe_state(w))
+
     def window_step():
         w = find("MainWindow")
         if w is None or w.globe is None:
@@ -173,6 +208,9 @@ def main() -> int:
                 pump(3)
             log("back", on_globe=w._view_stack.currentWidget() is g and w._detail_view is None,
                 selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
+            if a.qa_views:
+                qa_round(w)
+                click_globe(w, 35.3609, 126.4433)  # Jeolla again for the R3 tab checks below
             # R3: Beopseongpo selected, then the 지구 tab: the button goes; neither it nor a direct call opens
             QTest.mouseClick(w._btn_layer_earth, Qt.MouseButton.LeftButton)
             pump(3)
