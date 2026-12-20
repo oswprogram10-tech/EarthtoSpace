@@ -694,3 +694,157 @@ def test_r2_failure_notice_wraps_and_keeps_the_low_spec_way_visible_at_125_perce
     # the one-line status bar may be cut, but what it shows still starts with the failure and the way back
     assert out["status_full"].startswith("거대행성 관측 실패 · 저사양: EARTHTOSPACE_GIANTS_VIEW=low")
     assert out["close"] and closed["closed"]
+
+
+# ----------------------------------------------------------------------------- R3 (GL objects released once)
+class _HalfCtx:
+    """A context whose third object (the vertex array) cannot be made: GiantRenderer must undo the first two."""
+
+    def __init__(self, ctx):
+        self.ctx, self.made = ctx, []
+
+    def program(self, **kw):
+        self.made.append(self.ctx.program(**kw))
+        return self.made[-1]
+
+    def buffer(self, data):
+        self.made.append(self.ctx.buffer(data))
+        return self.made[-1]
+
+    def vertex_array(self, *_a, **_k):
+        raise RuntimeError("injected: no vertex array")
+
+
+def test_r3_half_made_renderer_releases_what_it_made(gl):
+    import moderngl
+
+    from game.giants_view.shading import GiantRenderer
+
+    half = _HalfCtx(gl)
+    with pytest.raises(RuntimeError, match="no vertex array"):
+        GiantRenderer(half)
+    assert len(half.made) == 2  # program and buffer were made ...
+    assert all(isinstance(o.mglo, moderngl.InvalidObject) for o in half.made)  # ... and released
+
+
+def test_r3_renderer_release_acts_once(gl):
+    import moderngl
+
+    from game.giants_view.shading import GiantRenderer
+
+    r = GiantRenderer(gl)
+    objs = (r.prog, r.vbo, r.vao)
+    r.release()
+    r.release()
+    assert r.released and all(isinstance(o.mglo, moderngl.InvalidObject) for o in objs)
+
+
+GL_WIDGET_SCRIPT = r"""
+import json, os, sys
+os.environ["QT_QPA_PLATFORM"] = "xcb"
+sys.path.insert(0, sys.argv[1])
+from PySide6.QtGui import QOpenGLContext
+from PySide6.QtOpenGLWidgets import QOpenGLWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QWidget
+app = QApplication([])
+from game.giants_view.spec import load_spec
+from game.giants_view.view import GiantGL
+
+def pump(n=20):
+    for _ in range(n):
+        app.processEvents()
+
+def flush():  # run deleteLater now (processEvents alone leaves deferred deletes to the event loop)
+    from PySide6.QtCore import QCoreApplication, QEvent
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    pump(5)
+
+top = QWidget(); lay = QHBoxLayout(top); top.resize(900, 400)
+probe = QOpenGLWidget(); lay.addWidget(probe)  # same window: its context shares objects with the giant's
+top.show(); pump()
+if probe.context() is None or not probe.context().isValid():
+    print(json.dumps({"skip": "no GL context on this display"})); sys.exit(0)
+
+def alive(ids):
+    probe.makeCurrent()
+    f = QOpenGLContext.currentContext().extraFunctions()
+    r = {"program": bool(f.glIsProgram(ids["program"])), "buffer": bool(f.glIsBuffer(ids["buffer"]))}
+    probe.doneCurrent()
+    return r
+
+def make():
+    g = GiantGL(load_spec(), "jupiter"); lay.addWidget(g); g.show()
+    for _ in range(50):
+        pump(4)
+        if g.frames_drawn >= 1:
+            break
+    ids = g.gl_object_ids()
+    seen = {"calls": 0}
+    orig = g.renderer.release
+    def look():
+        orig()
+        seen["calls"] += 1
+        cur = QOpenGLContext.currentContext()
+        f = cur.extraFunctions()
+        seen["owner_current"] = QOpenGLContext.areSharing(cur, probe.context()) and cur is not probe.context()
+        seen["alive_in_owner"] = {"program": bool(f.glIsProgram(ids["program"])), "buffer": bool(f.glIsBuffer(ids["buffer"])),
+                                  "vertex_array": bool(f.glIsVertexArray(ids["vertex_array"]))}
+    g.renderer.release = look
+    return g, ids, seen
+
+out = {}
+# a: Qt deletes the widget without any release call: the context-destroy hook releases, once
+g, ids, seen = make()
+out["a_open"] = {"frames": g.frames_drawn, "alive": alive(ids)}
+g.deleteLater(); flush()
+out["a_deleted"] = {"alive": alive(ids), "seen": seen}
+# b: a draw failure after the first frame: released inside paintGL, once; later page release and deletion add nothing
+g, ids, seen = make()
+def broken(*_a, **_k):
+    raise RuntimeError("injected draw failure")
+g.renderer.draw = broken
+g.update(); pump(30)
+out["b_failed"] = {"error": g.error, "releases": g.gpu_releases, "alive": alive(ids), "seen": dict(seen)}
+g.release_gpu(); g.release_gpu()
+out["b_again"] = {"releases": g.gpu_releases}
+g.deleteLater(); flush()
+out["b_deleted"] = {"alive": alive(ids), "seen": seen}
+# c: normal release twice, then deletion
+g, ids, seen = make()
+g.release_gpu(); g.release_gpu()
+out["c_released"] = {"releases": g.gpu_releases, "alive": alive(ids), "note": g.release_note, "renderer": g.renderer is None}
+g.deleteLater(); flush()
+out["c_deleted"] = {"alive": alive(ids), "seen": seen}
+print(json.dumps(out))
+"""
+
+
+def test_r3_gl_widget_releases_its_objects_once_in_its_own_context():
+    """Real GL (needs an X display: DISPLAY, or xvfb-run). Program and buffer are asked about from a widget
+    in the same window (shared objects); the vertex array, never shared, inside the owning context."""
+    import shutil
+
+    cmd = [sys.executable, "-c", GL_WIDGET_SCRIPT, str(ROOT)]
+    if not os.environ.get("DISPLAY"):
+        if shutil.which("xvfb-run") is None:
+            pytest.skip("no X display and no xvfb-run: real GL release NOT checked here")
+        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    if "skip" in out:
+        pytest.skip(out["skip"] + ": real GL release NOT checked here")
+    gone = {"program": False, "buffer": False}
+    in_owner = {"program": False, "buffer": False, "vertex_array": False}
+    assert out["a_open"]["frames"] >= 1 and out["a_open"]["alive"] == {"program": True, "buffer": True}
+    a = out["a_deleted"]
+    assert a["alive"] == gone and a["seen"]["calls"] == 1 and a["seen"]["owner_current"]
+    assert a["seen"]["alive_in_owner"] == in_owner
+    b = out["b_failed"]
+    assert b["error"].startswith("그리기 실패") and b["releases"] == 1 and b["alive"] == gone
+    assert b["seen"]["calls"] == 1 and b["seen"]["owner_current"] and b["seen"]["alive_in_owner"] == in_owner
+    assert out["b_again"]["releases"] == 1 and out["b_deleted"]["seen"]["calls"] == 1
+    assert out["b_deleted"]["alive"] == gone
+    c = out["c_released"]
+    assert c["releases"] == 1 and c["alive"] == gone and c["renderer"] and c["note"] == ""
+    assert out["c_deleted"]["seen"]["calls"] == 1 and out["c_deleted"]["alive"] == gone

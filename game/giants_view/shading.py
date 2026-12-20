@@ -215,10 +215,16 @@ class GiantRenderer:
 
     def __init__(self, ctx):
         self.ctx = ctx
-        self.prog = ctx.program(vertex_shader=VERT, fragment_shader=FRAG)
-        quad = np.array([-1, -1, 1, -1, -1, 1, 1, 1], dtype="f4")
-        self.vbo = ctx.buffer(quad.tobytes())
-        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "2f", "pos")])
+        self.released = False
+        self.prog = self.vbo = self.vao = None
+        try:
+            self.prog = ctx.program(vertex_shader=VERT, fragment_shader=FRAG)
+            quad = np.array([-1, -1, 1, -1, -1, 1, 1, 1], dtype="f4")
+            self.vbo = ctx.buffer(quad.tobytes())
+            self.vao = ctx.vertex_array(self.prog, [(self.vbo, "2f", "pos")])
+        except Exception:
+            self.release()  # R3: a half-made renderer leaves nothing behind in the context
+            raise
         self.frames_drawn = 0
 
     def draw(self, fbo, viewport: tuple[int, int, int, int], u: dict) -> None:
@@ -232,8 +238,13 @@ class GiantRenderer:
         self.frames_drawn += 1
 
     def release(self) -> None:
+        """Delete the GL objects (the context that made them must be current). Only the first call acts."""
+        if self.released:
+            return
+        self.released = True
         for obj in (self.vao, self.vbo, self.prog):
-            obj.release()
+            if obj is not None:
+                obj.release()
 
 
 def render_offscreen(spec: dict, key: str, cam: Camera, width: int, height: int, layers: int = ALL_LAYERS,
