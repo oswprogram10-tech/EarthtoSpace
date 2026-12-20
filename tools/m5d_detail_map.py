@@ -2,7 +2,8 @@
 
     .venv/Scripts/python -m tools.m5d_detail_map fetch --cache DIR [--lock]
     .venv/Scripts/python -m tools.m5d_detail_map build --cache DIR [--kit local_data/m5d_detail_kit]
-                                                     [--out local_data/m5d_detail_scenes]
+                                                     [--out local_data/m5d_detail_scenes] [--only ID ...]
+(run from the repository root; `python tools/m5d_detail_map.py ...` works too)
 
 Never loaded by the simulation, the saves or the globe. For every state in tools/m5d_detail/states_1836.json
 it reads the real terrain (AWS terrarium tiles, SHA-256 locked, local cache only) of a window_m square and
@@ -23,6 +24,12 @@ lays out, in this order and from that state's own rules:
 
 Each state gets local_data/m5d_detail_scenes/<id>.json (layout, validation) and <id>_terrain.npz (heights).
 Same config + catalog + kit footprints + tiles give byte-identical output (layout_sha256).
+
+Placement identity: every random stream derives from the state's fixed placement_seed (and, for nature, from the
+group and entry id), never from the raw bytes of the config or catalog. Reformatting a file or editing a field
+that placement does not read (e.g. lod.far, notes) moves nothing; changing a rule moves only what that rule
+governs (and what is placed after it in the same priority chain). The raw file hashes are kept as provenance,
+the semantic hashes (placement-relevant fields, canonical JSON) as the identity of the rules used.
 """
 
 from __future__ import annotations
@@ -38,7 +45,10 @@ from pathlib import Path
 
 import numpy as np
 
-from tools import m5d_nature_preview as nat
+if __package__ in (None, ""):  # run as a script (python tools/m5d_detail_map.py): make the repo importable
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools import m5d_nature_preview as nat  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DETAIL = ROOT / "tools" / "m5d_detail"
@@ -54,8 +64,41 @@ def sha_file(p: Path) -> str:
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-def load_states() -> dict:
-    return json.loads(STATES_FILE.read_text(encoding="utf-8"))
+def load_states(path: Path | None = None) -> dict:
+    return json.loads((path or STATES_FILE).read_text(encoding="utf-8"))
+
+
+NOTE_KEYS = ("status", "note", "notes", "label", "source", "architecture_note")
+CATALOG_PROVENANCE_KEYS = ("status", "note", "notes", "label", "source", "lod")
+
+
+def _strip(o, drop):
+    if isinstance(o, dict):
+        return {k: _strip(v, drop) for k, v in sorted(o.items()) if k not in drop and not k.endswith("_note")}
+    if isinstance(o, list):
+        return [_strip(v, drop) for v in o]
+    return o
+
+
+def semantic_sha(obj, drop=NOTE_KEYS) -> str:
+    """Hash of what placement reads: canonical JSON without notes/labels (formatting never matters)."""
+    return hashlib.sha256(json.dumps(_strip(obj, drop), sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False).encode()).hexdigest()
+
+
+def catalog_semantic_sha(cat: dict) -> str:
+    """Placement-relevant catalog content: every entry rule plus the near model it is placed with (lod0, whose
+    footprint is the keep-out radius); lod.far and notes are drawing/provenance only."""
+    ents = [dict(_strip(e, CATALOG_PROVENANCE_KEYS), lod0=e.get("lod", {}).get("lod0")) for e in cat.get("entries", [])]
+    return semantic_sha({"schema": cat.get("schema"), "entries": sorted(ents, key=lambda e: e["id"])}, ())
+
+
+def placement_seed(st: dict) -> int:
+    """The state's fixed placement identity (config placement_seed); without one, from the state id and its
+    locked terrain tiles only."""
+    if "placement_seed" in st:
+        return int(st["placement_seed"])
+    return nat.seed_of("ets.m5d.detail_placement/1", st["id"], *sorted(st.get("tiles_sha256", {}).values()))
 
 
 # ----------------------------------------------------------------------------- terrain
@@ -1040,13 +1083,15 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
 
 
 # ----------------------------------------------------------------------------- build
-def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None) -> dict:
-    cfg = load_states()
+def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
+          states_file: Path | None = None, catalog_file: Path | None = None) -> dict:
+    states_file, catalog_file = states_file or STATES_FILE, catalog_file or CATALOG_FILE
+    cfg = load_states(states_file)
     kit_path = kit_dir / "kit_manifest.json"
     if not kit_path.is_file():
         raise FileNotFoundError(f"model kit missing: {kit_path} (run tools/m5d_detail_kit.py with the approved ZIPs)")
     kit = json.loads(kit_path.read_text(encoding="utf-8"))
-    cat = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+    cat = json.loads(catalog_file.read_text(encoding="utf-8"))
     entries_all = nat.validate_catalog(cat)
     for e in entries_all:
         mid = e["lod"]["lod0"].split(":", 1)[1]
@@ -1056,19 +1101,21 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None) 
     missing_nature = sorted(e["id"] for e in entries_all if e["_model"] not in kit["models"])
     S = StateMap()
     out.mkdir(parents=True, exist_ok=True)
-    cfg_sha, cat_sha = sha_file(STATES_FILE), sha_file(CATALOG_FILE)
+    cfg_sha, cat_sha = sha_file(states_file), sha_file(catalog_file)  # provenance only (raw bytes)
+    cfg_sem = semantic_sha({k: v for k, v in cfg.items() if k != "states"})
     house_fp = {k: [v.get("half_width_m"), v.get("half_depth_back_m"), v.get("half_depth_front_m"), v.get("porch_m")]
                 for k, v in sorted(kit["models"].items()) if v["kind"] == "house"}
     fp_sha = hashlib.sha256(json.dumps(house_fp, sort_keys=True).encode()).hexdigest()
     nat_fp_sha = hashlib.sha256(json.dumps({e["id"]: e["_r"] for e in entries}, sort_keys=True).encode()).hexdigest()
     summary = {"tool": "tools/m5d_detail_map.py", "states_sha256": cfg_sha, "catalog_sha256": cat_sha,
+               "rules_semantic_sha256": cfg_sem, "catalog_semantic_sha256": catalog_semantic_sha(cat),
                "kit_house_footprints_sha256": fp_sha, "kit_nature_radii_sha256": nat_fp_sha,
                "binding_sha256": S.binding_sha, "states": {}}
     for st in cfg["states"]:
         if only and st["id"] not in only:
             continue
         T = Terrain(st, cfg, cache)
-        seed = nat.seed_of(st["id"], cfg_sha, cat_sha, fp_sha, *sorted(st["tiles_sha256"].values()))
+        seed = placement_seed(st)
         L = Layout(st, cfg, T, S, kit, seed)
         anchor = L.anchor()
         L.build_roads(anchor)
@@ -1096,7 +1143,11 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None) 
             "nature": rows, "nature_models": {e["id"]: e["_model"] for e in entries},
             "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
             "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
-            "inputs": {"states_sha256": cfg_sha, "catalog_sha256": cat_sha, "kit_house_footprints_sha256": fp_sha,
+            "inputs": {"placement_seed": seed, "rules_semantic_sha256": cfg_sem,
+                       "state_semantic_sha256": semantic_sha(st),
+                       "catalog_semantic_sha256": summary["catalog_semantic_sha256"],
+                       "provenance": {"states_file_sha256": cfg_sha, "catalog_file_sha256": cat_sha},
+                       "states_sha256": cfg_sha, "catalog_sha256": cat_sha, "kit_house_footprints_sha256": fp_sha,
                        "tiles_sha256": st["tiles_sha256"], "missing_nature_models": missing_nature},
         }
         scene["validation"] = validate(scene, T, S, kit, cfg)

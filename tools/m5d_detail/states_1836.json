@@ -101,6 +101,7 @@
  "states": [
   {
    "id": "jeolla_beopseongpo",
+   "placement_seed": 4767400508426339077,
    "state": "hist1836.JOS_JEOLLA",
    "name": "전라도 · 영광 법성포 (서해안 포구)",
    "lat": 35.3609,
@@ -186,6 +187,7 @@
   },
   {
    "id": "gangwon_jeongseon",
+   "placement_seed": 13480929632013875686,
    "state": "hist1836.JOS_GANGWON",
    "name": "강원도 · 정선 (영서 산간 분지)",
    "lat": 37.379,
@@ -262,6 +264,7 @@
   },
   {
    "id": "gyeonggi_anseong",
+   "placement_seed": 13572830313889697844,
    "state": "hist1836.JOS_GYEONGGI",
    "name": "경기도 · 안성 (내륙 장시 고을)",
    "lat": 37.008,
@@ -351,5 +354,6 @@
    "shop_share_max": 0.4
   }
  ],
- "main_road_note": "[edge, hint_m]: the endpoint is the buildable point of lowest slope on that window edge within 300 m of the hint (N/S hints are x, W/E hints are y)"
+ "main_road_note": "[edge, hint_m]: the endpoint is the buildable point of lowest slope on that window edge within 300 m of the hint (N/S hints are x, W/E hints are y)",
+ "placement_seed_note": "Each state's placement_seed is its fixed placement identity: the random streams of the layout and of every nature entry derive from it (and from the entry id), never from the raw bytes of this file or the catalog, so reformatting or editing an unused field moves nothing. Changing it is a deliberate reshuffle. The values are the seeds R1 drew, to keep the R1 layouts."
 }
