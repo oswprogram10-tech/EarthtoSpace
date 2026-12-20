@@ -1,4 +1,4 @@
-"""M4-5 R3 check through the real game entry (ETS-M45-CIVIL-CLOSEOUT-R3, verification only: changes no game file).
+"""M4-5 R3/R4 check through the real game entry (ETS-M45-CIVIL-CLOSEOUT-R3/-R4, verification only: changes no game file).
 
 Starts the game the way the player does (``build/m2_app.py`` -> ``launch_m2_app``: scenario and country dialog,
 main window with its running worker thread), with the relief pilot switched on, picks 1836 / Prussia in the start
@@ -12,6 +12,12 @@ Cases (Codex Windows review, M4-5 R3):
   2. order clicked on save E's screen, an empty save loaded before the next tick: nothing is ordered there
   3. cancel clicked on A, a broken file loaded (fails): A's cancel is still applied to A
   4. control: on B's own screen after the load, cancel works
+  R4 (a real Qt mouse press on save A's screen, the load of B through 불러오기, the release at the same spot on B's
+  screen; the Windows 125% review of 65cef73):
+  5. cancel pressed on A, released on B: nothing sent, B's order 1 stays open, B runs as with no input
+  6. order pressed on E, released on the loaded empty save: nothing ordered
+  7. cancel pressed on A, B shown, pointer leaves and comes back, released: nothing sent
+  8. after the cancelled input, a new click on B's screen acts
 
     python tools/m45_r3_load_click_check.py          (Windows: .venv\\Scripts\\python ...)
 
@@ -34,7 +40,8 @@ from game.economy import relief_pilot as R  # noqa: E402
 
 os.environ[R.ENV_FLAG] = "1"
 
-from PySide6.QtCore import QTimer  # noqa: E402
+from PySide6.QtCore import QPoint, Qt, QTimer  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton  # noqa: E402
 
 import build.m2_app as m2  # noqa: E402
@@ -218,6 +225,66 @@ def driver(app: QApplication, tmp: Path) -> None:
               f"warning shown: {bool(ev['warned'])}")
         with wk._core_lock:
             check("relief books consistent", R.errors(wk._core.state) == [])
+
+        # R4: one input that spans the load (press on the old screen, release on the new one, same spot)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+
+        def press_load_release(btn, target: Path, leave_and_return: bool = False) -> None:
+            ri._tabs.setCurrentIndex(ri._relief_tab_index)
+            app.processEvents()
+            pos = btn.rect().center()
+            QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+            load(target)
+            ri._tabs.setCurrentIndex(ri._relief_tab_index)
+            app.processEvents()
+            if leave_and_return:
+                QTest.mouseMove(btn, QPoint(-20, -20))
+                QTest.mouseMove(btn, pos)
+            QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+            app.processEvents()
+
+        load(save_a)
+        posen()
+        sent.clear()
+        press_load_release(ri._btn_relief_cancel, save_b)
+        wb = week()
+        check("5. cancel pressed on A, released on B: nothing sent", sent == [], f"sent {sent}")
+        run_weeks(1)
+        ob = orders()[0]
+        check("5. B's order 1 stays open", ob["dispatch_open"] and ob["close_reason"] != "CANCELLED",
+              f"qty {ob['qty']:g}, close_reason {ob['close_reason']!r}")
+        check("5. B runs exactly as with no input", game_hash() == control_hash(save_b, week() - wb))
+
+        load(save_e)
+        posen()
+        ri._relief_qty.setValue(3000.0)
+        ri._relief_cap.setValue(1000.0)
+        sent.clear()
+        press_load_release(ri._btn_relief_order, save_e)
+        we = week()
+        check("6. order pressed on E, released on the loaded empty save: nothing sent", sent == [], f"sent {sent}")
+        run_weeks(1)
+        check("6. nothing ordered, runs as with no input",
+              orders() == [] and game_hash() == control_hash(save_e, week() - we))
+
+        load(save_a)
+        posen()
+        sent.clear()
+        press_load_release(ri._btn_relief_cancel, save_b, leave_and_return=True)
+        check("7. pressed on A, left and re-entered on B, released: nothing sent", sent == [], f"sent {sent}")
+
+        posen()
+        ri._tabs.setCurrentIndex(ri._relief_tab_index)
+        app.processEvents()
+        QTest.mouseClick(ri._btn_relief_cancel, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         ri._btn_relief_cancel.rect().center())
+        run_weeks(1)
+        ob = orders()[0]
+        check("8. a new click on B's screen acts", len(sent) == 1 and not ob["dispatch_open"]
+              and ob["close_reason"] == "CANCELLED", f"sent {len(sent)}")
+        with wk._core_lock:
+            check("relief books consistent (R4)", R.errors(wk._core.state) == [])
     except Exception as exc:  # report, never hang
         check("driver", False, f"{type(exc).__name__}: {exc}")
     finally:
@@ -231,7 +298,7 @@ def main() -> int:
     QTimer.singleShot(0, lambda: driver(app, tmp))
     m2.launch_m2_app()
     ok = bool(RESULTS) and all(r[1] for r in RESULTS)
-    print("ALL R3 CHECKS PASSED" if ok else "R3 CHECKS FAILED", f"(saves in {tmp})")
+    print("ALL R3/R4 CHECKS PASSED" if ok else "R3/R4 CHECKS FAILED", f"(saves in {tmp})")
     return 0 if ok else 1
 
 
