@@ -24,7 +24,15 @@ def test_contract_scope_and_forbidden_content():
     joined = " ".join(c["scope"]["forbidden"])
     for word in ("province", "facilities", "ownership", "play-state", "invented rings", "substitute"):
         assert word in joined
-    assert [n for n, b in c["bodies"].items() if b["rings"]] == ["saturn"]
+    # R2: the four-planet concept (not gfx-prep-10) is canonical: Saturn and Uranus rings are drawn,
+    # Jupiter's and Neptune's very faint concept rings are recorded separately and not drawn.
+    assert sorted(n for n, b in c["bodies"].items() if b["rings"]) == ["saturn", "uranus"]
+    assert c["bodies"]["saturn"]["rings"]["kind"] == "saturn_concept"
+    assert c["bodies"]["uranus"]["rings"]["kind"] == "thin_set"
+    for name in ("jupiter", "neptune"):
+        prior = c["bodies"][name]["rings_in_prior_concept"]
+        assert prior["present"] is True and prior["drawn_here"] is False and "faint" in prior["appearance"]
+    assert c["provenance"]["four_planet_concept"]["drive_file"] == "M5D-Giants-Source.zip"
     assert c["provenance"]["concept_commit"] == "9df40cddd5cf63e93546be5862744a408c3c6356"
 
 
@@ -86,9 +94,30 @@ def test_contract_validation_rejects_broken_slots(tmp_path):
 def test_expected_axis_ratio_follows_flattening_and_obliquity():
     c = contract()
     v = c["view"]
-    assert gg.expected_axis_ratio(0.0, 26.73, v) == pytest.approx(1.0)
-    sat = gg.expected_axis_ratio(0.09796, 26.73, v)
-    assert 0.90 < sat < 0.92
+    sat = c["bodies"]["saturn"]
+    assert gg.expected_axis_ratio(dict(sat, flattening=0.0), v) == pytest.approx(1.0)
+    assert 0.90 < gg.expected_axis_ratio(sat, v) < 0.92
+
+
+def test_physics_and_presentation_are_separate_fields():
+    c = contract()
+    physical = {"jupiter": 3.13, "saturn": 26.73, "uranus": 97.77, "neptune": 28.32}
+    for name, obl in physical.items():
+        b = c["bodies"][name]
+        assert b["obliquity_deg"] == obl
+        assert "obliquity_deg" not in b["presentation"]
+        assert {"pole_azimuth_deg", "screen_roll_deg"} <= set(b["presentation"])
+    ur = c["bodies"]["uranus"]
+    assert ur["presentation"]["pole_azimuth_deg"] != 0.0  # turned for the picture, not the physics
+    # the pole really is tilted by the physical obliquity whatever the presentation azimuth
+    for az in (0.0, 55.0, 140.0):
+        body = dict(ur, presentation=dict(ur["presentation"], pole_azimuth_deg=az))
+        pole_w = gg.rot_y(az) @ gg.rot_z(body["obliquity_deg"]) @ np.array([0.0, 1.0, 0.0])
+        assert np.degrees(np.arccos(pole_w[1])) == pytest.approx(97.77)
+        fr = gg.view_frames(c["view"], body)
+        assert np.linalg.norm(fr["sun"]) == pytest.approx(1.0)
+    bands = ur["rings"]["bands"]
+    assert [b["name"] for b in bands][-1] == "epsilon" and 1.6 < bands[0]["radius_eq_radii"] < 2.1
 
 
 @pytest.fixture(scope="module")
@@ -114,6 +143,39 @@ def test_render_layers_are_separate_and_deterministic(renderer):
     assert res["axis_ratio_measured"] == pytest.approx(res["axis_ratio_expected"], abs=0.02)
     jup = gg.render_body(renderer, "jupiter", c, None, 160)
     assert "rings" not in jup["images"]
+
+
+def test_uranus_thin_ring_layer_is_back_and_opacity_is_presentation(renderer):
+    c = contract()
+    res = gg.render_body(renderer, "uranus", c, None, 160)
+    ring = np.asarray(res["images"]["rings"])[..., 3]
+    assert np.count_nonzero(ring) > 200
+    assert ring.max() <= round(255 * c["bodies"]["uranus"]["presentation"]["ring_opacity"]) + 1  # translucent
+    body_before = np.asarray(res["images"]["body"])
+    faint = copy.deepcopy(c)
+    faint["bodies"]["uranus"]["presentation"]["ring_opacity"] = 0.35
+    res2 = gg.render_body(renderer, "uranus", faint, None, 160)
+    ring2 = np.asarray(res2["images"]["rings"])[..., 3]
+    assert ring2.max() < ring.max()
+    assert np.array_equal(np.asarray(res2["images"]["body"]), body_before)  # the body does not move
+    assert res2["axis_ratio_measured"] == res["axis_ratio_measured"]
+
+
+def test_overview_thumbnails_come_from_the_marker_free_composite(renderer):
+    c = contract()
+    for name in ("saturn", "uranus"):
+        res = gg.render_body(renderer, name, c, None, 160)
+        reach = gg.ring_reach(c["bodies"][name])
+        thumb = np.asarray(gg.overview_thumb(res, 48, reach))
+        cx, cy, hx, hy = res["disc_px"]
+        crop = int(max(hx, hy) * 1.15 * reach)
+        box = (int(cx - crop), int(cy - crop), int(cx + crop), int(cy + crop))
+        clean = np.asarray(gg.composite(res["full"], None).convert("RGBA").crop(box).resize((48, 48), Image.LANCZOS))
+        assert np.array_equal(thumb, clean)
+        marks = np.asarray(res["images"]["markers"].crop(box))[..., 3]
+        assert marks.any()  # the old path (marked composite) would have carried these into the overview
+        # the per-body screen keeps its markers: its composite differs from the clean one
+        assert not np.array_equal(np.asarray(res["images"]["composite"].convert("RGB")), np.asarray(res["clean"]))
 
 
 def test_markers_cannot_be_read_as_play_state(renderer):

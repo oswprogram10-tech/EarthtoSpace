@@ -88,25 +88,38 @@ def rot_z(deg: float) -> np.ndarray:
     return np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
 
 
-def view_frames(view: dict, obliquity_deg: float) -> dict:
-    """World: +Y up, camera on the +Z side. Body frame: pole +Y, tipped toward screen left by the obliquity."""
+def rot_y(deg: float) -> np.ndarray:
+    a = math.radians(deg)
+    return np.array([[math.cos(a), 0.0, math.sin(a)], [0.0, 1.0, 0.0], [-math.sin(a), 0.0, math.cos(a)]])
+
+
+def view_frames(view: dict, body: dict) -> dict:
+    """World: +Y is the orbit normal, camera on the +Z side.
+
+    Physics: the pole is tilted from +Y by the body's obliquity_deg (never changed for the picture).
+    Presentation: presentation.pole_azimuth_deg turns that tilt about +Y (0 = toward screen left), i.e. which
+    season is shown; presentation.screen_roll_deg rolls the camera. Both only change the picture."""
+    pres = body.get("presentation", {})
     e = math.radians(view["camera_elevation_deg"])
     eye_w = view["camera_distance_eq_radii"] * np.array([0.0, math.sin(e), math.cos(e)])
     fwd_w = -eye_w / np.linalg.norm(eye_w)
     right_w = np.cross(fwd_w, [0.0, 1.0, 0.0])
     right_w /= np.linalg.norm(right_w)
     up_w = np.cross(right_w, fwd_w)
+    roll = math.radians(pres.get("screen_roll_deg", 0.0))
+    right_w, up_w = math.cos(roll) * right_w + math.sin(roll) * up_w, -math.sin(roll) * right_w + math.cos(roll) * up_w
     az, el = math.radians(view["sun_azimuth_deg"]), math.radians(view["sun_elevation_deg"])
     sun_w = np.array([math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)])
-    body_to_world = rot_z(obliquity_deg)
+    body_to_world = rot_y(pres.get("pole_azimuth_deg", 0.0)) @ rot_z(body["obliquity_deg"])
     w2b = body_to_world.T
     return {"eye": w2b @ eye_w, "fwd": w2b @ fwd_w, "right": w2b @ right_w, "up": w2b @ up_w,
             "sun": w2b @ sun_w, "tan_half": math.tan(math.radians(view["fov_deg"]) / 2)}
 
 
-def expected_axis_ratio(flattening: float, obliquity_deg: float, view: dict) -> float:
+def expected_axis_ratio(body: dict, view: dict) -> float:
     """Apparent minor/major axis ratio of the spheroid's outline (orthographic approximation)."""
-    fr = view_frames(view, obliquity_deg)
+    fr = view_frames(view, body)
+    flattening = body["flattening"]
     v = -fr["fwd"]  # unit line of sight in the body frame, pole is +Y
     b = 1.0 - flattening
     cos_t = v[1]
@@ -127,14 +140,25 @@ FRAG = """
 in vec2 uv; out vec4 color;
 uniform vec3 eye, fwd, rightv, upv, sun, tint;
 uniform float tanHalf, flat_, spec, expo;
-uniform int layers, ringOn, texOn;
+uniform int layers, ringOn, texOn;   // ringOn: 0 none, 1 Saturn concept band, 2 thin ring set
 uniform sampler2D albedo;
-uniform float rIn, rOut, vClear, gap0, gap1, ringShadow;
+uniform float rIn, rOut, vClear, gap0, gap1, ringShadow, ringOpacity, minPx;
+uniform int bandN;
+uniform float bandR[12], bandW[12], bandA[12];
+uniform vec3 bandColor;
 const float PI = 3.14159265358979;
 
 float ringBand(float r){   // gfx_lab surface.frag, rings from the contract
     float v = (r - rIn) / (rOut - rIn);
     return step(vClear, v) * step(v, 1.) * (1. - step(gap0, v) * step(v, gap1));
+}
+float thinAlpha(float r, float fw){   // sum of thin bands, each at least minPx pixels wide (presentation)
+    float a = 0.;
+    for (int i = 0; i < bandN; i++) {
+        float half_ = .5 * max(bandW[i], minPx * fw);
+        a += bandA[i] * clamp(1. - (abs(r - bandR[i]) - half_) / max(fw, 1e-6), 0., 1.);
+    }
+    return min(a, 1.);
 }
 float hitSpheroid(vec3 o, vec3 d){   // x^2 + (y/b)^2 + z^2 = 1, smallest t > 0 or -1
     vec3 s = vec3(1., 1. / (1. - flat_), 1.);
@@ -151,11 +175,13 @@ void main(){
     vec2 ndc = uv * 2. - 1.;
     vec3 dir = normalize(fwd + ndc.x * tanHalf * rightv + ndc.y * tanHalf * upv);
     float tP = hitSpheroid(eye, dir);
-    float tR = -1.; float rR = 0.;
-    if (ringOn == 1 && abs(dir.y) > 1e-6) {
-        float t = -eye.y / dir.y;
-        if (t > 0.) { rR = length((eye + dir * t).xz); if (ringBand(rR) > .5) tR = t; }
-    }
+    float tR = -1.; float rR = 0.; float tPlane = -1.;
+    if (abs(dir.y) > 1e-6) { tPlane = -eye.y / dir.y; rR = length((eye + dir * tPlane).xz); }
+    float fw = fwidth(rR);   // uniform control flow: every fragment computes it
+    float ringA = 0.;
+    if (ringOn == 1 && tPlane > 0. && ringBand(rR) > .5) { tR = tPlane; ringA = 1.; }
+    if (ringOn == 2 && tPlane > 0.) { float a = thinAlpha(rR, fw); if (a > 0.) { tR = tPlane; ringA = a; } }
+    ringA *= ringOpacity;
     bool ringFront = tR > 0. && (tP < 0. || tR < tP);
     vec4 outc = vec4(0.);
     if (tP > 0.) {
@@ -173,7 +199,7 @@ void main(){
         if (texOn == 1) base = texture(albedo, vec2(lon, lat)).rgb;
         else base = mix(vec3(.40), vec3(.50), step(.5, fract(lon * 48. + lat * 24.)));
         float vis = 1.;
-        if (ringOn == 1 && abs(sun.y) > .001) {
+        if (ringOn == 1 && ringShadow > 0. && abs(sun.y) > .001) {
             float a = -q.y / sun.y;
             vis -= ringShadow * ringBand(length((q + sun * a).xz)) * step(0., a);
         }
@@ -185,13 +211,17 @@ void main(){
         if ((layers & 2) != 0) { rgb += air; alpha = max(alpha, clamp(max(air.r, max(air.g, air.b)), 0., 1.)); }
         outc = vec4(rgb, alpha);
     }
-    if ((layers & 4) != 0 && ringFront) {   // the ring layer alone still hides the part behind the planet
+    if ((layers & 4) != 0 && ringFront && ringA > 0.) {   // the ring layer alone still hides the part behind the planet
         vec3 p = eye + dir * tR;
-        float v = (rR - rIn) / (rOut - rIn);
-        vec3 col = vec3(.92, .8, .62) * (.78 + .07 * cos(160. * v) + .1 * cos(61. * v) - .27 * step(.72, v));
+        vec3 col = bandColor;
+        if (ringOn == 1) {
+            float v = (rR - rIn) / (rOut - rIn);
+            col = vec3(.92, .8, .62) * (.78 + .07 * cos(160. * v) + .1 * cos(61. * v) - .27 * step(.72, v));
+        }
         float shade = hitSpheroid(p, sun) > 0. ? 1. : 0.;
         float light = abs(sun.y);
-        outc = vec4(col * (.47 + .66 * light) * (1. - .82 * shade), 1.);
+        vec3 lit = col * (.47 + .66 * light) * (1. - .82 * shade);
+        outc = vec4(lit * ringA, ringA) + (1. - ringA) * outc;   // over the planet; ringA = 1 is the concept's opaque ring
     }
     color = outc;
 }
@@ -215,7 +245,7 @@ class Renderer:
         self.ctx.release()
 
     def render(self, body: dict, view: dict, layers: int, texture: np.ndarray | None) -> np.ndarray:
-        fr = view_frames(view, body["obliquity_deg"])
+        fr = view_frames(view, body)
         p = self.prog
         p["eye"].value = tuple(fr["eye"])
         p["fwd"].value = tuple(fr["fwd"])
@@ -229,12 +259,25 @@ class Renderer:
         p["spec"].value = float(atm["specular"])
         p["expo"].value = float(atm["exponent"])
         rings = body.get("rings")
-        p["ringOn"].value = 1 if rings else 0
-        if rings:
+        pres = body.get("presentation", {})
+        kind = (rings or {}).get("kind")
+        p["ringOn"].value = {"saturn_concept": 1, "thin_set": 2}.get(kind, 0)
+        p["ringOpacity"].value = float(pres.get("ring_opacity", 1.0))
+        p["minPx"].value = float(pres.get("ring_min_px", 1.0)) * SUPERSAMPLE
+        p["ringShadow"].value = float((rings or {}).get("shadow_on_planet", 0.0))
+        p["bandN"].value = 0
+        if kind == "saturn_concept":
             p["rIn"].value, p["rOut"].value = rings["inner_eq_radii"], rings["outer_eq_radii"]
             p["vClear"].value = rings["inner_clear_v"]
             p["gap0"].value, p["gap1"].value = rings["gap_v"]
-            p["ringShadow"].value = rings["shadow_on_planet"]
+        elif kind == "thin_set":
+            bands = rings["bands"][:12]
+            pad = lambda v: (lambda x: x + [0.0] * (12 - len(x)))([float(i) for i in v])
+            p["bandN"].value = len(bands)
+            p["bandR"].value = pad(b["radius_eq_radii"] for b in bands)
+            p["bandW"].value = pad(b["width_eq_radii"] for b in bands)
+            p["bandA"].value = pad(b["weight"] for b in bands)
+            p["bandColor"].value = tuple(map(float, pres.get("ring_colour", (0.6, 0.6, 0.6))))
         p["layers"].value = layers
         if texture is not None:
             if self._tex is not None:
@@ -323,6 +366,16 @@ def axis_ratio_px(premul: np.ndarray) -> float:
     return float(math.sqrt(lo / hi))
 
 
+def ring_reach(body: dict) -> float:
+    """Outer radius of the drawn rings in equatorial radii (1.0 without rings)."""
+    r = body.get("rings") or {}
+    if r.get("kind") == "saturn_concept":
+        return r["outer_eq_radii"]
+    if r.get("kind") == "thin_set":
+        return max(b["radius_eq_radii"] for b in r["bands"])
+    return 1.0
+
+
 def marker_layer(name: str, body: dict, contract: dict, size: int, disc: tuple[float, float, float]) -> Image.Image:
     style = contract["markers"]["style"]
     col = tuple(style["colour_rgb"]) + (235,)
@@ -338,7 +391,7 @@ def marker_layer(name: str, body: dict, contract: dict, size: int, disc: tuple[f
     ox, oy = cx - R * math.cos(phase), cy - R * tilt * math.sin(phase)
     ang = np.linspace(phase - 0.42, phase + 0.42, 721)
     pts = np.column_stack([ox + R * np.cos(ang), oy + R * tilt * np.sin(ang)])
-    reach = body["rings"]["outer_eq_radii"] * 1.04 if body.get("rings") else 1.0  # bracket the whole ring
+    reach = ring_reach(body) * 1.04  # bracket the whole ring
     keep_out = r * max(body["atmosphere"]["marker_radius_mult"] * 1.22, reach)
     dashed_polyline(d, pts, col, 1.5 * k, 7 * k, 6 * k,
                     skip=lambda p: math.hypot(p[0] - cx, p[1] - cy) < keep_out)
@@ -418,9 +471,26 @@ def render_body(r: Renderer, name: str, contract: dict, texture_dir: Path | None
     images["composite"] = stamp_missing(composite(full, markers), tex_status)
     ratio = axis_ratio_px(layers["body"])
     return {"images": images, "texture": tex_status, "full": full,
+            "clean": composite(full, None),
+            "rings_in_prior_concept": body.get("rings_in_prior_concept"),  # no markers, no stamp: the only source for overview thumbnails
             "axis_ratio_measured": ratio,
-            "axis_ratio_expected": expected_axis_ratio(body["flattening"], body["obliquity_deg"], view),
+            "axis_ratio_expected": expected_axis_ratio(body, view),
             "disc_px": [cx, cy, hx, hy], "markers_check": marker_check(markers, contract)}
+
+
+def contract_rings_note(res: dict) -> list[str]:
+    prior = res.get("rings_in_prior_concept") or {}
+    if prior.get("present") and not prior.get("drawn_here"):
+        return [f"{prior.get('appearance', 'faint')} rings in prior concept", "recorded, not drawn (values pending)"]
+    return ["no rings"]
+
+
+def overview_thumb(res: dict, size_px: int, reach: float) -> Image.Image:
+    """Square crop around the body from the marker-free composite, scaled to size_px."""
+    cx, cy, hx, hy = res["disc_px"]
+    crop = int(max(hx, hy) * 1.15 * reach)
+    return res["clean"].convert("RGBA").crop((int(cx - crop), int(cy - crop), int(cx + crop), int(cy + crop))).resize(
+        (size_px, size_px), Image.LANCZOS)
 
 
 def contact_sheet(results: dict, size: int) -> Image.Image:
@@ -446,7 +516,9 @@ def contact_sheet(results: dict, size: int) -> Image.Image:
             im = res["images"].get(c)
             tile = checker.copy()
             if im is None:
-                ImageDraw.Draw(tile).text((10, t // 2 - 8), "no rings in concept", font=f, fill=(150, 150, 160))
+                prior = contract_rings_note(res)
+                for n_line, line in enumerate(prior):
+                    ImageDraw.Draw(tile).text((10, t // 2 - 16 + 16 * n_line), line, font=f, fill=(150, 150, 160))
             else:
                 small = im.convert("RGBA").resize((t, t), Image.LANCZOS)
                 tile = Image.alpha_composite(tile.convert("RGBA"), small).convert("RGB")
@@ -474,13 +546,7 @@ def system_overview(contract: dict, results: dict, w: int = 1280, h: int = 720) 
         px, py = cx + rr * math.cos(ph), cy + rr * tilt * math.sin(ph)
         disc = max(om["min_radius_px_720p"] * 1.6, 18)
         dashed_polyline(d, pts, col, 1.5, 7, 6, skip=lambda p, px=px, py=py, s=disc * 1.3: math.hypot(p[0] - px, p[1] - py) < s)
-        thumb = results[name]["images"]["composite"].convert("RGBA")
-        hx = results[name]["disc_px"][2]
-        reach = body["rings"]["outer_eq_radii"] if body.get("rings") else 1.0
-        crop = int(max(hx, results[name]["disc_px"][3]) * 1.15 * reach)
-        c0x, c0y = results[name]["disc_px"][:2]
-        th = thumb.crop((int(c0x - crop), int(c0y - crop), int(c0x + crop), int(c0y + crop))).resize(
-            (int(disc * 2), int(disc * 2)), Image.LANCZOS)
+        th = overview_thumb(results[name], int(disc * 2), ring_reach(body))
         img.alpha_composite(th, (int(px - disc), int(py - disc)))
         s = disc * 1.15
         for sx in (-1, 1):
@@ -495,6 +561,9 @@ def system_overview(contract: dict, results: dict, w: int = 1280, h: int = 720) 
     note = "거리·크기 비례 아님 · 위상은 고정 도식" if hangul else "not to scale · fixed schematic phases"
     d.text((16, 14), note, font=f, fill=lab)
     d.text((16, h - 30), style["watermark"] if hangul else "PREVIEW · NOT PLAY STATE", font=f, fill=lab)
+    missing = [n for n, r in results.items() if r["texture"]["status"] != "used"]
+    if missing:
+        d.text((16, 38), "TEXTURE MISSING: " + ", ".join(missing), font=f, fill=lab)
     return img.convert("RGB")
 
 

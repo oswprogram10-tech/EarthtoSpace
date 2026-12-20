@@ -1,7 +1,7 @@
 {
  "tool": "tools/m5d_gas_giant_preview.py",
  "default": "OFF (external tool)",
- "contract_sha256": "4a2d55fece9c92b4b661ce16d1c6270430cbae650d4d713b0c80c0e4f31b39d9",
+ "contract_sha256": "4fd30c92ae403fa33fd3503aa07b7f350220002a13fc5f014ef2abc2825d2ab3",
  "gl_renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
  "size": 640,
  "supersample": 2,
@@ -77,18 +77,19 @@
     "atmosphere",
     "body",
     "composite",
-    "markers"
+    "markers",
+    "rings"
    ],
-   "axis_ratio_measured": 0.9763,
-   "axis_ratio_expected": 0.9771,
+   "axis_ratio_measured": 0.9901,
+   "axis_ratio_expected": 0.9902,
    "disc_px": [
-    319.0,
     319.5,
-    108.5,
+    319.5,
+    110.0,
     111.0
    ],
    "markers_check": {
-    "pixels": 1965,
+    "pixels": 2182,
     "max_saturation": 0.0898876404494382,
     "limit": 0.2,
     "near_play_state_colour": 0
@@ -189,28 +190,35 @@
    ]
   },
   "uranus_body.png": {
-   "pixels_sha256": "ba4f42328480f8e9b22d56ebf42e60a25dbc9085c11b86aa6471101f214b3a60",
+   "pixels_sha256": "c0e1aeb98a562baabe2308b978ce2dab72084a6085c5857088ecb97dc601809b",
    "size": [
     640,
     640
    ]
   },
   "uranus_atmosphere.png": {
-   "pixels_sha256": "3b5b0ae91ca11166bd15e1588c72650fb817e7bcb1001bc628bdf39d73dfdd45",
+   "pixels_sha256": "38f48e27b6a8635e4f5acca6a76a4afa7f24ea832e502ad0eec386ba61343619",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "uranus_rings.png": {
+   "pixels_sha256": "8b1a2b4ff73a3b1f103c340ed4b13c87beea57cdfbd30723d230fcbbf52a169b",
    "size": [
     640,
     640
    ]
   },
   "uranus_markers.png": {
-   "pixels_sha256": "4939d48b59217b386d7f5ecebcb04dba01eb65453a90905feb35aec3c44a386a",
+   "pixels_sha256": "33e20331ef42abb4c1fbb67c230d317bffd40b866dffa3f6dd11703357246a2b",
    "size": [
     640,
     640
    ]
   },
   "uranus_composite.png": {
-   "pixels_sha256": "42637b98717524b531752387c56923e752c0c25560f6b4dc4c5bd9032c40805f",
+   "pixels_sha256": "9cba9e67f8c5e4e190725932df9b950c68da817e311d69e754bf0fd528ae2e45",
    "size": [
     640,
     640
@@ -245,7 +253,7 @@
    ]
   },
   "gas_giants_contact.png": {
-   "pixels_sha256": "9b03849f330b7a447f091ddac7afdae863988e30344140d028b23b3a0e8a8dce",
+   "pixels_sha256": "bb08885aef87c6a46533625de956acf647625da8115286505a005e6bb9060f7e",
    "size": [
     1600,
     1410
@@ -259,7 +267,7 @@
    ]
   },
   "system_overview.png": {
-   "pixels_sha256": "4aa9a299a04ef0238bf84c4ab5e7de532888fcbba5512943050b0d47821c1ba5",
+   "pixels_sha256": "140ad1f24ef9ec64c9cef61080ebc119d98d9f67575081a7f293dc8092400118",
    "size": [
     1280,
     720
