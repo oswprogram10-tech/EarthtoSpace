@@ -801,6 +801,12 @@ class MainWindow(QMainWindow):
         return True
 
     def _on_province_clicked(self, dense: int) -> None:
+        try:
+            self._province_clicked(dense)
+        finally:  # M5-D R2: whatever the click picked (water, another country, no state), the detail-map
+            self._refresh_detail_button()  # button follows the globe's selection now, never a stale one
+
+    def _province_clicked(self, dense: int) -> None:
         # The globe reports the province under the click point itself, so picking does not depend on
         # where the mouse last moved (a click without moving the mouse picks the right province).
         if self.region_inspector.split_dialog is not None:
@@ -887,6 +893,7 @@ class MainWindow(QMainWindow):
             g.select_readonly(-1)
         self.region_inspector.show_map_detail(d)
         self.switch_panel(0)
+        self._refresh_detail_button()
 
     def country_name_at(self, dense: int) -> str | None:
         """LABELS-01: the current owner's name of a province, from the simulation's region owner only.
@@ -998,6 +1005,7 @@ class MainWindow(QMainWindow):
             if not meta.has_geography and self._view_stack.currentWidget() is self.globe:
                 self.switch_layer(VIEW_LAYER_EARTH)
         self._reconcile_readonly_selection()
+        self._refresh_detail_button()
 
     def _open_player_capital_detail(self) -> None:
         """The start detail: the inspector on the player's capital state (when the scenario names one)."""

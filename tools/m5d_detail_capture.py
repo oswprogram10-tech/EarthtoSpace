@@ -198,6 +198,41 @@ def main() -> int:
         save(g.grabFramebuffer(), a.out / f"globe_{sid}_max_zoom_after.jpg")
         rep["states"][code] = r
 
+    # (3) R2: the button follows the globe's selection (water, another country, a game region)
+    def click_at(lat, lon):
+        g = w.globe
+        g.look_at(lat, lon, 0.35)
+        pump(app)
+        g.grabFramebuffer()
+        click(g)
+        pump(app)
+        return {"selected": w._selected_readonly_code(), "button_shown": not w._btn_detail_map.isHidden()}
+
+    stale = {}
+    for name, (la, lo) in (("water_35N_125E", (35.0, 125.0)), ("tokyo", (35.68, 139.69)), ("london", (51.5, -0.12))):
+        before = click_at(35.3609, 126.4433)
+        stale[name] = {"after_jeolla": before, "after_click": click_at(la, lo)}
+    rep["stale_button"] = stale
+    # (4) R2: every globe zoom step from the farthest to the closest, with a scene state selected
+    from game.renderer.globe.camera import DIST_MAX, DIST_MIN
+
+    click_at(35.3609, 126.4433)
+    sc_mod = sys.modules.get("game.renderer.detail_map.scene")
+    c0 = dict(sc_mod.COUNTERS) if sc_mod else {}
+    g = w.globe
+    g.look_at(35.3609, 126.4433, DIST_MAX)
+    steps = []
+    while True:
+        g.grabFramebuffer()
+        steps.append(round(float(g.camera.distance), 4))
+        if g.camera.distance <= DIST_MIN + 1e-9:
+            break
+        wheel(g, 1)
+        pump(app, 1)
+    c1 = dict(sc_mod.COUNTERS) if sc_mod else {}
+    rep["zoom_sweep"] = {"steps": len(steps), "first": steps[0], "last": steps[-1], "counters_unchanged": c0 == c1,
+                         "frames_drawn_globe": g.renderer_status()["frames_drawn"]}
+
     sim_hash1 = w.worker._core.state.compute_state_hash()
     rep["sim_hash"] = [str(sim_hash0), str(sim_hash1)]
     rep["sim_hash_unchanged"] = sim_hash0 == sim_hash1

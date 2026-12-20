@@ -355,3 +355,89 @@ def test_local_scenes_render_with_both_lods():
         st, _ = _render(ctx, r, cam)
         assert st["near_instances"] >= 1 and st["far_instances"] >= 1 and st["triangles"] > 0
         r.release()
+
+
+# ----------------------------------------------------------------------------- R2: stale button, real clicks
+def _click_latlon(w, lat, lon):
+    """A real mouse click on the globe page at (lat, lon) of the 2D software map (offscreen Qt has no GL)."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    g = w.globe
+    assert not g.using_gpu  # this test drives the ordinary (software) Qt path; the GL path: tools/m5d_detail_capture.py
+    r = g._fallback_rect(g.width(), g.height())
+    x = r.x() + (lon + 180.0) / 360.0 * r.width()
+    y = r.y() + (90.0 - lat) / 180.0 * r.height()
+    QTest.mouseClick(g, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(round(x)), int(round(y))))
+    QApplication.processEvents()
+
+
+def test_button_follows_real_clicks_water_other_states_and_game_regions(synthetic, win1836, monkeypatch):
+    w = win1836
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    from game.renderer.detail_map import scene as sc
+
+    sc.reset_counters()
+    opened = []
+    orig = w._open_map_detail
+    monkeypatch.setattr(w, "_open_map_detail", lambda d: (opened.append(d), orig(d)))
+    btn = w._btn_detail_map
+    jeolla = (35.0, 127.0)  # inside Jeolla on the 2D map
+    cases = [("water 35N 125E", (35.0, 125.0), True), ("Tokyo", (35.68, 139.69), True), ("London", (51.5, -0.12), False),
+             ("Gangwon (no scene in this set)", (37.6, 128.5), False)]
+    for name, (lat, lon), via_map_detail in cases:
+        _click_latlon(w, *jeolla)
+        assert w._selected_readonly_code() == "hist1836.JOS_JEOLLA" and not btn.isHidden(), name
+        n0 = len(opened)
+        _click_latlon(w, lat, lon)
+        assert btn.isHidden(), f"stale detail button after clicking {name}"
+        assert (len(opened) > n0) == via_map_detail, name
+        assert w.enter_detail_map() is False and w._detail_view is None  # a stale press could not open it either
+    _click_latlon(w, 35.0, 125.0)
+    md = w.region_inspector.map_detail
+    assert md is not None and md.kind == "water"
+    # the inspector and globe selections drew no detail object at any point
+    assert all(v == 0 for v in sc.COUNTERS.values())
+
+
+COLD_SCRIPT = r"""
+import json, os, sys
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["EARTHTOSPACE_DETAIL_MAP"] = "1"
+sys.path.insert(0, sys.argv[1])
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from game.ui.main_window import MainWindow
+from game.renderer.globe.camera import DIST_MAX, DIST_MIN
+S = os.path.join(sys.argv[1], "data", "scenario_1836.json")
+codes = [c["code"] for c in json.load(open(S, encoding="utf-8"))["countries"]]
+w = MainWindow(S, player_country_id=codes.index("GBR"), start_worker=False)
+w.resize(1460, 900); w.show(); app.processEvents()
+g = w.globe
+g.select_readonly(1019078490); w._on_readonly_state_selected(1019078490); app.processEvents()
+dists = []
+d = DIST_MAX
+g.look_at(35.36, 126.44, d)
+while True:
+    g.repaint(); app.processEvents(); dists.append(round(g.camera.distance, 4))
+    if g.camera.distance <= DIST_MIN + 1e-9:
+        break
+    g.camera.zoom_at(1.0, 0.0, 0.0, 1.3)
+print(json.dumps({"mods": sorted(m for m in sys.modules if m.startswith("game.renderer.detail_map")),
+                  "button": not w._btn_detail_map.isHidden(), "dists": dists}))
+w.close()
+"""
+
+
+def test_cold_globe_every_zoom_step_loads_no_detail_module():
+    _app()
+    r = subprocess.run([sys.executable, "-c", COLD_SCRIPT, str(ROOT)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    from game.renderer.globe.camera import DIST_MAX, DIST_MIN
+
+    assert out["dists"][0] == pytest.approx(DIST_MAX, abs=1e-3) and out["dists"][-1] == pytest.approx(DIST_MIN, abs=1e-3)
+    assert len(out["dists"]) > 10
+    # switch ON and a state selected: only the switch/path module, never the scene, renderer or view modules
+    assert out["mods"] == ["game.renderer.detail_map"]
