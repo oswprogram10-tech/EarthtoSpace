@@ -1,0 +1,7 @@
+entity,display_code,display_uid,year,people,wert,quelle,classification
+SAXONY,hist1836.EUR.ONE_SAXONY,504919516,1834,1595668,1,1,official_figure
+SAXONY,hist1836.EUR.ONE_SAXONY,504919516,1836,1625500,2,1,official_calculation_or_estimate
+SAXONY,hist1836.EUR.ONE_SAXONY,504919516,1837,1652114,1,1,official_figure
+BADEN,hist1836.EUR.ONE_BADEN,1104741332,1834,1230791,1,1,official_figure
+BADEN,hist1836.EUR.ONE_BADEN,1104741332,1836,1244171,1,1,official_figure
+BADEN,hist1836.EUR.ONE_BADEN,1104741332,1837,1263965,1,1,official_figure
