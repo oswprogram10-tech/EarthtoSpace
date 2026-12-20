@@ -17,6 +17,10 @@ houses / roads, which P1 keeps identical to R4), and --stitch joins two dumps in
     python tools/m5d_detail_compare.py --dump P1_DUMP --a local_data/m5d_detail_scenes --labels P1 x
     python tools/m5d_detail_compare.py --stitch R4_DUMP P1_DUMP --out OUT
 Extra P1 views: "fields" (a field row 160 m along the main road) and "door" (close on the central house's door).
+
+R2-QA: --views FILE renders only the views of that JSON file, {state id: {view: {"target": [x, y], "ty": height,
+"distance": m, "pitch_deg": d, "yaw_deg": d}}}, with exactly that camera on both sets (the reviewed houses and fields
+at their BEFORE places, so a moved house or a re-fitted field is seen from the same spot).
 """
 
 from __future__ import annotations
@@ -53,6 +57,7 @@ def main() -> int:
     ap.add_argument("--frames", type=int, default=5)
     ap.add_argument("--dump", type=Path, help="render only --a and write one PNG + JSON per view here")
     ap.add_argument("--stitch", nargs=2, type=Path, help="join two --dump folders into compare sheets in --out")
+    ap.add_argument("--views", type=Path, help="R2-QA: fixed cameras per state (JSON) instead of the presets")
     if "--stitch" in sys.argv:
         for req in ap._actions:
             req.required = False
@@ -78,10 +83,17 @@ def main() -> int:
     rep = {"gl": ctx.info["GL_RENDERER"], "size": [W, H], "frames": a.frames, "labels": [la, lb], "views": {}}
     if a.out is not None:
         a.out.mkdir(parents=True, exist_ok=True)
+    fixed = json.loads(a.views.read_text(encoding="utf-8")) if a.views else None
     for sid in sorted(sa["states"]):
+        if fixed is not None and sid not in fixed:
+            continue
         scenes = {la: load_scene(a.a, a.kit, sid)} if a.dump else {la: load_scene(a.a, a.kit, sid), lb: load_scene(a.b, a.kit, sid)}
         base = scenes[la]
-        views, targets = view_targets(base)
+        if fixed is not None:
+            views = {k: {q: v[q] for q in ("distance", "pitch_deg", "yaw_deg", "ty")} for k, v in fixed[sid].items()}
+            targets = {k: tuple(v["target"]) for k, v in fixed[sid].items()}
+        else:
+            views, targets = view_targets(base)
         rows = []
         for name, p in views.items():
             imgs, row = {}, {}
@@ -89,8 +101,8 @@ def main() -> int:
                 r = DetailRenderer(ctx, sc)
                 cam = r.default_camera()
                 cam.tx, cam.tz = targets[name]
-                cam.ty = base.height_at(cam.tx, cam.tz)  # the first set's ground: the identical camera for both
-                cam.distance, cam.pitch_deg, cam.yaw_deg = p["distance"], p["pitch_deg"], YAW.get(sid, 200.0)
+                cam.ty = p["ty"] if "ty" in p else base.height_at(cam.tx, cam.tz)  # the first set's ground: one camera
+                cam.distance, cam.pitch_deg, cam.yaw_deg = p["distance"], p["pitch_deg"], p.get("yaw_deg", YAW.get(sid, 200.0))
                 ms = []
                 for _ in range(a.frames):
                     st = r.render(fbo, W, H, cam)
@@ -104,7 +116,7 @@ def main() -> int:
                 a.dump.mkdir(parents=True, exist_ok=True)
                 Image.fromarray(imgs[la]).save(a.dump / f"{sid}_{name}.png")
                 row["camera_target"] = [round(float(targets[name][0]), 3), round(float(targets[name][1]), 3)]
-                row["camera"] = dict(views[name], yaw_deg=YAW.get(sid, 200.0))
+                row["camera"] = dict(views[name], yaw_deg=views[name].get("yaw_deg", YAW.get(sid, 200.0)))
                 rep["views"][f"{sid}/{name}"] = row
                 print(sid, name, row[la])
                 continue
