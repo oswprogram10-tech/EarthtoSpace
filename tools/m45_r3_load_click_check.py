@@ -20,6 +20,12 @@ Cases (Codex Windows review, M4-5 R3):
   8. after the cancelled input, a new click on B's screen acts
 
     python tools/m45_r3_load_click_check.py          (Windows: .venv\\Scripts\\python ...)
+    python tools/m45_r3_load_click_check.py --off-starts
+
+``--off-starts`` (ETS-M45-CIVIL-CLOSEOUT-R5-PERF): the three ordinary starts with the relief pilot OFF (environment
+flag removed), each in its own process through the same real entry: 1836, 1957 and 2035 with the start dialog's
+first country, 5x for a few weeks, then pause. Checks: no relief tab, no relief block in the state, the weeks
+advanced, and the game equals the engine alone playing the same weeks (same scenario, player and AI).
 
 Exit code 0 = every check passed.
 """
@@ -38,7 +44,11 @@ os.chdir(ROOT)
 from game.core.engine import SimulationCore  # noqa: E402,F401  (import order: engine before relief_pilot)
 from game.economy import relief_pilot as R  # noqa: E402
 
-os.environ[R.ENV_FLAG] = "1"
+OFF_START = "--off-start" in sys.argv  # this process plays one ordinary start with the relief pilot OFF
+if OFF_START:
+    os.environ.pop(R.ENV_FLAG, None)
+else:
+    os.environ[R.ENV_FLAG] = "1"
 
 from PySide6.QtCore import QPoint, Qt, QTimer  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -291,7 +301,103 @@ def driver(app: QApplication, tmp: Path) -> None:
         app.quit()
 
 
+def _off_driver(app: QApplication, scenario: str, dlg_box: list) -> None:
+    win = next(w for w in app.topLevelWidgets() if isinstance(w, MainWindow))
+    wk = win.worker
+    ri = win.region_inspector
+    buttons = {b.text(): b for b in win.findChildren(QPushButton)}
+
+    def pump(cond, secs=300.0) -> None:
+        t = time.monotonic()
+        while not cond():
+            app.processEvents()
+            time.sleep(0.02)
+            if time.monotonic() - t > secs:
+                raise TimeoutError("the game did not answer in time")
+
+    def week() -> int:
+        with wk._core_lock:
+            return int(wk._core.state.current_week)
+
+    try:
+        pump(lambda: ri._diff is not None)
+        dlg = dlg_box[0]
+        w0 = week()
+        check(f"{scenario}: started OFF, no relief tab", not ri.relief_tab_visible() and getattr(ri._diff, "relief", None) is None)
+        buttons["5x"].click()
+        pump(lambda: week() >= w0 + 3)
+        buttons["⏸"].click()
+        t = time.monotonic()
+        while time.monotonic() - t < 0.5:
+            app.processEvents()
+            time.sleep(0.02)
+        with wk._core_lock:
+            st = wk._core.state
+            n = int(st.current_week) - w0
+            h = st.compute_state_hash()
+            relief_block = bool(st.m45_relief)
+            pc = int(wk.player_country_id)
+        check(f"{scenario}: weeks advanced, still no relief block", n >= 3 and not relief_block, f"{n} weeks")
+        core = SimulationCore.load_scenario(str(dlg.selected_scenario_path), m3_override=dlg.enable_m3)
+        for _ in range(w0):
+            core.step_week()
+        for _ in range(n):
+            core.set_player_country(pc)
+            cs = core.state
+            cmds = evaluate_all_ai_countries(core.create_snapshot(),
+                                             [c for c in range(int(cs.country_id.shape[0])) if c != pc])
+            if cmds:
+                core.enqueue_commands(cmds)
+            core.step_week()
+        check(f"{scenario}: the window's game equals the engine alone", core.state.compute_state_hash() == h,
+              f"player row {pc}")
+    except Exception as exc:  # report, never hang
+        check(f"{scenario}: driver", False, f"{type(exc).__name__}: {exc}")
+    finally:
+        app.quit()
+
+
+def off_start_main(scenario: str) -> int:
+    """One ordinary start (relief pilot OFF) through the real entry; this process only."""
+    app = QApplication.instance() or QApplication(sys.argv)
+    dlg_box: list = []
+
+    def pick(self) -> int:
+        for i in range(self._scen_combo.count()):
+            if Path(self._scen_combo.itemData(i)).name == scenario:
+                self._scen_combo.setCurrentIndex(i)
+        self._list.setCurrentRow(0)
+        self._accept_selected()
+        dlg_box.append(self)
+        return int(CountrySelectDialog.DialogCode.Accepted)
+
+    CountrySelectDialog.exec = pick
+    QTimer.singleShot(0, lambda: _off_driver(app, scenario, dlg_box))
+    m2.launch_m2_app()
+    return 0 if RESULTS and all(r[1] for r in RESULTS) else 1
+
+
+def off_starts_main() -> int:
+    import subprocess
+
+    ok = True
+    for sc in ("scenario_1836.json", "scenario_1957.json", "scenario_2035.json"):
+        env = {k: v for k, v in os.environ.items() if k != R.ENV_FLAG}
+        p = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--off-start", sc], env=env,
+                           capture_output=True, text=True)
+        for line in p.stdout.splitlines():
+            if line.startswith(("PASS", "FAIL")):
+                print(line, flush=True)
+        ok = ok and p.returncode == 0
+    print("ALL OFF-START CHECKS PASSED" if ok else "OFF-START CHECKS FAILED")
+    return 0 if ok else 1
+
+
 def main() -> int:
+    if OFF_START:
+        return off_start_main(sys.argv[sys.argv.index("--off-start") + 1])
+    if "--off-starts" in sys.argv:
+        return off_starts_main()
     app = QApplication.instance() or QApplication(sys.argv)
     tmp = Path(tempfile.mkdtemp(prefix="m45_r3_"))
     CountrySelectDialog.exec = _pick_1836_prussia
