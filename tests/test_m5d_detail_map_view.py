@@ -612,3 +612,85 @@ def test_layer_switch_hides_the_button_and_entry_needs_the_globe_page_and_layer(
     assert sc.COUNTERS["renderers_released"] == sc.COUNTERS["renderers_created"]
     assert g.selected_readonly_uid() == JEOLLA_UID
     assert w.worker._core.state.compute_state_hash() == h0
+
+
+def test_gl_start_failure_is_shown_in_words_and_the_way_back_and_reentry_work(synthetic, win1836, monkeypatch):
+    """M5-D R4 (Codex): with a good kit, a failing Qt GL start (initializeGL) only stored the error inside the
+    widget: an empty single-colour area under the normal "표시 전용" title and status. The failure is injected
+    here only (moderngl.create_context raising, as when the context cannot be created)."""
+    import moderngl
+    from PySide6.QtWidgets import QApplication
+
+    from game.renderer.detail_map import scene as sc
+    from game.renderer.detail_map.view import GL_FAILED_MESSAGE
+    from game.ui.main_window import VIEW_LAYER_GLOBE
+
+    w = win1836
+    g = w.globe
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    _select_jeolla(w)
+    _zoom_globe(w)
+    sc.reset_counters()
+    state0 = ((g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance), g.selected_readonly_uid(),
+              w._layer_group.checkedId())
+    h0 = w.worker._core.state.compute_state_hash()
+    secret = r"C:\Users\someone\EarthtoSpace\local_data\m5d_detail_kit\house.glb"
+    real_create = moderngl.create_context
+
+    def boom(*a, **k):
+        raise RuntimeError(f"GLXBadFBConfig while opening {secret}")
+
+    def state():
+        return ((g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance), g.selected_readonly_uid(),
+                w._layer_group.checkedId())
+
+    # 1. a normal entry, then Qt's first initializeGL fails
+    assert w.enter_detail_map() is True
+    v = w._detail_view
+    assert "표시 전용" in v.lbl_title.text() and "표시 전용" in w._lbl_status.text()
+    assert v.failure == "" and v.lbl_message.isHidden() and not v.gl.isHidden()
+    monkeypatch.setattr(moderngl, "create_context", boom)
+    v.gl.initializeGL()  # what Qt calls when the page is first shown
+    assert v.gl.renderer is None and secret in v.gl.error  # kept for diagnosis only
+    QApplication.processEvents()  # the page changes after Qt's call has returned
+    assert v.failure == GL_FAILED_MESSAGE == w.detail_map_error == w._lbl_status.text()
+    assert not v.lbl_message.isHidden() and v.lbl_message.text() == GL_FAILED_MESSAGE and v.gl.isHidden()
+    assert "표시 전용" not in v.lbl_title.text() and "시작하지 못했습니다" in v.lbl_title.text()
+    for text in (v.lbl_title.text(), v.lbl_message.text(), w._lbl_status.text(), w._lbl_status.toolTip()):
+        assert secret not in text and "RuntimeError" not in text and "GLX" not in text and "local_data" not in text
+        assert ":\\" not in text and "/" not in text  # no file path of any kind
+    assert any("\uac00" <= ch <= "\ud7a3" for ch in GL_FAILED_MESSAGE)  # Korean words
+    assert not v.btn_back.isHidden() and v.btn_back.isEnabled()
+    # 2. the page's own way back: globe page and tab, camera, selection and layer as they were
+    v.btn_back.click()
+    assert w._detail_view is None and w._view_stack.currentWidget() is g
+    assert state() == state0 and state0[2] == VIEW_LAYER_GLOBE and not w._btn_detail_map.isHidden()
+    assert w._lbl_status.text() == "지구본으로 돌아왔습니다"
+    v._on_gl_failed()  # a late report from the left page changes nothing
+    w._on_detail_view_failed(v, GL_FAILED_MESSAGE)
+    assert w._lbl_status.text() == "지구본으로 돌아왔습니다" and w.detail_map_error == GL_FAILED_MESSAGE
+    # 3. the next entry, GL fine again: normal page, normal title and status, no trace of the failure
+    monkeypatch.setattr(moderngl, "create_context", real_create)
+    assert w.enter_detail_map() is True
+    v2 = w._detail_view
+    QApplication.processEvents()
+    assert v2 is not v and v2.failure == "" and w.detail_map_error == ""
+    assert "표시 전용" in v2.lbl_title.text() and "표시 전용" in w._lbl_status.text()
+    assert v2.lbl_message.isHidden() and not v2.gl.isHidden()
+    # 4. a failure still queued from the previous entry is delivered after a new entry: it stays out of it
+    v2.btn_back.click()
+    assert w.enter_detail_map() is True
+    v3 = w._detail_view
+    monkeypatch.setattr(moderngl, "create_context", boom)
+    v3.gl.initializeGL()  # fails, its page report is queued
+    monkeypatch.setattr(moderngl, "create_context", real_create)
+    v3.btn_back.click()  # left before the report was delivered
+    assert w.enter_detail_map() is True
+    v4 = w._detail_view
+    QApplication.processEvents()  # the stale report arrives now
+    assert v4.failure == "" and "표시 전용" in w._lbl_status.text() and w.detail_map_error == ""
+    assert v4.lbl_message.isHidden() and "표시 전용" in v4.lbl_title.text()
+    v4.btn_back.click()
+    assert state() == state0
+    assert sc.COUNTERS["renderers_released"] == sc.COUNTERS["renderers_created"]
+    assert w.worker._core.state.compute_state_hash() == h0

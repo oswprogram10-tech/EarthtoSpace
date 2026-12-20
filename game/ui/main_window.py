@@ -542,6 +542,7 @@ class MainWindow(QMainWindow):
         self.detail_map_error = msg
         view = DetailMapView(scene, msg)
         view.exit_requested.connect(self.exit_detail_map)
+        view.failed.connect(lambda m, v=view: self._on_detail_view_failed(v, m))
         self._view_stack.addWidget(view)
         self._view_stack.setCurrentWidget(view)
         self._detail_view, self._detail_state_code = view, code
@@ -549,6 +550,14 @@ class MainWindow(QMainWindow):
         self._btn_review_1836.setVisible(False)
         self._lbl_status.setText(msg or f"상세 지도(시험) · {scene.name} — 표시 전용, 게임 데이터 변화 없음")
         return scene is not None
+
+    def _on_detail_view_failed(self, view, message: str) -> None:
+        """R4: the open detail page could not start its GL: its Korean message replaces the normal status. A report
+        from a page that is no longer the open one (left, or replaced by a newer entry) is ignored."""
+        if view is not self._detail_view:
+            return
+        self.detail_map_error = message
+        self._lbl_status.setText(message)
 
     def exit_detail_map(self) -> None:
         """Back to the globe: the detail page and its GPU objects are released (nothing stays behind)."""

@@ -2,7 +2,9 @@
 
 Left drag orbits, right/middle drag pans, the wheel moves the detail camera (never the globe's). The top bar
 holds the "지구본으로 돌아가기" button. When the scene or a model is missing the page says so in words and
-draws nothing (no stand-in shapes, no success message).
+draws nothing (no stand-in shapes, no success message). R4: when the GL context or renderer cannot start
+(initializeGL), the page also says so in Korean in place of its normal title, instead of an empty single-colour
+area; the raw exception stays in DetailGL.error (never shown, it can hold local paths).
 """
 
 from __future__ import annotations
@@ -17,7 +19,13 @@ from game.ui.elided_label import ElidedLabel
 from .scene import DetailScene
 
 
+GL_FAILED_MESSAGE = ("이 화면에서 상세 지도 그래픽(OpenGL 3.3)을 시작하지 못해 상세 지도를 표시할 수 없습니다. "
+                     "위의 '지구본으로 돌아가기'로 돌아갈 수 있습니다. 게임 데이터는 바뀌지 않았습니다.")
+
+
 class DetailGL(QOpenGLWidget):
+    gl_failed = Signal()  # initializeGL could not start the context / renderer (details: self.error)
+
     def __init__(self, scene: DetailScene, parent=None) -> None:
         super().__init__(parent)
         self.scene = scene
@@ -42,6 +50,7 @@ class DetailGL(QOpenGLWidget):
         except Exception as exc:  # no GL 3.3: say so, draw nothing
             self.error = f"{type(exc).__name__}: {exc}"
             self.renderer = None
+            self.gl_failed.emit()  # R4: to the page that shows this widget (it replaces its normal title)
 
     def paintGL(self) -> None:  # noqa: N802 - Qt API
         if self.renderer is None or self.camera is None:
@@ -89,10 +98,14 @@ class DetailGL(QOpenGLWidget):
 class DetailMapView(QWidget):
     exit_requested = Signal()
 
+    failed = Signal(str)  # R4: the Korean message shown on this page when its GL could not start
+
     def __init__(self, scene: DetailScene | None, message: str = "", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("DetailMapView")
         self.scene = scene
+        self.failure = ""  # the message this page shows after a GL start failure ("" while it works)
+        self._released = False
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -119,11 +132,27 @@ class DetailMapView(QWidget):
         self.lbl_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if scene is not None:
             self.gl = DetailGL(scene)
+            # queued: the page changes after Qt's initializeGL call has returned, not inside it
+            self.gl.gl_failed.connect(self._on_gl_failed, Qt.ConnectionType.QueuedConnection)
             lay.addWidget(self.gl, 1)
             self.lbl_message.setVisible(False)
-        else:
-            lay.addWidget(self.lbl_message, 1)
+        lay.addWidget(self.lbl_message, 1)
+
+    def _on_gl_failed(self) -> None:
+        """The GL area could not start: show the reason in words instead of an empty area and the normal title.
+        A page already left (released) ignores a late report, so it can never reach a newer page."""
+        if self._released or self.failure:
+            return
+        self.failure = GL_FAILED_MESSAGE
+        name = self.scene.name if self.scene is not None else "상세 지도"
+        self.lbl_title.setText(f"상세 지도(시험) · {name} — 그래픽을 시작하지 못했습니다")
+        self.lbl_message.setText(GL_FAILED_MESSAGE)
+        self.lbl_message.setVisible(True)
+        if self.gl is not None:
+            self.gl.setVisible(False)
+        self.failed.emit(GL_FAILED_MESSAGE)
 
     def release(self) -> None:
+        self._released = True
         if self.gl is not None:
             self.gl.release_gpu()
