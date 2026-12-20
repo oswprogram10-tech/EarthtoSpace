@@ -10,7 +10,13 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import AckJournalCommand, Command, SelectTechCommand
+from game.core.commands import (
+    AckJournalCommand,
+    CancelReliefOrderCommand,
+    Command,
+    PlaceReliefOrderCommand,
+    SelectTechCommand,
+)
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -19,12 +25,15 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
-    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged)."""
-    if getattr(diff, "journal", None) is None:
-        return diff
+    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view; ETS-M45-CIVIL-CLOSEOUT-R3:
+    likewise into the relief view (each OFF: diff unchanged)."""
     import dataclasses
 
-    return dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "journal", None) is not None:
+        diff = dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "relief", None) is not None:
+        diff = dataclasses.replace(diff, relief=dataclasses.replace(diff.relief, timeline=int(timeline)))
+    return diff
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
@@ -129,6 +138,24 @@ class SimWorker(QThread):
                                  " — 불러온 게임에서 다시 누르세요")
         return [c for c in cmds if not (isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline)]
 
+    def _drop_stale_relief_commands(self, cmds: list[Command]) -> list[Command]:
+        """ETS-M45-CIVIL-CLOSEOUT-R3: a relief order or cancel clicked on the screen of a game that a successful load
+        has since replaced (its timeline is older) is dropped and reported, never applied to the loaded game (where
+        the same order number can be a different order). A failed load changes no timeline, so the running game's
+        clicks are kept; commands without a timeline (-1: not from the window) and every other command are kept as
+        before."""
+
+        def stale(c: Command) -> bool:
+            return isinstance(c, (PlaceReliefOrderCommand, CancelReliefOrderCommand)) \
+                and int(c.timeline) >= 0 and int(c.timeline) != self._timeline
+
+        n = sum(1 for c in cmds if stale(c))
+        if not n:
+            return cmds
+        self.status_message.emit(f"불러오기 전 화면에서 누른 구호 발주·취소 {n}건은 적용하지 않았습니다"
+                                 " — 불러온 게임에서 다시 확인하세요")
+        return [c for c in cmds if not stale(c)]
+
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:
             self._pending_save_path = str(path)
@@ -157,7 +184,7 @@ class SimWorker(QThread):
 
     def _execute_one_week_locked(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
         self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
-        player_cmds = self._drop_stale_journal_acks(self._drain_commands())
+        player_cmds = self._drop_stale_relief_commands(self._drop_stale_journal_acks(self._drain_commands()))
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 

@@ -1367,3 +1367,775 @@ def test_finalfix_failing_trial_stops_early_with_the_same_decision(monkeypatch):
         assert oa["last_dispatch"]["why"] == ob["last_dispatch"]["why"]
         assert oa["last_dispatch"]["protect"]["allowed"] == ob["last_dispatch"]["protect"]["allowed"]
     assert any(k >= 0 for k in stops)  # some trials stopped early
+
+
+# ------------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT (supply ledger, wait display)
+def _until_wait_after_partial(core, order):
+    """Step through the engine until the order, after a partial purchase, waits on a full check (not a kept one)."""
+    st = core.state
+    for w in range(12):
+        if w == order[2]:
+            core.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(st), order[0], order[1])])
+        _step(core)
+        o = st.m45_relief["orders"][0] if st.m45_relief["orders"] else None
+        if o is not None and o["dispatched"] > 0.0 and o["last_dispatch"]["why"] == "PROTECT_WAIT" \
+                and int(o["last_dispatch"]["protect"].get("reused_weeks", 0)) == 0:
+            return o
+    raise AssertionError("no wait after a partial purchase")
+
+
+@pytest.mark.parametrize("order", [(QTY, CAP, 2), (QTY, CAP, 0), (10000.0, 300.0, 0)])
+def test_closeout_wait_beyond_the_used_fill_tolerance_names_its_cause(order):
+    """After the first (partial) purchase has used most of the order's one fill-ratio tolerance (0.1 %p), the next
+    weeks wait because a further purchase would exceed what is left of it, although that fall is smaller than 0.1 %p
+    (3,000 at 1,000 at week 2: 0.0014 %p, which the tab used to show no number for at all). The engine decision is
+    unchanged; the tab now names the fall that blocked it and how much of the tolerance the order already used."""
+    from game.ui.panels.region_inspector import relief_status_text
+
+    core = _core()
+    st = core.state
+    o = _until_wait_after_partial(core, order)
+    pr = o["last_dispatch"]["protect"]
+    used = float(pr["fall_used"])
+    # the engine's own reason: no other cause recorded, the fall exceeds what is left of the tolerance
+    assert "reorder_week_run" not in pr and "overflow_run" not in pr and "unused_run" not in pr
+    assert R.PROTECT_TOLERANCE - used < float(pr["fall"]) < R.PROTECT_TOLERANCE and used > 0.0
+    h = st.compute_state_hash()
+    v = R.view(st)
+    ov = v.orders[0]
+    assert ov.protect_fall_used == pytest.approx(used) and st.compute_state_hash() == h  # read only
+    text = relief_status_text(v, _posen(st), int(st.current_week))
+    pct = float(pr["fall"]) * 100.0
+    shown = f"−{pct:.2f}%p" if pct >= 0.005 else f"−{pct:.4f}%p"
+    assert f"{ov.protect_blocked_qty:,.0f}을 사면 {ov.protect_region_name} {ov.protect_week}주 주민 곡물 충족률 {shown}" \
+        in text
+    left = max(0.0, R.PROTECT_TOLERANCE - used) * 100.0
+    assert (f"발주당 충족률 하락 허용 {R.PROTECT_TOLERANCE * 100:.2f}%p 중 이 발주가 앞서 산 구호가 "
+            f"{used * 100:.3f}%p 사용, 남은 {left:.3f}%p를 넘음") in text
+
+
+def test_closeout_partial_purchase_line_does_not_claim_the_rest_was_exceeded():
+    """In the week of a partial purchase the recorded use already includes the share just bought: the tab says the
+    tolerance was exceeded and how much the purchase used, never a 'rest' computed after the purchase."""
+    from game.ui.panels.region_inspector import relief_status_text
+
+    core = _core()
+    st = core.state
+    core.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(st), QTY, CAP)])
+    _step(core)
+    o = _order(st)
+    pr = o["last_dispatch"]["protect"]
+    assert o["last_dispatch"]["why"] == "PROTECT_PARTIAL" and pr["fall"] > R.PROTECT_TOLERANCE
+    text = relief_status_text(R.view(st), _posen(st), int(st.current_week))
+    assert (f"발주당 충족률 하락 허용 {R.PROTECT_TOLERANCE * 100:.2f}%p를 넘음 — 이번에 허용한 양까지 "
+            f"{float(pr['fall_used']) * 100:.3f}%p 사용") in text
+    assert "남은" not in text
+
+
+def test_closeout_real_window_wait_cause_survives_save_and_resume(tmp_path, monkeypatch):
+    """Through the real window and worker: 3,000 at 1,000 ordered at week 2 is bought in part, then waits; the tab
+    names the blocking fall and the used tolerance, and shows the same text after a save and load through the
+    worker's own thread, with the game continuing identically and every cargo settled once."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    try:
+        worker = w.worker
+        posen = _posen(worker._core.state)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        for _ in range(2):
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        ri.set_selected_region(posen)
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        for _ in range(2):  # week 2: partial purchase; week 3: wait on a full check
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        o = _order(worker._core.state)
+        assert o["last_dispatch"]["why"] == "PROTECT_WAIT" and o["dispatched"] > 0.0
+        ri.set_selected_region(posen)
+        before = ri.relief_current_text()
+        assert "남은" in before and "를 넘음" in before and R.why_text("PROTECT_WAIT") in before
+        path = tmp_path / "closeout_wait.sav"
+        saved, loaded = [], []
+        worker.save_finished.connect(saved.append)
+        worker.load_finished.connect(loaded.append)
+        worker.start()
+        worker.request_save(path)
+        _wait(app, lambda: bool(saved))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        h_saved = worker._core.state.compute_state_hash()
+        straight = [worker._core.state.compute_state_hash() for _ in range(6) if worker._execute_one_week(True, 1, PRU)]
+        worker._stop_requested = False
+        worker.start()
+        worker.request_load(path)
+        _wait(app, lambda: bool(loaded))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        assert worker._core.state.compute_state_hash() == h_saved
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri.set_selected_region(posen)
+        assert ri.relief_current_text() == before
+        resumed = [worker._core.state.compute_state_hash() for _ in range(6) if worker._execute_one_week(True, 1, PRU)]
+        assert resumed == straight
+        o = _order(worker._core.state)
+        assert len(set(o["done_cargo"])) == len(o["done_cargo"]) and R.errors(worker._core.state) == []
+        assert o["settled"] + o["refunded"] == pytest.approx(o["spent"] - sum(cg["money"] for cg in o["cargo"]))
+    finally:
+        w.close()
+
+
+def test_closeout_supply_ledger_separates_encroachment_from_indirect_variance():
+    """The supply and transport ledger (tools/m45_supply_ledger.py) over 104 weeks with the AI on, 3,000 at 1,000
+    pre-positioned at week 0, against the game without the order:
+    - protected supply: relief draws only above each source's keep, never while a Prussian region is below the
+      existing reorder point, never on a saturated edge or one where ordinary cargo waited, the flooded people never
+      get less while relief is counted for them, and nothing is lost, spilled or returned unused;
+    - real support: the flooded people get more before the country's own week-51 shortage, all of it relief fed;
+    - no region-week before that shortage is worse, and after it the other regions' net extra unmet grain is no more
+      than the grain relief fed (no amplification);
+    - the later worse region-weeks are indirect: moving the same amount between two other regions at week 0, with
+      no relief and nobody eating more, also gives them (the shortage's ordinary reorder order is that sensitive).
+    The ledger is not empty: with the supply protection switched off it finds the harm before week 52."""
+    from tools.m45_supply_ledger import analyse, play
+
+    weeks = 104
+    base = play(None, weeks)
+    run = play((QTY, CAP, 0), weeks)
+    res = analyse(base, run)
+    assert res["errors"] == [] and res["draws"] >= 1 and res["drawn"] >= 1.0
+    assert res["A1_below_keep"] == 0 and res["A2_while_short"] == 0 and res["A3_saturated_edge"] == 0
+    assert res["A4_stricken_short"] == [] and res["A5_waste"] == {"lost": 0.0, "overflow": 0.0, "returned": 0.0}
+    o = res["order"]
+    assert o["served"] == pytest.approx(o["delivered"]) == pytest.approx(o["dispatched"]) and o["open_cargo"] == 0
+    assert len(set(o["cargo_ids"])) == len(o["cargo_ids"]) and o["settled"] == pytest.approx(o["spent"])
+    posen = base["posen"]
+    fed_base = sum(base["weeks"][w]["reg"][posen]["got"] for w in range(52))
+    fed_run = sum(run["weeks"][w]["reg"][posen]["got"] for w in range(52))
+    assert fed_run > fed_base + 250.0
+    assert res["C_worse_early"] == 0
+    assert res["B_late_net_other_extra_unmet"] <= res["B_fed"]
+    plac = analyse(base, play("move:312:hist1836.PRU_SAXONY:hist1836.PRU_SILESIA", weeks))
+    assert plac["drawn"] == 0.0 and plac["C_worse_cells"] > 0 and plac["C_first_worse_week"] >= 52
+    mut = analyse(base, play((QTY, CAP, 0), weeks, mutate="no_protect"))
+    assert mut["C_worse_early"] > 0 and mut["B_late_net_other_extra_unmet"] > mut["B_fed"]
+
+
+# ------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R2 (Windows review: read-only cancel)
+def _map_detail(uid=999_999):
+    import types
+
+    return types.SimpleNamespace(region_uid=uid, kind="area", title="지도 상세(시험)", lines=["지도 전용"])
+
+
+def _readonly_state():
+    import types
+
+    st = types.SimpleNamespace(region_uid=999_998, name="읽기 전용 주(시험)", pieces=1, area_km2=1.0)
+    return st, types.SimpleNamespace(tag="RO", name="읽기 전용 나라(시험)")
+
+
+def _ai_step(core) -> None:
+    """One week as the game worker plays it: the AI orders for every other country, then the engine week."""
+    from game.ai import evaluate_all_ai_countries
+
+    st = core.state
+    others = [c for c in range(int(st.country_id.shape[0])) if c != PRU]
+    cmds = evaluate_all_ai_countries(core.create_snapshot(), others)
+    if cmds:
+        core.enqueue_commands(cmds)
+    _step(core)
+
+
+def test_r2_read_only_view_neither_orders_nor_cancels_playing_screen_cancels(monkeypatch):
+    """Windows review (reproduced on the code before this fix): a read-only view (map-only detail or read-only state)
+    already sent no new relief order, but its cancel button stayed enabled and cancelled the open order. The existing
+    read-only rule of the region panel now covers both: both buttons disabled with the reason, a late click (the
+    handler called after the view turned read-only) sends nothing, the weekly updates keep it so, and the game runs
+    exactly as one where nothing was clicked. Back on the playing screen cancel works as before."""
+    w = _window(monkeypatch, on=True)
+    ref = _core()
+    try:
+        worker = w.worker
+        st = worker._core.state
+        posen = _posen(st)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, False)  # playing screen, nothing to cancel yet
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        ref.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(ref.state), QTY, CAP)])
+        w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        _ai_step(ref)
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, True)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        for show in (lambda: ri.show_map_detail(_map_detail()), lambda: ri.show_readonly_state(*_readonly_state())):
+            show()
+            assert ri._readonly is not None and ri.relief_actions_enabled == (False, False)
+            assert "읽기 전용" in ri._btn_relief_cancel.toolTip() and "읽기 전용" in ri._btn_relief_order.toolTip()
+            ri._btn_relief_cancel.click()
+            ri._btn_relief_order.click()
+            ri._on_relief_cancel()  # a late click delivered after the switch
+            ri._on_relief_order()
+            assert sent == []
+            for _ in range(2):  # weekly updates keep the read-only view and its disabled buttons
+                w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+                _ai_step(ref)
+                assert ri._readonly is not None and ri.relief_actions_enabled == (False, False)
+            assert worker._core.state.compute_state_hash() == ref.state.compute_state_hash()
+        o = _order(worker._core.state)
+        assert o["status"] == "open" and o["dispatch_open"] and o["close_reason"] == ""
+        # back on the playing screen: cancel is possible and works through the engine
+        ri.set_selected_region(posen)
+        assert ri._readonly is None and ri.relief_actions_enabled == (True, True)
+        ri._btn_relief_cancel.click()
+        assert len(sent) == 1 and isinstance(sent[0], CancelReliefOrderCommand)
+        w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        o = _order(worker._core.state)
+        assert not o["dispatch_open"] and o["close_reason"] == "CANCELLED"
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, False)
+    finally:
+        w.close()
+
+
+def test_r2_read_only_view_through_save_and_load_keeps_the_rule(tmp_path, monkeypatch):
+    """Saved while a read-only view is shown and an order is open, loaded through the worker's own thread and the
+    window's signals: whatever the window then shows follows the rule (read-only: nothing can be sent; playing
+    screen: cancel enabled while the order is open), the resumed game continues exactly as the uninterrupted one,
+    and every relief cargo is settled once."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    try:
+        worker = w.worker
+        posen = _posen(worker._core.state)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        ri.set_selected_region(posen)
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        for _ in range(2):
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        ri.show_map_detail(_map_detail())
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        path = tmp_path / "r2_readonly.sav"
+        saved, loaded = [], []
+        worker.save_finished.connect(saved.append)
+        worker.load_finished.connect(loaded.append)
+        worker.start()
+        worker.request_save(path)
+        _wait(app, lambda: bool(saved))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        h_saved = worker._core.state.compute_state_hash()
+        straight = [worker._core.state.compute_state_hash() for _ in range(9) if worker._execute_one_week(True, 1, PRU)]
+        worker._stop_requested = False
+        worker.start()
+        worker.request_load(path)
+        _wait(app, lambda: bool(loaded))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        app.processEvents()
+        assert worker._core.state.compute_state_hash() == h_saved
+        o = _order(worker._core.state)
+        assert o["status"] == "open" and o["dispatch_open"]
+        ri._on_relief_cancel()  # a click still queued from before the load
+        if ri._readonly is not None:
+            assert ri.relief_actions_enabled == (False, False) and sent == []
+        else:
+            assert ri.relief_actions_enabled[1] and len(sent) == 1
+            sent.clear()
+            worker._cmd_queue.queue.clear()  # this check's click is not part of the compared game
+        resumed = [worker._core.state.compute_state_hash() for _ in range(9) if worker._execute_one_week(True, 1, PRU)]
+        assert resumed == straight
+        o = _order(worker._core.state)
+        assert len(set(o["done_cargo"])) == len(o["done_cargo"]) and R.errors(worker._core.state) == []
+        assert o["settled"] + o["refunded"] == pytest.approx(o["spent"] - sum(cg["money"] for cg in o["cargo"]))
+    finally:
+        w.close()
+
+
+# ---------------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R3 (stale clicks across loads)
+@pytest.fixture(scope="module")
+def r3_saves(tmp_path_factory):
+    """Three saves made by the engine itself: A (order 1 = 3,000 / 1,000 open), B (a different order 1 =
+    10,000 / 2,000 open, its own commitment) and E (no order)."""
+    d = tmp_path_factory.mktemp("r3")
+
+    def make(name, order, weeks):
+        core = _core()
+        posen = _posen(core.state)
+        for w in range(weeks):
+            if order is not None and w == order[2]:
+                core.enqueue_commands([PlaceReliefOrderCommand(PRU, posen, order[0], order[1])])
+            core.step_week()
+        path = d / name
+        save_simulation(core, path)
+        return path
+
+    a = make("A.sav", (QTY, CAP, 0), 2)
+    b = make("B.sav", (10000.0, 2000.0, 1), 3)
+    e = make("E.sav", None, 3)
+    bad = d / "broken.sav"
+    bad.write_bytes(b"not a save")
+    return {"A": a, "B": b, "E": e, "bad": bad}
+
+
+def _dispose_window(w) -> None:
+    """Free a test window and its game right away (each holds a whole 1836 game; many of them in one run would
+    otherwise stay in memory until the end of the run)."""
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    wk = w.worker
+    if wk.isRunning():
+        wk.stop()
+    w.close()
+    wk._core = None
+    w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QApplication.processEvents()
+    gc.collect()
+
+
+def _r3_session(monkeypatch, first):
+    """The game window with its own worker thread; the save `first` is loaded through it (paused)."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    wk = w.worker
+    ev = {"loaded": [], "failed": [], "msgs": []}
+    wk.load_finished.connect(ev["loaded"].append)
+    wk.load_failed.connect(ev["failed"].append)
+    wk.status_message.connect(ev["msgs"].append)
+    wk.start()
+    wk.request_load(first)
+    _wait(app, lambda: len(ev["loaded"]) == 1)
+    app.processEvents()
+    ri = w.region_inspector
+    ri.set_selected_region(_posen(wk._core.state))
+    return w, app, wk, ri, ev
+
+
+def _r3_load(app, wk, ev, path, ok=True):
+    n_ok, n_bad = len(ev["loaded"]), len(ev["failed"])
+    wk.request_load(path)
+    _wait(app, lambda: len(ev["loaded"]) > n_ok or len(ev["failed"]) > n_bad)
+    app.processEvents()
+    assert (len(ev["loaded"]) > n_ok) is ok
+
+
+def _r3_end(app, w, wk):
+    wk.stop()
+    _wait(app, lambda: wk.isFinished())
+
+
+def _r3_control(path, weeks=1):
+    """The same save loaded and played with nothing clicked (the AI plays the other countries, as in the worker)."""
+    core = load_simulation(path, experiment=context_of(_core()))
+    core.set_player_country(PRU)
+    for _ in range(weeks):
+        _ai_step(core)
+    return core
+
+
+def _r3_week(w, wk):
+    w._on_state_diff(wk._execute_one_week(True, 1, wk.player_country_id))
+
+
+def test_r3_cancel_clicked_on_save_a_is_not_applied_to_save_b_with_the_same_order_number(monkeypatch, r3_saves):
+    """Codex Windows review (reproduced on ac123780 and d5b66d5): paused in save A, "cancel" clicked on A's open
+    order 1, save B loaded before the next tick: B's own order 1 was cancelled and its commitment released. Now the
+    click carries A's load generation and the worker drops it after the successful load: B runs exactly as with no
+    click (state hash, commitment), the drop is reported, and a cancel clicked on B's own screen then works."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        assert ri.relief_actions_enabled == (True, True)
+        ri._btn_relief_cancel.click()
+        (cmd,) = list(wk._cmd_queue.queue)
+        assert isinstance(cmd, CancelReliefOrderCommand) and cmd.order_id == 1 and cmd.timeline == wk.timeline == 1
+        _r3_load(app, wk, ev, r3_saves["B"])
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        b_outstanding = R.outstanding(st)
+        assert b_outstanding > 0.0 and _order(st)["qty"] == 10000.0
+        _r3_week(w, wk)
+        ref = _r3_control(r3_saves["B"])
+        assert st.compute_state_hash() == ref.state.compute_state_hash()
+        assert _order(st)["dispatch_open"] and R.outstanding(st) == pytest.approx(R.outstanding(ref.state))
+        assert any("구호 발주·취소 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
+        # B's own screen: its timeline, and its cancel is applied
+        assert ri._diff.relief.timeline == wk.timeline == 2
+        ri.set_selected_region(_posen(st))
+        ri._btn_relief_cancel.click()
+        _r3_week(w, wk)
+        assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r3_order_clicked_on_save_a_is_not_placed_in_the_loaded_empty_save(monkeypatch, r3_saves):
+    """The start side of the same review: a new order clicked on save E's screen, then a save without an order loaded
+    before the next tick, used to be placed (and shipped) there. Now nothing is ordered in the loaded game, which runs
+    exactly as with no click; an order clicked on the loaded game's own screen is placed as before."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["E"])
+    try:
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        assert [type(c) for c in wk._cmd_queue.queue] == [PlaceReliefOrderCommand]
+        _r3_load(app, wk, ev, r3_saves["E"])  # another successful load (here: the same file again, a fresh game)
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        _r3_week(w, wk)
+        assert st.m45_relief["orders"] == [] and R.outstanding(st) == 0.0
+        assert st.compute_state_hash() == _r3_control(r3_saves["E"]).state.compute_state_hash()
+        ri.set_selected_region(_posen(st))
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        _r3_week(w, wk)
+        assert len(st.m45_relief["orders"]) == 1 and _order(st)["qty"] == QTY and R.outstanding(st) > 0.0
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("click", ["cancel", "order"])
+def test_r3_failed_load_keeps_the_running_games_clicks(monkeypatch, r3_saves, click):
+    """A load that fails replaces nothing: the click made on the running game's screen is still applied to it, exactly
+    as in a game where no load was tried."""
+    import game.ui.main_window as mw
+
+    warned: list = []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))  # the real dialog is modal
+    first = r3_saves["A"] if click == "cancel" else r3_saves["E"]
+    w, app, wk, ri, ev = _r3_session(monkeypatch, first)
+    try:
+        if click == "cancel":
+            ri._btn_relief_cancel.click()
+        else:
+            ri._relief_qty.setValue(QTY)
+            ri._relief_cap.setValue(CAP)
+            ri._btn_relief_order.click()
+        (cmd,) = list(wk._cmd_queue.queue)
+        _r3_load(app, wk, ev, r3_saves["bad"], ok=False)
+        _r3_end(app, w, wk)
+        assert wk.timeline == 1 and len(warned) == 1 and "현재 게임은 그대로" in warned[0]
+        _r3_week(w, wk)
+        st = wk._core.state
+        ref = load_simulation(first, experiment=context_of(_core()))
+        ref.set_player_country(PRU)
+        ref.enqueue_commands([cmd])
+        _ai_step(ref)
+        assert st.compute_state_hash() == ref.state.compute_state_hash()
+        if click == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1 and _order(st)["status"] == "open"
+        assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r3_no_click_control_and_same_save_clicks_are_unchanged(monkeypatch, r3_saves):
+    """Control: with no click, loading A then B gives B exactly as loaded and played alone; and in one save, an order
+    then a cancel on its own screen are applied as before (no load in between)."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        _r3_load(app, wk, ev, r3_saves["B"])
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        _r3_week(w, wk)
+        assert st.compute_state_hash() == _r3_control(r3_saves["B"]).state.compute_state_hash()
+        assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
+    finally:
+        _dispose_window(w)
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["E"])
+    try:
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        _r3_week(w, wk)
+        assert len(st.m45_relief["orders"]) == 1 and _order(st)["status"] == "open"
+        ri.set_selected_region(_posen(st))
+        ri._btn_relief_cancel.click()
+        _r3_week(w, wk)
+        assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r3_worker_filter_drops_only_stale_relief_commands_and_keeps_order(monkeypatch):
+    """The worker's filter itself: only relief orders and cancels stamped with an older load generation are dropped;
+    the current generation's relief clicks, relief commands without a generation (-1: not from the window), journal
+    and every other queued command stay, in their queue order."""
+    from game.core.commands import AckJournalCommand, SelectTechCommand
+
+    w = _window(monkeypatch, on=True)
+    try:
+        wk = w.worker
+        wk._timeline = 3
+        msgs: list = []
+        wk.status_message.connect(msgs.append)
+        old_cancel = CancelReliefOrderCommand(PRU, 1, timeline=2)
+        old_order = PlaceReliefOrderCommand(PRU, 8, QTY, CAP, timeline=0)
+        cur_cancel = CancelReliefOrderCommand(PRU, 1, timeline=3)
+        cur_order = PlaceReliefOrderCommand(PRU, 8, QTY, CAP, timeline=3)
+        plain = CancelReliefOrderCommand(PRU, 1)
+        tech = SelectTechCommand(PRU, "tech.x")
+        ack = AckJournalCommand(PRU, "e", timeline=3)
+        cmds = [old_cancel, cur_order, plain, tech, old_order, ack, cur_cancel]
+        kept = wk._drop_stale_relief_commands(cmds)
+        assert kept == [cur_order, plain, tech, ack, cur_cancel]
+        assert msgs == ["불러오기 전 화면에서 누른 구호 발주·취소 2건은 적용하지 않았습니다 — 불러온 게임에서 다시 확인하세요"]
+        msgs.clear()
+        assert wk._drop_stale_relief_commands([cur_order, plain]) == [cur_order, plain] and msgs == []
+        # the log key (command log, order of execution) does not include the generation
+        assert old_cancel.to_log_key() == cur_cancel.to_log_key() == plain.to_log_key()
+    finally:
+        _dispose_window(w)
+
+
+# ------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R4 (a button press that spans a save switch)
+def _r4_ready(w, app, ri):
+    """The window shown with the relief tab in front, as the player sees it (real Qt mouse and key events)."""
+    w.show()
+    ri._tabs.setCurrentIndex(ri._relief_tab_index)
+    app.processEvents()
+
+
+def _r4_button(ri, which):
+    return ri._btn_relief_cancel if which == "cancel" else ri._btn_relief_order
+
+
+def _r4_prepare(ri, which):
+    if which == "order":
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+
+
+def _r4_first(which, r3_saves):
+    return r3_saves["A"] if which == "cancel" else r3_saves["E"]
+
+
+def _r4_second(which, r3_saves):
+    return r3_saves["B"] if which == "cancel" else r3_saves["E"]
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+@pytest.mark.parametrize("move_back", [False, True])
+def test_r4_press_on_save_a_release_on_save_b_sends_nothing(monkeypatch, r3_saves, which, move_back):
+    """Windows 125% review of 65cef73 (reproduced here before this fix): the button pressed while save A was still
+    shown (B's load already requested) and released at the same spot right after B's screen appeared was handled as a
+    click on B's screen: B's separate 10,000 order was cancelled, or an order was placed (312 shipped) in the empty
+    save. Now the press keeps its screen: the button is let go when B's screen appears and the release sends nothing,
+    also when the pointer leaves and comes back first (the button goes down again). B runs exactly as with no input,
+    and a new click on B's screen then works."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert btn.isDown() and ri._diff.relief.timeline == 1
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        assert ri._diff.relief.timeline == 2 and not btn.isDown()  # B shown: the stale press is let go
+        if move_back:
+            QTest.mouseMove(btn, QPoint(-20, -20))
+            QTest.mouseMove(btn, pos)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        app.processEvents()
+        assert sent == [] and list(wk._cmd_queue.queue) == []
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)
+        st = wk._core.state
+        assert st.compute_state_hash() == _r3_control(_r4_second(which, r3_saves)).state.compute_state_hash()
+        if which == "cancel":
+            assert _order(st)["dispatch_open"] and _order(st)["qty"] == 10000.0
+        else:
+            assert st.m45_relief["orders"] == []
+        # a new, ordinary click on B's own screen is applied
+        ri.set_selected_region(_posen(st))
+        _r4_prepare(ri, which)
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, btn.rect().center())
+        assert len(sent) == 1 and sent[0].timeline == 2
+        _r3_week(w, wk)
+        if which == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1 and _order(st)["qty"] == QTY
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_keyboard_and_accessibility_follow_the_same_rule(monkeypatch, r3_saves, which):
+    """Space held on save A's screen and released after B's screen appeared sends nothing; on the screen shown, Space
+    and the accessibility "Press" action send one command each (with that screen's load generation)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAccessible, QAccessibleActionInterface
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        btn.setFocus()
+        QTest.keyPress(btn, Qt.Key.Key_Space)
+        assert btn.isDown()
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        QTest.keyRelease(btn, Qt.Key.Key_Space)
+        app.processEvents()
+        assert sent == []
+        ri.set_selected_region(_posen(wk._core.state))
+        _r4_prepare(ri, which)
+        btn.setFocus()
+        QTest.keyClick(btn, Qt.Key.Key_Space)
+        assert len(sent) == 1 and sent[0].timeline == 2
+        if which == "cancel":  # one cancel is enough; the accessible press is checked on the order button too
+            iface = QAccessible.queryAccessibleInterface(ri._btn_relief_order)
+        else:
+            iface = QAccessible.queryAccessibleInterface(btn)
+        _r4_prepare(ri, "order")
+        iface.actionInterface().doAction(QAccessibleActionInterface.pressAction())
+        _wait(app, lambda: len(sent) >= 2, secs=5.0)  # the accessible press animates the click (Qt timer)
+        assert len(sent) == 2 and isinstance(sent[1], PlaceReliefOrderCommand) and sent[1].timeline == 2
+    finally:
+        _r3_end(app, w, wk)
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_failed_load_and_same_screen_presses_still_act(monkeypatch, r3_saves, which):
+    """A load that fails changes no screen: the press held across it acts on release (the running game). Pressed and
+    dragged off the button: nothing (Qt), and the next ordinary click acts."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    import game.ui.main_window as mw
+
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: None)  # the real dialog is modal
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        # dragged off: no click
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        QTest.mouseMove(btn, QPoint(-30, -30))
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(-30, -30))
+        assert sent == []
+        # held across a failed load: acts
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        _r3_load(app, wk, ev, r3_saves["bad"], ok=False)
+        assert btn.isDown()
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and sent[0].timeline == 1
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)
+        st = wk._core.state
+        if which == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r4_read_only_switch_while_held_and_a_new_press_afterwards(monkeypatch, r3_saves):
+    """Held on the playing screen while the view turns read-only: let go, nothing sent; back on the playing screen
+    the old press does not act, a new press does."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        _r3_end(app, w, wk)
+        _r4_ready(w, app, ri)
+        btn = ri._btn_relief_cancel
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        ri.show_map_detail(_map_detail())
+        assert not btn.isDown() and ri.relief_actions_enabled == (False, False)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        ri.set_selected_region(_posen(wk._core.state))
+        ri._tabs.setCurrentIndex(ri._relief_tab_index)
+        ri._on_relief_cancel()  # a late click of the old press: judged against the screen it was pressed on
+        assert sent == []
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and isinstance(sent[0], CancelReliefOrderCommand) and sent[0].timeline == 1
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_click_while_the_load_is_prepared_and_consecutive_loads(monkeypatch, r3_saves, which):
+    """A click completed on save A's screen while B is being loaded (not shown yet) carries A's generation and is
+    dropped by the worker (R3) once B is in; a press held across two loads in a row (B, then E/A) sends nothing.
+    The loaded game runs exactly as with no input."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        n_ok = len(ev["loaded"])
+        wk.request_load(_r4_second(which, r3_saves))
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)  # A still shown
+        assert len(sent) == 1 and sent[0].timeline == 1
+        _wait(app, lambda: len(ev["loaded"]) > n_ok)
+        app.processEvents()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        third = r3_saves["E"] if which == "cancel" else r3_saves["A"]
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        _r3_load(app, wk, ev, third)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and wk.timeline == 4
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)  # the A-screen click from before is dropped here (older generation)
+        st = wk._core.state
+        assert st.compute_state_hash() == _r3_control(third).state.compute_state_hash()
+        assert any("구호 발주·취소 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
+    finally:
+        _dispose_window(w)
