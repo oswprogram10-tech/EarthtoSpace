@@ -1,0 +1,212 @@
+"""M5-D detail map: load one placed scene (scene JSON + terrain grid) and the approved model kit.
+
+CPU only (NumPy + Pillow). Nothing here is reached from the globe: the module is imported the first time the
+player presses "상세 지도(시험)" and the counters below let tests prove that zooming the globe never loads or
+draws a detail object.
+
+Coordinates (as written by tools/m5d_detail_map.py): x east and y south in metres from the window's NW corner,
+z = elevation in metres. The GPU world is X = x, Y = z (up), Z = y (a right-handed frame). A model's local
+frame is Y up with the door / front on +Z; yaw_deg turns +Z to (sin yaw, cos yaw) in (x, y).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+SCENE_SCHEMA = "ets.m5d.detail_scene/1"
+# Same value as near_radius_m in tools/m5d_detail/states_1836.json (a test keeps them equal).
+NEAR_RADIUS_M = 160.0
+GROUND_TEX = 2048  # 1200 m window -> about 0.59 m per texel for fields, roads and water
+
+# Load/draw counters. Tests read them to prove the globe never creates, loads or draws detail objects.
+COUNTERS = {"scene_loads": 0, "model_files_loaded": 0, "renderers_created": 0, "renderers_released": 0,
+            "frames_drawn": 0, "draw_calls": 0, "instances_drawn": 0}
+
+
+def reset_counters() -> None:
+    for k in COUNTERS:
+        COUNTERS[k] = 0
+
+
+class SceneUnavailable(Exception):
+    """The scene or a model it needs is missing or does not match its lock. Shown to the player as-is:
+    the view never draws a stand-in for a missing model."""
+
+
+@dataclass
+class ModelMesh:
+    id: str
+    kind: str
+    near: dict[str, np.ndarray]
+    far: dict[str, np.ndarray]
+    radius_m: float
+    height_m: float
+
+
+@dataclass
+class InstanceSet:
+    model: str
+    # (n, 5) float32: x, z(up), y, scale, yaw_rad
+    data: np.ndarray
+
+
+@dataclass
+class DetailScene:
+    id: str
+    name: str
+    state: str
+    region_uid: int
+    window_m: float
+    step_m: float
+    heights: np.ndarray  # (n, n) float32, rows = y (south), cols = x (east)
+    water: np.ndarray
+    stream: np.ndarray
+    ground_rgba: np.ndarray  # (GROUND_TEX, GROUND_TEX, 4) uint8 overlay: fields, roads, water
+    models: dict[str, ModelMesh]
+    instances: list[InstanceSet]
+    anchor: tuple[float, float]
+    raw: dict = field(repr=False, default_factory=dict)
+
+    def height_at(self, x: float, y: float) -> float:
+        n = self.heights.shape[0]
+        gx = min(max(x / self.step_m, 0.0), n - 1.001)
+        gy = min(max(y / self.step_m, 0.0), n - 1.001)
+        i, j = int(gy), int(gx)
+        fy, fx = gy - i, gx - j
+        h = self.heights
+        return float((h[i, j] * (1 - fx) + h[i, j + 1] * fx) * (1 - fy) + (h[i + 1, j] * (1 - fx) + h[i + 1, j + 1] * fx) * fy)
+
+    def counts(self) -> dict:
+        houses = sum(int(s.data.shape[0]) for s in self.instances if self.models[s.model].kind == "house")
+        total = sum(int(s.data.shape[0]) for s in self.instances)
+        return {"houses": houses, "nature": total - houses, "fields": len(self.raw.get("fields", [])),
+                "roads": len(self.raw.get("roads", [])), "facilities": len(self.raw.get("facilities", []))}
+
+
+def _sha256_arrays(z, prefix_order=("near", "far")) -> str:
+    h = hashlib.sha256()
+    for p in prefix_order:
+        for k in ("pos", "nrm", "col", "idx"):
+            h.update(np.ascontiguousarray(z[f"{p}_{k}"]).tobytes())
+    return h.hexdigest()
+
+
+def load_kit_models(kit: Path, ids: list[str]) -> dict[str, ModelMesh]:
+    man_p = kit / "kit_manifest.json"
+    if not man_p.is_file():
+        raise SceneUnavailable(f"모델 키트가 없습니다: {man_p} (tools/m5d_detail_kit.py로 승인 원본 ZIP에서 만듭니다)")
+    man = json.loads(man_p.read_text(encoding="utf-8"))
+    out: dict[str, ModelMesh] = {}
+    problems: list[str] = []
+    for mid in sorted(set(ids)):
+        info = man.get("models", {}).get(mid)
+        f = kit / "models" / f"{mid}.npz"
+        if info is None or not f.is_file():
+            problems.append(f"{mid}: 키트에 없음")
+            continue
+        with np.load(f) as z:
+            if _sha256_arrays(z) != info["arrays_sha256"]:
+                problems.append(f"{mid}: 배열 SHA-256이 키트 목록과 다름")
+                continue
+            near = {k: np.ascontiguousarray(z[f"near_{k}"]) for k in ("pos", "nrm", "col", "idx")}
+            far = {k: np.ascontiguousarray(z[f"far_{k}"]) for k in ("pos", "nrm", "col", "idx")}
+        COUNTERS["model_files_loaded"] += 1
+        out[mid] = ModelMesh(mid, str(info["kind"]), near, far, float(info["footprint_r_m"]), float(info["height_m"]))
+    if problems:
+        raise SceneUnavailable("모델을 쓸 수 없습니다 — " + "; ".join(problems))
+    return out
+
+
+# ----------------------------------------------------------------------------- ground overlay
+PADDY = (92, 128, 74, 235)
+PADDY_BUND = (150, 140, 96, 255)
+DRY = (146, 118, 78, 230)
+DRY_EDGE = (112, 90, 60, 255)
+ROAD = {"main": (176, 152, 112, 255), "lane": (168, 146, 108, 250), "farm": (150, 132, 98, 235),
+        "landing": (172, 150, 112, 255), "door": (160, 140, 104, 240)}
+SQUARE = (184, 164, 126, 255)
+SEA = (54, 86, 104, 255)
+STREAM = (70, 104, 112, 220)
+
+
+def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: float, size: int = GROUND_TEX) -> np.ndarray:
+    from PIL import Image, ImageDraw
+
+    k = size / window_m
+    sea = Image.fromarray(((water & ~stream) * 255).astype(np.uint8)).resize((size, size), Image.BILINEAR)
+    stm = Image.fromarray((stream * 255).astype(np.uint8)).resize((size, size), Image.BILINEAR)
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for f in raw.get("fields", []):
+        poly = [(float(a) * k, float(b) * k) for a, b in f["polygon"]]
+        if f["type"] == "paddy":
+            d.polygon(poly, fill=PADDY, outline=PADDY_BUND, width=max(1, int(round(1.0 * k))))
+        else:
+            d.polygon(poly, fill=DRY, outline=DRY_EDGE, width=max(1, int(round(0.6 * k))))
+            # furrows along the long side (thin darker lines every 1.2 m)
+            p = np.array(f["polygon"], dtype=np.float64)
+            e0, e1 = p[1] - p[0], p[2] - p[1]
+            a, b = (e0, e1) if np.hypot(*e0) >= np.hypot(*e1) else (e1, e0)
+            o = p[0] if np.hypot(*e0) >= np.hypot(*e1) else p[1]
+            nb = np.hypot(*b)
+            for t in np.arange(0.6, nb, 1.2):
+                q0 = o + b / nb * t
+                q1 = q0 + a
+                d.line([(q0[0] * k, q0[1] * k), (q1[0] * k, q1[1] * k)], fill=DRY_EDGE, width=1)
+    for fac in raw.get("facilities", []):
+        if "polygon" in fac:
+            d.polygon([(float(a) * k, float(b) * k) for a, b in fac["polygon"]], fill=SQUARE)
+    order = {"farm": 0, "door": 1, "lane": 2, "landing": 3, "main": 4}
+    for r in sorted(raw.get("roads", []), key=lambda r: (order.get(r["class"], 0), r["id"])):
+        pts = [(float(p[0]) * k, float(p[1]) * k) for p in r["points"]]
+        w = max(1, int(round(float(r["width_m"]) * k)))
+        if len(pts) >= 2:
+            d.line(pts, fill=ROAD.get(r["class"], ROAD["lane"]), width=w, joint="curve")
+            rad = w / 2.0
+            for x, y in (pts[0], pts[-1]):
+                d.ellipse([x - rad, y - rad, x + rad, y + rad], fill=ROAD.get(r["class"], ROAD["lane"]))
+    out = np.array(img)
+    for m, col in ((np.array(stm), STREAM), (np.array(sea), SEA)):
+        a = (m.astype(np.float32) / 255.0)[..., None]
+        out[..., :3] = (out[..., :3] * (1 - a) + np.array(col[:3], np.float32) * a).astype(np.uint8)
+        out[..., 3] = np.maximum(out[..., 3], (a[..., 0] * col[3]).astype(np.uint8))
+    return out
+
+
+# ----------------------------------------------------------------------------- loading
+def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
+    p = scenes / f"{scene_id}.json"
+    if not p.is_file():
+        raise SceneUnavailable(f"배치 장면이 없습니다: {p} (tools/m5d_detail_map.py build로 만듭니다)")
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    if raw.get("schema") != SCENE_SCHEMA:
+        raise SceneUnavailable(f"장면 형식이 다릅니다: {raw.get('schema')!r}")
+    bad = {k: v for k, v in raw.get("validation", {}).items() if v}
+    if bad:
+        raise SceneUnavailable(f"배치 검사에 실패한 장면입니다: {bad}")
+    tp = scenes / raw["terrain"]["file"]
+    if not tp.is_file():
+        raise SceneUnavailable(f"지형 격자가 없습니다: {tp}")
+    with np.load(tp) as t:
+        heights = np.ascontiguousarray(t["heights"], dtype=np.float32)
+        water = np.ascontiguousarray(t["water"], dtype=bool)
+        stream = np.ascontiguousarray(t["stream"], dtype=bool)
+        step = float(t["step_m"])
+    ids = sorted({h["model"] for h in raw["houses"]} | {raw["nature_models"][n["e"]] for n in raw["nature"]})
+    models = load_kit_models(kit, ids)
+    rows: dict[str, list] = {}
+    for h in raw["houses"]:
+        rows.setdefault(h["model"], []).append((h["x"], h["z"], h["y"], h["scale"], np.radians(h["yaw_deg"])))
+    for n in raw["nature"]:
+        rows.setdefault(raw["nature_models"][n["e"]], []).append((n["x"], n["z"], n["y"], n["s"], np.radians(n["yaw"])))
+    inst = [InstanceSet(m, np.array(rows[m], dtype=np.float32)) for m in sorted(rows)]
+    ground = ground_overlay(raw, water, stream, float(raw["window_m"]))
+    COUNTERS["scene_loads"] += 1
+    a = raw.get("anchor") or [raw["window_m"] / 2, raw["window_m"] / 2]
+    return DetailScene(raw["id"], raw.get("name", raw["id"]), raw["state"], int(raw["region_uid"]), float(raw["window_m"]),
+                       step, heights, water, stream, ground, models, inst, (float(a[0]), float(a[1])), raw)

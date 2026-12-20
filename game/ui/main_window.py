@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 
 from pathlib import Path
 
@@ -159,6 +160,18 @@ class MainWindow(QMainWindow):
         self._btn_review_1836.toggled.connect(self.set_review_overlay_visible)
         self._btn_review_1836.adjustSize()
         self._btn_review_1836.move(8, 8)
+        # M5-D detail map (opt-in trial, default OFF): an explicit button opens a separate detail page for the
+        # selected read-only 1836 state; its own "지구본으로 돌아가기" button comes back. The globe's zoom or
+        # distance never opens it, and the globe never creates, loads or draws a detail object.
+        self._detail_view = None
+        self._detail_state_code = ""
+        self.detail_map_error = ""
+        self._btn_detail_map = QPushButton("상세 지도(시험)", center_box)
+        self._btn_detail_map.setObjectName("DetailMapEnter")
+        self._btn_detail_map.setToolTip("선택한 주의 상세 지도를 엽니다(표시 전용 시험판). 게임 데이터는 바뀌지 않습니다.")
+        self._btn_detail_map.clicked.connect(lambda: self.enter_detail_map())
+        self._btn_detail_map.adjustSize()
+        self._btn_detail_map.setVisible(False)
         # JOSEON-REVIEW-FIX-01 / FALLBACK-WIDTH-02: the short map warning badge (full text in its tooltip).
         # Like the review button it floats over the map (top-right corner), outside every layout: it is
         # never cut by a narrow status line and never raises the window's minimum width.
@@ -378,6 +391,8 @@ class MainWindow(QMainWindow):
             btn.setToolTip("" if ok else "아직 열리지 않은 화면입니다 (우주 기술·탐사로 해금)")
 
     def switch_layer(self, layer: int) -> None:
+        if self._detail_view is not None:
+            self.exit_detail_map()
         if not self.layer_unlocked(layer):
             self._lbl_status.setText("아직 열리지 않은 화면입니다 (우주 기술·탐사로 해금)")
             layer = VIEW_LAYER_GLOBE if self.scenario_meta.has_geography else VIEW_LAYER_EARTH
@@ -409,6 +424,7 @@ class MainWindow(QMainWindow):
         ok = self.review_overlay_available()
         if not ok and self._btn_review_1836.isChecked():
             self._btn_review_1836.setChecked(False)
+        ok = ok and getattr(self, "_detail_view", None) is None  # the detail page has its own back button
         self._btn_review_1836.setVisible(ok)
         if ok:
             self._btn_review_1836.raise_()  # stay above the map pages of the stack
@@ -453,6 +469,84 @@ class MainWindow(QMainWindow):
             b.blockSignals(True)
             b.setChecked(on)
             b.blockSignals(False)
+
+    # ------------------------------------------------------------------ M5-D detail map (opt-in trial)
+    @staticmethod
+    def detail_map_enabled() -> bool:
+        """EARTHTOSPACE_DETAIL_MAP=1 turns the trial on (same switch as game.renderer.detail_map.ENV).
+        Read here without importing the detail package, so a game without the switch never imports it."""
+        return os.environ.get("EARTHTOSPACE_DETAIL_MAP", "").strip() == "1"
+
+    def _selected_readonly_code(self) -> str:
+        g, b = self.globe, self.readonly_binding
+        if g is None or b is None:
+            return ""
+        st = b.state_by_uid(g.selected_readonly_uid())
+        return st.code if st is not None else ""
+
+    def detail_map_scene_for(self, state_code: str) -> str:
+        if not (self.detail_map_enabled() and state_code and self.scenario_meta.start_year == 1836):
+            return ""
+        from game.renderer.detail_map import scene_ids_by_state
+
+        return scene_ids_by_state().get(state_code, "")
+
+    def _refresh_detail_button(self) -> None:
+        b = self._btn_detail_map
+        ok = (self._detail_view is None and self.globe is not None and self._view_stack.currentWidget() is self.globe
+              and bool(self.detail_map_scene_for(self._selected_readonly_code())))
+        b.setVisible(ok)
+        if ok:
+            y = 8 + (self._btn_review_1836.height() + 4 if not self._btn_review_1836.isHidden() else 0)
+            b.move(8, y)
+            b.raise_()
+
+    def enter_detail_map(self, state_code: str | None = None) -> bool:
+        """Open the detail page of a read-only 1836 state (default: the one selected on the globe). False
+        with a status message when the trial is off, the state has no scene or its models are missing.
+        Reads local files only; never touches the simulation, the save or the globe's camera."""
+        code = state_code or self._selected_readonly_code()
+        sid = self.detail_map_scene_for(code)
+        if not sid:
+            self._lbl_status.setText("이 주에는 상세 지도가 없습니다")
+            return False
+        if self._detail_view is not None:
+            self.exit_detail_map()
+        from game.renderer.detail_map import kit_dir, scenes_dir
+        from game.renderer.detail_map.scene import SceneUnavailable, load_scene
+        from game.renderer.detail_map.view import DetailMapView
+
+        try:
+            scene, msg = load_scene(scenes_dir(), kit_dir(), sid), ""
+        except SceneUnavailable as exc:
+            scene, msg = None, f"상세 지도를 열 수 없습니다: {exc}"
+        self.detail_map_error = msg
+        view = DetailMapView(scene, msg)
+        view.exit_requested.connect(self.exit_detail_map)
+        self._view_stack.addWidget(view)
+        self._view_stack.setCurrentWidget(view)
+        self._detail_view, self._detail_state_code = view, code
+        self._btn_detail_map.setVisible(False)
+        self._btn_review_1836.setVisible(False)
+        self._lbl_status.setText(msg or f"상세 지도(시험) · {scene.name} — 표시 전용, 게임 데이터 변화 없음")
+        return scene is not None
+
+    def exit_detail_map(self) -> None:
+        """Back to the globe: the detail page and its GPU objects are released (nothing stays behind)."""
+        view = self._detail_view
+        if view is None:
+            return
+        self._detail_view, self._detail_state_code = None, ""
+        view.release()
+        if self.globe is not None:
+            self._view_stack.setCurrentWidget(self.globe)
+        else:
+            self._view_stack.setCurrentWidget(self.viewport)
+        self._view_stack.removeWidget(view)
+        view.deleteLater()
+        self._refresh_review_button()
+        self._refresh_detail_button()
+        self._lbl_status.setText("지구본으로 돌아왔습니다")
 
     def _ensure_globe(self) -> bool:
         """Create the globe view once: earth map + the player's map theme. False (with a reason) on failure."""
@@ -672,6 +766,7 @@ class MainWindow(QMainWindow):
             return
         self.region_inspector.show_readonly_state(st, b.countries[st.country])
         self.switch_panel(0)
+        self._refresh_detail_button()
 
     def _read_snapshot(self):
         """Read-only StateSnapshot for the region edit panel (never the live SimState)."""
@@ -838,6 +933,7 @@ class MainWindow(QMainWindow):
             return
         self.region_inspector.set_selected_region(region_id)
         self.switch_panel(0)
+        self._refresh_detail_button()
 
     def _on_unexplored_clicked(self, region_id: int) -> None:
         _ = region_id
@@ -1037,5 +1133,6 @@ class MainWindow(QMainWindow):
                     self._lbl_status.setText(reason)
 
     def closeEvent(self, event) -> None:
+        self.exit_detail_map()
         self.worker.stop()
         super().closeEvent(event)

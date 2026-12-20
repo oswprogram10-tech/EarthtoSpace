@@ -1,0 +1,58 @@
+"""M5-D opt-in 1836 detail map (default OFF).
+
+The detail map is a separate view with its own camera: it is entered and left only through an explicit
+button ("상세 지도(시험)" / "지구본으로 돌아가기"), never through the globe's zoom or distance. The globe
+never imports this package's data, GPU or view modules, so zooming the globe in creates, loads and draws
+no detail object.
+
+Switch: EARTHTOSPACE_DETAIL_MAP=1 (anything else, or unset, keeps it off).
+Data (local only, built by tools/m5d_detail_kit.py and tools/m5d_detail_map.py from the user's approved
+originals and SHA-locked terrain tiles; nothing of it is committed):
+    EARTHTOSPACE_DETAIL_SCENES (default local_data/m5d_detail_scenes)
+    EARTHTOSPACE_DETAIL_KIT    (default local_data/m5d_detail_kit)
+This module imports nothing heavy: it only reads the switch and resolves paths.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ENV = "EARTHTOSPACE_DETAIL_MAP"
+ENV_SCENES = "EARTHTOSPACE_DETAIL_SCENES"
+ENV_KIT = "EARTHTOSPACE_DETAIL_KIT"
+_ROOT = Path(__file__).resolve().parents[3]
+
+
+def enabled() -> bool:
+    return os.environ.get(ENV, "").strip() == "1"
+
+
+def scenes_dir() -> Path:
+    p = os.environ.get(ENV_SCENES, "")
+    return Path(p) if p else _ROOT / "local_data" / "m5d_detail_scenes"
+
+
+def kit_dir() -> Path:
+    p = os.environ.get(ENV_KIT, "")
+    return Path(p) if p else _ROOT / "local_data" / "m5d_detail_kit"
+
+
+def scene_ids_by_state() -> dict[str, str]:
+    """state code -> scene id for scenes whose JSON and terrain files are present. Cheap: reads one small
+    summary JSON; loads no scene, model or GPU object."""
+    import json
+
+    d = scenes_dir()
+    s = d / "summary.json"
+    if not s.is_file():
+        return {}
+    try:
+        data = json.loads(s.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for sid, v in sorted(data.get("states", {}).items()):
+        if (d / f"{sid}.json").is_file() and (d / f"{sid}_terrain.npz").is_file():
+            out[str(v["state"])] = sid
+    return out

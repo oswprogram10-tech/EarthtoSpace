@@ -1,0 +1,352 @@
+"""M5-D detail map R1: default-OFF detail page, explicit enter/exit, globe counter-examples.
+
+The globe must never create, load or draw a detail object, whatever its zoom. These tests use the real
+1836 MainWindow (offscreen), a synthetic scene + kit (always available) and, when present, the local scenes
+built by tools/m5d_detail_map.py. The GL-window path (xvfb / Windows) is driven by tools/m5d_detail_capture.py.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+ROOT = Path(__file__).resolve().parents[1]
+S1836 = ROOT / "data" / "scenario_1836.json"
+LOCAL_SCENES = ROOT / "local_data" / "m5d_detail_scenes"
+LOCAL_KIT = ROOT / "local_data" / "m5d_detail_kit"
+JEOLLA_UID = 1019078490
+
+
+def _app():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+# ----------------------------------------------------------------------------- synthetic data
+def _box(hx, hz, h, col):
+    p = np.array([[x, y, z] for x in (-hx, hx) for y in (0, h) for z in (-hz, hz)], np.float32)
+    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    idx = np.array([[a, b, c, a, c, d] for a, b, c, d in faces], np.uint32).reshape(-1)
+    nrm = p / np.linalg.norm(p, axis=1, keepdims=True)
+    return {"pos": p, "nrm": nrm.astype(np.float32), "col": np.tile(np.array(col, np.float32), (8, 1)), "idx": idx}
+
+
+def _write_kit(d: Path, models: dict[str, tuple[str, dict]]) -> None:
+    (d / "models").mkdir(parents=True)
+    man = {"schema": "test", "models": {}}
+    for mid, (kind, m) in models.items():
+        arrs = {f"{lod}_{k}": m[k] for lod in ("near", "far") for k in ("pos", "nrm", "col", "idx")}
+        np.savez(d / "models" / f"{mid}.npz", **arrs)
+        h = hashlib.sha256()
+        for lod in ("near", "far"):
+            for k in ("pos", "nrm", "col", "idx"):
+                h.update(np.ascontiguousarray(arrs[f"{lod}_{k}"]).tobytes())
+        man["models"][mid] = {"kind": kind, "footprint_r_m": 5.0, "height_m": 4.0, "arrays_sha256": h.hexdigest()}
+    (d / "kit_manifest.json").write_text(json.dumps(man), encoding="utf-8")
+
+
+def _write_scene(d: Path, sid="test_scene", state="hist1836.JOS_JEOLLA", n=26, step=4.0) -> None:
+    d.mkdir(parents=True, exist_ok=True)
+    W = (n - 1) * step
+    heights = np.zeros((n, n), np.float32)
+    water = np.zeros((n, n), bool)
+    water[:, :3] = True
+    np.savez(d / f"{sid}_terrain.npz", heights=heights, water=water, stream=np.zeros((n, n), bool), step_m=np.float32(step))
+    scene = {"schema": "ets.m5d.detail_scene/1", "id": sid, "state": state, "region_uid": JEOLLA_UID, "name": "시험 장면",
+             "window_m": W, "anchor": [W / 2, W / 2], "terrain": {"file": f"{sid}_terrain.npz", "step_m": step},
+             "roads": [{"id": "main", "class": "main", "width_m": 3.6, "points": [[20, 60, 0], [90, 60, 0]]}],
+             "houses": [{"id": "h000", "model": "house_x", "x": W / 2, "y": W / 2, "z": 0.0, "scale": 1.0, "yaw_deg": 0.0}],
+             "fields": [{"id": "f000", "type": "paddy", "polygon": [[60, 70], [90, 70], [90, 95], [60, 95]]}],
+             "facilities": [], "nature": [{"e": "shrub", "x": 30.0, "y": 30.0, "z": 0.0, "s": 1.0, "yaw": 0.0}],
+             "nature_models": {"shrub": "shrub_x"}, "validation": {"house_overlap": 0}}
+    (d / f"{sid}.json").write_text(json.dumps(scene, ensure_ascii=False), encoding="utf-8")
+    (d / "summary.json").write_text(json.dumps({"states": {sid: {"state": state}}}), encoding="utf-8")
+
+
+@pytest.fixture()
+def synthetic(tmp_path, monkeypatch):
+    scenes, kit = tmp_path / "scenes", tmp_path / "kit"
+    _write_scene(scenes)
+    _write_kit(kit, {"house_x": ("house", _box(4, 3, 4, (0.8, 0.2, 0.1))), "shrub_x": ("nature", _box(1, 1, 1, (0.1, 0.5, 0.1)))})
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_SCENES", str(scenes))
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_KIT", str(kit))
+    return scenes, kit
+
+
+def _gl():
+    moderngl = pytest.importorskip("moderngl")
+    for kw in ({"backend": "egl"}, {}):
+        try:
+            return moderngl.create_standalone_context(require=330, **kw)
+        except Exception:
+            continue
+    pytest.skip("no standalone GL 3.3 context on this machine")
+
+
+# ----------------------------------------------------------------------------- switch / config
+def test_switch_is_off_by_default_and_named_once(monkeypatch):
+    from game.renderer import detail_map
+    from game.ui.main_window import MainWindow
+
+    monkeypatch.delenv(detail_map.ENV, raising=False)
+    assert not detail_map.enabled() and not MainWindow.detail_map_enabled()
+    for v in ("0", "true", "yes", ""):
+        monkeypatch.setenv(detail_map.ENV, v)
+        assert not detail_map.enabled() and not MainWindow.detail_map_enabled()
+    monkeypatch.setenv(detail_map.ENV, "1")
+    assert detail_map.enabled() and MainWindow.detail_map_enabled()
+
+
+def test_near_radius_matches_the_placement_config():
+    from game.renderer.detail_map.scene import NEAR_RADIUS_M
+
+    cfg = json.loads((ROOT / "tools" / "m5d_detail" / "states_1836.json").read_text(encoding="utf-8"))
+    assert NEAR_RADIUS_M == float(cfg["near_radius_m"])
+
+
+def test_globe_code_never_references_the_detail_map():
+    for p in sorted((ROOT / "game" / "renderer" / "globe").glob("*.py")):
+        assert "detail_map" not in p.read_text(encoding="utf-8"), p.name
+
+
+# ----------------------------------------------------------------------------- switch OFF: nothing imported
+OFF_SCRIPT = r"""
+import json, os, sys
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ.pop("EARTHTOSPACE_DETAIL_MAP", None)
+sys.path.insert(0, sys.argv[1])
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from game.ui.main_window import MainWindow
+S = os.path.join(sys.argv[1], "data", "scenario_1836.json")
+codes = [c["code"] for c in json.load(open(S, encoding="utf-8"))["countries"]]
+w = MainWindow(S, player_country_id=codes.index("GBR"), start_worker=False)
+w.resize(1460, 900); w.show(); app.processEvents()
+g = w.globe
+g.look_at(35.36, 126.44, 0.6)
+for _ in range(40):
+    g.camera.zoom_at(1.0, 0.0, 0.0, 1.3)
+g.repaint(); app.processEvents()
+g.select_readonly(1019078490); w._on_readonly_state_selected(1019078490); app.processEvents()
+ok = w.enter_detail_map("hist1836.JOS_JEOLLA")
+print(json.dumps({"mods": sorted(m for m in sys.modules if m.startswith("game.renderer.detail_map")),
+                  "button": not w._btn_detail_map.isHidden(), "entered": ok, "view": w._detail_view is not None,
+                  "distance": g.camera.distance}))
+w.close()
+"""
+
+
+def test_switch_off_globe_max_zoom_imports_and_draws_nothing():
+    _app()
+    r = subprocess.run([sys.executable, "-c", OFF_SCRIPT, str(ROOT)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["mods"] == [] and out["button"] is False and out["entered"] is False and out["view"] is False
+    from game.renderer.globe.camera import DIST_MIN
+
+    assert out["distance"] == pytest.approx(DIST_MIN)
+
+
+# ----------------------------------------------------------------------------- switch ON: round trip
+@pytest.fixture()
+def win1836(monkeypatch):
+    _app()
+    from game.ui.main_window import MainWindow
+
+    codes = [c["code"] for c in json.loads(S1836.read_text(encoding="utf-8"))["countries"]]
+    w = MainWindow(str(S1836), player_country_id=codes.index("GBR"), start_worker=False)
+    w.resize(1460, 900)
+    w.show()
+    yield w
+    w.close()
+
+
+def _select_jeolla(w):
+    assert w.globe.select_readonly(JEOLLA_UID)
+    w._on_readonly_state_selected(JEOLLA_UID)
+
+
+def _zoom_globe(w, lat=35.36, lon=126.44):
+    from PySide6.QtWidgets import QApplication
+
+    g = w.globe
+    g.look_at(lat, lon, 0.6)
+    for _ in range(40):
+        g.camera.zoom_at(1.0, 0.0, 0.0, 1.3)
+    g.repaint()
+    QApplication.processEvents()
+
+
+def test_button_only_for_a_state_with_a_scene(synthetic, win1836, monkeypatch):
+    w = win1836
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    w._refresh_detail_button()
+    assert w._btn_detail_map.isHidden()  # nothing selected yet
+    _select_jeolla(w)
+    assert not w._btn_detail_map.isHidden()
+    gangwon = 1454598767  # a Joseon state without a scene in the synthetic set
+    assert w.globe.select_readonly(gangwon)
+    w._on_readonly_state_selected(gangwon)
+    assert w._btn_detail_map.isHidden()
+    assert w.enter_detail_map() is False and w._detail_view is None
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "0")
+    _select_jeolla(w)
+    assert w._btn_detail_map.isHidden()
+
+
+def test_round_trip_keeps_globe_selection_camera_and_sim_and_globe_draws_no_detail(synthetic, win1836, monkeypatch):
+    from game.ui.main_window import VIEW_LAYER_GLOBE
+
+    w = win1836
+    g = w.globe
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    _select_jeolla(w)
+    _zoom_globe(w)
+    from game.renderer.detail_map import scene as sc
+
+    sc.reset_counters()
+    _zoom_globe(w)  # globe at max zoom with the switch ON: still nothing
+    assert all(v == 0 for v in sc.COUNTERS.values())
+    h0 = w.worker._core.state.compute_state_hash()
+    cam0 = (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance)
+    assert w.enter_detail_map() is True
+    v = w._detail_view
+    assert w._view_stack.currentWidget() is v and v.gl is not None and v.scene.counts()["houses"] == 1
+    assert w._btn_detail_map.isHidden() and w._btn_review_1836.isHidden()
+    assert v.gl.camera is None or v.gl.camera is not g.camera
+    assert sc.COUNTERS["scene_loads"] == 1 and sc.COUNTERS["model_files_loaded"] == 2
+    v.btn_back.click()
+    assert w._detail_view is None and w._view_stack.currentWidget() is g
+    assert w._view_stack.indexOf(v) == -1
+    assert g.selected_readonly_uid() == JEOLLA_UID
+    assert (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance) == cam0
+    after_exit = dict(sc.COUNTERS)
+    assert after_exit["renderers_released"] == after_exit["renderers_created"]
+    for _ in range(3):
+        _zoom_globe(w)
+    assert sc.COUNTERS == after_exit  # back on the globe, zoomed in: nothing created, loaded or drawn
+    assert w.worker._core.state.compute_state_hash() == h0
+    # a layer button while on the detail page leaves it (and frees it) first
+    assert w.enter_detail_map("hist1836.JOS_JEOLLA")
+    w.switch_layer(VIEW_LAYER_GLOBE)
+    assert w._detail_view is None and w._view_stack.currentWidget() is g
+
+
+def test_missing_model_shows_the_reason_and_draws_nothing(synthetic, win1836, monkeypatch, tmp_path):
+    w = win1836
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    kit = tmp_path / "kit_partial"
+    _write_kit(kit, {"house_x": ("house", _box(4, 3, 4, (0.8, 0.2, 0.1)))})
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_KIT", str(kit))
+    _select_jeolla(w)
+    assert w.enter_detail_map() is False
+    v = w._detail_view
+    assert v is not None and v.gl is None and v.scene is None
+    assert "shrub_x" in w.detail_map_error and "shrub_x" in v.lbl_message.text()
+    v.btn_back.click()
+    assert w._detail_view is None
+
+
+def test_tampered_model_is_refused(synthetic):
+    scenes, kit = synthetic
+    from game.renderer.detail_map.scene import SceneUnavailable, load_scene
+
+    f = kit / "models" / "house_x.npz"
+    z = dict(np.load(f))
+    z["near_pos"] = z["near_pos"] * 2.0
+    np.savez(f, **z)
+    with pytest.raises(SceneUnavailable, match="house_x"):
+        load_scene(scenes, kit, "test_scene")
+
+
+def test_failed_validation_scene_is_refused(synthetic):
+    scenes, kit = synthetic
+    from game.renderer.detail_map.scene import SceneUnavailable, load_scene
+
+    p = scenes / "test_scene.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["validation"]["house_overlap"] = 1
+    p.write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(SceneUnavailable, match="house_overlap"):
+        load_scene(scenes, kit, "test_scene")
+
+
+# ----------------------------------------------------------------------------- renderer (standalone GL)
+def _render(ctx, r, cam, W=320, H=240):
+    fbo = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4)], depth_attachment=ctx.depth_texture((W, H)))
+    st = r.render(fbo, W, H, cam)
+    img = np.frombuffer(fbo.read(components=4), np.uint8).reshape(H, W, 4)[::-1]
+    fbo.release()
+    return st, img
+
+
+def test_renderer_draws_the_house_where_the_scene_puts_it_and_frees_everything(synthetic):
+    scenes, kit = synthetic
+    ctx = _gl()
+    from game.renderer.detail_map.renderer import DetailRenderer
+    from game.renderer.detail_map.scene import COUNTERS, load_scene, reset_counters
+
+    reset_counters()
+    s = load_scene(scenes, kit, "test_scene")
+    r = DetailRenderer(ctx, s)
+    cam = r.default_camera()
+    cam.distance, cam.pitch_deg = 40.0, 60.0
+    st, img = _render(ctx, r, cam)
+    assert st["draw_calls"] == 3 and st["instances"] == 2  # terrain + the house + the shrub (one LOD each)
+    c = img[120, 160, :3].astype(int)  # screen centre = the house (red box)
+    assert c[0] > 120 and c[0] > c[1] + 40 and c[0] > c[2] + 40
+    assert st["near_instances"] >= 1
+    cam.distance = 900.0
+    st2, _ = _render(ctx, r, cam)
+    assert st2["near_instances"] == 0 and st2["far_instances"] >= 1  # the house is always drawn, far LOD
+    r.release()
+    assert COUNTERS["renderers_released"] == COUNTERS["renderers_created"] == 1
+    with pytest.raises(RuntimeError):
+        r.render(None, 1, 1, cam)
+
+
+def test_ground_overlay_paints_paddy_road_and_sea(synthetic):
+    scenes, kit = synthetic
+    from game.renderer.detail_map.scene import PADDY, ROAD, SEA, load_scene
+
+    s = load_scene(scenes, kit, "test_scene")
+    g = s.ground_rgba
+    k = g.shape[0] / s.window_m
+    assert tuple(g[int(82 * k), int(75 * k), :3]) == PADDY[:3]
+    assert tuple(g[int(60 * k), int(50 * k), :3]) == ROAD["main"][:3]
+    assert tuple(g[int(50 * k), int(2 * k), :3]) == SEA[:3]
+    assert g[int(20 * k), int(50 * k), 3] == 0  # open ground: no overlay
+
+
+@pytest.mark.skipif(not (LOCAL_SCENES / "summary.json").is_file() or not (LOCAL_KIT / "kit_manifest.json").is_file(),
+                    reason="local scenes/kit not built (tools/m5d_detail_kit.py, tools/m5d_detail_map.py)")
+def test_local_scenes_render_with_both_lods():
+    ctx = _gl()
+    from game.renderer.detail_map.renderer import DetailRenderer
+    from game.renderer.detail_map.scene import load_scene
+
+    summary = json.loads((LOCAL_SCENES / "summary.json").read_text(encoding="utf-8"))
+    assert len(summary["states"]) >= 3
+    for sid, row in sorted(summary["states"].items()):
+        s = load_scene(LOCAL_SCENES, LOCAL_KIT, sid)
+        assert s.counts()["houses"] == row["counts"]["houses"]
+        assert s.counts()["nature"] == row["counts"]["nature"]
+        r = DetailRenderer(ctx, s)
+        cam = r.default_camera()
+        h = s.raw["houses"][0]
+        cam.tx, cam.tz, cam.ty = h["x"], h["y"], h["z"]
+        cam.distance = 90.0
+        st, _ = _render(ctx, r, cam)
+        assert st["near_instances"] >= 1 and st["far_instances"] >= 1 and st["triangles"] > 0
+        r.release()
