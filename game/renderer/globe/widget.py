@@ -123,6 +123,9 @@ class GlobeViewport(QOpenGLWidget):
         self.markers_drawn = 0  # markers painted in the last frame (tests)
         self.selected_region = -1
         self.hover_dense = -1
+        self._wheel = None
+        self._pointer = None
+        self._anchor_xy = {}
         self.show_labels = True
         self.debug_id_mode = False  # draw encoded province ids (I03 checks)
         # M4-1-1836-TRIAL display-only review overlay (never touches picking, frame data or the simulation)
@@ -163,8 +166,9 @@ class GlobeViewport(QOpenGLWidget):
         self.parent_uid = (np.asarray(geo.province_uid, dtype=np.int64) if parent_uid is None
                            else np.asarray(parent_uid, dtype=np.int64))
         self.geo_variant = variant
+        self._wheel = None
         self._mapped_frame = None
-        self.hover_dense = -1
+        self._publish_hover(-1)
         self.readonly = None  # a binding belongs to one layer; the caller sets it again for the new map
         self.holds = None  # HOLDS-APPLY-01: so does the hold-correction overlay
         self.world_display = None  # CLOSURE-04: and the year's display table
@@ -553,6 +557,9 @@ class GlobeViewport(QOpenGLWidget):
 
             self._ctx = moderngl.create_context(require=330)
             self._renderer = GlobeRenderer(self._ctx)
+            from PySide6.QtCore import QCoreApplication
+            self.context().aboutToBeDestroyed.connect(self._release_feedback)
+            QCoreApplication.instance().aboutToQuit.connect(self._release_feedback)
             info = self._ctx.info
             self.gl_renderer_name = f"{info.get('GL_RENDERER', '?')} / GL {info.get('GL_VERSION', '?')}"
             self.using_gpu = True
@@ -560,6 +567,27 @@ class GlobeViewport(QOpenGLWidget):
             self._geo_dirty = self._state_dirty = True
         except Exception as exc:
             self._disable_gpu("초기화", exc)
+
+    def _release_feedback(self):
+        if self._renderer is not None and self.isValid():
+            self.makeCurrent()
+            try:
+                r = self._renderer
+                if r.feedback is not None:
+                    r.feedback.release()
+                    r.feedback = None
+                if r.mesh.anchors is not None:
+                    r.mesh.anchors.release()
+                    r.mesh.anchors = None
+            finally:
+                self.doneCurrent()
+
+    def hideEvent(self, event):
+        self._wheel = None
+        self._pointer = None
+        self._publish_hover(-1)
+        self._release_feedback()
+        super().hideEvent(event)
 
     def _disable_gpu(self, stage: str, exc: Exception) -> None:
         self.using_gpu = False
@@ -575,6 +603,9 @@ class GlobeViewport(QOpenGLWidget):
     def paintGL(self) -> None:
         t0 = time.perf_counter()
         w, h = max(1, self.width()), max(1, self.height())
+        self.camera.mesh_enabled = bool(self.using_gpu and self._renderer is not None
+                                        and self._renderer.mesh.active
+                                        and w*h*self.devicePixelRatio()**2 <= 2560*1440)
         snap = self.camera.snapshot()
         level = self.lod.update(snap.distance)
         dpr = float(self.devicePixelRatio())
@@ -611,11 +642,39 @@ class GlobeViewport(QOpenGLWidget):
                 fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
                 if fbo.size[0] > 0 and fbo.size[1] > 0:
                     dev = (int(fbo.size[0]), int(fbo.size[1]))  # Qt's own framebuffer size wins
+                r = self._renderer
+                if self._pointer is not None and self.hover_dense >= 0:
+                    # Suppress even a single frame of stale highlighting while moving.
+                    old = self.last_record
+                    if (old is None or old.snapshot != snap or old.device_size != dev
+                            or old.size != (w, h) or r.mesh.heights.pending is not None
+                            or (snap.site and not r.mesh.compare and r.mesh.frame is None)):
+                        self._publish_hover(-1)
                 self._renderer.render(fbo, (0, 0, dev[0], dev[1]), snap, self.style, level,
                                       mode=MODE_ID if self.debug_id_mode else MODE_NORMAL,
                                       selected_region=self._effective_selected(), hover_dense=self.hover_dense,
                                       overlay_colors=(ov.class_rgba if ov is not None and self.review_overlay_visible
                                                       else None))
+                delay = False
+                try:
+                    delay = self._frame_feedback(snap, dev, w, h)
+                except Exception:
+                    self._publish_hover(-1)
+                    log.exception("Globe feedback unavailable")
+                finally:
+                    fbo.use()
+                    self._ctx.viewport = (0, 0, *dev)
+                # Keep the full globe visible while optional local relief streams in.
+                if (delay or self._renderer.mesh.heights.pending is not None
+                        or (self._renderer.relief.pending is not None and not self.debug_id_mode
+                            and not self.review_overlay_visible)):
+                    if not hasattr(self, "_relief_timer"):
+                        from PySide6.QtCore import QTimer
+                        self._relief_timer = QTimer(self)
+                        self._relief_timer.setSingleShot(True)
+                        self._relief_timer.timeout.connect(self.update)
+                    if not self._relief_timer.isActive():
+                        self._relief_timer.start(12 if delay else 25)
                 drew_gpu = True
             except Exception as exc:
                 self._disable_gpu("그리기", exc)
@@ -675,7 +734,7 @@ class GlobeViewport(QOpenGLWidget):
         _key, cands, lat, lon = self._map_label_cache()
         if not cands:
             return
-        x, y, vis = project_latlon(snap, lat, lon, aspect)
+        x, y, vis = self._project("label", snap, lat, lon, aspect)
         sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
         on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
         st = self.style
@@ -705,7 +764,7 @@ class GlobeViewport(QOpenGLWidget):
         self.markers_drawn = 0
         if not self.marker_kind:
             return
-        x, y, vis = project_latlon(snap, self.marker_lat, self.marker_lon, aspect)
+        x, y, vis = self._project("marker", snap, self.marker_lat, self.marker_lon, aspect)
         sx, sy = (x + 1.0) * 0.5 * w, (1.0 - y) * 0.5 * h
         on = vis & (sx > 0) & (sx < w) & (sy > 0) & (sy < h)
         st = self.style
@@ -833,6 +892,9 @@ class GlobeViewport(QOpenGLWidget):
                     self._restore_pixel_store()
                     self.doneCurrent()
             except Exception as exc:  # GPU pick failed: answer from the CPU sphere, keep drawing
+                if rec.snapshot.site:
+                    log.warning("Mesh pick unavailable; suppressing incorrect sphere pick: %s", exc)
+                    return -1
                 log.warning("globe GPU pick failed, using CPU pick: %s", exc)
         return self.pick_at_cpu(px, py)
 
@@ -849,33 +911,111 @@ class GlobeViewport(QOpenGLWidget):
         pri = self._frame_arrays()[0]
         return region_of_dense(self.pick_at(px, py), pri)
 
+    def _publish_hover(self, dense):
+        if dense != self.hover_dense:
+            self.hover_dense = dense
+            self.province_hovered.emit(dense)
+            self.update()
+
+    def leaveEvent(self, event):
+        self._wheel = None
+        self._pointer = None
+        self._publish_hover(-1)
+        super().leaveEvent(event)
+
+    def _frame_feedback(self, snap, dev, w, h):
+        """Called in the GL section after the front surface has been resolved."""
+        r = self._renderer
+        mesh = r.mesh
+        self._anchor_xy = {}
+        wait = False
+        if mesh.frame is not None and self.show_labels and not self.debug_id_mode:
+            from .gpu import VERTEX_SHADER
+            from .surface_feedback import AnchorBatch
+            from .earth_mesh import SIDE
+
+            coords = []
+            for kind in ("marker", "label"):
+                if kind == "marker":
+                    if not self.marker_kind:
+                        continue
+                    lat, lon = self.marker_lat, self.marker_lon
+                else:
+                    if self.labels is None:
+                        continue
+                    _, cands, lat, lon = self._map_label_cache()
+                    if not cands:
+                        continue
+                x, y, vis = project_latlon(snap, lat, lon, dev[0] / dev[1])
+                # Keep a margin for anchors lifted into the view.
+                idx = np.flatnonzero(vis & (np.abs(x) < 1.4) & (np.abs(y) < 1.4))
+                coords.extend((kind, k, lat[k], lon[k]) for k in idx[:AnchorBatch.LIMIT])
+                self._anchor_xy[kind] = x, y, np.zeros_like(vis)
+            if coords:
+                if mesh.anchors is None:
+                    mesh.anchors = AnchorBatch(self._ctx, mesh.vertex, VERTEX_SHADER, SIDE)
+                kinds, indices, lat, lon = zip(*coords[:AnchorBatch.LIMIT])
+                values = mesh.anchors.update(mesh, np.array(lat), np.array(lon))
+                if values is None:
+                    wait = True
+                else:
+                    for kind, k, (x, y, shown, _) in zip(kinds, indices, values):
+                        xs, ys, vis = self._anchor_xy[kind]
+                        xs[k], ys[k], vis[k] = x, y, bool(shown)
+        if self._wheel is not None:
+            # A first wheel event can arrive before any mouse move. Use the
+            # same nonblocking one-pixel stream and collapse a burst.
+            steps, dx, dy, drawn, size = self._wheel
+            if (snap, dev) == (drawn, size) and mesh.frame is not None:
+                if r.poll_hover(snap, dev, dx, dy) is None:
+                    return True
+                self._zoom_surface(steps, dx, dy, drawn, size)
+            self._wheel = None
+        if self._pointer is not None and not self._dragged:
+            x, y = self._pointer
+            if 0 <= x < w and 0 <= y < h:
+                dx, dy = int(x * (dev[0]/w)), int(y * (dev[1]/h))
+                current = r.poll_hover(snap, dev, dx, dy)
+                wait |= current is None
+                self._publish_hover(-1 if current is None else current)
+            else:
+                self._publish_hover(-1)
+        return wait
+
+    def _project(self, kind, snap, lat, lon, aspect):
+        if kind in self._anchor_xy:
+            return self._anchor_xy[kind]
+        return project_latlon(snap, lat, lon, aspect)
+
     def mousePressEvent(self, ev: QMouseEvent) -> None:
         if ev.button() == Qt.MouseButton.LeftButton:
+            self._wheel = None
             self._press = (ev.position().x(), ev.position().y())
             self._last = self._press
             self._dragged = False
 
     def mouseMoveEvent(self, ev: QMouseEvent) -> None:
         x, y = ev.position().x(), ev.position().y()
+        self._pointer = x, y
         if self._press is not None and ev.buttons() & Qt.MouseButton.LeftButton:
             if abs(x - self._press[0]) + abs(y - self._press[1]) > CLICK_SLOP_PX:
                 self._dragged = True
             if self._dragged and self.using_gpu:
+                self._publish_hover(-1)
                 self.camera.rotate_by(x - self._last[0], y - self._last[1], self.height())
                 self.update()
             self._last = (x, y)
             return
         d = self.pick_at(x, y)
-        if d != self.hover_dense:
-            self.hover_dense = d
-            self.province_hovered.emit(d)
-            self.update()
+        self._publish_hover(d)
 
     def mouseReleaseEvent(self, ev: QMouseEvent) -> None:
         if ev.button() != Qt.MouseButton.LeftButton or self._press is None:
             return
         if not self._dragged:
             dense = self.pick_at(ev.position().x(), ev.position().y())
+            self._pointer = (ev.position().x(), ev.position().y())
+            self._publish_hover(dense)
             self.province_clicked.emit(dense)
             region = region_of_dense(dense, self._frame_arrays()[0])
             ro = self.readonly_state_at(dense)
@@ -889,6 +1029,9 @@ class GlobeViewport(QOpenGLWidget):
                 self.selected_region = region
                 self.region_selected.emit(region)
                 self.update()
+        if self._dragged:
+            self._dragged = False
+            self.update()
         self._press = None
 
     def mouseDoubleClickEvent(self, ev: QMouseEvent) -> None:
@@ -898,6 +1041,32 @@ class GlobeViewport(QOpenGLWidget):
         steps = ev.angleDelta().y() / 120.0
         if steps and self.using_gpu:
             w, h = max(1, self.width()), max(1, self.height())
-            self.camera.zoom_at(steps, *ndc_of_pixel(ev.position().x(), ev.position().y(), w, h), w / h)
+            x, y = self._pointer = ev.position().x(), ev.position().y()
+            self._publish_hover(-1)
+            rec = self._frame_for_pick()
+            r = self._renderer
+            if rec.gpu and rec.snapshot.site and r is not None and r.mesh.frame is not None:
+                dx, dy = self.device_pixel(rec, x, y)
+                key = r.hit_key(rec.snapshot, rec.device_size, dx, dy)
+                if self._wheel is not None:
+                    steps += self._wheel[0]
+                if r.hit is not None and r.hit[0] == key:
+                    self._wheel = None
+                    self._zoom_surface(steps, dx, dy, rec.snapshot, rec.device_size)
+                else:
+                    self._wheel = steps, dx, dy, rec.snapshot, rec.device_size
+            else:
+                self._wheel = None
+                self.camera.zoom_at(steps, *ndc_of_pixel(x, y, w, h), w / h)
             self.update()
         ev.accept()
+
+    def _zoom_surface(self, steps, dx, dy, drawn, size):
+        r = self._renderer
+        sample = r.hit[1]
+        surface = sample[:3].astype(float) if sample[3] >= 0 else None
+        self.camera.zoom_at(steps, *ndc_of_pixel(dx, dy, *size), size[0] / size[1],
+                            surface, drawn)
+        if surface is not None:
+            r.mesh.zoom_link = self.camera.snapshot()
+        self.update()
