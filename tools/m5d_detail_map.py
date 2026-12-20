@@ -48,6 +48,7 @@ import numpy as np
 if __package__ in (None, ""):  # run as a script (python tools/m5d_detail_map.py): make the repo importable
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from game.renderer.detail_map.scene import STREAM_VISIBLE, mask_value, mesh_height  # noqa: E402
 from tools import m5d_nature_preview as nat  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +59,7 @@ DEFAULT_KIT = ROOT / "local_data" / "m5d_detail_kit"
 DEFAULT_OUT = ROOT / "local_data" / "m5d_detail_scenes"
 SCENE_SCHEMA = "ets.m5d.detail_scene/1"
 TERRAIN_STEP_M = 4.0
+STREAM_GRID_M = 3.0  # a drawn-grid point is stream when it lies within 3 m of a derived stream cell
 
 
 def sha_file(p: Path) -> str:
@@ -91,6 +93,20 @@ def catalog_semantic_sha(cat: dict) -> str:
     footprint is the keep-out radius); lod.far and notes are drawing/provenance only."""
     ents = [dict(_strip(e, CATALOG_PROVENANCE_KEYS), lod0=e.get("lod", {}).get("lod0")) for e in cat.get("entries", [])]
     return semantic_sha({"schema": cat.get("schema"), "entries": sorted(ents, key=lambda e: e["id"])}, ())
+
+
+def plan_sha(scene: dict) -> str:
+    """Identity of the plan without heights: where every house, road, field, facility and nature object is
+    (x, y, yaw, scale, model). R2 re-seated heights on the drawn surface; this shows the plan itself kept."""
+    def xy(pts):
+        return [[p[0], p[1]] for p in pts]
+    body = {"houses": [[h["id"], h["model"], h["role"], h["x"], h["y"], h["yaw_deg"], h["scale"], h["footprint"]]
+                       for h in scene["houses"]],
+            "roads": [[r["id"], r["class"], r["width_m"], xy(r["points"])] for r in scene["roads"]],
+            "fields": [[f["id"], f["type"], f["polygon"]] for f in scene["fields"]],
+            "facilities": [{k: v for k, v in f.items() if k != "z"} for f in scene["facilities"]],
+            "nature": [[n["e"], n["x"], n["y"], n["s"], n["yaw"]] for n in scene["nature"]]}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
 def placement_seed(st: dict) -> int:
@@ -231,6 +247,7 @@ class Terrain:
         self.y0 = centre[1] * px - self.W / 2
         self.z = z
         self.tile0 = nat.mosaic_tiles(st, z)[0]
+        self.drawn = Drawn(self)
 
     # sampling --------------------------------------------------------------
     def _rc(self, x, y):
@@ -273,6 +290,83 @@ class Terrain:
         g = np.arange(0.0, self.W + 1e-6, step)
         gx, gy = np.meshgrid(g, g)
         return g, gx, gy
+
+
+class Drawn:
+    """What the detail view draws (game/renderer/detail_map): the 4 m height grid as triangles and the stream /
+    sea masks of the ground overlay. Placement heights and stream checks use this, not the source DEM, so an
+    object never floats or sinks against the drawn ground and nothing ordinary stands on a drawn stream.
+
+    The streams are inferred from the modern DEM (pit-filled D8 flow, see drainage()), not historical 1836
+    hydrology."""
+
+    def __init__(self, T: "Terrain"):
+        g, gx, gy = T.window_grid(TERRAIN_STEP_M)
+        self.step = TERRAIN_STEP_M
+        self.heights = T.height(gx, gy).astype(np.float32)
+        self.water = T.field("water", gx, gy)
+        self.stream = T.field("stream_m", gx, gy) < STREAM_GRID_M
+
+    def z(self, x, y) -> np.ndarray:
+        return mesh_height(self.heights, self.step, x, y)
+
+    def stream_value(self, x, y) -> np.ndarray:
+        return mask_value(self.stream, self.step, x, y)
+
+    def on_stream(self, x, y) -> bool:
+        return bool((self.stream_value(x, y) > STREAM_VISIBLE).any())
+
+    def poly_points(self, poly: np.ndarray, edge_step: float = 0.25, grid: float = 1.0) -> np.ndarray:
+        """Dense samples of a convex quad: its edges every edge_step, an interior grid, and the drawn grid's
+        vertices inside it (where the drawn surface can have its lowest / highest point)."""
+        poly = np.asarray(poly, dtype=np.float64)
+        pts = [poly]
+        for i in range(len(poly)):
+            a, b = poly[i], poly[(i + 1) % len(poly)]
+            n = max(2, int(np.hypot(*(b - a)) / edge_step) + 1)
+            pts.append(a + (b - a) * np.linspace(0, 1, n)[:, None])
+        lo, hi = poly.min(axis=0), poly.max(axis=0)
+        for st in (grid, self.step):
+            xs = np.arange(math.floor(lo[0] / st) * st, hi[0] + st, st)
+            ys = np.arange(math.floor(lo[1] / st) * st, hi[1] + st, st)
+            gx, gy = np.meshgrid(xs, ys)
+            q = np.stack([gx.ravel(), gy.ravel()], axis=1)
+            pts.append(q[point_in_poly(q[:, 0], q[:, 1], poly)])
+        return np.vstack(pts)
+
+
+def disc_points(x: float, y: float, r: float) -> tuple[np.ndarray, np.ndarray]:
+    ang = np.linspace(0, 2 * np.pi, 9)[:-1]
+    return np.r_[x, x + r * np.cos(ang)], np.r_[y, y + r * np.sin(ang)]
+
+
+def stream_crossings(roads: list[dict], D: Drawn) -> list[dict]:
+    """Every run of a road's centre line over the drawn stream, as a declared ford (ground only: there is no
+    approved bridge model)."""
+    out = []
+    for r in roads:
+        xy = road_xy(r)
+        if len(xy) < 2:
+            continue
+        seg = np.hypot(*np.diff(xy, axis=0).T)
+        dense = np.vstack([np.linspace(xy[i], xy[i + 1], max(2, int(seg[i] / 0.5) + 1)) for i in range(len(xy) - 1)])
+        on = D.stream_value(dense[:, 0], dense[:, 1]) > STREAM_VISIBLE
+        if not on.any():
+            continue
+        edges = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
+        for a, b in zip(edges[0::2], edges[1::2]):
+            run = dense[a:b]
+            c = run[len(run) // 2]
+            out.append({"id": f"ford_{r['id']}_{len(out):02d}", "road": r["id"], "class": r["class"], "kind": "ford",
+                        "status": "ground_only", "x": round(float(c[0]), 3), "y": round(float(c[1]), 3),
+                        "z": round(float(D.z([c[0]], [c[1]])[0]), 3),
+                        "start": [round(float(run[0, 0]), 3), round(float(run[0, 1]), 3)],
+                        "end": [round(float(run[-1, 0]), 3), round(float(run[-1, 1]), 3)],
+                        "length_m": round(float(np.hypot(*(run[-1] - run[0]))) + 0.5, 2)})
+    return out
+
+
+FORD_CLASSES = ("main", "lane", "farm", "landing")  # door paths never cross a stream
 
 
 class StateMap:
@@ -659,6 +753,9 @@ class Layout:
                     continue
                 if (T.field("stream_m", pts[:, 0], pts[:, 1]) < 6).any() or not self.in_state(pts):
                     continue
+                dp = T.drawn.poly_points(corners, 1.0, 2.0)
+                if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
+                    continue
                 if any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.5 for r in self.roads[1:]):
                     continue
                 if poly_dist_to_polyline(pts, main) < hw + 0.5:
@@ -695,6 +792,9 @@ class Layout:
             return self.reject("house_sea")
         if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["house_buffer_m"]).any():
             return self.reject("house_drainage")
+        dense = T.drawn.poly_points(corners)
+        if T.drawn.on_stream(dense[:, 0], dense[:, 1]):
+            return self.reject("house_on_drawn_stream")
         h = T.height(pts[:, 0], pts[:, 1])
         if np.ptp(h) > hr["max_relief_m"]:
             return self.reject("house_relief")
@@ -723,14 +823,14 @@ class Layout:
                 return self.reject("door_path_blocked")
         if not self.in_state(np.vstack([pts, dp])):
             return self.reject("house_outside_state")
-        zc = float(T.height(np.array([c[0]]), np.array([c[1]]))[0])
-        base = float(h.min())  # the model sits on the lowest footprint point (no part floats)
+        zc = float(T.drawn.z([c[0]], [c[1]])[0])
+        base = float(T.drawn.z(dense[:, 0], dense[:, 1]).min())  # lowest point of the DRAWN ground under it: never floats
         self.houses.append({
             "id": f"h{len(self.houses):03d}", "model": model, "role": role,
-            "x": round(float(c[0]), 3), "y": round(float(c[1]), 3), "z": round(base, 3), "z_centre": round(zc, 3),
+            "x": round(float(c[0]), 3), "y": round(float(c[1]), 3), "z": math.floor(base * 1000.0) / 1000.0, "z_centre": round(zc, 3),
             "yaw_deg": round(math.degrees(yaw) % 360.0, 3), "scale": round(dm["scale"], 5),
             "footprint": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
-            "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.height(np.array([door[0]]), np.array([door[1]]))[0]), 3)],
+            "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.drawn.z([door[0]], [door[1]])[0]), 3)],
             "road": road["id"], "road_point": [round(float(lane_pt[0]), 3), round(float(lane_pt[1]), 3)],
             "door_path_m": round(float(np.hypot(*(door - lane_pt))), 3),
             "relief_m": round(float(np.ptp(h)), 3)})
@@ -854,6 +954,9 @@ class Layout:
                 continue
             if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
                 continue
+            dp = T.drawn.poly_points(corners, 1.0, 1.0)
+            if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
+                continue
             if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
                     and np.ptp(h) <= fr["paddy_max_relief_m"]):
                 kind = "paddy"
@@ -949,6 +1052,16 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
             hit = d < s[4] + 0.4 + rad[idx] * 0.5
             bad[idx[hit]] = True
             why[idx[hit]] = "road"
+    # the drawn stream: only declared emergent wetland plants (catalog stream_ok) may stand in it
+    stream_ok = {e["id"]: bool(e.get("stream_ok")) for e in entries}
+    D = T.drawn
+    for i in range(len(out)):
+        if bad[i] or stream_ok[out[i][0]]:
+            continue
+        px_, py_ = disc_points(xs[i], ys[i], rad[i] * 0.6)
+        if D.on_stream(px_, py_):
+            bad[i] = True
+            why[i] = "drawn_stream"
     # nature vs nature across groups (same group: the nature tool's own occupancy already separated them)
     grp_of = {e["id"]: e["group"] for e in entries}
     order = [i for i in range(len(out)) if not bad[i]]
@@ -976,7 +1089,7 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
             removed[why[i]] = removed.get(why[i], 0) + 1
         else:
             keep.append(i)
-    z = T.height(xs, ys) if len(out) else np.zeros(0)
+    z = T.drawn.z(xs, ys) if len(out) else np.zeros(0)  # instance origin on the drawn surface
     nat_rows = [{"e": out[i][0], "x": round(xs[i], 3), "y": round(ys[i], 3), "z": round(float(z[i]), 3),
                  "s": round(out[i][3], 4), "yaw": round(out[i][4], 3)} for i in keep]
     return nat_rows, {"groups": stats, "removed_for_layout": removed, "kept": len(nat_rows), "proposed": len(out)}
@@ -992,7 +1105,13 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                           "door_path_blocked", "door_not_on_front", "fields_outside_state", "fields_in_water",
                           "field_overlaps", "field_house_overlaps", "field_road_overlaps", "fields_without_access",
                           "roads_in_sea", "main_road_steep_segments", "nature_on_house", "nature_on_road",
-                          "nature_on_field", "unknown_models", "duplicate_objects")}
+                          "nature_on_field", "unknown_models", "duplicate_objects",
+                          # R2: against what the detail view draws
+                          "houses_on_drawn_stream", "house_buried_over_relief",
+                          "fields_on_drawn_stream", "facilities_on_drawn_stream", "nature_on_drawn_stream",
+                          "nature_off_drawn_surface", "undeclared_stream_crossings", "door_paths_on_drawn_stream",
+                          "ford_on_wrong_road_class")}
+    D = T.drawn
     roads = {r["id"]: r for r in scene["roads"]}
     for h in scene["houses"]:
         fp = np.array(h["footprint"])
@@ -1004,7 +1123,11 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
         hh = T.height(pts[:, 0], pts[:, 1])
         bad["houses_relief"] += int(np.ptp(hh) > hr["max_relief_m"] + 1e-6)
         bad["houses_slope"] += int(T.field("slope", np.array([h["x"]]), np.array([h["y"]]))[0] > hr["max_slope_deg"])
-        bad["house_floating"] += int(h["z"] > hh.min() + 1e-3)
+        dense = D.poly_points(fp)
+        zd = D.z(dense[:, 0], dense[:, 1])
+        bad["houses_on_drawn_stream"] += int(D.on_stream(dense[:, 0], dense[:, 1]))
+        bad["house_floating"] += int(h["z"] > zd.min() + 1e-4)  # against the drawn surface (R1: the DEM)
+        bad["house_buried_over_relief"] += int(zd.max() - h["z"] > hr["max_relief_m"] + 0.25)
         if h["model"] not in kit["models"]:
             bad["unknown_models"] += 1
         door_road = roads.get(f"door_{h['id']}")
@@ -1054,6 +1177,12 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
         bad["field_house_overlaps"] += sum(polys_overlap(poly, np.array(h["footprint"]), 0.0) for h in hs)
         bad["field_road_overlaps"] += int(any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 for r in scene["roads"]))
         bad["fields_without_access"] += int(min(poly_dist_to_polyline(pts, road_xy(r)) for r in access) > fr["access_m"] + 1e-6)
+        dp = D.poly_points(poly, 1.0, 1.0)
+        bad["fields_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
+    for fac in scene.get("facilities", []):
+        if "polygon" in fac:
+            dp = D.poly_points(np.array(fac["polygon"]), 1.0, 2.0)
+            bad["facilities_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
     for r in scene["roads"]:
         xy = road_xy(r)
         bad["roads_in_sea"] += int(T.field("water", xy[:, 0], xy[:, 1]).sum() > (1 if r["id"] == "landing" else 0))
@@ -1077,6 +1206,23 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                     bad["nature_on_road"] += int((seg_dist(nx[sel], ny[sel], *xy[i], *xy[i + 1]) < r["width_m"] / 2).sum())
         ids = [n["e"] for n in scene["nature"]]
         bad["unknown_models"] += sum(1 for e in set(ids) if scene["nature_models"].get(e) not in kit["models"])
+    # nature against the drawn stream and surface
+    ok_ids = set(scene.get("stream_ok_entries", ()))
+    rad = {e: kit["models"][m].get("footprint_r_m", 1.0) for e, m in scene["nature_models"].items() if m in kit["models"]}
+    for n in scene["nature"]:
+        if n["e"] not in ok_ids:
+            px_, py_ = disc_points(n["x"], n["y"], rad.get(n["e"], 1.0) * n["s"] * 0.6)
+            bad["nature_on_drawn_stream"] += int(D.on_stream(px_, py_))
+    if nx.size:
+        zs = D.z(nx, ny)
+        bad["nature_off_drawn_surface"] = int((np.abs(np.array([n["z"] for n in scene["nature"]]) - zs) > 2e-3).sum())
+    # every run of a road over the drawn stream is a declared ford on a road that may ford
+    found = stream_crossings(scene["roads"], D)
+    declared = {(c["road"], round(c["x"], 1), round(c["y"], 1)) for c in scene.get("crossings", [])}
+    for c in found:
+        bad["undeclared_stream_crossings"] += int((c["road"], round(c["x"], 1), round(c["y"], 1)) not in declared)
+        bad["door_paths_on_drawn_stream"] += int(c["class"] == "door")
+        bad["ford_on_wrong_road_class"] += int(c["class"] not in FORD_CLASSES)
     keys = [(h["model"], h["x"], h["y"]) for h in hs] + [(n["e"], n["x"], n["y"]) for n in scene["nature"]]
     bad["duplicate_objects"] = len(keys) - len(set(keys))
     return bad
@@ -1140,7 +1286,14 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
             "world_layer_pieces": pieces, "world_layer_states_in_window": states_in,
             "anchor": [round(anchor[0], 3), round(anchor[1], 3)],
             "roads": L.roads, "houses": L.houses, "fields": L.fields, "facilities": L.facilities,
+            "crossings": stream_crossings(L.roads, T.drawn),
+            "hydrology": {"source": "inferred from the modern DEM: pit-filled D8 flow, upstream area >= "
+                                    f"{cfg['drainage']['min_area_km2']} km2", "historical_1836": False,
+                          "drawn_mask": f"grid points within {STREAM_GRID_M} m of a derived stream cell, "
+                                        f"{TERRAIN_STEP_M} m grid, drawn where the bilinear mask > {STREAM_VISIBLE}",
+                          "crossings": "declared fords, ground only (no approved bridge model)"},
             "nature": rows, "nature_models": {e["id"]: e["_model"] for e in entries},
+            "stream_ok_entries": sorted(e["id"] for e in entries if e.get("stream_ok")),
             "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
             "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
             "inputs": {"placement_seed": seed, "rules_semantic_sha256": cfg_sem,
@@ -1152,12 +1305,11 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
         }
         scene["validation"] = validate(scene, T, S, kit, cfg)
         body = json.dumps({k: scene[k] for k in ("roads", "houses", "fields", "facilities", "nature")}, sort_keys=True)
+        # (crossings follow from the roads and are not part of the layout hash)
         scene["layout_sha256"] = hashlib.sha256(body.encode()).hexdigest()
-        g, gx, gy = T.window_grid(TERRAIN_STEP_M)
-        heights = T.height(gx, gy).astype(np.float32)
-        water = T.field("water", gx, gy)
-        stream = T.field("stream_m", gx, gy) < 3.0
-        np.savez_compressed(out / f"{st['id']}_terrain.npz", heights=heights, water=water, stream=stream,
+        scene["plan_sha256"] = plan_sha(scene)
+        D = T.drawn  # exactly the arrays placement and validation used
+        np.savez_compressed(out / f"{st['id']}_terrain.npz", heights=D.heights, water=D.water, stream=D.stream,
                             step_m=np.float32(TERRAIN_STEP_M))
         (out / f"{st['id']}.json").write_text(json.dumps(scene, ensure_ascii=False, indent=None, separators=(",", ":")),
                                               encoding="utf-8")
@@ -1174,7 +1326,9 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
         summary["states"][st["id"]] = {"state": st["state"], "counts": counts, "house_target": L.house_target,
                                        "field_area_ha": L.field_area, "validation": scene["validation"],
                                        "nature_tool_violations": {g: v["violations"] for g, v in nstats["groups"].items()},
-                                       "layout_sha256": scene["layout_sha256"], "world_layer_states_in_window": states_in}
+                                       "layout_sha256": scene["layout_sha256"], "plan_sha256": scene["plan_sha256"],
+                                       "crossings": len(scene["crossings"]),
+                                       "world_layer_states_in_window": states_in}
         print(f"{st['id']}: houses {len(L.houses)}/{L.house_target['target']} fields {len(L.fields)} nature {len(rows)} "
               f"bad={sum(scene['validation'].values())}")
     (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")

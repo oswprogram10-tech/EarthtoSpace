@@ -160,10 +160,15 @@ def main() -> int:
         hc = min(hs, key=lambda h: (h["x"] - cx) ** 2 + (h["y"] - cy) ** 2)  # the house nearest the settlement centre
         hx, hy = hc["x"], hc["y"]
         caps = {}
-        for name, p in PRESETS.items():
+        views = dict(PRESETS)
+        if raw.get("crossings"):  # R2: a close look at a declared ford (drawn stream, wetland plants, road)
+            views["ford"] = {"distance": 55.0, "pitch_deg": 30.0}
+        for name, p in views.items():
             cam = gl.camera
             if name == "near":
                 cam.tx, cam.tz = hx, hy
+            elif name == "ford":
+                cam.tx, cam.tz = raw["crossings"][0]["x"], raw["crossings"][0]["y"]
             else:
                 cam.tx, cam.tz = sc.anchor
             cam.ty = sc.height_at(cam.tx, cam.tz)

@@ -185,8 +185,9 @@ def _terrain_mesh(scene: DetailScene) -> tuple[np.ndarray, np.ndarray]:
 
 
 class DetailRenderer:
-    def __init__(self, ctx, scene: DetailScene) -> None:
+    def __init__(self, ctx, scene: DetailScene, frustum_cull: bool = True) -> None:
         self.ctx, self.scene = ctx, scene
+        self.frustum_cull = frustum_cull  # R2: skip instances wholly outside the view (no visible change)
         self._objs: list = []
         self.terrain_prog = self._keep(ctx.program(vertex_shader=TERRAIN_VS, fragment_shader=TERRAIN_FS))
         self.model_prog = self._keep(ctx.program(vertex_shader=MODEL_VS, fragment_shader=MODEL_FS))
@@ -205,7 +206,13 @@ class DetailRenderer:
             size = max(m.height_m, m.radius_m) * s.data[:, 3]
             cull = np.full(s.data.shape[0], np.inf, np.float32) if m.kind == "house" else \
                 np.maximum(size * CULL_PX_FACTOR, CULL_MIN_M).astype(np.float32)
+            # bounding sphere of each instance (model drawn from y = 0 up): centre half-way up, radius to the corner
+            half_h = 0.5 * m.height_m * s.data[:, 3]
+            sphere = np.sqrt((m.radius_m * s.data[:, 3]) ** 2 + half_h ** 2).astype(np.float32)
+            centre = s.data[:, :3].copy()
+            centre[:, 1] += half_h
             entry = {"model": s.model, "data": s.data, "cull": cull, "radius": (m.radius_m * s.data[:, 3]).astype(np.float32),
+                     "centre": centre.astype(np.float32), "sphere": sphere,
                      "lods": {}}
             for lod in ("near", "far"):
                 mesh = getattr(m, lod)
@@ -260,6 +267,9 @@ class DetailRenderer:
         tris += self.terrain_tris
         self.model_prog["u_vp"].write(vp.T.tobytes())
         near_n, far_n, culled = 0, 0, 0
+        m = vp.astype(np.float64)  # Gribb-Hartmann planes of the clip volume (left, right, bottom, top, near, far)
+        planes = [m[3] + m[0], m[3] - m[0], m[3] + m[1], m[3] - m[1], m[3] + m[2], m[3] - m[2]]
+        planes = [pl / np.linalg.norm(pl[:3]) for pl in planes]
         fwd = np.array([cam.tx, cam.ty, cam.tz], "f4") - eye
         fwd /= max(float(np.linalg.norm(fwd)), 1e-6)
         for e in self.sets:
@@ -267,6 +277,12 @@ class DetailRenderer:
             rel = d[:, :3] - eye
             dist = np.sqrt((rel * rel).sum(axis=1))
             shown = (dist <= e["cull"]) & (rel @ fwd > -e["radius"] - 1.0)
+            if self.frustum_cull:
+                c = e["centre"]
+                inside = np.ones(c.shape[0], bool)
+                for pl in planes:  # sphere wholly outside one plane -> not visible
+                    inside &= c @ pl[:3] + pl[3] > -e["sphere"]
+                shown &= inside
             culled += int((~shown).sum())
             near = dist <= NEAR_RADIUS_M
             for lod, mask in (("near", near & shown), ("far", ~near & shown)):

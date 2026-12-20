@@ -441,3 +441,61 @@ def test_cold_globe_every_zoom_step_loads_no_detail_module():
     assert len(out["dists"]) > 10
     # switch ON and a state selected: only the switch/path module, never the scene, renderer or view modules
     assert out["mods"] == ["game.renderer.detail_map"]
+
+
+# ----------------------------------------------------------------------------- R2: frustum culling, drawn surface
+def test_frustum_culling_skips_only_what_cannot_be_seen(synthetic):
+    scenes, kit = synthetic
+    ctx = _gl()
+    from game.renderer.detail_map.renderer import DetailRenderer
+    from game.renderer.detail_map.scene import load_scene
+
+    s = load_scene(scenes, kit, "test_scene")
+    views = [(40.0, 60.0, 0.0), (60.0, 30.0, 135.0), (25.0, 20.0, 260.0)]  # the shrub is out of view in some
+    skipped = 0
+    for dist, pitch, yaw in views:
+        imgs, stats = [], []
+        for on in (False, True):
+            r = DetailRenderer(ctx, s, frustum_cull=on)
+            cam = r.default_camera()
+            cam.distance, cam.pitch_deg, cam.yaw_deg = dist, pitch, yaw
+            st, img = _render(ctx, r, cam)
+            imgs.append(img)
+            stats.append(st)
+            r.release()
+        assert np.array_equal(imgs[0], imgs[1]), (dist, pitch, yaw)
+        assert stats[1]["instances"] <= stats[0]["instances"]
+        skipped += stats[0]["instances"] - stats[1]["instances"]
+    assert skipped >= 1  # at least one view really skipped an instance
+
+
+@pytest.mark.skipif(not (LOCAL_SCENES / "summary.json").is_file(), reason="local scenes not built")
+def test_local_scene_instances_sit_on_the_drawn_surface_and_off_drawn_streams():
+    from game.renderer.detail_map.scene import STREAM_VISIBLE, mask_value, mesh_height
+
+    kitm = json.loads((LOCAL_KIT / "kit_manifest.json").read_text(encoding="utf-8"))["models"]
+    summary = json.loads((LOCAL_SCENES / "summary.json").read_text(encoding="utf-8"))
+    for sid in sorted(summary["states"]):
+        sc = json.loads((LOCAL_SCENES / f"{sid}.json").read_text(encoding="utf-8"))
+        t = np.load(LOCAL_SCENES / sc["terrain"]["file"])
+        H, S, step = t["heights"], t["stream"], float(t["step_m"])
+        n = sc["nature"]
+        x, y, z = (np.array([o[k] for o in n]) for k in ("x", "y", "z"))
+        assert np.abs(z - mesh_height(H, step, x, y)).max() <= 2e-3, sid  # no floating / sunk origins
+        ok = set(sc["stream_ok_entries"])
+        assert ok == {"wet_reed_a", "wet_cattail_a", "wet_sedge_a"}
+        ang = np.linspace(0, 2 * np.pi, 9)[:-1]
+        for o in n:
+            if o["e"] in ok:
+                continue
+            r = kitm[sc["nature_models"][o["e"]]]["footprint_r_m"] * o["s"] * 0.6
+            v = mask_value(S, step, np.r_[o["x"], o["x"] + r * np.cos(ang)], np.r_[o["y"], o["y"] + r * np.sin(ang)])
+            assert (v <= STREAM_VISIBLE).all(), (sid, o)
+        for h in sc["houses"]:
+            fp = np.array(h["footprint"])
+            ts = np.linspace(0, 1, 30)
+            pts = np.vstack([fp[i] + (fp[(i + 1) % 4] - fp[i]) * ts[:, None] for i in range(4)])
+            assert h["z"] <= mesh_height(H, step, pts[:, 0], pts[:, 1]).min() + 1e-4, (sid, h["id"])
+        assert sc["hydrology"]["historical_1836"] is False
+        for c in sc["crossings"]:
+            assert c["kind"] == "ford" and c["status"] == "ground_only" and c["class"] != "door"

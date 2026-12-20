@@ -22,7 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEM = ROOT / "local_data" / "m5d_dem"
 KIT = ROOT / "local_data" / "m5d_detail_kit"
 STATE = "jeolla_beopseongpo"
-R1_LAYOUT = "59ae0ab088a6c872cdae92a7ff560fdea0195cb81a572abfcbca54e3ecb7e1d2"  # R1 head 5bd15e6
+# plan (x, y, yaw, scale, model of every object; heights left out) of the R1 scene (head 5bd15e6), computed with
+# dm.plan_sha. R2 re-seats heights on the drawn surface (layout_sha256 moves by those millimetres-centimetres) and,
+# in this coastal window without a drawn stream, removes nothing: the whole plan is kept.
+R1_PLAN = "ffd61da90d761807dfb54568257c8d6a183ebc3ea04a92ee7e07736be285cffd"
 
 need_data = pytest.mark.skipif(not (DEM.is_dir() and any(DEM.glob("15_*.png")) and (KIT / "kit_manifest.json").is_file()),
                                reason="local DEM cache / model kit not built")
@@ -97,8 +100,8 @@ def _by_entry(scene):
 
 
 @need_data
-def test_base_build_keeps_the_r1_layout(base_scene):
-    assert base_scene["layout_sha256"] == R1_LAYOUT
+def test_base_build_keeps_the_r1_plan(base_scene):
+    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R1_PLAN
     assert sum(base_scene["validation"].values()) == 0
 
 

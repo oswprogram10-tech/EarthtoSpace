@@ -1,0 +1,114 @@
+"""M5-D detail map R2: drive the player's own entry point, build/m2_app.py, to the detail map and back.
+
+launch_m2_app() runs unchanged (OpenGL 3.3 core format, Numba warm-up, the country dialog, MainWindow with its
+simulation worker). Timers act like the player: pick "1836년 지구 지도 시작" and the first country in the
+dialog, click Jeolla on the globe, press "상세 지도(시험)", grab a frame, press "지구본으로 돌아가기", click
+the water at 35N 125E (the button must go), then close the window. Writes entry_smoke.json (+ a JPG).
+
+    EARTHTOSPACE_DETAIL_MAP=1 is set by this script.
+    Linux/cloud: QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1600x1000x24" .venv/bin/python tools/m5d_detail_entry_smoke.py --out OUT
+    Windows:     .venv\\Scripts\\python tools/m5d_detail_entry_smoke.py --out OUT
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    os.environ["EARTHTOSPACE_DETAIL_MAP"] = "1"
+    os.chdir(ROOT)
+    from PySide6.QtCore import QPoint, Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    rep: dict = {"steps": []}
+
+    def log(msg, **kw):
+        rep["steps"].append(dict(step=msg, **kw))
+
+    def find(cls_name):
+        return next((w for w in app.topLevelWidgets() if type(w).__name__ == cls_name and w.isVisible()), None)
+
+    def pump(n=3):
+        for _ in range(n):
+            app.processEvents()
+
+    def dialog_step():
+        dlg = find("CountrySelectDialog")
+        if dlg is None:
+            QTimer.singleShot(200, dialog_step)
+            return
+        combo = dlg._scen_combo
+        idx = next(i for i in range(combo.count()) if Path(str(combo.itemData(i))).name == "scenario_1836.json")
+        combo.setCurrentIndex(idx)
+        pump()
+        dlg._list.setCurrentRow(0)
+        log("dialog", scenario=str(dlg.selected_scenario_path.name), country=dlg._list.currentItem().text())
+        dlg._accept_selected()
+        QTimer.singleShot(1500, window_step)
+
+    def click_globe(w, lat, lon):
+        g = w.globe
+        g.look_at(lat, lon, 0.35)
+        pump()
+        g.grabFramebuffer()
+        QTest.mouseClick(g, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(g.width() // 2, g.height() // 2))
+        pump()
+
+    def window_step():
+        w = find("MainWindow")
+        if w is None or w.globe is None:
+            QTimer.singleShot(300, window_step)
+            return
+        try:
+            g = w.globe
+            log("window", gpu=g.renderer_status()["gpu"], renderer=g.renderer_status()["renderer"],
+                year=w.scenario_meta.start_year)
+            click_globe(w, 35.3609, 126.4433)
+            log("click Jeolla", selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
+            QTest.mouseClick(w._btn_detail_map, Qt.MouseButton.LeftButton)
+            pump(5)
+            v = w._detail_view
+            ok = v is not None and v.gl is not None
+            img = v.gl.grabFramebuffer() if ok else None
+            if img is not None:
+                img.save(str(a.out / "entry_smoke_detail.jpg"), "JPG", 88)
+            log("enter", entered=ok, gl_error=(v.gl.error if ok else w.detail_map_error),
+                stats=(v.gl.last_stats if ok else {}), title=(v.lbl_title.text() if v is not None else ""))
+            if v is not None:
+                QTest.mouseClick(v.btn_back, Qt.MouseButton.LeftButton)
+                pump(3)
+            log("back", on_globe=w._view_stack.currentWidget() is g and w._detail_view is None,
+                selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
+            click_globe(w, 35.0, 125.0)
+            log("click water 35N 125E", selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
+        except Exception:  # record and still close the window
+            rep["error"] = traceback.format_exc()
+        w.close()
+        app.quit()
+
+    QTimer.singleShot(200, dialog_step)
+    from build.m2_app import launch_m2_app
+
+    rep["exit_code"] = launch_m2_app()
+    (a.out / "entry_smoke.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(rep, indent=1, ensure_ascii=False))
+    return 0 if "error" not in rep else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

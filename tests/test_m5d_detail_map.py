@@ -123,8 +123,24 @@ def test_local_scenes_validate_clean():
         assert len(sc["houses"]) == v["house_target"]["target"] or sc["rejects"]
 
 
+class _FakeDrawn(dm.Drawn):
+    """A flat drawn surface (4 m grid over 400 m) with an optional stream along one column of grid points."""
+
+    def __init__(self, stream_col: int | None = None):
+        n = 101
+        self.step = 4.0
+        self.heights = np.zeros((n, n), np.float32)
+        self.water = np.zeros((n, n), bool)
+        self.stream = np.zeros((n, n), bool)
+        if stream_col is not None:
+            self.stream[:, stream_col] = True
+
+
 class _FlatTerrain:
     W = 400.0
+
+    def __init__(self, stream_col: int | None = None):
+        self.drawn = _FakeDrawn(stream_col)
 
     def latlon(self, x, y):
         return np.asarray(x, float) * 0 + 35.0, np.asarray(y, float) * 0 + 127.0
@@ -185,3 +201,50 @@ def test_validator_passes_a_clean_lot_and_catches_injected_faults():
     assert v["fields_without_access"] == 1
     # outside the state
     assert dm.validate(scene, T, _OneState("Y"), kit, cfg)["houses_outside_state"] == 1
+
+
+def test_validator_checks_the_drawn_stream_crossings_and_surface():
+    cfg, _T, kit, scene = _scene_with_one_house()
+    T = _FlatTerrain(stream_col=75)  # a drawn stream along x = 300 m
+    kit = {"models": {"house_tile": {}, "grass_sward_a": {"footprint_r_m": 0.6}, "wet_reed_a": {"footprint_r_m": 1.2}}}
+    S = _OneState("X")
+    scene = dict(scene, nature_models={"sward": "grass_sward_a", "reed": "wet_reed_a"}, stream_ok_entries=["reed"])
+    # the main road (y = 100, x 0..400) crosses the stream at x = 300: a declared ford is clean, a missing one is not
+    scene["crossings"] = dm.stream_crossings(scene["roads"], T.drawn)
+    assert [c["road"] for c in scene["crossings"]] == ["main"] and abs(scene["crossings"][0]["x"] - 300.0) < 4.5
+    assert sum(dm.validate(scene, T, S, kit, cfg).values()) == 0
+    import copy
+
+    bad = copy.deepcopy(scene)
+    bad["crossings"] = []
+    assert dm.validate(bad, T, S, kit, cfg)["undeclared_stream_crossings"] == 1
+    # ordinary grass in the stream is refused, a reed (declared emergent wetland plant) is allowed
+    bad = copy.deepcopy(scene)
+    bad["nature"] = [{"e": "sward", "x": 300.0, "y": 200.0, "z": 0.0, "s": 1.0, "yaw": 0.0},
+                     {"e": "reed", "x": 300.0, "y": 250.0, "z": 0.0, "s": 1.0, "yaw": 0.0},
+                     {"e": "sward", "x": 200.0, "y": 250.0, "z": 0.05, "s": 1.0, "yaw": 0.0}]  # 5 cm above the ground
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["nature_on_drawn_stream"] == 1 and v["nature_off_drawn_surface"] == 1
+    # a door path may never ford; a floating house is caught against the drawn surface
+    bad = copy.deepcopy(scene)
+    bad["roads"].append(dm.make_road("door", "door_x", np.array([[290.0, 300.0], [310.0, 300.0]]), T, cfg["roads"],
+                                     smooth=False))
+    bad["crossings"] = dm.stream_crossings(bad["roads"], T.drawn)
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["door_paths_on_drawn_stream"] == 1 and v["ford_on_wrong_road_class"] == 1
+    bad = copy.deepcopy(scene)
+    bad["houses"][0]["z"] = 0.01
+    assert dm.validate(bad, T, S, kit, cfg)["house_floating"] == 1
+
+
+def test_drawn_surface_matches_the_renderer():
+    from game.renderer.detail_map.scene import mesh_height
+
+    D = _FakeDrawn()
+    D.heights[10, 10] = 4.0  # one raised grid point: a pyramid of triangles
+    assert D.z([40.0], [40.0])[0] == 4.0
+    assert D.z([42.0], [42.0])[0] == mesh_height(D.heights, 4.0, [42.0], [42.0])[0]
+    # inside a cell the drawn surface is planar per triangle (a, c, b) / (b, c, d), not bilinear
+    assert abs(D.z([41.0], [41.0])[0] - 2.0) < 1e-9  # lower-right triangle of cell (10, 10): fx + fy = 0.5
+    pts = D.poly_points(np.array([[38.0, 38.0], [46.0, 38.0], [46.0, 46.0], [38.0, 46.0]]))
+    assert D.z(pts[:, 0], pts[:, 1]).max() == 4.0  # the grid vertex inside the footprint is sampled

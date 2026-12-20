@@ -73,13 +73,8 @@ class DetailScene:
     raw: dict = field(repr=False, default_factory=dict)
 
     def height_at(self, x: float, y: float) -> float:
-        n = self.heights.shape[0]
-        gx = min(max(x / self.step_m, 0.0), n - 1.001)
-        gy = min(max(y / self.step_m, 0.0), n - 1.001)
-        i, j = int(gy), int(gx)
-        fy, fx = gy - i, gx - j
-        h = self.heights
-        return float((h[i, j] * (1 - fx) + h[i, j + 1] * fx) * (1 - fy) + (h[i + 1, j] * (1 - fx) + h[i + 1, j + 1] * fx) * fy)
+        """Height of the drawn terrain surface (the triangulated grid), not of the source DEM."""
+        return float(mesh_height(self.heights, self.step_m, np.array([x]), np.array([y]))[0])
 
     def counts(self) -> dict:
         houses = sum(int(s.data.shape[0]) for s in self.instances if self.models[s.model].kind == "house")
@@ -122,6 +117,56 @@ def load_kit_models(kit: Path, ids: list[str]) -> dict[str, ModelMesh]:
     return out
 
 
+# ----------------------------------------------------------------------------- drawn surface
+# The builder (tools/m5d_detail_map.py) imports these so that placement and validation use exactly what the
+# detail view draws: the triangulated height grid and the bilinear stream/sea masks of the ground overlay.
+STREAM_VISIBLE = 0.1  # mask value above which the stream tint is drawn (>= ~9 % of the stream colour)
+
+
+def mesh_height(heights: np.ndarray, step: float, x, y) -> np.ndarray:
+    """Height of the drawn terrain at (x, y): the grid is drawn as triangles (a, c, b) and (b, c, d) per cell,
+    a = (row i, col j), b = (i, j+1), c = (i+1, j), d = (i+1, j+1), x east = col, y south = row."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    n = heights.shape[0]
+    gx = np.clip(x / step, 0.0, n - 1.0)
+    gy = np.clip(y / step, 0.0, n - 1.0)
+    j = np.minimum(gx.astype(int), n - 2)
+    i = np.minimum(gy.astype(int), n - 2)
+    fx, fy = gx - j, gy - i
+    h = heights.astype(np.float64)
+    a, b, c, d = h[i, j], h[i, j + 1], h[i + 1, j], h[i + 1, j + 1]
+    lower = fx + fy <= 1.0
+    return np.where(lower, a + (b - a) * fx + (c - a) * fy, d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fy))
+
+
+def mask_value(mask: np.ndarray, step: float, x, y) -> np.ndarray:
+    """Bilinear value (0..1) of a grid mask at (x, y), grid point (i, j) at x = j*step, y = i*step: the same
+    mapping the ground overlay uses for its texels."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    n = mask.shape[0]
+    gx = np.clip(x / step, 0.0, n - 1.0)
+    gy = np.clip(y / step, 0.0, n - 1.0)
+    j = np.minimum(gx.astype(int), n - 2)
+    i = np.minimum(gy.astype(int), n - 2)
+    fx, fy = gx - j, gy - i
+    m = mask.astype(np.float64)
+    return (m[i, j] * (1 - fx) + m[i, j + 1] * fx) * (1 - fy) + (m[i + 1, j] * (1 - fx) + m[i + 1, j + 1] * fx) * fy
+
+
+def mask_texture(mask: np.ndarray, step: float, window_m: float, size: int) -> np.ndarray:
+    """mask_value at every texel centre ((k + 0.5) * window / size): float32 (size, size)."""
+    t = (np.arange(size, dtype=np.float64) + 0.5) * window_m / size
+    n = mask.shape[0]
+    g = np.clip(t / step, 0.0, n - 1.0)
+    j = np.minimum(g.astype(int), n - 2)
+    f = g - j
+    m = mask.astype(np.float32)
+    rows = m[j] * (1 - f)[:, None].astype(np.float32) + m[j + 1] * f[:, None].astype(np.float32)  # along y
+    return (rows[:, j] * (1 - f)[None, :].astype(np.float32) + rows[:, j + 1] * f[None, :].astype(np.float32))
+
+
 # ----------------------------------------------------------------------------- ground overlay
 PADDY = (92, 128, 74, 235)
 PADDY_BUND = (150, 140, 96, 255)
@@ -138,8 +183,9 @@ def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: f
     from PIL import Image, ImageDraw
 
     k = size / window_m
-    sea = Image.fromarray(((water & ~stream) * 255).astype(np.uint8)).resize((size, size), Image.BILINEAR)
-    stm = Image.fromarray((stream * 255).astype(np.uint8)).resize((size, size), Image.BILINEAR)
+    step = window_m / (water.shape[0] - 1)
+    sea = mask_texture(water & ~stream, step, window_m, size)
+    stm = mask_texture(stream, step, window_m, size)
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     for f in raw.get("fields", []):
@@ -171,8 +217,8 @@ def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: f
             for x, y in (pts[0], pts[-1]):
                 d.ellipse([x - rad, y - rad, x + rad, y + rad], fill=ROAD.get(r["class"], ROAD["lane"]))
     out = np.array(img)
-    for m, col in ((np.array(stm), STREAM), (np.array(sea), SEA)):
-        a = (m.astype(np.float32) / 255.0)[..., None]
+    for m, col in ((stm, STREAM), (sea, SEA)):
+        a = np.clip(m, 0.0, 1.0)[..., None]
         out[..., :3] = (out[..., :3] * (1 - a) + np.array(col[:3], np.float32) * a).astype(np.uint8)
         out[..., 3] = np.maximum(out[..., 3], (a[..., 0] * col[3]).astype(np.uint8))
     return out
