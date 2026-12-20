@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QDoubleSpinBox,
     QFrame,
@@ -224,6 +225,17 @@ class RegionInspectorPanel(QWidget):
         self._btn_relief_cancel = QPushButton("진행 중 발주 취소")
         self._btn_relief_cancel.setObjectName("ReliefCancel")
         self._btn_relief_cancel.clicked.connect(self._on_relief_cancel)
+        # ETS-M45-CIVIL-CLOSEOUT-R4: an input on a relief button (mouse press, Space key, click()/accessibility press)
+        # records the screen it started on; the click that ends it acts only on that screen. A screen change while
+        # it is held (another save loaded, a read-only view, another region, the open order gone) cancels it: the
+        # button is let go and its release (also after leaving and re-entering the button) sends nothing.
+        self._relief_press: dict[str, object] = {}
+        self._relief_key_held: dict[str, bool] = {}
+        self._relief_press_seq: dict[str, int] = {}
+        self._relief_btn_kind = {self._btn_relief_order: "order", self._btn_relief_cancel: "cancel"}
+        for btn, kind in self._relief_btn_kind.items():
+            btn.installEventFilter(self)
+            btn.pressed.connect(lambda k=kind: self._on_relief_pressed(k))
         rel_btns.addWidget(self._btn_relief_order)
         rel_btns.addWidget(self._btn_relief_cancel)
         rel_l.addLayout(rel_btns)
@@ -424,6 +436,7 @@ class RegionInspectorPanel(QWidget):
         self._set_edit_state((False, why), (False, why))
         self._set_building_actions(False, why)
         self._set_relief_actions(False, why)  # ETS-M45-CIVIL-CLOSEOUT-R2: neither order nor cancel from a read-only view
+        self._release_stale_relief_press()
         self._space_strip.setVisible(False)
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
@@ -670,6 +683,7 @@ class RegionInspectorPanel(QWidget):
         v = getattr(self._diff, "relief", None) if self._diff is not None else None
         self._tabs.setTabVisible(self._relief_tab_index, v is not None)
         if v is None:
+            self._release_stale_relief_press()
             return
         self._relief_qty.setMaximum(max(1.0, float(v.max_order_qty)))
         self._relief_cap.setMaximum(max(1.0, float(v.max_service_capacity)))
@@ -679,8 +693,89 @@ class RegionInspectorPanel(QWidget):
         open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
         self._btn_relief_cancel.setEnabled(open_o is not None)
         self._btn_relief_cancel.setToolTip("" if open_o is not None else "취소할 수 있는 진행 중 발주가 없습니다")
+        self._release_stale_relief_press()
+
+    _NO_PRESS = object()
+
+    def _relief_context(self, kind: str):
+        """ETS-M45-CIVIL-CLOSEOUT-R4: what a relief button acts on in the screen shown now: the game's load generation,
+        the selected region and, for cancel, the open order. None = nothing can be sent (no relief view, read-only)."""
+        v = getattr(self._diff, "relief", None) if self._diff is not None else None
+        if v is None or self._readonly is not None:
+            return None
+        r = self._get_selected()
+        if r is None:
+            return None
+        if kind == "order":
+            return int(v.timeline), int(r.region_id)
+        open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
+        return int(v.timeline), int(r.region_id), (int(open_o.order_id) if open_o is not None else None)
+
+    _PRESS_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Select)
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
+        """ETS-M45-CIVIL-CLOSEOUT-R4: the real start and end of a mouse or key input on a relief button. Seen before
+        the button handles the event, so a new press always records the screen shown now; the end is forgotten
+        right after the button's own handling (its click, if any, has used it by then)."""
+        kind = self._relief_btn_kind.get(obj) if hasattr(self, "_relief_btn_kind") else None
+        if kind is not None:
+            t = event.type()
+            if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) \
+                    and event.button() == Qt.MouseButton.LeftButton:
+                self._record_relief_press(kind)
+            elif t == QEvent.Type.KeyPress and event.key() in self._PRESS_KEYS and not event.isAutoRepeat():
+                self._record_relief_press(kind)
+                self._relief_key_held[kind] = True
+            elif (t == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton) or (
+                    t == QEvent.Type.KeyRelease and event.key() in self._PRESS_KEYS and not event.isAutoRepeat()):
+                if t == QEvent.Type.KeyRelease:
+                    self._relief_key_held[kind] = False
+                seq = self._relief_press_seq.get(kind, 0)
+                QTimer.singleShot(0, lambda k=kind, n=seq: self._forget_relief_press(k, n))
+            elif t == QEvent.Type.FocusOut:
+                self._relief_key_held[kind] = False
+        return super().eventFilter(obj, event)
+
+    def _record_relief_press(self, kind: str) -> None:
+        self._relief_press_seq[kind] = self._relief_press_seq.get(kind, 0) + 1
+        self._relief_press[kind] = self._relief_context(kind)
+
+    def _forget_relief_press(self, kind: str, seq: int) -> None:
+        if self._relief_press_seq.get(kind, 0) == seq:  # not a newer press made in the meantime
+            self._relief_press.pop(kind, None)
+
+    def _on_relief_pressed(self, kind: str) -> None:
+        """The button's pressed signal. During a held mouse or key input it only repeats (the pointer re-entered the
+        button): the record made at the real press stays. Otherwise (click(), the accessibility "Press" action) it
+        starts a new input on the screen shown now."""
+        held = bool(QApplication.mouseButtons() & Qt.MouseButton.LeftButton) or self._relief_key_held.get(kind, False)
+        if held:
+            self._relief_press.setdefault(kind, None)  # no record of its start: never acts
+            return
+        self._record_relief_press(kind)
+
+    def _press_still_valid(self, kind: str) -> bool:
+        """The click acts only on the screen its press was made on (consumed here). A click with no recorded press
+        (a direct call) is judged on the screen shown now, as before."""
+        pressed = self._relief_press.pop(kind, self._NO_PRESS)
+        if pressed is self._NO_PRESS:
+            return True
+        return pressed is not None and pressed == self._relief_context(kind)
+
+    def _release_stale_relief_press(self) -> None:
+        """An input whose screen changed is cancelled for good (even if the same screen comes back before the
+        release): the button is let go and the record can never match, so only a new press acts."""
+        for kind, btn in (("order", self._btn_relief_order), ("cancel", self._btn_relief_cancel)):
+            pressed = self._relief_press.get(kind, self._NO_PRESS)
+            if pressed is self._NO_PRESS or pressed is None or pressed == self._relief_context(kind):
+                continue
+            self._relief_press[kind] = None
+            if btn.isDown():
+                btn.setDown(False)
 
     def _on_relief_order(self) -> None:
+        if not self._press_still_valid("order"):
+            return  # ETS-M45-CIVIL-CLOSEOUT-R4: pressed on another screen (e.g. before a load): nothing is sent
         r = self._get_selected()
         if r is None or self._diff is None or getattr(self._diff, "relief", None) is None or self._readonly is not None:
             return
@@ -694,6 +789,8 @@ class RegionInspectorPanel(QWidget):
             timeline=int(self._diff.relief.timeline)))
 
     def _on_relief_cancel(self) -> None:
+        if not self._press_still_valid("cancel"):
+            return  # ETS-M45-CIVIL-CLOSEOUT-R4: pressed on another screen (e.g. before a load): nothing is sent
         v = getattr(self._diff, "relief", None) if self._diff is not None else None
         if v is None or self._readonly is not None:
             # ETS-M45-CIVIL-CLOSEOUT-R2: the same read-only rule as a new order — a click that arrives after the view

@@ -1692,6 +1692,25 @@ def r3_saves(tmp_path_factory):
     return {"A": a, "B": b, "E": e, "bad": bad}
 
 
+def _dispose_window(w) -> None:
+    """Free a test window and its game right away (each holds a whole 1836 game; many of them in one run would
+    otherwise stay in memory until the end of the run)."""
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    wk = w.worker
+    if wk.isRunning():
+        wk.stop()
+    w.close()
+    wk._core = None
+    w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QApplication.processEvents()
+    gc.collect()
+
+
 def _r3_session(monkeypatch, first):
     """The game window with its own worker thread; the save `first` is loaded through it (paused)."""
     from PySide6.QtWidgets import QApplication
@@ -1767,7 +1786,7 @@ def test_r3_cancel_clicked_on_save_a_is_not_applied_to_save_b_with_the_same_orde
         assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
         assert R.errors(st) == []
     finally:
-        w.close()
+        _dispose_window(w)
 
 
 def test_r3_order_clicked_on_save_a_is_not_placed_in_the_loaded_empty_save(monkeypatch, r3_saves):
@@ -1794,7 +1813,7 @@ def test_r3_order_clicked_on_save_a_is_not_placed_in_the_loaded_empty_save(monke
         assert len(st.m45_relief["orders"]) == 1 and _order(st)["qty"] == QTY and R.outstanding(st) > 0.0
         assert R.errors(st) == []
     finally:
-        w.close()
+        _dispose_window(w)
 
 
 @pytest.mark.parametrize("click", ["cancel", "order"])
@@ -1832,7 +1851,7 @@ def test_r3_failed_load_keeps_the_running_games_clicks(monkeypatch, r3_saves, cl
         assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
         assert R.errors(st) == []
     finally:
-        w.close()
+        _dispose_window(w)
 
 
 def test_r3_no_click_control_and_same_save_clicks_are_unchanged(monkeypatch, r3_saves):
@@ -1847,7 +1866,7 @@ def test_r3_no_click_control_and_same_save_clicks_are_unchanged(monkeypatch, r3_
         assert st.compute_state_hash() == _r3_control(r3_saves["B"]).state.compute_state_hash()
         assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
     finally:
-        w.close()
+        _dispose_window(w)
     w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["E"])
     try:
         _r3_end(app, w, wk)
@@ -1863,7 +1882,7 @@ def test_r3_no_click_control_and_same_save_clicks_are_unchanged(monkeypatch, r3_
         assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
         assert R.errors(st) == []
     finally:
-        w.close()
+        _dispose_window(w)
 
 
 def test_r3_worker_filter_drops_only_stale_relief_commands_and_keeps_order(monkeypatch):
@@ -1894,4 +1913,229 @@ def test_r3_worker_filter_drops_only_stale_relief_commands_and_keeps_order(monke
         # the log key (command log, order of execution) does not include the generation
         assert old_cancel.to_log_key() == cur_cancel.to_log_key() == plain.to_log_key()
     finally:
-        w.close()
+        _dispose_window(w)
+
+
+# ------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R4 (a button press that spans a save switch)
+def _r4_ready(w, app, ri):
+    """The window shown with the relief tab in front, as the player sees it (real Qt mouse and key events)."""
+    w.show()
+    ri._tabs.setCurrentIndex(ri._relief_tab_index)
+    app.processEvents()
+
+
+def _r4_button(ri, which):
+    return ri._btn_relief_cancel if which == "cancel" else ri._btn_relief_order
+
+
+def _r4_prepare(ri, which):
+    if which == "order":
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+
+
+def _r4_first(which, r3_saves):
+    return r3_saves["A"] if which == "cancel" else r3_saves["E"]
+
+
+def _r4_second(which, r3_saves):
+    return r3_saves["B"] if which == "cancel" else r3_saves["E"]
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+@pytest.mark.parametrize("move_back", [False, True])
+def test_r4_press_on_save_a_release_on_save_b_sends_nothing(monkeypatch, r3_saves, which, move_back):
+    """Windows 125% review of 65cef73 (reproduced here before this fix): the button pressed while save A was still
+    shown (B's load already requested) and released at the same spot right after B's screen appeared was handled as a
+    click on B's screen: B's separate 10,000 order was cancelled, or an order was placed (312 shipped) in the empty
+    save. Now the press keeps its screen: the button is let go when B's screen appears and the release sends nothing,
+    also when the pointer leaves and comes back first (the button goes down again). B runs exactly as with no input,
+    and a new click on B's screen then works."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert btn.isDown() and ri._diff.relief.timeline == 1
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        assert ri._diff.relief.timeline == 2 and not btn.isDown()  # B shown: the stale press is let go
+        if move_back:
+            QTest.mouseMove(btn, QPoint(-20, -20))
+            QTest.mouseMove(btn, pos)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        app.processEvents()
+        assert sent == [] and list(wk._cmd_queue.queue) == []
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)
+        st = wk._core.state
+        assert st.compute_state_hash() == _r3_control(_r4_second(which, r3_saves)).state.compute_state_hash()
+        if which == "cancel":
+            assert _order(st)["dispatch_open"] and _order(st)["qty"] == 10000.0
+        else:
+            assert st.m45_relief["orders"] == []
+        # a new, ordinary click on B's own screen is applied
+        ri.set_selected_region(_posen(st))
+        _r4_prepare(ri, which)
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, btn.rect().center())
+        assert len(sent) == 1 and sent[0].timeline == 2
+        _r3_week(w, wk)
+        if which == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1 and _order(st)["qty"] == QTY
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_keyboard_and_accessibility_follow_the_same_rule(monkeypatch, r3_saves, which):
+    """Space held on save A's screen and released after B's screen appeared sends nothing; on the screen shown, Space
+    and the accessibility "Press" action send one command each (with that screen's load generation)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAccessible, QAccessibleActionInterface
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        btn.setFocus()
+        QTest.keyPress(btn, Qt.Key.Key_Space)
+        assert btn.isDown()
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        QTest.keyRelease(btn, Qt.Key.Key_Space)
+        app.processEvents()
+        assert sent == []
+        ri.set_selected_region(_posen(wk._core.state))
+        _r4_prepare(ri, which)
+        btn.setFocus()
+        QTest.keyClick(btn, Qt.Key.Key_Space)
+        assert len(sent) == 1 and sent[0].timeline == 2
+        if which == "cancel":  # one cancel is enough; the accessible press is checked on the order button too
+            iface = QAccessible.queryAccessibleInterface(ri._btn_relief_order)
+        else:
+            iface = QAccessible.queryAccessibleInterface(btn)
+        _r4_prepare(ri, "order")
+        iface.actionInterface().doAction(QAccessibleActionInterface.pressAction())
+        _wait(app, lambda: len(sent) >= 2, secs=5.0)  # the accessible press animates the click (Qt timer)
+        assert len(sent) == 2 and isinstance(sent[1], PlaceReliefOrderCommand) and sent[1].timeline == 2
+    finally:
+        _r3_end(app, w, wk)
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_failed_load_and_same_screen_presses_still_act(monkeypatch, r3_saves, which):
+    """A load that fails changes no screen: the press held across it acts on release (the running game). Pressed and
+    dragged off the button: nothing (Qt), and the next ordinary click acts."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    import game.ui.main_window as mw
+
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: None)  # the real dialog is modal
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        # dragged off: no click
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        QTest.mouseMove(btn, QPoint(-30, -30))
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(-30, -30))
+        assert sent == []
+        # held across a failed load: acts
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        _r3_load(app, wk, ev, r3_saves["bad"], ok=False)
+        assert btn.isDown()
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and sent[0].timeline == 1
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)
+        st = wk._core.state
+        if which == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r4_read_only_switch_while_held_and_a_new_press_afterwards(monkeypatch, r3_saves):
+    """Held on the playing screen while the view turns read-only: let go, nothing sent; back on the playing screen
+    the old press does not act, a new press does."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        _r3_end(app, w, wk)
+        _r4_ready(w, app, ri)
+        btn = ri._btn_relief_cancel
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        ri.show_map_detail(_map_detail())
+        assert not btn.isDown() and ri.relief_actions_enabled == (False, False)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        ri.set_selected_region(_posen(wk._core.state))
+        ri._tabs.setCurrentIndex(ri._relief_tab_index)
+        ri._on_relief_cancel()  # a late click of the old press: judged against the screen it was pressed on
+        assert sent == []
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and isinstance(sent[0], CancelReliefOrderCommand) and sent[0].timeline == 1
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("which", ["cancel", "order"])
+def test_r4_click_while_the_load_is_prepared_and_consecutive_loads(monkeypatch, r3_saves, which):
+    """A click completed on save A's screen while B is being loaded (not shown yet) carries A's generation and is
+    dropped by the worker (R3) once B is in; a press held across two loads in a row (B, then E/A) sends nothing.
+    The loaded game runs exactly as with no input."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    w, app, wk, ri, ev = _r3_session(monkeypatch, _r4_first(which, r3_saves))
+    try:
+        _r4_ready(w, app, ri)
+        _r4_prepare(ri, which)
+        btn = _r4_button(ri, which)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        pos = btn.rect().center()
+        n_ok = len(ev["loaded"])
+        wk.request_load(_r4_second(which, r3_saves))
+        QTest.mouseClick(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)  # A still shown
+        assert len(sent) == 1 and sent[0].timeline == 1
+        _wait(app, lambda: len(ev["loaded"]) > n_ok)
+        app.processEvents()
+        QTest.mousePress(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        third = r3_saves["E"] if which == "cancel" else r3_saves["A"]
+        _r3_load(app, wk, ev, _r4_second(which, r3_saves))
+        _r3_load(app, wk, ev, third)
+        QTest.mouseRelease(btn, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        assert len(sent) == 1 and wk.timeline == 4
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)  # the A-screen click from before is dropped here (older generation)
+        st = wk._core.state
+        assert st.compute_state_hash() == _r3_control(third).state.compute_state_hash()
+        assert any("구호 발주·취소 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
+    finally:
+        _dispose_window(w)
