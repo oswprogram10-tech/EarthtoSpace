@@ -2139,3 +2139,167 @@ def test_r4_click_while_the_load_is_prepared_and_consecutive_loads(monkeypatch, 
         assert any("구호 발주·취소 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
     finally:
         _dispose_window(w)
+
+
+# ---------------------------------------------------------------- ETS-M45-R7-LOAD-BOUNDARY (region edits across loads)
+def _r7_split_pick(st_a, st_b):
+    """A Prussian land region (not Posen) with the same provinces in saves A and B, and a province whose split the
+    engine allows in both: the edit a player could make on either screen."""
+    from game.core.commands import SplitRegionCommand
+    from game.geo.region_edit import check_split
+
+    for r in range(int(st_a.region_id.shape[0])):
+        if r == _posen(st_a) or int(st_a.region_owner_country_id[r]) != PRU or int(st_a.region_node_type[r]) != 0:
+            continue
+        provs = tuple(int(st_a.province_uid[i]) for i in np.flatnonzero(st_a.province_region_id == r))
+        provs_b = tuple(int(st_b.province_uid[i]) for i in np.flatnonzero(st_b.province_region_id == r))
+        if len(provs) < 2 or provs != provs_b or int(st_a.region_uid[r]) != int(st_b.region_uid[r]):
+            continue
+        for u in provs:
+            cmd = SplitRegionCommand(PRU, int(st_a.region_uid[r]), (u,), provs)
+            if check_split(st_a, cmd, PRU).ok and check_split(st_b, cmd, PRU).ok:
+                return r, u
+    raise AssertionError("no Prussian region both saves allow to split")
+
+
+def _r7_send(ri, kind, split_pick, name="R7 시험 이름"):
+    """Open the edit window on the shown screen (Posen for a rename, the picked region for a split)."""
+    if kind == "rename":
+        dlg = ri.open_rename_dialog()
+        dlg.set_name(name)
+    else:
+        ri.set_selected_region(split_pick[0])
+        dlg = ri.open_split_dialog()
+        dlg.toggle_province(split_pick[1])
+    assert dlg is not None
+    return dlg
+
+
+def _r7_session(monkeypatch, r3_saves):
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    a = load_simulation(r3_saves["A"], experiment=context_of(_core())).state
+    b = load_simulation(r3_saves["B"], experiment=context_of(_core())).state
+    p = _posen(a)
+    # the boundary under test: two different games whose Posen has the same uid, name and provinces
+    assert a.compute_state_hash() != b.compute_state_hash()
+    assert int(a.region_uid[p]) == int(b.region_uid[p]) and a.region_display_names[p] == b.region_display_names[p]
+    assert np.array_equal(a.province_region_id == p, b.province_region_id == p)
+    return w, app, wk, ri, ev, _r7_split_pick(a, b)
+
+
+@pytest.mark.parametrize("kind", ["rename", "split"])
+@pytest.mark.parametrize("when", ["window_open", "queued"])
+def test_r7_edit_from_save_a_is_not_applied_to_save_b_with_the_same_region(monkeypatch, r3_saves, kind, when):
+    """Codex Windows review of R5/R6: a rename / split window opened on save A's screen and sent after save B was
+    loaded (B's region has the same permanent uid, name and provinces, so the engine's own checks pass) was applied
+    to B; likewise a request sent on A and still queued when B was loaded. Now the request carries A's load generation
+    and the worker drops it after the successful load: B runs exactly as with no edit, the drop is reported, and an
+    edit made on B's own screen is applied."""
+    w, app, wk, ri, ev, pick = _r7_session(monkeypatch, r3_saves)
+    try:
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        dlg = _r7_send(ri, kind, pick)
+        if when == "queued":
+            dlg._on_run()
+        _r3_load(app, wk, ev, r3_saves["B"])
+        if when == "window_open":
+            dlg._on_run()  # the window from A's screen is still open after B is shown
+        (cmd,) = sent
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        n_r = int(st.region_id.shape[0])
+        _r3_week(w, wk)
+        # the outcome first (what R5/R6 got wrong), then how: A's generation in the request
+        assert int(st.region_id.shape[0]) == n_r and "R7 시험 이름" not in st.region_display_names
+        assert st.compute_state_hash() == _r3_control(r3_saves["B"]).state.compute_state_hash()
+        assert getattr(cmd, "timeline", None) == 1 and wk.timeline == 2
+        assert any("주 편집(이름 변경·분할) 요청 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
+        # B's own screen: its generation, and the same edit is applied
+        assert ri._diff.edit_facts.timeline == 2
+        ri.set_selected_region(_posen(st))
+        _r7_send(ri, kind, pick)._on_run()
+        assert sent[-1].timeline == 2
+        _r3_week(w, wk)
+        if kind == "rename":
+            assert st.region_display_names[_posen(st)] == "R7 시험 이름"
+        else:
+            assert int(st.region_id.shape[0]) == n_r + 1
+        assert R.errors(st) == []
+    finally:
+        _dispose_window(w)
+
+
+def test_r7_without_the_guard_the_edit_from_save_a_hits_save_b(monkeypatch, r3_saves):
+    """The defect itself (what R5/R6 did): with the worker's new drop switched off, the rename sent from save A's
+    window after save B was loaded renames B's region. This proves the save pair reaches the boundary."""
+    from game.ui.worker import SimWorker
+
+    monkeypatch.setattr(SimWorker, "_drop_stale_edit_commands", lambda self, cmds: cmds)
+    w, app, wk, ri, ev, pick = _r7_session(monkeypatch, r3_saves)
+    try:
+        dlg = _r7_send(ri, "rename", pick)
+        _r3_load(app, wk, ev, r3_saves["B"])
+        dlg._on_run()
+        _r3_end(app, w, wk)
+        _r3_week(w, wk)
+        st = wk._core.state
+        assert st.region_display_names[_posen(st)] == "R7 시험 이름"
+    finally:
+        _dispose_window(w)
+
+
+@pytest.mark.parametrize("kind", ["rename", "split"])
+@pytest.mark.parametrize("when", ["window_open", "queued"])
+def test_r7_failed_load_keeps_edit_windows_and_queued_requests(monkeypatch, r3_saves, kind, when):
+    """A load that fails replaces nothing: the window opened on the running game and a request already queued are
+    still applied to it, exactly as in a game where no load was tried."""
+    import game.ui.main_window as mw
+
+    warned: list = []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))  # the real dialog is modal
+    w, app, wk, ri, ev, pick = _r7_session(monkeypatch, r3_saves)
+    try:
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        dlg = _r7_send(ri, kind, pick)
+        if when == "queued":
+            dlg._on_run()
+        _r3_load(app, wk, ev, r3_saves["bad"], ok=False)
+        if when == "window_open":
+            dlg._on_run()
+        (cmd,) = sent
+        assert wk.timeline == 1 and len(warned) == 1
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        n_r = int(st.region_id.shape[0])
+        _r3_week(w, wk)
+        ref = load_simulation(r3_saves["A"], experiment=context_of(_core()))
+        ref.set_player_country(PRU)
+        ref.enqueue_commands([cmd])
+        _ai_step(ref)
+        assert st.compute_state_hash() == ref.state.compute_state_hash()
+        if kind == "rename":
+            assert st.region_display_names[_posen(st)] == "R7 시험 이름"
+        else:
+            assert int(st.region_id.shape[0]) == n_r + 1
+        assert not any("주 편집" in m and "적용하지 않았습니다" in m for m in ev["msgs"])
+        assert getattr(cmd, "timeline", None) == 1  # the running game's generation, unchanged by the failed load
+    finally:
+        _dispose_window(w)
+
+
+def test_r7_edit_commands_keep_their_log_key_and_a_missing_generation_is_kept():
+    """The generation is the window's, not the game's: the engine's command log key is unchanged, and requests
+    without one (-1, not from a window) are kept by the worker as before."""
+    from game.core.commands import RenameRegionCommand, SplitRegionCommand
+    from game.ui.worker import SimWorker
+
+    a = RenameRegionCommand(PRU, 7, "x", expected_name="y", timeline=3)
+    b = RenameRegionCommand(PRU, 7, "x", expected_name="y")
+    assert a.to_log_key() == b.to_log_key() and b.timeline == -1
+    s = SplitRegionCommand(PRU, 7, (1,), (1, 2), timeline=3)
+    assert s.to_log_key() == SplitRegionCommand(PRU, 7, (1,), (1, 2)).to_log_key()
+    fake = type("W", (), {"_timeline": 3, "status_message": type("S", (), {"emit": lambda self, m: None})()})()
+    kept = SimWorker._drop_stale_edit_commands(fake, [a, b, s, RenameRegionCommand(PRU, 7, "x", timeline=2)])
+    assert kept == [a, b, s]

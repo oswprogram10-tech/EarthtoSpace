@@ -247,6 +247,9 @@ class RegionEditFacts:
     region_codes: tuple[str, ...]
     province_uids: np.ndarray
     province_region_id: np.ndarray
+    # ETS-M45-R7-LOAD-BOUNDARY: the UI worker's load generation of this screen (game.ui.worker stamps it; -1 = none).
+    # The edit windows put it into their commands, so a request from a replaced save is dropped after a load.
+    timeline: int = -1
 
 
 @dataclass(frozen=True, slots=True)

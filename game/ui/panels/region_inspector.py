@@ -298,6 +298,12 @@ class RegionInspectorPanel(QWidget):
         facts = getattr(self._diff, "edit_facts", None) if self._diff is not None else None
         return facts if facts is not None else self._snapshot()
 
+    def _edit_timeline(self) -> int:
+        """ETS-M45-R7-LOAD-BOUNDARY: the load generation of the shown screen (-1 when the screen has none): the edit
+        windows put it into their commands, and the worker drops them after a successful load of another save."""
+        facts = getattr(self._diff, "edit_facts", None) if self._diff is not None else None
+        return int(getattr(facts, "timeline", -1)) if facts is not None else -1
+
     def _uid_of(self, r: RegionSummary) -> int | None:
         """The selected region's permanent uid from the completed screen (or, without it, from a snapshot)."""
         if int(r.region_uid) >= 0:
@@ -381,7 +387,8 @@ class RegionInspectorPanel(QWidget):
         provinces = [(u, namer(u)) for u in uids]
         if self.split_dialog is not None:
             self.split_dialog.close()
-        dlg = SplitRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, provinces, self)
+        dlg = SplitRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, provinces, self,
+                                timeline=self._edit_timeline())
         dlg.command_ready.connect(self.command_emitted)
         dlg.finished.connect(self._on_split_dialog_finished)
         self.split_dialog = dlg
@@ -403,7 +410,8 @@ class RegionInspectorPanel(QWidget):
         uid = self._uid_of(r)
         if uid is None:
             return None
-        dlg = RenameRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, self)
+        dlg = RenameRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, self,
+                                 timeline=self._edit_timeline())
         dlg.command_ready.connect(self.command_emitted)
         dlg.finished.connect(lambda _res: setattr(self, "rename_dialog", None))
         self.rename_dialog = dlg
