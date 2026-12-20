@@ -1,0 +1,382 @@
+{
+ "tool": "tools/m5d_detail_map.py",
+ "states_sha256": "fbc6e9b7919aa3ec3fc73dea64c8d98b76d6181be3ce84ea7b64fa346333a18a",
+ "catalog_sha256": "f0ea997e4172c88974a2b629d44837e4297425d4b50582d5166317a976483b05",
+ "kit_house_footprints_sha256": "4aebf5d2ef539dcfcf9e12c756de22d8972905350bb0505cf7ec20eb00499d03",
+ "kit_nature_radii_sha256": "b16935ea87056427b3a992de3832db8278abacfcde6b50ede4d3406d864cce46",
+ "binding_sha256": "d63579a5fcb7865413b355a568489e4914ff7a68735f919787fe62203098179a",
+ "states": {
+  "jeolla_beopseongpo": {
+   "state": "hist1836.JOS_JEOLLA",
+   "counts": {
+    "houses": 14,
+    "houses_by_model": {
+     "house_straw_long": 4,
+     "house_tile": 3,
+     "house_straw_small": 7
+    },
+    "houses_by_role": {
+     "shop": 5,
+     "dwelling": 9
+    },
+    "roads": {
+     "main": 1,
+     "lane": 5,
+     "farm": 6,
+     "door": 14
+    },
+    "fields": {
+     "paddy": 71,
+     "dry": 63
+    },
+    "facilities": [
+     "landing"
+    ],
+    "nature": 4234,
+    "nature_by_entry": {
+     "saltwind_tree_fan": 129,
+     "saltwind_tree_fork": 111,
+     "coastal_shrub_sprawl": 206,
+     "coastal_shrub_runner": 114,
+     "dune_sedge": 141,
+     "marsh_grass_tussock": 149,
+     "driftwood_split": 6,
+     "wet_willow_a": 25,
+     "wet_willow_b": 9,
+     "wet_reed_a": 21,
+     "wet_cattail_a": 13,
+     "wet_sedge_a": 29,
+     "rock_scree": 22,
+     "rock_moss": 65,
+     "rock_broken": 25,
+     "rock_rounded": 55,
+     "forest_edge_shrub": 126,
+     "grass_brush_a": 445,
+     "grass_brush_b": 329,
+     "fallen_trunk_1": 19,
+     "fallen_trunk_2": 15,
+     "grass_high_a": 606,
+     "grass_sward_a": 737,
+     "grass_sward_b": 628,
+     "grass_flowers_a": 209
+    }
+   },
+   "house_target": {
+    "buildable_ha": 9.44,
+    "density_per_ha": 1.5,
+    "cap": 60,
+    "target": 14
+   },
+   "field_area_ha": {
+    "paddy": 2.658,
+    "dry": 4.564
+   },
+   "validation": {
+    "houses_outside_state": 0,
+    "houses_in_sea": 0,
+    "houses_on_drainage": 0,
+    "houses_relief": 0,
+    "houses_slope": 0,
+    "house_overlaps": 0,
+    "house_road_overlaps": 0,
+    "house_floating": 0,
+    "door_missing_road": 0,
+    "door_path_long": 0,
+    "door_path_blocked": 0,
+    "door_not_on_front": 0,
+    "fields_outside_state": 0,
+    "fields_in_water": 0,
+    "field_overlaps": 0,
+    "field_house_overlaps": 0,
+    "field_road_overlaps": 0,
+    "fields_without_access": 0,
+    "roads_in_sea": 0,
+    "main_road_steep_segments": 0,
+    "nature_on_house": 0,
+    "nature_on_road": 0,
+    "nature_on_field": 0,
+    "unknown_models": 0,
+    "duplicate_objects": 0
+   },
+   "nature_tool_violations": {
+    "sea": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "stream": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "land": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    }
+   },
+   "layout_sha256": "59ae0ab088a6c872cdae92a7ff560fdea0195cb81a572abfcbca54e3ecb7e1d2",
+   "world_layer_states_in_window": [
+    "hist1836.JOS_JEOLLA"
+   ]
+  },
+  "gangwon_jeongseon": {
+   "state": "hist1836.JOS_GANGWON",
+   "counts": {
+    "houses": 11,
+    "houses_by_model": {
+     "house_straw_long": 6,
+     "house_straw_small": 5
+    },
+    "houses_by_role": {
+     "dwelling": 11
+    },
+    "roads": {
+     "main": 1,
+     "lane": 3,
+     "farm": 6,
+     "door": 11
+    },
+    "fields": {
+     "paddy": 62,
+     "dry": 149
+    },
+    "facilities": [],
+    "nature": 3746,
+    "nature_by_entry": {
+     "wet_willow_a": 54,
+     "wet_willow_b": 35,
+     "wet_reed_a": 49,
+     "wet_cattail_a": 20,
+     "wet_sedge_a": 44,
+     "rock_scree": 38,
+     "rock_moss": 93,
+     "rock_broken": 57,
+     "rock_rounded": 71,
+     "forest_edge_shrub": 138,
+     "grass_brush_a": 506,
+     "grass_brush_b": 384,
+     "fallen_trunk_1": 22,
+     "fallen_trunk_2": 26,
+     "grass_high_a": 653,
+     "grass_sward_a": 777,
+     "grass_sward_b": 583,
+     "grass_flowers_a": 196
+    }
+   },
+   "house_target": {
+    "buildable_ha": 25.0,
+    "density_per_ha": 0.45,
+    "cap": 30,
+    "target": 11
+   },
+   "field_area_ha": {
+    "paddy": 2.463,
+    "dry": 7.466
+   },
+   "validation": {
+    "houses_outside_state": 0,
+    "houses_in_sea": 0,
+    "houses_on_drainage": 0,
+    "houses_relief": 0,
+    "houses_slope": 0,
+    "house_overlaps": 0,
+    "house_road_overlaps": 0,
+    "house_floating": 0,
+    "door_missing_road": 0,
+    "door_path_long": 0,
+    "door_path_blocked": 0,
+    "door_not_on_front": 0,
+    "fields_outside_state": 0,
+    "fields_in_water": 0,
+    "field_overlaps": 0,
+    "field_house_overlaps": 0,
+    "field_road_overlaps": 0,
+    "fields_without_access": 0,
+    "roads_in_sea": 0,
+    "main_road_steep_segments": 0,
+    "nature_on_house": 0,
+    "nature_on_road": 0,
+    "nature_on_field": 0,
+    "unknown_models": 0,
+    "duplicate_objects": 0
+   },
+   "nature_tool_violations": {
+    "sea": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "stream": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "land": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    }
+   },
+   "layout_sha256": "6726af339fdb0d6ebbaf17bf432c85c3e28de94f70ef31c7fcb292619a6be270",
+   "world_layer_states_in_window": [
+    "hist1836.JOS_GANGWON"
+   ]
+  },
+  "gyeonggi_anseong": {
+   "state": "hist1836.JOS_GYEONGGI",
+   "counts": {
+    "houses": 31,
+    "houses_by_model": {
+     "house_tile_hall": 3,
+     "house_tile": 14,
+     "house_straw_long": 10,
+     "house_straw_small": 4
+    },
+    "houses_by_role": {
+     "manor": 1,
+     "manor_wing": 2,
+     "shop": 12,
+     "dwelling": 16
+    },
+    "roads": {
+     "main": 1,
+     "lane": 5,
+     "farm": 7,
+     "door": 31
+    },
+    "fields": {
+     "paddy": 150,
+     "dry": 78
+    },
+    "facilities": [
+     "market_square"
+    ],
+    "nature": 4124,
+    "nature_by_entry": {
+     "wet_willow_a": 30,
+     "wet_willow_b": 16,
+     "wet_reed_a": 26,
+     "wet_cattail_a": 11,
+     "wet_sedge_a": 40,
+     "rock_scree": 54,
+     "rock_moss": 103,
+     "rock_broken": 58,
+     "rock_rounded": 66,
+     "forest_edge_shrub": 136,
+     "grass_brush_a": 489,
+     "grass_brush_b": 424,
+     "fallen_trunk_1": 26,
+     "fallen_trunk_2": 27,
+     "grass_high_a": 732,
+     "grass_sward_a": 958,
+     "grass_sward_b": 688,
+     "grass_flowers_a": 240
+    }
+   },
+   "house_target": {
+    "buildable_ha": 17.26,
+    "density_per_ha": 1.8,
+    "cap": 80,
+    "target": 31
+   },
+   "field_area_ha": {
+    "paddy": 5.699,
+    "dry": 6.69
+   },
+   "validation": {
+    "houses_outside_state": 0,
+    "houses_in_sea": 0,
+    "houses_on_drainage": 0,
+    "houses_relief": 0,
+    "houses_slope": 0,
+    "house_overlaps": 0,
+    "house_road_overlaps": 0,
+    "house_floating": 0,
+    "door_missing_road": 0,
+    "door_path_long": 0,
+    "door_path_blocked": 0,
+    "door_not_on_front": 0,
+    "fields_outside_state": 0,
+    "fields_in_water": 0,
+    "field_overlaps": 0,
+    "field_house_overlaps": 0,
+    "field_road_overlaps": 0,
+    "fields_without_access": 0,
+    "roads_in_sea": 0,
+    "main_road_steep_segments": 0,
+    "nature_on_house": 0,
+    "nature_on_road": 0,
+    "nature_on_field": 0,
+    "unknown_models": 0,
+    "duplicate_objects": 0
+   },
+   "nature_tool_violations": {
+    "sea": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "stream": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    },
+    "land": {
+     "water": 0,
+     "slope": 0,
+     "elevation": 0,
+     "climate": 0,
+     "coast_distance": 0,
+     "hold_count": 0,
+     "hold_spacing_pairs": 0,
+     "crown_intrusions": 0
+    }
+   },
+   "layout_sha256": "9cc38b439d3a177423c90957148acb2a366821a967e3d51350b26ddacbcf55a1",
+   "world_layer_states_in_window": [
+    "hist1836.JOS_GYEONGGI"
+   ]
+  }
+ }
+}
