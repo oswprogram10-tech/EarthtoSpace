@@ -313,7 +313,7 @@ class SettlementTab(QWidget):
         if v is None or not v.is_owner or not v.hab_orderable or self._pending is not None:
             return
         self.command_emitted.emit(BuildModuleCommand(country_id=self._player, site_id=int(v.site_region),
-                                                     module_type_id=HAB_KEY))
+                                                     module_type_id=HAB_KEY, timeline=int(v.timeline)))
         self._mark_pending()
 
     def _on_dispatch(self) -> None:

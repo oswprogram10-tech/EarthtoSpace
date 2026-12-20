@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import AckJournalCommand, Command, SelectTechCommand, SettlementCommand
+from game.core.commands import AckJournalCommand, BuildModuleCommand, Command, SelectTechCommand, SettlementCommand
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -54,6 +54,9 @@ class SimWorker(QThread):
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
     scenario_meta_changed = Signal(object)
+    # ETS-M5B-LOAD-CONSTRUCTION-R4: the new load generation after a successful load, emitted right after the swap and
+    # before the loaded game's first state diff, so the window stamps later clicks with the game they were made on
+    timeline_changed = Signal(int)
 
     def __init__(
         self,
@@ -83,8 +86,9 @@ class SimWorker(QThread):
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
-        # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Only journal "확인"
-        # commands carry it; other commands keep their existing queue semantics.
+        # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
+        # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
+        # their existing queue semantics.
         self._timeline = 0
 
     @property
@@ -142,10 +146,17 @@ class SimWorker(QThread):
         if old_settle:
             self.status_message.emit(f"불러오기 전 게임에서 낸 섀클턴 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
                                      "않았습니다 — 필요하면 불러온 게임에서 다시 내리세요")
-        if not stale and not old_settle:
+        # ETS-M5B-LOAD-CONSTRUCTION-R4: the same boundary for construction orders the window stamped (-1 = not from the
+        # window: AI and tools keep their existing semantics)
+        old_build = [c for c in cmds if isinstance(c, BuildModuleCommand) and int(c.timeline) >= 0
+                     and int(c.timeline) != self._timeline]
+        if old_build:
+            self.status_message.emit(f"불러오기 전 게임에서 낸 건설 주문 {len(old_build)}건은 불러온 게임에 적용하지 않았습니다"
+                                     " — 필요하면 불러온 게임에서 다시 주문하세요")
+        if not stale and not old_settle and not old_build:
             return cmds
-        return [c for c in cmds if not (isinstance(c, (AckJournalCommand, SettlementCommand))
-                                        and int(c.timeline) != self._timeline)]
+        drop = {id(c) for c in stale + old_settle + old_build}
+        return [c for c in cmds if id(c) not in drop]
 
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:
@@ -293,6 +304,7 @@ class SimWorker(QThread):
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
+        self.timeline_changed.emit(new_timeline)  # (R4: before the loaded game's first diff reaches the window)
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)

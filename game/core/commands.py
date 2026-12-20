@@ -39,6 +39,10 @@ class BuildModuleCommand(Command):
     priority_slot: int = 1
     priority: int = PRIORITY_L2
     type_id: int = 1
+    # ETS-M5B-LOAD-CONSTRUCTION-R4: the UI worker's load generation of the game the click was made on (the window
+    # stamps it; game.ui.worker.SimWorker drops the order once a successful load replaced that game). The engine does
+    # not read it and the log key does not include it. -1 = not from the window (AI, tools): handled as before.
+    timeline: int = -1
 
     def to_log_key(self) -> str:
         return f"BUILD:{self.country_id}:{self.site_id}:{self.module_type_id}:{self.priority_slot}"
