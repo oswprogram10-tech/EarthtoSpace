@@ -1,0 +1,39 @@
+=== Headless Smoke: data/scenario_2035.json | weeks=400 seed=1000 m3=True ===
+Buildings: sum 286 -> 442 (started=157, completed=156, queue_left=1, bankrupt=0)
+Population: Earth 4620000 -> 5130344 | Space 13850 -> 23716 (colonies alive=8/8)
+Space Colonies:
+  [ 6] earth_leo_hub        | pop  1950 ->  3212 (+524/-252) | ice=1250.0 (out=0w) o2= 36787 (out=0w) ls_def=0w
+  [ 7] earth_geo_station    | pop  1950 ->  3202 (+515/-253) | ice=2290.6 (out=0w) o2= 36797 (out=0w) ls_def=0w
+  [ 8] luna_shackleton      | pop  1950 ->  3208 (+523/-245) | ice=2500.0 (out=0w) o2= 36792 (out=0w) ls_def=0w
+  [ 9] luna_tranquillitatis | pop  1950 ->  3227 (+528/-241) | ice=1758.0 (out=0w) o2= 36776 (out=0w) ls_def=0w
+  [10] mars_arcadia         | pop  1950 ->  3225 (+527/-242) | ice=6908.9 (out=0w) o2= 36777 (out=0w) ls_def=0w
+  [11] asteroid_ceres       | pop  1950 ->  3197 (+524/-245) | ice=2500.0 (out=0w) o2= 36805 (out=0w) ls_def=0w
+  [12] asteroid_psyche      | pop  1950 ->  3199 (+532/-248) | ice=2241.3 (out=0w) o2= 36802 (out=0w) ls_def=0w
+  [13] neo_bennu            | pop   200 ->  1246 (+148/-72) | ice=1419.2 (out=0w) o2= 38261 (out=0w) ls_def=1w
+Checkpoints: {156: {'earth_pop': 4812719, 'space_pop': 17491, 'space_colonies_alive': 8, 'space_colonies_total': 8}, 260: {'earth_pop': 4945580, 'space_pop': 20100, 'space_colonies_alive': 8, 'space_colonies_total': 8}, 400: {'earth_pop': 5130344, 'space_pop': 23716, 'space_colonies_alive': 8, 'space_colonies_total': 8}}
+Consumed Totals: {'steel': 666143.5102307197, 'alloys': 280471.96823274257, 'propellants': 360034.499780865, 'spacecraft_modules': 49063.35818709239, 'water_ice': 198788.0385861783}
+Countries:
+  [0] USA  | treasury  1200000.0 ->  3545684.5 | pop   773900 ->   860773 | ccap=250.0
+  [1] CHI  | treasury  1100000.0 ->  8559509.6 | pop   771950 ->   858643 | ccap=250.0
+  [2] EUR  | treasury   950000.0 -> 15177993.0 | pop   773900 ->   860778 | ccap=160.0
+  [3] INI  | treasury   650000.0 ->  6067071.5 | pop   771950 ->   858589 | ccap=250.0
+  [4] BRZ  | treasury   450000.0 ->  4975424.8 | pop   770200 ->   856648 | ccap=250.0
+  [5] IDN  | treasury   380000.0 ->  5418022.1 | pop   771950 ->   858629 | ccap=250.0
+Commands (tot=467 acc=467 rej=0): {'SelectTechCommand': 89, 'NegotiateLeaseCommand': 4, 'BuildModuleCommand': 157, 'ChangePMCommand': 35, 'OpenTradeRouteCommand': 48, 'SetTaxRateCommand': 6, 'LaunchMissionCommand': 30, 'CloseTradeRouteCommand': 98}
+Mission attempts: {'mission.lunar_polar_probe': 6, 'mission.geo_comms_sat': 6, 'mission.lunar_crewed_landing': 6, 'mission.neo_survey_probe': 6, 'mission.mars_crewed_outpost': 6}
+Mission successes: {'mission.geo_comms_sat': 6, 'mission.lunar_polar_probe': 6, 'mission.lunar_crewed_landing': 6, 'mission.neo_survey_probe': 6, 'mission.mars_crewed_outpost': 6} | failures: {}
+Prereq violations: global=0, country=0
+Milestones (6) weeks={'milestone.leo_expansion': 0, 'milestone.geo_network': 8, 'milestone.lunar_survey': 9, 'milestone.lunar_crewed': 19, 'milestone.neo_exploration': 26, 'milestone.mars_supply': 47}: {'milestone.leo_expansion': ['USA'], 'milestone.geo_network': ['USA', 'BRZ', 'CHI'], 'milestone.lunar_survey': ['CHI', 'INI', 'BRZ'], 'milestone.lunar_crewed': ['USA', 'CHI', 'BRZ'], 'milestone.neo_exploration': ['INI', 'BRZ', 'IDN'], 'milestone.mars_supply': ['CHI', 'USA', 'BRZ']}
+Leases: 1 | Independence crises: 0
+Trade routes: 37 | Traded goods (5): ['goods.rare_earths', 'goods.alloys', 'goods.grain', 'goods.water_ice', 'goods.nuclear_fuel']
+  Market 0: floor(0)=[] | ceil(0)=[]
+  Market 1: floor(2)=['goods.semiconductors', 'goods.propellants'] | ceil(0)=[]
+  Market 2: floor(2)=['goods.semiconductors', 'goods.drones'] | ceil(0)=[]
+  Market 3: floor(2)=['goods.semiconductors', 'goods.propellants'] | ceil(0)=[]
+  Market 4: floor(3)=['goods.semiconductors', 'goods.propellants', 'goods.drones'] | ceil(0)=[]
+  Market 5: floor(2)=['goods.semiconductors', 'goods.propellants'] | ceil(0)=[]
+Laws: {'USA': [1, 0, 1, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], 'CHI': [0, 1, 1, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], 'EUR': [1, 1, 0, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], 'INI': [1, 0, 1, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], 'BRZ': [1, 0, 0, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], 'IDN': [2, 0, 1, 3, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]}
+IG clouts: {'USA': [0.32, 0.125, 0.048, 0.096, 0.053, 0.22, 0.138, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'CHI': [0.323, 0.12, 0.047, 0.096, 0.054, 0.222, 0.139, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'EUR': [0.323, 0.118, 0.049, 0.096, 0.054, 0.221, 0.139, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'INI': [0.322, 0.122, 0.047, 0.096, 0.053, 0.221, 0.138, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'BRZ': [0.323, 0.122, 0.047, 0.096, 0.053, 0.221, 0.138, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'IDN': [0.323, 0.121, 0.047, 0.096, 0.053, 0.221, 0.139, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+Timing: mean=3.668ms p95=3.852ms max=185.082ms wall=2.54s
+State hash: 785e20addde51b70401a04425efac699f6ecbd534d51ad752baeb0422ff09c1b | Total money: 234365502.20
+ALL SMOKE ASSERTIONS PASSED.

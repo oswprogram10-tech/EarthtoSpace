@@ -1,0 +1,118 @@
+{
+ "m5b_settlement_w12.sav": {
+  "loaded_week": 12,
+  "player": 0,
+  "weeks": 40,
+  "two_loads_equal": true,
+  "reopen_half_way_equal": true,
+  "final_hash": "91654bf299dbefab26642d850c031ca118b9bf5957082294237b024a32a3f28e",
+  "notes": [
+   {
+    "week": 13,
+    "residents": 0,
+    "ls_staff": 0,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 14,
+    "residents": 220,
+    "ls_staff": 0,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 15,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 16,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 17,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 18,
+    "residents": 219,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 51,
+    "residents": 221,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 52,
+    "residents": 221,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   }
+  ]
+ },
+ "m5b_settlement_w30.sav": {
+  "loaded_week": 30,
+  "player": 0,
+  "weeks": 40,
+  "two_loads_equal": true,
+  "reopen_half_way_equal": true,
+  "final_hash": "620ffd57415a407e47d0cc619b476ec8f8a21c14d0fc6a85f6b015b04e25c164",
+  "notes": [
+   {
+    "week": 31,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 32,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 33,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 34,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 35,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 36,
+    "residents": 220,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 69,
+    "residents": 222,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   },
+   {
+    "week": 70,
+    "residents": 222,
+    "ls_staff": 31,
+    "ls_staffed_event": null
+   }
+  ]
+ }
+}
