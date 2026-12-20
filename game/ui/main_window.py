@@ -957,6 +957,8 @@ class MainWindow(QMainWindow):
         self.current_diff = diff
         p = diff.player
         t = diff.tick
+        # ETS-M4-6: the window's player follows the worker's (a loaded pilot save restores its own player)
+        self.player_country_id = int(t.player_country_id)
 
         self._lbl_country.setText(f"[{p.tag}] {p.short_name or p.name}", tooltip=f"[{p.tag}] {p.name}")
         sign = "+" if p.net_balance >= 0 else ""

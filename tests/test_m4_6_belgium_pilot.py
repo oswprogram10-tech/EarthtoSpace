@@ -112,10 +112,15 @@ def test_whole_bases_hold_only_belgian_pieces(binding_bel):
             kids = [int(lg.province_uid[d]) for d in layer.children_of_base(int(geo.dense_of([bu])[0])).tolist()
                     if int(lg.province_kind[d]) == KIND_CODE["land"]]
             assert kids and {state_of.get(u) for u in kids} == {code}
+    foreign = bel_in_mixed = 0
     for bu in MIXED_BASES:
         kids = [int(lg.province_uid[d]) for d in layer.children_of_base(int(geo.dense_of([bu])[0])).tolist()
                 if int(lg.province_kind[d]) == KIND_CODE["land"]]
         assert None in {state_of.get(u) for u in kids}, f"base {bu} is not mixed"
+        foreign += sum(u not in state_of for u in kids)
+        bel_in_mixed += sum(u in state_of for u in kids)
+    # the unowned mixed bases keep 30 foreign pieces as they are (47 Belgian pieces share them; 39 are in whole bases)
+    assert (foreign, bel_in_mixed, len(state_of) - bel_in_mixed) == (30, 47, 39)
 
 
 def test_population_is_the_sourced_1836_table_and_checked_against_both_series(pilot):
@@ -199,7 +204,14 @@ def _ai_week(core, player: int) -> None:
 @pytest.fixture(scope="module")
 def played(tmp_path_factory):
     """BEL as the player, the AI for the other six. 6 weeks, save at week 3, load, 3 more weeks."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("ETS_M46_BELGIUM_PILOT", "1")
+        yield _played(tmp_path_factory)
+
+
+def _played(tmp_path_factory):
     from game.core.engine import SimulationCore
+    from game.core.experiment_save import context_of
     from game.core.persistence import load_simulation, save_simulation
 
     core = SimulationCore.load_scenario(str(PILOT))
@@ -214,11 +226,13 @@ def played(tmp_path_factory):
         for i in np.flatnonzero((st.route_active == 1) & ((st.route_exporter_market == mkt) | (st.route_importer_market == mkt))):
             routes.add((int(st.route_exporter_market[i]), int(st.route_importer_market[i]), int(st.route_good_id[i])))
     path = tmp_path_factory.mktemp("m46") / "bel_w3.sav"
+    core.set_player_country(bel)
     save_simulation(core, path)
     h3 = core.state.compute_state_hash()
     for _ in range(3):
         _ai_week(core, bel)
-    loaded = load_simulation(str(path))
+    loaded = load_simulation(str(path), experiment=context_of(core))
+    assert int(loaded.player_country_id) == bel
     after_load = loaded.state.compute_state_hash()
     for _ in range(3):
         _ai_week(loaded, bel)
@@ -307,16 +321,6 @@ def test_start_dialog_offers_the_pilot_only_when_opted_in(monkeypatch):
     assert d.selected_country_id == 6 and d.selected_scenario_path.name == "scenario_1836_belgium_pilot.json"
 
 
-def test_pilot_save_opens_only_in_an_opted_in_session(monkeypatch):
-    from game.history import belgium_pilot as bp
-
-    monkeypatch.delenv("ETS_M46_BELGIUM_PILOT", raising=False)
-    assert bp.load_refusal({"BEL": 6, "PRU": 4}) == bp.REFUSE_LOAD_KO
-    assert bp.load_refusal({"PRU": 4}) == ""
-    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
-    assert bp.load_refusal({"BEL": 6}) == ""
-
-
 def test_bindings_link_only_matching_pilot_rows():
     from game.geo.state_bindings import BoundState, YearBindings
     from game.history import belgium_pilot as bp
@@ -365,3 +369,330 @@ def test_real_bindings_load_and_link_in_a_pilot_game():
     assert linked == set(bp.STATE_CODES)
     assert [(s.code, s.region_uid, s.pieces) for s in pb.states] == [(s.code, s.region_uid, s.pieces) for s in base.states]
     assert np.array_equal(pb.state_of_dense, base.state_of_dense)
+
+
+# ------------------------------------------------------------------ save contract (HOLD fix)
+# Every save below is written by these tests into pytest's tmp_path; no shipped save file is used.
+
+def _read(path: Path) -> dict:
+    import msgpack
+    import zstandard as zstd
+
+    return msgpack.unpackb(zstd.ZstdDecompressor().decompress(path.read_bytes()), raw=False)
+
+
+def _write(path: Path, payload: dict) -> Path:
+    import msgpack
+    import zstandard as zstd
+
+    path.write_bytes(zstd.ZstdCompressor(level=3).compress(msgpack.packb(payload, use_bin_type=True)))
+    return path
+
+
+def _worker(player: int):
+    pytest.importorskip("PySide6")
+    from game.ui.worker import SimWorker
+
+    w = SimWorker(str(PILOT), player_country_id=player)
+    diffs: list = []
+    fails: list = []
+    w.state_diff_ready.connect(diffs.append)
+    w.load_failed.connect(fails.append)
+    return w, diffs, fails
+
+
+@pytest.fixture(scope="module")
+def bel_save(tmp_path_factory):
+    """A BEL-played pilot game saved at week 3 (the worker's own week path) and the hash 3 weeks later."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("ETS_M46_BELGIUM_PILOT", "1")
+        from game.core.persistence import save_simulation
+        from game.core.engine import SimulationCore
+
+        bel = SimulationCore.load_scenario(str(PILOT)).state.country_code_to_idx["BEL"]
+        w, _d, _f = _worker(bel)
+        for _ in range(3):
+            w._execute_one_week(True, 1, bel)
+        path = tmp_path_factory.mktemp("m46save") / "bel_w3.sav"
+        w._core.set_player_country(bel)  # what the worker's save path does
+        save_simulation(w._core, path)
+        h3 = w._core.state.compute_state_hash()
+        hashes = []
+        for _ in range(3):
+            w._execute_one_week(True, 1, bel)
+            hashes.append(w._core.state.compute_state_hash())
+        yield {"path": path, "bel": bel, "pru": w._core.state.country_code_to_idx["PRU"], "h3": h3, "after": hashes,
+               "bytes": path.read_bytes()}
+
+
+def test_pilot_save_is_its_own_envelope_with_the_contract_fields(bel_save):
+    from game.history import belgium_pilot as bp
+
+    env = _read(bel_save["path"])
+    assert env["__save_format__"] == bp.EXPERIMENT_SAVE_FORMAT == 4601 and env["__experiment__"] == bp.EXPERIMENT_TAG
+    assert env["scenario_id"] == bp.SCENARIO_ID and env["pilot_flag"] == bp.ENV_FLAG and env["base_format"] == 6
+    assert env["player"] == {"uid": 13, "code": "BEL"}
+    codes = [c["code"] for c in _json(PILOT)["countries"]]
+    assert sorted(c for _u, c in env["countries"]) == sorted(codes) and [13, "BEL"] in env["countries"]
+    assert env["state"]["__save_format__"] == 6
+    # a loader that knows only normal saves refuses the envelope as "newer" (format 4601 > 6)
+    from game.core.persistence import SAVE_FORMAT_VERSION
+
+    assert env["__save_format__"] > SAVE_FORMAT_VERSION
+
+
+def test_pilot_save_opened_in_a_prussia_session_restores_belgium_and_continues_identically(bel_save, monkeypatch):
+    """HOLD 1: the player comes from the file's permanent country UID, atomically with the core and the screen."""
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    bel, pru = bel_save["bel"], bel_save["pru"]
+    w, diffs, fails = _worker(pru)
+    w._execute_one_week(True, 1, pru)  # the Prussia session has moved on before the load
+    timeline = w.timeline
+    assert w._try_load(str(bel_save["path"]), pru, 1) == bel and fails == []
+    assert w.player_country_id == bel and int(w._core.player_country_id) == bel and w.timeline == timeline + 1
+    assert diffs[-1].tick.player_country_id == bel and diffs[-1].player.tag == "BEL"
+    assert w._core.state.compute_state_hash() == bel_save["h3"]
+    got = []
+    for _ in range(3):
+        d = w._execute_one_week(True, 1, w.player_country_id)
+        assert d.player.tag == "BEL"
+        got.append(w._core.state.compute_state_hash())
+    assert got == bel_save["after"]
+    assert bel_save["path"].read_bytes() == bel_save["bytes"]
+
+
+def test_the_defect_mattered_playing_on_as_prussia_diverges(bel_save, monkeypatch):
+    """Evidence for HOLD 1: continuing the same file with Prussia as the player gives another week (AI runs BEL)."""
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    from game.core.experiment_save import context_of
+    from game.core.persistence import load_simulation
+
+    w, _d, _f = _worker(bel_save["pru"])
+    core = load_simulation(str(bel_save["path"]), experiment=context_of(w._core))
+    w._core = core
+    for _ in range(3):
+        w._execute_one_week(True, 1, bel_save["pru"])
+    assert w._core.state.compute_state_hash() != bel_save["after"][-1]
+
+
+def test_main_window_player_follows_the_loaded_pilot_save(bel_save, monkeypatch):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    from game.ui.main_window import MainWindow
+
+    win = MainWindow(str(PILOT), player_country_id=bel_save["pru"], start_worker=False)
+    assert win.player_country_id == bel_save["pru"]
+    assert win.worker._try_load(str(bel_save["path"]), bel_save["pru"], 1) == bel_save["bel"]
+    assert win.player_country_id == bel_save["bel"] and win.current_diff.player.tag == "BEL"
+    win.close()
+
+
+def test_core_loader_and_worker_apply_the_same_contract(bel_save, monkeypatch):
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    from game.history import belgium_pilot as bp
+
+    seen = []
+    real = bp.check_loaded
+    monkeypatch.setattr(bp, "check_loaded", lambda core, ctx: (seen.append(ctx.kind), real(core, ctx))[1])
+    w, _d, _f = _worker(bel_save["pru"])
+    assert w._try_load(str(bel_save["path"]), bel_save["pru"], 1) == bel_save["bel"]
+    assert seen == [bp.CONTEXT_KIND, bp.CONTEXT_KIND]  # once in load_simulation, once in the worker before the swap
+
+
+def _assert_refused_unchanged(w, diffs, fails, path: Path, p_cid: int) -> str:
+    """The worker refuses the file and nothing changes: core, week, hash, player, timeline, screen, file bytes."""
+    core, h, week, tl = w._core, w._core.state.compute_state_hash(), int(w._core.state.current_week), w.timeline
+    raw = path.read_bytes()
+    n_diffs = len(diffs)
+    assert w._try_load(str(path), p_cid, 1) is None
+    assert w._core is core and w._core.state.compute_state_hash() == h and int(w._core.state.current_week) == week
+    assert w.player_country_id == p_cid and w.timeline == tl and len(diffs) == n_diffs
+    assert path.read_bytes() == raw
+    assert fails
+    return fails[-1]
+
+
+def test_pilot_save_is_refused_without_the_flag(bel_save, monkeypatch):
+    from game.core.experiment_save import NO_CONTEXT
+    from game.core.persistence import SaveLoadError, load_simulation
+    from game.history import belgium_pilot as bp
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    w, diffs, fails = _worker(bel_save["pru"])  # a pilot game started with the flag ...
+    monkeypatch.delenv("ETS_M46_BELGIUM_PILOT")  # ... in a session that no longer has it
+    assert _assert_refused_unchanged(w, diffs, fails, bel_save["path"], bel_save["pru"]) == bp.MSG_NEEDS_OPT_IN
+    for ctx in (None, NO_CONTEXT):
+        with pytest.raises(SaveLoadError, match="ETS_M46_BELGIUM_PILOT"):
+            load_simulation(str(bel_save["path"]), experiment=ctx)
+
+
+@pytest.mark.parametrize("scenario", ["scenario_1836.json", "scenario_1957.json", "scenario_2035.json"])
+def test_pilot_save_is_refused_in_off_default_sessions(bel_save, monkeypatch, scenario):
+    """A default (non-pilot) session, even with the flag on, keeps its own game, player and screen."""
+    pytest.importorskip("PySide6")
+    from game.history import belgium_pilot as bp
+    from game.ui.worker import SimWorker
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    w = SimWorker(str(ROOT / "data" / scenario), player_country_id=1)
+    diffs, fails = [], []
+    w.state_diff_ready.connect(diffs.append)
+    w.load_failed.connect(fails.append)
+    assert _assert_refused_unchanged(w, diffs, fails, bel_save["path"], 1) == bp.MSG_NEEDS_OPT_IN
+
+
+@pytest.mark.parametrize("kind,scenario_id", [("pol21", "scenario_1836"), ("pol21_civil", "scenario_1836"),
+                                              ("m43c_farm", "scenario_1836"), ("m44a_treaty", "scenario_1836"),
+                                              ("m45_relief", "scenario_1836"), ("m5a_journal", "scenario_1957")])
+def test_pilot_save_is_refused_by_every_other_experiment(bel_save, monkeypatch, kind, scenario_id):
+    from game.core.experiment_save import ExperimentContext
+    from game.core.persistence import SaveLoadError, load_simulation
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    with pytest.raises(SaveLoadError, match="ETS_M46_BELGIUM_PILOT"):
+        load_simulation(str(bel_save["path"]), experiment=ExperimentContext(True, scenario_id, "", kind))
+
+
+def test_real_other_experiment_sessions_refuse_the_pilot_save(bel_save, monkeypatch):
+    from game.core.engine import SimulationCore
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    for flag in ("pol21", "farm_pilot", "relief_pilot"):
+        ctx = context_of(SimulationCore.load_scenario(str(DEFAULT), **{flag: True}))
+        assert ctx.opt_in
+        with pytest.raises(SaveLoadError, match="ETS_M46_BELGIUM_PILOT"):
+            load_simulation(str(bel_save["path"]), experiment=ctx)
+
+
+def test_other_experiment_saves_are_refused_in_a_pilot_session(tmp_path, monkeypatch):
+    from game.core.engine import SimulationCore
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation, save_simulation
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    pilot_ctx = context_of(SimulationCore.load_scenario(str(PILOT)))
+    for flag in ("pol21", "farm_pilot", "relief_pilot"):
+        core = SimulationCore.load_scenario(str(DEFAULT), **{flag: True})
+        core.set_player_country(core.state.country_code_to_idx["PRU"])
+        p = save_simulation(core, tmp_path / f"{flag}.sav")
+        with pytest.raises(SaveLoadError):
+            load_simulation(str(p), experiment=pilot_ctx)
+
+
+def _tampered(bel_save, tmp_path, name: str, change) -> Path:
+    env = _read(bel_save["path"])
+    change(env)
+    return _write(tmp_path / f"{name}.sav", env)
+
+
+def _set_inner_uid(env, code: str, uid: int) -> None:
+    st = env["state"]
+    arr = np.frombuffer(st["country_uid"]["data"], dtype=st["country_uid"]["dtype"]).copy()
+    arr[st["country_idx_to_code"].index(code)] = uid
+    st["country_uid"]["data"] = arr.tobytes()
+
+
+_BAD = {
+    "scenario_other": lambda e: e.__setitem__("scenario_id", "scenario_1836"),
+    "flag_missing": lambda e: e.pop("pilot_flag"),
+    "flag_other": lambda e: e.__setitem__("pilot_flag", "ETS_POL21_EXPERIMENT"),
+    "version_bool": lambda e: e.__setitem__("__experiment_version__", True),
+    "base_float": lambda e: e.__setitem__("base_format", 6.0),
+    "extra_key": lambda e: e.__setitem__("note", 1),
+    "map_other": lambda e: e.__setitem__("geo_map_id", "other"),
+    "countries_uid": lambda e: e["countries"].__setitem__(0, [e["countries"][0][0] + 1000, e["countries"][0][1]]),
+    "countries_code": lambda e: e["countries"].__setitem__(-1, [e["countries"][-1][0], "XXX"]),
+    "countries_missing": lambda e: e["countries"].pop(),
+    "countries_extra": lambda e: e["countries"].append([999, "LUX"]),
+    "player_missing": lambda e: e.pop("player"),
+    "player_uid_unknown": lambda e: e.__setitem__("player", {"uid": 999, "code": "BEL"}),
+    "player_code_other": lambda e: e.__setitem__("player", {"uid": 13, "code": "PRU"}),
+    "player_uid_bool": lambda e: e.__setitem__("player", {"uid": True, "code": "BEL"}),
+    "player_row_index": lambda e: e.__setitem__("player", {"uid": 13, "code": "BEL", "row": 4}),
+    "inner_pol21": lambda e: e["state"].__setitem__("pol21", {"scenario_id": "scenario_1836"}),
+    "inner_bel_uid": lambda e: _set_inner_uid(e, "BEL", 99),
+    "inner_uid_swap": lambda e: (_set_inner_uid(e, "BEL", 12), _set_inner_uid(e, "PRU", 13)),
+    "inner_year": lambda e: e["state"].__setitem__("start_year", 1837),
+    # reach the canonical-UID check itself: a free UID below the next one, the player record kept consistent
+    "inner_bel_uid_free": lambda e: (_set_inner_uid(e, "BEL", 3), e.__setitem__("player", {"uid": 3, "code": "BEL"})),
+    "inner_uid_swap_consistent": lambda e: (_set_inner_uid(e, "BEL", 12), _set_inner_uid(e, "PRU", 13),
+                                            e.__setitem__("player", {"uid": 12, "code": "BEL"})),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_BAD))
+def test_mismatched_pilot_saves_are_refused_by_loader_and_worker_without_changes(bel_save, tmp_path, monkeypatch, name):
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    bad = _tampered(bel_save, tmp_path, name, _BAD[name])
+    w, diffs, fails = _worker(bel_save["pru"])
+    with pytest.raises(SaveLoadError):
+        load_simulation(str(bad), experiment=context_of(w._core))
+    _assert_refused_unchanged(w, diffs, fails, bad, bel_save["pru"])
+
+
+def test_plain_format6_belgium_game_and_repeated_keys_are_refused(bel_save, tmp_path, monkeypatch):
+    import msgpack
+    import zstandard as zstd
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation
+    from game.history import belgium_pilot as bp
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    w, diffs, fails = _worker(bel_save["pru"])
+    ctx = context_of(w._core)
+    # what the fd5ac3f candidate wrote: the plain format-6 payload of a BEL game (no player record)
+    plain = _write(tmp_path / "plain.sav", _read(bel_save["path"])["state"])
+    with pytest.raises(SaveLoadError) as ei:
+        load_simulation(str(plain), experiment=ctx)
+    assert str(ei.value) == bp.MSG_PLAIN_PILOT
+    assert _assert_refused_unchanged(w, diffs, fails, plain, bel_save["pru"]) == bp.MSG_PLAIN_PILOT
+    with pytest.raises(SaveLoadError):  # and never in an OFF session either
+        load_simulation(str(plain))
+    # a repeated top-level key (here the player record: the first copy is Prussia) refuses the whole file
+    env = _read(bel_save["path"])
+    pairs = list(env.items())
+    pairs.insert(0, ("player", {"uid": 12, "code": "PRU"}))
+    packer = msgpack.Packer(use_bin_type=True)
+    raw = packer.pack_map_header(len(pairs)) + b"".join(packer.pack(k) + packer.pack(v) for k, v in pairs)
+    rep = tmp_path / "repeat.sav"
+    rep.write_bytes(zstd.ZstdCompressor(level=3).compress(raw))
+    with pytest.raises(SaveLoadError, match="같은 키"):
+        load_simulation(str(rep), experiment=ctx)
+    _assert_refused_unchanged(w, diffs, fails, rep, bel_save["pru"])
+
+
+def test_a_pilot_save_played_as_another_country_restores_that_country(tmp_path, monkeypatch):
+    """The file decides: a pilot game played as Prussia reopens as Prussia even in a BEL session."""
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    from game.core.persistence import save_simulation
+
+    w, _d, _f = _worker(0)
+    pru, bel = w._core.state.country_code_to_idx["PRU"], w._core.state.country_code_to_idx["BEL"]
+    w._execute_one_week(True, 1, pru)
+    w._core.set_player_country(pru)
+    p = save_simulation(w._core, tmp_path / "pru.sav")
+    w2, diffs, _f2 = _worker(bel)
+    assert w2._try_load(str(p), bel, 1) == pru and w2.player_country_id == pru and diffs[-1].player.tag == "PRU"
+
+
+def test_off_saves_stay_normal_format6_and_open_as_before(tmp_path):
+    """Default games are written exactly as before (no envelope) and keep the running session's player on load."""
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+
+    for name in ("scenario_1836.json", "scenario_1957.json", "scenario_2035.json"):
+        core = SimulationCore.load_scenario(str(ROOT / "data" / name))
+        p = save_simulation(core, tmp_path / f"{name}.sav")
+        payload = _read(p)
+        assert payload["__save_format__"] == 6 and "__experiment__" not in payload and "player" not in payload
+        assert int(load_simulation(str(p)).player_country_id) == -1  # unchanged rule: the session keeps its player
+        assert save_simulation(load_simulation(str(p)), tmp_path / f"{name}.2.sav").read_bytes() == p.read_bytes()

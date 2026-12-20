@@ -237,13 +237,14 @@ class SimWorker(QThread):
             with self._core_lock:  # ETS-M421BC-FIX P0: only an opted-in 1836 session may open an experimental save
                 ctx = context_of(self._core)
             new_core = load_simulation(load_p, experiment=ctx)
-            from game.history.belgium_pilot import load_refusal  # M4-6: a pilot save only in an opted-in session
+            from game.history import belgium_pilot as _bp
 
-            refusal = load_refusal(new_core.state.country_code_to_idx)
-            if refusal:
-                raise SaveLoadError(refusal)
+            # ETS-M4-6: the same pilot contract the core loader applied (scenario, flag, canonical country UIDs and a
+            # restored player); a game with BEL that fails it never replaces the running one
+            _bp.check_loaded(new_core, ctx)
+            pilot = _bp.has_pilot_country(new_core.state.country_idx_to_code)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
+            if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:

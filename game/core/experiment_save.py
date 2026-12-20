@@ -108,6 +108,11 @@ def context_of(core) -> ExperimentContext:
             from game.history.civil_journal import CONTEXT_KIND as _JOURNAL_KIND
 
             return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
+        if st is not None and "BEL" in st.country_code_to_idx:
+            # ETS-M4-6: a running Belgium pilot game with ETS_M46_BELGIUM_PILOT=1 opens only pilot saves
+            from game.history.belgium_pilot import session_context
+
+            return session_context(core)
         return NO_CONTEXT
     from game.politics.pol21 import SCENARIO_1836
 
