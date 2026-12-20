@@ -1,0 +1,1200 @@
+"""M5-D 1836 detail map: place real approved 3D models in representative states (external builder).
+
+    .venv/Scripts/python -m tools.m5d_detail_map fetch --cache DIR [--lock]
+    .venv/Scripts/python -m tools.m5d_detail_map build --cache DIR [--kit local_data/m5d_detail_kit]
+                                                     [--out local_data/m5d_detail_scenes]
+
+Never loaded by the simulation, the saves or the globe. For every state in tools/m5d_detail/states_1836.json
+it reads the real terrain (AWS terrarium tiles, SHA-256 locked, local cache only) of a window_m square and
+lays out, in this order and from that state's own rules:
+
+1. a settlement anchor: the most buildable flat ground near the state's hint (sea-distance band for ports);
+2. roads: the main road as a least-cost path over the terrain (slope penalised, sea impassable), lanes from
+   it into the settlement, farm tracks into the fields; a landing road to the shore for a port; a market
+   square beside the main road for a market town;
+3. houses: lots stepped along the roads with the door (+Z of the approved model) facing the road and a door
+   path to the road edge; every lot is checked (state boundary of the 1836 world layer, sea and derived
+   drainage, footprint relief, slope, wall gap to every house, clearance to every road, door path length /
+   slope / obstruction) before it is kept; the count follows the state's density over its buildable land;
+4. fields: paddies on flat low ground and dry fields on gentle slopes, separated by bunds, never on houses,
+   roads or water, and each within reach of a road or track;
+5. nature: tools.m5d_nature_preview.place (same exclusion order, PCG64 streams and spacing rules) with the
+   approved nature models, then every placement that would stand on a house, road or field is removed.
+
+Each state gets local_data/m5d_detail_scenes/<id>.json (layout, validation) and <id>_terrain.npz (heights).
+Same config + catalog + kit footprints + tiles give byte-identical output (layout_sha256).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import heapq
+import json
+import math
+import sys
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+from tools import m5d_nature_preview as nat
+
+ROOT = Path(__file__).resolve().parents[1]
+DETAIL = ROOT / "tools" / "m5d_detail"
+STATES_FILE = DETAIL / "states_1836.json"
+CATALOG_FILE = DETAIL / "nature_detail_catalog.json"
+DEFAULT_KIT = ROOT / "local_data" / "m5d_detail_kit"
+DEFAULT_OUT = ROOT / "local_data" / "m5d_detail_scenes"
+SCENE_SCHEMA = "ets.m5d.detail_scene/1"
+TERRAIN_STEP_M = 4.0
+
+
+def sha_file(p: Path) -> str:
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def load_states() -> dict:
+    return json.loads(STATES_FILE.read_text(encoding="utf-8"))
+
+
+# ----------------------------------------------------------------------------- terrain
+def fetch(cache: Path, lock: bool) -> int:
+    cfg = load_states()
+    z = cfg["dem"]["zoom"]
+    cache.mkdir(parents=True, exist_ok=True)
+    for st in cfg["states"]:
+        hashes = st.setdefault("tiles_sha256", {})
+        for t in nat.mosaic_tiles(st, z):
+            key = "/".join(map(str, t))
+            path = cache / f"{key.replace('/', '_')}.png"
+            if not path.is_file():
+                with urllib.request.urlopen(cfg["dem"]["url_template"].format(z=t[0], x=t[1], y=t[2]), timeout=60) as r:
+                    path.write_bytes(r.read())
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if lock:
+                hashes[key] = digest
+            elif hashes.get(key) != digest:
+                raise ValueError(f"{st['id']} tile {key}: SHA-256 {digest} differs from the lock")
+    if lock:
+        STATES_FILE.write_text(json.dumps(cfg, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"tiles ok: {sum(len(s['tiles_sha256']) for s in cfg['states'])}")
+    return 0
+
+
+def fill_voids(dem: np.ndarray, below: float) -> tuple[np.ndarray, int]:
+    """Replace void cells (< below) by the mean of their valid 8-neighbours, repeatedly."""
+    d = dem.copy()
+    bad = d < below
+    n = int(bad.sum())
+    for _ in range(64):
+        if not bad.any():
+            break
+        v = np.where(bad, 0.0, d)
+        w = (~bad).astype(np.float64)
+        pv, pw = np.pad(v, 1, mode="edge"), np.pad(w, 1, mode="edge")
+        s = sum(pv[1 + a:pv.shape[0] - 1 + a, 1 + b:pv.shape[1] - 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1))
+        c = sum(pw[1 + a:pw.shape[0] - 1 + a, 1 + b:pw.shape[1] - 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1))
+        fix = bad & (c > 0)
+        d[fix] = s[fix] / c[fix]
+        bad = bad & ~fix
+    return d, n
+
+
+def box_smooth(a: np.ndarray, k: int) -> np.ndarray:
+    if k <= 1:
+        return a.copy()
+    r = k // 2
+    p = np.pad(a, r, mode="edge")
+    c = np.cumsum(np.cumsum(p, axis=0), axis=1)
+    c = np.pad(c, ((1, 0), (1, 0)))
+    h, w = a.shape
+    return (c[k:k + h, k:k + w] - c[0:h, k:k + w] - c[k:k + h, 0:w] + c[0:h, 0:w]) / (k * k)
+
+
+def priority_flood(dem: np.ndarray, sea: np.ndarray, eps: float = 1e-4) -> np.ndarray:
+    """Pit-filled surface (Barnes et al. 2014, priority-flood + epsilon): every cell drains to the mosaic edge or
+    the sea, so D8 does not stop in the small pits a smoothed DEM keeps."""
+    h, w = dem.shape
+    out = dem.copy()
+    done = np.zeros((h, w), dtype=bool)
+    pq = []
+    edge = np.zeros((h, w), dtype=bool)
+    edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
+    seed = edge | sea
+    for r, c in zip(*np.nonzero(seed)):
+        heapq.heappush(pq, (float(out[r, c]), int(r), int(c)))
+        done[r, c] = True
+    nb = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
+    while pq:
+        z, r, c = heapq.heappop(pq)
+        for dr, dc in nb:
+            rr, cc = r + dr, c + dc
+            if 0 <= rr < h and 0 <= cc < w and not done[rr, cc]:
+                done[rr, cc] = True
+                if out[rr, cc] <= z:
+                    out[rr, cc] = z + eps
+                heapq.heappush(pq, (float(out[rr, cc]), rr, cc))
+    return out
+
+
+def drainage(dem: np.ndarray, sea: np.ndarray, px_m: float, min_area_km2: float) -> np.ndarray:
+    """D8 flow accumulation of the pit-filled smoothed surface; True where the upstream area exceeds min_area_km2."""
+    h, w = dem.shape
+    flat = priority_flood(dem, sea).ravel()
+    best = np.full(flat.shape, -1, dtype=np.int64)
+    drop = np.zeros(flat.shape)
+    ii = np.arange(flat.size).reshape(h, w)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            ys, xs = slice(max(0, -dy), h - max(0, dy)), slice(max(0, -dx), w - max(0, dx))
+            yt, xt = slice(max(0, dy), h - max(0, -dy)), slice(max(0, dx), w - max(0, -dx))
+            src, dst = ii[ys, xs].ravel(), ii[yt, xt].ravel()
+            g = (flat[src] - flat[dst]) / (math.hypot(dx, dy))
+            better = g > drop[src]
+            drop[src[better]] = g[better]
+            best[src[better]] = dst[better]
+    order = np.argsort(-flat, kind="stable")
+    acc = np.ones(flat.size)
+    recv = best
+    for i in order:
+        j = recv[i]
+        if j >= 0:
+            acc[j] += acc[i]
+    lines = (acc * px_m * px_m / 1e6 >= min_area_km2).reshape(h, w) & ~sea
+    return lines
+
+
+class Terrain:
+    """Mosaic fields + window frame. Local window metres: x east, y south of the window's north-west corner."""
+
+    def __init__(self, st: dict, cfg: dict, cache: Path):
+        z = cfg["dem"]["zoom"]
+        raw, px, centre = nat.zone_dem(st, z, cache)
+        filled, self.voids = fill_voids(raw, cfg["dem"]["nodata_below_m"])
+        self.dem = box_smooth(filled, int(cfg["dem"]["smooth_px"]))
+        self.px = px
+        self.centre = centre
+        self.f = nat.fields(self.dem, px)
+        dr = cfg["drainage"]
+        self.stream = drainage(self.dem, self.f["water"], px, dr["min_area_km2"])
+        self.stream_m = nat.distance_to(self.stream, px) if self.stream.any() else np.full(self.dem.shape, np.inf)
+        wet = self.stream | self.f["water"]
+        self.wet_m = nat.distance_to(wet, px) if wet.any() else np.full(self.dem.shape, np.inf)
+        self.W = float(cfg["window_m"])
+        self.x0 = centre[0] * px - self.W / 2
+        self.y0 = centre[1] * px - self.W / 2
+        self.z = z
+        self.tile0 = nat.mosaic_tiles(st, z)[0]
+
+    # sampling --------------------------------------------------------------
+    def _rc(self, x, y):
+        col = (self.x0 + np.asarray(x, dtype=np.float64)) / self.px
+        row = (self.y0 + np.asarray(y, dtype=np.float64)) / self.px
+        return row, col
+
+    def cell(self, x, y):
+        row, col = self._rc(x, y)
+        h, w = self.dem.shape
+        return np.clip(row.astype(int), 0, h - 1), np.clip(col.astype(int), 0, w - 1)
+
+    def height(self, x, y):
+        row, col = self._rc(x, y)
+        h, w = self.dem.shape
+        r0 = np.clip(np.floor(row - 0.5).astype(int), 0, h - 2)
+        c0 = np.clip(np.floor(col - 0.5).astype(int), 0, w - 2)
+        fr = np.clip(row - 0.5 - r0, 0, 1)
+        fc = np.clip(col - 0.5 - c0, 0, 1)
+        d = self.dem
+        return ((d[r0, c0] * (1 - fc) + d[r0, c0 + 1] * fc) * (1 - fr)
+                + (d[r0 + 1, c0] * (1 - fc) + d[r0 + 1, c0 + 1] * fc) * fr)
+
+    def field(self, name, x, y):
+        r, c = self.cell(x, y)
+        arr = {"slope": self.f["slope"], "water": self.f["water"], "sea_m": self.f["coast_m"],
+               "stream": self.stream, "stream_m": self.stream_m, "wet_m": self.wet_m}[name]
+        return arr[r, c]
+
+    def latlon(self, x, y):
+        row, col = self._rc(x, y)
+        n = 2 ** self.z * nat.TILE
+        gx = self.tile0[1] * nat.TILE + col
+        gy = self.tile0[2] * nat.TILE + row
+        lon = gx / n * 360.0 - 180.0
+        lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * gy / n))))
+        return lat, lon
+
+    def window_grid(self, step: float):
+        g = np.arange(0.0, self.W + 1e-6, step)
+        gx, gy = np.meshgrid(g, g)
+        return g, gx, gy
+
+
+class StateMap:
+    """The 1836 world layer: which read-only (Joseon) state owns the cell under a lat/lon."""
+
+    def __init__(self):
+        from game.geo.map_data import data_dir
+
+        d = data_dir("world_1836")
+        self.uid = np.load(d / "world_1836_uid.npz")["uid"]
+        b = json.loads((d / "readonly_binding_1836.json").read_text(encoding="utf-8"))
+        self.state_of_piece = {int(p): s["code"] for s in b["states"] for p in s["piece_uids"]}
+        self.region_uid = {s["code"]: int(s["region_uid"]) for s in b["states"]}
+        self.binding_sha = b.get("content_sha256", "")
+        h, w = self.uid.shape
+        self.h, self.w = h, w
+
+    def pieces(self, lat, lon) -> np.ndarray:
+        r = np.clip(((90.0 - np.asarray(lat)) * self.h / 180.0).astype(int), 0, self.h - 1)
+        c = np.clip(((np.asarray(lon) + 180.0) * self.w / 360.0).astype(int), 0, self.w - 1)
+        return self.uid[r, c]
+
+    def states(self, lat, lon) -> list[str | None]:
+        return [self.state_of_piece.get(int(u)) for u in np.ravel(self.pieces(lat, lon))]
+
+
+# ----------------------------------------------------------------------------- geometry helpers
+def seg_dist(px, py, ax, ay, bx, by):
+    """Distance from points (px, py) to the segment a-b (vectorised over points)."""
+    ux, uy = bx - ax, by - ay
+    L = ux * ux + uy * uy
+    t = np.clip(((px - ax) * ux + (py - ay) * uy) / np.where(L > 0, L, 1.0), 0.0, 1.0)
+    return np.hypot(px - (ax + t * ux), py - (ay + t * uy))
+
+
+def poly_dist_to_polyline(poly_pts: np.ndarray, line: np.ndarray) -> float:
+    """Min distance between a closed polygon's sampled boundary/interior points and a polyline."""
+    best = math.inf
+    for i in range(len(line) - 1):
+        d = seg_dist(poly_pts[:, 0], poly_pts[:, 1], line[i, 0], line[i, 1], line[i + 1, 0], line[i + 1, 1])
+        best = min(best, float(d.min()))
+    return best
+
+
+def obb_corners(cx, cy, yaw, hx, hz_back, hz_front):
+    """Corners of a house footprint: local +Z (door side) points along (sin yaw, cos yaw) in window x/y."""
+    fx, fy = math.sin(yaw), math.cos(yaw)  # door direction in window coordinates
+    rx, ry = fy, -fx  # local +X
+    pts = []
+    for lx, lz in ((-hx, -hz_back), (hx, -hz_back), (hx, hz_front), (-hx, hz_front)):
+        pts.append((cx + rx * lx + fx * lz, cy + ry * lx + fy * lz))
+    return np.array(pts)
+
+
+def sample_poly(corners: np.ndarray, n: int = 5) -> np.ndarray:
+    a, b, c, d = corners
+    u = np.linspace(0, 1, n)
+    uu, vv = np.meshgrid(u, u)
+    p = (a[None, None] * ((1 - uu) * (1 - vv))[..., None] + b[None, None] * (uu * (1 - vv))[..., None]
+         + c[None, None] * (uu * vv)[..., None] + d[None, None] * ((1 - uu) * vv)[..., None])
+    return p.reshape(-1, 2)
+
+
+def polys_overlap(p: np.ndarray, q: np.ndarray, gap: float = 0.0) -> bool:
+    """Separating-axis test of two convex quads, each grown by gap / 2."""
+    for poly in (p, q):
+        for i in range(4):
+            e = poly[(i + 1) % 4] - poly[i]
+            n = np.array([-e[1], e[0]])
+            n /= max(np.linalg.norm(n), 1e-12)
+            a, b = p @ n, q @ n
+            if a.max() + gap / 2 < b.min() - gap / 2 or b.max() + gap / 2 < a.min() - gap / 2:
+                return False
+    return True
+
+
+def point_in_poly(x, y, poly: np.ndarray) -> np.ndarray:
+    x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    inside = np.zeros(x.shape, dtype=bool)
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        cond = ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / ((y2 - y1) if y2 != y1 else 1e-12) + x1)
+        inside ^= cond
+    return inside
+
+
+def chaikin(pts: np.ndarray, it: int = 2, keep_ends: bool = True) -> np.ndarray:
+    for _ in range(it):
+        if len(pts) < 3:
+            return pts
+        q = 0.75 * pts[:-1] + 0.25 * pts[1:]
+        r = 0.25 * pts[:-1] + 0.75 * pts[1:]
+        mid = np.empty((2 * len(q), 2))
+        mid[0::2], mid[1::2] = q, r
+        pts = np.vstack([pts[:1], mid, pts[-1:]]) if keep_ends else mid
+    return pts
+
+
+def resample(pts: np.ndarray, step: float) -> np.ndarray:
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    if s[-1] <= 0:
+        return pts[:1]
+    t = np.linspace(0.0, s[-1], max(2, int(math.ceil(s[-1] / step)) + 1))
+    return np.column_stack([np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])])
+
+
+# ----------------------------------------------------------------------------- roads
+class CostGrid:
+    def __init__(self, T: Terrain, cfg: dict):
+        self.T = T
+        self.step = float(cfg["roads"]["grid_m"])
+        g = np.arange(self.step / 2, T.W, self.step)
+        self.g = g
+        gx, gy = np.meshgrid(g, g)
+        self.n = len(g)
+        slope = T.field("slope", gx, gy)
+        water = T.field("water", gx, gy)
+        stream = T.field("stream_m", gx, gy) < self.step * 0.75
+        smax = float(cfg["roads"]["max_slope_deg"])
+        c = 1.0 + 4.0 * (slope / 8.0) ** 2
+        c = np.where(slope > smax, np.inf, c)  # never routed over slopes steeper than the road limit
+        c = np.where(stream, c + 6.0, c)  # fords are allowed but avoided
+        self.cost = np.where(water, np.inf, c)
+        self.reuse = np.zeros_like(self.cost, dtype=bool)  # cells already on a road (cheaper: roads merge)
+
+    def idx(self, x, y):
+        i = int(np.clip(round((y - self.step / 2) / self.step), 0, self.n - 1))
+        j = int(np.clip(round((x - self.step / 2) / self.step), 0, self.n - 1))
+        return i, j
+
+    def path(self, a, b, targets: np.ndarray | None = None) -> np.ndarray | None:
+        """Least-cost 8-connected path from a to b (or to the nearest True cell of targets)."""
+        n = self.n
+        si, sj = self.idx(*a)
+        goal = None if targets is not None else self.idx(*b)
+        dist = np.full((n, n), np.inf)
+        prev = np.full((n, n, 2), -1, dtype=np.int32)
+        cost = np.where(self.reuse, np.minimum(self.cost, 0.6), self.cost)
+        if not np.isfinite(cost[si, sj]):
+            return None
+        dist[si, sj] = 0.0
+        pq = [(0.0, si, sj)]
+        end = None
+        nb = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+        while pq:
+            d, i, j = heapq.heappop(pq)
+            if d > dist[i, j]:
+                continue
+            if (goal is not None and (i, j) == goal) or (targets is not None and targets[i, j]):
+                end = (i, j)
+                break
+            for di, dj in nb:
+                ni, nj = i + di, j + dj
+                if 0 <= ni < n and 0 <= nj < n:
+                    c = cost[ni, nj]
+                    if not np.isfinite(c):
+                        continue
+                    nd = d + 0.5 * (c + cost[i, j]) * (1.4142135623730951 if di and dj else 1.0)
+                    if nd < dist[ni, nj]:
+                        dist[ni, nj] = nd
+                        prev[ni, nj] = (i, j)
+                        heapq.heappush(pq, (nd, ni, nj))
+        if end is None:
+            return None
+        cells = [end]
+        while cells[-1] != (si, sj):
+            pi, pj = prev[cells[-1]]
+            cells.append((int(pi), int(pj)))
+        cells.reverse()
+        for i, j in cells:
+            self.reuse[i, j] = True
+        pts = np.array([[self.g[j], self.g[i]] for i, j in cells])
+        if targets is None:
+            pts[-1] = b
+        pts[0] = a
+        return pts
+
+
+def make_road(cls: str, rid: str, pts: np.ndarray, T: Terrain, widths: dict, smooth: bool = True) -> dict:
+    p = chaikin(pts, 2) if smooth and len(pts) > 2 else pts
+    p = resample(p, 4.0)
+    p[:, 0] = np.clip(p[:, 0], 0.0, T.W)
+    p[:, 1] = np.clip(p[:, 1], 0.0, T.W)
+    z = T.height(p[:, 0], p[:, 1])
+    return {"id": rid, "class": cls, "width_m": float(widths[cls]["width_m"]),
+            "points": [[round(float(x), 3), round(float(y), 3), round(float(h), 3)] for (x, y), h in zip(p, z)]}
+
+
+def road_xy(r: dict) -> np.ndarray:
+    return np.array([[q[0], q[1]] for q in r["points"]])
+
+
+# ----------------------------------------------------------------------------- layout
+def weighted_choice(rng, mix: dict) -> str:
+    keys = sorted(mix)
+    w = np.array([mix[k] for k in keys], dtype=np.float64)
+    return keys[int(rng.choice(len(keys), p=w / w.sum()))]
+
+
+def house_dims(kit: dict, model: str, cfg: dict) -> dict:
+    m = kit["models"][model]
+    s = float(cfg["house_widths_m"][model]) / (2.0 * m["half_width_m"])
+    return {"scale": s, "hx": m["half_width_m"] * s, "hb": m["half_depth_back_m"] * s, "hf": m["half_depth_front_m"] * s,
+            "porch": m["porch_m"] * s, "approach_h": m["approach_h_m"] * s}
+
+
+class Layout:
+    def __init__(self, st: dict, cfg: dict, T: Terrain, S: StateMap, kit: dict, seed: int):
+        self.st, self.cfg, self.T, self.S, self.kit = st, cfg, T, S, kit
+        self.rng = np.random.Generator(np.random.PCG64(seed))
+        self.roads: list[dict] = []
+        self.houses: list[dict] = []
+        self.fields: list[dict] = []
+        self.facilities: list[dict] = []
+        self.rejects: dict[str, int] = {}
+        self.code = st["state"]
+
+    def reject(self, why: str) -> bool:
+        self.rejects[why] = self.rejects.get(why, 0) + 1
+        return False
+
+    def in_state(self, pts: np.ndarray) -> bool:
+        lat, lon = self.T.latlon(pts[:, 0], pts[:, 1])
+        return all(s == self.code for s in self.S.states(lat, lon))
+
+    # anchor ----------------------------------------------------------------
+    def buildable(self, x, y) -> np.ndarray:
+        T, hr = self.T, self.cfg["house_rules"]
+        ok = (T.field("slope", x, y) <= 6.0) & ~T.field("water", x, y)
+        ok &= T.field("stream_m", x, y) > self.cfg["drainage"]["house_buffer_m"]
+        ok &= T.field("sea_m", x, y) >= hr["min_sea_distance_m"]
+        m = hr["window_margin_m"]
+        ok &= (x > m) & (y > m) & (x < T.W - m) & (y < T.W - m)
+        return ok
+
+    def anchor(self) -> tuple[float, float]:
+        st, T = self.st, self.T
+        hx, hy = st["anchor_hint_m"]
+        g = np.arange(0, T.W, 12.0)
+        gx, gy = np.meshgrid(g, g)
+        near = np.hypot(gx - hx, gy - hy) <= st["anchor_search_m"]
+        ok = near & self.buildable(gx, gy)
+        if st.get("anchor_sea_m"):
+            sm = T.field("sea_m", gx, gy)
+            ok &= (sm >= st["anchor_sea_m"][0]) & (sm <= st["anchor_sea_m"][1])
+        # score: buildable share within 90 m (flat ground for a village core), then closeness to the hint
+        b = self.buildable(gx, gy).astype(np.float64)
+        k = int(90 / 12.0)
+        p = np.pad(b, k)
+        c = np.cumsum(np.cumsum(p, 0), 1)
+        c = np.pad(c, ((1, 0), (1, 0)))
+        n = 2 * k + 1
+        share = (c[n:n + b.shape[0], n:n + b.shape[1]] - c[:b.shape[0], n:n + b.shape[1]]
+                 - c[n:n + b.shape[0], :b.shape[1]] + c[:b.shape[0], :b.shape[1]]) / (n * n)
+        score = np.where(ok, share - 0.15 * np.hypot(gx - hx, gy - hy) / st["anchor_search_m"], -np.inf)
+        i = int(np.argmax(score))
+        if not np.isfinite(score.ravel()[i]):
+            raise ValueError(f"{st['id']}: no buildable anchor within {st['anchor_search_m']} m of the hint")
+        return float(gx.ravel()[i]), float(gy.ravel()[i])
+
+    # roads -----------------------------------------------------------------
+    def edge_candidates(self, side: str, hint: float) -> list[tuple[float, float]]:
+        """Dry points on a window edge (2 m inside) within 300 m of the hint, best first (low slope, near hint)."""
+        T = self.T
+        s = np.arange(10.0, T.W - 10.0, 4.0)
+        s = s[np.abs(s - hint) <= 300.0]
+        e = 2.0 if side in ("N", "W") else T.W - 2.0
+        x, y = (s, np.full_like(s, e)) if side in ("N", "S") else (np.full_like(s, e), s)
+        sl = T.field("slope", x, y) + 0.03 * np.abs(s - hint)
+        sl = np.where(T.field("water", x, y) | (T.field("stream_m", x, y) < 8.0), np.inf, sl)
+        order = [int(i) for i in np.argsort(sl, kind="stable") if np.isfinite(sl[i])]
+        if not order:
+            raise ValueError(f"{self.st['id']}: no dry edge point on {side} near {hint}")
+        return [(float(x[i]), float(y[i])) for i in order]
+
+    def route_from_edge(self, cg: "CostGrid", edge, anchor, to_anchor: bool) -> np.ndarray:
+        cands = self.edge_candidates(*edge)
+        for p in cands[:: max(1, len(cands) // 12)][:12]:
+            path = cg.path(p, anchor) if to_anchor else cg.path(anchor, p)
+            if path is not None:
+                return path
+        raise ValueError(f"{self.st['id']}: main road could not be routed to the {edge[0]} edge")
+
+    def build_roads(self, anchor):
+        st, T, cfg = self.st, self.T, self.cfg
+        widths = cfg["roads"]
+        cg = CostGrid(T, cfg)
+        self.cg = cg
+        p1 = self.route_from_edge(cg, st["main_road"][0], anchor, True)
+        p2 = self.route_from_edge(cg, st["main_road"][1], anchor, False)
+        main = np.vstack([p1, p2[1:]])
+        self.roads.append(make_road("main", "main", main, T, widths))
+        if st.get("landing"):
+            gi = np.meshgrid(cg.g, cg.g)
+            sea = T.field("water", gi[0], gi[1])
+            # the last dry cell before the sea: landing ends at the shore
+            shore = ~sea & (T.field("sea_m", gi[0], gi[1]) <= cg.step * 1.5)
+            shore &= np.hypot(gi[0] - anchor[0], gi[1] - anchor[1]) <= 450
+            if not shore.any():
+                raise ValueError(f"{st['id']}: no shore within 450 m of the anchor for the landing")
+            lp = cg.path(anchor, None, targets=shore)
+            if lp is None:
+                raise ValueError(f"{st['id']}: landing road could not be routed")
+            r = make_road("lane", "landing", lp, T, widths)
+            self.roads.append(r)
+            end = r["points"][-1]
+            self.facilities.append({"id": "landing", "type": "landing", "label": "포구 접안로·선창 터",
+                                    "road": "landing", "shore_point": end[:2], "status": "ground_only",
+                                    "blocked_assets": [x for x in st["blocked_assets"] if any(k in x for k in ("선창", "어선", "객주"))]})
+        # lanes: from points of the main road inside the settlement, toward buildable ground
+        main_xy = road_xy(self.roads[0])
+        R = st["settlement_radius_m"]
+        core = main_xy[np.hypot(main_xy[:, 0] - anchor[0], main_xy[:, 1] - anchor[1]) <= R * 0.8]
+        lo, hi = st["lane_length_m"]
+        made = 0
+        tries = 0
+        while made < st["lanes"] and tries < 40 and len(core):
+            tries += 1
+            s = core[int(self.rng.integers(len(core)))]
+            k = int(np.argmin(np.hypot(main_xy[:, 0] - s[0], main_xy[:, 1] - s[1])))
+            t = main_xy[min(k + 1, len(main_xy) - 1)] - main_xy[max(k - 1, 0)]
+            t /= max(np.linalg.norm(t), 1e-9)
+            nrm = np.array([-t[1], t[0]]) * (1 if self.rng.uniform() < 0.5 else -1)
+            L = self.rng.uniform(lo, hi)
+            tgt = s + nrm * L + t * self.rng.uniform(-0.3, 0.3) * L
+            if not (30 < tgt[0] < T.W - 30 and 30 < tgt[1] < T.W - 30):
+                continue
+            if not self.buildable(np.array([tgt[0]]), np.array([tgt[1]]))[0]:
+                continue
+            p = cg.path(tuple(s), tuple(tgt))
+            if p is None or len(p) < 4:
+                continue
+            self.roads.append(make_road("lane", f"lane_{made}", p, T, widths))
+            made += 1
+
+    def farm_tracks(self, anchor):
+        st, T, cfg = self.st, self.T, self.cfg
+        R = st["settlement_radius_m"]
+        g = np.arange(30.0, T.W - 30, 18.0)
+        gx, gy = np.meshgrid(g, g)
+        fr = cfg["field_rules"]
+        okf = ~T.field("water", gx, gy) & (T.field("slope", gx, gy) <= fr["dry_max_slope_deg"])
+        okf &= np.hypot(gx - anchor[0], gy - anchor[1]) > R * 0.7
+        cand = np.column_stack([gx[okf], gy[okf]])
+        made = 0
+        for _ in range(60):
+            if made >= st["farm_tracks"] or not len(cand):
+                break
+            tgt = cand[int(self.rng.integers(len(cand)))]
+            allr = np.vstack([road_xy(r) for r in self.roads])
+            k = int(np.argmin(np.hypot(allr[:, 0] - tgt[0], allr[:, 1] - tgt[1])))
+            d = float(np.hypot(*(allr[k] - tgt)))
+            if d < 80 or d > 320:
+                continue
+            p = self.cg.path(tuple(allr[k]), tuple(tgt))
+            if p is None or len(p) < 4:
+                continue
+            self.roads.append(make_road("farm", f"farm_{made}", p, T, cfg["roads"]))
+            made += 1
+
+    # market ----------------------------------------------------------------
+    def market(self, anchor):
+        st, T = self.st, self.T
+        if not st.get("market"):
+            return None
+        main = road_xy(self.roads[0])
+        order = np.argsort(np.hypot(main[:, 0] - anchor[0], main[:, 1] - anchor[1]))
+        hw = self.roads[0]["width_m"] / 2
+        for k in order[:40]:
+            k = int(np.clip(k, 1, len(main) - 2))
+            t = main[k + 1] - main[k - 1]
+            t /= max(np.linalg.norm(t), 1e-9)
+            n = np.array([-t[1], t[0]])
+            for side in (1, -1):
+                c = main[k] + n * side * (hw + 1.5 + 15.0)
+                yaw = math.atan2(-n[0] * side, -n[1] * side)  # +Z toward the road
+                corners = obb_corners(c[0], c[1], yaw, 22.0, 15.0, 15.0)
+                pts = sample_poly(corners, 7)
+                h = T.height(pts[:, 0], pts[:, 1])
+                if np.ptp(h) > 1.2 or T.field("water", pts[:, 0], pts[:, 1]).any():
+                    continue
+                if (T.field("stream_m", pts[:, 0], pts[:, 1]) < 6).any() or not self.in_state(pts):
+                    continue
+                if any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.5 for r in self.roads[1:]):
+                    continue
+                if poly_dist_to_polyline(pts, main) < hw + 0.5:
+                    continue
+                fac = {"id": "market_square", "type": "market_square", "label": "장터 마당",
+                       "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+                       "z": round(float(h.mean()), 3), "status": "ground_only",
+                       "blocked_assets": [x for x in st["blocked_assets"] if "장옥" in x]}
+                self.facilities.append(fac)
+                return corners
+        self.reject("market_no_site")
+        return None
+
+    # houses ----------------------------------------------------------------
+    def try_house(self, model: str, role: str, road: dict, k: int, side: int, door_len: float) -> bool:
+        T, cfg = self.T, self.cfg
+        hr = cfg["house_rules"]
+        xy = road_xy(road)
+        k = int(np.clip(k, 1, len(xy) - 2))
+        t = xy[k + 1] - xy[k - 1]
+        t /= max(np.linalg.norm(t), 1e-9)
+        n = np.array([-t[1], t[0]]) * side
+        dm = house_dims(self.kit, model, cfg)
+        hw = road["width_m"] / 2
+        door = xy[k] + n * (hw + door_len)  # door threshold (front wall + porch)
+        c = door + n * dm["hf"]
+        yaw = math.atan2(-n[0], -n[1])  # local +Z faces the road
+        corners = obb_corners(c[0], c[1], yaw, dm["hx"], dm["hb"], dm["hf"])
+        pts = sample_poly(corners, 5)
+        m = hr["window_margin_m"]
+        if not ((pts > m).all() and (pts < T.W - m).all()):
+            return self.reject("house_window_margin")
+        if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < hr["min_sea_distance_m"]).any():
+            return self.reject("house_sea")
+        if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["house_buffer_m"]).any():
+            return self.reject("house_drainage")
+        h = T.height(pts[:, 0], pts[:, 1])
+        if np.ptp(h) > hr["max_relief_m"]:
+            return self.reject("house_relief")
+        if float(T.field("slope", np.array([c[0]]), np.array([c[1]]))[0]) > hr["max_slope_deg"]:
+            return self.reject("house_slope")
+        for o in self.houses:
+            if polys_overlap(corners, np.array(o["footprint"]), hr["min_wall_gap_m"]):
+                return self.reject("house_overlap")
+        for f in self.facilities:
+            if "polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 1.0):
+                return self.reject("house_on_facility")
+        for r in self.roads:
+            if poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + hr["road_clearance_m"]:
+                return self.reject("house_on_road")
+        lane_pt = xy[k] + n * hw
+        dp = np.linspace(door, lane_pt, 6)
+        if np.hypot(*(door - lane_pt)) > hr["door_path_m"][1] + 1e-6:
+            return self.reject("door_path_long")
+        dz = T.height(dp[:, 0], dp[:, 1])
+        run = np.hypot(*np.diff(dp, axis=0).T)
+        if run.sum() > 0 and math.degrees(math.atan(np.abs(np.diff(dz)).max() / max(run.max(), 1e-6))) > hr["max_door_path_slope_deg"]:
+            return self.reject("door_path_steep")
+        for o in self.houses:
+            q = np.array(o["footprint"])
+            if point_in_poly(dp[:, 0], dp[:, 1], q).any():
+                return self.reject("door_path_blocked")
+        if not self.in_state(np.vstack([pts, dp])):
+            return self.reject("house_outside_state")
+        zc = float(T.height(np.array([c[0]]), np.array([c[1]]))[0])
+        base = float(h.min())  # the model sits on the lowest footprint point (no part floats)
+        self.houses.append({
+            "id": f"h{len(self.houses):03d}", "model": model, "role": role,
+            "x": round(float(c[0]), 3), "y": round(float(c[1]), 3), "z": round(base, 3), "z_centre": round(zc, 3),
+            "yaw_deg": round(math.degrees(yaw) % 360.0, 3), "scale": round(dm["scale"], 5),
+            "footprint": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+            "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.height(np.array([door[0]]), np.array([door[1]]))[0]), 3)],
+            "road": road["id"], "road_point": [round(float(lane_pt[0]), 3), round(float(lane_pt[1]), 3)],
+            "door_path_m": round(float(np.hypot(*(door - lane_pt))), 3),
+            "relief_m": round(float(np.ptp(h)), 3)})
+        self.roads.append(make_road("door", f"door_{self.houses[-1]['id']}", np.vstack([door, lane_pt]), T, cfg["roads"], smooth=False))
+        return True
+
+    def place_houses(self, anchor):
+        st, T, cfg = self.st, self.T, self.cfg
+        R = st["settlement_radius_m"]
+        g = np.arange(0, T.W, 10.0)
+        gx, gy = np.meshgrid(g, g)
+        inside = np.hypot(gx - anchor[0], gy - anchor[1]) <= R
+        buildable_ha = float((inside & self.buildable(gx, gy)).sum()) * 100.0 / 1e4
+        target = int(min(st["house_cap"], math.floor(st["house_density_per_ha"] * buildable_ha + 1e-9)))
+        self.house_target = {"buildable_ha": round(buildable_ha, 2), "density_per_ha": st["house_density_per_ha"],
+                             "cap": st["house_cap"], "target": target}
+        lo, hi = cfg["house_rules"]["door_path_m"]
+        manor = st.get("manor")
+        if manor:  # the yangban compound first: a tile hall with attached tile houses on a lane
+            lanes = [r for r in self.roads if r["class"] == "lane"]
+            done = False
+            for r in lanes:
+                xy = road_xy(r)
+                for k in range(len(xy) - 2, 1, -1):
+                    for side in (1, -1):
+                        if self.try_house(manor["model"], "manor", r, k, side, self.rng.uniform(lo + 2, hi)):
+                            done = True
+                            break
+                    if done:
+                        break
+                if done:
+                    for m, cnt in manor.get("attached", {}).items():
+                        placed = 0
+                        for kk in range(len(xy) - 2, 1, -1):
+                            if placed >= cnt:
+                                break
+                            for side in (1, -1):
+                                if self.try_house(m, "manor_wing", r, kk, side, self.rng.uniform(lo, hi)):
+                                    placed += 1
+                                    break
+                    break
+        # shop rows: along the main road next to the market / landing (shop-houses facing the road)
+        shop_len = st.get("shop_rows_m", 0)
+        if shop_len and "shop" in st["mix"]:
+            focus = anchor
+            for f in self.facilities:
+                if f["type"] == "market_square":
+                    focus = tuple(np.array(f["polygon"]).mean(axis=0))
+                elif f["type"] == "landing":
+                    lr = road_xy(next(r for r in self.roads if r["id"] == "landing"))
+                    focus = tuple(lr[len(lr) * 2 // 3])
+            for r in [x for x in self.roads if x["class"] in ("main", "lane") and x["id"] in ("main", "landing")]:
+                xy = road_xy(r)
+                d = np.hypot(xy[:, 0] - focus[0], xy[:, 1] - focus[1])
+                shop_cap = int(math.floor(target * st.get("shop_share_max", 1.0) + 1e-9))
+                for k in np.flatnonzero(d <= shop_len):
+                    if len(self.houses) >= target or sum(h["role"] == "shop" for h in self.houses) >= shop_cap:
+                        break
+                    if k % 3:
+                        continue
+                    for side in (1, -1):
+                        if sum(h["role"] == "shop" for h in self.houses) < shop_cap:
+                            self.try_house(weighted_choice(self.rng, st["mix"]["shop"]), "shop", r, int(k), side, lo)
+        # dwellings: stepped along every road through the settlement
+        roads = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
+        cand = []
+        for r in roads:
+            xy = road_xy(r)
+            for k in range(1, len(xy) - 1):
+                if np.hypot(xy[k, 0] - anchor[0], xy[k, 1] - anchor[1]) <= R:
+                    cand.append((r, k))
+        order = self.rng.permutation(len(cand))
+        for i in order:
+            if len(self.houses) >= target:
+                break
+            r, k = cand[int(i)]
+            side = 1 if self.rng.uniform() < 0.5 else -1
+            model = weighted_choice(self.rng, st["mix"]["dwelling"])
+            if not self.try_house(model, "dwelling", r, k, side, self.rng.uniform(lo, hi)):
+                self.try_house(model, "dwelling", r, k, -side, self.rng.uniform(lo, hi))
+
+    # fields ----------------------------------------------------------------
+    def place_fields(self, anchor):
+        st, T, cfg = self.st, self.T, self.cfg
+        fr = cfg["field_rules"]
+        target_m2 = st["field_target_ha"] * 1e4
+        area = {"paddy": 0.0, "dry": 0.0}
+        want = {"paddy": target_m2 * st["paddy_share"], "dry": target_m2 * (1 - st["paddy_share"])}
+        (wlo, whi), (dlo, dhi) = st["field_size_m"]
+        plo, phi = fr["paddy_size_m"]
+        access = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
+        acc_xy = np.vstack([road_xy(r) for r in access])
+        land = ~T.field("water", *np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))
+        lowland = np.quantile(T.height(*np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))[land], fr["paddy_lowland_quantile"])
+        for _ in range(14000):
+            if area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]:
+                break
+            x, y = self.rng.uniform(20, T.W - 20, size=2)
+            k = int(np.argmin(np.hypot(acc_xy[:, 0] - x, acc_xy[:, 1] - y)))
+            if np.hypot(acc_xy[k, 0] - x, acc_xy[k, 1] - y) > fr["access_m"] + max(whi, dhi) / 2:
+                continue
+            k2 = min(k + 1, len(acc_xy) - 1)
+            t = acc_xy[k2] - acc_xy[max(k - 1, 0)]
+            yaw = math.atan2(t[0], t[1]) if np.linalg.norm(t) > 0 else 0.0
+            # plot type from the ground at the centre, then the size range of that type
+            xc, yc = np.array([x]), np.array([y])
+            low = float(T.height(xc, yc)[0]) <= lowland or float(T.field("wet_m", xc, yc)[0]) < fr["paddy_wet_m"]
+            want_paddy = low and float(T.field("slope", xc, yc)[0]) <= fr["paddy_max_slope_deg"] and area["paddy"] < want["paddy"]
+            if want_paddy:
+                (a0, a1), (b0, b1) = plo, phi
+            else:
+                (a0, a1), (b0, b1) = (wlo, whi), (dlo, dhi)
+            w, d = self.rng.uniform(a0, a1), self.rng.uniform(b0, b1)
+            corners = obb_corners(x, y, yaw, d / 2, w / 2, w / 2)
+            pts = sample_poly(corners, 6)
+            if not ((pts > 5).all() and (pts < T.W - 5).all()):
+                continue
+            h = T.height(pts[:, 0], pts[:, 1])
+            sl = T.field("slope", pts[:, 0], pts[:, 1])
+            if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < fr["min_sea_distance_m"]).any():
+                continue
+            if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
+                continue
+            if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
+                    and np.ptp(h) <= fr["paddy_max_relief_m"]):
+                kind = "paddy"
+            elif not want_paddy and sl.max() <= fr["dry_max_slope_deg"] and np.ptp(h) <= fr["dry_max_relief_m"]:
+                kind = "dry"
+            else:
+                continue
+            if area[kind] >= want[kind]:
+                continue
+            if any(polys_overlap(corners, np.array(o["footprint"]), fr["house_gap_m"] * 2) for o in self.houses):
+                continue
+            if any(polys_overlap(corners, np.array(o["polygon"]), fr["bund_gap_m"] * 2) for o in self.fields):
+                continue
+            if any("polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 2.0) for f in self.facilities):
+                continue
+            if any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.8 for r in self.roads):
+                continue
+            dmin = min(poly_dist_to_polyline(pts, road_xy(r)) for r in access)
+            if dmin > fr["access_m"]:
+                continue
+            if not self.in_state(pts):
+                continue
+            self.fields.append({"id": f"f{len(self.fields):03d}", "type": kind,
+                                "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+                                "z": round(float(h.min()), 3), "area_m2": round(w * d, 1),
+                                "access_m": round(float(dmin), 2)})
+            area[kind] += w * d
+        self.field_area = {k: round(v / 1e4, 3) for k, v in area.items()}
+        self.field_want = {k: round(v / 1e4, 3) for k, v in want.items()}
+
+
+# ----------------------------------------------------------------------------- nature
+def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, window: float):
+    """tools.m5d_nature_preview.place per group, then removal of anything on houses, roads, fields, facilities."""
+    zone = {"id": st["id"], "koppen": st["koppen"]}
+    f_sea = T.f
+    f_stream = dict(T.f, coast_m=T.wet_m)
+    out = []
+    stats = {}
+    removed = {}
+    for grp, f in (("sea", f_sea), ("stream", f_stream), ("land", f_sea)):
+        es = [e for e in entries if e["group"] == grp]
+        if not es:
+            continue
+        pl, s = nat.place(zone, es, f, T.px, T.centre, window, nat.seed_of(str(seed), grp))
+        v = nat.violations(pl, es, f, T.px, T.centre, window, zone)
+        stats[grp] = {"violations": v, "entries": {k: x["placed"] for k, x in s.items()}}
+        for row in pl:
+            out.append((es[int(row["entry"])]["id"], float(row["x_m"]), float(row["y_m"]), float(row["scale"]), float(row["yaw"])))
+    # keep-out: houses (+1 m), road corridors (+0.4 m), fields, facilities, other nature (earlier first)
+    keep = []
+    house_polys = [np.array(h["footprint"]) for h in L.houses]
+    field_polys = [np.array(f["polygon"]) for f in L.fields]
+    fac_polys = [np.array(f["polygon"]) for f in L.facilities if "polygon" in f]
+    segs = []
+    for r in L.roads:
+        xy = road_xy(r)
+        for i in range(len(xy) - 1):
+            segs.append((xy[i, 0], xy[i, 1], xy[i + 1, 0], xy[i + 1, 1], r["width_m"] / 2))
+    segs = np.array(segs) if segs else np.zeros((0, 5))
+    radius = {e["id"]: e["_r"] for e in entries}
+    xs = np.array([o[1] for o in out])
+    ys = np.array([o[2] for o in out])
+    rad = np.array([radius[o[0]] * o[3] for o in out])
+    bad = np.zeros(len(out), dtype=bool)
+    why = np.array([""] * len(out), dtype=object)
+    for poly in house_polys:
+        c = poly.mean(axis=0)
+        near = np.hypot(xs - c[0], ys - c[1]) < 25
+        if near.any():
+            idx = np.flatnonzero(near)
+            # grown polygon test: inside, or closer than the object's radius + 1 m to an edge
+            inside = point_in_poly(xs[idx], ys[idx], poly)
+            d = np.min([seg_dist(xs[idx], ys[idx], *poly[i], *poly[(i + 1) % 4]) for i in range(4)], axis=0)
+            hit = inside | (d < rad[idx] + 1.0)
+            bad[idx[hit]] = True
+            why[idx[hit]] = "house"
+    for polys, tag in ((field_polys, "field"), (fac_polys, "facility")):
+        for poly in polys:
+            c = poly.mean(axis=0)
+            near = np.hypot(xs - c[0], ys - c[1]) < 45
+            if near.any():
+                idx = np.flatnonzero(near & ~bad)
+                inside = point_in_poly(xs[idx], ys[idx], poly)
+                d = np.min([seg_dist(xs[idx], ys[idx], *poly[i], *poly[(i + 1) % 4]) for i in range(4)], axis=0)
+                hit = inside | (d < rad[idx] * 0.6)
+                bad[idx[hit]] = True
+                why[idx[hit]] = tag
+    for s in segs:
+        idx = np.flatnonzero(~bad & (np.abs(xs - s[0]) < 30) & (np.abs(ys - s[1]) < 30))
+        if idx.size:
+            d = seg_dist(xs[idx], ys[idx], s[0], s[1], s[2], s[3])
+            hit = d < s[4] + 0.4 + rad[idx] * 0.5
+            bad[idx[hit]] = True
+            why[idx[hit]] = "road"
+    # nature vs nature across groups (same group: the nature tool's own occupancy already separated them)
+    grp_of = {e["id"]: e["group"] for e in entries}
+    order = [i for i in range(len(out)) if not bad[i]]
+    cell = {}
+    for i in order:
+        key = (int(xs[i] // 8), int(ys[i] // 8))
+        clash = False
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j in cell.get((key[0] + dx, key[1] + dy), ()):
+                    if grp_of[out[j][0]] != grp_of[out[i][0]] and math.hypot(xs[i] - xs[j], ys[i] - ys[j]) < 0.6 * (rad[i] + rad[j]):
+                        clash = True
+                        break
+                if clash:
+                    break
+            if clash:
+                break
+        if clash:
+            bad[i] = True
+            why[i] = "nature_overlap"
+            continue
+        cell.setdefault(key, []).append(i)
+    for i in range(len(out)):
+        if bad[i]:
+            removed[why[i]] = removed.get(why[i], 0) + 1
+        else:
+            keep.append(i)
+    z = T.height(xs, ys) if len(out) else np.zeros(0)
+    nat_rows = [{"e": out[i][0], "x": round(xs[i], 3), "y": round(ys[i], 3), "z": round(float(z[i]), 3),
+                 "s": round(out[i][3], 4), "yaw": round(out[i][4], 3)} for i in keep]
+    return nat_rows, {"groups": stats, "removed_for_layout": removed, "kept": len(nat_rows), "proposed": len(out)}
+
+
+# ----------------------------------------------------------------------------- validation
+def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict:
+    """Independent re-check of the finished layout (every count must be 0)."""
+    hr, fr = cfg["house_rules"], cfg["field_rules"]
+    code = scene["state"]
+    bad = {k: 0 for k in ("houses_outside_state", "houses_in_sea", "houses_on_drainage", "houses_relief", "houses_slope",
+                          "house_overlaps", "house_road_overlaps", "house_floating", "door_missing_road", "door_path_long",
+                          "door_path_blocked", "door_not_on_front", "fields_outside_state", "fields_in_water",
+                          "field_overlaps", "field_house_overlaps", "field_road_overlaps", "fields_without_access",
+                          "roads_in_sea", "main_road_steep_segments", "nature_on_house", "nature_on_road",
+                          "nature_on_field", "unknown_models", "duplicate_objects")}
+    roads = {r["id"]: r for r in scene["roads"]}
+    for h in scene["houses"]:
+        fp = np.array(h["footprint"])
+        pts = sample_poly(fp, 5)
+        lat, lon = T.latlon(pts[:, 0], pts[:, 1])
+        bad["houses_outside_state"] += int(any(s != code for s in S.states(lat, lon)))
+        bad["houses_in_sea"] += int(T.field("water", pts[:, 0], pts[:, 1]).any())
+        bad["houses_on_drainage"] += int((T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["house_buffer_m"]).any())
+        hh = T.height(pts[:, 0], pts[:, 1])
+        bad["houses_relief"] += int(np.ptp(hh) > hr["max_relief_m"] + 1e-6)
+        bad["houses_slope"] += int(T.field("slope", np.array([h["x"]]), np.array([h["y"]]))[0] > hr["max_slope_deg"])
+        bad["house_floating"] += int(h["z"] > hh.min() + 1e-3)
+        if h["model"] not in kit["models"]:
+            bad["unknown_models"] += 1
+        door_road = roads.get(f"door_{h['id']}")
+        target = roads.get(h["road"])
+        if door_road is None or target is None:
+            bad["door_missing_road"] += 1
+        else:
+            txy = road_xy(target)
+            dd = float(np.min(seg_dist(np.array([h["road_point"][0]]), np.array([h["road_point"][1]]),
+                                       txy[:-1, 0], txy[:-1, 1], txy[1:, 0], txy[1:, 1])))
+            bad["door_missing_road"] += int(dd > target["width_m"] / 2 + 0.05)
+        bad["door_path_long"] += int(h["door_path_m"] > hr["door_path_m"][1] + 1e-6)
+        # the door lies on the front (+Z) edge of the footprint
+        front_mid = (fp[2] + fp[3]) / 2
+        bad["door_not_on_front"] += int(math.hypot(front_mid[0] - h["door"][0], front_mid[1] - h["door"][1]) > 0.05)
+        for r in scene["roads"]:
+            if r["id"] == f"door_{h['id']}":
+                continue
+            if poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + hr["road_clearance_m"] - 1e-6:
+                bad["house_road_overlaps"] += 1
+                break
+    hs = scene["houses"]
+    for i in range(len(hs)):
+        for j in range(i + 1, len(hs)):
+            if math.hypot(hs[i]["x"] - hs[j]["x"], hs[i]["y"] - hs[j]["y"]) < 40 and \
+                    polys_overlap(np.array(hs[i]["footprint"]), np.array(hs[j]["footprint"]), hr["min_wall_gap_m"] - 1e-6):
+                bad["house_overlaps"] += 1
+        door = roads.get(f"door_{hs[i]['id']}")
+        if door is not None:
+            dp = road_xy(door)
+            dp = np.linspace(dp[0], dp[-1], 6)
+            for j in range(len(hs)):
+                if j != i and point_in_poly(dp[:, 0], dp[:, 1], np.array(hs[j]["footprint"])).any():
+                    bad["door_path_blocked"] += 1
+                    break
+    fs = scene["fields"]
+    access = [r for r in scene["roads"] if r["class"] in ("main", "lane", "farm")]
+    for i, f in enumerate(fs):
+        poly = np.array(f["polygon"])
+        pts = sample_poly(poly, 6)
+        lat, lon = T.latlon(pts[:, 0], pts[:, 1])
+        bad["fields_outside_state"] += int(any(s != code for s in S.states(lat, lon)))
+        bad["fields_in_water"] += int(T.field("water", pts[:, 0], pts[:, 1]).any())
+        for j in range(i + 1, len(fs)):
+            if polys_overlap(poly, np.array(fs[j]["polygon"]), fr["bund_gap_m"] * 2 - 1e-6):
+                bad["field_overlaps"] += 1
+        bad["field_house_overlaps"] += sum(polys_overlap(poly, np.array(h["footprint"]), 0.0) for h in hs)
+        bad["field_road_overlaps"] += int(any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 for r in scene["roads"]))
+        bad["fields_without_access"] += int(min(poly_dist_to_polyline(pts, road_xy(r)) for r in access) > fr["access_m"] + 1e-6)
+    for r in scene["roads"]:
+        xy = road_xy(r)
+        bad["roads_in_sea"] += int(T.field("water", xy[:, 0], xy[:, 1]).sum() > (1 if r["id"] == "landing" else 0))
+    main = np.array(roads["main"]["points"])
+    run = np.hypot(*np.diff(main[:, :2], axis=0).T)
+    grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
+    bad["main_road_steep_segments"] = int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    # nature against the layout
+    nx = np.array([n["x"] for n in scene["nature"]])
+    ny = np.array([n["y"] for n in scene["nature"]])
+    if nx.size:
+        for h in hs:
+            bad["nature_on_house"] += int(point_in_poly(nx, ny, np.array(h["footprint"])).sum())
+        for f in fs:
+            bad["nature_on_field"] += int(point_in_poly(nx, ny, np.array(f["polygon"])).sum())
+        for r in scene["roads"]:
+            xy = road_xy(r)
+            for i in range(len(xy) - 1):
+                sel = (np.abs(nx - xy[i, 0]) < 10) & (np.abs(ny - xy[i, 1]) < 10)
+                if sel.any():
+                    bad["nature_on_road"] += int((seg_dist(nx[sel], ny[sel], *xy[i], *xy[i + 1]) < r["width_m"] / 2).sum())
+        ids = [n["e"] for n in scene["nature"]]
+        bad["unknown_models"] += sum(1 for e in set(ids) if scene["nature_models"].get(e) not in kit["models"])
+    keys = [(h["model"], h["x"], h["y"]) for h in hs] + [(n["e"], n["x"], n["y"]) for n in scene["nature"]]
+    bad["duplicate_objects"] = len(keys) - len(set(keys))
+    return bad
+
+
+# ----------------------------------------------------------------------------- build
+def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None) -> dict:
+    cfg = load_states()
+    kit_path = kit_dir / "kit_manifest.json"
+    if not kit_path.is_file():
+        raise FileNotFoundError(f"model kit missing: {kit_path} (run tools/m5d_detail_kit.py with the approved ZIPs)")
+    kit = json.loads(kit_path.read_text(encoding="utf-8"))
+    cat = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+    entries_all = nat.validate_catalog(cat)
+    for e in entries_all:
+        mid = e["lod"]["lod0"].split(":", 1)[1]
+        e["_model"] = mid
+        e["_r"] = kit["models"][mid]["footprint_r_m"] if mid in kit["models"] else 1.0
+    entries = [e for e in entries_all if e["_model"] in kit["models"]]
+    missing_nature = sorted(e["id"] for e in entries_all if e["_model"] not in kit["models"])
+    S = StateMap()
+    out.mkdir(parents=True, exist_ok=True)
+    cfg_sha, cat_sha = sha_file(STATES_FILE), sha_file(CATALOG_FILE)
+    house_fp = {k: [v.get("half_width_m"), v.get("half_depth_back_m"), v.get("half_depth_front_m"), v.get("porch_m")]
+                for k, v in sorted(kit["models"].items()) if v["kind"] == "house"}
+    fp_sha = hashlib.sha256(json.dumps(house_fp, sort_keys=True).encode()).hexdigest()
+    nat_fp_sha = hashlib.sha256(json.dumps({e["id"]: e["_r"] for e in entries}, sort_keys=True).encode()).hexdigest()
+    summary = {"tool": "tools/m5d_detail_map.py", "states_sha256": cfg_sha, "catalog_sha256": cat_sha,
+               "kit_house_footprints_sha256": fp_sha, "kit_nature_radii_sha256": nat_fp_sha,
+               "binding_sha256": S.binding_sha, "states": {}}
+    for st in cfg["states"]:
+        if only and st["id"] not in only:
+            continue
+        T = Terrain(st, cfg, cache)
+        seed = nat.seed_of(st["id"], cfg_sha, cat_sha, fp_sha, *sorted(st["tiles_sha256"].values()))
+        L = Layout(st, cfg, T, S, kit, seed)
+        anchor = L.anchor()
+        L.build_roads(anchor)
+        L.market(anchor)
+        L.farm_tracks(anchor)
+        L.place_houses(anchor)
+        L.place_fields(anchor)
+        rows, nstats = nature(st, T, L, entries, seed, T.W)
+        # window cells of the world layer under the window (boundary record)
+        g, gx, gy = T.window_grid(100.0)
+        lat, lon = T.latlon(gx.ravel(), gy.ravel())
+        pieces = sorted({int(u) for u in S.pieces(lat, lon)})
+        states_in = sorted({s or "none" for s in S.states(lat, lon)})
+        lat_c, lon_c = T.latlon(np.array([T.W / 2]), np.array([T.W / 2]))
+        scene = {
+            "schema": SCENE_SCHEMA, "id": st["id"], "state": st["state"], "region_uid": S.region_uid[st["state"]],
+            "name": st["name"], "koppen": st["koppen"], "setting": st["setting"], "settlement": st["settlement"],
+            "architecture": st["architecture"], "blocked_assets": st["blocked_assets"],
+            "window_m": T.W, "centre_latlon": [round(float(lat_c[0]), 6), round(float(lon_c[0]), 6)],
+            "terrain": {"px_m": round(T.px, 4), "voids_filled": T.voids, "step_m": TERRAIN_STEP_M,
+                        "file": f"{st['id']}_terrain.npz"},
+            "world_layer_pieces": pieces, "world_layer_states_in_window": states_in,
+            "anchor": [round(anchor[0], 3), round(anchor[1], 3)],
+            "roads": L.roads, "houses": L.houses, "fields": L.fields, "facilities": L.facilities,
+            "nature": rows, "nature_models": {e["id"]: e["_model"] for e in entries},
+            "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
+            "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
+            "inputs": {"states_sha256": cfg_sha, "catalog_sha256": cat_sha, "kit_house_footprints_sha256": fp_sha,
+                       "tiles_sha256": st["tiles_sha256"], "missing_nature_models": missing_nature},
+        }
+        scene["validation"] = validate(scene, T, S, kit, cfg)
+        body = json.dumps({k: scene[k] for k in ("roads", "houses", "fields", "facilities", "nature")}, sort_keys=True)
+        scene["layout_sha256"] = hashlib.sha256(body.encode()).hexdigest()
+        g, gx, gy = T.window_grid(TERRAIN_STEP_M)
+        heights = T.height(gx, gy).astype(np.float32)
+        water = T.field("water", gx, gy)
+        stream = T.field("stream_m", gx, gy) < 3.0
+        np.savez_compressed(out / f"{st['id']}_terrain.npz", heights=heights, water=water, stream=stream,
+                            step_m=np.float32(TERRAIN_STEP_M))
+        (out / f"{st['id']}.json").write_text(json.dumps(scene, ensure_ascii=False, indent=None, separators=(",", ":")),
+                                              encoding="utf-8")
+        counts = {"houses": len(L.houses), "houses_by_model": {}, "houses_by_role": {}, "roads": {},
+                  "fields": {"paddy": sum(f["type"] == "paddy" for f in L.fields), "dry": sum(f["type"] == "dry" for f in L.fields)},
+                  "facilities": [f["type"] for f in L.facilities], "nature": len(rows), "nature_by_entry": {}}
+        for h in L.houses:
+            counts["houses_by_model"][h["model"]] = counts["houses_by_model"].get(h["model"], 0) + 1
+            counts["houses_by_role"][h["role"]] = counts["houses_by_role"].get(h["role"], 0) + 1
+        for r in L.roads:
+            counts["roads"][r["class"]] = counts["roads"].get(r["class"], 0) + 1
+        for n in rows:
+            counts["nature_by_entry"][n["e"]] = counts["nature_by_entry"].get(n["e"], 0) + 1
+        summary["states"][st["id"]] = {"state": st["state"], "counts": counts, "house_target": L.house_target,
+                                       "field_area_ha": L.field_area, "validation": scene["validation"],
+                                       "nature_tool_violations": {g: v["violations"] for g, v in nstats["groups"].items()},
+                                       "layout_sha256": scene["layout_sha256"], "world_layer_states_in_window": states_in}
+        print(f"{st['id']}: houses {len(L.houses)}/{L.house_target['target']} fields {len(L.fields)} nature {len(rows)} "
+              f"bad={sum(scene['validation'].values())}")
+    (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch")
+    f.add_argument("--cache", type=Path, required=True)
+    f.add_argument("--lock", action="store_true")
+    b = sub.add_parser("build")
+    b.add_argument("--cache", type=Path, required=True)
+    b.add_argument("--kit", type=Path, default=DEFAULT_KIT)
+    b.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    b.add_argument("--only", nargs="*")
+    a = ap.parse_args(argv)
+    if a.cmd == "fetch":
+        return fetch(a.cache, a.lock)
+    s = build(a.cache, a.kit, a.out, a.only)
+    bad = sum(sum(v["validation"].values()) for v in s["states"].values())
+    return 0 if bad == 0 else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+# ----------------------------------------------------------------------------- plan image (review)
+def plan_image(T: Terrain, scene: dict | None, size: int = 1200):
+    """Top-down review plan: hillshade, sea, derived drainage, then fields, roads, houses (door dot), nature."""
+    from PIL import Image, ImageDraw
+
+    g = np.linspace(0, T.W, size)
+    gx, gy = np.meshgrid(g, g)
+    h = T.height(gx, gy)
+    gyy, gxx = np.gradient(h, T.W / size)
+    shade = np.clip(0.62 + 2.2 * (-gxx * 0.6 - gyy * 0.6) / np.sqrt(1 + gxx ** 2 + gyy ** 2), 0, 1)
+    rgb = np.stack([0.55 * shade + 0.25, 0.62 * shade + 0.22, 0.45 * shade + 0.18], -1)
+    sl = T.field("slope", gx, gy)
+    rgb[sl > 25] *= 0.85
+    rgb[T.field("water", gx, gy)] = [0.22, 0.36, 0.55]
+    rgb[T.field("stream_m", gx, gy) < 3.0] = [0.30, 0.48, 0.70]
+    im = Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    k = size / T.W
+    for m in range(0, int(T.W) + 1, 100):
+        d.line([(m * k, 0), (m * k, size)], fill=(255, 255, 255, 40))
+        d.line([(0, m * k), (size, m * k)], fill=(255, 255, 255, 40))
+    if scene is None:
+        return im
+    for f in scene["fields"]:
+        d.polygon([(x * k, y * k) for x, y in f["polygon"]], fill=(120, 150, 70) if f["type"] == "paddy" else (170, 140, 80),
+                  outline=(80, 70, 40))
+    for f in scene["facilities"]:
+        if "polygon" in f:
+            d.polygon([(x * k, y * k) for x, y in f["polygon"]], fill=(190, 170, 130), outline=(120, 90, 50))
+    col = {"main": (240, 220, 160), "lane": (220, 200, 150), "farm": (200, 180, 130), "door": (255, 245, 220)}
+    for r in scene["roads"]:
+        pts = [(q[0] * k, q[1] * k) for q in r["points"]]
+        d.line(pts, fill=col[r["class"]], width=max(1, int(round(r["width_m"] * k))))
+    for n in scene["nature"]:
+        x, y = n["x"] * k, n["y"] * k
+        d.point((x, y), fill=(30, 70, 30))
+    hc = {"house_straw_small": (210, 190, 120), "house_straw_long": (190, 160, 90), "house_tile": (90, 90, 100),
+          "house_tile_hall": (60, 60, 75)}
+    for hs in scene["houses"]:
+        d.polygon([(x * k, y * k) for x, y in hs["footprint"]], fill=hc.get(hs["model"], (200, 0, 0)), outline=(20, 20, 20))
+        dx, dy = hs["door"][0] * k, hs["door"][1] * k
+        d.ellipse([dx - 2, dy - 2, dx + 2, dy + 2], fill=(220, 40, 40))
+    ax, ay = scene["anchor"]
+    d.ellipse([ax * k - 4, ay * k - 4, ax * k + 4, ay * k + 4], outline=(255, 0, 255), width=2)
+    return im
