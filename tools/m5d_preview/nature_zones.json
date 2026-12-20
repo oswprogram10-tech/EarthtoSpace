@@ -1,0 +1,157 @@
+{
+ "schema": "ets.m5d.nature_zones/1",
+ "status": "preview only, not loaded by the game",
+ "dem": {
+  "source": "AWS Terrain Tiles (Mapzen terrarium), the source asset_lab/fetch_dem.py already used",
+  "url_template": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+  "decode": "metres = R * 256 + G + B / 256 - 32768",
+  "attribution": "See origin/build-asset-prep-02:asset_lab/terrain/ATTRIBUTION.md (Mapzen terrain tiles: 3DEP, SRTM, GMTED2010, ETOPO1, EU-DEM, LINZ and others). Not redistributed in this repository: fetched into a local cache and checked against the SHA-256 below.",
+  "zoom": 13,
+  "mosaic": "3 x 3 tiles centred on the zone's tile at this zoom"
+ },
+ "climate_note": "Koppen-Geiger class per zone is a manual approximation read for the zone centre (design note: Koppen-Geiger V3 1901-1930 for 1836). No climate raster is connected yet; confidence is recorded per zone.",
+ "window_m": 1500,
+ "near_window_m": 200,
+ "zones": [
+  {
+   "id": "tongyeong",
+   "name": "통영 해안 (기준)",
+   "lat": 34.838,
+   "lon": 128.433,
+   "koppen": "Cfa",
+   "climate_confidence": "medium",
+   "why": "reference zone of the existing 3D concept: temperate coast, islands, steep headlands",
+   "tiles_sha256": {
+    "13/7017/3248": "c48d5e7eee879425f9c0fc5a1ca8e9a8b46f2788d1368f0527b6a2d52706d053",
+    "13/7018/3248": "a3d84280fd86a1722df6ace0fac1e2bd64c6838e6f88d052e4e601bc47d60f2d",
+    "13/7019/3248": "1a11eef4b5b8c86c88358ddd08f0c748516095cffc974022691e88eb850e140e",
+    "13/7017/3249": "14b615cd5f9e10ef73660c467790cc220175e5941f0bfefba7da303d4e2b9990",
+    "13/7018/3249": "d39826b8c0450a03678e21aca070537ab424938a39f30652b00f746c5036a011",
+    "13/7019/3249": "c3de481c19bc60f0cdb83288b3b68b04f37e735ad3a80f82be177286b514da73",
+    "13/7017/3250": "a2c4d4fc7dacaace4ac39a2fca5c33f794bc8a109843650776fa05ddebc98ce0",
+    "13/7018/3250": "ffea6e4a11280167f2a7f51d34463105fb0412abe4db6d3f89e7bfe89f9b41df",
+    "13/7019/3250": "35b314ec5e4c85847a0682eb74c0f8979b41aa080e170f9029a19374795b7e39"
+   }
+  },
+  {
+   "id": "opole",
+   "name": "오폴레 농촌",
+   "lat": 50.68,
+   "lon": 17.93,
+   "koppen": "Dfb",
+   "climate_confidence": "low (Cfb/Dfb border)",
+   "why": "temperate inland plain and river",
+   "tiles_sha256": {
+    "13/4503/2753": "de6d6b6975d88672918d732d402733c021c753efb000d8f7ba59679d95a4f894",
+    "13/4504/2753": "7e82efcfe18514251d4b48d94452d943163fb05b9eb068eaabc7d0797f34d693",
+    "13/4505/2753": "e8f62e084c74733330fbd060c3b047b64a53607575942c9a6735eaa782a1cdda",
+    "13/4503/2754": "f139ee86d2e24ff85b0a2a53eb557aebb6d785d01c36766b7b07d438b17475ac",
+    "13/4504/2754": "605a881390c9311b042a85f4026762a83f89ede4a1174b786c6675d796f3bc78",
+    "13/4505/2754": "b7d71982a5f349b2368928928029a593f416c39a2282d9a1f6073160d7c0ada2",
+    "13/4503/2755": "c9c9e7c721bd7ea339660ac93c4837715fd2063525f34d19ddf15dbe3ad1bdaa",
+    "13/4504/2755": "678d097a6d6c748620aa8d0e51d258b1ec8c5c1220cf52811af9aa584783abdb",
+    "13/4505/2755": "b419c1ec5e8c8342afbfa03a10e5266d4592eb20e200601b16e45cee401923e5"
+   }
+  },
+  {
+   "id": "djenne",
+   "name": "젠네 강안",
+   "lat": 13.906,
+   "lon": -4.555,
+   "koppen": "BSh",
+   "climate_confidence": "medium",
+   "why": "dry Sahel floodplain: arid exclusion and no automatic palms",
+   "tiles_sha256": {
+    "13/3991/3775": "be3d9cf4c4dd3358a1d787cc002cc678240f3106ec31de495d7e88895b32013a",
+    "13/3992/3775": "867e7f38a75dd06de3e850fbc4256bfdb88981d143216dac80778a86b3fa4db9",
+    "13/3993/3775": "b92d29d8c698afbcde879c80812812215ecf8c40e619a5405061e54044ce2f93",
+    "13/3991/3776": "7332de876e4f84c8a45f3f88de11c684a415da051492444b7279c0b994019194",
+    "13/3992/3776": "81233c9fac0b4c61aa9e26fd3ae92b05422efeb2d92dbd8d4c73b01c5664418c",
+    "13/3993/3776": "8e31d1d4eb031efc1255aeb0045f83ba5724ac15aa1bf94f070a1853c8771776",
+    "13/3991/3777": "3505282ced8101f0db327f687f3aab89b5c0e363fcaf2dd0c9ce7c4f1156ec60",
+    "13/3992/3777": "a0423b4897cc5af06c8f6c4fe3ed1e1be79496e7da42d37ab7df6aea635ee66a",
+    "13/3993/3777": "66271856111a64a099587a9ed4dbdc0c4fde65e3c82d910690408ef46bd2431e"
+   }
+  },
+  {
+   "id": "lamu",
+   "name": "라무 해안",
+   "lat": -2.27,
+   "lon": 40.9,
+   "koppen": "As",
+   "climate_confidence": "low (As/Aw)",
+   "why": "tropical coast, lagoon and channel",
+   "tiles_sha256": {
+    "13/5025/4146": "5569749b44771bc315ee97deaa93164c3acf29aba98913d0af007a667954b458",
+    "13/5026/4146": "faad62688710a08352e2f32792fed9469cc8370008144ddf6ccff5728891d1ae",
+    "13/5027/4146": "88b4ee0414384ab75767efadd26368db14d5c67ecf10e2bb18f652cafbc5c068",
+    "13/5025/4147": "bb19f2c2c64b49d1c16bd8f30f912b060acbf4e6476db50e9a7ab6e06ebae6fb",
+    "13/5026/4147": "a579c154da1c68ae3bb3bb0ae94c87dfb034dd5d6229db54c61ec4381af6c428",
+    "13/5027/4147": "0dd59ffa5a8ca0776cca3ca8d815ec4e8365674ab98aa0781ae4982c3ab5eb12",
+    "13/5025/4148": "4e5f2595f6825b801e6283a21755ef1beffde49491bc56a643b77bde5f41877b",
+    "13/5026/4148": "4f2b86867115e9ae7aa3f6c4cf223893d42329b54368fc8fe0921fc8d9a186e0",
+    "13/5027/4148": "9861973fc5fc32a702459d8a170b6ba355bac178ca0aba7948eeb0acfc560277"
+   }
+  },
+  {
+   "id": "cusco",
+   "name": "쿠스코 고산",
+   "lat": -13.52,
+   "lon": -71.97,
+   "koppen": "Cwb",
+   "climate_confidence": "medium",
+   "why": "high mountain valley: elevation band and steep-slope exclusion",
+   "tiles_sha256": {
+    "13/2457/4405": "68fa0d7fb535478b1571ff457407065d3580fe262662c6f3bf6c3c14a2822496",
+    "13/2458/4405": "5f17897b6b3835f2ebd04434bf4fee701cdeba6cb5830d06f008195e2b4b0320",
+    "13/2459/4405": "e4edca1a51f51706e2bd319125598210db3b096260f17e96f71abd1780b24e94",
+    "13/2457/4406": "aaeea5397326c4742944fa7fad8262b199f838c2db417e0f973e2eef1db8c0d9",
+    "13/2458/4406": "afe6f72a4cd366d7f556a9ba5645e36976caa52172c578f0dce3fe4e85aa6654",
+    "13/2459/4406": "05fd7b0f8fd85f4adb6470ca7abfae00d2af5bfe147011fe3f2cd8d1abc31a06",
+    "13/2457/4407": "25d5ecd332c4708e17fe9c3d587c176fcf30657ffdba74c7a83253ecad881c22",
+    "13/2458/4407": "45959992ea3664e849ed3453134160552eddf3e48778fa0ad38553106d60b7ce",
+    "13/2459/4407": "8419c4d710d522d59fec19ffaeb38e5ff1884582a8251de93ab9d2066d32759e"
+   }
+  },
+  {
+   "id": "cusco_slope",
+   "name": "쿠스코 사면 (급경사 제외 확인)",
+   "lat": -13.4671,
+   "lon": -71.9611,
+   "koppen": "Cwb",
+   "climate_confidence": "medium",
+   "why": "steep valley side found by scanning the Cusco mosaic for the 1.5 km window with the most cells over 30 degrees",
+   "tiles_sha256": {
+    "13/2457/4404": "6807054bbac501af08cd35b23e3801cf249bd87d1f26f53fb9631454732cc422",
+    "13/2458/4404": "ac85bc5d8b8bc8066bb2d35931ea521601e6f15272b9a67a221889407ae1041b",
+    "13/2459/4404": "466a48b79e031b438c911505dbf61b2282e17f95cdd5b2800b5c1445224514e6",
+    "13/2457/4405": "68fa0d7fb535478b1571ff457407065d3580fe262662c6f3bf6c3c14a2822496",
+    "13/2458/4405": "5f17897b6b3835f2ebd04434bf4fee701cdeba6cb5830d06f008195e2b4b0320",
+    "13/2459/4405": "e4edca1a51f51706e2bd319125598210db3b096260f17e96f71abd1780b24e94",
+    "13/2457/4406": "aaeea5397326c4742944fa7fad8262b199f838c2db417e0f973e2eef1db8c0d9",
+    "13/2458/4406": "afe6f72a4cd366d7f556a9ba5645e36976caa52172c578f0dce3fe4e85aa6654",
+    "13/2459/4406": "05fd7b0f8fd85f4adb6470ca7abfae00d2af5bfe147011fe3f2cd8d1abc31a06"
+   }
+  },
+  {
+   "id": "akaroa",
+   "name": "아카로아 (아오테아로아 해안)",
+   "lat": -43.81,
+   "lon": 172.97,
+   "koppen": "Cfb",
+   "climate_confidence": "medium",
+   "why": "temperate oceanic volcanic harbour: slopes and coast distance",
+   "tiles_sha256": {
+    "13/8031/5206": "bb321328e2ef29a09a22cc4fa97bd59582e1cfc1de1da94567432bb5ea855f0f",
+    "13/8032/5206": "7b3c145ce74b80dbd9cab506505c0a2363908b960e7783be001a232457cb959b",
+    "13/8033/5206": "036587855ddeae0098619eaf738399e60f73c9001c9b8744fbc45364c8e8576c",
+    "13/8031/5207": "01ee6193b7b0b5d17b4daeb8802dbbb74ddc211c7445857edf5d230dd6e75659",
+    "13/8032/5207": "f11747359a832476f07c139e8c1e554de8de2f09ddeb991749b0424e8c666670",
+    "13/8033/5207": "9f072e9ad357bfee17a1f2ccb98f1c94c27500b4f232714700a25b3dcbf92697",
+    "13/8031/5208": "e474aaf13c56d132a75e3a7912d8f15858de8974d63bbed1f9da549b5a595d8b",
+    "13/8032/5208": "5188cfe942b8f76206f792b20b60408af0f3428513ce9aca6589cc3ca6ce72de",
+    "13/8033/5208": "ccd6daa3c1ac621a6a8e80285b2bff34a053f982b9435e2442c6cce30be070b7"
+   }
+  }
+ ]
+}

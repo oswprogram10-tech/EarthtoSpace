@@ -1,0 +1,46 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "ets.m5d.nature_catalog/1",
+ "title": "EarthtoSpace M5-D nature catalog (preview contract, not loaded by the game)",
+ "description": "One entry per nature object. The real catalog has 56 entries of kind model, each pointing at its own files. Probes (kind probe) carry no files. The placement tool never simplifies a model and never makes a silhouette: lod0 is drawn unchanged near the camera, lod1 and far are the entry's own reduced files.",
+ "type": "object",
+ "required": ["schema", "entries"],
+ "properties": {
+  "schema": {"const": "ets.m5d.nature_catalog/1"},
+  "expected_entries": {"type": "integer", "minimum": 1},
+  "entries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}}
+ },
+ "$defs": {
+  "file": {"type": ["object", "null"], "required": ["path", "sha256"], "properties": {
+   "path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+   "triangles": {"type": "integer"}, "format": {"enum": ["glb", "gltf", "npz"]}}},
+  "entry": {"type": "object",
+   "required": ["id", "kind", "climates", "moisture", "elevation_m", "slope_max_deg", "spacing_m", "density_per_ha",
+                "far_cap_per_km2", "priority", "dense_use", "lod"],
+   "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9_.]+$"},
+    "kind": {"enum": ["model", "probe"]},
+    "name_ko": {"type": "string"},
+    "habit": {"enum": ["tree", "shrub", "ground", "rock", "wetland", "snow", "other"]},
+    "preview_rgb": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3},
+    "climates": {"type": "array", "items": {"type": "string"}, "description": "Koppen-Geiger prefixes the entry may grow in, e.g. Cf, Dfb, BS"},
+    "moisture": {"type": "array", "items": {"enum": ["humid", "semi_arid", "arid", "polar"]}},
+    "elevation_m": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "slope_max_deg": {"type": "number"},
+    "water_buffer_m": {"type": "number", "description": "no placement within this distance of water"},
+    "coast_m": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "spacing_m": {"type": "number", "description": "grid step and footprint (ground covered, which later entries avoid); for a held entry also the minimum true distance between its own copies, raised to at least 60 m by the tool"},
+    "crown_radius_m": {"type": "number", "minimum": 0, "description": "optional: no later entry is placed closer than this true distance to the centre of one of these objects"},
+    "density_per_ha": {"type": "number"},
+    "far_cap_per_km2": {"type": "number", "description": "instances kept in far, instanced views"},
+    "priority": {"type": "integer"},
+    "dense_use": {"enum": ["allowed", "hold"], "description": "hold: the tool caps density at an integer count floor(0.25/ha x hectares), 56 per 225 ha, and keeps copies >= 60 m apart (the fir until verified)"},
+    "hold_reason": {"type": "string"},
+    "lod": {"type": "object", "properties": {"lod0": {"$ref": "#/$defs/file"}, "lod1": {"$ref": "#/$defs/file"},
+             "far": {"$ref": "#/$defs/file"}, "silhouette_reference": {"$ref": "#/$defs/file"}}},
+    "rights": {"type": "object", "properties": {"author": {"type": "string"}, "license": {"type": "string"},
+               "source": {"type": "string"}}},
+    "cost": {"type": "object"}
+   }}
+ }
+}
