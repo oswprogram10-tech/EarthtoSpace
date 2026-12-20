@@ -1370,6 +1370,124 @@ def test_finalfix_failing_trial_stops_early_with_the_same_decision(monkeypatch):
 
 
 # ------------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT (supply ledger, wait display)
+def _until_wait_after_partial(core, order):
+    """Step through the engine until the order, after a partial purchase, waits on a full check (not a kept one)."""
+    st = core.state
+    for w in range(12):
+        if w == order[2]:
+            core.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(st), order[0], order[1])])
+        _step(core)
+        o = st.m45_relief["orders"][0] if st.m45_relief["orders"] else None
+        if o is not None and o["dispatched"] > 0.0 and o["last_dispatch"]["why"] == "PROTECT_WAIT" \
+                and int(o["last_dispatch"]["protect"].get("reused_weeks", 0)) == 0:
+            return o
+    raise AssertionError("no wait after a partial purchase")
+
+
+@pytest.mark.parametrize("order", [(QTY, CAP, 2), (QTY, CAP, 0), (10000.0, 300.0, 0)])
+def test_closeout_wait_beyond_the_used_fill_tolerance_names_its_cause(order):
+    """After the first (partial) purchase has used most of the order's one fill-ratio tolerance (0.1 %p), the next
+    weeks wait because a further purchase would exceed what is left of it, although that fall is smaller than 0.1 %p
+    (3,000 at 1,000 at week 2: 0.0014 %p, which the tab used to show no number for at all). The engine decision is
+    unchanged; the tab now names the fall that blocked it and how much of the tolerance the order already used."""
+    from game.ui.panels.region_inspector import relief_status_text
+
+    core = _core()
+    st = core.state
+    o = _until_wait_after_partial(core, order)
+    pr = o["last_dispatch"]["protect"]
+    used = float(pr["fall_used"])
+    # the engine's own reason: no other cause recorded, the fall exceeds what is left of the tolerance
+    assert "reorder_week_run" not in pr and "overflow_run" not in pr and "unused_run" not in pr
+    assert R.PROTECT_TOLERANCE - used < float(pr["fall"]) < R.PROTECT_TOLERANCE and used > 0.0
+    h = st.compute_state_hash()
+    v = R.view(st)
+    ov = v.orders[0]
+    assert ov.protect_fall_used == pytest.approx(used) and st.compute_state_hash() == h  # read only
+    text = relief_status_text(v, _posen(st), int(st.current_week))
+    pct = float(pr["fall"]) * 100.0
+    shown = f"−{pct:.2f}%p" if pct >= 0.005 else f"−{pct:.4f}%p"
+    assert f"{ov.protect_blocked_qty:,.0f}을 사면 {ov.protect_region_name} {ov.protect_week}주 주민 곡물 충족률 {shown}" \
+        in text
+    left = max(0.0, R.PROTECT_TOLERANCE - used) * 100.0
+    assert (f"발주당 충족률 하락 허용 {R.PROTECT_TOLERANCE * 100:.2f}%p 중 이 발주가 앞서 산 구호가 "
+            f"{used * 100:.3f}%p 사용, 남은 {left:.3f}%p를 넘음") in text
+
+
+def test_closeout_partial_purchase_line_does_not_claim_the_rest_was_exceeded():
+    """In the week of a partial purchase the recorded use already includes the share just bought: the tab says the
+    tolerance was exceeded and how much the purchase used, never a 'rest' computed after the purchase."""
+    from game.ui.panels.region_inspector import relief_status_text
+
+    core = _core()
+    st = core.state
+    core.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(st), QTY, CAP)])
+    _step(core)
+    o = _order(st)
+    pr = o["last_dispatch"]["protect"]
+    assert o["last_dispatch"]["why"] == "PROTECT_PARTIAL" and pr["fall"] > R.PROTECT_TOLERANCE
+    text = relief_status_text(R.view(st), _posen(st), int(st.current_week))
+    assert (f"발주당 충족률 하락 허용 {R.PROTECT_TOLERANCE * 100:.2f}%p를 넘음 — 이번에 허용한 양까지 "
+            f"{float(pr['fall_used']) * 100:.3f}%p 사용") in text
+    assert "남은" not in text
+
+
+def test_closeout_real_window_wait_cause_survives_save_and_resume(tmp_path, monkeypatch):
+    """Through the real window and worker: 3,000 at 1,000 ordered at week 2 is bought in part, then waits; the tab
+    names the blocking fall and the used tolerance, and shows the same text after a save and load through the
+    worker's own thread, with the game continuing identically and every cargo settled once."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    try:
+        worker = w.worker
+        posen = _posen(worker._core.state)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        for _ in range(2):
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        ri.set_selected_region(posen)
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        for _ in range(2):  # week 2: partial purchase; week 3: wait on a full check
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        o = _order(worker._core.state)
+        assert o["last_dispatch"]["why"] == "PROTECT_WAIT" and o["dispatched"] > 0.0
+        ri.set_selected_region(posen)
+        before = ri.relief_current_text()
+        assert "남은" in before and "를 넘음" in before and R.why_text("PROTECT_WAIT") in before
+        path = tmp_path / "closeout_wait.sav"
+        saved, loaded = [], []
+        worker.save_finished.connect(saved.append)
+        worker.load_finished.connect(loaded.append)
+        worker.start()
+        worker.request_save(path)
+        _wait(app, lambda: bool(saved))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        h_saved = worker._core.state.compute_state_hash()
+        straight = [worker._core.state.compute_state_hash() for _ in range(6) if worker._execute_one_week(True, 1, PRU)]
+        worker._stop_requested = False
+        worker.start()
+        worker.request_load(path)
+        _wait(app, lambda: bool(loaded))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        assert worker._core.state.compute_state_hash() == h_saved
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri.set_selected_region(posen)
+        assert ri.relief_current_text() == before
+        resumed = [worker._core.state.compute_state_hash() for _ in range(6) if worker._execute_one_week(True, 1, PRU)]
+        assert resumed == straight
+        o = _order(worker._core.state)
+        assert len(set(o["done_cargo"])) == len(o["done_cargo"]) and R.errors(worker._core.state) == []
+        assert o["settled"] + o["refunded"] == pytest.approx(o["spent"] - sum(cg["money"] for cg in o["cargo"]))
+    finally:
+        w.close()
+
+
 def test_closeout_supply_ledger_separates_encroachment_from_indirect_variance():
     """The supply and transport ledger (tools/m45_supply_ledger.py) over 104 weeks with the AI on, 3,000 at 1,000
     pre-positioned at week 0, against the game without the order:

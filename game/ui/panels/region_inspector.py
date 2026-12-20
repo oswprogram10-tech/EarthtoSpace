@@ -726,6 +726,12 @@ class RegionInspectorPanel(QWidget):
         )
 
 
+def _relief_tolerance() -> float:
+    from game.economy.relief_pilot import PROTECT_TOLERANCE
+
+    return float(PROTECT_TOLERANCE)
+
+
 def _relief_order_lines(o) -> list[str]:
     """ETS-M45: one order's ledger lines (the engine's own records)."""
     from game.economy.relief_pilot import why_text
@@ -755,9 +761,29 @@ def _relief_order_lines(o) -> list[str]:
                 txt += (f" · 구호로 채울 주민 부족분 {o.protect_need:,.0f}" if o.protect_need >= 1.0
                         else " · 구호로 채울 주민 부족분 없음")
             txt += f" · {o.last_allowed:,.0f} 허용"
-            if o.protect_blocked_qty > 0.0 and o.protect_region_id >= 0 and o.protect_fall >= 0.5e-4:  # shown from 0.01 %p
+            # ETS-M45-CIVIL-CLOSEOUT: the engine refuses a share only for one of four recorded causes (reorder brought
+            # forward, loss over the store's limit, grain not reaching the people — each shown below — or a fill fall
+            # beyond what is left of the order's one tolerance). With none of the first three recorded, the fall is
+            # the cause, however small: it is shown with what earlier purchases of the order already used, instead of
+            # a fall below the tolerance that seemed to explain nothing (or no number at all under 0.01 %p).
+            other_cause = o.protect_reorder_run >= 0.0 or o.protect_overflow_run > 0.0 or o.protect_unused_run > 0.0
+            fall_cause = o.protect_blocked_qty > 0.0 and o.protect_region_id >= 0 and not other_cause
+            if o.protect_blocked_qty > 0.0 and o.protect_region_id >= 0 and (o.protect_fall >= 0.5e-4 or fall_cause):
+                pct = o.protect_fall * 100.0
                 txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 {o.protect_region_name} "
-                        f"{o.protect_week}주 주민 곡물 충족률 −{o.protect_fall * 100:.2f}%p")
+                        f"{o.protect_week}주 주민 곡물 충족률 −{pct:.2f}%p" if pct >= 0.005 else
+                        f" · {o.protect_blocked_qty:,.0f}을 사면 {o.protect_region_name} "
+                        f"{o.protect_week}주 주민 곡물 충족률 −{pct:.4f}%p")
+                if fall_cause and o.protect_fall_used >= 0.0:
+                    tol = _relief_tolerance()
+                    if o.last_allowed > 0.0:
+                        # a partial purchase: the recorded use already includes the share bought in this check
+                        txt += (f"(발주당 충족률 하락 허용 {tol * 100:.2f}%p를 넘음 — 이번에 허용한 양까지 "
+                                f"{o.protect_fall_used * 100:.3f}%p 사용)")
+                    else:
+                        left = max(0.0, tol - o.protect_fall_used)
+                        txt += (f"(발주당 충족률 하락 허용 {tol * 100:.2f}%p 중 이 발주가 앞서 산 구호가 "
+                                f"{o.protect_fall_used * 100:.3f}%p 사용, 남은 {left * 100:.3f}%p를 넘음)")
             if o.protect_blocked_qty > 0.0 and o.protect_reorder_run >= 0.0:
                 ref = f"{o.protect_reorder_ref:,.1f}주" if o.protect_reorder_ref >= 0.0 else "계산 기간 뒤"
                 txt += (f" · {o.protect_blocked_qty:,.0f}을 사면 다음 일반 재주문 {ref} → "

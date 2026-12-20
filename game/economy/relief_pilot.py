@@ -1642,6 +1642,10 @@ class ReliefOrderView:
     protect_need: float = -1.0
     protect_checked_week: int = -1
     protect_unused_run: float = 0.0
+    # ETS-M45-CIVIL-CLOSEOUT (display only, read from the existing record): the share of the order's one fill-ratio
+    # tolerance (PROTECT_TOLERANCE) its purchases have used so far (-1: none recorded), so a wait caused by a fall
+    # beyond what is left of it can say so even when that fall is smaller than the tolerance itself
+    protect_fall_used: float = -1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1688,7 +1692,8 @@ def view(state) -> ReliefView | None:
             _region_name(state, region_row(state, int(pr["reorder_run_region_uid"])))
             if int(pr.get("reorder_run_region_uid", -1)) >= 0 else "",
             int(pr.get("reused_weeks", 0)), float(pr.get("overflow_run", 0.0)), float(pr.get("need", -1.0)),
-            int(pr.get("checked_week", -1)), float(pr.get("unused_run", 0.0))))
+            int(pr.get("checked_week", -1)), float(pr.get("unused_run", 0.0)),
+            float(pr.get("fall_used", -1.0)) if "possible" in pr and "fall_used" in pr else -1.0))
     return ReliefView(c, dr, bool(dis["struck"]), int(dis["week"]), float(dis["destroyed"]),
                       available_budget(state, c) if c >= 0 else 0.0, outstanding(state),
                       float(d["coeff"]["max_order_qty"]), float(d["coeff"]["max_service_capacity"]),
