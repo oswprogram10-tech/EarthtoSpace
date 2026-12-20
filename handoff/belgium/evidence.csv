@@ -1,0 +1,10 @@
+source,reference_date,scope,measure,value_or_lower,upper,unit,confidence,qualification
+C,1836,Belgium,coal extraction,3000000,,tonnes/year,medium,round retrospective magnitude only
+I,1836,Belgium,pig iron output,101400,115800,metric tonnes/year,medium,author estimate from furnaces in blast
+I,1836,Belgium,pig iron using coke or mixed fuel,67.5,71.5,percent,medium,share of output
+M,1835,Belgium,coal output,3000000,,tonnes/year,medium,rounded prior-year comparator
+M,1835,Belgium to France,French coal imports from Belgium,610000,,tonnes/year,medium,one destination only
+M,1842,Belgium to France,French coal imports from Belgium,980000,,tonnes/year,medium,later comparator only
+S,1819-1823,hist1836.EUR.BEL_LIEGE,Seraing machinery and ironworks including coke furnace,,,presence,high,establishment evidence only
+R,1835-05-05,Brussels to Mechelen,rail opening,,,event,high,Brabant to Antwerp province
+R,1836-05-03,Mechelen to Antwerp Borgerhout,rail opening,,,event,high,within Antwerp province after January start

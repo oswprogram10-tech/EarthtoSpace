@@ -1,0 +1,10 @@
+province,display_code,display_uid,pieces,P1_1831_people,P1_1846_people,P2_1846_people,observed_1836_people,comparison
+Antwerp,hist1836.EUR.BEL_ANTWERP,397321009,7,352748,406358,406354,,province_proxy
+Brabant,hist1836.EUR.BEL_BRABANT,2072442251,20,556046,690549,691357,,province_proxy
+East Flanders,hist1836.EUR.BEL_EAST_FLANDERS,1475449333,6,741241,791616,793264,,province_proxy
+Hainaut,hist1836.EUR.BEL_HAINAUT,153412883,9,596559,715796,714708,,province_proxy
+Liege,hist1836.EUR.BEL_LIEGE,650574517,6,369990,452603,452828,,province_proxy
+Limburg,hist1836.EUR.BEL_LIMBURG,2126415520,17,,185913,185913,,post_partition_only
+Namur,hist1836.EUR.BEL_NAMUR,1820730774,12,210192,263430,263503,,province_proxy
+West Flanders,hist1836.EUR.BEL_WEST_FLANDERS,11319579,9,603214,642660,643004,,province_proxy
+Luxembourg,,,0,,186394,186265,,no_BELGIUM_state
