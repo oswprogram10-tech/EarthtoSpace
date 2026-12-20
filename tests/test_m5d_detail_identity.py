@@ -43,6 +43,11 @@ P1_PLAN = "51d836fd872696fca04c13bcc50da2aac97ce82b7e0e6c1651b4a15881ce2cba"
 R3_ROADS = "bbc1986bc83f009da953f2e2bd09e05c21125253c5208013b68be802c9f96f6e"
 R2QA_PLAN = "d2d640b79984305edeb6634728313c0c76e4a967c56422b7951f3049605c4096"
 R2QA_MOVED = {"h001": (504.731, 544.295), "h002": (504.731, 529.705)}  # their R3 / P1 places
+# R3 facility grading (review): the straw houses' door paths start on the plinth front (local Z 2.94 / 2.665 instead
+# of the eaves line), so only the door paths move (R3FG_PLAN); the houses, every other road, the fields and the
+# nature are exactly R2-QA's (R2QA_NO_DOORS: plan_sha without the door paths, of the R2-QA scene at 30ed4a3).
+R2QA_NO_DOORS = "e47c8fd3c5559eeb3ef18fb3d6a49de7f5c4f7ea24fe5ececb1c4640964c7a6d"
+R3FG_PLAN = "f4309c19317e2bfbf2dac318ce08cbced2ae8306c0c5c465d7c3faf904c4ca87"
 
 need_data = pytest.mark.skipif(not (DEM.is_dir() and any(DEM.glob("15_*.png")) and (KIT / "kit_manifest.json").is_file()),
                                reason="local DEM cache / model kit not built")
@@ -55,6 +60,20 @@ def houses_roads_sha(scene: dict) -> str:
     body = {"houses": [[h["id"], h["model"], h["x"], h["y"], h["yaw_deg"], h["scale"]] for h in scene["houses"]],
             "roads": [[r["id"], r["class"], r["width_m"], [p[:2] for p in r["points"]]]
                       for r in scene["roads"] if r["class"] != "door"]}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def plan_without_doors_sha(scene: dict) -> str:
+    """dm.plan_sha's body without the door paths (and without the facilities)."""
+    import hashlib
+
+    def xy(pts):
+        return [[p[0], p[1]] for p in pts]
+    body = {"houses": [[h["id"], h["model"], h["role"], h["x"], h["y"], h["yaw_deg"], h["scale"], h["footprint"]]
+                       for h in scene["houses"]],
+            "roads": [[r["id"], r["class"], r["width_m"], xy(r["points"])] for r in scene["roads"] if r["class"] != "door"],
+            "fields": [[f["id"], f["type"], f["polygon"]] for f in scene["fields"]],
+            "nature": [[n["e"], n["x"], n["y"], n["s"], n["yaw"]] for n in scene["nature"]]}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
@@ -137,7 +156,8 @@ def roads_sha(scene: dict) -> str:
 
 @need_data
 def test_base_build_relays_fields_and_keeps_the_r3_houses_and_roads(base_scene):
-    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R2QA_PLAN not in (P1_PLAN, R3_PLAN, R1_PLAN)
+    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R3FG_PLAN not in (R2QA_PLAN, P1_PLAN, R3_PLAN, R1_PLAN)
+    assert plan_without_doors_sha(base_scene) == R2QA_NO_DOORS  # R3 moved only the door paths
     assert roads_sha(base_scene) == R3_ROADS
     assert houses_roads_sha(base_scene) != R3_HOUSES_ROADS  # only the two graded-site moves below
     moved = {m["id"] for m in base_scene["grading"]["moved"]}

@@ -60,6 +60,13 @@
    "house_tile": 0.15,
    "house_tile_hall": 0.15,
    "note": "R2-QA: local X (model metres, scaled with the house) of the middle of each approved model's real door sill / front steps, measured from the kit geometry (straw_long sill x 0.25..2.27, tile and tile_hall steps x -1.02..1.32, straw_small sill x -0.96..0.96); the door path starts there"
+  },
+  "door_front_local_z_m": {
+   "house_straw_small": 2.665,
+   "house_straw_long": 2.94,
+   "house_tile": 4.125,
+   "house_tile_hall": 4.525,
+   "note": "R3: local Z (model metres, scaled with the house) of the front face of what the door path meets at door_local_x: the stone plinth (기단) front of the straw houses (straw_long 2.94 against a footprint front of 3.57: R2-QA left the path 0.63 model m = 0.48 m short of it; straw_small 2.665 against 3.127), the lowest front step of the tile houses (= their footprint front), measured from the kit geometry touching the ground at that x"
   }
  },
  "site_grading": {
@@ -69,7 +76,9 @@
   "max_cut_fill_m": 1.0,
   "max_blend_slope_deg": 14.0,
   "level_tol_m": 0.01,
-  "note": "TODO(balance): R2-QA house sites: every drawn-grid cell touching the footprint (steps included) grown by site_margin_m is levelled to one height (mean of its natural grid points; houses whose site cells share grid points form one terrace), the model stands on it. Grid points within blend_m of the pad ease linearly back to the natural ground (shared out by distance where a protected grid point is nearer); a terrace whose band would be steeper than max_blend_slope_deg (and than nature) widens it in 4 m steps up to blend_max_m. Grid points of cells under fields, facilities, water, streams and the shore (one cell around water and streams) are never changed. A site needing more than max_cut_fill_m of cut or fill, or meeting such a protected grid point in a triangle steeper than max_blend_slope_deg, moves along its road (or is dropped); a field met that steeply is narrowed or shifted. max_blend_slope_deg 14 (about a 25 % bank) is stricter than door paths (18) and roads (20); a 10 degree limit was tried and would have moved the reviewed houses h001 / h003 of Beopseongpo 24-47 m and dropped h007. Detail window only: the globe terrain, the simulation and saves do not read it"
+  "entrance_landing_m": 0.5,
+  "entrance_width_m": 1.2,
+  "note": "TODO(balance): level sites (R2-QA houses, R3 every general building facility too: anything with a floor footprint and a door). Every drawn-grid cell touching the floor (steps included) grown by site_margin_m, and the entrance landing (entrance_width_m across, entrance_landing_m out from the door: the stepping-off ground) is levelled to one height (mean of its natural grid points; sites whose cells share grid points form one terrace) and the model is anchored on it. Grid points within blend_m of the pad ease back to the natural ground (harmonic interpolation of the height change); a terrace whose band would be steeper than max_blend_slope_deg (and than nature) widens it in 4 m steps up to blend_max_m. The drawn 4 m triangles interpolate a changed grid point over its neighbours, so the drawn change reaches at most one cell diagonal (4 m x sqrt 2 = 5.66 m, the interpolation margin) past the band, and nothing beyond (checked every 0.5 m). Grid points of cells under fields, ground-only yards (market square, landing), water, streams and the shore (one cell around water and streams) are never changed. A site needing more than max_cut_fill_m of cut or fill, or meeting such a protected grid point in a triangle steeper than max_blend_slope_deg, moves (a house along its road, a facility around its spot) or is dropped; a field met that steeply is narrowed or shifted. max_blend_slope_deg 14 (about a 25 % bank; user decision 2026-12-20: keep 14) is stricter than door paths (18) and roads (20); 10 degrees was tried and would have moved the reviewed houses h001 / h003 of Beopseongpo 24-47 m and dropped h007. entrance_landing_m 0.5 keeps every R2-QA house pad (1.0 would widen 7 pads). Detail window only: the globe terrain, the simulation and saves do not read it"
  },
  "field_rules": {
   "paddy_max_slope_deg": 3.0,

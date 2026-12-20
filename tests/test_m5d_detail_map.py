@@ -589,7 +589,11 @@ def test_local_scenes_have_level_sites_honest_berthing_and_refitted_fields():
             if h["model"] == "house_straw_long":
                 straw_long += 1
                 fp = np.array(h["footprint"])
-                assert np.hypot(*((fp[2] + fp[3]) / 2 - h["door"][:2])) == pytest.approx(1.26 * h["scale"], abs=3e-3)
+                # R3: local X +1.26 on the plinth front (local Z 2.94, footprint front 3.57), rotated and scaled
+                want = dm.door_point(fp, 1.26 * h["scale"], (3.57 - 2.94) * h["scale"])
+                assert np.hypot(*(want - h["door"][:2])) < 3e-3
+                door = next(r for r in sc["roads"] if r["id"] == f"door_{h['id']}")
+                assert np.hypot(*(np.array(door["points"][0][:2]) - h["door"][:2])) < 2e-3
         fd = {f["id"]: f for f in sc["fields"]}
         rep = {r["id"]: r for r in sc["qa_repairs"]}
         for fid in fields:
@@ -601,3 +605,141 @@ def test_local_scenes_have_level_sites_honest_berthing_and_refitted_fields():
             land = next(f for f in sc["facilities"] if f["type"] == "landing")
             assert land["berthing"]["status"] == "not_placed" and "pier_or_quay" in land["berthing"]["missing_kit_models"]
     assert straw_long >= 1
+
+
+# ----------------------------------------------------------------------------- R3: facility grading
+_STRAW_LONG = {"half_width_m": 5.9017, "half_depth_back_m": 3.4017, "half_depth_front_m": 3.57, "porch_m": 3.57,
+               "approach_h_m": 0.36, "kind": "house"}
+
+
+def test_long_straw_door_path_reaches_the_plinth_front_at_any_turn():
+    """R3 (review): the long straw house's footprint front (local Z 3.57, the eaves) lies 0.63 model metres in
+    front of its stone plinth (2.94), so the R2-QA path stopped 0.48 m short of the plinth (scale 9.0 / 11.8). The
+    path now starts on the plinth front at local X +1.26, rotated and scaled with the house, and runs straight out
+    through the front edge to the road; the yard rules (length, slope) still measure from the front edge."""
+    cfg = json.loads(json.dumps(dm.load_states()))
+    assert cfg["house_rules"]["door_front_local_z_m"]["house_straw_long"] == 2.94
+    for road_pts in ([[0.0, 200.0], [400.0, 200.0]], [[60.0, 60.0], [340.0, 230.0]], [[200.0, 20.0], [200.0, 380.0]]):
+        T = _SlopeTerrain()
+        kit = {"models": {"house_straw_long": dict(_STRAW_LONG)}}
+        L = dm.Layout({"state": "X", "id": "slope"}, cfg, T, _OneState("X"), kit, 1)
+        L.roads.append(dm.make_road("main", "main", np.array(road_pts), T, cfg["roads"], smooth=False))
+        k = len(dm.road_xy(L.roads[0])) // 2
+        assert L.try_house("house_straw_long", "dwelling", L.roads[0], k, 1, 3.0)
+        h = L.houses[0]
+        fp = np.array(h["footprint"])
+        s = h["scale"]
+        assert s == pytest.approx(9.0 / 11.8034, abs=1e-4)
+        plinth = dm.door_point(fp, 1.26 * s, (3.57 - 2.94) * s)
+        assert np.hypot(*(plinth - h["door"][:2])) < 2e-3
+        edge = dm.door_point(fp, 1.26 * s)
+        assert np.hypot(*(edge - plinth)) == pytest.approx(0.4805, abs=2e-3)  # the R2-QA gap, now drawn
+        door = next(r for r in L.roads if r["id"] == "door_h000")
+        p0 = np.array(door["points"][0][:2])
+        assert np.hypot(*(p0 - plinth)) < 2e-3
+        assert any(np.hypot(*(np.array(q[:2]) - edge)) < 2e-3 for q in door["points"])  # the bend at the front edge
+        assert h["door_path_m"] == pytest.approx(float(np.hypot(*(edge - np.array(h["road_point"])))), abs=2e-3)
+        L.grade_sites()
+        v = dm.validate(_scene_of(L), T, _OneState("X"), kit, cfg)
+        assert sum(v.values()) == 0, {a: b for a, b in v.items() if b}
+        # the R2-QA path (from the front edge) is caught: door off the plinth and a gap to it
+        sc = _scene_of(L)
+        sc["houses"][0] = dict(h, door=[*edge.tolist(), h["door"][2]])
+        sc["roads"] = [dict(r, points=r["points"][1:]) if r["id"] == "door_h000" else r for r in sc["roads"]]
+        v = dm.validate(sc, T, _OneState("X"), kit, cfg)
+        assert v["door_not_on_front"] == 1
+
+
+def _facility_spec(x, y, **kw):
+    return dict({"id": "fac000", "type": "store", "label": "창고(시험)", "x": x, "y": y, "yaw_deg": 0.0,
+                 "width_m": 2.0, "depth_m": 2.0}, **kw)
+
+
+def test_a_general_facility_on_an_8_percent_slope_gets_a_level_floor_and_landing():
+    """R3 (review): a 2 x 2 m building facility inside one 4 m drawn triangle on an 8 % slope kept 16 cm of
+    height difference (only houses were graded). It now gets the house contract: its floor and the entrance landing
+    in front of its door are levelled, the facility is anchored on that level, the band eases back to the slope;
+    the market yard (ground only), a field and a stream keep the old ground."""
+    cfg, T, kit, L = _slope_layout()
+    S = _OneState("X")
+    D = T.drawn
+    # a 2 x 2 m floor inside one 4 m cell (x 300..304, y 120..124), door to the north-east (+y)
+    assert L.add_building_facility(_facility_spec(301.2, 121.2))
+    fac = L.facilities[-1]
+    cells = D.cells(np.array(fac["footprint"]))
+    assert cells == {(30, 75)}  # one cell: its two triangles lie in one plane on this slope
+    dense = D.poly_points(np.array(fac["footprint"]), 0.25, 0.25)
+    assert np.ptp(D.z(dense[:, 0], dense[:, 1])) == pytest.approx(0.16, abs=1e-3)
+    pre = dm.validate(_scene_of(L), T, S, kit, cfg)
+    assert pre["facility_site_not_level"] == 1 and pre["facility_buried"] == 1
+    # ground-only yard (like the market square), a field and a stream line nearby: never changed
+    L.facilities.append({"id": "yard", "type": "market_square", "label": "마당", "status": "ground_only",
+                         "polygon": dm.obb_corners(301.0, 150.0, 0.0, 6.0, 6.0, 6.0).tolist(), "z": 0.0})
+    L.fields.append({"id": "f000", "type": "dry", "polygon": dm.obb_corners(330.0, 190.0, 0.0, 6.0, 6.0, 6.0).tolist(),
+                     "z": 0.0, "area_m2": 144.0, "access_m": 2.0, "road": "main", "tier": 1})
+    D.stream[:40, 70] = True  # x = 280 m, ending before the road
+    L.grade_sites()
+    fac = next(f for f in L.facilities if f["id"] == "fac000")
+    land = dm.entrance_landing(np.array(fac["footprint"]), np.array(fac["door"][:2]), 1.2, 0.5)
+    for poly in (np.array(fac["footprint"]), land):
+        q = D.poly_points(poly, 0.25, 0.25)
+        zz = D.z(q[:, 0], q[:, 1])
+        assert np.ptp(zz) < 1e-4 and abs(zz.max() - fac["z"]) <= 1e-3 and fac["z"] <= zz.min()
+    assert abs(fac["door"][2] - fac["z"]) <= 2e-3 and fac["site"]["pad_points"] >= 4
+    keep = set()
+    for poly in (L.facilities[1]["polygon"], L.fields[0]["polygon"]):
+        keep |= dm.cell_vertices(D.cells(np.array(poly)))
+    keep |= {(i, j) for i in range(41) for j in (69, 70, 71)}  # the stream and its banks
+    kv = np.array(sorted(keep))
+    assert np.array_equal(D.heights[kv[:, 0], kv[:, 1]], D.heights_natural[kv[:, 0], kv[:, 1]])
+    assert L.grading["facility_sites"] == 1 and L.grading["house_sites"] == 1
+    v = dm.validate(_scene_of(L), T, S, kit, cfg)
+    assert sum(v.values()) == 0, {a: b for a, b in v.items() if b}
+
+
+def test_a_facility_site_too_steep_for_the_limits_moves_or_goes():
+    cfg, T, kit, L = _slope_layout(max_cut_fill_m=0.05)
+    L.houses.clear()
+    L.roads = [r for r in L.roads if r["class"] != "door"]
+    assert L.add_building_facility(_facility_spec(301.2, 121.2))
+    L.grade_sites()
+    assert [f for f in L.facilities if f.get("footprint")] == []
+    assert L.site_moves[-1]["action"] == "dropped" and L.site_moves[-1]["kind"] == "facility"
+    # within the limits but its pad would level the edge of a ground-only yard (kept on the old ground): it moves
+    # around its spot (same yaw, no rng) off the yard's grid points
+    cfg, T, kit, L = _slope_layout()
+    L.facilities.append({"id": "yard", "type": "market_square", "label": "마당", "status": "ground_only",
+                         "polygon": dm.obb_corners(301.0, 111.0, 0.0, 6.0, 6.0, 6.0).tolist(), "z": 0.0})
+    assert L.add_building_facility(_facility_spec(301.2, 121.2))
+    L.grade_sites()
+    fac = next(f for f in L.facilities if f.get("footprint"))
+    assert fac["yaw_deg"] == 0.0 and (fac["x"], fac["y"]) != (301.2, 121.2)
+    assert L.site_moves[-1]["action"] == "moved" and L.site_moves[-1]["reason"] == "site_on_shore_stream_or_facility"
+    yv = np.array(sorted(dm.cell_vertices(T.drawn.cells(np.array(L.facilities[0]["polygon"])))))
+    assert np.array_equal(T.drawn.heights[yv[:, 0], yv[:, 1]], T.drawn.heights_natural[yv[:, 0], yv[:, 1]])
+    v = dm.validate(_scene_of(L), T, _OneState("X"), kit, cfg)
+    assert sum(v.values()) == 0, {a: b for a, b in v.items() if b}
+
+
+def test_the_transition_stays_inside_band_plus_one_cell_on_the_drawn_triangles():
+    """R3 (review): a changed grid point moves the drawn surface over every triangle around it, so the drawn change
+    reaches past the band (R2-QA: 6.59 cm at 13.4 m outside a 12 m band). The contract is now explicit: grid points
+    change only within the band (blend_m of a pad grid point), the drawn surface at most one cell diagonal
+    (step * sqrt 2 = 5.66 m) beyond, and nothing past that, checked on the drawn surface every 0.5 m."""
+    cfg, T, kit, L = _slope_layout()
+    L.grade_sites()
+    ext = L.grading["extent"]
+    assert ext["interp_margin_m"] == pytest.approx(4.0 * math.sqrt(2.0), abs=1e-3)
+    assert ext["changed_grid_points"] > 0 and ext["grid_points_outside_band"] == 0
+    assert ext["beyond_margin_samples"] == 0 and ext["max_change_beyond_margin_m"] == 0.0
+    assert 0.0 < ext["max_reach_past_band_m"] <= ext["interp_margin_m"] + 1e-6
+    assert ext["max_reach_from_pad_m"] <= 12.0 + ext["interp_margin_m"] + 1e-6
+    v = dm.validate(_scene_of(L), T, _OneState("X"), kit, cfg)
+    assert v["grading_outside_sites"] == 0 and v["grading_drawn_beyond_margin"] == 0
+    # injected: a grid point changed 9 cells past the band edge is caught on the grid and on the drawn surface
+    D = T.drawn
+    pv = np.array(sorted(L.site_groups[0]["verts"]))
+    i, j = int(pv[:, 0].max()) + 3 + 9, int(pv[:, 1].mean())
+    D.heights[i, j] += 0.05
+    v = dm.validate(_scene_of(L), T, _OneState("X"), kit, cfg)
+    assert v["grading_outside_sites"] == 1 and v["grading_drawn_beyond_margin"] > 0
