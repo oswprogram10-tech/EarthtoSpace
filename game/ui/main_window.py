@@ -391,6 +391,14 @@ class MainWindow(QMainWindow):
             btn.setToolTip("" if ok else "아직 열리지 않은 화면입니다 (우주 기술·탐사로 해금)")
 
     def switch_layer(self, layer: int) -> None:
+        try:
+            self._switch_layer(layer)
+        finally:
+            # M5-D R3: the detail button follows the page actually shown (a stale one opened the detail map
+            # from the 지구 layer and came back to the globe page with the 지구 tab still checked)
+            self._refresh_detail_button()
+
+    def _switch_layer(self, layer: int) -> None:
         if self._detail_view is not None:
             self.exit_detail_map()
         if not self.layer_unlocked(layer):
@@ -491,10 +499,15 @@ class MainWindow(QMainWindow):
 
         return scene_ids_by_state().get(state_code, "")
 
+    def _globe_page_active(self) -> bool:
+        """The globe page is the one shown AND the globe layer tab is the active one (both, not either)."""
+        return (self._detail_view is None and self.globe is not None
+                and self._view_stack.currentWidget() is self.globe
+                and self._layer_group.checkedId() == VIEW_LAYER_GLOBE)
+
     def _refresh_detail_button(self) -> None:
         b = self._btn_detail_map
-        ok = (self._detail_view is None and self.globe is not None and self._view_stack.currentWidget() is self.globe
-              and bool(self.detail_map_scene_for(self._selected_readonly_code())))
+        ok = self._globe_page_active() and bool(self.detail_map_scene_for(self._selected_readonly_code()))
         b.setVisible(ok)
         if ok:
             y = 8 + (self._btn_review_1836.height() + 4 if not self._btn_review_1836.isHidden() else 0)
@@ -505,13 +518,19 @@ class MainWindow(QMainWindow):
         """Open the detail page of a read-only 1836 state (default: the one selected on the globe). False
         with a status message when the trial is off, the state has no scene or its models are missing.
         Reads local files only; never touches the simulation, the save or the globe's camera."""
+        if self._detail_view is None and not self._globe_page_active():
+            # M5-D R3: only from the globe page with the globe layer active (a direct call or a stale button
+            # from the 지구/궤도/태양계 layers is refused), so the way back is the page it was opened from
+            self._lbl_status.setText("상세 지도는 지구본 화면에서만 열 수 있습니다")
+            self._refresh_detail_button()
+            return False
         code = state_code or self._selected_readonly_code()
         sid = self.detail_map_scene_for(code)
         if not sid:
             self._lbl_status.setText("이 주에는 상세 지도가 없습니다")
             return False
         if self._detail_view is not None:
-            self.exit_detail_map()
+            self.exit_detail_map()  # back on the globe page with the globe layer active, then the new state
         from game.renderer.detail_map import kit_dir, scenes_dir
         from game.renderer.detail_map.scene import SceneUnavailable, load_scene
         from game.renderer.detail_map.view import DetailMapView
@@ -540,6 +559,9 @@ class MainWindow(QMainWindow):
         view.release()
         if self.globe is not None:
             self._view_stack.setCurrentWidget(self.globe)
+            gb = self._layer_group.button(VIEW_LAYER_GLOBE)
+            if gb is not None and not gb.isChecked():
+                gb.setChecked(True)  # the page and the active layer tab never disagree after coming back
         else:
             self._view_stack.setCurrentWidget(self.viewport)
         self._view_stack.removeWidget(view)

@@ -3,7 +3,8 @@
 launch_m2_app() runs unchanged (OpenGL 3.3 core format, Numba warm-up, the country dialog, MainWindow with its
 simulation worker). Timers act like the player: pick "1836년 지구 지도 시작" and the first country in the
 dialog, click Jeolla on the globe, press "상세 지도(시험)", grab a frame, press "지구본으로 돌아가기", click
-the water at 35N 125E (the button must go), then close the window. Writes entry_smoke.json (+ a JPG).
+the 지구 tab (R3: the button must go and a direct call must be refused), the 지구본 3D tab, then the
+water at 35N 125E (the button must go), then close the window. Writes entry_smoke.json (+ a JPG).
 
     EARTHTOSPACE_DETAIL_MAP=1 is set by this script.
     Linux/cloud: QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1600x1000x24" .venv/bin/python tools/m5d_detail_entry_smoke.py --out OUT
@@ -93,6 +94,19 @@ def main() -> int:
                 QTest.mouseClick(v.btn_back, Qt.MouseButton.LeftButton)
                 pump(3)
             log("back", on_globe=w._view_stack.currentWidget() is g and w._detail_view is None,
+                selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
+            # R3: Beopseongpo selected, then the 지구 tab: the button goes; neither it nor a direct call opens
+            QTest.mouseClick(w._btn_layer_earth, Qt.MouseButton.LeftButton)
+            pump(3)
+            w._btn_detail_map.click()
+            pump(3)
+            log("지구 tab", on_viewport=w._view_stack.currentWidget() is w.viewport,
+                earth_tab=w._btn_layer_earth.isChecked(), button=not w._btn_detail_map.isHidden(),
+                stale_press_opened=w._detail_view is not None,
+                direct_call_opened=bool(w.enter_detail_map("hist1836.JOS_JEOLLA")))
+            QTest.mouseClick(w._btn_layer_globe, Qt.MouseButton.LeftButton)
+            pump(3)
+            log("지구본 3D tab", on_globe=w._view_stack.currentWidget() is g, globe_tab=w._btn_layer_globe.isChecked(),
                 selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())
             click_globe(w, 35.0, 125.0)
             log("click water 35N 125E", selected=w._selected_readonly_code(), button=not w._btn_detail_map.isHidden())

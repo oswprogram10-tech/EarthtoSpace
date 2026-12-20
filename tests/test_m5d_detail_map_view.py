@@ -499,3 +499,75 @@ def test_local_scene_instances_sit_on_the_drawn_surface_and_off_drawn_streams():
         assert sc["hydrology"]["historical_1836"] is False
         for c in sc["crossings"]:
             assert c["kind"] == "ford" and c["status"] == "ground_only" and c["class"] != "door"
+
+
+def _press(w, btn):
+    """A real mouse press on a top-bar / page button."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    QTest.mouseClick(btn, Qt.MouseButton.LeftButton)
+    QApplication.processEvents()
+
+
+def test_layer_switch_hides_the_button_and_entry_needs_the_globe_page_and_layer(synthetic, win1836, monkeypatch):
+    """M5-D R3 (Codex): Beopseongpo selected, then the 지구 layer: the button stayed, opened the detail map,
+    and came back to the globe page with the 지구 tab still checked."""
+    from game.ui.main_window import VIEW_LAYER_EARTH, VIEW_LAYER_GLOBE
+
+    w = win1836
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    from game.renderer.detail_map import scene as sc
+
+    sc.reset_counters()
+    g, btn = w.globe, w._btn_detail_map
+    h0 = w.worker._core.state.compute_state_hash()
+
+    def page():
+        return ("globe" if w._view_stack.currentWidget() is g else
+                "viewport" if w._view_stack.currentWidget() is w.viewport else
+                "detail" if w._detail_view is not None and w._view_stack.currentWidget() is w._detail_view else "?",
+                w._layer_group.checkedId())
+
+    _click_latlon(w, 35.0, 127.0)
+    assert w._selected_readonly_code() == "hist1836.JOS_JEOLLA" and not btn.isHidden()
+    assert page() == ("globe", VIEW_LAYER_GLOBE)
+    # 1. the real 지구 tab: the button goes away at once
+    _press(w, w._btn_layer_earth)
+    assert page() == ("viewport", VIEW_LAYER_EARTH)
+    assert btn.isHidden(), "stale detail button after switching to the 지구 layer"
+    # 2. neither the stale button nor a direct call opens it from there (with or without a state code)
+    btn.click()
+    assert w._detail_view is None
+    assert w.enter_detail_map() is False and w.enter_detail_map("hist1836.JOS_JEOLLA") is False
+    assert w._detail_view is None and page() == ("viewport", VIEW_LAYER_EARTH)
+    # the same when the page and the tab disagree (either one alone is not enough)
+    w._view_stack.setCurrentWidget(g)
+    assert w.enter_detail_map("hist1836.JOS_JEOLLA") is False and w._detail_view is None
+    w.switch_layer(VIEW_LAYER_EARTH)
+    assert sc.COUNTERS["scene_loads"] == 0 and sc.COUNTERS["renderers_created"] == 0
+    # 3. back to the 지구본 3D tab: the selection is still there, so is the button
+    _press(w, w._btn_layer_globe)
+    assert page() == ("globe", VIEW_LAYER_GLOBE) and not btn.isHidden()
+    _press(w, btn)
+    assert page()[0] == "detail" and btn.isHidden()
+    # 4. the 지구 tab from the detail page: the page is freed and we land on the 지구 layer, button hidden
+    _press(w, w._btn_layer_earth)
+    assert w._detail_view is None and page() == ("viewport", VIEW_LAYER_EARTH) and btn.isHidden()
+    # 5. the detail page's own back button returns to the globe page with the globe tab active
+    _press(w, w._btn_layer_globe)
+    assert w.enter_detail_map("hist1836.JOS_JEOLLA") is True
+    _press(w, w._detail_view.btn_back)
+    assert w._detail_view is None and page() == ("globe", VIEW_LAYER_GLOBE) and not btn.isHidden()
+    # 6. a locked space tab falls back to the globe: page, tab and button agree
+    w.switch_layer(VIEW_LAYER_EARTH)
+    from game.ui.main_window import VIEW_LAYER_ORBIT
+
+    if not w.layer_unlocked(VIEW_LAYER_ORBIT):
+        w.switch_layer(VIEW_LAYER_ORBIT)
+        assert page() == ("globe", VIEW_LAYER_GLOBE) and not btn.isHidden()
+    assert sc.COUNTERS["scene_loads"] == 2  # only the two real entries
+    assert sc.COUNTERS["renderers_released"] == sc.COUNTERS["renderers_created"]
+    assert g.selected_readonly_uid() == JEOLLA_UID
+    assert w.worker._core.state.compute_state_hash() == h0

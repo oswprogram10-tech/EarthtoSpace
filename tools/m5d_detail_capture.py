@@ -238,6 +238,56 @@ def main() -> int:
     rep["zoom_sweep"] = {"steps": len(steps), "first": steps[0], "last": steps[-1], "counters_unchanged": c0 == c1,
                          "frames_drawn_globe": g.renderer_status()["frames_drawn"]}
 
+    # (5) R3: the layer tabs. Entry needs the globe page AND the globe tab; the way back matches both.
+    def page():
+        cw = w._view_stack.currentWidget()
+        name = ("globe" if cw is w.globe else "viewport" if cw is w.viewport else
+                "detail" if w._detail_view is not None and cw is w._detail_view else "?")
+        tab = {b: n for n, b in (("지구", w._btn_layer_earth), ("지구 궤도", w._btn_layer_orbit),
+                                 ("태양계", w._btn_layer_solar), ("지구본 3D", w._btn_layer_globe))}
+        return {"page": name, "tab": tab.get(w._layer_group.checkedButton(), "?"),
+                "button_shown": not w._btn_detail_map.isHidden()}
+
+    lay: dict = {}
+    sc_mod = sys.modules["game.renderer.detail_map.scene"]
+    c0 = dict(sc_mod.COUNTERS)
+    click_at(35.3609, 126.4433)
+    lay["jeolla_on_globe"] = page()
+    click(w._btn_layer_earth); pump(app, 3)
+    lay["after_earth_tab"] = page()
+    w._btn_detail_map.click(); pump(app, 2)  # a stale press, even on a hidden button
+    lay["stale_press_opened"] = w._detail_view is not None
+    lay["direct_call_opened"] = bool(w.enter_detail_map("hist1836.JOS_JEOLLA"))
+    lay["refused_counters_unchanged"] = dict(sc_mod.COUNTERS) == c0
+    lay["after_refusals"] = page()
+    click(w._btn_layer_globe); pump(app, 3)
+    lay["after_globe_tab"] = page()
+    click(w._btn_detail_map); pump(app, 3)
+    lay["entered"] = page()
+    click(w._btn_layer_earth); pump(app, 3)
+    lay["earth_tab_from_detail"] = page()
+    click(w._btn_layer_globe); pump(app, 3)
+    click(w._btn_detail_map); pump(app, 3)
+    view = w._detail_view
+    if view is not None:
+        view.gl.grabFramebuffer()
+        click(view.btn_back); pump(app, 3)
+    lay["back_button"] = page()
+    click(w._btn_layer_orbit); pump(app, 3)  # locked in 1836: falls back to the globe
+    lay["orbit_tab"] = page()
+    c1 = dict(sc_mod.COUNTERS)
+    lay["renderers_released_all"] = c1["renderers_released"] == c1["renderers_created"]
+    lay["selection_kept"] = w._selected_readonly_code()
+    lay["ok"] = (lay["after_earth_tab"] == {"page": "viewport", "tab": "지구", "button_shown": False}
+                 and not lay["stale_press_opened"] and not lay["direct_call_opened"] and lay["refused_counters_unchanged"]
+                 and lay["after_globe_tab"]["button_shown"] and lay["entered"]["page"] == "detail"
+                 and lay["earth_tab_from_detail"] == {"page": "viewport", "tab": "지구", "button_shown": False}
+                 and lay["back_button"] == {"page": "globe", "tab": "지구본 3D", "button_shown": True}
+                 and lay["orbit_tab"] in ({"page": "globe", "tab": "지구본 3D", "button_shown": True},
+                                          {"page": "viewport", "tab": "지구 궤도", "button_shown": False})
+                 and lay["renderers_released_all"])
+    rep["layer_switch"] = lay
+
     sim_hash1 = w.worker._core.state.compute_state_hash()
     rep["sim_hash"] = [str(sim_hash0), str(sim_hash1)]
     rep["sim_hash_unchanged"] = sim_hash0 == sim_hash1
