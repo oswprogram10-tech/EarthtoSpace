@@ -10,6 +10,10 @@ Needs a GL 3.3 window. Linux:
     QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1600x1000x24" .venv/bin/python tools/m5d_giants_capture.py --out OUT
 Windows: .venv\\Scripts\\python tools/m5d_giants_capture.py --out OUT
 Switch: --mode 1 (GPU, default) | low | off (counter-example: nothing installed, nothing drawn).
+R2 steps (when the view is on): Jupiter -> Neptune through the page's body combo (moons/status must follow), and
+with --inject-shader-error a broken fragment shader for one more open (the real compile-failure path: the page
+must close, the solar view return, and the wrapped notice show the low-spec way). --size WxH sets the window;
+run with QT_SCALE_FACTOR=1.25 for a 125% window.
 """
 
 from __future__ import annotations
@@ -46,7 +50,7 @@ def run(args) -> dict:
         os.environ["EARTHTOSPACE_GIANTS_VIEW"] = args.mode
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
 
     import build.m2_app as m2
     from game.renderer.picking import VIEW_LAYER_EARTH, VIEW_LAYER_ORBIT, VIEW_LAYER_SOLAR
@@ -69,7 +73,7 @@ def run(args) -> dict:
 
     def scripted_exec(app):
         win = next(w for w in app.topLevelWidgets() if isinstance(w, MainWindow))
-        win.resize(1460, 900)
+        win.resize(*args.size)
         t0 = time.monotonic()
         while win.current_diff is None and time.monotonic() - t0 < 60:
             pump(app, 0.1)
@@ -132,6 +136,44 @@ def run(args) -> dict:
                 rec["back_on_solar"] = ctl.page is None and win._view_stack.currentWidget() is vp
                 rec["status"] = win._lbl_status.text()
                 report["bodies"][key] = rec
+            # R2: switch bodies inside the page and check that moons and status follow the body shown now
+            jx, jy = next((x, y) for k, x, y in ctl.marks() if k == "jupiter")
+            QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(round(jx)), int(round(jy))))
+            pump(app, 1.0)
+            page = ctl.page
+            sw = {"jupiter_info_has_io": "이오" in page.lbl_info.text()}
+            page.combo_body.setCurrentIndex(page.combo_body.findData("neptune"))
+            pump(app, 1.0)
+            info = page.lbl_info.text()
+            sw.update({"key": page.key, "neptune_info_has_triton": "트리톤" in info,
+                       "old_moons_left": [m for m in ("이오", "유로파", "가니메데", "칼리스토") if m in info],
+                       "status": win._lbl_status.text(), "frames_drawn": int(page.surface.frames_drawn)})
+            win.grab().save(str(out / f"{args.scenario}_{args.mode}_switch_neptune.jpg"), "JPG", 92)
+            QTest.mouseClick(page.btn_back, Qt.MouseButton.LeftButton)
+            pump(app, 0.6)
+            sw["back_on_solar"] = ctl.page is None and win._view_stack.currentWidget() is vp
+            report["switch_jupiter_to_neptune"] = sw
+            if args.inject_shader_error:
+                import game.giants_view.shading as shading
+
+                good = shading.FRAG
+                shading.FRAG = good.replace("void main(){", "void main(){ injected_r2_capture_error;", 1)
+                QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(round(jx)), int(round(jy))))
+                pump(app, 1.5)
+                shading.FRAG = good
+                n = ctl.notice
+                fail = {"page_closed": ctl.page is None, "back_on_solar": win._view_stack.currentWidget() is vp,
+                        "notice_visible": n.isVisible(), "notice_rect": n.geometry().getRect(),
+                        "viewport_rect": vp.rect().getRect(), "notice_text": n.label.text(),
+                        "label_w": n.label.width(), "scroll_view_w": n.scroll.viewport().width(),
+                        "scroll_view_h": n.scroll.viewport().height(), "label_h": n.label.height(),
+                        "vbar_max": n.scroll.verticalScrollBar().maximum(), "status_full": win._lbl_status.text(),
+                        "status_shown": QLabel.text(win._lbl_status), "dpr": win.devicePixelRatioF()}
+                win.grab().save(str(out / f"{args.scenario}_{args.mode}_failure_notice.jpg"), "JPG", 92)
+                QTest.mouseClick(n.btn_close, Qt.MouseButton.LeftButton)
+                pump(app, 0.3)
+                fail["closed_by_button"] = not n.isVisible()
+                report["injected_failure"] = fail
             report["counters"] = dict(ctl.counters)
             report["last_error"] = ctl.last_error
         else:
@@ -173,6 +215,8 @@ def main() -> int:
     ap.add_argument("--scenario", default="2035", choices=("2035", "1957", "1836"))
     ap.add_argument("--country", default="USA")
     ap.add_argument("--mode", default="1", choices=("1", "low", "off"))
+    ap.add_argument("--size", default="1460x900", type=lambda v: tuple(int(x) for x in v.lower().split("x")))
+    ap.add_argument("--inject-shader-error", action="store_true")
     r = run(ap.parse_args())
     print(json.dumps({k: v for k, v in r.items() if k not in ("nodes_before", "nodes_after")}, ensure_ascii=False))
     return 0
