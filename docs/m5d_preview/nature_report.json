@@ -1,0 +1,1614 @@
+{
+ "tool": "tools/m5d_nature_preview.py",
+ "catalog": "nature_probe_catalog.json",
+ "catalog_sha256": "b3eb4f3b900473940cb5cde01a89ae549b00eb14c3d6e9824692e904ad22604e",
+ "catalog_kind": [
+  "probe"
+ ],
+ "zones": {
+  "tongyeong": {
+   "koppen": "Cfa",
+   "moisture": "humid",
+   "px_m": 15.684,
+   "window": {
+    "water_pct": 43.25,
+    "slope_gt35_pct": 0.01,
+    "elevation_m": [
+     -4.0,
+     66.0
+    ]
+   },
+   "seed": 7756279803840751301,
+   "placements": 16636,
+   "placements_sha256": "dbd39e7738a3a0d47c034bc09d4129bb7387dc4aeb6dd3a3be573492d8f2a299",
+   "far": {
+    "draw_calls": 6,
+    "instances": 12842,
+    "calls": [
+     {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 20,
+      "of": 20,
+      "cap": 56,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.needle_tree",
+      "instances": 2700,
+      "of": 6205,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 2700,
+      "of": 2989,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.coastal_shrub",
+      "instances": 2704,
+      "of": 2704,
+      "cap": 3375,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 4551,
+      "of": 4551,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 167,
+      "of": 167,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 536,
+    "rows": [
+     {
+      "entry": "probe.needle_tree",
+      "instances": 199,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 111,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.coastal_shrub",
+      "instances": 74,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 146,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 6,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 20,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 182418,
+      "elevation": 48,
+      "slope": 9758
+     },
+     "allowed_cells_window": 4874,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 6205,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 182418,
+      "elevation": 48,
+      "slope": 3169
+     },
+     "allowed_cells_window": 4901,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 2989,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 178199,
+      "elevation": 51,
+      "slope": 17703
+     },
+     "allowed_cells_window": 4950,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 2704,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 166403,
+      "elevation": 152148,
+      "slope": 4031,
+      "coast_distance": 74377
+     },
+     "allowed_cells_window": 5097,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 4551,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 166403,
+      "elevation": 120,
+      "slope": 346
+     },
+     "allowed_cells_window": 5229,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 167,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 166403,
+      "elevation": 2,
+      "slope": 0
+     },
+     "allowed_cells_window": 5229,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "opole": {
+   "koppen": "Dfb",
+   "moisture": "humid",
+   "px_m": 12.109,
+   "window": {
+    "water_pct": 0.0,
+    "slope_gt35_pct": 0.0,
+    "elevation_m": [
+     140.2,
+     179.3
+    ]
+   },
+   "seed": 14679494591665955475,
+   "placements": 26636,
+   "placements_sha256": "8171e0ff0e294ff405d7c7a3c6a6c303e806e9c717e4e384f54f0423d8c977f4",
+   "far": {
+    "draw_calls": 5,
+    "instances": 11365,
+    "calls": [
+     {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 53,
+      "of": 53,
+      "cap": 56,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.needle_tree",
+      "instances": 2700,
+      "of": 11959,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 2700,
+      "of": 5509,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 8828,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 287,
+      "of": 287,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 460,
+    "rows": [
+     {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 1,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.needle_tree",
+      "instances": 220,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 89,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 146,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 4,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 53,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 15625,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 11959,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 15625,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 5509,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 15625,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0,
+      "coast_distance": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 8828,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 15625,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 287,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 15625,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "djenne": {
+   "koppen": "BSh",
+   "moisture": "semi_arid",
+   "px_m": 18.549,
+   "window": {
+    "water_pct": 0.0,
+    "slope_gt35_pct": 0.0,
+    "elevation_m": [
+     260.0,
+     285.0
+    ]
+   },
+   "seed": 3865106320730513201,
+   "placements": 25017,
+   "placements_sha256": "c33c419722bd808702f0c8fbd959228e45f493bd8b9b13096510305160d7f151",
+   "far": {
+    "draw_calls": 3,
+    "instances": 8325,
+    "calls": [
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 2025,
+      "of": 6139,
+      "cap": 2025,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 18191,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 675,
+      "of": 687,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 443,
+    "rows": [
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 104,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 321,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 18,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 6139,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 6642,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0,
+      "coast_distance": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 18191,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 6642,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 687,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 6642,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "lamu": {
+   "koppen": "As",
+   "moisture": "humid",
+   "px_m": 19.094,
+   "window": {
+    "water_pct": 16.11,
+    "slope_gt35_pct": 0.0,
+    "elevation_m": [
+     -1.2,
+     30.0
+    ]
+   },
+   "seed": 2576379233235448019,
+   "placements": 22616,
+   "placements_sha256": "d4a05e54c49fc9264042079fc8b95dcefc37e21a6645dc66465ad83ec71111f5",
+   "far": {
+    "draw_calls": 5,
+    "instances": 12618,
+    "calls": [
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 2700,
+      "of": 8359,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.tropical_tree",
+      "instances": 2250,
+      "of": 3644,
+      "cap": 2250,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.coastal_shrub",
+      "instances": 1726,
+      "of": 1726,
+      "cap": 3375,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 8570,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 317,
+      "of": 317,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 450,
+    "rows": [
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 171,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.tropical_tree",
+      "instances": 64,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.coastal_shrub",
+      "instances": 3,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 205,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 7,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 8359,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 140788,
+      "elevation": 6,
+      "slope": 9
+     },
+     "allowed_cells_window": 5178,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 3644,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 133404,
+      "elevation": 33,
+      "slope": 11
+     },
+     "allowed_cells_window": 5254,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 1726,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 133404,
+      "elevation": 289,
+      "slope": 11,
+      "coast_distance": 264426
+     },
+     "allowed_cells_window": 1898,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 8570,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 133404,
+      "elevation": 33,
+      "slope": 0
+     },
+     "allowed_cells_window": 5254,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 317,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 133404,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 5254,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "cusco": {
+   "koppen": "Cwb",
+   "moisture": "humid",
+   "px_m": 18.58,
+   "window": {
+    "water_pct": 0.0,
+    "slope_gt35_pct": 0.03,
+    "elevation_m": [
+     3349.0,
+     3537.0
+    ]
+   },
+   "seed": 12215340132671351163,
+   "placements": 26009,
+   "placements_sha256": "ad3a7c4a2a4e7d6f6bf03df7cd256eeac0648956776ab4f8fa3ab28fa49b9630",
+   "far": {
+    "draw_calls": 4,
+    "instances": 10708,
+    "calls": [
+     {
+      "entry": "probe.needle_tree",
+      "instances": 2700,
+      "of": 11836,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 2025,
+      "of": 3379,
+      "cap": 2025,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 10436,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 358,
+      "of": 358,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 482,
+    "rows": [
+     {
+      "entry": "probe.needle_tree",
+      "instances": 224,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 66,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 188,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 4,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 11836,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 101787,
+      "slope": 19827
+     },
+     "allowed_cells_window": 6722,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 3379,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 4201,
+      "slope": 14421
+     },
+     "allowed_cells_window": 6724,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0,
+      "coast_distance": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 10436,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 8937
+     },
+     "allowed_cells_window": 6724,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 358,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 71
+     },
+     "allowed_cells_window": 6724,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "cusco_slope": {
+   "koppen": "Cwb",
+   "moisture": "humid",
+   "px_m": 18.584,
+   "window": {
+    "water_pct": 0.0,
+    "slope_gt35_pct": 21.39,
+    "elevation_m": [
+     3731.0,
+     4136.0
+    ]
+   },
+   "seed": 8937296871909049393,
+   "placements": 23124,
+   "placements_sha256": "9d87a3893e700044ee35abb7f1853e7ba424008b2e48db1bad4386a00e71c09a",
+   "far": {
+    "draw_calls": 4,
+    "instances": 10968,
+    "calls": [
+     {
+      "entry": "probe.needle_tree",
+      "instances": 2700,
+      "of": 3622,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 2025,
+      "of": 4533,
+      "cap": 2025,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 14351,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 618,
+      "of": 618,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 473,
+    "rows": [
+     {
+      "entry": "probe.needle_tree",
+      "instances": 203,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.dry_shrub",
+      "instances": 69,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 196,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 5,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 587165,
+      "slope": 359
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 3622,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 230605,
+      "slope": 14538
+     },
+     "allowed_cells_window": 2010,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 4533,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 11265,
+      "slope": 14197
+     },
+     "allowed_cells_window": 5849,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 589824,
+      "slope": 0,
+      "coast_distance": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 14351,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 9341
+     },
+     "allowed_cells_window": 6108,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 618,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 0,
+      "elevation": 0,
+      "slope": 97
+     },
+     "allowed_cells_window": 6717,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  },
+  "akaroa": {
+   "koppen": "Cfb",
+   "moisture": "humid",
+   "px_m": 13.79,
+   "window": {
+    "water_pct": 8.62,
+    "slope_gt35_pct": 0.0,
+    "elevation_m": [
+     -1.1,
+     248.5
+    ]
+   },
+   "seed": 15616855971062947348,
+   "placements": 25126,
+   "placements_sha256": "1d55cf8791ae39f0e0c0cfa8da122d5e49ee475cdf6fa953bbec56de7fb42a10",
+   "far": {
+    "draw_calls": 6,
+    "instances": 12434,
+    "calls": [
+     {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 43,
+      "of": 43,
+      "cap": 56,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.needle_tree",
+      "instances": 2700,
+      "of": 10735,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 2700,
+      "of": 5067,
+      "cap": 2700,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.coastal_shrub",
+      "instances": 1078,
+      "of": 1078,
+      "cap": 3375,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 5625,
+      "of": 7915,
+      "cap": 5625,
+      "mesh": "(probe: no far mesh)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 288,
+      "of": 288,
+      "cap": 675,
+      "mesh": "(probe: no far mesh)"
+     }
+    ]
+   },
+   "near": {
+    "instances": 495,
+    "rows": [
+     {
+      "entry": "probe.heavy_tree_hold",
+      "instances": 1,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.needle_tree",
+      "instances": 215,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.broadleaf_tree",
+      "instances": 91,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.grass_tuft",
+      "instances": 184,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     },
+     {
+      "entry": "probe.rock",
+      "instances": 4,
+      "mesh": "(probe: no model, silhouette not verifiable)"
+     }
+    ]
+   },
+   "entries": {
+    "probe.heavy_tree_hold": {
+     "placed": 43,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 103245,
+      "elevation": 122,
+      "slope": 35345
+     },
+     "allowed_cells_window": 10931,
+     "effective": {
+      "density_per_ha": 0.25,
+      "far_cap_per_km2": 25.0,
+      "spacing_m": 60.0,
+      "footprint_m": 12
+     },
+     "held": true
+    },
+    "probe.needle_tree": {
+     "placed": 10735,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 103245,
+      "elevation": 122,
+      "slope": 16268
+     },
+     "allowed_cells_window": 10934,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 9,
+      "footprint_m": 9
+     },
+     "held": false
+    },
+    "probe.broadleaf_tree": {
+     "placed": 5067,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 100966,
+      "elevation": 125,
+      "slope": 56089
+     },
+     "allowed_cells_window": 10914,
+     "effective": {
+      "density_per_ha": 50,
+      "far_cap_per_km2": 1200,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.tropical_tree": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 35,
+      "far_cap_per_km2": 1000,
+      "spacing_m": 10,
+      "footprint_m": 10
+     },
+     "held": false
+    },
+    "probe.dry_shrub": {
+     "placed": 0,
+     "removed_cells_mosaic": {
+      "climate": 589824,
+      "water": 0,
+      "elevation": 0,
+      "slope": 0
+     },
+     "allowed_cells_window": 0,
+     "effective": {
+      "density_per_ha": 30,
+      "far_cap_per_km2": 900,
+      "spacing_m": 7,
+      "footprint_m": 7
+     },
+     "held": false
+    },
+    "probe.coastal_shrub": {
+     "placed": 1078,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 96823,
+      "elevation": 437276,
+      "slope": 2396,
+      "coast_distance": 14461
+     },
+     "allowed_cells_window": 2649,
+     "effective": {
+      "density_per_ha": 60,
+      "far_cap_per_km2": 1500,
+      "spacing_m": 5,
+      "footprint_m": 5
+     },
+     "held": false
+    },
+    "probe.grass_tuft": {
+     "placed": 7915,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 96823,
+      "elevation": 157,
+      "slope": 3745
+     },
+     "allowed_cells_window": 11053,
+     "effective": {
+      "density_per_ha": 120,
+      "far_cap_per_km2": 2500,
+      "spacing_m": 4,
+      "footprint_m": 4
+     },
+     "held": false
+    },
+    "probe.rock": {
+     "placed": 288,
+     "removed_cells_mosaic": {
+      "climate": 0,
+      "water": 96823,
+      "elevation": 12,
+      "slope": 172
+     },
+     "allowed_cells_window": 11053,
+     "effective": {
+      "density_per_ha": 6,
+      "far_cap_per_km2": 300,
+      "spacing_m": 15,
+      "footprint_m": 15
+     },
+     "held": false
+    }
+   },
+   "violations": {
+    "water": 0,
+    "slope": 0,
+    "elevation": 0,
+    "climate": 0,
+    "coast_distance": 0,
+    "hold_density": 0
+   }
+  }
+ }
+}
