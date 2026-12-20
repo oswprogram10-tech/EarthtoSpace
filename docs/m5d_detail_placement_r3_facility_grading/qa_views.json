@@ -1,0 +1,178 @@
+{
+ "jeolla_beopseongpo": {
+  "h000_long_door": {
+   "target": [
+    490.04,
+    538.123
+   ],
+   "ty": 2.774,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 146.066
+  },
+  "h004_long_door": {
+   "target": [
+    529.658,
+    532.72
+   ],
+   "ty": 3.276,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 0.0
+  },
+  "h005_small_door": {
+   "target": [
+    544.628,
+    569.33
+   ],
+   "ty": 1.459,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 45.0
+  },
+  "h001_steps": {
+   "target": [
+    504.731,
+    540.8
+   ],
+   "ty": 2.954,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "h003_steps": {
+   "target": [
+    528.697,
+    540.8
+   ],
+   "ty": 2.911,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "overview": {
+   "target": [
+    612.0,
+    480.0
+   ],
+   "ty": 6.013,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 215.0
+  }
+ },
+ "gyeonggi_anseong": {
+  "h005_long_door": {
+   "target": [
+    532.881,
+    607.28
+   ],
+   "ty": 34.3,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 180.0
+  },
+  "h006_long_door": {
+   "target": [
+    534.803,
+    598.72
+   ],
+   "ty": 34.3,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 0.0
+  },
+  "h015_small_door": {
+   "target": [
+    661.232,
+    628.474
+   ],
+   "ty": 34.122,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 138.058
+  },
+  "h014_steps": {
+   "target": [
+    662.417,
+    615.059
+   ],
+   "ty": 34.147,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 344.507
+  },
+  "h019_steps": {
+   "target": [
+    457.846,
+    611.338
+   ],
+   "ty": 33.928,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "h030_steps": {
+   "target": [
+    606.918,
+    378.462
+   ],
+   "ty": 37.349,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 295.0
+  },
+  "overview": {
+   "target": [
+    600.0,
+    600.0
+   ],
+   "ty": 34.0,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 200.0
+  }
+ },
+ "gangwon_jeongseon": {
+  "h000_long_door": {
+   "target": [
+    547.954,
+    592.117
+   ],
+   "ty": 312.318,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 315.0
+  },
+  "h001_long_door": {
+   "target": [
+    428.496,
+    510.982
+   ],
+   "ty": 312.463,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 315.0
+  },
+  "h002_small_door": {
+   "target": [
+    872.69,
+    708.352
+   ],
+   "ty": 310.294,
+   "distance": 10.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 0.0
+  },
+  "overview": {
+   "target": [
+    600.0,
+    648.0
+   ],
+   "ty": 309.19,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 150.0
+  }
+ }
+}

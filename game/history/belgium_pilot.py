@@ -60,7 +60,7 @@ EXPERIMENT_SAVE_FORMAT = 4601  # never a normal format number; every loader with
 EXPERIMENT_TAG = "ets.experiment.m46.belgium_pilot"
 EXPERIMENT_VERSION = 1
 BASE_FORMAT = 6  # the inner payload is a complete normal format-6 payload (the pilot adds no state block)
-OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal")
+OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal", "m46_resources")
 
 MSG_NEEDS_OPT_IN = ("벨기에 플레이 파일럿(M4-6 시험판) 저장입니다. ETS_M46_BELGIUM_PILOT=1 로 시작한 벨기에 파일럿 "
                     "시나리오 실행에서만 열 수 있습니다(현재 게임은 그대로)")

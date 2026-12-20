@@ -26,42 +26,55 @@ STATE = "jeolla_beopseongpo"
 # dm.plan_sha. R2 re-seats heights on the drawn surface (layout_sha256 moves by those millimetres-centimetres) and,
 # in this coastal window without a drawn stream, removes nothing: the whole plan is kept.
 R1_PLAN = "ffd61da90d761807dfb54568257c8d6a183ebc3ea04a92ee7e07736be285cffd"
-# R3 (Codex): the landing now continues past its routed end (R1: 33 points) to the drawn water, and shore objects
-# over the drawn water move inland or go. Everything else is the R1 plan: houses, fields, every other road, the
-# routed part of the landing and every nature object with no drawn water within 10 m (core_plan_sha, 4,010 objects).
-R1_CORE = "7d7a4a82ac09591edf4493cc6b536b25b22f684db933e48df5c5ee7166f15024"
+# R3 (Codex): the landing continued past its routed end (R1: 33 points) to the drawn water, and shore objects over
+# the drawn water moved inland or went; everything else stayed the R1 plan (R3_PLAN).
 R1_LANDING_POINTS = 33
 R3_PLAN = "7e6d9bcf3c32d63eea99ceb11851a7c3de82b972e016ca75247f73ddb0a94a66"
+# Placement R1 (P1, user request): fields are re-laid in rows on both sides of the roads and every door path runs on
+# to its road's centre line, so the fields, the door paths and the nature kept clear of them move (P1_PLAN). The
+# houses and every road but the door paths are exactly R3's (houses_roads_sha of the R3 scene, head a29b876).
+R3_HOUSES_ROADS = "565e939c2d53ed0cd2317b478399534dba2377b048e8c25a013c454e136319d2"
+P1_PLAN = "51d836fd872696fca04c13bcc50da2aac97ce82b7e0e6c1651b4a15881ce2cba"
+# R2-QA (independent review + user: level the house sites): the door paths start at each model's real door, the house
+# sites are levelled on the drawn grid, and fields are fitted to the drawn surface. Two houses of this window move a
+# few metres along their road (h002: more than 1 m of cut / fill; h001: its graded band steeper than 14 degrees);
+# every other house and every road but the door paths stay R3's (roads only: R3_ROADS), the fields re-fitted and
+# the nature kept clear of them move (R2QA_PLAN).
+R3_ROADS = "bbc1986bc83f009da953f2e2bd09e05c21125253c5208013b68be802c9f96f6e"
+R2QA_PLAN = "d2d640b79984305edeb6634728313c0c76e4a967c56422b7951f3049605c4096"
+R2QA_MOVED = {"h001": (504.731, 544.295), "h002": (504.731, 529.705)}  # their R3 / P1 places
+# R3 facility grading (review): the straw houses' door paths start on the plinth front (local Z 2.94 / 2.665 instead
+# of the eaves line), so only the door paths move (R3FG_PLAN); the houses, every other road, the fields and the
+# nature are exactly R2-QA's (R2QA_NO_DOORS: plan_sha without the door paths, of the R2-QA scene at 30ed4a3).
+R2QA_NO_DOORS = "e47c8fd3c5559eeb3ef18fb3d6a49de7f5c4f7ea24fe5ececb1c4640964c7a6d"
+R3FG_PLAN = "f4309c19317e2bfbf2dac318ce08cbced2ae8306c0c5c465d7c3faf904c4ca87"
 
 need_data = pytest.mark.skipif(not (DEM.is_dir() and any(DEM.glob("15_*.png")) and (KIT / "kit_manifest.json").is_file()),
                                reason="local DEM cache / model kit not built")
 
 
-def core_plan_sha(scene: dict, terrain: Path) -> tuple[str, int]:
-    """Plan of what R3 must not move (see R1_CORE)."""
+def houses_roads_sha(scene: dict) -> str:
+    """Houses (id, model, x, y, yaw, scale) and every road except door paths (id, class, width, x/y points)."""
     import hashlib
 
-    import numpy as np
-
-    from game.renderer.detail_map.scene import mask_value
-
-    t = np.load(terrain)
-    sea, step = t["water"] & ~t["stream"], float(t["step_m"])
-    xs = np.array([n["x"] for n in scene["nature"]])
-    ys = np.array([n["y"] for n in scene["nature"]])
-    ang = np.linspace(0, 2 * np.pi, 17)[:-1]
-    near = np.zeros(len(xs), bool)
-    for r in (0.0, 2.0, 4.0, 6.0, 8.0, 10.0):
-        for a in ang:
-            near |= mask_value(sea, step, xs + r * np.cos(a), ys + r * np.sin(a)) > 0
-    roads = [[r["id"], r["class"], r["width_m"],
-              [p[:2] for p in (r["points"][:R1_LANDING_POINTS] if r["id"] == "landing" else r["points"])]]
-             for r in scene["roads"]]
     body = {"houses": [[h["id"], h["model"], h["x"], h["y"], h["yaw_deg"], h["scale"]] for h in scene["houses"]],
-            "fields": [[f["id"], f["type"], f["polygon"]] for f in scene["fields"]], "roads": roads,
-            "nature_away_from_water": sorted([n["e"], n["x"], n["y"], n["s"], n["yaw"]]
-                                             for n, m in zip(scene["nature"], near) if not m)}
-    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(), int((~near).sum())
+            "roads": [[r["id"], r["class"], r["width_m"], [p[:2] for p in r["points"]]]
+                      for r in scene["roads"] if r["class"] != "door"]}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def plan_without_doors_sha(scene: dict) -> str:
+    """dm.plan_sha's body without the door paths (and without the facilities)."""
+    import hashlib
+
+    def xy(pts):
+        return [[p[0], p[1]] for p in pts]
+    body = {"houses": [[h["id"], h["model"], h["role"], h["x"], h["y"], h["yaw_deg"], h["scale"], h["footprint"]]
+                       for h in scene["houses"]],
+            "roads": [[r["id"], r["class"], r["width_m"], xy(r["points"])] for r in scene["roads"] if r["class"] != "door"],
+            "fields": [[f["id"], f["type"], f["polygon"]] for f in scene["fields"]],
+            "nature": [[n["e"], n["x"], n["y"], n["s"], n["yaw"]] for n in scene["nature"]]}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
 def _cfg():
@@ -134,13 +147,29 @@ def _by_entry(scene):
     return out
 
 
+def roads_sha(scene: dict) -> str:
+    import hashlib
+
+    body = [[r["id"], r["class"], r["width_m"], [p[:2] for p in r["points"]]] for r in scene["roads"] if r["class"] != "door"]
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
 @need_data
-def test_base_build_keeps_the_r1_plan_away_from_the_drawn_water(base_scene):
-    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R3_PLAN != R1_PLAN
-    assert core_plan_sha(base_scene, Path(base_scene["_terrain_path"])) == (R1_CORE, 4010)
+def test_base_build_relays_fields_and_keeps_the_r3_houses_and_roads(base_scene):
+    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R3FG_PLAN not in (R2QA_PLAN, P1_PLAN, R3_PLAN, R1_PLAN)
+    assert plan_without_doors_sha(base_scene) == R2QA_NO_DOORS  # R3 moved only the door paths
+    assert roads_sha(base_scene) == R3_ROADS
+    assert houses_roads_sha(base_scene) != R3_HOUSES_ROADS  # only the two graded-site moves below
+    moved = {m["id"] for m in base_scene["grading"]["moved"]}
+    assert moved == set(R2QA_MOVED) and not base_scene["grading"]["dropped"]
+    for h in base_scene["houses"]:
+        if h["id"] in R2QA_MOVED:
+            x0, y0 = R2QA_MOVED[h["id"]]
+            assert 0.5 < ((h["x"] - x0) ** 2 + (h["y"] - y0) ** 2) ** 0.5 <= 10.0  # a few metres along its road
     landing = next(r for r in base_scene["roads"] if r["id"] == "landing")
-    assert len(landing["points"]) > R1_LANDING_POINTS  # continued to the drawn water
+    assert len(landing["points"]) > R1_LANDING_POINTS  # still continued to the drawn water
     assert base_scene["nature_stats"]["moved_inland_off_drawn_water"] > 0
+    assert all(f["road"] and f["tier"] for f in base_scene["fields"])
     assert sum(base_scene["validation"].values()) == 0
 
 

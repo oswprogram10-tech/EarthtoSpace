@@ -179,6 +179,34 @@ SEA = (54, 86, 104, 255)
 STREAM = (70, 104, 112, 220)
 
 
+def clip_segment_to_convex(q0, q1, poly) -> tuple | None:
+    """The part of segment q0-q1 inside the convex polygon poly (Cyrus-Beck), or None."""
+    q0, q1, poly = np.asarray(q0, float), np.asarray(q1, float), np.asarray(poly, float)
+    n = len(poly)
+    c = poly.mean(axis=0)
+    dq = q1 - q0
+    t0, t1 = 0.0, 1.0
+    for i in range(n):
+        e = poly[(i + 1) % n] - poly[i]
+        nrm = np.array([e[1], -e[0]])
+        if np.dot(nrm, c - poly[i]) > 0:
+            nrm = -nrm  # outward normal
+        num = -np.dot(nrm, q0 - poly[i])  # >= 0 inside the edge's half plane at t = 0
+        den = np.dot(nrm, dq)
+        if abs(den) < 1e-12:
+            if num < 0:
+                return None
+            continue
+        t = num / den
+        if den > 0:
+            t1 = min(t1, t)
+        else:
+            t0 = max(t0, t)
+        if t0 > t1:
+            return None
+    return tuple(q0 + dq * t0), tuple(q0 + dq * t1)
+
+
 def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: float, size: int = GROUND_TEX) -> np.ndarray:
     from PIL import Image, ImageDraw
 
@@ -194,20 +222,24 @@ def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: f
             d.polygon(poly, fill=PADDY, outline=PADDY_BUND, width=max(1, int(round(1.0 * k))))
         else:
             d.polygon(poly, fill=DRY, outline=DRY_EDGE, width=max(1, int(round(0.6 * k))))
-            # furrows along the long side (thin darker lines every 1.2 m)
+            # furrows along the long side (thin darker lines every 1.2 m), clipped to the field (P1: they used to
+            # start from the wrong corner when the second edge was the long one and ran outside the plot)
             p = np.array(f["polygon"], dtype=np.float64)
             e0, e1 = p[1] - p[0], p[2] - p[1]
             a, b = (e0, e1) if np.hypot(*e0) >= np.hypot(*e1) else (e1, e0)
-            o = p[0] if np.hypot(*e0) >= np.hypot(*e1) else p[1]
             nb = np.hypot(*b)
+            # a parallelogram (every builder plot) holds p0 + s*a + t*b exactly: no clipping needed
+            para = len(p) == 4 and float(np.abs(p[0] + p[2] - p[1] - p[3]).max()) < 5e-3  # (mm rounding)
             for t in np.arange(0.6, nb, 1.2):
-                q0 = o + b / nb * t
-                q1 = q0 + a
-                d.line([(q0[0] * k, q0[1] * k), (q1[0] * k, q1[1] * k)], fill=DRY_EDGE, width=1)
+                q0 = p[0] + b / nb * t
+                seg = (tuple(q0), tuple(q0 + a)) if para else clip_segment_to_convex(q0, q0 + a, p)
+                if seg is not None:
+                    (x0, y0), (x1, y1) = seg
+                    d.line([(x0 * k, y0 * k), (x1 * k, y1 * k)], fill=DRY_EDGE, width=1)
     for fac in raw.get("facilities", []):
         if "polygon" in fac:
             d.polygon([(float(a) * k, float(b) * k) for a, b in fac["polygon"]], fill=SQUARE)
-    order = {"farm": 0, "door": 1, "lane": 2, "landing": 3, "main": 4}
+    order = {"door": -1, "farm": 0, "lane": 2, "landing": 3, "main": 4}  # P1: door paths first (their road covers the joint)
     for r in sorted(raw.get("roads", []), key=lambda r: (order.get(r["class"], 0), r["id"])):
         pts = [(float(p[0]) * k, float(p[1]) * k) for p in r["points"]]
         w = max(1, int(round(float(r["width_m"]) * k)))

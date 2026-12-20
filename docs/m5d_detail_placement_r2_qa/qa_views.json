@@ -1,0 +1,178 @@
+{
+ "jeolla_beopseongpo": {
+  "h001_steps": {
+   "target": [
+    504.731,
+    540.8
+   ],
+   "ty": 2.954,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "h003_steps": {
+   "target": [
+    528.697,
+    540.8
+   ],
+   "ty": 2.911,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "h000_door": {
+   "target": [
+    490.308,
+    537.725
+   ],
+   "ty": 3.233,
+   "distance": 18.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 171.066
+  },
+  "f161": {
+   "target": [
+    468.421,
+    518.754
+   ],
+   "ty": 3.175,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 215.0
+  },
+  "overview": {
+   "target": [
+    612.0,
+    480.0
+   ],
+   "ty": 6.013,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 215.0
+  }
+ },
+ "gyeonggi_anseong": {
+  "h014_steps": {
+   "target": [
+    662.417,
+    615.059
+   ],
+   "ty": 34.147,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 344.507
+  },
+  "h019_steps": {
+   "target": [
+    457.846,
+    611.338
+   ],
+   "ty": 33.928,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 205.0
+  },
+  "h030_steps": {
+   "target": [
+    606.918,
+    378.462
+   ],
+   "ty": 37.349,
+   "distance": 19.0,
+   "pitch_deg": 22.0,
+   "yaw_deg": 295.0
+  },
+  "h022_door": {
+   "target": [
+    572.611,
+    482.367
+   ],
+   "ty": 34.981,
+   "distance": 18.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 60.101
+  },
+  "f162": {
+   "target": [
+    443.89,
+    856.367
+   ],
+   "ty": 31.475,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 200.0
+  },
+  "overview": {
+   "target": [
+    600.0,
+    600.0
+   ],
+   "ty": 34.0,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 200.0
+  }
+ },
+ "gangwon_jeongseon": {
+  "h005_door": {
+   "target": [
+    836.277,
+    628.42
+   ],
+   "ty": 309.981,
+   "distance": 18.0,
+   "pitch_deg": 30.0,
+   "yaw_deg": 69.856
+  },
+  "f052": {
+   "target": [
+    842.645,
+    955.034
+   ],
+   "ty": 306.889,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 150.0
+  },
+  "f056": {
+   "target": [
+    1009.09,
+    1084.64
+   ],
+   "ty": 302.475,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 150.0
+  },
+  "f222": {
+   "target": [
+    243.794,
+    552.917
+   ],
+   "ty": 300.969,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 150.0
+  },
+  "f223": {
+   "target": [
+    264.308,
+    552.917
+   ],
+   "ty": 302.171,
+   "distance": 58.0,
+   "pitch_deg": 52.0,
+   "yaw_deg": 150.0
+  },
+  "overview": {
+   "target": [
+    600.0,
+    648.0
+   ],
+   "ty": 309.19,
+   "distance": 260.0,
+   "pitch_deg": 48.0,
+   "yaw_deg": 150.0
+  }
+ }
+}

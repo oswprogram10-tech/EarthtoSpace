@@ -1,0 +1,253 @@
+{
+ "jeolla_beopseongpo": {
+  "max_gap_by_model_m": {
+   "house_straw_long": 0.481,
+   "house_tile": 0.0,
+   "house_straw_small": 0.363
+  },
+  "houses": {
+   "h000": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h001": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h002": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h003": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h004": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h005": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h006": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h007": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h008": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h009": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h010": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h011": {
+    "model": "house_straw_small",
+    "gap_m": 0.362
+   },
+   "h012": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h013": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   }
+  }
+ },
+ "gangwon_jeongseon": {
+  "max_gap_by_model_m": {
+   "house_straw_long": 0.481,
+   "house_straw_small": 0.364
+  },
+  "houses": {
+   "h000": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h001": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h002": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h003": {
+    "model": "house_straw_small",
+    "gap_m": 0.364
+   },
+   "h004": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h005": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h006": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h007": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h008": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h009": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h010": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   }
+  }
+ },
+ "gyeonggi_anseong": {
+  "max_gap_by_model_m": {
+   "house_tile_hall": 0.001,
+   "house_tile": 0.001,
+   "house_straw_long": 0.481,
+   "house_straw_small": 0.364
+  },
+  "houses": {
+   "h000": {
+    "model": "house_tile_hall",
+    "gap_m": 0.001
+   },
+   "h001": {
+    "model": "house_tile",
+    "gap_m": 0.001
+   },
+   "h002": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h003": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h004": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h005": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h006": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h007": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h008": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h009": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h010": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h011": {
+    "model": "house_tile",
+    "gap_m": 0.001
+   },
+   "h012": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h013": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h014": {
+    "model": "house_tile",
+    "gap_m": 0.001
+   },
+   "h015": {
+    "model": "house_straw_small",
+    "gap_m": 0.363
+   },
+   "h016": {
+    "model": "house_straw_small",
+    "gap_m": 0.364
+   },
+   "h017": {
+    "model": "house_tile_hall",
+    "gap_m": 0.0
+   },
+   "h018": {
+    "model": "house_straw_small",
+    "gap_m": 0.362
+   },
+   "h019": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h020": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h021": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h022": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h023": {
+    "model": "house_tile_hall",
+    "gap_m": 0.001
+   },
+   "h024": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h025": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h026": {
+    "model": "house_straw_long",
+    "gap_m": 0.481
+   },
+   "h027": {
+    "model": "house_straw_small",
+    "gap_m": 0.364
+   },
+   "h028": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   },
+   "h029": {
+    "model": "house_straw_long",
+    "gap_m": 0.48
+   },
+   "h030": {
+    "model": "house_tile",
+    "gap_m": 0.0
+   }
+  }
+ }
+}
