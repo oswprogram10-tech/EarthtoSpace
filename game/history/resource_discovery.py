@@ -3,9 +3,9 @@
 User decision (21:17 KST): at the 1836 start the map shows deposits that were already known at the time, including
 known but undeveloped ones; hidden deposits get one random discovery check per game year. This module is the
 runtime and the map/detail connection only. The historical rows (the R3 evidence, being reclassified in a separate
-data session) are applied later, row by row, through the data contract below. The official data file
-(data/history/1836/resource_deposits.json) holds no rows until then; tests and the UI check use a synthetic fixture
-that says so (``"synthetic": true``) and is shown as synthetic.
+data session) are applied row by row through the data contract below: the official data file
+(data/history/1836/resource_deposits.json) holds only sourced rows (R2: 12 rows); tests and the UI check also use a
+synthetic fixture that says so (``"synthetic": true``) and is shown as synthetic.
 
 OFF unless an isolated run opts in (``resource_discovery=True`` on the loader / ``SimulationCore.load_scenario``, or
 ``ETS_M46_RESOURCE_DISCOVERY=1`` read at scenario load; the data file is ``resource_data=`` /
@@ -34,6 +34,14 @@ stream and changes no state but this block, so the existing AI / economy random 
 unchanged; the same save always gives the same result (reloading cannot draw again), and each deposit records the
 last year it was checked so no year is checked twice.
 
+R2 (ETS-M46-RESOURCE-DISCOVERY-R2-DATA): parts name states of the authoritative 1836 state bindings
+(assets/maps/history/bindings/<TEAM>/state_binding_1836.json, each team file checked against its approved content
+hash in data/review/sb05_bindings_manifest.json): 1,295 states, the 178 play states (link "game", which must be the
+running game's own states with the same UID and code) and 1,117 read-only historical states (link "readonly", never
+simulated: no market, owner, workforce or facility is made for them; they are only shown in their read-only
+detail). Sourced rows also say whether a producing deposit is attested production or an inferred continuation
+(``production_basis``; no assurance of current output) and give their source URLs (``evidence.ref``).
+
 Saved only inside its own experimental envelope (``EXPERIMENT_SAVE_FORMAT``) with the data's hash and the player by
 permanent country UID; only a session that runs this pilot with the same data opens it.
 """
@@ -42,6 +50,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import html
 import io
 import json
 import logging
@@ -77,6 +86,7 @@ CONTEXT_KIND = "m46_resources"
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9_.\-]{0,127}$")
 _ROW_KEYS = {"deposit_id", "resource", "resource_name_ko", "name_ko", "status", "parts", "amount", "amount_unit",
+             "production_basis",
              "discovery", "evidence"}
 _ROW_REQUIRED = {"deposit_id", "resource", "resource_name_ko", "name_ko", "status", "parts", "amount", "evidence"}
 _PART_KEYS = {"state_uid", "state_code", "share"}
@@ -84,6 +94,13 @@ _DISC_KEYS = {"annual_probability", "probability_basis", "earliest_year", "earli
               "requires_tech_basis"}
 _EVID_KEYS = {"status", "source", "ref"}
 _FILE_KEYS = {"schema", "scenario_id", "synthetic", "note", "deposits"}
+# R2: what "producing" rests on for a sourced row (shown with it; never an assurance of current output)
+HIST_PRODUCTION, INFERRED_CONTINUATION = "historical_production", "inferred_continuation"
+PRODUCTION_BASES = (HIST_PRODUCTION, INFERRED_CONTINUATION)
+PRODUCTION_KO = {HIST_PRODUCTION: "역사 기록상 생산", INFERRED_CONTINUATION: "추정 지속"}
+_URL = re.compile(r"^https?://\S+$")
+BINDING_YEAR = 1836
+LINK_GAME, LINK_READONLY = "game", "readonly"
 
 
 class ResourcePilotError(ValueError):
@@ -108,6 +125,54 @@ def env_requested() -> bool:
 
 def game_year(start_year: int, week: int) -> int:
     return int(start_year) + int(week) // WEEKS_PER_YEAR
+
+
+# ------------------------------------------------------------------------------------- 1836 state geography
+_BINDING_CACHE: dict[tuple, dict[int, dict]] = {}
+
+
+def binding_states() -> dict[int, dict]:
+    """The authoritative 1836 states: permanent region UID -> {code, link, name_ko, entity_key}, read from the five
+    regional team files, each one checked against its approved content hash (status areas are not states).
+    Raises ResourcePilotError when a file is missing, damaged or not the approved one."""
+    from game.geo import state_bindings as sb
+
+    approved = sb.manifest().get("years", {}).get(str(BINDING_YEAR)) or {}
+    key = (str(sb.FOLDER), tuple(sorted(approved.items())))
+    if key in _BINDING_CACHE:
+        return _BINDING_CACHE[key]
+    out: dict[int, dict] = {}
+    for team in sb.TEAMS:
+        p = sb.FOLDER / team / f"state_binding_{BINDING_YEAR}.json"
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ResourcePilotError(f"1836 주 편성 자료({team})를 읽을 수 없습니다: {exc}") from exc
+        if doc.get("schema") != sb.SCHEMA or doc.get("year") != BINDING_YEAR or doc.get("team") != team \
+                or not approved.get(team) or sb.content_sha(doc) != doc.get("content_sha256") \
+                or doc.get("content_sha256") != approved[team]:
+            raise ResourcePilotError(f"1836 주 편성 자료({team})가 승인본이 아닙니다(내용 해시)")
+        for r in doc.get("states", []):
+            uid, code, link = int(r.get("region_uid", -1)), str(r.get("code", "")), str(r.get("link", ""))
+            if uid <= 0 or not code or link not in (LINK_GAME, LINK_READONLY) or uid in out:
+                raise ResourcePilotError(f"1836 주 편성 자료({team})의 주 {code or uid}가 손상되었습니다")
+            out[uid] = {"code": code, "link": link, "name_ko": str(r.get("name_ko", "")),
+                        "entity_key": str(r.get("entity_key", ""))}
+    _BINDING_CACHE[key] = out
+    return out
+
+
+def part_codes(state) -> dict[int, str]:
+    """UID -> code of every state a deposit part may name in this game: the approved 1836 states, after checking
+    that their play states are this game's states (same UID, same code). Raises ResourcePilotError otherwise."""
+    states = binding_states()
+    sim = {int(u): str(c) for u, c in zip(np.asarray(state.region_uid).tolist(), state.region_idx_to_code)}
+    for uid, b in states.items():
+        if b["link"] == LINK_GAME and sim.get(uid) != b["code"]:
+            raise ResourcePilotError(f"1836 주 편성의 플레이 주 {b['code']}(UID {uid})가 이 게임의 주와 다릅니다")
+        if b["link"] == LINK_READONLY and uid in sim:
+            raise ResourcePilotError(f"1836 읽기 전용 주 {b['code']}(UID {uid})가 이 게임에서 플레이 주입니다")
+    return {uid: b["code"] for uid, b in states.items()}
 
 
 # ------------------------------------------------------------------------------------------------ data contract
@@ -181,11 +246,23 @@ def contract_errors(raw: Any, region_codes_by_uid: dict[int, str] | None = None,
         ev = row["evidence"]
         if not isinstance(ev, dict) or set(ev) != _EVID_KEYS or ev["status"] not in ("sourced", "synthetic") \
                 or not isinstance(ev["source"], str) or not ev["source"].strip() \
-                or not (ev["ref"] is None or isinstance(ev["ref"], str)):
-            out.append(f"{where}: evidence는 status(sourced|synthetic)·source·ref(문자열 또는 null)여야 합니다")
+                or not (ev["ref"] is None or isinstance(ev["ref"], str) or (
+                    isinstance(ev["ref"], list) and ev["ref"] and all(isinstance(x, str) for x in ev["ref"]))):
+            out.append(f"{where}: evidence는 status(sourced|synthetic)·source·ref(문자열·문자열 목록 또는 null)여야 합니다")
         elif (ev["status"] == "synthetic") != synthetic:
             out.append(f"{where}: evidence.status({ev['status']})가 파일의 synthetic({synthetic})과 맞지 않습니다"
                        "(정식 자료에 합성 행을 넣을 수 없음)")
+        elif ev["status"] == "sourced":
+            refs = [ev["ref"]] if isinstance(ev["ref"], str) else (ev["ref"] or [])
+            if not refs or not all(_URL.match(x) for x in refs):
+                out.append(f"{where}: 출처 자료 행은 evidence.ref에 출처 URL(http/https)이 하나 이상 있어야 합니다")
+        if "production_basis" in row:
+            if status != PRODUCING:
+                out.append(f"{where}: production_basis는 producing에만 있습니다")
+            elif row["production_basis"] not in PRODUCTION_BASES:
+                out.append(f"{where}: production_basis는 {PRODUCTION_BASES} 중 하나여야 합니다")
+        elif status == PRODUCING and isinstance(ev, dict) and ev.get("status") == "sourced":
+            out.append(f"{where}: 출처 자료의 producing 행은 production_basis(역사 기록상 생산/추정 지속)가 있어야 합니다")
         parts = row["parts"]
         if not isinstance(parts, list) or (status != UNKNOWN and not parts):
             out.append(f"{where}: parts가 없습니다(unknown만 비울 수 있음)")
@@ -202,7 +279,7 @@ def contract_errors(raw: Any, region_codes_by_uid: dict[int, str] | None = None,
             if region_codes_by_uid is not None:
                 code = region_codes_by_uid.get(int(p["state_uid"]))
                 if code is None:
-                    out.append(f"{where}: 영구 주 UID {p['state_uid']}가 시나리오에 없습니다")
+                    out.append(f"{where}: 영구 주 UID {p['state_uid']}가 1836 승인 주 편성(시나리오 주 포함)에 없습니다")
                 elif code != p["state_code"]:
                     out.append(f"{where}: 영구 주 UID {p['state_uid']}의 코드가 다릅니다({p['state_code']} != {code})")
         if bad_parts:
@@ -270,6 +347,10 @@ def normalize(raw: dict) -> dict:
                 "earliest_year": disc["earliest_year"], "requires_tech": disc["requires_tech"]},
             "evidence": row["evidence"]["status"],
         }
+        if "production_basis" in row:
+            defs[row["deposit_id"]]["production_basis"] = row["production_basis"]
+        if row["evidence"]["status"] == "sourced":
+            defs[row["deposit_id"]]["source"] = row["evidence"]["source"]
     return defs
 
 
@@ -277,7 +358,8 @@ _DEFS_BY_HASH: dict[str, dict] = {}  # deposit definitions of data files this pr
 
 
 def load_data(path: str | Path, state) -> tuple[dict, str]:
-    """(raw data, its hash) checked against the running state's scenario states and runtime techs."""
+    """(raw data, its hash) checked against the approved 1836 states (the running game's play states plus the
+    read-only historical states) and the runtime techs."""
     from game.space.tech import TECH_INDEX_BY_ID
 
     p = Path(path)
@@ -285,8 +367,7 @@ def load_data(path: str | Path, state) -> tuple[dict, str]:
         raw = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ResourcePilotError(f"자원 자료 파일을 읽을 수 없습니다({p.name}: {exc})") from exc
-    codes = {int(u): str(c) for u, c in zip(np.asarray(state.region_uid).tolist(), state.region_idx_to_code)}
-    errs = contract_errors(raw, codes, set(TECH_INDEX_BY_ID))
+    errs = contract_errors(raw, part_codes(state), set(TECH_INDEX_BY_ID))
     if errs:
         raise ResourcePilotError(f"자원 자료가 규격과 다릅니다({p.name}): " + "; ".join(errs[:3])
                                  + (f" 외 {len(errs) - 3}건" if len(errs) > 3 else ""))
@@ -388,6 +469,7 @@ def advance_week(state) -> list[dict]:
                 regions = [rows[p["state_uid"]] for p in d["defs"][did]["parts"] if p["state_uid"] in rows]
                 out.append({"type": "M46_RESOURCE_DISCOVERED", "deposit_id": did, "year": year, "week": week,
                             "region_ids": regions,
+                            "state_uids": [int(p["state_uid"]) for p in d["defs"][did]["parts"]],
                             "owner_ids": sorted({int(state.region_owner_country_id[r]) for r in regions})})
         d["judged_through_year"] = year
     return out
@@ -446,7 +528,10 @@ def errors(state) -> list[str]:
         defs, recs = d["defs"], d["records"]
         if not isinstance(defs, dict) or not isinstance(recs, dict):
             return ["자원 발견 블록의 광상 목록이 손상되었습니다"]
-        codes = {int(u): str(c) for u, c in zip(np.asarray(state.region_uid).tolist(), state.region_idx_to_code)}
+        try:
+            codes = part_codes(state)
+        except ResourcePilotError as exc:
+            return [str(exc)]
         out: list[str] = []
         for did in sorted(defs):
             df = defs[did]
@@ -458,7 +543,7 @@ def errors(state) -> list[str]:
             amt = df.get("amount")
             for p in df["parts"]:
                 if codes.get(p.get("state_uid")) != p.get("state_code"):
-                    out.append(f"광상 {did}: 영구 주 UID {p.get('state_uid')}가 이 게임의 같은 주가 아닙니다")
+                    out.append(f"광상 {did}: 영구 주 UID {p.get('state_uid')}가 1836 승인 주 편성의 같은 주가 아닙니다")
             pa = [p.get("amount") for p in df["parts"]]
             if (amt is None and any(a is not None for a in pa)) or (amt is not None and (
                     any(not _int(a) for a in pa) or sum(pa) != amt or pa != split_amount(amt, df["parts"]))):
@@ -623,6 +708,7 @@ class ResourceLine:
     amount_unit: str | None
     share: float  # this state's share of the whole deposit
     revealed_year: int  # -1 unless found after the start
+    source: str = ""  # R2: the sourced row's own Korean summary of its evidence ("" for synthetic rows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -631,9 +717,14 @@ class ResourceView:
     data_label: str
     judged_through_year: int
     by_region: dict  # region row -> tuple[ResourceLine, ...] (only deposits shown now)
+    by_state_uid: dict  # R2: read-only 1836 state UID -> tuple[ResourceLine, ...] (shown now, never simulated)
 
     def lines(self, region_id: int) -> tuple:
         return self.by_region.get(int(region_id), ())
+
+    def state_lines(self, state_uid: int) -> tuple:
+        """Lines of a read-only historical state (by its permanent UID; play states use ``lines``)."""
+        return self.by_state_uid.get(int(state_uid), ())
 
 
 def view(state) -> ResourceView | None:
@@ -642,24 +733,30 @@ def view(state) -> ResourceView | None:
     d = state.m46_resources
     rows = _region_rows(state)
     by_region: dict[int, list[ResourceLine]] = {}
+    by_uid: dict[int, list[ResourceLine]] = {}
     for did in sorted(d["defs"]):
         df = d["defs"][did]
         ry = d["records"][did]["revealed_year"] if df["status"] == HIDDEN else -1
         if df["status"] == HIDDEN and ry < 0:
             continue  # still hidden: nothing about it is shown
         text = STATUS_KO[df["status"]] + (f" ({ry}년 발견)" if ry >= 0 else "")
+        if df.get("production_basis") in PRODUCTION_KO:
+            text += f"({PRODUCTION_KO[df['production_basis']]} · 현재 산출량 보장 없음)"
         for p in df["parts"]:
+            ln = ResourceLine(did, df["name_ko"], df["resource_name_ko"], df["status"], text, p["amount"],
+                              df["amount_unit"], p["share"], ry, str(df.get("source", "")))
             r = rows.get(p["state_uid"])
-            if r is None:
-                continue
-            by_region.setdefault(r, []).append(ResourceLine(did, df["name_ko"], df["resource_name_ko"], df["status"],
-                                                            text, p["amount"], df["amount_unit"], p["share"], ry))
+            if r is not None:
+                by_region.setdefault(r, []).append(ln)
+            else:  # a read-only historical state (the block's check proved it is one of the approved 1836 states)
+                by_uid.setdefault(int(p["state_uid"]), []).append(ln)
     label = ("합성 시험 자료(역사 근거 아님)" if d["synthetic"] else "역사 자료") + f" · 자료 해시 {d['data_sha256'][:12]}"
     return ResourceView(bool(d["synthetic"]), label, int(d["judged_through_year"]),
-                        {r: tuple(v) for r, v in by_region.items()})
+                        {r: tuple(v) for r, v in by_region.items()}, {u: tuple(v) for u, v in by_uid.items()})
 
 
 def line_text(ln: ResourceLine) -> str:
     amt = "매장량 미상" if ln.amount is None else f"{ln.amount:,} {ln.amount_unit or ''}".rstrip()
     share = "" if ln.share >= 1.0 else f" · 이 주 몫 {ln.share * 100:.0f}%"
-    return f"<b>{ln.name}</b> — {ln.resource} · {ln.status_text} · {amt}{share}"
+    src = f"<br>&nbsp;&nbsp;근거: {html.escape(ln.source)}" if ln.source else ""
+    return f"<b>{html.escape(ln.name)}</b> — {html.escape(ln.resource)} · {ln.status_text} · {amt}{share}{src}"

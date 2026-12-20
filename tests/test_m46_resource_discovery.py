@@ -2,7 +2,8 @@
 
 The historical rows are not in this tree yet (a separate data session reclassifies the R3 evidence), so the runtime
 is checked against its data contract with a synthetic fixture (tests/fixtures/m46_resource_discovery). The official
-data file holds no rows. Every save below is written by these tests into pytest's tmp_path.
+data file holds only sourced rows (R2: 12 rows, tests/test_m46_resource_discovery_r2_data.py). Every save below is
+written by these tests into pytest's tmp_path.
 """
 
 from __future__ import annotations
@@ -69,16 +70,18 @@ def test_off_by_default_and_env_alone_needs_the_flag(monkeypatch):
     assert set(_off().state.m46_resources["defs"]) >= {C, D}
 
 
-def test_official_data_has_no_rows_and_no_synthetic_data():
+def test_official_data_has_no_synthetic_data():
+    """R2: the official file now holds the sourced rows (R1 had none); never a synthetic row (fixture rows below)."""
     from game.history import resource_discovery as rd
 
     raw = json.loads(OFFICIAL.read_text(encoding="utf-8"))
-    assert raw["schema"] == rd.SCHEMA and raw["synthetic"] is False and raw["deposits"] == []
+    assert raw["schema"] == rd.SCHEMA and raw["synthetic"] is False
+    assert all(r["evidence"]["status"] == "sourced" and not r["deposit_id"].startswith("fx") for r in raw["deposits"])
     assert rd.contract_errors(raw) == []
     core = _on(data=OFFICIAL)
     d = core.state.m46_resources
-    assert d["defs"] == {} and d["records"] == {} and d["synthetic"] is False
-    assert rd.view(core.state).by_region == {}
+    assert d["synthetic"] is False and not any(did.startswith("fx") for did in d["defs"])
+    assert not rd.view(core.state).synthetic
 
 
 def test_synthetic_data_is_refused_on_the_official_path(tmp_path, monkeypatch):
@@ -541,4 +544,7 @@ def test_data_check_tool(capsys):
     assert tool.main([str(FIXTURE), "--official"]) == 1 and "결과: 오류 1건" in capsys.readouterr().out
     assert tool.main(["--list-states"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "state_uid\tstate_code\tname\towner" and "1011863212\thist1836.PRU_WESTPHALIA" in "\n".join(lines)
+    # R2: the list is the 1,295 approved 1836 states (play and read-only) with their link
+    assert lines[0] == "state_uid\tstate_code\tname\tlink\towner" and len(lines) == 1 + 1295
+    assert "1011863212\thist1836.PRU_WESTPHALIA\t베스트팔렌·니더라인\tgame\tPRU" in lines
+    assert "1104741332\thist1836.EUR.ONE_BADEN\t바덴\treadonly\tBADEN" in lines

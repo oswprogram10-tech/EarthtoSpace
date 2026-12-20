@@ -439,7 +439,9 @@ class RegionInspectorPanel(QWidget):
         why = "읽기 전용 지역은 편집할 수 없습니다."
         self._edit_key = None
         self._set_edit_state((False, why), (False, why))
-        self._render_resources(-1)  # ETS-M46: a read-only state has no deposits of the running game
+        # ETS-M46 R2: a read-only historical state shows its shown deposits by its permanent UID (no water body)
+        ro_uid = -1 if getattr(state, "kind", "state") == "water" else int(state.region_uid)
+        self._render_resources(-1, state_uid=ro_uid)
         self._set_building_actions(False, why)
         self._space_strip.setVisible(False)
         if country is None:  # SB-05 map-only detail
@@ -675,7 +677,7 @@ class RegionInspectorPanel(QWidget):
     def resources_text(self) -> str:
         return self._resources_lbl.text()
 
-    def _render_resources(self, region_id: int) -> None:
+    def _render_resources(self, region_id: int, state_uid: int = -1) -> None:
         from game.history.resource_discovery import line_text
 
         v = getattr(self._diff, "resources", None) if self._diff is not None else None
@@ -684,7 +686,9 @@ class RegionInspectorPanel(QWidget):
             return
         head = (f"{v.data_label}<br>연 1회 발견 판정: {v.judged_through_year}년까지 끝남 (게임 고정 52주 연도)<br>"
                 "표시만 합니다: 알려졌거나 발견된 자원에 새 시설·재고·생산은 생기지 않습니다.")
-        lines = v.lines(region_id) if region_id >= 0 else ()
+        lines = v.lines(region_id) if region_id >= 0 else v.state_lines(state_uid) if state_uid > 0 else ()
+        if region_id < 0 and state_uid > 0:
+            head += "<br>읽기 전용 역사 주: 시장·소유·인력·시설 계산에 들어가지 않습니다."
         body = "<br>".join(line_text(ln) for ln in lines) if lines else "이 주에 표시할 자원이 없습니다."
         self._resources_lbl.setText(head + "<br><br>" + body)
 
