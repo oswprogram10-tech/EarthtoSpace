@@ -9,6 +9,8 @@ region's population line are read together with the plant's workers and wages in
     .venv\\Scripts\\python tools/m5b_shackleton_ui_smoke.py --out <folder> [--expect-phantom]
 
 --expect-phantom checks the old (pre-fix) result instead: 50 workers and a 60 payroll in the completion week.
+--resident-machinist (r2) places one real machinist resident in the running game just before the completion tick
+(a synthetic injection under the worker lock, not a player action): the plant hires that one person, pays 1.2.
 Exit code 0 = every check passed. Results: <out>/m5b_ui_smoke.json, screenshots <out>/*.png.
 """
 
@@ -38,7 +40,17 @@ from game.core.persistence import save_simulation  # noqa: E402
 from game.ui.country_select import CountrySelectDialog  # noqa: E402
 from game.ui.main_window import MainWindow  # noqa: E402
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS  # noqa: E402
+from game.core.constants import PROF_MACHINIST  # noqa: E402
 from smoke_1836_prussia_first_play import Run, _button, _click, _rail, _state  # noqa: E402
+
+repro_week = 8  # residents are placed when the counter reads 8, i.e. in the tick that completes the plant (week 9)
+
+
+def pytest_approx(x: float, tol: float = 1e-6):
+    class _A:
+        def __eq__(self, y):
+            return abs(float(y) - x) <= tol * max(1.0, abs(x))
+    return _A()
 
 
 def _start(r: Run) -> MainWindow:
@@ -91,6 +103,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--expect-phantom", action="store_true")
+    ap.add_argument("--resident-machinist", action="store_true",
+                    help="r2: one real machinist resident placed in the running game before the completion tick")
     args = ap.parse_args()
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -138,7 +152,11 @@ def main() -> int:
         r.pump(0.3)
 
         done = None
+        placed = []
         for _ in range(16):
+            if args.resident_machinist and int(_state(win).current_week) == repro_week and not placed:
+                with win.worker._core_lock:  # synthetic injection into the running game, not a player action
+                    placed = repro.place_residents(win.worker._core, {PROF_MACHINIST: 1})
             _step(r, win)
             row_w = _row(win, site, b)
             result["weeks"].append(row_w)
@@ -153,8 +171,20 @@ def main() -> int:
                 and all(w["queue"] and w["queue"][0].startswith("MISSING_") for w in weeks if w["week"] < first_cargo),
                 f"자재 대기 해제 W{first_cargo}, 완공 W{done}")
         at = next(w for w in weeks if w["week"] == done)
-        r.check("E 인구 0 유지(창의 인구 줄)", all(w["ui_pop"] == 0 for w in weeks), "")
-        if args.expect_phantom:
+        n_res = 1 if args.resident_machinist else 0
+        r.check(f"E 인구 {n_res} (창의 인구 줄, 완공 주부터)", all(w["ui_pop"] == (n_res if w["week"] >= done else 0)
+                for w in weeks), f"{[(w['week'], w['ui_pop']) for w in weeks]}")
+        if args.resident_machinist:
+            pay = 1.2  # one machinist at the plant's wage rate 1.2
+            if args.expect_phantom:
+                r.check("F (수정 전 기대) 주민 1명에 50명분 급여", at["wages_paid"] == 60.0, f"{at}")
+            else:
+                r.check("F 완공 주 실제 1명 고용·임금 1.2(창의 건물 표 순이익 −1.2)", at["employed"] == 1
+                        and at["wages_paid"] == pytest_approx(pay) and at["ui_profit"] == pytest_approx(-pay)
+                        and at["slots"] == 50 and at["cash"] == pytest_approx(420.0 - pay), f"{at}")
+                r.check("G 완공 뒤 1명 유지", all(w["employed"] == 1 for w in weeks if w["week"] >= done),
+                        f"{[(w['week'], w['employed'], w['wages_paid']) for w in weeks]}")
+        elif args.expect_phantom:
             r.check("F (수정 전 기대) 완공 주 유령 인력·임금", at["wages_paid"] == 60.0 and at["ui_profit"] < 0,
                     f"{at}")
         else:
