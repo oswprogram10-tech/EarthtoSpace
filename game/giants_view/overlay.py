@@ -13,7 +13,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 BRACKET_PX = 9.0
 WATERMARK = "거대행성 관측(시험) · 표식을 클릭 · 비플레이 도식"
@@ -89,3 +89,57 @@ def mark_positions(spec: dict, week: int, cx: float, cy: float, scale: float) ->
         a = math.radians(marker_angle_deg(spec, key, week))
         out.append((key, cx + r * math.cos(a), cy + r * math.sin(a)))
     return out
+
+
+class FailureNotice(QFrame):
+    """R2: why the observation could not open and how to recover, on the solar view. Short Korean lines that wrap
+    and scroll inside a box sized to the viewport, so the low-spec way back stays readable at 125 % (the one-line
+    status bar cut it off). Closed by its button, by the next observation or when the solar layer is left."""
+
+    MAX_W = 460  # logical px. TODO(balance): presentation only
+
+    def __init__(self, viewport) -> None:
+        super().__init__(viewport)
+        self.setObjectName("GiantsFailureNotice")
+        self.setStyleSheet(
+            "QFrame#GiantsFailureNotice { background: rgba(20, 24, 34, 240); border: 1px solid #F59E0B; border-radius: 6px; }"
+            " QLabel { color: #F1F5F9; background: transparent; }"
+            " QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(6)
+        self.label = QLabel()
+        self.label.setObjectName("GiantsFailureText")
+        self.label.setWordWrap(True)
+        self.label.setTextFormat(Qt.TextFormat.PlainText)
+        self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setWidget(self.label)
+        lay.addWidget(self.scroll, 1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.btn_close = QPushButton("닫기")
+        self.btn_close.setObjectName("GiantsFailureClose")
+        self.btn_close.clicked.connect(self.hide)
+        row.addWidget(self.btn_close)
+        lay.addLayout(row)
+        self.hide()
+
+    def show_message(self, text: str) -> None:
+        self.label.setText(text)
+        self.place()
+        self.show()
+        self.raise_()
+        self.scroll.verticalScrollBar().setValue(0)  # the first lines (what to do) are the ones in view
+
+    def place(self) -> None:
+        vp = self.parentWidget()
+        w = max(160, min(self.MAX_W, vp.width() - 24))
+        inner = w - 20 - 4
+        text_h = self.label.heightForWidth(inner) if self.label.hasHeightForWidth() else self.label.sizeHint().height()
+        chrome = 8 + 8 + 6 + self.btn_close.sizeHint().height() + 6
+        h = max(90, min(text_h + chrome, int(vp.height() * 0.45)))
+        self.setGeometry(12, 12, w, min(h, max(90, vp.height() - 24)))

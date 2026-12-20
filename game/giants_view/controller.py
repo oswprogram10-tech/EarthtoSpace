@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication
 
 from game.renderer.picking import VIEW_LAYER_SOLAR, pick_node
 
-from .overlay import SolarMarksOverlay, mark_positions, solar_centre_scale
+from .overlay import FailureNotice, SolarMarksOverlay, mark_positions, solar_centre_scale
 from .spec import load_spec
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,6 +42,7 @@ class GiantsController(QObject):
         self._moons = self._read_moon_titles()
         self.overlay = SolarMarksOverlay(self.viewport, self)
         self.overlay.show()
+        self.notice = FailureNotice(self.viewport)
         self.viewport.installEventFilter(self)
         self.stack.currentChanged.connect(self._on_page_changed)
 
@@ -78,8 +79,12 @@ class GiantsController(QObject):
             t = ev.type()
             if t == QEvent.Type.Resize:
                 self.overlay.setGeometry(self.viewport.rect())
+                if self.notice.isVisible():
+                    self.notice.place()
             elif t == QEvent.Type.Paint:
                 self.overlay.update()
+                if self.notice.isVisible() and _viewport_layer(self.viewport) != VIEW_LAYER_SOLAR:
+                    self.notice.hide()
             elif t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton and self.solar_active():
                 key = self.hit(ev.position().x(), ev.position().y())
                 if key is not None:
@@ -128,6 +133,7 @@ class GiantsController(QObject):
         self.page = page
         self.stack.addWidget(page)
         self.stack.setCurrentWidget(page)
+        self.notice.hide()
         page.setFocus(Qt.FocusReason.OtherFocusReason)
         self.counters["opened"] += 1
         self._status(self._observing_text(key))
@@ -150,8 +156,18 @@ class GiantsController(QObject):
         self.counters["failed"] += 1
         self.last_error = message
         self.close(quiet=True)
-        hint = "" if self.mode == "low" else " 저사양 모드: EARTHTOSPACE_GIANTS_VIEW=low"
-        self._status(f"거대행성 관측을 열 수 없어 태양계 화면으로 돌아왔습니다 · {message[:120]}.{hint}")
+        # R2: the way back first, short, so a cut status bar still shows it; the wrapped notice holds the rest
+        if self.mode == "low":
+            self._status("거대행성 관측 실패 · 태양계 화면으로 돌아옴")
+            how = "다시 열어 보거나 게임을 다시 실행하세요."
+        else:
+            self._status("거대행성 관측 실패 · 저사양: EARTHTOSPACE_GIANTS_VIEW=low")
+            how = "저사양으로 보기: EARTHTOSPACE_GIANTS_VIEW=low 로 게임을 다시 실행하세요."
+        self.notice.show_message(
+            "거대행성 관측을 시작하지 못해 태양계 화면으로 돌아왔습니다.\n"
+            f"{how}\n"
+            "게임 데이터는 바뀌지 않았습니다.\n"
+            f"원인: {message[:200]}")
 
     def close(self, quiet: bool = False) -> None:
         page = self.page
@@ -176,6 +192,8 @@ class GiantsController(QObject):
     def dispose(self) -> None:
         self.close(quiet=True)
         self.viewport.removeEventFilter(self)
+        self.notice.hide()
+        self.notice.deleteLater()
         self.overlay.hide()
         self.overlay.deleteLater()
         app = QApplication.instance()

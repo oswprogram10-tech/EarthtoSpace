@@ -463,8 +463,10 @@ def test_gpu_failure_returns_to_the_solar_view_and_load_failure_stays(win2035, m
     page.surface._fail("초기화", RuntimeError("no GL 3.3"))
     _pump()
     assert ctl.page is None and w._view_stack.currentWidget() is w.viewport
-    assert ctl.counters["failed"] == 1 and "태양계 화면으로 돌아왔습니다" in w._lbl_status.text()
-    assert "EARTHTOSPACE_GIANTS_VIEW=low" in w._lbl_status.text()
+    # R2: the status bar is one cut line, so it carries only the way back; the full text is in the wrapped notice
+    assert ctl.counters["failed"] == 1 and "EARTHTOSPACE_GIANTS_VIEW=low" in w._lbl_status.text()
+    assert ctl.notice.isVisible() and "태양계 화면으로 돌아왔습니다" in ctl.notice.label.text()
+    assert "EARTHTOSPACE_GIANTS_VIEW=low" in ctl.notice.label.text()
 
     class Broken(gv.GiantObservePage):
         def __init__(self, *a, **k):
@@ -636,3 +638,59 @@ def test_r2_missing_info_is_cleared_not_kept(win2035):
     finally:
         page.release()
         page.deleteLater()
+
+
+NOTICE_SCRIPT = r"""
+import json, os, sys
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_SCALE_FACTOR"] = "1.25"
+sys.path.insert(0, sys.argv[1])
+from PySide6.QtWidgets import QApplication, QLabel
+app = QApplication([])
+from game.ui.main_window import MainWindow
+from game.giants_view import install
+from game.renderer.picking import VIEW_LAYER_SOLAR
+w = MainWindow(os.path.join(sys.argv[1], "data", "scenario_2035.json"), player_country_id=0, start_worker=False)
+w.resize(int(sys.argv[2]), int(sys.argv[3])); w.show(); app.processEvents()
+ctl = install(w, force_mode="gpu")
+w.switch_layer(VIEW_LAYER_SOLAR); app.processEvents()
+assert ctl.open("neptune")
+ctl.page.surface._fail("초기화", RuntimeError("GLSL compile error: 'noise3' : overloaded functions must have the same return type " * 2))
+for _ in range(5): app.processEvents()
+n, vp = ctl.notice, w.viewport
+lab, sc = n.label, n.scroll
+fm = lab.fontMetrics()
+first_two = lab.text().split("\n")[:2]
+print(json.dumps({
+  "dpr": w.devicePixelRatioF(), "visible": n.isVisible(), "notice": n.geometry().getRect(), "vp": vp.rect().getRect(),
+  "label_w": lab.width(), "scroll_view_w": sc.viewport().width(), "scroll_view_h": sc.viewport().height(),
+  "label_h": lab.height(), "line_h": fm.lineSpacing(), "vbar_max": sc.verticalScrollBar().maximum(),
+  "vbar_value": sc.verticalScrollBar().value(), "wrap": lab.wordWrap(), "first_two": first_two,
+  "first_two_h": lab.heightForWidth(lab.width()) if False else fm.boundingRect(0, 0, lab.width(), 10000, 0x1000, "\n".join(first_two)).height(),
+  "status_shown": QLabel.text(w._lbl_status), "status_full": w._lbl_status.text(), "status_elided": w._lbl_status.is_elided(),
+  "close": n.btn_close.isVisible(), "on_solar": w._view_stack.currentWidget() is vp}))
+n.btn_close.click(); app.processEvents()
+print(json.dumps({"closed": not n.isVisible()}))
+w.close()
+"""
+
+
+@pytest.mark.parametrize("size", [(1460, 900), (1100, 700), (900, 620)])
+def test_r2_failure_notice_wraps_and_keeps_the_low_spec_way_visible_at_125_percent(size):
+    _app()
+    r = subprocess.run([sys.executable, "-c", NOTICE_SCRIPT, str(ROOT), str(size[0]), str(size[1])],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    lines = r.stdout.strip().splitlines()
+    out, closed = json.loads(lines[-2]), json.loads(lines[-1])
+    assert out["dpr"] == pytest.approx(1.25) and out["visible"] and out["on_solar"] and out["wrap"]
+    x, y, nw, nh = out["notice"]
+    _, _, vw, vh = out["vp"]
+    assert x >= 0 and y >= 0 and x + nw <= vw and y + nh <= vh  # the whole box is inside the map area
+    assert out["label_w"] <= out["scroll_view_w"]  # wrapped, never cut on the right
+    assert "EARTHTOSPACE_GIANTS_VIEW=low" in out["first_two"][1]
+    assert out["vbar_value"] == 0 and out["first_two_h"] <= out["scroll_view_h"]  # the way back is in view
+    assert out["label_h"] <= out["scroll_view_h"] or out["vbar_max"] > 0  # the rest fits or scrolls
+    # the one-line status bar may be cut, but what it shows still starts with the failure and the way back
+    assert out["status_full"].startswith("거대행성 관측 실패 · 저사양: EARTHTOSPACE_GIANTS_VIEW=low")
+    assert out["close"] and closed["closed"]
