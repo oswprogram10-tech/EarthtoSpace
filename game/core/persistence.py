@@ -696,7 +696,6 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
     resource_player = False
-    settle_rule = None
     if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
@@ -707,7 +706,6 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         payload, player = _journal.unwrap(payload, experiment)
         journal_player = True
     elif _settle.is_payload(payload):  # ETS-M5B settlement envelope: only a session started as the test start
-        settle_rule = _settle.leaver_jobs_rule(payload)  # (R1-LEGACY-PAYROLL: None = written before this candidate)
         payload, player = _settle.unwrap(payload, experiment)
         settle_player = True
     elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
@@ -785,10 +783,6 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     # already left the pilot country. Its record was just verified byte for byte (errors() above, else the
     # load was refused), so the exact pre-switch recipe is put back in memory only; the file is never written.
     farm_restored = _farm.reconcile_owners(state) if state.m43_farm else []
-    # ETS-M5B-R1-LEGACY-PAYROLL: a settlement save written before the leaver-jobs rule (R1) can still list the jobs of
-    # people who left Shackleton in the tick before the save; the next week would pay them. Their record was verified
-    # above; only those jobs are released, in memory only (paid wages, ledgers, money, stock and people unchanged).
-    settle_released = _settle.release_r1_leaver_jobs(state) if settle_player and settle_rule is None else []
 
     from game.geo.regions import freeze_static_geography
 
@@ -799,10 +793,6 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
             core.set_player_country(player_row)
         _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
         core.load_warnings = _research_warnings(core)
-        for row in settle_released:
-            core.load_warnings.append(
-                f"섀클턴 정착 시험(R1 저장): 직전 주에 기지를 떠난 사람의 일자리 {row['released']}개를 비웠습니다"
-                f" (직업 {row['profession']}, 떠난 사람 {row['left']}명; 이미 지급한 임금·원장은 그대로, 파일은 바꾸지 않음)")
         for ev in farm_restored:
             core.load_warnings.append(
                 f"농업 시험판: 다른 나라로 넘어간 집약 농장(UID {ev['bldg_uid']})을 전환 전 농법으로 되돌렸습니다"

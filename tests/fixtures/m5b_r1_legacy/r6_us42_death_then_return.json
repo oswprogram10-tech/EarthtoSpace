@@ -1,0 +1,27 @@
+{
+ "week": 125,
+ "death_week": 122,
+ "boarded_week": 124,
+ "engineers_have_held": [
+  19,
+  20
+ ],
+ "residents": 223,
+ "treasury_usa": 11584241.049852042,
+ "state_hash": "732b37b1fa581549140e9dff678d77c9b5cb9e67957fbff5b5aec3c250d062c9",
+ "next_week": 126,
+ "next_week_site_wages_paid": 2401.1090785957244,
+ "next_week_treasury_usa": 11730094.533160472,
+ "next_week_state_hash": "51c43c4adae4d520fa2cf013f991372a3064fd60e5ddc265713ceb35efeea3a5",
+ "sha256": "427458769979028a90f2785c531115f442c6461ebdbe8ee845b47e7093b61b93",
+ "_made_by": {
+  "code": "5d7ff9565ce5d1ba7f260fa64631020e6540ef46",
+  "seed": 42,
+  "player": "USA",
+  "ai": true,
+  "dispatch": {
+   "engineers": 20,
+   "machinists": 200
+  }
+ }
+}
