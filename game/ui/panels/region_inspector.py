@@ -423,6 +423,7 @@ class RegionInspectorPanel(QWidget):
         self._edit_key = None
         self._set_edit_state((False, why), (False, why))
         self._set_building_actions(False, why)
+        self._set_relief_actions(False, why)  # ETS-M45-CIVIL-CLOSEOUT-R2: neither order nor cancel from a read-only view
         self._space_strip.setVisible(False)
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
@@ -449,6 +450,22 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.setEnabled(enabled)
         if not enabled:
             self._btn_farm_pilot.setToolTip(why)
+
+    def _set_relief_actions(self, enabled: bool, why: str = "") -> None:
+        """ETS-M45-CIVIL-CLOSEOUT-R2: the relief order and cancel buttons follow the same read-only rule as the other
+        region actions (a read-only state or map detail is not the player's playing screen). On the playing screen
+        the order button is enabled (the engine judges and explains a refusal) and cancel is enabled only while an
+        order can be cancelled (_render_relief)."""
+        self._btn_relief_order.setEnabled(enabled)
+        self._btn_relief_order.setToolTip("" if enabled else why)
+        if not enabled:
+            self._btn_relief_cancel.setEnabled(False)
+            self._btn_relief_cancel.setToolTip(why)
+
+    @property
+    def relief_actions_enabled(self) -> tuple[bool, bool]:
+        """(order, cancel) button states, for checks."""
+        return self._btn_relief_order.isEnabled(), self._btn_relief_cancel.isEnabled()
 
     @property
     def building_actions_enabled(self) -> bool:
@@ -658,6 +675,7 @@ class RegionInspectorPanel(QWidget):
         self._relief_cap.setMaximum(max(1.0, float(v.max_service_capacity)))
         self._relief_lbl.setText(relief_status_text(v, r.region_id, self._diff.tick.week))
         self._relief_hist_lbl.setText(relief_history_text(v))
+        self._set_relief_actions(True)  # the playing screen (a read-only view never reaches here)
         open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
         self._btn_relief_cancel.setEnabled(open_o is not None)
         self._btn_relief_cancel.setToolTip("" if open_o is not None else "취소할 수 있는 진행 중 발주가 없습니다")
@@ -674,7 +692,9 @@ class RegionInspectorPanel(QWidget):
 
     def _on_relief_cancel(self) -> None:
         v = getattr(self._diff, "relief", None) if self._diff is not None else None
-        if v is None:
+        if v is None or self._readonly is not None:
+            # ETS-M45-CIVIL-CLOSEOUT-R2: the same read-only rule as a new order — a click that arrives after the view
+            # turned read-only (a queued or late click) sends nothing
             return
         open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
         if open_o is None:

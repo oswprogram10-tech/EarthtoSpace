@@ -1522,3 +1522,145 @@ def test_closeout_supply_ledger_separates_encroachment_from_indirect_variance():
     assert plac["drawn"] == 0.0 and plac["C_worse_cells"] > 0 and plac["C_first_worse_week"] >= 52
     mut = analyse(base, play((QTY, CAP, 0), weeks, mutate="no_protect"))
     assert mut["C_worse_early"] > 0 and mut["B_late_net_other_extra_unmet"] > mut["B_fed"]
+
+
+# ------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R2 (Windows review: read-only cancel)
+def _map_detail(uid=999_999):
+    import types
+
+    return types.SimpleNamespace(region_uid=uid, kind="area", title="지도 상세(시험)", lines=["지도 전용"])
+
+
+def _readonly_state():
+    import types
+
+    st = types.SimpleNamespace(region_uid=999_998, name="읽기 전용 주(시험)", pieces=1, area_km2=1.0)
+    return st, types.SimpleNamespace(tag="RO", name="읽기 전용 나라(시험)")
+
+
+def _ai_step(core) -> None:
+    """One week as the game worker plays it: the AI orders for every other country, then the engine week."""
+    from game.ai import evaluate_all_ai_countries
+
+    st = core.state
+    others = [c for c in range(int(st.country_id.shape[0])) if c != PRU]
+    cmds = evaluate_all_ai_countries(core.create_snapshot(), others)
+    if cmds:
+        core.enqueue_commands(cmds)
+    _step(core)
+
+
+def test_r2_read_only_view_neither_orders_nor_cancels_playing_screen_cancels(monkeypatch):
+    """Windows review (reproduced on the code before this fix): a read-only view (map-only detail or read-only state)
+    already sent no new relief order, but its cancel button stayed enabled and cancelled the open order. The existing
+    read-only rule of the region panel now covers both: both buttons disabled with the reason, a late click (the
+    handler called after the view turned read-only) sends nothing, the weekly updates keep it so, and the game runs
+    exactly as one where nothing was clicked. Back on the playing screen cancel works as before."""
+    w = _window(monkeypatch, on=True)
+    ref = _core()
+    try:
+        worker = w.worker
+        st = worker._core.state
+        posen = _posen(st)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, False)  # playing screen, nothing to cancel yet
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        ref.enqueue_commands([PlaceReliefOrderCommand(PRU, _posen(ref.state), QTY, CAP)])
+        w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        _ai_step(ref)
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, True)
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        for show in (lambda: ri.show_map_detail(_map_detail()), lambda: ri.show_readonly_state(*_readonly_state())):
+            show()
+            assert ri._readonly is not None and ri.relief_actions_enabled == (False, False)
+            assert "읽기 전용" in ri._btn_relief_cancel.toolTip() and "읽기 전용" in ri._btn_relief_order.toolTip()
+            ri._btn_relief_cancel.click()
+            ri._btn_relief_order.click()
+            ri._on_relief_cancel()  # a late click delivered after the switch
+            ri._on_relief_order()
+            assert sent == []
+            for _ in range(2):  # weekly updates keep the read-only view and its disabled buttons
+                w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+                _ai_step(ref)
+                assert ri._readonly is not None and ri.relief_actions_enabled == (False, False)
+            assert worker._core.state.compute_state_hash() == ref.state.compute_state_hash()
+        o = _order(worker._core.state)
+        assert o["status"] == "open" and o["dispatch_open"] and o["close_reason"] == ""
+        # back on the playing screen: cancel is possible and works through the engine
+        ri.set_selected_region(posen)
+        assert ri._readonly is None and ri.relief_actions_enabled == (True, True)
+        ri._btn_relief_cancel.click()
+        assert len(sent) == 1 and isinstance(sent[0], CancelReliefOrderCommand)
+        w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        o = _order(worker._core.state)
+        assert not o["dispatch_open"] and o["close_reason"] == "CANCELLED"
+        ri.set_selected_region(posen)
+        assert ri.relief_actions_enabled == (True, False)
+    finally:
+        w.close()
+
+
+def test_r2_read_only_view_through_save_and_load_keeps_the_rule(tmp_path, monkeypatch):
+    """Saved while a read-only view is shown and an order is open, loaded through the worker's own thread and the
+    window's signals: whatever the window then shows follows the rule (read-only: nothing can be sent; playing
+    screen: cancel enabled while the order is open), the resumed game continues exactly as the uninterrupted one,
+    and every relief cargo is settled once."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    try:
+        worker = w.worker
+        posen = _posen(worker._core.state)
+        w._on_state_diff(worker.request_initial_snapshot())
+        ri = w.region_inspector
+        ri.set_selected_region(posen)
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        for _ in range(2):
+            w._on_state_diff(worker._execute_one_week(True, 1, PRU))
+        ri.show_map_detail(_map_detail())
+        sent: list = []
+        ri.command_emitted.connect(sent.append)
+        path = tmp_path / "r2_readonly.sav"
+        saved, loaded = [], []
+        worker.save_finished.connect(saved.append)
+        worker.load_finished.connect(loaded.append)
+        worker.start()
+        worker.request_save(path)
+        _wait(app, lambda: bool(saved))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        h_saved = worker._core.state.compute_state_hash()
+        straight = [worker._core.state.compute_state_hash() for _ in range(9) if worker._execute_one_week(True, 1, PRU)]
+        worker._stop_requested = False
+        worker.start()
+        worker.request_load(path)
+        _wait(app, lambda: bool(loaded))
+        worker.stop()
+        _wait(app, lambda: worker.isFinished())
+        app.processEvents()
+        assert worker._core.state.compute_state_hash() == h_saved
+        o = _order(worker._core.state)
+        assert o["status"] == "open" and o["dispatch_open"]
+        ri._on_relief_cancel()  # a click still queued from before the load
+        if ri._readonly is not None:
+            assert ri.relief_actions_enabled == (False, False) and sent == []
+        else:
+            assert ri.relief_actions_enabled[1] and len(sent) == 1
+            sent.clear()
+            worker._cmd_queue.queue.clear()  # this check's click is not part of the compared game
+        resumed = [worker._core.state.compute_state_hash() for _ in range(9) if worker._execute_one_week(True, 1, PRU)]
+        assert resumed == straight
+        o = _order(worker._core.state)
+        assert len(set(o["done_cargo"])) == len(o["done_cargo"]) and R.errors(worker._core.state) == []
+        assert o["settled"] + o["refunded"] == pytest.approx(o["spent"] - sum(cg["money"] for cg in o["cargo"]))
+    finally:
+        w.close()
