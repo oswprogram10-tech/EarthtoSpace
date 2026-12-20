@@ -595,3 +595,44 @@ def test_r2_shader_compiles_with_strict_reference_compiler(tmp_path):
     bad.write_text(FRAG.replace("vnoise3", "noise3").strip() + "\n", encoding="utf-8")
     r = subprocess.run([exe, str(bad)], capture_output=True, text=True, timeout=60)
     assert r.returncode != 0 and "noise3" in r.stdout  # the check itself would catch the R1 defect
+
+
+def test_r2_switching_bodies_replaces_moons_and_status(win2035):
+    from game.giants_view import install
+    from game.renderer.picking import VIEW_LAYER_SOLAR
+
+    w = win2035
+    ctl = install(w, force_mode="low")
+    w.switch_layer(VIEW_LAYER_SOLAR)
+    _pump()
+    assert ctl.open("jupiter")
+    page = ctl.page
+    assert "이오" in page.lbl_info.text() and "목성" in w._lbl_status.text()
+    expected = {"saturn": ("타이탄", "토성"), "uranus": ("미란다", "천왕성"), "neptune": ("트리톤", "해왕성"),
+                "jupiter": ("이오", "목성")}
+    others = {"이오", "타이탄", "미란다", "트리톤"}
+    for key in ("neptune", "uranus", "saturn", "jupiter", "neptune"):
+        page.combo_body.setCurrentIndex(page.combo_body.findData(key))
+        k = "neptune" if key == "neptune" else key
+        moon, name = expected[k]
+        text = page.lbl_info.text()
+        assert moon in text and not ({m for m in others if m != moon} & {m for m in others if m in text})
+        assert w._lbl_status.text().startswith(name) and name in page.lbl_title.text()
+    # a second mark click while observing switches the body the same way
+    assert ctl.open("saturn") and page.key == "saturn" and "타이탄" in page.lbl_info.text()
+    assert "트리톤" not in page.lbl_info.text() and w._lbl_status.text().startswith("토성")
+
+
+def test_r2_missing_info_is_cleared_not_kept(win2035):
+    _app()
+    from game.giants_view.spec import load_spec
+    from game.giants_view.view import GiantObservePage
+
+    page = GiantObservePage(load_spec(), "jupiter", "low", lambda k: "위성 A" if k == "jupiter" else "")
+    try:
+        assert "위성 A" in page.lbl_info.text()
+        page.show_body("neptune")
+        assert "위성 A" not in page.lbl_info.text() and page.info_extra == ""
+    finally:
+        page.release()
+        page.deleteLater()

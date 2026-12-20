@@ -164,14 +164,17 @@ class GiantCPU(_CameraInput, QWidget):
 class GiantObservePage(QWidget):
     exit_requested = Signal()
     failed = Signal(str)
+    body_changed = Signal(str)  # the body now shown (after the body box changed it)
 
-    def __init__(self, spec: dict, key: str, mode: str, info: str = "", parent=None) -> None:
+    def __init__(self, spec: dict, key: str, mode: str, info="", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("GiantObservePage")
         self.spec, self.key, self.mode = spec, key, mode
         self._released = False
         self.failure = ""
-        self.info_extra = info
+        # info: a function body key -> text (read again for every body shown) or a fixed text
+        self.info_for = info if callable(info) else (lambda _key, _t=str(info): _t)
+        self.info_extra = self.info_for(key)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -257,7 +260,10 @@ class GiantObservePage(QWidget):
         self.surface.reset_camera()
         if self.combo_body.currentData() != key:
             self.combo_body.setCurrentIndex(self.combo_body.findData(key))
+        # R2: the previous body's moons/notes never stay: read this body's info now ("" clears the line)
+        self.info_extra = self.info_for(key) or ""
         self._describe()
+        self.body_changed.emit(key)
 
     def _on_gl_failed(self, message: str) -> None:
         if self._released or self.failure:

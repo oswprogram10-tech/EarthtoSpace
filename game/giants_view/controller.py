@@ -115,23 +115,31 @@ class GiantsController(QObject):
         if not self.solar_active():
             self._status("거대행성 관측은 태양계 화면에서만 열 수 있습니다")
             return False
-        name = self.spec["bodies"][key]["name_ko"]
         try:
             from .view import GiantObservePage
 
-            page = GiantObservePage(self.spec, key, self.mode, self.existing_info(key))
+            page = GiantObservePage(self.spec, key, self.mode, self.existing_info)
         except Exception as exc:  # noqa: BLE001 - loading failed: stay on the solar view
             self._fail(f"{type(exc).__name__}: {exc}")
             return False
         page.exit_requested.connect(self.close)
+        page.body_changed.connect(lambda k, p=page: self._on_body_changed(p, k))
         page.failed.connect(lambda m, p=page: self._on_page_failed(p, m))
         self.page = page
         self.stack.addWidget(page)
         self.stack.setCurrentWidget(page)
         page.setFocus(Qt.FocusReason.OtherFocusReason)
         self.counters["opened"] += 1
-        self._status(f"{name} 확대 관측(시험) — 표시 전용, 게임 데이터 변화 없음")
+        self._status(self._observing_text(key))
         return True
+
+    def _observing_text(self, key: str) -> str:
+        return f"{self.spec['bodies'][key]['name_ko']} 확대 관측(시험) — 표시 전용, 게임 데이터 변화 없음"
+
+    def _on_body_changed(self, page, key: str) -> None:
+        # R2: the status line follows the body shown now (it kept the first body's name before)
+        if page is self.page:
+            self._status(self._observing_text(key))
 
     def _on_page_failed(self, page, message: str) -> None:
         if page is not self.page:
