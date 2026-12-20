@@ -35,6 +35,14 @@ R3_PLAN = "7e6d9bcf3c32d63eea99ceb11851a7c3de82b972e016ca75247f73ddb0a94a66"
 # houses and every road but the door paths are exactly R3's (houses_roads_sha of the R3 scene, head a29b876).
 R3_HOUSES_ROADS = "565e939c2d53ed0cd2317b478399534dba2377b048e8c25a013c454e136319d2"
 P1_PLAN = "51d836fd872696fca04c13bcc50da2aac97ce82b7e0e6c1651b4a15881ce2cba"
+# R2-QA (independent review + user: level the house sites): the door paths start at each model's real door, the house
+# sites are levelled on the drawn grid, and fields are fitted to the drawn surface. Two houses of this window move a
+# few metres along their road (h002: more than 1 m of cut / fill; h001: its graded band steeper than 14 degrees);
+# every other house and every road but the door paths stay R3's (roads only: R3_ROADS), the fields re-fitted and
+# the nature kept clear of them move (R2QA_PLAN).
+R3_ROADS = "bbc1986bc83f009da953f2e2bd09e05c21125253c5208013b68be802c9f96f6e"
+R2QA_PLAN = "d2d640b79984305edeb6634728313c0c76e4a967c56422b7951f3049605c4096"
+R2QA_MOVED = {"h001": (504.731, 544.295), "h002": (504.731, 529.705)}  # their R3 / P1 places
 
 need_data = pytest.mark.skipif(not (DEM.is_dir() and any(DEM.glob("15_*.png")) and (KIT / "kit_manifest.json").is_file()),
                                reason="local DEM cache / model kit not built")
@@ -120,10 +128,24 @@ def _by_entry(scene):
     return out
 
 
+def roads_sha(scene: dict) -> str:
+    import hashlib
+
+    body = [[r["id"], r["class"], r["width_m"], [p[:2] for p in r["points"]]] for r in scene["roads"] if r["class"] != "door"]
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
 @need_data
 def test_base_build_relays_fields_and_keeps_the_r3_houses_and_roads(base_scene):
-    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == P1_PLAN not in (R3_PLAN, R1_PLAN)
-    assert houses_roads_sha(base_scene) == R3_HOUSES_ROADS
+    assert base_scene["plan_sha256"] == dm.plan_sha(base_scene) == R2QA_PLAN not in (P1_PLAN, R3_PLAN, R1_PLAN)
+    assert roads_sha(base_scene) == R3_ROADS
+    assert houses_roads_sha(base_scene) != R3_HOUSES_ROADS  # only the two graded-site moves below
+    moved = {m["id"] for m in base_scene["grading"]["moved"]}
+    assert moved == set(R2QA_MOVED) and not base_scene["grading"]["dropped"]
+    for h in base_scene["houses"]:
+        if h["id"] in R2QA_MOVED:
+            x0, y0 = R2QA_MOVED[h["id"]]
+            assert 0.5 < ((h["x"] - x0) ** 2 + (h["y"] - y0) ** 2) ** 0.5 <= 10.0  # a few metres along its road
     landing = next(r for r in base_scene["roads"] if r["id"] == "landing")
     assert len(landing["points"]) > R1_LANDING_POINTS  # still continued to the drawn water
     assert base_scene["nature_stats"]["moved_inland_off_drawn_water"] > 0

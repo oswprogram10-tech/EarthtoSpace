@@ -168,13 +168,15 @@ def _scene_with_one_house():
     kit = {"models": {"house_tile": {}, "grass_sward_a": {}}}
     main = dm.make_road("main", "main", np.array([[0.0, 100.0], [400.0, 100.0]]), T, cfg["roads"], smooth=False)
     c = dm.obb_corners(100.0, 100.0 + 1.8 + 4.0 + 4.0, math.pi, 5.0, 4.0, 4.0)  # door 4 m from the road edge
-    door = (c[2] + c[3]) / 2
+    # R2-QA: the door is the model's real one (house_tile: steps at local X 0.15, scale 1), not the front middle
+    door = dm.door_point(c, cfg["house_rules"]["door_local_x_m"]["house_tile"])
+    rp, join = [float(door[0]), 101.8], [float(door[0]), 100.0]
     house = {"id": "h000", "model": "house_tile", "role": "dwelling", "x": 100.0, "y": 109.8, "z": 0.0,
              "yaw_deg": 180.0, "scale": 1.0, "footprint": c.tolist(), "door": [door[0], door[1], 0.0],
-             "road": "main", "road_point": [100.0, 101.8], "door_path_m": float(np.hypot(*(door - [100.0, 101.8]))),
-             "road_join": [100.0, 100.0]}
+             "road": "main", "road_point": rp, "door_path_m": float(np.hypot(*(door - rp))),
+             "road_join": join}
     # P1: the door path runs through the road edge point on to the road's centre line
-    dpath = dm.make_road("door", "door_h000", np.array([door, [100.0, 100.0]]), T, cfg["roads"], smooth=False)
+    dpath = dm.make_road("door", "door_h000", np.array([door, join]), T, cfg["roads"], smooth=False)
     scene = {"state": "X", "roads": [main, dpath], "houses": [house], "fields": [], "nature": [],
              "nature_models": {"sward": "grass_sward_a"}}
     return cfg, T, kit, scene
@@ -432,3 +434,170 @@ def test_local_scenes_lay_fields_along_roads_and_name_missing_assets_honestly():
                                                                      for x in ra["not_placed"])
         assert sc["crop_layer"]["status"] == "not_placed"
         assert {f["type"] for f in sc["fields"]} <= {"paddy", "dry"}  # ground layer only, no crop objects
+
+
+# ----------------------------------------------------------------------------- R2-QA: real doors, levelled sites
+class _SlopeDrawn(dm.Drawn):
+    """A plane rising 0.08 m per metre to the south (about 4.6 degrees), 4 m grid over 400 m."""
+
+    def __init__(self):
+        n = 101
+        self.step = 4.0
+        self.heights = (np.arange(n, dtype=np.float32)[:, None] * 4.0 * 0.08 + np.zeros((1, n), np.float32))
+        self.water = np.zeros((n, n), bool)
+        self.stream = np.zeros((n, n), bool)
+
+
+class _SlopeTerrain(_FlatTerrain):
+    def __init__(self):
+        self.drawn = _SlopeDrawn()
+
+    def height(self, x, y):
+        return np.asarray(y, float) * 0.08
+
+    def field(self, name, x, y):
+        z = np.zeros(np.shape(x))
+        return {"water": z.astype(bool), "slope": z + 4.57, "sea_m": z + np.inf, "stream_m": z + np.inf,
+                "stream": z.astype(bool), "wet_m": z + np.inf}[name]
+
+
+def _slope_layout(**grading):
+    cfg = dm.load_states()
+    cfg = json.loads(json.dumps(cfg))
+    cfg["site_grading"].update(grading)
+    T = _SlopeTerrain()
+    kit = {"models": {"house_tile": {"half_width_m": 5.0, "half_depth_back_m": 3.5, "half_depth_front_m": 4.0,
+                                     "porch_m": 1.0, "approach_h_m": 0.3, "kind": "house"}}}
+    L = dm.Layout({"state": "X", "id": "slope"}, cfg, T, _OneState("X"), kit, 1)
+    L.roads.append(dm.make_road("main", "main", np.array([[0.0, 200.0], [400.0, 200.0]]), T, cfg["roads"], smooth=False))
+    assert L.try_house("house_tile", "dwelling", L.roads[0], 50, 1, 3.0)
+    return cfg, T, kit, L
+
+
+def _scene_of(L):
+    return {"state": "X", "roads": L.roads, "houses": L.houses, "fields": L.fields, "facilities": L.facilities,
+            "nature": [], "nature_models": {}}
+
+
+def test_door_path_starts_at_the_models_real_door():
+    """R2-QA (review): the long straw house's door is at local X +1.26 (model metres), the tile houses' steps at
+    +0.15; the door path starts there and runs straight to the road's centre line."""
+    cfg, T, kit, L = _slope_layout()
+    dx = cfg["house_rules"]["door_local_x_m"]
+    assert dx["house_straw_long"] == 1.26 and dx["house_tile"] == 0.15 and dx["house_straw_small"] == 0.0
+    h = L.houses[0]
+    fp = np.array(h["footprint"])
+    want = dm.door_point(fp, 0.15 * h["scale"])
+    assert np.hypot(*(want - h["door"][:2])) < 2e-3
+    assert np.hypot(*((fp[2] + fp[3]) / 2 - h["door"][:2])) == pytest.approx(0.15 * h["scale"], abs=2e-3)
+    door = next(r for r in L.roads if r["id"] == "door_h000")
+    assert abs(door["points"][-1][1] - 200.0) < 1e-6 and abs(door["points"][-1][0] - h["door"][0]) < 2e-3
+    # the old front-middle door is now caught
+    scene = _scene_of(L)
+    scene["houses"][0] = dict(h, door=[*((fp[2] + fp[3]) / 2).tolist(), h["door"][2]])
+    assert dm.validate(scene, T, _OneState("X"), kit, cfg)["door_not_on_front"] == 1
+
+
+def test_house_site_is_levelled_and_the_model_anchored_on_it():
+    """R2-QA (user): the cells under the footprint (steps included) are levelled, the model stands on that level,
+    the band around eases back to the slope and nothing outside it changes."""
+    cfg, T, kit, L = _slope_layout()
+    S = _OneState("X")
+    pre = dm.validate(_scene_of(L), T, S, kit, cfg)  # R1 seating: the lowest point, steps buried uphill
+    assert pre["house_steps_buried"] == 1 and pre["house_site_not_level"] == 1
+    L.grade_sites()
+    D, h = T.drawn, L.houses[0]
+    dense = D.poly_points(np.array(h["footprint"]))
+    zd = D.z(dense[:, 0], dense[:, 1])
+    assert np.ptp(zd) < 1e-4 and abs(zd.max() - h["z"]) <= 1e-3 and h["z"] <= zd.min()
+    assert abs(h["door"][2] - h["z"]) <= 2e-3  # (z floored, door rounded to mm)
+    assert 0 < h["site"]["cut_max_m"] <= 1.0 and 0 < h["site"]["fill_max_m"] <= 1.0
+    changed = np.abs(D.heights.astype(float) - D.heights_natural.astype(float)) > 1e-6
+    pad = dm.cell_vertices(D.cells(dm.site_polygon(h["footprint"], cfg["site_grading"]["site_margin_m"])))
+    pv = np.array(sorted(pad))
+    ci, cj = np.nonzero(changed)
+    d = np.sqrt(((ci[:, None] - pv[None, :, 0]) ** 2 + (cj[:, None] - pv[None, :, 1]) ** 2).min(axis=1)) * 4.0
+    assert d.max() <= cfg["site_grading"]["blend_max_m"] + 1e-6  # only the pad and its band
+    g1, g2 = dm.tri_slopes(D.heights, 4.0)
+    assert max(g1.max(), g2.max()) <= cfg["site_grading"]["max_blend_slope_deg"]  # no fold at the band's edge
+    v = dm.validate(_scene_of(L), T, S, kit, cfg)
+    assert sum(v.values()) == 0, {k: x for k, x in v.items() if x}
+
+
+def test_grading_never_touches_fields_and_a_steep_site_moves_or_goes():
+    cfg, T, kit, L = _slope_layout()
+    S = _OneState("X")
+    h = L.houses[0]
+    # a field just past the band: its grid points must stay natural
+    c = np.array([h["x"] + 30.0, h["y"]])
+    L.fields.append({"id": "f000", "type": "dry", "polygon": dm.obb_corners(c[0], c[1], 0.0, 6.0, 6.0, 6.0).tolist(),
+                     "z": 0.0, "area_m2": 144.0, "access_m": 5.0, "road": "main", "tier": 1})
+    L.grade_sites()
+    D = T.drawn
+    fv = np.array(sorted(dm.cell_vertices(D.cells(np.array(L.fields[0]["polygon"])))))
+    assert np.array_equal(D.heights[fv[:, 0], fv[:, 1]], D.heights_natural[fv[:, 0], fv[:, 1]])
+    assert dm.validate(_scene_of(L), T, S, kit, cfg)["grading_on_protected"] == 0
+    # injected: grading on the field is caught
+    D.heights[fv[0, 0], fv[0, 1]] += 0.3
+    assert dm.validate(_scene_of(L), T, S, kit, cfg)["grading_on_protected"] == 1
+    # a cut / fill limit no spot on this slope meets: the house moves along its road, then is dropped
+    cfg2, T2, kit2, L2 = _slope_layout(max_cut_fill_m=0.05)
+    L2.grade_sites()
+    assert L2.houses == [] and [m["action"] for m in L2.site_moves][-1] == "dropped"
+    assert not any(r["id"] == "door_h000" for r in L2.roads)
+
+
+def test_field_surface_is_checked_on_the_drawn_triangles_every_half_metre():
+    """R2-QA (review): a paddy whose drawn surface has a 6+ degree triangle, or a dry field over 10 degrees, breaks
+    its kind even when the DEM samples pass; a re-fitted field records what changed."""
+    D = _FakeDrawn()
+    fr = dm.load_states()["field_rules"]
+    poly = dm.obb_corners(100.0, 100.0, 0.0, 8.0, 8.0, 8.0)
+    assert not dm.field_surface_faults(D, poly, "paddy", fr)["bad"]
+    D.heights[25, 25] = 0.4  # one raised grid point inside: up to 8.0 degree triangles around it
+    r = dm.field_surface_faults(D, poly, "paddy", fr)
+    assert r["bad"] and r["slope_max_deg"] > 6.0
+    assert not dm.field_surface_faults(D, poly, "dry", fr)["bad"]
+    D.heights[25, 25] = 0.8  # up to 15.8 degrees
+    assert dm.field_surface_faults(D, poly, "dry", fr)["bad"]
+
+
+def test_local_scenes_have_level_sites_honest_berthing_and_refitted_fields():
+    """R2-QA on the built scenes: the reviewed houses stand on level sites (no step below the drawn ground), every
+    long straw house's door path starts at its real door, the six reviewed fields pass the drawn check, the graded
+    terrain is saved beside the natural one, and the Beopseongpo berth is held (no approved quay / boat model)."""
+    d = _built()
+    cfg = dm.load_states()
+    fr = cfg["field_rules"]
+    reviewed = {"jeolla_beopseongpo": (["h001", "h003"], ["f161"]),
+                "gyeonggi_anseong": (["h014", "h019", "h030"], ["f162"]),
+                "gangwon_jeongseon": ([], ["f052", "f056", "f222", "f223"])}
+    straw_long = 0
+    for sid, (houses, fields) in reviewed.items():
+        sc = json.loads((d / f"{sid}.json").read_text(encoding="utf-8"))
+        t = np.load(d / sc["terrain"]["file"])
+        assert "heights_natural" in t.files
+        D = _FakeDrawn()
+        D.heights, D.water, D.stream = t["heights"], t["water"], t["stream"]
+        by_id = {h["id"]: h for h in sc["houses"]}
+        for hid in houses:
+            h = by_id[hid]
+            dense = D.poly_points(np.array(h["footprint"]))
+            zd = D.z(dense[:, 0], dense[:, 1])
+            assert np.ptp(zd) < 1e-4 and zd.max() - h["z"] <= 2e-3, (sid, hid)
+        for h in sc["houses"]:
+            if h["model"] == "house_straw_long":
+                straw_long += 1
+                fp = np.array(h["footprint"])
+                assert np.hypot(*((fp[2] + fp[3]) / 2 - h["door"][:2])) == pytest.approx(1.26 * h["scale"], abs=3e-3)
+        fd = {f["id"]: f for f in sc["fields"]}
+        rep = {r["id"]: r for r in sc["qa_repairs"]}
+        for fid in fields:
+            assert rep[fid]["reason"] == "drawn_surface" and rep[fid]["before"]["bad"]
+            if rep[fid]["action"] == "adjusted":
+                assert not dm.field_surface_faults(D, np.array(fd[fid]["polygon"]), fd[fid]["type"], fr)["bad"]
+        assert sc["grading"]["changed_points"] > 0 and sc["validation"]["grading_on_protected"] == 0
+        if sid == "jeolla_beopseongpo":
+            land = next(f for f in sc["facilities"] if f["type"] == "landing")
+            assert land["berthing"]["status"] == "not_placed" and "pier_or_quay" in land["berthing"]["missing_kit_models"]
+    assert straw_long >= 1
