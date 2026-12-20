@@ -1,0 +1,55 @@
+{
+ "schema": "ets.m5d.detail_kit_sources/1",
+ "status": "review tool input; never loaded by the game. The ZIPs are the user's own approved originals: they stay on the local disk and are never committed or uploaded. Only names, sizes and SHA-256 are recorded here.",
+ "sources": {
+  "tongyeong_v6": {"file": "Tongyeong-v6-3D.zip", "bytes": 750382, "sha256": "3797ecac1914d51684f1d1941bc3b4158e67b4ac5c534ace8ef12a32f79ddaa3",
+                   "note": "1836 south-coast concept v6: ETS-GFX-SOUTHCOAST-BUILDINGS-01 originals embedded as float32 x 9 (position, normal, colour) + uint16 index; +Z is the door side"},
+  "coast": {"file": "EarthtoSpace-OpenCode-Direct-coast.zip", "bytes": 6029891, "sha256": "02d8ad8d007b7eaee89fdbc265feb67838e99c55c6555155cc3322ba1975746f"},
+  "rocks": {"file": "EarthtoSpace-OpenCode-Direct-rocks.zip", "bytes": 3455884, "sha256": "175fca4f2beb5e37298c255e1f5ee9f8ce189c6fb0209e9254b4bfd1bf5d54db"},
+  "grassland": {"file": "EarthtoSpace-NGMR-Grassland-R1.zip", "bytes": 7504026, "sha256": "7cf983f0edfb966f02229409c564aaba6906493c799160b69bd120e2c2a83aa8"},
+  "wetlands": {"file": "ETS-Wetlands-1.0.zip", "bytes": 7319802, "sha256": "bf713b6b9a638c6787ea01ba578db62cc86e728c0c9df19d7657f0da358eccd7"},
+  "temperate_01": {"file": "EarthtoSpace-OpenCode-Direct-temperate-01.zip", "bytes": 8010198, "sha256": "f3acb760eecd27c05fbfebca6b8c00f13ee1e36e0cb663c414c8440c086bd8bd"}
+ },
+ "blocked_sources": [
+  {"file": "EarthtoSpace-OpenCode-Direct-temperate-02.zip ... temperate-08.zip", "why": "over the 10 MB limit of the cloud Drive connector: temperate deciduous / conifer trees (e.g. ETS_TMP_spreading_deciduous_01, ETS_TMP_tall_deciduous_01) could not be read in this session"},
+  {"file": "EarthtoSpace-OpenCode-Direct-med-01.zip ... med-03.zip, EarthtoSpace-OpenCode-Direct-desert.zip, M5D-Nature-Map-LOD-R1.zip", "why": "over the 10 MB connector limit; not needed for the Joseon states but not checked"},
+  {"file": "ETS-Fir-distant-R2.zip", "why": "read: holds the R2 reduction scripts and report only, no GLB"},
+  {"file": "Tongyeong-v6-3D.zip / Tongyeong-1836.html: window.etsTrees, window.etsGround (south-coast tree kit)", "why": "procedural JavaScript; running it was refused in this session, so its pine / broadleaf / coastal trees are not exported"}
+ ],
+ "models": [
+  {"id": "house_straw_small", "kind": "house", "source": "tongyeong_v6", "member": "Tongyeong-1836.html", "near": "straw-small", "far": "straw-small-mid", "porch_m": 2.445, "approach_h_m": 0.36, "label": "외칸 초가"},
+  {"id": "house_straw_long", "kind": "house", "source": "tongyeong_v6", "member": "Tongyeong-1836.html", "near": "straw-long", "far": "straw-long-mid", "porch_m": 3.57, "approach_h_m": 0.36, "label": "긴 초가"},
+  {"id": "house_tile", "kind": "house", "source": "tongyeong_v6", "member": "Tongyeong-1836.html", "near": "tile-house", "far": "tile-house-mid", "porch_m": 4.125, "approach_h_m": 0.29, "label": "기와 사랑채"},
+  {"id": "house_tile_hall", "kind": "house", "source": "tongyeong_v6", "member": "Tongyeong-1836.html", "near": "tile-hall", "far": "tile-hall-mid", "porch_m": 4.525, "approach_h_m": 0.29, "label": "누마루 기와집"},
+
+  {"id": "saltwind_tree_fan", "kind": "tree", "source": "coast", "near": "earthtospace_coastal_assets/ets_saltwind_tree_fan_01__near.glb", "far": "earthtospace_coastal_assets/ets_saltwind_tree_fan_01__map.glb"},
+  {"id": "saltwind_tree_fork", "kind": "tree", "source": "coast", "near": "earthtospace_coastal_assets/ets_saltwind_tree_fork_02__near.glb", "far": "earthtospace_coastal_assets/ets_saltwind_tree_fork_02__map.glb"},
+  {"id": "coastal_shrub_sprawl", "kind": "shrub", "source": "coast", "near": "earthtospace_coastal_assets/ets_coastal_shrub_sprawl_01__near.glb", "far": "earthtospace_coastal_assets/ets_coastal_shrub_sprawl_01__map.glb"},
+  {"id": "coastal_shrub_runner", "kind": "shrub", "source": "coast", "near": "earthtospace_coastal_assets/ets_coastal_shrub_runner_02__near.glb", "far": "earthtospace_coastal_assets/ets_coastal_shrub_runner_02__map.glb"},
+  {"id": "dune_sedge", "kind": "grass", "source": "coast", "near": "earthtospace_coastal_assets/ets_dune_sedge_round_01__near.glb", "far": "earthtospace_coastal_assets/ets_dune_sedge_round_01__map.glb"},
+  {"id": "marsh_grass_tussock", "kind": "grass", "source": "coast", "near": "earthtospace_coastal_assets/ets_marsh_grass_tussock_01__near.glb", "far": "earthtospace_coastal_assets/ets_marsh_grass_tussock_01__map.glb"},
+  {"id": "driftwood_split", "kind": "debris", "source": "coast", "near": "earthtospace_coastal_assets/ets_driftwood_split_01__near.glb", "far": "earthtospace_coastal_assets/ets_driftwood_split_01__map.glb"},
+
+  {"id": "rock_rounded", "kind": "rock", "source": "rocks", "near": "earthtospace_rocks/ets_rounded_boulder_01__near.glb", "far": "earthtospace_rocks/ets_rounded_boulder_01__map.glb"},
+  {"id": "rock_broken", "kind": "rock", "source": "rocks", "near": "earthtospace_rocks/ets_broken_boulder_01__near.glb", "far": "earthtospace_rocks/ets_broken_boulder_01__map.glb"},
+  {"id": "rock_moss", "kind": "rock", "source": "rocks", "near": "earthtospace_rocks/ets_moss_covered_boulders_01__near.glb", "far": "earthtospace_rocks/ets_moss_covered_boulders_01__map.glb"},
+  {"id": "rock_scree", "kind": "rock", "source": "rocks", "near": "earthtospace_rocks/ets_scree_cluster_01__near.glb", "far": "earthtospace_rocks/ets_scree_cluster_01__map.glb"},
+
+  {"id": "grass_sward_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_sward_A_NEAR.glb", "far": "glb/NGMR_sward_A_MAP.glb"},
+  {"id": "grass_sward_b", "kind": "grass", "source": "grassland", "near": "glb/NGMR_sward_B_NEAR.glb", "far": "glb/NGMR_sward_B_MAP.glb"},
+  {"id": "grass_brush_a", "kind": "shrub", "source": "grassland", "near": "glb/NGMR_brush_A_NEAR.glb", "far": "glb/NGMR_brush_A_MAP.glb"},
+  {"id": "grass_brush_b", "kind": "shrub", "source": "grassland", "near": "glb/NGMR_brush_B_NEAR.glb", "far": "glb/NGMR_brush_B_MAP.glb"},
+  {"id": "grass_high_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_highgrass_A_NEAR.glb", "far": "glb/NGMR_highgrass_A_MAP.glb"},
+  {"id": "grass_flowers_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_flowers_A_NEAR.glb", "far": "glb/NGMR_flowers_A_MAP.glb"},
+
+  {"id": "wet_reed_a", "kind": "grass", "source": "wetlands", "near": "glb/nature_wet_coast_reed_A_near.glb", "far": "glb/nature_wet_coast_reed_A_MAP.glb"},
+  {"id": "wet_sedge_a", "kind": "grass", "source": "wetlands", "near": "glb/nature_wet_coast_sedge_A_near.glb", "far": "glb/nature_wet_coast_sedge_A_MAP.glb"},
+  {"id": "wet_cattail_a", "kind": "grass", "source": "wetlands", "near": "glb/nature_wet_coast_cattail_A_near.glb", "far": "glb/nature_wet_coast_cattail_A_MAP.glb"},
+  {"id": "wet_willow_a", "kind": "tree", "source": "wetlands", "near": "glb/nature_wet_coast_willow_A_near.glb", "far": "glb/nature_wet_coast_willow_A_MAP.glb"},
+  {"id": "wet_willow_b", "kind": "tree", "source": "wetlands", "near": "glb/nature_wet_coast_willow_B_near.glb", "far": "glb/nature_wet_coast_willow_B_MAP.glb"},
+
+  {"id": "forest_edge_shrub", "kind": "shrub", "source": "temperate_01", "near": "EarthtoSpace_temperate_assets/ETS_TMP_forest_edge_shrub_01__near.glb", "far": "EarthtoSpace_temperate_assets/ETS_TMP_forest_edge_shrub_01__map.glb"},
+  {"id": "fallen_trunk_1", "kind": "debris", "source": "temperate_01", "near": "EarthtoSpace_temperate_assets/ETS_TMP_fallen_trunk_01__near.glb", "far": "EarthtoSpace_temperate_assets/ETS_TMP_fallen_trunk_01__map.glb"},
+  {"id": "fallen_trunk_2", "kind": "debris", "source": "temperate_01", "near": "EarthtoSpace_temperate_assets/ETS_TMP_fallen_trunk_02__near.glb", "far": "EarthtoSpace_temperate_assets/ETS_TMP_fallen_trunk_02__map.glb"}
+ ]
+}
