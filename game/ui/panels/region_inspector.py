@@ -686,9 +686,12 @@ class RegionInspectorPanel(QWidget):
             return
         # Every check (authority, jurisdiction, disaster, open order, budget) is the engine's; a refusal comes back
         # with its reason in the status bar.
+        # ETS-M45-CIVIL-CLOSEOUT-R3: the click carries the load generation of the game this screen shows; the worker
+        # drops it if another save was loaded before the next tick
         self.command_emitted.emit(PlaceReliefOrderCommand(
             country_id=self._diff.tick.player_country_id, region_id=r.region_id,
-            qty=float(self._relief_qty.value()), capacity=float(self._relief_cap.value())))
+            qty=float(self._relief_qty.value()), capacity=float(self._relief_cap.value()),
+            timeline=int(self._diff.relief.timeline)))
 
     def _on_relief_cancel(self) -> None:
         v = getattr(self._diff, "relief", None) if self._diff is not None else None
@@ -700,7 +703,7 @@ class RegionInspectorPanel(QWidget):
         if open_o is None:
             return
         self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
-                                                           order_id=open_o.order_id))
+                                                           order_id=open_o.order_id, timeline=int(v.timeline)))
 
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""

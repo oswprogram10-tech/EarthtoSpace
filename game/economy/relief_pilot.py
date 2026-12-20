@@ -1662,6 +1662,9 @@ class ReliefView:
     unit_estimate: float  # -1 when no route now
     orders: tuple[ReliefOrderView, ...]
     log: tuple[dict, ...]
+    # ETS-M45-CIVIL-CLOSEOUT-R3 (window only): the UI worker's load generation this view belongs to; the relief tab
+    # puts it on the commands it sends so a click made on an earlier save's screen is never applied after a load
+    timeline: int = -1
 
 
 def view(state) -> ReliefView | None:

@@ -1664,3 +1664,234 @@ def test_r2_read_only_view_through_save_and_load_keeps_the_rule(tmp_path, monkey
         assert o["settled"] + o["refunded"] == pytest.approx(o["spent"] - sum(cg["money"] for cg in o["cargo"]))
     finally:
         w.close()
+
+
+# ---------------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT-R3 (stale clicks across loads)
+@pytest.fixture(scope="module")
+def r3_saves(tmp_path_factory):
+    """Three saves made by the engine itself: A (order 1 = 3,000 / 1,000 open), B (a different order 1 =
+    10,000 / 2,000 open, its own commitment) and E (no order)."""
+    d = tmp_path_factory.mktemp("r3")
+
+    def make(name, order, weeks):
+        core = _core()
+        posen = _posen(core.state)
+        for w in range(weeks):
+            if order is not None and w == order[2]:
+                core.enqueue_commands([PlaceReliefOrderCommand(PRU, posen, order[0], order[1])])
+            core.step_week()
+        path = d / name
+        save_simulation(core, path)
+        return path
+
+    a = make("A.sav", (QTY, CAP, 0), 2)
+    b = make("B.sav", (10000.0, 2000.0, 1), 3)
+    e = make("E.sav", None, 3)
+    bad = d / "broken.sav"
+    bad.write_bytes(b"not a save")
+    return {"A": a, "B": b, "E": e, "bad": bad}
+
+
+def _r3_session(monkeypatch, first):
+    """The game window with its own worker thread; the save `first` is loaded through it (paused)."""
+    from PySide6.QtWidgets import QApplication
+
+    w = _window(monkeypatch, on=True)
+    app = QApplication.instance()
+    wk = w.worker
+    ev = {"loaded": [], "failed": [], "msgs": []}
+    wk.load_finished.connect(ev["loaded"].append)
+    wk.load_failed.connect(ev["failed"].append)
+    wk.status_message.connect(ev["msgs"].append)
+    wk.start()
+    wk.request_load(first)
+    _wait(app, lambda: len(ev["loaded"]) == 1)
+    app.processEvents()
+    ri = w.region_inspector
+    ri.set_selected_region(_posen(wk._core.state))
+    return w, app, wk, ri, ev
+
+
+def _r3_load(app, wk, ev, path, ok=True):
+    n_ok, n_bad = len(ev["loaded"]), len(ev["failed"])
+    wk.request_load(path)
+    _wait(app, lambda: len(ev["loaded"]) > n_ok or len(ev["failed"]) > n_bad)
+    app.processEvents()
+    assert (len(ev["loaded"]) > n_ok) is ok
+
+
+def _r3_end(app, w, wk):
+    wk.stop()
+    _wait(app, lambda: wk.isFinished())
+
+
+def _r3_control(path, weeks=1):
+    """The same save loaded and played with nothing clicked (the AI plays the other countries, as in the worker)."""
+    core = load_simulation(path, experiment=context_of(_core()))
+    core.set_player_country(PRU)
+    for _ in range(weeks):
+        _ai_step(core)
+    return core
+
+
+def _r3_week(w, wk):
+    w._on_state_diff(wk._execute_one_week(True, 1, wk.player_country_id))
+
+
+def test_r3_cancel_clicked_on_save_a_is_not_applied_to_save_b_with_the_same_order_number(monkeypatch, r3_saves):
+    """Codex Windows review (reproduced on ac123780 and d5b66d5): paused in save A, "cancel" clicked on A's open
+    order 1, save B loaded before the next tick: B's own order 1 was cancelled and its commitment released. Now the
+    click carries A's load generation and the worker drops it after the successful load: B runs exactly as with no
+    click (state hash, commitment), the drop is reported, and a cancel clicked on B's own screen then works."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        assert ri.relief_actions_enabled == (True, True)
+        ri._btn_relief_cancel.click()
+        (cmd,) = list(wk._cmd_queue.queue)
+        assert isinstance(cmd, CancelReliefOrderCommand) and cmd.order_id == 1 and cmd.timeline == wk.timeline == 1
+        _r3_load(app, wk, ev, r3_saves["B"])
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        b_outstanding = R.outstanding(st)
+        assert b_outstanding > 0.0 and _order(st)["qty"] == 10000.0
+        _r3_week(w, wk)
+        ref = _r3_control(r3_saves["B"])
+        assert st.compute_state_hash() == ref.state.compute_state_hash()
+        assert _order(st)["dispatch_open"] and R.outstanding(st) == pytest.approx(R.outstanding(ref.state))
+        assert any("구호 발주·취소 1건은 적용하지 않았습니다" in m for m in ev["msgs"])
+        # B's own screen: its timeline, and its cancel is applied
+        assert ri._diff.relief.timeline == wk.timeline == 2
+        ri.set_selected_region(_posen(st))
+        ri._btn_relief_cancel.click()
+        _r3_week(w, wk)
+        assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        assert R.errors(st) == []
+    finally:
+        w.close()
+
+
+def test_r3_order_clicked_on_save_a_is_not_placed_in_the_loaded_empty_save(monkeypatch, r3_saves):
+    """The start side of the same review: a new order clicked on save E's screen, then a save without an order loaded
+    before the next tick, used to be placed (and shipped) there. Now nothing is ordered in the loaded game, which runs
+    exactly as with no click; an order clicked on the loaded game's own screen is placed as before."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["E"])
+    try:
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        assert [type(c) for c in wk._cmd_queue.queue] == [PlaceReliefOrderCommand]
+        _r3_load(app, wk, ev, r3_saves["E"])  # another successful load (here: the same file again, a fresh game)
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        _r3_week(w, wk)
+        assert st.m45_relief["orders"] == [] and R.outstanding(st) == 0.0
+        assert st.compute_state_hash() == _r3_control(r3_saves["E"]).state.compute_state_hash()
+        ri.set_selected_region(_posen(st))
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        _r3_week(w, wk)
+        assert len(st.m45_relief["orders"]) == 1 and _order(st)["qty"] == QTY and R.outstanding(st) > 0.0
+        assert R.errors(st) == []
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("click", ["cancel", "order"])
+def test_r3_failed_load_keeps_the_running_games_clicks(monkeypatch, r3_saves, click):
+    """A load that fails replaces nothing: the click made on the running game's screen is still applied to it, exactly
+    as in a game where no load was tried."""
+    import game.ui.main_window as mw
+
+    warned: list = []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))  # the real dialog is modal
+    first = r3_saves["A"] if click == "cancel" else r3_saves["E"]
+    w, app, wk, ri, ev = _r3_session(monkeypatch, first)
+    try:
+        if click == "cancel":
+            ri._btn_relief_cancel.click()
+        else:
+            ri._relief_qty.setValue(QTY)
+            ri._relief_cap.setValue(CAP)
+            ri._btn_relief_order.click()
+        (cmd,) = list(wk._cmd_queue.queue)
+        _r3_load(app, wk, ev, r3_saves["bad"], ok=False)
+        _r3_end(app, w, wk)
+        assert wk.timeline == 1 and len(warned) == 1 and "현재 게임은 그대로" in warned[0]
+        _r3_week(w, wk)
+        st = wk._core.state
+        ref = load_simulation(first, experiment=context_of(_core()))
+        ref.set_player_country(PRU)
+        ref.enqueue_commands([cmd])
+        _ai_step(ref)
+        assert st.compute_state_hash() == ref.state.compute_state_hash()
+        if click == "cancel":
+            assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        else:
+            assert len(st.m45_relief["orders"]) == 1 and _order(st)["status"] == "open"
+        assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
+        assert R.errors(st) == []
+    finally:
+        w.close()
+
+
+def test_r3_no_click_control_and_same_save_clicks_are_unchanged(monkeypatch, r3_saves):
+    """Control: with no click, loading A then B gives B exactly as loaded and played alone; and in one save, an order
+    then a cancel on its own screen are applied as before (no load in between)."""
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["A"])
+    try:
+        _r3_load(app, wk, ev, r3_saves["B"])
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        _r3_week(w, wk)
+        assert st.compute_state_hash() == _r3_control(r3_saves["B"]).state.compute_state_hash()
+        assert not any("적용하지 않았습니다" in m for m in ev["msgs"])
+    finally:
+        w.close()
+    w, app, wk, ri, ev = _r3_session(monkeypatch, r3_saves["E"])
+    try:
+        _r3_end(app, w, wk)
+        st = wk._core.state
+        ri._relief_qty.setValue(QTY)
+        ri._relief_cap.setValue(CAP)
+        ri._btn_relief_order.click()
+        _r3_week(w, wk)
+        assert len(st.m45_relief["orders"]) == 1 and _order(st)["status"] == "open"
+        ri.set_selected_region(_posen(st))
+        ri._btn_relief_cancel.click()
+        _r3_week(w, wk)
+        assert not _order(st)["dispatch_open"] and _order(st)["close_reason"] == "CANCELLED"
+        assert R.errors(st) == []
+    finally:
+        w.close()
+
+
+def test_r3_worker_filter_drops_only_stale_relief_commands_and_keeps_order(monkeypatch):
+    """The worker's filter itself: only relief orders and cancels stamped with an older load generation are dropped;
+    the current generation's relief clicks, relief commands without a generation (-1: not from the window), journal
+    and every other queued command stay, in their queue order."""
+    from game.core.commands import AckJournalCommand, SelectTechCommand
+
+    w = _window(monkeypatch, on=True)
+    try:
+        wk = w.worker
+        wk._timeline = 3
+        msgs: list = []
+        wk.status_message.connect(msgs.append)
+        old_cancel = CancelReliefOrderCommand(PRU, 1, timeline=2)
+        old_order = PlaceReliefOrderCommand(PRU, 8, QTY, CAP, timeline=0)
+        cur_cancel = CancelReliefOrderCommand(PRU, 1, timeline=3)
+        cur_order = PlaceReliefOrderCommand(PRU, 8, QTY, CAP, timeline=3)
+        plain = CancelReliefOrderCommand(PRU, 1)
+        tech = SelectTechCommand(PRU, "tech.x")
+        ack = AckJournalCommand(PRU, "e", timeline=3)
+        cmds = [old_cancel, cur_order, plain, tech, old_order, ack, cur_cancel]
+        kept = wk._drop_stale_relief_commands(cmds)
+        assert kept == [cur_order, plain, tech, ack, cur_cancel]
+        assert msgs == ["불러오기 전 화면에서 누른 구호 발주·취소 2건은 적용하지 않았습니다 — 불러온 게임에서 다시 확인하세요"]
+        msgs.clear()
+        assert wk._drop_stale_relief_commands([cur_order, plain]) == [cur_order, plain] and msgs == []
+        # the log key (command log, order of execution) does not include the generation
+        assert old_cancel.to_log_key() == cur_cancel.to_log_key() == plain.to_log_key()
+    finally:
+        w.close()
