@@ -291,6 +291,20 @@ class RegionInspectorPanel(QWidget):
         except Exception:
             return None
 
+    def _edit_view(self):
+        """ETS-M45-R6-UI: what the region edit checks read, from the completed screen (StateDiff.edit_facts: the same
+        state as the shown regions), so selecting a region or opening an edit window never waits for a running week.
+        A screen without them falls back to reading a StateSnapshot."""
+        facts = getattr(self._diff, "edit_facts", None) if self._diff is not None else None
+        return facts if facts is not None else self._snapshot()
+
+    def _uid_of(self, r: RegionSummary) -> int | None:
+        """The selected region's permanent uid from the completed screen (or, without it, from a snapshot)."""
+        if int(r.region_uid) >= 0:
+            return int(r.region_uid)
+        snap = self._snapshot()
+        return self._region_uid(snap, r.region_id) if snap is not None else None
+
     def _region_uid(self, snap, region_id: int) -> int | None:
         uids = getattr(snap, "region_uids", None)
         if uids is None or not (0 <= region_id < len(uids)):
@@ -318,7 +332,7 @@ class RegionInspectorPanel(QWidget):
             self._set_edit_state((False, ""), (False, ""))
             return
         player = int(self._diff.tick.player_country_id)
-        key = (r.region_id, r.owner_country_id, player, r.is_space, r.name)
+        key = (r.region_id, r.region_uid, r.owner_country_id, player, r.is_space, r.name, r.province_uids)
         if key == self._edit_key:
             return
         self._edit_key = key
@@ -331,7 +345,7 @@ class RegionInspectorPanel(QWidget):
             why = text[region_edit.NOT_OWNER]
             self._set_edit_state((False, why), (False, why))
             return
-        snap = self._snapshot()
+        snap = self._edit_view()
         uid = self._region_uid(snap, r.region_id) if snap is not None else None
         if uid is None:
             why = "주 편집에 필요한 상태를 읽을 수 없습니다."
@@ -347,16 +361,24 @@ class RegionInspectorPanel(QWidget):
         self._set_edit_state(results[0], results[1])
 
     def open_split_dialog(self) -> SplitRegionDialog | None:
+        # ETS-M45-R6-UI: region uid and provinces come from the completed screen (the engine checks them again,
+        # stale-selection included, when it applies the split); no read of the simulation state
         r = self._get_selected()
-        snap = self._snapshot()
-        if r is None or self._diff is None or snap is None or not self._btn_split.isEnabled():
+        if r is None or self._diff is None or not self._btn_split.isEnabled():
             return None
-        uid = self._region_uid(snap, r.region_id)
+        uid = self._uid_of(r)
         if uid is None:
             return None
-        pidx = np.flatnonzero(np.asarray(snap.province_region_id) == r.region_id)
+        if int(r.region_uid) >= 0:
+            uids = [int(u) for u in r.province_uids]
+        else:  # a screen without the region's provinces: read them from a snapshot
+            snap = self._snapshot()
+            if snap is None:
+                return None
+            pidx = np.flatnonzero(np.asarray(snap.province_region_id) == r.region_id)
+            uids = [int(snap.province_uids[i]) for i in pidx]
         namer = self._province_namer or (lambda u: f"프로빈스 {u}")
-        provinces = [(int(snap.province_uids[i]), namer(int(snap.province_uids[i]))) for i in pidx]
+        provinces = [(u, namer(u)) for u in uids]
         if self.split_dialog is not None:
             self.split_dialog.close()
         dlg = SplitRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, provinces, self)
@@ -373,11 +395,12 @@ class RegionInspectorPanel(QWidget):
         self.split_dialog_changed.emit(None)
 
     def open_rename_dialog(self) -> RenameRegionDialog | None:
+        # ETS-M45-R6-UI: region uid and the name the player sees come from the completed screen (the engine checks
+        # player, region, owner and that name again when it applies the rename); no read of the simulation state
         r = self._get_selected()
-        snap = self._snapshot()
-        if r is None or self._diff is None or snap is None or not self._btn_rename.isEnabled():
+        if r is None or self._diff is None or not self._btn_rename.isEnabled():
             return None
-        uid = self._region_uid(snap, r.region_id)
+        uid = self._uid_of(r)
         if uid is None:
             return None
         dlg = RenameRegionDialog(int(self._diff.tick.player_country_id), uid, r.name, self)
