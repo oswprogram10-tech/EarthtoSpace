@@ -42,6 +42,11 @@ simulated: no market, owner, workforce or facility is made for them; they are on
 detail). Sourced rows also say whether a producing deposit is attested production or an inferred continuation
 (``production_basis``; no assurance of current output) and give their source URLs (``evidence.ref``).
 
+R3 (ETS-M46-RESOURCE-R3-SAVE-AND-SPLIT): a hidden deposit without a tech gate has fixed eligibility, so a loaded
+record must be exactly the one the yearly check leaves through the completed year (``expected_record``); a
+tech-gated deposit depends on play and only what follows from the data is checked. Part quantities are split in
+exact rational arithmetic over the normalized shares, so they add up to the amount for every allowed share set.
+
 Saved only inside its own experimental envelope (``EXPERIMENT_SAVE_FORMAT``) with the data's hash and the player by
 permanent country UID; only a session that runs this pilot with the same data opens it.
 """
@@ -58,6 +63,7 @@ import math
 import os
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +105,8 @@ HIST_PRODUCTION, INFERRED_CONTINUATION = "historical_production", "inferred_cont
 PRODUCTION_BASES = (HIST_PRODUCTION, INFERRED_CONTINUATION)
 PRODUCTION_KO = {HIST_PRODUCTION: "역사 기록상 생산", INFERRED_CONTINUATION: "추정 지속"}
 _URL = re.compile(r"^https?://\S+$")
+SHARE_TOLERANCE = Fraction(1e-9)  # |sum of shares - 1|, compared exactly (order of the parts does not matter)
+MAX_AMOUNT = 2 ** 63 - 1  # the save format's (msgpack) largest integer
 BINDING_YEAR = 1836
 LINK_GAME, LINK_READONLY = "game", "readonly"
 
@@ -182,15 +190,24 @@ def data_sha256(raw: dict) -> str:
                           .encode("utf-8")).hexdigest()
 
 
+def share_sum(parts: list[dict]) -> Fraction:
+    """The exact sum of the parts' shares (each float taken at its exact binary value): order-independent."""
+    return sum((Fraction(float(p["share"])) for p in parts), Fraction(0))
+
+
 def split_amount(amount: int | None, parts: list[dict]) -> list[int | None]:
-    """Each part's quantity: floor(amount * share), the remainder handed out one by one to the largest fractions
-    (ties by state UID), so the parts add up to the amount exactly. Unknown amount -> unknown for every part."""
+    """Each part's quantity, conserved exactly (R3). The shares are normalized by their exact sum (the contract
+    allows a sum within 1e-9 of 1), each part gets floor(amount * share / sum) in exact rational arithmetic, and the
+    remainder (fewer than the number of parts) goes one by one to the largest fractional parts, ties by state UID.
+    So the parts always add up to the amount, and the same parts in any order get the same quantities.
+    Unknown amount -> unknown for every part (never 0)."""
     if amount is None:
         return [None] * len(parts)
-    exact = [amount * float(p["share"]) for p in parts]
-    base = [int(math.floor(x)) for x in exact]
+    total = share_sum(parts)
+    quota = [amount * Fraction(float(p["share"])) / total for p in parts]
+    base = [math.floor(q) for q in quota]
     rest = amount - sum(base)
-    order = sorted(range(len(parts)), key=lambda i: (-(exact[i] - base[i]), int(parts[i]["state_uid"])))
+    order = sorted(range(len(parts)), key=lambda i: (-(quota[i] - base[i]), int(parts[i]["state_uid"])))
     for i in order[:rest]:
         base[i] += 1
     return base
@@ -286,11 +303,11 @@ def contract_errors(raw: Any, region_codes_by_uid: dict[int, str] | None = None,
             continue
         if len(set(uids)) != len(uids):
             out.append(f"{where}: 같은 주가 parts에 두 번 있습니다")
-        if parts and abs(sum(float(p["share"]) for p in parts) - 1.0) > 1e-9:
-            out.append(f"{where}: share 합이 1이 아닙니다")
+        if parts and abs(share_sum(parts) - 1) > SHARE_TOLERANCE:
+            out.append(f"{where}: share 합이 1이 아닙니다(허용 오차 1e-9)")
         amt = row["amount"]
-        if amt is not None and (not _int(amt) or amt < 0):
-            out.append(f"{where}: amount는 0 이상의 정수 또는 null(미상)이어야 합니다")
+        if amt is not None and (not _int(amt) or amt < 0 or amt > MAX_AMOUNT):
+            out.append(f"{where}: amount는 0 이상 {MAX_AMOUNT} 이하의 정수 또는 null(미상)이어야 합니다")
         unit = row.get("amount_unit")
         if amt is not None and (not isinstance(unit, str) or not unit.strip()):
             out.append(f"{where}: amount가 있으면 amount_unit이 있어야 합니다")
@@ -500,6 +517,30 @@ def hash_update(h, state) -> None:
     h.update(json.dumps(state.m46_resources, sort_keys=True, separators=(",", ":")).encode("utf-8"))
 
 
+def fixed_eligibility(disc: dict) -> bool:
+    """True when a hidden deposit's yearly eligibility never depends on play (no tech gate): its probability and its
+    year gate are fixed data, so its whole record follows from the seed, the start year and the current game year."""
+    return disc.get("requires_tech") is None
+
+
+def expected_record(seed: int, start_year: int, now_year: int, deposit_id: str, disc: dict) -> dict:
+    """The record ``advance_week`` leaves for a deposit of fixed eligibility once every game year up to
+    ``now_year`` has been checked: one check a year from the first year past the start (and past ``earliest_year``)
+    until found; never checked when the probability is unknown."""
+    rec = {"last_judged_year": -1, "rolls": 0, "revealed_year": -1, "revealed_week": -1}
+    p = disc.get("annual_probability")
+    if p is None:
+        return rec
+    first = start_year + 1 if disc.get("earliest_year") is None else max(start_year + 1, int(disc["earliest_year"]))
+    for year in range(first, now_year + 1):
+        rec["last_judged_year"] = year
+        rec["rolls"] += 1
+        if draw(seed, year, deposit_id) < float(p):
+            rec["revealed_year"], rec["revealed_week"] = year, (year - start_year) * WEEKS_PER_YEAR
+            break
+    return rec
+
+
 _BLOCK_KEYS = {"version", "scenario_id", "data_sha256", "synthetic", "start_year", "judged_through_year",
                "unknown_rows", "defs", "records"}
 _REC_KEYS = {"last_judged_year", "rolls", "revealed_year", "revealed_week"}
@@ -541,6 +582,11 @@ def errors(state) -> list[str]:
                 out.append(f"광상 {did!r}의 정의가 손상되었습니다")
                 continue
             amt = df.get("amount")
+            if not all(isinstance(p, dict) and _num(p.get("share")) and 0.0 < float(p["share"]) <= 1.0
+                       for p in df["parts"]) or abs(share_sum(df["parts"]) - 1) > SHARE_TOLERANCE \
+                    or (amt is not None and (not _int(amt) or amt < 0 or amt > MAX_AMOUNT)):
+                out.append(f"광상 {did}: 지분·수량이 규격과 다릅니다")
+                continue
             for p in df["parts"]:
                 if codes.get(p.get("state_uid")) != p.get("state_code"):
                     out.append(f"광상 {did}: 영구 주 UID {p.get('state_uid')}가 1836 승인 주 편성의 같은 주가 아닙니다")
@@ -561,8 +607,18 @@ def errors(state) -> list[str]:
                 continue
             last, rolls, ry, rw = rec["last_judged_year"], rec["rolls"], rec["revealed_year"], rec["revealed_week"]
             p = disc.get("annual_probability")
-            if (last == -1) != (rolls == 0) or rolls < 0 or (last != -1 and not (sy < last <= now_year)) \
-                    or rolls > max(0, now_year - sy):
+            if fixed_eligibility(disc):
+                # R3: fixed probability and fixed eligibility (e.g. Oignies): every year through the completed year
+                # was checked once until found, so a missing year, a wrong count or a contradicting result is refused
+                if rec != expected_record(seed, sy, now_year, did, disc):
+                    out.append(f"광상 {did}: 판정 완료 연도({now_year})와 발견 기록이 맞지 않습니다"
+                               "(고정 조건 광상은 매년 한 번씩 판정됩니다)")
+                continue
+            # a tech gate depends on play: which past years were eligible is not known, so only what follows
+            # from the data is checked (no guess about the past)
+            first = sy + 1 if disc.get("earliest_year") is None else max(sy + 1, int(disc["earliest_year"]))
+            if (last == -1) != (rolls == 0) or rolls < 0 or (last != -1 and not (first <= last <= now_year)) \
+                    or (last != -1 and rolls > last - first + 1):
                 out.append(f"광상 {did}: 판정 연도·횟수가 맞지 않습니다")
             elif rolls and p is None:
                 out.append(f"광상 {did}: 확률 미상인데 판정 기록이 있습니다")
@@ -573,7 +629,7 @@ def errors(state) -> list[str]:
             elif ry == -1 and (rw != -1 or (rolls and draw(seed, last, did) < float(p))):
                 out.append(f"광상 {did}: 미발견 기록이 시드·연도·확률과 맞지 않습니다")
         return out
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError, OverflowError) as exc:
         return [f"자원 발견 블록이 손상되었습니다 ({exc})"]
 
 
