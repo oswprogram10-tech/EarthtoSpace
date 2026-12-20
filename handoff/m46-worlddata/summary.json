@@ -1,0 +1,99 @@
+{
+  "1836": {
+    "countries": {
+      "BRZ": 6,
+      "DEI": 9,
+      "FRA": 10,
+      "GBR": 11,
+      "PRU": 12,
+      "USA": 2
+    },
+    "base_provinces_assigned": 841,
+    "earth_states": 178,
+    "unlinked_earth_states": [],
+    "countries_without_game_link": [],
+    "display": {
+      "polity": 213,
+      "status": 4
+    },
+    "polities_without_game_link": 207,
+    "bindings": {
+      "readonly": 1117,
+      "game": 178,
+      "area": 296
+    },
+    "pieces": {
+      "game": 11778,
+      "readonly": 56631,
+      "area": 11579
+    },
+    "readonly_pieces_with_sim_parent": 0,
+    "game_pieces_without_matching_sim_parent": 0
+  },
+  "1957": {
+    "countries": {
+      "USA": 2,
+      "SOV": 3,
+      "EUR": 4,
+      "CHI": 5,
+      "BRZ": 6,
+      "IDN": 7
+    },
+    "base_provinces_assigned": 0,
+    "earth_states": 6,
+    "unlinked_earth_states": [
+      "earth_idn_biak"
+    ],
+    "countries_without_game_link": [
+      "IDN"
+    ],
+    "display": {
+      "polity": 140,
+      "status": 3
+    },
+    "polities_without_game_link": 135,
+    "bindings": {
+      "game": 5,
+      "readonly": 2514,
+      "area": 4
+    },
+    "pieces": {
+      "game": 1124,
+      "readonly": 78583,
+      "area": 281
+    },
+    "readonly_pieces_with_sim_parent": 0,
+    "game_pieces_without_matching_sim_parent": 1124
+  },
+  "2035": {
+    "countries": {
+      "USA": 2,
+      "CHI": 5,
+      "EUR": 4,
+      "INI": 8,
+      "BRZ": 6,
+      "IDN": 7
+    },
+    "base_provinces_assigned": 0,
+    "earth_states": 6,
+    "unlinked_earth_states": [],
+    "countries_without_game_link": [],
+    "display": {
+      "polity": 196,
+      "status": 2
+    },
+    "polities_without_game_link": 190,
+    "bindings": {
+      "readonly": 4002,
+      "area": 15,
+      "game": 6
+    },
+    "pieces": {
+      "game": 372,
+      "readonly": 79096,
+      "area": 530
+    },
+    "readonly_pieces_with_sim_parent": 0,
+    "game_pieces_without_matching_sim_parent": 372
+  }
+}

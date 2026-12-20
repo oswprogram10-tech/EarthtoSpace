@@ -1,0 +1,19 @@
+{
+  "proposed_region": "hist1836.SAX_SAXONY",
+  "base_uids": [
+    831
+  ],
+  "included_display_pieces": 64,
+  "omitted_display_pieces": 19,
+  "other_entities_inside_candidate": {
+    "ANHALT_DESSAU": 1,
+    "REUSS_JUNIOR": 1,
+    "PRUSSIA": 5,
+    "SAXE_ALTENBURG": 2
+  },
+  "adjacent_game_regions": [
+    "hist1836.PRU_BRANDENBURG",
+    "hist1836.PRU_SAXONY",
+    "hist1836.PRU_SILESIA"
+  ]
+}

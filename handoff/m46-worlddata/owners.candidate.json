@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "year": 1836,
+  "map_id": "earth_ne10m_v2",
+  "note": "Isolated approximation for review only. SAX is provisional. Not an exact boundary or active binding.",
+  "countries": {
+    "SAX": {
+      "name": "Kingdom of Saxony",
+      "name_ko": "작센 왕국",
+      "hub": "SAXONY",
+      "parts": [
+        {
+          "adm0": ["DEU"],
+          "select": {"include": ["Sachsen"]},
+          "regions": {"group": {"code": "SAXONY", "name": "Saxony", "name_ko": "작센"}}
+        }
+      ]
+    }
+  }
+}

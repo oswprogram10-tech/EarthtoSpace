@@ -1,0 +1,25 @@
+{
+  "status": "review_only",
+  "year": 1836,
+  "display": {"entity": "SAXONY", "code": "hist1836.EUR.ONE_SAXONY", "region_uid": 504919516},
+  "exclude": {"code": "hist1836.PRU_SAXONY", "region_uid": 677020898},
+  "proposed_country_code": "SAX",
+  "country_uid": null,
+  "active_region_uid": null,
+  "countries_json_fragment": {
+    "SAX": {"name_ko": "작센 왕국", "color_hex": "#86c4b6", "population_k": {"SAXONY": 1625.5}}
+  },
+  "population_evidence": {
+    "source": "https://www.hgisg-ekompendium.ieg-mainz.de/Dokumentation_Datensaetze/Zeitreihen/Bevoelkerung/Gesamt/Html/BevSAC-gesamt.htm",
+    "series": "Kingdom of Saxony, Quelle 1, Köllmann/Kraus",
+    "1834": {"persons": 1595668, "wert": 1, "role": "earlier official figure, comparison only"},
+    "1836": {"persons": 1625500, "wert": 2, "role": "official calculation or estimate for year, not census or exact opening day"},
+    "1837": {"persons": 1652114, "wert": 1, "role": "later official figure, comparison only"},
+    "scope": "Whole kingdom only. No allocation by piece, district or modern border."
+  },
+  "priorities": [
+    {"rank": 1, "decision": "Review base 831 spill and omissions, reconcile display identity and reserve stable IDs before integration."},
+    {"rank": 2, "missing": ["literacy", "prestige", "politics.countries.SAX.laws", "pop_v2 profession shares"], "decision": "Obtain evidence or separately approved modeling inputs. Prestige is a game parameter."},
+    {"rank": 3, "missing": ["production and finance calibration", "trade relations", "transport verification", "culture", "religion"], "decision": "Review the builder template and transport graph, then check UID stability, AI, selection and save/load before activation."}
+  ]
+}
