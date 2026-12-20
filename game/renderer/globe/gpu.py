@@ -44,6 +44,32 @@ void main() {
 }
 """
 
+GLOBE_COORDS = """
+// M42-007: latitude/longitude from +, -, *, / and sqrt only. GLSL leaves asin/atan precision to the
+// driver; a software rasteriser (Mesa llvmpipe) answered differently from the CPU pick on whole texels.
+// atan on [0, 1]: reduce above tan(pi/12) by atan(a) = pi/6 + atan((a*sqrt3 - 1)/(a + sqrt3)), then an odd
+// series to a^9 (truncation <= 4.6e-8 rad). Latitude is atan2(y, |xz|), well conditioned at the poles.
+float atan01(float a) {
+    bool big = a > 0.26794919;
+    float r = big ? (a * 1.7320508 - 1.0) / (a + 1.7320508) : a;
+    float z = r * r;
+    float p = r * (1.0 + z * (-0.33333333 + z * (0.2 + z * (-0.14285714 + z * 0.11111111))));
+    return big ? 0.52359878 + p : p;
+}
+float atan2_portable(float y, float x) {
+    float ax = abs(x), ay = abs(y);
+    float mx = max(ax, ay);
+    float r = mx > 0.0 ? atan01(min(ax, ay) / mx) : 0.0;
+    if (ay > ax) r = 1.5707963 - r;
+    if (x < 0.0) r = 3.1415927 - r;
+    return y < 0.0 ? -r : r;
+}
+vec2 lat_lon_deg(vec3 n) {
+    return vec2(degrees(atan2_portable(n.y, length(n.xz))), degrees(atan2_portable(n.x, n.z)));
+}
+
+"""
+
 FRAGMENT_SHADER = """
 #version 330
 uniform isampler2D u_ids;
@@ -81,33 +107,45 @@ uniform usampler2D u_cmask_idx;  // HOLDS-APPLY-01 coast masks: per id texel 0 =
 uniform isampler2D u_cmask_rows; // 16 x N: bit x of row y = land at sub-cell (x from west, y from north)
 uniform int u_cmask_on;
 uniform vec4 u_sea;
+uniform int u_r1;
+uniform sampler2D u_surface;
+uniform int u_mesh;
+uniform sampler2D u_r1_world, u_r1_mid, u_r1_fine;
+uniform vec3 u_r1_center;
+uniform vec2 u_r1_origin;
+
+vec2 offset_deg(vec2 pos, vec2 centre) {
+    return vec2(mod(pos.x - centre.x + 180., 360.) - 180., centre.y - pos.y);
+}
+
+float r1_light(vec2 pos, float footprint) {
+    // Explicit footprints avoid invalid derivatives at longitude wrap or water branches.
+    float lod = log2(max(1., footprint * 15.));
+    vec2 uv = vec2(pos.x + 180., 90. - pos.y) / vec2(360., 180.);
+    float l = textureLod(u_r1_world, uv, lod).r;
+    if ((u_r1 & 3) != 0) {
+        vec2 delta = abs(offset_deg(pos, u_r1_center.xy));
+        // Reach zero inside the overlap before sliding either 3x3 window.
+        float fade = 1. - smoothstep(9., 14., max(delta.x, delta.y));
+        vec2 local = .5 + offset_deg(pos, u_r1_origin) / 45.;
+        if ((u_r1 & 2) != 0) {
+            vec2 m = textureLod(u_r1_mid, local, log2(max(1., footprint * 30.))).rg;
+            float w = fade * (1. - smoothstep(.3, .65, u_r1_center.z));
+            l += w * (m.r - m.g * l);
+        }
+        if ((u_r1 & 1) != 0) {
+            vec2 f = textureLod(u_r1_fine, local, log2(max(1., footprint * 60.))).rg;
+            float w = fade * (1. - smoothstep(.14, .33, u_r1_center.z));
+            l += w * (f.r - f.g * l);
+        }
+    }
+    return 1. + (l * 255. - 128.) / 212. * (1. - smoothstep(87., 90., abs(pos.y)));
+}
 out vec4 f_color;
 
 const float PI = 3.14159265358979;
 
-// M42-007: latitude/longitude from +, -, *, / and sqrt only. GLSL leaves asin/atan precision to the
-// driver; a software rasteriser (Mesa llvmpipe) answered differently from the CPU pick on whole texels.
-// atan on [0, 1]: reduce above tan(pi/12) by atan(a) = pi/6 + atan((a*sqrt3 - 1)/(a + sqrt3)), then an odd
-// series to a^9 (truncation <= 4.6e-8 rad). Latitude is atan2(y, |xz|), well conditioned at the poles.
-float atan01(float a) {
-    bool big = a > 0.26794919;
-    float r = big ? (a * 1.7320508 - 1.0) / (a + 1.7320508) : a;
-    float z = r * r;
-    float p = r * (1.0 + z * (-0.33333333 + z * (0.2 + z * (-0.14285714 + z * 0.11111111))));
-    return big ? 0.52359878 + p : p;
-}
-float atan2_portable(float y, float x) {
-    float ax = abs(x), ay = abs(y);
-    float mx = max(ax, ay);
-    float r = mx > 0.0 ? atan01(min(ax, ay) / mx) : 0.0;
-    if (ay > ax) r = 1.5707963 - r;
-    if (x < 0.0) r = 3.1415927 - r;
-    return y < 0.0 ? -r : r;
-}
-vec2 lat_lon_deg(vec3 n) {
-    return vec2(degrees(atan2_portable(n.y, length(n.xz))), degrees(atan2_portable(n.x, n.z)));
-}
-
+""" + GLOBE_COORDS + """
 ivec2 texel_of(vec2 tc) {
     int x = int(floor(tc.x));
     x = ((x % u_map_size.x) + u_map_size.x) % u_map_size.x;
@@ -155,6 +193,12 @@ int edge_within(vec2 tc, vec2 tpp, float half_px, int d0, vec4 i0, int want) {
     return best;
 }
 
+bool solid(vec3 point) {
+    vec2 ll = lat_lon_deg(normalize(point));
+    vec2 t = vec2(mod(ll.y + 180.,360.) / 360., (90.-ll.x)/180.) * vec2(u_map_size);
+    return info_of(id_at(t)).z == 0. && (u_cmask_on == 0 || !cm_water(t));
+}
+
 void main() {
     // camera ray through this pixel centre: same formula as camera.ray_from_ndc / ray_sphere
     vec2 ndc = 2.0 * (gl_FragCoord.xy + u_pixel_offset) / u_target_size - 1.0;
@@ -163,22 +207,33 @@ void main() {
     vec3 q = u_eye - dot(u_eye, dir) * dir;
     float disc = 1.0 - dot(q, q);
     bool hit = disc >= 0.0;
-    if (u_mode == 1) {
+    vec3 v_pos = q - sqrt(max(disc, 0.0)) * dir;
+    float facet = 1.;
+    if (hit && u_mesh != 0) {
+        vec4 sample3d = texelFetch(u_surface, ivec2(gl_FragCoord.xy + u_pixel_offset), 0);
+        // Preserve all scenario water pixels, including the sub-cell mask.
+        if (sample3d.a > 0. && solid(v_pos) && solid(sample3d.xyz)) {
+            v_pos = sample3d.xyz;
+            facet = sample3d.a;
+        }
+    }
+    if (u_mode == 1 || u_mode == 3) {
         int v = 0;
         if (hit) {
-            vec3 hp = q - sqrt(disc) * dir;
+            vec3 hp = v_pos;
             vec3 hn = normalize(hp);
             vec2 hll = lat_lon_deg(hn);
             float hlat = hll.x;
             float hlon = hll.y;
             v = id_at(vec2(mod(hlon + 180.0, 360.0) / 360.0 * float(u_map_size.x), (90.0 - hlat) / 180.0 * float(u_map_size.y))) + 1;
         }
+        // Float32 carries the exact dense id and resolved position in one read.
+        if (u_mode == 3) { f_color = vec4(v_pos, float(v - 1)); return; }
         f_color = vec4(float(v & 255) / 255.0, float((v >> 8) & 255) / 255.0, float((v >> 16) & 255) / 255.0, 1.0);
         return;
     }
     // Shading uses the hit point (the tangent point just outside the limb, for the anti-aliased rim).
     float cover = clamp(disc / max(fwidth(disc), 1e-12) + 0.5, 0.0, 1.0);
-    vec3 v_pos = q - sqrt(max(disc, 0.0)) * dir;
     vec3 n = normalize(v_pos);
     vec2 ll = lat_lon_deg(n);
     float lat = ll.x;
@@ -201,6 +256,10 @@ void main() {
     // screen-pixel size in id texels (from the surface derivative, seam free)
     float arc = length(fwidth(v_pos));
     float cl = max(cos(radians(lat)), 0.02);
+    col.rgb *= facet;
+    if (hit && u_r1 != 0 && !cmw && i0.z == 0.0 && u_overlay_on == 0) {
+        col.rgb *= r1_light(vec2(lon, lat), degrees(arc) / sqrt(cl));
+    }
     vec2 tpp = vec2(arc / (2.0 * PI * cl / float(u_map_size.x)), arc / (PI / float(u_map_size.y)));
     if (u_overlay_on == 1) {
         int oc = ov_at(tc);
@@ -338,6 +397,11 @@ class GlobeRenderer:
         self._cmask_dummy_rows = ctx.texture((1, 1), 1, np.zeros(1, np.int32).tobytes(), dtype="i4")
         for t_ in (self._cmask_dummy_idx, self._cmask_dummy_rows):
             t_.filter = (moderngl.NEAREST, moderngl.NEAREST)
+        from .earth_relief import Relief
+        from .earth_mesh import EarthMesh
+        self.relief = Relief(ctx)
+        self.mesh = EarthMesh(ctx)
+        self.hit = self.feedback = None
         self._paper_path = ""
         self.geo: GeoData | None = None
         self._color_key: bytes = b""
@@ -353,7 +417,9 @@ class GlobeRenderer:
         for t in (self.id_tex, self.color_tex, self.info_tex, self.overlay_tex):
             if t is not None:
                 t.release()
+        self.hit = None
         self.overlay_tex, self.overlay_key = None, ""  # a new map drops the review overlay; the widget re-uploads it
+        self.mesh.frame = None
         for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
             if t_ is not None:
                 t_.release()
@@ -381,6 +447,7 @@ class GlobeRenderer:
         if i.tobytes() != self._info_key:
             self.info_tex.write(i.tobytes())
             self._info_key = i.tobytes()
+            self.mesh.frame = None
 
     def set_paper(self, path: str) -> None:
         if path == self._paper_path:
@@ -401,6 +468,7 @@ class GlobeRenderer:
 
     def set_coast_masks(self, textures: tuple[np.ndarray, np.ndarray] | None) -> None:
         """HOLDS-APPLY-01: (index map uint8 [H, W], mask table int32 [N, 16]) or None to drop them."""
+        self.mesh.frame = None
         for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
             if t_ is not None:
                 t_.release()
@@ -413,6 +481,7 @@ class GlobeRenderer:
         self.cmask_idx_tex = self.ctx.texture((idx.shape[1], idx.shape[0]), 1, np.ascontiguousarray(idx, dtype=np.uint8).tobytes(), dtype="u1")
         self.cmask_rows_tex = self.ctx.texture((table.shape[1], table.shape[0]), 1,
                                                np.ascontiguousarray(table, dtype=np.int32).tobytes(), dtype="i4")
+        self.mesh.frame = None
         for t_ in (self.cmask_idx_tex, self.cmask_rows_tex):
             t_.filter = (moderngl.NEAREST, moderngl.NEAREST)
 
@@ -458,6 +527,9 @@ class GlobeRenderer:
         self._set(p, "u_info", 2)
         self._set(p, "u_map_size", (self.id_tex.width, self.id_tex.height))
         self._set(p, "u_mode", int(mode))
+        self._set(p, "u_r1", 0)
+        for unit, name in enumerate(("u_r1_world", "u_r1_mid", "u_r1_fine"), 7):
+            self._set(p, name, unit)
 
     def render(self, fbo: moderngl.Framebuffer, viewport: tuple[int, int, int, int], snapshot: CameraSnapshot,
                style: MapStyle, lod_level: int, mode: int = MODE_NORMAL, selected_region: int = -1,
@@ -465,6 +537,8 @@ class GlobeRenderer:
         """overlay_colors: RGBA [16, 4] per overlay class to show the uploaded review overlay; None hides it."""
         if self.id_tex is None or self.geo is None:
             raise RuntimeError("globe map not set")
+        size = (viewport[2], viewport[3])
+        self.mesh.draw(self, snapshot, size)
         fbo.use()
         self.ctx.viewport = viewport
         bg = (0.0, 0.0, 0.0, 1.0) if mode == MODE_ID else style.background
@@ -472,6 +546,9 @@ class GlobeRenderer:
         self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE | moderngl.BLEND)
         p = self.prog
         self._bind_map(mode)
+        self.mesh.bind(p, snapshot, size)
+        if mode == MODE_NORMAL and overlay_colors is None:
+            self.relief.bind(p, snapshot)
         self._set_camera(snapshot, (viewport[2], viewport[3]), (0.0, 0.0))
         self._set(p, "u_background", tuple(float(x) for x in bg))
         has_paper = self.paper_tex is not None and mode == MODE_NORMAL
@@ -497,7 +574,7 @@ class GlobeRenderer:
             cols[: min(16, len(overlay_colors))] = np.asarray(overlay_colors, np.float32)[:16]
             p["u_ov_colors"].write(cols.tobytes())
             self._set(p, "u_ov_edge", (0.10, 0.10, 0.12, 0.75))
-        cm_on = mode == MODE_NORMAL and self.cmask_idx_tex is not None
+        cm_on = (mode == MODE_NORMAL or self.mesh.frame is not None) and self.cmask_idx_tex is not None
         (self.cmask_idx_tex if cm_on else self._cmask_dummy_idx).use(5)
         (self.cmask_rows_tex if cm_on else self._cmask_dummy_rows).use(6)
         self._set(p, "u_cmask_idx", 5)
@@ -515,24 +592,53 @@ class GlobeRenderer:
         w, h = int(target_size[0]), int(target_size[1])
         if not (0 <= px < w and 0 <= py < h):
             return -1
+        self.draw_pick(snapshot, (w, h), px, py)
+        sample = np.frombuffer(self._pick_fbo.read(components=4, dtype="f4"), "f4")
+        self.hit = self.hit_key(snapshot, target_size, px, py), sample
+        return int(sample[3])
+
+    def hit_key(self, snapshot, size, px, py):
+        return snapshot, size, px, py, self.mesh.serial, self.mesh.frame, self.id_tex.glo
+
+    def draw_pick(self, snapshot, size, px, py):
+        w, h = size
         if self._pick_fbo is None:
-            self._pick_fbo = self.ctx.simple_framebuffer((1, 1), components=4)
+            self._pick_fbo = self.ctx.simple_framebuffer((1, 1), components=4, dtype="f4")
         self._pick_fbo.use()
         self.ctx.viewport = (0, 0, 1, 1)
         self.ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE | moderngl.BLEND)
-        self._bind_map(MODE_ID)
+        self._bind_map(3)
+        if self.mesh.frame is not None and self.mesh.frame != (snapshot, (w, h)) and snapshot.site:
+            raise ValueError("stale site frame")
         self._overlay_dummy.use(4)
         self._set(self.prog, "u_overlay", 4)
         self._set(self.prog, "u_overlay_on", 0)
-        self._cmask_dummy_idx.use(5)
-        self._cmask_dummy_rows.use(6)
+        use_coast = self.mesh.bind(self.prog, snapshot, (w, h)) and self.cmask_idx_tex is not None
+        (self.cmask_idx_tex if use_coast else self._cmask_dummy_idx).use(5)
+        (self.cmask_rows_tex if use_coast else self._cmask_dummy_rows).use(6)
         self._set(self.prog, "u_cmask_idx", 5)
         self._set(self.prog, "u_cmask_rows", 6)
-        self._set(self.prog, "u_cmask_on", 0)
+        self._set(self.prog, "u_cmask_on", int(use_coast))
         self._set_camera(snapshot, (w, h), (float(px), float(h - 1 - py)))  # GL rows count from the bottom
         self.vao.render(moderngl.TRIANGLES, vertices=3)
-        rgb = np.frombuffer(self._pick_fbo.read(viewport=(0, 0, 1, 1), components=3), dtype=np.uint8).reshape(1, 3)
-        return int(decode_id_rgb(rgb)[0])
+
+    def poll_hover(self, snapshot, size, x, y):
+        """Only consume a completed result for this exact visible frame and device pixel."""
+        from .surface_feedback import Feedback
+
+        key = self.hit_key(snapshot, size, x, y)
+        if self.hit is not None and self.hit[0] == key:
+            return int(self.hit[1][3])
+        if self.feedback is None:
+            self.feedback = Feedback(self.ctx, 1)
+        ready = self.feedback.take(key)
+        if ready is not None:
+            self.hit = key, ready[0]
+            return int(ready[0, 3])
+        if self.feedback.key is None:
+            self.draw_pick(snapshot, size, x, y)
+            self.feedback.queue(self._pick_fbo, key)
+        return None
 
     @staticmethod
     def _set(prog: moderngl.Program, name: str, value) -> None:
@@ -540,6 +646,11 @@ class GlobeRenderer:
             prog[name].value = value
 
     def release(self) -> None:
+        if self.feedback is not None:
+            self.feedback.release()
+            self.feedback = None
+        self.mesh.release()
+        self.relief.release()
         for o in (self.vao, self.prog, self.id_tex, self.color_tex, self.info_tex, self.paper_tex, self._pick_fbo,
                   self.overlay_tex, self._overlay_dummy, self.cmask_idx_tex, self.cmask_rows_tex,
                   self._cmask_dummy_idx, self._cmask_dummy_rows):

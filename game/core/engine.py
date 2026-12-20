@@ -385,6 +385,13 @@ def _region_index_of_uid(st: SimState, region_uid: int) -> int:
     return int(hit[0]) if hit.size else -1
 
 
+# ETS-M5-B r3: where a new building is staffed only from real idle workers when it completes: the Shackleton lunar base
+# (internal region code from the scenario data) of a game started from the 2035 scenario (start_year, also from the
+# scenario data; both are saved with the game). Everywhere else nothing changes; see _advance_construction_queue.
+M5B_LUNAR_BASE_START_YEAR = 2035
+M5B_LUNAR_BASE_CODES: frozenset[str] = frozenset({"luna_shackleton"})
+
+
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
 
@@ -1416,7 +1423,16 @@ class SimulationCore:
                 st.bldg_level[target_b] = new_lvl
                 tot_slots = 0
                 tot_emp = 0
-                idle_by_prof = self._idle_workers_by_profession(int(st.bldg_region_id[target_b])) if old_lvl > 0 else None
+                # ETS-M5-B r3: only at the 2035 Shackleton lunar base (internal region code and scenario start year,
+                # never a display name or array number) does a new building (level 0 -> 1) hire, before this week's
+                # payroll, just the region's idle workers of the same profession, as an added level already does
+                # everywhere. Everywhere else a new building still opens with its template jobs filled (unchanged).
+                b_region = int(st.bldg_region_id[target_b])
+                lunar_base = (int(st.start_year) == M5B_LUNAR_BASE_START_YEAR
+                              and 0 <= b_region < len(st.region_idx_to_code)
+                              and st.region_idx_to_code[b_region] in M5B_LUNAR_BASE_CODES)
+                idle_by_prof = (self._idle_workers_by_profession(b_region)
+                                if old_lvl > 0 or lunar_base else None)
                 for p in range(PROFESSION_COUNT):
                     s_val = int(st.bldg_job_slots[target_b, p])
                     if old_lvl > 0:
@@ -1424,7 +1440,11 @@ class SimulationCore:
                     else:
                         new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
                     st.bldg_job_slots[target_b, p] = new_s
-                    if old_lvl == 0:
+                    if old_lvl == 0 and lunar_base:
+                        hire = min(new_s, int(idle_by_prof[p]))
+                        st.bldg_employed_by_prof[target_b, p] = hire
+                        idle_by_prof[p] -= hire
+                    elif old_lvl == 0:
                         st.bldg_employed_by_prof[target_b, p] = new_s
                     elif idle_by_prof is not None and new_s > s_val and idle_by_prof[p] > 0:
                         # Staff the added level from this region's idle workers of the same profession (a new
