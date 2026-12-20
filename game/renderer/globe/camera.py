@@ -28,6 +28,14 @@ class CameraSnapshot:
     pitch_deg: float
     distance: float
     fov_deg: float = 35.0
+    site: float = 0.0
+
+    @property
+    def lift(self):
+        # Keep the last wheel interval at full height. The camera still orbits
+        # continuously and the original outer fade is unchanged below site .78.
+        t = min(1., max(0., (self.site - .78) / .12))
+        return self.site + (1.-self.site) * t*t*(3.-2.*t)
 
 
 def wrap_deg(a: float) -> float:
@@ -46,11 +54,22 @@ def latlon_of_unit(p: np.ndarray) -> tuple[float, float]:
 
 
 def eye_position(s: CameraSnapshot) -> np.ndarray:
-    return unit_of_latlon(s.pitch_deg, s.yaw_deg) * (1.0 + s.distance)
+    target = unit_of_latlon(s.pitch_deg, s.yaw_deg)
+    if s.site:
+        # Orbit the geographic target instead of moving the target under the cursor.
+        return target - basis(s)[2] * s.distance * (1.0 - .74 * s.site)
+    return target * (1.0 + s.distance)
 
 
 def basis(s: CameraSnapshot) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(right, up, forward) unit vectors of the camera."""
+    if s.site:
+        angle = math.radians(60 * s.site)
+        r = unit_of_latlon(0., s.yaw_deg + 90.)
+        nadir = -unit_of_latlon(s.pitch_deg, s.yaw_deg)
+        north = np.cross(r, nadir)
+        f = math.cos(angle)*nadir + math.sin(angle)*north
+        return r, np.cross(r, f), f
     eye = eye_position(s)
     f = -eye / np.linalg.norm(eye)
     r = np.cross(f, np.array([0.0, 1.0, 0.0]))
@@ -69,7 +88,7 @@ def view_matrix(s: CameraSnapshot) -> np.ndarray:
 
 
 def clip_planes(s: CameraSnapshot) -> tuple[float, float]:
-    near = max(1e-4, s.distance * 0.2)
+    near = max(1e-4, s.distance * (0.025 if s.site else 0.2))
     far = s.distance + 3.0
     return near, far
 
@@ -114,9 +133,9 @@ def ray_sphere(origin: np.ndarray, direction: np.ndarray, radius: float = 1.0) -
     return None
 
 
-def latlon_at_ndc(s: CameraSnapshot, x: float, y: float, aspect: float) -> tuple[float, float] | None:
+def latlon_at_ndc(s: CameraSnapshot, x: float, y: float, aspect: float, radius: float = 1.) -> tuple[float, float] | None:
     o, d = ray_from_ndc(s, x, y, aspect)
-    t = ray_sphere(o, d)
+    t = ray_sphere(o, d, radius)
     if t is None:
         return None
     return latlon_of_unit(o + t * d)
@@ -140,11 +159,13 @@ class OrbitCamera:
     """Mutable camera driven by the widget; snapshot() freezes it for a frame."""
 
     def __init__(self, yaw_deg: float = 10.0, pitch_deg: float = 30.0, distance: float = DIST_DEFAULT, fov_deg: float = 35.0) -> None:
+        self.mesh_enabled = False
         self.home = (yaw_deg, pitch_deg, distance)
         self.yaw_deg, self.pitch_deg, self.distance, self.fov_deg = yaw_deg, pitch_deg, distance, fov_deg
 
     def snapshot(self) -> CameraSnapshot:
-        return CameraSnapshot(self.yaw_deg, self.pitch_deg, self.distance, self.fov_deg)
+        k = max(0., min(1., (.22-self.distance)/.1)) if self.mesh_enabled else 0.
+        return CameraSnapshot(self.yaw_deg, self.pitch_deg, self.distance, self.fov_deg, k*k*(3.-2.*k))
 
     def reset(self) -> None:
         self.yaw_deg, self.pitch_deg, self.distance = self.home
@@ -160,14 +181,23 @@ class OrbitCamera:
         self.yaw_deg = wrap_deg(self.yaw_deg - dx_px * k)
         self.pitch_deg = max(-PITCH_LIMIT, min(PITCH_LIMIT, self.pitch_deg + dy_px * k))
 
-    def zoom_at(self, steps: float, ndc_x: float, ndc_y: float, aspect: float) -> None:
+    def zoom_at(self, steps: float, ndc_x: float, ndc_y: float, aspect: float,
+                surface: np.ndarray | None = None, drawn: CameraSnapshot | None = None) -> None:
         """Wheel zoom keeping the surface point under the cursor fixed on screen (centre if off-globe)."""
-        target = latlon_at_ndc(self.snapshot(), ndc_x, ndc_y, aspect)
+        elevation = 0.
+        if surface is not None and drawn is not None and drawn.site > 0.:
+            target = latlon_of_unit(surface)
+            # Convert the displayed radial offset back to full site scale. Multiple
+            # wheel events may accumulate before the next frame is presented.
+            elevation = max(0., float(np.linalg.norm(surface)) - 1.) / drawn.lift
+        else:
+            target = latlon_at_ndc(self.snapshot(), ndc_x, ndc_y, aspect)
         self.distance = max(DIST_MIN, min(DIST_MAX, self.distance * (ZOOM_STEP ** steps)))
         if target is None:
             return
         for _ in range(12):
-            now = latlon_at_ndc(self.snapshot(), ndc_x, ndc_y, aspect)
+            snap = self.snapshot()
+            now = latlon_at_ndc(snap, ndc_x, ndc_y, aspect, 1. + snap.lift * elevation)
             if now is None:
                 return
             dlat = target[0] - now[0]
