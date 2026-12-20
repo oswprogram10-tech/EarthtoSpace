@@ -955,6 +955,8 @@ A에서 아무것도 누르지 않은 대조 실행은 정상이었다.
 
 ### 12.2 수정 (기존 저널 확인 필터와 같은 방식)
 
+커밋: `1329d24`(수정·시험 6개), `93a4048`(실제 진입점 점검 도구), `ec42ce7`(이 보고서), 그다음 HANDOFF 커밋.
+
 | 파일 | 내용 |
 |---|---|
 | `game/core/commands.py` | `PlaceReliefOrderCommand`·`CancelReliefOrderCommand`에 `timeline: int = -1`. 엔진은 읽지 않는다. 명령 기록 키(`to_log_key`)·실행 순서·저장에 들어가지 않는다 |
