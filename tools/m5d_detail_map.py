@@ -65,6 +65,9 @@ SEA_VISIBLE = STREAM_VISIBLE  # the water tint (and its shore wash band) shows a
 SEA_HALF = 0.5  # the drawn shoreline: half water colour, half ground
 LANDING_END_SEA = 0.75  # the landing road ends a little into the drawn water, so it visibly meets it
 LANDING_MAX_EXTENSION_M = 20.0  # TODO(balance): longest straight run added past the routed shore cell
+# P1: honest names for ground-only features (no pier, stall or crop model in the approved kit)
+LANDING_LABEL = "나루 길 끝 (지면 표현만 — 선창·접안 시설·배 모델 없음)"
+MARKET_LABEL = "장터 마당 (빈 마당 지면 표현만 — 장옥·좌판 모델 없음)"
 SHORE_SHIFT_MAX_M = 8.0  # TODO(balance): how far a shore plant may move inland off the drawn water before it is dropped
 
 
@@ -316,6 +319,34 @@ class Drawn:
     def z(self, x, y) -> np.ndarray:
         return mesh_height(self.heights, self.step, x, y)
 
+    def z_natural(self, x, y) -> np.ndarray:
+        """The drawn surface before house sites were levelled (R2-QA)."""
+        return mesh_height(getattr(self, "heights_natural", self.heights), self.step, x, y)
+
+    def slope_deg(self, x, y, natural: bool = False) -> np.ndarray:
+        """Slope of the drawn triangle (a, c, b) / (b, c, d) under each point, in degrees."""
+        h = (getattr(self, "heights_natural", self.heights) if natural else self.heights).astype(np.float64)
+        x = np.asarray(x, dtype=np.float64)
+        y = np.asarray(y, dtype=np.float64)
+        n = h.shape[0]
+        gx = np.clip(x / self.step, 0.0, n - 1.0)
+        gy = np.clip(y / self.step, 0.0, n - 1.0)
+        j = np.minimum(gx.astype(int), n - 2)
+        i = np.minimum(gy.astype(int), n - 2)
+        lower = (gx - j) + (gy - i) <= 1.0
+        a, b, c, d = h[i, j], h[i, j + 1], h[i + 1, j], h[i + 1, j + 1]
+        dzdx = np.where(lower, b - a, d - c) / self.step
+        dzdy = np.where(lower, c - a, d - b) / self.step
+        return np.degrees(np.arctan(np.hypot(dzdx, dzdy)))
+
+    def cells(self, poly: np.ndarray, sample: float = 0.25) -> set:
+        """Grid cells (row i, col j) the polygon covers (dense samples every `sample` m and its edges)."""
+        q = self.poly_points(poly, sample, sample)
+        n = self.heights.shape[0]
+        i = np.clip(np.floor(q[:, 1] / self.step).astype(int), 0, n - 2)
+        j = np.clip(np.floor(q[:, 0] / self.step).astype(int), 0, n - 2)
+        return set(zip(i.tolist(), j.tolist()))
+
     def stream_value(self, x, y) -> np.ndarray:
         return mask_value(self.stream, self.step, x, y)
 
@@ -350,6 +381,165 @@ class Drawn:
             q = np.stack([gx.ravel(), gy.ravel()], axis=1)
             pts.append(q[point_in_poly(q[:, 0], q[:, 1], poly)])
         return np.vstack(pts)
+
+
+def cell_vertices(cells) -> set:
+    return {(i + a, j + b) for i, j in cells for a in (0, 1) for b in (0, 1)}
+
+
+def steep_contacts(pad: set, H: float, nat_h: np.ndarray, protected: set, exclude: set, step: float,
+                   max_deg: float) -> set:
+    """R2-QA: protected grid points that share a drawn triangle with the levelled pad (pad points at H, every other
+    point natural) where that triangle would be steeper than max_deg and than nature: grading may not ease a
+    protected point, so the site or the field there must move."""
+    n = nat_h.shape[0]
+    cells = {(i + a, j + b) for i, j in pad for a in (-1, 0) for b in (-1, 0)}
+    out = set()
+    for i, j in sorted(cells):
+        if not (0 <= i < n - 1 and 0 <= j < n - 1):
+            continue
+        for tri in (((i, j), (i + 1, j), (i, j + 1)), ((i, j + 1), (i + 1, j), (i + 1, j + 1))):
+            if not any(v in pad for v in tri):
+                continue
+            prot = [v for v in tri if v in protected and v not in exclude]
+            if not prot:
+                continue
+            z = [H if v in pad else float(nat_h[v]) for v in tri]
+            zn = [float(nat_h[v]) for v in tri]
+            if tri[0] == (i, j):  # (a, c, b): dz/dx = b - a, dz/dy = c - a
+                g = math.degrees(math.atan(math.hypot(z[2] - z[0], z[1] - z[0]) / step))
+                gn = math.degrees(math.atan(math.hypot(zn[2] - zn[0], zn[1] - zn[0]) / step))
+            else:  # (b, c, d): dz/dx = d - c, dz/dy = d - b
+                g = math.degrees(math.atan(math.hypot(z[2] - z[1], z[2] - z[0]) / step))
+                gn = math.degrees(math.atan(math.hypot(zn[2] - zn[1], zn[2] - zn[0]) / step))
+            if g > max(max_deg, gn) + 1e-3:
+                out.update(prot)
+    return out
+
+
+def tri_slopes(h: np.ndarray, step: float) -> tuple[np.ndarray, np.ndarray]:
+    """Slopes (degrees) of the two drawn triangles (a, c, b) and (b, c, d) of every grid cell."""
+    h = h.astype(np.float64)
+    a, b, c, d = h[:-1, :-1], h[:-1, 1:], h[1:, :-1], h[1:, 1:]
+    s1 = np.degrees(np.arctan(np.hypot(b - a, c - a) / step))
+    s2 = np.degrees(np.arctan(np.hypot(d - c, d - b) / step))
+    return s1, s2
+
+
+def grading_tri_slopes(graded: np.ndarray, natural: np.ndarray, step: float, max_deg: float) -> np.ndarray:
+    """R2-QA: boolean per triangle (2, n-1, n-1): changed by grading and steeper than max_deg and than nature."""
+    g1, g2 = tri_slopes(graded, step)
+    n1, n2 = tri_slopes(natural, step)
+    ch = np.abs(graded.astype(np.float64) - natural.astype(np.float64)) > 1e-6
+    touch = ch[:-1, :-1] | ch[:-1, 1:] | ch[1:, :-1] | ch[1:, 1:]
+    return np.stack([touch & (g1 > np.maximum(n1, max_deg) + 1e-3), touch & (g2 > np.maximum(n2, max_deg) + 1e-3)])
+
+
+def grading_extent(D, pads: list, blends: list, outlines: list, sample: float = 0.5) -> dict:
+    """R3: the transition contract measured on the DRAWN surface (the 4 m triangles the renderer interpolates).
+
+    Grid points change only on a terrace's pad and within its band (blend_m of a pad grid point); a drawn triangle
+    changes wherever one of its corners does, so the drawn change may reach one cell diagonal (step * sqrt 2, the
+    interpolation margin) past the band. Sampled every `sample` m: the drawn change beyond band + margin must be 0
+    (beyond_margin_samples), and the changed grid points outside their band are counted exactly."""
+    nat = D.heights_natural.astype(np.float64)
+    hts = D.heights.astype(np.float64)
+    step = float(D.step)
+    margin = step * math.sqrt(2.0)
+    out = {"interp_margin_m": round(margin, 3), "band_m_by_terrace": [round(float(b), 1) for b in blends],
+           "changed_grid_points": 0, "grid_points_outside_band": 0, "changed_drawn_samples": 0,
+           "beyond_margin_samples": 0, "max_change_beyond_margin_m": 0.0, "max_reach_from_pad_m": 0.0,
+           "max_reach_past_band_m": 0.0, "max_reach_from_footprint_m": 0.0}
+    ch = np.abs(hts - nat) > 1e-6
+    if not ch.any() or not pads:
+        return out
+    ci, cj = np.nonzero(ch)
+    out["changed_grid_points"] = int(ch.sum())
+    # exact: every changed grid point lies within the band of some terrace
+    vin = np.full(ci.shape, np.inf)
+    for pv, b in zip(pads, blends):
+        if len(pv):
+            for k in range(0, len(ci), 20000):
+                d = np.sqrt(((ci[k:k + 20000, None] - pv[None, :, 0]) ** 2 + (cj[k:k + 20000, None] - pv[None, :, 1]) ** 2).min(1)) * step
+                vin[k:k + 20000] = np.minimum(vin[k:k + 20000], d - b)
+    out["grid_points_outside_band"] = int((vin > 1e-6).sum())
+    # sampled drawn surface around every changed grid point (one cell diagonal + 1 m beyond)
+    pad_r = margin + 1.0
+    x0, x1 = cj.min() * step - pad_r, cj.max() * step + pad_r
+    y0, y1 = ci.min() * step - pad_r, ci.max() * step + pad_r
+    gx, gy = np.meshgrid(np.arange(x0, x1 + sample, sample), np.arange(y0, y1 + sample, sample))
+    px, py = gx.ravel(), gy.ravel()
+    lim = float(D.heights.shape[0] - 1) * step
+    keep = (px >= 0) & (py >= 0) & (px <= lim) & (py <= lim)
+    px, py = px[keep], py[keep]
+    dz = np.abs(D.z(px, py).astype(np.float64) - D.z_natural(px, py).astype(np.float64))
+    m = dz > 1e-5
+    px, py, dz = px[m], py[m], dz[m]
+    out["changed_drawn_samples"] = int(m.sum())
+    if not px.size:
+        return out
+    past = np.full(px.shape, np.inf)  # distance past the nearest terrace's band
+    reach = np.full(px.shape, np.inf)  # distance from the nearest pad grid point
+    for pv, b in zip(pads, blends):
+        if not len(pv):
+            continue
+        vx, vy = pv[:, 1] * step, pv[:, 0] * step
+        for k in range(0, len(px), 20000):
+            d = np.hypot(px[k:k + 20000, None] - vx[None], py[k:k + 20000, None] - vy[None]).min(1)
+            past[k:k + 20000] = np.minimum(past[k:k + 20000], d - b)
+            reach[k:k + 20000] = np.minimum(reach[k:k + 20000], d)
+    beyond = past > margin + 1e-6
+    out["beyond_margin_samples"] = int(beyond.sum())
+    out["max_change_beyond_margin_m"] = round(float(dz[beyond].max()), 5) if beyond.any() else 0.0
+    out["max_reach_from_pad_m"] = round(float(reach.max()), 2)
+    out["max_reach_past_band_m"] = round(float(past.max()), 2)
+    if not outlines:
+        return out
+    dfp = np.full(px.shape, np.inf)
+    for poly in outlines:
+        a, b2 = poly, np.roll(poly, -1, axis=0)
+        for k in range(0, len(px), 20000):
+            xx, yy = px[k:k + 20000], py[k:k + 20000]
+            d = np.min(seg_dist(xx[:, None], yy[:, None], a[None, :, 0], a[None, :, 1], b2[None, :, 0], b2[None, :, 1]), axis=1)
+            d = np.where(point_in_poly(xx, yy, poly), 0.0, d)
+            dfp[k:k + 20000] = np.minimum(dfp[k:k + 20000], d)
+    out["max_reach_from_footprint_m"] = round(float(dfp.max()), 2)
+    return out
+
+
+def site_polygon(fp, margin: float) -> np.ndarray:
+    """A house footprint (corners (-x,-z), (+x,-z), (+x,+z), (-x,+z)) grown by margin on every side."""
+    fp = np.asarray(fp, dtype=np.float64)
+    r = fp[1] - fp[0]
+    f = fp[3] - fp[0]
+    r /= max(np.linalg.norm(r), 1e-12)
+    f /= max(np.linalg.norm(f), 1e-12)
+    sx, sz = np.array([-1, 1, 1, -1]), np.array([-1, -1, 1, 1])
+    return fp + margin * (sx[:, None] * r + sz[:, None] * f)
+
+
+def field_samples(poly: np.ndarray, step: float = 0.5) -> np.ndarray:
+    """R2-QA: a field's surface every 0.5 m (interior grid + corners), as the independent review checks it."""
+    poly = np.asarray(poly, dtype=np.float64)
+    lo, hi = poly.min(axis=0), poly.max(axis=0)
+    g = np.mgrid[lo[0]:hi[0] + 1e-9:step, lo[1]:hi[1] + 1e-9:step].reshape(2, -1).T
+    g = g[point_in_poly(g[:, 0], g[:, 1], poly)]
+    return np.vstack([g, poly])
+
+
+def field_surface_faults(D: "Drawn", poly, kind: str, fr: dict) -> dict:
+    """R2-QA: the field limits (relief, mean and peak slope) on the DRAWN triangles, sampled every 0.5 m."""
+    g = field_samples(poly)
+    z = D.z(g[:, 0], g[:, 1])
+    sl = D.slope_deg(g[:, 0], g[:, 1])
+    rel = float(np.ptp(z))
+    if kind == "paddy":
+        bad = (rel > fr["paddy_max_relief_m"] + 1e-6 or sl.mean() > fr["paddy_max_slope_deg"] + 1e-6
+               or sl.max() > fr["paddy_max_slope_peak_deg"] + 1e-6)
+    else:
+        bad = rel > fr["dry_max_relief_m"] + 1e-6 or sl.max() > fr["dry_max_slope_deg"] + 1e-6
+    return {"bad": bool(bad), "relief_m": round(rel, 3), "slope_mean_deg": round(float(sl.mean()), 3),
+            "slope_max_deg": round(float(sl.max()), 3)}
 
 
 def disc_points(x: float, y: float, r: float) -> tuple[np.ndarray, np.ndarray]:
@@ -593,8 +783,10 @@ class CostGrid:
 
 
 def make_road(cls: str, rid: str, pts: np.ndarray, T: Terrain, widths: dict, smooth: bool = True) -> dict:
-    p = chaikin(pts, 2) if smooth and len(pts) > 2 else pts
-    p = resample(p, 4.0)
+    if smooth or len(pts) <= 2:
+        p = resample(chaikin(pts, 2) if smooth and len(pts) > 2 else pts, 4.0)
+    else:  # R3: an unsmoothed polyline (a door path with its bend at the front edge) keeps its corners
+        p = np.vstack([resample(pts[k:k + 2], 4.0)[(1 if k else 0):] for k in range(len(pts) - 1)])
     p[:, 0] = np.clip(p[:, 0], 0.0, T.W)
     p[:, 1] = np.clip(p[:, 1], 0.0, T.W)
     z = T.height(p[:, 0], p[:, 1])
@@ -616,8 +808,55 @@ def weighted_choice(rng, mix: dict) -> str:
 def house_dims(kit: dict, model: str, cfg: dict) -> dict:
     m = kit["models"][model]
     s = float(cfg["house_widths_m"][model]) / (2.0 * m["half_width_m"])
+    dx = float(cfg["house_rules"].get("door_local_x_m", {}).get(model, 0.0))
+    # R3: how far the plinth / lowest step front at the door lies behind the footprint front (rotation and scale
+    # applied by door_point with the placed footprint)
+    dz = float(cfg["house_rules"].get("door_front_local_z_m", {}).get(model, m["half_depth_front_m"]))
     return {"scale": s, "hx": m["half_width_m"] * s, "hb": m["half_depth_back_m"] * s, "hf": m["half_depth_front_m"] * s,
-            "porch": m["porch_m"] * s, "approach_h": m["approach_h_m"] * s}
+            "porch": m["porch_m"] * s, "approach_h": m["approach_h_m"] * s, "door_x": dx * s,
+            "door_inset": max(0.0, (m["half_depth_front_m"] - dz) * s)}
+
+
+def nearest_on_polyline(p: np.ndarray, xy: np.ndarray) -> np.ndarray:
+    """The point of the polyline xy nearest to p."""
+    a, b = xy[:-1], xy[1:]
+    ab = b - a
+    t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0.0, 1.0)
+    q = a + ab * t[:, None]
+    return q[int(np.argmin(np.hypot(*(q - p).T)))]
+
+
+def door_point(fp: np.ndarray, door_x: float, inset: float = 0.0) -> np.ndarray:
+    """R2-QA: the real door of a placed model: on the front edge (corners 3 -> 2 run along local +X) at door_x.
+    R3: `inset` metres back from the front edge toward the back (corners 3 -> 0), e.g. the plinth front of a straw
+    house whose eaves / footprint reach beyond it."""
+    fp = np.asarray(fp, dtype=np.float64)
+    r = fp[2] - fp[3]
+    r /= max(np.linalg.norm(r), 1e-12)
+    f = fp[3] - fp[0]
+    f /= max(np.linalg.norm(f), 1e-12)
+    return (fp[2] + fp[3]) / 2 + r * door_x - f * inset
+
+
+def facility_outline(f: dict):
+    """R3: the ground a facility takes: a ground-only yard / landing `polygon` or a building's floor `footprint`."""
+    if "polygon" in f:
+        return np.array(f["polygon"], dtype=np.float64)
+    if "footprint" in f:
+        return np.array(f["footprint"], dtype=np.float64)
+    return None
+
+
+def entrance_landing(fp: np.ndarray, door: np.ndarray, width: float, depth: float) -> np.ndarray:
+    """R3: the landing in front of a door: `width` across, `depth` out from the door point along the front normal."""
+    fp = np.asarray(fp, dtype=np.float64)
+    r = fp[2] - fp[3]
+    r /= max(np.linalg.norm(r), 1e-12)
+    f = fp[3] - fp[0]
+    f /= max(np.linalg.norm(f), 1e-12)
+    d = np.asarray(door, dtype=np.float64)[:2]
+    w = r * width / 2
+    return np.array([d - w, d + w, d + w + f * depth, d - w + f * depth])
 
 
 class Layout:
@@ -720,7 +959,7 @@ class Layout:
             r = make_road("lane", "landing", lp, T, widths)
             self.roads.append(r)  # continued to the drawn water by extend_landing() once houses and fields stand
             end = r["points"][-1]
-            self.facilities.append({"id": "landing", "type": "landing", "label": "포구 접안로·선창 터",
+            self.facilities.append({"id": "landing", "type": "landing", "label": LANDING_LABEL,
                                     "road": "landing", "shore_point": end[:2], "status": "ground_only",
                                     "blocked_assets": [x for x in st["blocked_assets"] if any(k in x for k in ("선창", "어선", "객주"))]})
         # lanes: from points of the main road inside the settlement, toward buildable ground
@@ -816,7 +1055,7 @@ class Layout:
                     continue
                 if poly_dist_to_polyline(pts, main) < hw + 0.5:
                     continue
-                fac = {"id": "market_square", "type": "market_square", "label": "장터 마당",
+                fac = {"id": "market_square", "type": "market_square", "label": MARKET_LABEL,
                        "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
                        "z": round(float(h.mean()), 3), "status": "ground_only",
                        "blocked_assets": [x for x in st["blocked_assets"] if "장옥" in x]}
@@ -836,8 +1075,8 @@ class Layout:
         n = np.array([-t[1], t[0]]) * side
         dm = house_dims(self.kit, model, cfg)
         hw = road["width_m"] / 2
-        door = xy[k] + n * (hw + door_len)  # door threshold (front wall + porch)
-        c = door + n * dm["hf"]
+        front = xy[k] + n * (hw + door_len)  # middle of the front edge (front wall + steps)
+        c = front + n * dm["hf"]
         yaw = math.atan2(-n[0], -n[1])  # local +Z faces the road
         corners = obb_corners(c[0], c[1], yaw, dm["hx"], dm["hb"], dm["hf"])
         pts = sample_poly(corners, 5)
@@ -860,12 +1099,21 @@ class Layout:
             if polys_overlap(corners, np.array(o["footprint"]), hr["min_wall_gap_m"]):
                 return self.reject("house_overlap")
         for f in self.facilities:
-            if "polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 1.0):
+            fo = facility_outline(f)
+            if fo is not None and polys_overlap(corners, fo, 1.0):
                 return self.reject("house_on_facility")
         for r in self.roads:
             if poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + hr["road_clearance_m"]:
                 return self.reject("house_on_road")
-        lane_pt = xy[k] + n * hw
+        # R2-QA: the path starts at the model's real door (local X door_x on the front edge) and runs straight to the
+        # nearest point of the road's centre line; road_point is where it crosses the road edge
+        # R3: the path is checked from the front edge out to the road (the yard part, unchanged rules) and drawn on
+        # from the plinth / step front at the door (door_inset back, on the levelled site under the eaves)
+        door = door_point(corners, dm["door_x"])
+        plinth = door_point(corners, dm["door_x"], dm["door_inset"])
+        join = nearest_on_polyline(door, xy)
+        to_door = door - join
+        lane_pt = join + to_door / max(np.linalg.norm(to_door), 1e-9) * hw
         dp = np.linspace(door, lane_pt, 6)
         if np.hypot(*(door - lane_pt)) > hr["door_path_m"][1] + 1e-6:
             return self.reject("door_path_long")
@@ -873,8 +1121,7 @@ class Layout:
         run = np.hypot(*np.diff(dp, axis=0).T)
         if run.sum() > 0 and math.degrees(math.atan(np.abs(np.diff(dz)).max() / max(run.max(), 1e-6))) > hr["max_door_path_slope_deg"]:
             return self.reject("door_path_steep")
-        for o in self.houses:
-            q = np.array(o["footprint"])
+        for q in [np.array(o["footprint"]) for o in self.houses] + [np.array(f["footprint"]) for f in self.facilities if "footprint" in f]:
             if point_in_poly(dp[:, 0], dp[:, 1], q).any():
                 return self.reject("door_path_blocked")
         if not self.in_state(np.vstack([pts, dp])):
@@ -886,11 +1133,17 @@ class Layout:
             "x": round(float(c[0]), 3), "y": round(float(c[1]), 3), "z": math.floor(base * 1000.0) / 1000.0, "z_centre": round(zc, 3),
             "yaw_deg": round(math.degrees(yaw) % 360.0, 3), "scale": round(dm["scale"], 5),
             "footprint": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
-            "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.drawn.z([door[0]], [door[1]])[0]), 3)],
+            "door": [round(float(plinth[0]), 3), round(float(plinth[1]), 3), round(float(T.drawn.z([plinth[0]], [plinth[1]])[0]), 3)],
+            "door_edge": [round(float(door[0]), 3), round(float(door[1]), 3)],
             "road": road["id"], "road_point": [round(float(lane_pt[0]), 3), round(float(lane_pt[1]), 3)],
             "door_path_m": round(float(np.hypot(*(door - lane_pt))), 3),
+            "door_path_eaves_m": round(float(dm["door_inset"]), 3),
+            "road_join": [round(float(join[0]), 3), round(float(join[1]), 3)],
             "relief_m": round(float(np.ptp(h)), 3)})
-        self.roads.append(make_road("door", f"door_{self.houses[-1]['id']}", np.vstack([door, lane_pt]), T, cfg["roads"], smooth=False))
+        # P1: the door path runs on to the road's centre line (through the road edge point), so it joins the road
+        # in the drawn ground and in the road graph, on any curve; the road is drawn over its last part
+        pts_door = np.vstack([plinth, door, join]) if dm["door_inset"] > 1e-6 else np.vstack([door, join])
+        self.roads.append(make_road("door", f"door_{self.houses[-1]['id']}", pts_door, T, cfg["roads"], smooth=False))
         return True
 
     def place_houses(self, anchor):
@@ -969,79 +1222,859 @@ class Layout:
                 self.try_house(model, "dwelling", r, k, -side, self.rng.uniform(lo, hi))
 
     # fields ----------------------------------------------------------------
+    def _field_reject(self, why: str):
+        self.reject(why)
+        return None
+
+    def _field_check(self, corners: np.ndarray, want_paddy: bool, fr: dict):
+        """(kind, heights, access distance) if the plot fits, else None. Kind: paddy where asked and the plot is
+        flat enough, else dry where the dry-field limits hold."""
+        T, cfg = self.T, self.cfg
+        pts = sample_poly(corners, 6)
+        if not ((pts > 5).all() and (pts < T.W - 5).all()):
+            return self._field_reject("field_window")
+        if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < fr["min_sea_distance_m"]).any():
+            return self._field_reject("field_sea")
+        if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
+            return self._field_reject("field_drainage")
+        h = T.height(pts[:, 0], pts[:, 1])
+        sl = T.field("slope", pts[:, 0], pts[:, 1])
+        if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
+                and np.ptp(h) <= fr["paddy_max_relief_m"]):
+            kind = "paddy"
+        elif sl.max() <= fr["dry_max_slope_deg"] and np.ptp(h) <= fr["dry_max_relief_m"]:
+            kind = "dry"
+        else:
+            return self._field_reject("field_too_steep")
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+
+        def near(bb, m):
+            return not (bb[0] > hi[0] + m or bb[2] < lo[0] - m or bb[1] > hi[1] + m or bb[3] < lo[1] - m)
+
+        for o, bb in zip(self.houses, self._house_bb):
+            if near(bb, fr["house_gap_m"] * 2) and polys_overlap(corners, np.array(o["footprint"]), fr["house_gap_m"] * 2):
+                return self._field_reject("field_house_gap")
+        for o, bb in zip(self.fields, self._field_bb):
+            if near(bb, fr["bund_gap_m"] * 2) and polys_overlap(corners, np.array(o["polygon"]), fr["bund_gap_m"] * 2):
+                return self._field_reject("field_field_gap")
+        if any(facility_outline(f) is not None and polys_overlap(corners, facility_outline(f), 2.0) for f in self.facilities):
+            return self._field_reject("field_facility")
+        for r, bb, xy in self._road_bb:
+            if near(bb, r["width_m"] / 2 + 1.0) and poly_dist_to_polyline(pts, xy) < r["width_m"] / 2 + 0.8:
+                return self._field_reject("field_road")
+        dmin = min(poly_dist_to_polyline(pts, xy) for r, bb, xy in self._road_bb if r["class"] in ("main", "lane", "farm"))
+        if dmin > fr["access_m"]:
+            return self._field_reject("field_no_access")
+        dp = T.drawn.poly_points(corners, 1.0, 1.0)
+        if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
+            return self._field_reject("field_drawn_stream")
+        if not self.in_state(pts):
+            return self._field_reject("field_outside_state")
+        return kind, h, dmin
+
     def place_fields(self, anchor):
+        """P1: fields in rows along both sides of every main road, lane and farm track, growing outward from the
+        point of each road nearest the village. A column is up to row_tiers_max plots deep (its long side along the
+        road, road_setback_m clear of the road edge); neighbours keep 2 x bund_gap_m between them, so paddies on
+        flat low ground join into blocks split only by bunds. Fields are a ground layer (no crop models)."""
         st, T, cfg = self.st, self.T, self.cfg
         fr = cfg["field_rules"]
         target_m2 = st["field_target_ha"] * 1e4
         area = {"paddy": 0.0, "dry": 0.0}
         want = {"paddy": target_m2 * st["paddy_share"], "dry": target_m2 * (1 - st["paddy_share"])}
         (wlo, whi), (dlo, dhi) = st["field_size_m"]
-        plo, phi = fr["paddy_size_m"]
-        access = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
-        acc_xy = np.vstack([road_xy(r) for r in access])
+        (plo, phi), (qlo, qhi) = fr["paddy_size_m"]
+        gap = fr["bund_gap_m"] * 2
         land = ~T.field("water", *np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))
         lowland = np.quantile(T.height(*np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))[land], fr["paddy_lowland_quantile"])
-        for _ in range(14000):
-            if area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]:
-                break
-            x, y = self.rng.uniform(20, T.W - 20, size=2)
-            k = int(np.argmin(np.hypot(acc_xy[:, 0] - x, acc_xy[:, 1] - y)))
-            if np.hypot(acc_xy[k, 0] - x, acc_xy[k, 1] - y) > fr["access_m"] + max(whi, dhi) / 2:
+
+        def bbox(p):
+            p = np.asarray(p, dtype=np.float64)
+            return (float(p[:, 0].min()), float(p[:, 1].min()), float(p[:, 0].max()), float(p[:, 1].max()))
+
+        self._house_bb = [bbox(h["footprint"]) for h in self.houses]
+        self._field_bb = []
+        self._road_bb = [(r, bbox(road_xy(r)), road_xy(r)) for r in self.roads]
+        access = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
+        walks = []
+        for r in access:
+            xy = road_xy(r)
+            seg = np.hypot(*np.diff(xy, axis=0).T)
+            s = np.concatenate([[0.0], np.cumsum(seg)])
+            if s[-1] < 12.0:
                 continue
-            k2 = min(k + 1, len(acc_xy) - 1)
-            t = acc_xy[k2] - acc_xy[max(k - 1, 0)]
-            yaw = math.atan2(t[0], t[1]) if np.linalg.norm(t) > 0 else 0.0
-            # plot type from the ground at the centre, then the size range of that type
+            k0 = int(np.argmin(np.hypot(xy[:, 0] - anchor[0], xy[:, 1] - anchor[1])))
+            for side in (1, -1):
+                for dr in (1, -1):
+                    t0 = float(s[k0]) + dr * gap / 2
+                    t0 = max(t0, 3.0) if dr > 0 else min(t0, float(s[-1]) - 3.0)  # a road that starts at the village
+                    walks.append({"r": r, "xy": xy, "s": s, "side": side, "dir": dr, "t": t0})
+
+        def at(w, t):
+            xy, s = w["xy"], w["s"]
+            t = float(np.clip(t, 0.0, s[-1]))
+            i = int(np.clip(np.searchsorted(s, t, side="right") - 1, 0, len(xy) - 2))
+            f = (t - s[i]) / max(s[i + 1] - s[i], 1e-9)
+            return xy[i] + (xy[i + 1] - xy[i]) * f
+
+        def tangent(w, t):
+            u = at(w, t + 6.0) - at(w, t - 6.0)
+            return u / max(np.linalg.norm(u), 1e-9)
+
+        def ground_wants_paddy(x, y):
             xc, yc = np.array([x]), np.array([y])
             low = float(T.height(xc, yc)[0]) <= lowland or float(T.field("wet_m", xc, yc)[0]) < fr["paddy_wet_m"]
-            want_paddy = low and float(T.field("slope", xc, yc)[0]) <= fr["paddy_max_slope_deg"] and area["paddy"] < want["paddy"]
-            if want_paddy:
-                (a0, a1), (b0, b1) = plo, phi
-            else:
-                (a0, a1), (b0, b1) = (wlo, whi), (dlo, dhi)
-            w, d = self.rng.uniform(a0, a1), self.rng.uniform(b0, b1)
-            corners = obb_corners(x, y, yaw, d / 2, w / 2, w / 2)
-            pts = sample_poly(corners, 6)
-            if not ((pts > 5).all() and (pts < T.W - 5).all()):
-                continue
-            h = T.height(pts[:, 0], pts[:, 1])
-            sl = T.field("slope", pts[:, 0], pts[:, 1])
-            if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < fr["min_sea_distance_m"]).any():
-                continue
-            if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
-                continue
-            dp = T.drawn.poly_points(corners, 1.0, 1.0)
-            if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
-                continue
-            if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
-                    and np.ptp(h) <= fr["paddy_max_relief_m"]):
-                kind = "paddy"
-            elif not want_paddy and sl.max() <= fr["dry_max_slope_deg"] and np.ptp(h) <= fr["dry_max_relief_m"]:
-                kind = "dry"
-            else:
-                continue
-            if area[kind] >= want[kind]:
-                continue
-            if any(polys_overlap(corners, np.array(o["footprint"]), fr["house_gap_m"] * 2) for o in self.houses):
-                continue
-            if any(polys_overlap(corners, np.array(o["polygon"]), fr["bund_gap_m"] * 2) for o in self.fields):
-                continue
-            if any("polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 2.0) for f in self.facilities):
-                continue
-            if any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.8 for r in self.roads):
-                continue
-            dmin = min(poly_dist_to_polyline(pts, road_xy(r)) for r in access)
-            if dmin > fr["access_m"]:
-                continue
-            if not self.in_state(pts):
-                continue
-            self.fields.append({"id": f"f{len(self.fields):03d}", "type": kind,
-                                "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
-                                "z": round(float(h.min()), 3), "area_m2": round(w * d, 1),
-                                "access_m": round(float(dmin), 2)})
-            area[kind] += w * d
+            return low and float(T.field("slope", xc, yc)[0]) <= fr["paddy_max_slope_deg"]
+
+        stats = {"columns": 0, "tiers": {}, "by_road_class": {}}
+        tiers_max, step = int(fr["row_tiers_max"]), float(fr["row_step_m"])
+        setback = float(fr["road_setback_m"])
+        live = list(range(len(walks)))
+        while live and not (area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]):
+            nxt = []
+            for wi in live:
+                w = walks[wi]
+                r, side, dr = w["r"], w["side"], w["dir"]
+                L = float(w["s"][-1])
+                hw = r["width_m"] / 2
+                if not (3.0 <= w["t"] <= L - 3.0):
+                    continue
+                if area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]:
+                    break
+                placed = 0
+                width = None
+                off = hw + setback
+                for tier in range(tiers_max):
+                    if off > fr["access_m"]:
+                        break
+                    for attempt in range(2):
+                        if width is None:
+                            p0 = at(w, w["t"] + dr * 10.0)
+                            u0 = tangent(w, w["t"] + dr * 10.0)
+                            n0 = np.array([-u0[1], u0[0]]) * side
+                            pc = p0 + n0 * (off + 10.0)
+                            paddy_here = ground_wants_paddy(pc[0], pc[1]) and area["paddy"] < want["paddy"]
+                            fw = self.rng.uniform(plo, phi) if paddy_here else self.rng.uniform(wlo, whi)
+                            if attempt:
+                                fw = max(plo if paddy_here else wlo, fw * 0.6)
+                            if w["t"] + dr * fw > L - 2.0 or w["t"] + dr * fw < 2.0:
+                                break
+                            col_w = fw
+                        else:
+                            col_w = width
+                        tc = w["t"] + dr * col_w / 2
+                        p, u = at(w, tc), tangent(w, tc)
+                        n = np.array([-u[1], u[0]]) * side
+                        probe = p + n * (off + 8.0)
+                        want_paddy = ground_wants_paddy(probe[0], probe[1]) and area["paddy"] < want["paddy"]
+                        d = self.rng.uniform(qlo, qhi) if want_paddy else self.rng.uniform(dlo, dhi)
+                        c = p + n * (off + d / 2)
+                        yaw = math.atan2(u[0], u[1])
+                        corners = obb_corners(c[0], c[1], yaw, d / 2, col_w / 2, col_w / 2)
+                        res = self._field_check(corners, want_paddy, fr)
+                        if res is not None and area[res[0]] >= want[res[0]]:
+                            res = None
+                        if res is not None:
+                            kind, h, dmin = res
+                            self.fields.append({"id": f"f{len(self.fields):03d}", "type": kind,
+                                                "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+                                                "z": round(float(h.min()), 3), "area_m2": round(col_w * d, 1),
+                                                "access_m": round(float(dmin), 2), "road": r["id"], "tier": tier + 1})
+                            self._field_bb.append(bbox(corners))
+                            area[kind] += col_w * d
+                            width = col_w
+                            placed += 1
+                            stats["tiers"][str(tier + 1)] = stats["tiers"].get(str(tier + 1), 0) + 1
+                            stats["by_road_class"][r["class"]] = stats["by_road_class"].get(r["class"], 0) + 1
+                            off += d + gap + 0.02  # (a hair over the bund gap: rounding to mm never brings plots closer)
+                            break
+                        if width is not None or tier > 0:
+                            break
+                    if placed <= tier:
+                        break
+                if placed:
+                    stats["columns"] += 1
+                    w["t"] += dr * (width + gap + 0.02)
+                else:
+                    w["t"] += dr * step
+                nxt.append(wi)
+            live = nxt
         self.field_area = {k: round(v / 1e4, 3) for k, v in area.items()}
         self.field_want = {k: round(v / 1e4, 3) for k, v in want.items()}
+        self.field_layout = stats
+
+    # R2-QA site grading -----------------------------------------------------
+    def site_objects(self) -> list[dict]:
+        """R3: everything built on a levelled site: the houses, then the general building facilities (a facility with
+        a floor `footprint` and a door). Ground-only yards (the market square, the landing) keep the old ground."""
+        return self.houses + [f for f in self.facilities if f.get("footprint")]
+
+    def _site_landing(self, h: dict) -> np.ndarray:
+        sg = self.cfg["site_grading"]
+        return entrance_landing(np.array(h["footprint"]), np.array(h["door"][:2]), float(sg.get("entrance_width_m", 1.2)),
+                                float(sg.get("entrance_landing_m", sg["site_margin_m"])))
+
+    def _site_cells(self, h: dict) -> set:
+        """Cells levelled for a site: the floor (footprint, steps included) grown by site_margin_m, and (R3) the
+        entrance landing in front of its door."""
+        sg = self.cfg["site_grading"]
+        key = (tuple(map(tuple, h["footprint"])), tuple(h["door"][:2]))
+        cache = self.__dict__.setdefault("_site_cache", {})
+        if key not in cache:
+            D = self.T.drawn
+            cache[key] = D.cells(site_polygon(h["footprint"], sg["site_margin_m"])) | D.cells(self._site_landing(h))
+        return cache[key]
+
+    def _protected_vertices(self, skip_fields: bool = False) -> tuple[set, set]:
+        """Grid points grading never changes: (terrain) the drawn water / stream grid points and one cell around
+        them (shore and banks) and the corners of facility cells; (fields) the corners of every field cell."""
+        D = self.T.drawn
+        wet = D.water | D.stream
+        n = wet.shape[0]
+        grow = wet.copy()
+        grow[1:, :] |= wet[:-1, :]
+        grow[:-1, :] |= wet[1:, :]
+        grow[:, 1:] |= wet[:, :-1]
+        grow[:, :-1] |= wet[:, 1:]
+        grow[1:, 1:] |= wet[:-1, :-1]
+        grow[:-1, :-1] |= wet[1:, 1:]
+        grow[1:, :-1] |= wet[:-1, 1:]
+        grow[:-1, 1:] |= wet[1:, :-1]
+        terrain = {(int(i), int(j)) for i, j in zip(*np.nonzero(grow))}
+        for f in self.facilities:
+            if "polygon" in f:
+                terrain |= cell_vertices(D.cells(np.array(f["polygon"])))
+        fields = set()
+        if not skip_fields:
+            for f in self.fields:
+                fields |= cell_vertices(D.cells(np.array(f["polygon"])))
+        return terrain, {v for v in fields if 0 <= v[0] < n and 0 <= v[1] < n}
+
+    def _site_groups(self) -> list[dict]:
+        """Sites (site_objects: houses, then building facilities) whose cells share grid points form one terrace
+        (union-find in that order). Each group: sites (indices into site_objects), pad grid points, level H = mean
+        natural height of its pad points, cut / fill."""
+        D = self.T.drawn
+        nat_h = D.heights_natural
+        pads = [cell_vertices(self._site_cells(h)) for h in self.site_objects()]
+        parent = list(range(len(pads)))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        owner: dict = {}
+        for i, p in enumerate(pads):
+            for v in sorted(p):
+                if v in owner:
+                    ra, rb = find(owner[v]), find(i)
+                    if ra != rb:
+                        parent[max(ra, rb)] = min(ra, rb)
+                else:
+                    owner[v] = i
+        # terraces whose pads touch (8 neighbours) with a level difference steeper than max_blend_slope_deg have no
+        # room for a band between them: they become one terrace
+        sg = self.cfg["site_grading"]
+        lim = math.tan(math.radians(sg["max_blend_slope_deg"]))
+        for _ in range(len(pads)):
+            roots = sorted({find(i) for i in range(len(pads))})
+            vs_of = {r: set().union(*[pads[i] for i in range(len(pads)) if find(i) == r]) for r in roots}
+            h_of = {}
+            for r, vs in vs_of.items():
+                vv = sorted(vs)
+                h_of[r] = float(nat_h[[v[0] for v in vv], [v[1] for v in vv]].astype(np.float64).mean())
+            merged = False
+            for x in roots:
+                grown = {(i + a, j + b) for i, j in vs_of[x] for a in (-1, 0, 1) for b in (-1, 0, 1)}
+                for y in roots:
+                    if y <= x or not (grown & vs_of[y]):
+                        continue
+                    if abs(h_of[x] - h_of[y]) > lim * D.step:
+                        parent[y] = x
+                        merged = True
+                        break
+                if merged:
+                    break
+            if not merged:
+                break
+        groups: dict[int, dict] = {}
+        for i in range(len(pads)):
+            g = groups.setdefault(find(i), {"sites": [], "verts": set()})
+            g["sites"].append(i)
+            g["verts"] |= pads[i]
+        out = []
+        for _, g in sorted(groups.items()):
+            vs = sorted(g["verts"])
+            ii = np.array([v[0] for v in vs])
+            jj = np.array([v[1] for v in vs])
+            hn = nat_h[ii, jj].astype(np.float64)
+            H = float(np.float32(hn.mean()))
+            out.append({"sites": g["sites"], "verts": vs, "ii": ii, "jj": jj, "H": H,
+                        "cut": float((hn - H).max()), "fill": float((H - hn).max()), "pads": [pads[k] for k in g["sites"]]})
+        return out
+
+    def _site_fits(self, k_site: int, put, take, avoid: set, field_v: set, band_check: bool) -> bool:
+        """With a candidate put in place (put() / take() insert and remove it; it is site k_site), the terraces are
+        re-formed (shared or steeply touching pads merge): its terrace must keep within the cut / fill limit, meet no
+        protected grid point too steeply and (band_check) have no graded band triangle steeper than
+        max_blend_slope_deg."""
+        sg = self.cfg["site_grading"]
+        D = self.T.drawn
+        put()
+        try:
+            groups = self._site_groups()
+        finally:
+            take()
+        g = next(x for x in groups if k_site in x["sites"])
+        if max(g["cut"], g["fill"]) > sg["max_cut_fill_m"] + 1e-6:
+            return False
+        pad_all = set().union(*[set(x["verts"]) for x in groups])
+        if steep_contacts(set(g["verts"]), g["H"], D.heights_natural, avoid | field_v, pad_all, D.step,
+                          sg["max_blend_slope_deg"]):
+            return False
+        if not band_check:
+            return True
+        keep = self.site_groups
+        self.site_groups = groups
+        try:
+            prot = avoid | field_v
+            pv = np.array(sorted(prot)) if prot else np.zeros((0, 2), int)
+            graded, owner, _ = self._grade([float(sg["blend_m"])] * len(groups), pad_all, prot, pv)
+        finally:
+            self.site_groups = keep
+        gi = groups.index(g)
+        viol = grading_tri_slopes(graded, D.heights_natural, D.step, sg["max_blend_slope_deg"])
+        for k, i, j in zip(*np.nonzero(viol)):
+            tri = ((i, j), (i + 1, j), (i, j + 1)) if k == 0 else ((i, j + 1), (i + 1, j), (i + 1, j + 1))
+            if any(owner[v] == gi for v in tri):
+                return False
+        return True
+
+    def _relocate_house(self, idx: int, avoid: set, why: str, band_check: bool = False) -> bool:
+        """R2-QA: move house idx along its own road to the first spot (nearest first, both sides, three door
+        distances) whose site fits the grading limits and keeps clear of fields; else drop it. Deterministic (no
+        rng); the id, model and role stay."""
+        fr = self.cfg["field_rules"]
+        old = self.houses[idx]
+        door_id = f"door_{old['id']}"
+        old_door = next(r for r in self.roads if r["id"] == door_id)
+        self.houses.pop(idx)
+        self.roads.remove(old_door)
+        road = next(r for r in self.roads if r["id"] == old["road"])
+        xy = road_xy(road)
+        k0 = int(np.argmin(np.hypot(xy[:, 0] - old["x"], xy[:, 1] - old["y"])))
+        lo, hi = self.cfg["house_rules"]["door_path_m"]
+        saved = dict(self.rejects)
+        placed = None
+        _, field_v = self._protected_vertices()
+        for dk in range(1, 13):
+            for k in (k0 - dk, k0 + dk):
+                if not 1 <= k <= len(xy) - 2:
+                    continue
+                for side in (1, -1):
+                    for dl in (lo, (lo + hi) / 2, hi):
+                        if not self.try_house(old["model"], old["role"], road, k, side, dl):
+                            continue
+                        h = self.houses.pop()
+                        door = self.roads.pop()
+                        fp = np.array(h["footprint"])
+                        clear = all(not polys_overlap(fp, np.array(f["polygon"]), fr["house_gap_m"] * 2) for f in self.fields)
+                        pad = cell_vertices(self._site_cells(h))
+                        same = math.hypot(h["x"] - old["x"], h["y"] - old["y"]) < 0.5
+                        if clear and not same and not (pad & avoid) and not (pad & field_v) and \
+                                self._site_fits(idx, lambda: self.houses.insert(idx, h), lambda: self.houses.pop(idx),
+                                                avoid, field_v, band_check):
+                            placed = (h, door)
+                            break
+                    if placed:
+                        break
+                if placed:
+                    break
+            if placed:
+                break
+        self.rejects = saved
+        rec = {"id": old["id"], "reason": why, "from": [old["x"], old["y"]]}
+        if placed:
+            h, door = placed
+            h["id"] = old["id"]
+            door["id"] = door_id
+            self.houses.insert(idx, h)
+            self.roads.append(door)
+            rec.update({"action": "moved", "to": [h["x"], h["y"]]})
+        else:
+            rec["action"] = "dropped"
+            self.reject("house_site_grading_dropped")
+        self.site_moves.append(rec)
+        return placed is not None
+
+    # R3: general building facilities ------------------------------------------
+    def building_facility(self, spec: dict, x: float, y: float) -> dict | None:
+        """R3: a general building facility at (x, y): spec has id, type, label, yaw_deg, width_m, depth_m and
+        optionally door_local_x_m (door on the front edge, local +X; default the middle) and model. Returns the
+        facility (floor footprint, door, natural z) or None (with a reject reason) where it cannot stand: window
+        margin, water or the shore, a stream (DEM or drawn), a house, a road, another facility or a field, the
+        state border."""
+        T, hr, fr = self.T, self.cfg["house_rules"], self.cfg["field_rules"]
+        yaw = math.radians(float(spec["yaw_deg"]))
+        hx, hz = float(spec["width_m"]) / 2, float(spec["depth_m"]) / 2
+        corners = obb_corners(x, y, yaw, hx, hz, hz)
+        door = door_point(corners, float(spec.get("door_local_x_m", 0.0)))
+        land = entrance_landing(corners, door, float(self.cfg["site_grading"].get("entrance_width_m", 1.2)),
+                                float(self.cfg["site_grading"].get("entrance_landing_m", self.cfg["site_grading"]["site_margin_m"])))
+        pts = np.vstack([sample_poly(corners, 5), sample_poly(land, 3)])
+        m = hr["window_margin_m"]
+        if not ((pts > m).all() and (pts < T.W - m).all()):
+            return self._no_facility("facility_window_margin")
+        if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < hr["min_sea_distance_m"]).any():
+            return self._no_facility("facility_sea")
+        if (T.field("stream_m", pts[:, 0], pts[:, 1]) < self.cfg["drainage"]["house_buffer_m"]).any():
+            return self._no_facility("facility_drainage")
+        dense = np.vstack([T.drawn.poly_points(corners), T.drawn.poly_points(land)])
+        if T.drawn.on_stream(dense[:, 0], dense[:, 1]) or T.drawn.on_sea(dense[:, 0], dense[:, 1]):
+            return self._no_facility("facility_on_drawn_water")
+        for o in self.houses:
+            if polys_overlap(corners, np.array(o["footprint"]), hr["min_wall_gap_m"]) or polys_overlap(land, np.array(o["footprint"]), 0.5):
+                return self._no_facility("facility_on_house")
+        for f in self.facilities:
+            fo = facility_outline(f)
+            if f.get("id") != spec["id"] and fo is not None and polys_overlap(corners, fo, 1.0):
+                return self._no_facility("facility_on_facility")
+        for f in self.fields:
+            if polys_overlap(corners, np.array(f["polygon"]), fr["house_gap_m"] * 2) or polys_overlap(land, np.array(f["polygon"]), 0.5):
+                return self._no_facility("facility_on_field")
+        for r in self.roads:
+            if poly_dist_to_polyline(sample_poly(corners, 5), road_xy(r)) < r["width_m"] / 2 + hr["road_clearance_m"]:
+                return self._no_facility("facility_on_road")
+        if not self.in_state(pts):
+            return self._no_facility("facility_outside_state")
+        base = float(T.drawn.z(dense[:, 0], dense[:, 1]).min())
+        fac = {"id": spec["id"], "type": spec["type"], "label": spec.get("label", spec["type"]), "kind": "building",
+               "x": round(float(x), 3), "y": round(float(y), 3), "z": math.floor(base * 1000.0) / 1000.0,
+               "yaw_deg": round(float(spec["yaw_deg"]) % 360.0, 3), "width_m": float(spec["width_m"]),
+               "depth_m": float(spec["depth_m"]), "door_local_x_m": float(spec.get("door_local_x_m", 0.0)),
+               "footprint": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+               "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.drawn.z([door[0]], [door[1]])[0]), 3)]}
+        if spec.get("model"):
+            fac["model"] = spec["model"]
+        return fac
+
+    def _no_facility(self, why: str) -> None:
+        self.reject(why)
+        return None
+
+    def add_building_facility(self, spec: dict) -> bool:
+        fac = self.building_facility(spec, float(spec["x"]), float(spec["y"]))
+        if fac is None:
+            return False
+        self.facilities.append(fac)
+        return True
+
+    def _relocate_facility(self, k_site: int, avoid: set, why: str, band_check: bool = False) -> bool:
+        """R3: move building facility (site index k_site) to the nearest spot around it (2 m rings out to 16 m, eight
+        directions in its own frame, no rng, the same yaw) whose site fits the grading limits; else drop it."""
+        p = self.facilities.index(self.site_objects()[k_site])
+        old = self.facilities.pop(p)
+        _, field_v = self._protected_vertices()
+        saved = dict(self.rejects)
+        yaw = math.radians(old["yaw_deg"])
+        fx, fy = math.sin(yaw), math.cos(yaw)
+        rx, ry = fy, -fx
+        placed = None
+        for dist in range(2, 17, 2):
+            for a, b in ((1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1), (0, 1), (1, 1), (-1, 1)):
+                n = math.hypot(a, b)
+                x = old["x"] + (rx * a + fx * b) / n * dist
+                y = old["y"] + (ry * a + fy * b) / n * dist
+                cand = self.building_facility(old, x, y)
+                if cand is None:
+                    continue
+                pad = cell_vertices(self._site_cells(cand))
+                if pad & avoid or pad & field_v:
+                    continue
+                if self._site_fits(k_site, lambda: self.facilities.insert(p, cand), lambda: self.facilities.pop(p),
+                                   avoid, field_v, band_check):
+                    placed = cand
+                    break
+            if placed:
+                break
+        self.rejects = saved
+        rec = {"id": old["id"], "kind": "facility", "reason": why, "from": [old["x"], old["y"]]}
+        if placed:
+            self.facilities.insert(p, placed)
+            rec.update({"action": "moved", "to": [placed["x"], placed["y"]]})
+        else:
+            rec["action"] = "dropped"
+            self.reject("facility_site_grading_dropped")
+        self.site_moves.append(rec)
+        return placed is not None
+
+    def _relocate_site(self, k_site: int, avoid: set, why: str, band_check: bool = False) -> bool:
+        if k_site < len(self.houses):
+            return self._relocate_house(k_site, avoid, why, band_check)
+        return self._relocate_facility(k_site, avoid, why, band_check)
+
+    def _drop_site(self, k_site: int, why: str) -> None:
+        if k_site < len(self.houses):
+            old = self.houses.pop(k_site)
+            self.roads = [r for r in self.roads if r["id"] != f"door_{old['id']}"]
+            self.reject("house_site_grading_dropped")
+            rec = {"id": old["id"]}
+        else:
+            old = self.site_objects()[k_site]
+            self.facilities.remove(old)
+            self.reject("facility_site_grading_dropped")
+            rec = {"id": old["id"], "kind": "facility"}
+        rec.update({"reason": why, "from": [old["x"], old["y"]], "action": "dropped"})
+        self.site_moves.append(rec)
+
+    def _farthest_site(self, g: dict) -> int:
+        """The site of terrace g whose own pad lies farthest from the terrace level."""
+        D = self.T.drawn
+        dev = []
+        for k in range(len(g["sites"])):
+            vs = sorted(g["pads"][k])
+            hn = D.heights_natural[[v[0] for v in vs], [v[1] for v in vs]]
+            dev.append(float(np.abs(hn - g["H"]).max()))
+        return g["sites"][int(np.argmax(dev))]
+
+    def grade_sites(self) -> None:
+        """R2-QA: plan the pads, fit the fields, grade; a field the graded band still meets too steeply (a drawn
+        triangle over max_blend_slope_deg touching it) is fitted again away from that grid point (up to 3 rounds).
+        R3: the sites are the houses and the general building facilities (site_objects)."""
+        D = self.T.drawn
+        sg = self.cfg["site_grading"]
+        extra: set = set()
+        self.site_moves = []
+        tried: set = set()
+        for _ in range(8):
+            if hasattr(D, "heights_natural"):
+                D.heights = D.heights_natural.copy()
+            self.plan_sites()
+            self.repair_fields(extra)
+            self.apply_grading()
+            terrain, fields = self._protected_vertices()
+            viol = grading_tri_slopes(D.heights, D.heights_natural, D.step, sg["max_blend_slope_deg"])
+            new, steep_groups = set(), set()
+            for k, i, j in zip(*np.nonzero(viol)):
+                tri = ((i, j), (i + 1, j), (i, j + 1)) if k == 0 else ((i, j + 1), (i + 1, j), (i + 1, j + 1))
+                fv = {(int(a), int(b)) for a, b in tri if (int(a), int(b)) in fields}
+                new |= fv
+                if not fv:
+                    steep_groups |= {int(self.site_owner[v]) for v in tri if self.site_owner[v] >= 0}
+            if new - extra:
+                extra |= new
+                continue
+            # a band still too steep away from fields: the site cuts / fills too much for its slope there; the
+            # site of that terrace farthest from its level moves (with the band checked), once per site
+            moved = False
+            for gi in sorted(steep_groups):
+                hi_ = self._farthest_site(self.site_groups[gi])
+                hid = self.site_objects()[hi_]["id"]
+                if hid in tried:
+                    continue
+                tried.add(hid)
+                D.heights = D.heights_natural.copy()
+                self._relocate_site(hi_, terrain, "site_band_too_steep", band_check=True)
+                moved = True  # moved or dropped: grade again
+                break
+            if not moved:
+                break
+        else:
+            raise RuntimeError(f"{self.st['id']}: site grading did not settle")
+
+    def plan_sites(self) -> None:
+        """R2-QA: pad grid points per terrace; sites that need too much cut / fill or would level the shore,
+        a stream bank or a facility yard move (houses along their road, R3 building facilities around their spot)
+        or are dropped."""
+        D = self.T.drawn
+        sg = self.cfg["site_grading"]
+        if not hasattr(D, "heights_natural"):
+            D.heights_natural = D.heights.copy()
+        self.__dict__.setdefault("site_moves", [])
+        terrain, _ = self._protected_vertices(skip_fields=True)
+        for _ in range(4 * max(1, len(self.site_objects()))):
+            groups = self._site_groups()
+            bad = None
+            for g in groups:
+                pad_all = set().union(*[set(x["verts"]) for x in groups])
+                for k, hi_ in enumerate(g["sites"]):
+                    if g["pads"][k] & terrain or steep_contacts(g["pads"][k], g["H"], D.heights_natural, terrain, pad_all,
+                                                                 D.step, sg["max_blend_slope_deg"]):
+                        bad = (hi_, "site_on_shore_stream_or_facility")
+                        break
+                if bad:
+                    break
+                if max(g["cut"], g["fill"]) > sg["max_cut_fill_m"] + 1e-6:
+                    bad = (self._farthest_site(g), "site_cut_fill_over_limit")
+                    break
+            if bad is None:
+                break
+            hid = self.site_objects()[bad[0]]["id"]
+            if sum(m["id"] == hid for m in self.site_moves) >= 2:  # no endless shuffling: a third time it is dropped
+                self._drop_site(bad[0], bad[1])
+            else:
+                self._relocate_site(bad[0], terrain, bad[1])
+        self.site_groups = self._site_groups()
+
+    def _grade(self, blends: list, pad_all: set, protected: set, pv: np.ndarray):
+        """The graded grid for per-terrace band widths: (heights, owner terrace per grid point or -1, band mask).
+
+        The band is every grid point within its terrace's width of the pad that is neither pad nor protected. The
+        height change over it is harmonic (each band point the mean of its 4 neighbours): fixed at H - natural on
+        the pads and 0 on everything outside the band (protected points included), so the change fades evenly
+        from the pad to the natural ground with no fold at the band's edge, and bands of neighbouring terraces
+        join smoothly."""
+        D = self.T.drawn
+        nat = D.heights_natural.astype(np.float64)
+        n = nat.shape[0]
+        off = np.zeros_like(nat)
+        owner = np.full(nat.shape, -1, dtype=np.int64)
+        best_d = np.full(nat.shape, np.inf)
+        is_pad = np.zeros(nat.shape, dtype=bool)
+        for gi, g in enumerate(self.site_groups):
+            off[g["ii"], g["jj"]] = g["H"] - nat[g["ii"], g["jj"]]
+            owner[g["ii"], g["jj"]] = gi
+            is_pad[g["ii"], g["jj"]] = True
+        band = np.zeros(nat.shape, dtype=bool)
+        prot = np.zeros(nat.shape, dtype=bool)
+        if len(pv):
+            prot[pv[:, 0], pv[:, 1]] = True
+        for gi, g in enumerate(self.site_groups):
+            r = int(math.ceil(blends[gi] / D.step))
+            i0, i1 = max(1, g["ii"].min() - r), min(n - 2, g["ii"].max() + r)
+            j0, j1 = max(1, g["jj"].min() - r), min(n - 2, g["jj"].max() + r)
+            bi, bj = np.mgrid[i0:i1 + 1, j0:j1 + 1]
+            d = np.sqrt(((bi.ravel()[:, None] - g["ii"][None, :]) ** 2
+                         + (bj.ravel()[:, None] - g["jj"][None, :]) ** 2).min(axis=1)).reshape(bi.shape) * D.step
+            inside = (d <= blends[gi] + 1e-9) & ~is_pad[i0:i1 + 1, j0:j1 + 1] & ~prot[i0:i1 + 1, j0:j1 + 1]
+            band[i0:i1 + 1, j0:j1 + 1] |= inside
+            nearer = inside & (d < best_d[i0:i1 + 1, j0:j1 + 1])
+            best_d[i0:i1 + 1, j0:j1 + 1][nearer] = d[nearer]
+            owner[i0:i1 + 1, j0:j1 + 1][nearer] = gi
+        if band.any():
+            ii, jj = np.nonzero(band)
+            for _ in range(4000):
+                nb = 0.25 * (off[ii - 1, jj] + off[ii + 1, jj] + off[ii, jj - 1] + off[ii, jj + 1])
+                # over-relaxed Jacobi (still a fixed point of the harmonic mean)
+                delta = nb - off[ii, jj]
+                off[ii, jj] += 0.9 * delta
+                if float(np.abs(delta).max()) < 1e-6:
+                    break
+        graded = nat + off
+        return graded, owner, band
+
+    def apply_grading(self) -> None:
+        """R2-QA: level every terrace to its H, ease the grid points within its blend width back to the natural
+        ground (weight 1 - d / blend, shared out by distance where a protected grid point is nearer; the strongest
+        terrace wins), never touching protected grid points, then seat houses and their doors on the graded
+        drawn surface."""
+        D = self.T.drawn
+        sg = self.cfg["site_grading"]
+        nat_h = D.heights_natural
+        terrain, fields = self._protected_vertices()
+        protected = terrain | fields
+        pad_all: set = set()
+        for g in self.site_groups:
+            pad_all |= set(g["verts"])
+        pv = np.array(sorted(protected)) if protected else np.zeros((0, 2), int)
+        blends = [float(sg["blend_m"])] * len(self.site_groups)
+        for _ in range(16):
+            graded, owner, ring = self._grade(blends, pad_all, protected, pv)
+            # a terrace whose blend band is steeper than max_blend_slope_deg (and than nature) widens it in 4 m
+            # steps up to blend_max_m; bands pinned by a protected grid point were dealt with in plan / repair
+            viol = grading_tri_slopes(graded, nat_h, D.step, sg["max_blend_slope_deg"])
+            grow = set()
+            for k, i, j in zip(*np.nonzero(viol)):
+                tri = ((i, j), (i + 1, j), (i, j + 1)) if k == 0 else ((i, j + 1), (i + 1, j), (i + 1, j + 1))
+                for v in tri:
+                    if owner[v] >= 0 and blends[owner[v]] + D.step <= sg["blend_max_m"] + 1e-9:
+                        grow.add(int(owner[v]))
+            if not grow:
+                break
+            # keep a wider band only where it lowers the number of steep triangles (a band that reaches a field
+            # or the shore can make it worse)
+            base, kept = int(viol.sum()), False
+            for gi in sorted(grow):
+                blends[gi] += D.step
+                trial = int(grading_tri_slopes(self._grade(blends, pad_all, protected, pv)[0], nat_h, D.step,
+                                               sg["max_blend_slope_deg"]).sum())
+                if trial < base:
+                    base, kept = trial, True
+                else:
+                    blends[gi] -= D.step
+            if not kept:
+                break
+        graded, owner, ring = self._grade(blends, pad_all, protected, pv)
+        self.site_blends = blends
+        self.site_owner = owner
+        D.heights = graded.astype(np.float32)
+        self.grading_ring = int(ring.sum())
+        # houses and building facilities stand on their levelled pad; doors on the graded ground
+        site_of = {}
+        for gi, g in enumerate(self.site_groups):
+            for k, hi_ in enumerate(g["sites"]):
+                site_of[hi_] = (gi, g, g["pads"][k])
+        for i, h in enumerate(self.site_objects()):
+            gi, g, pad = site_of[i]
+            H = float(D.heights[g["ii"][0], g["jj"][0]])
+            vs = sorted(pad)
+            hn = nat_h[[v[0] for v in vs], [v[1] for v in vs]].astype(np.float64)
+            h["z"] = math.floor(H * 1000.0) / 1000.0
+            h["z_centre"] = round(float(D.z([h["x"]], [h["y"]])[0]), 3)
+            h["door"][2] = round(float(D.z([h["door"][0]], [h["door"][1]])[0]), 3)
+            h["site"] = {"pad_z": round(H, 3), "group": gi, "houses_in_group": len(g["sites"]),
+                         "pad_points": len(vs), "cut_max_m": round(max(0.0, float((hn - H).max())), 3),
+                         "fill_max_m": round(max(0.0, float((H - hn).max())), 3)}
+        changed = np.abs(D.heights.astype(np.float64) - nat_h.astype(np.float64)) > 1e-6
+        cuts = [max(g["cut"], 0.0) for g in self.site_groups] or [0.0]
+        fills = [max(g["fill"], 0.0) for g in self.site_groups] or [0.0]
+        n_fac = len(self.site_objects()) - len(self.houses)
+        self.grading = {"sites": len(self.site_objects()), "house_sites": len(self.houses), "facility_sites": n_fac,
+                        "terraces": len(self.site_groups),
+                        "pad_points": len(pad_all), "ring_points": self.grading_ring,
+                        "changed_points": int(changed.sum()),
+                        "cut_max_m": round(max(cuts), 3), "fill_max_m": round(max(fills), 3),
+                        "moved": [m for m in self.site_moves if m["action"] == "moved"],
+                        "dropped": [m for m in self.site_moves if m["action"] == "dropped"],
+                        "blend_m_by_terrace": [round(b, 1) for b in self.site_blends],
+                        "rule": {k: v for k, v in sg.items() if k != "note"},
+                        # R3: the transition contract on the drawn (interpolated) triangles
+                        "extent": grading_extent(D, [np.array(g["verts"]) for g in self.site_groups], self.site_blends,
+                                                 [np.array(h["footprint"]) for h in self.site_objects()])}
+
+    # R2-QA field repair -----------------------------------------------------
+    def _field_frame(self, f: dict):
+        """(centre, u along the road, n away from the road, half width along u, depth) of a placed field."""
+        p = np.array(f["polygon"], dtype=np.float64)
+        c = p.mean(axis=0)
+        e1, e2 = p[1] - p[0], p[3] - p[0]
+        xy = road_xy(next(r for r in self.roads if r["id"] == f["road"]))
+        q = nearest_on_polyline(c, xy)
+        k = int(np.argmin(np.hypot(*(xy - q).T)))
+        t = xy[min(k + 1, len(xy) - 1)] - xy[max(k - 1, 0)]
+        t /= max(np.linalg.norm(t), 1e-9)
+        a1, a2 = e1 / np.linalg.norm(e1), e2 / np.linalg.norm(e2)
+        if abs(a1 @ t) >= abs(a2 @ t):
+            u, nn, half, depth = a1, a2, np.linalg.norm(e1) / 2, np.linalg.norm(e2)
+        else:
+            u, nn, half, depth = a2, a1, np.linalg.norm(e2) / 2, np.linalg.norm(e1)
+        if (c - q) @ nn < 0:
+            nn = -nn
+        return c, u, nn, half, depth
+
+    def repair_fields(self, extra: set | None = None) -> None:
+        """R2-QA: a field whose DRAWN surface (every 0.5 m) breaks its kind's limits, or whose cells would share a
+        grid point with a house pad, is narrowed / made shallower (keeping its road-side edge) or shifted a few
+        metres along its road, largest fitting plot first; it keeps its id and kind, or is dropped."""
+        fr = self.cfg["field_rules"]
+        D = self.T.drawn
+        pad_all: set = set()
+        for g in self.site_groups:
+            pad_all |= set(g["verts"])
+        # field grid points a levelled pad would meet too steeply (the blend may not ease a field) count as pad
+        _, field_v = self._protected_vertices()
+        steep: set = set()
+        for g in self.site_groups:
+            steep |= steep_contacts(set(g["verts"]), g["H"], D.heights_natural, field_v, pad_all, D.step,
+                                    self.cfg["site_grading"]["max_blend_slope_deg"])
+        pad_all = pad_all | steep | (extra or set())
+
+        def bbox(p):
+            p = np.asarray(p, dtype=np.float64)
+            return (float(p[:, 0].min()), float(p[:, 1].min()), float(p[:, 0].max()), float(p[:, 1].max()))
+
+        self.__dict__.setdefault("qa_repairs", [])
+        i = 0
+        while i < len(self.fields):
+            f = self.fields[i]
+            poly = np.array(f["polygon"])
+            before = field_surface_faults(D, poly, f["type"], fr)
+            conflict = bool(cell_vertices(D.cells(poly)) & pad_all)
+            if not before["bad"] and not conflict:
+                i += 1
+                continue
+            c, u, nn, half, depth = self._field_frame(f)
+            near = c - nn * depth / 2
+            cands = []
+            ds = [1.0, 0.85, 0.7, 0.55, 0.4]
+            ws = [1.0, 0.85, 0.7, 0.55]
+            for sd in ds:
+                for sw in ws:
+                    for keep in (0.0, -1.0, 1.0):
+                        for shift in (0.0, -1.0, 1.0, -2.0, 2.0, -3.0, 3.0):
+                            d, hw = depth * sd, half * sw
+                            if d < 6.0 - 1e-9 or 2 * hw < 6.0 - 1e-9 or (sd == 1.0 and sw == 1.0 and shift == 0.0):
+                                continue
+                            if sw == 1.0 and keep != 0.0:
+                                continue
+                            cu = keep * (half - hw) + shift
+                            cc = near + nn * d / 2 + u * cu
+                            q = np.array([cc - u * hw - nn * d / 2, cc - u * hw + nn * d / 2,
+                                          cc + u * hw + nn * d / 2, cc + u * hw - nn * d / 2])
+                            cands.append((-(2 * hw * d), len(cands), q, sd, sw, keep, shift))
+            cands.sort(key=lambda z: (z[0], z[1]))
+            others_f, others_bb = self.fields[:i] + self.fields[i + 1:], self._field_bb[:i] + self._field_bb[i + 1:]
+            all_f, all_bb = self.fields, self._field_bb
+            self.fields, self._field_bb = others_f, others_bb
+            self._house_bb = [bbox(h["footprint"]) for h in self.houses]
+            self._road_bb = [(r, bbox(road_xy(r)), road_xy(r)) for r in self.roads]
+            saved = dict(self.rejects)
+            got = None
+            for area, _, q, sd, sw, keep, shift in cands:
+                # same corner order as obb_corners (a convex quad); the checks are order-free
+                res = self._field_check(q, f["type"] == "paddy", fr)
+                if res is None or res[0] != f["type"]:
+                    continue
+                if field_surface_faults(D, q, f["type"], fr)["bad"] or (cell_vertices(D.cells(q)) & pad_all):
+                    continue
+                got = (q, res, -area, sd, sw, keep, shift)
+                break
+            self.rejects = saved
+            self.fields, self._field_bb = all_f, all_bb
+            rec = {"id": f["id"], "type": f["type"], "reason": "drawn_surface" if before["bad"] else "house_pad",
+                   "before": dict(before, area_m2=f["area_m2"], polygon=f["polygon"])}
+            if got is None:
+                self.fields.pop(i)
+                self._field_bb.pop(i)
+                rec["action"] = "dropped"
+                self.qa_repairs.append(rec)
+                continue
+            q, (kind, h, dmin), area, sd, sw, keep, shift = got
+            f["polygon"] = [[round(float(a), 3), round(float(b), 3)] for a, b in q]
+            f["z"] = round(float(h.min()), 3)
+            f["area_m2"] = round(float(area), 1)
+            f["access_m"] = round(float(dmin), 2)
+            self._field_bb[i] = bbox(q)
+            after = field_surface_faults(D, np.array(f["polygon"]), f["type"], fr)
+            rec.update({"action": "adjusted", "depth_scale": sd, "width_scale": sw, "keep_side": keep,
+                        "shift_along_road_m": shift, "after": dict(after, area_m2=f["area_m2"], polygon=f["polygon"])})
+            self.qa_repairs.append(rec)
+            i += 1
+        area = {"paddy": 0.0, "dry": 0.0}
+        for f in self.fields:
+            area[f["type"]] += f["area_m2"]
+        self.field_area = {k: round(v / 1e4, 3) for k, v in area.items()}
+
+    def hold_berthing(self, kit: dict) -> None:
+        """R2-QA: the landing meets the drawn water, but cargo berthing needs a quay / pier, a boat and a land
+        unloading place. Placed only if the approved kit holds such models; it holds none, so the berth is held and
+        the reasons are recorded (no grading on the water side either)."""
+        for f in self.facilities:
+            if f["type"] != "landing":
+                continue
+            need = {"pier_or_quay": ("pier", "quay", "dock", "wharf", "jetty"), "boat": ("boat", "ship", "barge"),
+                    "cargo_or_store": ("crate", "cargo", "barrel", "warehouse", "store")}
+            have = {k: sorted(m for m in kit["models"] if any(t in m for t in v)) for k, v in need.items()}
+            missing = [k for k, v in have.items() if not v]
+            f["berthing"] = {
+                "status": "not_placed" if missing else "possible",
+                "missing_kit_models": missing,
+                "reason": ("승인 키트에 선창·잔교(접안 시설), 배, 하역 화물·창고 모델이 없어 실제 접안과 육상 하역 동선을 "
+                           "모델로 표현할 수 없음. 나루 길이 물에 닿는 지면 표현만 유지 (새 자산·외부 다운로드 없음)"),
+                "land_site_grading": "not_applied (부두 모델 없음: 육상 부지 평탄화 대상 없음)",
+                "follow_up": "남은 일로 분리: 승인된 나루 자산(선창·배·화물) 검수 후 실제 접안·육상 하역 동선·경제 연결을 별도 작업으로"}
 
 
 # ----------------------------------------------------------------------------- nature
@@ -1066,7 +2099,7 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
     keep = []
     house_polys = [np.array(h["footprint"]) for h in L.houses]
     field_polys = [np.array(f["polygon"]) for f in L.fields]
-    fac_polys = [np.array(f["polygon"]) for f in L.facilities if "polygon" in f]
+    fac_polys = [facility_outline(f) for f in L.facilities if facility_outline(f) is not None]
     segs = []
     for r in L.roads:
         xy = road_xy(r)
@@ -1186,6 +2219,34 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
                       "moved_inland_off_drawn_water": shifted}
 
 
+# ----------------------------------------------------------------------------- road graph
+def road_graph(roads: list[dict]) -> dict:
+    """P1: which roads reach the main road. Two roads are joined when an end point of one lies on the other
+    (within half the sum of their widths of its centre line). Returns the joins and the roads not reached."""
+    xy = {r["id"]: road_xy(r) for r in roads}
+    w = {r["id"]: float(r["width_m"]) for r in roads}
+    ids = [r["id"] for r in roads]
+    adj: dict[str, set] = {i: set() for i in ids}
+    for a in ids:
+        for end in (xy[a][0], xy[a][-1]):
+            for b in ids:
+                if b == a or len(xy[b]) < 2:
+                    continue
+                q = xy[b]
+                d = float(np.min(seg_dist(np.array([end[0]]), np.array([end[1]]), q[:-1, 0], q[:-1, 1], q[1:, 0], q[1:, 1])))
+                if d <= (w[a] + w[b]) / 2 + 0.05:
+                    adj[a].add(b)
+                    adj[b].add(a)
+    seen = {"main"} if "main" in adj else set()
+    todo = list(seen)
+    while todo:
+        for b in sorted(adj[todo.pop()]):
+            if b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return {"joins": sum(len(v) for v in adj.values()) // 2, "disconnected": sorted(set(ids) - seen)}
+
+
 # ----------------------------------------------------------------------------- validation
 def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict:
     """Independent re-check of the finished layout (every count must be 0)."""
@@ -1205,8 +2266,27 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                           # R3: against the drawn water (sea / still water mask) and its shore
                           "houses_on_drawn_water", "fields_on_drawn_water", "facilities_on_drawn_water",
                           "nature_on_drawn_water", "nature_centre_over_drawn_shoreline",
-                          "landing_short_of_drawn_water", "landing_run_into_water_long", "roads_on_drawn_water")}
+                          "landing_short_of_drawn_water", "landing_run_into_water_long", "roads_on_drawn_water",
+                          # P1: road network, door joins, gradients, field kinds
+                          "roads_disconnected", "door_path_not_joined", "door_paths_steep", "lane_farm_steep_segments",
+                          "fields_too_steep", "field_facility_overlaps", "fields_on_door_paths",
+                          # R2-QA: graded house sites, real doors, fields on the drawn surface
+                          "house_site_not_level", "house_steps_buried", "door_not_on_site",
+                          "grading_cut_fill_over_limit", "grading_outside_sites", "grading_on_protected",
+                          "roads_steepened_by_grading", "fields_drawn_surface_over_limit", "grading_blend_too_steep",
+                          # R3: plinth-front doors, entrance landings, general building facilities, the transition
+                          # contract on the drawn triangles
+                          "door_path_gap_to_plinth", "entrance_landing_not_level", "facility_site_not_level",
+                          "facility_floating", "facility_buried", "facility_door_not_on_site", "facility_on_field",
+                          "facility_on_road", "grading_drawn_beyond_margin")}
     D = T.drawn
+    sg = cfg.get("site_grading", {"site_margin_m": 0.5, "blend_m": 8.0, "max_cut_fill_m": 1.0, "level_tol_m": 0.01,
+                                  "max_blend_slope_deg": 10.0})
+    nat_h = getattr(D, "heights_natural", D.heights)
+    door_x = hr.get("door_local_x_m", {})
+    door_z = hr.get("door_front_local_z_m", {})
+    pad_all: set = set()
+    pads_by_group: dict = {}
     roads = {r["id"]: r for r in scene["roads"]}
     for h in scene["houses"]:
         fp = np.array(h["footprint"])
@@ -1235,10 +2315,47 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
             dd = float(np.min(seg_dist(np.array([h["road_point"][0]]), np.array([h["road_point"][1]]),
                                        txy[:-1, 0], txy[:-1, 1], txy[1:, 0], txy[1:, 1])))
             bad["door_missing_road"] += int(dd > target["width_m"] / 2 + 0.05)
+            # P1: the door path ends on the centre line of its road (joined in the road graph and the drawing)
+            end = road_xy(door_road)[-1]
+            dj = float(np.min(seg_dist(np.array([end[0]]), np.array([end[1]]), txy[:-1, 0], txy[:-1, 1], txy[1:, 0], txy[1:, 1])))
+            bad["door_path_not_joined"] += int(dj > 0.05)
+            # R2-QA: on the graded DRAWN surface (the ground the path is painted on), every 0.5 m; R3: from the plinth
+            # front through the front edge (door_edge) to the road edge
+            legs = [np.array(h["door"][:2])] + ([np.array(h["door_edge"])] if "door_edge" in h else []) + [np.array(h["road_point"])]
+            for a0, b0 in zip(legs[:-1], legs[1:]):
+                nseg = max(2, int(math.ceil(float(np.hypot(*(b0 - a0))) / 0.5)) + 1)
+                dpp = np.linspace(a0, b0, nseg)
+                dz = D.z(dpp[:, 0], dpp[:, 1])
+                runm = float(np.hypot(*(dpp[1] - dpp[0])))
+                if runm > 1e-6 and math.degrees(math.atan(np.abs(np.diff(dz)).max() / runm)) > hr["max_door_path_slope_deg"] + 1e-6:
+                    bad["door_paths_steep"] += 1
+                    break
+            # R3: the drawn path starts at the plinth / step front (no gap between the model and its path)
+            st0 = road_xy(door_road)[0]
+            bad["door_path_gap_to_plinth"] += int(math.hypot(st0[0] - h["door"][0], st0[1] - h["door"][1]) > 0.02)
         bad["door_path_long"] += int(h["door_path_m"] > hr["door_path_m"][1] + 1e-6)
-        # the door lies on the front (+Z) edge of the footprint
-        front_mid = (fp[2] + fp[3]) / 2
-        bad["door_not_on_front"] += int(math.hypot(front_mid[0] - h["door"][0], front_mid[1] - h["door"][1]) > 0.05)
+        # the door lies at the model's real door (R2-QA: local X door_x) on the front of its plinth / lowest step
+        # (R3: door_front_local_z, rotated and scaled with the house; the front edge for the tile houses)
+        km = kit["models"].get(h["model"], {})
+        inset = max(0.0, (float(km.get("half_depth_front_m", 0.0))
+                          - float(door_z.get(h["model"], km.get("half_depth_front_m", 0.0)))) * float(h["scale"]))
+        want = door_point(fp, float(door_x.get(h["model"], 0.0)) * float(h["scale"]), inset)
+        bad["door_not_on_front"] += int(math.hypot(want[0] - h["door"][0], want[1] - h["door"][1]) > 0.05)
+        # R2-QA: the model stands on a level site: the drawn ground under the whole footprint (steps included) is
+        # flat at the model's base, nothing of it above the base (no buried steps), the door on the same level
+        bad["house_site_not_level"] += int(float(np.ptp(zd)) > sg["level_tol_m"] + 1e-6)
+        bad["house_steps_buried"] += int(float(zd.max()) - h["z"] > 0.02)
+        bad["door_not_on_site"] += int(abs(float(D.z([h["door"][0]], [h["door"][1]])[0]) - h["z"]) > 0.02)
+        land = entrance_landing(fp, np.array(h["door"][:2]), float(sg.get("entrance_width_m", 1.2)),
+                                float(sg.get("entrance_landing_m", sg["site_margin_m"])))
+        zl = D.z(*D.poly_points(land, 0.25, 0.25).T)
+        bad["entrance_landing_not_level"] += int(float(np.abs(zl - h["z"]).max()) > 0.02 or float(np.ptp(zl)) > sg["level_tol_m"] + 1e-6)
+        pad = cell_vertices(D.cells(site_polygon(fp, sg["site_margin_m"])) | D.cells(land))
+        pad_all |= pad
+        pads_by_group.setdefault(int(h.get("site", {}).get("group", -1)), set()).update(pad)
+        vs = sorted(pad)
+        hn = nat_h[[v[0] for v in vs], [v[1] for v in vs]].astype(np.float64)
+        bad["grading_cut_fill_over_limit"] += int(float(np.abs(hn - h["z"]).max()) > sg["max_cut_fill_m"] + 0.002)
         for r in scene["roads"]:
             if r["id"] == f"door_{h['id']}":
                 continue
@@ -1254,16 +2371,28 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
         door = roads.get(f"door_{hs[i]['id']}")
         if door is not None:
             dp = road_xy(door)
-            dp = np.linspace(dp[0], dp[-1], 6)
+            dp = np.vstack([np.linspace(dp[k], dp[k + 1], 6) for k in range(len(dp) - 1)])
             for j in range(len(hs)):
                 if j != i and point_in_poly(dp[:, 0], dp[:, 1], np.array(hs[j]["footprint"])).any():
                     bad["door_path_blocked"] += 1
                     break
     fs = scene["fields"]
     access = [r for r in scene["roads"] if r["class"] in ("main", "lane", "farm")]
+    door_roads = [r for r in scene["roads"] if r["class"] == "door"]
     for i, f in enumerate(fs):
         poly = np.array(f["polygon"])
         pts = sample_poly(poly, 6)
+        sl = T.field("slope", pts[:, 0], pts[:, 1])
+        hh = T.height(pts[:, 0], pts[:, 1])
+        if f["type"] == "paddy":
+            steep = (sl.mean() > fr["paddy_max_slope_deg"] + 1e-6 or sl.max() > fr["paddy_max_slope_peak_deg"] + 1e-6
+                     or np.ptp(hh) > fr["paddy_max_relief_m"] + 1e-6)
+        else:
+            steep = sl.max() > fr["dry_max_slope_deg"] + 1e-6 or np.ptp(hh) > fr["dry_max_relief_m"] + 1e-6
+        bad["fields_too_steep"] += int(steep)
+        bad["field_facility_overlaps"] += sum(polys_overlap(poly, np.array(fac["polygon"]), 0.0)
+                                              for fac in scene.get("facilities", []) if "polygon" in fac)
+        bad["fields_on_door_paths"] += int(any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.3 for r in door_roads))
         lat, lon = T.latlon(pts[:, 0], pts[:, 1])
         bad["fields_outside_state"] += int(any(s != code for s in S.states(lat, lon)))
         bad["fields_in_water"] += int(T.field("water", pts[:, 0], pts[:, 1]).any())
@@ -1281,6 +2410,28 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
             dp = D.poly_points(np.array(fac["polygon"]), 1.0, 2.0)
             bad["facilities_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
             bad["facilities_on_drawn_water"] += int(D.on_sea(dp[:, 0], dp[:, 1]))
+        if "footprint" in fac:
+            # R3: a general building facility: the same level-site contract as a house (floor, door, landing)
+            fp = np.array(fac["footprint"])
+            land = entrance_landing(fp, np.array(fac["door"][:2]), float(sg.get("entrance_width_m", 1.2)),
+                                    float(sg.get("entrance_landing_m", sg["site_margin_m"])))
+            dp = np.vstack([D.poly_points(fp, 0.25, 0.25), D.poly_points(land, 0.25, 0.25)])
+            zd = D.z(dp[:, 0], dp[:, 1])
+            bad["facilities_on_drawn_stream"] += int(D.on_stream(dp[:, 0], dp[:, 1]))
+            bad["facilities_on_drawn_water"] += int(D.on_sea(dp[:, 0], dp[:, 1]))
+            bad["facility_site_not_level"] += int(float(np.ptp(zd)) > sg["level_tol_m"] + 1e-6)
+            bad["facility_floating"] += int(fac["z"] > float(zd.min()) + 1e-4)
+            bad["facility_buried"] += int(float(zd.max()) - fac["z"] > 0.02)
+            bad["facility_door_not_on_site"] += int(abs(float(D.z([fac["door"][0]], [fac["door"][1]])[0]) - fac["z"]) > 0.02)
+            bad["facility_on_field"] += sum(polys_overlap(fp, np.array(f["polygon"]), 0.0) for f in scene["fields"])
+            bad["facility_on_road"] += int(any(poly_dist_to_polyline(sample_poly(fp, 5), road_xy(r)) < r["width_m"] / 2
+                                               for r in scene["roads"]))
+            pad = cell_vertices(D.cells(site_polygon(fp, sg["site_margin_m"])) | D.cells(land))
+            vs = sorted(pad)
+            hn = nat_h[[v[0] for v in vs], [v[1] for v in vs]].astype(np.float64)
+            bad["grading_cut_fill_over_limit"] += int(float(np.abs(hn - fac["z"]).max()) > sg["max_cut_fill_m"] + 0.002)
+            pad_all |= pad
+            pads_by_group.setdefault(int(fac.get("site", {}).get("group", -1)), set()).update(pad)
     for r in scene["roads"]:
         xy = road_xy(r)
         wet = T.field("water", xy[:, 0], xy[:, 1]).astype(bool)
@@ -1305,6 +2456,65 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
     run = np.hypot(*np.diff(main[:, :2], axis=0).T)
     grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
     bad["main_road_steep_segments"] = int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    for r in scene["roads"]:
+        if r["class"] in ("lane", "farm") and len(r["points"]) > 1:
+            q = np.array(r["points"])
+            run = np.hypot(*np.diff(q[:, :2], axis=0).T)
+            grade = np.degrees(np.arctan(np.abs(np.diff(q[:, 2])) / np.maximum(run, 1e-6)))
+            bad["lane_farm_steep_segments"] += int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    bad["roads_disconnected"] = len(road_graph(scene["roads"])["disconnected"])
+    # R2-QA: grading only inside house sites and their blend band, never on fields, water, streams, shore, facilities
+    changed = np.abs(D.heights.astype(np.float64) - nat_h.astype(np.float64)) > 1e-6
+    if changed.any():
+        ci, cj = np.nonzero(changed)
+        if pad_all:
+            # R3: per terrace, its own band width (scene grading.blend_m_by_terrace), exact on the grid points, and
+            # on the drawn triangles (sampled every 0.5 m) no change past band + one cell diagonal
+            blends = scene.get("grading", {}).get("blend_m_by_terrace") or []
+            groups = sorted(pads_by_group)
+            bl = [float(blends[g]) if 0 <= g < len(blends) else float(sg.get("blend_max_m", sg["blend_m"])) for g in groups]
+            ext = grading_extent(D, [np.array(sorted(pads_by_group[g])) for g in groups], bl, [])
+            bad["grading_outside_sites"] = ext["grid_points_outside_band"]
+            bad["grading_drawn_beyond_margin"] = ext["beyond_margin_samples"]
+        else:
+            bad["grading_outside_sites"] = int(changed.sum())
+        wet = D.water | D.stream
+        grow = wet.copy()
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                grow |= np.roll(np.roll(wet, di, 0), dj, 1)
+        prot = set(zip(*[a.tolist() for a in np.nonzero(grow)]))
+        for f in fs:
+            prot |= cell_vertices(D.cells(np.array(f["polygon"])))
+        for fac in scene.get("facilities", []):
+            if "polygon" in fac:
+                prot |= cell_vertices(D.cells(np.array(fac["polygon"])))
+        bad["grading_on_protected"] = sum((a, b) in prot for a, b in zip(ci.tolist(), cj.tolist()))
+        # the blend band: no graded triangle steeper than max_blend_slope_deg unless the natural one already was
+        bad["grading_blend_too_steep"] = int((grading_tri_slopes(D.heights, nat_h, D.step, sg["max_blend_slope_deg"])
+                                              ).sum())
+        lim = cfg["roads"]["max_slope_deg"]
+        for r in scene["roads"]:
+            if r["class"] == "door" or len(r["points"]) < 2:
+                continue
+            xy = road_xy(r)
+            seg = np.hypot(*np.diff(xy, axis=0).T)
+            q = np.vstack([np.linspace(xy[i], xy[i + 1], max(2, int(seg[i] / 1.0) + 1)) for i in range(len(xy) - 1)])
+            s_ = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+            if s_[-1] < 4.0:
+                continue
+            k = np.searchsorted(s_, s_ + 4.0)
+            ok = k < len(s_)
+            i0, i1 = np.flatnonzero(ok), k[ok]
+            run = np.maximum(s_[i1] - s_[i0], 1e-6)
+
+            def grade(zz):
+                return float(np.degrees(np.arctan(np.abs(zz[i1] - zz[i0]) / run)).max()) if i0.size else 0.0
+
+            g_new, g_nat = grade(D.z(q[:, 0], q[:, 1])), grade(D.z_natural(q[:, 0], q[:, 1]))
+            bad["roads_steepened_by_grading"] += int(g_new > max(g_nat, lim) + 1e-3)
+    for f in fs:
+        bad["fields_drawn_surface_over_limit"] += int(field_surface_faults(D, np.array(f["polygon"]), f["type"], fr)["bad"])
     # nature against the layout
     nx = np.array([n["x"] for n in scene["nature"]])
     ny = np.array([n["y"] for n in scene["nature"]])
@@ -1388,8 +2598,16 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
         L.market(anchor)
         L.farm_tracks(anchor)
         L.place_houses(anchor)
+        # R3: general building facilities (none of the three windows has an approved facility model yet; the level
+        # site contract applies to any given here as it does to the houses)
+        for spec in st.get("building_facilities", []):
+            L.add_building_facility(spec)
         L.place_fields(anchor)
         L.extend_landing()
+        # R2-QA: level house sites on the drawn grid (moving a site that needs too much cut / fill), fit fields to
+        # the drawn surface, then grade; nature and every check after this stand on the graded surface
+        L.grade_sites()
+        L.hold_berthing(kit)
         rows, nstats = nature(st, T, L, entries, seed, T.W)
         # window cells of the world layer under the window (boundary record)
         g, gx, gy = T.window_grid(100.0)
@@ -1423,6 +2641,14 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
                               "its whole disc off the visible water",
                       "landing_end_sea": LANDING_END_SEA},
             "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
+            "field_layout": L.field_layout, "crop_layer": cfg.get("crop_layer"),
+            "grading": L.grading, "qa_repairs": L.qa_repairs,
+            "regional_assets": {
+                "houses": st.get("house_models_note", ""),
+                "nature": "승인 자연물 팩(해안·습지·초지·암석) 중 이 기후·서식지 규칙에 맞는 것만",
+                "ground_only": [f["label"] for f in L.facilities] + ["논(물 댄 논 색·논둑)과 밭(고랑) 지면 표현",
+                                                                     "길이 물길을 지나는 곳: 지면 표현의 여울"],
+                "not_placed": list(st["blocked_assets"]) + list(cfg.get("common_unplaced_assets", []))},
             "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
             "inputs": {"placement_seed": seed, "rules_semantic_sha256": cfg_sem,
                        "state_semantic_sha256": semantic_sha(st),
@@ -1438,7 +2664,7 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
         scene["plan_sha256"] = plan_sha(scene)
         D = T.drawn  # exactly the arrays placement and validation used
         np.savez_compressed(out / f"{st['id']}_terrain.npz", heights=D.heights, water=D.water, stream=D.stream,
-                            step_m=np.float32(TERRAIN_STEP_M))
+                            step_m=np.float32(TERRAIN_STEP_M), heights_natural=D.heights_natural)
         (out / f"{st['id']}.json").write_text(json.dumps(scene, ensure_ascii=False, indent=None, separators=(",", ":")),
                                               encoding="utf-8")
         counts = {"houses": len(L.houses), "houses_by_model": {}, "houses_by_role": {}, "roads": {},
@@ -1456,6 +2682,8 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
                                        "nature_tool_violations": {g: v["violations"] for g, v in nstats["groups"].items()},
                                        "layout_sha256": scene["layout_sha256"], "plan_sha256": scene["plan_sha256"],
                                        "crossings": len(scene["crossings"]),
+                                       "grading": {k: v for k, v in L.grading.items() if k != "rule"},
+                                       "qa_repairs": [(r["id"], r["action"]) for r in L.qa_repairs],
                                        "world_layer_states_in_window": states_in}
         print(f"{st['id']}: houses {len(L.houses)}/{L.house_target['target']} fields {len(L.fields)} nature {len(rows)} "
               f"bad={sum(scene['validation'].values())}")

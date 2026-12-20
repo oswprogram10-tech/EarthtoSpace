@@ -23,6 +23,15 @@ GL_FAILED_MESSAGE = ("이 화면에서 상세 지도 그래픽(OpenGL 3.3)을 �
                      "위의 '지구본으로 돌아가기'로 돌아갈 수 있습니다. 게임 데이터는 바뀌지 않았습니다.")
 
 
+def asset_note(scene: DetailScene | None) -> str:
+    """One line from the scene's regional_assets record ("" for a scene built before P1)."""
+    ra = (scene.raw.get("regional_assets") if scene is not None else None) or {}
+    if not ra:
+        return ""
+    short = [x.split(" (")[0].split(" —")[0] for x in ra.get("not_placed", [])]
+    return f"모델: {ra.get('houses', '')} · 미배치(모델 없음): {', '.join(short)}"
+
+
 class DetailGL(QOpenGLWidget):
     gl_failed = Signal()  # initializeGL could not start the context / renderer (details: self.error)
 
@@ -124,6 +133,19 @@ class DetailMapView(QWidget):
         self.lbl_title = ElidedLabel(f"상세 지도(시험) · {title} — 표시 전용, 게임 데이터 변화 없음", min_width=60)
         bl.addWidget(self.lbl_title, 1)
         lay.addWidget(bar)
+        # P1: what the scene really shows (reused approved models, ground-only features, unplaced regional assets),
+        # one elided line with the full list in its tooltip, so nothing is passed off as a regional model
+        self.lbl_assets = ElidedLabel(asset_note(scene), min_width=60)
+        self.lbl_assets.setObjectName("DetailMapAssets")
+        self.lbl_assets.setStyleSheet("QLabel#DetailMapAssets { background: rgba(16, 20, 28, 200); color: #C9C2AE;"
+                                      " padding: 2px 10px; font-size: 11px; }")
+        if self.lbl_assets.full_text():
+            ra = scene.raw["regional_assets"]
+            self.lbl_assets.setToolTip("\n".join([f"모델: {ra.get('houses', '')}", f"자연물: {ra.get('nature', '')}",
+                                                   "지면 표현만: " + ", ".join(ra.get("ground_only", [])),
+                                                   "미배치(승인 모델 없음):"] + [f" · {x}" for x in ra.get("not_placed", [])]))
+        self.lbl_assets.setVisible(bool(self.lbl_assets.full_text()))
+        lay.addWidget(self.lbl_assets)
         self.gl: DetailGL | None = None
         self.lbl_message = QLabel(message)
         self.lbl_message.setObjectName("DetailMapMessage")
