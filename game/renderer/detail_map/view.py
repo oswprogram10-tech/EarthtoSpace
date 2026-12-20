@@ -12,6 +12,8 @@ from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from game.ui.elided_label import ElidedLabel
+
 from .scene import DetailScene
 
 
@@ -105,13 +107,15 @@ class DetailMapView(QWidget):
         self.btn_back.clicked.connect(self.exit_requested.emit)
         bl.addWidget(self.btn_back)
         title = scene.name if scene is not None else "상세 지도"
-        self.lbl_title = QLabel(f"상세 지도(시험) · {title} — 표시 전용, 게임 데이터 변화 없음")
+        # elided: a long state name must not widen the map area (the globe keeps its size after a round trip)
+        self.lbl_title = ElidedLabel(f"상세 지도(시험) · {title} — 표시 전용, 게임 데이터 변화 없음", min_width=60)
         bl.addWidget(self.lbl_title, 1)
         lay.addWidget(bar)
         self.gl: DetailGL | None = None
         self.lbl_message = QLabel(message)
         self.lbl_message.setObjectName("DetailMapMessage")
         self.lbl_message.setWordWrap(True)
+        self.lbl_message.setMinimumWidth(1)
         self.lbl_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if scene is not None:
             self.gl = DetailGL(scene)

@@ -63,7 +63,7 @@ def _write_scene(d: Path, sid="test_scene", state="hist1836.JOS_JEOLLA", n=26, s
     water = np.zeros((n, n), bool)
     water[:, :3] = True
     np.savez(d / f"{sid}_terrain.npz", heights=heights, water=water, stream=np.zeros((n, n), bool), step_m=np.float32(step))
-    scene = {"schema": "ets.m5d.detail_scene/1", "id": sid, "state": state, "region_uid": JEOLLA_UID, "name": "시험 장면",
+    scene = {"schema": "ets.m5d.detail_scene/1", "id": sid, "state": state, "region_uid": JEOLLA_UID, "name": "시험 장면 · 아주 긴 이름으로 지도 폭을 밀어내는지 확인하는 장면 " * 3,
              "window_m": W, "anchor": [W / 2, W / 2], "terrain": {"file": f"{sid}_terrain.npz", "step_m": step},
              "roads": [{"id": "main", "class": "main", "width_m": 3.6, "points": [[20, 60, 0], [90, 60, 0]]}],
              "houses": [{"id": "h000", "model": "house_x", "x": W / 2, "y": W / 2, "z": 0.0, "scale": 1.0, "yaw_deg": 0.0}],
@@ -220,6 +220,7 @@ def test_round_trip_keeps_globe_selection_camera_and_sim_and_globe_draws_no_deta
     assert all(v == 0 for v in sc.COUNTERS.values())
     h0 = w.worker._core.state.compute_state_hash()
     cam0 = (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance)
+    size0 = (g.width(), g.height())
     assert w.enter_detail_map() is True
     v = w._detail_view
     assert w._view_stack.currentWidget() is v and v.gl is not None and v.scene.counts()["houses"] == 1
@@ -230,6 +231,10 @@ def test_round_trip_keeps_globe_selection_camera_and_sim_and_globe_draws_no_deta
     assert w._detail_view is None and w._view_stack.currentWidget() is g
     assert w._view_stack.indexOf(v) == -1
     assert g.selected_readonly_uid() == JEOLLA_UID
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    assert (g.width(), g.height()) == size0  # a long state name does not widen the map area
     assert (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance) == cam0
     after_exit = dict(sc.COUNTERS)
     assert after_exit["renderers_released"] == after_exit["renderers_created"]

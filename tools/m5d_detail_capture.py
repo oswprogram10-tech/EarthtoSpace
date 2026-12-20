@@ -135,6 +135,7 @@ def main() -> int:
         r["globe_before"] = before
         save(g.grabFramebuffer(), a.out / f"globe_{sid}_max_zoom_before.jpg")
         cam_before = (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance)
+        size_before = (g.width(), g.height())
         sel_before = g.selected_readonly_uid()
 
         # enter through the button the player presses
@@ -186,6 +187,7 @@ def main() -> int:
         r["back_on_globe"] = w._view_stack.currentWidget() is w.globe and w._detail_view is None
         r["globe_camera_unchanged"] = (g.camera.yaw_deg, g.camera.pitch_deg, g.camera.distance) == cam_before
         r["globe_selection_unchanged"] = g.selected_readonly_uid() == sel_before
+        r["globe_size_unchanged"] = (g.width(), g.height()) == size_before
         c_after_exit = dict(sys.modules["game.renderer.detail_map.scene"].COUNTERS)
         after = globe_zoom_frames(app, w, lat, lon)
         c_after_zoom = dict(sys.modules["game.renderer.detail_map.scene"].COUNTERS)
