@@ -598,13 +598,17 @@ class MainWindow(QMainWindow):
         """SB-05: the year's approved state bindings, checked against the running game's play regions."""
         from game.geo.state_bindings import try_load_year_bindings
 
+        from game.history import belgium_pilot
+
         snap = self._read_snapshot()
         codes = {str(c): int(u) for c, u in zip(snap.region_codes, np.asarray(snap.region_uids).tolist())}
-        reserved = set(codes.values())
+        # M4-6: a pilot play region that is a read-only binding row (same code, same uid) is that row, not a clash
+        reserved = set(codes.values()) - belgium_pilot.promoted_uids(codes)
         key = (year, display.meta.get("content_sha256"), tuple(sorted(codes.items())))
         cache = self.__dict__.setdefault("_bindings_cache", {})
         if key not in cache:
-            cache[key] = try_load_year_bindings(layer, display, year, game_codes=codes, reserved_uids=reserved)
+            b, why = try_load_year_bindings(layer, display, year, game_codes=codes, reserved_uids=reserved)
+            cache[key] = (belgium_pilot.promote_bindings(b, codes), why)
         return cache[key]
 
     def _year_layer(self, layer, display):

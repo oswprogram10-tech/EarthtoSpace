@@ -237,6 +237,11 @@ class SimWorker(QThread):
             with self._core_lock:  # ETS-M421BC-FIX P0: only an opted-in 1836 session may open an experimental save
                 ctx = context_of(self._core)
             new_core = load_simulation(load_p, experiment=ctx)
+            from game.history.belgium_pilot import load_refusal  # M4-6: a pilot save only in an opted-in session
+
+            refusal = load_refusal(new_core.state.country_code_to_idx)
+            if refusal:
+                raise SaveLoadError(refusal)
             n_c_new = int(new_core.state.country_id.shape[0])
             if new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal:

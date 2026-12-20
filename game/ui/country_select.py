@@ -44,6 +44,10 @@ class CountrySelectDialog(QDialog):
             ("1957년 냉전 우주 경쟁 (M3)", base_dir / "scenario_1957.json"),
             ("1836년 지구 지도 시작 (M4-2 시험판, 6개국)", base_dir / "scenario_1836.json"),
         ]
+        from game.history import belgium_pilot  # M4-6: opt-in only (ETS_M46_BELGIUM_PILOT=1), never by default
+
+        if belgium_pilot.enabled():
+            candidates.append(("1836년 벨기에 플레이 파일럿 (M4-6 시험판, 7개국)", base_dir / belgium_pilot.SCENARIO_FILE))
         for label, p in candidates:
             if p.exists():
                 self._scen_combo.addItem(label, str(p))

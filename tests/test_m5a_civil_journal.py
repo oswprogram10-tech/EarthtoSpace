@@ -261,7 +261,10 @@ def test_ack_retry_double_and_other_country():
 def test_no_other_start_file_exists_to_change():
     """2100 and sandbox starts do not exist in this tree; the journal adds none and touches no start data."""
     names = sorted(p.replace("\\", "/") for p in glob.glob("data/*scenario*.json"))
-    assert names == ["data/m1_scenario.json", "data/scenario_1836.json", "data/scenario_1957.json",
+    # M4-6 adds exactly one opt-in start (ETS_M46_BELGIUM_PILOT=1); the journal still adds none and
+    # refuses that start (tests/test_m4_6_belgium_pilot.py::test_other_experiments_refuse_the_pilot).
+    assert names == ["data/m1_scenario.json", "data/scenario_1836.json",
+                     "data/scenario_1836_belgium_pilot.json", "data/scenario_1957.json",
                      "data/scenario_2035.json"]
 
 

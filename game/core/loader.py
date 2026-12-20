@@ -597,6 +597,13 @@ def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path
         if civil:
             raise _civil.CivilError("정치운동·헌정 전환은 2.1B/C 정치 실험(1836)을 함께 켤 때만 쓸 수 있습니다")
         return
+    from game.history.belgium_pilot import SCENARIO_ID as _BEL_PILOT
+
+    if scenario_id == _BEL_PILOT:  # ETS-M4-6: the Belgium pilot is not combined with the politics experiments
+        if pol21:
+            raise _pol21.Pol21Error("M4-2.1B 정치 실험은 벨기에 플레이 파일럿(M4-6) 시나리오와 함께 켤 수 없습니다")
+        _pol21.log.warning("ETS_POL21_EXPERIMENT ignored: %s keeps the default 1836 politics", scenario_id)
+        return
     if profile is None and pol21 is None:
         profile = _pol21.env_profile()
     if int(state.pop_model_version) != 2:
