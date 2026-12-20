@@ -1,0 +1,307 @@
+{
+ "schema": "ets.m5d.giants_runtime/1",
+ "title": "Giant planet observation view (runtime, default OFF, display only)",
+ "status": "self-made candidate. The bodies are drawn by a procedural shader written for this game; no texture or model file is used. This does NOT replace the four-planet concept or its textures, which are not in the repository.",
+ "provenance": {
+  "contract_file": "tools/m5d_preview/gas_giants_contract.json",
+  "contract_commit": "1960e8e732baa960bd4a783ab0955f39e2438c48",
+  "contract_branch": "origin/m5d/world-nature-orbit-preview (R2, not merged to main)",
+  "contract_sha256": "4fd30c92ae403fa33fd3503aa07b7f350220002a13fc5f014ef2abc2825d2ab3",
+  "copied_fields": "bodies.*.radius_km_equatorial, flattening, obliquity_deg, atmosphere, rings, presentation, rings_in_prior_concept; view (camera and sun defaults). Values copied unchanged; their own provenance and 're-check before shipping' notes stay with the contract.",
+  "formulas": "lighting, atmosphere rim and ring formulas re-implemented from tools/m5d_gas_giant_preview.py on the same commit (the user's own repository code)",
+  "procedural_albedo": "bands, spots and cloud streaks are this runtime's own procedural shader (game/giants_view/shading.py). They follow the public look of the planets and are not taken from any image.",
+  "original_concept": "M5D-Giants-Source.zip and the Solar System Scope textures (CC BY 4.0) live only in the user's Drive. They were not opened, copied, requested or uploaded by this work."
+ },
+ "physical_source_note": "NASA NSSDCA planetary fact sheets (equatorial 1-bar radius, flattening, obliquity). Typed from reference, not fetched in this session: re-check before any shipping use.",
+ "view": {
+  "fov_deg": 26.0,
+  "camera_distance_eq_radii": 12.5,
+  "camera_elevation_deg": 14.0,
+  "sun_azimuth_deg": -38.0,
+  "sun_elevation_deg": 18.0
+ },
+ "camera_limits": {
+  "distance_min_eq_radii": 3.2,
+  "distance_max_eq_radii": 40.0,
+  "elevation_min_deg": -80.0,
+  "elevation_max_deg": 80.0,
+  "_todo": "TODO(balance): presentation only"
+ },
+ "solar_markers": {
+  "_note": "Schematic marks on the solar view (presentation, not an ephemeris). Radii are in the solar view's own normalised units, outside its 0.84 outer ring. TODO(balance) orbital_period_years are reference values typed for this schematic (re-check before shipping); they only set the marks' angular speed on screen, never the simulation.",
+  "earth_deg_per_week": 1.4,
+  "hit_radius_px": 16.0,
+  "colour_rgb": [
+   168,
+   162,
+   178
+  ],
+  "label_colour_rgb": [
+   196,
+   192,
+   204
+  ]
+ },
+ "bodies": {
+  "jupiter": {
+   "name_ko": "목성",
+   "radius_km_equatorial": 71492,
+   "flattening": 0.06487,
+   "obliquity_deg": 3.13,
+   "atmosphere": {
+    "tint": [
+     0.42,
+     0.33,
+     0.3
+    ],
+    "specular": 0.11,
+    "exponent": 22,
+    "marker_radius_mult": 1.1
+   },
+   "rings": null,
+   "presentation": {
+    "pole_azimuth_deg": 0.0,
+    "screen_roll_deg": 0.0
+   },
+   "rings_in_prior_concept": {
+    "present": true,
+    "appearance": "very faint",
+    "drawn_here": false,
+    "physical_reference": "main ring about 1.72-1.81 equatorial radii, halo inside it, gossamer rings outward (typed from reference)",
+    "reason_not_drawn": "no concept values available in this session; drawing it would invent a look"
+   },
+   "solar_marker": {
+    "diagram_radius": 0.93,
+    "phase_deg": 20,
+    "orbital_period_years": 11.862
+   },
+   "moons_with_surface_maps": [
+    "io",
+    "europa",
+    "ganymede",
+    "callisto"
+   ]
+  },
+  "saturn": {
+   "name_ko": "토성",
+   "radius_km_equatorial": 60268,
+   "flattening": 0.09796,
+   "obliquity_deg": 26.73,
+   "atmosphere": {
+    "tint": [
+     0.5,
+     0.39,
+     0.24
+    ],
+    "specular": 0.09,
+    "exponent": 21,
+    "marker_radius_mult": 1.3
+   },
+   "rings": {
+    "kind": "saturn_concept",
+    "inner_eq_radii": 1.18,
+    "outer_eq_radii": 2.25,
+    "inner_clear_v": 0.03,
+    "gap_v": [
+     0.67,
+     0.71
+    ],
+    "gap_note": "the concept's gap sits at 1.90-1.94 radii; the physical Cassini Division is about 1.95-2.03. Kept as in the concept.",
+    "colour": "vec3(.92,.8,.62)*(.78+.07*cos(160v)+.1*cos(61v)-.27*step(.72,v)), v=(r-1.18)/1.07",
+    "lit": "colour*(.47+.66*abs(light))*(1-.82*planet_shadow)",
+    "shadow_on_planet": 0.62,
+    "mesh": {
+     "zip": "gfx_prep_10_assets_part01.zip",
+     "member": "gfx_assets/models/ring_1.npz",
+     "bytes": 5774,
+     "sha256": "6dc7271dacd613d232a84dfbd305ef61693bd201a1e1e28b0aa8e5a651c9b01f",
+     "note": "generated CC0 annulus; the preview ray-casts the same annulus analytically and does not need the file"
+    }
+   },
+   "presentation": {
+    "pole_azimuth_deg": 0.0,
+    "screen_roll_deg": 0.0,
+    "ring_opacity": 1.0
+   },
+   "rings_in_prior_concept": {
+    "present": true,
+    "appearance": "broad, Cassini gap",
+    "drawn_here": true
+   },
+   "solar_marker": {
+    "diagram_radius": 1.01,
+    "phase_deg": 220,
+    "orbital_period_years": 29.457
+   },
+   "moons_with_surface_maps": [
+    "titan",
+    "enceladus",
+    "rhea",
+    "iapetus",
+    "mimas",
+    "tethys",
+    "dione"
+   ]
+  },
+  "uranus": {
+   "name_ko": "천왕성",
+   "radius_km_equatorial": 25559,
+   "flattening": 0.02293,
+   "obliquity_deg": 97.77,
+   "atmosphere": {
+    "tint": [
+     0.15,
+     0.51,
+     0.55
+    ],
+    "specular": 0.12,
+    "exponent": 27,
+    "marker_radius_mult": 1.0
+   },
+   "rings": {
+    "kind": "thin_set",
+    "source": "physical reference (named rings of Uranus, semimajor axis and typical width in km over the 25,559 km equatorial radius). Typed from reference in this session, NOT read from Uranus.glb / scene.js: re-check and match the concept.",
+    "plane": "equatorial (follows the physical pole, obliquity 97.77 deg)",
+    "bands": [
+     {
+      "name": "6",
+      "radius_eq_radii": 1.6369,
+      "width_km": 1.5,
+      "width_eq_radii": 5.9e-05,
+      "weight": 0.55
+     },
+     {
+      "name": "5",
+      "radius_eq_radii": 1.6524,
+      "width_km": 2,
+      "width_eq_radii": 7.8e-05,
+      "weight": 0.55
+     },
+     {
+      "name": "4",
+      "radius_eq_radii": 1.6656,
+      "width_km": 2,
+      "width_eq_radii": 7.8e-05,
+      "weight": 0.55
+     },
+     {
+      "name": "alpha",
+      "radius_eq_radii": 1.7496,
+      "width_km": 7,
+      "width_eq_radii": 0.000274,
+      "weight": 0.55
+     },
+     {
+      "name": "beta",
+      "radius_eq_radii": 1.7865,
+      "width_km": 8,
+      "width_eq_radii": 0.000313,
+      "weight": 0.55
+     },
+     {
+      "name": "eta",
+      "radius_eq_radii": 1.8457,
+      "width_km": 2,
+      "width_eq_radii": 7.8e-05,
+      "weight": 0.55
+     },
+     {
+      "name": "gamma",
+      "radius_eq_radii": 1.8634,
+      "width_km": 3,
+      "width_eq_radii": 0.000117,
+      "weight": 0.55
+     },
+     {
+      "name": "delta",
+      "radius_eq_radii": 1.8897,
+      "width_km": 7,
+      "width_eq_radii": 0.000274,
+      "weight": 0.55
+     },
+     {
+      "name": "lambda",
+      "radius_eq_radii": 1.9572,
+      "width_km": 2,
+      "width_eq_radii": 7.8e-05,
+      "weight": 0.55
+     },
+     {
+      "name": "epsilon",
+      "radius_eq_radii": 2.0012,
+      "width_km": 58,
+      "width_eq_radii": 0.002269,
+      "weight": 1.0
+     }
+    ],
+    "shadow_on_planet": 0.0,
+    "shadow_note": "thin rings: no ring shadow on the planet is drawn; the planet's shadow on the rings is"
+   },
+   "presentation": {
+    "pole_azimuth_deg": 55.0,
+    "screen_roll_deg": 0.0,
+    "ring_opacity": 0.7,
+    "ring_colour": [
+     0.62,
+     0.64,
+     0.67
+    ],
+    "ring_min_px": 1.0,
+    "note": "pole_azimuth 55 turns the physically 97.77-degree pole partly toward the camera so the ring reads as a thin tilted ellipse (edge-on at 0). Opacity, colour and the 1 px minimum width are presentation, widened past the physical widths (0.2-2 px) for visibility. TODO(balance): match scene.js."
+   },
+   "rings_in_prior_concept": {
+    "present": true,
+    "appearance": "thin, tilted (Uranus.glb Rings, scene.js)",
+    "drawn_here": true
+   },
+   "solar_marker": {
+    "diagram_radius": 1.09,
+    "phase_deg": 105,
+    "orbital_period_years": 84.011
+   },
+   "moons_with_surface_maps": [
+    "miranda",
+    "ariel",
+    "umbriel",
+    "titania",
+    "oberon"
+   ]
+  },
+  "neptune": {
+   "name_ko": "해왕성",
+   "radius_km_equatorial": 24764,
+   "flattening": 0.01708,
+   "obliquity_deg": 28.32,
+   "atmosphere": {
+    "tint": [
+     0.12,
+     0.23,
+     0.61
+    ],
+    "specular": 0.14,
+    "exponent": 32,
+    "marker_radius_mult": 1.0
+   },
+   "rings": null,
+   "presentation": {
+    "pole_azimuth_deg": 0.0,
+    "screen_roll_deg": 0.0
+   },
+   "rings_in_prior_concept": {
+    "present": true,
+    "appearance": "very faint",
+    "drawn_here": false,
+    "physical_reference": "Galle about 1.7, Le Verrier about 2.15, Adams about 2.54 equatorial radii, Adams arcs (typed from reference)",
+    "reason_not_drawn": "no concept values available in this session; drawing it would invent a look"
+   },
+   "solar_marker": {
+    "diagram_radius": 1.17,
+    "phase_deg": 305,
+    "orbital_period_years": 164.79
+   },
+   "moons_with_surface_maps": [
+    "triton"
+   ]
+  }
+ }
+}

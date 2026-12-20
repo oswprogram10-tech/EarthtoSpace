@@ -20,3 +20,14 @@ Machine-readable ledger: `assets/manifest/earth_assets.json`. Build: `tools/buil
 
 Changes: rasterized to a 4096x2048 equirectangular province ID map, admin-1 regions grouped into
 states by a modern automatic rule, oceans split into named sea nodes, small lakes merged (see the tool).
+
+## Giant planet observation view (M5-D, default OFF)
+
+No third-party file is used. `game/giants_view/` draws Jupiter, Saturn, Uranus and Neptune with a procedural
+shader written for this game (self-made candidate; it does not replace the four-planet concept). Its only
+asset is the text file `assets/giants/giants_spec.json`. Physical,
+ring and presentation values are copied from the project's own contract
+`tools/m5d_preview/gas_giants_contract.json` (commit `1960e8e`, SHA-256
+`4fd30c92ae403fa33fd3503aa07b7f350220002a13fc5f014ef2abc2825d2ab3`), whose physical values are recorded there
+as NASA NSSDCA fact-sheet values to re-check before shipping. The concept textures (Solar System Scope,
+CC BY 4.0) and `M5D-Giants-Source.zip` are not in this repository and were not used.
