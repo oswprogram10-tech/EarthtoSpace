@@ -368,6 +368,11 @@ class SimState:
     # default): nothing computed, saved or hashed. ON only by an explicit isolated choice (civil_journal=True,
     # ETS_M5A_CIVIL_JOURNAL=1) on the 1957 scenario; saved only inside its own experimental envelope.
     m5a_journal: dict = field(default_factory=dict)
+    # ETS-M46-RESOURCE-DISCOVERY-R1 isolated 1836 resource visibility and yearly hidden-deposit discovery
+    # (game.history.resource_discovery). Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by
+    # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
+    # only inside its own experimental envelope.
+    m46_resources: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -820,6 +825,11 @@ class SimState:
             from game.history.civil_journal import hash_update as _journal_hash
 
             _journal_hash(h, self)
+        if self.m46_resources:
+            # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.history.resource_discovery import hash_update as _resource_hash
+
+            _resource_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

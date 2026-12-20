@@ -1,0 +1,244 @@
+{
+ "schema": "ets.m46.resource_deposits.v1",
+ "scenario_id": "scenario_1836",
+ "synthetic": true,
+ "note": "합성 시험 fixture — 역사 근거 아님. 정식 지도·정식 자료 파일에 쓰지 않는다. 테스트와 UI 확인에서 ETS_M46_RESOURCE_DATA로만 지정한다.",
+ "deposits": [
+  {
+   "deposit_id": "fx1836.a_producing",
+   "resource": "coal",
+   "resource_name_ko": "석탄(시험)",
+   "name_ko": "합성 시험 광상 A",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 1430730338,
+     "state_code": "hist1836.PRU_SILESIA",
+     "share": 1.0
+    }
+   ],
+   "amount": 1000,
+   "amount_unit": "시험 단위",
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.b_known",
+   "resource": "iron_ore",
+   "resource_name_ko": "철광석(시험)",
+   "name_ko": "합성 시험 광상 B",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 1370293605,
+     "state_code": "hist1836.GBR_WALES",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.c_hidden_sure",
+   "resource": "coal",
+   "resource_name_ko": "석탄(시험)",
+   "name_ko": "합성 시험 광상 C",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 1011863212,
+     "state_code": "hist1836.PRU_WESTPHALIA",
+     "share": 1.0
+    }
+   ],
+   "amount": 500,
+   "amount_unit": "시험 단위",
+   "discovery": {
+    "annual_probability": 1.0,
+    "probability_basis": "합성 시험 확률",
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.d_hidden_split",
+   "resource": "zinc",
+   "resource_name_ko": "아연(시험)",
+   "name_ko": "합성 시험 광상 D",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 2108941743,
+     "state_code": "hist1836.PRU_RHINELAND",
+     "share": 0.6
+    },
+    {
+     "state_uid": 1011863212,
+     "state_code": "hist1836.PRU_WESTPHALIA",
+     "share": 0.4
+    }
+   ],
+   "amount": 1001,
+   "amount_unit": "시험 단위",
+   "discovery": {
+    "annual_probability": 0.35,
+    "probability_basis": "합성 시험 확률",
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.e_hidden_unknown_p",
+   "resource": "lead",
+   "resource_name_ko": "납(시험)",
+   "name_ko": "합성 시험 광상 E",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 1784858945,
+     "state_code": "hist1836.FRA_LORRAINE",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "discovery": {
+    "annual_probability": null,
+    "probability_basis": null,
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.f_hidden_zero",
+   "resource": "copper",
+   "resource_name_ko": "구리(시험)",
+   "name_ko": "합성 시험 광상 F",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 1405205015,
+     "state_code": "hist1836.GBR_YORKSHIRE",
+     "share": 1.0
+    }
+   ],
+   "amount": 0,
+   "amount_unit": "시험 단위",
+   "discovery": {
+    "annual_probability": 0.0,
+    "probability_basis": "합성 시험 확률",
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.g_hidden_year",
+   "resource": "silver",
+   "resource_name_ko": "은(시험)",
+   "name_ko": "합성 시험 광상 G",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 677020898,
+     "state_code": "hist1836.PRU_SAXONY",
+     "share": 1.0
+    }
+   ],
+   "amount": 70,
+   "amount_unit": "시험 단위",
+   "discovery": {
+    "annual_probability": 1.0,
+    "probability_basis": "합성 시험 확률",
+    "earliest_year": 1840,
+    "earliest_year_basis": "합성 시험 연도 제한",
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.h_hidden_tech",
+   "resource": "potash",
+   "resource_name_ko": "칼리(시험)",
+   "name_ko": "합성 시험 광상 H",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 816162228,
+     "state_code": "hist1836.FRA_ALSACE",
+     "share": 1.0
+    }
+   ],
+   "amount": 30,
+   "amount_unit": "시험 단위",
+   "discovery": {
+    "annual_probability": 1.0,
+    "probability_basis": "합성 시험 확률",
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": "tech.multistage_rockets",
+    "requires_tech_basis": "합성 시험 기술 제한"
+   },
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  },
+  {
+   "deposit_id": "fx1836.i_unknown",
+   "resource": "gold",
+   "resource_name_ko": "금(시험)",
+   "name_ko": "합성 시험 광상 I",
+   "status": "unknown",
+   "parts": [],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "synthetic",
+    "source": "합성 시험 자료 — 역사 근거 아님(ETS-M46-RESOURCE-DISCOVERY-R1 시험용)",
+    "ref": null
+   }
+  }
+ ]
+}

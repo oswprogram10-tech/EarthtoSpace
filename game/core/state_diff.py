@@ -32,6 +32,7 @@ from game.economy import farm_pilot as _farm_mod
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
+from game.history.resource_discovery import view as _resources_view
 from game.space import supply_readiness as _supply
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
@@ -570,6 +571,7 @@ class StateDiff:
     relief: object | None = None  # ETS-M45: game.economy.relief_pilot.ReliefView (None = OFF)
     journal: object | None = None  # ETS-M5A: game.history.civil_journal.JournalView (None = OFF)
     supply: object | None = None  # ETS-M5B: game.space.supply_readiness.SupplyView (None = OFF or not 2035 Shackleton)
+    resources: object | None = None  # ETS-M46: game.history.resource_discovery.ResourceView (None = OFF)
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -918,6 +920,14 @@ def build_state_diff(
             # ETS-M5A civilian journal: emitted only in the week the persisted condition was met (never on reload)
             alerts.append(AlertItem(severity="INFO", category="JOURNAL", region_id=-1,
                                     message=f"역사 저널: {_JOURNAL_TITLE} — 새 기록이 열렸습니다(정치 화면 '역사 저널' 탭)"))
+        elif ev.get("type") == "M46_RESOURCE_DISCOVERED" and p_cid in ev.get("owner_ids", ()):
+            # ETS-M46 resource discovery: only in the week the yearly check found it (never on reload)
+            df = st.m46_resources["defs"].get(str(ev.get("deposit_id")), {})
+            names = ", ".join(str(st.region_display_names[r]) for r in ev.get("region_ids", ())
+                              if 0 <= r < len(st.region_display_names))
+            alerts.append(AlertItem(severity="INFO", category="JOURNAL", region_id=int((ev.get("region_ids") or [-1])[0]),
+                                    message=f"자원 발견(시험): {df.get('name_ko', ev.get('deposit_id'))} — "
+                                            f"{df.get('resource_name_ko', '')} ({names}, {ev.get('year')}년)"))
         elif ev.get("type") == "M43C_TECH_COMPLETED" and int(ev.get("country_id", -1)) == p_cid:
             alerts.append(AlertItem(severity="INFO", category="TECH", region_id=-1,
                                     message=f"기술 연구 완료: {_farm_mod.PILOT_TECH.name} — 농장에서 집약 농법을 고를 수 있습니다"))
@@ -1439,4 +1449,5 @@ def build_state_diff(
         journal=_journal_view(st, p_cid) if st.m5a_journal else None,
         # ETS-M5B-SHACKLETON-SUPPLY-R1: read-only, opt-in (ETS_M5B_SUPPLY_PANEL=1), same pass as the rest of this diff
         supply=_supply.safe_supply_view(st) if _supply.enabled() else None,
+        resources=_resources_view(st) if st.m46_resources else None,
     )

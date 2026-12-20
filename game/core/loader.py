@@ -113,6 +113,8 @@ def load_scenario_into_state(
     ideology_diplomacy: bool | None = None,
     relief_pilot: bool | None = None,
     civil_journal: bool | None = None,
+    resource_discovery: bool | None = None,
+    resource_data: str | Path | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -583,6 +585,11 @@ def load_scenario_into_state(
     from game.history.civil_journal import maybe_enable as _journal_maybe_enable
 
     _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
+    # ETS-M46-RESOURCE-DISCOVERY-R1: 1836 resource visibility and yearly discovery (OFF unless resource_discovery=True or
+    # ETS_M46_RESOURCE_DISCOVERY=1); 1836 only, never together with the other experimental settings above
+    from game.history.resource_discovery import maybe_enable as _resource_maybe_enable
+
+    _resource_maybe_enable(state, resource_discovery, str(raw.get("scenario_id", "")), resource_data)
     return state
 
 

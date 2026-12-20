@@ -242,6 +242,23 @@ class RegionInspectorPanel(QWidget):
         self._relief_tab_index = self._tabs.addTab(rel_w, "구호 조달(시험)")
         self._tabs.setTabVisible(self._relief_tab_index, False)
 
+        # Tab 6 (ETS-M46-RESOURCE-DISCOVERY-R1): the deposits shown for the selected state (known at the start or found
+        # by the yearly check), shown only in the isolated resource discovery pilot. Display only: nothing to order.
+        res_inner = QWidget()
+        res_l = QVBoxLayout(res_inner)
+        self._resources_lbl = QLabel("")
+        self._resources_lbl.setObjectName("ResourceDeposits")
+        self._resources_lbl.setWordWrap(True)
+        res_l.addWidget(self._resources_lbl)
+        res_l.addStretch(1)
+        res_w = QScrollArea()
+        res_w.setObjectName("ResourceScroll")
+        res_w.setWidgetResizable(True)
+        res_w.setFrameShape(QFrame.Shape.NoFrame)
+        res_w.setWidget(res_inner)
+        self._resources_tab_index = self._tabs.addTab(res_w, "자원(시험)")
+        self._tabs.setTabVisible(self._resources_tab_index, False)
+
         # ETS-M5B-SHACKLETON-SUPPLY-R1 (opt-in, ETS_M5B_SUPPLY_PANEL=1): read-only supply readiness of the 2035
         # Shackleton base, shown only while that base is selected. OFF: the tab is never created.
         self._supply_tracker = _supply.SupplyTracker()
@@ -444,6 +461,9 @@ class RegionInspectorPanel(QWidget):
         why = "읽기 전용 지역은 편집할 수 없습니다."
         self._edit_key = None
         self._set_edit_state((False, why), (False, why))
+        # ETS-M46 R2: a read-only historical state shows its shown deposits by its permanent UID (no water body)
+        ro_uid = -1 if getattr(state, "kind", "state") == "water" else int(state.region_uid)
+        self._render_resources(-1, state_uid=ro_uid)
         self._set_building_actions(False, why)
         self._space_strip.setVisible(False)
         if self._supply_tab_index >= 0:
@@ -616,6 +636,7 @@ class RegionInspectorPanel(QWidget):
                 self._local_table.setItem(row, col, QTableWidgetItem(v))
 
         self._render_relief(r)
+        self._render_resources(r.region_id)
         self._render_supply(r)
 
         # Connected logistics edges
@@ -703,6 +724,28 @@ class RegionInspectorPanel(QWidget):
 
     def relief_history_text(self) -> str:
         return self._relief_hist_lbl.text()
+
+    # ------------------------------------------------------------------ ETS-M46 resource discovery (pilot only)
+    def resources_tab_visible(self) -> bool:
+        return self._tabs.isTabVisible(self._resources_tab_index)
+
+    def resources_text(self) -> str:
+        return self._resources_lbl.text()
+
+    def _render_resources(self, region_id: int, state_uid: int = -1) -> None:
+        from game.history.resource_discovery import line_text
+
+        v = getattr(self._diff, "resources", None) if self._diff is not None else None
+        self._tabs.setTabVisible(self._resources_tab_index, v is not None)
+        if v is None:
+            return
+        head = (f"{v.data_label}<br>연 1회 발견 판정: {v.judged_through_year}년까지 끝남 (게임 고정 52주 연도)<br>"
+                "표시만 합니다: 알려졌거나 발견된 자원에 새 시설·재고·생산은 생기지 않습니다.")
+        lines = v.lines(region_id) if region_id >= 0 else v.state_lines(state_uid) if state_uid > 0 else ()
+        if region_id < 0 and state_uid > 0:
+            head += "<br>읽기 전용 역사 주: 시장·소유·인력·시설 계산에 들어가지 않습니다."
+        body = "<br>".join(line_text(ln) for ln in lines) if lines else "이 주에 표시할 자원이 없습니다."
+        self._resources_lbl.setText(head + "<br><br>" + body)
 
     def _render_relief(self, r: RegionSummary) -> None:
         v = getattr(self._diff, "relief", None) if self._diff is not None else None

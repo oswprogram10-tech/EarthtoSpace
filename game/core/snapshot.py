@@ -62,6 +62,14 @@ def _relief_view(state: SimState):
     return view(state)
 
 
+def _resources_view(state: SimState):
+    if not state.m46_resources:
+        return None
+    from game.history.resource_discovery import view
+
+    return view(state)
+
+
 def _pol21_view(state: SimState):
     if not state.pol21:
         return None
@@ -249,6 +257,8 @@ class StateSnapshot:
     civil: object | None = None
     # ETS-M45-CIVIL-SLICE isolated 1836 relief procurement pilot (None = OFF): game.economy.relief_pilot.ReliefView
     relief: object | None = None
+    # ETS-M46-RESOURCE-DISCOVERY-R1 (None = OFF): game.history.resource_discovery.ResourceView (shown deposits only)
+    resources: object | None = None
 
     @classmethod
     def from_state(
@@ -467,4 +477,5 @@ class StateSnapshot:
             treaty=_treaty_view(state),
             civil=_civil_view(state),
             relief=_relief_view(state),
+            resources=_resources_view(state),
         )
