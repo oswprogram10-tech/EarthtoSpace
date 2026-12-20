@@ -1417,6 +1417,10 @@ class SimulationCore:
                 tot_slots = 0
                 tot_emp = 0
                 idle_by_prof = self._idle_workers_by_profession(int(st.bldg_region_id[target_b])) if old_lvl > 0 else None
+                # ETS-M5-B: a new building starts fully staffed only where people live. In a region with nobody
+                # (an uncrewed outpost) its jobs open empty, as the weekly hiring step would leave them that same
+                # week; before, 50 workers that did not exist were counted for one payroll (wages to the treasury).
+                staff_new = old_lvl > 0 or bool(np.any((st.pop_region_id == r) & (st.pop_size > 0)))
                 for p in range(PROFESSION_COUNT):
                     s_val = int(st.bldg_job_slots[target_b, p])
                     if old_lvl > 0:
@@ -1425,7 +1429,7 @@ class SimulationCore:
                         new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
                     st.bldg_job_slots[target_b, p] = new_s
                     if old_lvl == 0:
-                        st.bldg_employed_by_prof[target_b, p] = new_s
+                        st.bldg_employed_by_prof[target_b, p] = new_s if staff_new else 0
                     elif idle_by_prof is not None and new_s > s_val and idle_by_prof[p] > 0:
                         # Staff the added level from this region's idle workers of the same profession (a new
                         # building starts fully staffed too). Weekly hiring only draws on unemployed pops, so
