@@ -497,10 +497,12 @@ def test_core_loader_and_worker_apply_the_same_contract(bel_save, monkeypatch):
 
     seen = []
     real = bp.check_loaded
-    monkeypatch.setattr(bp, "check_loaded", lambda core, ctx: (seen.append(ctx.kind), real(core, ctx))[1])
+    monkeypatch.setattr(bp, "check_loaded", lambda core, ctx, envelope=False: (
+        seen.append((ctx.kind, envelope)), real(core, ctx, envelope=envelope))[1])
     w, _d, _f = _worker(bel_save["pru"])
     assert w._try_load(str(bel_save["path"]), bel_save["pru"], 1) == bel_save["bel"]
-    assert seen == [bp.CONTEXT_KIND, bp.CONTEXT_KIND]  # once in load_simulation, once in the worker before the swap
+    # once in load_simulation (envelope known), once in the worker before the swap (BEL found in the mappings)
+    assert seen == [(bp.CONTEXT_KIND, True), (bp.CONTEXT_KIND, False)]
 
 
 def _assert_refused_unchanged(w, diffs, fails, path: Path, p_cid: int) -> str:
@@ -623,7 +625,36 @@ _BAD = {
     "inner_bel_uid_free": lambda e: (_set_inner_uid(e, "BEL", 3), e.__setitem__("player", {"uid": 3, "code": "BEL"})),
     "inner_uid_swap_consistent": lambda e: (_set_inner_uid(e, "BEL", 12), _set_inner_uid(e, "PRU", 13),
                                             e.__setitem__("player", {"uid": 12, "code": "BEL"})),
+    # second review: country code <-> index mappings that do not match the actual country list
+    "map_code_to_idx_swap": lambda e: _swap_map(e, "BEL", "PRU"),
+    "map_code_to_idx_missing_bel": lambda e: e["state"]["country_code_to_idx"].pop("BEL"),
+    "map_code_to_idx_extra": lambda e: e["state"]["country_code_to_idx"].__setitem__(
+        "LUX", e["state"]["country_code_to_idx"]["BEL"]),
+    "map_idx_to_code_swap": lambda e: _swap_list(e, "BEL", "PRU"),
+    "map_idx_to_code_renamed": lambda e: _rename_list(e, "BEL", "BEX"),
+    "map_both_swapped": lambda e: (_swap_map(e, "BEL", "PRU"), _swap_list(e, "BEL", "PRU")),
+    # both maps agree with each other but not with the countries' permanent UIDs: the canonical check refuses
+    "map_both_swapped_player": lambda e: (_swap_map(e, "BEL", "PRU"), _swap_list(e, "BEL", "PRU"),
+                                          e.__setitem__("player", {"uid": 12, "code": "BEL"})),
 }
+_MAPPING_CASES = ("map_code_to_idx_swap", "map_code_to_idx_missing_bel", "map_code_to_idx_extra",
+                  "map_idx_to_code_swap", "map_idx_to_code_renamed")
+
+
+def _swap_map(env, a: str, b: str) -> None:
+    m = env["state"]["country_code_to_idx"]
+    m[a], m[b] = m[b], m[a]
+
+
+def _swap_list(env, a: str, b: str) -> None:
+    codes = env["state"]["country_idx_to_code"]
+    i, j = codes.index(a), codes.index(b)
+    codes[i], codes[j] = codes[j], codes[i]
+
+
+def _rename_list(env, old: str, new: str) -> None:
+    codes = env["state"]["country_idx_to_code"]
+    codes[codes.index(old)] = new
 
 
 @pytest.mark.parametrize("name", sorted(_BAD))
@@ -696,3 +727,153 @@ def test_off_saves_stay_normal_format6_and_open_as_before(tmp_path):
         assert payload["__save_format__"] == 6 and "__experiment__" not in payload and "player" not in payload
         assert int(load_simulation(str(p)).player_country_id) == -1  # unchanged rule: the session keeps its player
         assert save_simulation(load_simulation(str(p)), tmp_path / f"{name}.2.sav").read_bytes() == p.read_bytes()
+
+
+# ------------------------------------------------------------------ second review: mappings and the region detail
+
+@pytest.mark.parametrize("name", _MAPPING_CASES)
+def test_mapping_mismatch_is_refused_by_the_mapping_check_in_core_and_worker(bel_save, tmp_path, monkeypatch, name):
+    """The core loader refuses before any lookup by code, with the mapping reason; the worker keeps everything."""
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation
+    from game.history import belgium_pilot as bp
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    bad = _tampered(bel_save, tmp_path, name, _BAD[name])
+    w, diffs, fails = _worker(bel_save["pru"])
+    with pytest.raises(SaveLoadError) as ei:
+        load_simulation(str(bad), experiment=context_of(w._core))
+    assert str(ei.value).startswith(bp.MSG_MAPPING), str(ei.value)
+    assert _assert_refused_unchanged(w, diffs, fails, bad, bel_save["pru"]).startswith(bp.MSG_MAPPING)
+
+
+def test_check_loaded_applies_the_mapping_check_to_a_core_in_memory(bel_save, monkeypatch):
+    """The worker's own call (same function) refuses a pilot core whose mappings were broken after loading."""
+    from game.core.experiment_save import context_of
+    from game.core.persistence import SaveLoadError, load_simulation
+    from game.history import belgium_pilot as bp
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    w, _d, _f = _worker(bel_save["pru"])
+    ctx = context_of(w._core)
+    core = load_simulation(str(bel_save["path"]), experiment=ctx)
+    bp.check_loaded(core, ctx)
+    m = core.state.country_code_to_idx
+    m["BEL"], m["PRU"] = m["PRU"], m["BEL"]
+    assert bp.mapping_errors(core.state)
+    with pytest.raises(SaveLoadError, match="국가 코드→번호"):
+        bp.check_loaded(core, ctx)
+
+
+def test_plain_save_naming_bel_in_one_mapping_only_is_refused(bel_save, tmp_path, monkeypatch):
+    """A plain save whose code list hides BEL but whose code -> index map still has it is not a normal game."""
+    from game.core.persistence import SaveLoadError, load_simulation
+    from game.history import belgium_pilot as bp
+
+    inner = _read(bel_save["path"])["state"]
+    codes = inner["country_idx_to_code"]
+    codes[codes.index("BEL")] = "BEX"
+    p = _write(tmp_path / "hidden.sav", inner)
+    for env in ("1", None):
+        if env:
+            monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", env)
+        else:
+            monkeypatch.delenv("ETS_M46_BELGIUM_PILOT", raising=False)
+        with pytest.raises(SaveLoadError) as ei:
+            load_simulation(str(p))
+        assert str(ei.value).startswith(bp.MSG_MAPPING)
+
+
+def _window(player: int):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from game.ui.main_window import MainWindow
+
+    return MainWindow(str(PILOT), player_country_id=player, start_worker=False)
+
+
+def _detail(win) -> dict:
+    i = win.region_inspector
+    return {"player": win.player_country_id, "region": i.selected_region_id, "title": i.title_text(),
+            "combo": i._region_combo.currentText(), "readonly": i.readonly_state_uid, "map_detail": i.map_detail,
+            "note": i.map_note_text(), "tab": i._tabs.currentIndex(), "panel": win._panel_stack.currentIndex(),
+            "overview": i._overview_lbl.text(),
+            "rows": tuple(t.rowCount() for t in (i._bldg_table, i._pop_table, i._local_table, i._log_table))}
+
+
+_START_KEYS = ("player", "region", "title", "combo", "readonly", "map_detail", "note", "tab", "panel")
+
+
+def test_prussia_session_loading_a_belgium_save_shows_the_belgian_start_detail(bel_save, monkeypatch):
+    """Second review: Brandenburg (or a read-only state shown before) does not stay in the region detail."""
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    direct = _window(bel_save["bel"])  # Belgium started directly
+    start = _detail(direct)
+    assert start["title"] == "브라반트 [BEL]" and start["readonly"] == -1
+    same = _window(bel_save["bel"])  # a Belgium session loading the same save: the reference after the load
+    assert same.worker._try_load(str(bel_save["path"]), bel_save["bel"], 1) == bel_save["bel"]
+    ref = _detail(same)
+
+    win = _window(bel_save["pru"])
+    assert _detail(win)["title"] == "브란덴부르크 [PRU]"
+    win.region_inspector._tabs.setCurrentIndex(1)
+    win.region_inspector.show_readonly_state(SimpleNamespace(region_uid=1, name="x", pieces=1, area_km2=1.0),
+                                             SimpleNamespace(tag="XXX", name="x"))
+    assert win.worker._try_load(str(bel_save["path"]), bel_save["pru"], 1) == bel_save["bel"]
+    got = _detail(win)
+    assert "브란덴부르크" not in got["title"] + got["combo"] + got["overview"]
+    assert got == ref
+    assert {k: got[k] for k in _START_KEYS} == {k: start[k] for k in _START_KEYS}
+    for w in (direct, same, win):
+        w.close()
+
+
+def test_a_pilot_save_played_as_prussia_shows_brandenburg_in_a_belgium_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    from game.core.persistence import save_simulation
+
+    src = _window(4)
+    pru = src.worker._core.state.country_code_to_idx["PRU"]
+    assert pru == 4
+    src.worker._core.set_player_country(pru)
+    p = save_simulation(src.worker._core, tmp_path / "pru.sav")
+    win = _window(6)
+    assert win.worker._try_load(str(p), 6, 1) == pru
+    assert {k: _detail(win)[k] for k in _START_KEYS} == {k: _detail(src)[k] for k in _START_KEYS}
+    for w in (src, win):
+        w.close()
+
+
+def test_refused_mapping_save_leaves_the_window_and_file_unchanged(bel_save, tmp_path, monkeypatch):
+    monkeypatch.setenv("ETS_M46_BELGIUM_PILOT", "1")
+    bad = _tampered(bel_save, tmp_path, "map_code_to_idx_swap", _BAD["map_code_to_idx_swap"])
+    raw = bad.read_bytes()
+    import game.ui.main_window as mw
+
+    shown: list = []  # the real window shows a modal warning; record it instead of blocking the test
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: shown.append(a[2]))
+    win = _window(bel_save["pru"])
+    before, h = _detail(win), win.worker._core.state.compute_state_hash()
+    assert win.worker._try_load(str(bad), bel_save["pru"], 1) is None
+    assert len(shown) == 1 and "국가 코드·번호" in shown[0] and "현재 게임은 그대로" in shown[0]
+    assert _detail(win) == before and win.worker._core.state.compute_state_hash() == h
+    assert win.worker.player_country_id == bel_save["pru"] and bad.read_bytes() == raw
+    win.close()
+
+
+def test_off_loads_never_signal_a_pilot_player(tmp_path):
+    """Normal saves keep the existing rule (the session's player) and the window gets no pilot reset."""
+    pytest.importorskip("PySide6")
+    from game.core.persistence import save_simulation
+    from game.ui.worker import SimWorker
+
+    w = SimWorker(str(DEFAULT), player_country_id=4)
+    seen: list = []
+    w.pilot_player_restored.connect(seen.append)
+    p = save_simulation(w._core, tmp_path / "off.sav")
+    assert w._try_load(str(p), 4, 1) == 4 and seen == []

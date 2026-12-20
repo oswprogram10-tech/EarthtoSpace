@@ -556,7 +556,7 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     payload = _encode_state(core.state)
     from game.history import belgium_pilot as _bp
 
-    if _bp.has_pilot_country(core.state.country_idx_to_code):
+    if _bp.state_has_pilot(core.state):
         # ETS-M4-6: a Belgium pilot game gets its own envelope (scenario, pilot flag, canonical country UIDs and the
         # player by permanent UID); it is never a normal format-6 save. Games without BEL are written as before.
         payload = _bp.wrap(core, payload)
@@ -684,7 +684,13 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
-    if not pilot_player and _bp.has_pilot_country(state.country_idx_to_code):
+    if pilot_player or _bp.state_has_pilot(state):
+        # ETS-M4-6: before any lookup by code (player, canonical countries) the country code <-> index mappings must
+        # match the actual country list; the same check runs again inside check_loaded (core and worker)
+        bad = _bp.mapping_errors(state)
+        if bad:
+            raise SaveLoadError(_bp.MSG_MAPPING + ": " + "; ".join(bad[:3]))
+    if not pilot_player and _bp.state_has_pilot(state):
         # a BEL game outside its own envelope (an fd5ac3f candidate save or another format) has no player record
         raise SaveLoadError(_bp.MSG_PLAIN_PILOT)
 
@@ -715,7 +721,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         core = SimulationCore(state)
         if player is not None:
             core.set_player_country(player_row)
-        _bp.check_loaded(core, experiment)  # ETS-M4-6: the same contract the UI worker applies before a swap
+        _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
         core.load_warnings = _research_warnings(core)
         for ev in farm_restored:
             core.load_warnings.append(

@@ -64,6 +64,7 @@ OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal")
 
 MSG_NEEDS_OPT_IN = ("벨기에 플레이 파일럿(M4-6 시험판) 저장입니다. ETS_M46_BELGIUM_PILOT=1 로 시작한 벨기에 파일럿 "
                     "시나리오 실행에서만 열 수 있습니다(현재 게임은 그대로)")
+MSG_MAPPING = "벨기에 파일럿 저장의 국가 코드·번호 대응이 실제 국가 목록과 다릅니다(손상). 열지 않고 파일도 바꾸지 않습니다"
 MSG_PLAIN_PILOT = ("벨기에 파일럿 국가(BEL)가 들어 있는데 파일럿 저장 형식이 아닙니다(조작국 기록 없음). 열지 않고 파일도 "
                    "바꾸지 않습니다(현재 게임은 그대로)")
 REFUSE_LOAD_KO = MSG_NEEDS_OPT_IN  # fd5ac3f name, kept for readers of the first candidate
@@ -76,6 +77,31 @@ def enabled() -> bool:
 
 def has_pilot_country(country_codes) -> bool:
     return COUNTRY_CODE in {str(c) for c in country_codes}
+
+
+def state_has_pilot(state) -> bool:
+    """BEL in either country mapping: a state that names BEL only in one of them is still a pilot state (to refuse)."""
+    return has_pilot_country(state.country_idx_to_code) or has_pilot_country(state.country_code_to_idx)
+
+
+def mapping_errors(state) -> list[str]:
+    """Why the country code <-> index mappings do not match the actual country list (empty = they match): the
+    code list has one non-empty unique code per country row, the code -> index map is exactly its inverse (plain
+    int indices), and the country id array is 0..n-1. Checked before any code-based lookup of a pilot load."""
+    n = int(np.asarray(state.country_id).shape[0])
+    codes = state.country_idx_to_code
+    if not isinstance(codes, list) or len(codes) != n or any(not isinstance(c, str) or not c for c in codes):
+        return [f"국가 코드 목록이 실제 국가 {n}개와 맞지 않음"]
+    errs: list[str] = []
+    if len(set(codes)) != n:
+        errs.append("국가 코드 중복")
+    m = state.country_code_to_idx
+    if not isinstance(m, dict) or any(not isinstance(k, str) or type(v) is not int for k, v in m.items()) \
+            or m != {c: i for i, c in enumerate(codes)}:
+        errs.append("국가 코드→번호 대응이 실제 국가 목록과 다름")
+    if not np.array_equal(np.asarray(state.country_id), np.arange(n)):
+        errs.append("국가 번호 배열이 0..n-1이 아님")
+    return errs
 
 
 def _int(x) -> bool:
@@ -108,9 +134,11 @@ def canonical_countries() -> tuple[tuple[int, str], ...]:
 def state_errors(state) -> list[str]:
     """Why a game state is not a pilot game (empty = it is): start year, every canonical country exactly once with
     its own code (countries released later may be added after them), and no other experiment block."""
-    errs: list[str] = []
-    if not has_pilot_country(state.country_idx_to_code):
+    if not state_has_pilot(state):
         return ["BEL 없음"]
+    errs = mapping_errors(state)
+    if errs:  # every check below looks countries up by code or row: the mappings must match first
+        return errs
     if int(state.start_year) != START_YEAR:
         errs.append(f"시작 연도 {int(state.start_year)} != {START_YEAR}")
     uids = np.asarray(state.country_uid, dtype=np.int64)
@@ -127,7 +155,7 @@ def state_errors(state) -> list[str]:
 
 
 def is_pilot_state(state) -> bool:
-    return has_pilot_country(state.country_idx_to_code) and not state_errors(state)
+    return state_has_pilot(state) and not state_errors(state)
 
 
 def session_context(core):
@@ -265,14 +293,15 @@ def resolve_player(state, player: dict) -> int:
     return int(rows[0])
 
 
-def check_loaded(core, ctx) -> None:
+def check_loaded(core, ctx, envelope: bool = False) -> None:
     """The one contract both the core loader and the UI worker apply to a loaded game before it may replace the
-    running one: a game with BEL is a canonical pilot game, the running session is an opted-in pilot session, and
+    running one: a game with BEL (in either country mapping, or from a pilot envelope) has country mappings that
+    match the actual country list, is a canonical pilot game, the running session is an opted-in pilot session, and
     the player came from the file (a valid row). A game without BEL passes unchanged. Raises SaveLoadError."""
     from game.core.persistence import SaveLoadError
 
     st = core.state
-    if not has_pilot_country(st.country_idx_to_code):
+    if not envelope and not state_has_pilot(st):
         return
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND or not enabled():
         raise SaveLoadError(MSG_NEEDS_OPT_IN)
@@ -304,5 +333,5 @@ def promote_bindings(bindings, game_codes: dict[str, int]):
 
 __all__ = ["CONTEXT_KIND", "COUNTRY_CODE", "DISPLAY_ENTITY", "ENV_FLAG", "EXPERIMENT_SAVE_FORMAT", "EXPERIMENT_TAG",
            "SCENARIO_FILE", "SCENARIO_ID", "STATE_CODES", "STATE_UIDS", "canonical_countries", "check_loaded",
-           "enabled", "has_pilot_country", "is_payload", "is_pilot_state", "promote_bindings", "promoted_uids",
-           "resolve_player", "session_context", "state_errors", "unwrap", "wrap"]
+           "enabled", "has_pilot_country", "is_payload", "is_pilot_state", "mapping_errors", "promote_bindings",
+           "promoted_uids", "resolve_player", "session_context", "state_errors", "state_has_pilot", "unwrap", "wrap"]

@@ -44,6 +44,9 @@ class SimWorker(QThread):
     status_message = Signal(str)
     save_finished = Signal(str)
     load_finished = Signal(object)
+    # ETS-M4-6: a Belgium pilot save restored its own player (row); emitted after load_finished so the window can
+    # show the same initial detail as a game started directly as that country
+    pilot_player_restored = Signal(int)
     load_failed = Signal(str)
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
@@ -242,7 +245,7 @@ class SimWorker(QThread):
             # ETS-M4-6: the same pilot contract the core loader applied (scenario, flag, canonical country UIDs and a
             # restored player); a game with BEL that fails it never replaces the running one
             _bp.check_loaded(new_core, ctx)
-            pilot = _bp.has_pilot_country(new_core.state.country_idx_to_code)
+            pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal:
@@ -267,6 +270,8 @@ class SimWorker(QThread):
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)
+        if pilot:
+            self.pilot_player_restored.emit(new_pcid)
         notes = list(new_core.load_warnings)
         note = (f" — {notes[0]}" + (f" 외 {len(notes) - 1}건" if len(notes) > 1 else "")) if notes else ""
         self.status_message.emit(f"불러오기 완료: {Path(load_p).name}{note}")
