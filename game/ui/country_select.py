@@ -28,6 +28,9 @@ class CountrySelectDialog(QDialog):
         self.selected_country_id: int = 0
         self.selected_scenario_path: Path = Path(scenario_path)
         self.enable_m3: bool = False
+        # ETS-M5B: "" for every normal start; the settlement test start ("m5b_settlement_uncrewed") only when it is
+        # offered (ETS_M5B_SETTLEMENT=1) and chosen. It loads the normal 2035 file and changes Shackleton at load time.
+        self.selected_start_variant: str = ""
 
         layout = QVBoxLayout(self)
         title = QLabel("시작 시나리오와 지휘할 강대국을 선택하십시오 (나머지 국가는 계층형 AI 구동)")
@@ -51,6 +54,12 @@ class CountrySelectDialog(QDialog):
         for label, p in candidates:
             if p.exists():
                 self._scen_combo.addItem(label, str(p))
+        from game.space import settlement  # M5-B: opt-in only (ETS_M5B_SETTLEMENT=1), never by default
+
+        p2035 = base_dir / "scenario_2035.json"
+        if settlement.env_offered() and p2035.exists():
+            self._scen_combo.addItem(settlement.START_LABEL, str(p2035))
+            self._scen_combo.setItemData(self._scen_combo.count() - 1, settlement.START_VARIANT, 257)
         if self._scen_combo.count() == 0:
             self._scen_combo.addItem(str(scenario_path), str(scenario_path))
         self._scen_combo.currentIndexChanged.connect(self._on_scenario_changed)
@@ -85,6 +94,8 @@ class CountrySelectDialog(QDialog):
 
     def _on_scenario_changed(self) -> None:
         self.selected_scenario_path = Path(str(self._scen_combo.currentData()))
+        variant = self._scen_combo.itemData(self._scen_combo.currentIndex(), 257)
+        self.selected_start_variant = str(variant) if variant else ""
         self._load_country_list()
 
     def _load_country_list(self) -> None:
@@ -99,7 +110,15 @@ class CountrySelectDialog(QDialog):
         self.enable_m3 = m3_default
 
         self._list.clear()
+        only = None
+        if self.selected_start_variant:
+            # M5-B settlement test start: only Shackleton's owner can play it (the other countries keep their AI)
+            from game.space.settlement import SITE_CODE
+
+            only = next((r.get("owner_country") for r in raw.get("regions", []) if r.get("code") == SITE_CODE), None)
         for idx, c in enumerate(countries):
+            if only is not None and c.get("code", c.get("tag")) != only:
+                continue
             tag = c.get("tag", c.get("code", f"C{idx}"))
             name = c.get("name", tag)
             lp = c.get("launchpad_name", "")

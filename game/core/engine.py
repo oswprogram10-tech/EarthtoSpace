@@ -43,6 +43,7 @@ from game.core.commands import (
     ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
+    SettlementCommand,
     StartLawCommand,
     TreatyActionCommand,
     WithdrawBillCommand,
@@ -112,6 +113,7 @@ from game.core import layout as _layout
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
+from game.space import settlement as _settle
 from game.space.tech import (
     advance_research_week,
     advance_research_week_legacy,
@@ -433,12 +435,13 @@ class SimulationCore:
         ideology_diplomacy: bool | None = None,
         relief_pilot: bool | None = None,
         civil_journal: bool | None = None,
+        m5b_settlement: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
                                          treaty_pilot=treaty_pilot, civil=civil,
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
-                                         civil_journal=civil_journal)
+                                         civil_journal=civil_journal, m5b_settlement=m5b_settlement)
         return cls(state)
 
     @property
@@ -890,6 +893,16 @@ class SimulationCore:
                 # player's "확인" of its own journal entry; only the entry's record changes (no money, goods, effect).
                 code, evs = _journal.ack(st, cid, self.player_country_id, str(cmd.entry_id))
                 if code != _journal.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, SettlementCommand):
+                # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1 (2035 Shackleton test start only; OFF: refused with M5B_OFF,
+                # nothing changes). The base owner's passenger orders; one rule (game.space.settlement) the screen shows.
+                code, evs = _settle.apply_command(st, cid, self.player_country_id, cmd)
+                if code != _settle.OK:
                     _reject(cmd, code)
                     continue
                 self.last_week_events.extend(evs)
@@ -1671,6 +1684,10 @@ class SimulationCore:
 
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
         stage8_pops_lifecycle(st)
+        if st.m5b_settlement:
+            # ETS-M5B settlement test (ON only): passenger groups land, then take their next leg over capacity this
+            # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)
+            self.last_week_events.extend(_settle.advance_week(st))
         marks.append(("s8_pops", _now()))
 
         if st.pol21:

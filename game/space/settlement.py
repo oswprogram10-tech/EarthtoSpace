@@ -1,0 +1,1149 @@
+"""ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the first civilian settlement of the 2035 Shackleton base (OFF by default).
+
+OFF unless a run explicitly picks the test start ("2035년 섀클턴 첫 정착 시험 (M5-B, 무인 시작)", offered in the start
+dialog only with ``ETS_M5B_SETTLEMENT=1``; in code ``m5b_settlement=True`` on ``SimulationCore.load_scenario``). The
+environment flag alone switches nothing on: it only shows that start. When OFF, ``SimState.m5b_settlement`` is an
+empty dict: nothing is computed, saved or hashed, and every 1836/1957/2035 game and save is byte for byte unchanged.
+The normal 2035 start (about 1,950 Shackleton residents) is never changed, with or without the flag.
+
+The test start is the normal 2035 start with Shackleton alone changed (built at load time, never shipped as data):
+
+* its four resident cohorts are emptied (0 people; their cash, 97,000, is not part of the test start), all its jobs
+  are empty, the habitation module is an unbuilt site (level 0, no jobs, its cash reserve kept), and its spacecraft
+  module stock is empty, so the module can only be built once modules really arrive by cargo;
+* everything else (tanks, reactor, radiators, life-support plant, Earth, the other bases, every country) is the
+  normal 2035 start.
+
+Flow, with existing rules only (no new automatic orders, no new market rule, no new production):
+
+1. 0 people: the base runs uncrewed (existing rules: no staff, no output, no wages).
+2. The player orders the habitation module with the normal ``BuildModuleCommand``; its materials are bought and
+   carried by the normal market and escrow; it completes by the normal construction step.
+3. Support gates (``support_gates``) read the base: habitation nameplate, power and cooling, oxygen and water tanks
+   with a working life-support plant, food stock and operating funds, for the residents plus everyone already on the
+   way plus the new group. Any gate that fails refuses the order with its exact reason.
+4. ``SettlementCommand(action="dispatch")``: real people of one profession from a cohort of the player's own Earth
+   region, over the real route from that region to Shackleton (the market's cargo route table,
+   ``build_region_path_tables``; no tech read). Each leg departs only when
+   its launch window is open and that leg has capacity left after this week's market (``PASSENGER_CAPACITY_PER_PERSON``
+   per person); otherwise the group waits where it is, with the reason. Spare capacity on any other edge never
+   counts. People leave their cohort when the first leg departs (their share of its cash travels with them and stays
+   in the money total) and join a Shackleton cohort when the last leg lands.
+5. Hiring and wages then follow the existing stage 8 / stage 7 rules: one arrival can fill at most one matching job.
+6. ``SettlementCommand(action="withdraw")``: residents go home over the real route back to an Earth region of the
+   owner, the same way. ``action="cancel"`` stops a group that has not left (nobody moved) or turns a group waiting
+   at a hub around to its origin.
+7. Saved only inside its own experimental envelope (``EXPERIMENT_SAVE_FORMAT``), which every other loader and every
+   session that is not this test start refuses. Each group lands once; a reload never repeats an arrival.
+
+The existing periodic Earth -> space migration never moves people into the test base (it would admit them because any
+edge touching the base had spare room, which is not a passenger route): only these groups do.
+
+Mission completion (``mission.lunar_crewed_landing``) and cargo arrival add no residents (existing rules, unchanged).
+"""
+
+from __future__ import annotations
+
+import copy
+import io
+import json
+import logging
+import math
+import os
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from game.core.constants import (
+    GOOD_ID_BY_CODE,
+    LOCAL_GOOD_OFFSET,
+    LOCAL_HABITATION,
+    LOCAL_OXYGEN,
+    LOCAL_WATER,
+    PROF_ENGINEER,
+    PROF_LABORER,
+    PROF_MACHINIST,
+    PROF_MINER,
+    STOCKPILE_OFFSET,
+)
+
+log = logging.getLogger(__name__)
+
+ENV_FLAG = "ETS_M5B_SETTLEMENT"
+SCENARIO_2035 = "scenario_2035"
+START_YEAR = 2035
+SITE_CODE = "luna_shackleton"
+HAB_KEY = "building.space_hab_module"
+START_VARIANT = "m5b_settlement_uncrewed"
+START_LABEL = "2035년 섀클턴 첫 정착 시험 (M5-B, 무인 시작)"
+BLOCK_VERSION = 1
+
+# Experimental save envelope (never a normal format number; normal saves are format 6).
+EXPERIMENT_SAVE_FORMAT = 5201
+EXPERIMENT_TAG = "ets.experiment.m5b.settlement"
+EXPERIMENT_VERSION = 1
+BASE_FORMAT = 6
+CONTEXT_KIND = "m5b_settlement"
+OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal")
+
+# ------------------------------------------------------------------------------------------------ balance
+# TODO(balance): transport capacity one passenger uses on a leg (same unit as cargo capacity).
+PASSENGER_CAPACITY_PER_PERSON = 1.0
+# TODO(balance): weeks of oxygen, water, food and operating funds the base must hold for everyone before a group goes.
+SUPPORT_COVER_WEEKS = 26
+# TODO(balance): food a resident needs per week for the gate: the staple basket's base amount per person
+# (game.population.baskets BASKET_BASE_QTY[0] = 10 per 1,000 people) times its highest tier multiplier (2.0).
+FOOD_PER_PERSON_WEEK = 10.0 / 1000.0 * 2.0
+# TODO(balance): oxygen and water one resident uses per week (the stage 6 rule draws 1 of each per person).
+LS_PER_PERSON_WEEK = 1.0
+# TODO(balance): largest group one order may send.
+MAX_GROUP = 500
+SETTLER_PROFESSIONS = (PROF_LABORER, PROF_MINER, PROF_MACHINIST, PROF_ENGINEER)
+PROF_KO = {PROF_LABORER: "노동자", PROF_MINER: "광부", PROF_MACHINIST: "기계 기술자", PROF_ENGINEER: "엔지니어"}
+
+GID_MODULES = int(GOOD_ID_BY_CODE["goods.spacecraft_modules"])
+GID_O2 = LOCAL_GOOD_OFFSET + LOCAL_OXYGEN
+GID_H2O = LOCAL_GOOD_OFFSET + LOCAL_WATER
+GID_HAB = LOCAL_GOOD_OFFSET + LOCAL_HABITATION
+FOOD_GOODS = tuple(int(GOOD_ID_BY_CODE[c]) for c in ("goods.grain", "goods.packaged_food", "goods.fish"))
+WINDOW_THRESHOLD = 0.35  # same launch-window rule as cargo (game.economy.logistics.compute_next_window_weeks)
+
+SETTLE, RETURN = "SETTLE", "RETURN"
+PLANNED, EN_ROUTE, WAITING, ARRIVED, CANCELLED = "PLANNED", "EN_ROUTE", "WAITING", "ARRIVED", "CANCELLED"
+_KINDS = (SETTLE, RETURN)
+_STATUSES = (PLANNED, EN_ROUTE, WAITING, ARRIVED, CANCELLED)
+_OPEN = (PLANNED, EN_ROUTE, WAITING)
+_VOY_KEYS = frozenset({
+    "id", "kind", "request_id", "status", "from_uid", "to_uid", "hops", "edges", "leg", "eta", "profession",
+    "culture", "religion", "generation", "n", "src_pop_uid", "cash", "wealth", "sol", "literacy", "rad", "loy",
+    "ordered_week", "boarded_week", "arrived_week", "dst_pop_uid", "wait", "parent_id"})
+_BLOCK_KEYS = frozenset({"version", "scenario_id", "start_variant", "site_uid", "site_code", "start", "next_id",
+                         "voyages", "totals"})
+_START_KEYS = frozenset({"removed_people", "removed_cash", "removed_modules", "hab_bldg_uid", "owner_uid"})
+
+OK = "OK"
+REASON_KO: dict[str, str] = {
+    "M5B_OFF": "섀클턴 정착 시험이 꺼져 있습니다(시작 화면의 시험용 무인 시작에서만 켜집니다)",
+    "M5B_NOT_PLAYER": "조작국만 명령할 수 있습니다",
+    "M5B_NOT_OWNER": "섀클턴 소유국만 정착민을 보내거나 철수시킬 수 있습니다",
+    "M5B_BAD_ACTION": "알 수 없는 정착 명령입니다",
+    "M5B_BAD_REQUEST": "요청 번호가 없거나 너무 깁니다",
+    "M5B_DUPLICATE_REQUEST": "이미 접수된 요청입니다(같은 요청은 한 번만 처리됩니다)",
+    "M5B_BAD_COUNT": f"인원은 1~{MAX_GROUP}명이어야 합니다",
+    "M5B_BAD_PROFESSION": "정착민 직업은 노동자·광부·기계 기술자·엔지니어 중 하나여야 합니다",
+    "M5B_BAD_ORIGIN": "출발지는 소유국의 지구 지역이어야 합니다",
+    "M5B_NO_ROUTE": "출발지와 섀클턴을 잇는 실제 수송 경로가 없습니다",
+    "M5B_ORIGIN_SHORT": "출발지에 그 직업의 인원이 부족합니다(이미 출발 대기 중인 인원 포함)",
+    "M5B_SUPPORT": "섀클턴 지원 조건이 부족합니다",
+    "M5B_SITE_SHORT": "섀클턴에 그 직업의 주민이 부족합니다(이미 귀환 대기 중인 인원 포함)",
+    "M5B_UNKNOWN_VOYAGE": "해당 이동 기록이 없습니다",
+    "M5B_NOT_CANCELLABLE": "이미 이동 중이거나 끝난 이동은 취소할 수 없습니다(출발 전 또는 환승 대기 중만 가능)",
+}
+WAIT_KO: dict[str, str] = {
+    "": "",
+    "WINDOW": "발사 창이 닫혀 있음",
+    "CAPACITY": "이번 주 남은 수송량 부족",
+    "EDGE_GONE": "이 구간 수송로가 없어짐",
+    "ORIGIN_SHORT": "출발지 인원 부족",
+    "SUPPORT": "섀클턴 지원 조건 부족",
+}
+
+
+class SettlementError(ValueError):
+    """The settlement test cannot be switched on here, or its saved block is damaged."""
+
+
+def _int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _num(x) -> bool:
+    return (isinstance(x, (int, float)) and not isinstance(x, bool)) and math.isfinite(float(x))
+
+
+# ------------------------------------------------------------------------------------------------ switching on
+def is_on(state) -> bool:
+    return bool(getattr(state, "m5b_settlement", None))
+
+
+def env_offered() -> bool:
+    """The start dialog offers the test start only with ETS_M5B_SETTLEMENT=1 (it never switches anything on)."""
+    return os.environ.get(ENV_FLAG, "") == "1"
+
+
+def maybe_enable(state, requested: bool | None, scenario_id: str) -> None:
+    """Loader hook. Only an explicit ``True`` (the test start) switches it on; a wrong scenario is refused."""
+    if not requested:
+        return
+    if scenario_id != SCENARIO_2035:
+        raise SettlementError(f"섀클턴 정착 시험은 2035 시나리오에서만 켤 수 있습니다(현재 {scenario_id or '?'})")
+    if any(getattr(state, n, None) for n in OTHER_BLOCKS):
+        raise SettlementError("섀클턴 정착 시험은 다른 시험 설정과 함께 켤 수 없습니다")
+    enable(state)
+
+
+def _row_of_uid(arr, uid: int) -> int:
+    rows = np.nonzero(np.asarray(arr, dtype=np.int64) == int(uid))[0]
+    return int(rows[0]) if rows.shape[0] == 1 else -1
+
+
+def site_region(state) -> int:
+    d = state.m5b_settlement
+    return _row_of_uid(state.region_uid, int(d["site_uid"]))
+
+
+def _site_buildings(state, r: int) -> list[int]:
+    return [int(b) for b in np.flatnonzero(np.asarray(state.bldg_region_id) == r).tolist()]
+
+
+def enable(state) -> None:
+    """Switch the test on and turn the loaded normal 2035 start into the uncrewed test start (Shackleton only)."""
+    if int(state.start_year) != START_YEAR or int(state.current_week) != 0:
+        raise SettlementError("섀클턴 정착 시험은 2035 시작 시점에서만 켤 수 있습니다")
+    if int(state.pop_model_version) != 1:
+        raise SettlementError("섀클턴 정착 시험은 2035 인구 모델(1)에서만 동작합니다")
+    r = int(state.region_code_to_idx.get(SITE_CODE, -1)) if isinstance(state.region_code_to_idx, dict) else -1
+    if r < 0:
+        raise SettlementError("2035 상태에 섀클턴 지역이 없습니다")
+    owner = int(state.region_owner_country_id[r])
+    pops = np.flatnonzero(np.asarray(state.pop_region_id) == r)
+    removed_people = int(state.pop_size[pops].sum())
+    removed_cash = float(np.sum(state.pop_cash[pops]))
+    state.pop_size[pops] = 0
+    state.pop_cash[pops] = 0.0
+    bs = _site_buildings(state, r)
+    state.bldg_employed_by_prof[bs, :] = 0
+    state.bldg_employment_ratio[bs] = 0.0
+    hab = [b for b in bs if state.bldg_idx_to_key[b] == HAB_KEY]
+    if len(hab) != 1:
+        raise SettlementError("섀클턴 거주 모듈을 하나로 찾을 수 없습니다")
+    h = hab[0]
+    state.bldg_level[h] = 0
+    state.bldg_job_slots[h, :] = 0
+    slot = GID_MODULES - STOCKPILE_OFFSET
+    removed_modules = float(state.region_stockpile[r, slot])
+    state.region_stockpile[r, slot] = 0.0
+    state.m5b_settlement = {
+        "version": BLOCK_VERSION, "scenario_id": SCENARIO_2035, "start_variant": START_VARIANT,
+        "site_uid": int(state.region_uid[r]), "site_code": SITE_CODE,
+        "start": {"removed_people": removed_people, "removed_cash": removed_cash, "removed_modules": removed_modules,
+                  "hab_bldg_uid": int(state.bldg_uid[h]), "owner_uid": int(state.country_uid[owner])},
+        "next_id": 1, "voyages": [], "totals": {"arrived": 0, "returned": 0},
+    }
+
+
+def migration_closed_region(state) -> int:
+    """The region the existing periodic Earth -> space migration must skip (-1 when OFF)."""
+    if not is_on(state):
+        return -1
+    return site_region(state)
+
+
+# ------------------------------------------------------------------------------------------------ counts
+def residents(state, r: int) -> int:
+    return int(np.asarray(state.pop_size)[np.asarray(state.pop_region_id) == r].sum())
+
+
+def _voyages(state) -> list[dict]:
+    return state.m5b_settlement["voyages"]
+
+
+def inbound(state) -> int:
+    return sum(int(v["n"]) for v in _voyages(state) if v["kind"] == SETTLE and v["status"] in _OPEN)
+
+
+def cash_in_transit(state) -> float:
+    """Cash carried by people who have left their cohort and not landed yet (part of the money total)."""
+    d = getattr(state, "m5b_settlement", None)
+    if not d:
+        return 0.0
+    return float(sum(float(v["cash"]) for v in d["voyages"] if v["status"] in (EN_ROUTE, WAITING)))
+
+
+def people_in_transit(state) -> int:
+    d = getattr(state, "m5b_settlement", None)
+    if not d:
+        return 0
+    return int(sum(int(v["n"]) for v in d["voyages"] if v["status"] in (EN_ROUTE, WAITING)))
+
+
+def _reserved_from(state, pop_uid: int) -> int:
+    return sum(int(v["n"]) for v in _voyages(state) if v["status"] == PLANNED and int(v["src_pop_uid"]) == pop_uid)
+
+
+# ------------------------------------------------------------------------------------------------ support gates
+@dataclass(frozen=True, slots=True)
+class Gate:
+    key: str
+    ok: bool
+    title: str
+    text: str
+
+
+def _stock(state, r: int, gid: int) -> float:
+    i = gid - STOCKPILE_OFFSET
+    if 0 <= i < state.region_stockpile.shape[1]:
+        return float(state.region_stockpile[r, i])
+    return 0.0
+
+
+def _outputs(state, b: int, gid: int) -> float:
+    ids = state.bldg_out_good_ids[b]
+    for k in range(ids.shape[0]):
+        if int(ids[k]) == gid:
+            return float(state.bldg_out_qty_per_lvl[b, k])
+    return 0.0
+
+
+def support_gates(state, extra: int) -> tuple[Gate, ...]:
+    """The base's support for its residents + everyone on the way + ``extra``. Read only; the same rule refuses the
+    order and is shown on the screen. Nameplate values (what the built facilities give once staffed) and stocks, since
+    an uncrewed base produces nothing under the existing rules."""
+    r = site_region(state)
+    res, inb = residents(state, r), inbound(state)
+    need = res + inb + int(extra)
+    who = f"필요 {need:,}명(주민 {res:,} + 이동 중·대기 {inb:,} + 이번 {int(extra):,})"
+    weeks = SUPPORT_COVER_WEEKS
+    bs = _site_buildings(state, r)
+    live = [b for b in bs if int(state.bldg_level[b]) > 0 and int(state.bldg_is_bankrupt[b]) == 0]
+    gates: list[Gate] = []
+
+    hab_b = [b for b in bs if _outputs(state, b, GID_HAB) > 0.0]
+    cap = sum(int(state.bldg_level[b]) * _outputs(state, b, GID_HAB) for b in hab_b if b in live)
+    ok = cap > 0.0 and cap >= need
+    if cap <= 0.0:
+        txt = "거주 공간 부족: 거주 모듈이 없습니다(미건설 또는 파산) — 거주 모듈을 먼저 건설하세요"
+    elif ok:
+        txt = f"거주 모듈 정격 {cap:,.0f}명분(인원 배치 시) ≥ 필요 {need:,}명"
+    else:
+        txt = f"거주 공간 부족: 거주 모듈 정격 {cap:,.0f}명분(인원 배치 시), {who}"
+    gates.append(Gate("HAB", ok, "거주 공간", txt))
+
+    pwr = [b for b in live if float(state.bldg_power_cap_per_lvl[b]) > 0.0]
+    cool = [b for b in live if float(state.bldg_thermal_cap_per_lvl[b]) > 0.0]
+    fuel_short = []
+    for b in pwr:
+        for k in range(state.bldg_in_good_ids.shape[1]):
+            g = int(state.bldg_in_good_ids[b, k])
+            if g >= 0 and float(state.bldg_in_qty_per_lvl[b, k]) > 0.0 and _stock(state, r, g) <= 0.0:
+                fuel_short.append(g)
+    if not pwr:
+        txt, ok = "전력 부족: 가동 가능한 원자로가 없습니다(미건설 또는 파산)", False
+    elif not cool:
+        txt, ok = "전력 부족: 방열판이 없어 원자로를 식힐 수 없습니다", False
+    elif fuel_short:
+        from game.core.constants import GOOD_CODE_BY_ID
+
+        txt, ok = "전력 부족: 원자로 연료 재고 0 (" + ", ".join(sorted({GOOD_CODE_BY_ID[g] for g in fuel_short})) + ")", False
+    else:
+        txt, ok = f"원자로 {len(pwr)}기·방열판 {len(cool)}기 가동 가능, 연료 재고 있음", True
+    gates.append(Gate("POWER", ok, "전력·냉각", txt))
+
+    o2, h2o = _stock(state, r, GID_O2), _stock(state, r, GID_H2O)
+    want = need * LS_PER_PERSON_WEEK * weeks
+    ls_b = [b for b in live if _outputs(state, b, GID_O2) > 0.0]
+    o2_def = float(state.region_local_goods[r, LOCAL_OXYGEN, 3])
+    h2o_def = float(state.region_local_goods[r, LOCAL_WATER, 3])
+    if not ls_b:
+        txt, ok = "생명유지 부족: 생명유지 설비가 없습니다(미건설 또는 파산)", False
+    elif o2_def > 0.05 or h2o_def > 0.05:
+        txt, ok = f"생명유지 부족: 이번 주 산소 {o2_def:.0%}·물 {h2o_def:.0%} 부족 발생", False
+    elif o2 < want or h2o < want:
+        txt = (f"생명유지 부족: 산소 {o2:,.0f}·물 {h2o:,.0f} 재고, {weeks}주분 {want:,.0f}씩 필요 — {who}")
+        ok = False
+    else:
+        txt, ok = f"산소 {o2:,.0f}·물 {h2o:,.0f} 재고 ≥ {weeks}주분 {want:,.0f}", True
+    gates.append(Gate("LIFE", ok, "산소·물", txt))
+
+    food = sum(_stock(state, r, g) for g in FOOD_GOODS)
+    fwant = need * FOOD_PER_PERSON_WEEK * weeks
+    ok = food >= fwant and (need == 0 or food > 0.0)
+    txt = f"식품 재고 {food:,.1f}, {weeks}주분 {fwant:,.1f} 필요(1인 주당 {FOOD_PER_PERSON_WEEK:g})"
+    gates.append(Gate("FOOD", ok, "식품", txt if ok else "식품 부족: " + txt + f" — {who}"))
+
+    sup = sorted(set(hab_b) | set(pwr) | set(cool) | set(ls_b))
+    bankrupt = [b for b in sup if int(state.bldg_is_bankrupt[b]) != 0]
+    cash = sum(float(state.bldg_cash_reserve[b]) for b in sup)
+    rate = max([float(state.bldg_wage_rate[b]) for b in sup] or [0.0])
+    fund = need * rate * weeks
+    if bankrupt:
+        txt, ok = f"운영비 부족: 지원 시설 {len(bankrupt)}곳 파산", False
+    elif not sup:
+        txt, ok = "운영비 부족: 지원 시설이 없습니다", False
+    elif cash < fund:
+        txt, ok = f"운영비 부족: 지원 시설 현금 {cash:,.0f}, {weeks}주 임금 {fund:,.0f} 필요 — {who}", False
+    else:
+        txt, ok = f"지원 시설 현금 {cash:,.0f} ≥ {weeks}주 임금 {fund:,.0f}", True
+    gates.append(Gate("FUNDS", ok, "운영비", txt))
+    return tuple(gates)
+
+
+def support_failures(gates) -> list[str]:
+    return [g.text for g in gates if not g.ok]
+
+
+def headroom(state) -> int:
+    """Largest group (0..MAX_GROUP) the base supports now on top of its residents and everyone on the way."""
+    if support_failures(support_gates(state, 1)):
+        return 0
+    lo, hi = 1, MAX_GROUP
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if support_failures(support_gates(state, mid)):
+            hi = mid - 1
+        else:
+            lo = mid
+    return lo
+
+
+# ------------------------------------------------------------------------------------------------ route
+@dataclass(frozen=True, slots=True)
+class Leg:
+    edge: int
+    from_region: int
+    to_region: int
+    transit_weeks: int
+    capacity_left: float
+    window_open: bool
+    next_window_weeks: int
+
+
+def _phase(week: int, off: int, syn: int) -> float:
+    from game.economy.logistics import compute_edge_phase_penalty
+
+    return compute_edge_phase_penalty(int(week), int(off), int(syn))
+
+
+def leg_info(state, e: int, a: int, b: int) -> Leg:
+    from game.economy.logistics import compute_next_window_weeks
+
+    open_now, nxt = compute_next_window_weeks(int(state.current_week), int(state.edge_window_offset[e]),
+                                              int(state.edge_synodic_weeks[e]), WINDOW_THRESHOLD)
+    left = max(0.0, float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]))
+    return Leg(int(e), int(a), int(b), max(1, int(state.edge_transit_weeks[e])), left, bool(open_now), int(nxt))
+
+
+def route(state, a: int, b: int, country: int) -> tuple[tuple[int, ...], tuple[int, ...]] | None:
+    """(hop regions, edges) of the real route a -> b: the region path table the weekly market ships cargo on
+    (``build_region_path_tables``; edges with no capacity never count, no tech is read). ``country`` is kept for the
+    callers' signature; the table is the same for every country, as it is for cargo."""
+    from game.economy.logistics import build_region_path_tables
+
+    a, b = int(a), int(b)
+    n_r = int(state.region_id.shape[0])
+    if not (0 <= a < n_r and 0 <= b < n_r) or a == b:
+        return None
+    hops_t, lens_t = build_region_path_tables(state)
+    edges = tuple(int(e) for e in hops_t[a, b, : int(lens_t[a, b])] if int(e) >= 0)
+    if not edges:
+        return None
+    regions = [a]
+    for e in edges:
+        cur, f, t = regions[-1], int(state.edge_from_region[e]), int(state.edge_to_region[e])
+        if cur == f:
+            regions.append(t)
+        elif cur == t:
+            regions.append(f)
+        else:
+            return None
+    if regions[-1] != b:  # longer than the table's hop limit: no route, as for cargo
+        return None
+    return tuple(regions), edges
+
+
+def _owner_earth_regions(state, c: int) -> list[int]:
+    n_r = int(state.region_id.shape[0])
+    return [r for r in range(n_r) if int(state.region_owner_country_id[r]) == c and int(state.region_has_atmosphere[r]) == 1]
+
+
+def _cohort(state, r: int, prof: int) -> int:
+    """Largest cohort of ``prof`` in region ``r`` (ties: lower permanent UID); -1 when none has people."""
+    best, best_key = -1, None
+    for p in np.flatnonzero((np.asarray(state.pop_region_id) == r) & (np.asarray(state.pop_profession) == prof)).tolist():
+        sz = int(state.pop_size[p])
+        if sz <= 0:
+            continue
+        key = (-sz, int(state.pop_uid[p]))
+        if best_key is None or key < best_key:
+            best, best_key = int(p), key
+    return best
+
+
+# ------------------------------------------------------------------------------------------------ commands
+def _owner(state) -> int:
+    return int(state.region_owner_country_id[site_region(state)])
+
+
+def _base_block(state, c: int, player: int) -> str:
+    if not is_on(state):
+        return "M5B_OFF"
+    if int(c) != int(player):
+        return "M5B_NOT_PLAYER"
+    if int(c) != _owner(state):
+        return "M5B_NOT_OWNER"
+    return OK
+
+
+def _request_block(state, request_id: str | None) -> str:
+    if request_id is None:  # a preview on the screen (no order yet)
+        return OK
+    if not isinstance(request_id, str) or not request_id or len(request_id) > 64:
+        return "M5B_BAD_REQUEST"
+    if any(v["request_id"] == request_id for v in _voyages(state)):
+        return "M5B_DUPLICATE_REQUEST"
+    return OK
+
+
+def dispatch_check(state, c: int, player: int, origin: int, prof: int, count: int,
+                   request_id: str | None = None) -> tuple[str, list[str]]:
+    """(code, detail lines) of a dispatch order; the engine applies exactly this rule and the screen shows it."""
+    code = _base_block(state, c, player)
+    if code != OK:
+        return code, []
+    code = _request_block(state, request_id)
+    if code != OK:
+        return code, []
+    if not _int(count) or not (1 <= int(count) <= MAX_GROUP):
+        return "M5B_BAD_COUNT", []
+    if int(prof) not in SETTLER_PROFESSIONS:
+        return "M5B_BAD_PROFESSION", []
+    if int(origin) not in _owner_earth_regions(state, int(c)):
+        return "M5B_BAD_ORIGIN", []
+    site = site_region(state)
+    rt = route(state, int(origin), site, int(c))
+    if rt is None:
+        return "M5B_NO_ROUTE", []
+    src = _cohort(state, int(origin), int(prof))
+    if src < 0 or int(state.pop_size[src]) - _reserved_from(state, int(state.pop_uid[src])) < int(count):
+        return "M5B_ORIGIN_SHORT", []
+    fails = support_failures(support_gates(state, int(count)))
+    if fails:
+        return "M5B_SUPPORT", fails
+    return OK, []
+
+
+def withdraw_check(state, c: int, player: int, home: int, prof: int, count: int,
+                   request_id: str | None = None) -> tuple[str, list[str]]:
+    code = _base_block(state, c, player)
+    if code != OK:
+        return code, []
+    code = _request_block(state, request_id)
+    if code != OK:
+        return code, []
+    if not _int(count) or not (1 <= int(count) <= MAX_GROUP):
+        return "M5B_BAD_COUNT", []
+    if int(prof) not in SETTLER_PROFESSIONS:
+        return "M5B_BAD_PROFESSION", []
+    if int(home) not in _owner_earth_regions(state, int(c)):
+        return "M5B_BAD_ORIGIN", []
+    site = site_region(state)
+    if route(state, site, int(home), int(c)) is None:
+        return "M5B_NO_ROUTE", []
+    src = _cohort(state, site, int(prof))
+    if src < 0 or int(state.pop_size[src]) - _reserved_from(state, int(state.pop_uid[src])) < int(count):
+        return "M5B_SITE_SHORT", []
+    return OK, []
+
+
+def _new_voyage(state, kind: str, request_id: str, a: int, b: int, hops, edges, src: int, n: int) -> dict:
+    d = state.m5b_settlement
+    v = {"id": int(d["next_id"]), "kind": kind, "request_id": request_id, "status": PLANNED,
+         "from_uid": int(state.region_uid[a]), "to_uid": int(state.region_uid[b]),
+         "hops": [int(state.region_uid[h]) for h in hops], "edges": [int(e) for e in edges], "leg": 0, "eta": -1,
+         "profession": int(state.pop_profession[src]), "culture": int(state.pop_culture[src]),
+         "religion": int(state.pop_religion[src]), "generation": int(state.pop_generation[src]),
+         "n": int(n), "src_pop_uid": int(state.pop_uid[src]), "cash": 0.0,
+         "wealth": 0.0, "sol": 0.0, "literacy": 0.0, "rad": 0.0, "loy": 0.0,
+         "ordered_week": int(state.current_week), "boarded_week": -1, "arrived_week": -1, "dst_pop_uid": -1,
+         "wait": "", "parent_id": -1}
+    d["next_id"] = int(d["next_id"]) + 1
+    d["voyages"].append(v)
+    return v
+
+
+def apply_command(state, c: int, player: int, cmd) -> tuple[str, list[dict]]:
+    """Apply a SettlementCommand. A refusal changes nothing."""
+    action = str(getattr(cmd, "action", ""))
+    if action == "dispatch":
+        code, _detail = dispatch_check(state, c, player, int(cmd.region_id), int(cmd.profession), int(cmd.count),
+                                       str(cmd.request_id))
+        if code != OK:
+            return code, []
+        site = site_region(state)
+        hops, edges = route(state, int(cmd.region_id), site, int(c))
+        src = _cohort(state, int(cmd.region_id), int(cmd.profession))
+        v = _new_voyage(state, SETTLE, str(cmd.request_id), int(cmd.region_id), site, hops, edges, src, int(cmd.count))
+        return OK, [_event("M5B_SETTLE_ORDERED", v)]
+    if action == "withdraw":
+        code, _detail = withdraw_check(state, c, player, int(cmd.region_id), int(cmd.profession), int(cmd.count),
+                                       str(cmd.request_id))
+        if code != OK:
+            return code, []
+        site = site_region(state)
+        hops, edges = route(state, site, int(cmd.region_id), int(c))
+        src = _cohort(state, site, int(cmd.profession))
+        v = _new_voyage(state, RETURN, str(cmd.request_id), site, int(cmd.region_id), hops, edges, src, int(cmd.count))
+        return OK, [_event("M5B_RETURN_ORDERED", v)]
+    if action == "cancel":
+        code = _base_block(state, c, player)
+        if code != OK:
+            return code, []
+        v = next((x for x in _voyages(state) if int(x["id"]) == int(cmd.voyage_id)), None)
+        if v is None:
+            return "M5B_UNKNOWN_VOYAGE", []
+        if v["status"] == PLANNED:
+            v["status"] = CANCELLED
+            v["wait"] = ""
+            return OK, [_event("M5B_VOYAGE_CANCELLED", v)]
+        if v["status"] == WAITING and int(v["leg"]) > 0:
+            # turn the group waiting at a hub around: a new group over the legs it already flew, backwards
+            rq = f"{v['request_id']}#back"
+            if _request_block(state, rq) != OK:
+                return "M5B_DUPLICATE_REQUEST", []
+            k = int(v["leg"])
+            back = _new_voyage_like(state, v, rq, list(reversed(v["hops"][:k + 1])), list(reversed(v["edges"][:k])))
+            v["status"] = CANCELLED
+            v["wait"] = ""
+            v["cash"] = 0.0
+            return OK, [_event("M5B_VOYAGE_TURNED_BACK", back)]
+        return "M5B_NOT_CANCELLABLE", []
+    return "M5B_BAD_ACTION", []
+
+
+def _new_voyage_like(state, v: dict, request_id: str, hops_uid: list[int], edges: list[int]) -> dict:
+    d = state.m5b_settlement
+    back = dict(copy.deepcopy(v))
+    back.update({"id": int(d["next_id"]), "kind": RETURN if v["kind"] == SETTLE else SETTLE, "request_id": request_id,
+                 "status": WAITING, "from_uid": int(hops_uid[0]), "to_uid": int(hops_uid[-1]),
+                 "hops": [int(h) for h in hops_uid], "edges": [int(e) for e in edges], "leg": 0, "eta": -1,
+                 "ordered_week": int(state.current_week), "arrived_week": -1, "dst_pop_uid": -1, "wait": "",
+                 "parent_id": int(v["id"])})
+    d["next_id"] = int(d["next_id"]) + 1
+    d["voyages"].append(back)
+    return back
+
+
+def _event(kind: str, v: dict, **extra) -> dict:
+    ev = {"type": kind, "voyage_id": int(v["id"]), "kind": v["kind"], "n": int(v["n"]),
+          "profession": int(v["profession"])}
+    ev.update(extra)
+    return ev
+
+
+# ------------------------------------------------------------------------------------------------ weekly
+def advance_week(state) -> list[dict]:
+    """End of the tick (after stage 8): groups whose leg ends this week arrive (at a hub, or land at their
+    destination), then groups waiting at their origin or a hub take their next leg if its launch window is open
+    and it has capacity left after this week's market. In voyage-id order."""
+    out: list[dict] = []
+    week = int(state.current_week)
+    for v in _voyages(state):
+        if v["status"] == EN_ROUTE and int(v["eta"]) <= week:
+            k = int(v["leg"]) + 1
+            if k >= len(v["edges"]):
+                out.append(_land(state, v))
+            else:
+                v["leg"] = k
+                v["status"] = WAITING
+                v["eta"] = -1
+                out.append(_event("M5B_VOYAGE_AT_HUB", v, region_uid=int(v["hops"][k])))
+    for v in _voyages(state):
+        if v["status"] in (PLANNED, WAITING):
+            ev = _try_depart(state, v)
+            if ev is not None:
+                out.append(ev)
+    return out
+
+
+def _try_depart(state, v: dict) -> dict | None:
+    k = int(v["leg"])
+    e = int(v["edges"][k])
+    a = _row_of_uid(state.region_uid, int(v["hops"][k]))
+    b = _row_of_uid(state.region_uid, int(v["hops"][k + 1]))
+    prev = v["wait"]
+    need = float(v["n"]) * PASSENGER_CAPACITY_PER_PERSON
+    reason = ""
+    # the last leg to the base: the base must still support everyone (this group already counts as inbound). Checked
+    # before the window so the screen shows the lasting reason, not "window closed" three weeks out of four.
+    last_settle = v["kind"] == SETTLE and k == len(v["edges"]) - 1 and v["status"] == WAITING
+    if a < 0 or b < 0 or float(state.edge_capacity_max[e]) <= 0.0:
+        reason = "EDGE_GONE"
+    elif last_settle and support_failures(support_gates(state, 0)):
+        reason = "SUPPORT"
+    elif _phase(int(state.current_week), int(state.edge_window_offset[e]), int(state.edge_synodic_weeks[e])) \
+            >= WINDOW_THRESHOLD:
+        reason = "WINDOW"
+    elif float(state.edge_capacity_max[e]) - float(state.edge_capacity_used[e]) < need:
+        reason = "CAPACITY"
+    src = -1
+    if not reason and v["status"] == PLANNED:
+        src = _row_of_uid(state.pop_uid, int(v["src_pop_uid"]))
+        if src < 0 or int(state.pop_size[src]) < int(v["n"]) \
+                or int(state.pop_region_id[src]) != _row_of_uid(state.region_uid, int(v["from_uid"])):
+            reason = "ORIGIN_SHORT"
+    if reason:
+        v["wait"] = reason
+        if reason != prev:
+            return _event("M5B_VOYAGE_WAITING", v, reason=reason)
+        return None
+    if v["status"] == PLANNED:
+        _board(state, v, src)
+    state.edge_capacity_used[e] = state.edge_capacity_used[e] + np.asarray(need, dtype=state.edge_capacity_used.dtype)
+    v["status"] = EN_ROUTE
+    v["wait"] = ""
+    v["eta"] = int(state.current_week) + max(1, int(state.edge_transit_weeks[e]))
+    return _event("M5B_VOYAGE_DEPARTED", v, edge=e, eta=int(v["eta"]))
+
+
+def _board(state, v: dict, src: int) -> None:
+    """People leave their cohort (DEPART in the movement ledger) with their share of its cash, which travels with them."""
+    from game.population import movement_ledger as _moves
+
+    n = int(v["n"])
+    sz = int(state.pop_size[src])
+    cash = float(state.pop_cash[src]) * (float(n) / float(sz)) if sz > 0 else 0.0
+    cash = max(0.0, min(cash, float(state.pop_cash[src])))
+    v.update({"cash": cash, "wealth": float(state.pop_wealth[src]), "sol": float(state.pop_sol[src]),
+              "literacy": float(state.pop_literacy[src]), "rad": float(state.pop_radical_ratio[src]),
+              "loy": float(state.pop_loyalist_ratio[src]), "boarded_week": int(state.current_week)})
+    state.pop_size[src] = np.int32(sz - n)
+    state.pop_cash[src] = float(state.pop_cash[src]) - cash
+    _moves.record(state, _moves.DEPART, src, -1, n, cash)
+
+
+def _land(state, v: dict) -> dict:
+    """The group joins a cohort of its key at its destination (ARRIVE in the movement ledger); its cash with it."""
+    from game.population import movement_ledger as _moves
+    from game.population.lifecycle import _merge_or_create_pop
+
+    dest = _row_of_uid(state.region_uid, int(v["to_uid"]))
+    n_p = int(state.pop_id.shape[0])
+    index_map: dict = {}
+    region_counts: dict = {}
+    for p, key in enumerate(zip(state.pop_region_id[:n_p].tolist(), state.pop_profession[:n_p].tolist(),
+                                state.pop_culture[:n_p].tolist(), state.pop_religion[:n_p].tolist(),
+                                state.pop_generation[:n_p].tolist())):
+        region_counts[key[0]] = region_counts.get(key[0], 0) + 1
+        if key not in index_map:
+            index_map[key] = p
+    tgt, bad = _merge_or_create_pop(
+        state, index_map, region_counts, region_id=dest, profession=int(v["profession"]), culture=int(v["culture"]),
+        religion=int(v["religion"]), generation=int(v["generation"]), add_size=int(v["n"]), add_cash=float(v["cash"]),
+        ref_wealth=float(v["wealth"]), ref_sol=float(v["sol"]), ref_lit=float(v["literacy"]), ref_rad=float(v["rad"]),
+        ref_loy=float(v["loy"]))
+    _moves.record(state, _moves.ARRIVE, -1, tgt, int(v["n"]), float(v["cash"]), incompatible=bad)
+    v["status"] = ARRIVED
+    v["arrived_week"] = int(state.current_week)
+    v["dst_pop_uid"] = int(state.pop_uid[tgt])
+    v["cash"] = 0.0
+    v["eta"] = -1
+    tot = state.m5b_settlement["totals"]
+    tot["arrived" if v["kind"] == SETTLE else "returned"] += int(v["n"])
+    return _event("M5B_SETTLE_ARRIVED" if v["kind"] == SETTLE else "M5B_RETURN_ARRIVED", v, region_uid=int(v["to_uid"]))
+
+
+# -------------------------------------------------------------------------------------- save / hash / checks
+def encode(state) -> dict:
+    return copy.deepcopy(state.m5b_settlement)
+
+
+def decode(raw: Any, state) -> dict:
+    if not isinstance(raw, dict):
+        raise SettlementError("정착 시험 블록이 사전이 아닙니다")
+    d = copy.deepcopy(raw)
+    keep = state.m5b_settlement
+    state.m5b_settlement = d
+    try:
+        errs = errors(state)
+    finally:
+        state.m5b_settlement = keep
+    if errs:
+        raise SettlementError("; ".join(errs[:3]))
+    return d
+
+
+def hash_update(h, state) -> None:
+    h.update(b"m5b_settlement")
+    h.update(json.dumps(state.m5b_settlement, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+
+
+def errors(state) -> list[str]:
+    """Problems with the settlement block (empty when OFF or sound). Checked between weeks (saves, loads)."""
+    d = getattr(state, "m5b_settlement", None)
+    if not d:
+        return []
+    try:
+        if not isinstance(d, dict) or set(d) != _BLOCK_KEYS or not _int(d["version"]) \
+                or d["version"] != BLOCK_VERSION or d["scenario_id"] != SCENARIO_2035 \
+                or d["start_variant"] != START_VARIANT or d["site_code"] != SITE_CODE:
+            return ["정착 시험 블록의 판/시나리오/시작 표시가 맞지 않습니다"]
+        if not _int(state.start_year) or int(state.start_year) != START_YEAR or int(state.pop_model_version) != 1:
+            return ["정착 시험 블록이 든 게임 상태가 2035 시작(인구 모델 1)이 아닙니다"]
+        if not _int(d["site_uid"]) or site_region(state) < 0 \
+                or state.region_idx_to_code[site_region(state)] != SITE_CODE:
+            return ["정착 시험 블록의 섀클턴 지역을 상태에서 찾을 수 없습니다"]
+        st0 = d["start"]
+        if not isinstance(st0, dict) or set(st0) != _START_KEYS or not all(_num(st0[k]) for k in st0) \
+                or _row_of_uid(state.bldg_uid, int(st0["hab_bldg_uid"])) < 0:
+            return ["정착 시험 블록의 시작 기록이 손상되었습니다"]
+        tot = d["totals"]
+        if not isinstance(tot, dict) or set(tot) != {"arrived", "returned"} \
+                or not all(_int(tot[k]) and tot[k] >= 0 for k in tot):
+            return ["정착 시험 블록의 누계가 손상되었습니다"]
+        vs = d["voyages"]
+        if not isinstance(vs, list) or not _int(d["next_id"]) or d["next_id"] < 1:
+            return ["정착 시험 이동 목록이 손상되었습니다"]
+        now = int(state.current_week)
+        n_e = int(state.edge_id.shape[0])
+        out: list[str] = []
+        ids, rqs = set(), set()
+        sums = {"arrived": 0, "returned": 0}
+        for v in vs:
+            bad = f"정착 시험 이동 기록({v.get('id') if isinstance(v, dict) else '?'})이 손상되었습니다"
+            if not isinstance(v, dict) or set(v) != _VOY_KEYS or v["kind"] not in _KINDS or v["status"] not in _STATUSES:
+                out.append(bad + "(항목 구성)")
+                continue
+            ints = ("id", "from_uid", "to_uid", "leg", "eta", "profession", "culture", "religion", "generation", "n",
+                    "src_pop_uid", "ordered_week", "boarded_week", "arrived_week", "dst_pop_uid", "parent_id")
+            if not all(_int(v[k]) for k in ints) or not all(_num(v[k]) for k in ("cash", "wealth", "sol", "literacy",
+                                                                                  "rad", "loy")):
+                out.append(bad + "(숫자)")
+                continue
+            if v["id"] in ids or not (1 <= v["id"] < d["next_id"]) or not isinstance(v["request_id"], str) \
+                    or not v["request_id"] or v["request_id"] in rqs:
+                out.append(bad + "(번호 중복 또는 범위)")
+                continue
+            ids.add(v["id"])
+            rqs.add(v["request_id"])
+            hops, edges = v["hops"], v["edges"]
+            if not isinstance(hops, list) or not isinstance(edges, list) or not edges or len(hops) != len(edges) + 1 \
+                    or not all(_int(x) for x in hops + edges) or hops[0] != v["from_uid"] or hops[-1] != v["to_uid"]:
+                out.append(bad + "(경로)")
+                continue
+            rows = [_row_of_uid(state.region_uid, h) for h in hops]
+            if any(x < 0 for x in rows) or any(not (0 <= e < n_e) for e in edges) or any(
+                    {int(state.edge_from_region[e]), int(state.edge_to_region[e])} != {rows[i], rows[i + 1]}
+                    for i, e in enumerate(edges)):
+                out.append(bad + "(경로가 실제 수송로와 맞지 않음)")
+                continue
+            site_uid = int(d["site_uid"])
+            if (v["kind"] == SETTLE and v["to_uid"] != site_uid and v["parent_id"] < 0) \
+                    or (v["kind"] == RETURN and v["from_uid"] != site_uid and v["parent_id"] < 0):
+                out.append(bad + "(정착/귀환 방향)")
+                continue
+            if not (1 <= v["n"] <= MAX_GROUP) or v["profession"] not in SETTLER_PROFESSIONS or v["cash"] < 0.0 \
+                    or not (0 <= v["ordered_week"] < now + 1):
+                out.append(bad + "(인원·직업·현금·주문 주)")
+                continue
+            s, leg = v["status"], v["leg"]
+            if not (0 <= leg < len(edges)):
+                out.append(bad + "(구간 번호)")
+            elif s == PLANNED and (leg != 0 or v["cash"] != 0.0 or v["boarded_week"] != -1 or v["eta"] != -1):
+                out.append(bad + "(출발 전 기록)")
+            elif s == EN_ROUTE and (v["boarded_week"] < 0 or v["eta"] < now):
+                out.append(bad + "(이동 중 도착 주)")
+            elif s == WAITING and (v["eta"] != -1 or (leg == 0 and v["parent_id"] < 0)):
+                out.append(bad + "(환승 대기 기록)")
+            elif s == ARRIVED and (v["cash"] != 0.0 or not (0 <= v["arrived_week"] < now) or v["dst_pop_uid"] < 0):
+                out.append(bad + "(도착 기록)")
+            elif s == CANCELLED and v["cash"] != 0.0:
+                out.append(bad + "(취소 기록)")
+            if s == ARRIVED:
+                sums["arrived" if v["kind"] == SETTLE else "returned"] += int(v["n"])
+        if not out and sums != tot:
+            out.append(f"정착 시험 누계({tot})가 도착 기록({sums})과 다릅니다")
+        return out
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        return [f"정착 시험 블록이 손상되었습니다 ({exc})"]
+
+
+# ------------------------------------------------------------------------------------------ read-only view
+@dataclass(frozen=True, slots=True)
+class VoyageView:
+    voyage_id: int
+    kind: str
+    status: str
+    profession: str
+    n: int
+    route_text: str
+    where_text: str
+    cancellable: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SettlementView:
+    title: str
+    site_name: str
+    owner_code: str
+    is_owner: bool
+    residents: int
+    residents_by_prof: tuple[tuple[str, int], ...]
+    employed: int
+    inbound: int
+    in_transit: int
+    arrived_total: int
+    returned_total: int
+    gates: tuple[Gate, ...]
+    origins: tuple[tuple[int, str], ...]
+    origin_people: tuple[tuple[int, int, int], ...]  # (region, profession, people free to send)
+    route_lines: tuple[str, ...]
+    voyages: tuple[VoyageView, ...]
+    hab_text: str
+    start_text: str
+    rule_text: str
+    site_region: int = -1
+    hab_orderable: bool = False
+    headroom: int = 0
+    next_id: int = 1
+    week: int = 0
+    warnings: tuple[str, ...] = ()
+
+
+def _region_name(state, r: int) -> str:
+    names = getattr(state, "region_display_names", None)
+    if isinstance(names, list) and 0 <= r < len(names) and names[r]:
+        return str(names[r])
+    return str(state.region_idx_to_code[r])
+
+
+def _route_text(state, hops_uid: list[int]) -> str:
+    return " → ".join(_region_name(state, _row_of_uid(state.region_uid, h)) for h in hops_uid)
+
+
+def _where(state, v: dict) -> str:
+    s = v["status"]
+    k = int(v["leg"])
+    if s == PLANNED:
+        why = WAIT_KO.get(v["wait"], v["wait"])
+        e = int(v["edges"][0])
+        li = leg_info(state, e, 0, 0)
+        tail = f" — 다음 발사 창 {li.next_window_weeks}주 후" if v["wait"] == "WINDOW" else ""
+        return "출발 대기(아직 출발지 주민)" + (f": {why}{tail}" if why else "")
+    if s == EN_ROUTE:
+        dst = _region_name(state, _row_of_uid(state.region_uid, int(v["hops"][k + 1])))
+        return f"{dst}(으)로 이동 중 — {int(v['eta'])}주차 말 도착 예정, 현금 {float(v['cash']):,.0f} 동행"
+    if s == WAITING:
+        here = _region_name(state, _row_of_uid(state.region_uid, int(v["hops"][k])))
+        why = WAIT_KO.get(v["wait"], v["wait"])
+        return f"{here} 환승 대기" + (f": {why}" if why else "")
+    if s == ARRIVED:
+        return f"{int(v['arrived_week'])}주차 말 도착 완료"
+    return "취소됨"
+
+
+def _o2_rate_now(state, b: int) -> float:
+    """Oxygen a life-support building makes per week at today's staffing: nameplate x level x employment ratio x
+    efficiency (the stage-5 rule; matches the tank's weekly change in the 1,000-week runs)."""
+    per = sum(float(state.bldg_out_qty_per_lvl[b, k]) for k in range(state.bldg_out_good_ids.shape[1])
+              if int(state.bldg_out_good_ids[b, k]) == GID_O2)
+    return per * int(state.bldg_level[b]) * float(state.bldg_employment_ratio[b]) * float(state.bldg_efficiency[b])
+
+
+def staffing_warnings(state) -> tuple[str, ...]:
+    """Read-only notices for a base whose residents are not covered by the staffed support facilities.
+    The existing hiring rule decides who works where (with few residents it can drain the life-support plant over
+    hundreds of weeks); this only says what the screen can see: no gate change, no order, no hiring change."""
+    if not is_on(state):
+        return ()
+    r = site_region(state)
+    res = residents(state, r)
+    if res <= 0:
+        return ()
+    out: list[str] = []
+    bs = [b for b in _site_buildings(state, r) if int(state.bldg_level[b]) > 0]
+    ls_b = [b for b in bs if _outputs(state, b, GID_O2) > 0.0]
+    if ls_b:
+        make = sum(_o2_rate_now(state, b) for b in ls_b)
+        use = res * LS_PER_PERSON_WEEK
+        if make < use:
+            o2, h2o = _stock(state, r, GID_O2), _stock(state, r, GID_H2O)
+            staff = int(state.bldg_employed_by_prof[ls_b].sum())
+            left = min(o2, h2o) / max(1e-9, use - make)
+            out.append(f"주의: 생명유지 설비 근무자 {staff:,}명 — 산소·물 생산 약 {make:,.0f}/주 < 주민 {res:,}명 소비 {use:,.0f}/주. "
+                       f"탱크(산소 {o2:,.0f}·물 {h2o:,.0f})가 줄어 약 {left:,.0f}주 뒤 바닥납니다")
+    for b in bs:
+        if b in ls_b or int(state.bldg_employed_by_prof[b].sum()) > 0:
+            continue
+        if _outputs(state, b, GID_HAB) > 0.0 or float(state.bldg_power_cap_per_lvl[b]) > 0.0:
+            name = str(state.bldg_idx_to_key[b]).replace("building.", "")
+            out.append(f"주의: {name} 근무자 0명 — 기존 고용 규칙상 이 시설은 지금 일하지 않습니다")
+    return tuple(out)
+
+
+def view(state, player: int) -> SettlementView | None:
+    if not is_on(state):
+        return None
+    d = state.m5b_settlement
+    r = site_region(state)
+    owner = _owner(state)
+    p = int(player)
+    by_prof = []
+    for q in SETTLER_PROFESSIONS:
+        n = int(np.asarray(state.pop_size)[(np.asarray(state.pop_region_id) == r)
+                                           & (np.asarray(state.pop_profession) == q)].sum())
+        by_prof.append((PROF_KO[q], n))
+    bs = _site_buildings(state, r)
+    employed = int(state.bldg_employed_by_prof[bs].sum()) if bs else 0
+    origins = tuple((o, _region_name(state, o)) for o in _owner_earth_regions(state, owner))
+    free = []
+    for o, _nm in origins:
+        for q in SETTLER_PROFESSIONS:
+            src = _cohort(state, o, q)
+            n = int(state.pop_size[src]) - _reserved_from(state, int(state.pop_uid[src])) if src >= 0 else 0
+            free.append((o, q, max(0, n)))
+    lines = []
+    for o, nm in origins:
+        rt = route(state, o, r, owner)
+        if rt is None:
+            lines.append(f"{nm} → 섀클턴: 실제 수송 경로 없음")
+            continue
+        hops, edges = rt
+        parts = []
+        for i, e in enumerate(edges):
+            li = leg_info(state, e, hops[i], hops[i + 1])
+            win = "창 열림" if li.window_open else f"창 {li.next_window_weeks}주 후"
+            parts.append(f"{_region_name(state, hops[i])}→{_region_name(state, hops[i + 1])} "
+                         f"({li.transit_weeks}주, {win}, 지난주 남은 수송량 {li.capacity_left:,.0f})")
+        lines.append(" / ".join(parts))
+    vv = []
+    for v in sorted(d["voyages"], key=lambda x: -int(x["id"]))[:20]:
+        canc = v["status"] == PLANNED or (v["status"] == WAITING and int(v["leg"]) > 0)
+        vv.append(VoyageView(int(v["id"]), "정착" if v["kind"] == SETTLE else "귀환", v["status"],
+                             PROF_KO.get(int(v["profession"]), str(v["profession"])), int(v["n"]),
+                             _route_text(state, v["hops"]), _where(state, v), canc))
+    hb = _row_of_uid(state.bldg_uid, int(d["start"]["hab_bldg_uid"]))
+    q = [x for x in state.construction_queue if int(x.get("building_id", -1)) == hb]
+    orderable = hb >= 0 and int(state.bldg_level[hb]) == 0 and not q
+    if hb >= 0 and int(state.bldg_level[hb]) > 0:
+        hab_text = f"거주 모듈 {int(state.bldg_level[hb])}단계 건설됨"
+    elif q:
+        it = q[0]
+        why = it.get("stalled_reason") or ""
+        hab_text = (f"거주 모듈 건설 중: {float(it.get('points_done', 0.0)):,.0f} / {float(it.get('required_points', 0.0)):,.0f}"
+                    + (f" (정지: {why})" if why else ""))
+    else:
+        hab_text = "거주 모듈 미건설 — '거주 모듈 건설 주문'(기존 모듈 건설 명령)으로 주문하세요(자재는 실제 화물로 도착)"
+    s0 = d["start"]
+    start_text = (f"시험용 무인 시작: 원래 주민 {int(s0['removed_people']):,}명(현금 {float(s0['removed_cash']):,.0f})과 "
+                  f"우주선 모듈 재고 {float(s0['removed_modules']):,.0f}을 비우고 거주 모듈을 미건설로 둔 2035 시작입니다"
+                  "(나머지 기지·지구·국가는 정상 시작과 같음)")
+    rule_text = ("정착민은 소유국 지구 지역의 실제 주민이 실제 수송 경로의 각 구간을 발사 창이 열리고 그 주 시장이 쓰고 남은 "
+                 f"수송량이 있을 때 출발합니다(1인당 {PASSENGER_CAPACITY_PER_PERSON:g}). 다른 수송로의 여유는 쓰지 않습니다. "
+                 "유인 임무 완료와 화물 도착은 주민을 늘리지 않습니다. 고용과 임금은 기존 규칙(실제 인원만 고용)을 따릅니다. "
+                 "운임·발사 비용 규칙은 없습니다(기획 결정 필요).")
+    return SettlementView("섀클턴 첫 정착 (시험)", _region_name(state, r), str(state.country_idx_to_code[owner]),
+                          p == owner, residents(state, r), tuple(by_prof), employed, inbound(state),
+                          people_in_transit(state), int(d["totals"]["arrived"]), int(d["totals"]["returned"]),
+                          support_gates(state, 0), origins, tuple(free), tuple(lines), tuple(vv), hab_text,
+                          start_text, rule_text, site_region=r, hab_orderable=bool(orderable),
+                          headroom=headroom(state), next_id=int(d["next_id"]), week=int(state.current_week),
+                          warnings=staffing_warnings(state))
+
+
+# ------------------------------------------------------------------------------------------ save envelope
+MSG_NEEDS_OPT_IN = ("M5-B 섀클턴 정착 시험 저장입니다. 시작 화면의 '섀클턴 첫 정착 시험(무인 시작)'으로 시작한 2035 게임에서만 "
+                    "열 수 있습니다(현재 게임은 그대로)")
+MSG_PLAIN_BLOCK = "섀클턴 정착 시험 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
+_MARKER_KEYS = ("__experiment__", "__save_format__")
+
+
+def raw_marks_envelope(raw: bytes) -> bool:
+    """True if any top-level envelope marker in the raw save bytes carries this test's value (never raises)."""
+    import msgpack
+
+    try:
+        up = msgpack.Unpacker(io.BytesIO(raw), raw=False)
+        for _ in range(up.read_map_header()):
+            key = up.unpack()
+            if isinstance(key, str) and key in _MARKER_KEYS:
+                val = up.unpack()
+                if (key == "__experiment__" and val == EXPERIMENT_TAG) \
+                        or (key == "__save_format__" and _int(val) and val == EXPERIMENT_SAVE_FORMAT):
+                    return True
+            else:
+                up.skip()
+    except Exception:
+        return False
+    return False
+
+
+class _RepeatedKey(Exception):
+    pass
+
+
+def _no_repeated_keys(pairs: list) -> dict:
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        seen: set = set()
+        raise _RepeatedKey(next(k for k, _v in pairs if k in seen or seen.add(k)))
+    return out
+
+
+def strict_unpack(raw: bytes) -> dict:
+    """Decode a settlement save refusing any map with a repeated key (else equal to the normal decode)."""
+    import msgpack
+    from game.core.persistence import SaveLoadError
+
+    try:
+        return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
+    except _RepeatedKey as exc:
+        raise SaveLoadError(f"섀클턴 정착 시험 저장에 같은 키({exc.args[0]!r})가 두 번 이상 있습니다(손상). "
+                            "열지 않고 파일도 바꾸지 않습니다") from None
+    except Exception as exc:
+        raise SaveLoadError("섀클턴 정착 시험 저장 데이터를 해독할 수 없습니다(손상)") from exc
+
+
+def is_payload(payload: Any) -> bool:
+    return isinstance(payload, dict) and (payload.get("__experiment__") == EXPERIMENT_TAG
+                                          or payload.get("__save_format__") == EXPERIMENT_SAVE_FORMAT)
+
+
+def wrap(core, inner: dict) -> dict:
+    from game.core.persistence import SaveLoadError
+
+    st = core.state
+    if not is_on(st):
+        raise SaveLoadError("섀클턴 정착 시험 저장은 시험을 켠 2035 실행에서만 쓸 수 있습니다")
+    p = int(getattr(core, "player_country_id", -1))
+    if not (0 <= p < int(st.country_id.shape[0])):
+        raise SaveLoadError("조작국이 정해지지 않아 섀클턴 정착 시험 저장을 쓸 수 없습니다")
+    return {"__save_format__": EXPERIMENT_SAVE_FORMAT, "__experiment__": EXPERIMENT_TAG,
+            "__experiment_version__": EXPERIMENT_VERSION, "base_format": BASE_FORMAT,
+            "scenario_id": SCENARIO_2035, "geo_map_id": str(st.geo_map_id),
+            "player": {"uid": int(st.country_uid[p]), "code": str(st.country_idx_to_code[p])},
+            "state": inner}
+
+
+def unwrap(env: dict, ctx) -> tuple[dict, dict]:
+    from game.core.persistence import SaveLoadError
+
+    if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND:
+        raise SaveLoadError(MSG_NEEDS_OPT_IN)
+    if env.get("__experiment__") != EXPERIMENT_TAG or not _int(env.get("__save_format__")) \
+            or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
+        raise SaveLoadError("알 수 없는 섀클턴 정착 시험 저장 형식입니다")
+    if not _int(env.get("__experiment_version__")) or env.get("__experiment_version__") != EXPERIMENT_VERSION \
+            or not _int(env.get("base_format")) or env.get("base_format") != BASE_FORMAT:
+        raise SaveLoadError("지원하지 않는 섀클턴 정착 시험 저장 판입니다")
+    if env.get("scenario_id") != SCENARIO_2035 or ctx.scenario_id != SCENARIO_2035:
+        raise SaveLoadError(f"다른 시나리오의 섀클턴 정착 시험 저장입니다({env.get('scenario_id')!r})")
+    if env.get("geo_map_id") != ctx.geo_map_id:
+        raise SaveLoadError("다른 지도의 섀클턴 정착 시험 저장입니다")
+    inner, player = env.get("state"), env.get("player")
+    if not isinstance(inner, dict) or not _int(inner.get("__save_format__")) \
+            or inner.get("__save_format__") != BASE_FORMAT or not inner.get("m5b_settlement") \
+            or any(inner.get(n) for n in OTHER_BLOCKS):
+        raise SaveLoadError("섀클턴 정착 시험 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
+    if not isinstance(player, dict) or not _int(player.get("uid")) or not isinstance(player.get("code"), str):
+        raise SaveLoadError("섀클턴 정착 시험 저장의 조작국 기록이 없습니다(손상)")
+    return inner, player
+
+
+def resolve_player(state, player: dict) -> int:
+    from game.core.persistence import SaveLoadError
+
+    rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
+    if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:
+        raise SaveLoadError(f"섀클턴 정착 시험 저장의 조작국 UID {player['uid']}를 상태에서 찾을 수 없습니다")
+    return int(rows[0])

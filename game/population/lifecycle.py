@@ -659,8 +659,15 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
     # migrants only land in airless regions and new pops lie beyond n_p).
     src_cands: dict[int, list[int]] | None = None
     atmo_py = state.region_has_atmosphere.tolist()
+    # ETS-M5B settlement test (ON only): people reach the test base only by real passenger groups, never by this
+    # step's "any edge touching the region has spare room" rule. -1 (nothing skipped) when OFF.
+    closed_r = -1
+    if state.m5b_settlement:
+        from game.space.settlement import migration_closed_region
+
+        closed_r = migration_closed_region(state)
     for r in range(n_r):
-        if atmo_py[r] == 1:
+        if atmo_py[r] == 1 or r == closed_r:
             continue
         cur_pop = int(pop_sum_by_r[r])
         if cur_pop <= 0:

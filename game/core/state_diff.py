@@ -568,6 +568,7 @@ class StateDiff:
     farm_pilot: object | None = None  # ETS-M43-C: game.economy.farm_pilot.FarmPilotView (None = OFF)
     relief: object | None = None  # ETS-M45: game.economy.relief_pilot.ReliefView (None = OFF)
     journal: object | None = None  # ETS-M5A: game.history.civil_journal.JournalView (None = OFF)
+    settlement: object | None = None  # ETS-M5B: game.space.settlement.SettlementView (None = OFF)
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -578,6 +579,13 @@ def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
     g = int(s[2:4], 16) / 255.0
     b = int(s[4:6], 16) / 255.0
     return (r, g, b, 1.0)
+
+
+def _settlement_view(st, p_cid: int):
+    """ETS-M5B settlement test (ON only): read-only view of the base, its support gates and passenger groups."""
+    from game.space.settlement import view
+
+    return view(st, p_cid)
 
 
 def _format_week_date(week: int, start_year: int = 2035) -> str:
@@ -1435,4 +1443,5 @@ def build_state_diff(
         farm_pilot=_farm_mod.view(st) if st.m43_farm else None,
         relief=_relief_view(st) if st.m45_relief else None,
         journal=_journal_view(st, p_cid) if st.m5a_journal else None,
+        settlement=_settlement_view(st, p_cid) if st.m5b_settlement else None,
     )

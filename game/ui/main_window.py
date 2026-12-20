@@ -72,6 +72,7 @@ class MainWindow(QMainWindow):
         start_worker: bool = True,
         enable_m3: bool | None = None,
         parent=None,
+        start_variant: str = "",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("SOLARIS — 우주 개척 대전략 시뮬레이션 (M2/M3)")
@@ -86,6 +87,7 @@ class MainWindow(QMainWindow):
             player_country_id=player_country_id,
             enable_m3=enable_m3,
             parent=self,
+            start_variant=start_variant,
         )
 
         central = QWidget(self)

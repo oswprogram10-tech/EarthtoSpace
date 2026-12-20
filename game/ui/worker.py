@@ -58,9 +58,15 @@ class SimWorker(QThread):
         player_country_id: int = 0,
         enable_m3: bool | None = None,
         parent=None,
+        start_variant: str = "",
     ) -> None:
         super().__init__(parent)
-        self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3)
+        from game.space.settlement import START_VARIANT as _SETTLE_VARIANT  # ETS-M5B test start (explicit only)
+
+        if start_variant and start_variant != _SETTLE_VARIANT:
+            raise ValueError(f"알 수 없는 시작 방식입니다: {start_variant!r}")
+        self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3,
+                                                  m5b_settlement=True if start_variant else None)
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()
@@ -220,6 +226,14 @@ class SimWorker(QThread):
                 from game.history.civil_journal import REASON_KO as _JOURNAL_KO  # the same text the journal tab shows
 
                 self.status_message.emit(f"역사 저널 확인 거부 — {_JOURNAL_KO.get(str(reason), reason)}")
+            elif type(cmd).__name__ == "SettlementCommand" or str(reason).startswith("M5B_"):
+                from game.space import settlement as _settle  # the same rule and text the settlement tab shows
+
+                text = _settle.REASON_KO.get(str(reason), str(reason))
+                if str(reason) == "M5B_SUPPORT":
+                    text += ": " + " / ".join(_settle.support_failures(
+                        _settle.support_gates(self._core.state, int(getattr(cmd, "count", 0)))))
+                self.status_message.emit(f"섀클턴 정착 명령 거부 — {text}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -248,7 +262,7 @@ class SimWorker(QThread):
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief or new_core.state.m5a_journal:
+                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

@@ -421,6 +421,28 @@ class AckJournalCommand(Command):
         return f"JOURNALACK:{self.country_id}:{self.entry_id}"
 
 
+@dataclass(frozen=True, slots=True)
+class SettlementCommand(Command):
+    """ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1 (2035 Shackleton test start only, OFF by default): the base owner sends
+    real people of one profession from its Earth region over the real route ("dispatch"), brings residents home
+    ("withdraw", region_id = home region) or stops a group ("cancel", voyage_id). ``request_id`` makes a retried order
+    count once. Judged by game.space.settlement.apply_command; a refusal changes nothing."""
+
+    country_id: int
+    action: str
+    region_id: int = -1
+    profession: int = -1
+    count: int = 0
+    voyage_id: int = -1
+    request_id: str = ""
+    priority: int = PRIORITY_L4
+    type_id: int = 51
+
+    def to_log_key(self) -> str:
+        return (f"M5BSETTLE:{self.country_id}:{self.action}:{self.region_id}:{self.profession}:{self.count}:"
+                f"{self.voyage_id}:{self.request_id}")
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

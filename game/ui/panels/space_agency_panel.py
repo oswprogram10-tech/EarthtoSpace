@@ -142,6 +142,15 @@ class SpaceAgencyPanel(QWidget):
         ls_l.addWidget(cancel_btn)
         tabs.addTab(ls_w, "적도 발사장 조차")
 
+        # Tab 3 (ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1, 2035 Shackleton test start only): shown only when it runs
+        from game.ui.panels.settlement_tab import SettlementTab
+
+        self._tabs = tabs
+        self.settlement_tab = SettlementTab()
+        self.settlement_tab.command_emitted.connect(self.command_emitted)
+        self._settlement_tab_index = tabs.addTab(self.settlement_tab, "섀클턴 정착 (시험)")
+        tabs.setTabVisible(self._settlement_tab_index, False)
+
         root.addWidget(tabs)
 
     def select_neo_exploration_preset(self) -> None:
@@ -153,6 +162,10 @@ class SpaceAgencyPanel(QWidget):
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
+        sv = getattr(diff, "settlement", None)  # ETS-M5B settlement test (None = OFF: the tab stays hidden)
+        self._tabs.setTabVisible(self._settlement_tab_index, sv is not None)
+        if sv is not None:
+            self.settlement_tab.update_view(sv, int(diff.tick.player_country_id))
 
         # Sync mission pool dynamically (M2 2035 vs M3 1957 Space Race)
         seen_ids: list[str] = []
