@@ -19,11 +19,14 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
-    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged)."""
-    if getattr(diff, "journal", None) is None:
-        return diff
+    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
+    ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load."""
     import dataclasses
 
+    if getattr(diff, "supply", None) is not None:
+        diff = dataclasses.replace(diff, supply=dataclasses.replace(diff.supply, timeline=int(timeline)))
+    if getattr(diff, "journal", None) is None:
+        return diff
     return dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
