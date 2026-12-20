@@ -372,6 +372,11 @@ class SimState:
     # OFF (the default): nothing computed, saved or hashed. ON only by the explicit test start (m5b_settlement=True);
     # saved only inside its own experimental envelope.
     m5b_settlement: dict = field(default_factory=dict)
+    # ETS-M46-RESOURCE-DISCOVERY-R1 isolated 1836 resource visibility and yearly hidden-deposit discovery
+    # (game.history.resource_discovery). Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by
+    # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
+    # only inside its own experimental envelope.
+    m46_resources: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -834,6 +839,11 @@ class SimState:
             from game.space.settlement import hash_update as _settle_hash
 
             _settle_hash(h, self)
+        if self.m46_resources:
+            # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.history.resource_discovery import hash_update as _resource_hash
+
+            _resource_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

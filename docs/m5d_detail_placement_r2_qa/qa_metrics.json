@@ -1,0 +1,834 @@
+{
+ "jeolla_beopseongpo": {
+  "reviewed_houses": {
+   "h001": {
+    "R1_buried_step_faces": 49,
+    "R1_max_burial_m": 0.288,
+    "R1_ground_over_base_m": 0.472,
+    "R2_buried_step_faces": 0,
+    "R2_ground_over_base_m": 0.001,
+    "R2_site_ptp_m": 0.0,
+    "R2_site": {
+     "pad_z": 2.028,
+     "group": 1,
+     "houses_in_group": 1,
+     "pad_points": 20,
+     "cut_max_m": 0.407,
+     "fill_max_m": 0.36
+    }
+   },
+   "h003": {
+    "R1_buried_step_faces": 24,
+    "R1_max_burial_m": 0.237,
+    "R1_ground_over_base_m": 0.404,
+    "R2_buried_step_faces": 0,
+    "R2_ground_over_base_m": 0.001,
+    "R2_site_ptp_m": 0.0,
+    "R2_site": {
+     "pad_z": 2.03,
+     "group": 3,
+     "houses_in_group": 1,
+     "pad_points": 20,
+     "cut_max_m": 0.341,
+     "fill_max_m": 0.351
+    }
+   }
+  },
+  "houses_with_buried_steps": {
+   "R1": 9,
+   "R2": 0,
+   "houses": 14
+  },
+  "site_ptp_max_m": 0.0,
+  "door_path_max_deg": {
+   "R1_on_R1_ground": 3.98,
+   "R2": 13.31
+  },
+  "straw_long_door_offset_m": [
+   0.96,
+   0.961
+  ],
+  "straw_long_count": 4,
+  "fields_failing_0p5m_drawn_check": {
+   "R1": [
+    "f161"
+   ],
+   "R2": []
+  },
+  "qa_field_repairs": [
+   {
+    "id": "f000",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "dropped",
+    "depth_scale": null,
+    "width_scale": null,
+    "shift_along_road_m": null,
+    "before": {
+     "area_m2": 698.2,
+     "relief_m": 1.545,
+     "slope_mean_deg": 3.109,
+     "slope_max_deg": 4.673
+    },
+    "after": null
+   },
+   {
+    "id": "f076",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 1.0,
+    "before": {
+     "area_m2": 686.6,
+     "relief_m": 2.758,
+     "slope_mean_deg": 4.434,
+     "slope_max_deg": 5.904
+    },
+    "after": {
+     "area_m2": 583.6,
+     "relief_m": 2.643,
+     "slope_mean_deg": 4.393,
+     "slope_max_deg": 5.904
+    }
+   },
+   {
+    "id": "f108",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 1.0,
+    "shift_along_road_m": -3.0,
+    "before": {
+     "area_m2": 392.6,
+     "relief_m": 2.351,
+     "slope_mean_deg": 4.461,
+     "slope_max_deg": 9.608
+    },
+    "after": {
+     "area_m2": 392.6,
+     "relief_m": 2.285,
+     "slope_mean_deg": 4.097,
+     "slope_max_deg": 9.608
+    }
+   },
+   {
+    "id": "f114",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": -2.0,
+    "before": {
+     "area_m2": 419.9,
+     "relief_m": 1.191,
+     "slope_mean_deg": 2.427,
+     "slope_max_deg": 3.557
+    },
+    "after": {
+     "area_m2": 356.9,
+     "relief_m": 1.046,
+     "slope_mean_deg": 2.337,
+     "slope_max_deg": 3.557
+    }
+   },
+   {
+    "id": "f138",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 1.0,
+    "shift_along_road_m": -1.0,
+    "before": {
+     "area_m2": 364.6,
+     "relief_m": 0.375,
+     "slope_mean_deg": 0.463,
+     "slope_max_deg": 2.028
+    },
+    "after": {
+     "area_m2": 364.6,
+     "relief_m": 0.329,
+     "slope_mean_deg": 0.383,
+     "slope_max_deg": 2.028
+    }
+   },
+   {
+    "id": "f139",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": -2.0,
+    "before": {
+     "area_m2": 544.2,
+     "relief_m": 0.899,
+     "slope_mean_deg": 1.99,
+     "slope_max_deg": 2.318
+    },
+    "after": {
+     "area_m2": 462.6,
+     "relief_m": 0.804,
+     "slope_mean_deg": 2.017,
+     "slope_max_deg": 2.377
+    }
+   },
+   {
+    "id": "f143",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 1.0,
+    "before": {
+     "area_m2": 551.3,
+     "relief_m": 2.488,
+     "slope_mean_deg": 3.827,
+     "slope_max_deg": 5.347
+    },
+    "after": {
+     "area_m2": 468.6,
+     "relief_m": 2.12,
+     "slope_mean_deg": 3.764,
+     "slope_max_deg": 5.083
+    }
+   },
+   {
+    "id": "f161",
+    "type": "paddy",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 469.0,
+     "relief_m": 1.371,
+     "slope_mean_deg": 2.8,
+     "slope_max_deg": 6.873
+    },
+    "after": {
+     "area_m2": 398.6,
+     "relief_m": 1.282,
+     "slope_mean_deg": 2.734,
+     "slope_max_deg": 4.612
+    }
+   }
+  ],
+  "grading": {
+   "sites": 14,
+   "terraces": 13,
+   "pad_points": 247,
+   "ring_points": 418,
+   "changed_points": 650,
+   "cut_max_m": 0.869,
+   "fill_max_m": 0.859,
+   "moved": [
+    {
+     "id": "h002",
+     "reason": "site_cut_fill_over_limit",
+     "from": [
+      504.731,
+      529.705
+     ],
+     "action": "moved",
+     "to": [
+      512.72,
+      529.705
+     ]
+    },
+    {
+     "id": "h001",
+     "reason": "site_band_too_steep",
+     "from": [
+      504.731,
+      544.295
+     ],
+     "action": "moved",
+     "to": [
+      508.726,
+      544.295
+     ]
+    },
+    {
+     "id": "h002",
+     "reason": "site_band_too_steep",
+     "from": [
+      512.72,
+      529.705
+     ],
+     "action": "moved",
+     "to": [
+      508.726,
+      527.205
+     ]
+    }
+   ],
+   "dropped": [],
+   "blend_m_by_terrace": [
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0
+   ]
+  },
+  "terrain": {
+   "changed_grid_points": 650,
+   "of_grid_points": 90601,
+   "changed_on_water_or_stream": 0,
+   "changed_on_field_cells": 0,
+   "band_triangles": 1610,
+   "band_slope_max_deg": 13.86,
+   "band_slope_gt_10deg": 32,
+   "band_slope_gt_12deg": 13,
+   "natural_max_there_deg": 9.35
+  },
+  "berthing": [
+   {
+    "status": "not_placed",
+    "missing_kit_models": [
+     "pier_or_quay",
+     "boat",
+     "cargo_or_store"
+    ],
+    "reason": "승인 키트에 선창·잔교(접안 시설), 배, 하역 화물·창고 모델이 없어 실제 접안과 육상 하역 동선을 모델로 표현할 수 없음. 나루 길이 물에 닿는 지면 표현만 유지 (새 자산·외부 다운로드 없음)",
+    "land_site_grading": "not_applied (부두 모델 없음: 육상 부지 평탄화 대상 없음)"
+   }
+  ],
+  "validation_nonzero": {}
+ },
+ "gangwon_jeongseon": {
+  "reviewed_houses": {},
+  "houses_with_buried_steps": {
+   "R1": 3,
+   "R2": 0,
+   "houses": 11
+  },
+  "site_ptp_max_m": 0.0,
+  "door_path_max_deg": {
+   "R1_on_R1_ground": 2.14,
+   "R2": 4.06
+  },
+  "straw_long_door_offset_m": [
+   0.96,
+   0.961
+  ],
+  "straw_long_count": 6,
+  "fields_failing_0p5m_drawn_check": {
+   "R1": [
+    "f052",
+    "f056",
+    "f222",
+    "f223"
+   ],
+   "R2": []
+  },
+  "qa_field_repairs": [
+   {
+    "id": "f052",
+    "type": "paddy",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 2.0,
+    "before": {
+     "area_m2": 376.2,
+     "relief_m": 1.213,
+     "slope_mean_deg": 2.15,
+     "slope_max_deg": 6.075
+    },
+    "after": {
+     "area_m2": 319.8,
+     "relief_m": 0.7,
+     "slope_mean_deg": 1.503,
+     "slope_max_deg": 5.025
+    }
+   },
+   {
+    "id": "f056",
+    "type": "paddy",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 560.2,
+     "relief_m": 1.389,
+     "slope_mean_deg": 3.053,
+     "slope_max_deg": 4.569
+    },
+    "after": {
+     "area_m2": 476.2,
+     "relief_m": 1.304,
+     "slope_mean_deg": 2.965,
+     "slope_max_deg": 4.569
+    }
+   },
+   {
+    "id": "f118",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 1.0,
+    "shift_along_road_m": -3.0,
+    "before": {
+     "area_m2": 294.7,
+     "relief_m": 0.569,
+     "slope_mean_deg": 1.562,
+     "slope_max_deg": 2.633
+    },
+    "after": {
+     "area_m2": 294.6,
+     "relief_m": 0.569,
+     "slope_mean_deg": 1.297,
+     "slope_max_deg": 2.633
+    }
+   },
+   {
+    "id": "f119",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.55,
+    "shift_along_road_m": -1.0,
+    "before": {
+     "area_m2": 430.1,
+     "relief_m": 1.069,
+     "slope_mean_deg": 1.938,
+     "slope_max_deg": 3.663
+    },
+    "after": {
+     "area_m2": 236.5,
+     "relief_m": 0.564,
+     "slope_mean_deg": 1.869,
+     "slope_max_deg": 3.549
+    }
+   },
+   {
+    "id": "f168",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": -1.0,
+    "before": {
+     "area_m2": 410.0,
+     "relief_m": 0.366,
+     "slope_mean_deg": 1.476,
+     "slope_max_deg": 3.868
+    },
+    "after": {
+     "area_m2": 348.5,
+     "relief_m": 0.338,
+     "slope_mean_deg": 1.307,
+     "slope_max_deg": 3.4
+    }
+   },
+   {
+    "id": "f222",
+    "type": "paddy",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 424.6,
+     "relief_m": 0.89,
+     "slope_mean_deg": 1.476,
+     "slope_max_deg": 6.043
+    },
+    "after": {
+     "area_m2": 360.9,
+     "relief_m": 0.748,
+     "slope_mean_deg": 1.375,
+     "slope_max_deg": 5.216
+    }
+   },
+   {
+    "id": "f223",
+    "type": "dry",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 0.85,
+    "width_scale": 1.0,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 322.6,
+     "relief_m": 2.712,
+     "slope_mean_deg": 7.41,
+     "slope_max_deg": 10.248
+    },
+    "after": {
+     "area_m2": 274.2,
+     "relief_m": 2.368,
+     "slope_mean_deg": 7.109,
+     "slope_max_deg": 9.192
+    }
+   }
+  ],
+  "grading": {
+   "sites": 11,
+   "terraces": 11,
+   "pad_points": 184,
+   "ring_points": 394,
+   "changed_points": 577,
+   "cut_max_m": 0.49,
+   "fill_max_m": 0.457,
+   "moved": [],
+   "dropped": [],
+   "blend_m_by_terrace": [
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0
+   ]
+  },
+  "terrain": {
+   "changed_grid_points": 577,
+   "of_grid_points": 90601,
+   "changed_on_water_or_stream": 0,
+   "changed_on_field_cells": 0,
+   "band_triangles": 1526,
+   "band_slope_max_deg": 12.26,
+   "band_slope_gt_10deg": 3,
+   "band_slope_gt_12deg": 1,
+   "natural_max_there_deg": 5.07
+  },
+  "berthing": [],
+  "validation_nonzero": {}
+ },
+ "gyeonggi_anseong": {
+  "reviewed_houses": {
+   "h014": {
+    "R1_buried_step_faces": 63,
+    "R1_max_burial_m": 0.107,
+    "R1_ground_over_base_m": 0.485,
+    "R2_buried_step_faces": 0,
+    "R2_ground_over_base_m": 0.001,
+    "R2_site_ptp_m": 0.0,
+    "R2_site": {
+     "pad_z": 33.822,
+     "group": 9,
+     "houses_in_group": 6,
+     "pad_points": 22,
+     "cut_max_m": 0.079,
+     "fill_max_m": 0.672
+    }
+   },
+   "h019": {
+    "R1_buried_step_faces": 113,
+    "R1_max_burial_m": 0.288,
+    "R1_ground_over_base_m": 0.636,
+    "R2_buried_step_faces": 0,
+    "R2_ground_over_base_m": 0.001,
+    "R2_site_ptp_m": 0.0,
+    "R2_site": {
+     "pad_z": 33.331,
+     "group": 13,
+     "houses_in_group": 1,
+     "pad_points": 16,
+     "cut_max_m": 0.345,
+     "fill_max_m": 0.377
+    }
+   },
+   "h030": {
+    "R1_buried_step_faces": 113,
+    "R1_max_burial_m": 0.297,
+    "R1_ground_over_base_m": 0.661,
+    "R2_buried_step_faces": 0,
+    "R2_ground_over_base_m": 0.0,
+    "R2_site_ptp_m": 0.0,
+    "R2_site": {
+     "pad_z": 36.677,
+     "group": 23,
+     "houses_in_group": 1,
+     "pad_points": 20,
+     "cut_max_m": 0.487,
+     "fill_max_m": 0.46
+    }
+   }
+  },
+  "houses_with_buried_steps": {
+   "R1": 7,
+   "R2": 0,
+   "houses": 31
+  },
+  "site_ptp_max_m": 0.0,
+  "door_path_max_deg": {
+   "R1_on_R1_ground": 2.84,
+   "R2": 2.6
+  },
+  "straw_long_door_offset_m": [
+   0.96,
+   0.961
+  ],
+  "straw_long_count": 10,
+  "fields_failing_0p5m_drawn_check": {
+   "R1": [
+    "f162"
+   ],
+   "R2": []
+  },
+  "qa_field_repairs": [
+   {
+    "id": "f002",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 3.0,
+    "before": {
+     "area_m2": 257.1,
+     "relief_m": 0.697,
+     "slope_mean_deg": 2.192,
+     "slope_max_deg": 3.136
+    },
+    "after": {
+     "area_m2": 218.5,
+     "relief_m": 0.683,
+     "slope_mean_deg": 2.441,
+     "slope_max_deg": 3.136
+    }
+   },
+   {
+    "id": "f063",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 1.0,
+    "shift_along_road_m": 1.0,
+    "before": {
+     "area_m2": 357.9,
+     "relief_m": 0.348,
+     "slope_mean_deg": 1.335,
+     "slope_max_deg": 2.547
+    },
+    "after": {
+     "area_m2": 357.9,
+     "relief_m": 0.39,
+     "slope_mean_deg": 1.496,
+     "slope_max_deg": 2.978
+    }
+   },
+   {
+    "id": "f064",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 220.1,
+     "relief_m": 0.313,
+     "slope_mean_deg": 1.272,
+     "slope_max_deg": 2.543
+    },
+    "after": {
+     "area_m2": 187.1,
+     "relief_m": 0.259,
+     "slope_mean_deg": 1.249,
+     "slope_max_deg": 2.543
+    }
+   },
+   {
+    "id": "f162",
+    "type": "paddy",
+    "reason": "drawn_surface",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 1.0,
+    "shift_along_road_m": 1.0,
+    "before": {
+     "area_m2": 360.9,
+     "relief_m": 1.069,
+     "slope_mean_deg": 3.027,
+     "slope_max_deg": 4.726
+    },
+    "after": {
+     "area_m2": 360.9,
+     "relief_m": 1.039,
+     "slope_mean_deg": 2.974,
+     "slope_max_deg": 4.726
+    }
+   },
+   {
+    "id": "f187",
+    "type": "dry",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 970.7,
+     "relief_m": 0.951,
+     "slope_mean_deg": 1.794,
+     "slope_max_deg": 2.878
+    },
+    "after": {
+     "area_m2": 825.1,
+     "relief_m": 0.946,
+     "slope_mean_deg": 1.768,
+     "slope_max_deg": 2.878
+    }
+   },
+   {
+    "id": "f207",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 1.0,
+    "before": {
+     "area_m2": 333.7,
+     "relief_m": 0.077,
+     "slope_mean_deg": 0.08,
+     "slope_max_deg": 0.905
+    },
+    "after": {
+     "area_m2": 283.6,
+     "relief_m": 0.074,
+     "slope_mean_deg": 0.082,
+     "slope_max_deg": 0.905
+    }
+   },
+   {
+    "id": "f212",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.7,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 211.0,
+     "relief_m": 0.973,
+     "slope_mean_deg": 2.996,
+     "slope_max_deg": 4.899
+    },
+    "after": {
+     "area_m2": 147.7,
+     "relief_m": 0.879,
+     "slope_mean_deg": 2.937,
+     "slope_max_deg": 4.509
+    }
+   },
+   {
+    "id": "f222",
+    "type": "paddy",
+    "reason": "house_pad",
+    "action": "adjusted",
+    "depth_scale": 1.0,
+    "width_scale": 0.85,
+    "shift_along_road_m": 0.0,
+    "before": {
+     "area_m2": 374.6,
+     "relief_m": 0.838,
+     "slope_mean_deg": 2.319,
+     "slope_max_deg": 3.612
+    },
+    "after": {
+     "area_m2": 318.4,
+     "relief_m": 0.825,
+     "slope_mean_deg": 2.354,
+     "slope_max_deg": 3.612
+    }
+   }
+  ],
+  "grading": {
+   "sites": 31,
+   "terraces": 24,
+   "pad_points": 548,
+   "ring_points": 907,
+   "changed_points": 1162,
+   "cut_max_m": 0.487,
+   "fill_max_m": 0.678,
+   "moved": [
+    {
+     "id": "h025",
+     "reason": "site_on_shore_stream_or_facility",
+     "from": [
+      581.209,
+      554.286
+     ],
+     "action": "moved",
+     "to": [
+      579.695,
+      550.403
+     ]
+    }
+   ],
+   "dropped": [],
+   "blend_m_by_terrace": [
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0,
+    12.0
+   ]
+  },
+  "terrain": {
+   "changed_grid_points": 1162,
+   "of_grid_points": 90601,
+   "changed_on_water_or_stream": 0,
+   "changed_on_field_cells": 0,
+   "band_triangles": 2910,
+   "band_slope_max_deg": 10.65,
+   "band_slope_gt_10deg": 3,
+   "band_slope_gt_12deg": 0,
+   "natural_max_there_deg": 4.71
+  },
+  "berthing": [],
+  "validation_nonzero": {}
+ }
+}

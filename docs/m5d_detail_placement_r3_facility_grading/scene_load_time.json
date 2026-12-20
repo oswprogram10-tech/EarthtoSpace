@@ -1,0 +1,37 @@
+{
+ "R2QA_scenes": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 1.019,
+   "ground_overlay_s": 0.648,
+   "fields": 221
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.781,
+   "ground_overlay_s": 0.587,
+   "fields": 280
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.885,
+   "ground_overlay_s": 0.679,
+   "fields": 301
+  }
+ },
+ "R3_scenes": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 1.025,
+   "ground_overlay_s": 0.802,
+   "fields": 221
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.715,
+   "ground_overlay_s": 0.639,
+   "fields": 280
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.703,
+   "ground_overlay_s": 0.644,
+   "fields": 301
+  }
+ },
+ "note": "load_scene median of 3 (llvmpipe cloud machine; Windows not measured)"
+}

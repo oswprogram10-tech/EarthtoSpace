@@ -86,6 +86,7 @@ from game.economy.production import stage5_finalize_production
 from game.economy import farm_pilot as _farm
 from game.economy import relief_pilot as _relief
 from game.history import civil_journal as _journal
+from game.history import resource_discovery as _resources
 from game.diplomacy import customs_union as _customs
 from game.diplomacy import peace_civil as _peace
 from game.diplomacy import treaties as _treaties
@@ -436,12 +437,15 @@ class SimulationCore:
         relief_pilot: bool | None = None,
         civil_journal: bool | None = None,
         m5b_settlement: bool | None = None,
+        resource_discovery: bool | None = None,
+        resource_data: str | Path | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
                                          treaty_pilot=treaty_pilot, civil=civil,
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
-                                         civil_journal=civil_journal, m5b_settlement=m5b_settlement)
+                                         civil_journal=civil_journal, m5b_settlement=m5b_settlement,
+                                         resource_discovery=resource_discovery, resource_data=resource_data)
         return cls(state)
 
     @property
@@ -1766,6 +1770,10 @@ class SimulationCore:
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
         st.rng_state = int(new_rng)
         st.current_week += 1
+        if st.m46_resources:
+            # ETS-M46 resource discovery: after the week counter moved, each eligible hidden deposit is checked once per
+            # game year entered; reads no RNG stream and changes nothing but its own block (OFF: nothing runs)
+            self.last_week_events.extend(_resources.advance_week(st))
         t_end = _now()
         marks.append(("research_space_politics", t_end))
         self.last_tick_ms = (t_end - t0) * 1000.0

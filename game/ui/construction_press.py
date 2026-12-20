@@ -1,25 +1,7 @@
-"""ETS-M5B-LOAD-CONSTRUCTION-R6: the load generation of one construction button's physical press, kept until release.
+"""Keep the load generation of an upgrade press until its physical release.
 
-Used by exactly two buttons: the settlement tab's "거주 모듈 건설 주문" and the region inspector's "증설 (+1 레벨)".
-No other button is changed.
-
-Why (Windows review of R5 7280e12, real Qt 125%):
-1. The player asks for save B, then presses the button while A is still shown.
-2. B lands; R5 cancels the held press (``setDown(False)``).
-3. Still holding, the mouse moves 2 px and back. Qt sets the button down again and re-emits ``pressed``, now while B
-   is shown. R5 took that re-sent ``pressed`` as a new press of B's generation.
-4. The release clicked and ordered on B (4/4 for both buttons).
-
-What this does:
-- The generation is taken from the physical mouse press event (seen by an event filter before the button handles it)
-  and kept until that press is released. A ``pressed`` that Qt re-emits during the same physical press (moving out of
-  and back onto the button) never replaces it.
-- A press cancelled by a load stays cancelled until release: mouse moves of that press are not passed to the button,
-  so it does not go down again and its release clicks nothing.
-- A ``pressed`` with no mouse press behind it (Space key, ``click()``, accessibility actions) takes the generation of
-  the moment it is emitted, as in R5. A new Space key press or a new mouse press starts a new gesture.
-
-The button's click handler compares :meth:`take` with the current generation and orders nothing if they differ.
+Qt can emit pressed again as the mouse moves back into a held button.
+That signal alone must never re-arm an upgrade cancelled by a load.
 """
 
 from __future__ import annotations

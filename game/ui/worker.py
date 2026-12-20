@@ -20,9 +20,12 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
     """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
+    ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load.
     ETS-M5B-FIRST-SETTLEMENT-R2: the same for the settlement view."""
     import dataclasses
 
+    if getattr(diff, "supply", None) is not None:
+        diff = dataclasses.replace(diff, supply=dataclasses.replace(diff.supply, timeline=int(timeline)))
     if getattr(diff, "journal", None) is not None:
         diff = dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
     if getattr(diff, "settlement", None) is not None:
@@ -147,7 +150,8 @@ class SimWorker(QThread):
             self.status_message.emit(f"불러오기 전 게임에서 낸 섀클턴 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
                                      "않았습니다 — 필요하면 불러온 게임에서 다시 내리세요")
         # ETS-M5B-LOAD-CONSTRUCTION-R4: the same boundary for construction orders the window stamped (-1 = not from the
-        # window: AI and tools keep their existing semantics)
+        # window: AI and tools keep their existing semantics). (main #22 _drop_stale_upgrades below applies the same
+        # rule afterwards; it finds nothing left to drop here, so the player sees one message.)
         old_build = [c for c in cmds if isinstance(c, BuildModuleCommand) and int(c.timeline) >= 0
                      and int(c.timeline) != self._timeline]
         if old_build:
@@ -157,6 +161,19 @@ class SimWorker(QThread):
             return cmds
         drop = {id(c) for c in stale + old_settle + old_build}
         return [c for c in cmds if id(c) not in drop]
+
+    def _drop_stale_upgrades(self, cmds: list[Command]) -> list[Command]:
+        """Discard only inspector orders from a game replaced by a successful load."""
+        keep = [
+            c for c in cmds
+            if not (isinstance(c, BuildModuleCommand) and c.timeline >= 0 and c.timeline != self._timeline)
+        ]
+        if len(keep) != len(cmds):
+            self.status_message.emit(
+                f"불러오기 전 게임에서 낸 건설 주문 {len(cmds) - len(keep)}건은 불러온 게임에 적용하지 않았습니다"
+                " — 필요하면 불러온 게임에서 다시 주문하세요"
+            )
+        return keep
 
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:
@@ -187,6 +204,7 @@ class SimWorker(QThread):
     def _execute_one_week_locked(self, paused: bool, speed: int, p_cid: int) -> StateDiff:
         self._core.set_player_country(p_cid)  # region split / rename commands are honoured for this country only
         player_cmds = self._drop_stale_journal_acks(self._drain_commands())
+        player_cmds = self._drop_stale_upgrades(player_cmds)
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 
@@ -285,7 +303,8 @@ class SimWorker(QThread):
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement:
+                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
+                    or new_core.state.m46_resources:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
@@ -304,7 +323,8 @@ class SimWorker(QThread):
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
-        self.timeline_changed.emit(new_timeline)  # (R4: before the loaded game's first diff reaches the window)
+        # Deliver the generation on the GUI thread before the new game is displayed.
+        self.timeline_changed.emit(new_timeline)
         self.scenario_meta_changed.emit(new_meta)
         self.state_diff_ready.emit(new_diff)
         self.load_finished.emit(new_diff)

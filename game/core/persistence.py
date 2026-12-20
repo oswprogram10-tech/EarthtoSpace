@@ -131,6 +131,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _settle_encode(state)
             continue
+        if f.name == "m46_resources":
+            if val:  # M4-6 resource discovery block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.history.resource_discovery import encode as _resource_encode
+
+                payload[f.name] = _resource_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -171,7 +177,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement"):
+                                                  "m5b_settlement", "m46_resources"):
             continue
         raw = payload[f.name]
         try:
@@ -241,6 +247,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m5b_settlement = _settle_decode(payload["m5b_settlement"], state)
         except (SettlementError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"섀클턴 정착 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m46_resources"):
+        from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
+
+        try:
+            state.m46_resources = _resource_decode(payload["m46_resources"], state)
+        except (ResourcePilotError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"자원 발견 시험판(M4-6) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -544,6 +557,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.space.settlement import errors as settle_errors
 
     errors.extend(settle_errors(state))  # M5-B settlement test block (empty when OFF)
+    from game.history.resource_discovery import errors as resource_errors
+
+    errors.extend(resource_errors(state))  # M4-6 resource discovery block (empty when OFF)
     return errors
 
 
@@ -608,6 +624,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.space.settlement import wrap as _settle_wrap
 
         payload = _settle_wrap(core, payload)
+    elif core.state.m46_resources:
+        # ETS-M46-RESOURCE-DISCOVERY-R1: its own envelope too (never a normal format-6 save)
+        from game.history.resource_discovery import wrap as _resource_wrap
+
+        payload = _resource_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     out_path.write_bytes(compressed)
@@ -660,6 +681,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
         # ETS-M4-6: a pilot envelope is decoded again with the same repeated-key check (other saves: unchanged)
         payload = _bp.strict_unpack(raw_bytes)
+    from game.history import resource_discovery as _rd
+
+    if _rd.is_payload(payload) or _rd.raw_marks_envelope(raw_bytes):
+        # ETS-M46 resource discovery: decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _rd.strict_unpack(raw_bytes)
 
     from game.core import experiment_save as _xs
 
@@ -669,7 +695,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    if _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
+    resource_player = False
+    if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
+        payload, player = _rd.unwrap(payload, experiment)
+        resource_player = True
+    elif _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
         payload, player = _bp.unwrap(payload, experiment)
         pilot_player = True
     elif _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
@@ -698,6 +728,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
         # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
         raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
+    if not resource_player and isinstance(payload, dict) and "m46_resources" in payload:
+        # a resource discovery block outside its own envelope is never opened
+        raise SaveLoadError(_rd.MSG_PLAIN_BLOCK)
     if not journal_player and isinstance(payload, dict) and "m5a_journal" in payload:
         # a journal block outside its own envelope (a normal save or another experiment's envelope) is never opened
         raise SaveLoadError(_journal.MSG_PLAIN_BLOCK)
@@ -729,6 +762,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     if player is None:
         player_row = -1
+    elif resource_player:
+        player_row = _rd.resolve_player(state, player)
     elif pilot_player:
         player_row = _bp.resolve_player(state, player)
     elif journal_player:

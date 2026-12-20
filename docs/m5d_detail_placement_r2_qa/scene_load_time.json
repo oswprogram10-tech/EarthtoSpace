@@ -1,0 +1,37 @@
+{
+ "R1_scenes": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 1.079,
+   "ground_overlay_s": 0.671,
+   "fields": 222
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.731,
+   "ground_overlay_s": 0.619,
+   "fields": 280
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.714,
+   "ground_overlay_s": 0.617,
+   "fields": 301
+  }
+ },
+ "R2QA_scenes": {
+  "jeolla_beopseongpo": {
+   "load_s_median": 0.782,
+   "ground_overlay_s": 0.583,
+   "fields": 221
+  },
+  "gangwon_jeongseon": {
+   "load_s_median": 0.694,
+   "ground_overlay_s": 0.599,
+   "fields": 280
+  },
+  "gyeonggi_anseong": {
+   "load_s_median": 0.808,
+   "ground_overlay_s": 0.713,
+   "fields": 301
+  }
+ },
+ "note": "load_scene median of 3 + ground_overlay, this cloud machine (CPU), same code"
+}

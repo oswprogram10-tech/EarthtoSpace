@@ -1,0 +1,275 @@
+{
+ "gangwon_jeongseon": {
+  "R4": {
+   "houses": 11,
+   "fields": 211,
+   "paddy": 62,
+   "dry": 149,
+   "field_area_ha": {
+    "paddy": 2.463,
+    "dry": 7.466
+   },
+   "field_target_ha": {
+    "paddy": 4.5,
+    "dry": 13.5
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 17,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 62,
+    "largest": 1,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 62
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 61,
+    "largest": 2,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 60
+   },
+   "door_paths_joined_to_road_centre": 0,
+   "road_graph_disconnected": 0,
+   "road_joins": 20,
+   "nature": 3694,
+   "validation_nonzero": {},
+   "validation_checks": 42,
+   "plan_sha256": "73328e7340e381c170965baa897572d05c1656b61487fa717e80dc07b047f0ed"
+  },
+  "P1": {
+   "houses": 11,
+   "fields": 280,
+   "paddy": 97,
+   "dry": 183,
+   "field_area_ha": {
+    "paddy": 3.992,
+    "dry": 8.023
+   },
+   "field_target_ha": {
+    "paddy": 4.5,
+    "dry": 13.5
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 141,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 51,
+    "largest": 6,
+    "plots_in_blocks_of_3_plus": 49,
+    "singletons": 30
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 41,
+    "largest": 6,
+    "plots_in_blocks_of_3_plus": 65,
+    "singletons": 22
+   },
+   "door_paths_joined_to_road_centre": 11,
+   "road_graph_disconnected": 0,
+   "road_joins": 20,
+   "nature": 3655,
+   "validation_nonzero": {},
+   "validation_checks": 49,
+   "plan_sha256": "819ee299a6d0876f463b61ab7060e9531af3860fb792ff1ffb03409936667d50"
+  },
+  "P1_field_layout": {
+   "columns": 141,
+   "tiers": {
+    "1": 141,
+    "2": 97,
+    "3": 42
+   },
+   "by_road_class": {
+    "main": 130,
+    "lane": 16,
+    "farm": 134
+   }
+  },
+  "P1_field_rejects": {
+   "field_drainage": 225,
+   "field_field_gap": 409,
+   "field_house_gap": 226,
+   "field_road": 270,
+   "field_too_steep": 41,
+   "field_window": 76
+  }
+ },
+ "gyeonggi_anseong": {
+  "R4": {
+   "houses": 31,
+   "fields": 228,
+   "paddy": 150,
+   "dry": 78,
+   "field_area_ha": {
+    "paddy": 5.699,
+    "dry": 6.69
+   },
+   "field_target_ha": {
+    "paddy": 19.5,
+    "dry": 10.5
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 16,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 150,
+    "largest": 1,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 150
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 149,
+    "largest": 2,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 148
+   },
+   "door_paths_joined_to_road_centre": 0,
+   "road_graph_disconnected": 0,
+   "road_joins": 43,
+   "nature": 4089,
+   "validation_nonzero": {},
+   "validation_checks": 42,
+   "plan_sha256": "31e3ce327316c6f24e18b1c13e265b8ca3e39b4f9b6a8f780e69f273b78dcb0e"
+  },
+  "P1": {
+   "houses": 31,
+   "fields": 301,
+   "paddy": 218,
+   "dry": 83,
+   "field_area_ha": {
+    "paddy": 8.074,
+    "dry": 6.523
+   },
+   "field_target_ha": {
+    "paddy": 19.5,
+    "dry": 10.5
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 153,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 67,
+    "largest": 25,
+    "plots_in_blocks_of_3_plus": 162,
+    "singletons": 32
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 56,
+    "largest": 25,
+    "plots_in_blocks_of_3_plus": 175,
+    "singletons": 19
+   },
+   "door_paths_joined_to_road_centre": 31,
+   "road_graph_disconnected": 0,
+   "road_joins": 48,
+   "nature": 3996,
+   "validation_nonzero": {},
+   "validation_checks": 49,
+   "plan_sha256": "0d4655c79af03130a22fad8175a51883f927172e3bba87a18f29e5cea362c094"
+  },
+  "P1_field_layout": {
+   "columns": 152,
+   "tiers": {
+    "1": 152,
+    "2": 107,
+    "3": 42
+   },
+   "by_road_class": {
+    "lane": 35,
+    "farm": 176,
+    "main": 90
+   }
+  },
+  "P1_field_rejects": {
+   "field_drainage": 112,
+   "field_field_gap": 457,
+   "field_house_gap": 509,
+   "field_road": 143,
+   "field_too_steep": 69,
+   "field_window": 9
+  }
+ },
+ "jeolla_beopseongpo": {
+  "R4": {
+   "houses": 14,
+   "fields": 134,
+   "paddy": 71,
+   "dry": 63,
+   "field_area_ha": {
+    "paddy": 2.658,
+    "dry": 4.564
+   },
+   "field_target_ha": {
+    "paddy": 15.4,
+    "dry": 6.6
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 19,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 71,
+    "largest": 1,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 71
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 71,
+    "largest": 1,
+    "plots_in_blocks_of_3_plus": 0,
+    "singletons": 71
+   },
+   "door_paths_joined_to_road_centre": 0,
+   "road_graph_disconnected": 0,
+   "road_joins": 40,
+   "nature": 4224,
+   "validation_nonzero": {},
+   "validation_checks": 42,
+   "plan_sha256": "7e6d9bcf3c32d63eea99ceb11851a7c3de82b972e016ca75247f73ddb0a94a66"
+  },
+  "P1": {
+   "houses": 14,
+   "fields": 222,
+   "paddy": 116,
+   "dry": 106,
+   "field_area_ha": {
+    "paddy": 4.325,
+    "dry": 6.192
+   },
+   "field_target_ha": {
+    "paddy": 15.4,
+    "dry": 6.6
+   },
+   "fields_fronting_a_road_within_2_5m_of_its_edge": 134,
+   "paddy_contiguity_gap_1_6m": {
+    "blocks": 46,
+    "largest": 8,
+    "plots_in_blocks_of_3_plus": 65,
+    "singletons": 13
+   },
+   "paddy_contiguity_gap_3_1m": {
+    "blocks": 33,
+    "largest": 12,
+    "plots_in_blocks_of_3_plus": 88,
+    "singletons": 8
+   },
+   "door_paths_joined_to_road_centre": 14,
+   "road_graph_disconnected": 0,
+   "road_joins": 45,
+   "nature": 4054,
+   "validation_nonzero": {},
+   "validation_checks": 49,
+   "plan_sha256": "51d836fd872696fca04c13bcc50da2aac97ce82b7e0e6c1651b4a15881ce2cba"
+  },
+  "P1_field_layout": {
+   "columns": 132,
+   "tiers": {
+    "1": 132,
+    "2": 73,
+    "3": 17
+   },
+   "by_road_class": {
+    "main": 91,
+    "farm": 123,
+    "lane": 8
+   }
+  },
+  "P1_field_rejects": {
+   "field_field_gap": 443,
+   "field_house_gap": 491,
+   "field_road": 121,
+   "field_sea": 23,
+   "field_too_steep": 399,
+   "field_window": 28
+  }
+ }
+}
