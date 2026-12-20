@@ -1,0 +1,480 @@
+{
+ "window_open_s": 4.29,
+ "renderer": "llvmpipe (LLVM 20.1.2, 256 bits) / GL 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+ "switch_off": {
+  "distance": 0.12,
+  "frames_drawn": 8,
+  "gpu": true,
+  "lod_level": 3,
+  "detail_modules": [],
+  "button_shown": false
+ },
+ "scenes": {
+  "hist1836.JOS_GANGWON": "gangwon_jeongseon",
+  "hist1836.JOS_GYEONGGI": "gyeonggi_anseong",
+  "hist1836.JOS_JEOLLA": "jeolla_beopseongpo"
+ },
+ "states": {
+  "hist1836.JOS_GANGWON": {
+   "scene": "gangwon_jeongseon",
+   "name": "강원도 · 정선 (영서 산간 분지)",
+   "selected_uid": 1454598767,
+   "selected_code": "hist1836.JOS_GANGWON",
+   "button_shown_after_click": true,
+   "globe_before": {
+    "distance": 0.12,
+    "frames_drawn": 21,
+    "gpu": true,
+    "lod_level": 3,
+    "detail_modules": [
+     "game.renderer.detail_map"
+    ],
+    "counters": null
+   },
+   "entered": true,
+   "status": "상세 지도(시험) · 강원도 · 정선 (영서 산간 분지) — 표시 전용, 게임 데이터 변화 없음",
+   "enter_s": 0.976,
+   "gl_error": "",
+   "captures": {
+    "wide": {
+     "frame_ms": 36.33,
+     "draw_calls": 14,
+     "instances": 65,
+     "near_instances": 0,
+     "far_instances": 65,
+     "culled": 3640,
+     "triangles": 360730,
+     "frame_ms_median": 37.6,
+     "frame_ms_all": [
+      37.6,
+      39.01,
+      38.44,
+      36.44,
+      36.83,
+      36.33
+     ],
+     "sha256_jpg": "218ddd25a0953c53c655a179158e3d084db1a31e6e1e5ee9004f0e529fa83113"
+    },
+    "mid": {
+     "frame_ms": 43.2,
+     "draw_calls": 15,
+     "instances": 73,
+     "near_instances": 0,
+     "far_instances": 73,
+     "culled": 3632,
+     "triangles": 562858,
+     "frame_ms_median": 43.85,
+     "frame_ms_all": [
+      45.43,
+      43.85,
+      43.21,
+      45.89,
+      43.74,
+      43.2
+     ],
+     "sha256_jpg": "75776fcbaadbd5b282ff8456e196363b759bb1f9353f9314477ae257be578203"
+    },
+    "near": {
+     "frame_ms": 87.04,
+     "draw_calls": 26,
+     "instances": 120,
+     "near_instances": 18,
+     "far_instances": 102,
+     "culled": 3585,
+     "triangles": 1070113,
+     "frame_ms_median": 88.68,
+     "frame_ms_all": [
+      89.65,
+      88.93,
+      87.26,
+      88.68,
+      87.49,
+      87.04
+     ],
+     "sha256_jpg": "21f13d326946dc491b7ac1b339c9871bb63d20e06413b52aca857d4c38d744cb"
+    },
+    "ford": {
+     "frame_ms": 46.33,
+     "draw_calls": 21,
+     "instances": 51,
+     "near_instances": 24,
+     "far_instances": 27,
+     "culled": 3654,
+     "triangles": 602815,
+     "frame_ms_median": 46.76,
+     "frame_ms_all": [
+      47.44,
+      45.91,
+      46.76,
+      49.09,
+      46.02,
+      46.33
+     ],
+     "sha256_jpg": "8a20963a0134fd4447dde62cb4e9bacf40efef725d1ef78cf1f55136eec7c35d"
+    }
+   },
+   "counters_in_detail": {
+    "scene_loads": 1,
+    "model_files_loaded": 20,
+    "renderers_created": 1,
+    "renderers_released": 0,
+    "frames_drawn": 26,
+    "draw_calls": 478,
+    "instances_drawn": 1942
+   },
+   "back_on_globe": true,
+   "globe_camera_unchanged": true,
+   "globe_selection_unchanged": true,
+   "globe_size_unchanged": true,
+   "globe_after": {
+    "distance": 0.12,
+    "frames_drawn": 31,
+    "gpu": true,
+    "lod_level": 3,
+    "counters_after_exit": {
+     "scene_loads": 1,
+     "model_files_loaded": 20,
+     "renderers_created": 1,
+     "renderers_released": 1,
+     "frames_drawn": 26,
+     "draw_calls": 478,
+     "instances_drawn": 1942
+    },
+    "counters_after_globe_zoom": {
+     "scene_loads": 1,
+     "model_files_loaded": 20,
+     "renderers_created": 1,
+     "renderers_released": 1,
+     "frames_drawn": 26,
+     "draw_calls": 478,
+     "instances_drawn": 1942
+    },
+    "unchanged_on_globe": true,
+    "gpu_released": true
+   }
+  },
+  "hist1836.JOS_GYEONGGI": {
+   "scene": "gyeonggi_anseong",
+   "name": "경기도 · 안성 (내륙 장시 고을)",
+   "selected_uid": 2082423381,
+   "selected_code": "hist1836.JOS_GYEONGGI",
+   "button_shown_after_click": true,
+   "globe_before": {
+    "distance": 0.12,
+    "frames_drawn": 43,
+    "gpu": true,
+    "lod_level": 3,
+    "detail_modules": [
+     "game.renderer.detail_map",
+     "game.renderer.detail_map.renderer",
+     "game.renderer.detail_map.scene",
+     "game.renderer.detail_map.view"
+    ],
+    "counters": {
+     "scene_loads": 1,
+     "model_files_loaded": 20,
+     "renderers_created": 1,
+     "renderers_released": 1,
+     "frames_drawn": 26,
+     "draw_calls": 478,
+     "instances_drawn": 1942
+    }
+   },
+   "entered": true,
+   "status": "상세 지도(시험) · 경기도 · 안성 (내륙 장시 고을) — 표시 전용, 게임 데이터 변화 없음",
+   "enter_s": 0.991,
+   "gl_error": "",
+   "captures": {
+    "wide": {
+     "frame_ms": 33.27,
+     "draw_calls": 12,
+     "instances": 70,
+     "near_instances": 0,
+     "far_instances": 70,
+     "culled": 4050,
+     "triangles": 306870,
+     "frame_ms_median": 33.27,
+     "frame_ms_all": [
+      33.37,
+      33.24,
+      33.4,
+      32.38,
+      31.92,
+      33.27
+     ],
+     "sha256_jpg": "b690b54c3ef4618f670bcb0c18b5f7dd85f721c50c848a07c73d63730f02a1f2"
+    },
+    "mid": {
+     "frame_ms": 30.64,
+     "draw_calls": 16,
+     "instances": 73,
+     "near_instances": 0,
+     "far_instances": 73,
+     "culled": 4047,
+     "triangles": 389220,
+     "frame_ms_median": 31.38,
+     "frame_ms_all": [
+      31.38,
+      30.8,
+      31.74,
+      31.6,
+      31.33,
+      30.64
+     ],
+     "sha256_jpg": "6f231afba626a4014ed56e39bebedb54be17249a45cc282a3420dbfd6a8c9f99"
+    },
+    "near": {
+     "frame_ms": 45.35,
+     "draw_calls": 25,
+     "instances": 109,
+     "near_instances": 24,
+     "far_instances": 85,
+     "culled": 4011,
+     "triangles": 561094,
+     "frame_ms_median": 44.38,
+     "frame_ms_all": [
+      44.38,
+      44.0,
+      44.24,
+      43.78,
+      53.03,
+      45.35
+     ],
+     "sha256_jpg": "d98b0cbd2fdf98cb18cd5af7dde886055ea7476fdf4a6d90a5c47a0246ddb49e"
+    },
+    "ford": {
+     "frame_ms": 49.98,
+     "draw_calls": 18,
+     "instances": 44,
+     "near_instances": 33,
+     "far_instances": 11,
+     "culled": 4076,
+     "triangles": 673859,
+     "frame_ms_median": 49.84,
+     "frame_ms_all": [
+      50.37,
+      49.67,
+      49.32,
+      49.49,
+      49.84,
+      49.98
+     ],
+     "sha256_jpg": "bf84b1732e05da39fc3aea3831ea06ef7153ba2c32040a7b3d5e94ec9ef41460"
+    }
+   },
+   "counters_in_detail": {
+    "scene_loads": 2,
+    "model_files_loaded": 42,
+    "renderers_created": 2,
+    "renderers_released": 1,
+    "frames_drawn": 52,
+    "draw_calls": 932,
+    "instances_drawn": 3826
+   },
+   "back_on_globe": true,
+   "globe_camera_unchanged": true,
+   "globe_selection_unchanged": true,
+   "globe_size_unchanged": true,
+   "globe_after": {
+    "distance": 0.12,
+    "frames_drawn": 53,
+    "gpu": true,
+    "lod_level": 3,
+    "counters_after_exit": {
+     "scene_loads": 2,
+     "model_files_loaded": 42,
+     "renderers_created": 2,
+     "renderers_released": 2,
+     "frames_drawn": 52,
+     "draw_calls": 932,
+     "instances_drawn": 3826
+    },
+    "counters_after_globe_zoom": {
+     "scene_loads": 2,
+     "model_files_loaded": 42,
+     "renderers_created": 2,
+     "renderers_released": 2,
+     "frames_drawn": 52,
+     "draw_calls": 932,
+     "instances_drawn": 3826
+    },
+    "unchanged_on_globe": true,
+    "gpu_released": true
+   }
+  },
+  "hist1836.JOS_JEOLLA": {
+   "scene": "jeolla_beopseongpo",
+   "name": "전라도 · 영광 법성포 (서해안 포구)",
+   "selected_uid": 1019078490,
+   "selected_code": "hist1836.JOS_JEOLLA",
+   "button_shown_after_click": true,
+   "globe_before": {
+    "distance": 0.12,
+    "frames_drawn": 65,
+    "gpu": true,
+    "lod_level": 3,
+    "detail_modules": [
+     "game.renderer.detail_map",
+     "game.renderer.detail_map.renderer",
+     "game.renderer.detail_map.scene",
+     "game.renderer.detail_map.view"
+    ],
+    "counters": {
+     "scene_loads": 2,
+     "model_files_loaded": 42,
+     "renderers_created": 2,
+     "renderers_released": 2,
+     "frames_drawn": 52,
+     "draw_calls": 932,
+     "instances_drawn": 3826
+    }
+   },
+   "entered": true,
+   "status": "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 표시 전용, 게임 데이터 변화 없음",
+   "enter_s": 0.923,
+   "gl_error": "",
+   "captures": {
+    "wide": {
+     "frame_ms": 59.88,
+     "draw_calls": 13,
+     "instances": 99,
+     "near_instances": 0,
+     "far_instances": 99,
+     "culled": 4149,
+     "triangles": 739836,
+     "frame_ms_median": 60.42,
+     "frame_ms_all": [
+      62.69,
+      61.34,
+      60.42,
+      60.39,
+      60.42,
+      59.88
+     ],
+     "sha256_jpg": "c2c9e42d9928cda785c5f028d7d40c3e379446c7c378b4248e537bdcef1ddaa1"
+    },
+    "mid": {
+     "frame_ms": 98.49,
+     "draw_calls": 18,
+     "instances": 157,
+     "near_instances": 0,
+     "far_instances": 157,
+     "culled": 4091,
+     "triangles": 1225216,
+     "frame_ms_median": 94.57,
+     "frame_ms_all": [
+      94.81,
+      94.38,
+      94.57,
+      93.93,
+      94.14,
+      98.49
+     ],
+     "sha256_jpg": "e21cc2f49a65f7a3510375ded6f05e0321dd20f743929862d459ba532488899d"
+    },
+    "near": {
+     "frame_ms": 84.01,
+     "draw_calls": 31,
+     "instances": 150,
+     "near_instances": 27,
+     "far_instances": 123,
+     "culled": 4098,
+     "triangles": 1060736,
+     "frame_ms_median": 83.1,
+     "frame_ms_all": [
+      82.36,
+      82.85,
+      82.12,
+      83.1,
+      83.23,
+      84.01
+     ],
+     "sha256_jpg": "9b6b377462b8de093c970ad688d35569dcc0d9f3bfe26f7ed9b4d5632949558f"
+    }
+   },
+   "counters_in_detail": {
+    "scene_loads": 3,
+    "model_files_loaded": 70,
+    "renderers_created": 3,
+    "renderers_released": 2,
+    "frames_drawn": 72,
+    "draw_calls": 1334,
+    "instances_drawn": 6438
+   },
+   "back_on_globe": true,
+   "globe_camera_unchanged": true,
+   "globe_selection_unchanged": true,
+   "globe_size_unchanged": true,
+   "globe_after": {
+    "distance": 0.12,
+    "frames_drawn": 75,
+    "gpu": true,
+    "lod_level": 3,
+    "counters_after_exit": {
+     "scene_loads": 3,
+     "model_files_loaded": 70,
+     "renderers_created": 3,
+     "renderers_released": 3,
+     "frames_drawn": 72,
+     "draw_calls": 1334,
+     "instances_drawn": 6438
+    },
+    "counters_after_globe_zoom": {
+     "scene_loads": 3,
+     "model_files_loaded": 70,
+     "renderers_created": 3,
+     "renderers_released": 3,
+     "frames_drawn": 72,
+     "draw_calls": 1334,
+     "instances_drawn": 6438
+    },
+    "unchanged_on_globe": true,
+    "gpu_released": true
+   }
+  }
+ },
+ "stale_button": {
+  "water_35N_125E": {
+   "after_jeolla": {
+    "selected": "hist1836.JOS_JEOLLA",
+    "button_shown": true
+   },
+   "after_click": {
+    "selected": "",
+    "button_shown": false
+   }
+  },
+  "tokyo": {
+   "after_jeolla": {
+    "selected": "hist1836.JOS_JEOLLA",
+    "button_shown": true
+   },
+   "after_click": {
+    "selected": "",
+    "button_shown": false
+   }
+  },
+  "london": {
+   "after_jeolla": {
+    "selected": "hist1836.JOS_JEOLLA",
+    "button_shown": true
+   },
+   "after_click": {
+    "selected": "",
+    "button_shown": false
+   }
+  }
+ },
+ "zoom_sweep": {
+  "steps": 30,
+  "first": 6.0,
+  "last": 0.12,
+  "counters_unchanged": true,
+  "frames_drawn_globe": 165
+ },
+ "sim_hash": [
+  "486b159e085882b37bff90918ef86732b4032a9a37c85cbe61ecc3e19eb3be59",
+  "486b159e085882b37bff90918ef86732b4032a9a37c85cbe61ecc3e19eb3be59"
+ ],
+ "sim_hash_unchanged": true
+}

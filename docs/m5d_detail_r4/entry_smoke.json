@@ -1,0 +1,109 @@
+{
+ "steps": [
+  {
+   "step": "dialog",
+   "scenario": "scenario_1836.json",
+   "country": "[BRZ] 브라질 제국  |  주 19개\n     초기 국고: $426,471   |   연구력: 64 pt/wk"
+  },
+  {
+   "step": "window",
+   "gpu": true,
+   "renderer": "llvmpipe (LLVM 20.1.2, 256 bits) / GL 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+   "year": 1836
+  },
+  {
+   "step": "click Jeolla",
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "enter with injected GL failure",
+   "injected": 1,
+   "on_detail_page": true,
+   "page_failure_message": true,
+   "status_is_failure_message": true,
+   "normal_title_gone": true,
+   "message_visible": true,
+   "gl_area_hidden": true,
+   "raw_text_shown": false,
+   "back_button": true,
+   "title": [
+    "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 그래픽을 시작하지 못했습니다"
+   ],
+   "status": "이 화면에서 상세 지도 그래픽(OpenGL 3.3)을 시작하지 못해 상세 지도를 표시할 수 없습니다. 위의 '지구본으로 돌아가기'로 돌아갈 수 있습니다. 게임 데이터는 바뀌지 않았습니다."
+  },
+  {
+   "step": "back after GL failure",
+   "same_camera": true,
+   "same_selection": true,
+   "same_tab": true,
+   "page_globe": true,
+   "tab": "지구본 3D",
+   "button": true,
+   "status": "지구본으로 돌아왔습니다"
+  },
+  {
+   "step": "re-enter after GL failure",
+   "renderer": true,
+   "gl_error": "",
+   "failure": "",
+   "first_frame_drawn": true,
+   "normal_title": true,
+   "status": "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 표시 전용, 게임 데이터 변화 없음"
+  },
+  {
+   "step": "back after re-entry",
+   "camera": [
+    126.44330000000002,
+    35.3609,
+    0.35
+   ],
+   "selected": "hist1836.JOS_JEOLLA",
+   "tab": "지구본 3D",
+   "page_globe": true,
+   "button": true
+  },
+  {
+   "step": "enter",
+   "entered": true,
+   "gl_error": "",
+   "stats": {
+    "frame_ms": 66.66,
+    "draw_calls": 15,
+    "instances": 87,
+    "near_instances": 0,
+    "far_instances": 87,
+    "culled": 4151,
+    "triangles": 640284
+   },
+   "title": "상세 지도(시험) · 전라도 · 영광 법성포 (서해안 포구) — 표시 전용, 게임 데이터 변화 없음"
+  },
+  {
+   "step": "back",
+   "on_globe": true,
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "지구 tab",
+   "on_viewport": true,
+   "earth_tab": true,
+   "button": false,
+   "stale_press_opened": false,
+   "direct_call_opened": false
+  },
+  {
+   "step": "지구본 3D tab",
+   "on_globe": true,
+   "globe_tab": true,
+   "selected": "hist1836.JOS_JEOLLA",
+   "button": true
+  },
+  {
+   "step": "click water 35N 125E",
+   "selected": "",
+   "button": false
+  }
+ ],
+ "exit_code": 0
+}

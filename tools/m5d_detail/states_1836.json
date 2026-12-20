@@ -1,0 +1,359 @@
+{
+ "schema": "ets.m5d.detail_states/1",
+ "status": "review data for the opt-in 1836 detail map; not loaded by the simulation, saves or the globe",
+ "dem": {
+  "source": "AWS Terrain Tiles (Mapzen terrarium), as tools/m5d_nature_preview.py",
+  "url_template": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+  "zoom": 15,
+  "nodata_below_m": -100.0,
+  "smooth_px": 5,
+  "note": "Fetched into a local cache only (never committed) and checked against tiles_sha256. Values below nodata_below_m are voids and are filled from their neighbours; the surface is then box-smoothed (smooth_px) because parts of the Korean tiles are quantised to 1 m steps, which would otherwise read as false 15 degree slopes."
+ },
+ "window_m": 1200,
+ "near_radius_m": 160,
+ "world_layer": "assets/maps/history/world_1836 (uid grid 2048 x 4096, readonly_binding_1836.json)",
+ "drainage": {
+  "min_area_km2": 0.35,
+  "house_buffer_m": 14.0,
+  "field_buffer_m": 4.0,
+  "note": "derived D8 drainage lines of the smoothed DEM (approximation: the tiles hold no river or stream layer)"
+ },
+ "house_widths_m": {
+  "house_straw_small": 7.0,
+  "house_straw_long": 9.0,
+  "house_tile": 10.5,
+  "house_tile_hall": 13.0,
+  "note": "TODO(balance): display width of each approved model (3-5 kan); the Tongyeong v6 concept drew the same models 6-7.6 m wide"
+ },
+ "roads": {
+  "main": {
+   "width_m": 3.6
+  },
+  "lane": {
+   "width_m": 2.4
+  },
+  "farm": {
+   "width_m": 1.6
+  },
+  "door": {
+   "width_m": 1.0
+  },
+  "grid_m": 6.0,
+  "max_slope_deg": 20.0,
+  "note": "TODO(balance): 1836 county road / village lane / farm track widths"
+ },
+ "house_rules": {
+  "max_relief_m": 1.6,
+  "max_slope_deg": 10.0,
+  "min_wall_gap_m": 3.0,
+  "road_clearance_m": 0.6,
+  "door_path_m": [
+   2.0,
+   7.0
+  ],
+  "max_door_path_slope_deg": 18.0,
+  "min_sea_distance_m": 10.0,
+  "window_margin_m": 30.0
+ },
+ "field_rules": {
+  "paddy_max_slope_deg": 3.0,
+  "paddy_max_relief_m": 1.6,
+  "dry_max_slope_deg": 10.0,
+  "dry_max_relief_m": 3.0,
+  "bund_gap_m": 1.5,
+  "house_gap_m": 4.0,
+  "access_m": 45.0,
+  "min_sea_distance_m": 6.0,
+  "paddy_max_slope_peak_deg": 6.0,
+  "paddy_wet_m": 150.0,
+  "paddy_lowland_quantile": 0.4,
+  "paddy_size_m": [
+   [
+    14,
+    26
+   ],
+   [
+    14,
+    26
+   ]
+  ],
+  "note": "TODO(balance): paddies = bunded plots on flat low ground (mean slope, peak slope, relief); paddy_size_m is [[min,max] of the long side],[min,max] of the short side]"
+ },
+ "baseline": {
+  "id": "tongyeong",
+  "state": "hist1836.JOS_GYEONGSANG",
+  "lat": 34.838,
+  "lon": 128.433,
+  "source": "Tongyeong-v6-3D.zip / Tongyeong-1836.html (approved concept, kept as the comparison and not rebuilt)",
+  "counts": {
+   "houses": 13,
+   "house_types": {
+    "straw-small": 5,
+    "straw-long": 4,
+    "tile-house": 3,
+    "tile-hall": 1
+   },
+   "paddies": 12,
+   "routes": 13
+  },
+  "note": "concept coordinates, not a geographic reconstruction (its README); the new states are generated from their own terrain and rules and never copy these counts or positions"
+ },
+ "states": [
+  {
+   "id": "jeolla_beopseongpo",
+   "placement_seed": 4767400508426339077,
+   "state": "hist1836.JOS_JEOLLA",
+   "name": "전라도 · 영광 법성포 (서해안 포구)",
+   "lat": 35.3609,
+   "lon": 126.4433,
+   "koppen": "Cfa",
+   "climate_confidence": "medium",
+   "setting": "coast",
+   "settlement": "port_village",
+   "why": "west-coast tax-grain port (조창 포구) of the Yeonggwang coast; tidal inlet, low hills, paddies behind the shore",
+   "anchor_hint_m": [
+    560,
+    500
+   ],
+   "anchor_search_m": 320,
+   "anchor_sea_m": [
+    40,
+    260
+   ],
+   "settlement_radius_m": 210,
+   "main_road": [
+    [
+     "W",
+     500
+    ],
+    [
+     "E",
+     520
+    ]
+   ],
+   "lanes": 4,
+   "lane_length_m": [
+    60,
+    130
+   ],
+   "farm_tracks": 6,
+   "landing": true,
+   "market": false,
+   "house_density_per_ha": 1.5,
+   "house_cap": 60,
+   "mix": {
+    "dwelling": {
+     "house_straw_small": 0.52,
+     "house_straw_long": 0.36,
+     "house_tile": 0.12
+    },
+    "shop": {
+     "house_tile": 0.6,
+     "house_straw_long": 0.4
+    }
+   },
+   "shop_rows_m": 70,
+   "paddy_share": 0.7,
+   "field_target_ha": 22.0,
+   "field_size_m": [
+    [
+     22,
+     48
+    ],
+    [
+     16,
+     34
+    ]
+   ],
+   "architecture": "근사: 남해안 승인 초가·기와 세트를 서해안 포구 구성(초가 위주, 포구 길가 기와 상가)으로 배치",
+   "blocked_assets": [
+    "포구 선창(돌 접안 시설) 모델",
+    "조운선·어선 모델",
+    "객주 창고·염막 모델",
+    "서해안 소나무 해송림 모델 (temperate-02~08 / 통영 나무 키트)"
+   ],
+   "tiles_sha256": {
+    "15/27892/12938": "b91ef8cceab61ed182cfb8d6a372374af452816d79aaa9a29ac229894b48e255",
+    "15/27893/12938": "7cbfa6af0c0de0dd270b5e009ff73b2810dbbbbe0708bdaa48f5992e16bd87cc",
+    "15/27894/12938": "5daa4696d42cbcfe2524b4ade30a134a63d6367e0820ea8ddf637b4e3c887339",
+    "15/27892/12939": "014b601801d9389670da1894b8c906ee9bc38b41444be2f69875bfb015a68b1d",
+    "15/27893/12939": "1d583d4b252fa58d9b4d15a7b0f85f19b6c7e5af2ee895d456118b05133526e2",
+    "15/27894/12939": "fd56752bd856498bc6f74c5fc3478cf15ba1306a8c20cbad8cb5feffa245339e",
+    "15/27892/12940": "e1f10213341ab2fdd3b93518ca39261e81f376ba3dc1e3e6de04cb491e85a513",
+    "15/27893/12940": "3feb7b4cb9d93a996b0eb3a12e896ecfd7400b25036e5aa2d4b372e15123c479",
+    "15/27894/12940": "d35424c9ab59ebcfe1ed2c72f970348c17156b35efdebbecc171e0cf9d9831d9"
+   },
+   "shop_share_max": 0.4
+  },
+  {
+   "id": "gangwon_jeongseon",
+   "placement_seed": 13480929632013875686,
+   "state": "hist1836.JOS_GANGWON",
+   "name": "강원도 · 정선 (영서 산간 분지)",
+   "lat": 37.379,
+   "lon": 128.662,
+   "koppen": "Dwa",
+   "climate_confidence": "low",
+   "setting": "inland_mountain",
+   "settlement": "mountain_hamlet",
+   "why": "Yeongseo mountain basin: narrow valley floor between steep ridges, dry fields and few paddies, scattered farmsteads",
+   "anchor_hint_m": [
+    600,
+    650
+   ],
+   "anchor_search_m": 300,
+   "anchor_sea_m": null,
+   "settlement_radius_m": 300,
+   "main_road": [
+    [
+     "W",
+     450
+    ],
+    [
+     "E",
+     700
+    ]
+   ],
+   "lanes": 3,
+   "lane_length_m": [
+    50,
+    120
+   ],
+   "farm_tracks": 6,
+   "landing": false,
+   "market": false,
+   "house_density_per_ha": 0.45,
+   "house_cap": 30,
+   "mix": {
+    "dwelling": {
+     "house_straw_small": 0.72,
+     "house_straw_long": 0.28
+    }
+   },
+   "shop_rows_m": 0,
+   "paddy_share": 0.25,
+   "field_target_ha": 18.0,
+   "field_size_m": [
+    [
+     18,
+     40
+    ],
+    [
+     12,
+     26
+    ]
+   ],
+   "architecture": "근사: 남해안 승인 초가 2종만 흩어진 산간 농가로 배치 (실제 산간 너와집·굴피집 모델 없음)",
+   "blocked_assets": [
+    "강원 산간 너와집·굴피집 모델",
+    "물레방아 모델",
+    "산간 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)"
+   ],
+   "tiles_sha256": {
+    "15/28094/12709": "2f3875068228840186da3d8193fe24e506b7f656fc779191f22065af7c676734",
+    "15/28095/12709": "0b6765a2937d122060a49e6430a9f435ac9288992def45542799d08ef4aee546",
+    "15/28096/12709": "ddd89009b512ac9546ff0c7188ea309c345fe186f4cdcd9d58756dc05c28b83f",
+    "15/28094/12710": "2759a0c6966a8407a439c7ff17a82c7dc3836c54e2af4d38b667654885853f76",
+    "15/28095/12710": "d80e724355ac5aef10d3a0bd831b3c6158eb174bb4ae8a09f99c7808fc0fd546",
+    "15/28096/12710": "97b7fff19582b1b988da7f4b70ed3819658945793ed7a5d0922024da0f62f142",
+    "15/28094/12711": "a0974fc8f72dd02d847e571a3658da946ce5ffd493c885b58eb07e0f72acb294",
+    "15/28095/12711": "ec2d225656b95a3a2d1cda9298c491da6b7a5b2c3a93f60d320577bc57c0e6c8",
+    "15/28096/12711": "f0e58746ee26ab21d4c631b581dc11e0dc2e87af481f033d75a45a5befcae836"
+   },
+   "shop_share_max": 0.4
+  },
+  {
+   "id": "gyeonggi_anseong",
+   "placement_seed": 13572830313889697844,
+   "state": "hist1836.JOS_GYEONGGI",
+   "name": "경기도 · 안성 (내륙 장시 고을)",
+   "lat": 37.008,
+   "lon": 127.272,
+   "koppen": "Dwa",
+   "climate_confidence": "medium",
+   "setting": "inland_plain",
+   "settlement": "market_town",
+   "why": "inland market town (안성장) on a broad plain: market street of shop-houses, a yangban tile compound, paddies around",
+   "anchor_hint_m": [
+    600,
+    600
+   ],
+   "anchor_search_m": 300,
+   "anchor_sea_m": null,
+   "settlement_radius_m": 240,
+   "main_road": [
+    [
+     "W",
+     600
+    ],
+    [
+     "E",
+     600
+    ]
+   ],
+   "lanes": 5,
+   "lane_length_m": [
+    60,
+    140
+   ],
+   "farm_tracks": 7,
+   "landing": false,
+   "market": true,
+   "house_density_per_ha": 1.8,
+   "house_cap": 80,
+   "mix": {
+    "dwelling": {
+     "house_straw_small": 0.4,
+     "house_straw_long": 0.34,
+     "house_tile": 0.22,
+     "house_tile_hall": 0.04
+    },
+    "shop": {
+     "house_tile": 0.55,
+     "house_straw_long": 0.45
+    }
+   },
+   "shop_rows_m": 110,
+   "manor": {
+    "model": "house_tile_hall",
+    "count": 1,
+    "attached": {
+     "house_tile": 2
+    }
+   },
+   "paddy_share": 0.65,
+   "field_target_ha": 30.0,
+   "field_size_m": [
+    [
+     24,
+     52
+    ],
+    [
+     18,
+     36
+    ]
+   ],
+   "architecture": "근사: 남해안 승인 세트를 장터 거리 기와·초가 상가와 반가(누마루 기와집) 구성으로 배치",
+   "blocked_assets": [
+    "장옥·가가(장터 점포) 모델",
+    "관아·객사 모델",
+    "담장·대문 모델",
+    "중부 내륙 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)"
+   ],
+   "tiles_sha256": {
+    "15/27967/12752": "6f2f155594b4acc8ab3db3c9c9c67d6e6dc57b95e3b39f6fb15ffd78c25c2859",
+    "15/27968/12752": "fd667cfc54c1d7bdfa6e6ec8cb613dbaff04c524243f70b6b49032e0585eeb11",
+    "15/27969/12752": "b15793ba923aa3a561beca9c1b5895dec17797b6f30b9f172a843cdbc2e7aac3",
+    "15/27967/12753": "ca25c44931722d8a9f1ce25bfa9800c4c9e9f577ce2b12190e3787be87200674",
+    "15/27968/12753": "ed822b27b5595dd37740887af6c2c2215ef37fb6d6923485b41c8f8cf4d4004b",
+    "15/27969/12753": "2bd2de4661d9b9eca777e4e711cff55a6d818614d267abd17548f13526145bb9",
+    "15/27967/12754": "da744e0d1d8e078e197f090ef46184c3e0fbaf16fffcdac48aaf62c94eb965da",
+    "15/27968/12754": "7198d0a274a50630e0e08dc23a1012abbda7ae7bb7e0a81e72a35be0b6dbb0b0",
+    "15/27969/12754": "b9c80ee8260cb1d9d1e6c201df22dfc220acdfee79b41296fa35c8021e9cfbf3"
+   },
+   "shop_share_max": 0.4
+  }
+ ],
+ "main_road_note": "[edge, hint_m]: the endpoint is the buildable point of lowest slope on that window edge within 300 m of the hint (N/S hints are x, W/E hints are y)",
+ "placement_seed_note": "Each state's placement_seed is its fixed placement identity: the random streams of the layout and of every nature entry derive from it (and from the entry id), never from the raw bytes of this file or the catalog, so reformatting or editing an unused field moves nothing. Changing it is a deliberate reshuffle. The values are the seeds R1 drew, to keep the R1 layouts."
+}

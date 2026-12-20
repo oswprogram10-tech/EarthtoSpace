@@ -1,0 +1,278 @@
+{
+ "gl": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "size": [
+  646,
+  754
+ ],
+ "frames": 5,
+ "labels": [
+  "R2",
+  "R3"
+ ],
+ "views": {
+  "gangwon_jeongseon/wide": {
+   "R2": {
+    "triangles": 360730,
+    "draw_calls": 14,
+    "instances": 65,
+    "near_instances": 0,
+    "far_instances": 65,
+    "frame_ms_median": 41.36
+   },
+   "R3": {
+    "triangles": 360730,
+    "draw_calls": 14,
+    "instances": 65,
+    "near_instances": 0,
+    "far_instances": 65,
+    "frame_ms_median": 44.71
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    600.0,
+    648.0
+   ]
+  },
+  "gangwon_jeongseon/mid": {
+   "R2": {
+    "triangles": 562858,
+    "draw_calls": 15,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 54.31
+   },
+   "R3": {
+    "triangles": 562858,
+    "draw_calls": 15,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 54.25
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    600.0,
+    648.0
+   ]
+  },
+  "gangwon_jeongseon/near": {
+   "R2": {
+    "triangles": 1070113,
+    "draw_calls": 26,
+    "instances": 120,
+    "near_instances": 18,
+    "far_instances": 102,
+    "frame_ms_median": 111.65
+   },
+   "R3": {
+    "triangles": 1070113,
+    "draw_calls": 26,
+    "instances": 120,
+    "near_instances": 18,
+    "far_instances": 102,
+    "frame_ms_median": 108.71
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    688.498,
+    678.54
+   ]
+  },
+  "gyeonggi_anseong/wide": {
+   "R2": {
+    "triangles": 306870,
+    "draw_calls": 12,
+    "instances": 70,
+    "near_instances": 0,
+    "far_instances": 70,
+    "frame_ms_median": 37.71
+   },
+   "R3": {
+    "triangles": 306870,
+    "draw_calls": 12,
+    "instances": 70,
+    "near_instances": 0,
+    "far_instances": 70,
+    "frame_ms_median": 37.51
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    600.0,
+    600.0
+   ]
+  },
+  "gyeonggi_anseong/mid": {
+   "R2": {
+    "triangles": 389220,
+    "draw_calls": 16,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 38.34
+   },
+   "R3": {
+    "triangles": 389220,
+    "draw_calls": 16,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 37.2
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    600.0,
+    600.0
+   ]
+  },
+  "gyeonggi_anseong/near": {
+   "R2": {
+    "triangles": 561094,
+    "draw_calls": 25,
+    "instances": 109,
+    "near_instances": 24,
+    "far_instances": 85,
+    "frame_ms_median": 55.2
+   },
+   "R3": {
+    "triangles": 561094,
+    "draw_calls": 25,
+    "instances": 109,
+    "near_instances": 24,
+    "far_instances": 85,
+    "frame_ms_median": 55.47
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    557.841,
+    595.705
+   ]
+  },
+  "jeolla_beopseongpo/wide": {
+   "R2": {
+    "triangles": 739836,
+    "draw_calls": 13,
+    "instances": 99,
+    "near_instances": 0,
+    "far_instances": 99,
+    "frame_ms_median": 80.7
+   },
+   "R3": {
+    "triangles": 733392,
+    "draw_calls": 13,
+    "instances": 96,
+    "near_instances": 0,
+    "far_instances": 96,
+    "frame_ms_median": 80.54
+   },
+   "pixels_differing": 86,
+   "pixels_differing_gt_16": 73,
+   "camera_target": [
+    612.0,
+    480.0
+   ]
+  },
+  "jeolla_beopseongpo/mid": {
+   "R2": {
+    "triangles": 1225216,
+    "draw_calls": 18,
+    "instances": 157,
+    "near_instances": 0,
+    "far_instances": 157,
+    "frame_ms_median": 129.42
+   },
+   "R3": {
+    "triangles": 1223068,
+    "draw_calls": 18,
+    "instances": 156,
+    "near_instances": 0,
+    "far_instances": 156,
+    "frame_ms_median": 127.82
+   },
+   "pixels_differing": 238,
+   "pixels_differing_gt_16": 210,
+   "camera_target": [
+    612.0,
+    480.0
+   ]
+  },
+  "jeolla_beopseongpo/near": {
+   "R2": {
+    "triangles": 1060736,
+    "draw_calls": 31,
+    "instances": 150,
+    "near_instances": 27,
+    "far_instances": 123,
+    "frame_ms_median": 108.91
+   },
+   "R3": {
+    "triangles": 1060736,
+    "draw_calls": 31,
+    "instances": 150,
+    "near_instances": 27,
+    "far_instances": 123,
+    "frame_ms_median": 105.2
+   },
+   "pixels_differing": 0,
+   "pixels_differing_gt_16": 0,
+   "camera_target": [
+    621.432,
+    493.963
+   ]
+  },
+  "jeolla_beopseongpo/landing_close": {
+   "R2": {
+    "triangles": 283423,
+    "draw_calls": 10,
+    "instances": 9,
+    "near_instances": 9,
+    "far_instances": 0,
+    "frame_ms_median": 22.62
+   },
+   "R3": {
+    "triangles": 283423,
+    "draw_calls": 10,
+    "instances": 9,
+    "near_instances": 9,
+    "far_instances": 0,
+    "frame_ms_median": 22.03
+   },
+   "pixels_differing": 11329,
+   "pixels_differing_gt_16": 7689,
+   "camera_target": [
+    543.0,
+    579.0
+   ]
+  },
+  "jeolla_beopseongpo/landing_mid": {
+   "R2": {
+    "triangles": 678165,
+    "draw_calls": 29,
+    "instances": 53,
+    "near_instances": 36,
+    "far_instances": 17,
+    "frame_ms_median": 66.4
+   },
+   "R3": {
+    "triangles": 665763,
+    "draw_calls": 28,
+    "instances": 52,
+    "near_instances": 35,
+    "far_instances": 17,
+    "frame_ms_median": 63.0
+   },
+   "pixels_differing": 6669,
+   "pixels_differing_gt_16": 6163,
+   "camera_target": [
+    543.0,
+    579.0
+   ]
+  }
+ }
+}
