@@ -1,5 +1,7 @@
 # ETS-M5B-R1-LEGACY-PAYROLL — 섀클턴 R1 옛 저장(5201)을 열면 떠난 사람 임금이 한 번 더 나가던 문제
 
+> **R2에서 대체됨(ETS-M5B-R1-LEGACY-PAYROLL-R2):** 아래의 "불러올 때 자동 보정"과 봉투 표시 `leaver_jobs_rule`은 Windows 검수 반례(R2~R6 저장의 일반 초과를 잘못 줄임)로 없앴습니다. 일반 불러오기는 아무것도 고치지 않고, 출처가 확인된 R1 재현본만 별도 도구로 명시 변환합니다. `docs/m5b_r1_legacy_payroll_r2_report.md` 참고. 이 보고서와 브랜치 `m5b/shackleton-r1-legacy-payroll`(`17e9338`)은 기록으로 그대로 둡니다.
+
 - 사용자 승인: 2026-12-21 03:45 KST. 선행 PR #22(일반 증설 저장 경계)가 main `7996801911eb55a83887336e638011b79b2d3e1d`에 병합된 것을 확인했습니다.
 - 새 후보 브랜치: `m5b/shackleton-r1-legacy-payroll`. 이 브랜치만 게시했습니다.
 - 하지 않은 것: 첫 정착 전체의 main 병합, main 수정, PR, 기본 활성화, 배포.
