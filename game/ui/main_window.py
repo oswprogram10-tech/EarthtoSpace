@@ -194,6 +194,7 @@ class MainWindow(QMainWindow):
         self.worker.status_message.connect(self._on_status_message)
         self.worker.load_failed.connect(self._on_load_failed)
         self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
+        self.worker.pilot_player_restored.connect(self._on_pilot_player_restored)
 
         # Apply initial state immediately so UI works even before first tick
         self._on_state_diff(self.worker.request_initial_snapshot())
@@ -204,10 +205,7 @@ class MainWindow(QMainWindow):
             if self.globe is not None and cap is not None:
                 self.globe.look_at(cap[0], cap[1])
             # the inspector starts on the player's capital, not on region 0 (another country's state)
-            codes = self.current_diff.render_frame.node_codes if self.current_diff is not None else ()
-            cap_code = self.scenario_meta.capital_regions.get(self.player_country_id)
-            if cap_code in codes:
-                self._on_region_selected(codes.index(cap_code))
+            self._open_player_capital_detail()
         else:
             self.switch_layer(VIEW_LAYER_ORBIT)
         self.switch_panel(0)
@@ -598,13 +596,17 @@ class MainWindow(QMainWindow):
         """SB-05: the year's approved state bindings, checked against the running game's play regions."""
         from game.geo.state_bindings import try_load_year_bindings
 
+        from game.history import belgium_pilot
+
         snap = self._read_snapshot()
         codes = {str(c): int(u) for c, u in zip(snap.region_codes, np.asarray(snap.region_uids).tolist())}
-        reserved = set(codes.values())
+        # M4-6: a pilot play region that is a read-only binding row (same code, same uid) is that row, not a clash
+        reserved = set(codes.values()) - belgium_pilot.promoted_uids(codes)
         key = (year, display.meta.get("content_sha256"), tuple(sorted(codes.items())))
         cache = self.__dict__.setdefault("_bindings_cache", {})
         if key not in cache:
-            cache[key] = try_load_year_bindings(layer, display, year, game_codes=codes, reserved_uids=reserved)
+            b, why = try_load_year_bindings(layer, display, year, game_codes=codes, reserved_uids=reserved)
+            cache[key] = (belgium_pilot.promote_bindings(b, codes), why)
         return cache[key]
 
     def _year_layer(self, layer, display):
@@ -901,6 +903,25 @@ class MainWindow(QMainWindow):
                 self.switch_layer(VIEW_LAYER_EARTH)
         self._reconcile_readonly_selection()
 
+    def _open_player_capital_detail(self) -> None:
+        """The start detail: the inspector on the player's capital state (when the scenario names one)."""
+        codes = self.current_diff.render_frame.node_codes if self.current_diff is not None else ()
+        cap_code = self.scenario_meta.capital_regions.get(self.player_country_id)
+        if cap_code in codes:
+            self._on_region_selected(codes.index(cap_code))
+
+    def _on_pilot_player_restored(self, player_country_id: int) -> None:
+        """ETS-M4-6: a loaded Belgium pilot save brought its own player. The detail of the session's previous country
+        (e.g. Brandenburg in a Prussia session) or a shown read-only state does not stay; the inspector shows the same
+        start detail as a game started directly as the restored country. The camera is not moved."""
+        self.player_country_id = int(player_country_id)
+        if self.region_inspector.readonly_state_uid >= 0:
+            self.region_inspector.clear_readonly()
+            if self.globe is not None:
+                self.globe.select_readonly(-1)
+        if self.scenario_meta.has_geography:
+            self._open_player_capital_detail()
+
     def _reconcile_readonly_selection(self) -> None:
         """JOSEON-REVIEW-FIX-01: after another game is loaded (or the same one again) a read-only state stays
         shown only when the map now shown still has it, by its permanent uid, and then the map highlights it
@@ -953,6 +974,8 @@ class MainWindow(QMainWindow):
         self.current_diff = diff
         p = diff.player
         t = diff.tick
+        # ETS-M4-6: the window's player follows the worker's (a loaded pilot save restores its own player)
+        self.player_country_id = int(t.player_country_id)
 
         self._lbl_country.setText(f"[{p.tag}] {p.short_name or p.name}", tooltip=f"[{p.tag}] {p.name}")
         sign = "+" if p.net_balance >= 0 else ""

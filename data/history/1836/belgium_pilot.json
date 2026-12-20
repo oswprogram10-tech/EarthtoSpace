@@ -1,0 +1,406 @@
+{
+ "schema": "ets.m46.belgium_pilot.v1",
+ "year": 1836,
+ "status": "PILOT (opt-in ETS_M46_BELGIUM_PILOT=1). Used only by tools/build_scenario_1836.py --belgium-pilot -> data/scenario_1836_belgium_pilot.json. data/scenario_1836.json (six countries) does not read this file.",
+ "status_codes": {
+  "sourced": "seen in the cited source (value as printed, thousands of people where noted)",
+  "derived": "computed from sourced figures by the stated method (not printed anywhere as such)",
+  "map": "taken from the approved 1836 map files (display table / state binding), not a historical claim",
+  "game_parameter": "a game-only quantity with no historical counterpart; placeholder TODO(balance)",
+  "unknown": "no verified value; the builder refuses to use it (the six pop_v2 classes get 0 people, as in pop_v2.json)",
+  "unset": "not entered; the law category stays LAW_VALUE_UNSET"
+ },
+ "country": {
+  "code": "BEL",
+  "name": "Kingdom of Belgium",
+  "name_ko": "벨기에 왕국",
+  "short_name_ko": "벨기에",
+  "display_entity_key": "BELGIUM",
+  "hub": "BRABANT",
+  "hub_basis": "Brussels (capital) lies in the province of Brabant.",
+  "country_uid_note": "Permanent country UID from data/country_uids.json ('BEL'). No numeric country id existed before (the map only has the display entity key 'BELGIUM').",
+  "color_hex": {
+   "value": "#b09bde",
+   "status": "map",
+   "source": "assets/maps/history/display/world_display_1836.json entity BELGIUM color"
+  },
+  "prestige": {
+   "value": 30.0,
+   "status": "game_parameter",
+   "note": "TODO(balance) placeholder: equal to the lowest of the six existing 1836 countries (DEI 30). Prestige is a game quantity, not a historical figure."
+  },
+  "literacy": {
+   "value": 0.4979,
+   "status": "sourced",
+   "date": "1844",
+   "definition": "share of young men (19-20) called to the 1844 militia draw who could read and write ('lettrés'); used as a proxy for the whole population (TODO(balance))",
+   "source": "H. Leemans, 'Quelques progrès en Belgique', Journal de la Société statistique de Paris t. 26 (1886), pp. 132-134, https://www.numdam.org/item/JSFS_1886__S26__132_0.pdf"
+  }
+ },
+ "states": [
+  {
+   "code": "hist1836.EUR.BEL_ANTWERP",
+   "region_uid": 397321009,
+   "group": "ANTWERP",
+   "name": "Antwerp",
+   "name_ko": "안트베르펜",
+   "pieces": 7,
+   "sim_base_uids": [
+    286
+   ],
+   "population": {
+    "value": 356893,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 352748,
+     "P1_1846": 406358,
+     "P2_1846": 406354,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 370618
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_BRABANT",
+   "region_uid": 2072442251,
+   "group": "BRABANT",
+   "name": "Brabant",
+   "name_ko": "브라반트",
+   "pieces": 20,
+   "sim_base_uids": [
+    280,
+    281,
+    288
+   ],
+   "population": {
+    "value": 583896,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 556046,
+     "P1_1846": 690549,
+     "P2_1846": 691357,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 600880
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_EAST_FLANDERS",
+   "region_uid": 1475449333,
+   "group": "EAST_FLANDERS",
+   "name": "East Flanders",
+   "name_ko": "동플란데런",
+   "pieces": 6,
+   "sim_base_uids": [
+    284
+   ],
+   "population": {
+    "value": 753161,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 741241,
+     "P1_1846": 791616,
+     "P2_1846": 793264,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 758033
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_HAINAUT",
+   "region_uid": 153412883,
+   "group": "HAINAUT",
+   "name": "Hainaut",
+   "name_ko": "에노",
+   "pieces": 9,
+   "sim_base_uids": [],
+   "population": {
+    "value": 634579,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 596559,
+     "P1_1846": 715796,
+     "P2_1846": 714708,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 636305
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_LIEGE",
+   "region_uid": 650574517,
+   "group": "LIEGE",
+   "name": "Liège",
+   "name_ko": "리에주",
+   "pieces": 6,
+   "sim_base_uids": [],
+   "population": {
+    "value": 384806,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 369990,
+     "P1_1846": 452603,
+     "P2_1846": 452828,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 397528
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_LIMBURG",
+   "region_uid": 2126415520,
+   "group": "LIMBURG",
+   "name": "Limburg",
+   "name_ko": "림뷔르흐",
+   "pieces": 17,
+   "sim_base_uids": [
+    279
+   ],
+   "population": {
+    "value": 329813,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole pre-1839 province of Limbourg as Belgium administered it on 1 Jan 1836 (incl. the part ceded to the Netherlands in 1839)",
+    "comparison": {
+     "P1_1831": null,
+     "P1_1846": 185913,
+     "P2_1846": 185913,
+     "within_P1_endpoints": null,
+     "linear_P1_sensitivity_1836": null,
+     "note": "No 1831-1846 comparison: P1/P2 1846 are post-partition only (Belgian Limburg 185,913)."
+    },
+    "assumptions": [
+     "The binding state BEL_LIMBURG is pre-partition Limburg (17 pieces: 6 on base 279, 11 on Dutch base 2962) without Maastricht, which a Dutch garrison held.",
+     "Whether the 1836 table counts Maastricht is NOT verified (no footnote). If it does, the value overstates the state by Maastricht's population (unknown here)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_NAMUR",
+   "region_uid": 1820730774,
+   "group": "NAMUR",
+   "name": "Namur",
+   "name_ko": "나뮈르",
+   "pieces": 12,
+   "sim_base_uids": [],
+   "population": {
+    "value": 223372,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 210192,
+     "P1_1846": 263430,
+     "P2_1846": 263503,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 227938
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  },
+  {
+   "code": "hist1836.EUR.BEL_WEST_FLANDERS",
+   "region_uid": 11319579,
+   "group": "WEST_FLANDERS",
+   "name": "West Flanders",
+   "name_ko": "서플란데런",
+   "pieces": 9,
+   "sim_base_uids": [],
+   "population": {
+    "value": 621816,
+    "unit": "people",
+    "status": "sourced",
+    "date": "1836-01-01",
+    "source": "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121)",
+    "scope": "the whole 1836 province (province proxy for the binding state)",
+    "comparison": {
+     "P1_1831": 603214,
+     "P1_1846": 642660,
+     "P2_1846": 643004,
+     "within_P1_endpoints": true,
+     "linear_P1_sensitivity_1836": 616363
+    },
+    "assumptions": [
+     "The binding state's pieces equal the 1836 province (the approved map leaves other owners' pieces on the same base provinces outside the state)."
+    ]
+   }
+  }
+ ],
+ "not_in_game": [
+  {
+   "what": "Province of Luxembourg (Belgian-administered in 1836 outside the fortress, 320,478 people on 1 Jan 1836 per the same table)",
+   "earth_province": "Luxembourg (adm0 BEL)",
+   "reason": "The approved 1836 map (state_binding_1836.json) puts these pieces in hist1836.EUR.ONE_LUXEMBOURG (entity LUXEMBOURG), not BELGIUM. The map is owned by another session and is not changed here."
+  },
+  {
+   "what": "The part of Limbourg ceded to the Netherlands in 1839 (incl. Maastricht, which a Dutch garrison held)",
+   "reason": "Outside BELGIUM on the approved map; Natural Earth has it as the Dutch province 'Limburg' (adm0 NLD)."
+  }
+ ],
+ "laws": {
+  "A01": {
+   "option": "hereditary_monarchy",
+   "status": "sourced",
+   "basis": "Art. 60 (the King's constitutional powers are hereditary). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A03": {
+   "option": "bicameral",
+   "status": "sourced",
+   "basis": "Art. 26 (legislative power: the King, the Chamber of Representatives and the Senate). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A04": {
+   "option": "property",
+   "status": "sourced",
+   "basis": "Art. 47 (deputies elected directly by citizens paying the cens, 20-100 florins of direct tax). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A08": {
+   "option": "equal",
+   "status": "sourced",
+   "basis": "Art. 6 (no distinction of orders; Belgians equal before the law). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A09": {
+   "option": "guaranteed",
+   "status": "sourced",
+   "basis": "Art. 18 (the press is free; censorship can never be established). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A10": {
+   "option": "guaranteed",
+   "status": "sourced",
+   "basis": "Art. 19 (peaceful unarmed assembly without prior authorisation; open-air gatherings stay under police laws) and Art. 20 (association, no preventive measure). Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "A11": {
+   "option": "freedom",
+   "status": "sourced",
+   "basis": "Art. 14 (freedom of worship) and Art. 16 (no State intervention in appointing ministers of religion); not 'separation' because Art. 117 puts the clergy's salaries on the State budget. Constitution belge du 7 février 1831 (texte original), https://mjp.univ-perp.fr/constit/be1831.htm ; https://laconstitution.be/fr/texte/1831-02-07"
+  },
+  "B06": {
+   "option": "PROTECTIONISM",
+   "status": "sourced",
+   "basis": "Law of 31 July 1834 (sliding-scale grain duties, higher specific duties on linen): 'la Belgique entière était devenue protectionniste' (E. Mahaim, La politique commerciale de la Belgique, 1892, https://orbi.uliege.be/handle/2268/340952); P. Michotte, Études sur les théories économiques ... 1830 à 1886 (1904); M. Van Dijck & T. Truyts, KU Leuven DPS 09.16 (2009). Caveat: the general tariff of 1822 (about 6% on average) stayed largely unchanged until 1842; the game's trade slot has only four coarse options."
+  }
+ },
+ "laws_unset": {
+  "categories": [
+   "A02",
+   "A05",
+   "A06",
+   "B01",
+   "B02",
+   "B03",
+   "B05",
+   "C01",
+   "C02",
+   "C03",
+   "C05",
+   "C06",
+   "C09",
+   "C10",
+   "C11",
+   "D01"
+  ],
+  "status": "unset",
+  "reason": "No source checked in this pilot. Left LAW_VALUE_UNSET instead of guessing (the six existing countries set 24 categories from a DRAFT table)."
+ },
+ "pop_v2_shares": {
+  "ARISTOCRAT": {
+   "status": "unknown"
+  },
+  "CAPITALIST": {
+   "status": "unknown"
+  },
+  "BUREAUCRAT": {
+   "status": "unknown"
+  },
+  "OFFICER_SOLDIER": {
+   "status": "unknown"
+  },
+  "ACADEMIC": {
+   "status": "unknown"
+  },
+  "CLERGYMAN": {
+   "status": "unknown"
+  }
+ },
+ "economy": {
+  "status": "game_parameter",
+  "rule": "Same rule as the six countries (tools/build_scenario_1836.py, docs/m4_2_1836_mapping.md 'economy v1'): every state copies the 1957 Earth-state template scaled by its population (buildings, jobs, stockpiles, cash, treasury, investment pool, innovation). TODO(balance).",
+  "not_reflected": "Belgium-specific industry of the 1830s (Hainaut and Liège coal, the Seraing ironworks, Ghent cotton, Verviers wool) is NOT modelled: no verified 1836 output or capacity figures were entered.",
+  "evidence_not_used": "handoff/belgium/evidence.csv at 053690e41f102cc0f69879777ba837582942b023: national 1836 coal extraction about 3,000,000 t/yr (medium, rounded), pig iron 101,400-115,800 t/yr (medium, estimate), 1835 coal exports to France 610,000 t, Seraing works (Liège) presence, Brussels-Mechelen 1835 and Mechelen-Antwerp 1836-05-03 rail openings. Not used: no provincial allocation, no game-unit conversion and no route capacity follow from them; the 1836 Antwerp rail extension opens after the 1 Jan start."
+ },
+ "context_not_used": {
+  "1846_census_total": {
+   "value": 4337196,
+   "status": "sourced",
+   "note": "post-1839 borders; context only, not used for 1836 values. Chambre doc. n° 242 (1856), https://www.dekamer.be/FLWB/Pdf/digidoc/DPS/K2220/K22201376/K22201376.pdf"
+  },
+  "occupations_1846": {
+   "status": "sourced",
+   "note": "Agriculture 2,270,714 of 4,337,196 incl. dependants (A. Legoyt, JSFS t. 2, 1861, https://numdam.org/item/JSFS_1861__2__179_0.pdf). Not used: the game's profession shares are the common 1836 template (FARMER 62% ...), and the 1846 classification is disputed."
+  }
+ },
+ "footprint": {
+  "rule": "Exact 1836 membership = the approved binding's piece lists (86 pieces on 13 base provinces). The simulation owns whole base provinces only, so a pilot state owns just the bases whose every land piece is its own (sim_base_uids: 279, 280, 281, 284, 286, 288). The seven mixed bases (278, 282, 283, 285, 287 BEL; 2304 LUX; 2962 NLD) stay owned by nobody, as in the default scenario: claiming them would draw 23 pieces of France, Prussia, Luxembourg, Maastricht and the German Confederation as Belgian, and the modern-border substitute would also miss 12 Belgian pieces.",
+  "consequence": "HAINAUT, LIEGE, NAMUR and WEST_FLANDERS have no simulation base province: they are simulated (people, buildings, market, edges) but own no map cell; their pieces are drawn by the approved bindings and, in a pilot session, open the play region. Transport edges for the pilot are planned on the 1836 layer's pieces.",
+  "evidence": "handoff/belgium/pieces.csv and README.md at 053690e41f102cc0f69879777ba837582942b023 (read-only reference, not merged)"
+ },
+ "population_records": {
+  "sources": [
+   "Documents statistiques sur le royaume de Belgique, recueillis et publiés par le Ministre de l'Intérieur, 4e publication officielle (Bruxelles, De Mat, 1838), Population, 2e partie, p. 95, 'État comparatif de la population au 1er janvier 1816 et 1er janvier 1836' (HathiTrust mdp.39015033691760, https://babel.hathitrust.org/cgi/ssd?id=mdp.39015033691760;seq=121) (seen by this session's research; the 1 Jan 1837 table, p. 99, sums to 4,242,600)",
+   "P1: Chambre des Représentants, 12 Jan 1847, doc. n° 83, annex 5, pp. 32-34 (1831 apportionment basis and 15 Oct 1846 census return; rows sum 4,335,319), https://www.lachambre.be/doc/flwb/pdf/digidoc/DPS/K2262/K22620914/K22620914.pdf#page=32",
+   "P2: Statbel, 1900 census, Tome 1-a, introduction XI, table IV (retrospective 1846; rows sum 4,337,196), https://doc.statbel.fgov.be/publications/S210.B4/S210.B4F_Recensement_1900_Tome_1-a.pdf#page=13"
+  ],
+  "observed": "1836-01-01 province totals (persons), as printed. Kingdom total 4,208,814 incl. Luxembourg (320,478), which has no BELGIUM state on the approved map.",
+  "assumptions": [
+   "Province proxy: each binding state = its 1836 province (seven states).",
+   "Limburg: the pre-partition province figure is used for the pre-partition binding state; Maastricht inclusion unverified."
+  ],
+  "unknowns": [
+   "Maastricht's 1836 population and whether the table includes it.",
+   "Cause of the 1,877-person difference between the two official 1846 series (P1 4,335,319 vs P2 4,337,196): unresolved; neither is used for 1836 values.",
+   "Population by piece: never inferred from piece counts or areas."
+  ],
+  "checks": "All seven province-proxy values lie between P1_1831 and P1_1846 (tests/test_m4_6_belgium_pilot.py). The linear P1 sensitivity value is recorded for comparison only (low historical confidence; the endpoints are not bounds).",
+  "evidence": "handoff/belgium/population.csv at 053690e41f102cc0f69879777ba837582942b023 (P1/P2 transcriptions)"
+ }
+}

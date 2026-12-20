@@ -554,7 +554,13 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = _encode_state(core.state)
-    if core.state.pol21:
+    from game.history import belgium_pilot as _bp
+
+    if _bp.state_has_pilot(core.state):
+        # ETS-M4-6: a Belgium pilot game gets its own envelope (scenario, pilot flag, canonical country UIDs and the
+        # player by permanent UID); it is never a normal format-6 save. Games without BEL are written as before.
+        payload = _bp.wrap(core, payload)
+    elif core.state.pol21:
         # ETS-M421BC-FIX P0: an opted-in experimental game is never written as a normal format-6 save (an older
         # version would drop its political block); it gets its own envelope every existing loader refuses.
         from game.core.experiment_save import encode as _xs_encode
@@ -596,6 +602,10 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     run may open an experimental M4-2.1B/C save; its player country is then restored by permanent UID into
     ``core.player_country_id``. Without it (the default, every OFF session) such a file is refused, and a normal
     format-6 file carrying a political block (first candidate) is always refused unchanged.
+
+    ETS-M4-6: a Belgium pilot save opens only with a pilot context (``belgium_pilot.session_context``, which
+    ``experiment_save.context_of`` returns for a running pilot game with the flag on); its player is restored by
+    permanent UID. A game with BEL in any other form is refused.
     """
     p = Path(path)
     try:
@@ -618,6 +628,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         # ETS-M5A-CIVIL-JOURNAL-R3: a journal envelope is decoded again from the same bytes with a repeated-key check on
         # every map, so no recorded value can be silently replaced by a later copy of its key. Other saves: unchanged.
         payload = _journal.strict_unpack(raw_bytes)
+    from game.history import belgium_pilot as _bp
+
+    if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
+        # ETS-M4-6: a pilot envelope is decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _bp.strict_unpack(raw_bytes)
 
     from game.core import experiment_save as _xs
 
@@ -626,8 +641,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     from game.economy import relief_pilot as _relief
 
     player = None
-    farm_player = treaty_player = relief_player = journal_player = False
-    if _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
+    farm_player = treaty_player = relief_player = journal_player = pilot_player = False
+    if _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
+        payload, player = _bp.unwrap(payload, experiment)
+        pilot_player = True
+    elif _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
         payload, player = _journal.unwrap(payload, experiment)
         journal_player = True
     elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
@@ -666,8 +684,20 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
+    if pilot_player or _bp.state_has_pilot(state):
+        # ETS-M4-6: before any lookup by code (player, canonical countries) the country code <-> index mappings must
+        # match the actual country list; the same check runs again inside check_loaded (core and worker)
+        bad = _bp.mapping_errors(state)
+        if bad:
+            raise SaveLoadError(_bp.MSG_MAPPING + ": " + "; ".join(bad[:3]))
+    if not pilot_player and _bp.state_has_pilot(state):
+        # a BEL game outside its own envelope (an fd5ac3f candidate save or another format) has no player record
+        raise SaveLoadError(_bp.MSG_PLAIN_PILOT)
+
     if player is None:
         player_row = -1
+    elif pilot_player:
+        player_row = _bp.resolve_player(state, player)
     elif journal_player:
         player_row = _journal.resolve_player(state, player)
     elif relief_player:
@@ -691,6 +721,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         core = SimulationCore(state)
         if player is not None:
             core.set_player_country(player_row)
+        _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
         core.load_warnings = _research_warnings(core)
         for ev in farm_restored:
             core.load_warnings.append(
