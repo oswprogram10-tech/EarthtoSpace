@@ -1,0 +1,269 @@
+{
+ "tool": "tools/m5d_gas_giant_preview.py",
+ "default": "OFF (external tool)",
+ "contract_sha256": "4a2d55fece9c92b4b661ce16d1c6270430cbae650d4d713b0c80c0e4f31b39d9",
+ "gl_renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "size": 640,
+ "supersample": 2,
+ "bodies": {
+  "jupiter": {
+   "texture": {
+    "file": "jupiter.jpg",
+    "expected_sha256": "b0f04d005350252636b0e3396fc592548cbd9e9126b269d32d5c6abd4b0e4f2b",
+    "expected_bytes": 498976,
+    "status": "missing",
+    "reason": "no --texture-dir given"
+   },
+   "layers": [
+    "atmosphere",
+    "body",
+    "composite",
+    "markers"
+   ],
+   "axis_ratio_measured": 0.9384,
+   "axis_ratio_expected": 0.939,
+   "disc_px": [
+    319.5,
+    319.5,
+    111.0,
+    104.0
+   ],
+   "markers_check": {
+    "pixels": 2114,
+    "max_saturation": 0.0898876404494382,
+    "limit": 0.2,
+    "near_play_state_colour": 0
+   }
+  },
+  "saturn": {
+   "texture": {
+    "file": "saturn.jpg",
+    "expected_sha256": "54a900ca9bf7ab62e70f862852759abdf342e6d6436a95a2fe9ebdb6bcd3bbac",
+    "expected_bytes": 199916,
+    "status": "missing",
+    "reason": "no --texture-dir given"
+   },
+   "layers": [
+    "atmosphere",
+    "body",
+    "composite",
+    "markers",
+    "rings"
+   ],
+   "axis_ratio_measured": 0.9071,
+   "axis_ratio_expected": 0.9068,
+   "disc_px": [
+    319.5,
+    319.5,
+    109.0,
+    103.0
+   ],
+   "markers_check": {
+    "pixels": 2346,
+    "max_saturation": 0.0898876404494382,
+    "limit": 0.2,
+    "near_play_state_colour": 0
+   }
+  },
+  "uranus": {
+   "texture": {
+    "file": "uranus.jpg",
+    "expected_sha256": "d15239d46f82d3ea13d2b260b5b29b2a382f42f2916dae0694d0387b1204a09d",
+    "expected_bytes": 77751,
+    "status": "missing",
+    "reason": "no --texture-dir given"
+   },
+   "layers": [
+    "atmosphere",
+    "body",
+    "composite",
+    "markers"
+   ],
+   "axis_ratio_measured": 0.9763,
+   "axis_ratio_expected": 0.9771,
+   "disc_px": [
+    319.0,
+    319.5,
+    108.5,
+    111.0
+   ],
+   "markers_check": {
+    "pixels": 1965,
+    "max_saturation": 0.0898876404494382,
+    "limit": 0.2,
+    "near_play_state_colour": 0
+   }
+  },
+  "neptune": {
+   "texture": {
+    "file": "neptune.jpg",
+    "expected_sha256": "cb42ea82709741d28b0af44d8b283cbc6dbd0c521a7f0e1e1e010ade00977df6",
+    "expected_bytes": 241580,
+    "status": "missing",
+    "reason": "no --texture-dir given"
+   },
+   "layers": [
+    "atmosphere",
+    "body",
+    "composite",
+    "markers"
+   ],
+   "axis_ratio_measured": 0.9837,
+   "axis_ratio_expected": 0.9837,
+   "disc_px": [
+    319.5,
+    319.5,
+    111.0,
+    110.0
+   ],
+   "markers_check": {
+    "pixels": 2044,
+    "max_saturation": 0.0898876404494382,
+    "limit": 0.2,
+    "near_play_state_colour": 0
+   }
+  }
+ },
+ "files": {
+  "jupiter_body.png": {
+   "pixels_sha256": "e5a7506a40896200f674fa84388126b41c27f34c39e2bd31bdddbeee8e787e99",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "jupiter_atmosphere.png": {
+   "pixels_sha256": "8f12665a3f66f3cc4c7a4a8267ece0267d2149579198bb8283147990aa5d03de",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "jupiter_markers.png": {
+   "pixels_sha256": "65d8b02bc85133f27265a6660cf1aba6f5ec407d30228b588f053a9e4a9185a1",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "jupiter_composite.png": {
+   "pixels_sha256": "18a5dce2e21ca50d44e529f70d3adf0e2293d7d67b07c8d0e0ee96216bd5d513",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "saturn_body.png": {
+   "pixels_sha256": "79b9ff18b12386a9d06bae4bfb14437d754e104b4f761197eb4f3a46d0379dfe",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "saturn_atmosphere.png": {
+   "pixels_sha256": "acbce6f7f4b36f1195473eee5eed5b4cfef88c632b78213f905cbe89beff76a2",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "saturn_rings.png": {
+   "pixels_sha256": "573f7a7a6d7f713b3161febdc4738386f3955b31e78bf0db39cb8d05786e6d7f",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "saturn_markers.png": {
+   "pixels_sha256": "0ee7c0fbb91182b4a25c95c569a58654b4b92745328d01de0fd07433dfedbd3c",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "saturn_composite.png": {
+   "pixels_sha256": "214fc5bddc412516fb1e3fca32fe57c802d31ed1d0cf9284efe110417e1c078b",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "uranus_body.png": {
+   "pixels_sha256": "ba4f42328480f8e9b22d56ebf42e60a25dbc9085c11b86aa6471101f214b3a60",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "uranus_atmosphere.png": {
+   "pixels_sha256": "3b5b0ae91ca11166bd15e1588c72650fb817e7bcb1001bc628bdf39d73dfdd45",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "uranus_markers.png": {
+   "pixels_sha256": "4939d48b59217b386d7f5ecebcb04dba01eb65453a90905feb35aec3c44a386a",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "uranus_composite.png": {
+   "pixels_sha256": "42637b98717524b531752387c56923e752c0c25560f6b4dc4c5bd9032c40805f",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "neptune_body.png": {
+   "pixels_sha256": "c4f520db15fcdcdce4358dcaa87d5ec0859b272222ada3748e388b0c1b320b31",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "neptune_atmosphere.png": {
+   "pixels_sha256": "68bb40954a518c7aba569e92620db9ff77af370d1c324505cc10165952134ebc",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "neptune_markers.png": {
+   "pixels_sha256": "662d4a18aadcc3f756c858651a74c637e5bcb06d763a44d3dfd25831f75c005b",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "neptune_composite.png": {
+   "pixels_sha256": "032fddb10908873646b685656f4e86be1de5fad76900a481ad9b563ff9ac4e41",
+   "size": [
+    640,
+    640
+   ]
+  },
+  "gas_giants_contact.png": {
+   "pixels_sha256": "9b03849f330b7a447f091ddac7afdae863988e30344140d028b23b3a0e8a8dce",
+   "size": [
+    1600,
+    1410
+   ]
+  },
+  "saturn_flattening_compare.png": {
+   "pixels_sha256": "31caa6cb769e544c5e5d4fee8355cff32f80882b75445749294fcffb5fdb0297",
+   "size": [
+    1280,
+    670
+   ]
+  },
+  "system_overview.png": {
+   "pixels_sha256": "4aa9a299a04ef0238bf84c4ab5e7de532888fcbba5512943050b0d47821c1ba5",
+   "size": [
+    1280,
+    720
+   ]
+  }
+ }
+}

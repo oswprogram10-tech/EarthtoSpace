@@ -1,0 +1,140 @@
+{
+ "schema": "ets.m5d.gas_giant_contract/1",
+ "title": "Gas giant atmosphere / orbit preview contract (external preview only, not loaded by the game)",
+ "status": "candidate, default OFF. Nothing in game/ reads this file.",
+ "scope": {
+  "bodies": ["jupiter", "saturn", "uranus", "neptune"],
+  "layers": ["body", "atmosphere", "rings", "orbit_markers"],
+  "forbidden": [
+   "surface provinces or any province id / picking id on a gas giant",
+   "ground facilities, landing sites, cities, buildings",
+   "ownership, country or alliance colours on the body, its rings or its markers",
+   "any marker that looks like a play-state node (filled disc, owner fill, selection or alert border, logistics line, delta-v label)",
+   "invented rings: only rings present in the reused concept are drawn (Saturn)",
+   "substitute or generated albedo textures in place of the missing originals"
+  ]
+ },
+ "provenance": {
+  "concept_branch": "origin/gfx-prep-10",
+  "concept_commit": "9df40cddd5cf63e93546be5862744a408c3c6356",
+  "atmosphere_params": "gfx_lab/celestial.py PROFILES (artistic choices, not spectral measurements)",
+  "lighting_formula": "gfx_lab/surface.frag material path: lit = base*(.112 + vis*sqrt(max(0,light))*.99) + spec*glint*twilight; air = tint*(.13+.64*twilight)*(rim+.09), rim = (1-facing)^3",
+  "ring_formula": "gfx_lab/surface.frag ringBand() and mode 2 colour; gfx_lab/models.py ring(inner=1.18, outer=2.25)",
+  "orbit_layout": "gfx_lab/orbits.py BODIES ring / phase / marker and TILT=0.52 (schematic diagram, not an ephemeris)",
+  "poles": "gfx_lab/poles.json from NAIF pck00011.tpc (sha256 3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1)",
+  "reimplemented_in": "tools/m5d_gas_giant_preview.py (formulas copied, no file from the concept branch is imported or vendored)"
+ },
+ "physical_source": "NASA NSSDCA planetary fact sheets (equatorial 1-bar radius, flattening, obliquity). Typed from reference, not fetched in this session: re-check before any shipping use.",
+ "view": {
+  "note": "Preview camera and light. Fixed so screenshots compare; not an ephemeris and not game time.",
+  "fov_deg": 26.0,
+  "camera_distance_eq_radii": 12.5,
+  "camera_elevation_deg": 14.0,
+  "sun_azimuth_deg": -38.0,
+  "sun_elevation_deg": 18.0,
+  "pole_screen_roll_deg": "obliquity, tipped toward screen left (the lit side), so Saturn's ring shadow is visible",
+  "size_px": [640, 640]
+ },
+ "bodies": {
+  "jupiter": {
+   "radius_km_mean_concept": 69911,
+   "radius_km_equatorial": 71492,
+   "flattening": 0.06487,
+   "obliquity_deg": 3.13,
+   "atmosphere": {"tint": [0.42, 0.33, 0.3], "specular": 0.11, "exponent": 22, "marker_radius_mult": 1.1},
+   "rings": null,
+   "orbit_marker": {"diagram_ring": 0.59, "phase_deg": 20, "min_radius_px_720p": 20},
+   "texture": {"slot": "albedo", "file": "jupiter.jpg", "zip": "gfx_prep_10_assets_part01.zip",
+               "member": "gfx_assets/textures/jupiter.jpg", "bytes": 498976,
+               "sha256": "b0f04d005350252636b0e3396fc592548cbd9e9126b269d32d5c6abd4b0e4f2b",
+               "source_id": "sss.2k.jupiter", "format": "JPEG 2048x1024 RGB, equirectangular"}
+  },
+  "saturn": {
+   "radius_km_mean_concept": 58232,
+   "radius_km_equatorial": 60268,
+   "flattening": 0.09796,
+   "obliquity_deg": 26.73,
+   "atmosphere": {"tint": [0.50, 0.39, 0.24], "specular": 0.09, "exponent": 21, "marker_radius_mult": 1.3},
+   "rings": {
+    "inner_eq_radii": 1.18,
+    "outer_eq_radii": 2.25,
+    "inner_clear_v": 0.03,
+    "gap_v": [0.67, 0.71],
+    "gap_note": "the concept's gap sits at 1.90-1.94 radii; the physical Cassini Division is about 1.95-2.03. Kept as in the concept.",
+    "colour": "vec3(.92,.8,.62)*(.78+.07*cos(160v)+.1*cos(61v)-.27*step(.72,v)), v=(r-1.18)/1.07",
+    "lit": "colour*(.47+.66*abs(light))*(1-.82*planet_shadow)",
+    "shadow_on_planet": 0.62,
+    "mesh": {"zip": "gfx_prep_10_assets_part01.zip", "member": "gfx_assets/models/ring_1.npz", "bytes": 5774,
+             "sha256": "6dc7271dacd613d232a84dfbd305ef61693bd201a1e1e28b0aa8e5a651c9b01f",
+             "note": "generated CC0 annulus; the preview ray-casts the same annulus analytically and does not need the file"}
+   },
+   "orbit_marker": {"diagram_ring": 0.70, "phase_deg": 220, "min_radius_px_720p": 17},
+   "texture": {"slot": "albedo", "file": "saturn.jpg", "zip": "gfx_prep_10_assets_part01.zip",
+               "member": "gfx_assets/textures/saturn.jpg", "bytes": 199916,
+               "sha256": "54a900ca9bf7ab62e70f862852759abdf342e6d6436a95a2fe9ebdb6bcd3bbac",
+               "source_id": "sss.2k.saturn", "format": "JPEG 2048x1024 RGB, equirectangular"}
+  },
+  "uranus": {
+   "radius_km_mean_concept": 25362,
+   "radius_km_equatorial": 25559,
+   "flattening": 0.02293,
+   "obliquity_deg": 97.77,
+   "atmosphere": {"tint": [0.15, 0.51, 0.55], "specular": 0.12, "exponent": 27, "marker_radius_mult": 1.0},
+   "rings": null,
+   "rings_note": "Uranus has real narrow rings; the concept does not draw them, so this preview does not either.",
+   "orbit_marker": {"diagram_ring": 0.81, "phase_deg": 105, "min_radius_px_720p": 13},
+   "texture": {"slot": "albedo", "file": "uranus.jpg", "zip": "gfx_prep_10_assets_part01.zip",
+               "member": "gfx_assets/textures/uranus.jpg", "bytes": 77751,
+               "sha256": "d15239d46f82d3ea13d2b260b5b29b2a382f42f2916dae0694d0387b1204a09d",
+               "source_id": "sss.2k.uranus", "format": "JPEG 2048x1024 RGB, equirectangular"}
+  },
+  "neptune": {
+   "radius_km_mean_concept": 24622,
+   "radius_km_equatorial": 24764,
+   "flattening": 0.01708,
+   "obliquity_deg": 28.32,
+   "atmosphere": {"tint": [0.12, 0.23, 0.61], "specular": 0.14, "exponent": 32, "marker_radius_mult": 1.0},
+   "rings": null,
+   "orbit_marker": {"diagram_ring": 0.91, "phase_deg": 305, "min_radius_px_720p": 13},
+   "texture": {"slot": "albedo", "file": "neptune.jpg", "zip": "gfx_prep_10_assets_part01.zip",
+               "member": "gfx_assets/textures/neptune.jpg", "bytes": 241580,
+               "sha256": "cb42ea82709741d28b0af44d8b283cbc6dbd0c521a7f0e1e1e010ade00977df6",
+               "source_id": "sss.2k.neptune", "format": "JPEG 2048x1024 RGB, equirectangular"}
+  }
+ },
+ "texture_rights": {
+  "provider": "Solar System Scope (INOVE)",
+  "license": "CC BY 4.0",
+  "credit_required": "Textures: Solar System Scope, CC BY 4.0",
+  "ledger_in_zip": {"THIRD_PARTY_ASSETS.md": "b71e483a81bd79ebf66608bfc64656d1b36a710d6fc1a7bd0946af9c5c33211f",
+                    "ASSET_MANIFEST.json": "d854e7a246192c6a0fbb033c5d40e231ee9998c9a1fa0b36e273cee8e01e626d",
+                    "celestial.json": "a312f10babfd6c341a257e4da8439b551131dca6edc415a7d554f08b923dd658"},
+  "repo_status": "not in this repository and not in the cloud container. Only the user's Drive ZIP holds them. The preview never uploads or redistributes them.",
+  "missing_behaviour": "neutral grey hatch with a TEXTURE MISSING stamp; never a substitute texture"
+ },
+ "markers": {
+  "purpose": "show where a body sits on the schematic diagram during art review; never game state",
+  "style": {
+   "line": "dashed, 1.5 px, dash 7 / gap 6",
+   "colour_rgb": [168, 162, 178],
+   "max_saturation": 0.2,
+   "label_colour_rgb": [196, 192, 204],
+   "label_suffix": "· 도식",
+   "watermark": "PREVIEW · 비플레이 표식",
+   "body_mark": "open bracket corners around the disc (no fill, no circle)"
+  },
+  "play_state_vocabulary_to_avoid": {
+   "source": "game/renderer/viewport.py (read-only reference)",
+   "filled_owner_disc": "node_owner_rgba fill",
+   "border_rgb": {"selected": [253, 230, 138], "alert": [239, 68, 68], "normal": [186, 230, 253]},
+   "logistics_line_rgb": [56, 189, 248],
+   "orbit_ring_rgba": [0.16, 0.34, 0.52, 0.38],
+   "labels": ["[미탐사]", "LS 경고", "Δv"]
+  }
+ },
+ "outputs": {
+  "per_body": ["{body}_body.png", "{body}_atmosphere.png", "{body}_rings.png (saturn only)", "{body}_markers.png", "{body}_composite.png"],
+  "shared": ["gas_giants_contact.png", "saturn_flattening_compare.png", "system_overview.png", "report.json"],
+  "alpha": "layer PNGs are RGBA on transparent black; composite is RGB on #05070C"
+ }
+}
