@@ -18,8 +18,8 @@ Checks (without --measure):
   2. the rename sent from that window (permanent region uid and the name the player saw, from the completed screen)
      is applied in the next week, and the game equals the engine alone playing the same weeks with that command
   3. the same for a split (provinces listed from the completed screen)
-  4. a rename window opened on one save, another save loaded where the region has another name, then sent: refused
-     by the engine (old name differs), the loaded game runs as with no input
+  4. a rename window opened on one save, another save loaded where the region has another name, then sent: dropped
+     by the worker before the engine (R7: older load generation), the loaded game runs as with no input
   5. another country's region: both buttons off with the owner reason, no window opens
 
 Exit code 0 = every check passed (with --measure: the timings were taken).
@@ -362,13 +362,19 @@ def driver(app: QApplication, tmp: Path) -> None:
         dlg.set_name("다른 이름")
         press(dlg._run)
         ri.command_emitted.disconnect(sent.append)
+        msgs: list = []
+        wk.status_message.connect(msgs.append)
         step(1)
+        wk.status_message.disconnect(msgs.append)
         name_now = state_call(lambda st: str(st.region_display_names[posen]))
         refused = [v for c, v in wk._core.last_region_edit_verdicts if c in sent]
-        check("4. rename window from save A sent after save B (other name) was loaded: refused, B plays as with no input",
-              name_now == "포젠 구호지" and game_hash() == control_hash(renamed, [[]])
-              and bool(refused) and refused[0].code == "STALE_SELECTION",
-              f"name '{name_now}', verdict {refused[0].code if refused else None}")
+        dropped = any("주 편집" in m and "적용하지 않았습니다" in m for m in msgs)
+        # ETS-M45-R7-LOAD-BOUNDARY: the request from the replaced save no longer reaches the engine (whose own
+        # STALE_SELECTION refusal caught only this different-name case): the worker drops it after the load
+        check("4. rename window from save A sent after save B (other name) was loaded: dropped before the engine, "
+              "B plays as with no input",
+              name_now == "포젠 구호지" and game_hash() == control_hash(renamed, [[]]) and dropped and not refused,
+              f"name '{name_now}', drop reported {dropped}, engine verdict {refused[0].code if refused else None}")
 
         # --- 5. another country's region
         select(foreign_r)
