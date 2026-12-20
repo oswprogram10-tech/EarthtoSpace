@@ -13,7 +13,7 @@ import pytest
 
 import game.core.engine  # noqa: F401  (import order: engine before game.space, see HANDOFF)
 from game.core.commands import BuildModuleCommand, LaunchMissionCommand, SettlementCommand
-from game.core.constants import GOOD_ID_BY_CODE, PROF_ENGINEER, PROF_MACHINIST, STOCKPILE_OFFSET
+from game.core.constants import GOOD_ID_BY_CODE, LOCAL_HABITATION, PROF_ENGINEER, PROF_MACHINIST, STOCKPILE_OFFSET
 from game.core.engine import SimulationCore
 from game.core.experiment_save import NO_CONTEXT, context_of
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -782,3 +782,169 @@ def test_r2_no_qualified_people_or_no_inputs_are_named_not_made_up(built):
     plan2 = S.life_support_plan(st2)
     assert not plan2.ok and any("투입재 부족" in x for x in plan2.reasons)
     assert any("생명유지 우선 배정 후에도 부족" in x for x in S.staffing_warnings(st2))
+
+
+# ------------------------------------------------------------------------- R3: habitation priority (option A)
+def _drain_habitation(st, r):
+    """The 1,000-week state (week 760): the habitation module's workers moved to the reactor by the hiring rule (a
+    test lever: real people stay employed, only the building they work in changes)."""
+    bs = np.flatnonzero(st.bldg_region_id == r)
+    hab = next(int(b) for b in bs if st.bldg_idx_to_key[b] == S.HAB_KEY)
+    rx = next(int(b) for b in bs if st.bldg_idx_to_key[b] == "building.space_reactor")
+    for q in range(1, st.bldg_employed_by_prof.shape[1]):
+        k = int(st.bldg_employed_by_prof[hab, q])
+        room = int(st.bldg_job_slots[rx, q]) - int(st.bldg_employed_by_prof[rx, q])
+        m = min(k, max(0, room))
+        st.bldg_employed_by_prof[hab, q] -= m
+        st.bldg_employed_by_prof[rx, q] += m
+    S._set_ratio(st, hab)
+    S._set_ratio(st, rx)
+    return hab, rx
+
+
+def _ls_make(st):
+    plan = S.life_support_plan(st)
+    return plan.make_before
+
+
+def _settled_group(core):
+    _send(core, n=200, prof=PROF_MACHINIST)
+    _send(core, n=20, prof=PROF_ENGINEER, rid="r2")
+    _run_until(core, lambda c: all(v["status"] == "ARRIVED" for v in c.state.m5b_settlement["voyages"]))
+    _step(core, 3)
+
+
+def test_r3_drained_habitation_gets_the_fewest_qualified_workers_it_needs(built):
+    core = _copy(built)
+    st = core.state
+    r = _site(core)
+    _settled_group(core)
+    hab, rx = _drain_habitation(st, r)
+    assert int(st.bldg_employed_by_prof[hab].sum()) == 0
+    people0, emp0, money0 = _people_by_prof(st, r).copy(), int(_employed_by_prof(st, r).sum()), st.total_system_money()
+    stocks0 = st.region_stockpile[r].copy()
+    ls_before = _ls_make(st)
+    shield = [int(b) for b in _site_bldgs(core) if st.bldg_idx_to_key[b] == "building.radiation_shield_dome"]
+    ls = [int(b) for b in _site_bldgs(core) if S._is_ls_plant(st, int(b))]
+    fixed0 = st.bldg_employed_by_prof[shield + ls].copy()
+    plan = S.habitation_plan(st)
+    assert plan.make_before < plan.need and plan.ok and plan.moves
+    evs = S.prioritize_habitation(st)
+    assert evs and evs[0]["type"] == "M5B_HABITATION_STAFFED" and evs[0]["ok"]
+    # nothing is created: the same people, the same number of jobs, money and stock untouched
+    assert (_people_by_prof(st, r) == people0).all() and int(_employed_by_prof(st, r).sum()) == emp0
+    assert st.total_system_money() == money0 and (st.region_stockpile[r] == stocks0).all()
+    assert (_employed_by_prof(st, r) <= _people_by_prof(st, r)).all()
+    # the oxygen/water plant and the shielding were not touched, and oxygen/water is not lower
+    assert (st.bldg_employed_by_prof[shield + ls] == fixed0).all()
+    assert _ls_make(st) >= ls_before - 1e-9
+    staff = int(st.bldg_employed_by_prof[hab].sum())
+    per_worker = 2500.0 * int(st.bldg_level[hab]) / float(st.bldg_job_slots[hab].sum())
+    assert staff == int(np.ceil(S.residents(st, r) / per_worker))  # the fewest (full power and cooling)
+    assert S.habitation_plan(st).ok and S.habitation_plan(st).moves == ()
+    # and the real next week houses every resident
+    _step(core)
+    assert float(st.region_local_goods[r, LOCAL_HABITATION, 3]) == 0.0
+    assert not any("거주 우선 배정 후에도 부족" in x for x in S.staffing_warnings(st))
+
+
+def test_r3_habitation_never_takes_oxygen_water_or_shielding_workers(built):
+    """With no idle residents and no industry workers, the only people left are in the oxygen/water plant, the
+    shielding and power/cooling: the first two are never moved, and power/cooling only when oxygen/water stays."""
+    core = _copy(built)
+    st = core.state
+    r = _site(core)
+    _settled_group(core)
+    hab, rx = _drain_habitation(st, r)
+    bs = [int(b) for b in _site_bldgs(core)]
+    isru = [b for b in bs if int(st.bldg_tier[b]) >= 3]
+    for b in isru:  # (lever: industry workers go to the reactor too, so there is no idle or industry source)
+        for q in range(1, st.bldg_employed_by_prof.shape[1]):
+            k = int(st.bldg_employed_by_prof[b, q])
+            room = int(st.bldg_job_slots[rx, q]) - int(st.bldg_employed_by_prof[rx, q])
+            m = min(k, max(0, room))
+            st.bldg_employed_by_prof[b, q] -= m
+            st.bldg_employed_by_prof[rx, q] += m
+        S._set_ratio(st, b)
+    S._set_ratio(st, rx)
+    shield = [b for b in bs if st.bldg_idx_to_key[b] == "building.radiation_shield_dome"]
+    ls = [b for b in bs if S._is_ls_plant(st, b)]
+    fixed0 = st.bldg_employed_by_prof[shield + ls].copy()
+    ls_before = _ls_make(st)
+    plan = S.habitation_plan(st)
+    srcs = {s for s, _t, _q, _k in plan.moves}
+    assert not srcs & set(shield + ls)
+    S.prioritize_habitation(st)
+    assert (st.bldg_employed_by_prof[shield + ls] == fixed0).all()
+    assert _ls_make(st) >= ls_before - 1e-9
+    assert (_employed_by_prof(st, r) <= _people_by_prof(st, r)).all()
+    # short of power (lever: reactor nameplate x0.2): a reactor worker moved to the module would house more people
+    # but cut the oxygen/water plant's power, so oxygen/water wins and the shortfall is named
+    st.bldg_power_cap_per_lvl[rx] *= 0.2
+    _drain_habitation(st, r)
+    ls_before = _ls_make(st)
+    emp0 = st.bldg_employed_by_prof.copy()
+    plan = S.habitation_plan(st)
+    assert not plan.ok and any("전력·냉각 부족: 거주 모듈 효율" in x for x in plan.reasons)
+    S.prioritize_habitation(st)
+    assert _ls_make(st) >= ls_before - 1e-9
+    assert int(st.bldg_employed_by_prof[rx].sum()) >= int(emp0[rx].sum())
+
+
+def test_r3_power_nameplate_and_people_shortfalls_are_named_not_hidden(built):
+    from game.core.constants import PROF_MINER
+
+    # no cooling: the reactor cannot run, so neither life support nor habitation can
+    core = _copy(built)
+    st = core.state
+    r = _site(core)
+    _settled(core, 200, PROF_MACHINIST)
+    _drain_habitation(st, r)
+    rad = [int(b) for b in _site_bldgs(core) if st.bldg_idx_to_key[b] == "building.radiator_array"]
+    st.bldg_is_bankrupt[rad] = 1
+    st.bldg_employed_by_prof[rad] = 0
+    st.bldg_employment_ratio[rad] = 0.0
+    plan = S.habitation_plan(st)
+    assert not plan.ok and plan.make_after < plan.need
+    assert any("전력·냉각 부족: 거주 모듈 효율" in x for x in plan.reasons)
+    assert any("거주 우선 배정 후에도 부족" in x for x in S.staffing_warnings(st))
+    # a module smaller than the residents: the shortfall is the nameplate (no free places)
+    core2 = _copy(built)
+    st2 = core2.state
+    _settled(core2, 200, PROF_MACHINIST)
+    hab2 = _hab(core2)
+    k = next(i for i in range(st2.bldg_out_good_ids.shape[1]) if int(st2.bldg_out_good_ids[hab2, i]) == S.GID_HAB)
+    st2.bldg_out_qty_per_lvl[hab2, k] = 100.0  # (lever: nameplate 100 for 200 residents)
+    plan2 = S.habitation_plan(st2)
+    assert not plan2.ok and plan2.make_after <= 100.0 + 1e-6
+    assert any("정격" in x for x in plan2.reasons)
+    # miners cannot work the module (its jobs are laborers, machinists, engineers): named, nothing made up
+    core3 = _copy(built)
+    st3 = core3.state
+    r3 = _site(core3)
+    _settled(core3, 30, PROF_MINER)
+    money0, people0 = st3.total_system_money(), _people_by_prof(st3, r3).copy()
+    plan3 = S.habitation_plan(st3)
+    assert not plan3.ok and plan3.moves == () and plan3.hab_staff == 0
+    assert any("옮길 수 있는 자격 인력" in x for x in plan3.reasons)
+    assert S.prioritize_habitation(st3) == []
+    assert st3.total_system_money() == money0 and (_people_by_prof(st3, r3) == people0).all()
+
+
+def test_r3_the_weekly_tick_restores_a_drained_habitation_module(built):
+    core = _copy(built)
+    st = core.state
+    r = _site(core)
+    _settled_group(core)
+    hab, _rx = _drain_habitation(st, r)
+    evs = _step(core)  # the engine's end-of-tick hook (after stage 8 hiring and the oxygen/water priority)
+    assert any(e["type"] == "M5B_HABITATION_STAFFED" and e["ok"] for e in evs)
+    assert int(st.bldg_employed_by_prof[hab].sum()) > 0
+    assert S.habitation_plan(st).make_after >= S.residents(st, r)
+
+
+def test_r3_habitation_priority_is_off_and_absent_outside_the_test_base():
+    off = SimulationCore.load_scenario(SCEN, seed=1000)
+    assert S.habitation_plan(off.state) is None and S.prioritize_habitation(off.state) == []
+    on = _trial()
+    assert S.habitation_plan(on.state) is None  # (nobody lives at the base yet)

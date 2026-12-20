@@ -1008,6 +1008,185 @@ def prioritize_life_support(state) -> list[dict]:
              "ok": bool(plan.ok)}]
 
 
+@dataclass(frozen=True, slots=True)
+class HabitationPlan:
+    need: float          # habitation the residents use (one place per resident, the stage-2 demand)
+    make_before: float   # habitation the staffed modules give next week at the start of the plan (stage-2 rule)
+    make_after: float    # ... after the moves
+    moves: tuple[tuple[int, int, int, int], ...]  # (from building or -1 = idle residents, to building, profession, n)
+    ok: bool
+    reasons: tuple[str, ...]
+    hab_staff: int
+
+
+def habitation_plan(state) -> HabitationPlan | None:
+    """R3: the fewest moves of the base's own qualified residents that let its habitation modules house every
+    resident (2035 Shackleton test base only; None when OFF or nobody lives there). Read only.
+
+    Run after the oxygen/water priority, with the same real limits: the modules' job slots and professions, the
+    residents of those professions (idle first, then jobs in industry, then in power and cooling), one week's wages
+    from the module's cash, and next week's power and cooling from the stage-2 kernel. Oxygen/water comes first: a
+    move that would lower the oxygen/water plant's output is never kept, and the oxygen/water plant and the shielding
+    are never sources. Each move is kept only if the modules house more; nothing is created. What stays short is
+    returned with its reasons."""
+    from game.core.indexes import SpatialIndex
+
+    if not is_on(state):
+        return None
+    st = state
+    r = site_region(st)
+    res = residents(st, r)
+    if res <= 0:
+        return None
+    need = float(res)
+    bs = _site_buildings(st, r)
+    live = [b for b in bs if int(st.bldg_level[b]) > 0 and int(st.bldg_is_bankrupt[b]) == 0
+            and float(st.bldg_throttle[b]) > 1e-6]
+    hab = [b for b in live if _outputs(st, b, GID_HAB) > 0.0]
+    if not hab:
+        return HabitationPlan(need, 0.0, 0.0, (), False, ("거주 모듈이 없습니다(미건설·파산·가동 중지)",), 0)
+    ls = [b for b in live if _is_ls_plant(st, b)]
+    chain = [b for b in live if b not in ls and b not in hab and int(st.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER)]
+    # sources besides idle residents: industry only (descending index), then power/cooling only when nothing is
+    # lost; never the oxygen/water plant, never shielding or another habitation module
+    others = sorted([b for b in live if b not in ls and b not in hab and b not in chain
+                     and int(st.bldg_tier[b]) >= TIER_INDUSTRY], key=lambda b: -b)
+    emp = st.bldg_employed_by_prof.copy()
+    ratio = st.bldg_employment_ratio.copy()
+    n_q = emp.shape[1]
+    have = np.zeros(n_q, dtype=np.int64)
+    for p in np.flatnonzero(np.asarray(st.pop_region_id) == r).tolist():
+        q = int(st.pop_profession[p])
+        if 0 < q < n_q:
+            have[q] += int(st.pop_size[p])
+    idle = np.maximum(0, have - emp[bs].sum(axis=0).astype(np.int64))
+    six = SpatialIndex(st)
+
+    def make_of(eff: np.ndarray) -> float:
+        return float(sum(_outputs(st, b, GID_HAB) * int(st.bldg_level[b]) * float(ratio[b]) * float(eff[b])
+                         for b in hab))
+
+    def ls_of(eff: np.ndarray) -> float:
+        o2 = sum(_outputs(st, b, GID_O2) * int(st.bldg_level[b]) * float(ratio[b]) * float(eff[b]) * _input_ratio(st, b)
+                 for b in ls)
+        h2o = sum(_outputs(st, b, GID_H2O) * int(st.bldg_level[b]) * float(ratio[b]) * float(eff[b])
+                  * _input_ratio(st, b) for b in ls)
+        return float(min(o2, h2o))
+
+    def set_ratio(b: int) -> None:
+        ts = int(st.bldg_job_slots[b].sum())
+        if ts > 0:
+            ratio[b] = np.float32(min(1.0, float(int(emp[b].sum())) / float(ts)))
+
+    eff = _sim_efficiency(st, ratio, six)
+    before = cur = make_of(eff)
+    ls_cur = ls_of(eff)
+    moves: list[tuple[int, int, int, int]] = []
+    blocked: set = set()
+    wage_short = False
+    for _ in range(600):
+        if cur >= need - 1e-9:
+            break
+        hab_eff = min(float(eff[b]) for b in hab)
+        targets = list(hab) if hab_eff >= 0.999 else list(chain) + list(hab)
+        done = False
+        for t in targets:
+            ts = int(st.bldg_job_slots[t].sum())
+            if ts <= 0:
+                continue
+            rate = float(st.bldg_wage_rate[t])
+            afford = (int(float(st.bldg_cash_reserve[t]) // rate) if rate > 0.0 else 10 ** 9) - int(emp[t].sum())
+            if afford <= 0:
+                wage_short = True
+                continue
+            if t in hab:
+                gain = _outputs(st, t, GID_HAB) * int(st.bldg_level[t]) * float(eff[t]) / float(ts)
+                want = int(math.ceil((need - cur) / gain - 1e-9)) if gain > 1e-12 else 1
+            else:
+                want = 1
+            for q in range(1, n_q):
+                vac = int(st.bldg_job_slots[t, q]) - int(emp[t, q])
+                if vac <= 0:
+                    continue
+                srcs = [-1] + [b for b in others] + [b for b in chain if b != t]
+                for s in srcs:
+                    if (t, q, s) in blocked:
+                        continue
+                    avail = int(idle[q]) if s < 0 else int(emp[s, q])
+                    k = min(max(1, want), vac, avail, afford)
+                    if k <= 0:
+                        continue
+                    emp[t, q] += k
+                    if s >= 0:
+                        emp[s, q] -= k
+                        set_ratio(s)
+                    set_ratio(t)
+                    eff2 = _sim_efficiency(st, ratio, six)
+                    new, ls_new = make_of(eff2), ls_of(eff2)
+                    if new > cur + 1e-9 and ls_new >= ls_cur - 1e-9:
+                        cur, ls_cur, eff = new, ls_new, eff2
+                        if s < 0:
+                            idle[q] -= k
+                        moves.append((int(s), int(t), int(q), int(k)))
+                        done = True
+                        break
+                    emp[t, q] -= k  # no gain, or oxygen/water would drop: undo
+                    if s >= 0:
+                        emp[s, q] += k
+                        set_ratio(s)
+                    set_ratio(t)
+                    blocked.add((t, q, s))
+                if done:
+                    break
+            if done:
+                break
+        if not done:
+            break
+    reasons: list[str] = []
+    staff = int(emp[hab].sum())
+    if cur < need - 1e-9:
+        vac_h = sum(int(st.bldg_job_slots[b].sum()) - int(emp[b].sum()) for b in hab)
+        profs = sorted({q for b in hab for q in range(1, n_q) if int(st.bldg_job_slots[b, q]) > 0})
+        spare = {q: int(idle[q]) + int(sum(int(emp[b, q]) for b in others)) for q in profs}
+        hab_eff = min(float(eff[b]) for b in hab)
+        plate = float(sum(_outputs(st, b, GID_HAB) * int(st.bldg_level[b]) for b in hab))
+        if plate < need - 1e-9:
+            reasons.append(f"거주 모듈 정격 {plate:,.0f}명분이 주민 {res:,}명보다 작습니다(증설 필요)")
+        if vac_h <= 0:
+            reasons.append("거주 모듈 일자리(시설 용량)가 모두 찼습니다")
+        if all(v <= 0 for v in spare.values()):
+            names = "·".join(PROF_KO.get(q, str(q)) for q in profs)
+            reasons.append(f"옮길 수 있는 자격 인력({names})이 없습니다 — 놀고 있거나 산업 시설에서 옮길 사람이 없고, "
+                           "산소·물 설비 인력은 옮기지 않으며, 전력·냉각 인력은 옮기면 산소·물 생산이 줄거나 거주가 늘지 않고, "
+                           "차폐 인력은 옮기지 않습니다")
+        if hab_eff < 0.999:
+            reasons.append(f"전력·냉각 부족: 거주 모듈 효율 {hab_eff:.0%} (원자로·방열판 가동이 선행 조건)")
+        if wage_short:
+            reasons.append("임금 지급 현금 부족: 거주 모듈 현금으로 1주 임금을 낼 수 없어 더 배정하지 못함")
+        if not reasons:
+            reasons.append("배정해도 거주 공간이 늘지 않습니다")
+    return HabitationPlan(need, before, cur, tuple(moves), cur >= need - 1e-9, tuple(reasons), staff)
+
+
+def prioritize_habitation(state) -> list[dict]:
+    """R3, right after ``prioritize_life_support`` (ON only, 2035 Shackleton test base only): apply
+    ``habitation_plan`` (moves of real qualified residents between jobs of the base; nothing is created). The
+    existing hiring rule is unchanged everywhere else."""
+    plan = habitation_plan(state)
+    if plan is None or not plan.moves:
+        return []
+    st = state
+    for s, t, q, k in plan.moves:
+        st.bldg_employed_by_prof[t, q] += k
+        _set_ratio(st, t)
+        if s >= 0:
+            st.bldg_employed_by_prof[s, q] -= k
+            _set_ratio(st, s)
+    return [{"type": "M5B_HABITATION_STAFFED", "moved": int(sum(m[3] for m in plan.moves)),
+             "need": float(plan.need), "make_before": float(plan.make_before), "make_after": float(plan.make_after),
+             "ok": bool(plan.ok)}]
+
+
 # -------------------------------------------------------------------------------------- save / hash / checks
 def encode(state) -> dict:
     return copy.deepcopy(state.m5b_settlement)
@@ -1214,7 +1393,8 @@ def _o2_rate_now(state, b: int) -> float:
 def staffing_warnings(state) -> tuple[str, ...]:
     """Read-only notices for a base whose residents are not covered by the staffed support facilities.
     R2: the test base's oxygen/water plant is staffed first each week (``prioritize_life_support``); what that still
-    cannot cover is named here with its reasons (power, cooling, people, wages, inputs). Read only."""
+    cannot cover is named here with its reasons (power, cooling, people, wages, inputs). R3: the habitation modules
+    next (``prioritize_habitation``), with their own reasons. Read only."""
     if not is_on(state):
         return ()
     r = site_region(state)
@@ -1237,6 +1417,10 @@ def staffing_warnings(state) -> tuple[str, ...]:
     if plan is not None and not plan.ok:
         out.append(f"생명유지 우선 배정 후에도 부족: 산소·물 생산 약 {plan.make_after:,.0f}/주 < 소비 {plan.need:,.0f}/주 "
                    f"(설비 근무자 {plan.ls_staff:,}명) — " + " / ".join(plan.reasons))
+    hplan = habitation_plan(state)
+    if hplan is not None and not hplan.ok:
+        out.append(f"거주 우선 배정 후에도 부족: 거주 공간 약 {hplan.make_after:,.0f}명분 < 주민 {hplan.need:,.0f}명 "
+                   f"(거주 모듈 근무자 {hplan.hab_staff:,}명) — " + " / ".join(hplan.reasons))
     for b in bs:
         if b in ls_b or int(state.bldg_employed_by_prof[b].sum()) > 0:
             continue

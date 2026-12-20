@@ -260,6 +260,41 @@ def main() -> int:
         st.edge_capacity_max[cut] = keep
         w._on_state_diff(w.worker.request_initial_snapshot())
         app.processEvents()
+        # R3: the hiring rule's 1,000-week drain of the habitation module (a test lever on the paused game: its
+        # workers moved to the reactor, nobody added), then one real week in the window's worker
+        st = w.worker._core.state
+        hab = next(int(b) for b in bs if st.bldg_idx_to_key[b] == S.HAB_KEY)
+        rx = next(int(b) for b in bs if st.bldg_idx_to_key[b] == "building.space_reactor")
+        for q in range(1, st.bldg_employed_by_prof.shape[1]):
+            k = int(st.bldg_employed_by_prof[hab, q])
+            m = min(k, max(0, int(st.bldg_job_slots[rx, q]) - int(st.bldg_employed_by_prof[rx, q])))
+            st.bldg_employed_by_prof[hab, q] -= m
+            st.bldg_employed_by_prof[rx, q] += m
+        S._set_ratio(st, hab)
+        S._set_ratio(st, rx)
+        drained = int(st.bldg_employed_by_prof[hab].sum())
+        people0 = S.residents(st, r) + S.people_in_transit(st)
+        yield step(w)
+        st = w.worker._core.state
+        staffed = [e for e in w.worker._core.last_week_events if e.get("type") == "M5B_HABITATION_STAFFED"]
+        hplan = S.habitation_plan(st)
+        yield step(w)
+        st = w.worker._core.state
+        from game.core.constants import LOCAL_HABITATION
+
+        hdef = float(st.region_local_goods[r, LOCAL_HABITATION, 3])
+        warn = [x for x in w.current_diff.settlement.warnings if "거주" in x] if hasattr(
+            w.current_diff.settlement, "warnings") else []
+        check("R3: 비운 거주 모듈이 다음 주에 실제 주민으로 채워지고 그다음 주 거주 부족 0",
+              drained == 0 and bool(staffed) and staffed[0]["ok"] and hplan is not None and hplan.ok
+              and int(st.bldg_employed_by_prof[hab].sum()) > 0 and hdef == 0.0
+              and not any("거주 우선 배정 후에도 부족" in x for x in warn),
+              {"drained_staff": drained, "event": staffed[:1], "hab_staff": int(st.bldg_employed_by_prof[hab].sum()),
+               "hab_deficit": hdef, "warnings": warn})
+        check("R3: 거주 배정으로 사람이 생기지 않음(주민+이동 중 그대로 또는 출생·사망만)",
+              abs((S.residents(st, r) + S.people_in_transit(st)) - people0) <= 3,
+              {"before": people0, "after": S.residents(st, r) + S.people_in_transit(st)})
+        sv = w.current_diff.settlement
         rep["final"] = {"residents": sv.residents, "arrived_total": sv.arrived_total,
                         "returned_total": sv.returned_total, "gates": [t.text() for t in tab.gate_lbls.values()]}
 

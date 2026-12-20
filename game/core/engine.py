@@ -1689,6 +1689,8 @@ class SimulationCore:
             # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)
             # R2: first the oxygen/water plant gets the fewest qualified residents it needs (test base only)
             self.last_week_events.extend(_settle.prioritize_life_support(st))
+            # R3: then the habitation modules, never at the cost of oxygen/water (test base only)
+            self.last_week_events.extend(_settle.prioritize_habitation(st))
             self.last_week_events.extend(_settle.advance_week(st))
         marks.append(("s8_pops", _now()))
 
