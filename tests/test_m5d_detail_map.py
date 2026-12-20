@@ -171,8 +171,10 @@ def _scene_with_one_house():
     door = (c[2] + c[3]) / 2
     house = {"id": "h000", "model": "house_tile", "role": "dwelling", "x": 100.0, "y": 109.8, "z": 0.0,
              "yaw_deg": 180.0, "scale": 1.0, "footprint": c.tolist(), "door": [door[0], door[1], 0.0],
-             "road": "main", "road_point": [100.0, 101.8], "door_path_m": float(np.hypot(*(door - [100.0, 101.8])))}
-    dpath = dm.make_road("door", "door_h000", np.array([door, [100.0, 101.8]]), T, cfg["roads"], smooth=False)
+             "road": "main", "road_point": [100.0, 101.8], "door_path_m": float(np.hypot(*(door - [100.0, 101.8]))),
+             "road_join": [100.0, 100.0]}
+    # P1: the door path runs through the road edge point on to the road's centre line
+    dpath = dm.make_road("door", "door_h000", np.array([door, [100.0, 100.0]]), T, cfg["roads"], smooth=False)
     scene = {"state": "X", "roads": [main, dpath], "houses": [house], "fields": [], "nature": [],
              "nature_models": {"sward": "grass_sward_a"}}
     return cfg, T, kit, scene
@@ -201,6 +203,67 @@ def test_validator_passes_a_clean_lot_and_catches_injected_faults():
     assert v["fields_without_access"] == 1
     # outside the state
     assert dm.validate(scene, T, _OneState("Y"), kit, cfg)["houses_outside_state"] == 1
+
+
+def test_validator_checks_the_road_network_door_joins_and_field_rows():
+    """P1: every road reaches the main road, door paths end on their road's centre line, fields keep off door
+    paths and facilities, and a field's kind matches its ground."""
+    import copy
+
+    cfg, T, kit, scene = _scene_with_one_house()
+    S = _OneState("X")
+    lane = dm.make_road("lane", "lane_0", np.array([[200.0, 100.0], [200.0, 200.0]]), T, cfg["roads"], smooth=False)
+    farm = dm.make_road("farm", "farm_0", np.array([[200.0, 200.0], [300.0, 200.0]]), T, cfg["roads"], smooth=False)
+    scene["roads"] += [lane, farm]
+    row = dm.obb_corners(250.0, 200.0 + 0.8 + 1.2 + 8.0, 0.0, 8.0, 12.0, 12.0)  # beside the farm track
+    scene["fields"] = [{"id": "f000", "type": "paddy", "polygon": row.tolist(), "z": 0.0}]
+    scene["facilities"] = []
+    g = dm.road_graph(scene["roads"])
+    assert g["disconnected"] == [] and g["joins"] == 3  # door-main, lane-main, farm-lane
+    assert sum(dm.validate(scene, T, S, kit, cfg).values()) == 0
+    # a farm track that starts nowhere
+    bad = copy.deepcopy(scene)
+    bad["roads"].append(dm.make_road("farm", "farm_1", np.array([[50.0, 300.0], [150.0, 300.0]]), T, cfg["roads"], smooth=False))
+    assert dm.road_graph(bad["roads"])["disconnected"] == ["farm_1"]
+    assert dm.validate(bad, T, S, kit, cfg)["roads_disconnected"] == 1
+    # an R4-style door path that stops at the road edge: on the road, but not joined to its centre line
+    bad = copy.deepcopy(scene)
+    d = next(r for r in bad["roads"] if r["id"] == "door_h000")
+    d["points"][-1][:2] = [100.0, 101.8]
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["door_path_not_joined"] == 1 and v["door_missing_road"] == 0
+    # a field over the door path, a field on a facility
+    bad = copy.deepcopy(scene)
+    bad["fields"].append({"id": "f001", "type": "dry", "polygon": dm.obb_corners(100.0, 103.5, 0.0, 3.0, 1.0, 1.0).tolist(), "z": 0.0})
+    bad["facilities"] = [{"id": "market_square", "type": "market_square", "polygon": row.tolist()}]
+    v = dm.validate(bad, T, S, kit, cfg)
+    assert v["fields_on_door_paths"] == 1 and v["field_facility_overlaps"] == 1
+
+
+def test_field_kind_and_lane_gradients_are_rechecked():
+    import copy
+
+    cfg, T, kit, scene = _scene_with_one_house()
+    S = _OneState("X")
+
+    class Sloped(_FlatTerrain):
+        def field(self, name, x, y):
+            if name == "slope":
+                return np.full(np.shape(x), 5.0)  # too steep for a paddy (3 deg), fine for a dry field (10 deg)
+            return super().field(name, x, y)
+
+    T2 = Sloped()
+    poly = dm.obb_corners(100.0, 60.0, 0.0, 8.0, 12.0, 12.0)
+    scene["fields"] = [{"id": "f000", "type": "dry", "polygon": poly.tolist(), "z": 0.0}]
+    assert dm.validate(scene, T2, S, kit, cfg)["fields_too_steep"] == 0
+    bad = copy.deepcopy(scene)
+    bad["fields"][0]["type"] = "paddy"
+    assert dm.validate(bad, T2, S, kit, cfg)["fields_too_steep"] == 1
+    lane = dm.make_road("lane", "lane_0", np.array([[200.0, 100.0], [200.0, 140.0]]), T, cfg["roads"], smooth=False)
+    lane["points"][-1][2] = 40.0  # 40 m up over the last 4 m
+    bad = copy.deepcopy(scene)
+    bad["roads"].append(lane)
+    assert dm.validate(bad, T, S, kit, cfg)["lane_farm_steep_segments"] == 1
 
 
 def test_validator_checks_the_drawn_stream_crossings_and_surface():
@@ -313,3 +376,59 @@ def test_validator_checks_the_drawn_water_and_the_landing():
                           "z": 0.0})
     v = dm.validate(bad, T, S, kit, cfg)
     assert v["roads_on_drawn_water"] == 1 and v["fields_on_drawn_water"] == 1
+
+
+def test_dry_field_furrows_stay_inside_the_field():
+    """P1: the furrows of a dry field whose second edge is the long one started from the wrong corner and ran
+    outside the plot (seen in the Jeongseon near view). They are clipped to the field now."""
+    from game.renderer.detail_map.scene import DRY, DRY_EDGE, clip_segment_to_convex, ground_overlay
+
+    n = 101
+    water = np.zeros((n, n), bool)
+    for yaw in (0.0, math.pi / 2, 0.7):
+        poly = dm.obb_corners(200.0, 200.0, yaw, 6.0, 15.0, 15.0)  # 12 m x 30 m, either edge first
+        raw = {"fields": [{"id": "f0", "type": "dry", "polygon": poly.tolist()}], "roads": [], "facilities": []}
+        img = ground_overlay(raw, water, water, 400.0, size=800)
+        ys, xs = np.nonzero(img[..., 3] > 0)
+        k = 800 / 400.0
+        inside = dm.point_in_poly((xs + 0.5) / k, (ys + 0.5) / k, dm.obb_corners(200.0, 200.0, yaw, 6.6, 15.6, 15.6))
+        assert inside.all(), f"yaw {yaw}: {int((~inside).sum())} texels drawn outside the field"
+        furrow = (np.abs(img[..., :3].astype(int) - DRY_EDGE[:3]).sum(-1) < 6) & (img[..., 3] > 0)
+        assert furrow.sum() > 200  # the furrows are still drawn
+        assert (np.abs(img[..., :3].astype(int) - DRY[:3]).sum(-1) < 6).sum() > 200
+    # a plot that is not a parallelogram (a trapezoid) takes the clipping path
+    trap = np.array([[180.0, 190.0], [220.0, 190.0], [212.0, 204.0], [188.0, 204.0]])
+    img = ground_overlay({"fields": [{"id": "t", "type": "dry", "polygon": trap.tolist()}], "roads": [], "facilities": []},
+                         water, water, 400.0, size=800)
+    ys, xs = np.nonzero(img[..., 3] > 0)
+    px, py = (xs + 0.5) / 2.0, (ys + 0.5) / 2.0
+    edge = np.min([dm.seg_dist(px, py, *trap[i], *trap[(i + 1) % 4]) for i in range(4)], axis=0)
+    assert (dm.point_in_poly(px, py, trap) | (edge <= 0.8)).all()  # inside, or on its outline
+    seg = clip_segment_to_convex((-5.0, 2.0), (15.0, 2.0), np.array([[0, 0], [10, 0], [10, 5], [0, 5]], float))
+    assert np.allclose(seg, ((0.0, 2.0), (10.0, 2.0)))
+
+
+def test_local_scenes_lay_fields_along_roads_and_name_missing_assets_honestly():
+    """P1: fields stand in rows beside the roads (every field records its road and row), doors join their road,
+    every road reaches the main road, ground-only features never take the name of a missing model, and each scene
+    lists what it could not place."""
+    d = _built()
+    for p in sorted(d.glob("*.json")):
+        if p.name == "summary.json":
+            continue
+        sc = json.loads(p.read_text(encoding="utf-8"))
+        assert sc["fields"] and all(f.get("road") and f.get("tier") in (1, 2, 3) for f in sc["fields"]), p.name
+        roads = {r["id"] for r in sc["roads"]}
+        assert all(f["road"] in roads for f in sc["fields"])
+        first = [f for f in sc["fields"] if f["tier"] == 1]
+        assert len(first) >= len(sc["fields"]) / 3
+        assert dm.road_graph(sc["roads"])["disconnected"] == []
+        assert all("road_join" in h for h in sc["houses"])
+        for fac in sc["facilities"]:
+            assert "지면 표현만" in fac["label"] and "없음" in fac["label"], fac["label"]
+        ra = sc["regional_assets"]
+        assert ra["houses"] and "재사용" in ra["houses"] and "아님" in ra["houses"]
+        assert any("작물" in x for x in ra["not_placed"]) and any("선창" in x or "너와집" in x or "장옥" in x
+                                                                     for x in ra["not_placed"])
+        assert sc["crop_layer"]["status"] == "not_placed"
+        assert {f["type"] for f in sc["fields"]} <= {"paddy", "dry"}  # ground layer only, no crop objects

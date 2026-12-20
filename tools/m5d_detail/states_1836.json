@@ -60,7 +60,10 @@
   "paddy_max_relief_m": 1.6,
   "dry_max_slope_deg": 10.0,
   "dry_max_relief_m": 3.0,
-  "bund_gap_m": 1.5,
+  "bund_gap_m": 0.75,
+  "road_setback_m": 1.2,
+  "row_tiers_max": 3,
+  "row_step_m": 4.0,
   "house_gap_m": 4.0,
   "access_m": 45.0,
   "min_sea_distance_m": 6.0,
@@ -77,8 +80,19 @@
     26
    ]
   ],
-  "note": "TODO(balance): paddies = bunded plots on flat low ground (mean slope, peak slope, relief); paddy_size_m is [[min,max] of the long side],[min,max] of the short side]"
+  "note": "TODO(balance): paddies = bunded plots on flat low ground (mean slope, peak slope, relief); paddy_size_m is [[min,max] of the long side],[min,max] of the short side]. P1: fields are laid in rows along the main road, lanes and farm tracks on both sides (frontage = long side along the road, road_setback_m clear of the road edge), up to row_tiers_max plots deep while the nearest edge stays within access_m; neighbouring plots keep 2 x bund_gap_m between them (a shared bund / field path); a column that does not fit moves on by row_step_m"
  },
+ "crop_layer": {
+  "status": "not_placed",
+  "rule": "fields are a ground layer only (paddy water colour with bunds, dry-field furrows); seasonal crops would be a separate model layer and are not drawn",
+  "note": "no approved crop model (rice, barley, beans, millet) in the kit"
+ },
+ "common_unplaced_assets": [
+  "계절 작물(벼·보리·콩·조) 모델 — 논밭은 지면 표현만",
+  "담장·대문·싸리 울타리·사립문 모델",
+  "다리(돌다리·나무다리·섶다리) 모델 — 길이 물길을 지나는 곳은 지면 표현의 여울만",
+  "마을 숲·당산나무·소나무 숲 모델"
+ ],
  "baseline": {
   "id": "tongyeong",
   "state": "hist1836.JOS_GYEONGSANG",
@@ -183,7 +197,8 @@
     "15/27893/12940": "3feb7b4cb9d93a996b0eb3a12e896ecfd7400b25036e5aa2d4b372e15123c479",
     "15/27894/12940": "d35424c9ab59ebcfe1ed2c72f970348c17156b35efdebbecc171e0cf9d9831d9"
    },
-   "shop_share_max": 0.4
+   "shop_share_max": 0.4,
+   "house_models_note": "통영 1836 승인 초가·기와 모델 재사용(남해안 형식) — 서해안 법성포 고유 민가 모델 아님"
   },
   {
    "id": "gangwon_jeongseon",
@@ -247,7 +262,8 @@
    "blocked_assets": [
     "강원 산간 너와집·굴피집 모델",
     "물레방아 모델",
-    "산간 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)"
+    "산간 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)",
+    "계단식 밭 석축 모델"
    ],
    "tiles_sha256": {
     "15/28094/12709": "2f3875068228840186da3d8193fe24e506b7f656fc779191f22065af7c676734",
@@ -260,7 +276,8 @@
     "15/28095/12711": "ec2d225656b95a3a2d1cda9298c491da6b7a5b2c3a93f60d320577bc57c0e6c8",
     "15/28096/12711": "f0e58746ee26ab21d4c631b581dc11e0dc2e87af481f033d75a45a5befcae836"
    },
-   "shop_share_max": 0.4
+   "shop_share_max": 0.4,
+   "house_models_note": "통영 1836 승인 초가 모델 재사용(남해안 형식) — 정선 산간 너와집·굴피집 아님"
   },
   {
    "id": "gyeonggi_anseong",
@@ -337,8 +354,8 @@
    "blocked_assets": [
     "장옥·가가(장터 점포) 모델",
     "관아·객사 모델",
-    "담장·대문 모델",
-    "중부 내륙 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)"
+    "중부 내륙 소나무·참나무 숲 모델 (temperate-02~08 / 통영 나무 키트)",
+    "장터 좌판·차일 모델"
    ],
    "tiles_sha256": {
     "15/27967/12752": "6f2f155594b4acc8ab3db3c9c9c67d6e6dc57b95e3b39f6fb15ffd78c25c2859",
@@ -351,7 +368,8 @@
     "15/27968/12754": "7198d0a274a50630e0e08dc23a1012abbda7ae7bb7e0a81e72a35be0b6dbb0b0",
     "15/27969/12754": "b9c80ee8260cb1d9d1e6c201df22dfc220acdfee79b41296fa35c8021e9cfbf3"
    },
-   "shop_share_max": 0.4
+   "shop_share_max": 0.4,
+   "house_models_note": "통영 1836 승인 초가·기와 모델 재사용(남해안 형식) — 안성 장옥·경기 반가 고유 모델 아님"
   }
  ],
  "main_road_note": "[edge, hint_m]: the endpoint is the buildable point of lowest slope on that window edge within 300 m of the hint (N/S hints are x, W/E hints are y)",

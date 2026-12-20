@@ -65,6 +65,9 @@ SEA_VISIBLE = STREAM_VISIBLE  # the water tint (and its shore wash band) shows a
 SEA_HALF = 0.5  # the drawn shoreline: half water colour, half ground
 LANDING_END_SEA = 0.75  # the landing road ends a little into the drawn water, so it visibly meets it
 LANDING_MAX_EXTENSION_M = 20.0  # TODO(balance): longest straight run added past the routed shore cell
+# P1: honest names for ground-only features (no pier, stall or crop model in the approved kit)
+LANDING_LABEL = "나루 길 끝 (지면 표현만 — 선창·접안 시설·배 모델 없음)"
+MARKET_LABEL = "장터 마당 (빈 마당 지면 표현만 — 장옥·좌판 모델 없음)"
 SHORE_SHIFT_MAX_M = 8.0  # TODO(balance): how far a shore plant may move inland off the drawn water before it is dropped
 
 
@@ -720,7 +723,7 @@ class Layout:
             r = make_road("lane", "landing", lp, T, widths)
             self.roads.append(r)  # continued to the drawn water by extend_landing() once houses and fields stand
             end = r["points"][-1]
-            self.facilities.append({"id": "landing", "type": "landing", "label": "포구 접안로·선창 터",
+            self.facilities.append({"id": "landing", "type": "landing", "label": LANDING_LABEL,
                                     "road": "landing", "shore_point": end[:2], "status": "ground_only",
                                     "blocked_assets": [x for x in st["blocked_assets"] if any(k in x for k in ("선창", "어선", "객주"))]})
         # lanes: from points of the main road inside the settlement, toward buildable ground
@@ -816,7 +819,7 @@ class Layout:
                     continue
                 if poly_dist_to_polyline(pts, main) < hw + 0.5:
                     continue
-                fac = {"id": "market_square", "type": "market_square", "label": "장터 마당",
+                fac = {"id": "market_square", "type": "market_square", "label": MARKET_LABEL,
                        "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
                        "z": round(float(h.mean()), 3), "status": "ground_only",
                        "blocked_assets": [x for x in st["blocked_assets"] if "장옥" in x]}
@@ -889,8 +892,11 @@ class Layout:
             "door": [round(float(door[0]), 3), round(float(door[1]), 3), round(float(T.drawn.z([door[0]], [door[1]])[0]), 3)],
             "road": road["id"], "road_point": [round(float(lane_pt[0]), 3), round(float(lane_pt[1]), 3)],
             "door_path_m": round(float(np.hypot(*(door - lane_pt))), 3),
+            "road_join": [round(float(xy[k, 0]), 3), round(float(xy[k, 1]), 3)],
             "relief_m": round(float(np.ptp(h)), 3)})
-        self.roads.append(make_road("door", f"door_{self.houses[-1]['id']}", np.vstack([door, lane_pt]), T, cfg["roads"], smooth=False))
+        # P1: the door path runs on to the road's centre line (through the road edge point), so it joins the road
+        # in the drawn ground and in the road graph, on any curve; the road is drawn over its last part
+        self.roads.append(make_road("door", f"door_{self.houses[-1]['id']}", np.vstack([door, xy[k]]), T, cfg["roads"], smooth=False))
         return True
 
     def place_houses(self, anchor):
@@ -969,79 +975,186 @@ class Layout:
                 self.try_house(model, "dwelling", r, k, -side, self.rng.uniform(lo, hi))
 
     # fields ----------------------------------------------------------------
+    def _field_reject(self, why: str):
+        self.reject(why)
+        return None
+
+    def _field_check(self, corners: np.ndarray, want_paddy: bool, fr: dict):
+        """(kind, heights, access distance) if the plot fits, else None. Kind: paddy where asked and the plot is
+        flat enough, else dry where the dry-field limits hold."""
+        T, cfg = self.T, self.cfg
+        pts = sample_poly(corners, 6)
+        if not ((pts > 5).all() and (pts < T.W - 5).all()):
+            return self._field_reject("field_window")
+        if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < fr["min_sea_distance_m"]).any():
+            return self._field_reject("field_sea")
+        if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
+            return self._field_reject("field_drainage")
+        h = T.height(pts[:, 0], pts[:, 1])
+        sl = T.field("slope", pts[:, 0], pts[:, 1])
+        if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
+                and np.ptp(h) <= fr["paddy_max_relief_m"]):
+            kind = "paddy"
+        elif sl.max() <= fr["dry_max_slope_deg"] and np.ptp(h) <= fr["dry_max_relief_m"]:
+            kind = "dry"
+        else:
+            return self._field_reject("field_too_steep")
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+
+        def near(bb, m):
+            return not (bb[0] > hi[0] + m or bb[2] < lo[0] - m or bb[1] > hi[1] + m or bb[3] < lo[1] - m)
+
+        for o, bb in zip(self.houses, self._house_bb):
+            if near(bb, fr["house_gap_m"] * 2) and polys_overlap(corners, np.array(o["footprint"]), fr["house_gap_m"] * 2):
+                return self._field_reject("field_house_gap")
+        for o, bb in zip(self.fields, self._field_bb):
+            if near(bb, fr["bund_gap_m"] * 2) and polys_overlap(corners, np.array(o["polygon"]), fr["bund_gap_m"] * 2):
+                return self._field_reject("field_field_gap")
+        if any("polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 2.0) for f in self.facilities):
+            return self._field_reject("field_facility")
+        for r, bb, xy in self._road_bb:
+            if near(bb, r["width_m"] / 2 + 1.0) and poly_dist_to_polyline(pts, xy) < r["width_m"] / 2 + 0.8:
+                return self._field_reject("field_road")
+        dmin = min(poly_dist_to_polyline(pts, xy) for r, bb, xy in self._road_bb if r["class"] in ("main", "lane", "farm"))
+        if dmin > fr["access_m"]:
+            return self._field_reject("field_no_access")
+        dp = T.drawn.poly_points(corners, 1.0, 1.0)
+        if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
+            return self._field_reject("field_drawn_stream")
+        if not self.in_state(pts):
+            return self._field_reject("field_outside_state")
+        return kind, h, dmin
+
     def place_fields(self, anchor):
+        """P1: fields in rows along both sides of every main road, lane and farm track, growing outward from the
+        point of each road nearest the village. A column is up to row_tiers_max plots deep (its long side along the
+        road, road_setback_m clear of the road edge); neighbours keep 2 x bund_gap_m between them, so paddies on
+        flat low ground join into blocks split only by bunds. Fields are a ground layer (no crop models)."""
         st, T, cfg = self.st, self.T, self.cfg
         fr = cfg["field_rules"]
         target_m2 = st["field_target_ha"] * 1e4
         area = {"paddy": 0.0, "dry": 0.0}
         want = {"paddy": target_m2 * st["paddy_share"], "dry": target_m2 * (1 - st["paddy_share"])}
         (wlo, whi), (dlo, dhi) = st["field_size_m"]
-        plo, phi = fr["paddy_size_m"]
-        access = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
-        acc_xy = np.vstack([road_xy(r) for r in access])
+        (plo, phi), (qlo, qhi) = fr["paddy_size_m"]
+        gap = fr["bund_gap_m"] * 2
         land = ~T.field("water", *np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))
         lowland = np.quantile(T.height(*np.meshgrid(*(np.arange(0, T.W, 8.0),) * 2))[land], fr["paddy_lowland_quantile"])
-        for _ in range(14000):
-            if area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]:
-                break
-            x, y = self.rng.uniform(20, T.W - 20, size=2)
-            k = int(np.argmin(np.hypot(acc_xy[:, 0] - x, acc_xy[:, 1] - y)))
-            if np.hypot(acc_xy[k, 0] - x, acc_xy[k, 1] - y) > fr["access_m"] + max(whi, dhi) / 2:
+
+        def bbox(p):
+            p = np.asarray(p, dtype=np.float64)
+            return (float(p[:, 0].min()), float(p[:, 1].min()), float(p[:, 0].max()), float(p[:, 1].max()))
+
+        self._house_bb = [bbox(h["footprint"]) for h in self.houses]
+        self._field_bb = []
+        self._road_bb = [(r, bbox(road_xy(r)), road_xy(r)) for r in self.roads]
+        access = [r for r in self.roads if r["class"] in ("main", "lane", "farm")]
+        walks = []
+        for r in access:
+            xy = road_xy(r)
+            seg = np.hypot(*np.diff(xy, axis=0).T)
+            s = np.concatenate([[0.0], np.cumsum(seg)])
+            if s[-1] < 12.0:
                 continue
-            k2 = min(k + 1, len(acc_xy) - 1)
-            t = acc_xy[k2] - acc_xy[max(k - 1, 0)]
-            yaw = math.atan2(t[0], t[1]) if np.linalg.norm(t) > 0 else 0.0
-            # plot type from the ground at the centre, then the size range of that type
+            k0 = int(np.argmin(np.hypot(xy[:, 0] - anchor[0], xy[:, 1] - anchor[1])))
+            for side in (1, -1):
+                for dr in (1, -1):
+                    t0 = float(s[k0]) + dr * gap / 2
+                    t0 = max(t0, 3.0) if dr > 0 else min(t0, float(s[-1]) - 3.0)  # a road that starts at the village
+                    walks.append({"r": r, "xy": xy, "s": s, "side": side, "dir": dr, "t": t0})
+
+        def at(w, t):
+            xy, s = w["xy"], w["s"]
+            t = float(np.clip(t, 0.0, s[-1]))
+            i = int(np.clip(np.searchsorted(s, t, side="right") - 1, 0, len(xy) - 2))
+            f = (t - s[i]) / max(s[i + 1] - s[i], 1e-9)
+            return xy[i] + (xy[i + 1] - xy[i]) * f
+
+        def tangent(w, t):
+            u = at(w, t + 6.0) - at(w, t - 6.0)
+            return u / max(np.linalg.norm(u), 1e-9)
+
+        def ground_wants_paddy(x, y):
             xc, yc = np.array([x]), np.array([y])
             low = float(T.height(xc, yc)[0]) <= lowland or float(T.field("wet_m", xc, yc)[0]) < fr["paddy_wet_m"]
-            want_paddy = low and float(T.field("slope", xc, yc)[0]) <= fr["paddy_max_slope_deg"] and area["paddy"] < want["paddy"]
-            if want_paddy:
-                (a0, a1), (b0, b1) = plo, phi
-            else:
-                (a0, a1), (b0, b1) = (wlo, whi), (dlo, dhi)
-            w, d = self.rng.uniform(a0, a1), self.rng.uniform(b0, b1)
-            corners = obb_corners(x, y, yaw, d / 2, w / 2, w / 2)
-            pts = sample_poly(corners, 6)
-            if not ((pts > 5).all() and (pts < T.W - 5).all()):
-                continue
-            h = T.height(pts[:, 0], pts[:, 1])
-            sl = T.field("slope", pts[:, 0], pts[:, 1])
-            if T.field("water", pts[:, 0], pts[:, 1]).any() or (T.field("sea_m", pts[:, 0], pts[:, 1]) < fr["min_sea_distance_m"]).any():
-                continue
-            if (T.field("stream_m", pts[:, 0], pts[:, 1]) < cfg["drainage"]["field_buffer_m"]).any():
-                continue
-            dp = T.drawn.poly_points(corners, 1.0, 1.0)
-            if T.drawn.on_stream(dp[:, 0], dp[:, 1]):
-                continue
-            if (want_paddy and sl.mean() <= fr["paddy_max_slope_deg"] and sl.max() <= fr["paddy_max_slope_peak_deg"]
-                    and np.ptp(h) <= fr["paddy_max_relief_m"]):
-                kind = "paddy"
-            elif not want_paddy and sl.max() <= fr["dry_max_slope_deg"] and np.ptp(h) <= fr["dry_max_relief_m"]:
-                kind = "dry"
-            else:
-                continue
-            if area[kind] >= want[kind]:
-                continue
-            if any(polys_overlap(corners, np.array(o["footprint"]), fr["house_gap_m"] * 2) for o in self.houses):
-                continue
-            if any(polys_overlap(corners, np.array(o["polygon"]), fr["bund_gap_m"] * 2) for o in self.fields):
-                continue
-            if any("polygon" in f and polys_overlap(corners, np.array(f["polygon"]), 2.0) for f in self.facilities):
-                continue
-            if any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.8 for r in self.roads):
-                continue
-            dmin = min(poly_dist_to_polyline(pts, road_xy(r)) for r in access)
-            if dmin > fr["access_m"]:
-                continue
-            if not self.in_state(pts):
-                continue
-            self.fields.append({"id": f"f{len(self.fields):03d}", "type": kind,
-                                "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
-                                "z": round(float(h.min()), 3), "area_m2": round(w * d, 1),
-                                "access_m": round(float(dmin), 2)})
-            area[kind] += w * d
+            return low and float(T.field("slope", xc, yc)[0]) <= fr["paddy_max_slope_deg"]
+
+        stats = {"columns": 0, "tiers": {}, "by_road_class": {}}
+        tiers_max, step = int(fr["row_tiers_max"]), float(fr["row_step_m"])
+        setback = float(fr["road_setback_m"])
+        live = list(range(len(walks)))
+        while live and not (area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]):
+            nxt = []
+            for wi in live:
+                w = walks[wi]
+                r, side, dr = w["r"], w["side"], w["dir"]
+                L = float(w["s"][-1])
+                hw = r["width_m"] / 2
+                if not (3.0 <= w["t"] <= L - 3.0):
+                    continue
+                if area["paddy"] >= want["paddy"] and area["dry"] >= want["dry"]:
+                    break
+                placed = 0
+                width = None
+                off = hw + setback
+                for tier in range(tiers_max):
+                    if off > fr["access_m"]:
+                        break
+                    for attempt in range(2):
+                        if width is None:
+                            p0 = at(w, w["t"] + dr * 10.0)
+                            u0 = tangent(w, w["t"] + dr * 10.0)
+                            n0 = np.array([-u0[1], u0[0]]) * side
+                            pc = p0 + n0 * (off + 10.0)
+                            paddy_here = ground_wants_paddy(pc[0], pc[1]) and area["paddy"] < want["paddy"]
+                            fw = self.rng.uniform(plo, phi) if paddy_here else self.rng.uniform(wlo, whi)
+                            if attempt:
+                                fw = max(plo if paddy_here else wlo, fw * 0.6)
+                            if w["t"] + dr * fw > L - 2.0 or w["t"] + dr * fw < 2.0:
+                                break
+                            col_w = fw
+                        else:
+                            col_w = width
+                        tc = w["t"] + dr * col_w / 2
+                        p, u = at(w, tc), tangent(w, tc)
+                        n = np.array([-u[1], u[0]]) * side
+                        probe = p + n * (off + 8.0)
+                        want_paddy = ground_wants_paddy(probe[0], probe[1]) and area["paddy"] < want["paddy"]
+                        d = self.rng.uniform(qlo, qhi) if want_paddy else self.rng.uniform(dlo, dhi)
+                        c = p + n * (off + d / 2)
+                        yaw = math.atan2(u[0], u[1])
+                        corners = obb_corners(c[0], c[1], yaw, d / 2, col_w / 2, col_w / 2)
+                        res = self._field_check(corners, want_paddy, fr)
+                        if res is not None and area[res[0]] >= want[res[0]]:
+                            res = None
+                        if res is not None:
+                            kind, h, dmin = res
+                            self.fields.append({"id": f"f{len(self.fields):03d}", "type": kind,
+                                                "polygon": [[round(float(a), 3), round(float(b), 3)] for a, b in corners],
+                                                "z": round(float(h.min()), 3), "area_m2": round(col_w * d, 1),
+                                                "access_m": round(float(dmin), 2), "road": r["id"], "tier": tier + 1})
+                            self._field_bb.append(bbox(corners))
+                            area[kind] += col_w * d
+                            width = col_w
+                            placed += 1
+                            stats["tiers"][str(tier + 1)] = stats["tiers"].get(str(tier + 1), 0) + 1
+                            stats["by_road_class"][r["class"]] = stats["by_road_class"].get(r["class"], 0) + 1
+                            off += d + gap + 0.02  # (a hair over the bund gap: rounding to mm never brings plots closer)
+                            break
+                        if width is not None or tier > 0:
+                            break
+                    if placed <= tier:
+                        break
+                if placed:
+                    stats["columns"] += 1
+                    w["t"] += dr * (width + gap + 0.02)
+                else:
+                    w["t"] += dr * step
+                nxt.append(wi)
+            live = nxt
         self.field_area = {k: round(v / 1e4, 3) for k, v in area.items()}
         self.field_want = {k: round(v / 1e4, 3) for k, v in want.items()}
+        self.field_layout = stats
 
 
 # ----------------------------------------------------------------------------- nature
@@ -1186,6 +1299,34 @@ def nature(st: dict, T: Terrain, L: Layout, entries: list[dict], seed: int, wind
                       "moved_inland_off_drawn_water": shifted}
 
 
+# ----------------------------------------------------------------------------- road graph
+def road_graph(roads: list[dict]) -> dict:
+    """P1: which roads reach the main road. Two roads are joined when an end point of one lies on the other
+    (within half the sum of their widths of its centre line). Returns the joins and the roads not reached."""
+    xy = {r["id"]: road_xy(r) for r in roads}
+    w = {r["id"]: float(r["width_m"]) for r in roads}
+    ids = [r["id"] for r in roads]
+    adj: dict[str, set] = {i: set() for i in ids}
+    for a in ids:
+        for end in (xy[a][0], xy[a][-1]):
+            for b in ids:
+                if b == a or len(xy[b]) < 2:
+                    continue
+                q = xy[b]
+                d = float(np.min(seg_dist(np.array([end[0]]), np.array([end[1]]), q[:-1, 0], q[:-1, 1], q[1:, 0], q[1:, 1])))
+                if d <= (w[a] + w[b]) / 2 + 0.05:
+                    adj[a].add(b)
+                    adj[b].add(a)
+    seen = {"main"} if "main" in adj else set()
+    todo = list(seen)
+    while todo:
+        for b in sorted(adj[todo.pop()]):
+            if b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return {"joins": sum(len(v) for v in adj.values()) // 2, "disconnected": sorted(set(ids) - seen)}
+
+
 # ----------------------------------------------------------------------------- validation
 def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict:
     """Independent re-check of the finished layout (every count must be 0)."""
@@ -1205,7 +1346,10 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                           # R3: against the drawn water (sea / still water mask) and its shore
                           "houses_on_drawn_water", "fields_on_drawn_water", "facilities_on_drawn_water",
                           "nature_on_drawn_water", "nature_centre_over_drawn_shoreline",
-                          "landing_short_of_drawn_water", "landing_run_into_water_long", "roads_on_drawn_water")}
+                          "landing_short_of_drawn_water", "landing_run_into_water_long", "roads_on_drawn_water",
+                          # P1: road network, door joins, gradients, field kinds
+                          "roads_disconnected", "door_path_not_joined", "door_paths_steep", "lane_farm_steep_segments",
+                          "fields_too_steep", "field_facility_overlaps", "fields_on_door_paths")}
     D = T.drawn
     roads = {r["id"]: r for r in scene["roads"]}
     for h in scene["houses"]:
@@ -1235,6 +1379,15 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
             dd = float(np.min(seg_dist(np.array([h["road_point"][0]]), np.array([h["road_point"][1]]),
                                        txy[:-1, 0], txy[:-1, 1], txy[1:, 0], txy[1:, 1])))
             bad["door_missing_road"] += int(dd > target["width_m"] / 2 + 0.05)
+            # P1: the door path ends on the centre line of its road (joined in the road graph and the drawing)
+            end = road_xy(door_road)[-1]
+            dj = float(np.min(seg_dist(np.array([end[0]]), np.array([end[1]]), txy[:-1, 0], txy[:-1, 1], txy[1:, 0], txy[1:, 1])))
+            bad["door_path_not_joined"] += int(dj > 0.05)
+            dpp = np.linspace(np.array(h["door"][:2]), np.array(h["road_point"]), 6)
+            dz = T.height(dpp[:, 0], dpp[:, 1])
+            runm = float(np.hypot(*(dpp[1] - dpp[0])))
+            if runm > 0:
+                bad["door_paths_steep"] += int(math.degrees(math.atan(np.abs(np.diff(dz)).max() / runm)) > hr["max_door_path_slope_deg"] + 1e-6)
         bad["door_path_long"] += int(h["door_path_m"] > hr["door_path_m"][1] + 1e-6)
         # the door lies on the front (+Z) edge of the footprint
         front_mid = (fp[2] + fp[3]) / 2
@@ -1261,9 +1414,21 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
                     break
     fs = scene["fields"]
     access = [r for r in scene["roads"] if r["class"] in ("main", "lane", "farm")]
+    door_roads = [r for r in scene["roads"] if r["class"] == "door"]
     for i, f in enumerate(fs):
         poly = np.array(f["polygon"])
         pts = sample_poly(poly, 6)
+        sl = T.field("slope", pts[:, 0], pts[:, 1])
+        hh = T.height(pts[:, 0], pts[:, 1])
+        if f["type"] == "paddy":
+            steep = (sl.mean() > fr["paddy_max_slope_deg"] + 1e-6 or sl.max() > fr["paddy_max_slope_peak_deg"] + 1e-6
+                     or np.ptp(hh) > fr["paddy_max_relief_m"] + 1e-6)
+        else:
+            steep = sl.max() > fr["dry_max_slope_deg"] + 1e-6 or np.ptp(hh) > fr["dry_max_relief_m"] + 1e-6
+        bad["fields_too_steep"] += int(steep)
+        bad["field_facility_overlaps"] += sum(polys_overlap(poly, np.array(fac["polygon"]), 0.0)
+                                              for fac in scene.get("facilities", []) if "polygon" in fac)
+        bad["fields_on_door_paths"] += int(any(poly_dist_to_polyline(pts, road_xy(r)) < r["width_m"] / 2 + 0.3 for r in door_roads))
         lat, lon = T.latlon(pts[:, 0], pts[:, 1])
         bad["fields_outside_state"] += int(any(s != code for s in S.states(lat, lon)))
         bad["fields_in_water"] += int(T.field("water", pts[:, 0], pts[:, 1]).any())
@@ -1305,6 +1470,13 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
     run = np.hypot(*np.diff(main[:, :2], axis=0).T)
     grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
     bad["main_road_steep_segments"] = int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    for r in scene["roads"]:
+        if r["class"] in ("lane", "farm") and len(r["points"]) > 1:
+            q = np.array(r["points"])
+            run = np.hypot(*np.diff(q[:, :2], axis=0).T)
+            grade = np.degrees(np.arctan(np.abs(np.diff(q[:, 2])) / np.maximum(run, 1e-6)))
+            bad["lane_farm_steep_segments"] += int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    bad["roads_disconnected"] = len(road_graph(scene["roads"])["disconnected"])
     # nature against the layout
     nx = np.array([n["x"] for n in scene["nature"]])
     ny = np.array([n["y"] for n in scene["nature"]])
@@ -1423,6 +1595,13 @@ def build(cache: Path, kit_dir: Path, out: Path, only: list[str] | None = None,
                               "its whole disc off the visible water",
                       "landing_end_sea": LANDING_END_SEA},
             "house_target": L.house_target, "field_area_ha": L.field_area, "field_target_ha": L.field_want,
+            "field_layout": L.field_layout, "crop_layer": cfg.get("crop_layer"),
+            "regional_assets": {
+                "houses": st.get("house_models_note", ""),
+                "nature": "승인 자연물 팩(해안·습지·초지·암석) 중 이 기후·서식지 규칙에 맞는 것만",
+                "ground_only": [f["label"] for f in L.facilities] + ["논(물 댄 논 색·논둑)과 밭(고랑) 지면 표현",
+                                                                     "길이 물길을 지나는 곳: 지면 표현의 여울"],
+                "not_placed": list(st["blocked_assets"]) + list(cfg.get("common_unplaced_assets", []))},
             "rejects": dict(sorted(L.rejects.items())), "nature_stats": nstats, "seed": seed,
             "inputs": {"placement_seed": seed, "rules_semantic_sha256": cfg_sem,
                        "state_semantic_sha256": semantic_sha(st),
