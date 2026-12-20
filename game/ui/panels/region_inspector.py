@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.geo import region_edit
+from game.space import supply_readiness as _supply
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 
 
@@ -241,6 +242,27 @@ class RegionInspectorPanel(QWidget):
         self._relief_tab_index = self._tabs.addTab(rel_w, "구호 조달(시험)")
         self._tabs.setTabVisible(self._relief_tab_index, False)
 
+        # ETS-M5B-SHACKLETON-SUPPLY-R1 (opt-in, ETS_M5B_SUPPLY_PANEL=1): read-only supply readiness of the 2035
+        # Shackleton base, shown only while that base is selected. OFF: the tab is never created.
+        self._supply_tracker = _supply.SupplyTracker()
+        self._supply_lbl: QLabel | None = None
+        self._supply_tab_index = -1
+        if _supply.enabled():
+            sup_inner = QWidget()
+            sup_l = QVBoxLayout(sup_inner)
+            self._supply_lbl = QLabel("")
+            self._supply_lbl.setObjectName("SupplyStatus")
+            self._supply_lbl.setWordWrap(True)
+            sup_l.addWidget(self._supply_lbl)
+            sup_l.addStretch(1)
+            sup_w = QScrollArea()
+            sup_w.setObjectName("SupplyScroll")
+            sup_w.setWidgetResizable(True)
+            sup_w.setFrameShape(QFrame.Shape.NoFrame)
+            sup_w.setWidget(sup_inner)
+            self._supply_tab_index = self._tabs.addTab(sup_w, _supply.TAB_TITLE)
+            self._tabs.setTabVisible(self._supply_tab_index, False)
+
         root.addWidget(self._tabs)
 
     def set_edit_context(
@@ -424,6 +446,8 @@ class RegionInspectorPanel(QWidget):
         self._set_edit_state((False, why), (False, why))
         self._set_building_actions(False, why)
         self._space_strip.setVisible(False)
+        if self._supply_tab_index >= 0:
+            self._tabs.setTabVisible(self._supply_tab_index, False)
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
             self._overview_lbl.setText("<br>".join(state.lines))
@@ -489,6 +513,8 @@ class RegionInspectorPanel(QWidget):
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
+        if self._supply_tab_index >= 0:  # every week, whichever region is shown: the readings need consecutive weeks
+            self._supply_tracker.ingest(getattr(diff, "supply", None))
         if self._region_combo.count() != len(diff.regions):
             self._region_combo.blockSignals(True)
             self._region_combo.clear()
@@ -590,6 +616,7 @@ class RegionInspectorPanel(QWidget):
                 self._local_table.setItem(row, col, QTableWidgetItem(v))
 
         self._render_relief(r)
+        self._render_supply(r)
 
         # Connected logistics edges
         rel_edges = [
@@ -634,6 +661,34 @@ class RegionInspectorPanel(QWidget):
                 priority_slot=1,
             )
         )
+
+    # ------------------------------------------------------------------ ETS-M5B supply readiness (opt-in, read-only)
+    def supply_tab_visible(self) -> bool:
+        return self._supply_tab_index >= 0 and self._tabs.isTabVisible(self._supply_tab_index)
+
+    def supply_text(self) -> str:
+        return self._supply_lbl.text() if self._supply_lbl is not None else ""
+
+    def show_supply_tab(self) -> bool:
+        """Bring the supply tab to the front (False when it is not shown)."""
+        if not self.supply_tab_visible():
+            return False
+        self._tabs.setCurrentIndex(self._supply_tab_index)
+        return True
+
+    def _render_supply(self, r: RegionSummary) -> None:
+        if self._supply_tab_index < 0:
+            return
+        v = getattr(self._diff, "supply", None) if self._diff is not None else None
+        # only on the base itself (internal code + the game's start year), an error view included; never elsewhere
+        show = (v is not None and _supply.is_base_summary(r.code, v.start_year)
+                and (bool(v.error) or r.region_id == v.region_id))
+        self._tabs.setTabVisible(self._supply_tab_index, show)
+        if not show:
+            self._supply_lbl.setText("")
+            return
+        statuses = () if v.error else _supply.readiness(v, self._supply_tracker)
+        self._supply_lbl.setText(_supply.panel_html(v, statuses))
 
     # ------------------------------------------------------------------ ETS-M45 relief procurement (pilot only)
     def relief_tab_visible(self) -> bool:

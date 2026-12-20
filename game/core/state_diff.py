@@ -32,6 +32,7 @@ from game.economy import farm_pilot as _farm_mod
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
+from game.space import supply_readiness as _supply
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
 from game.politics.interest_groups import IG_SPECS, M3_IG_SPECS
@@ -568,6 +569,7 @@ class StateDiff:
     farm_pilot: object | None = None  # ETS-M43-C: game.economy.farm_pilot.FarmPilotView (None = OFF)
     relief: object | None = None  # ETS-M45: game.economy.relief_pilot.ReliefView (None = OFF)
     journal: object | None = None  # ETS-M5A: game.history.civil_journal.JournalView (None = OFF)
+    supply: object | None = None  # ETS-M5B: game.space.supply_readiness.SupplyView (None = OFF or not 2035 Shackleton)
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -1435,4 +1437,6 @@ def build_state_diff(
         farm_pilot=_farm_mod.view(st) if st.m43_farm else None,
         relief=_relief_view(st) if st.m45_relief else None,
         journal=_journal_view(st, p_cid) if st.m5a_journal else None,
+        # ETS-M5B-SHACKLETON-SUPPLY-R1: read-only, opt-in (ETS_M5B_SUPPLY_PANEL=1), same pass as the rest of this diff
+        supply=_supply.safe_supply_view(st) if _supply.enabled() else None,
     )
