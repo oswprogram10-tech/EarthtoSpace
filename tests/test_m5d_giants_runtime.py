@@ -546,3 +546,52 @@ def test_game_state_and_save_bytes_are_unchanged(scenario):
         outs.append(json.loads(r.stdout.strip().splitlines()[-1]))
     assert outs[0]["hash"] == outs[1]["hash"]
     assert outs[0]["bytes"] == outs[1]["bytes"]
+
+
+# ----------------------------------------------------------------------------- R2 (Windows review defects)
+# GLSL 3.30 built-in function names (core + deprecated noise*). A user function with one of these names and a
+# different return type is a compile error on strict drivers (AMD Radeon refused "float noise3(vec3)").
+GLSL_BUILTINS = set("""
+radians degrees sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh pow exp log exp2 log2 sqrt inversesqrt
+abs sign floor trunc round roundEven ceil fract mod modf min max clamp mix step smoothstep isnan isinf
+floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat length distance dot cross normalize faceforward
+reflect refract matrixCompMult outerProduct transpose determinant inverse lessThan lessThanEqual greaterThan
+greaterThanEqual equal notEqual any all not textureSize texture textureProj textureLod textureOffset texelFetch
+texelFetchOffset textureProjOffset textureLodOffset textureProjLod textureProjLodOffset textureGrad
+textureGradOffset textureProjGrad textureProjGradOffset dFdx dFdy fwidth noise1 noise2 noise3 noise4
+""".split())
+
+
+def _frag_function_names():
+    import re
+
+    from game.giants_view.shading import FRAG
+
+    return re.findall(r"^\s*(?:float|vec[234]|int|bool|void)\s+(\w+)\s*\(", FRAG, re.M)
+
+
+def test_r2_shader_defines_no_glsl_builtin_name():
+    """Runs everywhere (no GL needed): the shader's own functions avoid every GLSL 3.30 built-in name."""
+    names = _frag_function_names()
+    assert "vnoise3" in names and "main" in names
+    assert not set(names) & GLSL_BUILTINS, set(names) & GLSL_BUILTINS
+
+
+def test_r2_shader_compiles_with_strict_reference_compiler(tmp_path):
+    """glslangValidator (Khronos reference front end) refuses the R1 overload like the AMD driver did."""
+    import shutil
+
+    exe = shutil.which("glslangValidator")
+    if exe is None:
+        pytest.skip("glslangValidator not installed: strict compile NOT checked here")
+    from game.giants_view.shading import FRAG, VERT
+
+    for name, src in (("giant.vert", VERT), ("giant.frag", FRAG)):
+        f = tmp_path / name
+        f.write_text(src.strip() + "\n", encoding="utf-8")
+        r = subprocess.run([exe, str(f)], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stdout + r.stderr
+    bad = tmp_path / "r1.frag"
+    bad.write_text(FRAG.replace("vnoise3", "noise3").strip() + "\n", encoding="utf-8")
+    r = subprocess.run([exe, str(bad)], capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and "noise3" in r.stdout  # the check itself would catch the R1 defect

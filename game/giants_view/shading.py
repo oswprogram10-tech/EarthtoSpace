@@ -43,7 +43,7 @@ const float PI = 3.14159265358979;
 const float FW_MAX = .1;   // equatorial radii, see main()
 
 float hash13(vec3 p3){ p3 = fract(p3 * .1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
-float noise3(vec3 x){
+float vnoise3(vec3 x){   // not "noise3": that is a GLSL built-in returning vec3 (strict drivers refuse the overload)
     vec3 i = floor(x); vec3 f = x - i; vec3 u = f * f * (3. - 2. * f);
     float a = mix(hash13(i), hash13(i + vec3(1., 0., 0.)), u.x);
     float b = mix(hash13(i + vec3(0., 1., 0.)), hash13(i + vec3(1., 1., 0.)), u.x);
@@ -53,7 +53,7 @@ float noise3(vec3 x){
 }
 float fbm(vec3 x){
     float a = .5, s = 0., n = 0.;
-    for (int i = 0; i < octaves; i++) { s += a * noise3(x); n += a; x = x * 2.03 + vec3(1.7, 9.2, 3.1); a *= .5; }
+    for (int i = 0; i < octaves; i++) { s += a * vnoise3(x); n += a; x = x * 2.03 + vec3(1.7, 9.2, 3.1); a *= .5; }
     return s / n;
 }
 float sstep(float e0, float e1, float x){ float t = clamp((x - e0) / (e1 - e0), 0., 1.); return t * t * (3. - 2. * t); }
