@@ -1367,3 +1367,40 @@ def test_finalfix_failing_trial_stops_early_with_the_same_decision(monkeypatch):
         assert oa["last_dispatch"]["why"] == ob["last_dispatch"]["why"]
         assert oa["last_dispatch"]["protect"]["allowed"] == ob["last_dispatch"]["protect"]["allowed"]
     assert any(k >= 0 for k in stops)  # some trials stopped early
+
+
+# ------------------------------------------------------------- ETS-M45-CIVIL-CLOSEOUT (supply ledger, wait display)
+def test_closeout_supply_ledger_separates_encroachment_from_indirect_variance():
+    """The supply and transport ledger (tools/m45_supply_ledger.py) over 104 weeks with the AI on, 3,000 at 1,000
+    pre-positioned at week 0, against the game without the order:
+    - protected supply: relief draws only above each source's keep, never while a Prussian region is below the
+      existing reorder point, never on a saturated edge or one where ordinary cargo waited, the flooded people never
+      get less while relief is counted for them, and nothing is lost, spilled or returned unused;
+    - real support: the flooded people get more before the country's own week-51 shortage, all of it relief fed;
+    - no region-week before that shortage is worse, and after it the other regions' net extra unmet grain is no more
+      than the grain relief fed (no amplification);
+    - the later worse region-weeks are indirect: moving the same amount between two other regions at week 0, with
+      no relief and nobody eating more, also gives them (the shortage's ordinary reorder order is that sensitive).
+    The ledger is not empty: with the supply protection switched off it finds the harm before week 52."""
+    from tools.m45_supply_ledger import analyse, play
+
+    weeks = 104
+    base = play(None, weeks)
+    run = play((QTY, CAP, 0), weeks)
+    res = analyse(base, run)
+    assert res["errors"] == [] and res["draws"] >= 1 and res["drawn"] >= 1.0
+    assert res["A1_below_keep"] == 0 and res["A2_while_short"] == 0 and res["A3_saturated_edge"] == 0
+    assert res["A4_stricken_short"] == [] and res["A5_waste"] == {"lost": 0.0, "overflow": 0.0, "returned": 0.0}
+    o = res["order"]
+    assert o["served"] == pytest.approx(o["delivered"]) == pytest.approx(o["dispatched"]) and o["open_cargo"] == 0
+    assert len(set(o["cargo_ids"])) == len(o["cargo_ids"]) and o["settled"] == pytest.approx(o["spent"])
+    posen = base["posen"]
+    fed_base = sum(base["weeks"][w]["reg"][posen]["got"] for w in range(52))
+    fed_run = sum(run["weeks"][w]["reg"][posen]["got"] for w in range(52))
+    assert fed_run > fed_base + 250.0
+    assert res["C_worse_early"] == 0
+    assert res["B_late_net_other_extra_unmet"] <= res["B_fed"]
+    plac = analyse(base, play("move:312:hist1836.PRU_SAXONY:hist1836.PRU_SILESIA", weeks))
+    assert plac["drawn"] == 0.0 and plac["C_worse_cells"] > 0 and plac["C_first_worse_week"] >= 52
+    mut = analyse(base, play((QTY, CAP, 0), weeks, mutate="no_protect"))
+    assert mut["C_worse_early"] > 0 and mut["B_late_net_other_extra_unmet"] > mut["B_fed"]
