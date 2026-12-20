@@ -1,0 +1,338 @@
+{
+ "mode": "on",
+ "checks": [
+  {
+   "check": "R5: 정착 건설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 1
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 2
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 3
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 4
+    }
+   ]
+  },
+  {
+   "check": "R6: 정착 건설 버튼 A에서 누름 → B 표시 → 누른 채 2px 이동·원위치 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 5
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 6
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 7
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 8
+    }
+   ]
+  },
+  {
+   "check": "R6: 정착 건설 버튼 A에서 누름 → B 표시 → 누른 채 버튼 밖·안 왕복 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 9
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 10
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 11
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 12
+    }
+   ]
+  },
+  {
+   "check": "R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 13
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 14
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 15
+    },
+    {
+     "motion": "still",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 16
+    }
+   ]
+  },
+  {
+   "check": "R6: 일반 증설 버튼 A에서 누름 → B 표시 → 누른 채 2px 이동·원위치 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 17
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 18
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 19
+    },
+    {
+     "motion": "2px",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 20
+    }
+   ]
+  },
+  {
+   "check": "R6: 일반 증설 버튼 A에서 누름 → B 표시 → 누른 채 버튼 밖·안 왕복 → 해제 4/4 주문 없음",
+   "ok": true,
+   "detail": [
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 21
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 22
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 23
+    },
+    {
+     "motion": "out",
+     "pressed_on_a": true,
+     "still_down_after_load": false,
+     "down_after_moving_back": false,
+     "queued_orders": 0,
+     "timeline": 24
+    }
+   ]
+  },
+  {
+   "check": "A: 건설 주문 클릭 → 대기열 1건(지금 게임의 세대 표시), 버튼 잠김",
+   "ok": true,
+   "detail": [
+    24
+   ]
+  },
+  {
+   "check": "B 열기 성공 직후: 탭 대기 없음, B의 건설 버튼 사용 가능",
+   "ok": true,
+   "detail": "거주 모듈 미건설 — '거주 모듈 건설 주문'(기존 모듈 건설 명령)으로 주문하세요(자재는 실제 화물로 도착)"
+  },
+  {
+   "check": "B W10: 거주 모듈 0개·건설 없음·자재/비용 없음(B만 진행한 대조와 해시·국고 같음)",
+   "ok": true,
+   "detail": {
+    "week": 10,
+    "hab_level": 0,
+    "treasury": 1423818.42,
+    "control_treasury": 1423818.42
+   }
+  },
+  {
+   "check": "R5: B W10 일반 증설 건물 레벨·건설 = B 무주문 대조(시험 모듈 미완공)",
+   "ok": true,
+   "detail": {
+    "farm_level": 6,
+    "control": 6
+   }
+  },
+  {
+   "check": "R6: B W10 국고·자재(재고·운송 중)·시설 레벨·건설 수 = B 무주문 대조",
+   "ok": true,
+   "detail": {
+    "week": 10
+   }
+  },
+  {
+   "check": "A 주문을 버렸다는 안내",
+   "ok": true,
+   "detail": [
+    "불러오기 전 게임에서 낸 건설 주문 1건은 불러온 게임에 적용하지 않았습니다 — 필요하면 불러온 게임에서 다시 주문하세요"
+   ]
+  },
+  {
+   "check": "같은 저장 다시 열기: 그 전 건설 주문 적용 안 됨(W12 거주 모듈 0, 건설 없음)",
+   "ok": true,
+   "detail": {
+    "week": 12,
+    "hab_level": 0
+   }
+  },
+  {
+   "check": "B 새 건설 주문: 정확히 1건 접수, 안내 없음",
+   "ok": true,
+   "detail": {
+    "items": 1,
+    "treasury_change": 25048.07
+   }
+  },
+  {
+   "check": "B 새 주문 완공 1회(1단계)",
+   "ok": true,
+   "detail": {
+    "built_week": 15,
+    "level": 1
+   }
+  },
+  {
+   "check": "깨진 파일 불러오기 실패: 같은 게임·같은 세대, A 주문 대기 유지",
+   "ok": true,
+   "detail": {
+    "timeline": 27,
+    "queued": [
+     27
+    ]
+   }
+  },
+  {
+   "check": "실패 뒤 A 주문 정상 접수(건설 1건)",
+   "ok": true,
+   "detail": 1
+  },
+  {
+   "check": "실패 뒤 A 정상 완공",
+   "ok": true,
+   "detail": {
+    "built_week": 8
+   }
+  }
+ ],
+ "steps": [],
+ "final": {
+  "week": 8,
+  "timeline": 27,
+  "messages": [
+   "불러오기 전 게임에서 낸 건설 주문 1건은 불러온 게임에 적용하지 않았습니다 — 필요하면 불러온 게임에서 다시 주문하세요",
+   "저장 완료: a2_week10.sgs",
+   "불러오기 완료: a2_week10.sgs",
+   "불러오기 전 게임에서 낸 건설 주문 1건은 불러온 게임에 적용하지 않았습니다 — 필요하면 불러온 게임에서 다시 주문하세요",
+   "불러오기 완료: b_week0.sgs",
+   "불러오기 실패: 압축을 풀 수 없습니다. 파일이 잘렸거나 손상되었습니다 — 현재 게임은 그대로입니다"
+  ]
+ },
+ "exit_code": 0,
+ "passed": true
+}
