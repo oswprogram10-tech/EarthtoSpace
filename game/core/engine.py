@@ -1687,6 +1687,8 @@ class SimulationCore:
         if st.m5b_settlement:
             # ETS-M5B settlement test (ON only): passenger groups land, then take their next leg over capacity this
             # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)
+            # R2: first the oxygen/water plant gets the fewest qualified residents it needs (test base only)
+            self.last_week_events.extend(_settle.prioritize_life_support(st))
             self.last_week_events.extend(_settle.advance_week(st))
         marks.append(("s8_pops", _now()))
 

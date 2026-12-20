@@ -66,6 +66,10 @@ from game.core.constants import (
     PROF_MACHINIST,
     PROF_MINER,
     STOCKPILE_OFFSET,
+    TIER_INDUSTRY,
+    TIER_LIFE_SUPPORT,
+    TIER_POWER,
+    TIER_RADIATOR,
 )
 
 log = logging.getLogger(__name__)
@@ -687,17 +691,19 @@ def _try_depart(state, v: dict) -> dict | None:
         if reason != prev:
             return _event("M5B_VOYAGE_WAITING", v, reason=reason)
         return None
+    released = 0
     if v["status"] == PLANNED:
-        _board(state, v, src)
+        released = _board(state, v, src)
     state.edge_capacity_used[e] = state.edge_capacity_used[e] + np.asarray(need, dtype=state.edge_capacity_used.dtype)
     v["status"] = EN_ROUTE
     v["wait"] = ""
     v["eta"] = int(state.current_week) + max(1, int(state.edge_transit_weeks[e]))
-    return _event("M5B_VOYAGE_DEPARTED", v, edge=e, eta=int(v["eta"]))
+    return _event("M5B_VOYAGE_DEPARTED", v, edge=e, eta=int(v["eta"]), jobs_released=int(released))
 
 
-def _board(state, v: dict, src: int) -> None:
-    """People leave their cohort (DEPART in the movement ledger) with their share of its cash, which travels with them."""
+def _board(state, v: dict, src: int) -> int:
+    """People leave their cohort (DEPART in the movement ledger) with their share of its cash, which travels with them.
+    Returns the jobs released (R2: jobs held beyond the people of that profession still in the region)."""
     from game.population import movement_ledger as _moves
 
     n = int(v["n"])
@@ -707,9 +713,13 @@ def _board(state, v: dict, src: int) -> None:
     v.update({"cash": cash, "wealth": float(state.pop_wealth[src]), "sol": float(state.pop_sol[src]),
               "literacy": float(state.pop_literacy[src]), "rad": float(state.pop_radical_ratio[src]),
               "loy": float(state.pop_loyalist_ratio[src]), "boarded_week": int(state.current_week)})
+    region, prof = int(state.pop_region_id[src]), int(state.pop_profession[src])
+    excess0 = _job_excess(state, region, prof)
     state.pop_size[src] = np.int32(sz - n)
     state.pop_cash[src] = float(state.pop_cash[src]) - cash
     _moves.record(state, _moves.DEPART, src, -1, n, cash)
+    # R2: the leavers' jobs go with them, so the next week's payroll counts only the qualified people still there
+    return _release_jobs(state, region, prof, max(0, _job_excess(state, region, prof)) - max(0, excess0))
 
 
 def _land(state, v: dict) -> dict:
@@ -741,6 +751,261 @@ def _land(state, v: dict) -> dict:
     tot = state.m5b_settlement["totals"]
     tot["arrived" if v["kind"] == SETTLE else "returned"] += int(v["n"])
     return _event("M5B_SETTLE_ARRIVED" if v["kind"] == SETTLE else "M5B_RETURN_ARRIVED", v, region_uid=int(v["to_uid"]))
+
+
+# ------------------------------------------------------------------------------- jobs (R2: payroll, life support)
+def _region_buildings(state, r: int) -> list[int]:
+    return [int(b) for b in np.flatnonzero(np.asarray(state.bldg_region_id) == int(r)).tolist()]
+
+
+def _is_ls_plant(state, b: int) -> bool:
+    return _outputs(state, b, GID_O2) > 0.0 or _outputs(state, b, GID_H2O) > 0.0
+
+
+def _job_excess(state, r: int, prof: int) -> int:
+    """Jobs of ``prof`` held in region ``r`` minus the people of that profession living there."""
+    if not (0 < int(prof) < state.bldg_employed_by_prof.shape[1]):
+        return 0
+    have = int(np.asarray(state.pop_size)[(np.asarray(state.pop_region_id) == r)
+                                          & (np.asarray(state.pop_profession) == prof)].sum())
+    held = int(state.bldg_employed_by_prof[_region_buildings(state, r), int(prof)].sum())
+    return held - have
+
+
+def _set_ratio(state, b: int, emp=None) -> None:
+    e = state.bldg_employed_by_prof if emp is None else emp
+    ts = int(state.bldg_job_slots[b].sum())
+    if ts > 0:
+        ratio = state.bldg_employment_ratio
+        ratio[b] = np.float32(min(1.0, float(int(e[b].sum())) / float(ts)))
+
+
+def _release_order(state, r: int) -> list[int]:
+    """Buildings in the order their jobs are given up: industry first, then the other tier-2 facilities, then power
+    and cooling, and the oxygen/water plants last (descending building index inside each group)."""
+    def group(b: int) -> int:
+        if _is_ls_plant(state, b):
+            return 3
+        t = int(state.bldg_tier[b])
+        if t in (TIER_RADIATOR, TIER_POWER):
+            return 2
+        return 1 if t == TIER_LIFE_SUPPORT else 0
+    return sorted(_region_buildings(state, r), key=lambda b: (group(b), -b))
+
+
+def _release_jobs(state, r: int, prof: int, cut: int) -> int:
+    """Remove ``cut`` jobs of ``prof`` in region ``r`` (people who left held them). Returns the jobs removed."""
+    left = int(cut)
+    if left <= 0:
+        return 0
+    for b in _release_order(state, r):
+        if left <= 0:
+            break
+        e = int(state.bldg_employed_by_prof[b, prof])
+        if e <= 0:
+            continue
+        k = min(e, left)
+        state.bldg_employed_by_prof[b, prof] = e - k
+        left -= k
+        _set_ratio(state, b)
+    return int(cut) - left
+
+
+@dataclass(frozen=True, slots=True)
+class LifeSupportPlan:
+    need: float          # oxygen (and water) the residents use per week
+    make_before: float   # what the staffed plant makes per week at the start of the plan (next week's stage 2 rule)
+    make_after: float    # ... after the moves
+    moves: tuple[tuple[int, int, int, int], ...]  # (from building or -1 = idle residents, to building, profession, n)
+    ok: bool
+    reasons: tuple[str, ...]
+    ls_staff: int
+
+
+def _sim_efficiency(state, ratio: np.ndarray, six) -> np.ndarray:
+    """Building efficiencies the next stage 2 gives at these employment ratios (the stage-2 kernel on copies of every
+    array it writes; the state is not changed)."""
+    from game.core.constants import GOOD_BASE_PRICES
+    from game.economy.infrastructure import stage2_tiered_infrastructure_kernel
+
+    st = state
+    eff = st.bldg_efficiency.copy()
+    stage2_tiered_infrastructure_kernel(
+        st.region_id.shape[0], st.bldg_id.shape[0], st.pop_id.shape[0], st.region_has_atmosphere,
+        st.region_solar_flux, st.region_base_power_load, st.region_base_heat_load, st.region_power_override,
+        st.region_emergency_power_reserve.copy(), st.region_max_battery_cap, st.region_prev_residual_power.copy(),
+        st.region_local_goods.copy(), st.bldg_region_id, st.bldg_tier, st.bldg_level, ratio, eff, st.bldg_throttle,
+        st.bldg_power_req_per_lvl, st.bldg_heat_gen_per_lvl, st.bldg_power_cap_per_lvl, st.bldg_thermal_cap_per_lvl,
+        st.bldg_out_good_ids, st.bldg_out_qty_per_lvl, st.bldg_is_bankrupt, st.bldg_min_input_ratio,
+        st.bldg_in_good_ids, st.pop_region_id, st.pop_size, GOOD_BASE_PRICES, six.reg_bldg_ptr, six.reg_bldg_idx,
+        six.reg_pop_ptr, six.reg_pop_idx)
+    return eff
+
+
+def _input_ratio(state, b: int) -> float:
+    return max(0.0, min(1.0, float(state.bldg_min_input_ratio[b])))
+
+
+def life_support_plan(state) -> LifeSupportPlan | None:
+    """The fewest moves of the base's own qualified residents that let its oxygen/water plant cover what the residents
+    use (2035 Shackleton test base only; None when OFF or nobody lives there). Read only.
+
+    Real limits only: the plant's job slots and their professions, the residents of those professions (idle first,
+    then jobs in industry, then in power and cooling; never habitation or shielding), the plant's cash for one
+    week's wages, and the power and cooling the next stage 2 gives (the stage-2 kernel itself, so taking a worker from
+    the reactor only counts if the plant really makes more). When power or cooling limits the plant, the power and
+    cooling facilities are staffed first the same way. Each move is kept only if the plant makes more; nothing is
+    created (no people, stock, power or money). What stays short is returned with its reasons."""
+    from game.core.indexes import SpatialIndex
+
+    if not is_on(state):
+        return None
+    st = state
+    r = site_region(st)
+    res = residents(st, r)
+    if res <= 0:
+        return None
+    need = float(res) * LS_PER_PERSON_WEEK
+    bs = _site_buildings(st, r)
+    live = [b for b in bs if int(st.bldg_level[b]) > 0 and int(st.bldg_is_bankrupt[b]) == 0
+            and float(st.bldg_throttle[b]) > 1e-6]
+    ls = [b for b in live if _is_ls_plant(st, b)]
+    if not ls:
+        return LifeSupportPlan(need, 0.0, 0.0, (), False, ("생명유지 설비가 없습니다(미건설·파산·가동 중지)",), 0)
+    chain = [b for b in live if b not in ls and int(st.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER)]
+    # sources besides idle residents: industry only. The other tier-2 facilities (habitation, shielding) are never
+    # drained for this (their own staffing keeps the residents' living standard; the hiring rule decides it)
+    others = sorted([b for b in live if b not in ls and b not in chain and int(st.bldg_tier[b]) >= TIER_INDUSTRY],
+                    key=lambda b: -b)
+    emp = st.bldg_employed_by_prof.copy()
+    ratio = st.bldg_employment_ratio.copy()
+    n_q = emp.shape[1]
+    have = np.zeros(n_q, dtype=np.int64)
+    for p in np.flatnonzero(np.asarray(st.pop_region_id) == r).tolist():
+        q = int(st.pop_profession[p])
+        if 0 < q < n_q:
+            have[q] += int(st.pop_size[p])
+    idle = np.maximum(0, have - emp[bs].sum(axis=0).astype(np.int64))
+    six = SpatialIndex(st)
+
+    def make_of(eff: np.ndarray) -> float:
+        o2 = sum(_outputs(st, b, GID_O2) * int(st.bldg_level[b]) * float(ratio[b]) * float(eff[b]) * _input_ratio(st, b)
+                 for b in ls)
+        h2o = sum(_outputs(st, b, GID_H2O) * int(st.bldg_level[b]) * float(ratio[b]) * float(eff[b])
+                  * _input_ratio(st, b) for b in ls)
+        return float(min(o2, h2o))
+
+    def set_ratio(b: int) -> None:
+        ts = int(st.bldg_job_slots[b].sum())
+        if ts > 0:
+            ratio[b] = np.float32(min(1.0, float(int(emp[b].sum())) / float(ts)))
+
+    eff = _sim_efficiency(st, ratio, six)
+    before = cur = make_of(eff)
+    moves: list[tuple[int, int, int, int]] = []
+    blocked: set = set()
+    wage_short = False
+    for _ in range(600):
+        if cur >= need - 1e-9:
+            break
+        ls_eff = min(float(eff[b]) for b in ls)
+        targets = list(ls) if ls_eff >= 0.999 else list(chain) + list(ls)
+        done = False
+        for t in targets:
+            ts = int(st.bldg_job_slots[t].sum())
+            if ts <= 0:
+                continue
+            rate = float(st.bldg_wage_rate[t])
+            afford = (int(float(st.bldg_cash_reserve[t]) // rate) if rate > 0.0 else 10 ** 9) - int(emp[t].sum())
+            if afford <= 0:
+                wage_short = True
+                continue
+            if t in ls:
+                gain = (min(_outputs(st, t, GID_O2), _outputs(st, t, GID_H2O)) * int(st.bldg_level[t]) * float(eff[t])
+                        * _input_ratio(st, t)) / float(ts)
+                want = int(math.ceil((need - cur) / gain - 1e-9)) if gain > 1e-12 else 1
+            else:
+                want = 1
+            for q in range(1, n_q):
+                vac = int(st.bldg_job_slots[t, q]) - int(emp[t, q])
+                if vac <= 0:
+                    continue
+                srcs = [-1] + [b for b in others] + [b for b in chain if b != t]
+                for s in srcs:
+                    if (t, q, s) in blocked:
+                        continue
+                    avail = int(idle[q]) if s < 0 else int(emp[s, q])
+                    k = min(max(1, want), vac, avail, afford)
+                    if k <= 0:
+                        continue
+                    emp[t, q] += k
+                    if s >= 0:
+                        emp[s, q] -= k
+                        set_ratio(s)
+                    set_ratio(t)
+                    eff2 = _sim_efficiency(st, ratio, six)
+                    new = make_of(eff2)
+                    if new > cur + 1e-9:
+                        cur, eff = new, eff2
+                        if s < 0:
+                            idle[q] -= k
+                        moves.append((int(s), int(t), int(q), int(k)))
+                        done = True
+                        break
+                    emp[t, q] -= k  # no gain (e.g. the reactor would lose the power the plant needs): undo
+                    if s >= 0:
+                        emp[s, q] += k
+                        set_ratio(s)
+                    set_ratio(t)
+                    blocked.add((t, q, s))
+                if done:
+                    break
+            if done:
+                break
+        if not done:
+            break
+    reasons: list[str] = []
+    staff = int(emp[ls].sum())
+    if cur < need - 1e-9:
+        vac_ls = sum(int(st.bldg_job_slots[b].sum()) - int(emp[b].sum()) for b in ls)
+        profs = sorted({q for b in ls for q in range(1, n_q) if int(st.bldg_job_slots[b, q]) > 0})
+        spare = {q: int(idle[q]) + int(sum(int(emp[b, q]) for b in others)) for q in profs}
+        ls_eff = min(float(eff[b]) for b in ls)
+        inp = min(_input_ratio(st, b) for b in ls)
+        if vac_ls <= 0:
+            reasons.append("생명유지 설비 일자리(시설 용량)가 모두 찼습니다")
+        if all(v <= 0 for v in spare.values()):
+            names = "·".join(PROF_KO.get(q, str(q)) for q in profs)
+            reasons.append(f"옮길 수 있는 자격 인력({names})이 없습니다 — 놀고 있거나 산업 시설에서 옮길 사람이 없고, "
+                           "전력·냉각 인력은 옮기면 산소 생산이 늘지 않으며, 거주·차폐 인력은 옮기지 않습니다")
+        if ls_eff < 0.999:
+            reasons.append(f"전력·냉각 부족: 생명유지 설비 효율 {ls_eff:.0%} (원자로·방열판 가동이 선행 조건)")
+        if inp < 0.999:
+            reasons.append(f"생명유지 투입재 부족: 투입 충족 {inp:.0%}")
+        if wage_short:
+            reasons.append("임금 지급 현금 부족: 시설 현금으로 1주 임금을 낼 수 없어 더 배정하지 못함")
+        if not reasons:
+            reasons.append("배정해도 생산이 늘지 않습니다")
+    return LifeSupportPlan(need, before, cur, tuple(moves), cur >= need - 1e-9, tuple(reasons), staff)
+
+
+def prioritize_life_support(state) -> list[dict]:
+    """End of the tick (after stage 8 hiring, before the passenger step), ON only, 2035 Shackleton test base only:
+    apply ``life_support_plan`` (moves of real qualified residents between jobs of the base; nobody, nothing and no
+    money is created). The existing hiring rule is unchanged everywhere else."""
+    plan = life_support_plan(state)
+    if plan is None or not plan.moves:
+        return []
+    st = state
+    for s, t, q, k in plan.moves:
+        st.bldg_employed_by_prof[t, q] += k
+        _set_ratio(st, t)
+        if s >= 0:
+            st.bldg_employed_by_prof[s, q] -= k
+            _set_ratio(st, s)
+    return [{"type": "M5B_LIFE_SUPPORT_STAFFED", "moved": int(sum(m[3] for m in plan.moves)),
+             "need": float(plan.need), "make_before": float(plan.make_before), "make_after": float(plan.make_after),
+             "ok": bool(plan.ok)}]
 
 
 # -------------------------------------------------------------------------------------- save / hash / checks
@@ -898,6 +1163,12 @@ class SettlementView:
     next_id: int = 1
     week: int = 0
     warnings: tuple[str, ...] = ()
+    # R2: per Earth region of the owner, whether the engine's route rule finds a route to / from the base (the same
+    # ``route`` call dispatch_check / withdraw_check make), and the residents free to go home per profession
+    routes: tuple[tuple[int, bool, bool], ...] = ()
+    route_by_origin: tuple[tuple[int, str], ...] = ()
+    site_people: tuple[tuple[int, int], ...] = ()
+    timeline: int = 0  # the UI worker's load generation (game.ui.worker stamps it; the engine never reads it)
 
 
 def _region_name(state, r: int) -> str:
@@ -942,8 +1213,8 @@ def _o2_rate_now(state, b: int) -> float:
 
 def staffing_warnings(state) -> tuple[str, ...]:
     """Read-only notices for a base whose residents are not covered by the staffed support facilities.
-    The existing hiring rule decides who works where (with few residents it can drain the life-support plant over
-    hundreds of weeks); this only says what the screen can see: no gate change, no order, no hiring change."""
+    R2: the test base's oxygen/water plant is staffed first each week (``prioritize_life_support``); what that still
+    cannot cover is named here with its reasons (power, cooling, people, wages, inputs). Read only."""
     if not is_on(state):
         return ()
     r = site_region(state)
@@ -962,6 +1233,10 @@ def staffing_warnings(state) -> tuple[str, ...]:
             left = min(o2, h2o) / max(1e-9, use - make)
             out.append(f"주의: 생명유지 설비 근무자 {staff:,}명 — 산소·물 생산 약 {make:,.0f}/주 < 주민 {res:,}명 소비 {use:,.0f}/주. "
                        f"탱크(산소 {o2:,.0f}·물 {h2o:,.0f})가 줄어 약 {left:,.0f}주 뒤 바닥납니다")
+    plan = life_support_plan(state)
+    if plan is not None and not plan.ok:
+        out.append(f"생명유지 우선 배정 후에도 부족: 산소·물 생산 약 {plan.make_after:,.0f}/주 < 소비 {plan.need:,.0f}/주 "
+                   f"(설비 근무자 {plan.ls_staff:,}명) — " + " / ".join(plan.reasons))
     for b in bs:
         if b in ls_b or int(state.bldg_employed_by_prof[b].sum()) > 0:
             continue
@@ -993,10 +1268,14 @@ def view(state, player: int) -> SettlementView | None:
             n = int(state.pop_size[src]) - _reserved_from(state, int(state.pop_uid[src])) if src >= 0 else 0
             free.append((o, q, max(0, n)))
     lines = []
+    routes = []
+    by_origin = []
     for o, nm in origins:
         rt = route(state, o, r, owner)
+        routes.append((int(o), rt is not None, route(state, r, o, owner) is not None))
         if rt is None:
             lines.append(f"{nm} → 섀클턴: 실제 수송 경로 없음")
+            by_origin.append((int(o), lines[-1]))
             continue
         hops, edges = rt
         parts = []
@@ -1006,6 +1285,12 @@ def view(state, player: int) -> SettlementView | None:
             parts.append(f"{_region_name(state, hops[i])}→{_region_name(state, hops[i + 1])} "
                          f"({li.transit_weeks}주, {win}, 지난주 남은 수송량 {li.capacity_left:,.0f})")
         lines.append(" / ".join(parts))
+        by_origin.append((int(o), lines[-1]))
+    site_people = []
+    for q in SETTLER_PROFESSIONS:
+        src = _cohort(state, r, q)
+        n = int(state.pop_size[src]) - _reserved_from(state, int(state.pop_uid[src])) if src >= 0 else 0
+        site_people.append((int(q), max(0, n)))
     vv = []
     for v in sorted(d["voyages"], key=lambda x: -int(x["id"]))[:20]:
         canc = v["status"] == PLANNED or (v["status"] == WAITING and int(v["leg"]) > 0)
@@ -1038,7 +1323,8 @@ def view(state, player: int) -> SettlementView | None:
                           support_gates(state, 0), origins, tuple(free), tuple(lines), tuple(vv), hab_text,
                           start_text, rule_text, site_region=r, hab_orderable=bool(orderable),
                           headroom=headroom(state), next_id=int(d["next_id"]), week=int(state.current_week),
-                          warnings=staffing_warnings(state))
+                          warnings=staffing_warnings(state), routes=tuple(routes), route_by_origin=tuple(by_origin),
+                          site_people=tuple(site_people))
 
 
 # ------------------------------------------------------------------------------------------ save envelope

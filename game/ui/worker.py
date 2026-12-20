@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
-from game.core.commands import AckJournalCommand, Command, SelectTechCommand
+from game.core.commands import AckJournalCommand, Command, SelectTechCommand, SettlementCommand
 from game.economy import farm_pilot as _farm
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
@@ -19,12 +19,15 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
-    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged)."""
-    if getattr(diff, "journal", None) is None:
-        return diff
+    """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
+    ETS-M5B-FIRST-SETTLEMENT-R2: the same for the settlement view."""
     import dataclasses
 
-    return dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "journal", None) is not None:
+        diff = dataclasses.replace(diff, journal=dataclasses.replace(diff.journal, timeline=int(timeline)))
+    if getattr(diff, "settlement", None) is not None:
+        diff = dataclasses.replace(diff, settlement=dataclasses.replace(diff.settlement, timeline=int(timeline)))
+    return diff
 from game.space.tech import TECH_INDEX_BY_ID, TECH_REJECT_REASON_TEXT, TECH_SPECS, missing_tech_prerequisites
 
 
@@ -129,11 +132,20 @@ class SimWorker(QThread):
         """ETS-M5A-CIVIL-JOURNAL-R2: a journal "확인" clicked on a timeline that a successful load has since replaced
         is dropped (and reported), never applied to the loaded game. Every other command is kept as before."""
         stale = [c for c in cmds if isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline]
-        if not stale:
+        if stale:
+            self.status_message.emit(f"불러오기 전 화면에서 누른 역사 저널 '확인' {len(stale)}건은 적용하지 않았습니다"
+                                     " — 불러온 게임에서 다시 누르세요")
+        # ETS-M5B-FIRST-SETTLEMENT-R2: a settlement order (dispatch / withdraw / cancel) made on a game that a
+        # successful load has since replaced never reaches the loaded game. A failed load keeps the timeline, so
+        # its orders go ahead; orders made on the loaded game carry its timeline and go ahead as usual.
+        old_settle = [c for c in cmds if isinstance(c, SettlementCommand) and int(c.timeline) != self._timeline]
+        if old_settle:
+            self.status_message.emit(f"불러오기 전 게임에서 낸 섀클턴 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
+                                     "않았습니다 — 필요하면 불러온 게임에서 다시 내리세요")
+        if not stale and not old_settle:
             return cmds
-        self.status_message.emit(f"불러오기 전 화면에서 누른 역사 저널 '확인' {len(stale)}건은 적용하지 않았습니다"
-                                 " — 불러온 게임에서 다시 누르세요")
-        return [c for c in cmds if not (isinstance(c, AckJournalCommand) and int(c.timeline) != self._timeline)]
+        return [c for c in cmds if not (isinstance(c, (AckJournalCommand, SettlementCommand))
+                                        and int(c.timeline) != self._timeline)]
 
     def request_save(self, path: str | Path) -> None:
         with self._control_lock:

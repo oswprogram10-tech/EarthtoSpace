@@ -435,6 +435,9 @@ class SettlementCommand(Command):
     count: int = 0
     voyage_id: int = -1
     request_id: str = ""
+    # R2: the UI worker's load generation the click was made on (game.ui.worker.SimWorker drops it once another save
+    # was loaded); the engine itself does not read it. -1 = not from the window.
+    timeline: int = -1
     priority: int = PRIORITY_L4
     type_id: int = 51
 

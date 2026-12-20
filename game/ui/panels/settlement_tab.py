@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from game.core.commands import BuildModuleCommand, SettlementCommand
+from game.space.settlement import REASON_KO
 
 PROF_CHOICES = ((2, "노동자"), (3, "광부"), (4, "기계 기술자"), (6, "엔지니어"))
 HAB_KEY = "building.space_hab_module"
@@ -46,6 +47,7 @@ class SettlementTab(QWidget):
         self._player = -1
         self._clicks = 0
         self._pending: tuple[int, int] | None = None  # (week, next voyage id) of a click waiting for the next diff
+        self._timeline: int | None = None  # R2: load generation of the game the form was filled on
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -142,6 +144,11 @@ class SettlementTab(QWidget):
         back_l.addWidget(self.back_spin)
         back_l.addWidget(self.back_btn)
         lay.addWidget(back_box)
+        self.back_lbl = _label("", "SettlementWithdrawPreview")
+        lay.addWidget(self.back_lbl)
+        for w in (self.home_combo, self.back_prof_combo):
+            w.currentIndexChanged.connect(self._refresh_preview)
+        self.back_spin.valueChanged.connect(self._refresh_preview)
 
         self.rule_lbl = _label("", "SettlementRule")
         lay.addWidget(self.rule_lbl)
@@ -153,6 +160,9 @@ class SettlementTab(QWidget):
         self._player = int(player)
         if view is None:
             return
+        if self._timeline is not None and int(view.timeline) != self._timeline:
+            self._reset_form()  # R2: another save was loaded: nothing filled or clicked on the old game carries over
+        self._timeline = int(view.timeline)
         if self._pending is not None and self._pending != (int(view.week), int(view.next_id)):
             self._pending = None
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
@@ -173,7 +183,6 @@ class SettlementTab(QWidget):
         self.warn_lbl.setText("\n".join(view.warnings))
         self._sync_combo(self.origin_combo, view.origins)
         self._sync_combo(self.home_combo, view.origins)
-        self.route_lbl.setText("경로: " + (" | ".join(view.route_lines) if view.route_lines else "없음"))
         self.voy_table.setRowCount(len(view.voyages))
         for i, v in enumerate(view.voyages):
             for j, val in enumerate((str(v.voyage_id), v.kind, v.profession, f"{v.n:,}", v.route_text, v.where_text)):
@@ -183,9 +192,34 @@ class SettlementTab(QWidget):
                     item.setData(257, bool(v.cancellable))
                 self.voy_table.setItem(i, j, item)
         self.rule_lbl.setText(view.rule_text)
-        self.back_btn.setEnabled(bool(view.is_owner and view.residents > 0 and self._pending is None))
         self.cancel_btn.setEnabled(bool(view.is_owner and self._pending is None))
         self._refresh_preview()
+
+    def _reset_form(self) -> None:
+        """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values."""
+        self._pending = None
+        self.voy_table.clearSelection()
+        self.voy_table.setCurrentCell(-1, -1)
+        self.voy_table.setRowCount(0)
+        for combo in (self.origin_combo, self.home_combo):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.blockSignals(False)
+        for combo in (self.prof_combo, self.back_prof_combo):
+            combo.blockSignals(True)
+            combo.setCurrentIndex(0)
+            combo.blockSignals(False)
+        self.count_spin.blockSignals(True)
+        self.count_spin.setValue(200)
+        self.count_spin.blockSignals(False)
+        self.back_spin.blockSignals(True)
+        self.back_spin.setValue(1)
+        self.back_spin.blockSignals(False)
+
+    def _route_ok(self, region, back: bool) -> bool:
+        v = self._view
+        row = next((x for x in v.routes if int(x[0]) == int(region)), None)
+        return bool(row is not None and (row[2] if back else row[1]))
 
     @staticmethod
     def _sync_combo(combo: QComboBox, items) -> None:
@@ -215,6 +249,8 @@ class SettlementTab(QWidget):
         origin, prof, n = self.origin_combo.currentData(), self.prof_combo.currentData(), int(self.count_spin.value())
         if origin is None:
             return False, "출발할 소유국 지구 지역이 없습니다"
+        if not self._route_ok(origin, back=False):  # the engine's M5B_NO_ROUTE, from the same route rule
+            return False, f"보낼 수 없음 — 경로 없음: {REASON_KO['M5B_NO_ROUTE']}"
         free = next((c for r, q, c in v.origin_people if r == int(origin) and q == int(prof)), 0)
         if free < n:
             return False, f"출발지 인원 부족: 보낼 수 있는 {self.prof_combo.currentText()} {free:,}명"
@@ -225,10 +261,37 @@ class SettlementTab(QWidget):
             return False, f"지원 조건 부족: 지금 추가로 받을 수 있는 인원은 최대 {v.headroom:,}명입니다(위 조건 참조)"
         return True, f"보낼 수 있음: {n:,}명 — 각 구간은 발사 창이 열리고 남은 수송량이 있을 때 출발합니다"
 
+    def withdraw_text(self) -> tuple[bool, str]:
+        """(may send home, why not) for the chosen home region, profession and count: withdraw_check's order."""
+        v = self._view
+        if v is None:
+            return False, ""
+        if not v.is_owner:
+            return False, f"섀클턴 소유국({v.owner_code})만 귀환시킬 수 있습니다"
+        if self._pending is not None:
+            return False, "요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중"
+        home, prof, n = self.home_combo.currentData(), self.back_prof_combo.currentData(), int(self.back_spin.value())
+        if home is None:
+            return False, "돌아갈 소유국 지구 지역이 없습니다"
+        if not self._route_ok(home, back=True):
+            return False, f"귀환시킬 수 없음 — 경로 없음: {REASON_KO['M5B_NO_ROUTE']}"
+        free = next((c for q, c in v.site_people if q == int(prof)), 0)
+        if free < n:
+            return False, f"귀환시킬 수 없음 — 섀클턴 {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
+        return True, f"귀환시킬 수 있음: {n:,}명"
+
     def _refresh_preview(self) -> None:
+        v = self._view
+        if v is not None:
+            origin = self.origin_combo.currentData()
+            line = next((t for r, t in v.route_by_origin if origin is not None and r == int(origin)), "")
+            self.route_lbl.setText("경로: " + (line or "없음"))
         ok, text = self.preview_text()
         self.preview_lbl.setText(text)
         self.send_btn.setEnabled(ok)
+        ok_b, text_b = self.withdraw_text()
+        self.back_lbl.setText(text_b)
+        self.back_btn.setEnabled(ok_b)
 
     # ------------------------------------------------------------------------------------------ commands
     def _request_id(self) -> str:
@@ -243,7 +306,7 @@ class SettlementTab(QWidget):
         self.back_btn.setEnabled(False)
         self.cancel_btn.setEnabled(False)
         self.hab_btn.setEnabled(False)
-        self.preview_lbl.setText("요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중")
+        self._refresh_preview()  # both forms now show "waiting" and keep their buttons off
 
     def _on_build_hab(self) -> None:
         v = self._view
@@ -260,17 +323,17 @@ class SettlementTab(QWidget):
         self.command_emitted.emit(SettlementCommand(
             country_id=self._player, action="dispatch", region_id=int(self.origin_combo.currentData()),
             profession=int(self.prof_combo.currentData()), count=int(self.count_spin.value()),
-            request_id=self._request_id()))
+            request_id=self._request_id(), timeline=int(self._view.timeline)))
         self._mark_pending()
 
     def _on_withdraw(self) -> None:
-        v = self._view
-        if v is None or not v.is_owner or self.home_combo.currentData() is None or self._pending is not None:
+        ok, _ = self.withdraw_text()
+        if not ok:
             return
         self.command_emitted.emit(SettlementCommand(
             country_id=self._player, action="withdraw", region_id=int(self.home_combo.currentData()),
             profession=int(self.back_prof_combo.currentData()), count=int(self.back_spin.value()),
-            request_id=self._request_id()))
+            request_id=self._request_id(), timeline=int(self._view.timeline)))
         self._mark_pending()
 
     def _on_cancel(self) -> None:
@@ -282,5 +345,6 @@ class SettlementTab(QWidget):
         if item is None or not bool(item.data(257)):
             return
         self.command_emitted.emit(SettlementCommand(country_id=self._player, action="cancel",
-                                                    voyage_id=int(item.data(256)), request_id=self._request_id()))
+                                                    voyage_id=int(item.data(256)), request_id=self._request_id(),
+                                                    timeline=int(v.timeline)))
         self._mark_pending()
