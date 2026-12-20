@@ -1416,11 +1416,13 @@ class SimulationCore:
                 st.bldg_level[target_b] = new_lvl
                 tot_slots = 0
                 tot_emp = 0
-                idle_by_prof = self._idle_workers_by_profession(int(st.bldg_region_id[target_b])) if old_lvl > 0 else None
-                # ETS-M5-B: a new building starts fully staffed only where people live. In a region with nobody
-                # (an uncrewed outpost) its jobs open empty, as the weekly hiring step would leave them that same
-                # week; before, 50 workers that did not exist were counted for one payroll (wages to the treasury).
-                staff_new = old_lvl > 0 or bool(np.any((st.pop_region_id == r) & (st.pop_size > 0)))
+                # ETS-M5-B r2: a new building (level 0 -> 1) and an added level both hire, before this week's payroll,
+                # only this region's idle workers of the same profession (people of that profession not holding a job
+                # here; the unemployed qualify only through the weekly hiring step). Computed per completion, after
+                # earlier completions of the same week took theirs, so no person is hired twice. Before, a new
+                # building counted all 50 template jobs as filled whoever lived there: 50 phantom workers in an empty
+                # outpost (r1), and the whole 50-worker payroll paid to a single resident.
+                idle_by_prof = self._idle_workers_by_profession(int(st.bldg_region_id[target_b]))
                 for p in range(PROFESSION_COUNT):
                     s_val = int(st.bldg_job_slots[target_b, p])
                     if old_lvl > 0:
@@ -1429,12 +1431,13 @@ class SimulationCore:
                         new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
                     st.bldg_job_slots[target_b, p] = new_s
                     if old_lvl == 0:
-                        st.bldg_employed_by_prof[target_b, p] = new_s if staff_new else 0
-                    elif idle_by_prof is not None and new_s > s_val and idle_by_prof[p] > 0:
-                        # Staff the added level from this region's idle workers of the same profession (a new
-                        # building starts fully staffed too). Weekly hiring only draws on unemployed pops, so
-                        # an added level otherwise stayed empty and its wage rate rose 2% a week until the
-                        # building's profit, and the owner's dividends, were gone.
+                        hire = min(new_s, int(idle_by_prof[p]))
+                        st.bldg_employed_by_prof[target_b, p] = hire
+                        idle_by_prof[p] -= hire
+                    elif new_s > s_val and idle_by_prof[p] > 0:
+                        # Staff the added level from this region's idle workers of the same profession. Weekly hiring
+                        # only draws on unemployed pops, so an added level otherwise stayed empty and its wage rate
+                        # rose 2% a week until the building's profit, and the owner's dividends, were gone.
                         hire = min(new_s - s_val, int(idle_by_prof[p]))
                         st.bldg_employed_by_prof[target_b, p] += hire
                         idle_by_prof[p] -= hire

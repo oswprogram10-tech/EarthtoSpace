@@ -8,6 +8,7 @@ the normal save/load path, the player (USA) orders the ISRU plant, and the week-
 building materials actually arrive at Shackleton, when the plant completes, and its jobs and wages.
 
 Run (repository root):  .venv\\Scripts\\python tools/m5b_shackleton_uncrewed_repro.py [--weeks 20] [--crewed-landing] [--crewed]
+    [--resident PROF=N ...] [--resident-week 8] [--employed-elsewhere N]
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from game.core.commands import BuildModuleCommand, LaunchMissionCommand  # noqa: E402
-from game.core.constants import GOOD_ID_BY_CODE, STOCKPILE_OFFSET  # noqa: E402
+from game.core.constants import GOOD_ID_BY_CODE, PROF_MACHINIST, STOCKPILE_OFFSET  # noqa: E402
 from game.core.engine import SimulationCore  # noqa: E402
 from game.core.persistence import load_simulation, save_simulation  # noqa: E402
 
@@ -33,6 +34,7 @@ SITE = "luna_shackleton"
 FACILITY = "building.space_isru_plant"
 GID_MODULES = int(GOOD_ID_BY_CODE["goods.spacecraft_modules"])
 GID_PROPELLANTS = int(GOOD_ID_BY_CODE["goods.propellants"])
+RESIDENT_CASH = 50.0  # cash per placed resident, taken from the owner's treasury
 
 
 def build_synthetic(seed: int = 1000, wait_for_cargo: bool = True, uncrewed: bool = True) -> SimulationCore:
@@ -78,14 +80,55 @@ def site_building(core: SimulationCore) -> int:
     raise RuntimeError(f"{FACILITY} not found at {SITE}")
 
 
+def place_residents(core: SimulationCore, residents: dict[int, int], employed_elsewhere: int = 0) -> list[int]:
+    """Put real resident cohorts at the (emptied) site: {profession: people}. Money conserved (cash from the treasury).
+
+    Each resident group reuses one of the site's emptied cohort rows (its culture, religion and generation); a
+    profession the site has no row for (e.g. UNEMPLOYED) relabels a spare emptied row. employed_elsewhere: that many of
+    the MACHINIST residents already hold machinist jobs in the site's reactor (not free for a new building).
+    Returns the rows used.
+    """
+    st = core.state
+    r = int(st.region_code_to_idx[SITE])
+    owner = int(st.region_owner_country_id[r])
+    rows = [int(p) for p in np.flatnonzero(st.pop_region_id == r)]
+    free = [p for p in rows if int(st.pop_size[p]) == 0]
+    used: list[int] = []
+    for prof in sorted(residents):
+        n = int(residents[prof])
+        p = next((x for x in free if int(st.pop_profession[x]) == prof), None)
+        if p is None:
+            p = next(x for x in free if int(st.pop_profession[x]) not in residents)
+            st.pop_profession[p] = prof
+        free.remove(p)
+        cash = RESIDENT_CASH * n
+        st.country_treasury[owner] -= cash
+        st.pop_cash[p] += cash
+        st.pop_size[p] = n
+        used.append(p)
+    if employed_elsewhere:
+        reactor = next(int(b) for b in np.flatnonzero(st.bldg_region_id == r)
+                       if st.bldg_idx_to_key[int(b)] == "building.space_reactor")
+        st.bldg_employed_by_prof[reactor, PROF_MACHINIST] += int(employed_elsewhere)
+        st.bldg_employment_ratio[reactor] = np.float32(
+            st.bldg_employed_by_prof[reactor].sum() / max(1, int(st.bldg_job_slots[reactor].sum())))
+    return used
+
+
 def region_pop(core: SimulationCore, r: int) -> int:
     st = core.state
     return int(st.pop_size[st.pop_region_id == r].sum())
 
 
 def run(weeks: int, crewed_landing: bool, seed: int = 1000, save_dir: Path | None = None,
-        wait_for_cargo: bool = True, uncrewed: bool = True) -> list[dict]:
-    """Synthetic save -> normal load -> order the plant -> weekly rows (the facts the report and tests read)."""
+        wait_for_cargo: bool = True, uncrewed: bool = True, residents: dict[int, int] | None = None,
+        resident_week: int = 8, employed_elsewhere: int = 0, save_at: int | None = None) -> list[dict]:
+    """Synthetic save -> normal load -> order the plant -> weekly rows (the facts the report and tests read).
+
+    residents: placed with place_residents when the week counter reaches resident_week (default 8, the tick before
+    the plant completes in week 9). save_at: at that week the game is saved and reopened (normal path) and the run
+    continues on the reopened game.
+    """
     tmp = Path(save_dir) if save_dir is not None else Path(tempfile.mkdtemp(prefix="m5b_"))
     path = save_simulation(build_synthetic(seed, wait_for_cargo, uncrewed), tmp / "m5b_shackleton_uncrewed.sav")
     core = load_simulation(path)
@@ -97,6 +140,12 @@ def run(weeks: int, crewed_landing: bool, seed: int = 1000, save_dir: Path | Non
     core.enqueue_commands([BuildModuleCommand(country_id=owner, site_id=r, module_type_id=FACILITY)])
     rows: list[dict] = []
     for _ in range(weeks):
+        if residents and int(st.current_week) == resident_week:
+            place_residents(core, residents, employed_elsewhere)
+        if save_at is not None and int(st.current_week) == save_at:
+            core = load_simulation(save_simulation(core, tmp / f"m5b_w{save_at}.sav"))
+            core.set_player_country(owner)
+            st = core.state
         if crewed_landing and int(st.current_week) == 2:
             core.enqueue_commands([LaunchMissionCommand(country_id=owner, mission_id="mission.lunar_crewed_landing")])
         settled0 = int(st.escrow_settled_count_by_region[r])
@@ -108,6 +157,7 @@ def run(weeks: int, crewed_landing: bool, seed: int = 1000, save_dir: Path | Non
             "level": int(st.bldg_level[b]),
             "slots": int(st.bldg_job_slots[b].sum()),
             "employed": int(st.bldg_employed_by_prof[b].sum()),
+            "employed_by_prof": {int(q): int(st.bldg_employed_by_prof[b, q]) for q in np.flatnonzero(st.bldg_employed_by_prof[b])},
             "wages_paid": float(st.bldg_wages_paid[b]),
             "wage_rate": float(st.bldg_wage_rate[b]),
             "cash": float(st.bldg_cash_reserve[b]),
@@ -118,6 +168,7 @@ def run(weeks: int, crewed_landing: bool, seed: int = 1000, save_dir: Path | Non
                        or str(e.get("type", "")).startswith(("MISSION", "CARGO"))],
             "missions": [(e.get("mission_id"), bool(e.get("success"))) for e in ev if e.get("type") == "MISSION"],
             "money": float(st.total_system_money()),
+            "hash": core.get_state_hash(),
             "cargo_settled_here": int(st.escrow_settled_count_by_region[r]) - settled0,
             "modules_here": round(float(st.region_stockpile[r, GID_MODULES - STOCKPILE_OFFSET]), 2),
             "propellant_here": round(float(st.region_stockpile[r, GID_PROPELLANTS - STOCKPILE_OFFSET]), 2),
@@ -132,8 +183,14 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1000)
     ap.add_argument("--crewed-landing", action="store_true")
     ap.add_argument("--crewed", action="store_true", help="keep Shackleton's residents (normal crewed comparison)")
+    ap.add_argument("--resident", action="append", default=[], metavar="PROF=N",
+                    help="real residents placed in week --resident-week, profession id=people (e.g. 3=1 miner, 4=1 machinist)")
+    ap.add_argument("--resident-week", type=int, default=8)
+    ap.add_argument("--employed-elsewhere", type=int, default=0)
     a = ap.parse_args()
-    for row in run(a.weeks, a.crewed_landing, a.seed, uncrewed=not a.crewed):
+    res = {int(k): int(v) for k, v in (x.split("=") for x in a.resident)} or None
+    for row in run(a.weeks, a.crewed_landing, a.seed, uncrewed=not a.crewed, residents=res,
+                   resident_week=a.resident_week, employed_elsewhere=a.employed_elsewhere):
         print(row)
 
 
