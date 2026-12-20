@@ -198,6 +198,7 @@ class MainWindow(QMainWindow):
         # ETS-M5B-LOAD-CONSTRUCTION-R4: the load generation of the game this window shows (the worker announces a new
         # one before the loaded game's first diff); construction clicks carry it so a successful load drops them
         self._ui_timeline = int(self.worker.timeline)
+        self.region_inspector.set_load_generation(self._ui_timeline)
         self.worker.timeline_changed.connect(self._on_timeline_changed)
         for pnl in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
             pnl.command_emitted.connect(self._enqueue_ui_command)
@@ -1096,6 +1097,7 @@ class MainWindow(QMainWindow):
 
     def _on_timeline_changed(self, timeline: int) -> None:
         self._ui_timeline = int(timeline)
+        self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
 
     def _enqueue_ui_command(self, cmd) -> None:
         """Every panel command goes to the worker; a construction order is stamped with the load generation of the game

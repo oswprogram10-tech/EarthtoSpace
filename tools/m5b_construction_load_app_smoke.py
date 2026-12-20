@@ -1,8 +1,10 @@
-"""ETS-M5B-LOAD-CONSTRUCTION-R4: construction orders and loading, through the player's entry point build/m2_app.py.
+"""ETS-M5B-LOAD-CONSTRUCTION-R4/R5: construction orders and loading, through the player's entry point build/m2_app.py.
 
 launch_m2_app() runs unchanged (country dialog, MainWindow, its simulation worker thread). Timers act like the player
 with the window's own buttons; the file dialogs are answered with temp files and weeks are played one at a time.
 
+  R5 (both modes, first): press a construction button while A is on screen right after asking for B, release at the
+      same spot once B is shown, 4 times each (settlement build button ON, region inspector upgrade both): no order.
   --mode on  (ETS_M5B_SETTLEMENT=1 set here, test start "2035년 섀클턴 첫 정착 시험"):
       1 저장 B (week 0, module unbuilt) -> "거주 모듈 건설 주문" on A -> 불러오기 B -> to week 10: no module, no
         construction, the treasury and state hash of B played alone (the Windows review case: 1 module before R4)
@@ -154,6 +156,31 @@ def main() -> int:
             core.step_week()
         return core
 
+    def gesture(w, btn, path, out, n=4):
+        """R5 (Windows review of R4): press the button while A is on screen right after asking for ``path``, release
+        at the same spot once the loaded game is shown; ``out`` gets one row per try."""
+        for _ in range(n):
+            QTest.mousePress(btn, Qt.MouseButton.LeftButton)
+            down = btn.isDown()
+            yield load(w, path)
+            app.processEvents()
+            held = btn.isDown()
+            QTest.mouseRelease(btn, Qt.MouseButton.LeftButton)
+            app.processEvents()
+            q = [c for c in list(w.worker._cmd_queue.queue) if isinstance(c, BuildModuleCommand)]
+            out.append({"pressed_on_a": down, "still_down_after_load": held, "queued_orders": len(q),
+                        "timeline": w.worker.timeline})
+
+    def farm(w):
+        w.switch_panel(0)
+        w._on_region_selected(0)  # Kennedy (USA)
+        app.processEvents()
+        ri = w.region_inspector
+        ri._tabs.setCurrentIndex(1)
+        ri._bldg_table.setCurrentCell(0, 0)
+        app.processEvents()
+        return ri._btn_upgrade, int(ri._bldg_table.item(0, 0).data(256).bldg_id)
+
     def jobs(w, b):
         return [x for x in w.worker._core.state.construction_queue if int(x.get("building_id", -1)) == b]
 
@@ -171,10 +198,26 @@ def main() -> int:
         # 1 A -> B
         b_path = tmp / "b_week0.sgs"
         yield save(w, b_path)
+        # R5: press on A, load B, release on B -- the settlement build button, then the general upgrade, 4 times each
+        rows: list = []
+        yield from gesture(w, tab.hab_btn, b_path, rows)
+        check("R5: 정착 건설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
+                                     for x in rows) and tab.hab_btn.isEnabled() and tab._pending is None, rows)
+        ubtn, fb = farm(w)
+        f_lvl0 = int(w.worker._core.state.bldg_level[fb])
+        rows = []
+        yield from gesture(w, ubtn, b_path, rows)
+        check("R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
+                                     for x in rows), rows)
+        w.switch_panel(1)
+        pnl._tabs.setCurrentIndex(pnl._settlement_tab_index)
+        app.processEvents()
         QTest.mouseClick(tab.hab_btn, Qt.MouseButton.LeftButton)
         q = [c for c in list(w.worker._cmd_queue.queue) if isinstance(c, BuildModuleCommand)]
-        check("A: 건설 주문 클릭 → 대기열 1건(게임 세대 0 표시), 버튼 잠김",
-              len(q) == 1 and q[0].timeline == 0 and not tab.hab_btn.isEnabled(), [c.timeline for c in q])
+        check("A: 건설 주문 클릭 → 대기열 1건(지금 게임의 세대 표시), 버튼 잠김",
+              len(q) == 1 and q[0].timeline == w.worker.timeline and not tab.hab_btn.isEnabled(), [c.timeline for c in q])
         yield load(w, b_path)
         app.processEvents()
         check("B 열기 성공 직후: 탭 대기 없음, B의 건설 버튼 사용 가능",
@@ -188,6 +231,10 @@ def main() -> int:
               and float(st.country_treasury[0]) == float(ctl.state.country_treasury[0]),
               {"week": week_of(w), "hab_level": lvl(), "treasury": round(float(st.country_treasury[0]), 2),
                "control_treasury": round(float(ctl.state.country_treasury[0]), 2)})
+        check("R5: B W10 일반 증설 건물 레벨·건설 = B 무주문 대조(시험 모듈 미완공)",
+              int(st.bldg_level[fb]) == int(ctl.state.bldg_level[fb]) == f_lvl0
+              and len(jobs(w, fb)) == len([x for x in ctl.state.construction_queue if int(x.get("building_id", -1)) == fb])
+              and lvl() == 0, {"farm_level": int(st.bldg_level[fb]), "control": int(ctl.state.bldg_level[fb])})
         check("A 주문을 버렸다는 안내", any("건설 주문 1건은 불러온 게임에 적용하지 않았습니다" in m for m in msgs),
               [m for m in msgs if "건설" in m])
         w.grab().save(str(a.out / "m5b_construction_load_app_b_w10.png"))
@@ -255,6 +302,21 @@ def main() -> int:
                   st.region_code_to_idx["luna_shackleton"])].sum()) == 1950)
         s0 = tmp / "normal_w0.sgs"
         yield save(w, s0)
+        ubtn, fb = farm(w)
+        f_lvl0 = int(w.worker._core.state.bldg_level[fb])
+        rows: list = []
+        yield from gesture(w, ubtn, s0, rows)
+        check("R5: 일반 증설 버튼 A에서 누름 → B 표시 후 같은 자리 해제 4/4 주문 없음(누름 취소)",
+              len(rows) == 4 and all(x["pressed_on_a"] and not x["still_down_after_load"] and x["queued_orders"] == 0
+                                     for x in rows), rows)
+        while week_of(w) < 10:
+            yield step(w)
+        ctl = control(w, s0, 10)
+        check("R5: W10 증설 건물 레벨·건설·해시 = 무주문 대조",
+              int(w.worker._core.state.bldg_level[fb]) == int(ctl.state.bldg_level[fb]) == f_lvl0
+              and w.worker._core.get_state_hash() == ctl.get_state_hash(),
+              {"level": int(w.worker._core.state.bldg_level[fb]), "control": int(ctl.state.bldg_level[fb])})
+        yield load(w, s0)
         w._on_region_selected(0)  # Kennedy (USA)
         app.processEvents()
         ri = w.region_inspector
@@ -264,7 +326,8 @@ def main() -> int:
         n0 = len(jobs(w, b))
         QTest.mouseClick(ri._btn_upgrade, Qt.MouseButton.LeftButton)
         q = [c for c in list(w.worker._cmd_queue.queue) if isinstance(c, BuildModuleCommand)]
-        check("지역 정보 증설 클릭 → 대기열 1건(세대 0)", len(q) == 1 and q[0].timeline == 0, [c.module_type_id for c in q])
+        check("지역 정보 증설 클릭 → 대기열 1건(지금 게임의 세대)", len(q) == 1 and q[0].timeline == w.worker.timeline,
+              [c.module_type_id for c in q])
         yield load(w, s0)
         yield step(w)
         check("불러오기 전 증설 주문은 적용 안 됨(건설 없음, 안내)",

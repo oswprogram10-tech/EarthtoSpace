@@ -48,6 +48,7 @@ class SettlementTab(QWidget):
         self._clicks = 0
         self._pending: tuple[int, int] | None = None  # (week, next voyage id) of a click waiting for the next diff
         self._timeline: int | None = None  # R2: load generation of the game the form was filled on
+        self._hab_press_timeline: int | None = None  # R5: load generation the build button's press began on
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -68,6 +69,7 @@ class SettlementTab(QWidget):
         self.hab_lbl = _label("", "SettlementHab")
         self.hab_btn = QPushButton("거주 모듈 건설 주문")
         self.hab_btn.setObjectName("SettlementBuildHab")
+        self.hab_btn.pressed.connect(self._on_build_hab_pressed)
         self.hab_btn.clicked.connect(self._on_build_hab)
         hab_l.addWidget(self.hab_lbl)
         hab_l.addWidget(self.hab_btn)
@@ -196,8 +198,11 @@ class SettlementTab(QWidget):
         self._refresh_preview()
 
     def _reset_form(self) -> None:
-        """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values."""
+        """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values.
+        R5: a press of the build button still held from the old game is cancelled (its release clicks nothing)."""
         self._pending = None
+        if self.hab_btn.isDown():
+            self.hab_btn.setDown(False)
         self.voy_table.clearSelection()
         self.voy_table.setCurrentCell(-1, -1)
         self.voy_table.setRowCount(0)
@@ -308,10 +313,18 @@ class SettlementTab(QWidget):
         self.hab_btn.setEnabled(False)
         self._refresh_preview()  # both forms now show "waiting" and keep their buttons off
 
+    def _on_build_hab_pressed(self) -> None:
+        # mouse press, Space key or click(): Qt emits pressed before clicked for every activation
+        self._hab_press_timeline = None if self._view is None else int(self._view.timeline)
+
     def _on_build_hab(self) -> None:
+        press = self._hab_press_timeline
+        self._hab_press_timeline = None
         v = self._view
         if v is None or not v.is_owner or not v.hab_orderable or self._pending is not None:
             return
+        if press is not None and press != int(v.timeline):
+            return  # R5: pressed on the game before a successful load, released on the loaded one: no order
         self.command_emitted.emit(BuildModuleCommand(country_id=self._player, site_id=int(v.site_region),
                                                      module_type_id=HAB_KEY, timeline=int(v.timeline)))
         self._mark_pending()
