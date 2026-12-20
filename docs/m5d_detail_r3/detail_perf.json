@@ -1,0 +1,199 @@
+{
+ "gl": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "size": [
+  646,
+  754
+ ],
+ "frames": 7,
+ "views": {
+  "gangwon_jeongseon/wide": {
+   "off": {
+    "triangles": 957770,
+    "draw_calls": 15,
+    "instances": 168,
+    "near_instances": 0,
+    "far_instances": 168,
+    "frame_ms_median": 50.86
+   },
+   "on": {
+    "triangles": 360730,
+    "draw_calls": 14,
+    "instances": 65,
+    "near_instances": 0,
+    "far_instances": 65,
+    "frame_ms_median": 40.76
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 62.3
+  },
+  "gangwon_jeongseon/mid": {
+   "off": {
+    "triangles": 2224256,
+    "draw_calls": 16,
+    "instances": 429,
+    "near_instances": 0,
+    "far_instances": 429,
+    "frame_ms_median": 85.56
+   },
+   "on": {
+    "triangles": 562858,
+    "draw_calls": 15,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 49.7
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 74.7
+  },
+  "gangwon_jeongseon/near": {
+   "off": {
+    "triangles": 3297971,
+    "draw_calls": 33,
+    "instances": 537,
+    "near_instances": 102,
+    "far_instances": 435,
+    "frame_ms_median": 161.83
+   },
+   "on": {
+    "triangles": 1070113,
+    "draw_calls": 26,
+    "instances": 120,
+    "near_instances": 18,
+    "far_instances": 102,
+    "frame_ms_median": 112.22
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 67.6
+  },
+  "gyeonggi_anseong/wide": {
+   "off": {
+    "triangles": 776970,
+    "draw_calls": 13,
+    "instances": 113,
+    "near_instances": 0,
+    "far_instances": 113,
+    "frame_ms_median": 43.83
+   },
+   "on": {
+    "triangles": 306870,
+    "draw_calls": 12,
+    "instances": 70,
+    "near_instances": 0,
+    "far_instances": 70,
+    "frame_ms_median": 37.06
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 60.5
+  },
+  "gyeonggi_anseong/mid": {
+   "off": {
+    "triangles": 2353880,
+    "draw_calls": 20,
+    "instances": 468,
+    "near_instances": 0,
+    "far_instances": 468,
+    "frame_ms_median": 75.13
+   },
+   "on": {
+    "triangles": 389220,
+    "draw_calls": 16,
+    "instances": 73,
+    "near_instances": 0,
+    "far_instances": 73,
+    "frame_ms_median": 38.02
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 83.5
+  },
+  "gyeonggi_anseong/near": {
+   "off": {
+    "triangles": 3101801,
+    "draw_calls": 38,
+    "instances": 498,
+    "near_instances": 103,
+    "far_instances": 395,
+    "frame_ms_median": 113.19
+   },
+   "on": {
+    "triangles": 561094,
+    "draw_calls": 25,
+    "instances": 109,
+    "near_instances": 24,
+    "far_instances": 85,
+    "frame_ms_median": 57.06
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 81.9
+  },
+  "jeolla_beopseongpo/wide": {
+   "off": {
+    "triangles": 1113618,
+    "draw_calls": 15,
+    "instances": 159,
+    "near_instances": 0,
+    "far_instances": 159,
+    "frame_ms_median": 85.52
+   },
+   "on": {
+    "triangles": 733392,
+    "draw_calls": 13,
+    "instances": 96,
+    "near_instances": 0,
+    "far_instances": 96,
+    "frame_ms_median": 79.17
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 34.1
+  },
+  "jeolla_beopseongpo/mid": {
+   "off": {
+    "triangles": 4138020,
+    "draw_calls": 23,
+    "instances": 640,
+    "near_instances": 0,
+    "far_instances": 640,
+    "frame_ms_median": 176.6
+   },
+   "on": {
+    "triangles": 1223068,
+    "draw_calls": 18,
+    "instances": 156,
+    "near_instances": 0,
+    "far_instances": 156,
+    "frame_ms_median": 128.49
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 70.4
+  },
+  "jeolla_beopseongpo/near": {
+   "off": {
+    "triangles": 6089406,
+    "draw_calls": 45,
+    "instances": 596,
+    "near_instances": 141,
+    "far_instances": 455,
+    "frame_ms_median": 212.85
+   },
+   "on": {
+    "triangles": 1060736,
+    "draw_calls": 31,
+    "instances": 150,
+    "near_instances": 27,
+    "far_instances": 123,
+    "frame_ms_median": 107.55
+   },
+   "pixels_differing": 0,
+   "max_channel_diff": 0,
+   "triangles_saved_pct": 82.6
+  }
+ }
+}
