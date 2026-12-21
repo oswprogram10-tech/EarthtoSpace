@@ -608,7 +608,9 @@ def save_resume(variant: str, seed: int, ai: bool, workdir: Path | None = None, 
             "refused_by_official_data_session": refused}
 
 
-def play(variant: str, workdir: Path | None) -> int:
+def play(variant: str, workdir: Path | None, data: Path | None = None) -> int:
+    """Open the real game on a variant. ``data`` (R2-23 review only) replaces the variant's resource data file, e.g.
+    the R1 data for the save-guidance check; it is never a default."""
     problems = check(ROOT)
     if problems:
         for p in problems:
@@ -616,6 +618,8 @@ def play(variant: str, workdir: Path | None) -> int:
         return 1
     scen, _ = variant_files(variant)
     os.environ.update(_resource_env(variant))
+    if data is not None:
+        os.environ["ETS_M46_RESOURCE_DATA"] = str(Path(data).resolve())
     work = (workdir or (ROOT / RUN_DIR / variant)).resolve()
     (work / "saves").mkdir(parents=True, exist_ok=True)
     os.chdir(work)  # the window's save / open dialogs default to ./saves: the review folder, not the normal one
