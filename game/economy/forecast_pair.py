@@ -470,15 +470,16 @@ def census_gone(base, c: dict | None) -> list:
     return [] if b is None else b.gone(c)
 
 
-def census_gate(base, series: list, final: bool = True) -> list:
+def census_gate(base, series: list, final: bool = True, waits: list | None = None) -> list:
     """The per-resource check of a run against its baseline (ETS-M45-R12; R13: by kernel object identity, see
     ``game/economy/handle_identity.py``): the problems found, [] when it passes. No allowance, no moving baseline.
     ``base`` must be an ``identity_baseline()`` and every census its ``census()``: anything else (a census by slot
-    number only, None, a comparison that failed) fails as 미검증. ``final`` is kept for callers."""
+    number only, None, a comparison that failed) fails as 미검증. ``final`` is kept for callers. ``waits``: see
+    ``handle_identity.Baseline.gate`` (a warm worker's sender renews its queue wait lock at every wait)."""
     b = _baseline_of(base)
     if b is None:
         return ["no kernel-object identity baseline (a slot number, type and access is not an identity): 미검증"]
-    return b.gate(series)
+    return b.gate(series, waits)
 
 
 def census_host_closed(base, c: dict | None) -> dict:

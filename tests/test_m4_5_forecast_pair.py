@@ -488,6 +488,7 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
     _warm()
     FP.shutdown()  # the baseline after one generation (Linux keeps Python's one shared resource-tracker pipe)
     FP.set_enabled(True, check_pool=False)
+    led_none = _Ledger(_baseline())  # no session: for the end, after this test's session is closed
     FP.session()  # R13: with the idle session this test keeps across its iterations (its own lock is no leak)
     base = _baseline()
     led = _Ledger(base)
@@ -510,11 +511,13 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
         gen = None  # R13: this test's own reference to the ended generation
         led.check(i)
         assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
+    led.finish()
     FP.shutdown()
     s = None
-    FP.session()  # a fresh idle session, as in the baseline
-    led.check("end")
-    led.finish()
+    # the end against the fixed no-session baseline (a fresh idle session here would be another lock object in
+    # place of the baseline session's: on Windows another Semaphore, rightly told apart by kernel object)
+    led_none.check("end")
+    led_none.finish()
 
 
 def test_after_max_failures_the_pair_stays_serial(w11, pair_on, monkeypatch):
@@ -1247,7 +1250,28 @@ def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
     base = _baseline_after_one_generation()
     led = _Ledger(base)
     s = _warm()
-    warm = _baseline()  # with the worker running, before the first call; fixed
+    from game.economy import handle_identity as HI
+
+    # with the worker running, before the first call; fixed. The sender renews its queue wait lock at every wait
+    # (once a second): on Windows that one Semaphore is identified exactly by its own handle (never counted away)
+    for _ in range(20):
+        w0 = HI.pair_wait_semaphores()
+        warm = _baseline()
+        w1 = HI.pair_wait_semaphores()
+        if w0 is not None and w0 == w1:
+            break
+    assert w1 is not None, "the sender's wait lock could not be identified: 미검증"
+
+    def warm_gate():
+        for _ in range(20):
+            n0 = HI.pair_wait_semaphores()
+            c = warm[2].census()
+            n1 = HI.pair_wait_semaphores()
+            if n0 is not None and n0 == n1:
+                return threading.active_count(), FP.census_gate(warm[2], [c], waits=[(w1, n1)])
+            time.sleep(0.05)
+        return threading.active_count(), ["the sender's wait lock could not be identified: 미검증"]
+
     used0 = s.stats["used"]
     for i in range(6):
         q = float(40 + 13 * i)
@@ -1257,8 +1281,15 @@ def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
         s.finish(tok, False)
         assert got is not None and s.stats["used"] == used0 + i + 1
         got = None
-        x = _settle(warm)
-        assert _same(x, warm), (i, x[1]["kinds"], warm[1]["kinds"])
+        t0 = time.time()
+        while True:
+            FP.reclaim(0.0)
+            gc.collect()
+            threads, bad = warm_gate()
+            if (threads == warm[0] and not bad) or time.time() - t0 > 5:
+                break
+            time.sleep(0.05)
+        assert threads == warm[0] and not bad, (i, threads, warm[0], bad)
         objs = FP.live_objects()
         assert objs["generations"] == 1 and objs["unjoined"] == 1 and objs["processes"] == 1, (i, objs)
         assert objs["workers"] == 1 and objs["pipe_ends"] <= 4, (i, objs)

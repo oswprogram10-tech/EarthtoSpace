@@ -108,6 +108,7 @@ def probe() -> int:
     sys.path.insert(0, ROOT)
     import game.core.engine  # noqa: F401 - import order
     from game.economy import forecast_pair as FP
+    from game.economy import handle_identity  # noqa: F401 - loaded before any baseline (its own lock is a Semaphore)
 
     def kinds():
         gc.collect()
@@ -270,6 +271,9 @@ def identity_controls(FP) -> bool:
     3. A deliberately kept ``_Gen.outbox.mutex`` of a real generation (negative group), three times: the gate must
        fail while it is kept (Windows: one new Semaphore), and pass against the same fixed baseline once it is let go
        (Linux: a lock holds no descriptor, so the kept case is not applicable there and is printed as such).
+    4. A warm worker running: across the sender's queue wait renewals (a new Python lock, one Semaphore on Windows,
+       at every wait) the gate passes with that lock identified exactly by its own handle; one extra lock of anyone
+       must still fail it.
     Every baseline's diagnostic references must all be released (``close``), and none held at the end."""
     import gc
     import subprocess
@@ -432,6 +436,54 @@ def identity_controls(FP) -> bool:
               + (f"gate {'FAILS as required' if sem else 'MISSED IT'}: {sem[:1] or kept[:2]}" if win else
                  f"not applicable on Linux (a lock holds no descriptor; gate {kept or 'pass'})")
               + f"; let go: {'pass against the same fixed baseline' if not freed else freed[:2]}", flush=True)
+    # 4. a warm worker running: its sender renews its queue wait lock at every wait (once a second); that lock is
+    # identified exactly by its own handle, and nothing else is: one more lock of anyone fails the gate
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    s = FP.session()
+    if not s.wait_ready(300):
+        print(f"identity control 4: no worker became ready: {s.stats}", flush=True)
+        ok = False
+    else:
+        verified = HI.lock_mapping_verified() if win else True
+        for _ in range(20):
+            w0 = HI.pair_wait_semaphores()
+            b = FP.identity_baseline()
+            w1 = HI.pair_wait_semaphores()
+            if w0 is not None and w0 == w1:
+                break
+            b.close()
+
+        def gate_now():
+            for _ in range(20):
+                n0 = HI.pair_wait_semaphores()
+                c = b.census()
+                n1 = HI.pair_wait_semaphores()
+                if n0 is not None and n0 == n1:
+                    return FP.census_gate(b, [c], waits=[(w1, n1)]), n1
+                time.sleep(0.05)
+            return ["the sender's wait lock could not be identified: 미검증"], None
+
+        renewed = []
+        quiet = []
+        for _ in range(3):
+            time.sleep(1.2)  # the sender's wait (1 s) ends and a new one begins
+            g, now = gate_now()
+            quiet.append(g)
+            renewed.append(list(b.renewed))
+        extra = threading.Lock()
+        g_extra, _now = gate_now()
+        del extra
+        caught = any("new Semaphore" in x for x in g_extra) if win else not g_extra
+        good = verified and w1 is not None and not any(quiet) and caught and (bool(any(renewed)) if win else True)
+        ok = ok and good
+        print(f"identity control 4 (warm worker; lock reading verified {verified}): sender wait lock at the baseline "
+              f"{sorted(w1) if w1 is not None else '미검증'}; three measurements across its renewals "
+              f"{['pass' if not q else q[:2] for q in quiet]}, identified as renewed {renewed}; one extra lock: "
+              + (f"gate {'FAILS as required' if caught else 'MISSED IT'} {g_extra[:2]}" if win else
+                 "not applicable on Linux (a lock holds no descriptor)"), flush=True)
+        ok = release(b, "control 4") and ok
+    s = None
     FP.shutdown()
     FP.set_enabled(None)
     left = HI.held_references()
@@ -505,20 +557,41 @@ def child(case: str, count: int, out_path: str) -> int:
         while True:
             FP.reclaim(0.0)
             gc.collect()
-            x = snap(against)
+            if against is not None and against is warm_ident[0]:
+                x, x["waits"] = consistent(lambda: snap(against))
+            else:
+                x = snap(against)
             if test(x, b) or time.time() - t0 >= timeout:
                 x["objects"] = FP.live_objects()
                 return x
             time.sleep(0.05)
 
     warm_ident: list = [None]  # warm_reuse: a second fixed baseline, taken with the worker running
+    warm_waits: list = [None]  # the sender's queue wait lock(s) at that baseline (handle_identity)
+    from game.economy import handle_identity as HI
+
+    def consistent(measure):
+        """``measure()`` with the pair's queue wait locks read before and after it; retried (bounded) until both
+        readings agree (the sender renews its wait lock once a second): (result, wait-lock slots or None)."""
+        for _ in range(20):
+            w0 = HI.pair_wait_semaphores()
+            r = measure()
+            w1 = HI.pair_wait_semaphores()
+            if w0 is not None and w0 == w1:
+                return r, w1
+            time.sleep(0.05)
+        return r, None
+
+    def warm_gate(x) -> list:
+        return FP.census_gate(warm_ident[0], [x["census"]], waits=[(warm_waits[0], x.get("waits"))])
 
     def same_warm(x, w) -> bool:
         """With the warm worker still running: exactly as before the first call (threads, the worker, every handle
-        by kernel object against the fixed warm baseline)."""
+        by kernel object against the fixed warm baseline; the sender's queue wait lock, renewed at every wait, is
+        identified exactly by its own handle, never counted away)."""
         return (x["threads"] == w["threads"] and x["workers"] == w["workers"] and
                 x["pair_threads"] == w["pair_threads"] and x["census"] is not None and
-                not FP.census_gate(warm_ident[0], [x["census"]]) and x["py"] == w["py"])
+                not warm_gate(x) and x["py"] == w["py"])
 
     def wait_reaped(s, gen, timeout: float = 10.0) -> None:
         t0 = time.time()
@@ -639,8 +712,17 @@ def child(case: str, count: int, out_path: str) -> int:
         b = dict(s.stats)
         equal = 0
         FP.reclaim(0.0)
-        warm_ident[0] = FP.identity_baseline()  # with the worker running, before the first call; fixed
+        # with the worker running, before the first call; fixed (taken while the sender's wait lock is unchanged)
+        for _ in range(20):
+            wb0 = HI.pair_wait_semaphores()
+            warm_ident[0] = FP.identity_baseline()
+            wb1 = HI.pair_wait_semaphores()
+            if wb0 is not None and wb0 == wb1:
+                break
+            warm_ident[0].close()
+        warm_waits[0] = wb1
         warm = snap(warm_ident[0])
+        renewed_seen = []
         warm_rows = []
         for i in range(count):
             q = float(40 + 13 * i)
@@ -662,13 +744,15 @@ def child(case: str, count: int, out_path: str) -> int:
             warm_rows.append(x["census"]["total"] if x["census"] else -1)
             if not same_warm(x, warm):
                 problems.append(f"iteration {i}: after the call threads {x['threads']}/{warm['threads']}, "
-                                f"handles {x['census']['kinds'] if x['census'] else None} / "
-                                f"{warm['census']['kinds'] if warm['census'] else None}")
+                                f"gate {warm_gate(x)[:4]}")
+            renewed_seen.append(list(warm_ident[0].renewed))
             if x["objects"]["generations"] != 1 or x["objects"]["unjoined"] != 1 or \
                     x["objects"]["pipe_ends"] > 4 or x["objects"]["processes"] != 1:
                 problems.append(f"iteration {i}: pair objects with one warm worker {x['objects']}")
         print(f"  warm_reuse: handles total with the worker running, after each call {warm_rows} "
-              f"(before the first {warm['census']['total'] if warm['census'] else -1})", flush=True)
+              f"(before the first {warm['census']['total'] if warm['census'] else -1}); the sender's queue wait "
+              f"lock at the baseline {sorted(warm_waits[0]) if warm_waits[0] is not None else '미검증'}, "
+              f"identified as renewed after each call {renewed_seen}", flush=True)
         wrel = warm_ident[0].close()
         if not wrel["ok"]:
             problems.append(f"warm baseline: diagnostic references not all released {wrel}")

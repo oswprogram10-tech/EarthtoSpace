@@ -331,13 +331,27 @@ class Baseline:
     def gone(self, c: dict | None) -> list:
         return [] if c is None else [list(g) for g in c["gone"]]
 
-    def gate(self, series: list) -> list:
-        """The problems of a run's measurements against this baseline ([] = passes); see the module text."""
+    def gate(self, series: list, waits: list | None = None) -> list:
+        """The problems of a run's measurements against this baseline ([] = passes); see the module text.
+        ``waits`` (optional, one per census): (baseline wait-lock slots, wait-lock slots at that census) from
+        ``pair_wait_semaphores``: a new Semaphore that is exactly a pair queue's live wait lock now, or a gone
+        baseline Semaphore that was the baseline's wait lock, is listed in ``self.renewed``, not a problem; the
+        Semaphore count stays exact. Nothing else is exempted."""
+        self.renewed = []
         bad = [f"baseline: {p}" for p in self.problems]  # reported, and the run is still judged below
         if self.census0 is None or not series or any(c is None for c in series):
             return bad + ["handle census unavailable: 미검증"]
         so_kinds = {k for k, _d in self.slot_only.values()}
         for i, c in enumerate(series):
+            w = waits[i] if waits is not None and i < len(waits) else None
+            if waits is not None and (w is None or w[0] is None or w[1] is None):
+                bad.append(f"iteration {i}: the pair's wait locks could not be identified: 미검증")
+                w = None
+            # a slot holding a pair queue's wait lock NOW holds exactly that live lock's Semaphore (read from the
+            # lock itself); a baseline slot that held the baseline's wait lock and no longer refers to that object
+            # is that lock ended. By object, not by slot: the new wait lock usually takes the old one's slot.
+            w_new = set(w[1]) if w else set()
+            w_gone = set(w[0]) if w else set()
             if c.get("how") != self.how:
                 bad.append(f"iteration {i}: not measured against this baseline: 미검증")
                 continue
@@ -351,6 +365,9 @@ class Baseline:
                     bad.append(f"iteration {i}: handles held by slot (the system refuses a reference) changed: "
                                f"gone or changed {lost[:6]}, new {extra[:6]}")
             for slot, k, d in self.new(c):
+                if k == "Semaphore" and slot in w_new:
+                    self.renewed.append(f"iteration {i}: Semaphore {slot}: a pair queue's current wait lock")
+                    continue
                 if not WIN or k in PAIR_KINDS:
                     same_slot = " (same slot as a baseline handle, another object)" if slot in \
                         c["replaced_same_slot"] else ""
@@ -359,6 +376,9 @@ class Baseline:
                 if WIN and k not in PAIR_KINDS and n > self.kinds.get(k, 0):
                     bad.append(f"iteration {i}: {k} {self.kinds.get(k, 0)} -> {n} (above the baseline)")
             for slot, k, d in self.gone(c):
+                if k == "Semaphore" and slot in w_gone:
+                    self.renewed.append(f"iteration {i}: Semaphore {slot}: the baseline's wait lock, ended")
+                    continue
                 if k in EXACT_KINDS:
                     bad.append(f"iteration {i}: baseline {k} {slot} ({d}) gone")
             for k in EXACT_KINDS:
@@ -451,3 +471,87 @@ def settled(base: Baseline, timeout: float = 5.0, before=None) -> dict | None:
         if c is None or not base.gate([c]) or time.perf_counter() >= t_end:
             return c
         time.sleep(0.05)
+
+
+# ------------------------------------------------------- the sender's wait lock (Windows: renewed at every wait)
+# A thread blocked in ``queue.Queue.get(timeout=...)`` waits in ``threading.Condition.wait``, which allocates a NEW
+# Python lock for every wait (CPython ``Condition._waiters``) and frees it when the wait ends: on Windows one new
+# Semaphore handle per wait, in place of the last one (usually in the very same slot). The pair's sender thread
+# waits so, once a second, for as long as a warm worker runs. Measured with a warm worker running, that one
+# Semaphore is therefore another kernel object at every measurement, without anything being left behind. It is not
+# allowed for by a count: each such handle is identified exactly as the live wait lock of a pair queue, by reading
+# that lock's own Semaphore handle (CPython 3.12, 64-bit Windows: lockobject.lock_lock -> NRMUTEX.cv.sem), a reading
+# verified first against the real handle table (``lock_mapping_verified``); unverified -> nothing is identified and
+# the gate fails as usual.
+_LOCK_MAP_OK: list = []
+
+
+def lock_semaphore(lock) -> str | None:
+    """The slot value (``0x...``) of the Semaphore a live Python lock owns, or None when it cannot be read here."""
+    if not WIN or sys.version_info[:2] != (3, 12):
+        return None
+    import ctypes
+
+    if ctypes.sizeof(ctypes.c_void_p) != 8:
+        return None
+    try:
+        p = ctypes.c_void_p.from_address(id(lock) + 16).value  # lockobject / rlockobject: after PyObject_HEAD
+        if not p:
+            return None
+        h = ctypes.c_void_p.from_address(p + 8).value  # NRMUTEX: SRWLOCK cs, then PyCOND_T cv {HANDLE sem, ...}
+        return f"0x{h:x}" if h else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def lock_mapping_verified() -> bool:
+    """True only if reading a lock's Semaphore works here: three new locks add exactly the three Semaphore slots read
+    from them, and dropping them removes exactly those (checked once per process)."""
+    if _LOCK_MAP_OK:
+        return _LOCK_MAP_OK[0]
+    ok = False
+    if WIN:
+        from game.economy import forecast_pair as FP
+
+        def sems():
+            c = FP.handle_census()
+            return None if c is None else {h[0] for h in c["handles"] if h[1] == "Semaphore"}
+
+        for _ in range(5):
+            before = sems()
+            locks = [threading.Lock(), threading.Lock(), threading.RLock()]
+            read = [lock_semaphore(x) for x in locks]
+            during = sems()
+            del locks
+            after = sems()
+            if None in (before, during, after) or None in read:
+                break
+            if during - before == set(read) and len(set(read)) == 3 and after == before:
+                ok = True
+                break
+    _LOCK_MAP_OK.append(ok)
+    return ok
+
+
+def pair_wait_semaphores() -> set | None:
+    """The Semaphore slots of the wait locks the pair's live generations' queues have right now (a thread waiting
+    in ``outbox.get``); an empty set off Windows (a lock holds no descriptor) or with nobody waiting; None when they
+    cannot be identified (the reading not verified, or a lock not readable): then nothing is identified."""
+    if not WIN:
+        return set()
+    from game.economy import forecast_pair as FP
+
+    with FP._REG_LOCK:
+        gens = list(FP._OBJECTS["generations"])
+    locks = []
+    for g in gens:
+        q = getattr(g, "outbox", None)
+        for cond in (getattr(q, "not_empty", None), getattr(q, "not_full", None), getattr(q, "all_tasks_done", None)):
+            if cond is not None:
+                locks.extend(list(cond._waiters))
+    if not locks:
+        return set()
+    if not lock_mapping_verified():
+        return None
+    out = {lock_semaphore(x) for x in locks}
+    return None if None in out else out
