@@ -25,3 +25,6 @@ saves/
 
 # Local developer data (map builders, M5-D detail kit built from the user's approved originals): never committed.
 /local_data/
+
+# review-only launcher working folders (tools/m46_1836_closeout.py --play / --save-resume)
+review_runs/

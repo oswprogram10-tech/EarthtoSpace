@@ -1,0 +1,329 @@
+{
+ "schema": "ets.m46.resource_deposits.v1",
+ "scenario_id": "scenario_1836",
+ "synthetic": false,
+ "note": "ETS-M46-RESOURCE-DISCOVERY-R2-DATA: 출처가 있는 1836 광상 12행(시작 표시 11, 숨김 1: 우아니). 마르게리타는 HOLD로 제외. 수량·단위는 미상(null), 각 광상은 1836 승인 주 편성의 한 주(share 1). 생산 중 행의 production_basis는 1836년 산출 보장이 아님. 우아니의 연 확률 0.10은 밸런스 가정(TODO(balance))이며 역사 자료가 아님. 출처 원문은 옮기지 않고 행마다 직접 쓴 요약과 URL만 둠. ETS-M46-FINAL closeout R1 후보(검수 전용, 기본값 아님): 알려짐·미개발 2행 추가(ets36_south_cape, ets36_goodna_ipswich), 수량 미상(null), 시설·재고·생산 없음.",
+ "deposits": [
+  {
+   "deposit_id": "ets36_coalcliff",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "콜클리프 해안 석탄층",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 389492401,
+     "state_code": "hist1836.GBR_NEW_SOUTH_WALES",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "sourced",
+    "source": "E065: 1797년 배스 일행이 콜클리프 해안의 석탄을 확인함. 초기 이용은 있었지만 상업 개발은 아님",
+    "ref": "https://www.wollongong.nsw.gov.au/library/explore-our-past/your-suburb/suburbs/coalcliff"
+   }
+  },
+  {
+   "deposit_id": "ets36_oignies",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "우아니 공원 탄층",
+   "status": "hidden_post_start",
+   "parts": [
+    {
+     "state_uid": 1182737656,
+     "state_code": "hist1836.FRA_FLANDERS",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "discovery": {
+    "annual_probability": 0.1,
+    "probability_basis": "밸런스 가정(TODO(balance)): 기본 OFF 시험판에서만 쓰는 되돌릴 수 있는 임시값. 역사 자료가 아니며 확정된 최종값도 아님",
+    "earliest_year": null,
+    "earliest_year_basis": null,
+    "requires_tech": null,
+    "requires_tech_basis": null
+   },
+   "evidence": {
+    "status": "sourced",
+    "source": "E034: 1842-06-07 우아니 공원의 우물 시추가 덮여 있던 탄층에 닿음. 이 장소는 그 전까지 몰랐다고 추정(북부의 다른 탄광에는 적용하지 않음). 이 날짜는 발견 조건이 아님",
+    "ref": "https://www.oignies.fr/notre-histoire"
+   }
+  },
+  {
+   "deposit_id": "ets36_newcastle_a",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "뉴캐슬 A 갱",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 389492401,
+     "state_code": "hist1836.GBR_NEW_SOUTH_WALES",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "E066: 뉴캐슬 A 갱은 1831-12-10에 열림. 1832년 채굴 기록과 1836년 인력 기록으로 1836년 생산을 추정",
+    "ref": "https://archives.anu.edu.au/exhibitions/200-years-australian-agricultural-company/newcastle"
+   }
+  },
+  {
+   "deposit_id": "ets36_plunkett",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "플렁킷 포인트 탄광",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 421416898,
+     "state_code": "hist1836.GBR_VAN_DIEMENS_LAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "W028: 1833년 플렁킷 포인트에서 석탄 노출 확인, 1834~1836년 선적 기록으로 생산 지속을 추정",
+    "ref": "https://coalmines.org.au/history/"
+   }
+  },
+  {
+   "deposit_id": "ets36_rappenau",
+   "resource": "salt",
+   "resource_name_ko": "소금",
+   "name_ko": "라펜아우 제염소",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 1104741332,
+     "state_code": "hist1836.EUR.ONE_BADEN",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "W052: 라펜아우 제염소는 1823년부터 가동, 1836년까지 이어졌다고 추정",
+    "ref": "https://badrappenau.de/tourismus/entdecken-erleben/sehenswertes/61bb9e74-7c98-4597-b9d8-bd181e96d2c3"
+   }
+  },
+  {
+   "deposit_id": "ets36_duerrheim",
+   "resource": "salt",
+   "resource_name_ko": "소금",
+   "name_ko": "뒤르하임 제염소",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 1104741332,
+     "state_code": "hist1836.EUR.ONE_BADEN",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "W052: 1822-02-25 뒤르하임 소금 광상 확인. 제염소 가동 연도는 1824년·1828년 두 기록이 있으나 둘 다 1836년 이전이며 지속을 추정",
+    "ref": "https://www.badduerrheim.de/Stadt-Buerger/Leben-Lernen/Stadtportrait/Geschichte-Bad-Duerrheims"
+   }
+  },
+  {
+   "deposit_id": "ets36_shenhai",
+   "resource": "salt",
+   "resource_name_ko": "소금",
+   "name_ko": "쯔궁 선하이 염정",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 1316175024,
+     "state_code": "hist1836.ASI.QING_SICHUAN",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "W041: 쯔궁의 선하이 염정이 1835년 완공, 1836년 염수 생산을 추정. 천연가스는 넣지 않음",
+    "ref": "https://www.gwytb.gov.cn/local/201706/t20170612_11798675.htm"
+   }
+  },
+  {
+   "deposit_id": "ets36_te_waimate",
+   "resource": "wheat",
+   "resource_name_ko": "밀",
+   "name_ko": "테와이마테 밀밭",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 327226401,
+     "state_code": "hist1836.NAO.UK_NEW_ZEALAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "W018: 1835-12-23 테와이마테에서 자라고 있는 밀을 본 관찰 기록, 이후 지속을 추정. 주권 판단은 하지 않음",
+    "ref": "https://darwin-online.org.uk/content/contentblock?basepage=1&hitpage=525&itemID=EH88202366&viewtype=text"
+   }
+  },
+  {
+   "deposit_id": "ets36_gersweiler",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "게르스바일러 프린츠 빌헬름 탄광",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 2108941743,
+     "state_code": "hist1836.PRU_RHINELAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "E008: 게르스바일러의 프린츠 빌헬름 탄광 1835·1840년 기록(128쪽), 생산 지속을 추정. 지구 합계는 쓰지 않음",
+    "ref": "https://libarch.nmu.org.ua/bitstream/handle/GenofondUA/3320/1bd731f64f284fa045af8c4149f782a3.pdf?isAllowed=y&sequence=1#page=129"
+   }
+  },
+  {
+   "deposit_id": "ets36_gerhard",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "오버푈클링겐 게르하르트 탄광",
+   "status": "producing",
+   "parts": [
+    {
+     "state_uid": 2108941743,
+     "state_code": "hist1836.PRU_RHINELAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "production_basis": "inferred_continuation",
+   "evidence": {
+    "status": "sourced",
+    "source": "E008: 오버푈클링겐의 게르하르트 탄광 1835·1840년 기록(128쪽), 생산 지속을 추정. 합계를 두 번 세지 않음",
+    "ref": "https://libarch.nmu.org.ua/bitstream/handle/GenofondUA/3320/1bd731f64f284fa045af8c4149f782a3.pdf?isAllowed=y&sequence=1#page=129"
+   }
+  },
+  {
+   "deposit_id": "ets36_carolusberg",
+   "resource": "copper",
+   "resource_name_ko": "구리",
+   "name_ko": "카롤루스베르크 구리 광상",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 203945676,
+     "state_code": "hist1836.AFR.BRITISH_CAPE_NAMAQUALAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "sourced",
+    "source": "X001: 1685년 카롤루스베르크 시굴. 운송 여건 때문에 상업 채굴이 막혀 있었음. 다른 광산에는 적용하지 않음",
+    "ref": [
+     "https://www.namakwa-dm.gov.za/wp-content/uploads/2017/07/Experience-Namibia-Map.pdf#page=1",
+     "https://sahistory.org.za/place/namaqualand-flower-route"
+    ]
+   }
+  },
+  {
+   "deposit_id": "ets36_betts",
+   "resource": "manganese",
+   "resource_name_ko": "망간",
+   "name_ko": "플레인필드 베츠 망간 광상",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 1388439106,
+     "state_code": "hist1836.USA_MASSACHUSETTS",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "sourced",
+    "source": "X002: 플레인필드의 베츠 광상. 내시의 1827년 기록과 USGS의 1830년 기록이 있고 채굴은 1848년. 빙하에 실려 온 표석이 아닌 광상",
+    "ref": [
+     "https://publications.gc.ca/collections/collection_2017/rncan-nrcan/M41-8-36-eng.pdf#page=70",
+     "https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=10067329"
+    ]
+   }
+  },
+  {
+   "deposit_id": "ets36_south_cape",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "사우스케이프·사우스이스트케이프 석탄",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 421416898,
+     "state_code": "hist1836.GBR_VAN_DIEMENS_LAND",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "sourced",
+    "source": "남부 태즈메이니아 사우스케이프·사우스이스트케이프 일대 석탄: 1793년 기록, 1826년 조사. 1836년 시작 때 알려졌으나 개발되지 않음. 플렁킷 포인트 탄광(ets36_plunkett)과 별개 광상",
+    "ref": [
+     "https://www.mrt.tas.gov.au/mrtdoc/dominfo/download/GSB50/GSB50.pdf#page=26",
+     "https://www.mrt.tas.gov.au/mrtdoc/dominfo/download/UR1986_22/UR1986_22.pdf#page=2"
+    ]
+   }
+  },
+  {
+   "deposit_id": "ets36_goodna_ipswich",
+   "resource": "coal",
+   "resource_name_ko": "석탄",
+   "name_ko": "구드나–입스위치 노두 석탄",
+   "status": "known_undeveloped",
+   "parts": [
+    {
+     "state_uid": 37335339,
+     "state_code": "hist1836.GBR_MORETON_BAY",
+     "share": 1.0
+    }
+   ],
+   "amount": null,
+   "amount_unit": null,
+   "evidence": {
+    "status": "sourced",
+    "source": "모턴베이 구드나–입스위치 일대 석탄 노두: 1824~25년 확인, 상업 채굴은 1840년대. 1836년 이전 비공식 개발 여부는 불명(생산 중으로 보지 않음)",
+    "ref": [
+     "https://qhr.detsi.qld.gov.au/asset/?slug=qld-602566-klondyke-coke-c40338"
+    ]
+   }
+  }
+ ]
+}
