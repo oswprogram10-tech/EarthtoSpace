@@ -8,9 +8,10 @@ case N times; after every iteration the process must come back to the baseline:
 * no worker left (the pair's registry ``live_workers`` and multiprocessing's children), no pair thread left, the
   same number of threads;
 * handles by kind (``forecast_pair.handle_census``: Windows object types of this process's own handle table, Linux
-  descriptor kinds and pipe identities): the pair's own kinds (Windows File and Process, Linux the very pipes)
-  exactly back after every iteration; any other kind not growing across the run (``census_gate``). The global total
-  is printed for every iteration, so a host transient is told apart from a leak by kind, not hidden;
+  descriptor kinds and pipe identities): every kind exactly back after every iteration (R13: no growth allowance;
+  a handle the host opens and closes by itself is only waited for, a bounded time); the global total is printed;
+* (R13) no generation, sender thread, worker Process object, pipe end or un-joined thread of the pair still exists
+  (``forecast_pair.live_objects``) once this tool dropped its own references;
 * the counters of the case exactly as expected (a death or an error counted once, the warm-up never an error);
 * no exception in any thread (``threading.excepthook``), faulthandler on; a crash of the case process (for example
   Windows 0xC0000008) fails it with its exit code;
@@ -23,12 +24,14 @@ Cases:
   post_close      ready worker shut down politely: no failure
   post_timeout    wait limit 0 while the worker computes: fallback_wait +1, one timeout
   frozen          ready worker suspended (Windows NtSuspendProcess, POSIX SIGSTOP): given up after the wait limit
-  warm_reuse      one warm worker serves N calls in a row: every answer used, byte for byte the serial projection
+  warm_reuse      one warm worker serves N calls in a row: every answer used, byte for byte the serial projection;
+                  (R13) after every call threads and every kind of handle exactly as before the first call
   concurrent      three threads waiting on / polling the worker and one starting other processes and listing
                   children while it is killed and ended (the shape of the Windows R11 0xC0000008 crash)
 
     python tools/m45_r12_isolated_stress.py [--count 6] [--cases pre_close,post_death,...] [--json out.json]
-    python tools/m45_r12_isolated_stress.py --probe     # what each kind of handle is made of, measured here
+    python tools/m45_r12_isolated_stress.py --probe     # what each kind of handle is made of, measured here;
+                                                         # and (R13) ended generations held 0-1-2-1-0, three times
 
 The process is measured without this tool's own references to ended sessions / generations (their Python locks are
 one Semaphore handle each on Windows while referenced, which is not a leak of the pair).
@@ -156,8 +159,84 @@ def probe() -> int:
     net = diff(base, kinds())
     print(f"net change after every object dropped: {net or 'none'}", flush=True)
     ok = ok and not net
+    ok = hold_control(FP, kinds, diff) and ok
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)
     return 0 if ok else 1
+
+
+def hold_control(FP, kinds, diff) -> bool:
+    """ETS-M45-R13: ended generations held by a caller, 0 -> 1 -> 2 -> 1 -> 0, three times (Codex measured Semaphore
+    53 -> 58 -> 63 -> 58 -> 53 on Windows for this shape). Passes only if: the pair's own kinds (pipes / File /
+    Process) never change, even while ended generations are held; the generation objects existing are exactly the
+    ones held; the other kinds are exactly k times one generation's share while k are held; and with none held,
+    every kind is exactly back and no pair object exists (``live_objects`` all 0)."""
+    import gc
+
+    def settled(want=None, timeout=3.0):
+        t_end = time.perf_counter() + timeout
+        prev = None
+        while True:
+            FP.reclaim(FP.JOIN_S)
+            gc.collect()
+            c = kinds()
+            if c is not None and (c == want if want is not None else c == prev):
+                return c
+            if time.perf_counter() >= t_end:
+                return c
+            prev = c
+            time.sleep(0.1)
+
+    def end_one():
+        s = FP.session()
+        s.start_background()
+        g = s._gen
+        FP.shutdown()
+        FP.set_enabled(True, check_pool=False)
+        return g
+
+    FP.set_enabled(True, check_pool=False)
+    end_one()  # one generation first: Python's one-time start-up of process starting is not measured
+    b0 = settled()
+    if b0 is None:
+        print("hold control: census unavailable: 미검증")
+        return False
+    owned = set(FP.OWNED_KINDS)
+    ok, share = True, None
+    for cycle in range(3):
+        held: list = []
+        row = []
+        for step in ("+", "+", "-", "-"):
+            if step == "+":
+                held.append(end_one())
+            else:
+                held.pop()
+            k = len(held)
+            want = None if share is None else {kk: b0.get(kk, 0) + k * v for kk, v in share.items()} | \
+                {kk: v for kk, v in b0.items() if kk not in share}
+            if want is not None:
+                want = {kk: v for kk, v in want.items() if v}
+            c = settled(want)
+            d = diff(b0, c)
+            objs = FP.live_objects()
+            if share is None and k == 1:
+                share = d  # one held generation's share, measured once (stable over two readings)
+            expect = {kk: k * v for kk, v in (share or {}).items()}
+            good = d == expect and not (set(d) & owned) and objs["generations"] == k and \
+                objs["processes"] <= k and objs["unjoined"] == 0 and objs["workers"] == 0
+            row.append(f"{k} held: {d or '{}'} (generations {objs['generations']})")
+            ok = ok and good
+            if not good:
+                row[-1] += f"  <- expected {expect or '{}'}, owned kinds unchanged, {k} generations"
+        objs = FP.live_objects()
+        if any(objs.values()):
+            ok = False
+            row.append(f"objects left with none held: {objs}")
+        print(f"hold control cycle {cycle + 1}: " + " | ".join(row), flush=True)
+    FP.shutdown()
+    FP.set_enabled(None)
+    print(f"hold control: one held ended generation keeps {share or 'nothing'} (none of the pair's own kinds "
+          f"{sorted(owned)}); {'PASS' if ok else 'FAIL'}", flush=True)
+    return ok
 
 
 def child(case: str, count: int, out_path: str) -> int:
@@ -211,16 +290,27 @@ def child(case: str, count: int, out_path: str) -> int:
                 x["census"] is not None and b["census"] is not None and
                 x["census"]["kinds"] == b["census"]["kinds"] and x["census"]["pipes"] == b["census"]["pipes"])
 
-    def settle(b, timeout: float = 5.0) -> dict:
+    def settle(b, timeout: float = 5.0, test=None) -> dict:
+        """Exactly back to ``b`` (R13: every kind), waited for at most ``timeout`` with the pair's threads reclaimed
+        and garbage collected between tries; no tolerance."""
         import gc
 
+        test = test or same
         t0 = time.time()
-        x = snap()
-        while not same(x, b) and time.time() - t0 < timeout:
+        while True:
+            FP.reclaim(0.0)
             gc.collect()
-            time.sleep(0.05)
             x = snap()
-        return x
+            if test(x, b) or time.time() - t0 >= timeout:
+                x["objects"] = FP.live_objects()
+                return x
+            time.sleep(0.05)
+
+    def same_warm(x, w) -> bool:
+        """With the warm worker still running: exactly as before the first call (threads, the worker, every kind)."""
+        return (x["threads"] == w["threads"] and x["workers"] == w["workers"] and
+                x["pair_threads"] == w["pair_threads"] and x["census"] is not None and w["census"] is not None and
+                x["census"]["kinds"] == w["census"]["kinds"] and x["census"]["pipes"] == w["census"]["pipes"])
 
     def wait_reaped(s, gen, timeout: float = 10.0) -> None:
         t0 = time.time()
@@ -283,6 +373,8 @@ def child(case: str, count: int, out_path: str) -> int:
                             f"{x['pair_threads']}, workers {x['workers']}")
         problems.extend(f"iteration {i}: {b.split(': ', 1)[-1]}"
                         for b in FP.census_gate(base["census"], [c], final=False))
+        if any(x["objects"].values()):  # R13: ended objects of the pair collected, threads joined
+            problems.append(f"iteration {i}: pair objects still existing {x['objects']}")
 
     def ready_session():
         s = FP.session()
@@ -297,6 +389,8 @@ def child(case: str, count: int, out_path: str) -> int:
         seen_pids.add(gen.pid)
         b = dict(s.stats)
         equal = 0
+        warm = settle(snap(), 1.0, test=lambda x, _b: False)  # with the worker running, before the first call
+        warm_rows = []
         for i in range(count):
             q = float(40 + 13 * i)
             tok = s.prepare(st, week)
@@ -311,6 +405,19 @@ def child(case: str, count: int, out_path: str) -> int:
                 problems.append(f"iteration {i}: answer for {q} missing or not the serial result ({s.stats})")
             if s._gen is not gen:
                 problems.append(f"iteration {i}: the generation was replaced")
+            # R13: a normal call leaves nothing behind either (with the worker still running)
+            got = serial = None
+            x = settle(warm, 5.0, test=same_warm)
+            warm_rows.append(x["census"]["total"] if x["census"] else -1)
+            if not same_warm(x, warm):
+                problems.append(f"iteration {i}: after the call threads {x['threads']}/{warm['threads']}, "
+                                f"handles {x['census']['kinds'] if x['census'] else None} / "
+                                f"{warm['census']['kinds'] if warm['census'] else None}")
+            if x["objects"]["generations"] != 1 or x["objects"]["unjoined"] != 1 or \
+                    x["objects"]["pipe_ends"] > 4 or x["objects"]["processes"] != 1:
+                problems.append(f"iteration {i}: pair objects with one warm worker {x['objects']}")
+        print(f"  warm_reuse: handles total with the worker running, after each call {warm_rows} "
+              f"(before the first {warm['census']['total'] if warm['census'] else -1})", flush=True)
         d = delta(b, s.stats)
         expect("all", d, {"used": count, "submitted": count, "spawned": 0, "failed_generations": 0,
                           "fallback_error": 0, "fallback_wait": 0})

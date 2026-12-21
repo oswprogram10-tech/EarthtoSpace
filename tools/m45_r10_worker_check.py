@@ -338,21 +338,35 @@ def failures(args) -> int:
                                              if p.name.startswith("ets-m45-forecast-pair")])
 
     census: list = []
+    objects: list = []  # R13: the pair's objects still existing at each measurement (all must be 0)
+    base_box: list = [None]  # the baseline census, once measured
 
     def snap() -> tuple:
         census.append(FP.handle_census())  # R12: handles by kind, for the per-resource check below
         return threading.active_count(), FP.open_handles(), _rss_mb(), workers()
 
+    def same(x, base) -> bool:
+        b, c = base_box[0], census[-1]
+        if x[:2] != base[:2]:
+            return False
+        return b is None or (c is not None and c["kinds"] == b["kinds"] and c["pipes"] == b["pipes"])
+
     def settle(base, timeout=5.0):
+        """R13: back to the baseline exactly (threads, total, every kind of handle), waited for at most ``timeout``
+        with the pair's threads reclaimed and garbage collected between tries; no tolerance."""
         import gc
 
         t0 = time.time()
         FP.session()  # every measurement with exactly one idle session (no worker), as the baseline
-        gc.collect()
-        while snap()[:2] != base[:2] and time.time() - t0 < timeout:
+        while True:
+            FP.reclaim(0.0)
             gc.collect()
+            x = snap()
+            if same(x, base) or time.time() - t0 >= timeout:
+                break
             time.sleep(0.05)
-        return snap()
+        objects.append(FP.live_objects())
+        return x
 
     # R12: measured without this tool's own references to ended sessions / generations (their Python locks are one
     # Semaphore handle each on Windows while referenced; that is not a leak of the pair). Variables are dropped
@@ -367,7 +381,9 @@ def failures(args) -> int:
     time.sleep(0.5)
     base = settle(snap(), 1.0)
     base_census = census[-1]
+    base_box[0] = base_census
     census.clear()
+    objects.clear()
     print(f"baseline           threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}")
     rows, row_census = [], []
     for i in range(args.count):
@@ -423,7 +439,7 @@ def failures(args) -> int:
     FP.shutdown()
     fin = settle(base)
     print(f"after shutdown     threads {fin[0]}  handles {fin[1]}  RSS {fin[2]:.0f} MiB  workers {fin[3]}")
-    tol = 0 if sys.platform != "win32" else 2  # Windows: a handle or two may come and go with the OS itself
+    tol = 0  # R13: exact on every platform (R12 let Windows differ by 2: the un-joined sender thread's lock, fixed)
     # R11: a count that cannot be measured (-1) is 미검증 and fails; R10 let -1 against -1 pass
     measured = all(r[1] >= 0 and r[2] >= 0 for r in [base] + rows + [stuck, end, fin])
     if not measured:
@@ -436,7 +452,12 @@ def failures(args) -> int:
     per_kind = FP.census_gate(base_census, row_census + [census[-1]])
     print(f"handles by kind (R12): baseline {base_census['kinds'] if base_census else None}; after: "
           f"{census[-1]['kinds'] if census[-1] else None}; problems: {per_kind or 'none'}")
-    ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0 and not per_kind
+    # R13: no generation, sender thread, worker Process, pipe end or un-joined thread of the pair still exists
+    zero_objects = bool(objects) and all(not any(o.values()) for o in objects)
+    print(f"pair objects still existing at each measurement (R13): "
+          f"{[o for o in objects if any(o.values())] or 'none'}")
+    ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0 and not per_kind \
+        and zero_objects
     print(f"threads/handles back to baseline after every case: {flat}; handle growth error 1 -> {args.count}: "
           f"{growth}; RSS change {rss_growth:+.0f} MiB; stuck worker handled: {stuck_ok}")
     print("RESULT:", "PASS" if ok else ("FAIL (미검증)" if not measured else "FAIL"))

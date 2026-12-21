@@ -113,21 +113,29 @@ def main() -> int:
     print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
     check("handle and memory counts measurable on this platform (else 미검증)", measured,
           f"handles {base[1]}, RSS {base[2]:.0f}")
-    tol = 1 if sys.platform == "win32" else 0  # Windows: one handle may come and go with the OS itself
+    tol = 0  # R13: exact on every platform (R12 let Windows differ by 1)
 
     base_census = FP.handle_census()
     censuses: list = []
+    objects: list = []  # R13: the pair's objects still existing after each case (all must be 0)
 
     def settle(timeout: float = 5.0) -> tuple:
+        """R13: back to the baseline exactly (threads, total, workers, every kind of handle, the same pipes), waited
+        for at most ``timeout`` with the pair's threads reclaimed and garbage collected between tries."""
         t0 = time.time()
         FP.session()
-        gc.collect()
-        x = snap()
-        while (x[0], x[1], x[3]) != (base[0], base[1], 0) and time.time() - t0 < timeout:
+        while True:
+            FP.reclaim(0.0)
             gc.collect()
-            time.sleep(0.05)
             x = snap()
-        censuses.append(FP.handle_census())
+            c = FP.handle_census()
+            same = (x[0], x[1], x[3]) == (base[0], base[1], 0) and c is not None and base_census is not None and \
+                c["kinds"] == base_census["kinds"] and c["pipes"] == base_census["pipes"]
+            if same or time.time() - t0 >= timeout:
+                break
+            time.sleep(0.05)
+        censuses.append(c)
+        objects.append(FP.live_objects())
         return x
 
     def clean(x) -> bool:
@@ -270,9 +278,12 @@ def main() -> int:
           f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
     # R12: per kind of handle, every case's census: the pair's own kinds exactly back, no other kind growing
     bad = FP.census_gate(base_census, censuses)
-    check("handles by kind (R12): own pipes / process handles exactly back, no other kind growing", not bad,
+    check("handles by kind (R13): every kind exactly back after every case (no allowance)", not bad,
           f"baseline {base_census['kinds'] if base_census else None}, end "
           f"{censuses[-1]['kinds'] if censuses and censuses[-1] else None}; {bad or 'no problem'}")
+    left = [o for o in objects if any(o.values())]
+    check("pair objects (R13): no generation, sender thread, Process, pipe end or un-joined thread left after any "
+          "case", bool(objects) and not left, f"{left or 'none'} over {len(objects)} measurements")
     allok = bool(results) and all(r[1] for r in results)
     if not measured:
         print("RESULT: FAIL (미검증: handle / memory count unavailable)")
