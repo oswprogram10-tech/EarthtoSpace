@@ -100,10 +100,13 @@ def main() -> int:
     FP.shutdown()
     FP.set_enabled(True, check_pool=False)
     # R12: measured without this tool's own references to ended sessions / generations (their Python locks are one
-    # Semaphore handle each on Windows while referenced; not a leak of the pair), and with exactly one idle session
-    # (no worker) at every measurement, the baseline included
+    # Semaphore handle each on Windows while referenced; not a leak of the pair).
+    # R13 (CODEX-EVIDENCE): the baseline and every measurement with NO session (R12 kept one idle session at each:
+    # after a case's shutdown, FP.session() made a NEW one, whose lock is a new Semaphore handle on Windows in place
+    # of the baseline session's; same count, other identity, rightly reported by the identity gate). A measurement
+    # never creates a session now: the session a case leaves is closed first, once the pair's objects of its ended
+    # generations are all gone while it is still open (checked, no allowance).
     s = None
-    FP.session()
     time.sleep(0.5)
     import gc
 
@@ -120,23 +123,39 @@ def main() -> int:
     objects: list = []  # R13: the pair's objects still existing after each case (all must be 0)
 
     def settle(timeout: float = 5.0) -> tuple:
-        """R13: back to the baseline exactly (threads, total, workers, every kind of handle, the same pipes), waited
-        for at most ``timeout`` with the pair's threads reclaimed and garbage collected between tries."""
+        """R13: back to the baseline exactly (threads, total, workers, every handle by identity, the same pipes), with
+        no session, waited for at most ``timeout`` with the pair's threads reclaimed and garbage collected between
+        tries."""
         t0 = time.time()
-        FP.session()
+        if FP._SESSION is not None:
+            objects.append(pair_objects(timeout))  # in the still-open session: all 0 (no allowance)
+        FP.shutdown()
+        FP.set_enabled(True, check_pool=False)
         while True:
             FP.reclaim(0.0)
             gc.collect()
             x = snap()
             c = FP.handle_census()
+            o = FP.live_objects()  # R13: waited for too (a thread ending between reclaim and snap is joined next try)
             same = (x[0], x[3]) == (base[0], 0) and c is not None and base_census is not None and \
-                not FP.census_gate(base_census, [c])  # R13: own kinds / Semaphores exact, no kind above
+                not FP.census_gate(base_census, [c]) and not any(o.values())  # R13: every handle by identity
             if same or time.time() - t0 >= timeout:
                 break
             time.sleep(0.05)
         censuses.append(c)
-        objects.append(FP.live_objects())
+        objects.append(o)
         return x
+
+    def pair_objects(timeout: float) -> dict:
+        # R13: the pair's generations / sender threads / Process objects / pipe ends / un-joined threads / workers,
+        # waited for (bounded) until all are 0, the pair's threads reclaimed and garbage collected between tries
+        t0 = time.time()
+        while True:
+            FP.reclaim(0.0)
+            gc.collect()
+            o = FP.live_objects()
+            if not any(o.values()) or time.time() - t0 >= timeout:
+                return o
 
     def clean(x) -> bool:
         # R13: no total above the baseline; below it only by kinds the host closed (census_host_closed, printed)
