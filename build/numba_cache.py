@@ -79,3 +79,23 @@ def warmup_numba_kernels(scenario_path: str | Path | None = None) -> Path:
     for _ in range(5):
         core.step_week()
     return cache_path
+
+
+FORECAST_PAIR_ENV = "ETS_M45_FORECAST_PAIR"
+
+
+def apply_forecast_pair_thread_budget(environ=None, cpu_count: int | None = None) -> int | None:
+    """ETS-M45-R9-FORECAST-PAIR (default OFF): when the relief forecast pair is requested (``ETS_M45_FORECAST_PAIR=1``)
+    and ``NUMBA_NUM_THREADS`` is not set, size this process's Numba thread pool so that the pair's second process
+    keeps a core of its own: cores - 1 (worker) - 1 (window and system), at least 1. Must run before Numba loads,
+    which is why it lives here and not in ``game.economy.forecast_pair`` (importing ``game.economy`` loads Numba);
+    the formula is ``forecast_pair.main_thread_budget`` and a test keeps the two equal. Returns the value set, or
+    None when nothing was changed (pair not requested, or the thread count chosen by the user). OFF: no effect."""
+    env = os.environ if environ is None else environ
+    if env.get(FORECAST_PAIR_ENV, "") != "1" or env.get("NUMBA_NUM_THREADS"):
+        return None
+    worker = max(1, int(env.get("ETS_M45_FORECAST_PAIR_THREADS", "1") or 1))
+    n = int(cpu_count if cpu_count is not None else (os.cpu_count() or 1))
+    budget = max(1, n - worker - 1)
+    env["NUMBA_NUM_THREADS"] = str(budget)
+    return budget

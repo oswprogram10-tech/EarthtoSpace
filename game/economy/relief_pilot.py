@@ -66,14 +66,18 @@ All numbers marked TODO(balance) are synthetic candidates for this pilot, not ad
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import logging
 import math
 import os
+import time
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from game.economy import forecast_pair
 
 log = logging.getLogger(__name__)
 
@@ -256,6 +260,7 @@ def enable(state) -> None:
         "orders": [],
         "log": [],
     }
+    forecast_pair.start_soon()  # ETS-M45-R10 (default OFF): the worker warms in the background, nobody waits for it
 
 
 # ------------------------------------------------------------------------------------------------- lookups
@@ -543,6 +548,7 @@ def week_start(state) -> list[dict]:
     if not _projecting(state) and any(o["status"] == "open" and o["dispatch_open"] for o in d["orders"]):
         # the week as it starts (after the commands): the projection replays this whole week from here
         _WEEK_COPY[id(state)] = (week, copy.deepcopy(state))
+        forecast_pair.start_soon()  # ETS-M45-R9/R10 forecast pair (default OFF): (re)start the worker in the background
     dis = d["disaster"]
     if not dis["struck"] and week >= int(dis["week"]):
         r = region_row(state, int(dis["region_uid"]))
@@ -1222,7 +1228,32 @@ def protect_allowance(state, o: dict, c: int, dst: int, week: int, remaining: fl
         return [], 0.0, {"possible": float(possible), "surplus": 0.0, "allowed": 0.0,
                          "horizon": PROTECT_HORIZON_WEEKS, "unchecked": True, "checked_week": int(week)}
     start = entry[1]
+    # ETS-M45-R9-FORECAST-PAIR (default OFF): the start goes to the second process now, so the transfer overlaps the
+    # base run; see forecast_pair for which single trial may run there and why that is the serial result. A worker
+    # not ready yet (R10) gives -1 at once: every projection runs here, as when OFF.
+    pair = forecast_pair.session()
+    token = pair.prepare(start, week) if pair is not None else -1
+    try:
+        return _protect_allowance(state, o, c, dst, week, remaining, possible, start, pair, token)
+    finally:
+        if pair is not None:
+            pair.finish(token, False)
+
+
+def _failed_so_far(bf_all: np.ndarray, fall_room: float, base_over: float, k: int, run: tuple) -> bool:
+    """The early stop of a purchase under test (ETS-M45-CIVIL-FINALFIX, speed only): certain failure already (a fall
+    beyond the allowance in projected week k, or more lost over the store's limit than the whole base run loses):
+    the rest of the projection cannot change the decision. Module level so that the forecast pair's second process
+    stops at exactly the same week (ETS-M45-R9-FORECAST-PAIR)."""
+    fall_k = float(np.max(bf_all[k] - _week_fills(run[0][k], run[1][k])))
+    return fall_k > fall_room or float(run[4]) - base_over > PROTECT_OVERFLOW_TOLERANCE
+
+
+def _protect_allowance(state, o: dict, c: int, dst: int, week: int, remaining: float, possible: float,
+                       start, pair, token: int) -> tuple[list[tuple], float, dict]:
+    t_base = time.perf_counter()
     base = _project(start, week, 0.0)
+    base_seconds = time.perf_counter() - t_base
     t_base, r_base = _next_reorder(start, week, base)
     # the order's reference: the next reorder expected before this order bought anything (first check). Every later
     # purchase is held to it as well, so purchases week after week cannot move it earlier bit by bit.
@@ -1258,15 +1289,24 @@ def protect_allowance(state, o: dict, c: int, dst: int, week: int, remaining: fl
     base_over = float(base[4])
     served_base = float(base[5].sum())
 
-    def failed_so_far(k: int, run: tuple) -> bool:
-        # certain failure already (a fall beyond the allowance this week, or more lost over the store's limit than
-        # the whole base run loses): the rest of the projection cannot change the decision
-        fall_k = float(np.max(bf_all[k] - _week_fills(run[0][k], run[1][k])))
-        return fall_k > fall_room or float(run[4]) - base_over > PROTECT_OVERFLOW_TOLERANCE
+    failed_so_far = functools.partial(_failed_so_far, bf_all, fall_room, base_over)
+    # ETS-M45-R9-FORECAST-PAIR: the first two trials are fixed now (same start, limits and early stop; quantities
+    # from PROTECT_STEPS[0] and [1]) and neither reads the other, so the second may run on the second process while
+    # the first runs here. Its answer is used only if the serial check runs that same trial, once.
+    spec = {"q": None, "taken": False}
+    if pair is not None and token >= 0 and len(PROTECT_STEPS) > 1:
+        q1, q2 = math.floor(surplus * PROTECT_STEPS[0]), math.floor(surplus * PROTECT_STEPS[1])
+        if q1 >= 1.0 and q2 >= 1.0 and q2 != q1 and pair.submit(token, q2, limits, bf_all, fall_room, base_over):
+            spec["q"] = float(q2)
 
     def ok(q: float) -> bool:
         info["projections"] += 1
-        run = _project(start, week, q, limits, abort=failed_so_far)
+        run = None
+        if spec["q"] is not None and not spec["taken"] and float(q) == spec["q"]:
+            spec["taken"] = True
+            run = pair.take(token, q, base_seconds)
+        if run is None:
+            run = _project(start, week, q, limits, abort=failed_so_far)
         stop = int(run[6])
         span = PROTECT_HORIZON_WEEKS if stop < 0 else stop + 1
         fall = _week_fills(base[0][:span], base[1][:span]) - _week_fills(run[0][:span], run[1][:span])
@@ -1305,6 +1345,8 @@ def protect_allowance(state, o: dict, c: int, dst: int, week: int, remaining: fl
                 good = mid
             else:
                 bad = mid
+    if pair is not None:
+        pair.finish(token, spec["q"] is not None and not spec["taken"])
     info["allowed"] = float(good)
     if good > 0.0:
         info["fall_used"] = used + max(0.0, float(tried[good][0]))
@@ -1468,6 +1510,7 @@ def decode(raw: Any, state) -> dict:
         state.m45_relief = keep
     if errs:
         raise ReliefPilotError("; ".join(errs[:3]))
+    forecast_pair.start_soon()  # ETS-M45-R10 (default OFF): a loaded relief game; the worker warms in the background
     return d
 
 
@@ -1642,6 +1685,10 @@ class ReliefOrderView:
     protect_need: float = -1.0
     protect_checked_week: int = -1
     protect_unused_run: float = 0.0
+    # ETS-M45-CIVIL-CLOSEOUT (display only, read from the existing record): the share of the order's one fill-ratio
+    # tolerance (PROTECT_TOLERANCE) its purchases have used so far (-1: none recorded), so a wait caused by a fall
+    # beyond what is left of it can say so even when that fall is smaller than the tolerance itself
+    protect_fall_used: float = -1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1658,6 +1705,9 @@ class ReliefView:
     unit_estimate: float  # -1 when no route now
     orders: tuple[ReliefOrderView, ...]
     log: tuple[dict, ...]
+    # ETS-M45-CIVIL-CLOSEOUT-R3 (window only): the UI worker's load generation this view belongs to; the relief tab
+    # puts it on the commands it sends so a click made on an earlier save's screen is never applied after a load
+    timeline: int = -1
 
 
 def view(state) -> ReliefView | None:
@@ -1688,7 +1738,8 @@ def view(state) -> ReliefView | None:
             _region_name(state, region_row(state, int(pr["reorder_run_region_uid"])))
             if int(pr.get("reorder_run_region_uid", -1)) >= 0 else "",
             int(pr.get("reused_weeks", 0)), float(pr.get("overflow_run", 0.0)), float(pr.get("need", -1.0)),
-            int(pr.get("checked_week", -1)), float(pr.get("unused_run", 0.0))))
+            int(pr.get("checked_week", -1)), float(pr.get("unused_run", 0.0)),
+            float(pr.get("fall_used", -1.0)) if "possible" in pr and "fall_used" in pr else -1.0))
     return ReliefView(c, dr, bool(dis["struck"]), int(dis["week"]), float(dis["destroyed"]),
                       available_budget(state, c) if c >= 0 else 0.0, outstanding(state),
                       float(d["coeff"]["max_order_qty"]), float(d["coeff"]["max_service_capacity"]),

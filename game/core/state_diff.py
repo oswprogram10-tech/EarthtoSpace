@@ -227,6 +227,31 @@ class RegionSummary:
     buildings: tuple[BuildingSummary, ...]
     pops: tuple[PopSummary, ...]
     local_goods: tuple[LocalGoodEntry, ...]
+    # ETS-M45-R6-UI: the region's permanent uid and the permanent uids of its map provinces (province index order),
+    # read from the same completed state as the rest of this summary. The region edit windows open from these
+    # without reading the simulation state again (which waits for a running week).
+    region_uid: int = -1
+    province_uids: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class RegionEditFacts:
+    """ETS-M45-R6-UI: the fields game.geo.region_edit's support checks read from a StateSnapshot, copied (read-only)
+    from the same completed state as the StateDiff that carries them. ``split_support`` / ``rename_support`` give the
+    same verdict on these as on a StateSnapshot of that state; the engine checks every edit command again when it
+    applies it."""
+
+    region_uids: np.ndarray
+    region_owner_country_id: np.ndarray
+    region_layers: np.ndarray
+    region_node_types: np.ndarray
+    region_display_names: tuple[str, ...]
+    region_codes: tuple[str, ...]
+    province_uids: np.ndarray
+    province_region_id: np.ndarray
+    # ETS-M45-R7-LOAD-BOUNDARY: the UI worker's load generation of this screen (game.ui.worker stamps it; -1 = none).
+    # The edit windows put it into their commands, so a request from a replaced save is dropped after a load.
+    timeline: int = -1
 
 
 @dataclass(frozen=True, slots=True)
@@ -573,6 +598,14 @@ class StateDiff:
     settlement: object | None = None  # ETS-M5B: game.space.settlement.SettlementView (None = OFF)
     supply: object | None = None  # ETS-M5B: game.space.supply_readiness.SupplyView (None = OFF or not 2035 Shackleton)
     resources: object | None = None  # ETS-M46: game.history.resource_discovery.ResourceView (None = OFF)
+    edit_facts: RegionEditFacts | None = None  # ETS-M45-R6-UI: region edit facts of this completed state
+
+
+def _ro(arr) -> np.ndarray:
+    """A read-only copy (as game.core.snapshot does for a StateSnapshot)."""
+    c = np.array(arr, copy=True)
+    c.setflags(write=False)
+    return c
 
 
 def _hex_to_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -697,6 +730,14 @@ def build_state_diff(
     node_owner_rgba = np.zeros((n_r, 4), dtype=np.float32)
     node_lens_scalars = np.zeros((n_r, 4), dtype=np.float32)
     node_flags = np.zeros(n_r, dtype=np.int32)
+
+    # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
+    prov_rid = np.asarray(st.province_region_id)
+    prov_uid = np.asarray(st.province_uid)
+    prov_order = np.argsort(prov_rid, kind="stable")
+    prov_sorted = prov_rid[prov_order]
+    prov_lo = np.searchsorted(prov_sorted, np.arange(n_r), side="left")
+    prov_hi = np.searchsorted(prov_sorted, np.arange(n_r), side="right")
 
     for r in range(n_r):
         oc = int(st.region_owner_country_id[r])
@@ -870,6 +911,8 @@ def build_state_diff(
                 buildings=tuple(b_list),
                 pops=tuple(p_list),
                 local_goods=lg_entries,
+                region_uid=int(st.region_uid[r]),
+                province_uids=tuple(int(u) for u in prov_uid[prov_order[prov_lo[r]:prov_hi[r]]]),
             )
         )
 
@@ -1434,6 +1477,19 @@ def build_state_diff(
         region_owner_id=st.region_owner_country_id.astype(np.int32, copy=True),
     )
 
+    r_codes = tuple(st.region_idx_to_code) if len(st.region_idx_to_code) == n_r else tuple(f"R{i}" for i in range(n_r))
+    edit_facts = RegionEditFacts(  # the same values a StateSnapshot of this state holds (game.core.snapshot)
+        region_uids=_ro(st.region_uid),
+        region_owner_country_id=_ro(st.region_owner_country_id),
+        region_layers=_ro(st.region_layer),
+        region_node_types=_ro(st.region_node_type),
+        region_display_names=tuple(str(st.region_display_names[i]) if i < len(st.region_display_names)
+                                   else str(r_codes[i]) for i in range(n_r)),
+        region_codes=r_codes,
+        province_uids=_ro(st.province_uid),
+        province_region_id=_ro(st.province_region_id),
+    )
+
     return StateDiff(
         tick=TickHeader(
             week=int(st.current_week),
@@ -1459,4 +1515,5 @@ def build_state_diff(
         # ETS-M5B-SHACKLETON-SUPPLY-R1: read-only, opt-in (ETS_M5B_SUPPLY_PANEL=1), same pass as the rest of this diff
         supply=_supply.safe_supply_view(st) if _supply.enabled() else None,
         resources=_resources_view(st) if st.m46_resources else None,
+        edit_facts=edit_facts,
     )

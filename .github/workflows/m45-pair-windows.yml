@@ -1,0 +1,75 @@
+name: M4-5 forecast pair on Windows (candidate branches)
+
+# ETS-M45-R12: the relief forecast pair's worker process / pipe lifecycle checks on a real Windows runner, for the
+# M4-5 candidate branches only. Additional evidence for the independent Windows review, not a replacement for it.
+# Default OFF in the game is not affected: these checks turn the pair on themselves.
+on:
+  push:
+    branches: [ "m45/**" ]
+
+jobs:
+  pair-windows:
+    name: Forecast pair worker lifecycle (Windows, Python 3.12)
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      PYTHONFAULTHANDLER: "1"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: Warm the Numba cache (as build_windows.ps1)
+        shell: pwsh
+        run: |
+          "NUMBA_CACHE_DIR=$(Join-Path $PWD '.numba_cache')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $env:NUMBA_CACHE_DIR = Join-Path $PWD ".numba_cache"
+          python -c "from build.numba_cache import warmup_numba_kernels; print(warmup_numba_kernels())"
+      - name: Handle count and handle census are measured (else 미검증)
+        run: python -c "import game.core.engine; from game.economy import forecast_pair as F; n = F.open_handles(); c = F.handle_census(); print('handles', n); print('census', c and c['total'], c and c['kinds']); assert n > 0 and c is not None"
+      - name: Kernel-object identity is measured (else 미검증)
+        run: python -c "import game.core.engine; from game.economy import forecast_pair as F; from game.economy import handle_identity as H; b = F.identity_baseline(); print('identity', b.how, 'referenced', len(b.refs), 'slot only', b.slot_only_kinds(), 'problems', b.problems); g = F.census_gate(b, [b.census()]); print('gate', g); r = b.close(); print('release', r); print('held by slot only, recorded apart (never same/replaced)', H.UNMEASURABLE_HOST_REFUSALS, b.slot_only_changes(b.census0)); assert not b.problems and not g and r['ok'] and set(b.slot_only_kinds()) <= {'EtwRegistration'}"
+      - name: A Python lock's own Semaphore is read exactly (build and exact type checked, verified against the handle table, else 미검증)
+        run: python -c "import game.core.engine, threading; from game.economy import handle_identity as H; ok = H.lock_mapping_verified(); print('build', H.raw_lock_build(), 'verified', ok, 'offset of cv.sem in NRMUTEX', H._SEM_AT); x = threading.Lock(); print('a lock', H.lock_semaphore(x), 'an RLock (not a _thread.LockType, never read)', H.lock_semaphore(threading.RLock())); assert ok and H.lock_semaphore(x) and H.lock_semaphore(threading.RLock()) is None"
+      - name: What each kind of handle is made of, hold control, identity controls (same slot x5 kinds, kept outbox mutex, stable baseline, warm wait lock, wait identity by object)
+        if: always()
+        run: python tools/m45_r12_isolated_stress.py --probe
+      - name: Pair tests, whole file, twice
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          foreach ($k in 1, 2) {
+            python -m pytest -v -p no:cacheprovider tests/test_m4_5_forecast_pair.py --junitxml=reports/pair-$k.xml
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: dead_worker case alone, five times (the Windows R11 crash case)
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($k in 1..5) {
+            python -m pytest -q -p no:cacheprovider "tests/test_m4_5_forecast_pair.py::test_failures_run_the_trial_here_and_change_nothing[dead_worker]"
+            "run $k exit $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Process-isolated stress (every case in its own process)
+        if: always()
+        run: python tools/m45_r12_isolated_stress.py --count 6 --json reports/r12-stress.json
+      - name: R11 before / after ready check (real W11 week vs OFF each time; OFF W11 control)
+        if: always()
+        run: python tools/m45_r11_pre_ready_check.py --count 6
+      - name: R10 repeated failures, frozen worker, shutdown while starting
+        if: always()
+        run: python tools/m45_r10_worker_check.py failures --count 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m45-pair-windows-reports
+          path: reports/
+          if-no-files-found: warn

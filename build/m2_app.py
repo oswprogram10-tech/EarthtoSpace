@@ -11,13 +11,16 @@ from PySide6.QtWidgets import QApplication
 
 from build.numba_cache import (
     MissingResourceError,
+    apply_forecast_pair_thread_budget,
     configure_numba_cache,
     resolve_resource,
     warmup_numba_kernels,
 )
-from game.ui.country_select import CountrySelectDialog
-from game.ui.main_window import MainWindow
-from game.ui.theme import AEROSPACE_TELEMETRY_QSS
+
+apply_forecast_pair_thread_budget()  # ETS-M45-R9-FORECAST-PAIR: only when requested; before Numba loads below
+from game.ui.country_select import CountrySelectDialog  # noqa: E402
+from game.ui.main_window import MainWindow  # noqa: E402
+from game.ui.theme import AEROSPACE_TELEMETRY_QSS  # noqa: E402
 
 
 def resolve_data_path(rel_path: str | Path) -> Path:
@@ -92,4 +95,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # A packaged build starts the relief forecast pair's second process (ETS-M45-R9-FORECAST-PAIR, default OFF) by
+    # running this executable again; freeze_support() makes that copy run the worker instead of the game.
+    import multiprocessing
+
+    multiprocessing.freeze_support()
+    from game.economy import forecast_pair
+
+    forecast_pair.FROZEN_READY = True
     raise SystemExit(main())
