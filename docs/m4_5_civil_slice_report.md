@@ -2257,3 +2257,218 @@ $env:QT_QPA_PLATFORM="offscreen"; .venv\Scripts\python tools/m45_r9_app_pair_che
 - (3) 패키징 스모크는 미검증이다.
 - (4) `.github/workflows/m45-pair-windows.yml`은 후보 검증용이다. 병합 때 유지할지 삭제할지 정해야 한다.
 - (5) 4-6은 별도 작업이다.
+
+## 22. ETS-M45-R13-INTEGRATION (끝난 작업자 객체의 실제 회수 + 최신 main 통합, 2026-12-21) — **HOLD (Codex 실기 Windows 최종 검수 대기)**
+
+**요청**:
+- Codex 독립 Windows 검수(R12 `1fdece2`)는 HOLD였다.
+  - 통과: 공식 29 통과·2 POSIX 건너뜀 두 번, dead_worker 5/5, INVALID_HANDLE 미재현, 104주·공급·시장·원장·RNG·저장, 기본 OFF.
+  - 실패: 따뜻한 재사용 7/8, 기존 R10/R11 도구(핸들 증가).
+  - 검수에서 끝난 객체 참조를 0→1→2→1→0개로 쥐자 Semaphore가 53→58→63→58→53으로 움직였고, 3회 반복됐다.
+- 지시:
+  - 도구의 참조 해제는 유지한다.
+  - "일정한 증가량 허용" 판정으로는 통과시키지 않는다.
+  - 정상 재사용·죽은 작업자·timeout 경로에서 핸들·파이프·프로세스·스레드를 실제로 회수하고, 끝난 객체가 회수되는지 통제·측정한다(Linux·Windows).
+  - 최신 `origin/main` 위 새 후보 `m45/civil-closeout-r13-integrated`에서 실제 충돌(`docs/HANDOFF.md`, `game/core/state_diff.py`, `game/ui/worker.py`)을 푼다. #24 첫 정착과 R12 작업자/UI 순서를 둘 다 보존하고, 한쪽 통째 채택은 하지 않는다.
+
+PR·main 병합·활성화·배포는 하지 않았다. 후보 브랜치만 올렸다.
+
+### 22.1 통합(병합)
+
+- main: `076abb03adca877be5f9eaeb99dd3d5925be3b62`("Merge pull request #24: M5-B Shackleton first settlement (off by default)").
+- R12 후보 `96bf6d6`을 그 위에 병합했다(병합 커밋 `c21c385`, 병합 기준 `eccbb2c`). 충돌은 요청에 적힌 세 파일뿐이었고, 모두 줄 단위로 손으로 풀었다.
+
+| 파일 | 푼 방법 |
+|---|---|
+| `game/core/state_diff.py` | main의 `settlement`·`supply`·`resources` 필드 뒤에 M4-5의 `edit_facts`를 더했다. `build_state_diff`는 네 가지를 모두 넘긴다(공급은 기능이 켜졌을 때만, main 그대로). |
+| `game/ui/worker.py` | import는 양쪽 합집합. 화면 시점 표시는 main의 공급→일지→정착 뒤에 M4-5의 구호→주 편집 사실. 명령 거르기 순서는 main의 "일지 확인 → 낡은 건설 주문"(#22/#24) 다음에 M4-5의 "낡은 구호 → 낡은 주 편집". 네 거르기 함수 모두 유지. |
+| `docs/HANDOFF.md` | main의 최신 항목(M5B-R1-LEGACY-PAYROLL-R2)을 그대로 맨 위에 두고, M4-5 R12 항목을 "M4-5 민간 구호 후보 계열" 표시로 그 아래에 이어 붙였다. |
+
+- 병합 직후 확인:
+  - 건설 불러오기·제스처·첫 정착 UI·공급 UI·주 편집 UI·구호 관련 시험: 162 통과·1 건너뜀.
+  - 빠른 테스트: 2,110 통과, 1 실패.
+  - 실패한 1건은 `test_m5d_giants_runtime.py::test_r3_gl_widget_releases_its_objects_once_in_its_own_context`이다. 실제 GL 창을 xvfb로 띄우는데, 이 컨테이너에서는 Qt xcb 플러그인을 못 올린다. **손대지 않은 main `076abb0`에서도 똑같이 실패**하는 환경 문제다(main CI 실행 `50683877866`은 통과).
+
+### 22.2 원인 (실측)
+
+1. **스스로 끝난 송신 스레드가 회수되지 않음**:
+   - 송신 스레드가 쓰기 실패(끊긴 파이프)나 시작 실패로 자기 세대를 끝내면, 자기 자신을 join할 수는 없다.
+   - 파이썬 3.12는 끝난 non-daemon 스레드의 잠금(`_tstate_lock`)을 `threading._shutdown_locks`에 남겨 둔다. 다른 스레드가 그 스레드의 끝을 보거나(join/is_alive) 다음 스레드가 시작할 때에야 지운다(표준 라이브러리 `threading.py`의 `_maintain_shutdown_locks`).
+   - Windows에서는 그 잠금 하나가 Semaphore 핸들 하나다. 오류가 이어지는 동안 R10 도구가 226→227로 +1 일정했던 원인이다.
+2. **끝난 세대를 잡고 있는 참조**:
+   - 끝난 세대(`_Gen`)는 자기 잠금 4개(필드·입출력·프로세스 잠금, 송신 큐)와 스레드 객체의 시작 이벤트를 가진다. Windows에서는 세대 하나에 Semaphore 약 5개다.
+   - 쌍 안에서는 "이번 호출에서 요청한 답"(`_asked`)이 세대를 강하게 쥐고 있었다.
+   - 도구·시험 쪽에서는 이런 것이 남아 있었다:
+     - 반복문 변수 `t`가 마지막 시험 스레드를 계속 가리켰다(스트레스 도구의 동시 경우). R12의 "concurrent 215"와 R13 1차의 +1 일정이 이것이다.
+     - 시험이 반복 내내 들고 있는 세션의 RLock.
+     - 시험이 만든 Event.
+   - Codex의 53→58→63→58→53은 정확히 "끝난 세대 하나 = Semaphore 5"였다. 아래 22.5 Windows 통제 실험이 같은 모양(+5/+10/+5/0)을 재현한다.
+3. **Windows가 스스로 닫는 핸들**:
+   - 1차 Windows 실행에서 기준선보다 **줄어든** 종류가 있었다: ALPC Port 6→5, Event 33→32와 Thread 10→9가 함께.
+   - 쌍은 이 종류를 만들지 않는다. 운영체제가 쉬는 연결이나 스레드 풀 스레드를 정리한 것이다. 누수는 수를 늘릴 뿐 줄일 수 없다.
+
+### 22.3 바꾼 것
+
+**`game/economy/forecast_pair.py`** (코드 커밋 `4cd91df`, `29cabd4`):
+
+- **송신 스레드는 언제나 쌍이 join한다**:
+  - 시작한 송신 스레드는 `_UNJOINED` 목록에 올리고, 다른 스레드가 끝난 것을 볼 때까지 둔다.
+  - 쌍을 쓸 때마다(`start_background`, `ready`, `prepare`, `finish`) 끝난 것을 join한다(기다림 0). `close`는 제한 시간 안에서 기다린다. 공개 함수 `reclaim(timeout)`도 있다.
+  - join하는 순간 파이썬이 그 스레드의 잠금을 내려놓는다.
+- **끝난 세대를 쌍이 쥐지 않음**: `_asked`는 세대를 약한 참조로만 가리킨다. 세대가 이미 수거됐으면 "끝난 세대"로 보고 fallback_error를 한 번 센다(집계 규칙 그대로).
+- **끝난 객체 회수 통제(`live_objects()`)**:
+  - 아직 존재하는 세대, 송신 스레드, 작업자 `Process` 객체, 파이프 끝을 약하게 등록해 센다. 세는 일 자체는 아무것도 붙잡지 않는다.
+  - join하지 않은 스레드 수와 끝나지 않은 작업자 수도 함께 센다.
+  - 세션을 닫고 아무도 끝난 세대를 쥐지 않으면 모두 0이어야 한다.
+- **`python_sync_objects()`**: 살아 있는 Thread·Event·Condition·Queue·Process·파이프 끝 파이썬 객체를 가비지 수집기로 센다. 호출한 쪽이 붙잡은 참조를 이름으로 드러낸다. 예: 음성 대조에서 도구의 `t`가 Thread 1→2, Event 1→2로 바로 잡혔다.
+- **판정(`census_gate`) — 늘어남 허용 없음**:
+  - 쌍 자신의 종류(File·Process, Linux 파이프)와, Windows에서는 Semaphore(파이썬 잠금·이벤트·큐가 살아 있는 동안 1개씩, `--probe`로 실측)가 `EXACT_KINDS`다. 이 종류는 매 반복 **정확히** 기준선과 같아야 한다. Linux는 같은 파이프여야 한다.
+  - 그 밖의 모든 종류도 기준선보다 **많으면 실패**다. R12의 "전반부에 본 만큼은 늘어도 됨" 규칙을 없앴다.
+  - 기준선보다 적은 종류(운영체제가 닫은 것)는 실패로 보지 않는다. 대신 `census_host_closed`로 출력에 보여 준다.
+  - 잠깐 열렸다 닫히는 핸들은 제한 시간(5초) 동안 기다려서만 구분한다(`settled_census`). 기준선보다 많은 값은 어떤 경우에도 받지 않는다.
+- 시간, 예측 기간·횟수, 구매 선택, 시장, 원장, RNG, 저장, 기본 OFF는 바꾸지 않았다. OFF이면 이 모듈은 쓰이지 않는다.
+
+**시험** (`tests/test_m4_5_forecast_pair.py`, 31개 → 35개, 지운 시험·느슨하게 한 검사 없음):
+
+- `_Ledger`(매 반복 자원 검사)에 두 가지를 더했다:
+  - `live_objects()`가 모두 0이어야 한다.
+  - `python_sync_objects()`가 기준선과 같아야 한다.
+  - 그래서 시험은 검사 전에 자기 참조(끝난 세대, 시험 스레드, Event)를 놓는다.
+  - 반복 내내 세션을 쥐는 시험은 그 세션을 기준선에도 포함했다(세션의 잠금은 누수가 아니다).
+- 새 시험 4개:
+  1. 스스로 끝난 송신 스레드(시작 실패)는 다음 사용 때 join된다. 그 전에는 `_UNJOINED`와 파이썬 `_shutdown_locks`에 있다가 사라진다(6회).
+  2. 호출한 쪽이 쥔 끝난 세대 0→1→2→1→0을 3회 반복한다:
+     - 쥔 수 = 존재하는 세대 수.
+     - 쌍 자신의 핸들 종류는 전혀 변하지 않는다.
+     - `EXACT_KINDS`는 정확히 "쥔 수 × 세대 하나 몫"이고, 다른 종류는 기준선 이하다.
+     - 0개일 때는 모두 기준선이고 남은 객체가 0이다.
+  3. 따뜻한 작업자에 정상 호출 6회: 매 호출 뒤 스레드와 핸들이 첫 호출 전과 같고, 세대 1·실행 중 송신 스레드 1뿐이다.
+  4. timeout 경로 6회: fallback_wait +1, timeout +1, 남는 것 없음.
+- 음성 대조: `reclaim`을 일부러 끄면 2개 시험이 실패한다(`unjoined 2`, `_UNJOINED`에 스레드 6개).
+
+**도구** (커밋 `098e141`, `1fdf523`, `d5ebfc3`):
+
+- `m45_r10_worker_check.py failures`: Windows 허용치 2 → 0.
+- `m45_r11_pre_ready_check.py`: Windows 허용치 1 → 0. "쌍 객체 0" 검사를 추가했다.
+- `m45_r12_isolated_stress.py`:
+  - 매 반복 `python_sync_objects`가 같아야 하고, 쌍 객체가 0이어야 한다.
+  - 따뜻한 재사용은 **매 호출 뒤** 첫 호출 전과 같아야 한다.
+  - 동시 경우의 `t` 참조를 놓았다.
+  - `--probe`에 0→1→2→1→0 통제 실험(3회)을 추가했다.
+- 세 도구 모두 정착 대기를 `census_gate` 기준으로 하고, 운영체제가 닫은 종류를 출력한다.
+
+### 22.4 확인 (Linux 4코어)
+
+| 검증 | 결과 |
+|---|---|
+| 쌍 시험 | 35/35 |
+| `--probe` + 보존 통제 | PASS(Linux는 파이썬 잠금이 fd가 아니라 쥔 세대도 핸들 0, 세대 수만 1→2→1→0) |
+| 격리 스트레스 `--count 6` | 8/8 PASS, 매 반복 총 4 일정, 쌍 객체 0, 파이썬 객체 = 기준선, 따뜻한 재사용 6/6 바이트 동일 |
+| R11 `--count 6` | 31/31 PASS(쌍 객체 0, 25회 측정) |
+| R10 `failures --count 6` | PASS(오류 6회 내내 fd 5 = 기준선, 쌍 객체 0, 멈춘 작업자 2.01초에 포기) |
+| 104주 세 흐름(주별 해시·판정·장부) OFF·ON·ON 미리 준비 | R12와 바이트 동일(= R7) |
+| 104주 공급 장부 6조건 OFF·ON | R12와 같음(경과 초만 다름). ON 사용 11·버림 1·실패 0 |
+| 결과 지문 11개 OFF·ON | R12와 바이트 동일 |
+| 헤드리스 1836·1957 260주, 2035 400주(기본 OFF) | 모두 assert 통과. 상태 해시가 **R12와도, 손대지 않은 main `076abb0`과도 같음**(1836 `e8ec2a10…`, 1957 `68b4f162…`, 2035 `785e20ad…`) |
+| 실제 앱 `build/m2_app.py`(쌍 ON) | 5/5 |
+| R7 9/9, R6 12/12, R3/R4 18/18, OFF 세 시작 9/9, 느린 e2e 1/1 | 모두 통과 |
+| 느린 시험 전체(`-m slow`) | 10 통과·1 건너뜀 |
+| 빠른 테스트 | 2,114 통과, 1 실패(22.1의 GL 환경 시험, main에서도 실패) |
+
+**시간(회귀만, `tools/m45_r10_worker_check.py timing --repeat 25 --fresh-repeat 10`)**. 같은 코드 안 OFF와 ON의 교대 측정이다(ms, median / p95).
+
+| 경우 | OFF | ON | ON/OFF(median) | R12 측정 때 |
+|---|---|---|---|---|
+| 준비된 작업자 | 593.4 / 658.9 | 527.4 / 567.3 | −11.1% | −13.9% |
+| 불러오기 직후 | 596.3 / 657.4 | 528.3 / 574.3 | −11.4% | −13.4% |
+| 저장 직후 | 597.7 / 650.5 | 527.6 / 566.1 | −11.7% | −13.6% |
+| 첫 시작(새 프로세스, n=10) | 659.9 / 672.4 | 584.2 / 597.8 | −11.5% | −13.2% |
+
+- 모든 실행의 해시와 구호 판정이 같았다. 쌍은 25/25, 25/25, 25/25, 10/10회 사용됐다.
+- 이 기기에서 회귀는 보이지 않는다. 기기 상태는 측정마다 달라 절대값끼리는 비교하지 않는다.
+- 기존 Windows 지연(cold·새 프로세스에서 ON이 더 느림)은 이번에도 해결하지 않았다(범위 밖).
+
+### 22.5 GitHub Windows 실행기 (`windows-latest`, Python 3.12.10) — Codex 실기 검수를 대신하지 않음
+
+**1차 (`098e141`, 실행 `50731586576`)**: 회수는 확인됐지만, 처음 넣은 "모든 종류 정확히" 판정은 4개 시험에서 실패했다.
+
+- 보존 통제(0→1→2→1→0, 3회): Semaphore **+5 → +10 → +5 → 0**, 세대 1→2→1→0. 매회 같았고, 쌍 자신의 종류(File·Process)는 한 번도 변하지 않았다. Codex의 53→58→63→58→53과 같은 모양이며, 놓으면 정확히 돌아온다.
+  - 판정이 FAIL로 나온 것은 도구 버그였다(0개일 때 기대값을 `{'Semaphore': 0}`으로 써서 `{}`와 달랐다).
+- R11 `--count 6`: 31/31 PASS(허용치 0, 총 225 = 기준선, 쌍 객체 0).
+- R10 `failures --count 6`: PASS(허용치 0). 오류 6회 내내 **226 = 기준선**이었다. 마지막 오류는 송신 스레드가 끊긴 파이프로 스스로 끝낸 경우였다. R12에서는 이 동안 227(+1)이었다.
+- dead_worker 단독 5/5.
+- 쌍 시험: 31 통과·4 실패와 33 통과·2 실패.
+  - Semaphore 58→59 일정: 시험이 쥔 세션 잠금과 시험 Event.
+  - ALPC Port 6→5, Event 33→32 + Thread 10→9: 운영체제가 닫음.
+- 스트레스: 7/8. 동시 경우만 Semaphore 53→54 일정이었다(도구의 `t`).
+
+**2차 (`1fdf523`, 실행 `50736667573`)**: 보존 통제 판정(같은 0개 기대값 버그)을 뺀 전부가 통과했다.
+
+- 쌍 시험 2회: **33 통과·2 건너뜀**(POSIX 전용) 두 번.
+- dead_worker 단독: 5/5.
+- 스트레스: **8/8**, 모든 경우가 매 반복 총 214로 일정했다(동시 경우 포함, R12의 215가 사라짐).
+- R11: 31/31(총 225 = 기준선).
+- R10: PASS(오류 6회 내내 226 = 기준선).
+- 운영체제가 닫은 종류: 없음.
+
+**3차 (`d5ebfc3`, 실행 `50738584631`)**: **전부 통과**.
+
+| 단계 | 결과 |
+|---|---|
+| `--probe` + 보존 통제 | PASS. 3회 모두 1개 쥠 Semaphore +5, 2개 +10, 1개 +5, 0개 `{}`(세대 1→2→1→0). File·Process는 한 번도 변하지 않음 |
+| 쌍 시험 2회 | 33 통과·2 건너뜀, 33 통과·2 건너뜀 |
+| dead_worker 단독 5회 | 5/5(INVALID_HANDLE 없음) |
+| 격리 스트레스 `--count 6` | 8/8 PASS. 경우마다 7회 측정 모두 총 214, 따뜻한 재사용은 매 호출 뒤도 같음, 종료 코드 모두 0 |
+| R11 `--count 6` | 31/31 PASS. 허용치 0, 끝 225 = 기준선, 쌍 객체 0(25회 측정), 운영체제가 닫은 종류 없음 |
+| R10 `failures --count 6` | PASS. 오류 6회(모두 송신 스레드가 스스로 끝낸 경우) 내내 226 = 기준선, 쌍 객체 0 |
+
+**GitHub CI(`ci.yml`, 손으로 실행, `098e141`, 실행 `50731645683`)**: 6개 작업이 모두 통과했다.
+- 헤드리스, PySide6·ModernGL offscreen UI(이 컨테이너에서 실패한 GL 시험 포함).
+- Windows 헤드리스·패키징 스크립트, Windows PyInstaller M2 빌드와 exe 확인.
+- 기준 상태 해시 불변(Windows·Ubuntu).
+
+### 22.6 판정: **HOLD (Codex 실기 Windows 최종 검수 대기)**
+
+**정확한 SHA**:
+
+- main: `076abb03adca877be5f9eaeb99dd3d5925be3b62`.
+- 후보: 이 절을 담은 문서 커밋. 정확한 SHA와 트리 ID는 채팅 보고에 적는다.
+- 후보는 main을 조상으로 포함한다. main에 병합하면 충돌 없는 fast-forward다.
+- 코드 변경은 `forecast_pair.py`(`4cd91df`, `29cabd4`)와 병합 해결 2파일(`state_diff.py`, `worker.py`, `c21c385`)뿐이다.
+
+**Codex 실기 Windows에서 남은 확인**:
+
+1. 같은 장비에서 R12 HOLD 조건: 따뜻한 재사용 8/8, R10/R11 도구가 허용치 0으로 통과하는지, 0→1→2→1→0 통제 결과.
+2. 실제 앱 offscreen 냉시작 5회.
+3. 패키징(PyInstaller) 스모크. 이번 GitHub CI의 Windows 패키징·exe 작업도 통과했지만, 실기 확인은 아니다.
+
+**Windows 실행법과 기대값** (PowerShell, 저장소 루트):
+
+```powershell
+git fetch origin m45/civil-closeout-r13-integrated; git checkout <후보 SHA>
+# 0. 종류별 정체 + 보존 통제: 기대 RESULT PASS, "hold control cycle 1..3: 1 held {'Semaphore': 5} | 2 held {'Semaphore': 10} | 1 held {'Semaphore': 5} | 0 held {}"
+.venv\Scripts\python tools/m45_r12_isolated_stress.py --probe
+# 1. 경우별 새 프로세스 스트레스: 기대 8/8 PASS(따뜻한 재사용은 매 호출 뒤 같음), 종료 코드 0
+.venv\Scripts\python tools/m45_r12_isolated_stress.py --count 6 --json r13-stress.json
+# 2. 쌍 시험 2회: 기대 33 passed, 2 skipped(POSIX 전용)
+.venv\Scripts\python -m pytest -q -p no:cacheprovider tests/test_m4_5_forecast_pair.py
+# 3. 준비 전·후 종료/사망/timeout, 재사용, 저장 재개: 기대 31/31 PASS(허용치 0, 쌍 객체 0)
+.venv\Scripts\python tools/m45_r11_pre_ready_check.py --count 6
+# 4. 오류 반복·멈춘 작업자·시작 중 종료: 기대 RESULT PASS(허용치 0)
+.venv\Scripts\python tools/m45_r10_worker_check.py failures --count 6
+# 5. dead_worker 단독 반복: 기대 매회 1 passed
+foreach ($k in 1..10) { .venv\Scripts\python -m pytest -q -p no:cacheprovider "tests/test_m4_5_forecast_pair.py::test_failures_run_the_trial_here_and_change_nothing[dead_worker]" }
+# 6. 실제 앱(냉시작부터 5회 권장): 기대 ALL R9 APP CHECKS PASSED
+$env:QT_QPA_PLATFORM="offscreen"; .venv\Scripts\python tools/m45_r9_app_pair_check.py
+```
+
+출력에 "closed by the host itself: {...}"가 보이면 운영체제가 자기 핸들을 닫은 것이다(쌍이 만들지 않는 종류가 기준선보다 적음). 실패가 아니라 기록이다.
+
+**남은 문제**:
+
+- (1) 판정 규칙: 쌍이 만들지 않는 종류가 줄어드는 것은 실패로 보지 않는다. 이론적으로는 같은 종류에서 운영체제가 하나를 닫고 동시에 쌍이 하나를 새게 하면 서로 상쇄될 수 있다. 다만 쌍이 그런 종류(ALPC·스레드 풀)를 만들지 않고, 파이썬 객체 수와 쌍 객체 수 검사가 따로 있다.
+- (2) 기존 Windows cold·새 프로세스에서 ON이 OFF보다 느린 문제는 해결하지 않았다(범위 밖).
+- (3) 실제 앱 냉시작과 패키징은 Windows 실기에서 미검증이다.
+- (4) `.github/workflows/m45-pair-windows.yml`은 후보 검증용이다. main에 병합할 때 유지할지 정해야 한다(main 푸시·PR에서는 돌지 않는다).
+- (5) GL 창 해제 시험 1건은 이 컨테이너(xvfb)에서 main과 똑같이 실패한다. 환경 문제이며, GitHub CI는 통과했다.
+- (6) 4-6은 별도 작업이다.
