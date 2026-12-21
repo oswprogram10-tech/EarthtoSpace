@@ -22,6 +22,11 @@ What is proved here, on real calls:
    proc_lock (Windows R11 crashed once with 0xc0000008 when a wait in one thread met a close in another); the worker
    is not on multiprocessing's list of children; and "nothing left behind" is checked per kind of handle (the pair's
    own pipes / process handles exactly, every other kind for growth), not only as one total.
+8. (R13) Ended objects are reclaimed, not tolerated: every kind of handle back exactly (no growth allowance), the
+   pair's generations, sender threads, Process objects and pipe ends gone (``live_objects`` all 0), a sender thread
+   that ended its own generation joined at the next use; ended generations a caller still holds keep only their own
+   Python locks (never a pipe, process or thread handle) and go when let go (0 -> 1 -> 2 -> 1 -> 0); and a normal
+   call on a warm worker leaves nothing behind either.
 """
 from __future__ import annotations
 
@@ -374,20 +379,31 @@ def _same(a, b) -> bool:
 
 
 def _settle(base, timeout: float = 5.0):
-    """Back to the baseline, waited for (bounded): returns the last (threads, census)."""
+    """Back to the baseline exactly, waited for (bounded; the pair's ended threads joined and garbage collected
+    between tries): returns the last (threads, census). Nothing but the exact baseline is accepted by the callers."""
     t0 = time.time()
+    FP.reclaim(0.0)
+    gc.collect()
     x = _resources()
     while not _same(x, base) and time.time() - t0 < timeout:
+        FP.reclaim(0.0)
         gc.collect()
         time.sleep(0.05)
         x = _resources()
     return x
 
 
+def _no_objects_left() -> dict:
+    """R13: the pair's objects still existing (all 0 expected once nothing holds an ended generation)."""
+    gc.collect()
+    return {k: v for k, v in FP.live_objects().items() if v}
+
+
 class _Ledger:
-    """Per-iteration resource checks against a baseline (R12): no pair thread or worker left, the same thread count,
-    the pair's own kinds of handle back exactly after every iteration, and at the end no other kind growing across
-    the run (``forecast_pair.census_gate``)."""
+    """Per-iteration resource checks against a baseline: no pair thread or worker left, the same thread count, every
+    kind of handle back exactly after every iteration (R13: no growth allowance, ``forecast_pair.census_gate``), and
+    no generation, sender thread, Process object, pipe end or un-joined thread of the pair left (R13; the test drops
+    its own references to ended generations first)."""
 
     def __init__(self, base) -> None:
         self.base, self.series = base, []
@@ -400,6 +416,7 @@ class _Ledger:
         assert x[0] == self.base[0], (i, x[0], self.base[0])
         bad = FP.census_gate(self.base[1], self.series, final=False)
         assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"])
+        assert not _no_objects_left(), (i, _no_objects_left())
 
     def finish(self) -> None:
         bad = FP.census_gate(self.base[1], self.series)
@@ -454,6 +471,7 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
         _assert_reaped(gen)
         assert s.stats["failed_generations"] == i + 1 and s.stats["threads_not_ended"] == 0
         assert s.stats["processes_not_ended"] == 0
+        gen = None  # R13: this test's own reference to the ended generation
         led.check(i)
         assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
     FP.shutdown()
@@ -520,6 +538,7 @@ def test_shutdown_while_the_worker_is_starting_leaves_nothing(pair_on):
         _assert_reaped(gen)
         assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
         assert gen.pid == -1 or not FP.pid_alive(gen.pid)
+        s = gen = None  # R13: this test's own references
         led.check(i)
         FP.set_enabled(True, check_pool=False)
     led.finish()
@@ -703,8 +722,10 @@ def test_shutdown_before_ready_six_times_leaves_nothing(w11, pair_on):
         assert s.stats["fallback_error"] == before["fallback_error"]
         if not was_ready:
             assert s.stats["not_ready"] >= before["not_ready"] + 1 and s.stats["used"] == before["used"]
+        pid = gen.pid
+        s = gen = c = None  # R13: this test's own references
         led.check(i)
-        assert not _workers_left() and (gen.pid < 0 or not FP.pid_alive(gen.pid))
+        assert not _workers_left() and (pid < 0 or not FP.pid_alive(pid))
         FP.set_enabled(True, check_pool=False)
     led.finish()
 
@@ -744,6 +765,7 @@ def test_worker_death_before_ready_six_times_is_counted_once_and_leaves_nothing(
         assert s.stats["ended_death"] == before["ended_death"] + 1, s.stats
         assert s.stats["fallback_error"] == before["fallback_error"] and s.stats["used"] == before["used"]
         FP.shutdown()  # also the replacement the week started meanwhile
+        s = gen = c = None  # R13: this test's own references
         led.check(i)
         assert not _workers_left()
         FP.set_enabled(True, check_pool=False)
@@ -892,6 +914,7 @@ def test_waits_and_polls_never_meet_a_close(w11, pair_on, monkeypatch):
         assert s.stats["failed_generations"] == before["failed_generations"] + 1
         assert s.stats["processes_not_ended"] == 0 and s.stats["threads_not_ended"] == 0
         FP.shutdown()
+        s = gen = poller = starter = threads = stop = t = None  # R13: this test's own references
         led.check(i)
         FP.set_enabled(True, check_pool=False)
     led.finish()
@@ -923,4 +946,176 @@ def test_a_worker_started_after_its_generation_closed_is_closed_by_the_sender(pa
     assert gen.pid > 0 and gen.proc_state() == "closed" and not FP.pid_alive(gen.pid)
     assert s.stats["processes_not_ended"] == 0 and FP.live_workers() == []
     monkeypatch.setattr(FP._Pair, "_spawn", orig)
+    s = gen = None  # R13: this test's own references
     led.check(0)
+
+
+# ------------------------------------------------------------------------------------------ 8. reclamation (R13)
+def test_a_sender_that_ended_its_own_generation_is_joined_at_the_next_use(pair_on, monkeypatch):
+    """Windows R12 runs: +1 Semaphore while errors went on. A sender thread that ends its own generation (here its
+    process fails to start) cannot join itself, and Python keeps an ended thread's lock until some other thread sees
+    it end (or the next thread starts). The pair keeps such a thread on its list and joins it at the next use: then
+    the lock is gone, nothing of the generation is left, and every kind of handle is exactly back."""
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    for i in range(6):
+        def no_start(self, proc):
+            raise RuntimeError("test: the worker cannot start")
+
+        monkeypatch.setattr(FP._Pair, "_spawn", no_start)
+        s = FP.session()
+        before = dict(s.stats)
+        assert s.start_background()
+        gen = s._gen
+        t = gen.thread
+        t0 = time.time()
+        while not (gen.reaped and not t._tstate_lock.locked()) and time.time() - t0 < 10:  # ended (not observed)
+            time.sleep(0.01)
+        assert gen.dead and gen.reaped and s.stats["ended_death"] == before["ended_death"] + 1
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1
+        assert "sender: RuntimeError" in s.stats["last_error"]
+        assert t in FP._UNJOINED and FP.live_objects()["unjoined"] == 1  # nobody has joined it yet
+        lock = t._tstate_lock
+        if hasattr(threading, "_shutdown_locks"):  # CPython 3.12: the lock stays there until the thread is joined
+            assert lock in threading._shutdown_locks
+        monkeypatch.undo()
+        FP.set_enabled(True, check_pool=False)
+        assert not s.ready()  # the next use joins it
+        assert t not in FP._UNJOINED and not t.is_alive() and t._tstate_lock is None
+        if hasattr(threading, "_shutdown_locks"):
+            assert lock not in threading._shutdown_locks
+        assert s.stats["threads_not_ended"] == 0 and s.stats["processes_not_ended"] == 0
+        FP.shutdown()
+        s = gen = t = lock = None
+        led.check(i)
+        FP.set_enabled(True, check_pool=False)
+    led.finish()
+
+
+def _end_one_generation():
+    s = FP.session()
+    s.start_background()
+    g = s._gen
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    return g
+
+
+def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pair_on):
+    """Codex's Windows review of R12: 0 -> 1 -> 2 -> 1 -> 0 ended generations held by a tool gave Semaphore 53 -> 58
+    -> 63 -> 58 -> 53. Three times here: while k are held, exactly k generation objects exist and the pair's own kinds
+    of handle (pipes / File / Process) do not change at all; any other kind is exactly k times one generation's share
+    (on Linux nothing: Python locks are no descriptors); with none held, every kind is exactly back and no pair
+    object is left."""
+    _end_one_generation()
+    base = _settle(_resources())
+    share = None
+    owned = set(FP.OWNED_KINDS)
+    for cycle in range(3):
+        held: list = []
+        for step in ("+", "+", "-", "-"):
+            if step == "+":
+                held.append(_end_one_generation())
+            else:
+                held.pop()
+            k = len(held)
+            FP.reclaim(FP.JOIN_S)
+            gc.collect()
+            if share is None:
+                x = _resources()
+                t0 = time.time()
+                while time.time() - t0 < 3:  # one generation's share: the same over two readings
+                    time.sleep(0.1)
+                    gc.collect()
+                    y = _resources()
+                    if y[1]["kinds"] == x[1]["kinds"]:
+                        break
+                    x = y
+                share = {kk: x[1]["kinds"].get(kk, 0) - base[1]["kinds"].get(kk, 0)
+                         for kk in set(x[1]["kinds"]) | set(base[1]["kinds"])}
+                share = {kk: v for kk, v in share.items() if v}
+            want = dict(base[1]["kinds"])
+            for kk, v in share.items():
+                want[kk] = want.get(kk, 0) + k * v
+            want = {kk: v for kk, v in want.items() if v}
+            t0 = time.time()
+            x = _resources()
+            while x[1]["kinds"] != want and time.time() - t0 < 3:
+                time.sleep(0.05)
+                gc.collect()
+                x = _resources()
+            objs = FP.live_objects()
+            assert not set(share) & owned, share  # a held ended generation keeps no pipe / File / Process
+            assert x[1]["kinds"] == want, (cycle, k, x[1]["kinds"], want)
+            assert x[1]["pipes"] == base[1]["pipes"] and x[0] == base[0], (cycle, k)
+            assert objs["generations"] == k and objs["unjoined"] == 0 and objs["workers"] == 0, (cycle, k, objs)
+            assert objs["threads"] == k  # the thread objects of the held generations only (all joined)
+        assert not _no_objects_left(), _no_objects_left()
+    if sys.platform != "win32":
+        assert share == {}, share
+
+
+def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
+    """Normal reuse: six calls in a row on one warm worker, every answer used; after each call the threads and every
+    kind of handle are exactly as before the first call (with the worker still running), one generation and its one
+    running sender thread exist; after shutdown nothing of the pair is left."""
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    b = R._project(start, week, 0.0)
+    bf = R._week_fills(b[0], b[1])
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    s = _warm()
+    warm = _settle(_resources(), 1.0)
+    used0 = s.stats["used"]
+    for i in range(6):
+        q = float(40 + 13 * i)
+        tok = s.prepare(start, week)
+        assert tok >= 0 and s.submit(tok, q, None, bf, R.PROTECT_TOLERANCE, float(b[4]))
+        got = s.take(tok, q, 1.0)
+        s.finish(tok, False)
+        assert got is not None and s.stats["used"] == used0 + i + 1
+        got = None
+        x = _settle(warm)
+        assert _same(x, warm), (i, x[1]["kinds"], warm[1]["kinds"])
+        objs = FP.live_objects()
+        assert objs["generations"] == 1 and objs["unjoined"] == 1 and objs["processes"] == 1, (i, objs)
+        assert objs["workers"] == 1 and objs["pipe_ends"] <= 4, (i, objs)
+    assert s.stats["failed_generations"] == 0 and s.stats["spawned"] == 1
+    FP.shutdown()
+    s = None
+    led.check("end")
+    led.finish()
+
+
+def test_a_late_answer_six_times_leaves_nothing_behind(w11, pair_on, monkeypatch):
+    """The timeout path: a ready worker asked for a trial and given no time to answer (wait limit 0): the trial runs
+    here (fallback_wait, one timeout), the generation is ended, and nothing of it is left, six times."""
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    b = R._project(start, week, 0.0)
+    bf = R._week_fills(b[0], b[1])
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    for i in range(6):
+        s = _warm()
+        gen = s._gen
+        before = dict(s.stats)
+        tok = s.prepare(start, week)
+        assert s.submit(tok, 104.0, None, bf, R.PROTECT_TOLERANCE, float(b[4]))
+        monkeypatch.setattr(FP, "MIN_WAIT_S", 0.0)
+        monkeypatch.setattr(FP, "WAIT_FACTOR", 0.0)
+        assert s.take(tok, 104.0, 0.0) is None
+        monkeypatch.setattr(FP, "MIN_WAIT_S", 2.0)
+        monkeypatch.setattr(FP, "WAIT_FACTOR", 3.0)
+        s.finish(tok, False)
+        _assert_reaped(gen)
+        assert s.stats["fallback_wait"] == before["fallback_wait"] + 1
+        assert s.stats["ended_timeout"] == before["ended_timeout"] + 1 and s.stats["used"] == before["used"]
+        assert s.stats["threads_not_ended"] == 0 and s.stats["processes_not_ended"] == 0
+        FP.shutdown()
+        s = gen = None
+        led.check(i)
+        FP.set_enabled(True, check_pool=False)
+    led.finish()

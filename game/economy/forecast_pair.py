@@ -58,6 +58,21 @@ Process and pipe ownership (ETS-M45-R12-WINDOWS-WORKER-CLOSE)
   Linux descriptor kinds and pipe identities), so a leak of the pair's own pipes or process handles can be told apart
   from other handles the host opens and closes meanwhile.
 
+Reclamation of ended objects (ETS-M45-R13-INTEGRATION)
+-------------------------------------------------------
+* Every sender thread is joined by the pair, also one that ended its own generation (a failed write or start): it
+  stays on a list until the pair has seen it end (at the next use: ``start_background``, ``ready``, ``prepare``,
+  ``finish``, ``close``, or ``reclaim()``). (Python keeps the lock of an ended thread that nobody joined until the
+  next thread starts: Windows counted it as one more Semaphore handle while errors went on.)
+* The pair keeps no reference to an ended generation: the answer asked for in the current call names its generation
+  weakly. An ended generation's own locks and queue (on Windows about five Semaphore handles) go with it; a caller
+  that still holds it keeps only those, never a pipe, process or thread handle (Codex measured 53 -> 58 -> 63 -> 58
+  -> 53 Semaphores for 0 -> 1 -> 2 -> 1 -> 0 ended generations held by a tool).
+* ``live_objects()`` counts the generations, sender threads, worker ``Process`` objects and pipe ends that still
+  exist (weakly registered, so the count itself holds nothing), and the threads not yet joined. The checks require
+  them all to be 0 once a session is closed, and every kind of handle back exactly (``census_gate``, no growth
+  allowance).
+
 Turn on: environment ``ETS_M45_FORECAST_PAIR=1`` before the game starts (``build/m2_app.py`` then also sizes the
 game's Numba thread pool, unless ``NUMBA_NUM_THREADS`` is set), or ``set_enabled(True)`` (tools, tests).
 """
@@ -71,6 +86,7 @@ import queue
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -395,35 +411,94 @@ def handle_census() -> dict | None:
 
 
 def census_gate(base: dict | None, series: list, final: bool = True) -> list:
-    """The per-resource check of a run against its baseline (ETS-M45-R12): the problems found, [] when it passes.
+    """The per-resource check of a run against its baseline (ETS-M45-R12, strict since R13): the problems found, []
+    when it passes.
 
     * Not measured (None) fails.
-    * The pair's own kinds (``OWNED_KINDS``) must be back exactly after every iteration; on Linux the open pipes must
-      be the very same ones.
-    * Any other kind may differ at a moment (the host opens and closes handles of its own) but may not grow across
-      the run: with n >= 6 iterations, the last excess over the baseline must not exceed the largest excess seen in
-      the first half (a leak of one every three iterations already fails at six); with fewer iterations it must be
-      back exactly, like the owned kinds. ``final=False`` (a check between iterations) leaves this rule to the end."""
+    * Every kind of handle must be back exactly at every iteration (R13: no growth allowance, also for the kinds the
+      pair does not open itself); on Linux the open pipes must be the very same ones. A handle the host opens and
+      closes on its own is told apart only by waiting a bounded time for it to go (``settled_census``), never by
+      accepting a count above the baseline. ``final`` is kept for callers; every iteration is held to the same rule."""
     bad = []
     if base is None or not series or any(c is None for c in series):
         return ["handle census unavailable: 미검증"]
     for i, c in enumerate(series):
-        for k in OWNED_KINDS:
+        kinds = sorted(set(base["kinds"]) | set(c["kinds"]))
+        for k in kinds:
             if c["kinds"].get(k, 0) != base["kinds"].get(k, 0):
                 bad.append(f"iteration {i}: {k} {base['kinds'].get(k, 0)} -> {c['kinds'].get(k, 0)}")
         if c["pipes"] != base["pipes"]:
             bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(base['pipes']))}")
-    if not final:
-        return bad
-    kinds = sorted(set(base["kinds"]).union(*[set(c["kinds"]) for c in series]) - set(OWNED_KINDS))
-    for k in kinds:
-        ex = [c["kinds"].get(k, 0) - base["kinds"].get(k, 0) for c in series]
-        if len(ex) >= 6:
-            if ex[-1] > 0 and ex[-1] > max(0, max(ex[: len(ex) // 2])):
-                bad.append(f"{k} grows: excess {ex}")
-        elif ex[-1] != 0:
-            bad.append(f"{k}: excess {ex} (fewer than 6 iterations: must be back exactly)")
     return bad
+
+
+def settled_census(base: dict | None, timeout: float = 5.0) -> dict | None:
+    """The census once it equals ``base`` exactly (every kind, the same pipes), waited for at most ``timeout``
+    seconds, with the pair's threads reclaimed and garbage collected between tries; else the last one measured (a
+    check then fails on it). Nothing is accepted that is not exactly the baseline."""
+    import gc
+
+    t_end = time.perf_counter() + max(0.0, float(timeout))
+    while True:
+        reclaim(0.0)
+        gc.collect()
+        c = handle_census()
+        if base is None or c is None:
+            return c
+        if c["kinds"] == base["kinds"] and c["pipes"] == base["pipes"]:
+            return c
+        if time.perf_counter() >= t_end:
+            return c
+        time.sleep(0.05)
+
+
+# Objects of the pair that still exist, registered weakly (ETS-M45-R13): the checks that ended ones are collected.
+_OBJECTS = {k: weakref.WeakSet() for k in ("generations", "threads", "processes", "pipe_ends")}
+# Sender threads started and not yet seen ended by another thread (joined): see ``reclaim``.
+_UNJOINED: list = []
+
+
+def _track(kind: str, obj) -> None:
+    try:
+        with _REG_LOCK:
+            _OBJECTS[kind].add(obj)
+    except TypeError:  # noqa: PERF203 - not weakly referable on an unusual runtime: then not counted
+        pass
+
+
+def reclaim(timeout: float = 0.0) -> int:
+    """Join the pair's sender threads that have ended (waiting up to ``timeout`` seconds in all for ones still
+    ending); returns how many are still running. Called at each use of the pair and when it closes, so an ended
+    thread is joined even when it ended its own generation (nobody else would join it)."""
+    with _REG_LOCK:
+        todo = list(_UNJOINED)
+    t_end = time.perf_counter() + max(0.0, float(timeout))
+    me = threading.current_thread()
+    done = []
+    for t in todo:
+        if t is me:
+            continue
+        t.join(max(0.0, t_end - time.perf_counter()))
+        if not t.is_alive():  # seen ended here: Python drops the thread's lock now (not at the next thread start)
+            done.append(t)
+    with _REG_LOCK:
+        for t in done:
+            try:
+                _UNJOINED.remove(t)
+            except ValueError:
+                pass
+        return len(_UNJOINED)
+
+
+def live_objects() -> dict:
+    """How many of the pair's generations, sender threads, worker Process objects and pipe ends still exist, and how
+    many sender threads are not yet joined (``unjoined``) and workers not finished with (``workers``). All 0 once a
+    session is closed and nothing outside holds an ended generation (call ``gc.collect()`` first for cycles)."""
+    with _REG_LOCK:
+        out = {k: len(v) for k, v in _OBJECTS.items()}
+        out["unjoined"] = len(_UNJOINED)
+        out["workers"] = len(_WORKER_PIDS)
+    return out
 
 
 # Worker processes this process started and has not finished with (pid -> generation): removed only once the process
@@ -627,6 +702,7 @@ class _Gen:
         # waits on it or polls it. Order: proc_lock before lock, never the other way round.
         self.proc_lock = threading.Lock()
         self.proc_closed = False
+        _track("generations", self)
 
     # -- the worker process, only through these (ETS-M45-R12)
     def proc_state(self) -> str:
@@ -702,7 +778,9 @@ class _Pair:
         self._seq = 0
         self._live = -1  # the only sequence number whose answer may be used (in the current generation)
         self._live_gen = -1
-        self._asked: tuple | None = None  # (generation, token) of the answer asked for in the current call
+        # (weak reference to the generation, token) of the answer asked for in the current call (R13: weak, so the
+        # pair never keeps an ended generation alive)
+        self._asked: tuple | None = None
         self._failures = 0  # failed generations in a row
         self._closed = False
         self.stats = {"spawned": 0, "ready": 0, "submitted": 0, "used": 0, "discarded": 0, "not_ready": 0,
@@ -717,9 +795,11 @@ class _Pair:
         """Start a new generation in the background unless one is running; returns at once. False when it will not
         (given up after MAX_FAILURES, or closed). A current generation whose process has ended is ended first (a
         death, counted once)."""
+        reclaim(0.0)
         gen = self._gen
         if gen is not None and not gen.dead and gen.proc_state() == "ended":
             self._end(gen, "worker ended", failed=True, cause="death")
+        gen = None
         with self._lock:
             if self._closed or self.stats["gave_up"]:
                 return False
@@ -731,7 +811,10 @@ class _Pair:
                                           name=f"ets-m45-forecast-pair-{gen.number}")
             self._gen = gen
             self.stats["spawned"] += 1
+            _track("threads", gen.thread)
             gen.thread.start()
+            with _REG_LOCK:
+                _UNJOINED.append(gen.thread)  # until another thread has seen it end (``reclaim``)
             return True
 
     def _sender(self, gen: _Gen) -> None:
@@ -746,12 +829,15 @@ class _Pair:
             ctx = mp.get_context("spawn")
             req_r, req_w = ctx.Pipe(duplex=False)
             rep_r, rep_w = ctx.Pipe(duplex=False)
+            for c in (req_r, req_w, rep_r, rep_w):
+                _track("pipe_ends", c)
             with gen.lock:
                 gen.req_w, gen.rep_r = req_w, rep_r
             try:
                 ends = (_ChildEnd(req_r), _ChildEnd(rep_w)) if _child_end_supported() else (req_r, rep_w)
                 proc = ctx.Process(target=worker_main, args=ends + (WORKER_THREADS, warm_scenario_path()),
                                    daemon=True, name=f"ets-m45-forecast-pair-{gen.number}")
+                _track("processes", proc)
                 with _SPAWN_LOCK:
                     self._spawn(proc)
                     _register(int(proc.pid), gen.number)
@@ -909,6 +995,8 @@ class _Pair:
             t = gen.thread
             if t is not None and t is not threading.current_thread() and t.is_alive():
                 t.join(2 * JOIN_S)  # a generation another thread was already ending
+        gen = None
+        reclaim(2 * JOIN_S)  # R13: also a sender thread that ended its own generation earlier
 
     def pid(self) -> int:
         gen = self._gen
@@ -970,6 +1058,7 @@ class _Pair:
     def ready(self) -> bool:
         """True when the current generation reported ready and is not stuck (never waits). Not ready yet (starting,
         warming) is not an error: the check simply runs here."""
+        reclaim(0.0)
         gen = self._gen
         if gen is None or gen.dead or gen.rep_r is None:
             return False
@@ -1038,7 +1127,7 @@ class _Pair:
         except Exception as exc:  # noqa: BLE001
             self._end(gen, f"submit: {type(exc).__name__}: {exc}", failed=True, cause="error")
             return False
-        self._asked = (gen, int(token))
+        self._asked = (weakref.ref(gen), int(token))
         self.stats["submitted"] += 1
         return True
 
@@ -1048,9 +1137,10 @@ class _Pair:
         late one as fallback_wait."""
         asked, self._asked = self._asked, None
         mine = asked is not None and asked[1] == int(token) and token >= 0
+        asked_gen = asked[0]() if mine else None  # None: ended and already collected
         gen = self._current(token)
         if gen is None:
-            if mine and asked[0].dead:
+            if mine and (asked_gen is None or asked_gen.dead):
                 self.stats["fallback_error"] += 1  # its generation ended before this call came to take it
             self._live, self._live_gen = -1, -1
             return None
@@ -1093,3 +1183,4 @@ class _Pair:
             self._asked = None
         if unused_answer:
             self.stats["discarded"] += 1
+        reclaim(0.0)
