@@ -643,7 +643,9 @@ MSG_PLAIN_BLOCK = "자원 발견 시험판 블록이 다른 저장 형식에 들
 MSG_DATA_MISMATCH = ("현재 버전의 자원 데이터와 맞지 않는 저장입니다. 저장할 때 사용한 이전 빌드에서 열거나 "
                      "새 게임을 시작하세요")
 DATA_MISMATCH_KIND = "m46_resource_data_mismatch"
-_SHA_HEX = re.compile(r"^[0-9a-f]{64}$")
+# Exactly 64 lowercase hex digits, nothing before or after: used with fullmatch (a "$" anchor would also accept a
+# trailing newline, and such a damaged record must be reported as damage, never as an older data version).
+_SHA_HEX = re.compile(r"[0-9a-f]{64}")
 _ENV_KEYS = {"__save_format__", "__experiment__", "__experiment_version__", "base_format", "scenario_id",
              "geo_map_id", "data_sha256", "player", "state"}
 
@@ -729,6 +731,10 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
         raise SaveLoadError("지원하지 않는 자원 발견 시험판 저장 판입니다")
     if set(env) != _ENV_KEYS:
         raise SaveLoadError("자원 발견 시험판 저장의 항목 구성이 맞지 않습니다(손상)")
+    for key in ("scenario_id", "geo_map_id"):  # R2-23: a padded identifier (e.g. a trailing newline) is damage
+        v = env.get(key)
+        if not isinstance(v, str) or v != v.strip():
+            raise SaveLoadError(f"자원 발견 시험판 저장의 식별값 기록({key})이 올바르지 않습니다(손상)")
     if env.get("scenario_id") != ctx.scenario_id:
         raise SaveLoadError(f"다른 시나리오의 자원 발견 시험판 저장입니다({env.get('scenario_id')!r})")
     if env.get("geo_map_id") != ctx.geo_map_id:
@@ -737,7 +743,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     if not sha:
         raise SaveLoadError("다른 자원 자료로 만든 자원 발견 시험판 저장입니다(현재 실행의 자료와 해시가 다름)")
     saved = env.get("data_sha256")
-    if not isinstance(saved, str) or not _SHA_HEX.match(saved):
+    if not isinstance(saved, str) or _SHA_HEX.fullmatch(saved) is None:
         raise SaveLoadError("자원 발견 시험판 저장의 자료 해시 기록이 올바르지 않습니다(손상)")
     if saved != sha:  # a well-formed save of other resource data: refused as before, with the player's guidance
         err = SaveLoadError(MSG_DATA_MISMATCH)

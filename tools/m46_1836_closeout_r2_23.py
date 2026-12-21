@@ -171,10 +171,17 @@ def save_guidance(seed: int = 1000, resume_to: int = 52, workdir: Path | None = 
         "other_scenario": (None, saves / "other_scenario.sgs"),
         "bad_hash_record": (None, saves / "bad_hash.sgs"),
         "defs_differ_same_hash": (None, saves / "defs_differ.sgs"),
+        # R2-23 follow-up: an identifier with a trailing newline is damage, never "an older data version"
+        "old_hash_trailing_newline": (None, saves / "old_hash_newline.sgs"),
+        "new_hash_trailing_newline": (None, saves / "new_hash_newline.sgs"),
+        "scenario_id_trailing_newline": (None, saves / "scenario_newline.sgs"),
     }
     (saves / "damaged.sgs").write_bytes(new_save.read_bytes()[: len(new_save.read_bytes()) // 2])
     _rewrite(new_save, saves / "other_scenario.sgs", lambda e: e.__setitem__("scenario_id", "scenario_2035"))
     _rewrite(new_save, saves / "bad_hash.sgs", lambda e: e.__setitem__("data_sha256", "not-a-hash"))
+    _rewrite(Path(old_save), saves / "old_hash_newline.sgs", lambda e: e.__setitem__("data_sha256", e["data_sha256"] + "\n"))
+    _rewrite(new_save, saves / "new_hash_newline.sgs", lambda e: e.__setitem__("data_sha256", e["data_sha256"] + "\n"))
+    _rewrite(new_save, saves / "scenario_newline.sgs", lambda e: e.__setitem__("scenario_id", e["scenario_id"] + "\n"))
     _rewrite(new_save, saves / "defs_differ.sgs",
              lambda e: e["state"]["m46_resources"]["defs"][GOODNA].__setitem__("name_ko", "바뀐 이름"))
     out["other_refusals"] = {}

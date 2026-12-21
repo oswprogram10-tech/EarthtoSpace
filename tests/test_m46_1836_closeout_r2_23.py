@@ -107,7 +107,10 @@ def test_save_guidance_end_to_end_through_the_games_load(tmp_path):
         assert r[k]["loaded"] and r[k]["resumed_equal"] and r[k]["message"] is None and r[k]["file_unchanged"]
     assert r["new_data_save"]["player_restored"]
     assert set(r["other_refusals"]) == {"no_opt_in_session", "damaged_bytes", "other_scenario", "bad_hash_record",
-                                        "defs_differ_same_hash"}
+                                        "defs_differ_same_hash", "old_hash_trailing_newline",
+                                        "new_hash_trailing_newline", "scenario_id_trailing_newline"}
+    for k in ("old_hash_trailing_newline", "new_hash_trailing_newline", "scenario_id_trailing_newline"):
+        assert "(손상)" in r["other_refusals"][k]["message"]  # damage, never the older-version guidance
     for v in r["other_refusals"].values():
         assert not v["loaded"] and v["message"] and v["message"] != GUIDANCE
         assert v["same_core"] and v["state_unchanged"] and v["file_unchanged"]
@@ -154,6 +157,68 @@ def test_game_window_shows_the_guidance_and_keeps_the_game(monkeypatch, tmp_path
     cut.write_bytes(raw[: len(raw) // 2])
     assert win.worker._try_load(str(cut), 3, 1) is None
     assert len(shown) == 2 and GUIDANCE not in shown[1][1] and win.worker._core is core
+    win.close()
+
+
+@pytest.mark.parametrize("pad", ["\n", "\r\n", "\r", " ", "\t", "\x00"])
+@pytest.mark.parametrize("where", ["end", "start"])
+def test_a_padded_data_hash_is_damage_not_an_older_version(pad, where):
+    """R2-23 follow-up: ``re`` "$" also matches before a trailing newline, so "<64 hex>\\n" used to pass the format
+    check and get the older-version guidance. Now only exactly 64 lowercase hex digits are a data version."""
+    from game.core.persistence import SaveLoadError
+
+    old, cur = "a" * 64, "b" * 64
+    for saved in (old, cur):  # another version's hash, and even this run's own hash, padded
+        env, ctx = _env(saved + pad if where == "end" else pad + saved, cur)
+        with pytest.raises(SaveLoadError) as ei:
+            rd.unwrap(env, ctx)
+        assert str(ei.value) == "자원 발견 시험판 저장의 자료 해시 기록이 올바르지 않습니다(손상)"
+        assert getattr(ei.value, "kind", None) is None and GUIDANCE not in str(ei.value)
+    for bad in ("A" * 64, "a" * 63, "a" * 65, "g" * 64, "", None, 7, ["a" * 64]):
+        env, ctx = _env(bad, cur)
+        with pytest.raises(SaveLoadError) as ei:
+            rd.unwrap(env, ctx)
+        assert "(손상)" in str(ei.value) and getattr(ei.value, "kind", None) is None
+    env, ctx = _env(old, cur)  # the well-formed older version keeps the guidance
+    with pytest.raises(SaveLoadError) as ei:
+        rd.unwrap(env, ctx)
+    assert str(ei.value) == GUIDANCE and ei.value.kind == rd.DATA_MISMATCH_KIND
+
+
+@pytest.mark.parametrize("key", ["scenario_id", "geo_map_id"])
+def test_a_padded_scenario_or_map_identifier_is_damage(key):
+    from game.core.persistence import SaveLoadError
+
+    for pad in ("\n", " ", "\r\n"):
+        env, ctx = _env("a" * 64, "b" * 64)
+        env[key] = env[key] + pad
+        with pytest.raises(SaveLoadError) as ei:
+            rd.unwrap(env, ctx)
+        assert str(ei.value) == f"자원 발견 시험판 저장의 식별값 기록({key})이 올바르지 않습니다(손상)"
+        assert getattr(ei.value, "kind", None) is None
+
+
+def test_game_window_padded_hash_shows_damage_and_keeps_game_and_file(monkeypatch, tmp_path):
+    from game.core import persistence
+    from game.ui import main_window as mw
+
+    old = r2.write_r1_data(tmp_path / "r1.json")
+    a = r2._core(old, 1000)
+    a.set_player_country(3)
+    a.step_week()
+    src = Path(persistence.save_simulation(a, tmp_path / "r1_data.sgs"))
+    save = r2._rewrite(src, tmp_path / "padded.sgs", lambda e: e.__setitem__("data_sha256", e["data_sha256"] + "\n"))
+    raw = save.read_bytes()
+    win = _window(monkeypatch)
+    shown = []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *args: shown.append(args[1:3]))
+    core = win.worker._core
+    h, week = core.state.compute_state_hash(), int(core.state.current_week)
+    assert win.worker._try_load(str(save), 3, 1) is None
+    assert len(shown) == 1 and "자료 해시 기록이 올바르지 않습니다(손상)" in shown[0][1] and GUIDANCE not in shown[0][1]
+    assert win.worker._core is core and core.state.compute_state_hash() == h and int(core.state.current_week) == week
+    assert save.read_bytes() == raw
+    assert win.worker._try_load(str(src), 3, 1) is None and GUIDANCE in shown[1][1]  # unpadded: the guidance
     win.close()
 
 
