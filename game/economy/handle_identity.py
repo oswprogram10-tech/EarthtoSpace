@@ -20,12 +20,14 @@ How (no slot number or access value is taken as identity):
   file description). Same object -> "same"; another object, or a slot that was not in the baseline -> "new"; a
   baseline slot no longer referring to its object -> "gone".
 * Anything not measured (no reference could be taken, the comparison failed, the platform offers neither call) is
-  "unverified" and fails the gate: never passed, never hidden. The one exception is named, not hidden: a kind the
-  system itself refuses to reference (Windows ``DuplicateHandle`` answers ERROR_NOT_SUPPORTED; measured on Windows
-  Server 2022 / Python 3.12: only ``EtwRegistration``, the ETW provider registrations of loaded system DLLs, never
-  opened by the pair). Its kernel-object identity cannot be measured from user mode, so it is held to its baseline
+  "unverified" and fails the gate: never passed, never hidden. The one exception is named, not hidden: the ONE
+  measured system refusal ``UNMEASURABLE_HOST_REFUSALS`` = (``EtwRegistration``, ERROR_NOT_SUPPORTED 50) of Windows
+  ``DuplicateHandle`` (the ETW provider registrations of loaded system DLLs, never opened by the pair; measured on
+  Windows Server 2022 / Python 3.12.10 and on the Codex review machine, build 26300 / Python 3.12.9). Their
+  kernel-object identity cannot be measured from user mode: they are recorded apart (``slot_only``,
+  ``slot_only_changes``), never called the same object, replaced or closed by the host, and held to the baseline
   by slot: exactly the same set of slots with the same type and access and the same count, no new handle of that
-  kind; any change fails. Every census lists these kinds and counts under ``slot_only``.
+  kind; any change fails. The same error for any other kind, or any other error, stays 미검증 and fails.
 
 The gate (``Baseline.gate``), with no allowance and no moving baseline:
 
@@ -58,6 +60,13 @@ _STATUS_NOT_SAME_OBJECT = 0xC00001AC
 _STATUS_INVALID_HANDLE = 0xC0000008
 _DUPLICATE_SAME_ACCESS = 2
 _ERROR_NOT_SUPPORTED = 50  # DuplicateHandle of a kind the system does not allow to be referenced
+# ETS-M45-ETW50-NARROW: the ONE (kind, DuplicateHandle error) pair measured to be refused by the system itself and
+# held by slot instead (Windows Server 2022 / Python 3.12.10 on the GitHub runner: 60-61 handles; the Codex review
+# machine, build 26300 / Python 3.12.9: 58 without the game, 65 in the candidate; every refusal seen was this pair).
+# Exactly this pair, nothing wider: the same error for any other kind (a Mutant / Semaphore / Event / File / Process /
+# Thread / an unknown kind) or another error for this kind stays a 미검증 failure. 28823c4 up to 298fe32 sent every
+# kind with error 50 to the slot-only set.
+UNMEASURABLE_HOST_REFUSALS = (("EtwRegistration", _ERROR_NOT_SUPPORTED),)
 _KCMP_FILE = 0
 _SYS_KCMP = {"x86_64": 312, "amd64": 312, "aarch64": 272, "arm64": 272}
 
@@ -239,6 +248,14 @@ class _Posix:
             return f"not readable: {e}"
 
 
+def refusal_verdict(kind: str, err: int, win: bool | None = None) -> str:
+    """What a refused diagnostic reference means: "slot_only" only for the measured system refusal
+    (``UNMEASURABLE_HOST_REFUSALS``, Windows), held to the baseline by slot and recorded apart; "unverified" for
+    anything else (the gate then fails)."""
+    win = WIN if win is None else win
+    return "slot_only" if win and (kind, err) in UNMEASURABLE_HOST_REFUSALS else "unverified"
+
+
 def _platform():
     return _Win() if WIN else _Posix()
 
@@ -258,6 +275,7 @@ class Baseline:
         self.problems: list = []  # anything that makes this baseline unverified
         self.refs: dict = {}  # slot -> (kind, detail, reference)
         self.slot_only: dict = {}  # slot -> (kind, detail): kinds the system refuses to reference (see module text)
+        self.unreferenced: dict = {}  # slot -> (kind, detail, error): any other refusal (미검증, fails every census)
         self.closed = False
         self.release_report: dict | None = None
         self.renewed: list = []  # the last gate's identified wait-lock renewals (see ``gate``)
@@ -272,7 +290,9 @@ class Baseline:
                 break
         else:
             self.problems.append("no consistent baseline after several attempts (handles kept changing)")
-        self.census0 = self.census() if not self.problems else None
+        # measured even with a baseline problem (ETS-M45-ETW50-NATIVE): the problem fails every census as 미검증, and
+        # the run is still judged beside it (a leak is reported too); only no table at all leaves it unmeasured
+        self.census0 = self.census()
         self.kinds = dict(self.census0["kinds"]) if self.census0 else {}
 
     # -- acquisition: one snapshot, a reference to each slot, then the same snapshot again with every slot the same
@@ -289,10 +309,10 @@ class Baseline:
                 refs[v] = (k, d, ref)
                 with _REG_LOCK:
                     _HELD.add(ref)
-            elif WIN and err == _ERROR_NOT_SUPPORTED:
-                slot_only[v] = (k, d)  # the system refuses a reference to this kind: held to the baseline by slot
+            elif refusal_verdict(k, err) == "slot_only":
+                slot_only[v] = (k, d)  # the measured system refusal (ETW registration): held to the baseline by slot
             else:
-                failed.append((v, k, d, err))
+                failed.append((v, k, d, err))  # any other refusal, the same error 50 included: 미검증
         self.refs, self.slot_only = refs, slot_only
         again = self._snapshot()
         if again is None:
@@ -301,8 +321,11 @@ class Baseline:
         if {(v, k, d) for v, k, d in again} != {(v, k, d) for v, k, d in tab} or \
                 any(self._p.same(refs[v][2], v) != "same" for v, *_ in again if v in refs):
             return False  # the host opened or closed a handle meanwhile: take the baseline again
+        self.unreferenced = {v: (k, d, err) for v, k, d, err in failed}
         for v, k, d, err in failed:
-            self.problems.append(f"no diagnostic reference to baseline {k} {_fmt(v)} (error {err}): 미검증")
+            why = " ERROR_NOT_SUPPORTED, a kind not known to be refused by the system" if \
+                err == _ERROR_NOT_SUPPORTED else ""
+            self.problems.append(f"no diagnostic reference to baseline {k} {_fmt(v)} (error {err}{why}): 미검증")
         return True
 
     def _snapshot(self) -> list | None:
@@ -327,7 +350,7 @@ class Baseline:
     # -- measurement
     def census(self, attempts: int = 6) -> dict | None:
         """This process's handles now, against this baseline: ``{"total", "kinds", "pipes", "handles": [[slot, kind,
-        detail, "same"|"new"]], "gone": [[slot, kind, detail]], "replaced_same_slot": [...], "unverified": [...],
+        detail, "same"|"new"|"slot"|"unverified"]], "gone": [[slot, kind, detail]], "replaced_same_slot": [...], "unverified": [...],
         "how"}`` (the diagnostic references of every live Baseline excluded), or None when not measurable."""
         if self._p is None or self.closed:
             return None
@@ -340,6 +363,10 @@ class Baseline:
                 so = self.slot_only.get(v)
                 if so is not None:  # a kind the system refuses to reference: the same slot, type and access only
                     rows.append([_fmt(v), k, self._detail(k, d), "slot" if so == (k, d) else "new"])
+                    continue
+                un = self.unreferenced.get(v)
+                if un is not None and un[:2] == (k, d):  # never referenced: not measurable, never "same" or "new"
+                    rows.append([_fmt(v), k, self._detail(k, d), "unverified"])
                     continue
                 r = self.refs.get(v)
                 if r is None or r[0] != k:
@@ -474,10 +501,24 @@ class Baseline:
     def host_closed(self, c: dict | None) -> dict:
         """Baseline handles of kinds other than the pair's own that no longer refer to their object: {kind: [slot]}."""
         out: dict = {}
+        so_kinds = {k for k, _d in self.slot_only.values()}
         for slot, k, d in self.gone(c):
-            if k not in EXACT_KINDS:
+            if k not in EXACT_KINDS and k not in so_kinds:  # slot-only: not measurable by object, never "closed"
                 out.setdefault(k, []).append(slot if k != "file" else f"{slot} {d}")
         return out
+
+    def slot_only_changes(self, c: dict | None) -> dict:
+        """The slot-only handles (measured system refusal, see ``UNMEASURABLE_HOST_REFUSALS``) in the census ``c``,
+        recorded apart and never called the same object or replaced: ``{"kept": n, "gone_or_changed": [...],
+        "new": [...]}`` by slot, type and access only. Any change fails the gate."""
+        if c is None:
+            return {}
+        so_kinds = {k for k, _d in self.slot_only.values()}
+        kept = {r[0] for r in c["handles"] if r[3] == "slot"}
+        return {"kept": len(kept),
+                "gone_or_changed": sorted(f"{k} {_fmt(v)}" for v, (k, _d) in self.slot_only.items()
+                                          if _fmt(v) not in kept),
+                "new": sorted(f"{r[1]} {r[0]}" for r in c["handles"] if r[3] == "new" and r[1] in so_kinds)}
 
     def host_replaced(self, c: dict | None) -> dict:
         """New handles of kinds only the host opens (Windows), not above their baseline count: {kind: [slot (*: the

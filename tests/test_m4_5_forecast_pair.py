@@ -1218,6 +1218,152 @@ def test_a_baseline_problem_never_stops_the_run_being_judged_and_slot_only_kinds
     assert any("held by slot" in x for x in bad), bad
 
 
+class _FakeWindowsTable:
+    """A Windows handle table in miniature for the identity checks (ETS-M45-ETW50-NARROW): slot -> [kind, access,
+    kernel object]; ``refuse`` = {kind: DuplicateHandle error} for kinds whose reference the "system" refuses. It
+    stands in for ``handle_identity._Win`` so the refusal paths are fixed on every platform; the real Windows calls
+    run in the Windows workflow (identity step, ``--probe``)."""
+
+    def __init__(self, rows: dict, refuse: dict) -> None:
+        self.rows = {v: list(r) for v, r in rows.items()}
+        self.refuse = dict(refuse)
+        self.refs: dict = {}
+        self.next_ref = 0x7F000000
+
+    def table(self):
+        return [(v, k, a) for v, (k, a, _o) in sorted(self.rows.items())]
+
+    def reference(self, v):
+        k, _a, o = self.rows[v]
+        if k in self.refuse:
+            return 0, self.refuse[k]
+        self.next_ref += 4
+        self.refs[self.next_ref] = o
+        return self.next_ref, 0
+
+    def same(self, ref, v):
+        if v not in self.rows:
+            return "closed"
+        return "same" if self.refs[ref] == self.rows[v][2] else "other"
+
+    def release(self, ref):
+        return 0 if self.refs.pop(ref, None) is not None else 6
+
+    def describe(self, v, k):
+        return "fake"
+
+
+_ETW = 0x804  # an EtwRegistration access value as listed on the Windows runner
+
+
+@pytest.fixture
+def fake_windows(monkeypatch):
+    """handle_identity as on Windows, over a ``_FakeWindowsTable`` the test fills in (the real gate code runs)."""
+    from game.economy import handle_identity as HI
+
+    monkeypatch.setattr(HI, "WIN", True)
+    monkeypatch.setattr(HI, "PAIR_KINDS", ("Semaphore", "Event", "File", "Process", "Thread"))
+    monkeypatch.setattr(HI, "EXACT_KINDS", ("File", "Process", "Semaphore"))
+
+    def make(rows, refuse):
+        t = _FakeWindowsTable(rows, refuse)
+        monkeypatch.setattr(HI, "_platform", lambda: t)
+        return t, HI.Baseline()
+
+    return make
+
+
+def test_only_the_measured_etw_refusal_is_held_by_slot():
+    """ETS-M45-ETW50-NARROW: the one pair measured on Windows (EtwRegistration, DuplicateHandle error 50) is held by
+    slot; the same error for a worker kind (Mutant, Semaphore, Event, File, Process, Thread), a host kind or an
+    unknown kind, another error for EtwRegistration, or error 50 off Windows stays 미검증 (28823c4 sent every kind
+    with error 50 to the slot-only set)."""
+    from game.economy import handle_identity as HI
+
+    assert HI.UNMEASURABLE_HOST_REFUSALS == (("EtwRegistration", 50),)
+    assert HI.refusal_verdict("EtwRegistration", 50, True) == "slot_only"
+    for kind in ("Mutant", "Semaphore", "Event", "File", "Process", "Thread", "Timer", "ALPC Port", "NewKind"):
+        assert HI.refusal_verdict(kind, 50, True) == "unverified", kind
+    for err in (5, 6, 87, -1):
+        assert HI.refusal_verdict("EtwRegistration", err, True) == "unverified", err
+    assert HI.refusal_verdict("EtwRegistration", 50, False) == "unverified"
+
+
+def test_an_etw_refusal_is_recorded_apart_and_real_leaks_still_fail(fake_windows):
+    """The ETW path (the system refuses a reference to EtwRegistration with error 50, as on Windows): the baseline is
+    verified, the ETW handles are recorded apart by slot (never "same", never replaced or closed by the host) and
+    any change of them fails; real leaks of the worker's kinds still fail beside them (a new Semaphore, another
+    object in a Semaphore's slot), and a host kind's replacement is listed, not failed."""
+    rows = {0x10: ("Semaphore", 0x1F0003, 1), 0x14: ("Event", 0x1F0003, 2), 0x18: ("EtwRegistration", _ETW, 3),
+            0x1C: ("EtwRegistration", _ETW, 4), 0x20: ("Timer", 0x1F0003, 5)}
+    t, b = fake_windows(rows, {"EtwRegistration": 50})
+    from game.economy import handle_identity as HI
+
+    with b:
+        assert not b.problems, b.problems
+        assert b.slot_only_kinds() == {"EtwRegistration": 2} and len(b.refs) == 3
+        c = b.census()
+        assert {r[0]: r[3] for r in c["handles"]} == {"0x10": "same", "0x14": "same", "0x18": "slot",
+                                                      "0x1c": "slot", "0x20": "same"}
+        assert c["slot_only"] == {"EtwRegistration": 2}
+        assert not b.gate([c])  # stable fixed baseline: passes
+        assert b.slot_only_changes(c) == {"kept": 2, "gone_or_changed": [], "new": []}
+        # a real leak beside the ETW handles: a new Semaphore -> fails
+        t.rows[0x24] = ["Semaphore", 0x1F0003, 9]
+        bad = b.gate([b.census()])
+        assert any("new Semaphore 0x24" in x for x in bad), bad
+        del t.rows[0x24]
+        # another object in a Semaphore's slot, same slot / type / access -> fails
+        t.rows[0x10][2] = 99
+        bad = b.gate([b.census()])
+        assert any("new Semaphore 0x10" in x and "another object" in x for x in bad), bad
+        t.rows[0x10][2] = 1
+        assert not b.gate([b.census()])
+        # an ETW registration gone -> fails, and is never called closed by the host
+        del t.rows[0x18]
+        c = b.census()
+        bad = b.gate([c])
+        assert any("held by slot" in x and "EtwRegistration 0x18" in x for x in bad), bad
+        assert "EtwRegistration" not in b.host_closed(c)
+        assert b.slot_only_changes(c)["gone_or_changed"] == ["EtwRegistration 0x18"]
+        t.rows[0x18] = ["EtwRegistration", _ETW, 3]
+        # a new ETW registration -> fails (no new handle of a kind held by slot), never listed as a host replacement
+        t.rows[0x28] = ["EtwRegistration", _ETW, 7]
+        c = b.census()
+        bad = b.gate([c])
+        assert any("held by slot" in x and "EtwRegistration 0x28" in x for x in bad), bad
+        assert "EtwRegistration" not in b.host_replaced(c)
+        del t.rows[0x28]
+        # a host kind replaced in its slot by another object: listed (with *), not failed
+        t.rows[0x20][2] = 55
+        c = b.census()
+        assert not b.gate([c]) and b.host_replaced(c) == {"Timer": ["0x20*"]}
+    assert b.release_report["ok"] and b.release_report["held"] == 3 and not t.refs
+    assert HI.held_references() == 0
+
+
+@pytest.mark.parametrize("kind,err", [("Mutant", 50), ("Semaphore", 50), ("Process", 50), ("UnknownKind", 50),
+                                      ("EtwRegistration", 5)])
+def test_any_other_refusal_stays_unverified_and_fails(fake_windows, kind, err):
+    """ETS-M45-ETW50-NARROW: the same error 50 for a worker kind (Mutant, Semaphore, Process) or an unknown kind, or
+    another error for EtwRegistration: the baseline is unverified, the gate fails with 미검증 on an unchanged
+    census, and nothing of it is held by slot; the run is still judged (a leak beside it is reported too)."""
+    rows = {0x10: ("Semaphore", 0x1F0003, 1), 0x18: ("EtwRegistration", _ETW, 3), 0x30: (kind, 0x1F0001, 8)}
+    refuse = {"EtwRegistration": 50} if kind != "EtwRegistration" else {}
+    refuse[kind] = err
+    t, b = fake_windows(rows, refuse)
+    with b:
+        assert any(f"{kind} 0x" in p and f"error {err}" in p and "미검증" in p for p in b.problems), b.problems
+        if err == 50:
+            assert any("not known to be refused" in p for p in b.problems), b.problems
+        assert kind not in b.slot_only_kinds()
+        bad = b.gate([b.census()])
+        assert bad and all("미검증" in x for x in bad), bad
+        t.rows[0x24] = ["Event", 0x1F0003, 9]
+        bad = b.gate([b.census()])
+        assert any("new Event 0x24" in x for x in bad) and any("미검증" in x for x in bad), bad
+
+
 def test_a_kept_outbox_mutex_of_a_real_generation_fails_the_gate(pair_on):
     """The independent Windows review's 3/3 miss: a real generation's ``_Gen.outbox.mutex`` deliberately kept. On
     Windows (a Python lock is one Semaphore) the gate must fail while it is kept, and pass against the same fixed

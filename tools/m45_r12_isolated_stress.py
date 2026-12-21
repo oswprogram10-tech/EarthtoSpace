@@ -309,8 +309,14 @@ def identity_controls(FP) -> bool:
     elif win:
         disagree = -1  # the documented call is not on this system: the cross-check is 미검증
     ok = ok and disagree == 0
+    # ETS-M45-ETW50-NARROW: only the measured system refusal is held by slot; any other refusal is a problem above
+    from game.economy import handle_identity as HI
+
+    narrow = set(b.slot_only_kinds()) <= {k for k, _e in HI.UNMEASURABLE_HOST_REFUSALS} and not b.problems
+    ok = ok and narrow
     print(f"identity control 1 (stable fixed baseline, {len(b.refs)} handles referenced, {b.how}, held by slot only "
-          f"(the system refuses a reference) {b.slot_only_kinds() or 'none'}): "
+          f"(only {HI.UNMEASURABLE_HOST_REFUSALS}; recorded apart, never same/replaced: "
+          f"{b.slot_only_changes(b.census())}; only that pair {narrow}) {b.slot_only_kinds() or 'none'}): "
           + " | ".join(rows) + (f"; CompareObjectHandles vs NtCompareObjects disagreements {disagree}" if win else ""),
           flush=True)
     ok = release(b, "control 1") and ok
