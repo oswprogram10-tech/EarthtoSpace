@@ -452,23 +452,14 @@ def identity_controls(FP) -> bool:
         ok = False
     else:
         verified = HI.lock_mapping_verified() if win else True
-        for _ in range(20):
-            w0 = HI.pair_wait_semaphores()
-            b = FP.identity_baseline()
-            w1 = HI.pair_wait_semaphores()
-            if w0 is not None and w0 == w1:
-                break
-            b.close()
+        # ETS-M45-WAIT-IDENTITY: the baseline and every measurement taken while the queue's waits are held; the
+        # sender's wait lock identified by kernel object (never by slot number)
+        b = HI.baseline_with_waits()
+        w1 = sorted(getattr(b, "wait_slots", set())) if not b.problems else None
 
         def gate_now():
-            for _ in range(20):
-                n0 = HI.pair_wait_semaphores()
-                c = b.census()
-                n1 = HI.pair_wait_semaphores()
-                if n0 is not None and n0 == n1:
-                    return FP.census_gate(b, [c], waits=[(w1, n1)]), n1
-                time.sleep(0.05)
-            return ["the sender's wait lock could not be identified: 미검증"], None
+            c, w = HI.measure_with_waits(b)
+            return FP.census_gate(b, [c], waits=[w]), w
 
         renewed = []
         quiet = []
@@ -483,8 +474,9 @@ def identity_controls(FP) -> bool:
         caught = any("new Semaphore" in x for x in g_extra) if win else not g_extra
         good = verified and w1 is not None and not any(quiet) and caught and (bool(any(renewed)) if win else True)
         ok = ok and good
-        print(f"identity control 4 (warm worker; lock reading verified {verified}): sender wait lock at the baseline "
-              f"{sorted(w1) if w1 is not None else '미검증'}; three measurements across its renewals "
+        print(f"identity control 4 (warm worker; build {HI.raw_lock_build()}; lock reading verified {verified}): "
+              f"sender wait lock at the baseline (by kernel object) {w1 if w1 is not None else ('미검증', b.problems)}"
+              f"; three measurements across its renewals "
               f"{['pass' if not q else q[:2] for q in quiet]}, identified as renewed {renewed}; one extra lock: "
               + (f"gate {'FAILS as required' if caught else 'MISSED IT'} {g_extra[:2]}" if win else
                  "not applicable on Linux (a lock holds no descriptor)"), flush=True)
@@ -492,6 +484,23 @@ def identity_controls(FP) -> bool:
     s = None
     FP.shutdown()
     FP.set_enabled(None)
+    # 5. ETS-M45-WAIT-IDENTITY, the review's case made deterministic on a queue and thread of this check's own: an
+    # unrelated lock in the old wait lock's slot at the census moment (slot before and after the same) must fail;
+    # the real renewal passes by object; an extra lock beside a live wait fails; all released
+    for i in range(3):
+        r = HI.wait_identity_controls()
+        ok = ok and r["ok"]
+        print(f"identity control 5 run {i + 1}: baseline wait lock {r['baseline_wait_slots']} (problems "
+              f"{r['baseline_problems'] or 'none'}); unrelated lock in slot {r['unrelated_lock_slot']} (the old wait "
+              f"lock's slot: {r['unrelated_in_old_wait_slot']}): "
+              + (f"gate {'FAILS as required' if r['unrelated'] else 'MISSED IT'} {r['unrelated'][:2]}" if win else
+                 "not applicable on Linux (a lock holds no descriptor)")
+              + f"; new wait lock slot {r['new_wait_slot']} (same slot before and after: "
+              f"{r['slot_before_and_after_equal']}): renewal {'pass' if not r['renewal'] else r['renewal'][:2]}, "
+              f"identified {r['renewed']}; extra lock: "
+              + (f"gate {'FAILS as required' if r['extra'] else 'MISSED IT'}" if win else "n/a")
+              + f"; thread ended {r['thread_ended']}; references released {r['release']['ok']} "
+              f"({r['release']['held']}), held after {r['held_after']}; {'PASS' if r['ok'] else 'FAIL'}", flush=True)
     left = HI.held_references()
     ok = ok and left == 0
     print(f"identity controls: diagnostic references still held {left}; {'PASS' if ok else 'FAIL'}", flush=True)
@@ -564,7 +573,7 @@ def child(case: str, count: int, out_path: str) -> int:
             FP.reclaim(0.0)
             gc.collect()
             if against is not None and against is warm_ident[0]:
-                x, x["waits"] = consistent(lambda: snap(against))
+                x, x["waits"] = consistent()
             else:
                 x = snap(against)
             if test(x, b) or time.time() - t0 >= timeout:
@@ -576,20 +585,16 @@ def child(case: str, count: int, out_path: str) -> int:
     warm_waits: list = [None]  # the sender's queue wait lock(s) at that baseline (handle_identity)
     from game.economy import handle_identity as HI
 
-    def consistent(measure):
-        """``measure()`` with the pair's queue wait locks read before and after it; retried (bounded) until both
-        readings agree (the sender renews its wait lock once a second): (result, wait-lock slots or None)."""
-        for _ in range(20):
-            w0 = HI.pair_wait_semaphores()
-            r = measure()
-            w1 = HI.pair_wait_semaphores()
-            if w0 is not None and w0 == w1:
-                return r, w1
-            time.sleep(0.05)
-        return r, None
+    def consistent(measure_unused=None):
+        """ETS-M45-WAIT-IDENTITY: the census against the warm baseline taken while the pair's queue waits are held,
+        the sender's wait lock identified by kernel object: (snapshot, waits entry or None = 미검증)."""
+        c, w = HI.measure_with_waits(warm_ident[0])
+        return {"threads": threading.active_count(), "pair_threads": pair_threads(), "workers": workers(),
+                "census": c, "rss_mb": T._rss_mb(), "handles": FP.open_handles(),
+                "py": FP.python_sync_objects()}, w
 
     def warm_gate(x) -> list:
-        return FP.census_gate(warm_ident[0], [x["census"]], waits=[(warm_waits[0], x.get("waits"))])
+        return FP.census_gate(warm_ident[0], [x["census"]], waits=[x.get("waits")])
 
     def same_warm(x, w) -> bool:
         """With the warm worker still running: exactly as before the first call (threads, the worker, every handle
@@ -718,15 +723,12 @@ def child(case: str, count: int, out_path: str) -> int:
         b = dict(s.stats)
         equal = 0
         FP.reclaim(0.0)
-        # with the worker running, before the first call; fixed (taken while the sender's wait lock is unchanged)
-        for _ in range(20):
-            wb0 = HI.pair_wait_semaphores()
-            warm_ident[0] = FP.identity_baseline()
-            wb1 = HI.pair_wait_semaphores()
-            if wb0 is not None and wb0 == wb1:
-                break
-            warm_ident[0].close()
-        warm_waits[0] = wb1
+        # with the worker running, before the first call; fixed, taken while the pair's queue waits are held (the
+        # sender's wait lock identified by kernel object)
+        warm_ident[0] = HI.baseline_with_waits()
+        if warm_ident[0].problems:
+            problems.append(f"warm baseline: {warm_ident[0].problems}")
+        warm_waits[0] = sorted(getattr(warm_ident[0], "wait_slots", set()))
         warm = snap(warm_ident[0])
         renewed_seen = []
         warm_rows = []

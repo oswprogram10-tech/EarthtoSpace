@@ -46,6 +46,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+import time
 
 from game.economy.forecast_pair import EXACT_KINDS, OWNED_KINDS  # noqa: F401 - the pair's own kinds, one place
 
@@ -348,10 +349,13 @@ class Baseline:
         return errs
 
     # -- measurement
-    def census(self, attempts: int = 6) -> dict | None:
+    def census(self, attempts: int = 6, pin_kinds: tuple = ()) -> dict | None:
         """This process's handles now, against this baseline: ``{"total", "kinds", "pipes", "handles": [[slot, kind,
-        detail, "same"|"new"|"slot"|"unverified"]], "gone": [[slot, kind, detail]], "replaced_same_slot": [...], "unverified": [...],
-        "how"}`` (the diagnostic references of every live Baseline excluded), or None when not measurable."""
+        detail, "same"|"new"|"slot"|"unverified"]], "gone": [[slot, kind, detail]], "replaced_same_slot": [...],
+        "unverified": [...], "how"}`` (the diagnostic references of every live Baseline excluded), or None when not
+        measurable. With ``pin_kinds`` (ETS-M45-WAIT-IDENTITY), every "new" handle of those kinds is referenced at
+        once and judged by that reference (the very object, not the slot), listed under ``"pinned"`` {slot:
+        reference}; the caller releases them (``release_pins``)."""
         if self._p is None or self.closed:
             return None
         for _ in range(max(1, attempts)):
@@ -359,6 +363,7 @@ class Baseline:
             if tab is None:
                 return None
             rows, unverified, retry = [], [], False
+            pinned: dict = {}
             for v, k, d in tab:
                 so = self.slot_only.get(v)
                 if so is not None:  # a kind the system refuses to reference: the same slot, type and access only
@@ -370,9 +375,23 @@ class Baseline:
                     continue
                 r = self.refs.get(v)
                 if r is None or r[0] != k:
+                    if k in pin_kinds:
+                        pin = self._pin(v)
+                        if pin is None:
+                            retry = True  # closed meanwhile: measure again
+                            break
+                        pinned[_fmt(v)] = pin
                     rows.append([_fmt(v), k, self._detail(k, d), "new"])
                     continue
                 verdict = self._p.same(r[2], v)
+                if verdict == "other" and k in pin_kinds:
+                    pin = self._pin(v)  # the object now in the slot, judged by itself from here on
+                    verdict = "closed" if pin is None else self._p.same(r[2], pin)
+                    if pin is not None and verdict == "other":
+                        pinned[_fmt(v)] = pin
+                    elif pin is not None:
+                        self._unpin(pin)
+                        verdict = "closed"  # changed between the two looks: measure again
                 if verdict == "same":
                     rows.append([_fmt(v), k, self._detail(k, d), "same"])
                 elif verdict == "other":
@@ -383,6 +402,7 @@ class Baseline:
                 else:
                     unverified.append(f"{k} {_fmt(v)}: {verdict}")
             if retry:
+                self.release_pins(pinned)
                 continue
             same_slots = {r[0] for r in rows if r[3] in ("same", "slot")}
             gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, *_ref) in
@@ -395,11 +415,40 @@ class Baseline:
             kinds: dict = {}
             for r in rows:
                 kinds[r[1]] = kinds.get(r[1], 0) + 1
-            return {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
-                    "replaced_same_slot": sorted(replaced), "slot_only": slot_only,
-                    "unverified": unverified + list(self.problems),
-                    "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
+            out = {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
+                   "replaced_same_slot": sorted(replaced), "slot_only": slot_only,
+                   "unverified": unverified + list(self.problems),
+                   "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
+            if pin_kinds:
+                out["pinned"] = pinned
+            return out
         return None
+
+    # -- pins: references to objects seen in a census, held only while they are compared (ETS-M45-WAIT-IDENTITY)
+    def _pin(self, value: int) -> int | None:
+        ref, _err = self._p.reference(value)
+        if not ref:
+            return None
+        with _REG_LOCK:
+            _HELD.add(ref)
+        return ref
+
+    def _unpin(self, ref: int) -> int:
+        e = self._p.release(ref)
+        with _REG_LOCK:
+            _HELD.discard(ref)
+        return e
+
+    def release_pins(self, pinned: dict | None) -> list:
+        """Release a census's pins (each close must succeed): the errors, [] when all released."""
+        errs = []
+        for slot, ref in sorted((pinned or {}).items()):
+            e = self._unpin(ref)
+            if e:
+                errs.append(f"pin of {slot}: close error {e}")
+        if pinned:
+            pinned.clear()
+        return errs
 
     @staticmethod
     def _detail(kind: str, d) -> str:
@@ -436,10 +485,12 @@ class Baseline:
 
     def gate(self, series: list, waits: list | None = None) -> list:
         """The problems of a run's measurements against this baseline ([] = passes); see the module text.
-        ``waits`` (optional, one per census): (baseline wait-lock slots, wait-lock slots at that census) from
-        ``pair_wait_semaphores``: a new Semaphore that is exactly a pair queue's live wait lock now, or a gone
-        baseline Semaphore that was the baseline's wait lock, is listed in ``self.renewed``, not a problem; the
-        Semaphore count stays exact. Nothing else is exempted."""
+        ``waits`` (optional, one per census) from ``measure_with_waits``: (baseline Semaphore slots whose baseline
+        object was identified, by kernel object, as a queue's wait lock at the baseline and is now gone; new
+        Semaphore slots whose object at that census was identified, by kernel object, as a queue's live wait lock
+        then) or None (not identified: 미검증). Those are listed in ``self.renewed``, not as problems; the Semaphore
+        count must be exactly the baseline's minus the identified ended wait locks plus the identified live ones.
+        Nothing else is exempted; a slot number is never taken as identity."""
         self.renewed = []
         bad = [f"baseline: {p}" for p in self.problems]  # reported, and the run is still judged below
         if self.census0 is None or not series or any(c is None for c in series):
@@ -450,9 +501,8 @@ class Baseline:
             if waits is not None and (w is None or w[0] is None or w[1] is None):
                 bad.append(f"iteration {i}: the pair's wait locks could not be identified: 미검증")
                 w = None
-            # a slot holding a pair queue's wait lock NOW holds exactly that live lock's Semaphore (read from the
-            # lock itself); a baseline slot that held the baseline's wait lock and no longer refers to that object
-            # is that lock ended. By object, not by slot: the new wait lock usually takes the old one's slot.
+            # identified by kernel object in ``measure_with_waits`` (never by slot number): ended baseline wait
+            # locks and the live wait locks at this census
             w_new = set(w[1]) if w else set()
             w_gone = set(w[0]) if w else set()
             if c.get("how") != self.how:
@@ -484,9 +534,14 @@ class Baseline:
                     continue
                 if k in EXACT_KINDS:
                     bad.append(f"iteration {i}: baseline {k} {slot} ({d}) gone")
+            new_slots = {r[0] for r in c["handles"] if r[3] == "new" and r[1] == "Semaphore"}
+            gone_slots = {g[0] for g in c["gone"] if g[1] == "Semaphore"}
             for k in EXACT_KINDS:
-                if c["kinds"].get(k, 0) != self.kinds.get(k, 0):
-                    bad.append(f"iteration {i}: {k} {self.kinds.get(k, 0)} -> {c['kinds'].get(k, 0)}")
+                want = self.kinds.get(k, 0)
+                if k == "Semaphore":  # exactly: minus the identified ended wait locks, plus the identified live ones
+                    want += len(w_new & new_slots) - len(w_gone & gone_slots)
+                if c["kinds"].get(k, 0) != want:
+                    bad.append(f"iteration {i}: {k} {want} -> {c['kinds'].get(k, 0)}")
             if c["pipes"] != self.census0["pipes"]:
                 bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(self.census0['pipes']))}")
         return bad
@@ -593,28 +648,63 @@ def settled(base: Baseline, timeout: float = 5.0, before=None) -> dict | None:
 # ------------------------------------------------------- the sender's wait lock (Windows: renewed at every wait)
 # A thread blocked in ``queue.Queue.get(timeout=...)`` waits in ``threading.Condition.wait``, which allocates a NEW
 # Python lock for every wait (CPython ``Condition._waiters``) and frees it when the wait ends: on Windows one new
-# Semaphore handle per wait, in place of the last one (usually in the very same slot). The pair's sender thread
-# waits so, once a second, for as long as a warm worker runs. Measured with a warm worker running, that one
-# Semaphore is therefore another kernel object at every measurement, without anything being left behind. It is not
-# allowed for by a count: each such handle is identified exactly as the live wait lock of a pair queue, by reading
-# that lock's own Semaphore handle (CPython 3.12, 64-bit Windows: lockobject.lock_lock -> NRMUTEX {PyMUTEX_T cs;
-# PyCOND_T cv {HANDLE sem; ...}; ...}), a reading verified first against the real handle table
-# (``lock_mapping_verified``); unverified -> nothing is identified and the gate fails as usual.
+# Semaphore handle per wait, usually in the slot the last one freed. The pair's sender thread waits so once a second
+# for as long as a warm worker runs, so with a warm worker that one Semaphore is another kernel object at nearly
+# every measurement, without anything being left behind.
 #
-# Where ``sem`` lies in NRMUTEX depends on the runtime's build: with the emulated condition variable (the default,
-# ``_PY_EMULATED_WIN_CV``) ``cs`` is a CRITICAL_SECTION (40 bytes on 64-bit Windows), otherwise an SRWLOCK (8 bytes;
-# but then a lock owns no Semaphore at all). The first candidate that the verification confirms for three new locks
-# at once is used; R13 up to 7557a19 assumed 8 and the Windows run found it unverified (the gate then failed).
+# ETS-M45-WAIT-IDENTITY (replaces the slot reading of 7557a19..fcd4790): the review found that reading the wait
+# lock's slot before and after a census and seeing the same number does not mean the census saw that lock: between
+# the two readings the wait lock ended, an unrelated lock took its slot at the census moment, and the next wait lock
+# took the slot back (7/7 through ``waits``, 3/3 through the probe's identity controls; CompareObjectHandles said
+# "different"). Now, all by kernel object:
+#
+# * ``held_waits`` (test / diagnostic synchronization only) holds the queues' own mutex while it looks: a thread in
+#   ``Condition.wait`` can neither leave its wait (it must re-take that mutex first) nor start a new one, so the
+#   waiter locks in ``_waiters`` are exactly the live wait locks for the whole time the mutex is held. Each is kept
+#   by a strong reference while its Semaphore handle is read and referenced ("pinned": DuplicateHandle of that very
+#   object), and the handle is checked to be a Semaphore in the handle table.
+# * ``measure_with_waits`` takes the census inside that hold, pinning every new Semaphore it sees; a new Semaphore
+#   is a renewal only if its pinned object IS a pinned live wait lock (NtCompareObjects). A gone baseline Semaphore
+#   is an ended wait lock only if its baseline object was identified, the same way, as a wait lock at the baseline
+#   (``baseline_with_waits``). Anything not identified stays new / gone and fails as usual; nothing not measured
+#   passes (unverified -> None -> the gate fails with 미검증).
+# * The raw reading of a lock's Semaphore (lockobject.lock_lock -> NRMUTEX.cv.sem) is used only after the build is
+#   checked (CPython 3.12, 64-bit Windows, no trace-refs object header, ``_thread.LockType`` of 40 bytes), only on an
+#   object whose type is exactly ``_thread.LockType``, and only once ``lock_mapping_verified`` confirmed the offset
+#   against the real handle table. Every pin is released and each close checked.
 _LOCK_MAP_OK: list = []
-_SEM_OFFSETS = (40, 8)  # sizeof(CRITICAL_SECTION) on 64-bit Windows; sizeof(SRWLOCK)
+_SEM_OFFSETS = (40, 8)  # sizeof(CRITICAL_SECTION) on 64-bit Windows (the emulated condition variable); SRWLOCK
 _SEM_AT: list = []  # the verified offset of ``cv.sem`` in NRMUTEX (one entry once verified)
+_LOCK_BASICSIZE = 40  # CPython 3.12 lockobject: PyObject_HEAD, lock_lock, in_weakreflist, locked
+
+
+def raw_lock_build() -> tuple[bool, str]:
+    """(supported, why): whether this runtime is the build the raw lock reading is written for, checked before any
+    memory is read."""
+    import ctypes
+    import _thread
+
+    if not WIN:
+        return False, "not Windows (a lock owns no handle here)"
+    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
+        return False, f"not CPython 3.12 ({sys.implementation.name} {sys.version_info[:3]})"
+    if ctypes.sizeof(ctypes.c_void_p) != 8:
+        return False, "not 64-bit"
+    if hasattr(sys, "getobjects"):
+        return False, "a trace-refs build (another object header)"
+    if _thread.LockType.__basicsize__ != _LOCK_BASICSIZE:
+        return False, f"_thread.LockType is {_thread.LockType.__basicsize__} bytes, not {_LOCK_BASICSIZE}"
+    return True, "CPython 3.12, 64-bit Windows, _thread.LockType 40 bytes"
 
 
 def _lock_semaphore_at(lock, offset: int) -> str | None:
     import ctypes
+    import _thread
 
+    if type(lock) is not _thread.LockType:  # exactly a Python lock object, nothing else is read
+        return None
     try:
-        p = ctypes.c_void_p.from_address(id(lock) + 16).value  # lockobject / rlockobject: after PyObject_HEAD
+        p = ctypes.c_void_p.from_address(id(lock) + 16).value  # lockobject.lock_lock, after PyObject_HEAD
         if not p:
             return None
         h = ctypes.c_void_p.from_address(p + offset).value
@@ -624,26 +714,23 @@ def _lock_semaphore_at(lock, offset: int) -> str | None:
 
 
 def lock_semaphore(lock) -> str | None:
-    """The slot value (``0x...``) of the Semaphore a live Python lock owns, or None when it cannot be read here (not
-    Windows / CPython 3.12 / 64-bit, or the reading not verified by ``lock_mapping_verified``)."""
-    if not WIN or sys.version_info[:2] != (3, 12):
-        return None
-    import ctypes
-
-    if ctypes.sizeof(ctypes.c_void_p) != 8 or not lock_mapping_verified():
+    """The slot value (``0x...``) of the Semaphore a live ``_thread.LockType`` object owns, read only on the checked
+    build with the verified offset; None otherwise. The caller must hold a strong reference to ``lock``."""
+    if not raw_lock_build()[0] or not lock_mapping_verified():
         return None
     return _lock_semaphore_at(lock, _SEM_AT[0])
 
 
 def lock_mapping_verified() -> bool:
-    """True only if reading a lock's Semaphore works here: for one candidate offset, three new locks add exactly the
-    three Semaphore slots read from them, and dropping them removes exactly those (checked once per process)."""
+    """True only if reading a lock's Semaphore works here: on the checked build, for one candidate offset, three new
+    locks add exactly the three Semaphore slots read from them, and dropping them removes exactly those (checked
+    once per process)."""
     if _LOCK_MAP_OK:
         return _LOCK_MAP_OK[0]
     ok = False
-    import ctypes
+    if raw_lock_build()[0]:
+        import _thread
 
-    if WIN and sys.version_info[:2] == (3, 12) and ctypes.sizeof(ctypes.c_void_p) == 8:
         from game.economy import forecast_pair as FP
 
         def sems():
@@ -652,7 +739,7 @@ def lock_mapping_verified() -> bool:
 
         for _ in range(5):
             before = sems()
-            locks = [threading.Lock(), threading.Lock(), threading.RLock()]
+            locks = [_thread.allocate_lock() for _ in range(3)]
             during = sems()
             reads = {off: [_lock_semaphore_at(x, off) for x in locks] for off in _SEM_OFFSETS}
             del locks
@@ -673,23 +760,204 @@ def lock_mapping_verified() -> bool:
     return ok
 
 
-def pair_wait_semaphores() -> set | None:
-    """The Semaphore slots of the wait locks the pair's live generations' queues have right now (a thread waiting
-    in ``outbox.get``); an empty set off Windows (a lock holds no descriptor) or with nobody waiting; None when they
-    cannot be identified (the reading not verified, or a lock not readable): then nothing is identified."""
-    if not WIN:
-        return set()
+def pair_queues() -> list:
+    """The pair's live generations' outbox queues, by generation number."""
     from game.economy import forecast_pair as FP
 
     with FP._REG_LOCK:
         gens = list(FP._OBJECTS["generations"])
-    locks = []
-    for g in gens:
-        q = getattr(g, "outbox", None)
-        for cond in (getattr(q, "not_empty", None), getattr(q, "not_full", None), getattr(q, "all_tasks_done", None)):
-            if cond is not None:
+    return [g.outbox for g in sorted(gens, key=lambda g: g.number) if getattr(g, "outbox", None) is not None]
+
+
+class held_waits:
+    """Test / diagnostic synchronization (ETS-M45-WAIT-IDENTITY): while entered, every given queue's mutex is held
+    (in order), so no thread can leave or start a wait on those queues; ``pins`` are references to the live wait
+    locks' Semaphore objects (Windows), ``verified`` says whether every live wait lock was identified. Leaving it
+    releases every pin (each close checked, ``release_errors``) and then the mutexes. ``read`` is injectable for
+    the platform-independent tests (default ``lock_semaphore``)."""
+
+    def __init__(self, queues: list | None = None, read=None, timeout: float = 5.0) -> None:
+        self.queues = pair_queues() if queues is None else list(queues)
+        self.read = read or lock_semaphore
+        self.timeout = timeout
+        self.pins: list = []
+        self.taken: list = []
+        self.verified = False
+        self.why = ""
+        self.waiters = 0
+        self.release_errors: list = []
+        self._p = None
+
+    def __enter__(self) -> "held_waits":
+        for q in self.queues:
+            if not q.mutex.acquire(timeout=self.timeout):
+                self.why = "a queue's mutex not taken in time: 미검증"
+                return self
+            self.taken.append(q.mutex)
+        locks = []
+        for q in self.queues:  # exactly the live wait locks while the mutexes are held
+            for cond in (q.not_empty, q.not_full, q.all_tasks_done):
                 locks.extend(list(cond._waiters))
-    if not locks:
-        return set()
-    out = {lock_semaphore(x) for x in locks}
-    return None if None in out else out
+        self.waiters = len(locks)
+        if not locks:
+            self.verified = True
+            return self
+        if not WIN and self.read is lock_semaphore:
+            self.verified = True  # a lock owns no descriptor off Windows: nothing to identify
+            return self
+        try:
+            self._p = _platform()
+        except Exception as e:  # noqa: BLE001
+            self.why = f"identity calls unavailable: {e}: 미검증"
+            return self
+        table = {(v, k) for v, k, _d in (self._p.table() or [])}
+        for lock in locks:  # each kept alive by ``locks`` while it is read and pinned
+            slot = self.read(lock)
+            if slot is None or (int(slot, 0), "Semaphore") not in table:
+                self.why = f"a wait lock's Semaphore not read or not in the handle table ({slot}): 미검증"
+                return self
+            ref, err = self._p.reference(int(slot, 0))
+            if not ref:
+                self.why = f"a wait lock's Semaphore not referenced (error {err}): 미검증"
+                return self
+            with _REG_LOCK:
+                _HELD.add(ref)
+            self.pins.append(ref)
+        del locks
+        self.verified = True
+        return self
+
+    def is_wait_lock(self, ref: int) -> bool:
+        """Whether the object behind ``ref`` IS one of the pinned live wait locks (kernel-object comparison)."""
+        return self._p is not None and any(self._p.same(w, ref) == "same" for w in self.pins)
+
+    def __exit__(self, *exc) -> None:
+        for ref in self.pins:
+            e = self._p.release(ref)
+            with _REG_LOCK:
+                _HELD.discard(ref)
+            if e:
+                self.release_errors.append(f"wait-lock pin: close error {e}")
+        self.pins = []
+        for m in reversed(self.taken):
+            m.release()
+        self.taken = []
+
+
+def baseline_with_waits(queues: list | None = None, read=None) -> Baseline:
+    """A fixed Baseline taken while the queues' waits are held: ``wait_slots`` = the baseline slots whose object IS a
+    live wait lock then (by kernel object). Not identified -> a baseline problem (미검증, fails every census)."""
+    with held_waits(queues, read) as h:
+        b = Baseline()
+        b.wait_slots = set()
+        if not h.verified:
+            b.problems.append(f"the queues' wait locks at the baseline not identified: {h.why}")
+        elif h.pins:
+            b.wait_slots = {_fmt(v) for v, (k, _d, ref) in b.refs.items() if k == "Semaphore" and h.is_wait_lock(ref)}
+            if len(b.wait_slots) != len(h.pins):
+                b.problems.append(f"{len(h.pins)} wait lock(s) at the baseline, {len(b.wait_slots)} found among the "
+                                  f"baseline's handles by kernel object: 미검증")
+    if h.release_errors:
+        b.problems.append(f"wait-lock pins not released: {h.release_errors}")
+    return b
+
+
+def measure_with_waits(base: Baseline, queues: list | None = None, read=None, attempts: int = 5):
+    """(census, waits entry for ``Baseline.gate``) with the queues' waits held during the census: entry = (ended
+    baseline wait-lock slots, live wait-lock slots), both by kernel object (see the section text), or None when not
+    identified (the gate then fails with 미검증). Every pin is released before returning; a release error makes the
+    entry None."""
+    gone_ok, new_ok, c = set(), set(), None
+    for _ in range(max(1, attempts)):
+        with held_waits(queues, read) as h:
+            if not h.verified:
+                c = base.census()
+                continue  # bounded retry, then 미검증
+            c = base.census(pin_kinds=("Semaphore",))
+            if c is None:
+                break
+            pinned = c.pop("pinned", {})
+            new_ok = {slot for slot, ref in pinned.items() if h.is_wait_lock(ref)}
+            errs = base.release_pins(pinned)
+            gone_ok = {g[0] for g in c["gone"] if g[1] == "Semaphore"} & getattr(base, "wait_slots", set())
+        if errs or h.release_errors:
+            return c, None
+        return c, (gone_ok, new_ok)
+    return c, None
+
+
+def wait_identity_controls(timeout: float = 10.0) -> dict:
+    """Deterministic controls of the wait identification on a queue of this check's own (Windows; elsewhere a lock
+    owns no handle and only the machinery runs): a control thread waits on ``q`` (wait lock W1 at slot X), the
+    baseline is taken (W1 identified), W1 ends while the thread then blocks on a pre-allocated raw lock, and an
+    UNRELATED lock U is made, normally in slot X (the review's case). Measured while U is in X: must FAIL. Then U
+    goes, the thread waits again (W2, normally in X again: the slot before and after is the same, which the old
+    slot reading took as a renewal) and the measurement must PASS as a renewal identified by object. Then an extra
+    lock while it waits: must FAIL. Everything is released and checked."""
+    import queue
+    import _thread
+
+    q: queue.Queue = queue.Queue()
+    go = _thread.allocate_lock()
+    go.acquire()
+    ended = _thread.allocate_lock()
+    ended.acquire()
+    stop = []
+
+    def run():
+        try:
+            q.get(timeout=0.4)  # W1
+        except queue.Empty:
+            pass
+        ended.release()
+        go.acquire()  # blocked, no new lock of anyone
+        while not stop:
+            try:
+                if q.get(timeout=0.5) is None:  # W2, W3, ...
+                    break
+            except queue.Empty:
+                pass
+
+    out = {"build": raw_lock_build(), "verified": lock_mapping_verified() if WIN else None}
+    t = threading.Thread(target=run, name="ets-m45-wait-identity-control", daemon=True)
+    t.start()
+    t_end = time.perf_counter() + timeout
+    while not q.not_empty._waiters and time.perf_counter() < t_end:
+        time.sleep(0.001)
+    b = baseline_with_waits([q])
+    out["baseline_problems"] = list(b.problems)
+    out["baseline_wait_slots"] = sorted(getattr(b, "wait_slots", set()))
+    ended.acquire()  # W1 has ended (and is freed once its wait returned)
+    time.sleep(0.05)
+    u = _thread.allocate_lock()
+    u_slot = lock_semaphore(u) if WIN else None
+    out["unrelated_lock_slot"] = u_slot
+    out["unrelated_in_old_wait_slot"] = u_slot is not None and u_slot in out["baseline_wait_slots"]
+    c, w = measure_with_waits(b, [q])
+    out["unrelated"] = b.gate([c], waits=[w])
+    del u
+    go.release()
+    while not q.not_empty._waiters and time.perf_counter() < t_end:
+        time.sleep(0.001)
+    with held_waits([q]):  # the new wait lock's slot, for the record only (what the old slot reading saw)
+        w2 = [lock_semaphore(x) for x in list(q.not_empty._waiters)] if WIN else []
+    out["new_wait_slot"] = w2
+    out["slot_before_and_after_equal"] = bool(w2) and w2[0] == u_slot
+    c, w = measure_with_waits(b, [q])
+    out["renewal"] = b.gate([c], waits=[w])
+    out["renewed"] = list(b.renewed)
+    extra = _thread.allocate_lock()
+    c, w = measure_with_waits(b, [q])
+    out["extra"] = b.gate([c], waits=[w])
+    del extra
+    stop.append(1)
+    q.put(None)
+    t.join(timeout)
+    out["thread_ended"] = not t.is_alive()
+    out["release"] = b.close()
+    out["held_after"] = held_references()
+    sem = WIN
+    out["ok"] = (not out["baseline_problems"] and out["thread_ended"] and out["release"]["ok"]
+                 and out["held_after"] == 0 and not out["renewal"]
+                 and (bool(out["unrelated"]) and bool(out["extra"]) and bool(out["renewed"]) if sem else True))
+    return out

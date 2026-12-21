@@ -1242,9 +1242,14 @@ class _FakeWindowsTable:
         return self.next_ref, 0
 
     def same(self, ref, v):
-        if v not in self.rows:
+        # as NtCompareObjects: any two handles, here a reference or a slot of the table
+        def obj(h):
+            return self.refs[h] if h in self.refs else (self.rows[h][2] if h in self.rows else None)
+
+        a, b = obj(ref), obj(v)
+        if a is None or b is None:
             return "closed"
-        return "same" if self.refs[ref] == self.rows[v][2] else "other"
+        return "same" if a == b else "other"
 
     def release(self, ref):
         return 0 if self.refs.pop(ref, None) is not None else 6
@@ -1364,6 +1369,117 @@ def test_any_other_refusal_stays_unverified_and_fails(fake_windows, kind, err):
         assert any("new Event 0x24" in x for x in bad) and any("미검증" in x for x in bad), bad
 
 
+def test_a_wait_renewal_is_identified_by_kernel_object_never_by_slot(fake_windows):
+    """ETS-M45-WAIT-IDENTITY, over a fake Windows table (the real gate, hold and pin code run): the review's case (a
+    wait lock's slot the same before and after, an UNRELATED lock in it at the census moment) fails; so does an
+    object swapped into the wait lock's slot inside the hold; an unrelated lock beside a live wait fails; a real
+    renewal (another wait lock object in the slot, identified by object) passes; between two waits (the old one
+    ended, none yet) passes with the Semaphore count exactly one lower; an unreadable wait lock is 미검증. Every pin
+    and reference is released."""
+    import queue
+    import _thread
+
+    from game.economy import handle_identity as HI
+
+    rows = {0x10: ("Semaphore", 0x1F0003, 1), 0x18: ("Event", 0x1F0003, 2), 0x40: ("Semaphore", 0x1F0003, 100)}
+    t, plain = fake_windows(rows, {})
+    plain.close()
+    q = queue.Queue()
+    w1, w2 = _thread.allocate_lock(), _thread.allocate_lock()
+    slots = {id(w1): "0x40", id(w2): "0x40"}
+
+    def read(lock):
+        return slots.get(id(lock))
+
+    def waiting(*locks):
+        q.not_empty._waiters.clear()
+        q.not_empty._waiters.extend(locks)
+
+    try:
+        waiting(w1)
+        with HI.baseline_with_waits([q], read) as b:
+            assert not b.problems and b.wait_slots == {"0x40"}, (b.problems, b.wait_slots)
+            # the review's case: W1 ended, an unrelated lock U in its slot at the census moment, no wait meanwhile
+            waiting()
+            t.rows[0x40] = ["Semaphore", 0x1F0003, 555]
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert w == ({"0x40"}, set()), w
+            bad = b.gate([c], waits=[w])
+            assert any("new Semaphore 0x40" in x for x in bad), bad
+            # (the slot readings alone, "0x40" before and after, would have passed it: why the entry is by object)
+            assert not b.gate([c], waits=[({"0x40"}, {"0x40"})])
+            # ... and with a live wait lock elsewhere: U still fails
+            t.rows[0x44] = ["Semaphore", 0x1F0003, 200]
+            slots[id(w2)] = "0x44"
+            waiting(w2)
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert w == ({"0x40"}, {"0x44"}), w
+            bad = b.gate([c], waits=[w])
+            assert any("new Semaphore 0x40" in x for x in bad) and not any("0x44" in x for x in bad), bad
+            del t.rows[0x44]
+            # the wait lock's slot taken by another object INSIDE the hold (the slot reading would say "same slot")
+            slots[id(w2)] = "0x40"
+            t.rows[0x40] = ["Semaphore", 0x1F0003, 200]  # W2, the live wait lock, in W1's old slot
+            with HI.held_waits([q], read) as h:
+                assert h.verified and len(h.pins) == 1
+                t.rows[0x40] = ["Semaphore", 0x1F0003, 556]  # another object in the very same slot
+                c = b.census(pin_kinds=("Semaphore",))
+                pinned = c.pop("pinned")
+                new_ok = {sl for sl, ref in pinned.items() if h.is_wait_lock(ref)}
+                assert not b.release_pins(pinned)
+            assert not h.release_errors and new_ok == set()
+            bad = b.gate([c], waits=[({"0x40"}, new_ok)])
+            assert any("new Semaphore 0x40" in x for x in bad), bad
+            # a real renewal: W2 in the slot, identified by object -> passes
+            t.rows[0x40] = ["Semaphore", 0x1F0003, 200]
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert w == ({"0x40"}, {"0x40"}) and not b.gate([c], waits=[w]), (w, b.gate([c], waits=[w]))
+            assert any("current wait lock" in r for r in b.renewed) and any("ended" in r for r in b.renewed)
+            # an unrelated lock beside the live wait -> fails
+            t.rows[0x48] = ["Semaphore", 0x1F0003, 300]
+            c, w = HI.measure_with_waits(b, [q], read)
+            bad = b.gate([c], waits=[w])
+            assert any("new Semaphore 0x48" in x for x in bad), bad
+            del t.rows[0x48]
+            # between two waits: W1 ended, no wait lock yet -> exactly one Semaphore fewer, passes
+            del t.rows[0x40]
+            waiting()
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert w == ({"0x40"}, set()) and not b.gate([c], waits=[w]), b.gate([c], waits=[w])
+            # ... but a baseline Semaphore that was NOT a wait lock gone -> fails
+            del t.rows[0x10]
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert any("baseline Semaphore 0x10" in x for x in b.gate([c], waits=[w]))
+            t.rows[0x10] = ["Semaphore", 0x1F0003, 1]
+            # a wait lock that cannot be read -> not identified -> 미검증
+            t.rows[0x40] = ["Semaphore", 0x1F0003, 201]
+            slots.pop(id(w2))
+            waiting(w2)
+            c, w = HI.measure_with_waits(b, [q], read)
+            assert w is None and any("미검증" in x for x in b.gate([c], waits=[w]))
+        assert b.release_report["ok"]
+    finally:
+        q.not_empty._waiters.clear()
+    assert not t.refs and HI.held_references() == 0
+
+
+def test_the_wait_identity_controls_on_a_real_waiting_thread():
+    """The same controls on a real thread waiting on a queue of the check's own (``wait_identity_controls``): on
+    Windows the unrelated lock in the old wait lock's slot and an extra lock fail, the real renewal passes (by
+    object); elsewhere a lock owns no handle and only the machinery runs (no Semaphore, nothing to identify). The
+    thread ends and every reference is released."""
+    from game.economy import handle_identity as HI
+
+    r = HI.wait_identity_controls()
+    assert r["ok"], r
+    assert r["thread_ended"] and r["release"]["ok"] and r["held_after"] == 0, r
+    if sys.platform == "win32":
+        assert r["build"][0] and r["verified"], r
+        assert any("new Semaphore" in x for x in r["unrelated"]), r
+        assert not r["renewal"] and r["renewed"], r
+        assert any("new Semaphore" in x for x in r["extra"]), r
+
+
 def test_a_kept_outbox_mutex_of_a_real_generation_fails_the_gate(pair_on):
     """The independent Windows review's 3/3 miss: a real generation's ``_Gen.outbox.mutex`` deliberately kept. On
     Windows (a Python lock is one Semaphore) the gate must fail while it is kept, and pass against the same fixed
@@ -1399,24 +1515,18 @@ def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
     from game.economy import handle_identity as HI
 
     # with the worker running, before the first call; fixed. The sender renews its queue wait lock at every wait
-    # (once a second): on Windows that one Semaphore is identified exactly by its own handle (never counted away)
-    for _ in range(20):
-        w0 = HI.pair_wait_semaphores()
-        warm = _baseline()
-        w1 = HI.pair_wait_semaphores()
-        if w0 is not None and w0 == w1:
-            break
-    assert w1 is not None, "the sender's wait lock could not be identified: 미검증"
+    # (once a second): ETS-M45-WAIT-IDENTITY identifies it by kernel object while the queue's waits are held (never
+    # by slot number, never counted away); not identified -> 미검증
+    FP.reclaim(FP.JOIN_S)
+    gc.collect()
+    ident = HI.baseline_with_waits()
+    _BASELINES.append(ident)
+    assert not ident.problems, f"the sender's wait lock could not be identified: 미검증 {ident.problems}"
+    warm = (threading.active_count(), ident.census0, ident)
 
     def warm_gate():
-        for _ in range(20):
-            n0 = HI.pair_wait_semaphores()
-            c = warm[2].census()
-            n1 = HI.pair_wait_semaphores()
-            if n0 is not None and n0 == n1:
-                return threading.active_count(), FP.census_gate(warm[2], [c], waits=[(w1, n1)])
-            time.sleep(0.05)
-        return threading.active_count(), ["the sender's wait lock could not be identified: 미검증"]
+        c, w = HI.measure_with_waits(warm[2])
+        return threading.active_count(), FP.census_gate(warm[2], [c], waits=[w])
 
     used0 = s.stats["used"]
     for i in range(6):
