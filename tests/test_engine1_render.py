@@ -139,3 +139,54 @@ def test_site_patch_replaces_the_host_sphere(gl):
     ses.nav.set_orbit(OrbitState(0.0, 20.0, 60000.0, 45.0), ses.t_s)
     _, _, lit_far, _ = _draw(gl, ses)
     assert (lit_far[..., 3] > 0.5).mean() > 0.3  # the surroundings still come from the sphere / terrain
+
+
+def test_body_scissor_changes_no_pixel(gl, monkeypatch):
+    """Each body is a full-screen ray-cast pass limited to the screen rectangle of its bounding sphere (star glow
+    and rings included). Drawing without the limit must give the same image, bit for bit, in every flow view and
+    with the sun's glow in frame; and the limit must actually cut the covered area."""
+    import game.engine1.render as R
+
+    ctx, r, ses = gl
+    real = R.screen_rect
+    cases = []
+    for path in ((), ((BODY, "earth"),), ((BODY, "earth"), (BODY, "moon")),
+                 ((BODY, "earth"), (BODY, "moon"), (SITE, "shackleton")),
+                 ((BODY, "saturn"),), ((BODY, "earth"), (SITE, "tongyeong"))):
+        _goto(ses, *path)
+        cases.append(ses.frame(0.0, W, H, 1.0))
+    # a close look at the sun with its glow at the frame edge
+    _goto(ses)
+    st = ses.nav.orbit(ses.nav.current, ses.t_s)
+    ses.nav.set_orbit(OrbitState(st.yaw_deg, st.pitch_deg, ses.scene.bodies["sun"].radius_m * 6.0, 40.0), ses.t_s)
+    cases.append(ses.frame(0.0, W, H, 1.0))
+    sun_in = cases[-1]
+    assert any(b.id == "sun" for b in sun_in.bodies)
+    covered = []
+    for fr in cases:
+        monkeypatch.setattr(R, "screen_rect", real)
+        _, img_s, lit_s, emis_s = _draw(gl, ses, fr)
+        covered.append(r.body_px)
+        monkeypatch.setattr(R, "screen_rect", lambda ro, rb, basis, tanv, w, h: (0, 0, w, h))
+        _, img_f, lit_f, emis_f = _draw(gl, ses, fr)
+        full_px = r.body_px
+        assert np.array_equal(lit_s, lit_f) and np.array_equal(emis_s, emis_f) and np.array_equal(img_s, img_f)
+        assert full_px == len(fr.bodies) * W * H
+    monkeypatch.setattr(R, "screen_rect", real)
+    # the body views cover far less than one full screen per body
+    assert all(c < 0.5 * len(fr.bodies) * W * H for c, fr in zip(covered[1:6], cases[1:6])), covered
+    ses.nav.stack = ses.nav.stack[:1]
+
+
+def test_screen_rect_bounds():
+    from game.engine1.render import screen_rect
+
+    basis = (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]))
+    t = math.tan(math.radians(20.0))
+    tanv = (t * 16 / 9, t)
+    assert screen_rect(np.array([0, 0, 10.0]), 1.0, basis, tanv, 1600, 900) is None  # behind the eye
+    assert screen_rect(np.array([0, 0, -0.5]), 1.0, basis, tanv, 1600, 900) == (0, 0, 1600, 900)  # eye inside
+    assert screen_rect(np.array([-1e4, 0, -10.0]), 1.0, basis, tanv, 1600, 900) is None  # far off to the side
+    x, y, w, h = screen_rect(np.array([0, 0, -10.0]), 1.0, basis, tanv, 1600, 900)  # ahead, centred
+    half = math.tan(math.asin(0.1)) / t * 450  # exact tangent half-height in pixels
+    assert abs(h / 2 - half) <= 2 and abs(y + h / 2 - 450) <= 1 and abs(x + w / 2 - 800) <= 1

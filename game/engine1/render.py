@@ -89,6 +89,53 @@ def edge_feather(n: int, band: float = EDGE_FEATHER) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
+STAR_GLOW_R = 2.3  # the star glow fades under 0.02 inside sqrt(1 + 4.1) radii (BODY_FS); the bound adds a margin
+
+
+def bound_radius(style: str, flattening: float, ring_outer: float | None) -> float:
+    """Radius (in body radii) of a sphere around everything BODY_FS can draw for one body."""
+    rb = 1.0 / max(1.0 - flattening, 1e-6)
+    if style == "star":
+        rb = max(rb, STAR_GLOW_R)
+    if ring_outer is not None:
+        rb = max(rb, ring_outer)
+    return rb * 1.002
+
+
+def screen_rect(ro, rb: float, basis, tanv, w: int, h: int):
+    """Pixel rectangle (x, y, w, h) holding a sphere of radius rb around the body, seen from ro (eye - centre,
+    body radii, render axes); None when it is wholly behind the eye or off screen; (0, 0, w, h) when the eye is
+    near or inside it. Exact tangent bounds per screen axis, so drawing only inside it changes no pixel."""
+    r, u, f = (np.asarray(a, np.float64) for a in basis)
+    c = -np.asarray(ro, np.float64)
+    X, Y, Z = float(c @ r), float(c @ u), float(c @ f)
+    if Z < -rb:
+        return None
+    full = (0, 0, w, h)
+
+    def extent(a: float, tan_half: float):
+        d = math.hypot(a, Z)
+        if d <= rb * 1.0001:
+            return None
+        th, al = math.atan2(a, Z), math.asin(rb / d)
+        lo = -math.inf if th - al <= -math.pi / 2 else math.tan(th - al) / tan_half
+        hi = math.inf if th + al >= math.pi / 2 else math.tan(th + al) / tan_half
+        return lo, hi
+
+    ex, ey = extent(X, tanv[0]), extent(Y, tanv[1])
+    if ex is None or ey is None:
+        return full
+    if ex[0] > 1.0 or ex[1] < -1.0 or ey[0] > 1.0 or ey[1] < -1.0:
+        return None
+    x0 = max(0, int(math.floor((max(ex[0], -1.0) + 1.0) * 0.5 * w)) - 1)
+    x1 = min(w, int(math.ceil((min(ex[1], 1.0) + 1.0) * 0.5 * w)) + 1)
+    y0 = max(0, int(math.floor((max(ey[0], -1.0) + 1.0) * 0.5 * h)) - 1)
+    y1 = min(h, int(math.ceil((min(ey[1], 1.0) + 1.0) * 0.5 * h)) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
 _BOX = None
 
 
@@ -313,7 +360,14 @@ class EngineRenderer:
         p["u_far"].value = fr.far
         p["u_ambient"].value = fr.ambient
         p["u_tex"].value = 0
+        self.body_px = 0  # pixels the body passes cover (scissored), for the perf report
         for bd in fr.bodies:
+            rect = screen_rect(bd.ro, bound_radius(bd.style, bd.flattening, bd.rings.outer if bd.rings is not None else None),
+                               (r, u, f), tanv, w, h)
+            if rect is None:
+                continue  # nothing of it on screen
+            ctx.scissor = rect
+            self.body_px += rect[2] * rect[3]
             p["u_ro"].value = bd.ro
             p["u_R"].value = bd.radius
             p["u_rot"].write(np.asarray(bd.rot, np.float32).T.tobytes())
@@ -347,6 +401,7 @@ class EngineRenderer:
             else:
                 p["u_ring"].value = (0.0, 0.0, 0.0, 0.0)
             self.v_body.render(mgl.TRIANGLES, 3)
+        ctx.scissor = None
 
         if fr.site is not None:
             self._draw_site(fr)
