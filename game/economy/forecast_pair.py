@@ -70,8 +70,8 @@ Reclamation of ended objects (ETS-M45-R13-INTEGRATION)
   -> 53 Semaphores for 0 -> 1 -> 2 -> 1 -> 0 ended generations held by a tool).
 * ``live_objects()`` counts the generations, sender threads, worker ``Process`` objects and pipe ends that still
   exist (weakly registered, so the count itself holds nothing), and the threads not yet joined. The checks require
-  them all to be 0 once a session is closed, and every kind of handle back exactly (``census_gate``, no growth
-  allowance).
+  them all to be 0 once a session is closed, the pair's own handles and the Semaphores of Python locks back exactly,
+  and no kind of handle above where it was (``census_gate``: no growth allowance).
 
 Turn on: environment ``ETS_M45_FORECAST_PAIR=1`` before the game starts (``build/m2_app.py`` then also sizes the
 game's Numba thread pool, unless ``NUMBA_NUM_THREADS`` is set), or ``set_enabled(True)`` (tools, tests).
@@ -304,6 +304,9 @@ def open_handles() -> int:
 
 # Kinds of handle the pair itself opens and closes: their counts must come back exactly (Linux: the very same pipes).
 OWNED_KINDS = ("File", "Process") if sys.platform == "win32" else ("pipe",)
+# R13: kinds held by the pair or by Python objects of its generations (Windows: each Python lock / event / queue is
+# one Semaphore while the object lives, measured by ``tools/m45_r12_isolated_stress.py --probe``): exact as well.
+EXACT_KINDS = OWNED_KINDS + (("Semaphore",) if sys.platform == "win32" else ())
 
 
 def _win_object_type_names(ctypes, ntdll) -> dict:
@@ -412,30 +415,60 @@ def handle_census() -> dict | None:
 
 def census_gate(base: dict | None, series: list, final: bool = True) -> list:
     """The per-resource check of a run against its baseline (ETS-M45-R12, strict since R13): the problems found, []
-    when it passes.
+    when it passes. No allowance for growth:
 
     * Not measured (None) fails.
-    * Every kind of handle must be back exactly at every iteration (R13: no growth allowance, also for the kinds the
-      pair does not open itself); on Linux the open pipes must be the very same ones. A handle the host opens and
-      closes on its own is told apart only by waiting a bounded time for it to go (``settled_census``), never by
-      accepting a count above the baseline. ``final`` is kept for callers; every iteration is held to the same rule."""
+    * ``EXACT_KINDS`` (the pair's own pipes / File / Process, and on Windows the Semaphores of Python locks) must be
+      exactly the baseline at every iteration; on Linux the open pipes must be the very same ones.
+    * No other kind may ever be above the baseline either (R12 let them grow by what the first half had seen). One
+      may be below it: Windows closes handles of its own (an idle ALPC connection, a thread-pool thread with its
+      event), which no leak can cause; ``census_host_closed`` lists them so they are shown, not hidden.
+    A handle the host opens and closes by itself is told apart only by waiting a bounded time for it to go
+    (``settled_census``). ``final`` is kept for callers; every iteration is held to the same rule."""
     bad = []
     if base is None or not series or any(c is None for c in series):
         return ["handle census unavailable: 미검증"]
     for i, c in enumerate(series):
-        kinds = sorted(set(base["kinds"]) | set(c["kinds"]))
-        for k in kinds:
-            if c["kinds"].get(k, 0) != base["kinds"].get(k, 0):
-                bad.append(f"iteration {i}: {k} {base['kinds'].get(k, 0)} -> {c['kinds'].get(k, 0)}")
+        for k in sorted(set(base["kinds"]) | set(c["kinds"])):
+            b, n = base["kinds"].get(k, 0), c["kinds"].get(k, 0)
+            if (k in EXACT_KINDS and n != b) or n > b:
+                bad.append(f"iteration {i}: {k} {b} -> {n}")
         if c["pipes"] != base["pipes"]:
             bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(base['pipes']))}")
     return bad
 
 
+def census_host_closed(base: dict | None, c: dict | None) -> dict:
+    """Kinds below the baseline that the pair never holds (closed by the host itself): {kind: change}."""
+    if base is None or c is None:
+        return {}
+    return {k: c["kinds"].get(k, 0) - v for k, v in sorted(base["kinds"].items())
+            if k not in EXACT_KINDS and c["kinds"].get(k, 0) < v}
+
+
+def python_sync_objects() -> dict:
+    """Live Python objects that hold a kernel object on Windows (threads, events, conditions, queues, processes,
+    pipe ends), counted through the garbage collector after a collection (ETS-M45-R13): for telling a reference a
+    caller still holds (a tool's loop variable keeping a finished Thread, for example) from anything of the pair."""
+    import gc
+    import multiprocessing.connection as mpc
+    from multiprocessing.process import BaseProcess
+
+    gc.collect()
+    kinds = {"Thread": threading.Thread, "Event": threading.Event, "Condition": threading.Condition,
+             "Queue": queue.Queue, "Process": BaseProcess, "Connection": mpc._ConnectionBase}
+    out = dict.fromkeys(kinds, 0)
+    for o in gc.get_objects():
+        for name, cls in kinds.items():
+            if isinstance(o, cls):
+                out[name] += 1
+    return out
+
+
 def settled_census(base: dict | None, timeout: float = 5.0) -> dict | None:
-    """The census once it equals ``base`` exactly (every kind, the same pipes), waited for at most ``timeout``
-    seconds, with the pair's threads reclaimed and garbage collected between tries; else the last one measured (a
-    check then fails on it). Nothing is accepted that is not exactly the baseline."""
+    """The census once it passes ``census_gate`` against ``base`` (exact kinds exact, the same pipes, no kind above the
+    baseline), waited for at most ``timeout`` seconds, with the pair's threads reclaimed and garbage collected between
+    tries; else the last one measured (a check then fails on it)."""
     import gc
 
     t_end = time.perf_counter() + max(0.0, float(timeout))
@@ -445,7 +478,7 @@ def settled_census(base: dict | None, timeout: float = 5.0) -> dict | None:
         c = handle_census()
         if base is None or c is None:
             return c
-        if c["kinds"] == base["kinds"] and c["pipes"] == base["pipes"]:
+        if not census_gate(base, [c]):
             return c
         if time.perf_counter() >= t_end:
             return c

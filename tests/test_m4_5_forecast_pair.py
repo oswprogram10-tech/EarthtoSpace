@@ -375,7 +375,9 @@ def _resources():
 
 
 def _same(a, b) -> bool:
-    return a[0] == b[0] and a[1]["kinds"] == b[1]["kinds"] and a[1]["pipes"] == b[1]["pipes"]
+    """Back to ``b``: the same threads, and the census passes ``census_gate`` (R13: the pair's own handles and Python
+    locks' Semaphores exact, the same pipes, no kind above ``b``)."""
+    return a[0] == b[0] and not FP.census_gate(b[1], [a[1]])
 
 
 def _settle(base, timeout: float = 5.0):
@@ -407,6 +409,7 @@ class _Ledger:
 
     def __init__(self, base) -> None:
         self.base, self.series = base, []
+        self.objects = FP.python_sync_objects()  # R13: live Thread / Event / Queue / Process / pipe-end objects
 
     def check(self, i) -> None:
         x = _settle(self.base)
@@ -417,6 +420,7 @@ class _Ledger:
         bad = FP.census_gate(self.base[1], self.series, final=False)
         assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"])
         assert not _no_objects_left(), (i, _no_objects_left())
+        assert FP.python_sync_objects() == self.objects, (i, FP.python_sync_objects(), self.objects)
 
     def finish(self) -> None:
         bad = FP.census_gate(self.base[1], self.series)
@@ -452,9 +456,10 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
     week = int(w11.state.current_week)
     _warm()
     FP.shutdown()  # the baseline after one generation (Linux keeps Python's one shared resource-tracker pipe)
+    FP.set_enabled(True, check_pool=False)
+    FP.session()  # R13: with the idle session this test keeps across its iterations (its own lock is no leak)
     base = _settle(_resources())
     led = _Ledger(base)
-    FP.set_enabled(True, check_pool=False)
     for i in range(6):
         s = _warm()
         gen = s._gen
@@ -475,6 +480,8 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
         led.check(i)
         assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
     FP.shutdown()
+    s = None
+    FP.session()  # a fresh idle session, as in the baseline
     led.check("end")
     led.finish()
 
@@ -946,7 +953,7 @@ def test_a_worker_started_after_its_generation_closed_is_closed_by_the_sender(pa
     assert gen.pid > 0 and gen.proc_state() == "closed" and not FP.pid_alive(gen.pid)
     assert s.stats["processes_not_ended"] == 0 and FP.live_workers() == []
     monkeypatch.setattr(FP._Pair, "_spawn", orig)
-    s = gen = None  # R13: this test's own references
+    s = gen = held = None  # R13: this test's own references (its Event is one Semaphore on Windows)
     led.check(0)
 
 
@@ -1031,22 +1038,25 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
                     if y[1]["kinds"] == x[1]["kinds"]:
                         break
                     x = y
-                share = {kk: x[1]["kinds"].get(kk, 0) - base[1]["kinds"].get(kk, 0)
-                         for kk in set(x[1]["kinds"]) | set(base[1]["kinds"])}
+                share = {kk: x[1]["kinds"].get(kk, 0) - base[1]["kinds"].get(kk, 0) for kk in FP.EXACT_KINDS}
                 share = {kk: v for kk, v in share.items() if v}
-            want = dict(base[1]["kinds"])
-            for kk, v in share.items():
-                want[kk] = want.get(kk, 0) + k * v
-            want = {kk: v for kk, v in want.items() if v}
+            want = {kk: base[1]["kinds"].get(kk, 0) + k * share.get(kk, 0) for kk in FP.EXACT_KINDS}
+
+            def exact(c):
+                return {kk: c["kinds"].get(kk, 0) for kk in FP.EXACT_KINDS}
+
             t0 = time.time()
             x = _resources()
-            while x[1]["kinds"] != want and time.time() - t0 < 3:
+            while exact(x[1]) != want and time.time() - t0 < 3:
                 time.sleep(0.05)
                 gc.collect()
                 x = _resources()
             objs = FP.live_objects()
             assert not set(share) & owned, share  # a held ended generation keeps no pipe / File / Process
-            assert x[1]["kinds"] == want, (cycle, k, x[1]["kinds"], want)
+            assert exact(x[1]) == want, (cycle, k, x[1]["kinds"], want)
+            # no other kind above the baseline (beyond the held generations' own share, which is in EXACT_KINDS)
+            assert not [kk for kk, v in x[1]["kinds"].items() if kk not in FP.EXACT_KINDS and
+                        v > base[1]["kinds"].get(kk, 0)], (cycle, k, x[1]["kinds"], base[1]["kinds"])
             assert x[1]["pipes"] == base[1]["pipes"] and x[0] == base[0], (cycle, k)
             assert objs["generations"] == k and objs["unjoined"] == 0 and objs["workers"] == 0, (cycle, k, objs)
             assert objs["threads"] == k  # the thread objects of the held generations only (all joined)
