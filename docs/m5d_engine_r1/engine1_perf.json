@@ -1,0 +1,301 @@
+{
+ "size": [
+  1280,
+  720
+ ],
+ "frames": 120,
+ "warmup": 10,
+ "platform": {
+  "os": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gl_renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "gl_version": "4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+  "gl_vendor": "Mesa",
+  "timer_query": true,
+  "gpu_readings_dropped": 1
+ },
+ "pairs": {
+  "globe": {
+   "camera": {
+    "pitch_deg": 35.0,
+    "distance_radii": 2.0,
+    "fov_deg": 35.0,
+    "yaw": "-30 + 0.2/frame"
+   },
+   "legacy": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 23.773,
+     "p95": 25.894,
+     "max": 31.367
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 0.456,
+     "p95": 0.612,
+     "max": 0.886
+    }
+   },
+   "engine": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 17.722,
+     "p95": 21.015,
+     "max": 26.946
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 15.913,
+     "p95": 19.06,
+     "max": 25.103
+    }
+   }
+  },
+  "moon": {
+   "camera": {
+    "pitch_deg": 35.0,
+    "distance_radii": 2.0,
+    "fov_deg": 35.0,
+    "yaw": "-30 + 0.2/frame"
+   },
+   "legacy": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 27.887,
+     "p95": 30.691,
+     "max": 32.517
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 0.461,
+     "p95": 0.755,
+     "max": 3.644
+    }
+   },
+   "engine": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 19.079,
+     "p95": 21.784,
+     "max": 24.558
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 17.318,
+     "p95": 20.134,
+     "max": 22.886
+    }
+   }
+  },
+  "saturn": {
+   "camera": {
+    "pitch_deg": 14.0,
+    "distance_radii": 12.5,
+    "fov_deg": 26.0,
+    "yaw": "-30 + 0.2/frame"
+   },
+   "legacy": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 8.756,
+     "p95": 10.381,
+     "max": 11.075
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 0.299,
+     "p95": 1.406,
+     "max": 3.882
+    }
+   },
+   "engine": {
+    "cpu_ms": {
+     "n": 120,
+     "median": 12.556,
+     "p95": 15.57,
+     "max": 18.325
+    },
+    "gpu_ms": {
+     "n": 120,
+     "median": 11.25,
+     "p95": 14.066,
+     "max": 16.366
+    }
+   },
+   "note": "legacy giants quality 'normal' (procedural bands, all layers)"
+  }
+ },
+ "engine_only": {
+  "shackleton": {
+   "cpu_ms": {
+    "n": 120,
+    "median": 27.235,
+    "p95": 31.993,
+    "max": 36.157
+   },
+   "gpu_ms": {
+    "n": 120,
+    "median": 25.144,
+    "p95": 29.956,
+    "max": 34.538
+   }
+  },
+  "tongyeong": {
+   "cpu_ms": {
+    "n": 120,
+    "median": 38.543,
+    "p95": 45.423,
+    "max": 49.129
+   },
+   "gpu_ms": {
+    "n": 120,
+    "median": 36.309,
+    "p95": 43.32,
+    "max": 46.529
+   }
+  }
+ },
+ "spikes": {
+  "engine_create_ms": 15.1,
+  "engine_flow_cold": [
+   {
+    "step": "open:earth",
+    "ok": true,
+    "frames": 90,
+    "cpu_ms": {
+     "n": 90,
+     "median": 15.294,
+     "p95": 21.256,
+     "max": 487.759
+    },
+    "gpu_ms": {
+     "n": 89,
+     "median": 11.252,
+     "p95": 16.54,
+     "max": 486.42
+    },
+    "first_cpu_ms": 459.8,
+    "spike_over_median": 31.89
+   },
+   {
+    "step": "open:moon",
+    "ok": true,
+    "frames": 91,
+    "cpu_ms": {
+     "n": 91,
+     "median": 11.298,
+     "p95": 16.881,
+     "max": 51.094
+    },
+    "gpu_ms": {
+     "n": 91,
+     "median": 9.931,
+     "p95": 15.378,
+     "max": 49.687
+    },
+    "first_cpu_ms": 14.1,
+    "spike_over_median": 4.52
+   },
+   {
+    "step": "open:shackleton",
+    "ok": true,
+    "frames": 91,
+    "cpu_ms": {
+     "n": 91,
+     "median": 20.248,
+     "p95": 39.16,
+     "max": 56.264
+    },
+    "gpu_ms": {
+     "n": 91,
+     "median": 18.698,
+     "p95": 36.959,
+     "max": 54.851
+    },
+    "first_cpu_ms": 18.2,
+    "spike_over_median": 2.78
+   },
+   {
+    "step": "back",
+    "ok": true,
+    "frames": 91,
+    "cpu_ms": {
+     "n": 91,
+     "median": 20.202,
+     "p95": 26.288,
+     "max": 44.646
+    },
+    "gpu_ms": {
+     "n": 91,
+     "median": 18.601,
+     "p95": 23.932,
+     "max": 42.768
+    },
+    "first_cpu_ms": 25.1,
+    "spike_over_median": 2.21
+   },
+   {
+    "step": "back",
+    "ok": true,
+    "frames": 91,
+    "cpu_ms": {
+     "n": 91,
+     "median": 11.975,
+     "p95": 16.079,
+     "max": 17.733
+    },
+    "gpu_ms": {
+     "n": 91,
+     "median": 10.6,
+     "p95": 14.836,
+     "max": 16.51
+    },
+    "first_cpu_ms": 14.7,
+    "spike_over_median": 1.48
+   },
+   {
+    "step": "back",
+    "ok": true,
+    "frames": 90,
+    "cpu_ms": {
+     "n": 90,
+     "median": 15.473,
+     "p95": 19.612,
+     "max": 24.217
+    },
+    "gpu_ms": {
+     "n": 90,
+     "median": 11.248,
+     "p95": 14.314,
+     "max": 16.686
+    },
+    "first_cpu_ms": 14.8,
+    "spike_over_median": 1.57
+   }
+  ],
+  "engine_asset_load_ms": {
+   "earth_albedo:0": 390.5,
+   "moon_height:0": 28.0,
+   "earth_albedo:1": 466.3,
+   "moon_height:1": 35.6,
+   "moon_height:2": 11.7,
+   "shackleton:heights:0": 1.5,
+   "shackleton:heights:1": 3.6,
+   "shackleton:heights:2": 13.9
+  },
+  "engine_texture_upload_ms": {
+   "earth_albedo:0": 391.4,
+   "moon_height:0": 28.6,
+   "earth_albedo:1": 475.7,
+   "moon_height:1": 37.7,
+   "moon_height:2": 33.5,
+   "shackleton:0": 2.4,
+   "shackleton:1": 6.6,
+   "shackleton:2": 24.8
+  },
+  "engine_last_shadow_ms": 0.2,
+  "legacy_globe_create_plus_first_ms": 653.5,
+  "legacy_moon_create_plus_first_ms": 147.8,
+  "legacy_saturn_create_plus_first_ms": 18.9
+ }
+}
