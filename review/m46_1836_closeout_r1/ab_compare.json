@@ -1005,7 +1005,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -1024,7 +1024,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "db34df01af10cdf4",
+      "state_hash": "6f1c264e1567dfc7",
       "total_money": 950847352.8,
       "world_people": 214880340
      },
@@ -1172,7 +1172,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1838,
        "on": true,
        "records": {
@@ -1191,7 +1191,7 @@
        }
       },
       "rng_state": 5082720492201340016,
-      "state_hash": "50451b97a82639a3",
+      "state_hash": "1f2636d018111797",
       "total_money": 950847352.8,
       "world_people": 220920870
      },
@@ -1339,7 +1339,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1839,
        "on": true,
        "records": {
@@ -1358,7 +1358,7 @@
        }
       },
       "rng_state": 7624080738302009524,
-      "state_hash": "609d7c25743a34db",
+      "state_hash": "cfbff02ca340ec75",
       "total_money": 950847352.8,
       "world_people": 223996740
      },
@@ -1506,7 +1506,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1840,
        "on": true,
        "records": {
@@ -1525,7 +1525,7 @@
        }
       },
       "rng_state": 10165440984402679032,
-      "state_hash": "b73355942910a43e",
+      "state_hash": "9e6f65fc0adb417a",
       "total_money": 950847352.8,
       "world_people": 227116800
      },
@@ -1673,7 +1673,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1841,
        "on": true,
        "records": {
@@ -1692,7 +1692,7 @@
        }
       },
       "rng_state": 12706801230503348540,
-      "state_hash": "9b5b7d03c85030b2",
+      "state_hash": "786c85833ac206a5",
       "total_money": 950847352.8,
       "world_people": 230277230
      }
@@ -3160,7 +3160,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -3179,7 +3179,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "db34df01af10cdf4",
+      "state_hash": "6f1c264e1567dfc7",
       "total_money": 950847352.8,
       "world_people": 214880340
      },
@@ -3327,7 +3327,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1838,
        "on": true,
        "records": {
@@ -3346,7 +3346,7 @@
        }
       },
       "rng_state": 5082720492201340016,
-      "state_hash": "4bc12f8467ba7cee",
+      "state_hash": "664e83e20f9c72ba",
       "total_money": 950847352.8,
       "world_people": 220921060
      },
@@ -3494,7 +3494,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1839,
        "on": true,
        "records": {
@@ -3513,7 +3513,7 @@
        }
       },
       "rng_state": 7624080738302009524,
-      "state_hash": "57b00c78263cc9ae",
+      "state_hash": "c3dab9811bc39e78",
       "total_money": 950847352.8,
       "world_people": 223996830
      },
@@ -3661,7 +3661,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1840,
        "on": true,
        "records": {
@@ -3680,7 +3680,7 @@
        }
       },
       "rng_state": 10165440984402679032,
-      "state_hash": "d25afa5ab7fd3b64",
+      "state_hash": "19fcc1d782680beb",
       "total_money": 950847352.8,
       "world_people": 227115810
      },
@@ -3828,7 +3828,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1841,
        "on": true,
        "records": {
@@ -3847,7 +3847,7 @@
        }
       },
       "rng_state": 12706801230503348540,
-      "state_hash": "38169da25e86a770",
+      "state_hash": "f048702116b295fb",
       "total_money": 950847352.8,
       "world_people": 230277010
      }
@@ -5209,7 +5209,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -5228,7 +5228,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "db34df01af10cdf4",
+      "state_hash": "6f1c264e1567dfc7",
       "total_money": 950847352.8,
       "world_people": 214880340
      },
@@ -5376,7 +5376,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -5395,7 +5395,7 @@
        }
       },
       "rng_state": 635340061525168377,
-      "state_hash": "2ada4bbb79369b4f",
+      "state_hash": "9d249318a6bd035a",
       "total_money": 950847352.8,
       "world_people": 215639370
      },
@@ -5543,7 +5543,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -5562,7 +5562,7 @@
        }
       },
       "rng_state": 8709371129873691708,
-      "state_hash": "cfbfcc635948cbc2",
+      "state_hash": "0f3de3740ab73985",
       "total_money": 950847352.8,
       "world_people": 215124470
      },
@@ -5710,7 +5710,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1837,
        "on": true,
        "records": {
@@ -5729,7 +5729,7 @@
        }
       },
       "rng_state": 2541360246100670508,
-      "state_hash": "61ad4cd6d99e0cdd",
+      "state_hash": "841bb6c0b1716f0b",
       "total_money": 950847352.8,
       "world_people": 217887140
      }
@@ -7219,7 +7219,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -7238,7 +7238,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "6d95ae629a76dccd",
+      "state_hash": "25fa360ab572a50f",
       "total_money": 950847352.8,
       "world_people": 214864000
      },
@@ -7386,7 +7386,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -7405,7 +7405,7 @@
        }
       },
       "rng_state": 635340061525168377,
-      "state_hash": "af4aaa1e2f4976dd",
+      "state_hash": "2740e063de842cb8",
       "total_money": 950847352.8,
       "world_people": 215622990
      },
@@ -7553,7 +7553,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -7572,7 +7572,7 @@
        }
       },
       "rng_state": 8709371129873691708,
-      "state_hash": "35fa48920760ffb0",
+      "state_hash": "4bd23ceb661e1bf1",
       "total_money": 950847352.8,
       "world_people": 215108140
      },
@@ -7720,7 +7720,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1837,
        "on": true,
        "records": {
@@ -7739,7 +7739,7 @@
        }
       },
       "rng_state": 2541360246100670508,
-      "state_hash": "83c8e573860390f0",
+      "state_hash": "bedb70db907955f5",
       "total_money": 950847352.8,
       "world_people": 217870540
      }
@@ -9756,7 +9756,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -9775,7 +9775,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "db34df01af10cdf4",
+      "state_hash": "6f1c264e1567dfc7",
       "total_money": 950847352.8,
       "world_people": 214880340
      },
@@ -9923,7 +9923,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -9942,7 +9942,7 @@
        }
       },
       "rng_state": 635340061525168377,
-      "state_hash": "01d2fa7b15bb5be2",
+      "state_hash": "12f063bb97cf1588",
       "total_money": 950847352.8,
       "world_people": 215639370
      },
@@ -10090,7 +10090,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -10109,7 +10109,7 @@
        }
       },
       "rng_state": 8709371129873691708,
-      "state_hash": "a70479152a8cd1bd",
+      "state_hash": "bb34a174210709ea",
       "total_money": 950847352.8,
       "world_people": 215124470
      },
@@ -10257,7 +10257,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1837,
        "on": true,
        "records": {
@@ -10276,7 +10276,7 @@
        }
       },
       "rng_state": 2541360246100670508,
-      "state_hash": "31b7e4f5ec86fd6d",
+      "state_hash": "80375d3ed321147d",
       "total_money": 950847352.8,
       "world_people": 217887160
      }
@@ -11766,7 +11766,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -11785,7 +11785,7 @@
        }
       },
       "rng_state": 1000,
-      "state_hash": "6d95ae629a76dccd",
+      "state_hash": "25fa360ab572a50f",
       "total_money": 950847352.8,
       "world_people": 214864000
      },
@@ -11933,7 +11933,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -11952,7 +11952,7 @@
        }
       },
       "rng_state": 635340061525168377,
-      "state_hash": "7b0e4cd639b767bf",
+      "state_hash": "013a0b8860288f0d",
       "total_money": 950847352.8,
       "world_people": 215622990
      },
@@ -12100,7 +12100,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1836,
        "on": true,
        "records": {
@@ -12119,7 +12119,7 @@
        }
       },
       "rng_state": 8709371129873691708,
-      "state_hash": "89518cd71b7c0050",
+      "state_hash": "b7606951c797f129",
       "total_money": 950847352.8,
       "world_people": 215108140
      },
@@ -12267,7 +12267,7 @@
        }
       },
       "resources": {
-       "data_sha256": "74cf92053618b9c306a8a4e8681e5629cfbd5f22cda2d0925e3d7f3a748c345a",
+       "data_sha256": "564350c1c5f0d1ebe7847b7a475c2e8e25bb5e9df1becc989cadc9635c38896e",
        "judged_through_year": 1837,
        "on": true,
        "records": {
@@ -12286,7 +12286,7 @@
        }
       },
       "rng_state": 2541360246100670508,
-      "state_hash": "fb30107e350e1700",
+      "state_hash": "ef9fcb267d8d05d4",
       "total_money": 950847352.8,
       "world_people": 217870560
      }
@@ -18249,9 +18249,9 @@
     "refused_by_official_data_session": true,
     "resources_on": true,
     "w4_equal": true,
-    "w4_hash16": "cfbfcc635948cbc2",
+    "w4_hash16": "0f3de3740ab73985",
     "w52_equal": true,
-    "w52_hash16": "61ad4cd6d99e0cdd"
+    "w52_hash16": "841bb6c0b1716f0b"
    },
    "industry_only": {
     "refused_by_official_data_session": null,
@@ -18273,9 +18273,9 @@
     "refused_by_official_data_session": true,
     "resources_on": true,
     "w4_equal": true,
-    "w4_hash16": "35fa48920760ffb0",
+    "w4_hash16": "4bd23ceb661e1bf1",
     "w52_equal": true,
-    "w52_hash16": "83c8e573860390f0"
+    "w52_hash16": "bedb70db907955f5"
    }
   },
   "ai_on": {
@@ -18291,9 +18291,9 @@
     "refused_by_official_data_session": true,
     "resources_on": true,
     "w4_equal": true,
-    "w4_hash16": "a70479152a8cd1bd",
+    "w4_hash16": "bb34a174210709ea",
     "w52_equal": true,
-    "w52_hash16": "31b7e4f5ec86fd6d"
+    "w52_hash16": "80375d3ed321147d"
    },
    "industry_only": {
     "refused_by_official_data_session": null,
@@ -18315,9 +18315,9 @@
     "refused_by_official_data_session": true,
     "resources_on": true,
     "w4_equal": true,
-    "w4_hash16": "89518cd71b7c0050",
+    "w4_hash16": "b7606951c797f129",
     "w52_equal": true,
-    "w52_hash16": "fb30107e350e1700"
+    "w52_hash16": "ef9fcb267d8d05d4"
    }
   },
   "original_save": {

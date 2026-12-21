@@ -778,7 +778,7 @@ class ResourceLine:
     amount_unit: str | None
     share: float  # this state's share of the whole deposit
     revealed_year: int  # -1 unless found after the start
-    source: str = ""  # R2: the sourced row's own Korean summary of its evidence ("" for synthetic rows)
+    source: str = ""  # R2: the row's own Korean evidence summary; kept in the data, never shown in the tab (R2-23)
 
 
 @dataclass(frozen=True, slots=True)
@@ -828,5 +828,6 @@ def view(state) -> ResourceView | None:
 def line_text(ln: ResourceLine) -> str:
     amt = "매장량 미상" if ln.amount is None else f"{ln.amount:,} {ln.amount_unit or ''}".rstrip()
     share = "" if ln.share >= 1.0 else f" · 이 주 몫 {ln.share * 100:.0f}%"
-    src = f"<br>&nbsp;&nbsp;근거: {html.escape(ln.source)}" if ln.source else ""
-    return f"<b>{html.escape(ln.name)}</b> — {html.escape(ln.resource)} · {ln.status_text} · {amt}{share}{src}"
+    # ETS-M46-R2-23: the player's tab shows the deposit's name, resource, development status and amount only; its
+    # evidence (ln.source), sources and research notes stay in the data file and the review documents, never here.
+    return f"<b>{html.escape(ln.name)}</b> — {html.escape(ln.resource)} · {ln.status_text} · {amt}{share}"

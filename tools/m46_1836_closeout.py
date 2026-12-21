@@ -261,7 +261,9 @@ def build_resources(official: dict, ev: dict, states: dict[int, dict], root: Pat
             "amount": None, "amount_unit": None,
             "evidence": {"status": "sourced", "source": a["source_summary"], "ref": list(a["refs"])}})
     data["note"] = (official["note"] + " ETS-M46-FINAL closeout R1 후보(검수 전용, 기본값 아님): 알려짐·미개발 2행 추가"
-                    "(ets36_south_cape, ets36_goodna_ipswich), 수량 미상(null), 시설·재고·생산 없음.")
+                    "(ets36_south_cape, ets36_goodna_ipswich), 수량 미상(null), 시설·재고·생산 없음."
+                    " R2-23: 구드나–입스위치 근거 문구만 정정(1825 노두 관찰, 1843 구드나 채굴, 1850년대 초 입스위치)."
+                    " 근거·출처는 자료와 검수 문서에만 남고 자원 탭에는 보이지 않음.")
     errs = rd.contract_errors(data, {u: s["code"] for u, s in states.items()})
     if errs:
         raise CloseoutError("자원 후보 자료가 규격과 다릅니다: " + "; ".join(errs))

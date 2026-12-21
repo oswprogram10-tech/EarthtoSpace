@@ -2,7 +2,7 @@
  "schema": "ets.m46.resource_deposits.v1",
  "scenario_id": "scenario_1836",
  "synthetic": false,
- "note": "ETS-M46-RESOURCE-DISCOVERY-R2-DATA: 출처가 있는 1836 광상 12행(시작 표시 11, 숨김 1: 우아니). 마르게리타는 HOLD로 제외. 수량·단위는 미상(null), 각 광상은 1836 승인 주 편성의 한 주(share 1). 생산 중 행의 production_basis는 1836년 산출 보장이 아님. 우아니의 연 확률 0.10은 밸런스 가정(TODO(balance))이며 역사 자료가 아님. 출처 원문은 옮기지 않고 행마다 직접 쓴 요약과 URL만 둠. ETS-M46-FINAL closeout R1 후보(검수 전용, 기본값 아님): 알려짐·미개발 2행 추가(ets36_south_cape, ets36_goodna_ipswich), 수량 미상(null), 시설·재고·생산 없음.",
+ "note": "ETS-M46-RESOURCE-DISCOVERY-R2-DATA: 출처가 있는 1836 광상 12행(시작 표시 11, 숨김 1: 우아니). 마르게리타는 HOLD로 제외. 수량·단위는 미상(null), 각 광상은 1836 승인 주 편성의 한 주(share 1). 생산 중 행의 production_basis는 1836년 산출 보장이 아님. 우아니의 연 확률 0.10은 밸런스 가정(TODO(balance))이며 역사 자료가 아님. 출처 원문은 옮기지 않고 행마다 직접 쓴 요약과 URL만 둠. ETS-M46-FINAL closeout R1 후보(검수 전용, 기본값 아님): 알려짐·미개발 2행 추가(ets36_south_cape, ets36_goodna_ipswich), 수량 미상(null), 시설·재고·생산 없음. R2-23: 구드나–입스위치 근거 문구만 정정(1825 노두 관찰, 1843 구드나 채굴, 1850년대 초 입스위치). 근거·출처는 자료와 검수 문서에만 남고 자원 탭에는 보이지 않음.",
  "deposits": [
   {
    "deposit_id": "ets36_coalcliff",
@@ -319,7 +319,7 @@
    "amount_unit": null,
    "evidence": {
     "status": "sourced",
-    "source": "모턴베이 구드나–입스위치 일대 석탄 노두: 1824~25년 확인, 상업 채굴은 1840년대. 1836년 이전 비공식 개발 여부는 불명(생산 중으로 보지 않음)",
+    "source": "모턴베이 구드나–입스위치 일대 석탄: 1825년 노두 관찰(확인됨). 채굴 시작은 1843년 구드나, 입스위치 탄전 개발은 1850년대 초로 서로 구분함. 1824년이라는 연도는 확인되지 않아 쓰지 않음. 1836년 시작 때는 알려졌으나 개발되지 않음(생산 중으로 보지 않음)",
     "ref": [
      "https://qhr.detsi.qld.gov.au/asset/?slug=qld-602566-klondyke-coke-c40338"
     ]

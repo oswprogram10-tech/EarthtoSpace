@@ -58,10 +58,10 @@ W0에서 값이 다른 SimState 필드:
 | 변형 | 켜짐 | 자료 해시 | 상태별 행 수 |
 |---|---|---|---|
 | 기준 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
-| 결합 | 예 | `74cf92053618b9c3` | hidden_post_start 1, known_undeveloped 5, producing 8 |
+| 결합 | 예 | `564350c1c5f0d1eb` | hidden_post_start 1, known_undeveloped 5, producing 8 |
 | 산업만 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
 | 인구만 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
-| 자원만 | 예 | `74cf92053618b9c3` | hidden_post_start 1, known_undeveloped 5, producing 8 |
+| 자원만 | 예 | `564350c1c5f0d1eb` | hidden_post_start 1, known_undeveloped 5, producing 8 |
 
 ## seed1000_ai_on: 기준 대비 차이
 
@@ -116,10 +116,10 @@ W0에서 값이 다른 SimState 필드:
 | 변형 | 켜짐 | 자료 해시 | 상태별 행 수 |
 |---|---|---|---|
 | 기준 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
-| 결합 | 예 | `74cf92053618b9c3` | hidden_post_start 1, known_undeveloped 5, producing 8 |
+| 결합 | 예 | `564350c1c5f0d1eb` | hidden_post_start 1, known_undeveloped 5, producing 8 |
 | 산업만 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
 | 인구만 | 예 | `2474656a4fb80281` | hidden_post_start 1, known_undeveloped 3, producing 8 |
-| 자원만 | 예 | `74cf92053618b9c3` | hidden_post_start 1, known_undeveloped 5, producing 8 |
+| 자원만 | 예 | `564350c1c5f0d1eb` | hidden_post_start 1, known_undeveloped 5, producing 8 |
 
 ## 모든 시드·모드 요약 (W52, 기준 대비)
 
