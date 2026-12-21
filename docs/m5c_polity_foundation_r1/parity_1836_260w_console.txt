@@ -1,0 +1,6 @@
+OK   1836 seed 42 260w AI on  hash c36b27aae3111941 save c8c903b4d60e4ab9
+OK   1836 seed 42 260w AI off hash 16f15b66de886941 save 7ffa969b30c7c6cf
+OK   1836 seed 777 260w AI on  hash 5c92debdd9eea43a save ef6e49a0676b2bbd
+OK   1836 seed 777 260w AI off hash 44f4250bba4f3073 save c1827ed4b97d34a8
+OK   1836 seed 1000 260w AI on  hash 46c1740ed1bda2ce save 5fccc88cc4b6241c
+OK   1836 seed 1000 260w AI off hash 07818f592bf108f1 save b8ca1629e2b77679
