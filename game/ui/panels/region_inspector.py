@@ -138,13 +138,25 @@ class RegionInspectorPanel(QWidget):
         root.addWidget(self._space_strip)
 
         self._tabs = QTabWidget()
-        # Tab 0: Overview
-        ov_w = QWidget()
-        ov_l = QVBoxLayout(ov_w)
+        # Tab 0: Overview. ETS-M46-R2-23: only its body scrolls, and only vertically: a small window or 125 % scaling
+        # reaches the last line; when everything fits, no scroll bar is shown. The label is sized again at once on
+        # every text change (game/ui/wrap_fit.py). Title, tab buttons and the other tabs are not affected.
+        ov_inner = QWidget()
+        ov_l = QVBoxLayout(ov_inner)
         self._overview_lbl = QLabel("거점 정보 로딩 중...")
+        self._overview_lbl.setObjectName("OverviewText")
         self._overview_lbl.setWordWrap(True)
         ov_l.addWidget(self._overview_lbl)
         ov_l.addStretch(1)
+        ov_w = QScrollArea()
+        ov_w.setObjectName("OverviewScroll")
+        ov_w.setWidgetResizable(True)
+        ov_w.setFrameShape(QFrame.Shape.NoFrame)
+        ov_w.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        ov_w.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        ov_w.setWidget(ov_inner)
+        self._overview_scroll = ov_w
+        self._overview_fit = WrappedLabelFit(ov_w, self._overview_lbl)
         self._tabs.addTab(ov_w, "개요")
 
         # Tab 1: Buildings & PM
@@ -530,13 +542,13 @@ class RegionInspectorPanel(QWidget):
             self._tabs.setTabVisible(self._supply_tab_index, False)
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
-            self._overview_lbl.setText("<br>".join(state.lines))
+            self._set_overview_text("<br>".join(state.lines))
             for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
                 table.setRowCount(0)
             self._tabs.setCurrentIndex(0)
             return
         self._title_lbl.setText(f"{state.name} [{country.tag}]")
-        self._overview_lbl.setText(
+        self._set_overview_text(
             f"<b>{state.name}</b><br>"
             f"소속: {country.name} ({country.tag})<br>"
             f"프로빈스 {state.pieces:,}개 | 면적 {state.area_km2:,.0f} km²<br>"
@@ -583,7 +595,7 @@ class RegionInspectorPanel(QWidget):
         self.set_selected_region(self._selected_region_id)
         if self._diff is None:
             self._title_lbl.setText("")
-            self._overview_lbl.setText("")
+            self._set_overview_text("")
             self._set_building_actions(True)
 
     def set_selected_region(self, region_id: int, map_note: str = "") -> None:
@@ -660,7 +672,7 @@ class RegionInspectorPanel(QWidget):
                 _set_bar(bar, lbl, title, data, unit)
 
         explored_txt = "탐사 완료" if r.explored else "미탐사 (우주국 탐사선 필요)"
-        self._overview_lbl.setText(
+        self._set_overview_text(
             f"<b>{r.name}</b> ({r.code})<br>"
             f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
             f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
@@ -818,6 +830,14 @@ class RegionInspectorPanel(QWidget):
 
     def relief_history_text(self) -> str:
         return self._relief_hist_lbl.text()
+
+    # ------------------------------------------------------------------ overview text (ETS-M46-R2-23: scrolls)
+    def overview_text(self) -> str:
+        return self._overview_lbl.text()
+
+    def _set_overview_text(self, text: str) -> None:
+        self._overview_lbl.setText(text)
+        self._overview_fit.fit()
 
     # ------------------------------------------------------------------ ETS-M46 resource discovery (pilot only)
     def resources_tab_visible(self) -> bool:

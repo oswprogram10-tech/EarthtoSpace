@@ -268,10 +268,75 @@ def _make_long(insp) -> None:
     insp._diff = dataclasses.replace(insp._diff, resources=dataclasses.replace(v, by_region=by_region))
 
 
+# ------------------------------------------------------------------------------------------------ overview tab
+OVERVIEW_TABS = ["개요", "건물·PM", "팝·SoL", "지역재화", "물류"]
+LONG_OVERVIEW = tuple(f"{i + 1}번째 줄: 작은 창이나 125% 배율에서 개요 본문이 길어질 때 마지막 줄까지 스크롤로 닿는지 보는 긴 안내 문구"
+                      for i in range(14)) + ("마지막 줄(여기까지 보여야 함)",)
+
+
+def overview_metrics(insp) -> dict:
+    sc, lb = insp._overview_scroll, insp._overview_lbl
+    need = int(insp._overview_fit.needed_height_now())
+    bottom = lb.geometry().bottom() + 1 + sc.widget().layout().contentsMargins().bottom()
+    vb, hb = sc.verticalScrollBar(), sc.horizontalScrollBar()
+    tabs = [insp._tabs.tabText(i) for i in range(insp._tabs.count()) if insp._tabs.isTabVisible(i)]
+    return {"label_height": lb.height(), "needed": need, "viewport_height": sc.viewport().height(),
+            "content_fits": bottom <= sc.viewport().height(), "vbar_visible": vb.isVisible(), "scroll_max": vb.maximum(),
+            "hbar_visible": hb.isVisible(), "full_height": lb.height() >= need,
+            "last_line_reachable": vb.maximum() + sc.viewport().height() >= bottom,
+            "vbar_only_when_needed": vb.isVisible() == (bottom > sc.viewport().height()),
+            "tabs": tabs, "title": insp._title_lbl.text()}
+
+
+def overview_check(tab_heights=(0, 200, 120, 80), process_events: int = 0) -> list[dict]:
+    """Offscreen (or any platform): the 2035 window at its normal size; the overview of a Moon base, an Earth region
+    and a long map-only detail (15 lines), with the tab area at its normal height or squeezed. Measured right after
+    each change (no queued Qt event processed when ``process_events`` is 0). Run with QT_SCALE_FACTOR=1.25 for 125 %."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    from game.ui.main_window import MainWindow, MapDetail
+
+    out = []
+    for th in tab_heights:
+        win = MainWindow(str(co.ROOT / "data" / "scenario_2035.json"), player_country_id=0, start_worker=False)
+        win._on_state_diff(win.worker._execute_one_week(True, 1, 0))
+        win.resize(1460, 900)
+        win.show()
+        app.processEvents()
+        insp = win.region_inspector
+        insp._tabs.setCurrentIndex(0)
+        if th:
+            insp._tabs.setFixedHeight(int(th))
+        app.processEvents()
+        st = win.worker._core.state
+        steps = [("luna_shackleton", None), ("earth_usa_ksc", None), ("map_detail_long", LONG_OVERVIEW),
+                 ("luna_shackleton", None)]
+        for name, lines in steps:
+            if lines is None:
+                insp.set_selected_region(int(st.region_code_to_idx[name]))
+            else:
+                insp.show_map_detail(MapDetail(1, "water", "긴 지도 설명", tuple(lines)))
+            for _ in range(process_events):
+                app.processEvents()
+            out.append({"tab_height": th, "scale": os.environ.get("QT_SCALE_FACTOR", "1"), "shown": name,
+                        **overview_metrics(insp)})
+        win.close()
+    return out
+
+
+def overview_ok(rows: list[dict]) -> bool:
+    return all(r["full_height"] and r["last_line_reachable"] and not r["hbar_visible"] and r["vbar_only_when_needed"]
+               and r["tabs"] == OVERVIEW_TABS for r in rows)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--save-guidance", action="store_true")
     ap.add_argument("--tab-check", action="store_true")
+    ap.add_argument("--overview-check", action="store_true",
+                    help="the overview tab's vertical scroll (set QT_SCALE_FACTOR=1.25 for 125 %%)")
     ap.add_argument("--long", action="store_true", help="with --tab-check: long names and many rows")
     ap.add_argument("--tab-heights", default="0,200,150")
     ap.add_argument("--old-data", type=Path)
@@ -293,6 +358,11 @@ def main(argv: list[str] | None = None) -> int:
         r = save_guidance(args.seed, args.resume_to, args.workdir, ai=args.ai)
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0 if r["ok"] else 1
+    if args.overview_check:
+        rows = overview_check()
+        for r in rows:
+            print(json.dumps(r, ensure_ascii=False))
+        return 0 if overview_ok(rows) else 1
     if args.tab_check:
         rows = tab_check(tuple(int(x) for x in args.tab_heights.split(",")), args.long)
         for r in rows:

@@ -8,8 +8,8 @@ its text needs at the width the scroll area gives it, re-runs the inner layout a
 inner widget and scroll bar now. A small window therefore gets a scroll bar that reaches the last line. The viewport's
 own resizes (window or splitter, a scroll bar appearing) fit it again.
 
-Used by the region window's scrolled text tabs: resources (M4-6), relief procurement (M4-5, two labels: the current
-order above the controls and the history below them) and supply (M5B). Each label sits directly in the inner widget's
+Used by the region window's scrolled text tabs: overview (vertical scroll only), resources (M4-6), relief procurement
+(M4-5, two labels: the current order above the controls and the history below them) and supply (M5B). Each label sits directly in the inner widget's
 vertical layout, so it gets the viewport's width less that layout's side margins.
 Display only: nothing about the game state is read or changed.
 """
@@ -68,22 +68,31 @@ class WrappedLabelFit(QObject):
             return
         self._busy = True
         try:
-            # QLabel's height-for-width never answers below its minimum height, so the pin set for the previous,
-            # longer text is lifted before measuring (a 2 -> 1 deposit change must shrink back as well). An empty
-            # label needs no room.
-            for lb in self._labels:
-                lb.setMinimumHeight(0)
-                lb.setMinimumHeight(self.needed_height(lb) if lb.text() else 0)
-            inner = self._scroll.widget()
-            if inner is not None and inner.layout() is not None:
-                inner.layout().invalidate()
-                inner.layout().activate()
-            # QScrollArea sizes a resizable inner widget (and its scroll bar) on a layout request; send it now
-            QCoreApplication.sendEvent(self._scroll, QEvent(QEvent.Type.LayoutRequest))
-            if inner is not None and inner.layout() is not None:
-                inner.layout().activate()
+            # A scroll bar that appears or goes away changes the width the labels get, and so their height: measure
+            # again at the new width (twice at most; the second pass settles it, a third guards against a loop).
+            for _ in range(3):
+                width = self.available_width()
+                self._fit_once()
+                if self.available_width() == width:
+                    break
         finally:
             self._busy = False
+
+    def _fit_once(self) -> None:
+        # QLabel's height-for-width never answers below its minimum height, so the pin set for the previous,
+        # longer text is lifted before measuring (a 2 -> 1 deposit change must shrink back as well). An empty
+        # label needs no room.
+        for lb in self._labels:
+            lb.setMinimumHeight(0)
+            lb.setMinimumHeight(self.needed_height(lb) if lb.text() else 0)
+        inner = self._scroll.widget()
+        if inner is not None and inner.layout() is not None:
+            inner.layout().invalidate()
+            inner.layout().activate()
+        # QScrollArea sizes a resizable inner widget (and its scroll bar) on a layout request; send it now
+        QCoreApplication.sendEvent(self._scroll, QEvent(QEvent.Type.LayoutRequest))
+        if inner is not None and inner.layout() is not None:
+            inner.layout().activate()
 
     def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
         if obj is self._viewport and event.type() == QEvent.Type.Resize \
