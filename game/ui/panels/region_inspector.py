@@ -30,6 +30,7 @@ from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
+from game.ui.wrap_fit import WrappedLabelFit
 
 
 def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, unit: str = "") -> None:
@@ -275,6 +276,9 @@ class RegionInspectorPanel(QWidget):
         res_w.setWidgetResizable(True)
         res_w.setFrameShape(QFrame.Shape.NoFrame)
         res_w.setWidget(res_inner)
+        self._resources_scroll = res_w
+        # ETS-M46-R2-23 (#1): the label is sized again at once whenever its text or the tab's width changes
+        self._resources_fit = WrappedLabelFit(res_w, self._resources_lbl)
         self._resources_tab_index = self._tabs.addTab(res_w, "자원(시험)")
         self._tabs.setTabVisible(self._resources_tab_index, False)
 
@@ -830,6 +834,7 @@ class RegionInspectorPanel(QWidget):
             head += "<br>읽기 전용 역사 주: 시장·소유·인력·시설 계산에 들어가지 않습니다."
         body = "<br>".join(line_text(ln) for ln in lines) if lines else "이 주에 표시할 자원이 없습니다."
         self._resources_lbl.setText(head + "<br><br>" + body)
+        self._resources_fit.fit()
 
     def _render_relief(self, r: RegionSummary) -> None:
         v = getattr(self._diff, "relief", None) if self._diff is not None else None

@@ -261,9 +261,18 @@ def _git_diff(base, paths):
     return res.stdout.strip()
 
 
+# ETS-M46-R2-23: the only game files allowed to differ from main are the three of fixes #1-#3 (resource tab sizing,
+# the save guidance text and the tab without evidence lines); everything else stays main's byte for byte.
+R2_23_GAME_FILES = {"game/history/resource_discovery.py", "game/ui/panels/region_inspector.py", "game/ui/wrap_fit.py"}
+
+
 def test_defaults_1957_2035_belgium_and_engine_are_mains():
-    assert _git_diff(BASE, ["game", "build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
+    assert _git_diff(BASE, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
+    changed = set(_git_diff(BASE, ["game"]).split())
+    untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "game"], cwd=ROOT,
+                               capture_output=True, text=True).stdout.split()
+    assert changed | set(untracked) <= R2_23_GAME_FILES
 
 
 def test_start_dialog_and_window_on_the_combined_candidate(monkeypatch):
