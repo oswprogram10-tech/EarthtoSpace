@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
 import hashlib
 import io
 import json
@@ -90,11 +91,34 @@ POP_BUCKETS = ("record_start_date", "record_1836_year", "approved_year_end_proxy
                "partial_estimate", "grid_estimate", "evidenced_zero", "hold_unknown")
 POP_DECISIONS = ("retain", "replace", "fill", "hold")
 ZERO_ESTABLISHED = "established"
-# an explicit 0 is accepted only as a dated whole-state record: never from a hold, a partial count or a grid model
-ZERO_RECORD_CLASSES = ("dated_admin_total", "year_proxy", "approved_year_proxy", "window_proxy", "earlier_proxy",
-                       "later_proxy", "interpolated_proxy")
+# R3 confidence vocabulary (exact, lower case): value rows use the graded ones, holds may also be unknown / n/a
+POP_CONFIDENCE = ("very_low", "low", "medium", "high")
+POP_HOLD_CONFIDENCE = POP_CONFIDENCE + ("unknown", "n/a")
+# an explicit 0 is accepted only as one dated whole-state record, with a human-registered evidence row
+# (ZERO_EVIDENCE_PATH) that pins the table/page, the date, the whole-state total, the UID and the recorded 0.
+# Free text in the R3 row (source_geography, notes) never approves a zero on its own. Per class, the single ISO
+# observation date must lie in this window (audit rule: the start day, the start year, the R3 window 1835-1837,
+# or ten years before / after the start); holds, partial counts, grid models, interpolations and approved
+# year-end proxies cannot carry a zero.
+ZERO_CLASS_WINDOWS = {
+    "dated_admin_total": ("1836-01-01", "1836-01-01"),
+    "year_proxy": ("1836-01-01", "1836-12-31"),
+    "window_proxy": ("1835-01-01", "1837-12-31"),
+    "earlier_proxy": ("1826-01-01", "1835-12-31"),
+    "later_proxy": ("1836-01-02", "1846-12-31"),
+}
+ZERO_RECORD_CLASSES = tuple(ZERO_CLASS_WINDOWS)
 ZERO_DECISIONS = ("retain", "replace", "fill")
-ZERO_NO_CONFIDENCE = ("", "unknown", "n/a")
+ZERO_CONFIDENCE = ("low", "medium", "high")
+ZERO_EVIDENCE_PATH = AUDIT_DIR / "population_zero_evidence_1836.json"
+ZERO_EVIDENCE_SCHEMA = "ets.m46.world_population_zero_evidence.v1"
+ZERO_EVIDENCE_SRC = "SRC-ZERO-EVIDENCE"
+ZERO_SCOPE = "whole_state_total"
+ZERO_CHECKS = ("table_page", "date", "whole_state_total", "uid", "value_zero")
+# scope words that mark part of a state; a zero row's R3 scope text must name the state and carry none of them
+ZERO_PART_WORDS = re.compile(r"\b(only|part|parts|partial|household|households|family|village|town|city|parish|"
+                             r"district|quarter|excluding|except|sample)\b|일부|마을|가구", re.IGNORECASE)
+EMPTY_ZERO_EVIDENCE = {"schema": ZERO_EVIDENCE_SCHEMA, "year": YEAR, "rows": []}
 
 # industry R2 coverage classes: documentary for 1836 vs indirect (another date, context, lead or inference only)
 IND_DOC_CLASSES = ("JAN_USE", "JAN_STOCK", "YEAR_LINK", "WINDOW", "POST_MONTH")
@@ -246,7 +270,23 @@ def load_inputs(root: Path = ROOT) -> dict:
     for sid, s in reg.items():
         if s.get("revision_kind") == "message":
             inputs["revisions"][sid] = s["revision"]
+    # human-registered zero evidence: optional (no real zero exists; nothing is registered in the canon)
+    inputs["zero_evidence"] = EMPTY_ZERO_EVIDENCE
+    if (root / ZERO_EVIDENCE_PATH).exists():
+        ze = _read_json(root, ZERO_EVIDENCE_PATH)
+        inputs["zero_evidence"] = ze
+        inputs["revisions"][ZERO_EVIDENCE_SRC] = canonical_sha(ze)
     return inputs
+
+
+def iso_date(s: Any) -> datetime.date | None:
+    """A real calendar day written YYYY-MM-DD (1836-02-31, 1836-1-5 or '1836' are not)."""
+    if not isinstance(s, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return None
+    try:
+        return datetime.date.fromisoformat(s)
+    except ValueError:
+        return None
 
 
 # ------------------------------------------------------------------------------------------------ states / areas
@@ -374,6 +414,8 @@ def population_errors(raw: Any, states_by_uid: dict[int, dict]) -> list[str]:
         date = r["date"]
         if not isinstance(date, str) or not date.strip():
             out.append(f"{where}: date(기준 연도 표시)가 없습니다")
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and iso_date(date) is None:
+            out.append(f"{where}: date {date}는 실제 달력 날짜가 아닙니다")
         elif date.startswith(f"{YEAR}-") and date != START_DATE and r.get("proxy_for_start") is not True:
             out.append(f"{where}: 시작일({START_DATE})이 아닌 {date} 값은 proxy_for_start=true로 대용치임을 밝혀야 합니다")
         if "proxy_for_start" in r and not isinstance(r["proxy_for_start"], bool):
@@ -544,8 +586,11 @@ def pop_r3_errors(inputs: dict, by_uid: dict[int, dict]) -> list[str]:
     out = uid_code_errors(rows, by_uid, "인구 R3") + _one_row_per_state(rows, by_uid, "인구 R3")
     out += uid_code_errors(changes, by_uid, "인구 R3 변경표")
     by = {int(r["state_uid"]): r for r in rows if r["state_uid"].isdigit()}
+    zev = zero_evidence_by_uid(inputs)
+    out += zero_evidence_errors(inputs.get("zero_evidence", EMPTY_ZERO_EVIDENCE), by_uid)
     for r in rows:
         where = f"인구 R3 줄 {r['_line']}"
+        conf = r["confidence"]
         cls = r["coverage_status"]
         v = r["start_population_persons"].strip()
         zero_flag = r["historical_zero"] == ZERO_ESTABLISHED
@@ -557,11 +602,21 @@ def pop_r3_errors(inputs: dict, by_uid: dict[int, dict]) -> list[str]:
                 out.append(f"{where}: 값이 비면 보류 분류(decision hold)여야 합니다({cls}, {r['decision']})")
             if zero_flag:
                 out.append(f"{where}: 보류·미상 행에 historical_zero={ZERO_ESTABLISHED}가 있습니다(보류를 0으로 바꾸지 않음)")
+            if conf not in POP_HOLD_CONFIDENCE:
+                out.append(f"{where}: 신뢰도 {conf!r}가 허용 목록 {POP_HOLD_CONFIDENCE}에 없습니다")
+            if r["state_uid"].isdigit() and int(r["state_uid"]) in zev:
+                out.append(f"{where}: 보류·미상 행에 0 증거가 등록되어 있습니다(보류를 0으로 바꾸지 않음)")
             continue
         n = _int(v, where, out)
         if n == 0:
-            out += [f"{where}: {e}" for e in pop_zero_errors(r)]
+            ev = zev.get(int(r["state_uid"])) if r["state_uid"].isdigit() else None
+            st = by_uid.get(int(r["state_uid"])) if r["state_uid"].isdigit() else None
+            out += [f"{where}: {e}" for e in pop_zero_errors(r, ev, st)]
             continue
+        if conf not in POP_CONFIDENCE:
+            out.append(f"{where}: 신뢰도 {conf!r}가 허용 목록 {POP_CONFIDENCE}에 없습니다")
+        if r["state_uid"].isdigit() and int(r["state_uid"]) in zev:
+            out.append(f"{where}: 양수 {n}인데 0 증거가 등록되어 있습니다(증거·값 불일치)")
         if zero_flag:
             out.append(f"{where}: 양수 {n}인데 historical_zero={ZERO_ESTABLISHED}입니다(양수를 0으로 바꾸지 않음)")
         if POP_CLASS[cls] == "hold_unknown":
@@ -585,36 +640,147 @@ def pop_r3_errors(inputs: dict, by_uid: dict[int, dict]) -> list[str]:
     return out
 
 
-def pop_zero_errors(r: dict) -> list[str]:
-    """Why a population R3 row with value 0 is not a verified explicit zero (empty = it is one). A zero needs all of:
-    the evidence flag (historical_zero = established), a source URL, a whole-state dated record class (not a hold,
-    partial count or grid model), an observation date, a stated confidence and a numeric decision (not hold)."""
-    out = []
-    if r["historical_zero"] != ZERO_ESTABLISHED:
-        out.append(f"0은 근거 있는 0(historical_zero={ZERO_ESTABLISHED})일 때만 허용합니다({r['historical_zero']})")
-    if not _URL.search(r["source_url"]):
-        out.append("0의 출처 URL이 없습니다")
-    if r["coverage_status"] not in ZERO_RECORD_CLASSES:
-        out.append(f"0은 주 전체 범위의 날짜 있는 기록 분류여야 합니다({r['coverage_status']}: 보류·부분·격자 불가)")
-    if not r["source_geography"].strip():
-        out.append("0의 대상 범위(source_geography)가 없습니다")
-    if not r["observation_date"].strip():
-        out.append("0의 시점(observation_date)이 없습니다")
-    if r["confidence"].strip() in ZERO_NO_CONFIDENCE:
-        out.append(f"0의 신뢰도 판정이 없습니다({r['confidence']!r})")
-    if r["decision"] not in ZERO_DECISIONS:
-        out.append(f"0의 판정 decision이 {ZERO_DECISIONS} 중 하나가 아닙니다({r['decision']})")
+def zero_evidence_by_uid(inputs: dict) -> dict[int, dict]:
+    rows = (inputs.get("zero_evidence") or EMPTY_ZERO_EVIDENCE).get("rows") or []
+    return {r["state_uid"]: r for r in rows if isinstance(r, dict) and isinstance(r.get("state_uid"), int)}
+
+
+def zero_evidence_errors(raw: Any, by_uid: dict[int, dict]) -> list[str]:
+    """Contract of the human-registered zero evidence (empty = sound). One row per state: the authoritative UID and
+    code, the recorded value 0, the real ISO date, the whole-state total scope, the R3 source_geography text it
+    vouches for, the source (URL, title, table, page), who registered it and when, and the five checks done by hand
+    (table/page, date, whole-state total, UID, value 0) all true."""
+    if not isinstance(raw, dict) or raw.get("schema") != ZERO_EVIDENCE_SCHEMA or raw.get("year") != YEAR \
+            or not isinstance(raw.get("rows"), list):
+        return [f"0 증거 파일 규격이 다릅니다(schema {ZERO_EVIDENCE_SCHEMA}, year {YEAR}, rows 목록)"]
+    allowed = {"row_id", "state_uid", "state_code", "value", "date", "scope", "r3_source_geography", "source",
+               "registered_by", "registered_on", "checked"}
+    out, ids, uids = [], set(), set()
+    for n, r in enumerate(raw["rows"]):
+        where = f"0 증거 {r.get('row_id', n) if isinstance(r, dict) else n}"
+        if not isinstance(r, dict) or set(r) != allowed:
+            out.append(f"{where}: 항목이 규격과 다릅니다({sorted(allowed)})")
+            continue
+        if not isinstance(r["row_id"], str) or not r["row_id"] or r["row_id"] in ids:
+            out.append(f"{where}: row_id가 없거나 중복됩니다")
+        ids.add(r["row_id"])
+        st = by_uid.get(r["state_uid"]) if isinstance(r["state_uid"], int) and not isinstance(r["state_uid"], bool) \
+            else None
+        if st is None or st["state_code"] != r["state_code"]:
+            out.append(f"{where}: 1836 정본 영구 UID·코드가 아닙니다({r['state_uid']}, {r['state_code']})")
+        if r["state_uid"] in uids:
+            out.append(f"{where}: 같은 주의 0 증거가 두 번 있습니다")
+        uids.add(r["state_uid"])
+        if r["value"] != 0 or isinstance(r["value"], bool) or not isinstance(r["value"], int):
+            out.append(f"{where}: 기록값 value는 정수 0이어야 합니다({r['value']!r})")
+        if iso_date(r["date"]) is None:
+            out.append(f"{where}: date {r['date']!r}가 실제 달력 날짜(YYYY-MM-DD)가 아닙니다")
+        if r["scope"] != ZERO_SCOPE:
+            out.append(f"{where}: scope는 주 전체 집계({ZERO_SCOPE})여야 합니다({r['scope']!r})")
+        if not isinstance(r["r3_source_geography"], str) or not r["r3_source_geography"].strip():
+            out.append(f"{where}: r3_source_geography(대조한 R3 범위 표기)가 없습니다")
+        src = r["source"]
+        if not isinstance(src, dict) or set(src) != {"url", "title", "table", "page"} \
+                or not isinstance(src.get("url"), str) or not re.fullmatch(r"https?://\S+", src["url"]) \
+                or any(not isinstance(src.get(k), str) or not src[k].strip() for k in ("title", "table", "page")):
+            out.append(f"{where}: source에 url(http/https)·title·table·page가 모두 있어야 합니다")
+        if not isinstance(r["registered_by"], str) or not r["registered_by"].strip():
+            out.append(f"{where}: registered_by(대조·등록한 사람)가 없습니다")
+        if iso_date(r["registered_on"]) is None:
+            out.append(f"{where}: registered_on이 실제 달력 날짜가 아닙니다")
+        chk = r["checked"]
+        if not isinstance(chk, dict) or set(chk) != set(ZERO_CHECKS) or any(chk[k] is not True for k in ZERO_CHECKS):
+            out.append(f"{where}: checked에 {list(ZERO_CHECKS)} 다섯 항목이 모두 true여야 합니다")
     return out
 
 
-def _pop_bucket(r: dict) -> str:
+def _state_keys(code: str, name_ko: str = "") -> list[str]:
+    """Ways an R3 scope text may name a state: its code, the code key after the owner prefix (underscores as
+    spaces), its Korean binding name."""
+    body = code[len(CODE_PREFIX):] if code.startswith(CODE_PREFIX) else code
+    if body[:4] in {f"{t}." for t in TEAMS}:
+        body = body[4:]
+    key = body.partition("_")[2] or body
+    keys = [code.casefold(), key.replace("_", " ").casefold()]
+    if name_ko.strip():
+        keys.append(name_ko.strip().casefold())
+    return keys
+
+
+def zero_scope_errors(text: str, code: str, name_ko: str = "") -> list[str]:
+    """Conservative guard on the R3 scope text of a zero row (never an approval by itself): it must name the state
+    and carry no part-of-state word. It may refuse a sound zero; it never accepts one without registered evidence."""
+    norm = text.replace("_", " ").casefold()
+    out = []
+    if not any(k and re.search(rf"(?<![0-9a-z]){re.escape(k)}(?![0-9a-z])", norm) for k in _state_keys(code, name_ko)):
+        out.append(f"0의 범위 표기 {text!r}가 주 {code}를 가리키지 않습니다(주 전체 범위 확인 불가)")
+    if ZERO_PART_WORDS.search(text):
+        out.append(f"0의 범위 표기 {text!r}에 주 일부를 뜻하는 말이 있습니다(주 전체 범위 아님)")
+    return out
+
+
+def pop_zero_errors(r: dict, evidence: dict | None = None, state: dict | None = None) -> list[str]:
+    """Why a population R3 row with value 0 is not a verified explicit zero (empty = it is one). The R3 row needs:
+    the evidence flag (historical_zero = established), a source URL, a whole-state dated record class whose single
+    real ISO date lies in the class window (ZERO_CLASS_WINDOWS), a confidence from ZERO_CONFIDENCE and a numeric
+    decision (not hold). And a human-registered evidence row (zero_evidence_errors) must match it exactly: same UID
+    and code, value 0, same date, the same R3 source_geography text, and its source URL among the R3 row's URLs.
+    Free text alone (source_geography, notes) never approves a zero."""
+    out = []
+    if r["historical_zero"] != ZERO_ESTABLISHED:
+        out.append(f"0은 근거 있는 0(historical_zero={ZERO_ESTABLISHED})일 때만 허용합니다({r['historical_zero']})")
+    urls = set(_URL.findall(r["source_url"]))
+    if not urls:
+        out.append("0의 출처 URL이 없습니다")
+    cls = r["coverage_status"]
+    date = r["observation_date"].strip()
+    d = iso_date(date)
+    if cls not in ZERO_RECORD_CLASSES:
+        out.append(f"0은 주 전체 범위의 날짜 있는 기록 분류여야 합니다({cls}: 보류·부분·격자·보간·승인 대용 불가)")
+    if not date:
+        out.append("0의 시점(observation_date)이 없습니다")
+    elif d is None:
+        out.append(f"0의 시점 {date!r}가 실제 달력 날짜(YYYY-MM-DD 하나)가 아닙니다")
+    elif cls in ZERO_CLASS_WINDOWS:
+        lo, hi = ZERO_CLASS_WINDOWS[cls]
+        if not iso_date(lo) <= d <= iso_date(hi):
+            out.append(f"0의 시점 {date}가 분류 {cls}의 시간 범위 {lo}~{hi}와 맞지 않습니다")
+    if not r["source_geography"].strip():
+        out.append("0의 대상 범위(source_geography)가 없습니다")
+    else:
+        out += zero_scope_errors(r["source_geography"], r["state_code"], (state or {}).get("name_ko", ""))
+    if r["confidence"] not in ZERO_CONFIDENCE:
+        out.append(f"0의 신뢰도 {r['confidence']!r}가 허용 목록 {ZERO_CONFIDENCE}에 없습니다")
+    if r["decision"] not in ZERO_DECISIONS:
+        out.append(f"0의 판정 decision이 {ZERO_DECISIONS} 중 하나가 아닙니다({r['decision']})")
+    if evidence is None:
+        out.append("0을 대조·등록한 명시 증거(원문 표/쪽·날짜·주 전체 집계·UID·기록값 0)가 없습니다")
+        return out
+    uid = int(r["state_uid"]) if r["state_uid"].isdigit() else None
+    if evidence.get("state_uid") != uid or evidence.get("state_code") != r["state_code"]:
+        out.append("0 증거의 UID·코드가 R3 행과 다릅니다")
+    if evidence.get("value") != 0 or r["start_population_persons"].strip() != "0":
+        out.append("0 증거의 기록값과 R3 값이 0으로 일치하지 않습니다")
+    if evidence.get("date") != date:
+        out.append(f"0 증거의 날짜 {evidence.get('date')!r}가 R3 시점 {date!r}와 다릅니다")
+    if evidence.get("scope") != ZERO_SCOPE:
+        out.append("0 증거가 주 전체 집계가 아닙니다")
+    if evidence.get("r3_source_geography") != r["source_geography"]:
+        out.append("0 증거가 대조한 범위 표기가 R3 source_geography와 다릅니다")
+    if (evidence.get("source") or {}).get("url") not in urls:
+        out.append("0 증거의 원문 URL이 R3 source_url에 없습니다")
+    return out
+
+
+def _pop_bucket(r: dict, evidence: dict | None = None, state: dict | None = None) -> str:
     """Audit class of a population R3 row. A hold stays a hold and a positive value stays its class; 0 becomes
-    evidenced_zero only when it passes pop_zero_errors (otherwise the join is refused, never relabelled)."""
+    evidenced_zero only when it passes pop_zero_errors with its registered evidence (otherwise the join is refused,
+    never relabelled)."""
     v = r["start_population_persons"].strip()
     if v == "":
         return "hold_unknown"
     if int(v) == 0:
-        errs = pop_zero_errors(r)
+        errs = pop_zero_errors(r, evidence, state)
         if errs:
             raise AuditError(f"인구 R3 줄 {r['_line']}: 검증되지 않은 0입니다({'; '.join(errs)})")
         return "evidenced_zero"
@@ -904,6 +1070,7 @@ def build_join(inputs: dict) -> dict:
     for r in inputs["population"]["rows"]:
         pop_rows[r["state_uid"]].append(r)
     r3 = {int(r["state_uid"]): r for r in inputs["pop_r3"]}
+    zev = zero_evidence_by_uid(inputs)
     changed = {int(r["state_uid"]): r["_line"] for r in inputs["pop_r3_changes"]}
     ind_rows = defaultdict(list)
     for r in inputs["industry"]["rows"]:
@@ -933,7 +1100,7 @@ def build_join(inputs: dict) -> dict:
         area = land_area(s["piece_uids"], inputs["areas"])
         # ---- population: candidate (R3), recorded rows, legacy estimate, simulation, Belgian pilot - never summed
         c = r3[uid]
-        bucket = _pop_bucket(c)
+        bucket = _pop_bucket(c, zev.get(uid), s)
         v = c["start_population_persons"].strip()
         candidate = {
             "value": int(v) if v else None, "coverage_status": c["coverage_status"],
@@ -943,6 +1110,11 @@ def build_join(inputs: dict) -> dict:
             "ref": {"src": "SRC-POP-R3", "line": c["_line"], "field": "start_population_persons"}}
         if uid in changed:
             candidate["change_ref"] = {"src": "SRC-POP-R3-CHANGES", "line": changed[uid]}
+        if bucket == "evidenced_zero":
+            if ZERO_EVIDENCE_SRC not in inputs["revisions"]:
+                raise AuditError(f"{code}: 0 증거 파일 판본({ZERO_EVIDENCE_SRC})이 기록되지 않았습니다")
+            candidate["zero_evidence_ref"] = {"src": ZERO_EVIDENCE_SRC,
+                                              "field": f"rows[row_id={zev[uid]['row_id']}]"}
         recorded = [r for r in pop_rows.get(uid, []) if r["kind"] == "recorded"]
         partial = [r for r in pop_rows.get(uid, []) if r["kind"] != "recorded"]
         rec = None

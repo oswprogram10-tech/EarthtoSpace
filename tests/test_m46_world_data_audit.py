@@ -481,25 +481,108 @@ def test_benevento_zero_on_a_hold_without_source_fails_the_audit(inputs, by_uid)
         wda.build_join(dict(inputs, pop_r3=rows))
 
 
-def _valid_zero(inputs):
-    # a real dated whole-state record row (Swiss canton, year 1836) turned into an explicit, fully evidenced 0
-    return _pop_rows_with(inputs, "hist1836.EUR.CH_NW", start_population_persons="0",
-                          historical_zero="established")
+ZERO_CODE = "hist1836.EUR.CH_NW"  # synthetic only: a real record row turned into a 0 inside the test
 
 
-def test_verified_explicit_zero_is_accepted_as_evidenced_zero(inputs, by_uid, join):
-    rows, row = _valid_zero(inputs)
-    assert row["coverage_status"] == "year_proxy" and wda.pop_zero_errors(row) == []
-    assert wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid) == []
-    assert wda._pop_bucket(row) == "evidenced_zero"
-    built = wda.build_join(dict(inputs, pop_r3=rows))
+def _zero_evidence(row, **change):
+    ev = {"row_id": "ZERO-T1", "state_uid": int(row["state_uid"]), "state_code": row["state_code"], "value": 0,
+          "date": row["observation_date"], "scope": wda.ZERO_SCOPE, "r3_source_geography": row["source_geography"],
+          "source": {"url": wda._URL.findall(row["source_url"])[0], "title": "synthetic test table",
+                     "table": "Tab. 1, total row", "page": "p. 4"},
+          "registered_by": "test reviewer", "registered_on": "2026-12-21",
+          "checked": {k: True for k in wda.ZERO_CHECKS}}
+    ev.update(change)
+    return {"schema": wda.ZERO_EVIDENCE_SCHEMA, "year": 1836, "rows": [ev]}
+
+
+def _valid_zero(inputs, **row_change):
+    """A real dated whole-state record row (Swiss canton, 1836) turned into a 0 with a complete registered evidence
+    row: synthetic, inside the test only (no real zero exists, nothing is added to the canon)."""
+    rows, row = _pop_rows_with(inputs, ZERO_CODE, start_population_persons="0", historical_zero="established",
+                               observation_date="1836-06-30")
+    ze = _zero_evidence(row)
+    row.update(row_change)
+    return rows, row, ze
+
+
+def _zero_inputs(inputs, rows, ze):
+    # in memory only: the evidence registered as a source, as load_inputs does when the file is present
+    sources = dict(inputs["sources"], sources=inputs["sources"]["sources"] + [
+        {"id": wda.ZERO_EVIDENCE_SRC, "kind": "repo_file", "path": str(wda.ZERO_EVIDENCE_PATH),
+         "revision_kind": "canonical_json_sha256", "role": "synthetic test"}])
+    return dict(inputs, pop_r3=rows, zero_evidence=ze, sources=sources,
+                revisions=dict(inputs["revisions"], **{wda.ZERO_EVIDENCE_SRC: wda.canonical_sha(ze)}))
+
+
+@pytest.mark.parametrize("text, code, name_ko, ok", [
+    ("Kanton NW", "hist1836.EUR.CH_NW", "", True),
+    ("West Flanders", "hist1836.EUR.BEL_WEST_FLANDERS", "", True),
+    ("MALACCA", "hist1836.GBR_MALACCA", "", True),
+    ("서플랑드르 주 전체", "hist1836.EUR.BEL_WEST_FLANDERS", "서플랑드르", True),
+    ("Paris, France", "hist1836.EUR.CH_NW", "", False),
+    ("Kanton NW (Stans only)", "hist1836.EUR.CH_NW", "", False),
+    ("One household only", "hist1836.EUR.CH_NW", "", False),
+    ("Kanton SNWX", "hist1836.EUR.CH_NW", "", False),  # the key must stand as a word, not inside another
+])
+def test_zero_scope_guard(text, code, name_ko, ok):
+    assert (wda.zero_scope_errors(text, code, name_ko) == []) is ok
+
+
+def test_canon_has_no_zero_evidence_and_no_zero(inputs, join):
+    assert not (ROOT / wda.ZERO_EVIDENCE_PATH).exists()  # no fabricated evidence in the canon
+    assert inputs["zero_evidence"]["rows"] == [] and wda.ZERO_EVIDENCE_SRC not in join["source_revisions"]
+    assert join["coverage_by_team"]["ALL"]["pop_evidenced_zero"] == 0
+    assert all("zero_evidence_ref" not in r["population"]["candidate"] for r in join["rows"])
+
+
+def test_verified_explicit_zero_with_registered_evidence_is_accepted(inputs, by_uid, join):
+    rows, row, ze = _valid_zero(inputs)
+    ev = ze["rows"][0]
+    assert row["coverage_status"] == "year_proxy" and wda.pop_zero_errors(row, ev) == []
+    assert wda.zero_evidence_errors(ze, by_uid) == []
+    zin = _zero_inputs(inputs, rows, ze)
+    assert wda.pop_r3_errors(zin, by_uid) == []
+    assert wda._pop_bucket(row, ev) == "evidenced_zero"
+    built = wda.build_join(zin)
     cov = built["coverage_by_team"]["ALL"]
     assert (cov["pop_evidenced_zero"], cov["pop_record_1836_year"], cov["pop_hold_unknown"]) == (1, 9, 42)
-    got = next(r for r in built["rows"] if r["state_code"] == "hist1836.EUR.CH_NW")["population"]
+    got = next(r for r in built["rows"] if r["state_code"] == ZERO_CODE)["population"]
     assert got["status"] == "evidenced_zero" and got["candidate"]["value"] == 0
-    # nothing else moves: every other row is the committed join's row
-    others = [r for r in built["rows"] if r["state_code"] != "hist1836.EUR.CH_NW"]
-    assert others == [r for r in join["rows"] if r["state_code"] != "hist1836.EUR.CH_NW"]
+    assert got["candidate"]["zero_evidence_ref"] == {"src": wda.ZERO_EVIDENCE_SRC, "field": "rows[row_id=ZERO-T1]"}
+    others = [r for r in built["rows"] if r["state_code"] != ZERO_CODE]
+    assert others == [r for r in join["rows"] if r["state_code"] != ZERO_CODE]
+
+
+def test_zero_without_registered_evidence_is_refused_even_if_every_r3_field_looks_right(inputs, by_uid):
+    rows, row, _ = _valid_zero(inputs)
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any(f"줄 {row['_line']}" in e and "명시 증거" in e for e in errs)
+    with pytest.raises(wda.AuditError, match="명시 증거"):
+        wda.build_join(dict(inputs, pop_r3=rows))
+
+
+# the counterexamples reproduced in the Windows review: each passed R3's full build_join; each must fail now,
+# even with a registered evidence row that copies the bad field
+@pytest.mark.parametrize("row_change, ev_change, fragment", [
+    ({"observation_date": "1836-02-31"}, {"date": "1836-02-31"}, "실제 달력 날짜"),
+    ({"coverage_status": "unknown"}, {}, "보류·부분·격자"),
+    ({"coverage_status": "dated_admin_total", "observation_date": "2025-12-31"}, {"date": "2025-12-31"},
+     "시간 범위"),
+    ({"source_geography": "One household only, Paris, France"}, {}, "범위 표기"),
+    # even when the registered evidence copies the bad scope text, the scope guard refuses it
+    ({"source_geography": "One household only, Paris, France"},
+     {"r3_source_geography": "One household only, Paris, France"}, "주 일부"),
+    ({"source_geography": "Paris, France"}, {"r3_source_geography": "Paris, France"}, "가리키지 않습니다"),
+    ({"source_geography": "Kanton NW, one village only"}, {"r3_source_geography": "Kanton NW, one village only"},
+     "주 일부"),
+    ({"confidence": "UNKNOWN"}, {}, "허용 목록"),
+])
+def test_windows_review_counterexamples_fail_the_full_build_join(inputs, row_change, ev_change, fragment):
+    rows, row, ze = _valid_zero(inputs, **row_change)
+    ze["rows"][0].update(ev_change)
+    with pytest.raises(wda.AuditError) as exc:
+        wda.build_join(_zero_inputs(inputs, rows, ze))
+    assert fragment in str(exc.value), str(exc.value)[:600]
 
 
 @pytest.mark.parametrize("change, fragment", [
@@ -507,22 +590,89 @@ def test_verified_explicit_zero_is_accepted_as_evidenced_zero(inputs, by_uid, jo
     ({"source_url": ""}, "출처 URL"),
     ({"source_url": "see archive"}, "출처 URL"),
     ({"coverage_status": "unstable_hold"}, "보류·부분·격자"),
-    ({"coverage_status": "unknown"}, "보류·부분·격자"),
     ({"coverage_status": "partial_estimate"}, "보류·부분·격자"),
     ({"coverage_status": "grid_proxy"}, "보류·부분·격자"),
+    ({"coverage_status": "interpolated_proxy"}, "보류·부분·격자"),
+    ({"coverage_status": "approved_year_proxy"}, "보류·부분·격자"),
     ({"source_geography": " "}, "source_geography"),
     ({"observation_date": ""}, "시점"),
-    ({"confidence": "unknown"}, "신뢰도"),
-    ({"confidence": "n/a"}, "신뢰도"),
+    ({"observation_date": "1836"}, "실제 달력 날짜"),
+    ({"observation_date": "1835/1836"}, "실제 달력 날짜"),
+    ({"coverage_status": "dated_admin_total"}, "시간 범위"),           # 1836-06-30 is not the start day
+    ({"coverage_status": "earlier_proxy"}, "시간 범위"),               # not before the start
+    ({"coverage_status": "later_proxy", "observation_date": "1850-01-01"}, "시간 범위"),
+    ({"confidence": "unknown"}, "허용 목록"),
+    ({"confidence": "n/a"}, "허용 목록"),
+    ({"confidence": "very_low"}, "허용 목록"),
+    ({"confidence": "Low"}, "허용 목록"),
     ({"decision": "hold"}, "decision"),
 ])
-def test_explicit_zero_missing_any_condition_is_refused(inputs, by_uid, change, fragment):
-    rows, row = _valid_zero(inputs)
-    row.update(change)
-    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+def test_explicit_zero_missing_any_r3_condition_is_refused(inputs, by_uid, change, fragment):
+    rows, row, ze = _valid_zero(inputs, **change)
+    errs = wda.pop_r3_errors(_zero_inputs(inputs, rows, ze), by_uid)
     assert any(f"줄 {row['_line']}" in e and fragment in e for e in errs), errs
     with pytest.raises(wda.AuditError):
-        wda._pop_bucket(row)
+        wda._pop_bucket(row, ze["rows"][0])
+
+
+@pytest.mark.parametrize("ev_change, fragment", [
+    ({"state_code": "hist1836.EUR.CH_OW"}, "정본 영구 UID"),
+    ({"value": 1}, "정수 0"),
+    ({"value": False}, "정수 0"),
+    ({"date": "1836-06-29"}, "날짜"),
+    ({"date": "1836-13-01"}, "실제 달력 날짜"),
+    ({"scope": "part_of_land"}, "주 전체 집계"),
+    ({"r3_source_geography": "Kanton OW"}, "범위 표기"),
+    ({"source": {"url": "https://example.org/other.pdf", "title": "t", "table": "1", "page": "2"}}, "원문 URL"),
+    ({"source": {"url": "https://www.e-rara.ch/download/pdf/22266821.pdf#page=4", "title": "t", "table": " ",
+                 "page": "2"}}, "table"),
+    ({"registered_by": ""}, "registered_by"),
+    ({"registered_on": "2026-02-30"}, "registered_on"),
+    ({"checked": {"table_page": True, "date": True, "whole_state_total": False, "uid": True, "value_zero": True}},
+     "checked"),
+])
+def test_zero_evidence_mismatch_or_incomplete_is_refused(inputs, by_uid, ev_change, fragment):
+    rows, row, ze = _valid_zero(inputs)
+    ze["rows"][0].update(ev_change)
+    errs = wda.pop_r3_errors(_zero_inputs(inputs, rows, ze), by_uid)
+    assert any(fragment in e for e in errs), errs
+    with pytest.raises(wda.AuditError):
+        wda.build_join(_zero_inputs(inputs, rows, ze))
+
+
+def test_zero_evidence_for_another_uid_or_a_positive_or_hold_row_is_refused(inputs, by_uid):
+    rows, row, ze = _valid_zero(inputs)
+    other = next(r for r in inputs["pop_r3"] if r["state_code"] == "hist1836.EUR.CH_SH")
+    ze["rows"][0].update(state_uid=int(other["state_uid"]), state_code=other["state_code"])
+    errs = wda.pop_r3_errors(_zero_inputs(inputs, rows, ze), by_uid)
+    assert any(f"줄 {row['_line']}" in e and "명시 증거" in e for e in errs)  # the zero row has no evidence
+    assert any("양수" in e and "0 증거" in e for e in errs)                    # the positive row carries one
+    held = next(r for r in inputs["pop_r3"] if r["state_code"] == BENEVENTO)
+    ze2 = _zero_evidence(held)
+    errs = wda.pop_r3_errors(_zero_inputs(inputs, inputs["pop_r3"], ze2), by_uid)
+    assert any("보류·미상 행에 0 증거" in e for e in errs)
+    bad_uid = _zero_evidence(row, state_uid=999_999_999)
+    assert any("정본 영구 UID" in e for e in wda.zero_evidence_errors(bad_uid, by_uid))
+
+
+def test_zero_evidence_file_is_pinned_as_a_source_when_present(tmp_path):
+    _copy_inputs(tmp_path)
+    shutil.copytree(ROOT / "data/history/1836/world_audit", tmp_path / "data/history/1836/world_audit",
+                    dirs_exist_ok=True)
+    inp = wda.load_inputs(tmp_path)
+    rows, row, ze = _valid_zero(inp)
+    (tmp_path / wda.ZERO_EVIDENCE_PATH).write_text(json.dumps(ze), encoding="utf-8")
+    # present but not named in sources.json: refused
+    assert any(wda.ZERO_EVIDENCE_SRC in p for p in wda.check(tmp_path))
+    src = tmp_path / wda.SOURCES_PATH
+    reg = json.loads(src.read_text(encoding="utf-8"))
+    reg["sources"].append({"id": wda.ZERO_EVIDENCE_SRC, "kind": "repo_file", "path": str(wda.ZERO_EVIDENCE_PATH),
+                           "revision_kind": "canonical_json_sha256", "role": "synthetic test"})
+    src.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+    inp = wda.load_inputs(tmp_path)
+    assert inp["revisions"][wda.ZERO_EVIDENCE_SRC] == wda.canonical_sha(ze)
+    built = wda.build_join(dict(inp, pop_r3=rows))
+    assert built["coverage_by_team"]["ALL"]["pop_evidenced_zero"] == 1
 
 
 def test_holds_and_positive_values_are_never_turned_into_zero(inputs, by_uid, join):
