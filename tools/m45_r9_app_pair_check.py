@@ -198,7 +198,12 @@ def inner() -> int:
             print("worker warm-up:", st1.get("warm"), flush=True)
             check("1. W11 re-judgment in the window: the pair's answer used, game = engine alone (pair OFF process)",
                   used >= 1 and got[0][0] == ctl[0],
-                  f"used {used}, week {got[0][1]:.0f} ms, worker pid {pid}, alive {FP.pid_alive(pid)}")
+                  f"used {used}, week {got[0][1]:.0f} ms, worker pid {pid}, alive {FP.pid_alive(pid)}; "
+                  # R12: diagnosis only (the gate is unchanged): a worker still warming at W11 runs it serially by
+                  # design (not_ready, no failure); a failure shows in the failure counters and last error
+                  + ", ".join(f"{k} +{int(st1.get(k, 0)) - int(st0.get(k, 0))}" for k in
+                              ("not_ready", "fallback_error", "fallback_wait", "failed_generations", "ready"))
+                  + f", last error {st1.get('last_error', '') or '-'!r}")
             check("2. W12 and W13 equal the engine alone", [g[0] for g in got[1:]] == ctl[1:],
                   ", ".join(f"{g[1]:.0f} ms" for g in got[1:]))
             load(s11)

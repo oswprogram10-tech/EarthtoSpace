@@ -81,7 +81,9 @@ def main() -> int:
     FP.set_enabled(True, check_pool=False)
 
     def workers() -> int:
-        return len([p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")])
+        # R12: the pair's own registry (its workers are no longer on multiprocessing.active_children); both counted
+        return len(FP.live_workers()) + len([p for p in mp.active_children()
+                                             if p.name.startswith("ets-m45-forecast-pair")])
 
     def snap() -> tuple:
         return threading.active_count(), FP.open_handles(), T._rss_mb(), workers()
@@ -100,12 +102,16 @@ def main() -> int:
           f"handles {base[1]}, RSS {base[2]:.0f}")
     tol = 1 if sys.platform == "win32" else 0  # Windows: one handle may come and go with the OS itself
 
+    base_census = FP.handle_census()
+    censuses: list = []
+
     def settle(timeout: float = 5.0) -> tuple:
         t0 = time.time()
         x = snap()
         while (x[0], x[1], x[3]) != (base[0], base[1], 0) and time.time() - t0 < timeout:
             time.sleep(0.05)
             x = snap()
+        censuses.append(FP.handle_census())
         return x
 
     def clean(x) -> bool:
@@ -158,7 +164,7 @@ def main() -> int:
             continue
         done += 1
         b = dict(s.stats)
-        gen.proc.kill()
+        gen.proc_kill()  # R12: through the pair's process lock
         r = T._step(copy.deepcopy(template), s)
         wait_reaped(s, gen)
         d = delta(b, s.stats)
@@ -181,7 +187,7 @@ def main() -> int:
 
         def submit_then_kill(*a, _orig=orig, _gen=gen, **k):
             ok = _orig(*a, **k)
-            _gen.proc.kill()
+            _gen.proc_kill()
             return ok
 
         s.submit = submit_then_kill
@@ -240,6 +246,11 @@ def main() -> int:
     x = settle()
     check("end: after shutdown back to the baseline", clean(x) and x[2] - base[2] < 20.0,
           f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
+    # R12: per kind of handle, every case's census: the pair's own kinds exactly back, no other kind growing
+    bad = FP.census_gate(base_census, censuses)
+    check("handles by kind (R12): own pipes / process handles exactly back, no other kind growing", not bad,
+          f"baseline {base_census['kinds'] if base_census else None}, end "
+          f"{censuses[-1]['kinds'] if censuses and censuses[-1] else None}; {bad or 'no problem'}")
     allok = bool(results) and all(r[1] for r in results)
     if not measured:
         print("RESULT: FAIL (미검증: handle / memory count unavailable)")

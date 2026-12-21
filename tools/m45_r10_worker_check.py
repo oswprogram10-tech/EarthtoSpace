@@ -333,9 +333,14 @@ def failures(args) -> int:
     FP.set_enabled(True, check_pool=False)
 
     def workers() -> int:
-        return len([p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")])
+        # R12: the pair's own registry (its workers are no longer on multiprocessing.active_children); both counted
+        return len(FP.live_workers()) + len([p for p in mp.active_children()
+                                             if p.name.startswith("ets-m45-forecast-pair")])
+
+    census: list = []
 
     def snap() -> tuple:
+        census.append(FP.handle_census())  # R12: handles by kind, for the per-resource check below
         return threading.active_count(), FP.open_handles(), _rss_mb(), workers()
 
     def settle(base, timeout=5.0):
@@ -350,14 +355,16 @@ def failures(args) -> int:
     FP.set_enabled(True, check_pool=False)
     time.sleep(0.5)
     base = snap()
+    base_census = census[-1]
+    census.clear()
     print(f"baseline           threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}")
-    rows = []
+    rows, row_census = [], []
     for i in range(args.count):
         s = FP.session()
         assert s.wait_ready(300), s.stats
         gen = s._gen
         tok = s.prepare(st, week)  # a whole start state on its way
-        gen.proc.kill()  # the worker dies mid-transfer
+        gen.proc_kill()  # the worker dies mid-transfer (R12: through the pair's process lock)
         s.submit(tok, 104.0, None, None, 0.0, 0.0)
         s.take(tok, 104.0, 0.05)
         s.finish(tok, False)
@@ -367,6 +374,7 @@ def failures(args) -> int:
             time.sleep(0.05)
         x = settle(base)
         rows.append(x)
+        row_census.append(census[-1])
         print(f"after error {i + 1:2d}     threads {x[0]}  handles {x[1]}  RSS {x[2]:.0f} MiB  workers {x[3]}  "
               f"(failed generations {s.stats['failed_generations']}, threads not ended "
               f"{s.stats['threads_not_ended']}, last: {s.stats['last_error'][:50]})")
@@ -408,7 +416,11 @@ def failures(args) -> int:
                             for r in rows + [stuck, end, fin])
     growth = rows[-1][1] - rows[0][1] if rows else 0
     rss_growth = fin[2] - base[2]
-    ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0
+    # R12: per kind of handle: the pair's own (pipes / process handles) exactly back, no other kind growing
+    per_kind = FP.census_gate(base_census, row_census + [census[-1]])
+    print(f"handles by kind (R12): baseline {base_census['kinds'] if base_census else None}; after: "
+          f"{census[-1]['kinds'] if census[-1] else None}; problems: {per_kind or 'none'}")
+    ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0 and not per_kind
     print(f"threads/handles back to baseline after every case: {flat}; handle growth error 1 -> {args.count}: "
           f"{growth}; RSS change {rss_growth:+.0f} MiB; stuck worker handled: {stuck_ok}")
     print("RESULT:", "PASS" if ok else ("FAIL (미검증)" if not measured else "FAIL"))
