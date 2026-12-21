@@ -180,8 +180,29 @@ def _t_platform_fresh():
     return f"{platform.win32_ver()} {platform.uname()} {platform.platform()}"
 
 
+def _ready_pipe(use_wait: bool):
+    """A pipe whose message is already there, then multiprocessing's own wait() (Windows: its zero-length read
+    completes at once, the branch that asks sys.getwindowsversion(), connection.py ``wait``) or poll() (Windows:
+    PeekNamedPipe sees the message first and returns before wait() - the negative control)."""
+    import multiprocessing as mp
+    from multiprocessing.connection import wait
+
+    r, w = mp.Pipe(duplex=False)
+    try:
+        w.send_bytes(b"x")
+        time.sleep(0.05)
+        ready = bool(wait([r], 0)) if use_wait else r.poll(0)
+        got = r.recv_bytes()
+        return f"{'wait()' if use_wait else 'poll()'} ready {ready}, received {got!r}"
+    finally:
+        r.close()
+        w.close()
+
+
 TRIGGERS = {
     "none": lambda: "nothing done",
+    "mp_wait_on_ready_pipe": lambda: _ready_pipe(True),
+    "mp_poll_on_ready_pipe": lambda: _ready_pipe(False),
     "sys_getwindowsversion": _t_getwindowsversion,
     "platform_fresh": _t_platform_fresh,
     "close_invalid_handle": _t_close_invalid,
