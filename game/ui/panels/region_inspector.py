@@ -259,6 +259,8 @@ class RegionInspectorPanel(QWidget):
         rel_w.setFrameShape(QFrame.Shape.NoFrame)
         rel_w.setWidget(rel_inner)
         self._relief_scroll = rel_w
+        # ETS-M46-R2-23: both wrapped texts (current order, history) are sized again at once on every change
+        self._relief_fit = WrappedLabelFit(rel_w, self._relief_lbl, self._relief_hist_lbl)
         self._relief_tab_index = self._tabs.addTab(rel_w, "구호 조달(시험)")
         self._tabs.setTabVisible(self._relief_tab_index, False)
 
@@ -286,6 +288,7 @@ class RegionInspectorPanel(QWidget):
         # Shackleton base, shown only while that base is selected. OFF: the tab is never created.
         self._supply_tracker = _supply.SupplyTracker()
         self._supply_lbl: QLabel | None = None
+        self._supply_fit: WrappedLabelFit | None = None
         self._supply_tab_index = -1
         if _supply.enabled():
             sup_inner = QWidget()
@@ -300,6 +303,7 @@ class RegionInspectorPanel(QWidget):
             sup_w.setWidgetResizable(True)
             sup_w.setFrameShape(QFrame.Shape.NoFrame)
             sup_w.setWidget(sup_inner)
+            self._supply_fit = WrappedLabelFit(sup_w, self._supply_lbl)  # ETS-M46-R2-23: sized at once on change
             self._supply_tab_index = self._tabs.addTab(sup_w, _supply.TAB_TITLE)
             self._tabs.setTabVisible(self._supply_tab_index, False)
 
@@ -795,9 +799,11 @@ class RegionInspectorPanel(QWidget):
         self._tabs.setTabVisible(self._supply_tab_index, show)
         if not show:
             self._supply_lbl.setText("")
+            self._supply_fit.fit()
             return
         statuses = () if v.error else _supply.readiness(v, self._supply_tracker)
         self._supply_lbl.setText(_supply.panel_html(v, statuses))
+        self._supply_fit.fit()
 
     # ------------------------------------------------------------------ ETS-M45 relief procurement (pilot only)
     def relief_tab_visible(self) -> bool:
@@ -846,6 +852,7 @@ class RegionInspectorPanel(QWidget):
         self._relief_cap.setMaximum(max(1.0, float(v.max_service_capacity)))
         self._relief_lbl.setText(relief_status_text(v, r.region_id, self._diff.tick.week))
         self._relief_hist_lbl.setText(relief_history_text(v))
+        self._relief_fit.fit()
         self._set_relief_actions(True)  # the playing screen (a read-only view never reaches here)
         open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
         self._btn_relief_cancel.setEnabled(open_o is not None)
