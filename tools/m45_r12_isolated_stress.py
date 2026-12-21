@@ -221,7 +221,7 @@ def hold_control(FP, kinds, diff) -> bool:
             objs = FP.live_objects()
             if share is None and k == 1:
                 share = d  # one held generation's share, measured once (stable over two readings)
-            expect = {kk: k * v for kk, v in (share or {}).items() if v}
+            expect = {kk: k * v for kk, v in (share or {}).items() if k * v}  # none held: {} (no zero entries)
             good = d == expect and not (set(d) & owned) and not above and objs["generations"] == k and \
                 objs["processes"] <= k and objs["unjoined"] == 0 and objs["workers"] == 0
             row.append(f"{k} held: {d or '{}'} (generations {objs['generations']})")
