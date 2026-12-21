@@ -75,6 +75,28 @@ _REG_LOCK = threading.Lock()
 _HELD: set = set()  # slot values (Windows) / descriptor numbers (Linux) of every live Baseline's references
 
 
+def _release_owned(p, ref: int) -> str:
+    """Release one diagnostic reference this module owns (ETS-M45-NATIVE-EXCEPTION-CLEANUP): never raises. "" when
+    closed; otherwise what went wrong. A release that raised leaves the reference listed in ``_HELD`` (its state is
+    unknown, so ``held_references`` keeps counting it); a close the system answered with an error drops it."""
+    try:
+        e = p.release(ref)
+    except BaseException as x:  # noqa: BLE001 - reported, never masks the error being cleaned up after
+        return f"release raised {type(x).__name__}: {x}"
+    with _REG_LOCK:
+        _HELD.discard(ref)
+    return f"close error {e}" if e else ""
+
+
+def _note(exc: BaseException, where: str, errs: list) -> None:
+    """Attach cleanup failures to the error being propagated; the original error itself is kept as raised."""
+    if errs:
+        try:
+            exc.add_note(f"{where}: cleanup after this error also failed: {errs}")
+        except Exception:  # noqa: BLE001
+            pass
+
+
 # --------------------------------------------------------------------------------------------- platform calls
 class _Win:
     def __init__(self) -> None:
@@ -286,15 +308,20 @@ class Baseline:
             self._p = None
             self.problems.append(f"identity calls unavailable: {type(e).__name__}: {e}")
             return
-        for _ in range(max(1, attempts)):
-            if self._acquire():
-                break
-        else:
-            self.problems.append("no consistent baseline after several attempts (handles kept changing)")
-        # measured even with a baseline problem (ETS-M45-ETW50-NATIVE): the problem fails every census as 미검증, and
-        # the run is still judged beside it (a leak is reported too); only no table at all leaves it unmeasured
-        self.census0 = self.census()
-        self.kinds = dict(self.census0["kinds"]) if self.census0 else {}
+        try:
+            for _ in range(max(1, attempts)):
+                if self._acquire():
+                    break
+            else:
+                self.problems.append("no consistent baseline after several attempts (handles kept changing)")
+            # measured even with a baseline problem (ETS-M45-ETW50-NATIVE): the problem fails every census as 미검증,
+            # and the run is still judged beside it (a leak is reported too); only no table at all leaves it unmeasured
+            self.census0 = self.census()
+            self.kinds = dict(self.census0["kinds"]) if self.census0 else {}
+        except BaseException as exc:  # ETS-M45-NATIVE-EXCEPTION-CLEANUP: no reference outlives a failed construction
+            _note(exc, "Baseline construction", self._drop_refs())
+            self.closed = True
+            raise
 
     # -- acquisition: one snapshot, a reference to each slot, then the same snapshot again with every slot the same
     def _acquire(self) -> bool:
@@ -304,6 +331,7 @@ class Baseline:
             self.problems.append("handle table unavailable")
             return True
         refs, failed, slot_only = {}, [], {}
+        self.refs = refs  # owned from the first reference on: ``_drop_refs`` releases them if anything below raises
         for v, k, d in tab:
             ref, err = self._p.reference(v)
             if ref:
@@ -338,14 +366,13 @@ class Baseline:
         return [t for t in tab if t[0] not in held]
 
     def _drop_refs(self) -> list:
+        """Release every baseline reference; never raises (each failure is returned, the rest still released)."""
         errs = []
-        for v, (k, _d, ref) in sorted(self.refs.items()):
-            e = self._p.release(ref)
-            with _REG_LOCK:
-                _HELD.discard(ref)
+        refs, self.refs = self.refs, {}
+        for v, (k, _d, ref) in sorted(refs.items()):
+            e = _release_owned(self._p, ref)
             if e:
-                errs.append(f"{k} {_fmt(v)}: reference {_fmt(ref)} close error {e}")
-        self.refs = {}
+                errs.append(f"{k} {_fmt(v)}: reference {_fmt(ref)} {e}")
         return errs
 
     # -- measurement
@@ -359,70 +386,91 @@ class Baseline:
         if self._p is None or self.closed:
             return None
         for _ in range(max(1, attempts)):
-            tab = self._snapshot()
-            if tab is None:
-                return None
-            rows, unverified, retry = [], [], False
-            pinned: dict = {}
-            for v, k, d in tab:
-                so = self.slot_only.get(v)
-                if so is not None:  # a kind the system refuses to reference: the same slot, type and access only
-                    rows.append([_fmt(v), k, self._detail(k, d), "slot" if so == (k, d) else "new"])
-                    continue
-                un = self.unreferenced.get(v)
-                if un is not None and un[:2] == (k, d):  # never referenced: not measurable, never "same" or "new"
-                    rows.append([_fmt(v), k, self._detail(k, d), "unverified"])
-                    continue
-                r = self.refs.get(v)
-                if r is None or r[0] != k:
-                    if k in pin_kinds:
-                        pin = self._pin(v)
-                        if pin is None:
-                            retry = True  # closed meanwhile: measure again
-                            break
-                        pinned[_fmt(v)] = pin
-                    rows.append([_fmt(v), k, self._detail(k, d), "new"])
-                    continue
-                verdict = self._p.same(r[2], v)
-                if verdict == "other" and k in pin_kinds:
-                    pin = self._pin(v)  # the object now in the slot, judged by itself from here on
-                    verdict = "closed" if pin is None else self._p.same(r[2], pin)
-                    if pin is not None and verdict == "other":
-                        pinned[_fmt(v)] = pin
-                    elif pin is not None:
-                        self._unpin(pin)
-                        verdict = "closed"  # changed between the two looks: measure again
-                if verdict == "same":
-                    rows.append([_fmt(v), k, self._detail(k, d), "same"])
-                elif verdict == "other":
-                    rows.append([_fmt(v), k, self._detail(k, d), "new"])
-                elif verdict == "closed":
-                    retry = True  # closed between the snapshot and the comparison: measure again
-                    break
-                else:
-                    unverified.append(f"{k} {_fmt(v)}: {verdict}")
-            if retry:
-                self.release_pins(pinned)
-                continue
-            same_slots = {r[0] for r in rows if r[3] in ("same", "slot")}
-            gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, *_ref) in
-                    sorted(list(self.refs.items()) + list(self.slot_only.items())) if _fmt(v) not in same_slots]
-            replaced = [r[0] for r in rows if r[3] == "new" and int(r[0], 0) in self.refs]
-            slot_only: dict = {}
-            for r in rows:
-                if r[3] == "slot":
-                    slot_only[r[1]] = slot_only.get(r[1], 0) + 1
-            kinds: dict = {}
-            for r in rows:
-                kinds[r[1]] = kinds.get(r[1], 0) + 1
-            out = {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
-                   "replaced_same_slot": sorted(replaced), "slot_only": slot_only,
-                   "unverified": unverified + list(self.problems),
-                   "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
+            pinned: dict = {}  # every pin of this attempt, owned from the moment it exists (released on any exit)
+            try:
+                out = self._census_once(pin_kinds, pinned)
+            except BaseException as exc:  # ETS-M45-NATIVE-EXCEPTION-CLEANUP: the original error, no pin left live
+                _note(exc, "census", self.release_pins(pinned))
+                raise
+            if out is None or out is False:
+                errs = self.release_pins(pinned)
+                if errs:
+                    raise OSError(f"census pins not released: {errs}")
+                if out is False:
+                    return None  # no handle table: not measurable
+                continue  # closed meanwhile: measure again
             if pin_kinds:
                 out["pinned"] = pinned
             return out
         return None
+
+    def _census_once(self, pin_kinds: tuple, pinned: dict) -> dict | None:
+        """One look at the table (see ``census``): the census dict; None = a handle closed meanwhile (measure again);
+        False = no handle table (not measurable). Every pin it takes goes into ``pinned`` at once (the caller owns
+        and releases them, on every path)."""
+        tab = self._snapshot()
+        if tab is None:
+            return False
+        rows, unverified, retry = [], [], False
+        for v, k, d in tab:
+            so = self.slot_only.get(v)
+            if so is not None:  # a kind the system refuses to reference: the same slot, type and access only
+                rows.append([_fmt(v), k, self._detail(k, d), "slot" if so == (k, d) else "new"])
+                continue
+            un = self.unreferenced.get(v)
+            if un is not None and un[:2] == (k, d):  # never referenced: not measurable, never "same" or "new"
+                rows.append([_fmt(v), k, self._detail(k, d), "unverified"])
+                continue
+            r = self.refs.get(v)
+            if r is None or r[0] != k:
+                if k in pin_kinds:
+                    pin = self._pin(v)
+                    if pin is None:
+                        retry = True  # closed meanwhile: measure again
+                        break
+                    pinned[_fmt(v)] = pin
+                rows.append([_fmt(v), k, self._detail(k, d), "new"])
+                continue
+            verdict = self._p.same(r[2], v)
+            if verdict == "other" and k in pin_kinds:
+                pin = self._pin(v)  # the object now in the slot, judged by itself from here on
+                if pin is None:
+                    verdict = "closed"
+                else:
+                    pinned[_fmt(v)] = pin  # owned before it is compared
+                    verdict = self._p.same(r[2], pin)
+                    if verdict != "other":
+                        e = self._unpin(pinned.pop(_fmt(v)))
+                        if e:
+                            raise OSError(f"census pin of {_fmt(v)} not released: {e}")
+                        verdict = "closed"  # changed between the two looks: measure again
+            if verdict == "same":
+                rows.append([_fmt(v), k, self._detail(k, d), "same"])
+            elif verdict == "other":
+                rows.append([_fmt(v), k, self._detail(k, d), "new"])
+            elif verdict == "closed":
+                retry = True  # closed between the snapshot and the comparison: measure again
+                break
+            else:
+                unverified.append(f"{k} {_fmt(v)}: {verdict}")
+        if retry:
+            return None
+        same_slots = {r[0] for r in rows if r[3] in ("same", "slot")}
+        gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, *_ref) in
+                sorted(list(self.refs.items()) + list(self.slot_only.items())) if _fmt(v) not in same_slots]
+        replaced = [r[0] for r in rows if r[3] == "new" and int(r[0], 0) in self.refs]
+        slot_only: dict = {}
+        for r in rows:
+            if r[3] == "slot":
+                slot_only[r[1]] = slot_only.get(r[1], 0) + 1
+        kinds: dict = {}
+        for r in rows:
+            kinds[r[1]] = kinds.get(r[1], 0) + 1
+        out = {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
+               "replaced_same_slot": sorted(replaced), "slot_only": slot_only,
+               "unverified": unverified + list(self.problems),
+               "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
+        return out
 
     # -- pins: references to objects seen in a census, held only while they are compared (ETS-M45-WAIT-IDENTITY)
     def _pin(self, value: int) -> int | None:
@@ -433,19 +481,16 @@ class Baseline:
             _HELD.add(ref)
         return ref
 
-    def _unpin(self, ref: int) -> int:
-        e = self._p.release(ref)
-        with _REG_LOCK:
-            _HELD.discard(ref)
-        return e
+    def _unpin(self, ref: int):
+        return _release_owned(self._p, ref)
 
     def release_pins(self, pinned: dict | None) -> list:
         """Release a census's pins (each close must succeed): the errors, [] when all released."""
         errs = []
-        for slot, ref in sorted((pinned or {}).items()):
+        for slot, ref in sorted((pinned or {}).items()):  # every one attempted, whatever an earlier one did
             e = self._unpin(ref)
             if e:
-                errs.append(f"pin of {slot}: close error {e}")
+                errs.append(f"pin of {slot}: {e}")
         if pinned:
             pinned.clear()
         return errs
@@ -789,6 +834,16 @@ class held_waits:
         self._p = None
 
     def __enter__(self) -> "held_waits":
+        # ETS-M45-NATIVE-EXCEPTION-CLEANUP: ``with`` never calls ``__exit__`` when ``__enter__`` raises, so a failure
+        # part-way (a later queue's mutex, a read, a reference) releases every pin and mutex taken so far here, and
+        # the original error propagates unchanged
+        try:
+            return self._enter()
+        except BaseException as exc:
+            _note(exc, "held_waits entry", self._cleanup())
+            raise
+
+    def _enter(self) -> "held_waits":
         for q in self.queues:
             if not q.mutex.acquire(timeout=self.timeout):
                 self.why = "a queue's mutex not taken in time: 미검증"
@@ -820,9 +875,9 @@ class held_waits:
             if not ref:
                 self.why = f"a wait lock's Semaphore not referenced (error {err}): 미검증"
                 return self
+            self.pins.append(ref)  # owned from here on (released by ``_cleanup`` on every path)
             with _REG_LOCK:
                 _HELD.add(ref)
-            self.pins.append(ref)
         del locks
         self.verified = True
         return self
@@ -831,17 +886,28 @@ class held_waits:
         """Whether the object behind ``ref`` IS one of the pinned live wait locks (kernel-object comparison)."""
         return self._p is not None and any(self._p.same(w, ref) == "same" for w in self.pins)
 
-    def __exit__(self, *exc) -> None:
-        for ref in self.pins:
-            e = self._p.release(ref)
-            with _REG_LOCK:
-                _HELD.discard(ref)
+    def _cleanup(self) -> list:
+        """Release every pin, then every mutex taken (in reverse), each attempted whatever the others did; never
+        raises. The failures are kept in ``release_errors`` and returned."""
+        errs = []
+        pins, self.pins = self.pins, []
+        for ref in pins:
+            e = _release_owned(self._p, ref) if self._p is not None else "no identity calls to release it"
             if e:
-                self.release_errors.append(f"wait-lock pin: close error {e}")
-        self.pins = []
-        for m in reversed(self.taken):
-            m.release()
-        self.taken = []
+                errs.append(f"wait-lock pin {_fmt(ref)}: {e}")
+        taken, self.taken = self.taken, []
+        for m in reversed(taken):
+            try:
+                m.release()
+            except BaseException as x:  # noqa: BLE001 - reported, never masks the error being cleaned up after
+                errs.append(f"queue mutex not released: {type(x).__name__}: {x}")
+        self.release_errors.extend(errs)
+        return errs
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        errs = self._cleanup()
+        if exc is not None:
+            _note(exc, "held_waits exit", errs)  # the original error propagates; a cleanup failure rides on it
 
 
 def baseline_with_waits(queues: list | None = None, read=None) -> Baseline:
@@ -849,14 +915,20 @@ def baseline_with_waits(queues: list | None = None, read=None) -> Baseline:
     live wait lock then (by kernel object). Not identified -> a baseline problem (미검증, fails every census)."""
     with held_waits(queues, read) as h:
         b = Baseline()
-        b.wait_slots = set()
-        if not h.verified:
-            b.problems.append(f"the queues' wait locks at the baseline not identified: {h.why}")
-        elif h.pins:
-            b.wait_slots = {_fmt(v) for v, (k, _d, ref) in b.refs.items() if k == "Semaphore" and h.is_wait_lock(ref)}
-            if len(b.wait_slots) != len(h.pins):
-                b.problems.append(f"{len(h.pins)} wait lock(s) at the baseline, {len(b.wait_slots)} found among the "
-                                  f"baseline's handles by kernel object: 미검증")
+        try:
+            b.wait_slots = set()
+            if not h.verified:
+                b.problems.append(f"the queues' wait locks at the baseline not identified: {h.why}")
+            elif h.pins:
+                b.wait_slots = {_fmt(v) for v, (k, _d, ref) in b.refs.items()
+                                if k == "Semaphore" and h.is_wait_lock(ref)}
+                if len(b.wait_slots) != len(h.pins):
+                    b.problems.append(f"{len(h.pins)} wait lock(s) at the baseline, {len(b.wait_slots)} found among "
+                                      f"the baseline's handles by kernel object: 미검증")
+        except BaseException as exc:  # ETS-M45-NATIVE-EXCEPTION-CLEANUP: the baseline's references released too
+            rel = b.close()
+            _note(exc, "baseline_with_waits", rel.get("errors", []) + [f"left {x}" for x in rel.get("left", [])])
+            raise
     if h.release_errors:
         b.problems.append(f"wait-lock pins not released: {h.release_errors}")
     return b
@@ -877,8 +949,16 @@ def measure_with_waits(base: Baseline, queues: list | None = None, read=None, at
             if c is None:
                 break
             pinned = c.pop("pinned", {})
-            new_ok = {slot for slot, ref in pinned.items() if h.is_wait_lock(ref)}
-            errs = base.release_pins(pinned)
+            errs = None
+            try:  # ETS-M45-NATIVE-EXCEPTION-CLEANUP: the census pins are released on every path, an error included
+                new_ok = {slot for slot, ref in pinned.items() if h.is_wait_lock(ref)}
+            except BaseException as exc:
+                errs = base.release_pins(pinned)
+                _note(exc, "measure_with_waits", errs)
+                raise
+            finally:
+                if errs is None:
+                    errs = base.release_pins(pinned)
             gone_ok = {g[0] for g in c["gone"] if g[1] == "Semaphore"} & getattr(base, "wait_slots", set())
         if errs or h.release_errors:
             return c, None

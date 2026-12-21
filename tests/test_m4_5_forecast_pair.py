@@ -1463,6 +1463,235 @@ def test_a_wait_renewal_is_identified_by_kernel_object_never_by_slot(fake_window
     assert not t.refs and HI.held_references() == 0
 
 
+class _Injected(Exception):
+    """The one error a test injects; the cleanup must let this very object propagate."""
+
+
+def _mutex_free(q) -> bool:
+    if q.mutex.acquire(blocking=False):
+        q.mutex.release()
+        return True
+    return False
+
+
+def test_a_failure_while_entering_held_waits_releases_every_mutex_and_pin(fake_windows, monkeypatch):
+    """ETS-M45-NATIVE-EXCEPTION-CLEANUP, path 1 (Codex 3/3 on eb39c51: a failure while entering ``held_waits`` on
+    the second queue left both queue mutexes locked and the first duplicated handle live). ``with`` never calls
+    ``__exit__`` when ``__enter__`` raises, so the entry cleans up itself. Injected at each step on the second
+    queue -- its mutex, the read of its wait lock, the reference to it -- and once more with the cleanup's own
+    release also failing: every mutex free afterwards, no duplicate live, and the ORIGINAL error propagates (the
+    very object; a cleanup failure is attached as a note, never in its place)."""
+    import queue
+    import _thread
+
+    from game.economy import handle_identity as HI
+
+    rows = {0x40: ("Semaphore", 0x1F0003, 100), 0x44: ("Semaphore", 0x1F0003, 200)}
+    t, plain = fake_windows(rows, {})
+    assert plain.close()["ok"]
+    held0 = HI.held_references()
+    q1, q2 = queue.Queue(), queue.Queue()
+    w1, w2 = _thread.allocate_lock(), _thread.allocate_lock()
+    q1.not_empty._waiters.append(w1)
+    q2.not_empty._waiters.append(w2)
+    slots = {id(w1): "0x40", id(w2): "0x44"}
+
+    def clean(where):
+        assert _mutex_free(q1) and _mutex_free(q2), f"{where}: a queue mutex left locked"
+        assert t.refs == {}, f"{where}: duplicate(s) left live {t.refs}"
+        assert HI.held_references() == held0, where
+
+    try:
+        # a. the read of the SECOND wait lock fails after the first one is pinned
+        err = _Injected("read of the second wait lock")
+
+        def read_a(lock):
+            if lock is w2:
+                raise err
+            return slots[id(lock)]
+
+        with pytest.raises(_Injected) as ei:
+            with HI.held_waits([q1, q2], read_a):
+                pytest.fail("entered")
+        assert ei.value is err and not getattr(ei.value, "__notes__", None)
+        clean("read")
+        # b. the reference (DuplicateHandle) to the second wait lock fails
+        err = _Injected("reference to the second wait lock")
+        real_ref = t.reference
+
+        def ref_b(v):
+            if v == 0x44:
+                raise err
+            return real_ref(v)
+
+        monkeypatch.setattr(t, "reference", ref_b)
+        with pytest.raises(_Injected) as ei:
+            with HI.held_waits([q1, q2], lambda lock: slots[id(lock)]):
+                pytest.fail("entered")
+        assert ei.value is err
+        monkeypatch.setattr(t, "reference", real_ref)
+        clean("reference")
+        # c. taking the second queue's mutex fails (the first one is held by then)
+        err = _Injected("second queue's mutex")
+        real_mutex = q2.mutex
+
+        class _Breaking:
+            def acquire(self, *a, **k):
+                assert not _mutex_free(q1)  # the first queue's mutex IS held at this moment
+                raise err
+
+            def release(self):
+                raise AssertionError("released a mutex never taken")
+
+        q2.mutex = _Breaking()
+        with pytest.raises(_Injected) as ei:
+            with HI.held_waits([q1, q2], lambda lock: slots[id(lock)]):
+                pytest.fail("entered")
+        assert ei.value is err
+        q2.mutex = real_mutex
+        clean("mutex")
+        # d. as a, and the cleanup's own release of the first pin raises too: the original error still propagates,
+        #    the cleanup failure rides on it as a note, the mutexes are still released
+        err = _Injected("read of the second wait lock, cleanup failing")
+        boom = RuntimeError("release refused")
+        real_rel = t.release
+        monkeypatch.setattr(t, "release", lambda ref: (_ for _ in ()).throw(boom))
+        with pytest.raises(_Injected) as ei:
+            with HI.held_waits([q1, q2], read_a):
+                pytest.fail("entered")
+        assert ei.value is err
+        assert any("release refused" in n for n in ei.value.__notes__), ei.value.__notes__
+        assert _mutex_free(q1) and _mutex_free(q2)
+        monkeypatch.setattr(t, "release", real_rel)
+        # the reference whose release raised is still counted as held (state unknown), never silently dropped
+        assert HI.held_references() == held0 + 1
+        stuck = sorted(t.refs)
+        with HI._REG_LOCK:
+            HI._HELD.difference_update(stuck)
+        for r in stuck:
+            assert t.release(r) == 0
+        clean("cleanup failing")
+        # an error inside the body: the original propagates and everything is released by ``__exit__``
+        err = _Injected("in the body")
+        with pytest.raises(_Injected) as ei:
+            with HI.held_waits([q1, q2], lambda lock: slots[id(lock)]) as h:
+                assert h.verified and len(h.pins) == 2
+                raise err
+        assert ei.value is err
+        clean("body")
+    finally:
+        for m in (q1.mutex, q2.mutex):
+            if hasattr(m, "locked") and m.locked():
+                m.release()
+    assert HI.held_references() == held0
+
+
+def test_a_failure_comparing_in_measure_with_waits_releases_every_census_duplicate(fake_windows, monkeypatch):
+    """ETS-M45-NATIVE-EXCEPTION-CLEANUP, path 2 (Codex 3/3 on eb39c51: a failure comparing a wait object with a
+    measured object in ``measure_with_waits`` released the mutexes but left one census duplicate live). Injected in
+    the comparison of ``measure_with_waits``, in the census's own comparison of a pinned object, and while a
+    Baseline is being built: every census duplicate and pin is released, the mutex is free, the baseline's own
+    references are untouched (or released, for the failed construction), and the original error propagates."""
+    import queue
+    import _thread
+
+    from game.economy import handle_identity as HI
+
+    rows = {0x10: ("Semaphore", 0x1F0003, 1), 0x40: ("Semaphore", 0x1F0003, 100)}
+    t, plain = fake_windows(rows, {})
+    assert plain.close()["ok"]
+    held0 = HI.held_references()
+    q = queue.Queue()
+    w1 = _thread.allocate_lock()
+    q.not_empty._waiters.append(w1)
+
+    def read(lock):
+        return {id(w1): "0x40"}.get(id(lock))
+
+    with HI.baseline_with_waits([q], read) as b:
+        assert not b.problems and b.wait_slots == {"0x40"}
+        base_refs = dict(t.refs)
+        assert len(base_refs) == 2 and HI.held_references() == held0 + 2
+        # a renewal and an unrelated new Semaphore: two census duplicates to own
+        t.rows[0x40] = ["Semaphore", 0x1F0003, 200]
+        t.rows[0x48] = ["Semaphore", 0x1F0003, 300]
+        # a. the comparison of a wait object with a measured object fails
+        err = _Injected("comparing wait object and measured object")
+        real_is = HI.held_waits.is_wait_lock
+        calls = []
+
+        def is_a(self, ref):
+            calls.append(ref)
+            if len(calls) == 2:  # the first comparison done, the second fails
+                raise err
+            return real_is(self, ref)
+
+        monkeypatch.setattr(HI.held_waits, "is_wait_lock", is_a)
+        with pytest.raises(_Injected) as ei:
+            HI.measure_with_waits(b, [q], read)
+        assert ei.value is err and not getattr(ei.value, "__notes__", None)
+        monkeypatch.setattr(HI.held_waits, "is_wait_lock", real_is)
+        assert len(calls) == 2
+        assert _mutex_free(q)
+        assert t.refs == base_refs, f"census duplicate(s) left live: {set(t.refs) - set(base_refs)}"
+        assert HI.held_references() == held0 + 2
+        # b. the census's own comparison of an object it just pinned fails (the slot-replaced branch)
+        err = _Injected("comparing a pinned object in the census")
+        real_same = t.same
+
+        def same_b(ref, v):
+            if v in t.refs and v not in base_refs:  # the second look: a census pin against the baseline's object
+                raise err
+            return real_same(ref, v)
+
+        monkeypatch.setattr(t, "same", same_b)
+        with pytest.raises(_Injected) as ei:
+            HI.measure_with_waits(b, [q], read)
+        assert ei.value is err
+        monkeypatch.setattr(t, "same", real_same)
+        assert _mutex_free(q) and t.refs == base_refs and HI.held_references() == held0 + 2
+        # c. the release of a census duplicate itself fails after a comparison failure: the original error
+        #    propagates with the release failure as a note, every other duplicate is still released
+        err = _Injected("comparing, then a release failing")
+        boom = RuntimeError("release refused")
+        real_rel = t.release
+        failed_once = []
+
+        def rel_c(ref):
+            if ref not in base_refs and not failed_once:
+                failed_once.append(ref)
+                raise boom
+            return real_rel(ref)
+
+        monkeypatch.setattr(HI.held_waits, "is_wait_lock", lambda self, ref: (_ for _ in ()).throw(err))
+        monkeypatch.setattr(t, "release", rel_c)
+        with pytest.raises(_Injected) as ei:
+            HI.measure_with_waits(b, [q], read)
+        assert ei.value is err and any("release refused" in n for n in ei.value.__notes__), ei.value
+        monkeypatch.setattr(HI.held_waits, "is_wait_lock", real_is)
+        monkeypatch.setattr(t, "release", real_rel)
+        assert _mutex_free(q)
+        assert set(t.refs) - set(base_refs) == set(failed_once)  # only the one whose release raised
+        assert HI.held_references() == held0 + 3  # ... and it is still counted, never silently dropped
+        with HI._REG_LOCK:
+            HI._HELD.difference_update(failed_once)
+        assert t.release(failed_once[0]) == 0
+        # the measurement itself still works and still judges strictly after all this
+        c, w = HI.measure_with_waits(b, [q], read)
+        assert w == ({"0x40"}, {"0x40"}), w
+        bad = b.gate([c], waits=[w])
+        assert any("new Semaphore 0x48" in x for x in bad), bad
+        assert t.refs == base_refs
+    assert t.refs == {} and HI.held_references() == held0
+    # d. a Baseline whose construction fails part-way releases every reference it took
+    err = _Injected("comparison while the baseline is taken")
+    monkeypatch.setattr(t, "same", lambda ref, v: (_ for _ in ()).throw(err))
+    with pytest.raises(_Injected) as ei:
+        HI.Baseline()
+    assert ei.value is err
+    assert t.refs == {} and HI.held_references() == held0
+
+
 def test_the_wait_identity_controls_on_a_real_waiting_thread():
     """The same controls on a real thread waiting on a queue of the check's own (``wait_identity_controls``): on
     Windows the unrelated lock in the old wait lock's slot and an extra lock fail, the real renewal passes (by
