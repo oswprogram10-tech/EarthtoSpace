@@ -1,0 +1,926 @@
+"""ETS-M45-R9-FORECAST-PAIR / ETS-M45-R10-WORKER-RECOVERY: the relief forecast pair (default OFF).
+
+The Windows review's case: 1836, Prussia the player, every other country by the AI, relief order 3,000 / 1,000 for
+Posen at W8, the W11 re-judgment (one base projection and five purchases under test, all failing: PROTECT_WAIT).
+
+What is proved here, on real calls:
+1. The first purchase under test depends on the base projection (its quantity and its real-surplus limits are
+   computed from the base run): those two are never run side by side.
+2. The first two purchases under test are fixed once the base run is done and neither reads the other: their inputs
+   are known before the first runs, and they are the inputs the serial check uses.
+3. The second process's answer is the serial result byte for byte, and a whole week ON is the same as OFF (state,
+   relief record, save bytes); failures (not ready, a dead worker, a late answer, a stale answer) run the trial in
+   the game process, as OFF.
+4. Default OFF: nothing starts; a packaged build without freeze_support and a too large thread pool stay serial.
+5. (R10) The worker's lifecycle: a worker not ready costs the game nothing (no wait, nothing sent, serial at once);
+   a failed or closed worker leaves no thread, handle, process or answer behind, again and again; an earlier
+   generation's answer is never used; after MAX_FAILURES failures in a row the pair stays serial.
+6. (R11) Before ready: a shutdown or a worker death leaves nothing behind either (Windows kept two pipe handles per
+   such worker), the warm-up period runs serially and is no error, a lost answer counts once whoever notices it, and
+   an unmeasurable handle count fails the check instead of passing it.
+7. (R12) The pair alone owns its worker process: every wait, poll, kill and close goes through the generation's
+   proc_lock (Windows R11 crashed once with 0xc0000008 when a wait in one thread met a close in another); the worker
+   is not on multiprocessing's list of children; and "nothing left behind" is checked per kind of handle (the pair's
+   own pipes / process handles exactly, every other kind for growth), not only as one total.
+"""
+from __future__ import annotations
+
+import copy
+import gc
+import hashlib
+import os
+import sys
+import tempfile
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from game.ai import evaluate_all_ai_countries
+from game.core.commands import PlaceReliefOrderCommand
+from game.core.engine import SimulationCore
+from game.core.persistence import save_simulation
+from game.economy import forecast_pair as FP
+from game.economy import relief_pilot as R
+
+
+def _ai(core, others):
+    cmds = evaluate_all_ai_countries(core.create_snapshot(), others)
+    if cmds:
+        core.enqueue_commands(cmds)
+
+
+def _game_to(week: int, order_week: int = 8, qty: float = 3000.0, rate: float = 1000.0):
+    core = SimulationCore.load_scenario("data/scenario_1836.json", relief_pilot=True)
+    st = core.state
+    pru = list(st.country_idx_to_code).index("PRU")
+    core.set_player_country(pru)
+    posen = list(st.region_idx_to_code).index(R.DISASTER_REGION_CODE)
+    others = [c for c in range(st.country_id.shape[0]) if c != pru]
+    for w in range(week):
+        if w == order_week:
+            core.enqueue_commands([PlaceReliefOrderCommand(pru, posen, qty, rate)])
+        _ai(core, others)
+        core.step_week()
+    _ai(core, others)
+    return core
+
+
+@pytest.fixture(scope="module")
+def w11():
+    FP.set_enabled(False)
+    core = _game_to(11)
+    yield core
+    FP.set_enabled(None)
+
+
+@pytest.fixture
+def pair_on():
+    FP.set_enabled(True, check_pool=False)  # exactness tests: the core budget only matters for speed
+    yield
+    FP.set_enabled(False)
+    FP.set_enabled(None)
+
+
+def _record(monkeypatch):
+    """Every _project call of the week: its inputs and a hash of its result arrays."""
+    calls = []
+    orig = R._project
+
+    def spy(start, week, qty, limits=None, abort=None):
+        out = orig(start, week, qty, limits, abort)
+        calls.append({"start": id(start), "week": int(week), "qty": float(qty),
+                      "limits": None if limits is None else dict(limits), "abort": abort, "out": out})
+        return out
+
+    monkeypatch.setattr(R, "_project", spy)
+    return calls
+
+
+def _h(out) -> str:
+    h = hashlib.sha256()
+    for x in out[:4] + (out[5],):
+        h.update(np.ascontiguousarray(x).tobytes())
+    h.update(repr((out[4], out[6])).encode())
+    return h.hexdigest()
+
+
+def _step_copy(core):
+    c = copy.deepcopy(core)
+    c.step_week()
+    return c
+
+
+def _warm(timeout: float = 180.0):
+    """Start the worker on this process's session and wait until it reported ready (tests only; the game never
+    waits). It warms itself: nothing is sent to it before."""
+    s = FP.session()
+    assert s is not None
+    assert s.wait_ready(timeout), s.stats
+    return s
+
+
+# ------------------------------------------------------------------------------------------ 1. the dependence
+def _grab_start(monkeypatch, store):
+    orig = R._protect_allowance
+
+    def grab(state, o, c, dst, week, remaining, possible, start, pair, token):
+        store.update(start=start, week=int(week), dst=int(dst), ref=o["last_dispatch"].get("reorder_ref"))
+        return orig(state, o, c, dst, week, remaining, possible, start, pair, token)
+
+    monkeypatch.setattr(R, "_protect_allowance", grab)
+
+
+def test_first_trial_depends_on_the_base_projection(w11, monkeypatch):
+    """Real W11 calls: six projections (base + five trials, all failing). The first trial's limits are the base run's
+    real surplus, recomputed here from the base result; and a different base result gives a different first trial.
+    So the base run and the first trial are never run side by side."""
+    FP.set_enabled(False)
+    got = {}
+    _grab_start(monkeypatch, got)
+    calls = _record(monkeypatch)
+    c = _step_copy(w11)
+    o = c.state.m45_relief["orders"][0]
+    assert o["last_dispatch"]["why"] == "PROTECT_WAIT" and o["last_dispatch"]["checks"]["projections"] == 6
+    assert [x["qty"] for x in calls] == [0.0, 208.0, 104.0, 52.0, 26.0, 13.0]
+    base, first = calls[0], calls[1]
+    assert base["limits"] is None and base["abort"] is None
+    assert len({x["start"] for x in calls}) == 1 and calls[0]["start"] == id(got["start"])
+    t_base, _r = R._next_reorder(got["start"], got["week"], base["out"])
+    ref = R._inf_of(got["ref"]) if got["ref"] is not None else t_base
+    assert first["limits"] == R._real_surplus(got["start"], got["week"], base["out"], min(t_base, ref), got["dst"])
+    # the same week with the base run's need in Posen tripled (more relief need): another first purchase under test
+    orig = R._project
+
+    def bigger_need(start, week, qty, limits=None, abort=None):
+        out = orig(start, week, qty, limits, abort)
+        if float(qty) == 0.0 and limits is None:
+            need = out[0].copy()
+            need[:, got["dst"]] *= 3.0
+            out = (need,) + tuple(out[1:])
+        return out
+
+    seen = []
+
+    def spy2(start, week, qty, limits=None, abort=None):
+        seen.append((float(qty), None if limits is None else dict(limits)))
+        return bigger_need(start, week, qty, limits, abort)
+
+    monkeypatch.setattr(R, "_project", spy2)
+    _step_copy(w11)
+    trials = [x for x in seen if x[0] > 0.0]
+    assert trials and trials[0] != (first["qty"], first["limits"]), "a changed base run must change the first trial"
+
+
+# ------------------------------------------------------------------------------------------ 2. the independence
+def test_first_two_trials_are_fixed_by_the_base_run_and_independent(w11, monkeypatch):
+    """The two trials sent side by side have inputs known before the first runs: trial 2's quantity is
+    floor(surplus * PROTECT_STEPS[1]) (floor(floor(s) / 2) = floor(s / 2)) and its start, week, limits and early stop
+    are trial 1's — all from the base run. The serial check, when it runs trial 2, uses exactly those inputs."""
+    FP.set_enabled(False)
+    calls = _record(monkeypatch)
+    _step_copy(w11)
+    t1, t2 = calls[1], calls[2]
+    assert t2["qty"] == np.floor(t1["qty"] * R.PROTECT_STEPS[1] / R.PROTECT_STEPS[0])
+    assert t1["limits"] == t2["limits"] and t1["start"] == t2["start"] and t1["week"] == t2["week"]
+    a1, a2 = t1["abort"], t2["abort"]  # the same early-stop rule with the same base-run inputs
+    assert a1.func is R._failed_so_far and a2.func is R._failed_so_far
+    assert len(a1.args) == len(a2.args) == 3
+    assert all(np.array_equal(x, y) if isinstance(x, np.ndarray) else x == y for x, y in zip(a1.args, a2.args))
+
+
+def test_trial2_result_is_the_same_alone_and_after_trial1(w11, monkeypatch):
+    """Run trial 2 on its own (no trial 1 before it) from the captured start and inputs: byte-identical arrays."""
+    FP.set_enabled(False)
+    got = {}
+    _grab_start(monkeypatch, got)
+    calls = _record(monkeypatch)
+    _step_copy(w11)
+    t2 = calls[2]
+    monkeypatch.undo()
+    alone = R._project(got["start"], got["week"], t2["qty"], t2["limits"], abort=t2["abort"])
+    assert _h(alone) == _h(t2["out"])
+
+
+# ------------------------------------------------------------------------------------------ 3. exactness
+def test_on_equals_off_and_the_second_process_answer_is_used(w11, pair_on, monkeypatch):
+    s = _warm()
+    used0 = s.stats["used"]
+    on = _step_copy(w11)
+    assert s.stats["used"] == used0 + 1, s.stats
+    FP.set_enabled(False)
+    off = _step_copy(w11)
+    assert on.state.compute_state_hash() == off.state.compute_state_hash()
+    assert on.state.m45_relief == off.state.m45_relief
+    d = tempfile.mkdtemp()
+    a = save_simulation(on, os.path.join(d, "on.sav"))
+    b = save_simulation(off, os.path.join(d, "off.sav"))
+    assert open(a, "rb").read() == open(b, "rb").read()
+
+
+def test_worker_answer_is_byte_identical_to_the_serial_trial(w11, pair_on, monkeypatch):
+    s = _warm()
+    got = {}
+    orig_take = s.take
+
+    def take(token, q, base_seconds):
+        out = orig_take(token, q, base_seconds)
+        got["out"], got["q"] = out, q
+        return out
+
+    monkeypatch.setattr(s, "take", take)
+    calls = _record(monkeypatch)
+    _step_copy(w11)
+    assert got.get("out") is not None and got["q"] == 104.0
+    # the main process ran base + trials 1, 3, 4, 5 itself; trial 2 came from the worker
+    assert [x["qty"] for x in calls] == [0.0, 208.0, 52.0, 26.0, 13.0]
+    serial = R._project(_start_of(w11), int(w11.state.current_week), 104.0, calls[1]["limits"],
+                        abort=calls[1]["abort"])
+    assert _h(got["out"]) == _h(serial)
+
+
+def _start_of(core):
+    """The week-start copy the projections of the next step use (taken after the queued commands are applied)."""
+    seen = {}
+    orig = R._protect_allowance
+
+    def grab(state, o, c, dst, week, remaining, possible, start, pair, token):
+        seen["start"] = copy.deepcopy(start)
+        return orig(state, o, c, dst, week, remaining, possible, start, None, -1)
+
+    R._protect_allowance = grab
+    try:
+        _step_copy(core)
+    finally:
+        R._protect_allowance = orig
+    return seen["start"]
+
+
+def _assert_reaped(gen):
+    """A generation ended for good: process ended and closed, sender thread ended, both pipe ends closed. (The thread
+    that noticed the end does the closing; when that is the sender thread it may still be at it: bounded wait.)"""
+    t0 = time.time()
+    while not (gen.reaped and (gen.thread is None or not gen.thread.is_alive())) and time.time() - t0 < 10:
+        time.sleep(0.01)
+    assert gen.dead and gen.reaped
+    assert gen.thread is not None and not gen.thread.is_alive()
+    assert gen.req_w is None and gen.rep_r is None
+    if gen.proc is not None:
+        assert gen.proc_state() == "closed"
+        with pytest.raises(ValueError):  # a closed Process object (raises before touching any handle)
+            gen.proc.is_alive()
+        assert gen.pid not in FP.live_workers()
+
+
+@pytest.mark.parametrize("failure", ["not_ready", "dead_worker", "late_answer"])
+def test_failures_run_the_trial_here_and_change_nothing(w11, pair_on, monkeypatch, failure):
+    FP.set_enabled(False)
+    ref = _step_copy(w11)
+    FP.set_enabled(True, check_pool=False)
+    s = _warm()
+    gen = s._gen
+    if failure == "not_ready":
+        monkeypatch.setattr(s, "ready", lambda: False)  # as just after a load or a start: not ready yet
+    elif failure == "dead_worker":
+        orig_submit = s.submit
+
+        def submit_then_kill(*a, **k):
+            ok = orig_submit(*a, **k)
+            gen.proc_kill()  # R12: through the generation's process lock (a bare join here raced the close)
+            assert gen.proc_wait(5)
+            return ok
+
+        monkeypatch.setattr(s, "submit", submit_then_kill)
+    else:
+        monkeypatch.setattr(FP, "MIN_WAIT_S", 0.0)
+        monkeypatch.setattr(FP, "WAIT_FACTOR", 0.0)
+    before = dict(s.stats)
+    got = _step_copy(w11)
+    assert got.state.compute_state_hash() == ref.state.compute_state_hash()
+    assert got.state.m45_relief == ref.state.m45_relief
+    key = {"not_ready": "not_ready", "dead_worker": "fallback_error", "late_answer": "fallback_wait"}[failure]
+    assert s.stats[key] == before[key] + 1, s.stats
+    assert s.stats["used"] == before["used"]
+    if failure == "not_ready":
+        # nothing was pickled or sent for this week and the ready worker was left alone
+        assert s.stats["send_ms"] == before["send_ms"] and s.stats["submitted"] == before["submitted"]
+        assert s._gen is gen and not gen.dead
+    else:
+        _assert_reaped(gen)  # the failed worker is gone with all it held; a later use starts a fresh one
+        assert s._gen is not gen
+
+
+def test_a_stale_answer_is_never_used(w11, pair_on):
+    """An answer asked for in one call and not taken (or a token of an earlier call) is never returned later."""
+    s = _warm()
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    tok = s.prepare(start, week)
+    base = R._project(start, week, 0.0)
+    bf = R._week_fills(base[0], base[1])
+    assert s.submit(tok, 104.0, None, bf, R.PROTECT_TOLERANCE, float(base[4]))
+    s.finish(tok, True)  # not taken
+    assert s.take(tok, 104.0, 1.0) is None  # the old token is dead
+    other = copy.deepcopy(_game_to(3, order_week=0, qty=300.0, rate=300.0).state)  # a different game (another save)
+    tok2 = s.prepare(other, int(other.current_week))
+    b2 = R._project(other, int(other.current_week), 0.0)
+    bf2 = R._week_fills(b2[0], b2[1])
+    assert s.submit(tok2, 50.0, None, bf2, R.PROTECT_TOLERANCE, float(b2[4]))
+    got = s.take(tok2, 50.0, 1.0)
+    serial = R._project(other, int(other.current_week), 50.0, None,
+                        abort=lambda k, run: R._failed_so_far(bf2, R.PROTECT_TOLERANCE, float(b2[4]), k, run))
+    assert got is not None and _h(got) == _h(serial)
+    assert s.take(tok2, 50.0, 1.0) is None  # one use per call
+
+
+def test_two_games_alternating_on_one_session_equal_serial(pair_on):
+    """Two different games (as after loading another save) judged in turn on one pair session: each equals OFF."""
+    a = _game_to(11)
+    b = _game_to(11, order_week=9, qty=2000.0, rate=500.0)
+    FP.set_enabled(False)
+    ra, rb = _step_copy(a), _step_copy(b)
+    FP.set_enabled(True, check_pool=False)
+    _warm()
+    for _ in range(2):
+        ga, gb = _step_copy(a), _step_copy(b)
+        assert ga.state.compute_state_hash() == ra.state.compute_state_hash()
+        assert gb.state.compute_state_hash() == rb.state.compute_state_hash()
+
+
+def test_shutdown_ends_the_worker(pair_on):
+    s = _warm()
+    gen = s._gen
+    pid = s.pid()
+    assert gen.proc_state() == "running" and gen.thread.is_alive() and FP.pid_alive(pid)
+    assert FP.live_workers() == [pid]
+    FP.shutdown()
+    _assert_reaped(gen)
+    assert not FP.pid_alive(pid) and FP._SESSION is None
+
+
+# ------------------------------------------------------------------------------------------ 5. lifecycle (R10)
+def _resources():
+    """(threads, handle census): the census counts this process's handles by kind (R12; a total alone cannot tell the
+    pair's own pipes from handles the host opens and closes meanwhile)."""
+    assert FP.open_handles() >= 0, "open handle count unavailable on this platform: 미검증 (cannot pass without it)"
+    c = FP.handle_census()
+    assert c is not None, "handle census unavailable on this platform: 미검증 (the check cannot pass without it)"
+    return threading.active_count(), c
+
+
+def _same(a, b) -> bool:
+    return a[0] == b[0] and a[1]["kinds"] == b[1]["kinds"] and a[1]["pipes"] == b[1]["pipes"]
+
+
+def _settle(base, timeout: float = 5.0):
+    """Back to the baseline, waited for (bounded): returns the last (threads, census)."""
+    t0 = time.time()
+    x = _resources()
+    while not _same(x, base) and time.time() - t0 < timeout:
+        gc.collect()
+        time.sleep(0.05)
+        x = _resources()
+    return x
+
+
+class _Ledger:
+    """Per-iteration resource checks against a baseline (R12): no pair thread or worker left, the same thread count,
+    the pair's own kinds of handle back exactly after every iteration, and at the end no other kind growing across
+    the run (``forecast_pair.census_gate``)."""
+
+    def __init__(self, base) -> None:
+        self.base, self.series = base, []
+
+    def check(self, i) -> None:
+        x = _settle(self.base)
+        self.series.append(x[1])
+        assert not FP.live_workers(), (i, FP.live_workers())
+        assert not [t for t in threading.enumerate() if t.name.startswith("ets-m45-forecast-pair")], i
+        assert x[0] == self.base[0], (i, x[0], self.base[0])
+        bad = FP.census_gate(self.base[1], self.series, final=False)
+        assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"])
+
+    def finish(self) -> None:
+        bad = FP.census_gate(self.base[1], self.series)
+        assert not bad, (bad, [c["kinds"] for c in self.series], self.base[1]["kinds"])
+
+
+def test_a_worker_that_is_not_ready_costs_the_game_nothing(w11, pair_on):
+    """Just started (as at a new game or right after a load): the check does not wait for it, sends nothing and runs
+    serially at once; it is used only once it reported ready."""
+    start = _start_of(w11)
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    s = FP.session()
+    assert s.start_background()
+    if not s.ready():
+        t0 = time.perf_counter()
+        assert s.prepare(start, int(w11.state.current_week)) == -1
+        assert time.perf_counter() - t0 < 0.5
+        assert s.stats["not_ready"] >= 1 and s.stats["send_ms"] == 0.0 and s.stats["submitted"] == 0
+    s = _warm()
+    assert s.stats["submitted"] == 0 and s.stats["send_ms"] == 0.0  # it warmed itself: nothing was sent to warm it
+    assert s.stats["warm"]["warm_s"] > 0.0
+
+
+def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch):
+    """Codex's Windows finding on R9: after six worker errors six sender threads and their handles stayed in the game
+    process (and memory grew). Six times: a ready worker is killed while a whole start state is being written to
+    it; the trial runs here; the game process returns to the same threads and handles each time, no child stays."""
+    import multiprocessing as mp
+
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)  # count real failures past the give-up limit
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    _warm()
+    FP.shutdown()  # the baseline after one generation (Linux keeps Python's one shared resource-tracker pipe)
+    base = _settle(_resources())
+    led = _Ledger(base)
+    FP.set_enabled(True, check_pool=False)
+    for i in range(6):
+        s = _warm()
+        gen = s._gen
+        tok = s.prepare(start, week)
+        assert tok >= 0
+        gen.proc_kill()
+        assert s.submit(tok, 104.0, None, None, 0.0, 0.0) in (True, False)
+        assert s.take(tok, 104.0, 0.05) is None
+        s.finish(tok, False)
+        t0 = time.time()
+        while not gen.reaped and time.time() - t0 < 10:
+            s.ready()
+            time.sleep(0.05)
+        _assert_reaped(gen)
+        assert s.stats["failed_generations"] == i + 1 and s.stats["threads_not_ended"] == 0
+        assert s.stats["processes_not_ended"] == 0
+        led.check(i)
+        assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
+    FP.shutdown()
+    led.check("end")
+    led.finish()
+
+
+def test_after_max_failures_the_pair_stays_serial(w11, pair_on, monkeypatch):
+    monkeypatch.setattr(FP, "MAX_FAILURES", 2)
+    s = FP.session()
+    for _ in range(2):
+        s = _warm()
+        gen = s._gen
+        gen.proc_kill()
+        assert gen.proc_wait(5)
+        assert not s.ready()
+        _assert_reaped(gen)
+    assert s.stats["gave_up"] and not s.start_background() and s._gen is None
+    spawned = s.stats["spawned"]
+    FP.set_enabled(False)
+    ref = _step_copy(w11)
+    FP.set_enabled(True, check_pool=False)
+    FP._SESSION = s  # the same session (set_enabled(False) dropped it)
+    s._closed = False
+    got = _step_copy(w11)
+    assert got.state.compute_state_hash() == ref.state.compute_state_hash()
+    assert s.stats["spawned"] == spawned and s._gen is None
+
+
+def test_an_earlier_generation_answer_is_never_used(w11, pair_on):
+    """A request of one generation, then that generation ends (as after a failure) and a new one starts: the old
+    token gives nothing in the new generation, and the new one serves its own call exactly."""
+    s = _warm()
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    base = R._project(start, week, 0.0)
+    bf = R._week_fills(base[0], base[1])
+    tok = s.prepare(start, week)
+    assert s.submit(tok, 104.0, None, bf, R.PROTECT_TOLERANCE, float(base[4]))
+    old = s._gen
+    s._end(old, "test: generation replaced", failed=False)
+    _assert_reaped(old)
+    s = _warm()
+    assert s._gen is not old and s._gen.number == old.number + 1
+    assert s.take(tok, 104.0, 1.0) is None and s.stats["used"] == 0
+    tok2 = s.prepare(start, week)
+    assert tok2 > tok and s.submit(tok2, 104.0, None, bf, R.PROTECT_TOLERANCE, float(base[4]))
+    got = s.take(tok2, 104.0, 1.0)
+    serial = R._project(start, week, 104.0, None,
+                        abort=lambda k, run: R._failed_so_far(bf, R.PROTECT_TOLERANCE, float(base[4]), k, run))
+    assert got is not None and _h(got) == _h(serial)
+
+
+def test_shutdown_while_the_worker_is_starting_leaves_nothing(pair_on):
+    import multiprocessing as mp
+
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    for i in range(6):  # R12: six (was three) and every kind of handle, not only the threads
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        FP.shutdown()  # at once: the sender thread may still be starting the process
+        _assert_reaped(gen)
+        assert not [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
+        assert gen.pid == -1 or not FP.pid_alive(gen.pid)
+        led.check(i)
+        FP.set_enabled(True, check_pool=False)
+    led.finish()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGSTOP: POSIX form of a worker that stops reading")
+def test_a_frozen_worker_is_killed_within_the_wait_limit(w11, pair_on, monkeypatch):
+    """A worker alive but not reading (here stopped while a whole start is being written): the trial runs here after
+    the wait limit, the worker is killed (not asked politely and waited on), and nothing stays behind."""
+    import signal
+
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)
+    start = _start_of(w11)
+    s = _warm()
+    gen = s._gen
+    os.kill(s.pid(), signal.SIGSTOP)
+    tok = s.prepare(start, int(w11.state.current_week))
+    assert s.submit(tok, 104.0, None, None, 0.0, 0.0)
+    t0 = time.perf_counter()
+    assert s.take(tok, 104.0, 0.05) is None
+    took = time.perf_counter() - t0
+    assert FP.MIN_WAIT_S <= took < FP.MIN_WAIT_S + 1.0, took
+    assert s.stats["fallback_wait"] == 1
+    _assert_reaped(gen)
+
+
+# ------------------------------------------------------------------------------------------ 4. default OFF
+def test_default_off_starts_nothing(w11, monkeypatch):
+    FP.set_enabled(None)
+    monkeypatch.delenv(FP.ENV, raising=False)
+    assert not FP.enabled() and FP.session() is None
+    _step_copy(w11)
+    assert FP._SESSION is None
+
+
+def test_frozen_without_freeze_support_and_large_pool_stay_serial(monkeypatch):
+    FP.set_enabled(None)
+    monkeypatch.setenv(FP.ENV, "1")
+    monkeypatch.setattr(FP, "pool_fits", lambda: True)
+    monkeypatch.setattr(FP.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(FP, "FROZEN_READY", False)
+    assert not FP.enabled()
+    monkeypatch.setattr(FP, "FROZEN_READY", True)
+    assert FP.enabled()
+    monkeypatch.setattr(FP, "pool_fits", lambda: False)
+    assert not FP.enabled()
+
+
+def test_entry_point_thread_budget_matches_the_pair_rule():
+    from build.numba_cache import apply_forecast_pair_thread_budget
+
+    for n in (1, 2, 4, 8, 16):
+        env = {"ETS_M45_FORECAST_PAIR": "1"}
+        assert apply_forecast_pair_thread_budget(env, cpu_count=n) == FP.main_thread_budget(n)
+        assert env["NUMBA_NUM_THREADS"] == str(FP.main_thread_budget(n))
+    assert apply_forecast_pair_thread_budget({}, cpu_count=8) is None  # OFF: nothing changes
+    env = {"ETS_M45_FORECAST_PAIR": "1", "NUMBA_NUM_THREADS": "6"}
+    assert apply_forecast_pair_thread_budget(env, cpu_count=8) is None and env["NUMBA_NUM_THREADS"] == "6"
+
+
+def test_the_worker_starts_with_the_relief_game_and_serves_w11(pair_on):
+    """R10: the worker starts in the background as soon as a relief game exists (a new game here; a load the same
+    way), warms itself, and serves the first full check (W11) without any start-up work on the simulation thread."""
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    core = _game_to(8)  # W0..W7 played; the AI orders of W8 queued
+    s = FP._SESSION
+    assert s is not None and s.stats["spawned"] == 1 and s._gen is not None
+    st = core.state
+    core.enqueue_commands([PlaceReliefOrderCommand(int(core.player_country_id),
+                                                   list(st.region_idx_to_code).index(R.DISASTER_REGION_CODE),
+                                                   3000.0, 1000.0)])
+    core.step_week()  # W8: the order command is applied, the week starts with an open order
+    assert s.wait_ready(180)
+    others = [c for c in range(core.state.country_id.shape[0]) if c != int(core.player_country_id)]
+    for _ in range(3):  # W9, W10, W11
+        _ai(core, others)
+        core.step_week()
+    assert s.stats["used"] >= 1 and s.stats["spawned"] == 1, s.stats
+
+
+KILLED_PARENT = r"""
+import sys, os, time, copy
+sys.path.insert(0, sys.argv[1])
+import game.core.engine
+from game.economy import forecast_pair as FP
+from game.core.engine import SimulationCore
+FP.set_enabled(True, check_pool=False)
+core = SimulationCore.load_scenario(sys.argv[1] + "/data/scenario_1836.json", relief_pilot=True)
+s = FP.session()
+ok = s.wait_ready(180)
+print("WORKER", s.pid(), ok, flush=True)
+os.kill(os.getpid(), 9)
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGKILL of the parent: POSIX form of the check")
+def test_a_killed_game_process_leaves_no_worker():
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable, "-c", KILLED_PARENT, root], capture_output=True, text=True, timeout=300)
+    line = [x for x in r.stdout.splitlines() if x.startswith("WORKER")]
+    assert line, r.stderr[-2000:]
+    pid, warm = int(line[0].split()[1]), line[0].split()[2] == "True"
+    assert warm and pid > 0
+    t = time.time()
+    while FP.pid_alive(pid) and time.time() - t < 15:
+        time.sleep(0.2)
+    assert not FP.pid_alive(pid), "the worker outlived its killed game process"
+
+
+UNGUARDED = r"""
+import sys, os, copy, time
+sys.path.insert(0, ROOT)
+with open(MARK, "a", encoding="ascii") as f:   # runs once per execution of this script
+    f.write("ran\n")
+import game.core.engine
+from game.economy import forecast_pair as FP
+from game.core.engine import SimulationCore
+FP.set_enabled(True, check_pool=False)
+core = SimulationCore.load_scenario(ROOT + "/data/scenario_1836.json", relief_pilot=True)
+s = FP.session()
+ok = s.wait_ready(180)
+print("WARM", ok, s.stats["last_error"] or "-", flush=True)
+FP.shutdown()
+"""
+
+
+def test_a_script_without_main_guard_is_not_run_again_in_the_worker(tmp_path):
+    """A spawned process imports the starting script as its __main__ unless it is hidden: a script without an
+    ``if __name__ == "__main__":`` guard would run again inside the worker (measured: the worker re-ran a whole
+    verification script and never served). The pair hides it; the script runs once and the worker warms."""
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    mark = tmp_path / "mark.txt"
+    script = tmp_path / "unguarded.py"
+    script.write_text(f"ROOT = {root!r}\nMARK = {str(mark)!r}\n" + UNGUARDED, encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=300, cwd=str(tmp_path))
+    assert "WARM True -" in r.stdout, r.stdout + r.stderr[-2000:]
+    assert mark.read_text(encoding="ascii").count("ran") == 1
+
+
+# ------------------------------------------------------------------------------------------ 6. before ready (R11)
+def _workers_left():
+    """R12: the pair's own registry (its workers are not on multiprocessing.active_children any more)."""
+    return FP.live_workers()
+
+
+def _baseline_after_one_generation():
+    """Threads and handles after one clean generation (Linux keeps Python's one shared resource-tracker pipe)."""
+    _warm()
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    return _settle(_resources())
+
+
+def test_shutdown_before_ready_six_times_leaves_nothing(w11, pair_on):
+    """Windows R10: +2 handles per worker shut down before it was ready (+12 after six). Each time here: a worker
+    started, a W11 week played while it warms (serial, the same as OFF, not an error), the pair shut down before it
+    is ready; threads, handles and worker processes back to the baseline."""
+    FP.set_enabled(False)
+    ref = _step_copy(w11).state.compute_state_hash()
+    FP.set_enabled(True, check_pool=False)
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    for i in range(6):
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        before = dict(s.stats)
+        c = _step_copy(w11)
+        assert c.state.compute_state_hash() == ref
+        was_ready = gen.ready
+        FP.shutdown()
+        _assert_reaped(gen)
+        assert s.stats["failed_generations"] == before["failed_generations"]  # the warm-up is no failure
+        assert s.stats["fallback_error"] == before["fallback_error"]
+        if not was_ready:
+            assert s.stats["not_ready"] >= before["not_ready"] + 1 and s.stats["used"] == before["used"]
+        led.check(i)
+        assert not _workers_left() and (gen.pid < 0 or not FP.pid_alive(gen.pid))
+        FP.set_enabled(True, check_pool=False)
+    led.finish()
+
+
+def test_worker_death_before_ready_six_times_is_counted_once_and_leaves_nothing(w11, pair_on, monkeypatch):
+    """A worker killed while it starts or warms: one death per worker (failed_generations, ended_death), no answer was
+    asked so no fallback_error; the W11 week runs serially and equals OFF; nothing stays behind."""
+    import random
+
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)
+    FP.set_enabled(False)
+    ref = _step_copy(w11).state.compute_state_hash()
+    FP.set_enabled(True, check_pool=False)
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    rnd = random.Random(11)
+    for i in range(6):
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        t0 = time.time()
+        while gen.pid < 0 and time.time() - t0 < 30:
+            time.sleep(0.005)
+        time.sleep(rnd.uniform(0.0, 0.3))
+        if gen.ready:
+            continue  # it became ready first: not this case (the kill-after-ready cases are above)
+        before = dict(s.stats)
+        os.kill(gen.pid, 9) if sys.platform != "win32" else gen.proc_kill()
+        c = _step_copy(w11)  # the death is noticed on the way; the week runs here
+        assert c.state.compute_state_hash() == ref
+        t0 = time.time()
+        while not gen.reaped and time.time() - t0 < 10:
+            s.ready()
+            time.sleep(0.02)
+        _assert_reaped(gen)
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1, s.stats
+        assert s.stats["ended_death"] == before["ended_death"] + 1, s.stats
+        assert s.stats["fallback_error"] == before["fallback_error"] and s.stats["used"] == before["used"]
+        FP.shutdown()  # also the replacement the week started meanwhile
+        led.check(i)
+        assert not _workers_left()
+        FP.set_enabled(True, check_pool=False)
+    led.finish()
+
+
+def test_a_lost_answer_counts_once_whoever_notices_first(w11, pair_on):
+    """Windows R10: the dead_worker case run alone failed: the sender thread noticed the death (broken pipe) before
+    the simulation thread came to take the answer, and the fallback was not counted. Both orders count it once."""
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    for sender_first in (True, False):
+        s = _warm()
+        gen = s._gen
+        before = dict(s.stats)
+        tok = s.prepare(start, week)
+        assert s.submit(tok, 104.0, None, None, 0.0, 0.0)
+        gen.proc_kill()
+        assert gen.proc_wait(5)
+        if sender_first:
+            t0 = time.time()
+            while not gen.dead and time.time() - t0 < 10:  # the sender thread's broken pipe ends it
+                time.sleep(0.01)
+            assert gen.dead
+        assert s.take(tok, 104.0, 0.05) is None
+        s.finish(tok, False)
+        assert s.stats["fallback_error"] == before["fallback_error"] + 1, (sender_first, s.stats)
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1, (sender_first, s.stats)
+        _assert_reaped(gen)
+
+
+def test_worker_pipe_ends_are_duplicated_into_the_worker_itself():
+    """The worker's pipe ends are handed over by the starting process's duplicate_for_child (the worker's own copy,
+    nothing kept here), not by the standard pickling that on Windows keeps a copy here until the worker takes it."""
+    import multiprocessing as mp
+    import pickle
+    from multiprocessing import context
+
+    r, w = mp.get_context("spawn").Pipe(duplex=False)
+    seen = []
+
+    class FakePopen:
+        def duplicate_for_child(self, h):
+            seen.append(h)
+            return os.dup(h) if sys.platform != "win32" else h
+
+    with pytest.raises(RuntimeError):
+        pickle.dumps(FP._ChildEnd(r))  # only while a worker is being started
+    context.set_spawning_popen(FakePopen())
+    try:
+        blob = pickle.dumps(FP._ChildEnd(r))
+    finally:
+        context.set_spawning_popen(None)
+    assert seen == [r.fileno()]
+    if sys.platform != "win32":
+        r2 = pickle.loads(blob)
+        w.send_bytes(b"ping")
+        assert r2.readable and not r2.writable and r2.recv_bytes() == b"ping"
+        r2.close()
+    r.close()
+    w.close()
+
+
+def test_open_handle_count_is_measured_here():
+    """A leak check needs a real count: -1 (not measurable) must fail it, never pass it."""
+    n = FP.open_handles()
+    assert n > 0, "open handle count unavailable: 미검증"
+
+
+# ------------------------------------------------------------------------------------------ 7. ownership (R12)
+def test_the_worker_process_is_owned_by_the_pair_alone(pair_on):
+    """The worker is not on multiprocessing's list of children (any Process.start() or active_children() elsewhere
+    would poll its handle from another thread, outside the pair's lock); the pair's own registry lists it until it is
+    ended and closed. An unrelated process started meanwhile does not touch it."""
+    import multiprocessing as mp
+
+    s = _warm()
+    gen = s._gen
+    pid = s.pid()
+    assert FP.live_workers() == [pid] and FP.pid_alive(pid)
+    assert gen.proc not in mp.active_children()
+    other = mp.get_context("spawn").Process(target=time.sleep, args=(0.1,))
+    other.start()  # its start polls multiprocessing's children: not the worker
+    other.join(30)
+    other.close()
+    assert gen.proc_state() == "running" and s.ready()
+    FP.shutdown()
+    _assert_reaped(gen)
+    assert FP.live_workers() == [] and not FP.pid_alive(pid)
+
+
+def test_waits_and_polls_never_meet_a_close(w11, pair_on, monkeypatch):
+    """Windows R11: a wait on the worker in one thread while another closed its handle crashed once (0xc0000008).
+    Six times: a ready worker, with three threads waiting on and polling it through the pair and one thread starting
+    other processes and listing children (multiprocessing's own polling path), is killed while an answer is asked and
+    ended by the pair: no thread sees any error, the generation is closed once, and nothing is left behind."""
+    import multiprocessing as mp
+
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    errors: list = []
+    for i in range(6):
+        s = _warm()
+        gen = s._gen
+        stop = threading.Event()
+
+        def poller(g=gen, st=stop):
+            try:
+                while not st.is_set():
+                    g.proc_state()
+                    g.proc_wait(0.01)
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(repr(exc))
+
+        def starter(st=stop):
+            try:
+                ctx = mp.get_context("spawn")
+                while not st.is_set():
+                    p = ctx.Process(target=time.sleep, args=(0.0,))
+                    p.start()
+                    mp.active_children()
+                    p.join(30)
+                    p.close()
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(repr(exc))
+
+        threads = [threading.Thread(target=poller) for _ in range(3)] + [threading.Thread(target=starter)]
+        for t in threads:
+            t.start()
+        before = dict(s.stats)
+        tok = s.prepare(start, week)
+        assert s.submit(tok, 104.0, None, None, 0.0, 0.0)
+        gen.proc_kill()
+        assert s.take(tok, 104.0, 0.05) is None
+        s.finish(tok, False)
+        _assert_reaped(gen)
+        stop.set()
+        for t in threads:
+            t.join(60)
+            assert not t.is_alive()
+        assert errors == [], errors
+        assert s.stats["fallback_error"] == before["fallback_error"] + 1
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1
+        assert s.stats["processes_not_ended"] == 0 and s.stats["threads_not_ended"] == 0
+        FP.shutdown()
+        led.check(i)
+        FP.set_enabled(True, check_pool=False)
+    led.finish()
+
+
+def test_a_worker_started_after_its_generation_closed_is_closed_by_the_sender(pair_on, monkeypatch):
+    """A shutdown that gives up waiting while the sender thread is still starting the process (here: the start held
+    back past the joins): the sender thread, finding its generation closed, ends and closes the process it started
+    itself. Exactly one of the two closes it; nothing stays."""
+    monkeypatch.setattr(FP, "JOIN_S", 0.05)
+    base = _baseline_after_one_generation()
+    led = _Ledger(base)
+    orig = FP._Pair._spawn
+    held = threading.Event()
+
+    def late_spawn(self, proc):
+        held.wait(10)
+        return orig(self, proc)
+
+    monkeypatch.setattr(FP._Pair, "_spawn", late_spawn)
+    s = FP.session()
+    s.start_background()
+    gen = s._gen
+    FP.shutdown()  # gives up waiting for the sender thread: the process is not started yet
+    assert gen.reaped and gen.proc is None
+    held.set()
+    gen.thread.join(60)
+    assert not gen.thread.is_alive()
+    assert gen.pid > 0 and gen.proc_state() == "closed" and not FP.pid_alive(gen.pid)
+    assert s.stats["processes_not_ended"] == 0 and FP.live_workers() == []
+    monkeypatch.setattr(FP._Pair, "_spawn", orig)
+    led.check(0)

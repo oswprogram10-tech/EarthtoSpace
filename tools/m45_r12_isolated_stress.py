@@ -1,0 +1,536 @@
+"""M4-5 R12 forecast pair: process-isolated stress of worker ends before and after ready, timeouts and reuse
+(ETS-M45-R12-WINDOWS-WORKER-CLOSE, verification only; the game is not changed by it).
+
+Every case runs in a fresh Python process of its own (a crash in one case cannot hide in, or be caused by, another
+case's leftovers). In it: one clean worker generation, then the baseline (threads, handles by kind, memory); then the
+case N times; after every iteration the process must come back to the baseline:
+
+* no worker left (the pair's registry ``live_workers`` and multiprocessing's children), no pair thread left, the
+  same number of threads;
+* handles by kind (``forecast_pair.handle_census``: Windows object types of this process's own handle table, Linux
+  descriptor kinds and pipe identities): the pair's own kinds (Windows File and Process, Linux the very pipes)
+  exactly back after every iteration; any other kind not growing across the run (``census_gate``). The global total
+  is printed for every iteration, so a host transient is told apart from a leak by kind, not hidden;
+* the counters of the case exactly as expected (a death or an error counted once, the warm-up never an error);
+* no exception in any thread (``threading.excepthook``), faulthandler on; a crash of the case process (for example
+  Windows 0xC0000008) fails it with its exit code;
+* memory growth under 20 MiB.
+
+Cases:
+  pre_close       shutdown before ready (the worker starting or warming)
+  pre_death       worker killed before ready: one death, no fallback_error
+  post_death      ready worker killed right after an answer was asked: fallback_error +1, one death
+  post_close      ready worker shut down politely: no failure
+  post_timeout    wait limit 0 while the worker computes: fallback_wait +1, one timeout
+  frozen          ready worker suspended (Windows NtSuspendProcess, POSIX SIGSTOP): given up after the wait limit
+  warm_reuse      one warm worker serves N calls in a row: every answer used, byte for byte the serial projection
+  concurrent      three threads waiting on / polling the worker and one starting other processes and listing
+                  children while it is killed and ended (the shape of the Windows R11 0xC0000008 crash)
+
+    python tools/m45_r12_isolated_stress.py [--count 6] [--cases pre_close,post_death,...] [--json out.json]
+    python tools/m45_r12_isolated_stress.py --probe     # what each kind of handle is made of, measured here
+
+The process is measured without this tool's own references to ended sessions / generations (their Python locks are
+one Semaphore handle each on Windows while referenced, which is not a leak of the pair).
+
+A census that cannot be measured fails as 미검증 (unverified); it never passes. Exit code 0 = every case passed.
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import hashlib
+import importlib.util
+import json
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASES = ("pre_close", "pre_death", "post_death", "post_close", "post_timeout", "frozen", "warm_reuse", "concurrent")
+KEYS = ("spawned", "ready", "not_ready", "used", "submitted", "fallback_wait", "fallback_error", "fallback_stuck",
+        "failed_generations", "ended_death", "ended_error", "ended_timeout", "ended_stuck", "closed_generations",
+        "threads_not_ended", "processes_not_ended")
+
+
+def _r10():
+    spec = importlib.util.spec_from_file_location("m45_r10_worker_check",
+                                                  os.path.join(ROOT, "tools", "m45_r10_worker_check.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _h(out) -> str:
+    import numpy as np
+
+    h = hashlib.sha256()
+    for x in out[:4] + (out[5],):
+        h.update(np.ascontiguousarray(x).tobytes())
+    h.update(repr((out[4], out[6])).encode())
+    return h.hexdigest()
+
+
+# --------------------------------------------------------------------------------------------- one case process
+def _utf8_output() -> None:
+    """Korean words (미검증) in the output: a Windows console code page (cp1252) cannot print them."""
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def probe() -> int:
+    """What each kind of handle in the census is made of, measured here (ETS-M45-R12, objective evidence for telling
+    the pair's own handles from the runtime's): the census change while N objects of one sort are alive, and after
+    they are dropped. Expected on Windows (CPython 3.12): a pipe = 2 File; a started process = 1 Process until closed;
+    a threading.Lock / Event / queue.Queue = 1 / 1 / 1 Semaphore (the runtime's emulated condition variable) while
+    the object lives; on Linux a pipe = 2 pipe descriptors and locks open nothing."""
+    import gc
+    import multiprocessing as mp
+    import queue
+
+    sys.path.insert(0, ROOT)
+    import game.core.engine  # noqa: F401 - import order
+    from game.economy import forecast_pair as FP
+
+    def kinds():
+        gc.collect()
+        c = FP.handle_census()
+        return None if c is None else dict(c["kinds"])
+
+    def diff(a, b):
+        return {k: b.get(k, 0) - a.get(k, 0) for k in sorted(set(a) | set(b)) if b.get(k, 0) != a.get(k, 0)}
+
+    first = mp.get_context("spawn").Process(target=time.sleep, args=(0.0,))
+    first.start()  # POSIX: the first start opens Python's one shared resource-tracker pipe for good; not measured
+    first.join(60)
+    first.close()
+    del first
+    n, ok = 20, True
+    makers = {
+        "threading.Lock": lambda: threading.Lock(),
+        "threading.RLock": lambda: threading.RLock(),
+        "threading.Event": lambda: threading.Event(),
+        "queue.Queue": lambda: queue.Queue(),
+        "spawn Pipe(duplex=False)": lambda: mp.get_context("spawn").Pipe(duplex=False),
+    }
+    win = sys.platform == "win32"
+    lock_kind = {"Semaphore": n} if win else {}
+    expect = {"threading.Lock": lock_kind, "threading.RLock": lock_kind, "threading.Event": lock_kind,
+              "queue.Queue": lock_kind, "spawn Pipe(duplex=False)": {"File": 2 * n} if win else {"pipe": 2 * n}}
+    expect_proc = {"File": 1, "Process": 1} if win else {"pipe": 2}
+    base = kinds()
+    if base is None:
+        print("handle census unavailable: 미검증")
+        return 1
+    # PASS: every sort makes exactly the kinds expected while alive, and after all of them are dropped this process
+    # is back to where it started (a single handle the runtime moves between steps is printed, not hidden)
+    for name, make in makers.items():
+        a = kinds()
+        objs = [make() for _ in range(n)]
+        live = diff(a, kinds())
+        for o in objs:
+            for c in (o if isinstance(o, tuple) else ()):
+                c.close()
+        del objs
+        after = diff(a, kinds())
+        print(f"{n} x {name:26s} alive: {live}   dropped: {after}   expected alive: {expect[name]}", flush=True)
+        ok = ok and live == expect[name]
+    a = kinds()
+    p = mp.get_context("spawn").Process(target=time.sleep, args=(0.0,))
+    p.start()
+    p.join(60)
+    live = diff(a, kinds())
+    p.close()
+    del p
+    after = diff(a, kinds())
+    print(f"1 x {'started Process':27s} ended, not closed: {live}   closed: {after}   expected: {expect_proc}",
+          flush=True)
+    ok = ok and live == expect_proc
+    net = diff(base, kinds())
+    print(f"net change after every object dropped: {net or 'none'}", flush=True)
+    ok = ok and not net
+    print("RESULT:", "PASS" if ok else "FAIL", flush=True)
+    return 0 if ok else 1
+
+
+def child(case: str, count: int, out_path: str) -> int:
+    import faulthandler
+
+    faulthandler.enable()
+    os.environ.pop("ETS_M45_FORECAST_PAIR", None)
+    os.environ["ETS_M45_RELIEF_PILOT"] = "1"
+    T = _r10()
+    T._setup_game_imports()
+    import multiprocessing as mp
+
+    from game.core.engine import SimulationCore
+    from game.economy import forecast_pair as FP
+    from game.economy import relief_pilot as R
+
+    thread_errors: list = []
+    threading.excepthook = lambda a: thread_errors.append(f"{a.thread.name if a.thread else '?'}: "
+                                                          f"{a.exc_type.__name__}: {a.exc_value}")
+    FP.MAX_FAILURES = 10 * count + 10  # count real failures past the give-up limit
+    FP.set_enabled(False)
+    core = SimulationCore.load_scenario(os.path.join(ROOT, "data", "scenario_1836.json"), relief_pilot=True)
+    for _ in range(2):
+        core.step_week()
+    st, week = core.state, int(core.state.current_week)
+    # a real request: the base projection's week fills and overrun, as the relief check sends them (a request with
+    # missing inputs would make the worker report an error of its own before it is killed)
+    base_t0 = time.perf_counter()
+    b0 = R._project(st, week, 0.0)
+    base_s = time.perf_counter() - base_t0
+    bf = R._week_fills(b0[0], b0[1])
+    run_args = (None, bf, R.PROTECT_TOLERANCE, float(b0[4]))
+    FP.set_enabled(True, check_pool=False)
+    rnd = random.Random(12)
+    seen_pids: set = set()
+    problems: list = []
+    rows: list = []
+
+    def pair_threads() -> int:
+        return len([t for t in threading.enumerate() if t.name.startswith("ets-m45-forecast-pair")])
+
+    def workers() -> list:
+        return FP.live_workers() + [p.pid for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
+
+    def snap() -> dict:
+        return {"threads": threading.active_count(), "pair_threads": pair_threads(), "workers": workers(),
+                "census": FP.handle_census(), "rss_mb": T._rss_mb(), "handles": FP.open_handles()}
+
+    def same(x, b) -> bool:
+        return (x["threads"] == b["threads"] and not x["workers"] and x["pair_threads"] == 0 and
+                x["census"] is not None and b["census"] is not None and
+                x["census"]["kinds"] == b["census"]["kinds"] and x["census"]["pipes"] == b["census"]["pipes"])
+
+    def settle(b, timeout: float = 5.0) -> dict:
+        import gc
+
+        t0 = time.time()
+        x = snap()
+        while not same(x, b) and time.time() - t0 < timeout:
+            gc.collect()
+            time.sleep(0.05)
+            x = snap()
+        return x
+
+    def wait_reaped(s, gen, timeout: float = 10.0) -> None:
+        t0 = time.time()
+        while not (gen.reaped and (gen.thread is None or not gen.thread.is_alive())) and time.time() - t0 < timeout:
+            s.ready()
+            time.sleep(0.02)
+
+    def delta(b: dict, a: dict) -> dict:
+        d = {k: int(a.get(k, 0)) - int(b.get(k, 0)) for k in KEYS}
+        d["lost_or_used"] = d["fallback_error"] + d["used"]
+        return d
+
+    serial_104: list = []
+
+    def exact(got) -> bool:
+        """A used answer equals the serial projection of the same request byte for byte."""
+        if not serial_104:
+            serial_104.append(_h(R._project(st, week, 104.0, None, abort=functools.partial(
+                R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))))
+        return _h(got) == serial_104[0]
+
+    def expect(i, d: dict, want: dict) -> None:
+        bad = {k: (d.get(k, 0), v) for k, v in want.items() if d.get(k, 0) != v}
+        if bad:
+            problems.append(f"iteration {i}: counters (got, want) {bad}; all changes "
+                            f"{ {k: v for k, v in d.items() if v} }")
+
+    def closed(i, gen) -> None:
+        if gen.pid > 0:
+            seen_pids.add(gen.pid)
+        if not (gen.dead and gen.reaped and gen.req_w is None and gen.rep_r is None and
+                (gen.thread is None or not gen.thread.is_alive()) and gen.proc_state() in ("closed", "none")):
+            problems.append(f"iteration {i}: generation {gen.number} not fully closed (state {gen.proc_state()})")
+        if gen.pid > 0 and FP.pid_alive(gen.pid):
+            problems.append(f"iteration {i}: worker {gen.pid} still running")
+
+    # baseline after one clean generation (Linux keeps Python's one shared resource-tracker pipe)
+    s = FP.session()
+    if not s.wait_ready(300):
+        problems.append(f"no worker became ready: {s.stats}")
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    # the measurement must not count this tool's own references: a dropped session / generation still referenced
+    # here keeps its Python locks (Windows: one Semaphore handle each) alive
+    s = None
+    time.sleep(0.5)
+    base = settle(snap(), 2.0)
+    if base["census"] is None or base["handles"] < 0:
+        problems.append("handle census unavailable on this platform: 미검증")
+
+    def record(i, extra: str = "") -> None:
+        x = settle(base)
+        rows.append(x)
+        c = x["census"]
+        print(f"  {case} {i}: threads {x['threads']} pair threads {x['pair_threads']} workers {x['workers']} "
+              f"handles total {c['total'] if c else -1} kinds {c['kinds'] if c else None} RSS {x['rss_mb']:.0f} MiB"
+              + (f"  {extra}" if extra else ""), flush=True)
+        if x["workers"] or x["pair_threads"] or x["threads"] != base["threads"]:
+            problems.append(f"iteration {i}: threads {x['threads']}/{base['threads']}, pair threads "
+                            f"{x['pair_threads']}, workers {x['workers']}")
+        problems.extend(f"iteration {i}: {b.split(': ', 1)[-1]}"
+                        for b in FP.census_gate(base["census"], [c], final=False))
+
+    def ready_session():
+        s = FP.session()
+        if not s.wait_ready(300):
+            raise RuntimeError(f"worker not ready: {s.stats}")
+        return s
+
+    sample = None
+    if case == "warm_reuse":
+        s = ready_session()
+        gen = s._gen
+        seen_pids.add(gen.pid)
+        b = dict(s.stats)
+        equal = 0
+        for i in range(count):
+            q = float(40 + 13 * i)
+            tok = s.prepare(st, week)
+            ok_sub = tok >= 0 and s.submit(tok, q, None, bf, R.PROTECT_TOLERANCE, float(b0[4]))
+            got = s.take(tok, q, base_s) if ok_sub else None
+            s.finish(tok, False)
+            serial = R._project(st, week, q, None,
+                                abort=functools.partial(R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))
+            same_bytes = got is not None and _h(got) == _h(serial)
+            equal += int(same_bytes)
+            if not same_bytes:
+                problems.append(f"iteration {i}: answer for {q} missing or not the serial result ({s.stats})")
+            if s._gen is not gen:
+                problems.append(f"iteration {i}: the generation was replaced")
+        d = delta(b, s.stats)
+        expect("all", d, {"used": count, "submitted": count, "spawned": 0, "failed_generations": 0,
+                          "fallback_error": 0, "fallback_wait": 0})
+        FP.shutdown()
+        wait_reaped(s, gen)
+        closed("end", gen)
+        s = gen = got = serial = None  # not counted as left behind: references of this tool only
+        record("end", f"{equal}/{count} answers byte-equal to the serial projection")
+        sample = {"answers_equal": equal}
+    else:
+        done = tries = 0
+        while done < count and tries < 6 * count:
+            tries += 1
+            if case in ("pre_close", "pre_death"):
+                s = FP.session()
+                s.start_background()
+                gen = s._gen
+                if case == "pre_death":
+                    t0 = time.time()
+                    while gen.pid < 0 and time.time() - t0 < 60:
+                        time.sleep(0.005)
+                time.sleep(rnd.uniform(0.0, 0.3))
+                if gen.ready or (case == "pre_death" and gen.pid < 0):
+                    FP.shutdown()  # ready too soon: not this case (shut down cleanly, try again)
+                    wait_reaped(s, gen)
+                    FP.set_enabled(True, check_pool=False)
+                    s = gen = None
+                    settle(base)
+                    continue
+                b = dict(s.stats)
+                if case == "pre_close":
+                    tok = s.prepare(st, week)  # the warm-up period: serial at once, no error
+                    if tok != -1:
+                        problems.append(f"iteration {done}: a worker not ready took a request")
+                    FP.shutdown()
+                    wait_reaped(s, gen)
+                    expect(done, delta(b, s.stats), {"failed_generations": 0, "fallback_error": 0, "not_ready": 1,
+                                                     "submitted": 0})
+                else:
+                    gen.proc_kill()
+                    wait_reaped(s, gen)
+                    d = delta(b, s.stats)
+                    FP.shutdown()
+                    expect(done, d, {"failed_generations": 1, "ended_death": 1, "fallback_error": 0, "used": 0})
+            elif case in ("post_death", "post_close", "post_timeout", "frozen"):
+                s = ready_session()
+                gen = s._gen
+                b = dict(s.stats)
+                if case == "post_close":
+                    FP.shutdown()
+                    wait_reaped(s, gen)
+                    expect(done, delta(b, s.stats), {"failed_generations": 0, "closed_generations": 1})
+                else:
+                    tok = s.prepare(st, week)
+                    bf_ok = tok >= 0 and s.submit(tok, 104.0, *run_args)
+                    if not bf_ok:
+                        problems.append(f"iteration {done}: request not sent ({s.stats})")
+                    t0 = time.perf_counter()
+                    if case == "post_death":
+                        gen.proc_kill()
+                        got = s.take(tok, 104.0, 0.05)
+                        # an answer complete before the kill took effect is used (exact, once); otherwise the loss
+                        # counts once: exactly one of the two, and the death once either way
+                        want = {"failed_generations": 1, "ended_death": 1, "lost_or_used": 1}
+                    elif case == "post_timeout":
+                        w0, f0 = FP.MIN_WAIT_S, FP.WAIT_FACTOR
+                        FP.MIN_WAIT_S, FP.WAIT_FACTOR = 0.0, 0.0
+                        try:
+                            got = s.take(tok, 104.0, 0.0)
+                        finally:
+                            FP.MIN_WAIT_S, FP.WAIT_FACTOR = w0, f0
+                        want = {"fallback_wait": 1, "failed_generations": 1, "ended_timeout": 1, "used": 0}
+                    else:
+                        T._suspend(gen.pid)
+                        got = s.take(tok, 104.0, 0.05)
+                        want = {"fallback_wait": 1, "failed_generations": 1, "ended_timeout": 1, "used": 0}
+                    took = time.perf_counter() - t0
+                    s.finish(tok, False)
+                    wait_reaped(s, gen)
+                    if got is not None and (case != "post_death" or not exact(got)):
+                        problems.append(f"iteration {done}: an answer was used from a failed worker "
+                                        f"(or not the serial result)")
+                    if case == "frozen" and not took < FP.MIN_WAIT_S + 1.0:
+                        problems.append(f"iteration {done}: frozen worker given up after {took:.2f} s")
+                    expect(done, delta(b, s.stats), want)
+                    FP.shutdown()
+            elif case == "concurrent":
+                s = ready_session()
+                gen = s._gen
+                stop = threading.Event()
+                errors: list = []
+
+                def poller(g=gen, ev=stop, errs=errors):
+                    try:
+                        while not ev.is_set():
+                            g.proc_state()
+                            g.proc_wait(0.01)
+                    except BaseException as exc:  # noqa: BLE001
+                        errs.append(repr(exc))
+
+                def starter(ev=stop, errs=errors):
+                    try:
+                        ctx = mp.get_context("spawn")
+                        while not ev.is_set():
+                            p = ctx.Process(target=time.sleep, args=(0.0,))
+                            p.start()
+                            mp.active_children()
+                            p.join(30)
+                            p.close()
+                    except BaseException as exc:  # noqa: BLE001
+                        errs.append(repr(exc))
+
+                ths = [threading.Thread(target=poller) for _ in range(3)] + [threading.Thread(target=starter)]
+                for t in ths:
+                    t.start()
+                b = dict(s.stats)
+                tok = s.prepare(st, week)
+                s.submit(tok, 104.0, *run_args)
+                gen.proc_kill()
+                got = s.take(tok, 104.0, 0.05)
+                s.finish(tok, False)
+                wait_reaped(s, gen)
+                stop.set()
+                for t in ths:
+                    t.join(60)
+                if errors or any(t.is_alive() for t in ths):
+                    problems.append(f"iteration {done}: thread errors {errors}")
+                if got is not None and not exact(got):
+                    problems.append(f"iteration {done}: the used answer is not the serial result")
+                expect(done, delta(b, s.stats), {"lost_or_used": 1, "failed_generations": 1, "ended_death": 1,
+                                                 "processes_not_ended": 0, "threads_not_ended": 0})
+                FP.shutdown()
+            closed(done, gen)
+            FP.set_enabled(True, check_pool=False)
+            # not counted as left behind: references of this tool only (an ended generation's Python locks)
+            s = gen = got = poller = starter = ths = stop = errors = None
+            record(done)
+            done += 1
+        if done < count:
+            problems.append(f"only {done} of {count} iterations of this case happened (tries {tries})")
+    FP.shutdown()
+    end = settle(base)
+    rows.append(end)
+    final = FP.census_gate(base["census"], [r["census"] for r in rows])
+    problems.extend(f"run: {b}" for b in final if not b.startswith("iteration"))
+    rss = end["rss_mb"] - base["rss_mb"]
+    if not rss < 20.0:
+        problems.append(f"memory grew {rss:+.0f} MiB")
+    problems.extend(f"thread exception: {e}" for e in thread_errors)
+    result = {"case": case, "count": count, "ok": not problems, "problems": problems, "platform": sys.platform,
+              "pids": sorted(seen_pids), "base": {"threads": base["threads"], "census": base["census"]},
+              "end": {"threads": end["threads"], "census": end["census"]}, "rss_change_mb": rss,
+              "totals": [r["census"]["total"] if r["census"] else -1 for r in rows], "sample": sample}
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    return 0 if not problems else 1
+
+
+# --------------------------------------------------------------------------------------------- the driver
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--count", type=int, default=6)
+    ap.add_argument("--cases", default=",".join(CASES))
+    ap.add_argument("--json", default="")
+    ap.add_argument("--child", default="")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--probe", action="store_true", help="only: what each kind of handle is made of, measured")
+    args = ap.parse_args()
+    _utf8_output()
+    if args.probe:
+        return probe()
+    if args.child:
+        return child(args.child, args.count, args.out)
+    sys.path.insert(0, ROOT)
+    import game.core.engine  # noqa: F401 - import order
+    from game.economy import forecast_pair as FP
+
+    cases = [c for c in args.cases.split(",") if c]
+    tmp = tempfile.mkdtemp(prefix="ets_m45_r12_")
+    out, allok = [], True
+    for case in cases:
+        if case not in CASES:
+            print(f"FAIL unknown case {case}")
+            allok = False
+            continue
+        path = os.path.join(tmp, f"{case}.json")
+        t0 = time.time()
+        try:
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", case, "--count",
+                                str(args.count), "--out", path], cwd=ROOT, capture_output=True, text=True,
+                               timeout=1800)
+            rc, text = r.returncode, r.stdout + r.stderr
+        except subprocess.TimeoutExpired as exc:
+            rc, text = None, f"timed out: {exc}"
+        res = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                res = json.load(f)
+        # after the case process ended: none of its workers outlives it
+        left = [p for p in (res or {}).get("pids", []) if FP.pid_alive(p)]
+        ok = rc == 0 and res is not None and res["ok"] and not left
+        allok = allok and ok
+        rc_s = "timeout" if rc is None else (f"{rc} (0x{rc & 0xFFFFFFFF:08X})" if rc else "0")
+        print(("PASS " if ok else "FAIL ") + f"{case:13s} exit {rc_s}  {time.time() - t0:.0f} s  "
+              + (f"totals {res['totals']}  RSS {res['rss_change_mb']:+.0f} MiB" if res else "no result (crash?)"),
+              flush=True)
+        if res and res["problems"]:
+            for p in res["problems"][:12]:
+                print(f"      {p}")
+        if left:
+            print(f"      workers outlived the case process: {left}")
+        if not ok:
+            print("      --- case output (tail) ---\n" + "\n".join("      " + x for x in text.splitlines()[-30:]))
+        out.append({"case": case, "exit": rc, "result": res, "workers_left_after_exit": left})
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as f:
+            json.dump(out, f, indent=1)
+    print("RESULT:", "PASS" if allok else "FAIL")
+    return 0 if allok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

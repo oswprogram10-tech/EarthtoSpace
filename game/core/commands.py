@@ -203,6 +203,10 @@ class SplitRegionCommand(Command):
     expected_province_uids: tuple[int, ...]
     new_region_name: str = ""
     parent_region_name: str = ""
+    # ETS-M45-R7-LOAD-BOUNDARY: the UI worker's load generation of the screen the split window was opened on
+    # (game.ui.worker.SimWorker drops the command when a different save was loaded since); the engine does not read
+    # it. -1 = not from the window (kept as before).
+    timeline: int = -1
     priority: int = PRIORITY_L3
     type_id: int = 12
 
@@ -223,6 +227,7 @@ class RenameRegionCommand(Command):
     region_uid: int
     new_name: str
     expected_name: str = ""
+    timeline: int = -1  # ETS-M45-R7-LOAD-BOUNDARY: as SplitRegionCommand.timeline (not read by the engine)
     priority: int = PRIORITY_L3
     type_id: int = 13
 
@@ -387,6 +392,10 @@ class PlaceReliefOrderCommand(Command):
     region_id: int
     qty: float
     capacity: float
+    # ETS-M45-CIVIL-CLOSEOUT-R3: the UI worker's load generation the click was made on (game.ui.worker.SimWorker
+    # drops the command when a different save was loaded since); the engine itself does not read it. -1 = not from
+    # the window (kept as before).
+    timeline: int = -1
     priority: int = PRIORITY_L3
     type_id: int = 21
 
@@ -401,6 +410,7 @@ class CancelReliefOrderCommand(Command):
 
     country_id: int
     order_id: int
+    timeline: int = -1  # ETS-M45-CIVIL-CLOSEOUT-R3: as PlaceReliefOrderCommand.timeline (not read by the engine)
     priority: int = PRIORITY_L3
     type_id: int = 22
 

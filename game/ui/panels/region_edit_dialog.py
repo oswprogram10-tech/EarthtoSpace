@@ -59,9 +59,11 @@ class SplitRegionDialog(QDialog):
         region_name: str,
         provinces: Sequence[tuple[int, str]],
         parent: QWidget | None = None,
+        timeline: int = -1,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"주 분할 — {region_name}")
+        self._timeline = int(timeline)  # ETS-M45-R7-LOAD-BOUNDARY: the screen's load generation, put into the command
         self.setModal(False)
         self._country_id = int(country_id)
         self._region_uid = int(region_uid)
@@ -178,6 +180,7 @@ class SplitRegionDialog(QDialog):
             expected_province_uids=self._expected,
             new_region_name=self._new_name.text(),
             parent_region_name=self._parent_name.text(),
+            timeline=self._timeline,
         )
 
     def _on_run(self) -> None:
@@ -193,10 +196,12 @@ class RenameRegionDialog(QDialog):
     command_ready = Signal(object)
 
     def __init__(
-        self, country_id: int, region_uid: int, current_name: str, parent: QWidget | None = None
+        self, country_id: int, region_uid: int, current_name: str, parent: QWidget | None = None,
+        timeline: int = -1,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"이름 변경 — {current_name}")
+        self._timeline = int(timeline)  # ETS-M45-R7-LOAD-BOUNDARY: the screen's load generation, put into the command
         self._country_id = int(country_id)
         self._region_uid = int(region_uid)
         self._current = str(current_name)
@@ -247,6 +252,7 @@ class RenameRegionDialog(QDialog):
             region_uid=self._region_uid,
             new_name=self._edit.text(),
             expected_name=self._current,
+            timeline=self._timeline,
         )
 
     def _on_run(self) -> None:

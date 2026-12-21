@@ -1,0 +1,286 @@
+"""M4-5 R11 forecast pair: worker ends before and after ready, each with a real W11 week compared with OFF
+(ETS-M45-R11-PRE-READY-CLEANUP, verification only; the game is not changed by it).
+
+One game process. A W11 test save of the Windows review's case (1836, Prussia, relief order 3,000 / 1,000 at W8) is
+written to a fresh temporary folder (the player's own saves are never read or written). The OFF result of its week
+is the reference ("원본"); every case below plays that week again and must give the same state hash and relief
+decision. After each case: this process's threads, open handles (Windows GetProcessHandleCount, Linux file
+descriptors), memory and live worker processes against a baseline taken after one clean worker generation.
+
+  A  shutdown before ready        x N  worker started, the week played while it warms (serial: not_ready, no
+                                       error), the pair shut down before ready
+  B  worker death before ready    x N  worker killed while it starts or warms, the week played (serial);
+                                       counted once as a death, no fallback_error (no answer was asked)
+  C  worker death after ready     x N  killed right after the answer was asked: fallback_error +1 exactly
+  D  late answer after ready      x N  wait limit 0: fallback_wait +1, the worker ended
+  E  reuse                             a new worker, ready: its answer used
+  F  save and resume                   the game saved and loaded, the week played at once, then again once ready
+  OFF                                  default OFF: no session, no worker
+
+    python tools/m45_r11_pre_ready_check.py [--count 6]
+
+A handle count that cannot be measured (-1) fails the check as 미검증 (unverified); it never passes.
+Exit code 0 = every check passed. Real app entry and exit: tools/m45_r9_app_pair_check.py.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import random
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _r10():
+    spec = importlib.util.spec_from_file_location("m45_r10_worker_check",
+                                                  os.path.join(ROOT, "tools", "m45_r10_worker_check.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--count", type=int, default=6)
+    args = ap.parse_args()
+    for f in (sys.stdout, sys.stderr):  # Korean words (미검증): a Windows console code page cannot print them
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+    os.environ.pop("ETS_M45_FORECAST_PAIR", None)
+    os.environ["ETS_M45_RELIEF_PILOT"] = "1"
+    T = _r10()
+    T._setup_game_imports()
+    import multiprocessing as mp
+
+    from game.core.persistence import save_simulation
+    from game.economy import forecast_pair as FP
+
+    tmp = tempfile.mkdtemp(prefix="ets_m45_r11_")
+    save = os.path.join(tmp, "W11.sgs")
+    T._make_save(save)
+    loader = T._Loader()
+    template = loader.load(save)
+    import copy
+
+    results: list[tuple[str, bool, str]] = []
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        results.append((name, ok, detail))
+        print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""), flush=True)
+
+    # OFF reference
+    FP.set_enabled(None)
+    off_default = (not FP.enabled()) and FP.session() is None
+    ref = T._step(copy.deepcopy(template), None)
+    check("OFF: default OFF starts no session and no worker; reference week played", off_default and
+          FP._SESSION is None, f"hash {ref['hash'][:12]}, {ref['wall_ms']:.0f} ms")
+
+    FP.MAX_FAILURES = 10 * args.count + 10  # this check counts real failures past the give-up limit
+    FP.set_enabled(True, check_pool=False)
+
+    def workers() -> int:
+        # R12: the pair's own registry (its workers are no longer on multiprocessing.active_children); both counted
+        return len(FP.live_workers()) + len([p for p in mp.active_children()
+                                             if p.name.startswith("ets-m45-forecast-pair")])
+
+    def snap() -> tuple:
+        return threading.active_count(), FP.open_handles(), T._rss_mb(), workers()
+
+    s = FP.session()
+    if not s.wait_ready(300):
+        check("a worker becomes ready", False, str(s.stats))
+        return 1
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    # R12: measured without this tool's own references to ended sessions / generations (their Python locks are one
+    # Semaphore handle each on Windows while referenced; not a leak of the pair), and with exactly one idle session
+    # (no worker) at every measurement, the baseline included
+    s = None
+    FP.session()
+    time.sleep(0.5)
+    import gc
+
+    gc.collect()
+    base = snap()
+    measured = base[1] >= 0 and base[2] >= 0
+    print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
+    check("handle and memory counts measurable on this platform (else 미검증)", measured,
+          f"handles {base[1]}, RSS {base[2]:.0f}")
+    tol = 1 if sys.platform == "win32" else 0  # Windows: one handle may come and go with the OS itself
+
+    base_census = FP.handle_census()
+    censuses: list = []
+
+    def settle(timeout: float = 5.0) -> tuple:
+        t0 = time.time()
+        FP.session()
+        gc.collect()
+        x = snap()
+        while (x[0], x[1], x[3]) != (base[0], base[1], 0) and time.time() - t0 < timeout:
+            gc.collect()
+            time.sleep(0.05)
+            x = snap()
+        censuses.append(FP.handle_census())
+        return x
+
+    def clean(x) -> bool:
+        return measured and x[1] >= 0 and x[0] == base[0] and abs(x[1] - base[1]) <= tol and x[3] == 0
+
+    def res(x) -> str:
+        return f"threads {x[0]} handles {x[1]} RSS {x[2]:.0f} MiB workers {x[3]}"
+
+    def delta(b: dict, a: dict, keys=("not_ready", "used", "fallback_error", "fallback_wait", "failed_generations",
+                                      "ended_death", "ended_timeout")) -> dict:
+        return {k: a.get(k, 0) - b.get(k, 0) for k in keys}
+
+    def wait_reaped(s, gen, timeout: float = 10.0) -> None:
+        t0 = time.time()
+        while not (gen.reaped and not gen.thread.is_alive()) and time.time() - t0 < timeout:
+            s.ready()
+            time.sleep(0.02)
+
+    rnd = random.Random(11)
+    # A: shutdown before ready
+    for i in range(args.count):
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        b = dict(s.stats)
+        r = T._step(copy.deepcopy(template), s)
+        was_ready = gen.ready
+        FP.shutdown()
+        FP.set_enabled(True, check_pool=False)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = None
+        x = settle()
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
+            d["failed_generations"] == 0 and d["fallback_error"] == 0 and (was_ready or d["not_ready"] >= 1)
+        check(f"A{i + 1} shutdown before ready", ok and not was_ready,
+              f"ready at shutdown {was_ready}, hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
+    # B: death before ready
+    done = tries = 0
+    while done < args.count and tries < 4 * args.count:
+        tries += 1
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        t0 = time.time()
+        while gen.pid < 0 and time.time() - t0 < 60:
+            time.sleep(0.005)
+        time.sleep(rnd.uniform(0.0, 0.3))
+        if gen.ready or gen.pid < 0:
+            FP.shutdown()
+            FP.set_enabled(True, check_pool=False)
+            continue
+        done += 1
+        b = dict(s.stats)
+        gen.proc_kill()  # R12: through the pair's process lock
+        r = T._step(copy.deepcopy(template), s)
+        wait_reaped(s, gen)
+        d = delta(b, s.stats)
+        FP.shutdown()  # also a replacement the week may have started
+        FP.set_enabled(True, check_pool=False)
+        reaped = gen.reaped
+        s = gen = None
+        x = settle()
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
+            d["failed_generations"] == 1 and d["ended_death"] == 1 and d["fallback_error"] == 0 and d["used"] == 0
+        check(f"B{done} worker death before ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
+    if done < args.count:
+        check("B enough deaths before ready", False, f"{done} of {args.count} (the worker was ready too soon)")
+    # C: death after ready, right after the answer was asked
+    for i in range(args.count):
+        s = FP.session()
+        if not s.wait_ready(300):
+            check(f"C{i + 1} ready", False, str(s.stats))
+            break
+        gen = s._gen
+        orig = s.submit
+
+        def submit_then_kill(*a, _orig=orig, _gen=gen, **k):
+            ok = _orig(*a, **k)
+            _gen.proc_kill()
+            return ok
+
+        s.submit = submit_then_kill
+        b = dict(s.stats)
+        try:
+            r = T._step(copy.deepcopy(template), s)
+        finally:
+            del s.submit
+        wait_reaped(s, gen)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = orig = submit_then_kill = None
+        x = settle()
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
+            d["fallback_error"] == 1 and d["failed_generations"] == 1 and d["used"] == 0
+        check(f"C{i + 1} worker death after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
+    # D: late answer after ready
+    for i in range(args.count):
+        s = FP.session()
+        if not s.wait_ready(300):
+            check(f"D{i + 1} ready", False, str(s.stats))
+            break
+        gen = s._gen
+        b = dict(s.stats)
+        w0, f0 = FP.MIN_WAIT_S, FP.WAIT_FACTOR
+        FP.MIN_WAIT_S, FP.WAIT_FACTOR = 0.0, 0.0
+        try:
+            r = T._step(copy.deepcopy(template), s)
+        finally:
+            FP.MIN_WAIT_S, FP.WAIT_FACTOR = w0, f0
+        wait_reaped(s, gen)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = orig = submit_then_kill = None
+        x = settle()
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
+            d["fallback_wait"] == 1 and d["ended_timeout"] == 1 and d["used"] == 0
+        check(f"D{i + 1} late answer after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
+    # E: reuse
+    s = FP.session()
+    ok_ready = s.wait_ready(300)
+    b = dict(s.stats)
+    r = T._step(copy.deepcopy(template), s)
+    d = delta(b, s.stats)
+    check("E reuse: a new worker, ready, its answer used", ok_ready and r["hash"] == ref["hash"] and d["used"] == 1,
+          f"{d}, {r['wall_ms']:.0f} ms")
+    # F: save and resume
+    p2 = os.path.join(tmp, "resaved.sgs")
+    save_simulation(copy.deepcopy(template), p2)
+    b = dict(s.stats)
+    core = loader.load(p2)
+    r1 = T._step(core, s)
+    core = loader.load(p2)
+    r2 = T._step(core, s)
+    d = delta(b, s.stats)
+    check("F save and resume: loaded and played at once, twice", r1["hash"] == ref["hash"] and r2["hash"] ==
+          ref["hash"] and d["fallback_error"] == 0 and d["failed_generations"] == 0,
+          f"{d}, {r1['wall_ms']:.0f} / {r2['wall_ms']:.0f} ms")
+    FP.shutdown()
+    s = core = None
+    x = settle()
+    check("end: after shutdown back to the baseline", clean(x) and x[2] - base[2] < 20.0,
+          f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
+    # R12: per kind of handle, every case's census: the pair's own kinds exactly back, no other kind growing
+    bad = FP.census_gate(base_census, censuses)
+    check("handles by kind (R12): own pipes / process handles exactly back, no other kind growing", not bad,
+          f"baseline {base_census['kinds'] if base_census else None}, end "
+          f"{censuses[-1]['kinds'] if censuses and censuses[-1] else None}; {bad or 'no problem'}")
+    allok = bool(results) and all(r[1] for r in results)
+    if not measured:
+        print("RESULT: FAIL (미검증: handle / memory count unavailable)")
+        return 1
+    print(f"test saves in {tmp}")
+    print("RESULT:", "PASS" if allok else "FAIL")
+    return 0 if allok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
