@@ -126,7 +126,8 @@ def main() -> int:
     print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
     check("handle and memory counts and kernel-object identity measurable on this platform (else 미검증)", measured,
           f"handles {base[1]}, RSS {base[2]:.0f}, identity by {ident.how}, {len(ident.refs)} baseline handles "
-          f"referenced{', problems ' + str(ident.problems) if ident.problems else ''}")
+          f"referenced, held by slot only (the system refuses a reference) {ident.slot_only_kinds() or 'none'}"
+          f"{', problems ' + str(ident.problems) if ident.problems else ''}")
     tol = 0  # R13: exact on every platform (R12 let Windows differ by 1)
 
     censuses: list = []

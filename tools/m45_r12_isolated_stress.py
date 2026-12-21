@@ -305,7 +305,8 @@ def identity_controls(FP) -> bool:
     elif win:
         disagree = -1  # the documented call is not on this system: the cross-check is 미검증
     ok = ok and disagree == 0
-    print(f"identity control 1 (stable fixed baseline, {len(b.refs)} handles referenced, {b.how}): "
+    print(f"identity control 1 (stable fixed baseline, {len(b.refs)} handles referenced, {b.how}, held by slot only "
+          f"(the system refuses a reference) {b.slot_only_kinds() or 'none'}): "
           + " | ".join(rows) + (f"; CompareObjectHandles vs NtCompareObjects disagreements {disagree}" if win else ""),
           flush=True)
     ok = release(b, "control 1") and ok
@@ -833,7 +834,7 @@ def child(case: str, count: int, out_path: str) -> int:
               "end": {"threads": end["threads"], "census": end["census"]}, "rss_change_mb": rss,
               "totals": [r["census"]["total"] if r["census"] else -1 for r in rows], "sample": sample,
               "host_closed": host_closed, "host_replaced": host_replaced, "new_handles": new_handles,
-              "identity": ident[0].how, "diagnostic_references": rel}
+              "identity": ident[0].how, "diagnostic_references": rel, "slot_only": ident[0].slot_only_kinds()}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     return 0 if not problems else 1
@@ -908,7 +909,8 @@ def main() -> int:
         if o["case"] == "off" and o["result"]:
             for h in o["result"].get("host_replaced", []):
                 off_rep.update(h)
-            print(f"OFF control: {o['result'].get('sample')}; identity by {o['result'].get('identity')}; "
+            print(f"OFF control: {o['result'].get('sample')}; identity by {o['result'].get('identity')}; held by "
+                  f"slot only (the system refuses a reference) {o['result'].get('slot_only') or 'none'}; "
                   f"diagnostic references {o['result'].get('diagnostic_references')}")
     print(f"OFF control: kinds the host replaced by itself (another object, within the baseline count): "
           f"{sorted(off_rep) or 'none'}")

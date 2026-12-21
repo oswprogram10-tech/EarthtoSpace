@@ -1177,6 +1177,44 @@ def test_another_object_in_the_same_slot_fails_the_gate():
         close(hb)
 
 
+def test_a_baseline_problem_never_stops_the_run_being_judged_and_slot_only_kinds_are_exact():
+    """A baseline problem (a handle that could not be referenced) is reported and the run is still judged (the
+    first Windows run of this gate returned early on it and so judged nothing). A kind the system refuses to
+    reference (Windows EtwRegistration) is held to its baseline by slot: one of its handles going fails."""
+    tmp = tempfile.mkdtemp(prefix="ets_m45_id_test_")
+    path = os.path.join(tmp, "same.txt")
+    with open(path, "w") as f:
+        f.write("x")
+    fa = os.open(path, os.O_RDONLY) if sys.platform != "win32" else None
+    if fa is None:
+        pytest.skip("POSIX descriptors stand in for the Windows kinds here; Windows runs the real ones in --probe")
+    base = _baseline()
+    b = base[2]
+    b.problems.append("simulated: no reference to one baseline handle: 미검증")
+    os.close(fa)
+    fb = os.open(path, os.O_RDONLY)
+    assert fb == fa
+    bad = FP.census_gate(b, [b.census()])
+    assert any("simulated" in x for x in bad) and any(f"new file {fb} " in x for x in bad), bad
+    os.close(fb)
+    b.problems.clear()
+    # a kind held by slot only: move one baseline handle from a reference to the slot-only set, then close it
+    fc = os.open(path, os.O_RDONLY)
+    base2 = _baseline()
+    b2 = base2[2]
+    k, d, ref = b2.refs.pop(fc)
+    from game.economy import handle_identity as HI
+
+    os.close(ref)
+    with HI._REG_LOCK:
+        HI._HELD.discard(ref)
+    b2.slot_only[fc] = (k, d)
+    assert not FP.census_gate(b2, [b2.census()])  # unchanged: passes
+    os.close(fc)
+    bad = FP.census_gate(b2, [b2.census()])
+    assert any("held by slot" in x for x in bad), bad
+
+
 def test_a_kept_outbox_mutex_of_a_real_generation_fails_the_gate(pair_on):
     """The independent Windows review's 3/3 miss: a real generation's ``_Gen.outbox.mutex`` deliberately kept. On
     Windows (a Python lock is one Semaphore) the gate must fail while it is kept, and pass against the same fixed

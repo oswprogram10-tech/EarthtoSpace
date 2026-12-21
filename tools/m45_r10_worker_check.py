@@ -433,7 +433,8 @@ def failures(args) -> int:
           f"workers {base_none[3]}")
     print(f"baseline (idle S)      threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}; "
           f"S over no session (by kernel object): new {FP.census_new(ident_none, s_over_none)}, "
-          f"gone {FP.census_gone(ident_none, s_over_none)}; identity by {ident_s.how}")
+          f"gone {FP.census_gone(ident_none, s_over_none)}; identity by {ident_s.how}; held by slot only (the system "
+          f"refuses a reference) {ident_s.slot_only_kinds() or 'none'}")
     rows, row_census = [], []
     for i in range(args.count):
         s = FP.session()

@@ -32,7 +32,7 @@ jobs:
       - name: Handle count and handle census are measured (else 미검증)
         run: python -c "import game.core.engine; from game.economy import forecast_pair as F; n = F.open_handles(); c = F.handle_census(); print('handles', n); print('census', c and c['total'], c and c['kinds']); assert n > 0 and c is not None"
       - name: Kernel-object identity is measured (else 미검증)
-        run: python -c "import game.core.engine; from game.economy import forecast_pair as F; b = F.identity_baseline(); print('identity', b.how, 'referenced', len(b.refs), 'problems', b.problems); g = F.census_gate(b, [b.census()]); print('gate', g); r = b.close(); print('release', r); assert not b.problems and not g and r['ok']"
+        run: python -c "import game.core.engine; from game.economy import forecast_pair as F; b = F.identity_baseline(); print('identity', b.how, 'referenced', len(b.refs), 'slot only', b.slot_only_kinds(), 'problems', b.problems); g = F.census_gate(b, [b.census()]); print('gate', g); r = b.close(); print('release', r); assert not b.problems and not g and r['ok']"
       - name: What each kind of handle is made of, hold control, identity controls (same slot x5 kinds, kept outbox mutex, stable baseline)
         if: always()
         run: python tools/m45_r12_isolated_stress.py --probe

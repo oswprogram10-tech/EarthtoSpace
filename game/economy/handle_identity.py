@@ -20,7 +20,12 @@ How (no slot number or access value is taken as identity):
   file description). Same object -> "same"; another object, or a slot that was not in the baseline -> "new"; a
   baseline slot no longer referring to its object -> "gone".
 * Anything not measured (no reference could be taken, the comparison failed, the platform offers neither call) is
-  "unverified" and fails the gate: never passed, never hidden.
+  "unverified" and fails the gate: never passed, never hidden. The one exception is named, not hidden: a kind the
+  system itself refuses to reference (Windows ``DuplicateHandle`` answers ERROR_NOT_SUPPORTED; measured on Windows
+  Server 2022 / Python 3.12: only ``EtwRegistration``, the ETW provider registrations of loaded system DLLs, never
+  opened by the pair). Its kernel-object identity cannot be measured from user mode, so it is held to its baseline
+  by slot: exactly the same set of slots with the same type and access and the same count, no new handle of that
+  kind; any change fails. Every census lists these kinds and counts under ``slot_only``.
 
 The gate (``Baseline.gate``), with no allowance and no moving baseline:
 
@@ -52,6 +57,7 @@ _STATUS_SUCCESS = 0
 _STATUS_NOT_SAME_OBJECT = 0xC00001AC
 _STATUS_INVALID_HANDLE = 0xC0000008
 _DUPLICATE_SAME_ACCESS = 2
+_ERROR_NOT_SUPPORTED = 50  # DuplicateHandle of a kind the system does not allow to be referenced
 _KCMP_FILE = 0
 _SYS_KCMP = {"x86_64": 312, "amd64": 312, "aarch64": 272, "arm64": 272}
 
@@ -198,6 +204,7 @@ class Baseline:
         self.how = "NtCompareObjects (CompareObjectHandles)" if WIN else "kcmp(KCMP_FILE)"
         self.problems: list = []  # anything that makes this baseline unverified
         self.refs: dict = {}  # slot -> (kind, detail, reference)
+        self.slot_only: dict = {}  # slot -> (kind, detail): kinds the system refuses to reference (see module text)
         self.closed = False
         self.release_report: dict | None = None
         try:
@@ -221,21 +228,23 @@ class Baseline:
         if tab is None:
             self.problems.append("handle table unavailable")
             return True
-        refs, failed = {}, []
+        refs, failed, slot_only = {}, [], {}
         for v, k, d in tab:
             ref, err = self._p.reference(v)
             if ref:
                 refs[v] = (k, d, ref)
                 with _REG_LOCK:
                     _HELD.add(ref)
+            elif WIN and err == _ERROR_NOT_SUPPORTED:
+                slot_only[v] = (k, d)  # the system refuses a reference to this kind: held to the baseline by slot
             else:
                 failed.append((v, k, d, err))
-        self.refs = refs
+        self.refs, self.slot_only = refs, slot_only
         again = self._snapshot()
         if again is None:
             self.problems.append("handle table unavailable")
             return True
-        if {(v, k) for v, k, _ in again} != {(v, k) for v, k, _ in tab} or \
+        if {(v, k, d) for v, k, d in again} != {(v, k, d) for v, k, d in tab} or \
                 any(self._p.same(refs[v][2], v) != "same" for v, *_ in again if v in refs):
             return False  # the host opened or closed a handle meanwhile: take the baseline again
         for v, k, d, err in failed:
@@ -274,6 +283,10 @@ class Baseline:
                 return None
             rows, unverified, retry = [], [], False
             for v, k, d in tab:
+                so = self.slot_only.get(v)
+                if so is not None:  # a kind the system refuses to reference: the same slot, type and access only
+                    rows.append([_fmt(v), k, self._detail(k, d), "slot" if so == (k, d) else "new"])
+                    continue
                 r = self.refs.get(v)
                 if r is None or r[0] != k:
                     rows.append([_fmt(v), k, self._detail(k, d), "new"])
@@ -290,15 +303,20 @@ class Baseline:
                     unverified.append(f"{k} {_fmt(v)}: {verdict}")
             if retry:
                 continue
-            same_slots = {r[0] for r in rows if r[3] == "same"}
-            gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, _ref) in sorted(self.refs.items())
-                    if _fmt(v) not in same_slots]
+            same_slots = {r[0] for r in rows if r[3] in ("same", "slot")}
+            gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, *_ref) in
+                    sorted(list(self.refs.items()) + list(self.slot_only.items())) if _fmt(v) not in same_slots]
             replaced = [r[0] for r in rows if r[3] == "new" and int(r[0], 0) in self.refs]
+            slot_only: dict = {}
+            for r in rows:
+                if r[3] == "slot":
+                    slot_only[r[1]] = slot_only.get(r[1], 0) + 1
             kinds: dict = {}
             for r in rows:
                 kinds[r[1]] = kinds.get(r[1], 0) + 1
             return {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
-                    "replaced_same_slot": sorted(replaced), "unverified": unverified + list(self.problems),
+                    "replaced_same_slot": sorted(replaced), "slot_only": slot_only,
+                    "unverified": unverified + list(self.problems),
                     "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
         return None
 
@@ -315,17 +333,23 @@ class Baseline:
 
     def gate(self, series: list) -> list:
         """The problems of a run's measurements against this baseline ([] = passes); see the module text."""
-        if self.problems:
-            return [f"baseline: {p}" for p in self.problems]
+        bad = [f"baseline: {p}" for p in self.problems]  # reported, and the run is still judged below
         if self.census0 is None or not series or any(c is None for c in series):
-            return ["handle census unavailable: 미검증"]
-        bad = []
+            return bad + ["handle census unavailable: 미검증"]
+        so_kinds = {k for k, _d in self.slot_only.values()}
         for i, c in enumerate(series):
             if c.get("how") != self.how:
                 bad.append(f"iteration {i}: not measured against this baseline: 미검증")
                 continue
             for u in c["unverified"]:
                 bad.append(f"iteration {i}: identity unverified: {u}: 미검증")
+            if so_kinds:  # held by slot: every such baseline slot still there unchanged, no new handle of the kind
+                kept = {r[0] for r in c["handles"] if r[3] == "slot"}
+                lost = sorted(f"{k} {_fmt(v)}" for v, (k, _d) in self.slot_only.items() if _fmt(v) not in kept)
+                extra = sorted(f"{r[1]} {r[0]}" for r in c["handles"] if r[3] == "new" and r[1] in so_kinds)
+                if lost or extra:
+                    bad.append(f"iteration {i}: handles held by slot (the system refuses a reference) changed: "
+                               f"gone or changed {lost[:6]}, new {extra[:6]}")
             for slot, k, d in self.new(c):
                 if not WIN or k in PAIR_KINDS:
                     same_slot = " (same slot as a baseline handle, another object)" if slot in \
@@ -344,6 +368,13 @@ class Baseline:
                 bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(self.census0['pipes']))}")
         return bad
 
+    def slot_only_kinds(self) -> dict:
+        """{kind: count} of the baseline handles held by slot only (the system refuses a reference to them)."""
+        out: dict = {}
+        for k, _d in self.slot_only.values():
+            out[k] = out.get(k, 0) + 1
+        return out
+
     def host_closed(self, c: dict | None) -> dict:
         """Baseline handles of kinds other than the pair's own that no longer refer to their object: {kind: [slot]}."""
         out: dict = {}
@@ -358,8 +389,9 @@ class Baseline:
         out: dict = {}
         if not WIN or c is None:
             return out
+        so_kinds = {k for k, _d in self.slot_only.values()}
         for slot, k, _d in self.new(c):
-            if k not in PAIR_KINDS:
+            if k not in PAIR_KINDS and k not in so_kinds:
                 out.setdefault(k, []).append(slot + ("*" if slot in c["replaced_same_slot"] else ""))
         return out
 
