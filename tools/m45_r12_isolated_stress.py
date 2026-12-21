@@ -120,10 +120,17 @@ def probe() -> int:
         "queue.Queue": lambda: queue.Queue(),
         "spawn Pipe(duplex=False)": lambda: mp.get_context("spawn").Pipe(duplex=False),
     }
+    win = sys.platform == "win32"
+    lock_kind = {"Semaphore": n} if win else {}
+    expect = {"threading.Lock": lock_kind, "threading.RLock": lock_kind, "threading.Event": lock_kind,
+              "queue.Queue": lock_kind, "spawn Pipe(duplex=False)": {"File": 2 * n} if win else {"pipe": 2 * n}}
+    expect_proc = {"File": 1, "Process": 1} if win else {"pipe": 2}
     base = kinds()
     if base is None:
         print("handle census unavailable: 미검증")
         return 1
+    # PASS: every sort makes exactly the kinds expected while alive, and after all of them are dropped this process
+    # is back to where it started (a single handle the runtime moves between steps is printed, not hidden)
     for name, make in makers.items():
         a = kinds()
         objs = [make() for _ in range(n)]
@@ -133,8 +140,8 @@ def probe() -> int:
                 c.close()
         del objs
         after = diff(a, kinds())
-        print(f"{n} x {name:26s} alive: {live}   dropped: {after}", flush=True)
-        ok = ok and not after
+        print(f"{n} x {name:26s} alive: {live}   dropped: {after}   expected alive: {expect[name]}", flush=True)
+        ok = ok and live == expect[name]
     a = kinds()
     p = mp.get_context("spawn").Process(target=time.sleep, args=(0.0,))
     p.start()
@@ -143,8 +150,12 @@ def probe() -> int:
     p.close()
     del p
     after = diff(a, kinds())
-    print(f"1 x {'started Process':27s} ended, not closed: {live}   closed: {after}", flush=True)
-    ok = ok and not after
+    print(f"1 x {'started Process':27s} ended, not closed: {live}   closed: {after}   expected: {expect_proc}",
+          flush=True)
+    ok = ok and live == expect_proc
+    net = diff(base, kinds())
+    print(f"net change after every object dropped: {net or 'none'}", flush=True)
+    ok = ok and not net
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)
     return 0 if ok else 1
 
