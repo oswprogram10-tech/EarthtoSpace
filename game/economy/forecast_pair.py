@@ -70,8 +70,10 @@ Reclamation of ended objects (ETS-M45-R13-INTEGRATION)
   -> 53 Semaphores for 0 -> 1 -> 2 -> 1 -> 0 ended generations held by a tool).
 * ``live_objects()`` counts the generations, sender threads, worker ``Process`` objects and pipe ends that still
   exist (weakly registered, so the count itself holds nothing), and the threads not yet joined. The checks require
-  them all to be 0 once a session is closed, the pair's own handles and the Semaphores of Python locks back exactly,
-  and no kind of handle above where it was (``census_gate``: no growth allowance).
+  them all to be 0 once a session is closed; and by the identity of every handle (``census_gate``): no handle
+  opened during the run may stay open, the pair's own kinds and Python locks' Semaphores are the very baseline
+  handles, and a baseline handle the host closed by itself is listed by its identity (no growth allowance, no moving
+  baseline).
 
 Turn on: environment ``ETS_M45_FORECAST_PAIR=1`` before the game starts (``build/m2_app.py`` then also sizes the
 game's Numba thread pool, unless ``NUMBA_NUM_THREADS`` is set), or ``set_enabled(True)`` (tools, tests).
@@ -380,17 +382,23 @@ def handle_census() -> dict | None:
                     return None
                 n = struct.unpack_from("<Q", buf, 0)[0]
                 kinds: dict = {}
+                handles = []
                 for i in range(int(n)):
-                    at = 16 + 40 * i  # PROCESS_HANDLE_TABLE_ENTRY_INFO, 40 bytes; ObjectTypeIndex at 28
+                    # PROCESS_HANDLE_TABLE_ENTRY_INFO, 40 bytes: HandleValue at 0, GrantedAccess at 24,
+                    # ObjectTypeIndex at 28
+                    at = 16 + 40 * i
                     if at + 40 > size:
                         return None
-                    t = struct.unpack_from("<I", buf, at + 28)[0]
+                    value = struct.unpack_from("<Q", buf, at)[0]
+                    access, t = struct.unpack_from("<II", buf, at + 24)
                     k = names.get(t, f"type#{t}")
                     kinds[k] = kinds.get(k, 0) + 1
-                return {"total": int(n), "kinds": kinds, "pipes": [], "how": "NtQueryInformationProcess/51"}
+                    handles.append([f"0x{value:x}", k, f"0x{access:x}"])  # R13: the identity of each handle
+                return {"total": int(n), "kinds": kinds, "pipes": [], "handles": sorted(handles),
+                        "how": "NtQueryInformationProcess/51"}
             return None
         if os.path.isdir("/proc/self/fd"):
-            kinds, pipes = {}, []
+            kinds, pipes, handles = {}, [], []
             fds = os.listdir("/proc/self/fd")
             for fd in fds:
                 try:
@@ -407,43 +415,76 @@ def handle_census() -> dict | None:
                 else:
                     k = "file"
                 kinds[k] = kinds.get(k, 0) + 1
-            return {"total": sum(kinds.values()), "kinds": kinds, "pipes": sorted(pipes), "how": "/proc/self/fd"}
+                handles.append([str(fd), k, link])  # R13: the identity of each descriptor
+            return {"total": sum(kinds.values()), "kinds": kinds, "pipes": sorted(pipes), "handles": sorted(handles),
+                    "how": "/proc/self/fd"}
     except Exception:  # noqa: BLE001 - a measurement only
         return None
     return None
 
 
-def census_gate(base: dict | None, series: list, final: bool = True) -> list:
-    """The per-resource check of a run against its baseline (ETS-M45-R12, strict since R13): the problems found, []
-    when it passes. No allowance for growth:
+def _ids(c: dict) -> set:
+    return {tuple(h) for h in c.get("handles", [])}
 
-    * Not measured (None) fails.
-    * ``EXACT_KINDS`` (the pair's own pipes / File / Process, and on Windows the Semaphores of Python locks) must be
-      exactly the baseline at every iteration; on Linux the open pipes must be the very same ones.
-    * No other kind may ever be above the baseline either (R12 let them grow by what the first half had seen). One
-      may be below it: Windows closes handles of its own (an idle ALPC connection, a thread-pool thread with its
-      event), which no leak can cause; ``census_host_closed`` lists them so they are shown, not hidden.
+
+def census_new(base: dict | None, c: dict | None) -> list:
+    """Handles open now that were not open at the baseline (identity: Windows handle value, object type and granted
+    access; Linux descriptor number, kind and target), sorted."""
+    if base is None or c is None:
+        return []
+    return sorted(_ids(c) - _ids(base))
+
+
+def census_gone(base: dict | None, c: dict | None) -> list:
+    """Handles open at the baseline that are closed now (same identity), sorted: the evidence for a count below the
+    baseline (each one existed before the run, so nothing the run opened)."""
+    if base is None or c is None:
+        return []
+    return sorted(_ids(base) - _ids(c))
+
+
+def census_gate(base: dict | None, series: list, final: bool = True) -> list:
+    """The per-resource check of a run against its baseline (ETS-M45-R12; R13: by the identity of every handle): the
+    problems found, [] when it passes. No allowance, no moving baseline:
+
+    * Not measured (None, or a census without handle identities) fails.
+    * A handle that was not open at the baseline and is still open (``census_new``) fails, whatever its kind: a new
+      handle not taken back.
+    * A baseline handle of ``EXACT_KINDS`` (the pair's own pipes / File / Process, and on Windows the Semaphores of
+      Python locks) that is gone fails too: those kinds must be exactly the baseline's handles (Linux: the same
+      pipes).
+    * A baseline handle of any other kind that is gone (``census_gone``) is not a leak (it existed before the run;
+      Windows closes some of its own: idle ALPC connections, thread-pool threads with their events and timers, seen
+      also with the worker OFF) and is listed by its identity as evidence, not hidden.
     A handle the host opens and closes by itself is told apart only by waiting a bounded time for it to go
     (``settled_census``). ``final`` is kept for callers; every iteration is held to the same rule."""
     bad = []
     if base is None or not series or any(c is None for c in series):
         return ["handle census unavailable: 미검증"]
+    if "handles" not in base or any("handles" not in c for c in series):
+        return ["handle identities unavailable: 미검증"]
     for i, c in enumerate(series):
-        for k in sorted(set(base["kinds"]) | set(c["kinds"])):
-            b, n = base["kinds"].get(k, 0), c["kinds"].get(k, 0)
-            if (k in EXACT_KINDS and n != b) or n > b:
-                bad.append(f"iteration {i}: {k} {b} -> {n}")
+        for h in census_new(base, c):
+            bad.append(f"iteration {i}: new {h[1]} {h[0]} ({h[2]}) not closed")
+        for h in census_gone(base, c):
+            if h[1] in EXACT_KINDS:
+                bad.append(f"iteration {i}: baseline {h[1]} {h[0]} ({h[2]}) gone")
+        for k in EXACT_KINDS:  # implied by the identities; kept as a count check of its own
+            if c["kinds"].get(k, 0) != base["kinds"].get(k, 0):
+                bad.append(f"iteration {i}: {k} {base['kinds'].get(k, 0)} -> {c['kinds'].get(k, 0)}")
         if c["pipes"] != base["pipes"]:
             bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(base['pipes']))}")
     return bad
 
 
 def census_host_closed(base: dict | None, c: dict | None) -> dict:
-    """Kinds below the baseline that the pair never holds (closed by the host itself): {kind: change}."""
-    if base is None or c is None:
-        return {}
-    return {k: c["kinds"].get(k, 0) - v for k, v in sorted(base["kinds"].items())
-            if k not in EXACT_KINDS and c["kinds"].get(k, 0) < v}
+    """Baseline handles of kinds the pair never holds that are closed now, by kind: {kind: [identity, ...]} (each
+    one open before the run: the evidence behind a count below the baseline)."""
+    out: dict = {}
+    for h in census_gone(base, c):
+        if h[1] not in EXACT_KINDS:
+            out.setdefault(h[1], []).append(h[0] if h[1] != "file" else f"{h[0]} {h[2]}")
+    return out
 
 
 def python_sync_objects() -> dict:

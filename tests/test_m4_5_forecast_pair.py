@@ -22,7 +22,8 @@ What is proved here, on real calls:
    proc_lock (Windows R11 crashed once with 0xc0000008 when a wait in one thread met a close in another); the worker
    is not on multiprocessing's list of children; and "nothing left behind" is checked per kind of handle (the pair's
    own pipes / process handles exactly, every other kind for growth), not only as one total.
-8. (R13) Ended objects are reclaimed, not tolerated: every kind of handle back exactly (no growth allowance), the
+8. (R13) Ended objects are reclaimed, not tolerated: no handle opened during a check stays open, judged by the
+   identity of every handle (a baseline handle the host closed is listed, never a new one; no growth allowance), the
    pair's generations, sender threads, Process objects and pipe ends gone (``live_objects`` all 0), a sender thread
    that ended its own generation joined at the next use; ended generations a caller still holds keep only their own
    Python locks (never a pipe, process or thread handle) and go when let go (0 -> 1 -> 2 -> 1 -> 0); and a normal
@@ -1061,6 +1062,8 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
             assert objs["generations"] == k and objs["unjoined"] == 0 and objs["workers"] == 0, (cycle, k, objs)
             assert objs["threads"] == k  # the thread objects of the held generations only (all joined)
         assert not _no_objects_left(), _no_objects_left()
+        x = _settle(base)  # none held: no handle opened meanwhile is still open (by identity), the same threads
+        assert _same(x, base), (cycle, FP.census_gate(base[1], [x[1]]))
     if sys.platform != "win32":
         assert share == {}, share
 
