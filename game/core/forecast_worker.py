@@ -6,7 +6,7 @@ target lives here: importing ``game.core`` loads the engine and the economy in t
 from __future__ import annotations
 
 
-def worker_main(inq, outq, threads: int = 1) -> None:
+def worker_main(req, rep, threads: int = 1, warm_path: str = "") -> None:
     from game.economy import forecast_pair
 
-    forecast_pair._worker_main(inq, outq, threads)
+    forecast_pair._worker_main(req, rep, threads, warm_path)

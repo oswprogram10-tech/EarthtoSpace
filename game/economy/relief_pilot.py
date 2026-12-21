@@ -260,6 +260,7 @@ def enable(state) -> None:
         "orders": [],
         "log": [],
     }
+    forecast_pair.start_soon()  # ETS-M45-R10 (default OFF): the worker warms in the background, nobody waits for it
 
 
 # ------------------------------------------------------------------------------------------------- lookups
@@ -547,9 +548,7 @@ def week_start(state) -> list[dict]:
     if not _projecting(state) and any(o["status"] == "open" and o["dispatch_open"] for o in d["orders"]):
         # the week as it starts (after the commands): the projection replays this whole week from here
         _WEEK_COPY[id(state)] = (week, copy.deepcopy(state))
-        pair = forecast_pair.session()  # ETS-M45-R9-FORECAST-PAIR (default OFF): warm the 2nd process in time
-        if pair is not None:
-            pair.warm_up(_WEEK_COPY[id(state)][1], week)
+        forecast_pair.start_soon()  # ETS-M45-R9/R10 forecast pair (default OFF): (re)start the worker in the background
     dis = d["disaster"]
     if not dis["struck"] and week >= int(dis["week"]):
         r = region_row(state, int(dis["region_uid"]))
@@ -1230,7 +1229,8 @@ def protect_allowance(state, o: dict, c: int, dst: int, week: int, remaining: fl
                          "horizon": PROTECT_HORIZON_WEEKS, "unchecked": True, "checked_week": int(week)}
     start = entry[1]
     # ETS-M45-R9-FORECAST-PAIR (default OFF): the start goes to the second process now, so the transfer overlaps the
-    # base run; see forecast_pair for which single trial may run there and why that is the serial result
+    # base run; see forecast_pair for which single trial may run there and why that is the serial result. A worker
+    # not ready yet (R10) gives -1 at once: every projection runs here, as when OFF.
     pair = forecast_pair.session()
     token = pair.prepare(start, week) if pair is not None else -1
     try:
@@ -1510,6 +1510,7 @@ def decode(raw: Any, state) -> dict:
         state.m45_relief = keep
     if errs:
         raise ReliefPilotError("; ".join(errs[:3]))
+    forecast_pair.start_soon()  # ETS-M45-R10 (default OFF): a loaded relief game; the worker warms in the background
     return d
 
 
