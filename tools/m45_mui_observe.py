@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import deque
 import os
 import subprocess
 import sys
@@ -165,8 +166,24 @@ def _t_worker_killed_mid_read():
     return str(box)
 
 
+def _t_getwindowsversion():
+    if not hasattr(sys, "getwindowsversion"):
+        return "n/a (Windows only)"
+    return str(sys.getwindowsversion())
+
+
+def _t_platform_fresh():
+    """platform's answers recomputed (its caches cleared): win32_ver, uname, platform."""
+    import platform
+
+    platform._uname_cache = None  # win32_ver and platform() are not cached; uname is
+    return f"{platform.win32_ver()} {platform.uname()} {platform.platform()}"
+
+
 TRIGGERS = {
     "none": lambda: "nothing done",
+    "sys_getwindowsversion": _t_getwindowsversion,
+    "platform_fresh": _t_platform_fresh,
     "close_invalid_handle": _t_close_invalid,
     "format_error": _t_format_error,
     "stat_missing": _t_stat_missing,
@@ -229,87 +246,103 @@ def matrix() -> bool:
     return ok
 
 
-# ------------------------------------------------------------------------------------------- the pytest plugin
-_EVENTS: list = []
+# ------------------------------------------------------------------------- the hooks (pytest plugin or installed)
+_EVENTS: list = []  # the start, the test's checkpoints and every .mui change, each with what came just before it
+_RECENT: deque = deque(maxlen=8)  # the latest observed events (raises and audit events), any thread
+_COUNTS: dict = {}  # raises by kind/winerror and audit events by name, all observed
 _LAST: dict = {}
 _GUARD = threading.local()
 _LOCK = threading.Lock()
 _TOOL: list = []
 _T0 = time.perf_counter()
+_AUDIT_SKIP = ("ctypes.", "sys._getframe", "object.__getattr__", "sys._current_frames", "builtins.id")
 
 
-def _record(where: str, extra: dict) -> None:
-    if getattr(_GUARD, "busy", False) and where != "raise":
-        return  # already inside a recording on this thread (never re-enter the lock)
-    was = getattr(_GUARD, "busy", False)
-    _GUARD.busy = True  # an error raised by the listing itself is not observed (and cannot re-enter)
-    try:
-        _record_locked(where, extra)
-    finally:
-        _GUARD.busy = was
-
-
-def _record_locked(where: str, extra: dict) -> None:
+def _check(where: str, extra: dict, keep: bool) -> None:
+    """List the .mui files now; keep the event when asked or when the list changed (with the recent events)."""
     global _LAST
-    with _LOCK:  # callbacks come from every thread: one listing and comparison at a time, in order
-        now = mui_files()
-        changed = now != _LAST
-        ev = {"t": round(time.perf_counter() - _T0, 4), "thread": threading.current_thread().name,
-              "where": where, **extra, "mui": now, "changed": changed}
-        if changed:
-            ev["new"] = {s: p for s, p in now.items() if _LAST.get(s) != p}
-            ev["gone"] = sorted(set(_LAST) - set(now))
-        _EVENTS.append(ev)
-        _LAST = now
+    if getattr(_GUARD, "busy", False):
+        return  # inside a check on this thread: what the listing itself raises or audits is not observed
+    _GUARD.busy = True
+    try:
+        with _LOCK:  # callbacks come from every thread: one listing and comparison at a time, in order
+            now = mui_files()
+            changed = now != _LAST
+            brief = {"t": round(time.perf_counter() - _T0, 4), "thread": threading.current_thread().name,
+                     "where": where, **extra}
+            if changed or keep:
+                ev = dict(brief, mui=now, changed=changed, recent=list(_RECENT))
+                if changed:
+                    ev["new"] = {s: p for s, p in now.items() if _LAST.get(s) != p}
+                    ev["gone"] = sorted(set(_LAST) - set(now))
+                _EVENTS.append(ev)
+            _RECENT.append(brief)
+            _LAST = now
+    finally:
+        _GUARD.busy = False
+
+
+def _count(key: str) -> None:
+    _COUNTS[key] = _COUNTS.get(key, 0) + 1
 
 
 def _on_raise(code, offset, exc):
     if getattr(_GUARD, "busy", False) or not isinstance(exc, (OSError, EOFError)):
         return
-    _GUARD.busy = True
+    line = None
     try:
-        line = None
-        try:
-            for start, _end, ln in code.co_lines():
-                if start <= offset:
-                    line = ln
-        except Exception:  # noqa: BLE001
-            pass
-        _record("raise", {"exc": type(exc).__name__, "winerror": getattr(exc, "winerror", None),
-                          "msg": str(exc)[:160], "at": f"{os.path.basename(code.co_filename)}:{line} "
-                                                     f"{code.co_name}"})
-    finally:
-        _GUARD.busy = False
+        for start, _end, ln in code.co_lines():
+            if start <= offset:
+                line = ln
+    except Exception:  # noqa: BLE001
+        pass
+    _count(f"raise {type(exc).__name__}/{getattr(exc, 'winerror', None)}")
+    _check("raise", {"exc": type(exc).__name__, "winerror": getattr(exc, "winerror", None), "msg": str(exc)[:160],
+                     "at": f"{os.path.basename(code.co_filename)}:{line} {code.co_name}"}, keep=False)
 
 
-def pytest_configure(config):
-    global _LAST
-    _LAST = mui_files()
-    _EVENTS.append({"t": 0.0, "where": "session start", "mui": _LAST, "changed": False})
+def _on_audit(event: str, args) -> None:
+    if getattr(_GUARD, "busy", False) or event.startswith(_AUDIT_SKIP):
+        return
+    try:
+        detail = repr(args)[:160]
+    except Exception:  # noqa: BLE001
+        detail = "?"
+    _count(f"audit {event}")
+    _check("audit", {"event": event, "args": detail}, keep=False)
 
 
 def _start_monitoring() -> None:
-    """From the test's setup on (after collection's imports, whose many missing-file errors are not the question)."""
+    """Raises (OSError, EOFError) and audit events, from the observed code's start on."""
     if _TOOL:
         return
     mon = sys.monitoring
-    tool = None
     for tid in (5, 4, 3):
         try:
             mon.use_tool_id(tid, "ets-m45-mui-observe")
-            tool = tid
-            break
         except ValueError:
             continue
-    if tool is None:
+        mon.register_callback(tid, mon.events.RAISE, _on_raise)
+        mon.set_events(tid, mon.events.RAISE)
+        _TOOL.append(tid)
+        break
+    else:
         _EVENTS.append({"where": "no sys.monitoring tool id free: raises not observed"})
-        return
-    mon.register_callback(tool, mon.events.RAISE, _on_raise)
-    mon.set_events(tool, mon.events.RAISE)
-    _TOOL.append(tool)
+    sys.addaudithook(_on_audit)  # cannot be removed: used in observation processes only
 
 
-def pytest_runtest_setup(item):
+def _write(path: str | None) -> None:
+    for tool in _TOOL:
+        sys.monitoring.set_events(tool, 0)
+        sys.monitoring.register_callback(tool, sys.monitoring.events.RAISE, None)
+        sys.monitoring.free_tool_id(tool)
+    _TOOL.clear()
+    if path:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"events": _EVENTS, "counts": _COUNTS}, f)
+
+
+def _wrap_shutdown() -> None:
     import game.core.engine  # noqa: F401 - import order
     from game.economy import forecast_pair as FP
 
@@ -319,83 +352,110 @@ def pytest_runtest_setup(item):
 
     def shutdown(*a, **k):
         r = real(*a, **k)
-        _record("after FP.shutdown (an iteration's end)", {})
+        _check("after FP.shutdown", {}, keep=True)
         return r
 
     shutdown._ets_m45_observed = True
     FP.shutdown = shutdown
-    _record("test setup", {})
-    _start_monitoring()
+
+
+def pytest_configure(config):
+    global _LAST
+    _LAST = mui_files()
+    _EVENTS.append({"t": 0.0, "where": "session start", "mui": _LAST, "changed": False})
+
+
+def pytest_runtest_setup(item):
+    _wrap_shutdown()
+    _check("test setup", {}, keep=True)
+    _start_monitoring()  # from the test's setup on (collection's many import misses are not the question)
 
 
 def pytest_runtest_logreport(report):
     if report.when == "call":
-        _record(f"test {report.outcome}", {"longrepr_tail": str(report.longrepr)[-400:] if report.failed else ""})
+        _check(f"test {report.outcome}", {"longrepr_tail": str(report.longrepr)[-400:] if report.failed else ""},
+               keep=True)
 
 
 def pytest_unconfigure(config):
-    for tool in _TOOL:
-        sys.monitoring.set_events(tool, 0)
-        sys.monitoring.register_callback(tool, sys.monitoring.events.RAISE, None)
-        sys.monitoring.free_tool_id(tool)
-    path = os.environ.get("ETS_M45_MUI_OUT")
-    if path:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(_EVENTS, f)
+    _write(os.environ.get("ETS_M45_MUI_OUT"))
 
 
-def loop(n: int) -> bool:
+def run_observed_script(argv: list) -> int:
+    """Run a tool script (``argv[0]``) with the hooks installed from its first line on; the record is written at
+    exit to ``ETS_M45_MUI_OUT``."""
+    import atexit
+    import runpy
+
+    global _LAST
+    sys.path.insert(0, ROOT)
+    _LAST = mui_files()
+    _EVENTS.append({"t": 0.0, "where": "process start", "mui": _LAST, "changed": False})
+    atexit.register(_write, os.environ.get("ETS_M45_MUI_OUT"))
+    _start_monitoring()
+    sys.argv = list(argv)
+    try:
+        runpy.run_path(argv[0], run_name="__main__")
+    except SystemExit as e:
+        return int(e.code or 0) if not isinstance(e.code, str) else 1
+    return 0
+
+
+def _report(label: str, i: int, data: dict, tail: str) -> int:
+    ev, counts = data["events"], data["counts"]
+    start = ev[0].get("mui", {})
+    changes = [e for e in ev if e.get("changed")]
+    raises = {k[6:]: v for k, v in sorted(counts.items()) if k.startswith("raise ")}
+    audits = sum(v for k, v in counts.items() if k.startswith("audit "))
+    print(f"{label} run {i + 1}: {tail}; .mui open at the start {sorted(start.values()) or 'none'}; raised "
+          f"{raises}; audit events {audits}; .mui changes {len(changes)}", flush=True)
+    for e in changes:
+        print(f"  CHANGE at t={e.get('t')} s, seen at {e.get('where')} {e.get('exc', '')}{e.get('event', '')} "
+              f"winerror {e.get('winerror')} {e.get('at', '')}{e.get('args', '')} thread {e.get('thread')}: "
+              f"new {e.get('new')} gone {e.get('gone')}", flush=True)
+        for x in e.get("recent", [])[-5:]:
+            print(f"    before it: t={x.get('t')} {x.get('where')} {x.get('exc', '')}{x.get('event', '')} "
+                  f"{x.get('winerror', '')} {x.get('at', '')}{x.get('args', '')} thread {x.get('thread')} "
+                  f"{x.get('msg', '')}", flush=True)
+    for e in ev:
+        if e.get("longrepr_tail"):
+            print(f"  test failure (as reported, not judged here): ...{e['longrepr_tail'][-300:]}", flush=True)
+    return len(changes)
+
+
+def _runs(label: str, n: int, cmd: list) -> bool:
     import tempfile
 
     tmp = tempfile.mkdtemp(prefix="ets_m45_mui_")
-    appeared, ok = 0, True
+    seen, ok, k32 = 0, True, 0
     for i in range(n):
-        out = os.path.join(tmp, f"run{i}.json")
+        out = os.path.join(tmp, f"{label}{i}.json")
         env = dict(os.environ, PYTHONIOENCODING="utf-8", ETS_M45_MUI_OUT=out,
                    PYTHONPATH=os.pathsep.join([TOOLS] + [p for p in [os.environ.get("PYTHONPATH")] if p]))
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "m45_mui_observe",
-                            LATE_TEST], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=900, env=env)
-        tail = ((r.stdout or "").strip().splitlines() or [""])[-1]
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=1200, env=env)
+        lines = [x for x in (r.stdout or "").strip().splitlines() if x.strip()]
+        tail = f"exit {r.returncode}, last line: {(lines or [''])[-1][:160]}"
         if not os.path.exists(out):
             ok = False
-            print(f"loop run {i + 1}: no observation written (exit {r.returncode}) {tail} "
-                  f"{(r.stderr or '')[-400:]}", flush=True)
+            print(f"{label} run {i + 1}: no observation written ({tail}) {(r.stderr or '')[-400:]}", flush=True)
             continue
         with open(out, encoding="utf-8") as f:
-            ev = json.load(f)
-        start = ev[0].get("mui", {})
-        raises = [e for e in ev if e.get("where") == "raise"]
-        changes = [i2 for i2, e in enumerate(ev) if e.get("changed")]
-        print(f"loop run {i + 1}: test {tail}; .mui open at session start {sorted(start.values()) or 'none'}; "
-              f"OSError/EOFError raised {len(raises)} (by kind {_kinds(raises)}); .mui changes {len(changes)}",
-              flush=True)
-        for j in changes:
-            appeared += 1
-            e = ev[j]
-            prev = [x for x in ev[max(0, j - 3):j]]
-            print(f"  CHANGE at t={e.get('t')} s, seen at {e.get('where')} {e.get('exc', '')} winerror "
-                  f"{e.get('winerror')} {e.get('at', '')} thread {e.get('thread')}: new {e.get('new')} gone "
-                  f"{e.get('gone')}", flush=True)
-            for x in prev:
-                print(f"    before it: t={x.get('t')} {x.get('where')} {x.get('exc', '')} winerror "
-                      f"{x.get('winerror')} {x.get('at', '')} thread {x.get('thread')} msg {x.get('msg', '')}",
-                      flush=True)
-        if r.returncode != 0 and "longrepr_tail" in str(ev):
-            for e in ev:
-                if e.get("longrepr_tail"):
-                    print(f"  test failure (as reported, not judged here): ...{e['longrepr_tail'][-300:]}",
-                          flush=True)
-    print(f"loop: {n} fresh processes, .mui changes seen {appeared}", flush=True)
+            data = json.load(f)
+        seen += _report(label, i, data, tail)
+        k32 += sum(1 for e in data["events"] if "kernel32.dll.mui" in str(e.get("new", "")).lower())
+    print(f"{label}: {n} fresh processes, .mui changes seen {seen}, kernel32.dll.mui appearances {k32}", flush=True)
     return ok
 
 
-def _kinds(raises: list) -> dict:
-    out: dict = {}
-    for e in raises:
-        k = f"{e['exc']}/{e['winerror']}"
-        out[k] = out.get(k, 0) + 1
-    return out
+def loop(n: int) -> bool:
+    return _runs("loop", n, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p",
+                             "m45_mui_observe", LATE_TEST])
+
+
+def r10(n: int) -> bool:
+    return _runs("r10", n, [sys.executable, os.path.abspath(__file__), "--run-observed",
+                            os.path.join(TOOLS, "m45_r10_worker_check.py"), "failures", "--count", "6"])
 
 
 def main() -> int:
@@ -404,7 +464,11 @@ def main() -> int:
     ap.add_argument("--loop", type=int, default=0)
     ap.add_argument("--trigger", default="")
     ap.add_argument("--on-thread", action="store_true")
+    ap.add_argument("--r10", type=int, default=0, help="the R10 failure check N times, each observed")
+    ap.add_argument("--run-observed", nargs=argparse.REMAINDER, default=None, help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if a.run_observed:
+        return run_observed_script(a.run_observed)
     if a.trigger:
         return run_trigger(a.trigger, a.on_thread)
     if not WIN:
@@ -414,6 +478,8 @@ def main() -> int:
         ok = matrix() and ok
     if a.loop:
         ok = loop(a.loop) and ok
+    if a.r10:
+        ok = r10(a.r10) and ok
     print("observation (not a verdict):", "complete" if ok else "INCOMPLETE (see above)")
     return 0 if ok else 1
 

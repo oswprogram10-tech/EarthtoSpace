@@ -2846,3 +2846,23 @@ $env:QT_QPA_PLATFORM="offscreen"; .venv\Scripts\python tools/m45_r9_app_pair_che
 - Codex 실기 Windows(3.12.9)의 주입 재현 3/3이 새 코드에서 0/3이 되는지는 **미검증**이다(GitHub Windows 실행기는 가짜 표 시험만 돌린다).
 - kernel32.dll.mui File 처리 방침은 여전히 사용자 결정 대기다(22.10절).
 - PR #25 병합·활성화·배포는 하지 않았다.
+
+### 22.12 kernel32.dll.mui File 조사 (관찰 전용, 예외 없음, 2026-12-21)
+
+**결정**: 사용자는 (가) "실패로 두고 계속 조사"를 골랐다. 판정, 허용치, 게임은 바꾸지 않는다. 예외와 미리 열기도 넣지 않는다.
+
+**관찰 도구** `tools/m45_mui_observe.py` (판정이 아니다. Windows 워크플로 마지막 단계에서 `continue-on-error`로 돌아 후보의 통과·실패에 영향을 주지 않는다):
+- 열린 `.mui` 파일 목록은 관찰 대상 코드와 독립적으로 만든다. 이 프로세스의 핸들 번호 0x8000까지를 `GetFileType`(디스크 파일만)과 `GetFinalPathNameByHandleW`로 읽는다. 핸들 표 조회, 이름 조회(파이프에서 멈출 수 있음), 게임 코드는 쓰지 않는다.
+- `--matrix`: 후보 동작 하나마다 새 프로세스를 띄워(게임을 먼저 가져온 상태), 주 스레드와 새 스레드에서 각각 두 번 해 보고 전후의 `.mui` 목록을 출력한다.
+- `--loop N`: 늦은 응답 쌍 시험(`test_a_late_answer_six_times_leaves_nothing_behind`)을 매번 새 pytest 프로세스로 N번 돌린다. 파이썬 3.12 `sys.monitoring`으로 OSError·EOFError가 날 때마다, 그리고 감사(audit) 이벤트마다 `.mui` 목록을 확인한다. 목록이 바뀌면 바로 앞의 이벤트 8개와 함께 기록한다. 매 반복 끝(`FP.shutdown`)도 확인 지점이다.
+- `--r10 N`: 처음 이 File이 나왔던 R10 도구를 같은 관찰 아래 N번 돌린다.
+
+**1차 결과** (`dcc7cd0`, GitHub Windows `50847383361`, 모든 단계 통과):
+- 모든 새 프로세스에서 시작할 때 이미 열려 있는 것은 **KernelBase.dll.mui**였다. Windows 오류 문장이 들어 있는 파일이다.
+- 오류 문장 만들기(WinError 6, `FormatError(109)`), 없는 경로 stat(WinError 3), 끊긴 파이프 쓰기(WinError 232), 닫힌 파이프 읽기, 상대가 사라진 읽기: 주 스레드와 새 스레드 모두 **새 `.mui` 없음**.
+- 따라서 "오류 문장을 만들 때 kernel32.dll.mui가 열린다"는 가설은 **기각**했다(그 문장은 이미 열린 KernelBase.dll.mui에서 온다).
+- 늦은 응답 시험 25회: 25/25 통과. **kernel32.dll.mui 출현 0회**.
+  - 매번 같은 양상이 나왔다. 첫 세대가 시작될 무렵 KernelBase.dll.mui 핸들이 하나 더 열리고(시험의 기준선보다 앞이라 세지 않음), 시험이 끝날 때 닫힌다(25/25).
+  - Windows가 메시지 파일을 필요할 때 열고 닫는다는 뜻이다. kernel32.dll.mui는 다른 파일이고, 여는 계기는 드물다(지금까지 두 번만 나옴: R10 `50777744364`, 쌍 시험 `50821264483` 2회차).
+
+**2차 관찰** (다음 커밋): 파이썬이 Windows 버전을 알아낼 때(`sys.getwindowsversion`, `platform`) `kernel32.dll`의 버전 정보를 읽는다는 점에 착안해 이 동작을 후보에 추가했다. 오류뿐 아니라 감사 이벤트(프로세스 시작, 레지스트리, 파일 열기 등)마다 확인하도록 넓혔고, R10 도구 10회 관찰도 추가했다. 결과는 아래에 덧붙인다.
