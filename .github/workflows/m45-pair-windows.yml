@@ -31,7 +31,9 @@ jobs:
           python -c "from build.numba_cache import warmup_numba_kernels; print(warmup_numba_kernels())"
       - name: Handle count and handle census are measured (else 미검증)
         run: python -c "import game.core.engine; from game.economy import forecast_pair as F; n = F.open_handles(); c = F.handle_census(); print('handles', n); print('census', c and c['total'], c and c['kinds']); assert n > 0 and c is not None"
-      - name: What each kind of handle is made of (objective evidence for the per-kind check)
+      - name: Kernel-object identity is measured (else 미검증)
+        run: python -c "import game.core.engine; from game.economy import forecast_pair as F; b = F.identity_baseline(); print('identity', b.how, 'referenced', len(b.refs), 'problems', b.problems); g = F.census_gate(b, [b.census()]); print('gate', g); r = b.close(); print('release', r); assert not b.problems and not g and r['ok']"
+      - name: What each kind of handle is made of, hold control, identity controls (same slot x5 kinds, kept outbox mutex, stable baseline)
         if: always()
         run: python tools/m45_r12_isolated_stress.py --probe
       - name: Pair tests, whole file, twice
@@ -57,7 +59,7 @@ jobs:
       - name: Process-isolated stress (every case in its own process)
         if: always()
         run: python tools/m45_r12_isolated_stress.py --count 6 --json reports/r12-stress.json
-      - name: R11 before / after ready check (real W11 week vs OFF each time)
+      - name: R11 before / after ready check (real W11 week vs OFF each time; OFF W11 control)
         if: always()
         run: python tools/m45_r11_pre_ready_check.py --count 6
       - name: R10 repeated failures, frozen worker, shutdown while starting

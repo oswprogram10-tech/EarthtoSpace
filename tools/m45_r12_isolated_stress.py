@@ -7,9 +7,12 @@ case N times; after every iteration the process must come back to the baseline:
 
 * no worker left (the pair's registry ``live_workers`` and multiprocessing's children), no pair thread left, the
   same number of threads;
-* handles by kind (``forecast_pair.handle_census``: Windows object types of this process's own handle table, Linux
-  descriptor kinds and pipe identities): every kind exactly back after every iteration (R13: no growth allowance;
-  a handle the host opens and closes by itself is only waited for, a bounded time); the global total is printed;
+* handles by KERNEL OBJECT (``forecast_pair.identity_baseline``: Windows NtCompareObjects / CompareObjectHandles,
+  Linux kcmp, against a diagnostic reference to each baseline handle; a slot number, type and access is not an
+  identity): no new handle of the pair's kinds, the pair's own kinds exactly back, no kind above the baseline (no
+  allowance; a handle the host opens and closes by itself is only waited for, a bounded time); a host-side
+  replacement of a kind the pair never opens is listed, never counted away; the diagnostic references are all
+  released and verified at the end;
 * (R13) no generation, sender thread, worker Process object, pipe end or un-joined thread of the pair still exists
   (``forecast_pair.live_objects``) once this tool dropped its own references;
 * the counters of the case exactly as expected (a death or an error counted once, the warm-up never an error);
@@ -18,8 +21,9 @@ case N times; after every iteration the process must come back to the baseline:
 * memory growth under 20 MiB.
 
 Cases:
-  off             (R13) OFF control: no pair, no worker at all; the same W11 trial run here and the same kind of waits:
-                  which baseline handles the host closes by itself (the evidence for counts below the baseline)
+  off             (R13) OFF control: no pair, no worker at all; the same 104-week projection the pair cases send (1836
+                  at W2, the start state of every case here; the real W11 week OFF is in m45_r11_pre_ready_check.py)
+                  and the same kind of waits: which baseline handles the host closes or replaces by itself
   pre_close       shutdown before ready (the worker starting or warming)
   pre_death       worker killed before ready: one death, no fallback_error
   post_death      ready worker killed right after an answer was asked: fallback_error +1, one death
@@ -163,6 +167,7 @@ def probe() -> int:
     print(f"net change after every object dropped: {net or 'none'}", flush=True)
     ok = ok and not net
     ok = hold_control(FP, kinds, diff) and ok
+    ok = identity_controls(FP) and ok
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)
     return 0 if ok else 1
 
@@ -203,9 +208,10 @@ def hold_control(FP, kinds, diff) -> bool:
     FP.set_enabled(True, check_pool=False)
     end_one()  # one generation first: Python's one-time start-up of process starting is not measured
     b0 = settled()
-    b0c = FP.handle_census()  # R13: the baseline handles by identity (for the check with none held)
-    if b0 is None or b0c is None:
-        print("hold control: census unavailable: 미검증")
+    b0c = FP.identity_baseline()  # the baseline handles by kernel object (for the check with none held)
+    if b0 is None or b0c.problems:
+        print(f"hold control: census unavailable: 미검증 {b0c.problems}")
+        b0c.close()
         return False
     owned = set(FP.OWNED_KINDS)
     ok, share = True, None
@@ -243,8 +249,193 @@ def hold_control(FP, kinds, diff) -> bool:
         print(f"hold control cycle {cycle + 1}: " + " | ".join(row), flush=True)
     FP.shutdown()
     FP.set_enabled(None)
+    rel = b0c.close()
+    ok = ok and rel["ok"]
+    print(f"hold control: diagnostic references held {rel['held']}, released {rel['released']}, errors "
+          f"{rel['errors'] or 'none'}, still open {rel['left'] or 'none'}", flush=True)
     print(f"hold control: one held ended generation keeps {share or 'nothing'} (none of the pair's own kinds "
           f"{sorted(owned)}); {'PASS' if ok else 'FAIL'}", flush=True)
+    return ok
+
+
+def identity_controls(FP) -> bool:
+    """ETS-M45-R13-EXACT-HEAD-IDENTITY-EVIDENCE: the official controls of the kernel-object identity gate.
+
+    1. Stable fixed comparison group: one baseline, three measurements with nothing done: every one passes (and, on
+       Windows, ``CompareObjectHandles`` agrees with ``NtCompareObjects`` on every baseline handle).
+    2. Same-slot replacement (negative group): a handle of object A is in the baseline, A's handle is closed and a
+       handle of ANOTHER object B of the same type with the same access is opened into the very same slot (slot
+       number, type and access all unchanged, as checked here). The gate must fail on it, naming the slot. Windows:
+       Semaphore, Event, File, Process, Thread; Linux: the same file opened again into the same descriptor.
+    3. A deliberately kept ``_Gen.outbox.mutex`` of a real generation (negative group), three times: the gate must
+       fail while it is kept (Windows: one new Semaphore), and pass against the same fixed baseline once it is let go
+       (Linux: a lock holds no descriptor, so the kept case is not applicable there and is printed as such).
+    Every baseline's diagnostic references must all be released (``close``), and none held at the end."""
+    import gc
+    import subprocess
+
+    from game.economy import handle_identity as HI
+
+    ok = True
+    win = sys.platform == "win32"
+
+    def release(b, what) -> bool:
+        rel = b.close()
+        if not rel["ok"]:
+            print(f"  {what}: diagnostic references NOT all released: {rel}", flush=True)
+        return rel["ok"]
+
+    # 1. stable fixed comparison group
+    b = FP.identity_baseline()
+    rows, disagree = [], 0
+    for i in range(3):
+        time.sleep(0.5)
+        gc.collect()
+        c = b.census()
+        g = FP.census_gate(b, [c])
+        rows.append(f"{i + 1}: {'pass' if not g else g[:3]}"
+                    + (f" host replaced {FP.census_host_replaced(b, c)}" if FP.census_host_replaced(b, c) else "")
+                    + (f" host closed {FP.census_host_closed(b, c)}" if FP.census_host_closed(b, c) else ""))
+        ok = ok and not g
+    if win and b._p is not None and b._p.compare_object_handles is not None:
+        for v, (_k, _d, ref) in b.refs.items():
+            native = b._p.same(ref, v) == "same"
+            documented = bool(b._p.compare_object_handles(b._p.HANDLE(ref), b._p.HANDLE(v)))
+            disagree += int(native != documented)
+    elif win:
+        disagree = -1  # the documented call is not on this system: the cross-check is 미검증
+    ok = ok and disagree == 0
+    print(f"identity control 1 (stable fixed baseline, {len(b.refs)} handles referenced, {b.how}): "
+          + " | ".join(rows) + (f"; CompareObjectHandles vs NtCompareObjects disagreements {disagree}" if win else ""),
+          flush=True)
+    ok = release(b, "control 1") and ok
+
+    # 2. same-slot replacement
+    makers = {}
+    keep: list = []
+    if win:
+        import ctypes
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        H = wintypes.HANDLE
+        k32.CreateSemaphoreW.restype = H
+        k32.CreateSemaphoreW.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_long, ctypes.c_wchar_p]
+        k32.CreateEventW.restype = H
+        k32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, ctypes.c_wchar_p]
+        k32.CreateFileW.restype = H
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                    wintypes.DWORD, wintypes.DWORD, H]
+        k32.OpenProcess.restype = H
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenThread.restype = H
+        k32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.CloseHandle.argtypes = [H]
+        tmpf = tempfile.mkdtemp(prefix="ets_m45_id_")
+        path = os.path.join(tmpf, "same.txt")
+        with open(path, "w") as f:
+            f.write("x")
+        kids = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"]) for _ in range(2)]
+        stop = threading.Event()
+        ths = [threading.Thread(target=stop.wait, name=f"ets-m45-id-{i}") for i in range(2)]
+        for t in ths:
+            t.start()
+        keep += [kids, ths, stop]
+        makers = {
+            "Semaphore": (lambda: k32.CreateSemaphoreW(None, 0, 1, None),) * 2,
+            "Event": (lambda: k32.CreateEventW(None, True, False, None),) * 2,
+            "File": (lambda: k32.CreateFileW(path, 0x80000000, 7, None, 3, 0x80, None),) * 2,
+            "Process": (lambda: k32.OpenProcess(0x101000, False, kids[0].pid),
+                        lambda: k32.OpenProcess(0x101000, False, kids[1].pid)),
+            "Thread": (lambda: k32.OpenThread(0x100800, False, ths[0].native_id),
+                       lambda: k32.OpenThread(0x100800, False, ths[1].native_id)),
+        }
+
+        def close_h(h):
+            k32.CloseHandle(H(h))
+    else:
+        tmpf = tempfile.mkdtemp(prefix="ets_m45_id_")
+        path = os.path.join(tmpf, "same.txt")
+        with open(path, "w") as f:
+            f.write("x")
+        makers = {"file": (lambda: os.open(path, os.O_RDONLY),) * 2}
+
+        def close_h(h):
+            os.close(h)
+
+    def slot_row(h):
+        c = FP.handle_census()  # slot number, type, access / target only: what the old check took as identity
+        want = f"0x{h:x}" if win else str(h)
+        return next((tuple(r) for r in (c or {}).get("handles", []) if r[0] == want), None)
+
+    for kind, (make_a, make_b) in makers.items():
+        done = False
+        for attempt in range(10):
+            ha = int(make_a() or 0)
+            if not ha or ha == -1:
+                print(f"identity control 2 {kind}: object A not created: 미검증", flush=True)
+                break
+            before = slot_row(ha)
+            b = FP.identity_baseline()
+            close_h(ha)
+            hb = int(make_b() or 0)
+            if hb != ha:  # another thread took the freed slot first: not this case, try again from the start
+                if hb and hb != -1:
+                    close_h(hb)
+                release(b, f"control 2 {kind} (retry)")
+                continue
+            after = slot_row(hb)
+            g = FP.census_gate(b, [b.census()])
+            slot = f"0x{hb:x}" if win else str(hb)
+            caught = any(f"new {kind} {slot} " in x and "same slot" in x for x in g)
+            close_h(hb)
+            rel = release(b, f"control 2 {kind}")
+            print(f"identity control 2 {kind:9s}: slot {slot}, slot/type/access unchanged {before == after} "
+                  f"({after[1:] if after else None}); gate {'FAILS as required' if caught else 'MISSED IT'}: "
+                  f"{[x for x in g if slot in x][:2]}; attempt {attempt + 1}", flush=True)
+            ok = ok and caught and before == after and rel
+            done = True
+            break
+        if not done:
+            print(f"identity control 2 {kind}: the same slot could not be reproduced in 10 attempts: 미검증", flush=True)
+            ok = False
+    if win:
+        stop.set()
+        for t in ths:
+            t.join(10)
+        for k in kids:
+            k.kill()
+            k.wait(30)
+    keep.clear()
+
+    # 3. a real generation's outbox mutex kept
+    FP.set_enabled(True, check_pool=False)
+    for i in range(3):
+        gc.collect()
+        b = FP.identity_baseline()
+        s = FP.session()
+        s.start_background()
+        g = s._gen
+        m = g.outbox.mutex
+        FP.shutdown()
+        FP.set_enabled(True, check_pool=False)
+        g = s = None
+        kept = FP.census_gate(b, [FP.settled_census(b, 3.0)])
+        m = None  # noqa: F841 - let it go
+        freed = FP.census_gate(b, [FP.settled_census(b, 5.0)])
+        rel = release(b, f"control 3 cycle {i + 1}")
+        sem = [x for x in kept if "new Semaphore" in x]
+        good = (bool(sem) if win else not kept) and not freed and rel
+        ok = ok and good
+        print(f"identity control 3 cycle {i + 1} (_Gen.outbox.mutex kept): "
+              + (f"gate {'FAILS as required' if sem else 'MISSED IT'}: {sem[:1] or kept[:2]}" if win else
+                 f"not applicable on Linux (a lock holds no descriptor; gate {kept or 'pass'})")
+              + f"; let go: {'pass against the same fixed baseline' if not freed else freed[:2]}", flush=True)
+    FP.shutdown()
+    FP.set_enabled(None)
+    left = HI.held_references()
+    ok = ok and left == 0
+    print(f"identity controls: diagnostic references still held {left}; {'PASS' if ok else 'FAIL'}", flush=True)
     return ok
 
 
@@ -290,18 +481,20 @@ def child(case: str, count: int, out_path: str) -> int:
     def workers() -> list:
         return FP.live_workers() + [p.pid for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
 
-    def snap() -> dict:
+    ident: list = [None]  # the identity baseline (kernel objects) of this case, once taken
+
+    def snap(against=None) -> dict:
+        a = against or ident[0]
         return {"threads": threading.active_count(), "pair_threads": pair_threads(), "workers": workers(),
-                "census": FP.handle_census(), "rss_mb": T._rss_mb(), "handles": FP.open_handles(),
-                "py": FP.python_sync_objects()}
+                "census": a.census() if a is not None else None, "rss_mb": T._rss_mb(),
+                "handles": FP.open_handles(), "py": FP.python_sync_objects()}
 
     def same(x, b) -> bool:
-        # R13: census_gate (the pair's own kinds and Python locks' Semaphores exact, no kind above the baseline)
+        # census_gate by kernel object against the fixed baseline of this case
         return (x["threads"] == b["threads"] and not x["workers"] and x["pair_threads"] == 0 and
-                x["census"] is not None and b["census"] is not None and not FP.census_gate(b["census"], [x["census"]])
-                and x["py"] == b["py"])
+                x["census"] is not None and not FP.census_gate(ident[0], [x["census"]]) and x["py"] == b["py"])
 
-    def settle(b, timeout: float = 5.0, test=None) -> dict:
+    def settle(b, timeout: float = 5.0, test=None, against=None) -> dict:
         """Exactly back to ``b`` (R13: every kind), waited for at most ``timeout`` with the pair's threads reclaimed
         and garbage collected between tries; no tolerance."""
         import gc
@@ -311,17 +504,20 @@ def child(case: str, count: int, out_path: str) -> int:
         while True:
             FP.reclaim(0.0)
             gc.collect()
-            x = snap()
+            x = snap(against)
             if test(x, b) or time.time() - t0 >= timeout:
                 x["objects"] = FP.live_objects()
                 return x
             time.sleep(0.05)
 
+    warm_ident: list = [None]  # warm_reuse: a second fixed baseline, taken with the worker running
+
     def same_warm(x, w) -> bool:
-        """With the warm worker still running: exactly as before the first call (threads, the worker, every kind)."""
+        """With the warm worker still running: exactly as before the first call (threads, the worker, every handle
+        by kernel object against the fixed warm baseline)."""
         return (x["threads"] == w["threads"] and x["workers"] == w["workers"] and
-                x["pair_threads"] == w["pair_threads"] and x["census"] is not None and w["census"] is not None and
-                not FP.census_gate(w["census"], [x["census"]]) and x["py"] == w["py"])
+                x["pair_threads"] == w["pair_threads"] and x["census"] is not None and
+                not FP.census_gate(warm_ident[0], [x["census"]]) and x["py"] == w["py"])
 
     def wait_reaped(s, gen, timeout: float = 10.0) -> None:
         t0 = time.time()
@@ -372,11 +568,17 @@ def child(case: str, count: int, out_path: str) -> int:
     # here keeps its Python locks (Windows: one Semaphore handle each) alive
     s = None
     time.sleep(0.5)
-    base = settle(snap(), 2.0)
-    if base["census"] is None or base["handles"] < 0:
-        problems.append("handle census unavailable on this platform: 미검증")
+    import gc
 
-    host_closed: list = []  # R13: per measurement, the baseline handles the host closed (identities)
+    FP.reclaim(FP.JOIN_S)
+    gc.collect()
+    ident[0] = FP.identity_baseline()  # fixed for the whole case; never taken again
+    base = snap()
+    if base["census"] is None or base["handles"] < 0 or ident[0].problems:
+        problems.append(f"handle census unavailable on this platform: 미검증 {ident[0].problems}")
+
+    host_closed: list = []  # per measurement, the baseline handles the host closed (slots)
+    host_replaced: list = []  # per measurement, new handles of kinds only the host opens, within their count
 
     def record(i, extra: str = "") -> None:
         x = settle(base)
@@ -389,14 +591,19 @@ def child(case: str, count: int, out_path: str) -> int:
             problems.append(f"iteration {i}: threads {x['threads']}/{base['threads']}, pair threads "
                             f"{x['pair_threads']}, workers {x['workers']}")
         problems.extend(f"iteration {i}: {b.split(': ', 1)[-1]}"
-                        for b in FP.census_gate(base["census"], [c], final=False))
+                        for b in FP.census_gate(ident[0], [c], final=False))
         if x["py"] != base["py"]:  # R13: Python Thread / Event / Queue / Process / pipe-end objects still alive
             problems.append(f"iteration {i}: Python objects {x['py']} (baseline {base['py']})")
-        closed_by_host = FP.census_host_closed(base["census"], c)
+        closed_by_host = FP.census_host_closed(ident[0], c)
         host_closed.append(closed_by_host)
         if closed_by_host:
-            print(f"    closed by the host itself (below the baseline, never held by the pair): {closed_by_host}",
-                  flush=True)
+            print(f"    closed by the host itself (baseline handles no longer referring to their object, kinds "
+                  f"other than the pair's own): {closed_by_host}", flush=True)
+        replaced = FP.census_host_replaced(ident[0], c)
+        host_replaced.append(replaced)
+        if replaced:
+            print(f"    replaced by the host itself (new handles of kinds the pair never opens, within their "
+                  f"baseline count; *: the same slot, another object): {replaced}", flush=True)
         if any(x["objects"].values()):  # R13: ended objects of the pair collected, threads joined
             problems.append(f"iteration {i}: pair objects still existing {x['objects']}")
 
@@ -408,22 +615,31 @@ def child(case: str, count: int, out_path: str) -> int:
 
     sample = None
     if case == "off":
-        # the OFF control: what the pair cases do around the pair (a W11 trial here, waits of the same length,
-        # garbage collection, measurements), with no session and no worker
+        # the OFF control: what the pair cases do around the pair (the same 104-week projection of the same W2 start
+        # state, waits of the same length, garbage collection, measurements), with no session and no worker; the
+        # projection is checked to be the serial one (it really ran)
+        ran = []
         for i in range(count):
-            if FP.session() is not None or FP.live_workers():
-                problems.append(f"iteration {i}: the OFF control has a pair session or worker")
-            R._project(st, week, 104.0, None,
-                       abort=functools.partial(R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))
+            if FP.enabled() or FP.session() is not None or FP.live_workers():
+                problems.append(f"iteration {i}: the OFF control has the pair on, a session or a worker")
+            got = R._project(st, week, 104.0, None,
+                             abort=functools.partial(R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))
+            ran.append(exact(got))
+            got = None
             time.sleep(rnd.uniform(1.0, 3.0))
             record(i)
+        if not all(ran):
+            problems.append(f"OFF control: projection not the serial one {ran}")
+        sample = {"week": week, "projections_run": len(ran), "equal_to_serial": sum(ran)}
     elif case == "warm_reuse":
         s = ready_session()
         gen = s._gen
         seen_pids.add(gen.pid)
         b = dict(s.stats)
         equal = 0
-        warm = settle(snap(), 1.0, test=lambda x, _b: False)  # with the worker running, before the first call
+        FP.reclaim(0.0)
+        warm_ident[0] = FP.identity_baseline()  # with the worker running, before the first call; fixed
+        warm = snap(warm_ident[0])
         warm_rows = []
         for i in range(count):
             q = float(40 + 13 * i)
@@ -441,7 +657,7 @@ def child(case: str, count: int, out_path: str) -> int:
                 problems.append(f"iteration {i}: the generation was replaced")
             # R13: a normal call leaves nothing behind either (with the worker still running)
             got = serial = None
-            x = settle(warm, 5.0, test=same_warm)
+            x = settle(warm, 5.0, test=same_warm, against=warm_ident[0])
             warm_rows.append(x["census"]["total"] if x["census"] else -1)
             if not same_warm(x, warm):
                 problems.append(f"iteration {i}: after the call threads {x['threads']}/{warm['threads']}, "
@@ -452,6 +668,9 @@ def child(case: str, count: int, out_path: str) -> int:
                 problems.append(f"iteration {i}: pair objects with one warm worker {x['objects']}")
         print(f"  warm_reuse: handles total with the worker running, after each call {warm_rows} "
               f"(before the first {warm['census']['total'] if warm['census'] else -1})", flush=True)
+        wrel = warm_ident[0].close()
+        if not wrel["ok"]:
+            problems.append(f"warm baseline: diagnostic references not all released {wrel}")
         d = delta(b, s.stats)
         expect("all", d, {"used": count, "submitted": count, "spawned": 0, "failed_generations": 0,
                           "fallback_error": 0, "fallback_wait": 0})
@@ -595,17 +814,26 @@ def child(case: str, count: int, out_path: str) -> int:
     FP.shutdown()
     end = settle(base)
     rows.append(end)
-    final = FP.census_gate(base["census"], [r["census"] for r in rows])
+    final = FP.census_gate(ident[0], [r["census"] for r in rows])
     problems.extend(f"run: {b}" for b in final if not b.startswith("iteration"))
     rss = end["rss_mb"] - base["rss_mb"]
     if not rss < 20.0:
         problems.append(f"memory grew {rss:+.0f} MiB")
     problems.extend(f"thread exception: {e}" for e in thread_errors)
+    new_handles = [FP.census_new(ident[0], r["census"]) for r in rows]
+    rel = ident[0].close()  # every diagnostic reference released, verified
+    if not rel["ok"]:
+        problems.append(f"diagnostic references not all released: {rel}")
+    from game.economy import handle_identity as HI
+
+    if HI.held_references():
+        problems.append(f"diagnostic references still held at the end: {HI.held_references()}")
     result = {"case": case, "count": count, "ok": not problems, "problems": problems, "platform": sys.platform,
               "pids": sorted(seen_pids), "base": {"threads": base["threads"], "census": base["census"]},
               "end": {"threads": end["threads"], "census": end["census"]}, "rss_change_mb": rss,
               "totals": [r["census"]["total"] if r["census"] else -1 for r in rows], "sample": sample,
-              "host_closed": host_closed, "new_handles": [FP.census_new(base["census"], r["census"]) for r in rows]}
+              "host_closed": host_closed, "host_replaced": host_replaced, "new_handles": new_handles,
+              "identity": ident[0].how, "diagnostic_references": rel}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     return 0 if not problems else 1
@@ -675,6 +903,26 @@ def main() -> int:
             for h in o["result"].get("host_closed", []):
                 off_kinds.update(h)
     print(f"OFF control: kinds of baseline handles the host closed by itself: {sorted(off_kinds) or 'none'}")
+    off_rep = set()
+    for o in out:
+        if o["case"] == "off" and o["result"]:
+            for h in o["result"].get("host_replaced", []):
+                off_rep.update(h)
+            print(f"OFF control: {o['result'].get('sample')}; identity by {o['result'].get('identity')}; "
+                  f"diagnostic references {o['result'].get('diagnostic_references')}")
+    print(f"OFF control: kinds the host replaced by itself (another object, within the baseline count): "
+          f"{sorted(off_rep) or 'none'}")
+    for o in out:
+        res = o["result"] or {}
+        seen: dict = {}
+        for h in res.get("host_replaced", []):
+            for k, ids in h.items():
+                seen.setdefault(k, set()).update(ids)
+        if seen:
+            print(f"  {o['case']}: handles the host replaced "
+                  + "; ".join(f"{k} {sorted(v)}" + ("" if k in off_rep or o["case"] == "off" else
+                                                     " (kind not replaced in this run's OFF control)")
+                              for k, v in sorted(seen.items())))
     for o in out:
         res = o["result"] or {}
         seen: dict = {}

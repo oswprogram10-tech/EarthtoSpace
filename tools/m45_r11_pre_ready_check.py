@@ -16,6 +16,15 @@ descriptors), memory and live worker processes against a baseline taken after on
   E  reuse                             a new worker, ready: its answer used
   F  save and resume                   the game saved and loaded, the week played at once, then again once ready
   OFF                                  default OFF: no session, no worker
+  OFF W11 control                 x N  (ETS-M45-R13) after the baseline, the pair OFF: the real W11 week played N
+                                       times from the test save (each checked: the same state hash and relief
+                                       decision as the reference, week 11 -> 12), measured like every case: which
+                                       baseline handles the host closes or replaces by itself with no pair at all
+
+Handles are judged by KERNEL OBJECT against one fixed baseline (``forecast_pair.identity_baseline``: Windows
+NtCompareObjects / CompareObjectHandles, Linux kcmp; a slot number, type and access is not an identity). A host-side
+replacement of a kind the pair never opens is listed, never counted away; the diagnostic references of the baseline
+are released and verified at the end.
 
     python tools/m45_r11_pre_ready_check.py [--count 6]
 
@@ -111,34 +120,36 @@ def main() -> int:
     import gc
 
     gc.collect()
+    ident = FP.identity_baseline()  # by kernel object; fixed for the whole run, never taken again
     base = snap()
-    measured = base[1] >= 0 and base[2] >= 0
+    measured = base[1] >= 0 and base[2] >= 0 and not ident.problems
     print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
-    check("handle and memory counts measurable on this platform (else 미검증)", measured,
-          f"handles {base[1]}, RSS {base[2]:.0f}")
+    check("handle and memory counts and kernel-object identity measurable on this platform (else 미검증)", measured,
+          f"handles {base[1]}, RSS {base[2]:.0f}, identity by {ident.how}, {len(ident.refs)} baseline handles "
+          f"referenced{', problems ' + str(ident.problems) if ident.problems else ''}")
     tol = 0  # R13: exact on every platform (R12 let Windows differ by 1)
 
-    base_census = FP.handle_census()
     censuses: list = []
     objects: list = []  # R13: the pair's objects still existing after each case (all must be 0)
 
-    def settle(timeout: float = 5.0) -> tuple:
+    def settle(timeout: float = 5.0, off: bool = False) -> tuple:
         """R13: back to the baseline exactly (threads, total, workers, every handle by identity, the same pipes), with
         no session, waited for at most ``timeout`` with the pair's threads reclaimed and garbage collected between
         tries."""
         t0 = time.time()
         if FP._SESSION is not None:
             objects.append(pair_objects(timeout))  # in the still-open session: all 0 (no allowance)
-        FP.shutdown()
-        FP.set_enabled(True, check_pool=False)
+        if not off:  # the OFF control stays OFF (it has no session to close)
+            FP.shutdown()
+            FP.set_enabled(True, check_pool=False)
         while True:
             FP.reclaim(0.0)
             gc.collect()
             x = snap()
-            c = FP.handle_census()
+            c = ident.census()
             o = FP.live_objects()  # R13: waited for too (a thread ending between reclaim and snap is joined next try)
-            same = (x[0], x[3]) == (base[0], 0) and c is not None and base_census is not None and \
-                not FP.census_gate(base_census, [c]) and not any(o.values())  # R13: every handle by identity
+            same = (x[0], x[3]) == (base[0], 0) and c is not None and \
+                not FP.census_gate(ident, [c]) and not any(o.values())  # by kernel object
             if same or time.time() - t0 >= timeout:
                 break
             time.sleep(0.05)
@@ -175,6 +186,29 @@ def main() -> int:
             time.sleep(0.02)
 
     rnd = random.Random(11)
+    # OFF W11 control: the real W11 week with the pair OFF, measured exactly like the cases below
+    off_rows = []
+    for i in range(args.count):
+        FP.set_enabled(False)
+        core = copy.deepcopy(template)
+        week0 = int(core.state.current_week)
+        off_state = (FP.enabled(), FP.session() is None, FP._SESSION is None, workers())
+        r = T._step(core, None)
+        week1 = int(core.state.current_week)
+        core = None
+        time.sleep(rnd.uniform(0.5, 1.5))
+        x = settle(off=True)
+        c = censuses[-1]
+        rep_h, closed_h = FP.census_host_replaced(ident, c), FP.census_host_closed(ident, c)
+        gate = FP.census_gate(ident, [c])
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and off_state == (False, True, True, 0) \
+            and (week0, week1) == (11, 12) and clean(x) and not gate
+        off_rows.append({"week": [week0, week1], "hash": r["hash"][:12], "replaced": rep_h, "closed": closed_h})
+        check(f"OFF W11 control {i + 1}: real W11 week played with the pair OFF, back to the baseline", ok,
+              f"week {week0} -> {week1}, hash same {r['hash'] == ref['hash']} ({r['hash'][:12]}), OFF state "
+              f"{off_state}, {res(x)}, host replaced {rep_h or 'none'}, host closed {closed_h or 'none'}"
+              + (f", gate {gate[:3]}" if gate else ""))
+    FP.set_enabled(True, check_pool=False)
     # A: shutdown before ready
     for i in range(args.count):
         s = FP.session()
@@ -297,13 +331,27 @@ def main() -> int:
     check("end: after shutdown back to the baseline", clean(x) and x[2] - base[2] < 20.0,
           f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
     # R12: per kind of handle, every case's census: the pair's own kinds exactly back, no other kind growing
-    bad = FP.census_gate(base_census, censuses)
+    bad = FP.census_gate(ident, censuses)
     check("handles by kind (R13): own kinds and Python locks exact, no kind above the baseline (no allowance)",
           not bad,
-          f"baseline {base_census['kinds'] if base_census else None}, end "
+          f"baseline {ident.kinds}, end "
           f"{censuses[-1]['kinds'] if censuses and censuses[-1] else None}; {bad or 'no problem'}")
-    host = [FP.census_host_closed(base_census, c) for c in censuses]
-    print(f"closed by the host itself (below the baseline, never held by the pair): {[h for h in host if h] or 'none'}")
+    host = [FP.census_host_closed(ident, c) for c in censuses]
+    print(f"closed by the host itself (baseline handles no longer referring to their object, kinds other than the "
+          f"pair's own): {[h for h in host if h] or 'none'}")
+    replaced = [FP.census_host_replaced(ident, c) for c in censuses]
+    print(f"replaced by the host itself (new handles of kinds the pair never opens, within their baseline count; *: "
+          f"the same slot, another object): {[h for h in replaced if h] or 'none'}")
+    off_kinds = sorted({k for r in off_rows for k in list(r["replaced"]) + list(r["closed"])})
+    on_kinds = sorted({k for h in replaced + host for k in h} - set(off_kinds))
+    print(f"OFF W11 control: kinds the host replaced or closed with no pair at all {off_kinds or 'none'}; kinds seen "
+          f"only in the pair cases {on_kinds or 'none'} (listed, not counted away)")
+    rel = ident.close()
+    from game.economy import handle_identity as HI
+
+    check("diagnostic references of the identity baseline all released (verified)", rel["ok"] and
+          HI.held_references() == 0, f"held {rel['held']}, released {rel['released']}, errors "
+          f"{rel['errors'] or 'none'}, still open {rel['left'] or 'none'}, held now {HI.held_references()}")
     left = [o for o in objects if any(o.values())]
     check("pair objects (R13): no generation, sender thread, Process, pipe end or un-joined thread left after any "
           "case", bool(objects) and not left, f"{left or 'none'} over {len(objects)} measurements")

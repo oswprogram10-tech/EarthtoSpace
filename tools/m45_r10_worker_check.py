@@ -340,18 +340,14 @@ def failures(args) -> int:
     census: list = []
     objects: list = []  # R13: the pair's objects still existing at each measurement (all must be 0)
 
-    def snap() -> tuple:
-        census.append(FP.handle_census())  # R12: handles by kind, for the per-resource check below
+    def snap(ident) -> tuple:
+        census.append(ident.census())  # every handle by kernel object against the fixed baseline ``ident``
         return threading.active_count(), FP.open_handles(), _rss_mb(), workers()
 
-    def same(x, base, base_c) -> bool:
-        # R13: the same threads; census_gate against the fixed baseline census (every handle by identity: none new
-        # left open; own kinds and Python locks' Semaphores exact; the same pipes); before it exists, the same total
-        if x[0] != base[0]:
-            return False
-        if base_c is None:
-            return x[1] == base[1]
-        return census[-1] is not None and not FP.census_gate(base_c, [census[-1]])
+    def same(x, base, ident) -> bool:
+        # the same threads; census_gate by kernel object against the fixed baseline (no new handle of the pair's
+        # kinds left open; own kinds and Python locks' Semaphores exact; the same pipes; no kind above the baseline)
+        return x[0] == base[0] and census[-1] is not None and not FP.census_gate(ident, [census[-1]])
 
     def pair_objects(timeout: float) -> dict:
         # R13: the pair's generations / sender threads / Process objects / pipe ends / un-joined threads / workers,
@@ -377,7 +373,7 @@ def failures(args) -> int:
     # identity), which the identity gate rightly reported. A measurement never creates a session now.
     session_box: list = [None]
 
-    def settle(base, base_c, keep_session: bool, timeout=5.0):
+    def settle(base, ident, keep_session: bool, timeout=5.0):
         """R13: back to a fixed baseline exactly (threads, total, every handle by identity), waited for at most
         ``timeout`` with the pair's threads reclaimed and garbage collected between tries; no tolerance. With
         ``keep_session`` the session must still be S (never replaced); else the session left by the case is closed
@@ -396,9 +392,9 @@ def failures(args) -> int:
         while True:
             FP.reclaim(0.0)
             gc.collect()
-            x = snap()
+            x = snap(ident)
             o = FP.live_objects()  # R13: waited for too (a thread ending between reclaim and snap is joined next try)
-            if (same(x, base, base_c) and not any(o.values())) or time.time() - t0 >= timeout:
+            if (same(x, base, ident) and not any(o.values())) or time.time() - t0 >= timeout:
                 break
             time.sleep(0.05)
         objects.append(o)
@@ -414,19 +410,30 @@ def failures(args) -> int:
     FP.set_enabled(True, check_pool=False)
     s = None
     time.sleep(0.5)
-    base_none = settle(snap(), None, False, 1.0)
-    base_none_c = census[-1]
+    import gc
+
+    FP.reclaim(FP.JOIN_S)
+    gc.collect()
+    # ETS-M45-R13-EXACT-HEAD-IDENTITY-EVIDENCE: each baseline is one identity baseline (kernel objects, diagnostic
+    # references released and verified at the end), taken once
+    ident_none = FP.identity_baseline()
+    base_none = snap(ident_none)
     session_box[0] = FP.session()  # S: the one idle session of base_s (held by the pair's module, as in the game)
     time.sleep(0.5)
-    base = settle(snap(), None, True, 1.0)
+    s_over_none = ident_none.census()
+    ident_s = FP.identity_baseline()
+    base = snap(ident_s)
     base_census = census[-1]
     census.clear()
     objects.clear()
+    for name, b in (("no session", ident_none), ("idle S", ident_s)):
+        if b.problems:
+            print(f"identity baseline ({name}) unavailable: 미검증 {b.problems}")
     print(f"baseline (no session)  threads {base_none[0]}  handles {base_none[1]}  RSS {base_none[2]:.0f} MiB  "
           f"workers {base_none[3]}")
     print(f"baseline (idle S)      threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}; "
-          f"S over no session: new {FP.census_new(base_none_c, base_census)}, "
-          f"gone {FP.census_gone(base_none_c, base_census)}")
+          f"S over no session (by kernel object): new {FP.census_new(ident_none, s_over_none)}, "
+          f"gone {FP.census_gone(ident_none, s_over_none)}; identity by {ident_s.how}")
     rows, row_census = [], []
     for i in range(args.count):
         s = FP.session()
@@ -443,7 +450,7 @@ def failures(args) -> int:
             time.sleep(0.05)
         stats = dict(s.stats)
         s = gen = None
-        x = settle(base, base_census, True)
+        x = settle(base, ident_s, True)
         rows.append(x)
         row_census.append(census[-1])
         print(f"after error {i + 1:2d}     threads {x[0]}  handles {x[1]}  RSS {x[2]:.0f} MiB  workers {x[3]}  "
@@ -461,14 +468,14 @@ def failures(args) -> int:
     took = time.perf_counter() - t0
     stuck_pid, stuck_reaped, got_none = gen.pid, gen.reaped, got is None
     s = gen = got = None
-    stuck = settle(base, base_census, True)
+    stuck = settle(base, ident_s, True)
     stuck_census = census[-1]
     stuck_ok = got_none and stuck_reaped and took < FP.MIN_WAIT_S + 1.0 and not FP.pid_alive(stuck_pid)
     print(f"stuck worker       gave up after {took:.2f} s, killed: {not FP.pid_alive(stuck_pid)}; "
           f"threads {stuck[0]}  handles {stuck[1]}  workers {stuck[3]}")
     # close S (its idle state is checked at once against base_none), then shut down while a worker is still starting
     session_box[0] = None
-    closed = settle(base_none, base_none_c, False)
+    closed = settle(base_none, ident_none, False)
     closed_census = census[-1]
     print(f"S closed           threads {closed[0]}  handles {closed[1]}  RSS {closed[2]:.0f} MiB  workers {closed[3]}")
     left = []
@@ -480,17 +487,17 @@ def failures(args) -> int:
         left.append(g.pid > 0 and FP.pid_alive(g.pid))
         FP.set_enabled(True, check_pool=False)
         s = g = None
-    end = settle(base_none, base_none_c, False)
+    end = settle(base_none, ident_none, False)
     end_census = census[-1]
     print(f"shutdown while starting x3: worker left {any(left)}; threads {end[0]}  handles {end[1]}  "
           f"RSS {end[2]:.0f} MiB  workers {end[3]}")
     FP.shutdown()
-    fin = settle(base_none, base_none_c, False)
+    fin = settle(base_none, ident_none, False)
     fin_census = census[-1]
     print(f"after shutdown     threads {fin[0]}  handles {fin[1]}  RSS {fin[2]:.0f} MiB  workers {fin[3]}")
     tol = 0  # R13: exact on every platform (R12 let Windows differ by 2: the un-joined sender thread's lock, fixed)
-    in_s = [(r, base, base_census, c) for r, c in zip(rows + [stuck], row_census + [stuck_census])]
-    no_s = [(r, base_none, base_none_c, c) for r, c in ((closed, closed_census), (end, end_census), (fin, fin_census))]
+    in_s = [(r, base, ident_s, c) for r, c in zip(rows + [stuck], row_census + [stuck_census])]
+    no_s = [(r, base_none, ident_none, c) for r, c in ((closed, closed_census), (end, end_census), (fin, fin_census))]
     # R11: a count that cannot be measured (-1) is 미검증 and fails; R10 let -1 against -1 pass
     measured = all(r[1] >= 0 and r[2] >= 0 for r in [base_none, base] + rows + [stuck, closed, end, fin])
     if not measured:
@@ -498,21 +505,31 @@ def failures(args) -> int:
     # R13: no total above its baseline (tol 0); a total below it is only a kind the host closed (printed below)
     flat = measured and all(r[0] == b[0] and r[1] - b[1] <= tol and r[3] == 0 for r, b, _, _ in in_s + no_s)
     host = [FP.census_host_closed(bc, c) for _, _, bc, c in in_s + no_s]
-    print(f"closed by the host itself (baseline handles of kinds the pair never holds, gone; evidence by identity): "
-          f"{[h for h in host if h] or 'none'}")
+    print(f"closed by the host itself (baseline handles no longer referring to their object, kinds other than the "
+          f"pair's own): {[h for h in host if h] or 'none'}")
+    replaced = [FP.census_host_replaced(bc, c) for _, _, bc, c in in_s + no_s]
+    print(f"replaced by the host itself (new handles of kinds the pair never opens, within their baseline count; *: "
+          f"the same slot, another object): {[h for h in replaced if h] or 'none'}")
     growth = max(0, rows[-1][1] - rows[0][1]) if rows else 0
     rss_growth = fin[2] - base_none[2]
     # R12/R13: per handle: none new left open, the pair's own kinds and Semaphores exact, the same pipes
-    per_kind = [f"in S: {p}" for p in FP.census_gate(base_census, row_census + [stuck_census])] + \
-        [f"no session: {p}" for p in FP.census_gate(base_none_c, [closed_census, end_census, fin_census])]
-    print(f"handles by kind (R12): baseline {base_none_c['kinds'] if base_none_c else None}; after: "
+    per_kind = [f"in S: {p}" for p in FP.census_gate(ident_s, row_census + [stuck_census])] + \
+        [f"no session: {p}" for p in FP.census_gate(ident_none, [closed_census, end_census, fin_census])]
+    print(f"handles by kernel object: baseline {ident_none.kinds}; after: "
           f"{fin_census['kinds'] if fin_census else None}; problems: {per_kind or 'none'}")
+    from game.economy import handle_identity as HI
+
+    rels = [ident_s.close(), ident_none.close()]
+    released = all(r["ok"] for r in rels) and HI.held_references() == 0
+    print(f"diagnostic references released (idle S, no session): "
+          f"{[(r['held'], r['released'], r['errors'] or 'no errors', r['left'] or 'none open') for r in rels]}; "
+          f"held now {HI.held_references()}")
     # R13: no generation, sender thread, worker Process, pipe end or un-joined thread of the pair still exists
     zero_objects = bool(objects) and all(not any(o.values()) for o in objects)
     print(f"pair objects still existing at each measurement (R13): "
           f"{[o for o in objects if any(o.values())] or 'none'}")
     ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0 and not per_kind \
-        and zero_objects
+        and zero_objects and released
     print(f"threads/handles back to baseline after every case: {flat}; handle growth error 1 -> {args.count}: "
           f"{growth}; RSS change {rss_growth:+.0f} MiB; stuck worker handled: {stuck_ok}")
     print("RESULT:", "PASS" if ok else ("FAIL (미검증)" if not measured else "FAIL"))
