@@ -1,8 +1,9 @@
 """Engine 1.0 explore page (Qt). Display only: reads the session, never the simulation.
 
 Click a ring (or a button) to fly there; drag orbits the camera, the wheel moves it, Esc or "뒤로" goes one
-level back, the breadcrumb jumps back several levels, the time slider moves the sun (hours from the game's
-current week; the game clock is untouched). GL objects follow the M5-D R3 lifecycle (glcontext.GpuObjects): made in
+level back, the breadcrumb jumps back several levels. The slider and "미리보기" move the display time only (hours
+from the game's current week; the game clock, the economy and saves are untouched); the date strip says which real
+date is shown, how far the HUD's 52-week label is from it, or why the picture is only a schematic. GL objects follow the M5-D R3 lifecycle (glcontext.GpuObjects): made in
 initializeGL, released exactly once in the context that made them.
 """
 
@@ -14,16 +15,24 @@ import time
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QMouseEvent, QPainter, QPen, QShortcut, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSlider, QVBoxLayout, QWidget
 
 from game.ui.elided_label import ElidedLabel
 
 from .camera import OrbitState
 from .glcontext import GpuObjects
-from .nav import SITE, SYSTEM
+from .nav import BODY, SITE, SYSTEM
+from .session import HOUR_RANGE
 
-HOUR_RANGE = 183 * 24  # time slider: +-183 days around the game's week (a lunar pole season). TODO(balance)
 DRAG_PX = 4.0
+PLAY = ((0.0, "▶ 미리보기"), (6.0, "▶ 6시간/초"), (120.0, "▶▶ 5일/초"))  # preview hours per second. TODO(balance)
+
+
+def device_size(widget) -> tuple[int, int]:
+    """Size in device pixels of the framebuffer Qt makes for ``widget``: QSize * ratio rounds, like QOpenGLWidget does.
+    (``int(width * ratio)`` cuts the fraction and left the last row/column undrawn at 125% scaling.)"""
+    s = widget.size() * widget.devicePixelRatioF()
+    return max(1, s.width()), max(1, s.height())
 
 
 class _Labels(QWidget):
@@ -115,8 +124,7 @@ class Engine1GL(QOpenGLWidget):
         if r is None:
             return
         try:
-            dpr = self.devicePixelRatioF()
-            w, h = max(1, int(self.width() * dpr)), max(1, int(self.height() * dpr))
+            w, h = device_size(self)
             now = self.clock()
             t0 = time.perf_counter()
             fr = self.session.frame(now, w, h, anim_s=now)
@@ -199,12 +207,15 @@ class Engine1Page(QWidget):
     legacy_requested = Signal(str)  # body or site id whose asset is missing: show the existing view instead
     view_changed = Signal(str)  # breadcrumb text once a hop has landed
 
-    def __init__(self, session, min_depth: int = 0, week_fn=None, parent=None) -> None:
+    def __init__(self, session, min_depth: int = 0, week_fn=None, parent=None, year_fn=None) -> None:
         super().__init__(parent)
         self.setObjectName("Engine1Page")
         self.session = session
         self.min_depth = int(min_depth)
         self.week_fn = week_fn
+        self.year_fn = year_fn
+        self._play = 0  # index into PLAY
+        self._play_at = 0.0
         self._released = False
         self.failure = ""
         self._settled = None
@@ -212,47 +223,21 @@ class Engine1Page(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        bar = QWidget()
-        bar.setObjectName("Engine1Bar")
-        bar.setStyleSheet("QWidget#Engine1Bar { background: rgba(12, 16, 26, 235); } QLabel { color: #E2E8F0; }")
-        bl = QHBoxLayout(bar)
-        bl.setContentsMargins(6, 4, 6, 4)
-        self.btn_back = QPushButton("◀ 뒤로  Esc")
-        self.btn_back.setObjectName("Engine1Back")
-        self.btn_back.clicked.connect(self.go_back)
-        bl.addWidget(self.btn_back)
-        self.crumbs = QHBoxLayout()
-        self.crumbs.setSpacing(2)
-        bl.addLayout(self.crumbs)
-        self.targets = QHBoxLayout()
-        self.targets.setSpacing(4)
-        bl.addSpacing(10)
-        bl.addLayout(self.targets)
-        bl.addStretch(1)
-        bl.addWidget(QLabel("태양 시각"))
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setObjectName("Engine1Time")
-        self.slider.setRange(-HOUR_RANGE, HOUR_RANGE)
-        self.slider.setSingleStep(1)
-        self.slider.setPageStep(24)
-        self.slider.setFixedWidth(180)
-        self.slider.setValue(int(round(session.hour)))
-        self.slider.valueChanged.connect(self.set_hour)
-        bl.addWidget(self.slider)
-        self.lbl_time = QLabel()
-        self.lbl_time.setMinimumWidth(92)
-        bl.addWidget(self.lbl_time)
-        self.btn_exit = QPushButton("끝내기")
-        self.btn_exit.setObjectName("Engine1Exit")
-        self.btn_exit.clicked.connect(self.exit_requested.emit)
-        bl.addWidget(self.btn_exit)
-        lay.addWidget(bar)
+        self._make_bar(lay)
         self.gl = Engine1GL(session)
         self.gl.setObjectName("Engine1Surface")
         self.gl.picked.connect(self.open_view)
-        self.gl.frame_drawn.connect(self._after_frame)
+        # queued: it shows, hides and rebuilds buttons. Doing that inside paintGL can resize the GL surface while Qt
+        # still holds its texture for this very paint (crash in QPlatformBackingStore::rhiFlush).
+        self.gl.frame_drawn.connect(self._after_frame, Qt.ConnectionType.QueuedConnection)
         self.gl.gl_failed.connect(self._on_gl_failed, Qt.ConnectionType.QueuedConnection)
         lay.addWidget(self.gl, 1)
+        self.sky_panel = QPlainTextEdit()
+        self.sky_panel.setObjectName("Engine1SkyPanel")
+        self.sky_panel.setReadOnly(True)
+        self.sky_panel.setFixedHeight(230)
+        self.sky_panel.hide()
+        lay.addWidget(self.sky_panel)
         self.lbl_info = ElidedLabel("", min_width=60)
         self.lbl_info.setObjectName("Engine1Info")
         self.lbl_info.setStyleSheet("QLabel { background: rgba(12, 16, 26, 235); color: #B6C9DF; padding: 5px 10px; }")
@@ -266,6 +251,107 @@ class Engine1Page(QWidget):
         sc.activated.connect(self.go_back)
         self._show_time()
         self._rebuild_bar()
+
+    # ------------------------------------------------------------------ dates (display only)
+    def _make_bar(self, lay) -> None:
+        """Path / places to go / preview time / date, one row each: side by side they needed 1032 px and pushed the
+        game window past a 1920-px screen at 125% scaling (1536 logical px)."""
+        bar = QWidget()
+        bar.setObjectName("Engine1Bar")
+        bar.setStyleSheet("QWidget#Engine1Bar { background: rgba(12, 16, 26, 235); } QLabel { color: #E2E8F0; }")
+        rows = QVBoxLayout(bar)
+        rows.setContentsMargins(6, 3, 6, 3)
+        rows.setSpacing(3)
+
+        def row() -> QHBoxLayout:
+            r = QHBoxLayout()
+            r.setSpacing(4)
+            rows.addLayout(r)
+            return r
+
+        def button(r, name: str, text: str, slot, checkable: bool = False) -> QPushButton:
+            b = QPushButton(text)
+            b.setObjectName(name)
+            b.setCheckable(checkable)
+            (b.toggled if checkable else b.clicked).connect(slot)
+            r.addWidget(b)
+            return b
+
+        path = row()
+        self.btn_back = button(path, "Engine1Back", "◀ 뒤로  Esc", self.go_back)
+        self.crumbs = QHBoxLayout()
+        self.crumbs.setSpacing(2)
+        path.addLayout(self.crumbs)
+        path.addStretch(1)
+        self.btn_exit = button(path, "Engine1Exit", "끝내기", self.exit_requested.emit)
+
+        go = row()
+        go.addStrut(self.btn_exit.sizeHint().height())  # same height with and without buttons: the picture never jumps
+        self.targets = QHBoxLayout()
+        self.targets.setSpacing(4)
+        go.addLayout(self.targets)
+        go.addStretch(1)
+        self.btn_spin = button(go, "Engine1Spin", "자전 표시", self._set_spin, checkable=True)
+        self.btn_spin.setToolTip("자전축, 본초자오선(경도 0), 도는 방향 화살표")
+        self.btn_spin.setChecked(self.session.show_spin)
+        self.btn_phase = button(go, "Engine1Phase", "지구에서 본 방향", lambda _=False: self._face_parent())
+        self.btn_spin.hide()  # _describe() shows them where they apply
+        self.btn_phase.hide()
+
+        clock = row()
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setObjectName("Engine1Time")
+        self.slider.setToolTip("미리보기 시각: 화면의 날짜만 움직이고 게임 시각은 그대로입니다")
+        self.slider.setRange(-HOUR_RANGE, HOUR_RANGE)
+        self.slider.setSingleStep(1)
+        self.slider.setPageStep(24)
+        self.slider.setMinimumWidth(80)
+        self.slider.setValue(int(round(self.session.hour)))
+        self.slider.valueChanged.connect(self.set_hour)
+        clock.addWidget(self.slider, 1)
+        self.lbl_time = QLabel()
+        self.lbl_time.setMinimumWidth(92)
+        clock.addWidget(self.lbl_time)
+        self.btn_play = button(clock, "Engine1Play", PLAY[0][1],
+                               lambda _=False: self.set_play((self._play + 1) % len(PLAY)))
+        self.btn_now = button(clock, "Engine1Now", "게임 시각", lambda _=False: self.reset_preview())
+        self.btn_sky = button(clock, "Engine1SkyInfo", "날짜 정보", self._toggle_panel, checkable=True)
+
+        self.lbl_date = ElidedLabel("", min_width=120)
+        self.lbl_date.setObjectName("Engine1Date")
+        rows.addWidget(self.lbl_date)
+        lay.addWidget(bar)
+
+    def _set_spin(self, on: bool) -> None:
+        self.session.show_spin = bool(on)
+        self.gl.update()
+
+    def _face_parent(self) -> None:
+        if self.session.face_parent():
+            self.gl.update()
+
+    def _toggle_panel(self, on: bool) -> None:
+        if on:
+            self.sky_panel.setPlainText(self.session.sky_report())
+        self.sky_panel.setVisible(bool(on))
+
+    def set_play(self, index: int) -> None:
+        """Preview speed: moves the picture's time only, never the game's."""
+        self._play = int(index)
+        self._play_at = self.gl.clock()
+        self.btn_play.setText(PLAY[self._play][1])
+
+    def reset_preview(self) -> None:
+        """Back to the game's own instant (preview 0)."""
+        self.set_play(0)
+        self.set_hour(0)
+
+    def game_changed(self) -> None:
+        """The session was refreshed from another game (a load): show its own instant, names and structures."""
+        self.reset_preview()
+        self._rebuild_bar(busy=self.session.nav.busy())
+        if self.sky_panel.isVisible():
+            self.sky_panel.setPlainText(self.session.sky_report())
 
     # ------------------------------------------------------------------ navigation
     def open_view(self, view) -> bool:
@@ -302,12 +388,19 @@ class Engine1Page(QWidget):
             self.gl.update()
         return ok
 
-    def set_hour(self, hours: int) -> None:
-        self.session.hour = float(hours)
+    def set_hour(self, hours: float) -> None:
+        self.session.set_hour(hours)  # kept inside the slider range and the supported dates
+        v = int(round(self.session.hour))
+        if self.slider.value() != v:
+            self.slider.blockSignals(True)
+            self.slider.setValue(v)
+            self.slider.blockSignals(False)
         self._show_time()
         self.gl.update()
 
     def _show_time(self) -> None:
+        self.lbl_date.setText(self.session.date_line())
+        self.lbl_date.setStyleSheet("" if self.session.dated else "QLabel { color: #F6C177; }")
         h = int(self.session.hour)
         d, r = divmod(abs(h), 24)
         sign = "+" if h >= 0 else "−"
@@ -353,9 +446,17 @@ class Engine1Page(QWidget):
                 w = int(self.week_fn())
             except Exception:  # noqa: BLE001 - no diff yet: keep the last week
                 w = self.session.week
-            if w != self.session.week:
-                self.session.week = w
-                self.gl.update()
+            y = int(self.year_fn() or 0) if self.year_fn is not None else 0
+            if w != self.session.week or (y and y != self.session.start_year):
+                self.session.refresh(week=w, start_year=y)
+                self.set_hour(self.session.hour)
+        if self._play:
+            now = self.gl.clock()
+            want = self.session.hour + PLAY[self._play][0] * min(0.25, now - self._play_at)
+            self._play_at = now
+            self.set_hour(want)
+            if self.session.hour < want:  # the end of the preview range or of the supported dates
+                self.set_play(0)
         fr = self.gl.last_frame
         moving = self.session.nav.busy() or (fr is not None and fr.site is not None and fr.site.style == "coast")
         if moving:
@@ -363,6 +464,8 @@ class Engine1Page(QWidget):
 
     def _after_frame(self) -> None:
         ses, nav, fr = self.session, self.session.nav, self.gl.last_frame
+        if self._released or fr is None:
+            return
         busy = nav.busy()
         key = (tuple(nav.stack), busy)
         if key != self._settled:
@@ -378,22 +481,27 @@ class Engine1Page(QWidget):
     def _describe(self, fr, busy: bool) -> None:
         ses, view = self.session, self.session.nav.current
         parts = [ses.label(view) + (" (이동 중)" if busy else "")]
+        tech = []  # last: a narrow page cuts the end of the line (the tooltip has all of it)
         if view.level == SYSTEM:
-            parts.append("궤도는 화면용 로그 축척 · 행성을 눌러 들어가기")
+            parts.append("거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기")
         elif fr.site is not None and view.level == SITE:
             el = ses.sun_elevation_deg(view.focus)
-            parts.append(f"지형 단계 {fr.site.lod}")
+            tech.append(f"지형 단계 {fr.site.lod}")
             parts.append(f"태양 고도 {el:+.2f}°" + (" · 지평선 아래(시간 슬라이더로 낮)" if el < 0 else ""))
         else:
             b = next((b for b in fr.bodies if b.id == view.focus), None)
             if b is not None:
-                parts.append(f"표면 단계 {b.lod} · {b.radius_px:.0f}px")
-                parts.append(f"햇빛 {b.sun_intensity * 1361.0:,.0f} W/m²")
+                tech.append(f"표면 단계 {b.lod} · {b.radius_px:.0f}px")
+                tech.append(f"햇빛 {b.sun_intensity * 1361.0:,.0f} W/m²")
+        parts += ses.facts()
+        v = view if not busy else None
+        self.btn_phase.setVisible(v is not None and v.level == BODY and ses.scene.bodies[v.focus].kind == "satellite")
+        self.btn_spin.setVisible(v is not None and v.level == BODY)
         if self.gl.cpu_ms:
             c = sorted(self.gl.cpu_ms[-60:])[len(self.gl.cpu_ms[-60:]) // 2]
             g = self.gl.gpu_ms[-1] if self.gl.gpu_ms else None
-            parts.append(f"CPU {c:.1f} ms" + (f" · GPU {g:.1f} ms" if g is not None else ""))
-        parts.append("표시 전용 · 게임 데이터 변화 없음")
+            tech.append(f"CPU {c:.1f} ms" + (f" · GPU {g:.1f} ms" if g is not None else ""))
+        parts += [*tech, "표시 전용 · 게임 데이터 변화 없음"]
         self.lbl_info.setText("  ·  ".join(parts))
 
     def keyPressEvent(self, ev) -> None:  # noqa: N802 - Esc also when the window-level shortcut is not active
@@ -411,5 +519,6 @@ class Engine1Page(QWidget):
 
     def release(self) -> None:
         self._released = True
+        self._play = 0
         self.timer.stop()
         self.gl.release_gpu()

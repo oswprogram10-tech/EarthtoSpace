@@ -37,6 +37,7 @@ uniform int u_has_tex;
 uniform vec2 u_texel;      // 1 / texture size
 uniform vec3 u_cut_e, u_cut_n, u_cut_u;  // site patch axes, body-fixed
 uniform float u_cut_half;  // patch half-size / radius; <= 0: no cut
+uniform vec2 u_cut_off;    // patch centre along (e, n) from the body centre (not 0 on an ellipsoid)
 uniform float u_bump;      // slope exaggeration for height style (presentation)
 uniform vec4 u_ring;       // inner, outer, inner_clear_v, opacity (0 = no ring)
 uniform vec2 u_gap;
@@ -87,7 +88,8 @@ void main() {
     float tP = hit_spheroid(ro_b, rd_b, q);
     if (tP > 0.0 && u_cut_half > 0.0) {  // the site's terrain mesh replaces the sphere under its footprint
         vec3 pc = ro_b + rd_b * tP;
-        if (dot(pc, u_cut_u) > 0.0 && abs(dot(pc, u_cut_e)) < u_cut_half && abs(dot(pc, u_cut_n)) < u_cut_half) tP = -1.0;
+        if (dot(pc, u_cut_u) > 0.0 && abs(dot(pc, u_cut_e) - u_cut_off.x) < u_cut_half
+            && abs(dot(pc, u_cut_n) - u_cut_off.y) < u_cut_half) tP = -1.0;
     }
     float tR = -1.0;
     float dens = 0.0;
@@ -130,7 +132,7 @@ void main() {
         vec3 alb = u_color;
         float spec = 0.0;
         if (u_style == 1 && u_has_tex == 1) {
-            vec4 t = texture(u_tex, latlon_uv(u));
+            vec4 t = texture(u_tex, latlon_uv(n));  // map latitudes are geodetic: the ellipsoid normal
             alb = t.rgb;
             spec = t.a;
         } else if (u_style == 2 && u_has_tex == 1) {
@@ -225,8 +227,10 @@ LINE_FS = """
 in float v_z;
 layout(location = 0) out vec4 o_lit;
 layout(location = 1) out vec4 o_emis;
+""" + COMMON + """
 uniform vec4 u_color;
-void main() { o_lit = vec4(0.0); o_emis = u_color; }
+uniform float u_over;  // 1: also cover the sunlit surface under the line, so it keeps its colour on a bright body
+void main() { o_lit = vec4(0.0, 0.0, 0.0, u_color.a * u_over); o_emis = u_color; gl_FragDepth = log_depth(v_z); }
 """
 
 MARKER_VS = """

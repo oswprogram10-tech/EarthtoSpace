@@ -71,6 +71,12 @@ class DisplayMapping:
             return np.zeros(3)
         return v / r * self.radial(r)
 
+    def points(self, rel_star_m) -> np.ndarray:
+        """``point`` for an (N, 3) array."""
+        v = as_world(rel_star_m)
+        r = np.linalg.norm(v, axis=-1, keepdims=True)
+        return v * (self.scale * np.log1p(r / self.r0_m) / np.maximum(r, 1e-300))
+
     def radius(self, radius_m: float) -> float:
         k = (max(radius_m, 1.0) / self.reference_radius_m) ** self.size_exponent
         return max(self.min_radius * 0.5, self.min_radius * k + self.radius_gain * radius_m / self.r0_m)

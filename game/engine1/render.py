@@ -341,16 +341,8 @@ class EngineRenderer:
             ctx.enable(mgl.DEPTH_TEST)
 
         if fr.orbit_lines:
-            p = self.p_line
-            vp = (fr.proj @ fr.view_rot).astype(np.float32)
-            p["u_vp"].write(vp.T.tobytes())
-            p["u_color"].value = (0.22, 0.3, 0.42, 0.55)
             ctx.disable(mgl.DEPTH_TEST)
-            for pts in fr.orbit_lines:
-                buf = ctx.buffer(np.ascontiguousarray(pts, np.float32).tobytes())
-                vao = ctx.vertex_array(p, [(buf, "3f", "in_pos")])
-                vao.render(mgl.LINE_STRIP)
-                self._dynamic += [vao, buf]
+            self._lines(fr, [(pts, (0.22, 0.3, 0.42, 0.55), 1) for pts in fr.orbit_lines], 0.0)
             ctx.enable(mgl.DEPTH_TEST)
 
         p = self.p_body
@@ -381,6 +373,7 @@ class EngineRenderer:
                 m = np.asarray(bd.rot, np.float64).T @ np.asarray(fr.site.rot, np.float64)  # site ENU -> body-fixed
                 p["u_cut_e"].value, p["u_cut_u"].value, p["u_cut_n"].value = (tuple(m[:, i].astype(np.float32)) for i in range(3))
                 cut = self._half(fr.site.id) / max(bd.radius_m, 1.0)
+                p["u_cut_off"].value = fr.site.cut_off
             p["u_cut_half"].value = cut
             p["u_bump"].value = BUMP / max(bd.radius_m, 1.0)  # metres of height per unit radius
             has = 0
@@ -402,6 +395,9 @@ class EngineRenderer:
                 p["u_ring"].value = (0.0, 0.0, 0.0, 0.0)
             self.v_body.render(mgl.TRIANGLES, 3)
         ctx.scissor = None
+
+        if fr.guide_lines:  # after the bodies, depth-tested: hidden where a body is in front
+            self._lines(fr, [(g.pts, g.color, g.width) for g in fr.guide_lines], 1.0)
 
         if fr.site is not None:
             self._draw_site(fr)
@@ -427,6 +423,21 @@ class EngineRenderer:
         self.p_comp["u_exposure"].value = fr.exposure
         self.p_comp["u_emissive_gain"].value = fr.emissive_gain
         self.v_comp.render(mgl.TRIANGLES, 3)
+
+    def _lines(self, fr: RenderFrame, lines, over: float) -> None:
+        ctx, p = self.ctx, self.p_line
+        p["u_vp"].write((fr.proj @ fr.view_rot).astype(np.float32).T.tobytes())
+        p["u_near"].value, p["u_far"].value = fr.near, fr.far
+        p["u_over"].value = over
+        for pts, color, width in lines:
+            p["u_color"].value = color
+            buf = ctx.buffer(np.ascontiguousarray(pts, np.float32).tobytes())
+            vao = ctx.vertex_array(p, [(buf, "3f", "in_pos")])
+            for dx, dy in ((0, 0),) if width < 2 else ((0, 0), (1, 0), (0, 1)):
+                ctx.viewport = (dx, dy, fr.width, fr.height)
+                vao.render(self.mgl.LINE_STRIP)
+            self._dynamic += [vao, buf]
+        ctx.viewport = (0, 0, fr.width, fr.height)
 
     def _draw_site(self, fr: RenderFrame) -> None:
         ctx, mgl = self.ctx, self.mgl

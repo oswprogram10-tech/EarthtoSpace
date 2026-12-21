@@ -1,8 +1,9 @@
 """Wires the engine 1.0 explore page into a running MainWindow without changing the window's own code.
 
 Hooks used (read-only towards the game): win.menuBar() (one action), win._view_stack (one extra page while
-exploring), win.layer_unlocked(), win.current_diff.render_frame.week, win.worker.read_snapshot() (labels and
-built structures of site regions) and win._lbl_status. It never sends a Command and never writes the
+exploring), win.layer_unlocked(), win.current_diff.render_frame.week, win.scenario_meta.start_year,
+win.worker.read_snapshot() (labels and built structures of site regions), win.worker.load_finished (another game was
+loaded: read all of it again) and win._lbl_status. It never sends a Command and never writes the
 simulation, a save or a setting.
 
 Entry respects the existing navigation: opened from the globe page the path starts at Earth; with the solar
@@ -42,11 +43,31 @@ class Engine1Controller(QObject):
         act.triggered.connect(self.open)
         self.action = act
         self.stack.currentChanged.connect(self._on_page_changed)
+        self.source = None  # dated sky, verified once at the first opening
+        self._loads = getattr(getattr(win, "worker", None), "load_finished", None)
+        if self._loads is not None:
+            self._loads.connect(self._on_game_loaded)
 
     # ------------------------------------------------------------------ game reads
     def _week(self) -> int:
         d = getattr(self.win, "current_diff", None)
         return int(d.render_frame.week) if d is not None else 0
+
+    def _start_year(self) -> int:
+        """0 = unknown (the explore page then shows the schematic)."""
+        return int(getattr(getattr(self.win, "scenario_meta", None), "start_year", 0) or 0)
+
+    def _on_game_loaded(self, _diff=None) -> None:
+        if self.session is None:
+            return
+        self.session.refresh(self._snapshot(), self._week(), self._start_year())
+        if self.page is None:
+            return
+        if self.page.min_depth == 0 and not self.solar_unlocked():
+            self.close(quiet=True)
+            self._status("불러온 게임은 태양계 화면이 아직 잠겨 있어 엔진 1.0 탐색을 닫았습니다")
+            return
+        self.page.game_changed()
 
     def _snapshot(self):
         try:
@@ -78,15 +99,19 @@ class Engine1Controller(QObject):
             from .widget import Engine1Page
 
             if self.session is None:
-                self.session = ExploreSession(self._snapshot(), self._week())
+                from .adapters.dated_sky import load_source
+
+                self.source = self.source or load_source()
+                self.session = ExploreSession(self._snapshot(), self._week(), source=self.source,
+                                              start_year=self._start_year())
             else:  # cameras and loaded assets stay; game labels/structures and week are read again
-                self.session.refresh(self._snapshot(), self._week())
+                self.session.refresh(self._snapshot(), self._week(), self._start_year())
             self.came_from = self.stack.currentWidget()
             from_globe = self.came_from is not None and self.came_from is getattr(self.win, "globe", None)
             solar = self.solar_unlocked()
             earth = View(BODY, self.session.spec.get("home_body", "earth"))
             self.session.reset_path((earth,) if (from_globe or not solar) else ())
-            page = Engine1Page(self.session, min_depth=0 if solar else 1, week_fn=self._week)
+            page = Engine1Page(self.session, min_depth=0 if solar else 1, week_fn=self._week, year_fn=self._start_year)
         except Exception as exc:  # noqa: BLE001 - loading failed: stay where we are
             self._fail(f"{type(exc).__name__}: {exc}")
             return False
@@ -166,4 +191,9 @@ class Engine1Controller(QObject):
             self.stack.currentChanged.disconnect(self._on_page_changed)
         except (RuntimeError, TypeError):
             pass
+        if self._loads is not None:
+            try:
+                self._loads.disconnect(self._on_game_loaded)
+            except (RuntimeError, TypeError):
+                pass
         self.win.menuBar().removeAction(self.action)

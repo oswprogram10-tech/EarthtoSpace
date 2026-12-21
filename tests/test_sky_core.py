@@ -288,9 +288,9 @@ def test_sky_package_is_independent_of_game_state_and_renderer():
         for banned in ("game.core", "game.engine1", "game.renderer", "game.ui", "PySide6", "moderngl",
                        "urllib", "requests", "socket", "http.client", "spiceypy"):
             assert f"import {banned}" not in src and f"from {banned}" not in src, (f.name, banned)
-    # nothing in the game uses the dated sky yet (R1: no screen hookup, no default activation)
+    # only the engine 1.0 display adapter uses the dated sky (ETS-M5D-DATED-RENDERER-R1; opt-in, default OFF)
     for f in (ROOT / "game").rglob("*.py"):
-        if f.parent.name == "sky":
+        if f.parent.name == "sky" or f == ROOT / "game" / "engine1" / "adapters" / "dated_sky.py":
             continue
         src = f.read_text(encoding="utf-8")
         assert "game.sky" not in src and "from ..sky" not in src, f

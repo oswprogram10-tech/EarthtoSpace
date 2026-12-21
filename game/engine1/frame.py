@@ -62,6 +62,16 @@ class SiteDraw:
     lod: int
     props: tuple
     body: str = ""  # host body: its sphere is cut away under the patch so the two never overlap
+    cut_off: tuple = (0.0, 0.0)  # patch centre along (east, north) from the body centre, body radii (0 on a sphere)
+
+
+@dataclass
+class GuideLine:
+    """A line drawn after the bodies and hidden behind them (depth-tested), emission channel."""
+
+    pts: np.ndarray  # (N, 3) float32 render coords
+    color: tuple  # RGBA
+    width: int = 1  # pixels (core-profile GL lines are 1 px: wider ones are drawn again beside themselves)
 
 
 @dataclass
@@ -78,6 +88,9 @@ class RenderFrame:
     bodies: list[BodyDraw] = field(default_factory=list)
     markers: list[Marker] = field(default_factory=list)
     orbit_lines: list[np.ndarray] = field(default_factory=list)  # (N, 3) float32 render coords
+    guide_lines: list[GuideLine] = field(default_factory=list)
+    t_s: float = 0.0  # the one scene instant everything in this frame was read at
+    dated: bool = False  # bodies from an ephemeris (True) or presentation circles (False)
     site: SiteDraw | None = None
     exposure: float = 1.0
     emissive_gain: float = 1.0
@@ -133,8 +146,36 @@ def _edge_clamp(cam: Camera, p, w: int, h: int) -> tuple[float, float]:
     return w * 0.5 + x * k, h * 0.5 - y * k
 
 
+PATH_COLOR = (0.35, 0.5, 0.7, 0.6)
+AXIS_COLOR = (0.85, 0.9, 1.0, 0.75)
+MERIDIAN_COLOR = (1.0, 0.72, 0.25, 0.95)
+SPIN_COLOR = (0.4, 1.0, 0.6, 0.95)
+SPIN_ARC_DEG = 40.0  # length of the spin arrow along the equator. TODO(balance): presentation
+
+
+def spin_guides(flattening: float, rate_deg_day: float) -> list[tuple[np.ndarray, tuple]]:
+    """Body-fixed lines (equatorial radii): pole axis (the north end is longer), prime meridian (longitude 0) and four
+    arrows along the equator (from longitudes 0, 90, 180, 270) the way the surface moves: east (+X side of longitude
+    0), or west if retrograde."""
+    lift, c = 1.004, 1.0 - flattening  # just above the surface, so the line never fights the ellipsoid for depth
+    out = [(np.array([[0.0, c, 0.0], [0.0, c + 0.3, 0.0]]), AXIS_COLOR),
+           (np.array([[0.0, -c, 0.0], [0.0, -c - 0.12, 0.0]]), AXIS_COLOR)]
+    la = np.radians(np.linspace(-90.0, 90.0, 61))
+    out.append((np.stack([np.zeros_like(la), np.sin(la) * c, np.cos(la)], -1) * lift, MERIDIAN_COLOR))
+    if rate_deg_day:
+        s = 1.0 if rate_deg_day > 0 else -1.0
+        for start in (0.0, 90.0, 180.0, 270.0):
+            lo = np.radians(start + np.linspace(0.0, SPIN_ARC_DEG, 25) * s)
+            arc = np.stack([np.sin(lo), np.zeros_like(lo), np.cos(lo)], -1)
+            tip, back = lo[-1], lo[-1] - s * math.radians(7.0)
+            wing = lambda y, a=back: [math.sin(a), y, math.cos(a)]  # noqa: E731
+            head = np.array([wing(0.09), [math.sin(tip), 0.0, math.cos(tip)], wing(-0.09)])
+            out += [(arc * lift, SPIN_COLOR), (head * lift, SPIN_COLOR)]
+    return out
+
+
 def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: int, lod: LodState, assets,
-                anim_s: float = 0.0, labels: dict | None = None) -> RenderFrame:
+                anim_s: float = 0.0, labels: dict | None = None, show_spin: bool = False) -> RenderFrame:
     sc = nav.scene
     labels = labels or {}
     space = nav.space(view, t_s)
@@ -146,7 +187,7 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     # near/far from the nearest surface (log depth in the shaders keeps the whole range)
     near, far = 1e-3, 1e3
     fr = RenderFrame(view, view.level, cam, w, h, cam.view_rotation(), np.eye(4, dtype=np.float32), near, far,
-                     anim_s=anim_s)
+                     anim_s=anim_s, t_s=t_s, dated=sc.dated(t_s))
 
     def body_center(bid: str) -> tuple[np.ndarray, float]:
         if isinstance(space, SystemSpace):
@@ -157,8 +198,8 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     focus_si = irradiance(star_w, sc.position(focus_body, t_s)) / 1361.0 if focus_body != sc.star else 1.0
     for bid, b in sc.bodies.items():
         c, r = body_center(bid)
-        if isinstance(space, SystemSpace) and b.kind == "satellite" and view.level == SYSTEM:
-            continue  # the overview shows the star and planets; satellites are reached from their planet
+        if isinstance(space, SystemSpace) and b.kind == "satellite" and view.level == SYSTEM and not fr.dated:
+            continue  # presentation circles: only the star and planets; dated: satellites too, in their real direction
         d = float(np.linalg.norm(eye - c))
         gap = d - r * (1.0 + (b.rings.outer if b.rings is not None else 0.0) * 0.0)
         min_gap = gap if min_gap is None else min(min_gap, gap)
@@ -210,7 +251,9 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
         if lv != LEGACY:
             fr.site = SiteDraw(site_id, s.style, s.asset, rot, tuple(off.astype(np.float32)),
                                tuple((sp.basis.T @ sun_w).astype(np.float32)), tuple((srot @ sun_w).astype(np.float32)),
-                               irradiance(star_w, sp.origin) / 1361.0, lv, s.props, s.body)
+                               irradiance(star_w, sp.origin) / 1361.0, lv, s.props, s.body,
+                               tuple(float(v) / sc.bodies[s.body].radius_m
+                                     for v in (sp.basis[:, [0, 2]].T @ (sp.origin - sc.position(s.body, t_s)))))
         elif view.level == SITE:
             fr.legacy = site_id
         fr.near = max(0.05, min(fr.near, max(1e-3, (dist - s.half_size_m * 0.5)) * 0.02))
@@ -221,16 +264,20 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     # fill light scales with the local sunlight, so auto-exposure never lifts night sides to day level
     fr.ambient = (0.03 if view.level == SITE else 0.012) * focus_si  # TODO(balance): presentation
 
-    # orbit guides (overview only): display-space circles
+    # orbit guides: the overview in display space; around a body its satellites' real paths (dated only)
     if view.level == SYSTEM and isinstance(space, SystemSpace):
         for bid in sc.children(sc.star):
-            o = sc.bodies[bid].orbit
-            pts = []
-            for k in range(129):
-                ph = 2 * math.pi * k / 128
-                v = np.array([o.a_m * math.cos(ph), 0.0, -o.a_m * math.sin(ph)])
-                pts.append(space.mapping.point(v) - eye)
-            fr.orbit_lines.append(np.asarray(pts, np.float32))
+            fr.orbit_lines.append((space.mapping.points(sc.guide_orbit(bid, t_s)) - eye).astype(np.float32))
+    elif view.level == BODY and fr.dated:
+        c0 = space.point(sc.position(view.focus, t_s)) - eye
+        for bid in sc.children(view.focus):
+            fr.guide_lines.append(GuideLine((sc.guide_orbit(bid, t_s) + c0).astype(np.float32), PATH_COLOR))
+    if show_spin and view.level == BODY and view.focus != sc.star:
+        b = sc.bodies[view.focus]
+        rot = sc.body_rotation(view.focus, t_s)
+        c0 = space.point(sc.position(view.focus, t_s)) - eye
+        for pts, color in spin_guides(b.flattening, sc.spin_rate_deg_day(view.focus)):
+            fr.guide_lines.append(GuideLine((pts @ rot.T * b.radius_m + c0).astype(np.float32), color, 2))
 
     # markers: what can be opened from the current (logical) view
     if not nav.busy():

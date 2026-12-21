@@ -5,6 +5,7 @@ Inputs, all read-only:
 * assets/giants/giants_spec.json: Saturn's ring radii, gap and colour (the existing giants view's values);
 * existing visual assets: assets/maps/earth/earth_provinces.png (land/sea), assets/maps/moon lola8 heights;
   every file is checked against the checksum its own manifest already records;
+* optionally the dated sky (adapters/dated_sky.py: real positions and rotations instead of those orbits);
 * the game's StateSnapshot (week, region names, buildings of the Shackleton region) through ``read_snapshot``.
 It never sends a Command and never writes anything.
 """
@@ -56,7 +57,9 @@ def _rings_from(ref: str) -> RingSpec | None:
 SITE_ASSET_KEYS = {"moon_site_heights": "{}:heights", "earth_coast_landfrac": "{}:landfrac"}
 
 
-def build_scene(spec: dict | None = None, props: dict | None = None, sites: tuple[str, ...] | None = None) -> Scene:
+def build_scene(spec: dict | None = None, props: dict | None = None, sites: tuple[str, ...] | None = None,
+                source=None, start_year: int = 0) -> Scene:
+    """``source`` (dated_sky.SkySource): real dates where it has a provider; without one the presentation circles."""
     spec = spec or load_spec()
     bodies = {}
     for key, b in spec["bodies"].items():
@@ -83,7 +86,13 @@ def build_scene(spec: dict | None = None, props: dict | None = None, sites: tupl
                                   look_azimuth_deg=s.get("view", {}).get("look_azimuth_deg"),
                                   view_pitch_deg=float(s.get("view", {}).get("pitch_deg", 32.0)),
                                   view_distance_halfs=float(s.get("view", {}).get("distance_halfs", 1.25)))
-    return Scene(bodies, out_sites)
+    if source is None:
+        return Scene(bodies, out_sites)
+    from .dated_sky import DatedScene, physical_body
+
+    if source.provider is not None:
+        bodies = {k: physical_body(b, source.provider) for k, b in bodies.items()}
+    return DatedScene(bodies, out_sites, source=source, start_year=int(start_year or 0))
 
 
 def scene_time(week: int, hour_offset: float = 0.0, spec: dict | None = None) -> float:

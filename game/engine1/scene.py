@@ -4,8 +4,11 @@ Nothing here knows a name: an adapter fills the specs. Frames:
 * world: inertial, +Y = ecliptic north, X/Z = ecliptic plane, origin at the star;
 * body-fixed: +Y = north pole, longitude 0 on +Z, +X = longitude 90 E (the existing globe convention);
 * site (ENU): origin on the body's reference sphere under the site, columns (east, up, north).
-A child body's orbit is around its ``orbit_parent`` body centre in the world frame. Orbits are presentation
-circles from the adapter (not an ephemeris).
+A child body's orbit is around its ``orbit_parent`` body centre in the world frame. Orbits here are presentation
+circles from the adapter (not an ephemeris). An adapter that has an ephemeris subclasses Scene and overrides
+``position``, ``body_rotation``, ``guide_orbit``, ``spin_rate_deg_day`` and ``dated``: every reader goes through
+these, always with one ``t_s`` per frame.
+Latitudes are geodetic: on a flattened body a site stands on the ellipsoid, its up is the ellipsoid normal.
 """
 
 from __future__ import annotations
@@ -97,6 +100,19 @@ def latlon_unit(lat_deg: float, lon_deg: float) -> np.ndarray:
     return np.array([math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo)])
 
 
+def ellipsoid_point(lat_deg: float, lon_deg: float, flattening: float) -> np.ndarray:
+    """Surface point (equatorial radii, body-fixed) at a geodetic latitude; the unit vector itself on a sphere."""
+    n = latlon_unit(lat_deg, lon_deg)
+    if flattening == 0.0:
+        return n
+    k = (1.0 - flattening) ** 2
+    v = np.array([n[0], n[1] * k, n[2]])
+    return v / math.sqrt(n[0] ** 2 + n[2] ** 2 + k * n[1] ** 2)
+
+
+ORBIT_POINTS = 128  # segments of a presentation circle
+
+
 @dataclass
 class Scene:
     bodies: dict[str, BodySpec]
@@ -135,6 +151,21 @@ class Scene:
             b = self.bodies[b].orbit_parent
         return p
 
+    def dated(self, t_s: float) -> bool:
+        """True when the bodies at ``t_s`` come from an ephemeris; False: the adapter's presentation circles."""
+        return False
+
+    def guide_orbit(self, body: str, t_s: float) -> np.ndarray:
+        """(N, 3) float64 metres relative to the orbit parent: the line this body follows (here: a flat circle)."""
+        ph = 2.0 * math.pi * np.arange(ORBIT_POINTS + 1) / ORBIT_POINTS
+        a = self.bodies[body].orbit.a_m
+        return np.stack([a * np.cos(ph), np.zeros_like(ph), -a * np.sin(ph)], -1)
+
+    def spin_rate_deg_day(self, body: str) -> float:
+        """Signed spin about the +Y (north) pole, degrees per day; negative = retrograde, 0 = none given."""
+        p = self.bodies[body].rotation_period_s
+        return 360.0 * 86400.0 / p if p else 0.0
+
     def chain(self, body: str) -> list[str]:
         out, b = [], body
         while b is not None:
@@ -156,7 +187,9 @@ class Scene:
 
     def surface_point(self, body: str, lat_deg: float, lon_deg: float, t_s: float, height_m: float = 0.0) -> np.ndarray:
         b = self.bodies[body]
-        return self.position(body, t_s) + self.body_rotation(body, t_s) @ latlon_unit(lat_deg, lon_deg) * (b.radius_m + height_m)
+        rot = self.body_rotation(body, t_s)
+        return (self.position(body, t_s) + rot @ ellipsoid_point(lat_deg, lon_deg, b.flattening) * b.radius_m
+                + rot @ latlon_unit(lat_deg, lon_deg) * height_m)
 
     def site_frame(self, site: str, t_s: float) -> tuple[np.ndarray, np.ndarray]:
         """(origin world, 3x3 basis with columns east, up, north) of a site."""
@@ -169,5 +202,6 @@ class Scene:
             east = rot @ latlon_unit(0.0, s.lon_deg + 90.0)
         east /= np.linalg.norm(east)
         north = np.cross(up, east)
-        origin = self.position(s.body, t_s) + up * self.bodies[s.body].radius_m
+        b = self.bodies[s.body]
+        origin = self.position(s.body, t_s) + rot @ ellipsoid_point(s.lat_deg, s.lon_deg, b.flattening) * b.radius_m
         return origin, np.column_stack([east, up, north])

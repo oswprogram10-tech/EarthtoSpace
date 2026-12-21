@@ -22,5 +22,15 @@
                  "view": {"look_azimuth_deg": 163, "pitch_deg": 38, "distance_halfs": 1.3, "_why": "first camera faces the water of the shipped map (its water centroid lies at azimuth ~163 deg, ~23 km); presentation, TODO(balance)"},
                  "_where": "Tongyeong harbour area, the M5-D detail baseline (tools/m5d_detail_regress.py: 34.838 N, 128.433 E). Land/sea from assets/maps/earth/earth_provinces.png (Natural Earth 10m derived, ~9.8 km/px)."}
  },
+ "no_dated_position": {
+  "_note": "Stable 1.0 master list (design v4.1 section 9.6: 41 bodies = 8 planets, 5 dwarf planets, 21 moons, 7 asteroids) minus the 8 planets and the Moon. The page names these as not shown; it never draws them at invented places.",
+  "화성권": ["포보스", "데이모스"],
+  "소행성대·근지구": ["세레스", "베스타", "프시케", "팔라스", "히기에이아", "베누", "류구", "아포피스"],
+  "목성권": ["이오", "유로파", "가니메데", "칼리스토"],
+  "토성권": ["타이탄", "엔셀라두스", "레아", "이아페투스", "미마스", "테티스", "디오네"],
+  "천왕성권": ["미란다", "아리엘", "움브리엘", "티타니아", "오베론"],
+  "해왕성권": ["트리톤"],
+  "카이퍼대·산란원반": ["명왕성", "카론", "하우메아", "마케마케", "에리스"]
+ },
  "labels_ko": {"sun": "태양", "mercury": "수성", "venus": "금성", "earth": "지구", "moon": "달", "mars": "화성", "jupiter": "목성", "saturn": "토성", "uranus": "천왕성", "neptune": "해왕성", "shackleton": "섀클턴"}
 }
