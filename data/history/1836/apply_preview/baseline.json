@@ -1,0 +1,12 @@
+{
+  "schema": "ets.m46.1836_apply_preview_baseline.v1",
+  "note": "ETS-M46-1836-APPLY-PREVIEW-R1: the runtime initial values this preview compares against. main_sha = origin/main fetched 2026-12-21 (unchanged since 076abb0); audit_sha = the reviewed world data audit R4. runtime files are pinned by canonical JSON SHA-256 (sorted keys, line endings ignored) of the files as they are on main_sha; tools/m46_1836_apply_preview.py refuses to build when the working tree differs. Read-only preview: nothing here is read by the game.",
+  "main_sha": "076abb03adca877be5f9eaeb99dd3d5925be3b62",
+  "audit_sha": "e0640cdb48be4880dc0aecb8818f453c3a2f380c",
+  "audit_join_sha256": "98764f57a6f6688c9872ed1bf30c9385ae0782a208fa31c369b8348b038be6cd",
+  "runtime_files": {
+    "data/scenario_1836.json": "83b296fd40ca934e6305804cff00fc8acdf189cc6b70501658e4d6b49b5d32ac",
+    "data/history/1836/countries.json": "9baa62efe09b6cd88208a2de53f6160a6eeca3549fda80f07fea8bd009000eea",
+    "data/history/1836/resource_deposits.json": "2474656a4fb802819ac4f796568d56e97dc46def491a7fa114e411d581d9a91a"
+  }
+}
