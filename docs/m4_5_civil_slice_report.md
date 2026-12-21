@@ -2653,3 +2653,71 @@ $env:QT_QPA_PLATFORM="offscreen"; .venv\Scripts\python tools/m45_r9_app_pair_che
 - 호스트 교체(예: R11 쌍 경우의 Timer `0x2d0`, 이전 `50769426175` 실행의 Timer `0x3a0`)는 같은 번호의 다른 객체라는 것까지만 확인했다. 어느 스레드 풀 소속인지는 미식별이다.
 - Codex 실기 Windows 독립 재검수, 실제 앱 냉시작, 패키징은 미검증이다.
 - PR #25는 사용자 계정으로 열렸다(이 작업에서 만들거나 병합하지 않음). main 병합·활성화·배포는 하지 않았다.
+
+### 22.9 ETS-M45-ETW50-NATIVE / ETW50-NARROW (번호로만 유지하는 예외를 실측된 ETW 조합 하나로 좁힘, 2026-12-21)
+
+**발단**:
+- Codex 실기 Windows(build 26300 / Python 3.12.9)의 `a512c845` HOLD:
+  - `EtwRegistration`의 `DuplicateHandle`이 오류 50(ERROR_NOT_SUPPORTED)으로 거부됐다. 게임 없이 파이썬만 58/58, 후보에서 65개였다.
+  - 그 때문에 `Baseline.gate`가 판정 전에 멈췄다. 쌍 시험 24 통과·13 실패·2 건너뜀(두 번), 스트레스·R10·R11 공식 실패.
+- 이어서 `28823c4`의 diff에서 문제가 확인됐다: `WIN and err == 50`이면 종류와 상관없이 모두 "번호로만 유지"로 보냈다.
+
+**로그로 재현** (GitHub Windows `a512c84`, 실행 `50761076515`):
+- 거부 10,623건이 모두 `EtwRegistration (error 50)`이었다. 다른 종류는 0건이었다.
+- 동일성 단계, 쌍 시험(같은 "identity baseline unavailable" 단언), 스트레스, R11, R10이 실패했다.
+- `--probe`의 같은 번호 대조 5종은 "MISSED IT []"로 찍혔다. 기준선 문제에서 판정이 일찍 끝났기 때문이다.
+- 판정이 일찍 끝나는 문제는 `28823c4`에서 고쳤다. 남은 probe 실패 두 가지는 고친 커밋에서 다시 실행해 통과했다:
+  - `28823c4`: 보존 통제 +1 Semaphore → `7557a19`에서 고침.
+  - `7557a19`: 대기 잠금 판독 미검증 → `298fe32`에서 고침.
+
+**무엇이 바뀌었나** (`b7105bb`. 진단·시험·도구만 바뀌었다. 게임 로직, 경제, 저장, 기본 OFF는 그대로다):
+
+- `refusal_verdict(kind, err)`: `UNMEASURABLE_HOST_REFUSALS = (("EtwRegistration", 50),)`, 이 한 쌍만 Windows에서 "번호로만 유지"로 본다.
+  - 다음은 모두 "미검증" 실패로 남는다:
+    - 같은 오류 50이라도 Mutant·Semaphore·Event·File·Process·Thread 같은 작업자 종류, 호스트 종류, 알 수 없는 종류;
+    - EtwRegistration의 다른 오류;
+    - Windows가 아닌 환경.
+  - 오류 50인데 종류가 다르면 메시지에 "ERROR_NOT_SUPPORTED, a kind not known to be refused by the system"을 적는다.
+- 거부된 핸들은 측정마다 "unverified"로 표시한다. "same"이나 "new"로 단정하지 않는다. 기준선 문제는 모든 측정에서 실패로 남는다.
+- **기준선에 문제가 있어도 측정·판정을 계속한다.** 이전에는 문제가 있으면 `census0`가 없었다. 그래서 판정이 "census unavailable"에서 멈췄고, 옆에 있는 실제 누수를 보고하지 않았다. 새 시험이 이 구멍을 찾아냈다.
+- 번호로만 유지하는 ETW 핸들은 따로 기록한다(`slot_only_changes`: 유지/사라짐·바뀜/새로 생김). "같은 객체"나 "호스트가 닫음·교체"로 단정하지 않는다. 하나라도 바뀌면 그대로 실패다.
+- Windows 워크플로의 동일성 단계와 `--probe` 대조 1은 "번호로만 유지하는 종류 ⊆ {EtwRegistration}"이고 기준선 문제가 0일 것을 요구한다.
+
+**회귀 시험** (+7). 가짜 Windows 핸들 표(`_FakeWindowsTable`) 위에서 실제 판정 코드를 돌리므로 모든 플랫폼에서 같은 경로를 고정한다:
+
+1. 규칙 자체: (EtwRegistration, 50)만 slot_only. 작업자·호스트·미지 종류 9개와 ETW의 다른 오류 4개, Windows가 아닌 환경은 unverified.
+2. **ETW 경로 + 실제 누수 음성군**: ETW 2개를 번호로만 유지하면서 기준선은 검증된다. 측정에서는 "slot"으로 표시되고, 고정 기준선이면 통과한다. 다음은 모두 실패해야 한다:
+   - 새 Semaphore;
+   - Semaphore 번호에 다른 객체;
+   - ETW 하나가 사라짐(호스트가 닫음으로 적지 않음);
+   - ETW가 새로 생김(호스트 교체로 적지 않음).
+   - Timer의 같은 번호 교체는 실패가 아니라 출력(`0x20*`)이다. 진단 참조 3개는 모두 해제된다.
+3. Mutant·Semaphore·Process·미지 종류의 오류 50과 ETW의 오류 5: 기준선은 미검증이다. 바뀌지 않은 측정에서도 "미검증"으로 실패하고, 번호로만 유지하지 않는다. 옆에 새 Event가 생기면 그것도 함께 보고한다.
+- **역검사**: 예전 규칙(`err == 50`이면 모두)으로 되돌리면 이 가운데 5개가 실패한다(규칙 1, Mutant/Semaphore/Process/미지 종류).
+
+**어떻게 확인했나**:
+
+- **GitHub Windows** (`b7105bb`, 실행 `50800092885`, Python 3.12.10) — 전부 통과:
+
+| 단계 | 결과 |
+|---|---|
+| 동일성 단계 | 158개 참조. 번호로만 유지하는 것은 EtwRegistration 60개뿐, 문제 0. 따로 기록 `{'kept': 60, 'gone_or_changed': [], 'new': []}` |
+| 대기 잠금 판독 | verified True, 오프셋 40 |
+| `--probe` 대조 1 | ETW 61개만 번호로만 유지(only that pair True). 안정 3/3 |
+| `--probe` 대조 2 | 같은 번호의 다른 객체 Semaphore `0x3fc`, Event `0x938`, File `0x7e8`, Process `0x7a4`, Thread `0x7f0`. 5/5 **실패로 검출** |
+| `--probe` 대조 3·4 | mutex 잔류 3/3 실패로 검출, 놓아주면 통과. 따뜻한 작업자 3/3 통과, 잠금 추가는 실패로 검출 |
+| 쌍 시험 2회 | 44 통과·3 건너뜀 ×2. 새 ETW 시험 7개 Windows에서도 통과 |
+| dead_worker | 5/5 |
+| 격리 스트레스 | 9/9 (off 213, 나머지 215로 일정) |
+| R11 | PASS. W11 OFF 6/6, 해시 `83990c50ce83`. 쌍 경우의 Timer `0x658` 교체는 출력만(OFF에서는 없음) |
+| R10 | PASS. 오류 6회 227, 끝 226 = 기준선 |
+
+- **GitHub CI** `50800101777` 통과.
+- **Linux** (`b7105bb`): 쌍 시험 47/47, `--probe` PASS, R10 PASS, R11 PASS. 빠른 테스트 2,126 통과·1 실패(xvfb GL 환경 시험, main에서도 동일 실패).
+
+**남은 문제**:
+
+- Codex 실기 Windows(build 26300 / Python 3.12.9, ETW 65개) 재검수가 필요하다. 새 규칙에서는 ETW 65개가 번호로만 유지되어야 하고, 기준선 문제가 없어야 한다. 3.12.9에서도 대기 잠금 판독 검증이 되는지 확인해야 한다(구조는 3.12 계열에서 같다고 보지만 **미검증**).
+- ETW 등록의 객체 동일성은 사용자 모드에서 잴 수 없다(한계). 번호·종류·권한·개수가 정확히 유지되는지로만 본다.
+- 22.8절의 R10 File `0x100001` 1건은 여전히 원인 미식별이다(이후 Windows 실행 4번 모두 재현 없음).
+- PR #25 병합·활성화·배포는 하지 않았다.
