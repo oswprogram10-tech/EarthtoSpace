@@ -1,0 +1,732 @@
+{
+ "scenario": "2035",
+ "mode": "1",
+ "country": "USA",
+ "steps": [
+  {
+   "name": "1_system",
+   "view": "system:sun",
+   "breadcrumb": [
+    "태양계"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계",
+   "info": "태양계  ·  궤도는 화면용 로그 축척 · 행성을 눌러 들어가기  ·  CPU 15.0 ms · GPU 10.0 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0,
+    "uranus": 0,
+    "earth": 0,
+    "neptune": 0,
+    "sun": 0,
+    "mars": 0,
+    "venus": 0,
+    "jupiter": 0
+   },
+   "site": null,
+   "markers": [
+    [
+     "지구",
+     396,
+     268,
+     true
+    ],
+    [
+     "목성",
+     385,
+     697,
+     true
+    ],
+    [
+     "화성",
+     735,
+     442,
+     true
+    ],
+    [
+     "수성",
+     559,
+     299,
+     true
+    ],
+    [
+     "해왕성 ▸",
+     28,
+     395,
+     false
+    ],
+    [
+     "토성",
+     456,
+     145,
+     true
+    ],
+    [
+     "천왕성",
+     818,
+     173,
+     true
+    ],
+    [
+     "금성",
+     381,
+     438,
+     true
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    -28.0,
+    38.0,
+    7.2,
+    40.0
+   ]
+  },
+  {
+   "name": "2_earth",
+   "view": "body:earth",
+   "breadcrumb": [
+    "태양계",
+    "지구"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구",
+   "info": "지구  ·  표면 단계 1 · 320px  ·  햇빛 1,361 W/m²  ·  CPU 10.1 ms · GPU 13.2 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "sun": 0,
+    "moon": 0,
+    "earth": 1
+   },
+   "site": null,
+   "markers": [
+    [
+     "달 ▸",
+     502,
+     28,
+     false
+    ],
+    [
+     "통영 연안",
+     723,
+     139,
+     true
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    50.0,
+    18.0,
+    20387200.0,
+    40.0
+   ],
+   "click": {
+    "clicked": true,
+    "label": "지구",
+    "on_screen": true,
+    "hop_started": true,
+    "hop_wall_s": 1.44,
+    "hop_frames": 26,
+    "hop_cpu_ms": {
+     "n": 26,
+     "median": 9.69,
+     "p95": 45.35,
+     "max": 475.65
+    },
+    "hop_first_frame_ms": 12.4,
+    "uploads_ms": {
+     "earth_albedo:0": 350.8,
+     "moon_height:0": 29.9,
+     "earth_albedo:1": 470.7
+    },
+    "asset_load_ms": {
+     "earth_albedo:0": 350.0,
+     "moon_height:0": 29.3,
+     "earth_albedo:1": 461.3
+    }
+   }
+  },
+  {
+   "name": "3_moon",
+   "view": "body:moon",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "달"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 달",
+   "info": "달  ·  표면 단계 1 · 320px  ·  햇빛 1,356 W/m²  ·  CPU 5.2 ms · GPU 13.7 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "sun": 0,
+    "earth": 0,
+    "moon": 1
+   },
+   "site": null,
+   "markers": [
+    [
+     "달 남극 섀클턴 기지 (뒤쪽)",
+     513,
+     679,
+     false
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    50.09451494119395,
+    18.0,
+    5559680.0,
+    40.0
+   ],
+   "click": {
+    "clicked": true,
+    "label": "달 ▸",
+    "on_screen": false,
+    "hop_started": true,
+    "hop_wall_s": 1.47,
+    "hop_frames": 46,
+    "hop_cpu_ms": {
+     "n": 46,
+     "median": 4.44,
+     "p95": 9.77,
+     "max": 38.77
+    },
+    "hop_first_frame_ms": 7.5,
+    "uploads_ms": {
+     "earth_albedo:0": 350.8,
+     "moon_height:0": 29.9,
+     "earth_albedo:1": 470.7,
+     "moon_height:1": 31.6
+    },
+    "asset_load_ms": {
+     "earth_albedo:0": 350.0,
+     "moon_height:0": 29.3,
+     "earth_albedo:1": 461.3,
+     "moon_height:1": 29.3
+    }
+   }
+  },
+  {
+   "name": "4_shackleton",
+   "view": "site:shackleton",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "달",
+    "달 남극 섀클턴 기지"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 달 › 달 남극 섀클턴 기지",
+   "info": "달 남극 섀클턴 기지  ·  지형 단계 1  ·  태양 고도 -1.83° · 지평선 아래(시간 슬라이더로 낮)  ·  CPU 12.1 ms · GPU 38.1 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "earth": 0,
+    "moon": 2
+   },
+   "site": {
+    "id": "shackleton",
+    "lod": 1,
+    "sun_enu": [
+     -0.1791,
+     -0.032,
+     -0.9833
+    ]
+   },
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    -19.680229197471817,
+    32.0,
+    30000.0,
+    45.0
+   ],
+   "click": {
+    "clicked": true,
+    "label": "달 남극 섀클턴 기지 (뒤쪽)",
+    "on_screen": false,
+    "hop_started": true,
+    "hop_wall_s": 1.47,
+    "hop_frames": 35,
+    "hop_cpu_ms": {
+     "n": 35,
+     "median": 12.3,
+     "p95": 30.73,
+     "max": 42.21
+    },
+    "hop_first_frame_ms": 7.4,
+    "uploads_ms": {
+     "earth_albedo:0": 350.8,
+     "moon_height:0": 29.9,
+     "earth_albedo:1": 470.7,
+     "moon_height:1": 31.6,
+     "moon_height:2": 33.6,
+     "shackleton:0": 3.0,
+     "shackleton:1": 6.4,
+     "shackleton:2": 24.3
+    },
+    "asset_load_ms": {
+     "earth_albedo:0": 350.0,
+     "moon_height:0": 29.3,
+     "earth_albedo:1": 461.3,
+     "moon_height:1": 29.3,
+     "moon_height:2": 12.5,
+     "shackleton:heights:0": 1.9,
+     "shackleton:heights:1": 3.5,
+     "shackleton:heights:2": 13.6
+    }
+   }
+  },
+  {
+   "name": "5_shackleton_sunlit",
+   "view": "site:shackleton",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "달",
+    "달 남극 섀클턴 기지"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 달 › 달 남극 섀클턴 기지",
+   "info": "달 남극 섀클턴 기지  ·  지형 단계 1  ·  태양 고도 +1.86°  ·  CPU 12.2 ms · GPU 22.9 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "earth": 0,
+    "moon": 2
+   },
+   "site": {
+    "id": "shackleton",
+    "lod": 1,
+    "sun_enu": [
+     -0.0538,
+     0.0324,
+     0.998
+    ]
+   },
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    -19.680229197471817,
+    32.0,
+    30000.0,
+    45.0
+   ],
+   "slider_h": 3924
+  },
+  {
+   "name": "6_back_moon",
+   "view": "body:moon",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "달"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 달",
+   "info": "달  ·  표면 단계 1 · 320px  ·  햇빛 1,356 W/m²  ·  CPU 13.4 ms · GPU 12.5 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "sun": 0,
+    "earth": 0,
+    "moon": 1
+   },
+   "site": null,
+   "markers": [
+    [
+     "달 남극 섀클턴 기지 (뒤쪽)",
+     513,
+     679,
+     false
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    50.09451494119395,
+    18.0,
+    5559680.0,
+    40.0
+   ]
+  },
+  {
+   "name": "7_back_earth",
+   "view": "body:earth",
+   "breadcrumb": [
+    "태양계",
+    "지구"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구",
+   "info": "지구  ·  표면 단계 1 · 320px  ·  햇빛 1,361 W/m²  ·  CPU 6.0 ms · GPU 12.8 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "sun": 0,
+    "moon": 0,
+    "earth": 1
+   },
+   "site": null,
+   "markers": [
+    [
+     "달 ▸",
+     502,
+     28,
+     false
+    ],
+    [
+     "통영 연안",
+     723,
+     139,
+     true
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    50.0,
+    18.0,
+    20387200.0,
+    40.0
+   ]
+  },
+  {
+   "name": "8_back_system",
+   "view": "system:sun",
+   "breadcrumb": [
+    "태양계"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계",
+   "info": "태양계  ·  궤도는 화면용 로그 축척 · 행성을 눌러 들어가기  ·  CPU 11.3 ms · GPU 9.1 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0,
+    "uranus": 0,
+    "earth": 0,
+    "neptune": 0,
+    "sun": 0,
+    "mars": 0,
+    "venus": 0,
+    "jupiter": 0
+   },
+   "site": null,
+   "markers": [
+    [
+     "지구",
+     396,
+     268,
+     true
+    ],
+    [
+     "목성",
+     385,
+     697,
+     true
+    ],
+    [
+     "화성",
+     735,
+     442,
+     true
+    ],
+    [
+     "수성",
+     559,
+     299,
+     true
+    ],
+    [
+     "해왕성 ▸",
+     28,
+     395,
+     false
+    ],
+    [
+     "토성",
+     456,
+     145,
+     true
+    ],
+    [
+     "천왕성",
+     818,
+     173,
+     true
+    ],
+    [
+     "금성",
+     381,
+     438,
+     true
+    ]
+   ],
+   "legacy": null,
+   "orbit": [
+    -28.0,
+    38.0,
+    7.2,
+    40.0
+   ]
+  },
+  {
+   "name": "9_saturn",
+   "view": "body:saturn",
+   "breadcrumb": [
+    "태양계",
+    "토성"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 토성",
+   "info": "토성  ·  표면 단계 0 · 131px  ·  햇빛 15 W/m²  ·  CPU 7.0 ms · GPU 10.6 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0
+   },
+   "site": null,
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    20.0,
+    24.0,
+    452010000.0,
+    40.0
+   ],
+   "click": {
+    "clicked": true,
+    "label": "토성",
+    "on_screen": true,
+    "hop_started": true,
+    "hop_wall_s": 20.02,
+    "hop_frames": 0,
+    "hop_cpu_ms": null,
+    "hop_first_frame_ms": null,
+    "uploads_ms": {
+     "earth_albedo:0": 350.8,
+     "moon_height:0": 29.9,
+     "earth_albedo:1": 470.7,
+     "moon_height:1": 31.6,
+     "moon_height:2": 33.6,
+     "shackleton:0": 3.0,
+     "shackleton:1": 6.4,
+     "shackleton:2": 24.3
+    },
+    "asset_load_ms": {
+     "earth_albedo:0": 350.0,
+     "moon_height:0": 29.3,
+     "earth_albedo:1": 461.3,
+     "moon_height:1": 29.3,
+     "moon_height:2": 12.5,
+     "shackleton:heights:0": 1.9,
+     "shackleton:heights:1": 3.5,
+     "shackleton:heights:2": 13.6
+    }
+   }
+  },
+  {
+   "name": "10_saturn_night_side",
+   "view": "body:saturn",
+   "breadcrumb": [
+    "태양계",
+    "토성"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 토성",
+   "info": "토성  ·  표면 단계 0 · 131px  ·  햇빛 15 W/m²  ·  CPU 6.7 ms · GPU 12.4 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0
+   },
+   "site": null,
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    140.0,
+    16.0,
+    452010000.0,
+    40.0
+   ]
+  },
+  {
+   "name": "10b_saturn_night_side_minus183d",
+   "view": "body:saturn",
+   "breadcrumb": [
+    "태양계",
+    "토성"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 토성",
+   "info": "토성  ·  표면 단계 0 · 131px  ·  햇빛 15 W/m²  ·  CPU 6.9 ms · GPU 10.1 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0
+   },
+   "site": null,
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    140.0,
+    16.0,
+    452010000.0,
+    40.0
+   ],
+   "slider_h": -4392
+  },
+  {
+   "name": "10c_saturn_night_side_plus183d",
+   "view": "body:saturn",
+   "breadcrumb": [
+    "태양계",
+    "토성"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 토성",
+   "info": "토성  ·  표면 단계 0 · 131px  ·  햇빛 15 W/m²  ·  CPU 5.8 ms · GPU 9.9 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "saturn": 0
+   },
+   "site": null,
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    140.0,
+    16.0,
+    452010000.0,
+    40.0
+   ],
+   "slider_h": 4392
+  },
+  {
+   "name": "11_tongyeong_a",
+   "view": "site:tongyeong",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "통영 연안"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 통영 연안",
+   "info": "통영 연안  ·  지형 단계 1  ·  태양 고도 +34.91°  ·  CPU 32.6 ms · GPU 38.6 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "earth": 2
+   },
+   "site": {
+    "id": "tongyeong",
+    "lod": 1,
+    "sun_enu": [
+     0.8163,
+     0.5723,
+     0.0782
+    ]
+   },
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    -17.0,
+    38.0,
+    41600.0,
+    45.0
+   ],
+   "click": {
+    "clicked": true,
+    "label": "통영 연안",
+    "on_screen": true,
+    "hop_started": true,
+    "hop_wall_s": 20.05,
+    "hop_frames": 0,
+    "hop_cpu_ms": null,
+    "hop_first_frame_ms": null,
+    "uploads_ms": {
+     "earth_albedo:0": 350.8,
+     "moon_height:0": 29.9,
+     "earth_albedo:1": 470.7,
+     "moon_height:1": 31.6,
+     "moon_height:2": 33.6,
+     "shackleton:0": 3.0,
+     "shackleton:1": 6.4,
+     "shackleton:2": 24.3,
+     "earth_albedo:2": 1692.0,
+     "tongyeong:1": 7.9
+    },
+    "asset_load_ms": {
+     "earth_albedo:0": 350.0,
+     "moon_height:0": 29.3,
+     "earth_albedo:1": 461.3,
+     "moon_height:1": 29.3,
+     "moon_height:2": 12.5,
+     "shackleton:heights:0": 1.9,
+     "shackleton:heights:1": 3.5,
+     "shackleton:heights:2": 13.6,
+     "earth_albedo:2": 1654.0,
+     "tongyeong:landfrac:1": 2.4
+    }
+   },
+   "slider_h": 12,
+   "sun_elev_deg": 34.91
+  },
+  {
+   "name": "12_tongyeong_b",
+   "view": "site:tongyeong",
+   "breadcrumb": [
+    "태양계",
+    "지구",
+    "통영 연안"
+   ],
+   "status": "엔진 1.0 탐색(시험) · 태양계 › 지구 › 통영 연안",
+   "info": "통영 연안  ·  지형 단계 1  ·  태양 고도 +34.91°  ·  CPU 33.2 ms · GPU 35.0 ms  ·  표시 전용 · 게임 데이터 변화 없음",
+   "lod": {
+    "earth": 2
+   },
+   "site": {
+    "id": "tongyeong",
+    "lod": 1,
+    "sun_enu": [
+     0.8163,
+     0.5723,
+     0.0782
+    ]
+   },
+   "markers": [],
+   "legacy": null,
+   "orbit": [
+    -17.0,
+    38.0,
+    41600.0,
+    45.0
+   ]
+  }
+ ],
+ "engine1_imported": true,
+ "menu_entry": true,
+ "solar_unlocked": true,
+ "opened": {
+  "page": true,
+  "from": "SpaceViewportWidget"
+ },
+ "lod_jitter": {
+  "wheel_steps": 40,
+  "distance_step": "+-2%",
+  "start_level": 2,
+  "changes_during_jitter": 0,
+  "levels": [
+   2
+  ]
+ },
+ "sun": {
+  "slider_h": 3924,
+  "shadow_lit_fraction_start": {
+   "shackleton:0": 0.0,
+   "shackleton:1": 0.0,
+   "shackleton:2": 0.0
+  },
+  "shadow_lit_fraction_sunlit": {
+   "shackleton:0": 0.0,
+   "shackleton:1": 0.5039816498756409,
+   "shackleton:2": 0.0
+  },
+  "elev_sunlit_deg": 1.859,
+  "elev_start_deg": -1.833
+ },
+ "moon_camera_restored": true,
+ "frame_cpu_ms": {
+  "n": 240,
+  "median": 13.04,
+  "p95": 20.07,
+  "max": 27.72
+ },
+ "frame_gpu_ms": {
+  "n": 240,
+  "median": 10.14,
+  "p95": 12.27,
+  "max": 16.01
+ },
+ "closed": {
+  "page_none": true,
+  "back_to": "SpaceViewportWidget",
+  "same_as_before": true,
+  "gpu_releases": 1,
+  "status": "엔진 1.0 탐색을 닫고 이전 화면으로 돌아왔습니다"
+ },
+ "counters": {
+  "opened": 1,
+  "closed": 1,
+  "failed": 0,
+  "legacy": 0
+ },
+ "state_hash_unchanged": true,
+ "week_unchanged": true,
+ "gl_renderer": null,
+ "exit_code": 0
+}
