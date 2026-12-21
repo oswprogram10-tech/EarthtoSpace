@@ -19,6 +19,7 @@ import hashlib
 import importlib.util
 import json
 import shutil
+import subprocess
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -453,6 +454,113 @@ def test_population_r3_contract_refuses_zero_or_value_on_a_hold(inputs, by_uid):
     grid["start_population_persons"] = "0"
     errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
     assert any("0은 근거 있는 0" in e for e in errs) and any("수치 분류" in e or "decision" in e for e in errs)
+
+
+BENEVENTO = "hist1836.EUR.IT_PAP_BENEVENTO"
+
+
+def _pop_rows_with(inputs, code, **change):
+    rows = copy.deepcopy(inputs["pop_r3"])
+    row = next(r for r in rows if r["state_code"] == code)
+    row.update(change)
+    return rows, row
+
+
+def test_benevento_zero_on_a_hold_without_source_fails_the_audit(inputs, by_uid):
+    real = next(r for r in inputs["pop_r3"] if r["state_code"] == BENEVENTO)
+    assert (real["coverage_status"], real["decision"], real["start_population_persons"]) == ("unstable_hold", "hold", "")
+    rows, row = _pop_rows_with(inputs, BENEVENTO, start_population_persons="0", historical_zero="established",
+                               coverage_status="unstable_hold", decision="hold", source_url="")
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any(f"줄 {row['_line']}" in e and "출처 URL" in e for e in errs)
+    assert any(f"줄 {row['_line']}" in e and "보류·부분·격자" in e for e in errs)
+    assert any(f"줄 {row['_line']}" in e and "decision" in e for e in errs)
+    with pytest.raises(wda.AuditError, match="검증되지 않은 0"):
+        wda._pop_bucket(row)  # never relabelled evidenced_zero
+    with pytest.raises(wda.AuditError):
+        wda.build_join(dict(inputs, pop_r3=rows))
+
+
+def _valid_zero(inputs):
+    # a real dated whole-state record row (Swiss canton, year 1836) turned into an explicit, fully evidenced 0
+    return _pop_rows_with(inputs, "hist1836.EUR.CH_NW", start_population_persons="0",
+                          historical_zero="established")
+
+
+def test_verified_explicit_zero_is_accepted_as_evidenced_zero(inputs, by_uid, join):
+    rows, row = _valid_zero(inputs)
+    assert row["coverage_status"] == "year_proxy" and wda.pop_zero_errors(row) == []
+    assert wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid) == []
+    assert wda._pop_bucket(row) == "evidenced_zero"
+    built = wda.build_join(dict(inputs, pop_r3=rows))
+    cov = built["coverage_by_team"]["ALL"]
+    assert (cov["pop_evidenced_zero"], cov["pop_record_1836_year"], cov["pop_hold_unknown"]) == (1, 9, 42)
+    got = next(r for r in built["rows"] if r["state_code"] == "hist1836.EUR.CH_NW")["population"]
+    assert got["status"] == "evidenced_zero" and got["candidate"]["value"] == 0
+    # nothing else moves: every other row is the committed join's row
+    others = [r for r in built["rows"] if r["state_code"] != "hist1836.EUR.CH_NW"]
+    assert others == [r for r in join["rows"] if r["state_code"] != "hist1836.EUR.CH_NW"]
+
+
+@pytest.mark.parametrize("change, fragment", [
+    ({"historical_zero": "not_established"}, "historical_zero"),
+    ({"source_url": ""}, "출처 URL"),
+    ({"source_url": "see archive"}, "출처 URL"),
+    ({"coverage_status": "unstable_hold"}, "보류·부분·격자"),
+    ({"coverage_status": "unknown"}, "보류·부분·격자"),
+    ({"coverage_status": "partial_estimate"}, "보류·부분·격자"),
+    ({"coverage_status": "grid_proxy"}, "보류·부분·격자"),
+    ({"source_geography": " "}, "source_geography"),
+    ({"observation_date": ""}, "시점"),
+    ({"confidence": "unknown"}, "신뢰도"),
+    ({"confidence": "n/a"}, "신뢰도"),
+    ({"decision": "hold"}, "decision"),
+])
+def test_explicit_zero_missing_any_condition_is_refused(inputs, by_uid, change, fragment):
+    rows, row = _valid_zero(inputs)
+    row.update(change)
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any(f"줄 {row['_line']}" in e and fragment in e for e in errs), errs
+    with pytest.raises(wda.AuditError):
+        wda._pop_bucket(row)
+
+
+def test_holds_and_positive_values_are_never_turned_into_zero(inputs, by_uid, join):
+    # a hold carrying the zero flag is refused, not converted
+    rows, row = _pop_rows_with(inputs, BENEVENTO, historical_zero="established")
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any(f"줄 {row['_line']}" in e and "보류를 0으로" in e for e in errs)
+    assert wda._pop_bucket(row) == "hold_unknown"
+    # a positive value carrying the zero flag is refused, not converted
+    rows, row = _pop_rows_with(inputs, "hist1836.EUR.CH_NW", historical_zero="established")
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any(f"줄 {row['_line']}" in e and "양수를 0으로" in e for e in errs)
+    assert wda._pop_bucket(row) == "record_1836_year"
+    # in the committed join: 42 holds keep null, every value stays >= 1
+    held = [r for r in join["rows"] if r["population"]["status"] == "hold_unknown"]
+    assert len(held) == 42 and all(r["population"]["candidate"]["value"] is None for r in held)
+    assert all(r["population"]["candidate"]["value"] is None or r["population"]["candidate"]["value"] >= 1
+               for r in join["rows"])
+
+
+def test_byte_pinned_inputs_are_not_line_ending_converted_but_others_follow_the_root_rules(inputs):
+    git = shutil.which("git")
+    if git is None or not (ROOT / ".git").exists():
+        pytest.skip("git checkout needed")
+    pinned = sorted(s["path"] for s in inputs["sources"]["sources"]
+                    if s.get("revision_kind") == "raw_sha256" and s["path"].startswith(str(wda.INPUTS_DIR.as_posix())))
+    assert len(pinned) == 11
+    others = ["data/history/1836/world_audit/inputs/archives.json", "data/history/1836/resource_deposits.json",
+              "data/history/1836/belgium_pilot.json"]
+    out = subprocess.run([git, "check-attr", "text", "--", *pinned, *others], cwd=ROOT, capture_output=True,
+                         text=True, check=True).stdout.splitlines()
+    attr = {line.split(": ")[0]: line.split(": ")[-1] for line in out}
+    assert all(attr[p] == "unset" for p in pinned), attr
+    assert all(attr[p] == "unspecified" for p in others), attr  # no blanket rule over the audit folder
+    root = subprocess.run([git, "check-attr", "text", "--", str(wda.JOIN_PATH.as_posix()),
+                           str(wda.SOURCES_PATH.as_posix())], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout
+    assert root.count(": unset") == 2  # the existing root JSON rule of the audit folder is kept
 
 
 def test_belgium_canon_and_pilot_values_are_separate_fields(join):

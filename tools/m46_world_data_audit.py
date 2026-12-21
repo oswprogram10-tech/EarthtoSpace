@@ -90,6 +90,11 @@ POP_BUCKETS = ("record_start_date", "record_1836_year", "approved_year_end_proxy
                "partial_estimate", "grid_estimate", "evidenced_zero", "hold_unknown")
 POP_DECISIONS = ("retain", "replace", "fill", "hold")
 ZERO_ESTABLISHED = "established"
+# an explicit 0 is accepted only as a dated whole-state record: never from a hold, a partial count or a grid model
+ZERO_RECORD_CLASSES = ("dated_admin_total", "year_proxy", "approved_year_proxy", "window_proxy", "earlier_proxy",
+                       "later_proxy", "interpolated_proxy")
+ZERO_DECISIONS = ("retain", "replace", "fill")
+ZERO_NO_CONFIDENCE = ("", "unknown", "n/a")
 
 # industry R2 coverage classes: documentary for 1836 vs indirect (another date, context, lead or inference only)
 IND_DOC_CLASSES = ("JAN_USE", "JAN_STOCK", "YEAR_LINK", "WINDOW", "POST_MONTH")
@@ -543,16 +548,23 @@ def pop_r3_errors(inputs: dict, by_uid: dict[int, dict]) -> list[str]:
         where = f"인구 R3 줄 {r['_line']}"
         cls = r["coverage_status"]
         v = r["start_population_persons"].strip()
+        zero_flag = r["historical_zero"] == ZERO_ESTABLISHED
+        if cls not in POP_CLASS:
+            out.append(f"{where}: 알 수 없는 분류 {cls}")
+            continue
         if v == "":
-            if POP_CLASS.get(cls) != "hold_unknown" or r["decision"] != "hold":
+            if POP_CLASS[cls] != "hold_unknown" or r["decision"] != "hold":
                 out.append(f"{where}: 값이 비면 보류 분류(decision hold)여야 합니다({cls}, {r['decision']})")
+            if zero_flag:
+                out.append(f"{where}: 보류·미상 행에 historical_zero={ZERO_ESTABLISHED}가 있습니다(보류를 0으로 바꾸지 않음)")
             continue
         n = _int(v, where, out)
         if n == 0:
-            if r["historical_zero"] != ZERO_ESTABLISHED:
-                out.append(f"{where}: 0은 근거 있는 0(historical_zero={ZERO_ESTABLISHED})일 때만 허용합니다")
+            out += [f"{where}: {e}" for e in pop_zero_errors(r)]
             continue
-        if cls not in POP_CLASS or POP_CLASS[cls] == "hold_unknown":
+        if zero_flag:
+            out.append(f"{where}: 양수 {n}인데 historical_zero={ZERO_ESTABLISHED}입니다(양수를 0으로 바꾸지 않음)")
+        if POP_CLASS[cls] == "hold_unknown":
             out.append(f"{where}: 값이 있는데 분류 {cls}가 알려진 수치 분류가 아닙니다")
         if r["decision"] not in POP_DECISIONS or r["decision"] == "hold":
             out.append(f"{where}: decision {r['decision']}이 수치 행에 맞지 않습니다")
@@ -573,11 +585,38 @@ def pop_r3_errors(inputs: dict, by_uid: dict[int, dict]) -> list[str]:
     return out
 
 
+def pop_zero_errors(r: dict) -> list[str]:
+    """Why a population R3 row with value 0 is not a verified explicit zero (empty = it is one). A zero needs all of:
+    the evidence flag (historical_zero = established), a source URL, a whole-state dated record class (not a hold,
+    partial count or grid model), an observation date, a stated confidence and a numeric decision (not hold)."""
+    out = []
+    if r["historical_zero"] != ZERO_ESTABLISHED:
+        out.append(f"0은 근거 있는 0(historical_zero={ZERO_ESTABLISHED})일 때만 허용합니다({r['historical_zero']})")
+    if not _URL.search(r["source_url"]):
+        out.append("0의 출처 URL이 없습니다")
+    if r["coverage_status"] not in ZERO_RECORD_CLASSES:
+        out.append(f"0은 주 전체 범위의 날짜 있는 기록 분류여야 합니다({r['coverage_status']}: 보류·부분·격자 불가)")
+    if not r["source_geography"].strip():
+        out.append("0의 대상 범위(source_geography)가 없습니다")
+    if not r["observation_date"].strip():
+        out.append("0의 시점(observation_date)이 없습니다")
+    if r["confidence"].strip() in ZERO_NO_CONFIDENCE:
+        out.append(f"0의 신뢰도 판정이 없습니다({r['confidence']!r})")
+    if r["decision"] not in ZERO_DECISIONS:
+        out.append(f"0의 판정 decision이 {ZERO_DECISIONS} 중 하나가 아닙니다({r['decision']})")
+    return out
+
+
 def _pop_bucket(r: dict) -> str:
+    """Audit class of a population R3 row. A hold stays a hold and a positive value stays its class; 0 becomes
+    evidenced_zero only when it passes pop_zero_errors (otherwise the join is refused, never relabelled)."""
     v = r["start_population_persons"].strip()
     if v == "":
         return "hold_unknown"
     if int(v) == 0:
+        errs = pop_zero_errors(r)
+        if errs:
+            raise AuditError(f"인구 R3 줄 {r['_line']}: 검증되지 않은 0입니다({'; '.join(errs)})")
         return "evidenced_zero"
     return POP_CLASS[r["coverage_status"]]
 

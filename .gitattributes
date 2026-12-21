@@ -16,4 +16,17 @@ tests/data/m4_2_1a/** -text
 docs/sb05/*.tsv -text
 data/review/*.json -text
 # M4-6 world data audit: the generated join is rebuilt and compared; keep the LF bytes on every checkout.
-data/history/1836/world_audit/** -text
+data/history/1836/world_audit/*.json -text
+# M4-6 world data audit R2/R3: the package tables pinned by raw SHA-256 (inputs/archives.json, sources.json
+# raw_sha256). Only these keep their original bytes; archives.json is checked by parsed JSON and needs no rule.
+data/history/1836/world_audit/inputs/population_r3/states_1295.tsv -text
+data/history/1836/world_audit/inputs/population_r3/changes.tsv -text
+data/history/1836/world_audit/inputs/population_r3/r1_bindings.tsv -text
+data/history/1836/world_audit/inputs/industry_r2/ETS-M46-1836-Industry-R2-Evidence.tsv -text
+data/history/1836/world_audit/inputs/industry_r2/ETS-M46-1836-Industry-R2-Manifest.tsv -text
+data/history/1836/world_audit/inputs/facilities_r3/KeyAudit.tsv -text
+data/history/1836/world_audit/inputs/facilities_r3/States.tsv -text
+data/history/1836/world_audit/inputs/facilities_r3/BudgetScopes.tsv -text
+data/history/1836/world_audit/inputs/facilities_r3/Delta.tsv -text
+data/history/1836/world_audit/inputs/facilities_r3/LegacyExceptionsIndex.tsv -text
+data/history/1836/world_audit/inputs/resource_r2/resource_deposits.r2.json -text
