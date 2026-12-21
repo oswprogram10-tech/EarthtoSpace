@@ -169,8 +169,54 @@ def probe() -> int:
     ok = ok and not net
     ok = hold_control(FP, kinds, diff) and ok
     ok = identity_controls(FP) and ok
+    message_file_observation()
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)
     return 0 if ok else 1
+
+
+def message_file_observation() -> None:
+    """ETS-M45-WAIT-IDENTITY, observation only (never part of any verdict; no exception added anywhere): run in a
+    fresh process, does Windows' formatting of an OS error message open a File handle that stays open (the
+    0x100001 File the pair test reported as kernel32.dll.mui)? Printed for the record; the gates are unchanged."""
+    try:
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "--observe-message-file"], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        text = ((r.stdout or "") + (r.stderr or "")).strip()
+    except subprocess.TimeoutExpired as exc:
+        text = f"timed out: {exc}"
+    for line in text.splitlines() or ["(no output)"]:
+        print(f"observation (not a verdict): {line}", flush=True)
+
+
+def observe_message_file() -> int:
+    sys.path.insert(0, ROOT)
+    import game.core.engine  # noqa: F401 - import order (the baseline below is taken after every import)
+    from game.economy import handle_identity as HI
+
+    if not HI.WIN:
+        print("message file: not applicable on this platform (Windows only)")
+        return 0
+    import _winapi
+
+    b = HI.Baseline()
+    print(f"baseline problems {b.problems or 'none'}")
+
+    def os_error() -> str:
+        try:
+            _winapi.CloseHandle(0x7FFF0000)  # an invalid handle: the runtime formats "[WinError 6] ..."
+        except OSError as e:
+            return f"{type(e).__name__}: {e}"
+        return "no error raised"
+
+    for step in (1, 2):
+        msg = os_error()
+        c = b.census()
+        rows = b.describe_new(c)
+        print(f"step {step}: {msg}; new handles since the baseline {rows or 'none'}")
+    rel = b.close()
+    print(f"references released {rel.get('ok')}, held after {HI.held_references()}")
+    return 0
 
 
 def hold_control(FP, kinds, diff) -> bool:
@@ -947,8 +993,11 @@ def main() -> int:
     ap.add_argument("--child", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--probe", action="store_true", help="only: what each kind of handle is made of, measured")
+    ap.add_argument("--observe-message-file", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     _utf8_output()
+    if args.observe_message_file:
+        return observe_message_file()
     if args.probe:
         return probe()
     if args.child:
