@@ -66,6 +66,7 @@ def _rss_mb() -> float:
             pmc.cb = ctypes.sizeof(_PMC)
             k32 = ctypes.WinDLL("kernel32")
             psapi = ctypes.WinDLL("psapi")
+            k32.GetCurrentProcess.argtypes = []
             k32.GetCurrentProcess.restype = wintypes.HANDLE
             psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PMC), wintypes.DWORD]
             psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
@@ -294,10 +295,19 @@ def _suspend(pid: int) -> None:
     if sys.platform == "win32":
         import ctypes
 
+        from ctypes import wintypes
+
         k32 = ctypes.WinDLL("kernel32")
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        ntdll = ctypes.WinDLL("ntdll")
+        ntdll.NtSuspendProcess.argtypes = [wintypes.HANDLE]
         h = k32.OpenProcess(0x0800, False, int(pid))  # PROCESS_SUSPEND_RESUME
+        if not h:
+            raise OSError("OpenProcess failed")
         try:
-            ctypes.WinDLL("ntdll").NtSuspendProcess(h)
+            ntdll.NtSuspendProcess(h)
         finally:
             k32.CloseHandle(h)
     else:
@@ -390,13 +400,18 @@ def failures(args) -> int:
     fin = settle(base)
     print(f"after shutdown     threads {fin[0]}  handles {fin[1]}  RSS {fin[2]:.0f} MiB  workers {fin[3]}")
     tol = 0 if sys.platform != "win32" else 2  # Windows: a handle or two may come and go with the OS itself
-    flat = all(r[0] == base[0] and r[1] - base[1] <= tol and r[3] == 0 for r in rows + [stuck, end, fin])
+    # R11: a count that cannot be measured (-1) is 미검증 and fails; R10 let -1 against -1 pass
+    measured = all(r[1] >= 0 and r[2] >= 0 for r in [base] + rows + [stuck, end, fin])
+    if not measured:
+        print("handle / memory count unavailable on this platform: 미검증")
+    flat = measured and all(r[0] == base[0] and abs(r[1] - base[1]) <= tol and r[3] == 0
+                            for r in rows + [stuck, end, fin])
     growth = rows[-1][1] - rows[0][1] if rows else 0
     rss_growth = fin[2] - base[2]
-    ok = flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0
+    ok = measured and flat and growth <= tol and stuck_ok and not any(left) and rss_growth < 20.0
     print(f"threads/handles back to baseline after every case: {flat}; handle growth error 1 -> {args.count}: "
           f"{growth}; RSS change {rss_growth:+.0f} MiB; stuck worker handled: {stuck_ok}")
-    print("RESULT:", "PASS" if ok else "FAIL")
+    print("RESULT:", "PASS" if ok else ("FAIL (미검증)" if not measured else "FAIL"))
     return 0 if ok else 1
 
 
