@@ -18,6 +18,8 @@ case N times; after every iteration the process must come back to the baseline:
 * memory growth under 20 MiB.
 
 Cases:
+  off             (R13) OFF control: no pair, no worker at all; the same W11 trial run here and the same kind of waits:
+                  which baseline handles the host closes by itself (the evidence for counts below the baseline)
   pre_close       shutdown before ready (the worker starting or warming)
   pre_death       worker killed before ready: one death, no fallback_error
   post_death      ready worker killed right after an answer was asked: fallback_error +1, one death
@@ -54,7 +56,8 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CASES = ("pre_close", "pre_death", "post_death", "post_close", "post_timeout", "frozen", "warm_reuse", "concurrent")
+CASES = ("off", "pre_close", "pre_death", "post_death", "post_close", "post_timeout", "frozen", "warm_reuse",
+         "concurrent")
 KEYS = ("spawned", "ready", "not_ready", "used", "submitted", "fallback_wait", "fallback_error", "fallback_stuck",
         "failed_generations", "ended_death", "ended_error", "ended_timeout", "ended_stuck", "closed_generations",
         "threads_not_ended", "processes_not_ended")
@@ -200,7 +203,8 @@ def hold_control(FP, kinds, diff) -> bool:
     FP.set_enabled(True, check_pool=False)
     end_one()  # one generation first: Python's one-time start-up of process starting is not measured
     b0 = settled()
-    if b0 is None:
+    b0c = FP.handle_census()  # R13: the baseline handles by identity (for the check with none held)
+    if b0 is None or b0c is None:
         print("hold control: census unavailable: 미검증")
         return False
     owned = set(FP.OWNED_KINDS)
@@ -232,6 +236,10 @@ def hold_control(FP, kinds, diff) -> bool:
         if any(objs.values()):
             ok = False
             row.append(f"objects left with none held: {objs}")
+        gate = FP.census_gate(b0c, [FP.settled_census(b0c, 3.0)])  # none held: no new handle, by identity
+        if gate:
+            ok = False
+            row.append(f"handles with none held: {gate[:4]}")
         print(f"hold control cycle {cycle + 1}: " + " | ".join(row), flush=True)
     FP.shutdown()
     FP.set_enabled(None)
@@ -350,12 +358,16 @@ def child(case: str, count: int, out_path: str) -> int:
         if gen.pid > 0 and FP.pid_alive(gen.pid):
             problems.append(f"iteration {i}: worker {gen.pid} still running")
 
-    # baseline after one clean generation (Linux keeps Python's one shared resource-tracker pipe)
-    s = FP.session()
-    if not s.wait_ready(300):
-        problems.append(f"no worker became ready: {s.stats}")
-    FP.shutdown()
-    FP.set_enabled(True, check_pool=False)
+    # baseline after one clean generation (Linux keeps Python's one shared resource-tracker pipe); the OFF control
+    # starts no worker at all
+    if case == "off":
+        FP.set_enabled(False)
+    else:
+        s = FP.session()
+        if not s.wait_ready(300):
+            problems.append(f"no worker became ready: {s.stats}")
+        FP.shutdown()
+        FP.set_enabled(True, check_pool=False)
     # the measurement must not count this tool's own references: a dropped session / generation still referenced
     # here keeps its Python locks (Windows: one Semaphore handle each) alive
     s = None
@@ -363,6 +375,8 @@ def child(case: str, count: int, out_path: str) -> int:
     base = settle(snap(), 2.0)
     if base["census"] is None or base["handles"] < 0:
         problems.append("handle census unavailable on this platform: 미검증")
+
+    host_closed: list = []  # R13: per measurement, the baseline handles the host closed (identities)
 
     def record(i, extra: str = "") -> None:
         x = settle(base)
@@ -379,6 +393,7 @@ def child(case: str, count: int, out_path: str) -> int:
         if x["py"] != base["py"]:  # R13: Python Thread / Event / Queue / Process / pipe-end objects still alive
             problems.append(f"iteration {i}: Python objects {x['py']} (baseline {base['py']})")
         closed_by_host = FP.census_host_closed(base["census"], c)
+        host_closed.append(closed_by_host)
         if closed_by_host:
             print(f"    closed by the host itself (below the baseline, never held by the pair): {closed_by_host}",
                   flush=True)
@@ -392,7 +407,17 @@ def child(case: str, count: int, out_path: str) -> int:
         return s
 
     sample = None
-    if case == "warm_reuse":
+    if case == "off":
+        # the OFF control: what the pair cases do around the pair (a W11 trial here, waits of the same length,
+        # garbage collection, measurements), with no session and no worker
+        for i in range(count):
+            if FP.session() is not None or FP.live_workers():
+                problems.append(f"iteration {i}: the OFF control has a pair session or worker")
+            R._project(st, week, 104.0, None,
+                       abort=functools.partial(R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))
+            time.sleep(rnd.uniform(1.0, 3.0))
+            record(i)
+    elif case == "warm_reuse":
         s = ready_session()
         gen = s._gen
         seen_pids.add(gen.pid)
@@ -579,7 +604,8 @@ def child(case: str, count: int, out_path: str) -> int:
     result = {"case": case, "count": count, "ok": not problems, "problems": problems, "platform": sys.platform,
               "pids": sorted(seen_pids), "base": {"threads": base["threads"], "census": base["census"]},
               "end": {"threads": end["threads"], "census": end["census"]}, "rss_change_mb": rss,
-              "totals": [r["census"]["total"] if r["census"] else -1 for r in rows], "sample": sample}
+              "totals": [r["census"]["total"] if r["census"] else -1 for r in rows], "sample": sample,
+              "host_closed": host_closed, "new_handles": [FP.census_new(base["census"], r["census"]) for r in rows]}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     return 0 if not problems else 1
@@ -641,6 +667,25 @@ def main() -> int:
         if not ok:
             print("      --- case output (tail) ---\n" + "\n".join("      " + x for x in text.splitlines()[-30:]))
         out.append({"case": case, "exit": rc, "result": res, "workers_left_after_exit": left})
+    # R13: the evidence behind counts below the baseline: each baseline handle the host closed, by identity, and
+    # whether the OFF control (no pair at all) saw that kind closed too
+    off_kinds = set()
+    for o in out:
+        if o["case"] == "off" and o["result"]:
+            for h in o["result"].get("host_closed", []):
+                off_kinds.update(h)
+    print(f"OFF control: kinds of baseline handles the host closed by itself: {sorted(off_kinds) or 'none'}")
+    for o in out:
+        res = o["result"] or {}
+        seen: dict = {}
+        for h in res.get("host_closed", []):
+            for k, ids in h.items():
+                seen.setdefault(k, set()).update(ids)
+        if seen:
+            print(f"  {o['case']}: baseline handles closed by the host "
+                  + "; ".join(f"{k} {sorted(v)}" + ("" if k in off_kinds or o["case"] == "off" else
+                                                     " (kind not closed in this run's OFF control)")
+                              for k, v in sorted(seen.items())))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)
