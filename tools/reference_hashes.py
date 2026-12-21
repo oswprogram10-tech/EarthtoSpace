@@ -53,12 +53,15 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
+#   POWER-CASH: a space base's power and heat plants pay a sudden price rise out of their own cash instead of going
+#            short of inputs (2035 only; docs/space_power_input_cash_report.md). Case 4 also moved (b56922822535 ->
+#            6bf4d2595187), but cases 1, 4 and 6 already matched neither list on main ff7dbf9: left as they were.
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("a0cffb8e300e", "M42-006 + M42-012"),
+    0: ("7198e2fff4f0", "M42-006 + M42-012 + POWER-CASH"),
     1: ("953a3286fa8b", "M42-012"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
     4: ("2a175310145f", "M42-006 + M42-012"),
-    5: ("50439d53a1f5", "M42-012"),
+    5: ("c810c050095e", "M42-012 + POWER-CASH"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 
