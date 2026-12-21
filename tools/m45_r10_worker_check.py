@@ -89,6 +89,18 @@ def _setup_game_imports():
     import game.core.engine  # noqa: F401 - import order (game.economy alone first is circular)
 
 
+def _prepare_host() -> bool:
+    """ETS-M45 (user-approved, report 22.12): the host's one-time resource (kernel32.dll.mui, opened by the first
+    sys.getwindowsversion() that multiprocessing's wait() makes at a rare moment) prepared and verified BEFORE any
+    handle baseline of this check. Not prepared = 미검증 (the check fails). No gate or allowance changes."""
+    from game.economy import handle_identity as HI
+
+    r = HI.prepare_host_once()
+    print(f"{'PASS' if r['ok'] else 'FAIL'} host one-time resource prepared before any baseline: {r['detail']}",
+          flush=True)
+    return r["ok"]
+
+
 def _ai(core):
     from game.ai import evaluate_all_ai_countries
 
@@ -320,6 +332,8 @@ def failures(args) -> int:
     import multiprocessing as mp
 
     _setup_game_imports()
+    if not _prepare_host():
+        return 1
     from game.core.engine import SimulationCore
     from game.economy import forecast_pair as FP
 

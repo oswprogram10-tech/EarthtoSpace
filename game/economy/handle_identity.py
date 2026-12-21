@@ -157,6 +157,22 @@ class _Win:
     def release(self, ref: int) -> int:
         return 0 if self.k32.CloseHandle(self.HANDLE(ref)) else (self.ctypes.get_last_error() or -1)
 
+    def disk_path(self, value: int) -> str | None:
+        """The path of a disk-file handle (``GetFileType`` = disk, then ``GetFinalPathNameByHandleW``), else None. No
+        object-name query (it can block on a pipe)."""
+        ctypes, wt = self.ctypes, self.ctypes.wintypes
+        k32 = self.k32
+        k32.GetFileType.argtypes = [wt.HANDLE]
+        k32.GetFileType.restype = wt.DWORD
+        h = self.HANDLE(value)
+        if k32.GetFileType(h) != 1:
+            return None
+        k32.GetFinalPathNameByHandleW.argtypes = [wt.HANDLE, wt.LPWSTR, wt.DWORD, wt.DWORD]
+        k32.GetFinalPathNameByHandleW.restype = wt.DWORD
+        buf = ctypes.create_unicode_buffer(1024)
+        n = k32.GetFinalPathNameByHandleW(h, buf, 1024, 0)
+        return buf.value if 0 < n < 1024 else None
+
     def describe(self, value: int, kind: str) -> str:
         """What a handle refers to, for a report only (never a verdict): a File's type (disk file / directory with
         its path, pipe server or client end, character device) and its kernel object name; another kind's object
@@ -287,6 +303,51 @@ def _fmt(v: int) -> str:
     return f"0x{v:x}" if WIN else str(v)
 
 
+# ------------------------------------------------------------------------------- the host's one-time resource
+# ETS-M45 (user-approved 2026-12-21, report 22.12): CPython's multiprocessing.connection.wait() calls
+# sys.getwindowsversion() when a pipe's zero-length read completes at once (an answer landing between poll's peek and
+# the read: rare). Its first call in a process makes Windows open kernel32.dll.mui and keep it for the process's
+# lifetime (Windows controls b2c6861: wait() on a ready pipe opens it 2/2, poll() 0/2, the call itself 2/2, a second
+# call nothing). The checks call it once BEFORE any baseline, so that one host resource exists before measuring;
+# then they verify it is open (else 미검증). No gate, allowance or game code changes: any new handle still fails.
+HOST_ONCE_FILE = "kernel32.dll.mui"
+_HOST_ONCE: dict = {}
+
+
+def prepare_host_once(p=None) -> dict:
+    """Once per process, before any baseline: ``sys.getwindowsversion()``, then the open ``kernel32.dll.mui`` handle
+    verified in this process's handle table. ``{"ok", "detail"}``; not ok = 미검증 (a baseline taken after it has a
+    problem and fails every census). Not Windows: nothing to prepare. Only a success is kept (a failure is tried
+    again)."""
+    if not WIN:
+        return {"ok": True, "detail": "not Windows: nothing to prepare"}
+    if _HOST_ONCE.get("ok"):
+        return dict(_HOST_ONCE)
+    try:
+        v = sys.getwindowsversion()
+        p = _platform() if p is None else p
+        tab = p.table()
+        if tab is None:
+            res = {"ok": False, "detail": "handle table unavailable after sys.getwindowsversion(): 미검증"}
+        else:
+            found = []
+            for val, k, _a in tab:
+                if k != "File":
+                    continue
+                path = p.disk_path(val)
+                if path and path.lower().endswith("\\" + HOST_ONCE_FILE):
+                    found.append(f"{_fmt(val)} {path}")
+            res = {"ok": bool(found),
+                   "detail": (f"sys.getwindowsversion() called ({v[0]}.{v[1]}.{v[2]}) before any baseline; "
+                              f"{HOST_ONCE_FILE} open: {sorted(found)}") if found else
+                   f"sys.getwindowsversion() called, but no {HOST_ONCE_FILE} open after it: 미검증"}
+    except Exception as e:  # noqa: BLE001 - reported as 미검증, never passed
+        res = {"ok": False, "detail": f"host preparation failed: {type(e).__name__}: {e}: 미검증"}
+    if res["ok"]:
+        _HOST_ONCE.update(res)
+    return res
+
+
 # ------------------------------------------------------------------------------------------------ the baseline
 class Baseline:
     """This process's handles at one moment, each referenced once more so it can later be compared by the kernel
@@ -302,12 +363,17 @@ class Baseline:
         self.closed = False
         self.release_report: dict | None = None
         self.renewed: list = []  # the last gate's identified wait-lock renewals (see ``gate``)
+        self.host_prepared: dict = {"ok": False, "detail": "not attempted (no identity calls)"}
         try:
             self._p = _platform()
         except Exception as e:  # noqa: BLE001
             self._p = None
             self.problems.append(f"identity calls unavailable: {type(e).__name__}: {e}")
             return
+        self.host_prepared = prepare_host_once(self._p)  # before the first snapshot (see the section above)
+        if not self.host_prepared["ok"]:
+            self.problems.append(f"host one-time resource not prepared before the baseline: "
+                                 f"{self.host_prepared['detail']}")
         try:
             for _ in range(max(1, attempts)):
                 if self._acquire():

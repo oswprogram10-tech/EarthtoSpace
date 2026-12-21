@@ -358,9 +358,11 @@ def _write(path: str | None) -> None:
         sys.monitoring.register_callback(tool, sys.monitoring.events.RAISE, None)
         sys.monitoring.free_tool_id(tool)
     _TOOL.clear()
+    hi = sys.modules.get("game.economy.handle_identity")
+    prepared = dict(getattr(hi, "_HOST_ONCE", {}) or {}) if hi else {}
     if path:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"events": _EVENTS, "counts": _COUNTS}, f)
+            json.dump({"events": _EVENTS, "counts": _COUNTS, "prepared": prepared}, f)
 
 
 def _wrap_shutdown() -> None:
@@ -448,7 +450,7 @@ def _runs(label: str, n: int, cmd: list) -> bool:
     import tempfile
 
     tmp = tempfile.mkdtemp(prefix="ets_m45_mui_")
-    seen, ok, k32 = 0, True, 0
+    seen, ok, k32, k32_other = 0, True, 0, 0
     for i in range(n):
         out = os.path.join(tmp, f"{label}{i}.json")
         env = dict(os.environ, PYTHONIOENCODING="utf-8", ETS_M45_MUI_OUT=out,
@@ -464,8 +466,20 @@ def _runs(label: str, n: int, cmd: list) -> bool:
         with open(out, encoding="utf-8") as f:
             data = json.load(f)
         seen += _report(label, i, data, tail)
-        k32 += sum(1 for e in data["events"] if "kernel32.dll.mui" in str(e.get("new", "")).lower())
-    print(f"{label}: {n} fresh processes, .mui changes seen {seen}, kernel32.dll.mui appearances {k32}", flush=True)
+        # the handle the checks' own pre-call verified before any baseline (report 22.12): expected, once; any other
+        # kernel32.dll.mui handle would be a second one, which the mechanism says cannot happen
+        prep = str(data.get("prepared", {}).get("detail", ""))
+        print(f"  pre-call (before any baseline): {prep or 'not made in this process'}", flush=True)
+        for e in data["events"]:
+            for slot, p in (e.get("new") or {}).items():
+                if "kernel32.dll.mui" in p.lower():
+                    if f"'{slot} " in prep:
+                        k32 += 1
+                    else:
+                        k32_other += 1
+                        print(f"  kernel32.dll.mui {slot} NOT the pre-call's handle", flush=True)
+    print(f"{label}: {n} fresh processes, .mui changes seen {seen}, kernel32.dll.mui appearances: the pre-call's "
+          f"{k32}, any other {k32_other}", flush=True)
     return ok
 
 
