@@ -68,10 +68,12 @@ def _child(qty: float, rate: float, order_week: int, week: int) -> int:
         core.step_week()  # ON: the judgments of the earlier weeks start and warm the second process
     ai(core)
     start = copy.deepcopy(core)
+    pair = FP.session()
+    if pair is not None:
+        pair.wait_ready(300)  # R10: the worker warms itself in the background; this tool measures it ready
     warm = copy.deepcopy(start)
     warm.step_week()  # Numba / caches warm in this process; ON: the second process warm too
     time.sleep(1.0)
-    pair = FP.session()
     print(json.dumps({"ready": True, "pid": os.getpid(), "numba_threads": int(numba.config.NUMBA_NUM_THREADS),
                       "layer": str(numba.threading_layer()), "pair_on": pair is not None,
                       "worker_pid": pair.pid() if pair is not None else -1}), flush=True)
@@ -87,7 +89,7 @@ def _child(qty: float, rate: float, order_week: int, week: int) -> int:
         cpu = time.process_time() - cpu0
         o = c.state.m45_relief["orders"][0]
         s1 = dict(pair.stats) if pair is not None else {}
-        d = {k: (s1.get(k, 0) - s0.get(k, 0)) for k in ("used", "submitted", "not_warm", "fallback_wait",
+        d = {k: (s1.get(k, 0) - s0.get(k, 0)) for k in ("used", "submitted", "not_ready", "fallback_wait",
                                                        "fallback_error", "discarded")} if pair is not None else {}
         print(json.dumps({"wall_ms": wall, "cpu_s": cpu, "hash": c.state.compute_state_hash(),
                           "dispatch": repr(o.get("last_dispatch")), "pair": d,
@@ -173,7 +175,7 @@ def main() -> int:
             cpu = [r["cpu_s"] for r in res[m]]
             wcpu = [max(0.0, r["worker_cpu_run_s"]) for r in res[m]] if m == "ON" else [0.0] * len(res[m])
             pair = {k: sum(r["pair"].get(k, 0) for r in res[m]) for k in
-                    ("used", "submitted", "not_warm", "fallback_wait", "fallback_error", "discarded")}
+                    ("used", "submitted", "not_ready", "fallback_wait", "fallback_error", "discarded")}
             row = {"median_ms": statistics.median(wall), "p95_ms": _p95(wall), "min_ms": min(wall),
                    "game_cpu_s_median": statistics.median(cpu), "worker_cpu_s_median": statistics.median(wcpu),
                    "total_cpu_s_median": statistics.median([a + b for a, b in zip(cpu, wcpu)]),
