@@ -79,7 +79,10 @@ def build_scene(spec: dict | None = None, props: dict | None = None, sites: tupl
         out_sites[key] = SiteSpec(id=key, label=s.get("label_ko", spec["labels_ko"].get(key, key)), body=s["body"],
                                   lat_deg=float(s["lat_deg"]), lon_deg=float(s["lon_deg"]), half_size_m=float(s["half_size_m"]),
                                   style=s.get("style", "terrain"), asset=SITE_ASSET_KEYS[s["asset"]].format(key) if s.get("asset") else None,
-                                  props=tuple((props or {}).get(key, ())))
+                                  props=tuple((props or {}).get(key, ())),
+                                  look_azimuth_deg=s.get("view", {}).get("look_azimuth_deg"),
+                                  view_pitch_deg=float(s.get("view", {}).get("pitch_deg", 32.0)),
+                                  view_distance_halfs=float(s.get("view", {}).get("distance_halfs", 1.25)))
     return Scene(bodies, out_sites)
 
 

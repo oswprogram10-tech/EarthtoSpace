@@ -352,10 +352,15 @@ void main() {
     // moving normal: sum of travelling waves (presentation)
     float t = u_time;
     vec2 g = vec2(0.0);
-    g += 0.6 * vec2(0.004, 0.0) * cos(p.x * 0.004 + t * 0.9);
-    g += 0.4 * vec2(0.0, 0.0057) * cos(p.y * 0.0057 - t * 1.3);
-    g += 0.25 * vec2(0.021, 0.017) * cos(dot(p, vec2(0.021, 0.017)) - t * 2.1);
-    g += 0.15 * vec2(-0.033, 0.041) * cos(dot(p, vec2(-0.033, 0.041)) + t * 2.9);
+    // a wave shorter than ~10 px reads as a regular lattice (or aliases): fade it by its wavelength in screen pixels
+    float mpp = max(length(dFdx(p)), length(dFdy(p)));  // metres per pixel here
+    #define FADE(k) (1.0 - smoothstep(0.25, 0.6, (k) * mpp))  // TODO(balance): presentation
+    // a long diagonal swell (~5 km) keeps the water moving when the short waves have faded far out
+    g += 0.8 * vec2(0.00085, 0.00085) * cos(dot(p, vec2(0.00085, 0.00085)) + t * 0.5) * FADE(0.0012);  // TODO(balance): presentation
+    g += 0.6 * vec2(0.004, 0.0) * cos(p.x * 0.004 + t * 0.9) * FADE(0.004);
+    g += 0.4 * vec2(0.0, 0.0057) * cos(p.y * 0.0057 - t * 1.3) * FADE(0.0057);
+    g += 0.25 * vec2(0.021, 0.017) * cos(dot(p, vec2(0.021, 0.017)) - t * 2.1) * FADE(0.027);
+    g += 0.15 * vec2(-0.033, 0.041) * cos(dot(p, vec2(-0.033, 0.041)) + t * 2.9) * FADE(0.053);
     vec3 n = normalize(vec3(-g.x * 9.0, 1.0, -g.y * 9.0));
     vec3 s = normalize(u_sun_enu);
     vec3 v = normalize(u_eye_enu - v_enu);
@@ -365,7 +370,7 @@ void main() {
     vec3 sky = vec3(0.35, 0.5, 0.75) * smoothstep(-0.1, 0.2, s.y);
     vec3 h = normalize(s + v);
     float spec = pow(max(dot(n, h), 0.0), 180.0) * 2.5;
-    float foam = smoothstep(0.38, 0.5, f) * (0.55 + 0.45 * sin(t * 1.7 + (p.x + p.y) * 0.05));
+    float foam = smoothstep(0.38, 0.5, f) * (0.55 + 0.45 * sin(t * 1.7 + (p.x + p.y) * 0.05) * FADE(0.071));
     vec3 lit = col * (u_ambient + u_si * max(dot(n, s), 0.0)) + sky * fres * u_si + vec3(1.0) * spec * u_si;
     lit = mix(lit, vec3(0.8) * (u_ambient + u_si * max(s.y, 0.0)), foam * 0.6);
     o_lit = vec4(lit, 1.0);

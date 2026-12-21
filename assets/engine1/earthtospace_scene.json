@@ -17,8 +17,9 @@
  },
  "sites": {
   "shackleton": {"body": "moon", "region_code": "luna_shackleton", "lat_deg": -89.67, "lon_deg": 129.78, "half_size_m": 24000, "style": "terrain", "asset": "moon_site_heights",
-                 "_where": "Shackleton crater, typed from reference (89.67 S, 129.78 E). The LOLA 8 px/deg heights in assets/maps/moon show the bowl there (tests/test_engine1_adapter.py)."},
+                 "_where": "Shackleton crater, typed from reference (89.67 S, 129.78 E). The LOLA 8 px/deg heights in assets/maps/moon show the bowl there (tests/test_engine1_core.py)."},
   "tongyeong":  {"body": "earth", "lat_deg": 34.84, "lon_deg": 128.43, "half_size_m": 32000, "style": "coast", "asset": "earth_coast_landfrac", "label_ko": "통영 연안",
+                 "view": {"look_azimuth_deg": 163, "pitch_deg": 38, "distance_halfs": 1.3, "_why": "first camera faces the water of the shipped map (its water centroid lies at azimuth ~163 deg, ~23 km); presentation, TODO(balance)"},
                  "_where": "Tongyeong harbour area, the M5-D detail baseline (tools/m5d_detail_regress.py: 34.838 N, 128.433 E). Land/sea from assets/maps/earth/earth_provinces.png (Natural Earth 10m derived, ~9.8 km/px)."}
  },
  "labels_ko": {"sun": "태양", "mercury": "수성", "venus": "금성", "earth": "지구", "moon": "달", "mars": "화성", "jupiter": "목성", "saturn": "토성", "uranus": "천왕성", "neptune": "해왕성", "shackleton": "섀클턴"}

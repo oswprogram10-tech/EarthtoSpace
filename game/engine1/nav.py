@@ -180,13 +180,15 @@ class Navigator:
             b = sc.bodies[view.focus]
             sun = sc.position(sc.star, t_s) - sc.position(b.id, t_s)
             yaw = math.degrees(math.atan2(sun[0], sun[2])) + 40.0  # sunlit side, a little off the subsolar point
-            dist = b.radius_m * (5.5 if b.rings is not None else 3.2)
+            dist = b.radius_m * (7.5 if b.rings is not None else 3.2)  # rings (to ~2.3 R) stay in frame
             return OrbitState(yaw, 18.0 if b.rings is None else 24.0, dist, 40.0)
         s = sc.sites[view.focus]
         sp = SiteSpace(sc, view.focus, t_s)
         sun = sp.direction(sc.position(sc.star, t_s) - sp.origin)
         yaw = math.degrees(math.atan2(sun[0], sun[2])) + 150.0  # look across the lit slopes
-        return OrbitState(yaw, 32.0, s.half_size_m * 1.25, 45.0)
+        if s.look_azimuth_deg is not None:  # the adapter's preferred direction (the camera sits opposite)
+            yaw = s.look_azimuth_deg + 180.0
+        return OrbitState(yaw, s.view_pitch_deg, s.half_size_m * s.view_distance_halfs, 45.0)
 
     def orbit(self, view: View, t_s: float) -> OrbitState:
         st = self.orbits.get(view)

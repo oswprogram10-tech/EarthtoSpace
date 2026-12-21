@@ -77,6 +77,9 @@ class SiteSpec:
     style: str = "terrain"  # "terrain" | "coast"
     asset: str | None = None
     props: tuple[Prop, ...] = ()
+    look_azimuth_deg: float | None = None  # preferred first view direction (from north toward east); None: sun-based
+    view_pitch_deg: float = 32.0
+    view_distance_halfs: float = 1.25
 
 
 def _rot_x(a: float) -> np.ndarray:

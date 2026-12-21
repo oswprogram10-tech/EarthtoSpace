@@ -192,10 +192,13 @@ class EngineRenderer:
             curv = curvature_up(half, n, self.site_radius_m(sd.id))
             if sd.style == "coast":
                 land = np.clip((field - 0.5) * 2.0, -1.0, 1.0)
-                relief = np.where(land > 0, 70.0 * np.sqrt(land), 30.0 * land)  # land rises, sea floor drops
+                relief = np.where(land > 0, 70.0 * np.sqrt(np.maximum(land, 0.0)), 30.0 * land)  # land rises, sea floor drops
             else:
                 relief = field.astype(np.float64)
-            up = curv + relief * edge_feather(n)
+            fe = edge_feather(n)
+            # land eases to the datum at the edge (meets the host sphere); a sea floor keeps its depth, the
+            # water surface (at the datum, up to the edge) covers it, so the two never share a depth
+            up = curv + (np.where(relief > 0, relief * fe, relief) if sd.style == "coast" else relief * fe)
             verts, idx = site_mesh(up, half)
             vbo, ibo = self.ctx.buffer(verts.tobytes()), self.ctx.buffer(idx.tobytes())
             vao = self.ctx.vertex_array(self.p_terr, [(vbo, "3f 3f 2f", "in_pos", "in_normal", "in_uv")], ibo)
@@ -402,7 +405,7 @@ class EngineRenderer:
             q["u_site_off"].value = sd.offset
             q["u_view"].write(view)
             q["u_proj"].write(proj)
-            q["u_wave"].value = 0.6
+            q["u_wave"].value = 0.0  # vertical waves: none (sub-metre, they only alias on the 250-500 m mesh)
             q["u_time"].value = fr.anim_s
             q["u_near"].value = fr.near
             q["u_far"].value = fr.far
