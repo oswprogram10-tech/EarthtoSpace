@@ -1,0 +1,25 @@
+{
+ "schema": "ets.engine1.earthtospace_scene/1",
+ "title": "EarthtoSpace adapter input for the Engine 1.0 foundation (display only, default OFF)",
+ "note": "Presentation geometry for the opt-in explore page. Mean radii, semi-major axes, periods and obliquities are typed from NASA NSSDCA fact sheets (reference values, not fetched in this session; re-check before shipping). Orbits are circles, not an ephemeris. Phases are presentation choices (TODO(balance)). None of this is read by the simulation, a save or another view.",
+ "epoch": {"week_seconds": 604800, "_note": "scene time t = game week * week_seconds + the page's own hour offset (presentation only)"},
+ "bodies": {
+  "sun":     {"kind": "star",   "radius_m": 6.957e8, "surface": "star", "color": [1.0, 0.86, 0.6]},
+  "mercury": {"kind": "planet", "parent": "sun", "radius_m": 2.4397e6, "a_m": 5.7909e10, "period_d": 87.969, "phase_deg": 30, "surface": "flat", "color": [0.52, 0.5, 0.48]},
+  "venus":   {"kind": "planet", "parent": "sun", "radius_m": 6.0518e6, "a_m": 1.08209e11, "period_d": 224.701, "phase_deg": 200, "surface": "flat", "color": [0.86, 0.78, 0.6]},
+  "earth":   {"kind": "planet", "parent": "sun", "radius_m": 6.371e6, "a_m": 1.495978e11, "period_d": 365.256, "phase_deg": 100, "obliquity_deg": 23.44, "rotation_period_s": 86164.1, "rotation_phase_deg": 0, "surface": "albedo", "asset": "earth_albedo", "legacy": "globe", "color": [0.3, 0.45, 0.7]},
+  "moon":    {"kind": "satellite",   "parent": "earth", "radius_m": 1.7374e6, "a_m": 3.844e8, "period_d": 27.3217, "phase_deg": 140, "inclination_deg": 5.145, "obliquity_deg": 1.54, "synchronous": true, "surface": "height", "asset": "moon_height", "legacy": "surface_hub:moon", "color": [0.55, 0.55, 0.55]},
+  "mars":    {"kind": "planet", "parent": "sun", "radius_m": 3.3895e6, "a_m": 2.27939e11, "period_d": 686.98, "phase_deg": 300, "obliquity_deg": 25.19, "rotation_period_s": 88642.7, "surface": "flat", "color": [0.72, 0.4, 0.26]},
+  "jupiter": {"kind": "planet", "parent": "sun", "radius_m": 7.1492e7, "a_m": 7.78570e11, "period_d": 4332.59, "phase_deg": 230, "flattening": 0.06487, "obliquity_deg": 3.13, "rotation_period_s": 35730, "surface": "banded", "color": [0.82, 0.7, 0.56], "legacy": "giants:jupiter"},
+  "saturn":  {"kind": "planet", "parent": "sun", "radius_m": 6.0268e7, "a_m": 1.433530e12, "period_d": 10759.22, "phase_deg": 70, "flattening": 0.09796, "obliquity_deg": 26.73, "rotation_period_s": 38362, "surface": "banded", "color": [0.86, 0.76, 0.56], "rings_from": "assets/giants/giants_spec.json#saturn", "legacy": "giants:saturn"},
+  "uranus":  {"kind": "planet", "parent": "sun", "radius_m": 2.5559e7, "a_m": 2.87246e12, "period_d": 30685.4, "phase_deg": 15, "flattening": 0.02293, "obliquity_deg": 97.77, "surface": "flat", "color": [0.6, 0.8, 0.84]},
+  "neptune": {"kind": "planet", "parent": "sun", "radius_m": 2.4764e7, "a_m": 4.49506e12, "period_d": 60189.0, "phase_deg": 160, "flattening": 0.01708, "obliquity_deg": 28.32, "surface": "flat", "color": [0.34, 0.48, 0.86]}
+ },
+ "sites": {
+  "shackleton": {"body": "moon", "region_code": "luna_shackleton", "lat_deg": -89.67, "lon_deg": 129.78, "half_size_m": 24000, "style": "terrain", "asset": "moon_site_heights",
+                 "_where": "Shackleton crater, typed from reference (89.67 S, 129.78 E). The LOLA 8 px/deg heights in assets/maps/moon show the bowl there (tests/test_engine1_adapter.py)."},
+  "tongyeong":  {"body": "earth", "lat_deg": 34.84, "lon_deg": 128.43, "half_size_m": 32000, "style": "coast", "asset": "earth_coast_landfrac", "label_ko": "통영 연안",
+                 "_where": "Tongyeong harbour area, the M5-D detail baseline (tools/m5d_detail_regress.py: 34.838 N, 128.433 E). Land/sea from assets/maps/earth/earth_provinces.png (Natural Earth 10m derived, ~9.8 km/px)."}
+ },
+ "labels_ko": {"sun": "태양", "mercury": "수성", "venus": "금성", "earth": "지구", "moon": "달", "mars": "화성", "jupiter": "목성", "saturn": "토성", "uranus": "천왕성", "neptune": "해왕성", "shackleton": "섀클턴"}
+}

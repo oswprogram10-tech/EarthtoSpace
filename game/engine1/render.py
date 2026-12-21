@@ -1,0 +1,502 @@
+"""ModernGL renderer for a RenderFrame. Owns its GL objects; ``release()`` frees them once.
+
+Targets: LIT (RGBA16F) and EMISSIVE (RGBA16F) with a 24-bit depth buffer, composited into the caller's
+framebuffer. GPU time per frame is measured with a GL timer query when the driver supports one.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+
+from . import shaders as S
+from .frame import RenderFrame
+
+STYLE = {"star": 0, "albedo": 1, "height": 2, "banded": 3, "flat": 4}
+SUN_DISC_RAD = math.radians(0.53)
+BUMP = 1.0  # slope exaggeration for height-shaded bodies. TODO(balance): presentation
+
+
+def site_mesh(heights_up: np.ndarray, half: float) -> tuple[np.ndarray, np.ndarray]:
+    """Grid mesh (N*N vertices: pos3, normal3, uv2) and triangle indices, ENU metres. heights_up: (N, N) up
+    coordinate (height + curvature), row 0 = north edge."""
+    n = heights_up.shape[0]
+    xs = np.linspace(-half, half, n)
+    e, nn = np.meshgrid(xs, xs[::-1])
+    up = heights_up.astype(np.float64)
+    dx = xs[1] - xs[0]
+    ge = np.gradient(up, dx, axis=1)
+    gn = -np.gradient(up, dx, axis=0)  # rows run north -> south
+    nrm = np.stack([-ge, np.ones_like(up), -gn], -1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n))
+    verts = np.concatenate([np.stack([e, up, nn], -1), nrm, np.stack([u, v], -1)], -1).astype(np.float32).reshape(-1, 8)
+    i = np.arange(n * n).reshape(n, n)
+    a, b, c, d = i[:-1, :-1], i[:-1, 1:], i[1:, :-1], i[1:, 1:]
+    idx = np.stack([a, c, b, b, c, d], -1).astype(np.int32).reshape(-1)
+    return verts, idx
+
+
+def curvature_up(half: float, n: int, radius_m: float) -> np.ndarray:
+    xs = np.linspace(-half, half, n)
+    e, nn = np.meshgrid(xs, xs)
+    rho2 = e * e + nn * nn
+    return (np.sqrt(np.maximum(radius_m * radius_m - rho2, 0.0)) - radius_m).astype(np.float64)
+
+
+def cast_shadow(up: np.ndarray, half: float, sun_enu, max_steps: int | None = None) -> np.ndarray:
+    """1 = lit, 0 = shadowed: march from every cell toward the sun over the heightfield (row 0 = north)."""
+    n = up.shape[0]
+    s = np.asarray(sun_enu, np.float64)
+    s /= np.linalg.norm(s)
+    if s[1] <= -0.02:
+        return np.zeros_like(up, np.float32)
+    horiz = math.hypot(s[0], s[2])
+    lit = np.ones((n, n), bool)
+    if horiz < 1e-6:
+        return lit.astype(np.float32)
+    dx = 2.0 * half / (n - 1)
+    elev = math.atan2(s[1], horiz)
+    step_c, step_r = s[0] / horiz, -s[2] / horiz  # columns go east, rows go south
+    rr, cc = np.meshgrid(np.arange(n, dtype=np.float64), np.arange(n, dtype=np.float64), indexing="ij")
+    steps = max_steps or int(n * 1.5)
+    horizon = np.full((n, n), -np.inf)  # steepest terrain angle seen toward the sun (tangent)
+    for k in range(1, steps):
+        r = rr + step_r * k
+        c = cc + step_c * k
+        inside = (r >= 0) & (r <= n - 1) & (c >= 0) & (c <= n - 1)
+        if not inside.any():
+            break
+        r0 = np.clip(np.floor(r).astype(np.int64), 0, n - 2)
+        c0 = np.clip(np.floor(c).astype(np.int64), 0, n - 2)
+        fr, fc = np.clip(r - r0, 0, 1), np.clip(c - c0, 0, 1)
+        h = (up[r0, c0] * (1 - fc) + up[r0, c0 + 1] * fc) * (1 - fr) + (up[r0 + 1, c0] * (1 - fc) + up[r0 + 1, c0 + 1] * fc) * fr
+        np.maximum(horizon, np.where(inside, (h - up) / (k * dx), -np.inf), out=horizon)
+    # the sun is a disc (0.53 deg): the lit fraction ramps across it, so grazing light gives penumbrae, not stripes
+    return np.clip((elev - np.arctan(horizon)) / SUN_DISC_RAD + 0.5, 0.0, 1.0).astype(np.float32)
+
+
+EDGE_FEATHER = 0.12  # outer band of the patch eased to the datum sphere. TODO(balance): presentation
+
+
+def edge_feather(n: int, band: float = EDGE_FEATHER) -> np.ndarray:
+    """1 inside, easing to 0 at the patch edge, so the mesh meets the host sphere (cut away under it) with no gap."""
+    xs = np.abs(np.linspace(-1.0, 1.0, n))
+    m = np.maximum(xs[None, :], xs[:, None])
+    t = np.clip((1.0 - m) / band, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+_BOX = None
+
+
+def _box() -> tuple[np.ndarray, np.ndarray]:
+    global _BOX
+    if _BOX is None:
+        faces = [((1, 0, 0), [(.5, 0, -.5), (.5, 1, -.5), (.5, 1, .5), (.5, 0, .5)]),
+                 ((-1, 0, 0), [(-.5, 0, .5), (-.5, 1, .5), (-.5, 1, -.5), (-.5, 0, -.5)]),
+                 ((0, 1, 0), [(-.5, 1, -.5), (-.5, 1, .5), (.5, 1, .5), (.5, 1, -.5)]),
+                 ((0, 0, 1), [(.5, 0, .5), (.5, 1, .5), (-.5, 1, .5), (-.5, 0, .5)]),
+                 ((0, 0, -1), [(-.5, 0, -.5), (-.5, 1, -.5), (.5, 1, -.5), (.5, 0, -.5)])]
+        v, ix = [], []
+        for nrm, quad in faces:
+            b = len(v)
+            for p in quad:
+                v.append((*p, *nrm))
+            ix += [b, b + 1, b + 2, b, b + 2, b + 3]
+        _BOX = (np.asarray(v, np.float32), np.asarray(ix, np.int32))
+    return _BOX
+
+
+class EngineRenderer:
+    def __init__(self, ctx, assets, site_radius_m=None):
+        import moderngl
+
+        self.mgl = moderngl
+        self.ctx = ctx
+        self.assets = assets
+        self.site_radius_m = site_radius_m or (lambda site_id: 1.0)
+        self.frames_drawn = 0
+        self.last_cpu_ms = 0.0
+        self.last_gpu_ms = None
+        self.last_shadow_ms = 0.0
+        self.uploads_ms: dict = {}
+        self._released = False
+        quad = np.array([-1, -1, 3, -1, -1, 3], np.float32)
+        self.quad = ctx.buffer(quad.tobytes())
+        self.p_body = ctx.program(vertex_shader=S.FULLSCREEN_VS, fragment_shader=S.BODY_FS)
+        self.p_sky = ctx.program(vertex_shader=S.FULLSCREEN_VS, fragment_shader=S.SKY_FS)
+        self.p_comp = ctx.program(vertex_shader=S.FULLSCREEN_VS, fragment_shader=S.COMPOSITE_FS)
+        self.p_line = ctx.program(vertex_shader=S.LINE_VS, fragment_shader=S.LINE_FS)
+        self.p_mark = ctx.program(vertex_shader=S.MARKER_VS, fragment_shader=S.MARKER_FS)
+        self.p_terr = ctx.program(vertex_shader=S.TERRAIN_VS, fragment_shader=S.TERRAIN_FS)
+        self.p_sea = ctx.program(vertex_shader=S.TERRAIN_VS, fragment_shader=S.SEA_FS)
+        self.p_prop = ctx.program(vertex_shader=S.PROP_VS, fragment_shader=S.PROP_FS)
+        self.v_body = ctx.vertex_array(self.p_body, [(self.quad, "2f", "in_pos")])
+        self.v_sky = ctx.vertex_array(self.p_sky, [(self.quad, "2f", "in_pos")])
+        self.v_comp = ctx.vertex_array(self.p_comp, [(self.quad, "2f", "in_pos")])
+        corners = np.array([-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1], np.float32)
+        self.corners = ctx.buffer(corners.tobytes())
+        bv, bi = _box()
+        self.box_vbo, self.box_ibo = ctx.buffer(bv.tobytes()), ctx.buffer(bi.tobytes())
+        self.textures: dict = {}
+        self.sites: dict = {}  # (site, level) -> dict of GL objects + shadow state
+        self.targets = None
+        self._tsize = None
+        self._query = None
+        try:
+            self._query = ctx.query(time=True)
+        except Exception:  # noqa: BLE001 - no timer queries on this driver
+            self._query = None
+        self._dynamic = []  # per-frame buffers to release
+
+    # ------------------------------------------------------------------ resources
+    def _targets(self, w: int, h: int):
+        if self._tsize != (w, h):
+            if self.targets is not None:
+                for o in self.targets:
+                    o.release()
+            lit = self.ctx.texture((w, h), 4, dtype="f2")
+            emis = self.ctx.texture((w, h), 4, dtype="f2")
+            depth = self.ctx.depth_renderbuffer((w, h))
+            fbo = self.ctx.framebuffer(color_attachments=[lit, emis], depth_attachment=depth)
+            self.targets = (fbo, lit, emis, depth)
+            self._tsize = (w, h)
+        return self.targets
+
+    def texture(self, key: str, level: int):
+        k = (key, level)
+        if k not in self.textures:
+            t0 = time.perf_counter()
+            a = self.assets.get(key, level)
+            if a.dtype == np.uint8:
+                tex = self.ctx.texture((a.shape[1], a.shape[0]), a.shape[2], np.ascontiguousarray(a).tobytes())
+            else:
+                tex = self.ctx.texture((a.shape[1], a.shape[0]), 1, np.ascontiguousarray(a, np.float32).tobytes(), dtype="f4")
+            tex.repeat_x, tex.repeat_y = True, False
+            tex.filter = (self.mgl.LINEAR, self.mgl.LINEAR)
+            self.textures[k] = tex
+            self.uploads_ms[k] = (time.perf_counter() - t0) * 1000.0
+        return self.textures[k]
+
+    def _site(self, sd, frame: RenderFrame):
+        k = (sd.id, sd.lod)
+        st = self.sites.get(k)
+        if st is None:
+            t0 = time.perf_counter()
+            field = self.assets.get(sd.asset, sd.lod)
+            n = field.shape[0]
+            half = self._half(sd.id)
+            curv = curvature_up(half, n, self.site_radius_m(sd.id))
+            if sd.style == "coast":
+                land = np.clip((field - 0.5) * 2.0, -1.0, 1.0)
+                relief = np.where(land > 0, 70.0 * np.sqrt(land), 30.0 * land)  # land rises, sea floor drops
+            else:
+                relief = field.astype(np.float64)
+            up = curv + relief * edge_feather(n)
+            verts, idx = site_mesh(up, half)
+            vbo, ibo = self.ctx.buffer(verts.tobytes()), self.ctx.buffer(idx.tobytes())
+            vao = self.ctx.vertex_array(self.p_terr, [(vbo, "3f 3f 2f", "in_pos", "in_normal", "in_uv")], ibo)
+            ftex = self.ctx.texture((n, n), 1, np.ascontiguousarray(field, np.float32).tobytes(), dtype="f4")
+            ftex.filter = (self.mgl.LINEAR, self.mgl.LINEAR)
+            ftex.repeat_x = ftex.repeat_y = False
+            st = {"vbo": vbo, "ibo": ibo, "vao": vao, "field": ftex, "up": up, "half": half, "shadow": None,
+                  "shadow_sun": None, "sea": None, "props": None, "props_key": None}
+            if sd.style == "coast":
+                flat = curv.copy()
+                sv, si = site_mesh(flat, half)
+                svbo, sibo = self.ctx.buffer(sv.tobytes()), self.ctx.buffer(si.tobytes())
+                st["sea"] = (svbo, sibo, self.ctx.vertex_array(self.p_sea, [(svbo, "3f 3f 2f", "in_pos", "in_normal", "in_uv")], sibo))
+            self.sites[k] = st
+            self.uploads_ms[k] = (time.perf_counter() - t0) * 1000.0
+        sun = np.asarray(sd.sun_enu, np.float64)
+        if st["shadow_sun"] is None or float(np.dot(st["shadow_sun"], sun)) < math.cos(math.radians(0.25)):
+            t0 = time.perf_counter()
+            sh = cast_shadow(st["up"], st["half"], sun)
+            if st["shadow"] is None:
+                st["shadow"] = self.ctx.texture(sh.shape[::-1], 1, sh.tobytes(), dtype="f4")
+                st["shadow"].filter = (self.mgl.LINEAR, self.mgl.LINEAR)
+                st["shadow"].repeat_x = st["shadow"].repeat_y = False
+            else:
+                st["shadow"].write(sh.tobytes())
+            st["shadow_sun"] = sun
+            st["shadow_lit_fraction"] = float(sh.mean())
+            self.last_shadow_ms = (time.perf_counter() - t0) * 1000.0
+        return st
+
+    def _half(self, site_id: str) -> float:
+        return float(self._halfs.get(site_id, 1.0)) if hasattr(self, "_halfs") else 1.0
+
+    def set_site_sizes(self, halfs: dict) -> None:
+        self._halfs = dict(halfs)
+
+    # ------------------------------------------------------------------ frame
+    def render(self, fbo, viewport, frame: RenderFrame) -> None:
+        if self._released:
+            raise RuntimeError("renderer released")
+        t0 = time.perf_counter()
+        x, y, w, h = viewport
+        if self._query is not None:
+            with self._query:
+                self._draw(fbo, viewport, frame)
+        else:
+            self._draw(fbo, viewport, frame)
+        self.last_cpu_ms = (time.perf_counter() - t0) * 1000.0
+        self.frames_drawn += 1
+
+    def read_targets(self) -> tuple[np.ndarray, np.ndarray]:
+        """(lit, emissive) RGBA float arrays of the last frame, row 0 at the top (tests: the two never mix)."""
+        _, lit, emis, _ = self.targets
+        w, h = self._tsize
+        rd = lambda t: np.frombuffer(t.read(), np.float16).astype(np.float32).reshape(h, w, 4)[::-1].copy()  # noqa: E731
+        return rd(lit), rd(emis)
+
+    def gpu_ms(self) -> float | None:
+        if self._query is None:
+            return None
+        try:
+            return self._query.elapsed / 1e6
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _draw(self, out_fbo, viewport, fr: RenderFrame) -> None:
+        ctx, mgl = self.ctx, self.mgl
+        _, _, w, h = viewport
+        for b in self._dynamic:
+            b.release()
+        self._dynamic = []
+        tfbo, lit, emis, _ = self._targets(w, h)
+        tfbo.use()
+        ctx.viewport = (0, 0, w, h)
+        tfbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+        r, u, f = fr.camera.basis()
+        cam3 = np.column_stack([r, u, f]).astype(np.float32)
+        t = math.tan(math.radians(fr.camera.fov_deg) * 0.5)
+        tanv = (t * w / h, t)
+        ctx.enable(mgl.DEPTH_TEST | mgl.BLEND)
+        ctx.blend_func = mgl.SRC_ALPHA, mgl.ONE_MINUS_SRC_ALPHA
+        ctx.depth_func = "<="
+
+        if fr.sky == "air" and fr.site is not None:
+            p = self.p_sky
+            p["u_cam"].write(cam3.T.tobytes())
+            p["u_tan"].value = tanv
+            p["u_up"].value = tuple(np.asarray(fr.site.rot, np.float32)[:, 1])
+            p["u_sun"].value = fr.site.sun_render
+            p["u_si"].value = fr.site.sun_intensity
+            ctx.disable(mgl.DEPTH_TEST)
+            self.v_sky.render(mgl.TRIANGLES, 3)
+            ctx.enable(mgl.DEPTH_TEST)
+
+        if fr.orbit_lines:
+            p = self.p_line
+            vp = (fr.proj @ fr.view_rot).astype(np.float32)
+            p["u_vp"].write(vp.T.tobytes())
+            p["u_color"].value = (0.22, 0.3, 0.42, 0.55)
+            ctx.disable(mgl.DEPTH_TEST)
+            for pts in fr.orbit_lines:
+                buf = ctx.buffer(np.ascontiguousarray(pts, np.float32).tobytes())
+                vao = ctx.vertex_array(p, [(buf, "3f", "in_pos")])
+                vao.render(mgl.LINE_STRIP)
+                self._dynamic += [vao, buf]
+            ctx.enable(mgl.DEPTH_TEST)
+
+        p = self.p_body
+        p["u_cam"].write(cam3.T.tobytes())
+        p["u_tan"].value = tanv
+        p["u_near"].value = fr.near
+        p["u_far"].value = fr.far
+        p["u_ambient"].value = fr.ambient
+        p["u_tex"].value = 0
+        for bd in fr.bodies:
+            p["u_ro"].value = bd.ro
+            p["u_R"].value = bd.radius
+            p["u_rot"].write(np.asarray(bd.rot, np.float32).T.tobytes())
+            p["u_sun"].value = bd.sun_dir
+            p["u_si"].value = bd.sun_intensity
+            p["u_flat"].value = bd.flattening
+            p["u_style"].value = STYLE.get(bd.style, 4)
+            p["u_color"].value = bd.color
+            cut = 0.0
+            if fr.site is not None and fr.site.body == bd.id:
+                m = np.asarray(bd.rot, np.float64).T @ np.asarray(fr.site.rot, np.float64)  # site ENU -> body-fixed
+                p["u_cut_e"].value, p["u_cut_u"].value, p["u_cut_n"].value = (tuple(m[:, i].astype(np.float32)) for i in range(3))
+                cut = self._half(fr.site.id) / max(bd.radius_m, 1.0)
+            p["u_cut_half"].value = cut
+            p["u_bump"].value = BUMP / max(bd.radius_m, 1.0)  # metres of height per unit radius
+            has = 0
+            if bd.asset is not None and bd.lod >= 0:
+                tex = self.texture(bd.asset, bd.lod)
+                tex.use(0)
+                p["u_texel"].value = (1.0 / tex.width, 1.0 / tex.height)
+                has = 1
+            elif bd.style in ("albedo", "height"):
+                p["u_style"].value = 4  # asset missing: flat colour (the page offers the existing view)
+            p["u_has_tex"].value = has
+            if bd.rings is not None:
+                rg = bd.rings
+                p["u_ring"].value = (rg.inner, rg.outer, rg.inner_clear_v, rg.opacity)
+                p["u_gap"].value = rg.gaps[0] if rg.gaps else (2.0, 2.0)
+                p["u_ring_shadow"].value = rg.shadow_on_planet
+                p["u_ring_color"].value = rg.color
+            else:
+                p["u_ring"].value = (0.0, 0.0, 0.0, 0.0)
+            self.v_body.render(mgl.TRIANGLES, 3)
+
+        if fr.site is not None:
+            self._draw_site(fr)
+
+        if fr.markers:
+            data = np.array([[m.x, m.y, m.radius_px, 1.0 if m.on_screen else 0.0, *m.color] for m in fr.markers], np.float32)
+            ibuf = ctx.buffer(data.tobytes())
+            vao = ctx.vertex_array(self.p_mark, [(self.corners, "2f", "in_corner"), (ibuf, "4f 3f/i", "in_marker", "in_color")])
+            self.p_mark["u_size"].value = (float(w), float(h))
+            ctx.disable(mgl.DEPTH_TEST)
+            vao.render(mgl.TRIANGLES, 6, instances=len(fr.markers))
+            ctx.enable(mgl.DEPTH_TEST)
+            self._dynamic += [vao, ibuf]
+
+        # composite into the caller's framebuffer
+        out_fbo.use()
+        ctx.viewport = viewport
+        ctx.disable(mgl.DEPTH_TEST | mgl.BLEND)
+        lit.use(0)
+        emis.use(1)
+        self.p_comp["u_lit"].value = 0
+        self.p_comp["u_emis"].value = 1
+        self.p_comp["u_exposure"].value = fr.exposure
+        self.p_comp["u_emissive_gain"].value = fr.emissive_gain
+        self.v_comp.render(mgl.TRIANGLES, 3)
+
+    def _draw_site(self, fr: RenderFrame) -> None:
+        ctx, mgl = self.ctx, self.mgl
+        sd = fr.site
+        st = self._site(sd, fr)
+        view = fr.view_rot.T.tobytes()
+        proj = fr.proj.T.tobytes()
+        rot = np.asarray(sd.rot, np.float32).T.tobytes()
+        p = self.p_terr
+        p["u_site_rot"].write(rot)
+        p["u_site_off"].value = sd.offset
+        p["u_view"].write(view)
+        p["u_proj"].write(proj)
+        p["u_wave"].value = 0.0
+        p["u_time"].value = fr.anim_s
+        p["u_near"].value = fr.near
+        p["u_far"].value = fr.far
+        p["u_sun_enu"].value = sd.sun_enu
+        p["u_si"].value = sd.sun_intensity
+        p["u_ambient"].value = fr.ambient
+        p["u_kind"].value = 1 if sd.style == "coast" else 0
+        st["shadow"].use(1)
+        st["field"].use(2)
+        p["u_shadow"].value = 1
+        p["u_field"].value = 2
+        ctx.disable(mgl.BLEND)
+        st["vao"].render(mgl.TRIANGLES)
+        if st["sea"] is not None:
+            q = self.p_sea
+            q["u_site_rot"].write(rot)
+            q["u_site_off"].value = sd.offset
+            q["u_view"].write(view)
+            q["u_proj"].write(proj)
+            q["u_wave"].value = 0.6
+            q["u_time"].value = fr.anim_s
+            q["u_near"].value = fr.near
+            q["u_far"].value = fr.far
+            q["u_sun_enu"].value = sd.sun_enu
+            q["u_si"].value = sd.sun_intensity
+            q["u_ambient"].value = fr.ambient
+            eye_enu = -(np.asarray(sd.rot, np.float64).T @ np.asarray(sd.offset, np.float64))
+            q["u_eye_enu"].value = tuple(eye_enu.astype(np.float32))
+            q["u_field"].value = 2
+            st["sea"][2].render(mgl.TRIANGLES)
+        if sd.props:
+            key = tuple(sd.props)
+            if st["props_key"] != key:
+                if st["props"] is not None:
+                    for o in st["props"]:
+                        o.release()
+                up, half = st["up"], st["half"]
+                n = up.shape[0]
+                inst = []
+                for pr in sd.props:
+                    c = int(round((pr.east_m + half) / (2 * half) * (n - 1)))
+                    rr = int(round((half - pr.north_m) / (2 * half) * (n - 1)))
+                    g = float(up[min(n - 1, max(0, rr)), min(n - 1, max(0, c))])
+                    inst.append([pr.east_m, g, pr.north_m, pr.size_m, pr.height_m, *pr.color])
+                ib = ctx.buffer(np.asarray(inst, np.float32).tobytes())
+                vao = ctx.vertex_array(self.p_prop, [(self.box_vbo, "3f 3f", "in_pos", "in_normal"),
+                                                     (ib, "4f 4f/i", "in_inst", "in_inst2")], self.box_ibo)
+                st["props"], st["props_key"] = (vao, ib), key
+            q = self.p_prop
+            q["u_site_rot"].write(rot)
+            q["u_site_off"].value = sd.offset
+            q["u_view"].write(view)
+            q["u_proj"].write(proj)
+            q["u_near"].value = fr.near
+            q["u_far"].value = fr.far
+            q["u_sun_enu"].value = sd.sun_enu
+            q["u_si"].value = sd.sun_intensity
+            q["u_ambient"].value = fr.ambient
+            st["props"][0].render(mgl.TRIANGLES, instances=len(sd.props))
+        ctx.enable(mgl.BLEND)
+
+    def site_state(self, site_id: str) -> dict | None:
+        for (sid, _lv), st in self.sites.items():
+            if sid == site_id:
+                return st
+        return None
+
+    def release(self) -> None:
+        if self._released:
+            return
+        self._released = True
+        objs = [self.quad, self.p_body, self.p_sky, self.p_comp, self.p_line, self.p_mark, self.p_terr, self.p_sea,
+                self.p_prop, self.v_body, self.v_sky, self.v_comp, self.corners, self.box_vbo, self.box_ibo]
+        objs += list(self.textures.values()) + self._dynamic
+        for st in self.sites.values():
+            objs += [st["vbo"], st["ibo"], st["vao"], st["field"]]
+            if st["shadow"] is not None:
+                objs.append(st["shadow"])
+            if st["sea"] is not None:
+                objs += list(st["sea"])
+            if st["props"] is not None:
+                objs += list(st["props"])
+        if self.targets is not None:
+            objs += list(self.targets)
+        if self._query is not None:
+            objs.append(self._query)
+        for o in objs:
+            try:
+                o.release()
+            except Exception:  # noqa: BLE001
+                pass
+        self.textures.clear()
+        self.sites.clear()
+        self.targets = None
+
+
+def render_offscreen(frame: RenderFrame, assets, halfs: dict, radii: dict, ctx=None, renderer=None) -> np.ndarray:
+    """(H, W, 3) float RGB, row 0 at the top, rendered in an EGL standalone context (tests, captures, perf)."""
+    import moderngl
+
+    own = ctx is None
+    if own:
+        ctx = moderngl.create_standalone_context(require=330, backend="egl")
+    r = renderer or EngineRenderer(ctx, assets, site_radius_m=lambda sid: radii[sid])
+    r.set_site_sizes(halfs)
+    try:
+        fbo = ctx.simple_framebuffer((frame.width, frame.height), components=4, dtype="f4")
+        fbo.clear(0, 0, 0, 1)
+        r.render(fbo, (0, 0, frame.width, frame.height), frame)
+        img = np.frombuffer(fbo.read(components=3, dtype="f4"), np.float32).reshape(frame.height, frame.width, 3)[::-1].copy()
+        fbo.release()
+        return img
+    finally:
+        if renderer is None:
+            r.release()
+        if own:
+            ctx.release()
