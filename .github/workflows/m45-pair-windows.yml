@@ -67,6 +67,12 @@ jobs:
       - name: R10 repeated failures, frozen worker, shutdown while starting
         if: always()
         run: python tools/m45_r10_worker_check.py failures --count 6
+      # observation only (never a verdict, so it cannot pass or fail the candidate): what opens kernel32.dll.mui,
+      # the File 0x100001 the pair test once reported; the gates above are unchanged and still fail it
+      - name: Observation only - what opens kernel32.dll.mui (trigger matrix, late-answer test 25 fresh processes)
+        if: always()
+        continue-on-error: true
+        run: python tools/m45_mui_observe.py --matrix --loop 25
       - uses: actions/upload-artifact@v4
         if: always()
         with:
