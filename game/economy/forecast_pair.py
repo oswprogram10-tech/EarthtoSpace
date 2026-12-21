@@ -235,15 +235,20 @@ def peak_rss_mb() -> float:
 
 
 def open_handles() -> int:
-    """This process's open kernel handles (Windows: GetProcessHandleCount) or file descriptors (Linux), else -1. For
-    the checks that a failed or closed worker leaves nothing behind."""
+    """This process's open kernel handles (Windows: GetProcessHandleCount) or file descriptors (Linux), else -1 (not
+    measured: a check that needs it must fail, not pass). For the checks that a worker leaves nothing behind."""
     try:
         if sys.platform == "win32":
             import ctypes
             from ctypes import wintypes
 
             k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            # argument and result types set: a handle is pointer-sized (R10 left them unset, and the 64-bit
+            # pseudo handle of this process did not convert to a C int: the count came back -1)
+            k32.GetCurrentProcess.argtypes = []
             k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            k32.GetProcessHandleCount.restype = wintypes.BOOL
             n = wintypes.DWORD()
             if k32.GetProcessHandleCount(k32.GetCurrentProcess(), ctypes.byref(n)):
                 return int(n.value)
@@ -351,6 +356,49 @@ def _stop_process(proc, polite: bool) -> None:
         pass
 
 
+def _close_quietly(conn) -> None:
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+class _ChildEnd:
+    """A pipe end handed to the worker at its start, duplicated straight into the worker process (ETS-M45-R11).
+
+    The standard pickling of a pipe end for a spawned process on Windows first duplicates the handle inside THIS
+    process and lets the child take it over (and close the duplicate here) when it reads its start data. A worker
+    that ends before that point (shut down or dead while starting) never takes it over, and the duplicate stays in
+    this process for good: two handles per such worker (measured on Windows: +12 after six shutdowns before ready).
+    Here the handle is duplicated into the worker process itself while it is being started (as multiprocessing does
+    for its own locks); nothing of it stays here, whatever happens to the worker. On POSIX the same call passes the
+    file descriptor to the new process, which is also what the standard pickling does there."""
+
+    def __init__(self, conn) -> None:
+        self.conn = conn
+
+    def __reduce__(self):
+        from multiprocessing import context
+
+        popen = context.get_spawning_popen()
+        if popen is None:
+            raise RuntimeError("a worker pipe end can only be sent to a worker being started")
+        from game.core.forecast_worker import rebuild_end
+
+        return rebuild_end, (popen.duplicate_for_child(self.conn.fileno()), bool(self.conn.readable),
+                             bool(self.conn.writable))
+
+
+def _child_end_supported() -> bool:
+    try:
+        from multiprocessing import context
+
+        return callable(getattr(context, "get_spawning_popen", None))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class _Gen:
     """One worker generation: its process, this process's two pipe ends, the sender thread and its outbox."""
 
@@ -358,15 +406,16 @@ class _Gen:
         self.number = number
         self.proc = None
         self.pid = -1  # the worker's process id once started (kept after the process object is closed)
-        self.req_w = None  # this process's write end of the request pipe (only the sender thread writes)
-        self.rep_r = None  # this process's read end of the reply pipe (only the simulation thread reads)
+        self.req_w = None  # this process's write end of the request pipe: only the sender thread writes or closes it
+        self.rep_r = None  # this process's read end of the reply pipe: read by the simulation thread under io_lock
         self.outbox: queue.Queue = queue.Queue()
         self.thread: threading.Thread | None = None
         self.ready = False
         self.dead = False  # ended: never used again
         self.reaped = False
         self.sending_since = 0.0  # perf_counter when the current write began; 0.0 when none
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()  # the fields above
+        self.io_lock = threading.Lock()  # a read of rep_r, or its closing: never both at once
 
 
 class _Pair:
@@ -379,10 +428,12 @@ class _Pair:
         self._seq = 0
         self._live = -1  # the only sequence number whose answer may be used (in the current generation)
         self._live_gen = -1
+        self._asked: tuple | None = None  # (generation, token) of the answer asked for in the current call
         self._failures = 0  # failed generations in a row
         self._closed = False
         self.stats = {"spawned": 0, "ready": 0, "submitted": 0, "used": 0, "discarded": 0, "not_ready": 0,
                       "fallback_wait": 0, "fallback_error": 0, "fallback_stuck": 0, "failed_generations": 0,
+                      "ended_death": 0, "ended_error": 0, "ended_timeout": 0, "ended_stuck": 0,
                       "closed_generations": 0, "threads_not_ended": 0, "processes_not_ended": 0, "gave_up": False,
                       "worker_cpu_s": 0.0, "worker_peak_mb": 0.0, "send_ms": 0.0, "wait_ms": 0.0,
                       "last_error": ""}
@@ -390,7 +441,16 @@ class _Pair:
     # -- generations
     def start_background(self) -> bool:
         """Start a new generation in the background unless one is running; returns at once. False when it will not
-        (given up after MAX_FAILURES, or closed)."""
+        (given up after MAX_FAILURES, or closed). A current generation whose process has ended is ended first (a
+        death, counted once)."""
+        gen = self._gen
+        if gen is not None and not gen.dead and gen.proc is not None:
+            try:
+                alive = gen.proc.is_alive()
+            except Exception:  # noqa: BLE001 - closed meanwhile by the thread ending it
+                alive = True
+            if not alive:
+                self._end(gen, "worker ended", failed=True, cause="death")
         with self._lock:
             if self._closed or self.stats["gave_up"]:
                 return False
@@ -406,8 +466,9 @@ class _Pair:
             return True
 
     def _sender(self, gen: _Gen) -> None:
-        """The generation's sender thread: starts the process, then writes queued requests until told to stop."""
-        why = ""
+        """The generation's sender thread: starts the process, then writes queued requests until told to stop. It
+        alone writes and closes the request pipe end."""
+        why, req_w = "", None
         try:
             import multiprocessing as mp
 
@@ -418,20 +479,18 @@ class _Pair:
             rep_r, rep_w = ctx.Pipe(duplex=False)
             with gen.lock:
                 gen.req_w, gen.rep_r = req_w, rep_r
-            proc = ctx.Process(target=worker_main, args=(req_r, rep_w, WORKER_THREADS, warm_scenario_path()),
-                               daemon=True, name=f"ets-m45-forecast-pair-{gen.number}")
             try:
+                ends = (_ChildEnd(req_r), _ChildEnd(rep_w)) if _child_end_supported() else (req_r, rep_w)
+                proc = ctx.Process(target=worker_main, args=ends + (WORKER_THREADS, warm_scenario_path()),
+                                   daemon=True, name=f"ets-m45-forecast-pair-{gen.number}")
                 with _SPAWN_LOCK:
                     self._spawn(proc)
                 with gen.lock:
                     gen.proc, gen.pid = proc, int(proc.pid)
             finally:
                 # this process keeps only its own ends: a worker that ends gives a broken pipe / end-of-file here
-                for conn in (req_r, rep_w):
-                    try:
-                        conn.close()
-                    except Exception:  # noqa: BLE001
-                        pass
+                _close_quietly(req_r)
+                _close_quietly(rep_w)
             while not gen.dead:
                 try:
                     item = gen.outbox.get(timeout=1.0)
@@ -450,7 +509,12 @@ class _Pair:
         finally:
             gen.sending_since = 0.0
         if not gen.dead:  # this thread found the failure first: it ends the generation (otherwise the one that did)
-            self._end(gen, why or "sender ended", failed=bool(why) and why != "program ended", join=False)
+            self._end(gen, why or "sender ended", failed=bool(why) and why != "program ended", join=False,
+                      cause="death")
+        with gen.lock:
+            if gen.req_w is req_w:
+                gen.req_w = None
+        _close_quietly(req_w)  # after the process is gone: nothing is pending on it any more
 
     def _spawn(self, proc) -> None:
         # The worker's own environment, read by Numba / OpenMP when it starts: its thread count, OpenMP threads that
@@ -483,8 +547,12 @@ class _Pair:
                 else:
                     os.environ[k] = v
 
-    def _end(self, gen: _Gen, why: str, failed: bool, join: bool = True, polite: bool = False) -> None:
-        """End a generation for good (idempotent): the process ends, the sender thread ends, everything is closed."""
+    def _end(self, gen: _Gen, why: str, failed: bool, join: bool = True, polite: bool = False,
+             cause: str = "error") -> None:
+        """End a generation for good (once; a second caller returns at once). In order: the worker process ends (a
+        polite stop only for a ready worker being closed), the sender thread ends (its pending write fails now that
+        no reader is left) and closes its pipe end, this process's reply end and the process handle are closed.
+        ``cause`` (death / error / timeout / stuck) is counted once, for a failure only."""
         with self._lock:
             if gen.dead:
                 return  # another thread is ending it
@@ -497,35 +565,29 @@ class _Pair:
                 self.stats["last_error"] = why
             if failed:
                 self.stats["failed_generations"] += 1
+                self.stats["ended_" + cause] = self.stats.get("ended_" + cause, 0) + 1
                 self._failures += 1
                 if self._failures >= MAX_FAILURES:
                     self.stats["gave_up"] = True
-        if polite and gen.ready:
+        polite = polite and gen.ready
+        if polite:
             try:
                 gen.outbox.put(pickle.dumps(("stop",)))
             except Exception:  # noqa: BLE001
                 pass
         gen.outbox.put(None)
         _stop_process(gen.proc, polite)
-        # with the worker gone, a pending write in the sender thread fails at once (no reader is left)
         t = gen.thread
         if join and t is not None and t is not threading.current_thread():
             t.join(JOIN_S)
             if t.is_alive():
-                self._close_conns(gen)  # a write still pending is cancelled by closing its pipe end
+                # last resort (never seen): closing the end cancels a write still pending on it
+                with gen.lock:
+                    w, gen.req_w = gen.req_w, None
+                _close_quietly(w)
                 t.join(JOIN_S)
         _stop_process(gen.proc, False)  # a process the sender thread was still starting a moment ago
         self._reap(gen)
-
-    def _close_conns(self, gen: _Gen) -> None:
-        with gen.lock:
-            conns, gen.req_w, gen.rep_r = (gen.req_w, gen.rep_r), None, None
-        for conn in conns:
-            if conn is not None:
-                try:
-                    conn.close()
-                except Exception:  # noqa: BLE001
-                    pass
 
     def _reap(self, gen: _Gen) -> None:
         """Close this process's resources of an ended generation (by the thread that ended it, after the kill)."""
@@ -536,7 +598,14 @@ class _Pair:
             thread_alive = gen.thread is not None and gen.thread.is_alive() and \
                 gen.thread is not threading.current_thread()
             gen.reaped = True
-        self._close_conns(gen)
+        with gen.io_lock:  # not while the simulation thread is reading it
+            with gen.lock:
+                r, gen.rep_r = gen.rep_r, None
+            _close_quietly(r)
+        if not thread_alive:
+            with gen.lock:
+                w, gen.req_w = gen.req_w, None
+            _close_quietly(w)  # normally closed by the sender thread itself already
         if proc is not None:
             try:
                 if proc.is_alive():
@@ -583,31 +652,48 @@ class _Pair:
         elif kind == "error":
             self.stats["last_error"] = str(msg[2])
         elif kind == "fatal":
-            self._end(gen, str(msg[2]), failed=True)
+            self._end(gen, str(msg[2]), failed=True, cause="error")
         return msg
 
     def _recv(self, gen: _Gen, timeout: float):
-        """One answer of this generation within ``timeout`` seconds, or None. A closed or dead worker ends it."""
-        conn = gen.rep_r
-        if gen.dead or conn is None:
+        """One answer of this generation within ``timeout`` seconds, or None. A closed or dead worker ends it (a
+        death, counted once, by whichever thread notices first)."""
+        raw, failure = None, ""
+        with gen.io_lock:
+            conn = gen.rep_r
+            if gen.dead or conn is None:
+                return None
+            try:
+                if conn.poll(timeout):
+                    raw = conn.recv_bytes()
+            except Exception as exc:  # noqa: BLE001 - end-of-file, broken pipe: the worker is gone
+                failure = f"receive: {type(exc).__name__}: {exc}"
+        if failure:
+            self._end(gen, failure, failed=True, cause="death")
+            return None
+        if raw is None:
+            proc = gen.proc
+            try:
+                ended = proc is not None and not proc.is_alive()
+            except Exception:  # noqa: BLE001 - closed meanwhile by the thread ending it
+                ended = False
+            if ended:
+                self._end(gen, "worker ended", failed=True, cause="death")
             return None
         try:
-            if not conn.poll(timeout):
-                proc = gen.proc
-                if proc is not None and not proc.is_alive():
-                    self._end(gen, "worker ended", failed=True)
-                return None
-            return self._note(gen, pickle.loads(conn.recv_bytes()))
-        except Exception as exc:  # noqa: BLE001 - end-of-file, broken pipe, a closed end: the worker is gone
-            self._end(gen, f"receive: {type(exc).__name__}: {exc}", failed=True)
+            msg = pickle.loads(raw)
+        except Exception as exc:  # noqa: BLE001
+            self._end(gen, f"answer: {type(exc).__name__}: {exc}", failed=True, cause="error")
             return None
+        return self._note(gen, msg)
 
     def _drain(self, gen: _Gen) -> None:
         while not gen.dead and self._recv(gen, 0.0) is not None:
             pass
 
     def ready(self) -> bool:
-        """True when the current generation reported ready and is not stuck (never waits)."""
+        """True when the current generation reported ready and is not stuck (never waits). Not ready yet (starting,
+        warming) is not an error: the check simply runs here."""
         gen = self._gen
         if gen is None or gen.dead or gen.rep_r is None:
             return False
@@ -617,7 +703,7 @@ class _Pair:
         since = gen.sending_since
         if since and time.perf_counter() - since > MIN_WAIT_S:
             self.stats["fallback_stuck"] += 1  # the worker has not read a request for too long
-            self._end(gen, "worker not reading", failed=True)
+            self._end(gen, "worker not reading", failed=True, cause="stuck")
             return False
         return gen.ready
 
@@ -640,6 +726,7 @@ class _Pair:
     def prepare(self, start, week: int) -> int:
         """Send this week's start state (before the base run, so the transfer overlaps it). Returns a token, or -1
         at once when the worker is not ready (the check then runs every projection here, as when OFF)."""
+        self._asked = None
         if not self.ready():
             self.stats["not_ready"] += 1
             self.start_background()
@@ -652,7 +739,7 @@ class _Pair:
         try:
             gen.outbox.put(pickle.dumps(("start", self._seq, int(week), start), protocol=pickle.HIGHEST_PROTOCOL))
         except Exception as exc:  # noqa: BLE001
-            self._end(gen, f"send: {type(exc).__name__}: {exc}", failed=True)
+            self._end(gen, f"send: {type(exc).__name__}: {exc}", failed=True, cause="error")
             return -1
         self.stats["send_ms"] += (time.perf_counter() - t) * 1000.0
         self._live, self._live_gen = self._seq, gen.number
@@ -673,15 +760,23 @@ class _Pair:
             gen.outbox.put(pickle.dumps(("run", token, float(q), limits, bf_all, float(fall_room), float(base_over)),
                                         protocol=pickle.HIGHEST_PROTOCOL))
         except Exception as exc:  # noqa: BLE001
-            self._end(gen, f"submit: {type(exc).__name__}: {exc}", failed=True)
+            self._end(gen, f"submit: {type(exc).__name__}: {exc}", failed=True, cause="error")
             return False
+        self._asked = (gen, int(token))
         self.stats["submitted"] += 1
         return True
 
     def take(self, token: int, q: float, base_seconds: float) -> tuple | None:
-        """The worker's trial result for ``q`` in this call, or None (then the caller runs it, as when OFF)."""
+        """The worker's trial result for ``q`` in this call, or None (then the caller runs it, as when OFF). An
+        answer asked for and lost (the worker died or erred, whoever noticed first) counts once as fallback_error, a
+        late one as fallback_wait."""
+        asked, self._asked = self._asked, None
+        mine = asked is not None and asked[1] == int(token) and token >= 0
         gen = self._current(token)
         if gen is None:
+            if mine and asked[0].dead:
+                self.stats["fallback_error"] += 1  # its generation ended before this call came to take it
+            self._live, self._live_gen = -1, -1
             return None
         limit = max(MIN_WAIT_S, WAIT_FACTOR * float(base_seconds))
         t0 = time.perf_counter()
@@ -690,7 +785,7 @@ class _Pair:
                 left = limit - (time.perf_counter() - t0)
                 if left <= 0.0:
                     self.stats["fallback_wait"] += 1
-                    self._end(gen, "late answer", failed=True)  # a lagging worker would answer late
+                    self._end(gen, "late answer", failed=True, cause="timeout")  # it would answer late
                     return None
                 msg = self._recv(gen, min(left, 0.25))
                 if gen.dead:
@@ -704,11 +799,11 @@ class _Pair:
                     return msg[3]
                 if msg[0] == "error" and int(msg[1]) == token:
                     self.stats["fallback_error"] += 1
-                    self._end(gen, str(msg[2]), failed=True)
+                    self._end(gen, str(msg[2]), failed=True, cause="error")
                     return None
         except Exception as exc:  # noqa: BLE001
             self.stats["fallback_error"] += 1
-            self._end(gen, f"take: {type(exc).__name__}: {exc}", failed=True)
+            self._end(gen, f"take: {type(exc).__name__}: {exc}", failed=True, cause="error")
             return None
         finally:
             self.stats["wait_ms"] += (time.perf_counter() - t0) * 1000.0
@@ -718,5 +813,7 @@ class _Pair:
         """End of the call: an answer asked for and not taken is never used later (it is dropped when it comes)."""
         if token >= 0 and token == self._live:
             self._live, self._live_gen = -1, -1
+        if self._asked is not None and self._asked[1] == int(token):
+            self._asked = None
         if unused_answer:
             self.stats["discarded"] += 1

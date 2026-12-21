@@ -10,3 +10,13 @@ def worker_main(req, rep, threads: int = 1, warm_path: str = "") -> None:
     from game.economy import forecast_pair
 
     forecast_pair._worker_main(req, rep, threads, warm_path)
+
+
+def rebuild_end(handle: int, readable: bool, writable: bool):
+    """A pipe end the game process duplicated straight into this worker while starting it (ETS-M45-R11): the handle
+    (Windows) or file descriptor (POSIX) is already this process's own."""
+    import sys
+    from multiprocessing import connection
+
+    cls = connection.PipeConnection if sys.platform == "win32" else connection.Connection
+    return cls(handle, readable=readable, writable=writable)

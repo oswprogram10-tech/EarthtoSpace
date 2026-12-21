@@ -15,6 +15,9 @@ What is proved here, on real calls:
 5. (R10) The worker's lifecycle: a worker not ready costs the game nothing (no wait, nothing sent, serial at once);
    a failed or closed worker leaves no thread, handle, process or answer behind, again and again; an earlier
    generation's answer is never used; after MAX_FAILURES failures in a row the pair stays serial.
+6. (R11) Before ready: a shutdown or a worker death leaves nothing behind either (Windows kept two pipe handles per
+   such worker), the warm-up period runs serially and is no error, a lost answer counts once whoever notices it, and
+   an unmeasurable handle count fails the check instead of passing it.
 """
 from __future__ import annotations
 
@@ -250,7 +253,11 @@ def _start_of(core):
 
 
 def _assert_reaped(gen):
-    """A generation ended for good: process ended and closed, sender thread ended, both pipe ends closed."""
+    """A generation ended for good: process ended and closed, sender thread ended, both pipe ends closed. (The thread
+    that noticed the end does the closing; when that is the sender thread it may still be at it: bounded wait.)"""
+    t0 = time.time()
+    while not (gen.reaped and (gen.thread is None or not gen.thread.is_alive())) and time.time() - t0 < 10:
+        time.sleep(0.01)
     assert gen.dead and gen.reaped
     assert gen.thread is not None and not gen.thread.is_alive()
     assert gen.req_w is None and gen.rep_r is None
@@ -346,7 +353,9 @@ def test_shutdown_ends_the_worker(pair_on):
 
 # ------------------------------------------------------------------------------------------ 5. lifecycle (R10)
 def _resources():
-    return threading.active_count(), FP.open_handles()
+    n = FP.open_handles()
+    assert n >= 0, "open handle count unavailable on this platform: 미검증 (the check cannot pass without it)"
+    return threading.active_count(), n
 
 
 def _settle(base, timeout: float = 5.0):
@@ -612,3 +621,147 @@ def test_a_script_without_main_guard_is_not_run_again_in_the_worker(tmp_path):
     r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=300, cwd=str(tmp_path))
     assert "WARM True -" in r.stdout, r.stdout + r.stderr[-2000:]
     assert mark.read_text(encoding="ascii").count("ran") == 1
+
+
+# ------------------------------------------------------------------------------------------ 6. before ready (R11)
+def _workers_left():
+    import multiprocessing as mp
+
+    return [p for p in mp.active_children() if p.name.startswith("ets-m45-forecast-pair")]
+
+
+def _baseline_after_one_generation():
+    """Threads and handles after one clean generation (Linux keeps Python's one shared resource-tracker pipe)."""
+    _warm()
+    FP.shutdown()
+    FP.set_enabled(True, check_pool=False)
+    return _resources()
+
+
+def test_shutdown_before_ready_six_times_leaves_nothing(w11, pair_on):
+    """Windows R10: +2 handles per worker shut down before it was ready (+12 after six). Each time here: a worker
+    started, a W11 week played while it warms (serial, the same as OFF, not an error), the pair shut down before it
+    is ready; threads, handles and worker processes back to the baseline."""
+    FP.set_enabled(False)
+    ref = _step_copy(w11).state.compute_state_hash()
+    FP.set_enabled(True, check_pool=False)
+    base = _baseline_after_one_generation()
+    for i in range(6):
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        before = dict(s.stats)
+        c = _step_copy(w11)
+        assert c.state.compute_state_hash() == ref
+        was_ready = gen.ready
+        FP.shutdown()
+        _assert_reaped(gen)
+        assert s.stats["failed_generations"] == before["failed_generations"]  # the warm-up is no failure
+        assert s.stats["fallback_error"] == before["fallback_error"]
+        if not was_ready:
+            assert s.stats["not_ready"] >= before["not_ready"] + 1 and s.stats["used"] == before["used"]
+        assert _settle(base) == base, (i, _resources(), base)
+        assert not _workers_left() and (gen.pid < 0 or not FP.pid_alive(gen.pid))
+        FP.set_enabled(True, check_pool=False)
+
+
+def test_worker_death_before_ready_six_times_is_counted_once_and_leaves_nothing(w11, pair_on, monkeypatch):
+    """A worker killed while it starts or warms: one death per worker (failed_generations, ended_death), no answer was
+    asked so no fallback_error; the W11 week runs serially and equals OFF; nothing stays behind."""
+    import random
+
+    monkeypatch.setattr(FP, "MAX_FAILURES", 100)
+    FP.set_enabled(False)
+    ref = _step_copy(w11).state.compute_state_hash()
+    FP.set_enabled(True, check_pool=False)
+    base = _baseline_after_one_generation()
+    rnd = random.Random(11)
+    for i in range(6):
+        s = FP.session()
+        s.start_background()
+        gen = s._gen
+        t0 = time.time()
+        while gen.pid < 0 and time.time() - t0 < 30:
+            time.sleep(0.005)
+        time.sleep(rnd.uniform(0.0, 0.3))
+        if gen.ready:
+            continue  # it became ready first: not this case (the kill-after-ready cases are above)
+        before = dict(s.stats)
+        os.kill(gen.pid, 9) if sys.platform != "win32" else gen.proc.kill()
+        c = _step_copy(w11)  # the death is noticed on the way; the week runs here
+        assert c.state.compute_state_hash() == ref
+        t0 = time.time()
+        while not gen.reaped and time.time() - t0 < 10:
+            s.ready()
+            time.sleep(0.02)
+        _assert_reaped(gen)
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1, s.stats
+        assert s.stats["ended_death"] == before["ended_death"] + 1, s.stats
+        assert s.stats["fallback_error"] == before["fallback_error"] and s.stats["used"] == before["used"]
+        FP.shutdown()  # also the replacement the week started meanwhile
+        assert _settle(base) == base, (i, _resources(), base)
+        assert not _workers_left()
+        FP.set_enabled(True, check_pool=False)
+
+
+def test_a_lost_answer_counts_once_whoever_notices_first(w11, pair_on):
+    """Windows R10: the dead_worker case run alone failed: the sender thread noticed the death (broken pipe) before
+    the simulation thread came to take the answer, and the fallback was not counted. Both orders count it once."""
+    start = _start_of(w11)
+    week = int(w11.state.current_week)
+    for sender_first in (True, False):
+        s = _warm()
+        gen = s._gen
+        before = dict(s.stats)
+        tok = s.prepare(start, week)
+        assert s.submit(tok, 104.0, None, None, 0.0, 0.0)
+        gen.proc.kill()
+        gen.proc.join(5)
+        if sender_first:
+            t0 = time.time()
+            while not gen.dead and time.time() - t0 < 10:  # the sender thread's broken pipe ends it
+                time.sleep(0.01)
+            assert gen.dead
+        assert s.take(tok, 104.0, 0.05) is None
+        s.finish(tok, False)
+        assert s.stats["fallback_error"] == before["fallback_error"] + 1, (sender_first, s.stats)
+        assert s.stats["failed_generations"] == before["failed_generations"] + 1, (sender_first, s.stats)
+        _assert_reaped(gen)
+
+
+def test_worker_pipe_ends_are_duplicated_into_the_worker_itself():
+    """The worker's pipe ends are handed over by the starting process's duplicate_for_child (the worker's own copy,
+    nothing kept here), not by the standard pickling that on Windows keeps a copy here until the worker takes it."""
+    import multiprocessing as mp
+    import pickle
+    from multiprocessing import context
+
+    r, w = mp.get_context("spawn").Pipe(duplex=False)
+    seen = []
+
+    class FakePopen:
+        def duplicate_for_child(self, h):
+            seen.append(h)
+            return os.dup(h) if sys.platform != "win32" else h
+
+    with pytest.raises(RuntimeError):
+        pickle.dumps(FP._ChildEnd(r))  # only while a worker is being started
+    context.set_spawning_popen(FakePopen())
+    try:
+        blob = pickle.dumps(FP._ChildEnd(r))
+    finally:
+        context.set_spawning_popen(None)
+    assert seen == [r.fileno()]
+    if sys.platform != "win32":
+        r2 = pickle.loads(blob)
+        w.send_bytes(b"ping")
+        assert r2.readable and not r2.writable and r2.recv_bytes() == b"ping"
+        r2.close()
+    r.close()
+    w.close()
+
+
+def test_open_handle_count_is_measured_here():
+    """A leak check needs a real count: -1 (not measurable) must fail it, never pass it."""
+    n = FP.open_handles()
+    assert n > 0, "open handle count unavailable: 미검증"
