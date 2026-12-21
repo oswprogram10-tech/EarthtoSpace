@@ -41,12 +41,45 @@ RANGE_START = (1836, 1, 1)
 RANGE_END = (2101, 1, 1)  # exclusive
 
 
+class CalendarError(ValueError):
+    """Not a valid Gregorian calendar date."""
+
+
 class TimeRangeError(ValueError):
     """Instant outside the dated-sky window [1836-01-01, 2101-01-01) TDB."""
 
 
+def is_leap_year(year: int) -> bool:
+    """Gregorian rule."""
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+
+def days_in_month(year: int, month: int) -> int:
+    if month == 2:
+        return 29 if is_leap_year(year) else 28
+    return 30 if month in (4, 6, 9, 11) else 31
+
+
+def validate_calendar(year, month, day) -> None:
+    """Reject anything that is not a real Gregorian date (no silent roll-over: 2100-02-29 is an error)."""
+    if isinstance(year, bool) or isinstance(month, bool) or not isinstance(year, int) or not isinstance(month, int):
+        raise CalendarError(f"year and month must be integers, got {year!r}, {month!r}")
+    if not 1583 <= year <= 9999:
+        raise CalendarError(f"year {year} is outside the Gregorian range handled here (1583..9999)")
+    if not 1 <= month <= 12:
+        raise CalendarError(f"month {month} is not 1..12")
+    if isinstance(day, bool) or not isinstance(day, (int, float)) or not math.isfinite(day):
+        raise CalendarError(f"day {day!r} is not a finite number")
+    if not 1.0 <= day < days_in_month(year, month) + 1.0:
+        raise CalendarError(f"{year:04d}-{month:02d}-{day} is not a valid date "
+                            f"({year:04d}-{month:02d} has {days_in_month(year, month)} days)")
+
+
 def jd_from_calendar(year: int, month: int, day: float) -> float:
-    """Julian Date of a proleptic-Gregorian calendar date (day may carry a fraction, 0h = .0)."""
+    """Julian Date of a proleptic-Gregorian calendar date (day may carry a fraction, 0h = .0).
+
+    Invalid dates (month 13, 2100-02-29, day 0, NaN ...) raise ``CalendarError`` instead of rolling over."""
+    validate_calendar(year, month, day)
     if month <= 2:
         year -= 1
         month += 12

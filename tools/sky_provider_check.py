@@ -118,7 +118,7 @@ def compare_spice(pv: SkyProvider, kdir: Path) -> dict | None:
     if itrf.is_file() and (kdir / "earth_assoc_itrf93.tf").is_file():
         sp.furnsh(str(itrf))
         sp.furnsh(str(kdir / "earth_assoc_itrf93.tf"))
-        pt = SkyProvider(kdir, earth_policy="iau_tdb", verify="none")
+        pt = pv.with_earth_policy("iau_tdb")
         rows = []
         for y in (1962, 1980, 2000, 2020, 2026, 2035, 2060, 2100):
             t = instant_from_tt_calendar(y, 7 if y == 1962 else 1, 1.0)
@@ -134,17 +134,16 @@ def compare_spice(pv: SkyProvider, kdir: Path) -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--kernels", default=None, help="kernel directory (default: EARTHTOSPACE_SKY_KERNEL_DIR)")
-    ap.add_argument("--verify", default="sha256", choices=("none", "size", "sha256"))
     ap.add_argument("--json", default=None, help="write the full result as JSON here")
     a = ap.parse_args()
     try:
-        pv = SkyProvider(a.kernels, verify=a.verify)
+        pv = SkyProvider(a.kernels)
     except SkyDataUnavailable as e:
         print(f"SKY DATA UNAVAILABLE: {e}")
         print("The game does not download anything; the dated sky stays off without local kernels.")
         return 2
     result = {"kernel_dir": str(pv.kernel_dir), "earth_policy": pv.earth_policy.value, "instants": []}
-    print(f"kernels: {pv.kernel_dir}  (verify={a.verify}, Earth spin policy={pv.earth_policy.value})")
+    print(f"kernels: {pv.kernel_dir}  (size + SHA-256 verified against the manifest, Earth spin policy={pv.earth_policy.value})")
     print(f"time: {REFERENCE_POLICY}")
     for label, t in sky_instants():
         row = describe(pv, label, t)

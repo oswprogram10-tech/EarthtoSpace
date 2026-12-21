@@ -13,6 +13,7 @@ Sources (see assets/sky/kernel_manifest.json for sizes, SHA-256 and URLs):
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -23,7 +24,7 @@ import numpy as np
 
 from . import contract as C
 from .daf import BinaryPck, DafError, SpkKernel
-from .naif_text import load_text_kernel
+from .naif_text import TextKernelError, parse_text_kernel_checked
 from .orientation import ARCSEC, EarthSpinPolicy, IauModel, earth_gmst_matrix, euler_313_matrix, sub_point_lon_lat, tk_matrix
 from .timescale import RANGE_END_ET, RANGE_START_ET, SkyInstant, TimeRangeError, instant_from_et
 
@@ -85,11 +86,22 @@ def resolve_kernel_dir(kernel_dir: str | os.PathLike | None = None) -> Path:
     return p
 
 
-def _load_manifest() -> dict:
+def _load_manifest() -> dict[str, dict]:
+    """Required-file entries of assets/sky/kernel_manifest.json; any defect -> SkyDataUnavailable."""
     try:
-        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    except OSError:
-        return {}
+        doc = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        entries = {e["file"]: e for e in doc["files"]}
+        out = {}
+        for name in REQUIRED_FILES:
+            e = entries[name]
+            size, digest = e["bytes"], e["sha256"]
+            if (not isinstance(size, int) or isinstance(size, bool) or size <= 0 or not isinstance(digest, str)
+                    or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+                raise ValueError(f"bad entry for {name}")
+            out[name] = {"bytes": size, "sha256": digest}
+        return out
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise SkyDataUnavailable(f"kernel manifest {MANIFEST_PATH.name} unusable: {e}") from e
 
 
 def _sha256(path: Path) -> str:
@@ -100,40 +112,69 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _stamp(path: Path) -> tuple[int, int]:
+    st = path.stat()
+    return st.st_size, st.st_mtime_ns
+
+
+# Data the provider must find in DE440 / the Moon PCK for the whole validated window.
+REQUIRED_SPK_PAIRS = ((1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0), (10, 0),
+                      (199, 1), (299, 2), (301, 3), (399, 3))
+
+
 class SkyProvider:
     def __init__(self, kernel_dir: str | os.PathLike | None = None, *,
-                 earth_policy: EarthSpinPolicy = EarthSpinPolicy.GMST_UT, verify: str = "size"):
-        """``verify``: "size" (default, cheap), "sha256" (reads every file) or "none"."""
+                 earth_policy: EarthSpinPolicy = EarthSpinPolicy.GMST_UT):
+        """Loads only kernels whose size and SHA-256 match assets/sky/kernel_manifest.json (always checked; there
+        is no cheaper mode). Any missing, altered or malformed file raises ``SkyDataUnavailable``."""
         self.kernel_dir = resolve_kernel_dir(kernel_dir)
         self.earth_policy = EarthSpinPolicy(earth_policy)
-        self._check_files(verify)
+        manifest = _load_manifest()
+        stamps = {}
         try:
+            text = {}
+            for name in REQUIRED_FILES:
+                path = self.kernel_dir / name
+                stamps[name] = _stamp(path)
+                if stamps[name][0] != manifest[name]["bytes"]:
+                    raise SkyDataUnavailable(f"{name}: size {stamps[name][0]} != manifest {manifest[name]['bytes']}")
+                if name.endswith((".tpc", ".tf")):
+                    raw = path.read_bytes()  # parse exactly the bytes that were hashed
+                    if hashlib.sha256(raw).hexdigest() != manifest[name]["sha256"]:
+                        raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest")
+                    text[name] = raw.decode("latin-1")
+                elif _sha256(path) != manifest[name]["sha256"]:
+                    raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest")
             self.spk = SpkKernel(self.kernel_dir / "de440.bsp")
             self.moon_pck = BinaryPck(self.kernel_dir / "moon_pa_de440_200625.bpc")
-        except DafError as e:
-            raise SkyDataUnavailable(str(e)) from e
-        pck = load_text_kernel(self.kernel_dir / "pck00011.tpc")
-        fk = load_text_kernel(self.kernel_dir / "moon_de440_250416.tf")
-        self.models = {b.key: IauModel.from_pck(pck, b.naif_id) for b in BODIES.values()}
-        if fk.get(f"TKFRAME_{MOON_ME_TK}_UNITS") != ["ARCSECONDS"] or fk.get(f"TKFRAME_{MOON_ME_TK}_RELATIVE") != ["MOON_PA_DE440"]:
-            raise SkyDataUnavailable("moon_de440_250416.tf: unexpected MOON_ME definition")
-        self._pa_to_me = tk_matrix(fk[f"TKFRAME_{MOON_ME_TK}_ANGLES"],
-                                   [int(a) for a in fk[f"TKFRAME_{MOON_ME_TK}_AXES"]], ARCSEC)
+            for big in ("de440.bsp", "moon_pa_de440_200625.bpc"):  # unchanged between hashing and mapping
+                if _stamp(self.kernel_dir / big) != stamps[big]:
+                    raise SkyDataUnavailable(f"{big} changed while it was being loaded")
+            for pair in REQUIRED_SPK_PAIRS:
+                if not self.spk.covers(*pair, RANGE_START_ET, RANGE_END_ET):
+                    raise SkyDataUnavailable(f"de440.bsp: {pair[0]} wrt {pair[1]} does not cover 1836..2101")
+            if not self.moon_pck.covers(MOON_PA_CLASS, RANGE_START_ET, RANGE_END_ET):
+                raise SkyDataUnavailable("moon PCK does not cover 1836..2101")
+            pck = parse_text_kernel_checked(text["pck00011.tpc"], "PCK")
+            fk = parse_text_kernel_checked(text["moon_de440_250416.tf"], "FK")
+            self.models = {b.key: IauModel.from_pck(pck, b.naif_id) for b in BODIES.values()}
+            if (fk.get(f"TKFRAME_{MOON_ME_TK}_UNITS") != ["ARCSECONDS"]
+                    or fk.get(f"TKFRAME_{MOON_ME_TK}_RELATIVE") != ["MOON_PA_DE440"]
+                    or fk.get(f"TKFRAME_{MOON_ME_TK}_AXES") not in ([3.0, 2.0, 1.0],)
+                    or len(fk.get(f"TKFRAME_{MOON_ME_TK}_ANGLES", [])) != 3):
+                raise SkyDataUnavailable("moon_de440_250416.tf: unexpected MOON_ME definition")
+            self._pa_to_me = tk_matrix(fk[f"TKFRAME_{MOON_ME_TK}_ANGLES"],
+                                       [int(a) for a in fk[f"TKFRAME_{MOON_ME_TK}_AXES"]], ARCSEC)
+        except SkyDataUnavailable:
+            raise
+        except (OSError, DafError, TextKernelError, KeyError, ValueError, TypeError, IndexError) as e:
+            raise SkyDataUnavailable(f"kernel data unusable: {type(e).__name__}: {e}") from e
 
-    # -- files ---------------------------------------------------------------------------------------------
-    def _check_files(self, verify: str) -> None:
-        if verify == "none":
-            return
-        entries = {e["file"]: e for e in _load_manifest().get("files", [])}
-        for name in REQUIRED_FILES:
-            e = entries.get(name)
-            if e is None:
-                raise SkyDataUnavailable(f"{name} is not listed in {MANIFEST_PATH.name}")
-            path = self.kernel_dir / name
-            if path.stat().st_size != int(e["bytes"]):
-                raise SkyDataUnavailable(f"{name}: size {path.stat().st_size} != manifest {e['bytes']}")
-            if verify == "sha256" and _sha256(path) != e["sha256"]:
-                raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest")
+    def with_earth_policy(self, policy: EarthSpinPolicy) -> "SkyProvider":
+        """Same verified data (no reload, no re-hash), different Earth spin policy."""
+        other = copy.copy(self)
+        other.earth_policy = EarthSpinPolicy(policy)
+        return other
 
     # -- time ----------------------------------------------------------------------------------------------
     @staticmethod

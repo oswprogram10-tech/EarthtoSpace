@@ -16,7 +16,7 @@ import pytest
 
 from game.sky import contract as C
 from game.sky.provider import BODIES, ENV_KERNEL_DIR, SkyProvider, SkyRangeError
-from game.sky.timescale import (DELTET_EB, DELTET_K, DELTET_M0, DELTET_M1, instant_from_game_week,
+from game.sky.timescale import (DELTET_EB, DELTET_K, DELTET_M0, DELTET_M1, instant_from_et, instant_from_game_week,
                                 instant_from_tdb_calendar, instant_from_tt_calendar, last_week_on_or_before,
                                 week_of_hud_label)
 
@@ -30,7 +30,7 @@ HZ_KEYS = {"10": "sun", "199": "mercury", "299": "venus", "399": "earth", "301":
 
 @pytest.fixture(scope="module")
 def pv():
-    return SkyProvider(KDIR, verify="sha256")
+    return SkyProvider(KDIR)
 
 
 @pytest.fixture(scope="module")
@@ -98,7 +98,7 @@ def test_iau_frames_match_spice(pv, spice):
             if key in ("earth", "moon"):
                 continue
             assert np.abs(pv.icrf_to_body(key, float(et)) - spice.pxform("J2000", f"IAU_{key.upper()}", float(et))).max() < 1e-9
-        pt = SkyProvider(KDIR, earth_policy="iau_tdb", verify="none")
+        pt = pv.with_earth_policy("iau_tdb")
         assert np.abs(pt.icrf_to_body("earth", float(et)) - spice.pxform("J2000", "IAU_EARTH", float(et))).max() < 1e-9
 
 
@@ -107,7 +107,7 @@ def test_moon_me_frame_and_libration_match_spice(pv, spice):
         assert np.abs(pv.icrf_to_body("moon", float(et)) - spice.pxform("J2000", "MOON_ME_DE440_ME421", float(et))).max() < 1e-10
     lons, lats = [], []
     for k in range(0, 4 * 366):
-        t = instant_from_tt_calendar(2035, 1, 1.0 + 0.25 * k)
+        t = instant_from_et(instant_from_tt_calendar(2035, 1, 1.0).et + 21600.0 * k)  # every 6 h through 2035
         lon, lat = pv.moon_libration(t)
         pt, _, _ = spice.subpnt("INTERCEPT/ELLIPSOID", "MOON", t.et, "MOON_ME_DE440_ME421", "NONE", "EARTH")
         _, slon, slat = spice.reclat(pt)
