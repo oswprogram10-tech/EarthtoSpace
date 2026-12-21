@@ -41,6 +41,23 @@ Worker lifecycle (ETS-M45-R10-WORKER-RECOVERY)
   ``FROZEN_READY``; otherwise it stays serial. It stays serial when this process's Numba thread pool plus the worker
   would not fit in the cores (``pool_fits``): measured, that makes the game slower, not faster.
 
+Process and pipe ownership (ETS-M45-R12-WINDOWS-WORKER-CLOSE)
+--------------------------------------------------------------
+* The pair alone owns a worker's ``Process`` object. Every use of it (a poll, a kill, a bounded wait, the close) goes
+  through the generation's ``proc_lock``, held for one short step at a time, so the process handle is never closed
+  while another thread waits on it or polls it. (Windows R11: a wait in one thread while another closed the handle
+  crashed once with 0xc0000008, STATUS_INVALID_HANDLE; closing a handle with a wait pending on it is undefined.)
+* The worker is taken off ``multiprocessing``'s list of children right after it starts: otherwise any other
+  ``Process.start()`` or ``active_children()`` anywhere in the program polls its handle from another thread, outside
+  that lock. ``live_workers()`` lists the workers this process started and has not finished with (still running or
+  not yet closed) for the checks that nothing stays behind.
+* A process the sender thread finished starting after its generation was already closed is ended and closed by the
+  sender thread itself (exactly one of the two closes it).
+* The request pipe end is closed only by its writer (the sender thread), or after that thread has ended; it is never
+  closed under a pending write. ``handle_census()`` counts this process's handles by kind (Windows object types,
+  Linux descriptor kinds and pipe identities), so a leak of the pair's own pipes or process handles can be told apart
+  from other handles the host opens and closes meanwhile.
+
 Turn on: environment ``ETS_M45_FORECAST_PAIR=1`` before the game starts (``build/m2_app.py`` then also sizes the
 game's Numba thread pool, unless ``NUMBA_NUM_THREADS`` is set), or ``set_enabled(True)`` (tools, tests).
 """
@@ -174,12 +191,21 @@ def pid_alive(pid: int) -> bool:
     if sys.platform == "win32":
         import ctypes
 
+        from ctypes import wintypes
+
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        # argument and result types set: a handle is pointer-sized
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k32.GetExitCodeProcess.restype = wintypes.BOOL
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        k32.CloseHandle.restype = wintypes.BOOL
         h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
             return False
         try:
-            code = ctypes.c_ulong()
+            code = wintypes.DWORD()
             return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
         finally:
             k32.CloseHandle(h)
@@ -258,6 +284,170 @@ def open_handles() -> int:
     except Exception:  # noqa: BLE001 - a measurement only
         pass
     return -1
+
+
+# Kinds of handle the pair itself opens and closes: their counts must come back exactly (Linux: the very same pipes).
+OWNED_KINDS = ("File", "Process") if sys.platform == "win32" else ("pipe",)
+
+
+def _win_object_type_names(ctypes, ntdll) -> dict:
+    """Object type index -> name (NtQueryObject(NULL, ObjectTypesInformation)). Reads only this call's own buffer."""
+    import struct
+
+    size = 1 << 16
+    for _ in range(8):
+        buf = ctypes.create_string_buffer(size)
+        ret = ctypes.c_ulong(0)
+        st = ntdll.NtQueryObject(None, 3, buf, size, ctypes.byref(ret)) & 0xFFFFFFFF
+        if st == 0xC0000004:  # STATUS_INFO_LENGTH_MISMATCH
+            size = max(size * 2, int(ret.value) + 4096)
+            continue
+        if st != 0:
+            return {}
+        base = ctypes.addressof(buf)
+        n = struct.unpack_from("<I", buf, 0)[0]
+        names, off = {}, 8  # the first entry is pointer-aligned after the ULONG count
+        for i in range(n):
+            if off + 104 > size:
+                break
+            length, maxlen = struct.unpack_from("<HH", buf, off)
+            ptr = struct.unpack_from("<Q", buf, off + 8)[0]
+            # x64 OBJECT_TYPE_INFORMATION is 104 bytes, TypeIndex (UCHAR) at 90; the name follows the structure
+            at = ptr - base if base <= ptr < base + size else off + 104
+            name = bytes(buf[at:at + length]).decode("utf-16-le", "replace")
+            names[struct.unpack_from("<B", buf, off + 90)[0] or i + 2] = name
+            off = (off + 104 + maxlen + 7) & ~7
+        return names
+    return {}
+
+
+def handle_census() -> dict | None:
+    """This process's open handles by kind, for telling a leak of the pair's own pipes / process handles apart from
+    other handles the host opens and closes meanwhile (ETS-M45-R12). Returns ``{"total", "kinds": {kind: n}, "pipes":
+    sorted pipe identities (Linux) or [], "how"}``, or None when it cannot be measured (a check needing it must fail
+    as 미검증). Windows: one NtQueryInformationProcess(ProcessHandleInformation) snapshot of this process's own handle
+    table (type of each handle, no handle is opened or touched); Linux: /proc/self/fd."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            import struct
+            from ctypes import wintypes
+
+            if ctypes.sizeof(ctypes.c_void_p) != 8:
+                return None  # the layouts below are the 64-bit ones
+            ntdll = ctypes.WinDLL("ntdll")
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.argtypes = []
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_ulong, ctypes.c_void_p,
+                                                        ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)]
+            ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+            ntdll.NtQueryObject.argtypes = [wintypes.HANDLE, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong,
+                                            ctypes.POINTER(ctypes.c_ulong)]
+            ntdll.NtQueryObject.restype = ctypes.c_long
+            names = _win_object_type_names(ctypes, ntdll)
+            if not names:
+                return None
+            size = 1 << 16
+            for _ in range(8):
+                buf = ctypes.create_string_buffer(size)
+                ret = ctypes.c_ulong(0)
+                st = ntdll.NtQueryInformationProcess(k32.GetCurrentProcess(), 51, buf, size,
+                                                     ctypes.byref(ret)) & 0xFFFFFFFF
+                if st == 0xC0000004:
+                    size = max(size * 2, int(ret.value) + 4096)
+                    continue
+                if st != 0:
+                    return None
+                n = struct.unpack_from("<Q", buf, 0)[0]
+                kinds: dict = {}
+                for i in range(int(n)):
+                    at = 16 + 40 * i  # PROCESS_HANDLE_TABLE_ENTRY_INFO, 40 bytes; ObjectTypeIndex at 28
+                    if at + 40 > size:
+                        return None
+                    t = struct.unpack_from("<I", buf, at + 28)[0]
+                    k = names.get(t, f"type#{t}")
+                    kinds[k] = kinds.get(k, 0) + 1
+                return {"total": int(n), "kinds": kinds, "pipes": [], "how": "NtQueryInformationProcess/51"}
+            return None
+        if os.path.isdir("/proc/self/fd"):
+            kinds, pipes = {}, []
+            fds = os.listdir("/proc/self/fd")
+            for fd in fds:
+                try:
+                    link = os.readlink(f"/proc/self/fd/{fd}")
+                except OSError:
+                    continue  # the descriptor of the listing itself, closed meanwhile
+                if link.startswith("pipe:"):
+                    k = "pipe"
+                    pipes.append(link)
+                elif link.startswith("socket:"):
+                    k = "socket"
+                elif link.startswith("anon_inode:"):
+                    k = link
+                else:
+                    k = "file"
+                kinds[k] = kinds.get(k, 0) + 1
+            return {"total": sum(kinds.values()), "kinds": kinds, "pipes": sorted(pipes), "how": "/proc/self/fd"}
+    except Exception:  # noqa: BLE001 - a measurement only
+        return None
+    return None
+
+
+def census_gate(base: dict | None, series: list, final: bool = True) -> list:
+    """The per-resource check of a run against its baseline (ETS-M45-R12): the problems found, [] when it passes.
+
+    * Not measured (None) fails.
+    * The pair's own kinds (``OWNED_KINDS``) must be back exactly after every iteration; on Linux the open pipes must
+      be the very same ones.
+    * Any other kind may differ at a moment (the host opens and closes handles of its own) but may not grow across
+      the run: with n >= 6 iterations, the last excess over the baseline must not exceed the largest excess seen in
+      the first half (a leak of one every three iterations already fails at six); with fewer iterations it must be
+      back exactly, like the owned kinds. ``final=False`` (a check between iterations) leaves this rule to the end."""
+    bad = []
+    if base is None or not series or any(c is None for c in series):
+        return ["handle census unavailable: 미검증"]
+    for i, c in enumerate(series):
+        for k in OWNED_KINDS:
+            if c["kinds"].get(k, 0) != base["kinds"].get(k, 0):
+                bad.append(f"iteration {i}: {k} {base['kinds'].get(k, 0)} -> {c['kinds'].get(k, 0)}")
+        if c["pipes"] != base["pipes"]:
+            bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(base['pipes']))}")
+    if not final:
+        return bad
+    kinds = sorted(set(base["kinds"]).union(*[set(c["kinds"]) for c in series]) - set(OWNED_KINDS))
+    for k in kinds:
+        ex = [c["kinds"].get(k, 0) - base["kinds"].get(k, 0) for c in series]
+        if len(ex) >= 6:
+            if ex[-1] > 0 and ex[-1] > max(0, max(ex[: len(ex) // 2])):
+                bad.append(f"{k} grows: excess {ex}")
+        elif ex[-1] != 0:
+            bad.append(f"{k}: excess {ex} (fewer than 6 iterations: must be back exactly)")
+    return bad
+
+
+# Worker processes this process started and has not finished with (pid -> generation): removed only once the process
+# has ended and its handle is closed.
+_WORKER_PIDS: dict = {}
+_REG_LOCK = threading.Lock()
+
+
+def _register(pid: int, number: int) -> None:
+    with _REG_LOCK:
+        _WORKER_PIDS[int(pid)] = int(number)
+
+
+def _unregister(pid: int) -> None:
+    with _REG_LOCK:
+        _WORKER_PIDS.pop(int(pid), None)
+
+
+def live_workers() -> list:
+    """Workers this process started and has not finished with: still running, or ended but their process handle not
+    closed (both left behind). The pair takes its workers off ``multiprocessing.active_children()``, so leak checks
+    use this; ``pid_alive`` says which of them still run."""
+    with _REG_LOCK:
+        return sorted(_WORKER_PIDS)
 
 
 # ----------------------------------------------------------------------------------------------- worker process
@@ -341,18 +531,35 @@ def _worker_main(req, rep, threads: int = 1, warm_path: str = "") -> None:
 
 
 # ------------------------------------------------------------------------------------------- this process's side
-def _stop_process(proc, polite: bool) -> None:
-    """End a worker process with bounded waits: a polite stop gets up to a second to leave by itself; a failed one is
-    killed at once (its state is worthless: nothing of it is ever used)."""
-    if proc is None:
+_WAIT_STEP_S = 0.02  # one step of a bounded wait for a worker process (proc_lock is held for one step at a time)
+
+
+def _stop_process(gen: "_Gen", polite: bool) -> None:
+    """End a generation's worker process with bounded waits: a polite stop gets up to a second to leave by itself; a
+    failed one is killed at once (its state is worthless: nothing of it is ever used)."""
+    if polite:
+        gen.proc_wait(min(1.0, JOIN_S))
+    if gen.proc_state() == "running":
+        gen.proc_kill()
+        gen.proc_wait(JOIN_S)
+
+
+def _cancel_pending_write(conn) -> None:
+    """Cancel a write pending on ``conn`` without closing it (called under the generation's lock, which its writer
+    takes to close it). Windows: CancelIoEx on the overlapped write. POSIX: nothing is done (closing a descriptor
+    under a blocked writer could make it write to another file that reuses the number); a thread that stays is
+    counted as threads_not_ended."""
+    if conn is None or sys.platform != "win32":
         return
     try:
-        if polite:
-            proc.join(min(1.0, JOIN_S))
-        if proc.is_alive():
-            proc.kill()
-            proc.join(JOIN_S)
-    except Exception:  # noqa: BLE001 - a process not started or already closed
+        import ctypes
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        k32.CancelIoEx.restype = wintypes.BOOL
+        k32.CancelIoEx(int(conn.fileno()), None)
+    except Exception:  # noqa: BLE001
         pass
 
 
@@ -416,6 +623,73 @@ class _Gen:
         self.sending_since = 0.0  # perf_counter when the current write began; 0.0 when none
         self.lock = threading.Lock()  # the fields above
         self.io_lock = threading.Lock()  # a read of rep_r, or its closing: never both at once
+        # R12: every use of ``proc`` (poll, kill, wait step, close): the handle is never closed while another thread
+        # waits on it or polls it. Order: proc_lock before lock, never the other way round.
+        self.proc_lock = threading.Lock()
+        self.proc_closed = False
+
+    # -- the worker process, only through these (ETS-M45-R12)
+    def proc_state(self) -> str:
+        """"none" (not started yet), "running", "ended" or "closed"."""
+        with self.proc_lock:
+            if self.proc_closed:
+                return "closed"
+            p = self.proc
+            if p is None:
+                return "none"
+            try:
+                return "running" if p.exitcode is None else "ended"
+            except Exception:  # noqa: BLE001 - never seen: a Process object not usable here
+                return "ended"
+
+    def proc_kill(self) -> bool:
+        with self.proc_lock:
+            p = self.proc
+            if p is None or self.proc_closed:
+                return False
+            try:
+                p.kill()
+                return True
+            except Exception:  # noqa: BLE001 - already ended
+                return False
+
+    def proc_wait(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` seconds for the process to end, in short steps (the lock is let go between them).
+        True when it has ended (or was closed)."""
+        t_end = time.perf_counter() + max(0.0, float(timeout))
+        while True:
+            left = t_end - time.perf_counter()
+            with self.proc_lock:
+                if self.proc_closed:
+                    return True
+                p = self.proc
+                if p is not None:
+                    try:
+                        p.join(max(0.0, min(_WAIT_STEP_S, left)))
+                        if p.exitcode is not None:
+                            return True
+                    except Exception:  # noqa: BLE001 - never seen
+                        return True
+            if left <= 0.0:
+                return False
+            if p is None:
+                time.sleep(min(_WAIT_STEP_S, left))  # not started yet
+
+    def proc_close(self) -> bool:
+        """Close the process handle once the process has ended. True when closed (or never started); False when it
+        still runs (it is then left open, and counted by the caller)."""
+        with self.proc_lock:
+            if self.proc_closed or self.proc is None:
+                return True
+            try:
+                if self.proc.exitcode is None:
+                    return False
+                self.proc.close()
+            except Exception:  # noqa: BLE001
+                return False
+            self.proc_closed = True
+        _unregister(self.pid)
+        return True
 
 
 class _Pair:
@@ -444,13 +718,8 @@ class _Pair:
         (given up after MAX_FAILURES, or closed). A current generation whose process has ended is ended first (a
         death, counted once)."""
         gen = self._gen
-        if gen is not None and not gen.dead and gen.proc is not None:
-            try:
-                alive = gen.proc.is_alive()
-            except Exception:  # noqa: BLE001 - closed meanwhile by the thread ending it
-                alive = True
-            if not alive:
-                self._end(gen, "worker ended", failed=True, cause="death")
+        if gen is not None and not gen.dead and gen.proc_state() == "ended":
+            self._end(gen, "worker ended", failed=True, cause="death")
         with self._lock:
             if self._closed or self.stats["gave_up"]:
                 return False
@@ -485,8 +754,16 @@ class _Pair:
                                    daemon=True, name=f"ets-m45-forecast-pair-{gen.number}")
                 with _SPAWN_LOCK:
                     self._spawn(proc)
-                with gen.lock:
-                    gen.proc, gen.pid = proc, int(proc.pid)
+                    _register(int(proc.pid), gen.number)
+                with gen.proc_lock:
+                    with gen.lock:
+                        orphan = gen.reaped  # closed while it was starting: nobody else will close this process
+                        gen.proc, gen.pid = proc, int(proc.pid)
+                if orphan:
+                    _stop_process(gen, False)
+                    if not gen.proc_close():
+                        with self._lock:
+                            self.stats["processes_not_ended"] += 1
             finally:
                 # this process keeps only its own ends: a worker that ends gives a broken pipe / end-of-file here
                 _close_quietly(req_r)
@@ -514,7 +791,7 @@ class _Pair:
         with gen.lock:
             if gen.req_w is req_w:
                 gen.req_w = None
-        _close_quietly(req_w)  # after the process is gone: nothing is pending on it any more
+            _close_quietly(req_w)  # by its writer, after the process is gone: nothing is pending on it any more
 
     def _spawn(self, proc) -> None:
         # The worker's own environment, read by Numba / OpenMP when it starts: its thread count, OpenMP threads that
@@ -536,6 +813,15 @@ class _Pair:
             if main is not None:
                 main.__spec__ = None
             proc.start()
+            # R12: the pair alone owns this process. On multiprocessing's list of children, any other
+            # Process.start() or active_children() in the program polls its handle from another thread, outside
+            # gen.proc_lock, and may do so while the handle is being closed here.
+            try:
+                from multiprocessing import process as _mp_process
+
+                _mp_process._children.discard(proc)
+            except Exception:  # noqa: BLE001 - an unusual runtime: it stays listed (then only polled there)
+                pass
         finally:
             if main is not None:
                 if main_file is not None:
@@ -576,17 +862,17 @@ class _Pair:
             except Exception:  # noqa: BLE001
                 pass
         gen.outbox.put(None)
-        _stop_process(gen.proc, polite)
+        _stop_process(gen, polite)
         t = gen.thread
         if join and t is not None and t is not threading.current_thread():
             t.join(JOIN_S)
             if t.is_alive():
-                # last resort (never seen): closing the end cancels a write still pending on it
+                # last resort (never seen: with the worker gone its write fails at once): cancel a write still
+                # pending on the request end, without closing it under its writer
                 with gen.lock:
-                    w, gen.req_w = gen.req_w, None
-                _close_quietly(w)
+                    _cancel_pending_write(gen.req_w)
                 t.join(JOIN_S)
-        _stop_process(gen.proc, False)  # a process the sender thread was still starting a moment ago
+        _stop_process(gen, False)  # a process the sender thread was still starting a moment ago
         self._reap(gen)
 
     def _reap(self, gen: _Gen) -> None:
@@ -594,7 +880,7 @@ class _Pair:
         with gen.lock:
             if gen.reaped:
                 return
-            proc = gen.proc
+            started = gen.proc is not None  # if not yet, the sender thread closes it once started (``orphan``)
             thread_alive = gen.thread is not None and gen.thread.is_alive() and \
                 gen.thread is not threading.current_thread()
             gen.reaped = True
@@ -605,15 +891,10 @@ class _Pair:
         if not thread_alive:
             with gen.lock:
                 w, gen.req_w = gen.req_w, None
-            _close_quietly(w)  # normally closed by the sender thread itself already
-        if proc is not None:
-            try:
-                if proc.is_alive():
-                    raise RuntimeError("still running")
-                proc.close()  # the process handle / sentinel
-            except Exception:  # noqa: BLE001
-                with self._lock:
-                    self.stats["processes_not_ended"] += 1
+                _close_quietly(w)  # normally closed by the sender thread itself already
+        if started and not gen.proc_close():  # the process handle / sentinel, never under a wait or poll
+            with self._lock:
+                self.stats["processes_not_ended"] += 1
         with self._lock:
             self.stats["closed_generations"] += 1
             if thread_alive:
@@ -672,12 +953,7 @@ class _Pair:
             self._end(gen, failure, failed=True, cause="death")
             return None
         if raw is None:
-            proc = gen.proc
-            try:
-                ended = proc is not None and not proc.is_alive()
-            except Exception:  # noqa: BLE001 - closed meanwhile by the thread ending it
-                ended = False
-            if ended:
+            if gen.proc_state() == "ended":
                 self._end(gen, "worker ended", failed=True, cause="death")
             return None
         try:
