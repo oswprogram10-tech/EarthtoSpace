@@ -1,0 +1,7 @@
+{
+  "schema": "ets.m46.world_industry_evidence.v1",
+  "year": 1836,
+  "note": "ETS-M46-WORLD-DATA-AUDIT-R1: 1836 start facility levels keyed by the permanent 1836 state UID. start_levels is the TOTAL start level of that facility type in that state, existing stock included (it replaces, never adds to, the legacy scenario level: never stacked twice), 1..10. documentary rows come first; gdp_fallback rows are allowed only for a state with no documentary row at all and must name the national GDP source field. No documentary or national GDP source table was available to this run, so there are no rows (none fabricated). Not read by the game: no activation.",
+  "cap_per_facility_type": 10,
+  "rows": []
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "ets.m46.world_audit_sources.v1",
+  "year": 1836,
+  "note": "ETS-M46-WORLD-DATA-AUDIT-R1 source registry. Every join field names one of these sources and a field/row inside it. Repository inputs are pinned by revision; the join records the revision it was built from and the checker refuses a join whose inputs changed. revision_kind: approved_content_sha256 = the binding file's approved content hash (data/review/sb05_bindings_manifest.json); canonical_json_sha256 = SHA-256 of the parsed JSON re-serialised with sorted keys (line endings and whitespace do not matter); raw_sha256 = SHA-256 of the file bytes (byte-pinned assets only); message = a producer decision, by its date and time.",
+  "sources": [
+    {"id": "SRC-BIND-EUR", "kind": "repo_file", "path": "assets/maps/history/bindings/EUR/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
+    {"id": "SRC-BIND-ASI", "kind": "repo_file", "path": "assets/maps/history/bindings/ASI/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
+    {"id": "SRC-BIND-AFR", "kind": "repo_file", "path": "assets/maps/history/bindings/AFR/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
+    {"id": "SRC-BIND-SAM", "kind": "repo_file", "path": "assets/maps/history/bindings/SAM/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
+    {"id": "SRC-BIND-NAO", "kind": "repo_file", "path": "assets/maps/history/bindings/NAO/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
+    {"id": "SRC-WORLD-GEO", "kind": "repo_file", "path": "assets/maps/history/world_1836/world_1836_geo.json", "revision_kind": "raw_sha256", "role": "land area (km2) of every 1836 piece: the basis of spatial splits by transferred land area"},
+    {"id": "SRC-COUNTRIES", "kind": "repo_file", "path": "data/history/1836/countries.json", "revision_kind": "canonical_json_sha256", "role": "legacy population_k per play state: working estimates (TODO(balance)) dated to the 1830s-1840s, no per-row citation"},
+    {"id": "SRC-SCENARIO", "kind": "repo_file", "path": "data/scenario_1836.json", "revision_kind": "canonical_json_sha256", "role": "simulation activation: play-state population units and building levels the 1836 game starts with"},
+    {"id": "SRC-RESOURCES", "kind": "repo_file", "path": "data/history/1836/resource_deposits.json", "revision_kind": "canonical_json_sha256", "role": "12 sourced 1836 deposit rows (PR #19): producing / known_undeveloped / hidden_post_start"},
+    {"id": "SRC-POP-EVIDENCE", "kind": "repo_file", "path": "data/history/1836/world_audit/population_evidence_1836.json", "revision_kind": "canonical_json_sha256", "role": "recorded / partial / estimated 1836 population rows (this audit)"},
+    {"id": "SRC-IND-EVIDENCE", "kind": "repo_file", "path": "data/history/1836/world_audit/industry_evidence_1836.json", "revision_kind": "canonical_json_sha256", "role": "documentary / national-GDP-fallback 1836 facility rows (this audit; none available)"},
+    {"id": "SRC-PRODUCER-2026-12-21", "kind": "producer_decision", "revision_kind": "message", "revision": "2026-12-21T11:07+09:00 ETS-M46-WORLD-DATA-AUDIT-R1", "role": "approves Bourbon/Reunion 108538 labelled 1836; the upstream archival citation was not supplied with the approval"}
+  ],
+  "input_availability": {
+    "checked": "2026-12-21",
+    "repository": [
+      "1,295 authoritative 1836 states (5 team binding files, approved hashes) and 296 status areas: present",
+      "data/history/1836/resource_deposits.json: 12 sourced deposit rows: present",
+      "data/history/1836/countries.json population_k: 178 play states only, working estimates without per-row citation",
+      "data/scenario_1836.json: 178 play states with population units and building levels (simulation activation)",
+      "no per-state historical population, resource or industry table for the 1,117 read-only states; no national GDP table"
+    ],
+    "drive_searches": [
+      "fullText contains '108538' or '108,538': no file",
+      "fullText contains Bourbon / Réunion / 부르봉 / 레위니옹: only the culture candidate list (no counts)",
+      "titles with 인구/population/자원/resource/산업/industry/GDP since 2026-12-01: an economy/industry design debate document and a population-rights review (rules and debate, no state tables)",
+      "all spreadsheets: project ledgers (status, decisions, defects, design, save format, migration) - no population/resource/industry state table",
+      "fullText contains state_uid / region_uid / piece_uids or titles with R3 / deposit: no state table",
+      "fullText contains GDP with 1836 or Maddison: design reviews only, no national GDP series"
+    ],
+    "drive_documents_seen_not_tables": [
+      {"id": "1dfo8mDOO8Ei9saQfOQyGadq2jyav68tdFPLVT7TdQEk", "title": "EarthtoSpace | 1836년 세계 주민 문화 후보 목록", "modified": "2026-12-18T13:15:56Z", "why_not_used": "culture candidates; explicitly not a population distribution"},
+      {"id": "14nVNj4ISnyUl894YT_FE-vB3PT-wM1TXMPdVznnqHjw", "title": "EarthtoSpace 2단계 경제·산업·기업 토론 기록 · 합의 후보", "modified": "2026-12-14T13:50:12Z", "why_not_used": "design debate, no per-state facility table"}
+    ]
+  }
+}

@@ -15,3 +15,5 @@ tests/data/m4_2_1a/** -text
 # Earth source proof and binding manifests are byte-pinned.
 docs/sb05/*.tsv -text
 data/review/*.json -text
+# M4-6 world data audit: the generated join is rebuilt and compared; keep the LF bytes on every checkout.
+data/history/1836/world_audit/*.json -text
