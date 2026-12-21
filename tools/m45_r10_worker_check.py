@@ -346,10 +346,14 @@ def failures(args) -> int:
         return threading.active_count(), FP.open_handles(), _rss_mb(), workers()
 
     def same(x, base) -> bool:
+        # R13: the same threads; census_gate (the pair's own kinds and Python locks' Semaphores exact, the same pipes,
+        # no kind above the baseline); before the baseline census exists, the same total
         b, c = base_box[0], census[-1]
-        if x[:2] != base[:2]:
+        if x[0] != base[0]:
             return False
-        return b is None or (c is not None and c["kinds"] == b["kinds"] and c["pipes"] == b["pipes"])
+        if b is None:
+            return x[1] == base[1]
+        return c is not None and not FP.census_gate(b, [c])
 
     def settle(base, timeout=5.0):
         """R13: back to the baseline exactly (threads, total, every kind of handle), waited for at most ``timeout``
@@ -444,9 +448,13 @@ def failures(args) -> int:
     measured = all(r[1] >= 0 and r[2] >= 0 for r in [base] + rows + [stuck, end, fin])
     if not measured:
         print("handle / memory count unavailable on this platform: 미검증")
-    flat = measured and all(r[0] == base[0] and abs(r[1] - base[1]) <= tol and r[3] == 0
+    # R13: no total above the baseline (tol 0); a total below it is only a kind the host closed (printed below)
+    flat = measured and all(r[0] == base[0] and r[1] - base[1] <= tol and r[3] == 0
                             for r in rows + [stuck, end, fin])
-    growth = rows[-1][1] - rows[0][1] if rows else 0
+    host = [FP.census_host_closed(base_census, c) for c in row_census + [census[-1]]]
+    print(f"closed by the host itself (below the baseline, never held by the pair): "
+          f"{[h for h in host if h] or 'none'}")
+    growth = max(0, rows[-1][1] - rows[0][1]) if rows else 0
     rss_growth = fin[2] - base[2]
     # R12: per kind of handle: the pair's own (pipes / process handles) exactly back, no other kind growing
     per_kind = FP.census_gate(base_census, row_census + [census[-1]])

@@ -129,8 +129,8 @@ def main() -> int:
             gc.collect()
             x = snap()
             c = FP.handle_census()
-            same = (x[0], x[1], x[3]) == (base[0], base[1], 0) and c is not None and base_census is not None and \
-                c["kinds"] == base_census["kinds"] and c["pipes"] == base_census["pipes"]
+            same = (x[0], x[3]) == (base[0], 0) and c is not None and base_census is not None and \
+                not FP.census_gate(base_census, [c])  # R13: own kinds / Semaphores exact, no kind above
             if same or time.time() - t0 >= timeout:
                 break
             time.sleep(0.05)
@@ -139,7 +139,8 @@ def main() -> int:
         return x
 
     def clean(x) -> bool:
-        return measured and x[1] >= 0 and x[0] == base[0] and abs(x[1] - base[1]) <= tol and x[3] == 0
+        # R13: no total above the baseline; below it only by kinds the host closed (census_host_closed, printed)
+        return measured and x[1] >= 0 and x[0] == base[0] and x[1] - base[1] <= tol and x[3] == 0
 
     def res(x) -> str:
         return f"threads {x[0]} handles {x[1]} RSS {x[2]:.0f} MiB workers {x[3]}"
@@ -278,9 +279,12 @@ def main() -> int:
           f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
     # R12: per kind of handle, every case's census: the pair's own kinds exactly back, no other kind growing
     bad = FP.census_gate(base_census, censuses)
-    check("handles by kind (R13): every kind exactly back after every case (no allowance)", not bad,
+    check("handles by kind (R13): own kinds and Python locks exact, no kind above the baseline (no allowance)",
+          not bad,
           f"baseline {base_census['kinds'] if base_census else None}, end "
           f"{censuses[-1]['kinds'] if censuses and censuses[-1] else None}; {bad or 'no problem'}")
+    host = [FP.census_host_closed(base_census, c) for c in censuses]
+    print(f"closed by the host itself (below the baseline, never held by the pair): {[h for h in host if h] or 'none'}")
     left = [o for o in objects if any(o.values())]
     check("pair objects (R13): no generation, sender thread, Process, pipe end or un-joined thread left after any "
           "case", bool(objects) and not left, f"{left or 'none'} over {len(objects)} measurements")

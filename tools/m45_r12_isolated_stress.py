@@ -172,6 +172,8 @@ def hold_control(FP, kinds, diff) -> bool:
     every kind is exactly back and no pair object exists (``live_objects`` all 0)."""
     import gc
 
+    exact_kinds = tuple(FP.EXACT_KINDS)  # R13: the pair's own kinds and (Windows) Python locks' Semaphores
+
     def settled(want=None, timeout=3.0):
         t_end = time.perf_counter() + timeout
         prev = None
@@ -179,7 +181,8 @@ def hold_control(FP, kinds, diff) -> bool:
             FP.reclaim(FP.JOIN_S)
             gc.collect()
             c = kinds()
-            if c is not None and (c == want if want is not None else c == prev):
+            e = None if c is None else {kk: c.get(kk, 0) for kk in exact_kinds}
+            if c is not None and (e == want if want is not None else c == prev):
                 return c
             if time.perf_counter() >= t_end:
                 return c
@@ -211,17 +214,15 @@ def hold_control(FP, kinds, diff) -> bool:
             else:
                 held.pop()
             k = len(held)
-            want = None if share is None else {kk: b0.get(kk, 0) + k * v for kk, v in share.items()} | \
-                {kk: v for kk, v in b0.items() if kk not in share}
-            if want is not None:
-                want = {kk: v for kk, v in want.items() if v}
+            want = None if share is None else {kk: b0.get(kk, 0) + k * share.get(kk, 0) for kk in exact_kinds}
             c = settled(want)
-            d = diff(b0, c)
+            d = {kk: v for kk, v in diff(b0, c).items() if kk in exact_kinds}  # R13: the exact kinds
+            above = {kk: v for kk, v in diff(b0, c).items() if kk not in exact_kinds and v > 0}
             objs = FP.live_objects()
             if share is None and k == 1:
                 share = d  # one held generation's share, measured once (stable over two readings)
-            expect = {kk: k * v for kk, v in (share or {}).items()}
-            good = d == expect and not (set(d) & owned) and objs["generations"] == k and \
+            expect = {kk: k * v for kk, v in (share or {}).items() if v}
+            good = d == expect and not (set(d) & owned) and not above and objs["generations"] == k and \
                 objs["processes"] <= k and objs["unjoined"] == 0 and objs["workers"] == 0
             row.append(f"{k} held: {d or '{}'} (generations {objs['generations']})")
             ok = ok and good
@@ -283,12 +284,14 @@ def child(case: str, count: int, out_path: str) -> int:
 
     def snap() -> dict:
         return {"threads": threading.active_count(), "pair_threads": pair_threads(), "workers": workers(),
-                "census": FP.handle_census(), "rss_mb": T._rss_mb(), "handles": FP.open_handles()}
+                "census": FP.handle_census(), "rss_mb": T._rss_mb(), "handles": FP.open_handles(),
+                "py": FP.python_sync_objects()}
 
     def same(x, b) -> bool:
+        # R13: census_gate (the pair's own kinds and Python locks' Semaphores exact, no kind above the baseline)
         return (x["threads"] == b["threads"] and not x["workers"] and x["pair_threads"] == 0 and
-                x["census"] is not None and b["census"] is not None and
-                x["census"]["kinds"] == b["census"]["kinds"] and x["census"]["pipes"] == b["census"]["pipes"])
+                x["census"] is not None and b["census"] is not None and not FP.census_gate(b["census"], [x["census"]])
+                and x["py"] == b["py"])
 
     def settle(b, timeout: float = 5.0, test=None) -> dict:
         """Exactly back to ``b`` (R13: every kind), waited for at most ``timeout`` with the pair's threads reclaimed
@@ -310,7 +313,7 @@ def child(case: str, count: int, out_path: str) -> int:
         """With the warm worker still running: exactly as before the first call (threads, the worker, every kind)."""
         return (x["threads"] == w["threads"] and x["workers"] == w["workers"] and
                 x["pair_threads"] == w["pair_threads"] and x["census"] is not None and w["census"] is not None and
-                x["census"]["kinds"] == w["census"]["kinds"] and x["census"]["pipes"] == w["census"]["pipes"])
+                not FP.census_gate(w["census"], [x["census"]]) and x["py"] == w["py"])
 
     def wait_reaped(s, gen, timeout: float = 10.0) -> None:
         t0 = time.time()
@@ -373,6 +376,12 @@ def child(case: str, count: int, out_path: str) -> int:
                             f"{x['pair_threads']}, workers {x['workers']}")
         problems.extend(f"iteration {i}: {b.split(': ', 1)[-1]}"
                         for b in FP.census_gate(base["census"], [c], final=False))
+        if x["py"] != base["py"]:  # R13: Python Thread / Event / Queue / Process / pipe-end objects still alive
+            problems.append(f"iteration {i}: Python objects {x['py']} (baseline {base['py']})")
+        closed_by_host = FP.census_host_closed(base["census"], c)
+        if closed_by_host:
+            print(f"    closed by the host itself (below the baseline, never held by the pair): {closed_by_host}",
+                  flush=True)
         if any(x["objects"].values()):  # R13: ended objects of the pair collected, threads joined
             problems.append(f"iteration {i}: pair objects still existing {x['objects']}")
 
@@ -553,7 +562,7 @@ def child(case: str, count: int, out_path: str) -> int:
             closed(done, gen)
             FP.set_enabled(True, check_pool=False)
             # not counted as left behind: references of this tool only (an ended generation's Python locks)
-            s = gen = got = poller = starter = ths = stop = errors = None
+            s = gen = got = poller = starter = ths = stop = errors = t = None  # R13: t, the last test thread
             record(done)
             done += 1
         if done < count:
