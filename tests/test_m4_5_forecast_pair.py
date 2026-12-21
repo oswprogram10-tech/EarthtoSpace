@@ -449,7 +449,7 @@ class _Ledger:
         assert not [t for t in threading.enumerate() if t.name.startswith("ets-m45-forecast-pair")], i
         assert x[0] == self.base[0], (i, x[0], self.base[0])
         bad = FP.census_gate(self.base[2], self.series, final=False)
-        assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"])
+        assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"], self.base[2].describe_new(x[1]))
         assert not _no_objects_left(), (i, _no_objects_left())
         assert FP.python_sync_objects() == self.objects, (i, FP.python_sync_objects(), self.objects)
 

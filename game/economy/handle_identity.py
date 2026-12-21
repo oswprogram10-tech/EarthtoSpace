@@ -125,6 +125,53 @@ class _Win:
     def release(self, ref: int) -> int:
         return 0 if self.k32.CloseHandle(self.HANDLE(ref)) else (self.ctypes.get_last_error() or -1)
 
+    def describe(self, value: int, kind: str) -> str:
+        """What a handle refers to, for a report only (never a verdict): a File's type (disk file / directory with
+        its path, pipe server or client end, character device) and its kernel object name; another kind's object
+        name, if it has one. Called only by ``Baseline.describe_new`` (bounded, on its own thread)."""
+        ctypes, wt = self.ctypes, self.ctypes.wintypes
+        h = self.HANDLE(value)
+        what = ""
+        if kind == "File":
+            k32 = self.k32
+            k32.GetFileType.argtypes = [wt.HANDLE]
+            k32.GetFileType.restype = wt.DWORD
+            t = k32.GetFileType(h)
+            if t == 1:  # FILE_TYPE_DISK: a file or a directory
+                k32.GetFinalPathNameByHandleW.argtypes = [wt.HANDLE, wt.LPWSTR, wt.DWORD, wt.DWORD]
+                k32.GetFinalPathNameByHandleW.restype = wt.DWORD
+                k32.GetFileAttributesW.argtypes = [wt.LPCWSTR]
+                k32.GetFileAttributesW.restype = wt.DWORD
+                buf = ctypes.create_unicode_buffer(1024)
+                n = k32.GetFinalPathNameByHandleW(h, buf, 1024, 0)
+                path = buf.value if 0 < n < 1024 else f"(path not readable, error {ctypes.get_last_error()})"
+                a = k32.GetFileAttributesW(buf.value) if 0 < n < 1024 else 0xFFFFFFFF
+                what = ("directory " if a != 0xFFFFFFFF and a & 0x10 else "disk file ") + path
+            elif t == 3:  # FILE_TYPE_PIPE (also the named-pipe file system's own root)
+                k32.GetNamedPipeInfo.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD), ctypes.POINTER(wt.DWORD),
+                                                 ctypes.POINTER(wt.DWORD), ctypes.POINTER(wt.DWORD)]
+                k32.GetNamedPipeInfo.restype = wt.BOOL
+                flags = wt.DWORD()
+                if k32.GetNamedPipeInfo(h, ctypes.byref(flags), None, None, None):
+                    what = "pipe " + ("server end" if flags.value & 1 else "client end")
+                else:
+                    what = f"pipe type, not a pipe end (GetNamedPipeInfo error {ctypes.get_last_error()})"
+            else:
+                what = {2: "character device", 0: "unknown file type"}.get(t, f"file type {t}")
+        self.ntdll.NtQueryObject.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.ULONG,
+                                             ctypes.POINTER(wt.ULONG)]
+        self.ntdll.NtQueryObject.restype = ctypes.c_long
+        buf = ctypes.create_string_buffer(4096)
+        n = wt.ULONG()
+        st = self.ntdll.NtQueryObject(h, 1, buf, 4096, ctypes.byref(n)) & 0xFFFFFFFF  # ObjectNameInformation
+        if st != 0:
+            name = f"name not readable (0x{st:08x})"
+        else:
+            length = ctypes.c_ushort.from_buffer(buf, 0).value
+            ptr = ctypes.c_void_p.from_buffer(buf, 8).value
+            name = ctypes.wstring_at(ptr, length // 2) if ptr and length else "(no name)"
+        return f"{what}; object name {name}" if what else f"object name {name}"
+
 
 class _Posix:
     def __init__(self) -> None:
@@ -185,6 +232,12 @@ class _Posix:
         except OSError as e:
             return e.errno or -1
 
+    def describe(self, value: int, kind: str) -> str:
+        try:
+            return os.readlink(f"/proc/self/fd/{value}")
+        except OSError as e:
+            return f"not readable: {e}"
+
 
 def _platform():
     return _Win() if WIN else _Posix()
@@ -207,6 +260,7 @@ class Baseline:
         self.slot_only: dict = {}  # slot -> (kind, detail): kinds the system refuses to reference (see module text)
         self.closed = False
         self.release_report: dict | None = None
+        self.renewed: list = []  # the last gate's identified wait-lock renewals (see ``gate``)
         try:
             self._p = _platform()
         except Exception as e:  # noqa: BLE001
@@ -323,6 +377,28 @@ class Baseline:
     @staticmethod
     def _detail(kind: str, d) -> str:
         return f"0x{d:x}" if isinstance(d, int) else str(d)
+
+    def describe_new(self, c: dict | None, timeout: float = 3.0) -> list:
+        """For a report only (never a verdict): what each "new" handle of the census ``c`` refers to now, as
+        ``[slot, kind, detail, description]``; read on a separate daemon thread bounded by ``timeout`` (a query on a
+        file object another thread is blocked in could wait), so call it after the measurements, not between."""
+        rows = self.new(c)
+        if not rows or self._p is None:
+            return []
+        out: list = []
+
+        def run():
+            for slot, kind, detail in rows:
+                try:
+                    d = self._p.describe(int(slot, 0), kind)
+                except Exception as e:  # noqa: BLE001
+                    d = f"not readable: {type(e).__name__}: {e}"
+                out.append([slot, kind, detail, d])
+
+        t = threading.Thread(target=run, name="ets-m45-identity-describe", daemon=True)
+        t.start()
+        t.join(timeout)
+        return out if not t.is_alive() else out + [["...", "", "", f"description still running after {timeout} s"]]
 
     # -- verdicts
     def new(self, c: dict | None) -> list:
@@ -480,37 +556,53 @@ def settled(base: Baseline, timeout: float = 5.0, before=None) -> dict | None:
 # waits so, once a second, for as long as a warm worker runs. Measured with a warm worker running, that one
 # Semaphore is therefore another kernel object at every measurement, without anything being left behind. It is not
 # allowed for by a count: each such handle is identified exactly as the live wait lock of a pair queue, by reading
-# that lock's own Semaphore handle (CPython 3.12, 64-bit Windows: lockobject.lock_lock -> NRMUTEX.cv.sem), a reading
-# verified first against the real handle table (``lock_mapping_verified``); unverified -> nothing is identified and
-# the gate fails as usual.
+# that lock's own Semaphore handle (CPython 3.12, 64-bit Windows: lockobject.lock_lock -> NRMUTEX {PyMUTEX_T cs;
+# PyCOND_T cv {HANDLE sem; ...}; ...}), a reading verified first against the real handle table
+# (``lock_mapping_verified``); unverified -> nothing is identified and the gate fails as usual.
+#
+# Where ``sem`` lies in NRMUTEX depends on the runtime's build: with the emulated condition variable (the default,
+# ``_PY_EMULATED_WIN_CV``) ``cs`` is a CRITICAL_SECTION (40 bytes on 64-bit Windows), otherwise an SRWLOCK (8 bytes;
+# but then a lock owns no Semaphore at all). The first candidate that the verification confirms for three new locks
+# at once is used; R13 up to 7557a19 assumed 8 and the Windows run found it unverified (the gate then failed).
 _LOCK_MAP_OK: list = []
+_SEM_OFFSETS = (40, 8)  # sizeof(CRITICAL_SECTION) on 64-bit Windows; sizeof(SRWLOCK)
+_SEM_AT: list = []  # the verified offset of ``cv.sem`` in NRMUTEX (one entry once verified)
 
 
-def lock_semaphore(lock) -> str | None:
-    """The slot value (``0x...``) of the Semaphore a live Python lock owns, or None when it cannot be read here."""
-    if not WIN or sys.version_info[:2] != (3, 12):
-        return None
+def _lock_semaphore_at(lock, offset: int) -> str | None:
     import ctypes
 
-    if ctypes.sizeof(ctypes.c_void_p) != 8:
-        return None
     try:
         p = ctypes.c_void_p.from_address(id(lock) + 16).value  # lockobject / rlockobject: after PyObject_HEAD
         if not p:
             return None
-        h = ctypes.c_void_p.from_address(p + 8).value  # NRMUTEX: SRWLOCK cs, then PyCOND_T cv {HANDLE sem, ...}
+        h = ctypes.c_void_p.from_address(p + offset).value
         return f"0x{h:x}" if h else None
     except Exception:  # noqa: BLE001
         return None
 
 
+def lock_semaphore(lock) -> str | None:
+    """The slot value (``0x...``) of the Semaphore a live Python lock owns, or None when it cannot be read here (not
+    Windows / CPython 3.12 / 64-bit, or the reading not verified by ``lock_mapping_verified``)."""
+    if not WIN or sys.version_info[:2] != (3, 12):
+        return None
+    import ctypes
+
+    if ctypes.sizeof(ctypes.c_void_p) != 8 or not lock_mapping_verified():
+        return None
+    return _lock_semaphore_at(lock, _SEM_AT[0])
+
+
 def lock_mapping_verified() -> bool:
-    """True only if reading a lock's Semaphore works here: three new locks add exactly the three Semaphore slots read
-    from them, and dropping them removes exactly those (checked once per process)."""
+    """True only if reading a lock's Semaphore works here: for one candidate offset, three new locks add exactly the
+    three Semaphore slots read from them, and dropping them removes exactly those (checked once per process)."""
     if _LOCK_MAP_OK:
         return _LOCK_MAP_OK[0]
     ok = False
-    if WIN:
+    import ctypes
+
+    if WIN and sys.version_info[:2] == (3, 12) and ctypes.sizeof(ctypes.c_void_p) == 8:
         from game.economy import forecast_pair as FP
 
         def sems():
@@ -520,15 +612,22 @@ def lock_mapping_verified() -> bool:
         for _ in range(5):
             before = sems()
             locks = [threading.Lock(), threading.Lock(), threading.RLock()]
-            read = [lock_semaphore(x) for x in locks]
             during = sems()
+            reads = {off: [_lock_semaphore_at(x, off) for x in locks] for off in _SEM_OFFSETS}
             del locks
             after = sems()
-            if None in (before, during, after) or None in read:
+            if None in (before, during, after):
                 break
-            if during - before == set(read) and len(set(read)) == 3 and after == before:
-                ok = True
-                break
+            if after != before or len(during - before) != 3:
+                continue  # the host changed a Semaphore meanwhile: measured again
+            for off in _SEM_OFFSETS:
+                r = reads[off]
+                if None not in r and len(set(r)) == 3 and set(r) == during - before:
+                    _SEM_AT.append(off)
+                    ok = True
+                    break
+            if ok:
+                break  # else measured again (a host change can coincide); five times at most, then unverified
     _LOCK_MAP_OK.append(ok)
     return ok
 
@@ -551,7 +650,5 @@ def pair_wait_semaphores() -> set | None:
                 locks.extend(list(cond._waiters))
     if not locks:
         return set()
-    if not lock_mapping_verified():
-        return None
     out = {lock_semaphore(x) for x in locks}
     return None if None in out else out

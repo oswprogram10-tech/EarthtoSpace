@@ -347,6 +347,8 @@ def main() -> int:
     on_kinds = sorted({k for h in replaced + host for k in h} - set(off_kinds))
     print(f"OFF W11 control: kinds the host replaced or closed with no pair at all {off_kinds or 'none'}; kinds seen "
           f"only in the pair cases {on_kinds or 'none'} (listed, not counted away)")
+    if bad and censuses:  # report only (after every measurement): what each new handle left open refers to
+        print(f"new handles described (last measurement): {ident.describe_new(censuses[-1])}")
     rel = ident.close()
     from game.economy import handle_identity as HI
 

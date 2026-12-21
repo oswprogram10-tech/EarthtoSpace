@@ -906,6 +906,10 @@ def child(case: str, count: int, out_path: str) -> int:
         problems.append(f"memory grew {rss:+.0f} MiB")
     problems.extend(f"thread exception: {e}" for e in thread_errors)
     new_handles = [FP.census_new(ident[0], r["census"]) for r in rows]
+    # report only (after every measurement): what each new handle of the last measurement refers to
+    described = ident[0].describe_new(end["census"]) if problems else []
+    if described:
+        problems.append(f"new handles at the end, described: {described}")
     rel = ident[0].close()  # every diagnostic reference released, verified
     if not rel["ok"]:
         problems.append(f"diagnostic references not all released: {rel}")
@@ -956,8 +960,9 @@ def main() -> int:
         try:
             r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", case, "--count",
                                 str(args.count), "--out", path], cwd=ROOT, capture_output=True, text=True,
-                               timeout=1800)
-            rc, text = r.returncode, r.stdout + r.stderr
+                               encoding="utf-8", errors="replace", timeout=1800,
+                               env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            rc, text = r.returncode, (r.stdout or "") + (r.stderr or "")
         except subprocess.TimeoutExpired as exc:
             rc, text = None, f"timed out: {exc}"
         res = None

@@ -520,6 +520,11 @@ def failures(args) -> int:
           f"{fin_census['kinds'] if fin_census else None}; problems: {per_kind or 'none'}")
     from game.economy import handle_identity as HI
 
+    if per_kind:  # report only (after every measurement): what each new handle left open refers to
+        for name, bc, c in (("in S", ident_s, stuck_census), ("no session", ident_none, fin_census)):
+            d = bc.describe_new(c)
+            if d:
+                print(f"new handles described ({name}, last measurement): {d}")
     rels = [ident_s.close(), ident_none.close()]
     released = all(r["ok"] for r in rels) and HI.held_references() == 0
     print(f"diagnostic references released (idle S, no session): "
