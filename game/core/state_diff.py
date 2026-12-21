@@ -33,6 +33,7 @@ from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
 from game.history.resource_discovery import view as _resources_view
+from game.space import arcadia_flow as _arcadia
 from game.space import supply_readiness as _supply
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
 from game.politics.independence import QUADRANT_NAMES, compute_region_independence_metrics
@@ -597,6 +598,7 @@ class StateDiff:
     journal: object | None = None  # ETS-M5A: game.history.civil_journal.JournalView (None = OFF)
     settlement: object | None = None  # ETS-M5B: game.space.settlement.SettlementView (None = OFF)
     supply: object | None = None  # ETS-M5B: game.space.supply_readiness.SupplyView (None = OFF or not 2035 Shackleton)
+    arcadia: object | None = None  # ETS-M5B-ARCADIA-R1: game.space.arcadia_flow.ArcadiaView (None = OFF)
     resources: object | None = None  # ETS-M46: game.history.resource_discovery.ResourceView (None = OFF)
     edit_facts: RegionEditFacts | None = None  # ETS-M45-R6-UI: region edit facts of this completed state
 
@@ -1514,6 +1516,7 @@ def build_state_diff(
         settlement=_settlement_view(st, p_cid) if st.m5b_settlement else None,
         # ETS-M5B-SHACKLETON-SUPPLY-R1: read-only, opt-in (ETS_M5B_SUPPLY_PANEL=1), same pass as the rest of this diff
         supply=_supply.safe_supply_view(st) if _supply.enabled() else None,
+        arcadia=_arcadia.flow_view(core),  # ETS-M5B-ARCADIA-R1: read-only, None unless ETS_M5B_ARCADIA_FLOW=1
         resources=_resources_view(st) if st.m46_resources else None,
         edit_facts=edit_facts,
     )
