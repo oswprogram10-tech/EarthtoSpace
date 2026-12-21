@@ -344,17 +344,28 @@ def failures(args) -> int:
         return threading.active_count(), FP.open_handles(), _rss_mb(), workers()
 
     def settle(base, timeout=5.0):
+        import gc
+
         t0 = time.time()
+        FP.session()  # every measurement with exactly one idle session (no worker), as the baseline
+        gc.collect()
         while snap()[:2] != base[:2] and time.time() - t0 < timeout:
+            gc.collect()
             time.sleep(0.05)
         return snap()
+
+    # R12: measured without this tool's own references to ended sessions / generations (their Python locks are one
+    # Semaphore handle each on Windows while referenced; that is not a leak of the pair). Variables are dropped
+    # before every measurement below.
 
     s = FP.session()
     assert s.wait_ready(300), s.stats
     FP.shutdown()  # baseline after one clean generation (Linux keeps Python's one shared resource-tracker pipe)
     FP.set_enabled(True, check_pool=False)
+    s = None
+    FP.session()
     time.sleep(0.5)
-    base = snap()
+    base = settle(snap(), 1.0)
     base_census = census[-1]
     census.clear()
     print(f"baseline           threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}")
@@ -372,12 +383,14 @@ def failures(args) -> int:
         while not gen.reaped and time.time() - t0 < 10:
             s.ready()
             time.sleep(0.05)
+        stats = dict(s.stats)
+        s = gen = None
         x = settle(base)
         rows.append(x)
         row_census.append(census[-1])
         print(f"after error {i + 1:2d}     threads {x[0]}  handles {x[1]}  RSS {x[2]:.0f} MiB  workers {x[3]}  "
-              f"(failed generations {s.stats['failed_generations']}, threads not ended "
-              f"{s.stats['threads_not_ended']}, last: {s.stats['last_error'][:50]})")
+              f"(failed generations {stats['failed_generations']}, threads not ended "
+              f"{stats['threads_not_ended']}, last: {stats['last_error'][:50]})")
     # a worker that stops reading
     s = FP.session()
     assert s.wait_ready(300), s.stats
@@ -388,9 +401,11 @@ def failures(args) -> int:
     t0 = time.perf_counter()
     got = s.take(tok, 104.0, 0.05)
     took = time.perf_counter() - t0
+    stuck_pid, stuck_reaped, got_none = gen.pid, gen.reaped, got is None
+    s = gen = got = None
     stuck = settle(base)
-    stuck_ok = got is None and gen.reaped and took < FP.MIN_WAIT_S + 1.0 and not FP.pid_alive(gen.pid)
-    print(f"stuck worker       gave up after {took:.2f} s, killed: {not FP.pid_alive(gen.pid)}; "
+    stuck_ok = got_none and stuck_reaped and took < FP.MIN_WAIT_S + 1.0 and not FP.pid_alive(stuck_pid)
+    print(f"stuck worker       gave up after {took:.2f} s, killed: {not FP.pid_alive(stuck_pid)}; "
           f"threads {stuck[0]}  handles {stuck[1]}  workers {stuck[3]}")
     # shut down while a worker is still starting
     left = []
@@ -401,6 +416,7 @@ def failures(args) -> int:
         FP.shutdown()
         left.append(g.pid > 0 and FP.pid_alive(g.pid))
         FP.set_enabled(True, check_pool=False)
+        s = g = None
     end = settle(base)
     print(f"shutdown while starting x3: worker left {any(left)}; threads {end[0]}  handles {end[1]}  "
           f"RSS {end[2]:.0f} MiB  workers {end[3]}")
@@ -428,6 +444,11 @@ def failures(args) -> int:
 
 
 def main() -> int:
+    for f in (sys.stdout, sys.stderr):  # Korean words (미검증): a Windows console code page cannot print them
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
     if len(sys.argv) > 1 and sys.argv[1] == "--make-save":
         _make_save(sys.argv[2])
         return 0

@@ -28,6 +28,10 @@ Cases:
                   children while it is killed and ended (the shape of the Windows R11 0xC0000008 crash)
 
     python tools/m45_r12_isolated_stress.py [--count 6] [--cases pre_close,post_death,...] [--json out.json]
+    python tools/m45_r12_isolated_stress.py --probe     # what each kind of handle is made of, measured here
+
+The process is measured without this tool's own references to ended sessions / generations (their Python locks are
+one Semaphore handle each on Windows while referenced, which is not a leak of the pair).
 
 A census that cannot be measured fails as 미검증 (unverified); it never passes. Exit code 0 = every case passed.
 """
@@ -72,6 +76,79 @@ def _h(out) -> str:
 
 
 # --------------------------------------------------------------------------------------------- one case process
+def _utf8_output() -> None:
+    """Korean words (미검증) in the output: a Windows console code page (cp1252) cannot print them."""
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def probe() -> int:
+    """What each kind of handle in the census is made of, measured here (ETS-M45-R12, objective evidence for telling
+    the pair's own handles from the runtime's): the census change while N objects of one sort are alive, and after
+    they are dropped. Expected on Windows (CPython 3.12): a pipe = 2 File; a started process = 1 Process until closed;
+    a threading.Lock / Event / queue.Queue = 1 / 1 / 1 Semaphore (the runtime's emulated condition variable) while
+    the object lives; on Linux a pipe = 2 pipe descriptors and locks open nothing."""
+    import gc
+    import multiprocessing as mp
+    import queue
+
+    sys.path.insert(0, ROOT)
+    import game.core.engine  # noqa: F401 - import order
+    from game.economy import forecast_pair as FP
+
+    def kinds():
+        gc.collect()
+        c = FP.handle_census()
+        return None if c is None else dict(c["kinds"])
+
+    def diff(a, b):
+        return {k: b.get(k, 0) - a.get(k, 0) for k in sorted(set(a) | set(b)) if b.get(k, 0) != a.get(k, 0)}
+
+    first = mp.get_context("spawn").Process(target=time.sleep, args=(0.0,))
+    first.start()  # POSIX: the first start opens Python's one shared resource-tracker pipe for good; not measured
+    first.join(60)
+    first.close()
+    del first
+    n, ok = 20, True
+    makers = {
+        "threading.Lock": lambda: threading.Lock(),
+        "threading.RLock": lambda: threading.RLock(),
+        "threading.Event": lambda: threading.Event(),
+        "queue.Queue": lambda: queue.Queue(),
+        "spawn Pipe(duplex=False)": lambda: mp.get_context("spawn").Pipe(duplex=False),
+    }
+    base = kinds()
+    if base is None:
+        print("handle census unavailable: 미검증")
+        return 1
+    for name, make in makers.items():
+        a = kinds()
+        objs = [make() for _ in range(n)]
+        live = diff(a, kinds())
+        for o in objs:
+            for c in (o if isinstance(o, tuple) else ()):
+                c.close()
+        del objs
+        after = diff(a, kinds())
+        print(f"{n} x {name:26s} alive: {live}   dropped: {after}", flush=True)
+        ok = ok and not after
+    a = kinds()
+    p = mp.get_context("spawn").Process(target=time.sleep, args=(0.0,))
+    p.start()
+    p.join(60)
+    live = diff(a, kinds())
+    p.close()
+    del p
+    after = diff(a, kinds())
+    print(f"1 x {'started Process':27s} ended, not closed: {live}   closed: {after}", flush=True)
+    ok = ok and not after
+    print("RESULT:", "PASS" if ok else "FAIL", flush=True)
+    return 0 if ok else 1
+
+
 def child(case: str, count: int, out_path: str) -> int:
     import faulthandler
 
@@ -141,7 +218,18 @@ def child(case: str, count: int, out_path: str) -> int:
             time.sleep(0.02)
 
     def delta(b: dict, a: dict) -> dict:
-        return {k: int(a.get(k, 0)) - int(b.get(k, 0)) for k in KEYS}
+        d = {k: int(a.get(k, 0)) - int(b.get(k, 0)) for k in KEYS}
+        d["lost_or_used"] = d["fallback_error"] + d["used"]
+        return d
+
+    serial_104: list = []
+
+    def exact(got) -> bool:
+        """A used answer equals the serial projection of the same request byte for byte."""
+        if not serial_104:
+            serial_104.append(_h(R._project(st, week, 104.0, None, abort=functools.partial(
+                R._failed_so_far, bf, R.PROTECT_TOLERANCE, float(b0[4])))))
+        return _h(got) == serial_104[0]
 
     def expect(i, d: dict, want: dict) -> None:
         bad = {k: (d.get(k, 0), v) for k, v in want.items() if d.get(k, 0) != v}
@@ -164,6 +252,9 @@ def child(case: str, count: int, out_path: str) -> int:
         problems.append(f"no worker became ready: {s.stats}")
     FP.shutdown()
     FP.set_enabled(True, check_pool=False)
+    # the measurement must not count this tool's own references: a dropped session / generation still referenced
+    # here keeps its Python locks (Windows: one Semaphore handle each) alive
+    s = None
     time.sleep(0.5)
     base = settle(snap(), 2.0)
     if base["census"] is None or base["handles"] < 0:
@@ -215,6 +306,7 @@ def child(case: str, count: int, out_path: str) -> int:
         FP.shutdown()
         wait_reaped(s, gen)
         closed("end", gen)
+        s = gen = got = serial = None  # not counted as left behind: references of this tool only
         record("end", f"{equal}/{count} answers byte-equal to the serial projection")
         sample = {"answers_equal": equal}
     else:
@@ -234,6 +326,7 @@ def child(case: str, count: int, out_path: str) -> int:
                     FP.shutdown()  # ready too soon: not this case (shut down cleanly, try again)
                     wait_reaped(s, gen)
                     FP.set_enabled(True, check_pool=False)
+                    s = gen = None
                     settle(base)
                     continue
                 b = dict(s.stats)
@@ -268,7 +361,9 @@ def child(case: str, count: int, out_path: str) -> int:
                     if case == "post_death":
                         gen.proc_kill()
                         got = s.take(tok, 104.0, 0.05)
-                        want = {"fallback_error": 1, "failed_generations": 1, "ended_death": 1, "used": 0}
+                        # an answer complete before the kill took effect is used (exact, once); otherwise the loss
+                        # counts once: exactly one of the two, and the death once either way
+                        want = {"failed_generations": 1, "ended_death": 1, "lost_or_used": 1}
                     elif case == "post_timeout":
                         w0, f0 = FP.MIN_WAIT_S, FP.WAIT_FACTOR
                         FP.MIN_WAIT_S, FP.WAIT_FACTOR = 0.0, 0.0
@@ -284,8 +379,9 @@ def child(case: str, count: int, out_path: str) -> int:
                     took = time.perf_counter() - t0
                     s.finish(tok, False)
                     wait_reaped(s, gen)
-                    if got is not None:
-                        problems.append(f"iteration {done}: an answer was used from a failed worker")
+                    if got is not None and (case != "post_death" or not exact(got)):
+                        problems.append(f"iteration {done}: an answer was used from a failed worker "
+                                        f"(or not the serial result)")
                     if case == "frozen" and not took < FP.MIN_WAIT_S + 1.0:
                         problems.append(f"iteration {done}: frozen worker given up after {took:.2f} s")
                     expect(done, delta(b, s.stats), want)
@@ -329,13 +425,17 @@ def child(case: str, count: int, out_path: str) -> int:
                 stop.set()
                 for t in ths:
                     t.join(60)
-                if errors or any(t.is_alive() for t in ths) or got is not None:
+                if errors or any(t.is_alive() for t in ths):
                     problems.append(f"iteration {done}: thread errors {errors}")
-                expect(done, delta(b, s.stats), {"fallback_error": 1, "failed_generations": 1, "ended_death": 1,
+                if got is not None and not exact(got):
+                    problems.append(f"iteration {done}: the used answer is not the serial result")
+                expect(done, delta(b, s.stats), {"lost_or_used": 1, "failed_generations": 1, "ended_death": 1,
                                                  "processes_not_ended": 0, "threads_not_ended": 0})
                 FP.shutdown()
             closed(done, gen)
             FP.set_enabled(True, check_pool=False)
+            # not counted as left behind: references of this tool only (an ended generation's Python locks)
+            s = gen = got = poller = starter = ths = stop = errors = None
             record(done)
             done += 1
         if done < count:
@@ -366,7 +466,11 @@ def main() -> int:
     ap.add_argument("--json", default="")
     ap.add_argument("--child", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--probe", action="store_true", help="only: what each kind of handle is made of, measured")
     args = ap.parse_args()
+    _utf8_output()
+    if args.probe:
+        return probe()
     if args.child:
         return child(args.child, args.count, args.out)
     sys.path.insert(0, ROOT)

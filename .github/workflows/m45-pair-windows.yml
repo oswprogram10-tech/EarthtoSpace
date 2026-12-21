@@ -31,6 +31,9 @@ jobs:
           python -c "from build.numba_cache import warmup_numba_kernels; print(warmup_numba_kernels())"
       - name: Handle count and handle census are measured (else 미검증)
         run: python -c "import game.core.engine; from game.economy import forecast_pair as F; n = F.open_handles(); c = F.handle_census(); print('handles', n); print('census', c and c['total'], c and c['kinds']); assert n > 0 and c is not None"
+      - name: What each kind of handle is made of (objective evidence for the per-kind check)
+        if: always()
+        run: python tools/m45_r12_isolated_stress.py --probe
       - name: Pair tests, whole file, twice
         if: always()
         shell: pwsh

@@ -48,6 +48,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--count", type=int, default=6)
     args = ap.parse_args()
+    for f in (sys.stdout, sys.stderr):  # Korean words (미검증): a Windows console code page cannot print them
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
     os.environ.pop("ETS_M45_FORECAST_PAIR", None)
     os.environ["ETS_M45_RELIEF_PILOT"] = "1"
     T = _r10()
@@ -94,7 +99,15 @@ def main() -> int:
         return 1
     FP.shutdown()
     FP.set_enabled(True, check_pool=False)
+    # R12: measured without this tool's own references to ended sessions / generations (their Python locks are one
+    # Semaphore handle each on Windows while referenced; not a leak of the pair), and with exactly one idle session
+    # (no worker) at every measurement, the baseline included
+    s = None
+    FP.session()
     time.sleep(0.5)
+    import gc
+
+    gc.collect()
     base = snap()
     measured = base[1] >= 0 and base[2] >= 0
     print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
@@ -107,8 +120,11 @@ def main() -> int:
 
     def settle(timeout: float = 5.0) -> tuple:
         t0 = time.time()
+        FP.session()
+        gc.collect()
         x = snap()
         while (x[0], x[1], x[3]) != (base[0], base[1], 0) and time.time() - t0 < timeout:
+            gc.collect()
             time.sleep(0.05)
             x = snap()
         censuses.append(FP.handle_census())
@@ -141,9 +157,10 @@ def main() -> int:
         was_ready = gen.ready
         FP.shutdown()
         FP.set_enabled(True, check_pool=False)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = None
         x = settle()
-        d = delta(b, s.stats)
-        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and gen.reaped and \
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
             d["failed_generations"] == 0 and d["fallback_error"] == 0 and (was_ready or d["not_ready"] >= 1)
         check(f"A{i + 1} shutdown before ready", ok and not was_ready,
               f"ready at shutdown {was_ready}, hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
@@ -170,8 +187,10 @@ def main() -> int:
         d = delta(b, s.stats)
         FP.shutdown()  # also a replacement the week may have started
         FP.set_enabled(True, check_pool=False)
+        reaped = gen.reaped
+        s = gen = None
         x = settle()
-        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and gen.reaped and \
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
             d["failed_generations"] == 1 and d["ended_death"] == 1 and d["fallback_error"] == 0 and d["used"] == 0
         check(f"B{done} worker death before ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
     if done < args.count:
@@ -197,9 +216,10 @@ def main() -> int:
         finally:
             del s.submit
         wait_reaped(s, gen)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = orig = submit_then_kill = None
         x = settle()
-        d = delta(b, s.stats)
-        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and gen.reaped and \
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
             d["fallback_error"] == 1 and d["failed_generations"] == 1 and d["used"] == 0
         check(f"C{i + 1} worker death after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
     # D: late answer after ready
@@ -217,9 +237,10 @@ def main() -> int:
         finally:
             FP.MIN_WAIT_S, FP.WAIT_FACTOR = w0, f0
         wait_reaped(s, gen)
+        d, reaped = delta(b, s.stats), gen.reaped
+        s = gen = orig = submit_then_kill = None
         x = settle()
-        d = delta(b, s.stats)
-        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and gen.reaped and \
+        ok = (r["hash"], r["dispatch"]) == (ref["hash"], ref["dispatch"]) and clean(x) and reaped and \
             d["fallback_wait"] == 1 and d["ended_timeout"] == 1 and d["used"] == 0
         check(f"D{i + 1} late answer after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
     # E: reuse
@@ -243,6 +264,7 @@ def main() -> int:
           ref["hash"] and d["fallback_error"] == 0 and d["failed_generations"] == 0,
           f"{d}, {r1['wall_ms']:.0f} / {r2['wall_ms']:.0f} ms")
     FP.shutdown()
+    s = core = None
     x = settle()
     check("end: after shutdown back to the baseline", clean(x) and x[2] - base[2] < 20.0,
           f"{res(x)}; RSS change {x[2] - base[2]:+.0f} MiB")
