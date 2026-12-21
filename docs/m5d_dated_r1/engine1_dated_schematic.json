@@ -1,0 +1,229 @@
+{
+ "checks": {
+  "system_bodies": {
+   "ok": true,
+   "detail": {
+    "drawn": [
+     "saturn",
+     "uranus",
+     "earth",
+     "neptune",
+     "mercury",
+     "sun",
+     "mars",
+     "venus",
+     "jupiter"
+    ]
+   }
+  },
+  "date_or_schematic_label": {
+   "ok": true,
+   "detail": {
+    "text": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01"
+   }
+  },
+  "round_trip": {
+   "ok": true,
+   "detail": {
+    "hops": {
+     "earth": true,
+     "moon": true,
+     "shackleton": true
+    },
+    "cameras_restored": {
+     "moon": true,
+     "earth": true
+    }
+   }
+  },
+  "shackleton_detail_drawn": {
+   "ok": true,
+   "detail": {
+    "site_frames": 10
+   }
+  },
+  "saturn_ring_shadow": {
+   "ok": true,
+   "detail": {
+    "darkened_disc_fraction": 0.262,
+    "sun_over_ring_plane_deg": 25.0
+   }
+  },
+  "tongyeong_waves": {
+   "ok": true,
+   "detail": {
+    "pixels_changed_in_1_7_s": 0.081,
+    "pixels_changed_with_time_stopped": 0.0,
+    "animation_runs": true,
+    "hops": [
+     true,
+     true
+    ]
+   }
+  },
+  "no_buildings_on_a_globe": {
+   "ok": true,
+   "detail": {
+    "leaked_frames": []
+   }
+  },
+  "exploring_changes_nothing": {
+   "ok": true,
+   "detail": {}
+  },
+  "load_returns_to_the_saved_date": {
+   "ok": true,
+   "detail": {
+    "week": 0,
+    "text": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01"
+   }
+  },
+  "every_pixel_drawn": {
+   "ok": true,
+   "detail": {
+    "dpr": 1.25,
+    "undrawn": [],
+    "old_truncation_would_leave": [
+     [
+      611,
+      688,
+      0,
+      1
+     ],
+     [
+      611,
+      689,
+      0,
+      1
+     ],
+     [
+      611,
+      693,
+      0,
+      1
+     ]
+    ],
+    "sizes": [
+     [
+      611,
+      685
+     ],
+     [
+      611,
+      686
+     ],
+     [
+      611,
+      688
+     ]
+    ]
+   }
+  },
+  "window_not_widened_by_the_page": {
+   "ok": true,
+   "detail": {
+    "width": 1460,
+    "window_minimum_before": 1295,
+    "window_minimum": 1303,
+    "page_minimum": 462
+   }
+  },
+  "path_buttons_visible": {
+   "ok": true,
+   "detail": {
+    "missing_in": []
+   }
+  },
+  "closed_to_the_entry_page": {
+   "ok": true,
+   "detail": {
+    "counters": {
+     "opened": 1,
+     "closed": 1,
+     "failed": 0,
+     "legacy": 0
+    },
+    "error": ""
+   }
+  },
+  "same_simulation_with_and_without_the_page": {
+   "ok": true,
+   "detail": {
+    "weeks": 3
+   }
+  }
+ },
+ "views": [
+  {
+   "name": "01_system",
+   "view": "system:sun",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  CPU 16.0 ms · GPU 18.3 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "02_earth",
+   "view": "body:earth",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "지구  ·  표면 단계 1 · 355px  ·  햇빛 1,361 W/m²  ·  CPU 10.7 ms · GPU 22.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "03_moon",
+   "view": "body:moon",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "달  ·  표면 단계 1 · 355px  ·  햇빛 1,356 W/m²  ·  CPU 11.6 ms · GPU 22.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "04_shackleton",
+   "view": "site:shackleton",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "달 남극 섀클턴 기지  ·  태양 고도 -1.83° · 지평선 아래(시간 슬라이더로 낮)  ·  지형 단계 2  ·  CPU 17.2 ms · GPU 69.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "05_back_system",
+   "view": "system:sun",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  CPU 9.5 ms · GPU 17.3 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "08_saturn_ring_shadow",
+   "view": "body:saturn",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "토성  ·  표면 단계 1 · 145px  ·  햇빛 15 W/m²  ·  CPU 11.5 ms · GPU 19.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "09_tongyeong_a",
+   "view": "site:tongyeong",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "통영 연안  ·  태양 고도 +34.91°  ·  지형 단계 1  ·  CPU 15.3 ms · GPU 48.7 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "11_tongyeong_2h_later",
+   "view": "site:tongyeong",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "통영 연안  ·  태양 고도 +59.37°  ·  지형 단계 1  ·  CPU 24.6 ms · GPU 46.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "12_globe_after_details",
+   "view": "body:earth",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "지구  ·  표면 단계 1 · 355px  ·  햇빛 1,361 W/m²  ·  CPU 9.3 ms · GPU 16.6 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "13_preview_ahead",
+   "view": "system:sun",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W04",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  CPU 10.1 ms · GPU 13.6 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "14_after_load",
+   "view": "system:sun",
+   "date": "도식: 원 궤도 배치이며 실제 날짜의 하늘이 아님 · 천체력 자료(JPL 커널) 폴더가 지정되지 않음 · 게임 2035년 W01",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  CPU 9.4 ms · GPU 15.0 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  }
+ ],
+ "dpr": 1.25,
+ "dated": false,
+ "finished": true,
+ "seconds": 34.4,
+ "ok": true
+}
