@@ -21,6 +21,7 @@ import argparse
 import json
 from collections import deque
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -296,11 +297,32 @@ def _check(where: str, extra: dict, keep: bool) -> None:
                 if changed:
                     ev["new"] = {s: p for s, p in now.items() if _LAST.get(s) != p}
                     ev["gone"] = sorted(set(_LAST) - set(now))
+                    ev["whose"] = _whose(ev["new"], now)
                 _EVENTS.append(ev)
             _RECENT.append(brief)
             _LAST = now
     finally:
         _GUARD.busy = False
+
+
+def _whose(new: dict, now: dict) -> dict:
+    """For each new .mui handle: is it one of the identity baseline's own references (listed in ``_HELD`` right
+    now), and which other open handle refers to the same file object (NtCompareObjects)? Observation only."""
+    hi = sys.modules.get("game.economy.handle_identity")
+    if not new or hi is None or not WIN:
+        return {}
+    out = {}
+    try:
+        held = set(getattr(hi, "_HELD", ()))
+        p = hi._platform()
+        for slot in new:
+            v = int(slot, 16)
+            same = sorted(o for o in now if o != slot and now[o] == new[slot]
+                          and p.same(v, int(o, 16)) == "same")
+            out[slot] = {"baseline_ref": v in held, "same_object_as": same}
+    except Exception as e:  # noqa: BLE001
+        out["error"] = f"{type(e).__name__}: {e}"
+    return out
 
 
 def _count(key: str) -> None:
@@ -435,7 +457,8 @@ def _report(label: str, i: int, data: dict, tail: str) -> int:
     for e in changes:
         print(f"  CHANGE at t={e.get('t')} s, seen at {e.get('where')} {e.get('exc', '')}{e.get('event', '')} "
               f"winerror {e.get('winerror')} {e.get('at', '')}{e.get('args', '')} thread {e.get('thread')}: "
-              f"new {e.get('new')} gone {e.get('gone')}", flush=True)
+              f"new {e.get('new')} gone {e.get('gone')}"
+              f"{(' whose ' + str(e['whose'])) if e.get('whose') else ''}", flush=True)
         for x in e.get("recent", [])[-5:]:
             print(f"    before it: t={x.get('t')} {x.get('where')} {x.get('exc', '')}{x.get('event', '')} "
                   f"{x.get('winerror', '')} {x.get('at', '')}{x.get('args', '')} thread {x.get('thread')} "
@@ -450,7 +473,7 @@ def _runs(label: str, n: int, cmd: list) -> bool:
     import tempfile
 
     tmp = tempfile.mkdtemp(prefix="ets_m45_mui_")
-    seen, ok, k32, k32_other = 0, True, 0, 0
+    seen, ok, k32, k32_ref, k32_other = 0, True, 0, 0, 0
     for i in range(n):
         out = os.path.join(tmp, f"{label}{i}.json")
         env = dict(os.environ, PYTHONIOENCODING="utf-8", ETS_M45_MUI_OUT=out,
@@ -470,16 +493,26 @@ def _runs(label: str, n: int, cmd: list) -> bool:
         # kernel32.dll.mui handle would be a second one, which the mechanism says cannot happen
         prep = str(data.get("prepared", {}).get("detail", ""))
         print(f"  pre-call (before any baseline): {prep or 'not made in this process'}", flush=True)
+        pre_slots = set(re.findall(r"'(0x[0-9a-f]+) ", prep))
         for e in data["events"]:
+            whose = e.get("whose") or {}
+            if "error" in whose:
+                print(f"  attribution error (observation): {whose['error']}", flush=True)
             for slot, p in (e.get("new") or {}).items():
                 if "kernel32.dll.mui" in p.lower():
-                    if f"'{slot} " in prep:
+                    w = whose.get(slot, {})
+                    if slot in pre_slots:
                         k32 += 1
+                    elif w.get("baseline_ref") and pre_slots & set(w.get("same_object_as", [])):
+                        # a DuplicateHandle the identity baseline made of the pre-call's own file object
+                        k32_ref += 1
                     else:
                         k32_other += 1
-                        print(f"  kernel32.dll.mui {slot} NOT the pre-call's handle", flush=True)
+                        print(f"  kernel32.dll.mui {slot} NOT the pre-call's handle nor a baseline reference to it "
+                              f"({w or 'no attribution'})", flush=True)
     print(f"{label}: {n} fresh processes, .mui changes seen {seen}, kernel32.dll.mui appearances: the pre-call's "
-          f"{k32}, any other {k32_other}", flush=True)
+          f"{k32}, the identity baseline's own references to that same file object {k32_ref}, any other "
+          f"{k32_other}", flush=True)
     return ok
 
 
