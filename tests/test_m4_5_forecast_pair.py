@@ -1475,6 +1475,7 @@ def test_the_wait_identity_controls_on_a_real_waiting_thread():
     assert r["thread_ended"] and r["release"]["ok"] and r["held_after"] == 0, r
     if sys.platform == "win32":
         assert r["build"][0] and r["verified"], r
+        assert r["exact_case"], r  # the unrelated lock and the next wait lock both in the old wait lock's slot
         assert any("new Semaphore" in x for x in r["unrelated"]), r
         assert not r["renewal"] and r["renewed"], r
         assert any("new Semaphore" in x for x in r["extra"]), r

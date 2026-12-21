@@ -490,7 +490,9 @@ def identity_controls(FP) -> bool:
     for i in range(3):
         r = HI.wait_identity_controls()
         ok = ok and r["ok"]
-        print(f"identity control 5 run {i + 1}: baseline wait lock {r['baseline_wait_slots']} (problems "
+        print(f"identity control 5 run {i + 1} (attempt {r['attempt']}, exact case U and W2 both in W1's slot: "
+              f"{r['exact_case']}; tries (U slot, W1 slot, W2 slot) {r['tries']}): baseline wait lock "
+              f"{r['baseline_wait_slots']} (problems "
               f"{r['baseline_problems'] or 'none'}); unrelated lock in slot {r['unrelated_lock_slot']} (the old wait "
               f"lock's slot: {r['unrelated_in_old_wait_slot']}): "
               + (f"gate {'FAILS as required' if r['unrelated'] else 'MISSED IT'} {r['unrelated'][:2]}" if win else

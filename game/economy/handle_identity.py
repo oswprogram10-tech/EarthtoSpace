@@ -886,14 +886,30 @@ def measure_with_waits(base: Baseline, queues: list | None = None, read=None, at
     return c, None
 
 
-def wait_identity_controls(timeout: float = 10.0) -> dict:
+def wait_identity_controls(timeout: float = 10.0, attempts: int = 8) -> dict:
     """Deterministic controls of the wait identification on a queue of this check's own (Windows; elsewhere a lock
-    owns no handle and only the machinery runs): a control thread waits on ``q`` (wait lock W1 at slot X), the
-    baseline is taken (W1 identified), W1 ends while the thread then blocks on a pre-allocated raw lock, and an
-    UNRELATED lock U is made, normally in slot X (the review's case). Measured while U is in X: must FAIL. Then U
-    goes, the thread waits again (W2, normally in X again: the slot before and after is the same, which the old
-    slot reading took as a renewal) and the measurement must PASS as a renewal identified by object. Then an extra
-    lock while it waits: must FAIL. Everything is released and checked."""
+    owns no handle and only the machinery runs). The review's case exactly: a control thread waits on ``q`` (wait
+    lock W1 in slot X); the baseline is taken (W1 identified by object); W1 ends and the SAME thread then makes an
+    unrelated lock U (a freed handle slot is reused by the thread that freed it: U normally lands in X) and blocks on
+    a pre-allocated raw lock. Measured while U is in X: must FAIL. Then the thread drops U and waits again (W2,
+    normally in X again: the slot before and after is the same, which the old slot reading took as a renewal); the
+    measurement must PASS as a renewal identified by object. Then an extra lock beside the live wait: must FAIL.
+    Repeated (bounded) until U and W2 both took slot X; on Windows not reproduced within ``attempts`` -> not ok.
+    Everything is released and checked after each attempt."""
+    tries = []
+    out: dict = {}
+    for n in range(max(1, attempts)):
+        out = _wait_identity_attempt(timeout)
+        out["attempt"] = n + 1
+        tries.append((out["unrelated_lock_slot"], out["baseline_wait_slots"], out["new_wait_slot"]))
+        if not out["ok_parts"] or not WIN or out["exact_case"]:
+            break
+    out["tries"] = tries
+    out["ok"] = out["ok_parts"] and (out["exact_case"] if WIN else True)
+    return out
+
+
+def _wait_identity_attempt(timeout: float) -> dict:
     import queue
     import _thread
 
@@ -902,15 +918,18 @@ def wait_identity_controls(timeout: float = 10.0) -> dict:
     go.acquire()
     ended = _thread.allocate_lock()
     ended.acquire()
-    stop = []
+    stop: list = []
+    box: list = []  # U, made and dropped by the control thread itself
 
     def run():
         try:
             q.get(timeout=0.4)  # W1
         except queue.Empty:
             pass
+        box.append(_thread.allocate_lock())  # U: the slot W1 freed, normally
         ended.release()
         go.acquire()  # blocked, no new lock of anyone
+        box.clear()  # U gone (its slot freed by this thread)
         while not stop:
             try:
                 if q.get(timeout=0.5) is None:  # W2, W3, ...
@@ -927,22 +946,21 @@ def wait_identity_controls(timeout: float = 10.0) -> dict:
     b = baseline_with_waits([q])
     out["baseline_problems"] = list(b.problems)
     out["baseline_wait_slots"] = sorted(getattr(b, "wait_slots", set()))
-    ended.acquire()  # W1 has ended (and is freed once its wait returned)
-    time.sleep(0.05)
-    u = _thread.allocate_lock()
-    u_slot = lock_semaphore(u) if WIN else None
+    ended.acquire()  # W1 has ended and U exists (made by the control thread)
+    u_slot = lock_semaphore(box[0]) if WIN and box else None
     out["unrelated_lock_slot"] = u_slot
     out["unrelated_in_old_wait_slot"] = u_slot is not None and u_slot in out["baseline_wait_slots"]
     c, w = measure_with_waits(b, [q])
     out["unrelated"] = b.gate([c], waits=[w])
-    del u
+    out["unrelated_waits"] = w
     go.release()
     while not q.not_empty._waiters and time.perf_counter() < t_end:
         time.sleep(0.001)
     with held_waits([q]):  # the new wait lock's slot, for the record only (what the old slot reading saw)
         w2 = [lock_semaphore(x) for x in list(q.not_empty._waiters)] if WIN else []
     out["new_wait_slot"] = w2
-    out["slot_before_and_after_equal"] = bool(w2) and w2[0] == u_slot
+    out["slot_before_and_after_equal"] = bool(w2) and w2[0] in out["baseline_wait_slots"]
+    out["exact_case"] = out["unrelated_in_old_wait_slot"] and out["slot_before_and_after_equal"]
     c, w = measure_with_waits(b, [q])
     out["renewal"] = b.gate([c], waits=[w])
     out["renewed"] = list(b.renewed)
@@ -957,7 +975,7 @@ def wait_identity_controls(timeout: float = 10.0) -> dict:
     out["release"] = b.close()
     out["held_after"] = held_references()
     sem = WIN
-    out["ok"] = (not out["baseline_problems"] and out["thread_ended"] and out["release"]["ok"]
-                 and out["held_after"] == 0 and not out["renewal"]
-                 and (bool(out["unrelated"]) and bool(out["extra"]) and bool(out["renewed"]) if sem else True))
+    out["ok_parts"] = (not out["baseline_problems"] and out["thread_ended"] and out["release"]["ok"]
+                       and out["held_after"] == 0 and not out["renewal"]
+                       and (bool(out["unrelated"]) and bool(out["extra"]) and bool(out["renewed"]) if sem else True))
     return out
