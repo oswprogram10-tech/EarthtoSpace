@@ -1,7 +1,7 @@
 {
   "schema": "ets.m46.world_population_evidence.v1",
   "year": 1836,
-  "note": "ETS-M46-WORLD-DATA-AUDIT-R1: recorded 1836 population evidence keyed by the permanent 1836 state UID (authoritative bindings). A state with no row here has an UNKNOWN recorded population (null in the join, never 0). recorded = a whole-state count for the labelled date; partial_count = a count of part of the state's people or land (estimator and scope required); estimate = a documented estimate (estimator and scope required). Not read by the game: no activation.",
+  "note": "ETS-M46-WORLD-DATA-AUDIT-R2: recorded 1836 population evidence keyed by the permanent 1836 state UID (authoritative bindings). A state with no row here takes its candidate from the population R3 package (inputs/population_r3) or stays unknown (null, never 0). recorded = a whole-state count for the labelled date; partial_count / estimate need an estimator and a scope. proxy_for_start = the date is not the 1 January 1836 start: the approved figure stands in for it. Not read by the game: no activation.",
   "rows": [
     {
       "row_id": "POP-0001",
@@ -10,14 +10,23 @@
       "kind": "recorded",
       "value": 108538,
       "unit": "persons",
-      "date": "1836",
+      "date": "1836-12-31",
+      "proxy_for_start": true,
       "scope": "whole_state",
       "estimator": null,
+      "components": [
+        36803,
+        69296,
+        1346,
+        1093
+      ],
+      "scope_constraint": "registered population of the island (free, enslaved and two annexed groups as printed); whether garrison and officials without property are included is not established",
       "evidence": {
         "status": "producer_approved",
-        "source": "SRC-PRODUCER-2026-12-21",
-        "field": "Bourbon/Reunion population 108538 labelled 1836",
-        "upstream_citation": null
+        "source": "SRC-BOURBON-MARINE",
+        "field": "1836-12-31 comparison column, pp. 52-53 (36,803 + 69,296 + 1,346 + 1,093)",
+        "upstream_citation": "https://beta-omk.manioc.org/files/original/11294/SCH13274.pdf#page=64",
+        "approval": "SRC-PRODUCER-2026-12-20"
       }
     }
   ]

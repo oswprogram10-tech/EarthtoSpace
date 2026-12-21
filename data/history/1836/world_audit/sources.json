@@ -1,7 +1,7 @@
 {
   "schema": "ets.m46.world_audit_sources.v1",
   "year": 1836,
-  "note": "ETS-M46-WORLD-DATA-AUDIT-R1 source registry. Every join field names one of these sources and a field/row inside it. Repository inputs are pinned by revision; the join records the revision it was built from and the checker refuses a join whose inputs changed. revision_kind: approved_content_sha256 = the binding file's approved content hash (data/review/sb05_bindings_manifest.json); canonical_json_sha256 = SHA-256 of the parsed JSON re-serialised with sorted keys (line endings and whitespace do not matter); raw_sha256 = SHA-256 of the file bytes (byte-pinned assets only); message = a producer decision, by its date and time.",
+  "note": "ETS-M46-WORLD-DATA-AUDIT-R1/R2 source registry. Every join field names one of these sources and a field/row inside it. Repository inputs are pinned by revision; the join records the revision it was built from and the checker refuses a join whose inputs changed. revision_kind: approved_content_sha256 = the binding file's approved content hash (data/review/sb05_bindings_manifest.json); canonical_json_sha256 = SHA-256 of the parsed JSON re-serialised with sorted keys (line endings and whitespace do not matter); raw_sha256 = SHA-256 of the file bytes (byte-pinned assets only); message = a producer decision, by its date and time.",
   "sources": [
     {"id": "SRC-BIND-EUR", "kind": "repo_file", "path": "assets/maps/history/bindings/EUR/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
     {"id": "SRC-BIND-ASI", "kind": "repo_file", "path": "assets/maps/history/bindings/ASI/state_binding_1836.json", "revision_kind": "approved_content_sha256", "role": "permanent 1836 state UIDs, codes, link (game/readonly), piece UIDs"},
@@ -14,7 +14,22 @@
     {"id": "SRC-RESOURCES", "kind": "repo_file", "path": "data/history/1836/resource_deposits.json", "revision_kind": "canonical_json_sha256", "role": "12 sourced 1836 deposit rows (PR #19): producing / known_undeveloped / hidden_post_start"},
     {"id": "SRC-POP-EVIDENCE", "kind": "repo_file", "path": "data/history/1836/world_audit/population_evidence_1836.json", "revision_kind": "canonical_json_sha256", "role": "recorded / partial / estimated 1836 population rows (this audit)"},
     {"id": "SRC-IND-EVIDENCE", "kind": "repo_file", "path": "data/history/1836/world_audit/industry_evidence_1836.json", "revision_kind": "canonical_json_sha256", "role": "documentary / national-GDP-fallback 1836 facility rows (this audit; none available)"},
-    {"id": "SRC-PRODUCER-2026-12-21", "kind": "producer_decision", "revision_kind": "message", "revision": "2026-12-21T11:07+09:00 ETS-M46-WORLD-DATA-AUDIT-R1", "role": "approves Bourbon/Reunion 108538 labelled 1836; the upstream archival citation was not supplied with the approval"}
+    {"id": "SRC-PRODUCER-2026-12-20", "kind": "producer_decision", "revision_kind": "message", "revision": "2026-12-20T12:53:17+09:00 use approval of Bourbon 108538 (relayed in ETS-M46-WORLD-DATA-AUDIT-R2)", "role": "approves the 1836-12-31 Bourbon total as a stand-in for the 1 January 1836 start"},
+    {"id": "SRC-BOURBON-MARINE", "kind": "external_document", "revision_kind": "message", "revision": "Ministère de la Marine, États de population ... colonies françaises 1837 (1839), pp. 52-53, PDF p. 64: https://beta-omk.manioc.org/files/original/11294/SCH13274.pdf#page=64", "role": "printed 1836-12-31 comparison column for Bourbon (four groups); the figures are cited, no text copied"},
+    {"id": "SRC-ARCHIVES", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/archives.json", "revision_kind": "canonical_json_sha256", "role": "ZIP and member SHA-256 of the four evidence packages; the committed input tables must match them byte for byte"},
+    {"id": "SRC-POP-R3", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/population_r3/states_1295.tsv", "revision_kind": "raw_sha256", "role": "population R3: one start-population candidate per state (1,253 values, 42 holds), coverage class, date, confidence, source URL"},
+    {"id": "SRC-POP-R3-CHANGES", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/population_r3/changes.tsv", "revision_kind": "raw_sha256", "role": "population R3: the 7 replaced/filled values with formula and range"},
+    {"id": "SRC-POP-R3-BINDINGS", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/population_r3/r1_bindings.tsv", "revision_kind": "raw_sha256", "role": "binding hashes the population package was built on (must equal the approved ones)"},
+    {"id": "SRC-IND-R2-EVIDENCE", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/industry_r2/ETS-M46-1836-Industry-R2-Evidence.tsv", "revision_kind": "raw_sha256", "role": "industry R2: 471 evidence rows (class, date, access, confidence, zero claim)"},
+    {"id": "SRC-IND-R2-MANIFEST", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/industry_r2/ETS-M46-1836-Industry-R2-Manifest.tsv", "revision_kind": "raw_sha256", "role": "industry R2: primary class per state (1,295 rows)"},
+    {"id": "SRC-FAC-R3-KEYAUDIT", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/facilities_r3/KeyAudit.tsv", "revision_kind": "raw_sha256", "role": "facilities R3: 7,770 state x facility-key rows (legacy class, R2 candidate, R3 delta, room)"},
+    {"id": "SRC-FAC-R3-STATES", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/facilities_r3/States.tsv", "revision_kind": "raw_sha256", "role": "facilities R3: budget scope and method per state (GDP = MPD_1836 / MPD_NEAR; others are population or land models)"},
+    {"id": "SRC-FAC-R3-BUDGET", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/facilities_r3/BudgetScopes.tsv", "revision_kind": "raw_sha256", "role": "facilities R3: budget scopes (GDP source year and value or population alternative)"},
+    {"id": "SRC-FAC-R3-DELTA", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/facilities_r3/Delta.tsv", "revision_kind": "raw_sha256", "role": "facilities R3: the 49 R3 additions (already inside KeyAudit r3_delta; never added again)"},
+    {"id": "SRC-FAC-R3-LEGACY", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/facilities_r3/LegacyExceptionsIndex.tsv", "revision_kind": "raw_sha256", "role": "facilities R3: the 169 legacy over-cap pairs"},
+    {"id": "SRC-RES-R2-INPUT", "kind": "repo_file", "path": "data/history/1836/world_audit/inputs/resource_r2/resource_deposits.r2.json", "revision_kind": "raw_sha256", "role": "resource R2 input: the 12 deposit rows as handed over (cross-checked against the official file)"},
+    {"id": "SRC-BELGIUM-PILOT", "kind": "repo_file", "path": "data/history/1836/belgium_pilot.json", "revision_kind": "canonical_json_sha256", "role": "opt-in Belgium pilot: its own 8 province values and footprint (sim_base_uids, 7 mixed bases left unowned)"},
+    {"id": "SRC-BELGIUM-SCENARIO", "kind": "repo_file", "path": "data/scenario_1836_belgium_pilot.json", "revision_kind": "canonical_json_sha256", "role": "opt-in Belgium pilot scenario: pilot simulation values (population units, region_provinces)"}
   ],
   "input_availability": {
     "checked": "2026-12-21",
@@ -34,8 +49,33 @@
       "fullText contains GDP with 1836 or Maddison: design reviews only, no national GDP series"
     ],
     "drive_documents_seen_not_tables": [
-      {"id": "1dfo8mDOO8Ei9saQfOQyGadq2jyav68tdFPLVT7TdQEk", "title": "EarthtoSpace | 1836년 세계 주민 문화 후보 목록", "modified": "2026-12-18T13:15:56Z", "why_not_used": "culture candidates; explicitly not a population distribution"},
-      {"id": "14nVNj4ISnyUl894YT_FE-vB3PT-wM1TXMPdVznnqHjw", "title": "EarthtoSpace 2단계 경제·산업·기업 토론 기록 · 합의 후보", "modified": "2026-12-14T13:50:12Z", "why_not_used": "design debate, no per-state facility table"}
-    ]
+      {
+        "id": "1dfo8mDOO8Ei9saQfOQyGadq2jyav68tdFPLVT7TdQEk",
+        "title": "EarthtoSpace | 1836년 세계 주민 문화 후보 목록",
+        "modified": "2026-12-18T13:15:56Z",
+        "why_not_used": "culture candidates; explicitly not a population distribution"
+      },
+      {
+        "id": "14nVNj4ISnyUl894YT_FE-vB3PT-wM1TXMPdVznnqHjw",
+        "title": "EarthtoSpace 2단계 경제·산업·기업 토론 기록 · 합의 후보",
+        "modified": "2026-12-14T13:50:12Z",
+        "why_not_used": "design debate, no per-state facility table"
+      }
+    ],
+    "r2_packages": {
+      "checked": "2026-12-21",
+      "supplied": [
+        "population R3 (ETS_M46_1836_population_1a0b114_r3.zip): 1,295 state rows, 1,253 values (1,110 grid proxy), 42 holds",
+        "industry R2 (ETS-M46-1836-Industry-R2-Research.zip): 471 evidence rows on 315 states, 1,295-row manifest",
+        "facilities R3 (ETS-M46-1836-Facilities-R3-Offline.zip): KeyAudit 7,770 rows (1,295 x 6 keys), 49 R3 delta rows, 169 legacy over-cap rows",
+        "resource R2 input (ETS-M46-Resource-R2-input.zip): the same 12 deposit rows as data/history/1836/resource_deposits.json"
+      ],
+      "not_supplied": [
+        "facilities R2 FacilityLedger.tsv (named by KeyAudit r2_lookup): R2 candidates are read from KeyAudit r2_candidate",
+        "a per-state national GDP table outside the facilities budget scopes (Maddison year and source id only)",
+        "any table giving a facility start level from a document (documentary facility levels: 0)"
+      ],
+      "raw_sources": "Only the package tables are committed (byte for byte, inputs/archives.json); no source document text is copied."
+    }
   }
 }

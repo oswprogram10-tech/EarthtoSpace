@@ -1,0 +1,170 @@
+scenario_year	state_uid	state_code	owner_code	continent	name_ko	binding	building_key	legacy_class	new_added	original
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1650822111	hist1836.FRA_BRITTANY	GAME_FRA	EU	브르타뉴	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	547119753	hist1836.FRA_BURGUNDY	GAME_FRA	EU	부르고뉴	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	547119753	hist1836.FRA_BURGUNDY	GAME_FRA	EU	부르고뉴	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	547119753	hist1836.FRA_BURGUNDY	GAME_FRA	EU	부르고뉴	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1182737656	hist1836.FRA_FLANDERS	GAME_FRA	EU	플랑드르·아르투아	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1182737656	hist1836.FRA_FLANDERS	GAME_FRA	EU	플랑드르·아르투아	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1182737656	hist1836.FRA_FLANDERS	GAME_FRA	EU	플랑드르·아르투아	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1904159653	hist1836.FRA_GUYENNE	GAME_FRA	EU	기엔	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1784858945	hist1836.FRA_LORRAINE	GAME_FRA	EU	로렌	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	433154315	hist1836.FRA_LYONNAIS	GAME_FRA	EU	리오네·도피네	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	433154315	hist1836.FRA_LYONNAIS	GAME_FRA	EU	리오네·도피네	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	433154315	hist1836.FRA_LYONNAIS	GAME_FRA	EU	리오네·도피네	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	433154315	hist1836.FRA_LYONNAIS	GAME_FRA	EU	리오네·도피네	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	433154315	hist1836.FRA_LYONNAIS	GAME_FRA	EU	리오네·도피네	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	559311919	hist1836.FRA_NORMANDY	GAME_FRA	EU	노르망디	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	559311919	hist1836.FRA_NORMANDY	GAME_FRA	EU	노르망디	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	559311919	hist1836.FRA_NORMANDY	GAME_FRA	EU	노르망디	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	559311919	hist1836.FRA_NORMANDY	GAME_FRA	EU	노르망디	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	559311919	hist1836.FRA_NORMANDY	GAME_FRA	EU	노르망디	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1685502776	hist1836.FRA_PARIS	GAME_FRA	EU	일드프랑스	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2045951392	hist1836.FRA_PICARDY	GAME_FRA	EU	피카르디	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	734299986	hist1836.FRA_POITOU	GAME_FRA	EU	푸아투	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	224836543	hist1836.FRA_TOULOUSE	GAME_FRA	EU	툴루즈·가스코뉴	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	224836543	hist1836.FRA_TOULOUSE	GAME_FRA	EU	툴루즈·가스코뉴	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	224836543	hist1836.FRA_TOULOUSE	GAME_FRA	EU	툴루즈·가스코뉴	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1480184679	hist1836.FRA_TOURAINE	GAME_FRA	EU	투렌·앙주	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	720491363	hist1836.GBR_CONNACHT	GAME_GBR	EU	코노트	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	854085555	hist1836.GBR_LANCASHIRE	GAME_GBR	EU	랭커셔·체셔	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	854085555	hist1836.GBR_LANCASHIRE	GAME_GBR	EU	랭커셔·체셔	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	854085555	hist1836.GBR_LANCASHIRE	GAME_GBR	EU	랭커셔·체셔	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1964007328	hist1836.GBR_LEINSTER	GAME_GBR	EU	렌스터	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1964007328	hist1836.GBR_LEINSTER	GAME_GBR	EU	렌스터	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1964007328	hist1836.GBR_LEINSTER	GAME_GBR	EU	렌스터	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1701971984	hist1836.GBR_LONDON	GAME_GBR	EU	런던·홈카운티	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1701971984	hist1836.GBR_LONDON	GAME_GBR	EU	런던·홈카운티	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1701971984	hist1836.GBR_LONDON	GAME_GBR	EU	런던·홈카운티	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1701971984	hist1836.GBR_LONDON	GAME_GBR	EU	런던·홈카운티	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1701971984	hist1836.GBR_LONDON	GAME_GBR	EU	런던·홈카운티	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1883663628	hist1836.GBR_MUNSTER	GAME_GBR	EU	먼스터	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1883663628	hist1836.GBR_MUNSTER	GAME_GBR	EU	먼스터	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1883663628	hist1836.GBR_MUNSTER	GAME_GBR	EU	먼스터	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1883663628	hist1836.GBR_MUNSTER	GAME_GBR	EU	먼스터	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1883663628	hist1836.GBR_MUNSTER	GAME_GBR	EU	먼스터	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1943380905	hist1836.GBR_SCOTTISH_LOWLANDS	GAME_GBR	EU	스코틀랜드 저지대	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1943380905	hist1836.GBR_SCOTTISH_LOWLANDS	GAME_GBR	EU	스코틀랜드 저지대	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1943380905	hist1836.GBR_SCOTTISH_LOWLANDS	GAME_GBR	EU	스코틀랜드 저지대	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	636213154	hist1836.GBR_SOUTH_COAST	GAME_GBR	EU	잉글랜드 남부	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1454422372	hist1836.GBR_ULSTER	GAME_GBR	EU	얼스터	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1454422372	hist1836.GBR_ULSTER	GAME_GBR	EU	얼스터	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1454422372	hist1836.GBR_ULSTER	GAME_GBR	EU	얼스터	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1454422372	hist1836.GBR_ULSTER	GAME_GBR	EU	얼스터	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1454422372	hist1836.GBR_ULSTER	GAME_GBR	EU	얼스터	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337321207	hist1836.GBR_WEST_COUNTRY	GAME_GBR	EU	웨스트컨트리	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1252698003	hist1836.GBR_WEST_MIDLANDS	GAME_GBR	EU	웨스트미들랜즈	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1405205015	hist1836.GBR_YORKSHIRE	GAME_GBR	EU	요크셔	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	699104984	hist1836.PRU_BRANDENBURG	GAME_PRU	EU	브란덴부르크	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	699104984	hist1836.PRU_BRANDENBURG	GAME_PRU	EU	브란덴부르크	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	699104984	hist1836.PRU_BRANDENBURG	GAME_PRU	EU	브란덴부르크	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	677020898	hist1836.PRU_SAXONY	GAME_PRU	EU	작센 주	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1430730338	hist1836.PRU_SILESIA	GAME_PRU	EU	슐레지엔	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1011863212	hist1836.PRU_WESTPHALIA	GAME_PRU	EU	베스트팔렌·니더라인	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1011863212	hist1836.PRU_WESTPHALIA	GAME_PRU	EU	베스트팔렌·니더라인	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1011863212	hist1836.PRU_WESTPHALIA	GAME_PRU	EU	베스트팔렌·니더라인	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1011863212	hist1836.PRU_WESTPHALIA	GAME_PRU	EU	베스트팔렌·니더라인	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1011863212	hist1836.PRU_WESTPHALIA	GAME_PRU	EU	베스트팔렌·니더라인	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1881651500	hist1836.DEI_CENTRAL_JAVA	GAME_DEI	AS	중부 자바	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	505811291	hist1836.DEI_EAST_JAVA	GAME_DEI	AS	동부 자바·마두라	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1728283450	hist1836.GBR_BENGAL	GAME_GBR	AS	벵골	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	679176246	hist1836.GBR_BIHAR	GAME_GBR	AS	비하르	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1410339445	hist1836.GBR_BOMBAY	GAME_GBR	AS	봄베이	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1515196003	hist1836.GBR_CHITTAGONG	GAME_GBR	AS	치타공	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1515196003	hist1836.GBR_CHITTAGONG	GAME_GBR	AS	치타공	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1515196003	hist1836.GBR_CHITTAGONG	GAME_GBR	AS	치타공	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1515196003	hist1836.GBR_CHITTAGONG	GAME_GBR	AS	치타공	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1515196003	hist1836.GBR_CHITTAGONG	GAME_GBR	AS	치타공	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1481800132	hist1836.GBR_DACCA	GAME_GBR	AS	다카	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	826538071	hist1836.GBR_DELHI	GAME_GBR	AS	델리 지구	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	826538071	hist1836.GBR_DELHI	GAME_GBR	AS	델리 지구	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	826538071	hist1836.GBR_DELHI	GAME_GBR	AS	델리 지구	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	826538071	hist1836.GBR_DELHI	GAME_GBR	AS	델리 지구	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	826538071	hist1836.GBR_DELHI	GAME_GBR	AS	델리 지구	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	462232357	hist1836.GBR_MADRAS	GAME_GBR	AS	마드라스	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337050419	hist1836.GBR_MALABAR	GAME_GBR	AS	말라바르	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337050419	hist1836.GBR_MALABAR	GAME_GBR	AS	말라바르	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337050419	hist1836.GBR_MALABAR	GAME_GBR	AS	말라바르	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337050419	hist1836.GBR_MALABAR	GAME_GBR	AS	말라바르	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	337050419	hist1836.GBR_MALABAR	GAME_GBR	AS	말라바르	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	118910112	hist1836.GBR_MYSORE	GAME_GBR	AS	마이소르	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1385102389	hist1836.GBR_NORTHERN_CIRCARS	GAME_GBR	AS	북부 시르카르	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	2138389177	hist1836.GBR_NORTH_WESTERN_PROVINCES	GAME_GBR	AS	북서주	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	165733389	hist1836.GBR_ORISSA	GAME_GBR	AS	오리사	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1421115283	hist1836.GBR_RAJSHAHI	GAME_GBR	AS	라지샤히	game	building.construction_sector	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	1556937315	hist1836.GBR_SYLHET	GAME_GBR	AS	실헷	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	244143908	hist1836.USA_NEW_YORK	GAME_USA	NA	뉴욕	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	244143908	hist1836.USA_NEW_YORK	GAME_USA	NA	뉴욕	game	building.earth_mine	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	244143908	hist1836.USA_NEW_YORK	GAME_USA	NA	뉴욕	game	building.earth_steel_mill	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	244143908	hist1836.USA_NEW_YORK	GAME_USA	NA	뉴욕	game	building.earth_hitech_fab	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	244143908	hist1836.USA_NEW_YORK	GAME_USA	NA	뉴욕	game	building.earth_power_plant	GT10	0	R2-Placement/LegacyOver10.tsv
+1836	726518447	hist1836.USA_PENNSYLVANIA	GAME_USA	NA	펜실베이니아	game	building.earth_farm	GT10	0	R2-Placement/LegacyOver10.tsv

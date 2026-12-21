@@ -1,17 +1,21 @@
-"""ETS-M46-WORLD-DATA-AUDIT-R1: the standalone 1836 world-state join (population / resources / industry).
+"""ETS-M46-WORLD-DATA-AUDIT-R1/R2: the standalone 1836 world-state join (population / resources / industry).
 
 The join is audit data only (the game does not read it). These tests pin: the counted baseline (1,295 states, not
 178), one row per permanent state UID, reproducibility (rebuild == committed file, byte for byte), source revisions,
-the population rules (Bourbon 108538 labelled 1836, legacy estimate kept apart, unknown = null never 0, partial
-counts need an estimator and scope), the resource rules (four statuses kept apart, known undeveloped = no start
-output, splits by transferred land area with conservation) and the industry rules (documentary first, GDP
-fallback only for evidence-absent states, <= 10 start levels including existing stock, legacy over-cap kept and
-flagged, never stacked twice).
+the four R2 evidence packages (committed tables == ZIP members; population R3 1,253 values / 1,110 grid / 42 holds,
+industry R2 471 rows on 315 states, facilities R3 7,770 key rows, resource R2 12 deposits), the population rules
+(Bourbon 108538 as the approved 1836-12-31 year-end stand-in with its four printed parts, record / partial / grid /
+zero / hold kept apart, legacy estimate, simulation and Belgian pilot values kept apart and never summed, unknown =
+null never 0), the Belgian mixed parents (never given whole to a region), the resource rules (four statuses kept
+apart, splits by transferred land area with conservation) and the industry rules (documentary first, GDP fallback
+only for evidence-absent states, <= 10 start levels including existing stock, R3 delta counted once, the 169 legacy
+over-cap pairs flagged and never reduced).
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -92,23 +96,38 @@ def test_every_input_revision_is_recorded_and_named_in_sources(join, inputs):
         for d in r["resources"]["deposits"]:
             refs.add(d["ref"]["src"])
         p = r["population"]
-        for part in ("legacy_estimate", "sim_activation", "recorded"):
+        for part in ("legacy_estimate", "sim_activation", "recorded", "candidate", "belgium_pilot"):
             if p[part]:
                 refs.add(p[part]["ref"]["src"])
+        if p["belgium_pilot"]:
+            refs.add(p["belgium_pilot"]["sim_ref"]["src"])
+        if p["recorded"]:
+            refs.update((p["recorded"]["evidence_source"], p["recorded"]["approval"]))
+        ind = r["industry"]
+        refs.update(e["ref"]["src"] for e in ind["evidence"])
+        refs.update((ind["primary"]["ref"]["src"], ind["facilities"]["ref"]["src"]))
+        refs.update(k["ref"]["src"] for k in ind["facilities"]["keys"])
     assert refs <= ids
+    assert {"SRC-POP-R3", "SRC-IND-R2-EVIDENCE", "SRC-IND-R2-MANIFEST", "SRC-FAC-R3-KEYAUDIT", "SRC-FAC-R3-STATES",
+            "SRC-BELGIUM-PILOT", "SRC-BELGIUM-SCENARIO", "SRC-BOURBON-MARINE", "SRC-PRODUCER-2026-12-20"} <= refs
 
 
-def test_changed_input_makes_the_check_fail_until_rebuilt(tmp_path):
+def _copy_inputs(tmp_path):
     for rel in ("data/history/1836/world_audit", "data/review", "assets/maps/history/bindings"):
         shutil.copytree(ROOT / rel, tmp_path / rel)
     for rel in ("data/history/1836/countries.json", "data/history/1836/resource_deposits.json",
+                "data/history/1836/belgium_pilot.json", "data/scenario_1836_belgium_pilot.json",
                 "data/scenario_1836.json", "assets/maps/history/world_1836/world_1836_geo.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, tmp_path / rel)
+
+
+def test_changed_input_makes_the_check_fail_until_rebuilt(tmp_path):
+    _copy_inputs(tmp_path)
     assert wda.check(tmp_path) == []
     pop = tmp_path / "data/history/1836/world_audit/population_evidence_1836.json"
     raw = json.loads(pop.read_text(encoding="utf-8"))
-    raw["rows"][0]["date"] = "1836-12-31"
+    raw["rows"][0]["scope_constraint"] += " (edited)"
     pop.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     problems = wda.check(tmp_path)
     assert any("SRC-POP-EVIDENCE" in p for p in problems)
@@ -134,26 +153,47 @@ def test_unapproved_binding_is_refused(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ population
-def test_bourbon_recorded_1836_kept_apart_from_legacy_and_sim(join):
+def test_bourbon_approved_year_end_proxy_kept_apart_from_legacy_and_sim(join, inputs):
     p = _row(join, BOURBON)["population"]
-    assert p["status"] == "recorded"
-    assert p["recorded"]["value"] == 108538 and p["recorded"]["date"] == "1836"
-    assert p["recorded"]["evidence_source"] == "SRC-PRODUCER-2026-12-21"
+    assert p["status"] == "approved_year_end_proxy"
+    rec = p["recorded"]
+    # the 1836-12-31 comparison column of the Marine table (pp. 52-53), not a 1 January count: a labelled stand-in
+    assert rec["value"] == 108538 and rec["date"] == "1836-12-31" and rec["proxy_for_start"] is True
+    assert rec["components"] == [36803, 69296, 1346, 1093] and sum(rec["components"]) == 108538
+    assert "garrison" in rec["scope_constraint"]
+    assert rec["evidence_source"] == "SRC-BOURBON-MARINE" and rec["approval"] == "SRC-PRODUCER-2026-12-20"
+    reg = {s["id"]: s for s in inputs["sources"]["sources"]}
+    assert reg["SRC-PRODUCER-2026-12-20"]["revision"].startswith("2026-12-20T12:53:17+09:00")
+    assert "SCH13274.pdf#page=64" in reg["SRC-BOURBON-MARINE"]["revision"]
+    assert p["candidate"]["value"] == 108538 and p["candidate"]["coverage_status"] == "approved_year_proxy"
     assert p["legacy_estimate"]["value"] == 100000 and p["legacy_estimate"]["date"] == "1830s-1840s"
     assert p["sim_activation"]["people"] == 100000  # the game still starts with its own number: no activation
     assert p["recorded_minus_legacy"] == 8538
+    assert wda.bourbon_errors(inputs, {}) == []
+
+
+def test_bourbon_mismatch_between_evidence_and_r3_is_refused(inputs):
+    bad = dict(inputs, population=copy.deepcopy(inputs["population"]))
+    bad["population"]["rows"][0]["value"] = 108539
+    assert any("부르봉" in e for e in wda.bourbon_errors(bad, {}))
+    bad["population"]["rows"][0]["value"] = 108538
+    bad["population"]["rows"][0]["evidence"]["approval"] = "SRC-NOPE"
+    assert any("승인" in e for e in wda.bourbon_errors(bad, {}))
 
 
 def test_unknown_population_is_null_never_zero(join):
-    unknown = [r for r in join["rows"] if r["population"]["status"] == "unknown"]
-    assert len(unknown) == 1117
-    for r in unknown:
+    held = [r for r in join["rows"] if r["population"]["status"] == "hold_unknown"]
+    assert len(held) == 42
+    for r in held:
         p = r["population"]
-        assert r["link"] == "readonly"
-        assert p["recorded"] is None and p["legacy_estimate"] is None and p["sim_activation"] is None
-        assert p["partial"] == []
+        assert p["candidate"]["value"] is None and p["candidate"]["decision"] == "hold"
+        assert p["recorded"] is None and p["partial"] == []
+    # no zero anywhere: no state has an evidenced zero (historical_zero is never 'established')
+    assert all(r["population"]["status"] != "evidenced_zero" for r in join["rows"])
     for r in join["rows"]:
         p = r["population"]
+        assert p["candidate"]["historical_zero"] != wda.ZERO_ESTABLISHED
+        assert p["candidate"]["value"] is None or p["candidate"]["value"] >= 1
         for part in ("recorded", "legacy_estimate"):
             assert p[part] is None or p[part]["value"] >= 1
 
@@ -164,8 +204,8 @@ def test_legacy_estimate_equals_sim_activation_for_every_play_state(join):
     for r in play:
         p = r["population"]
         assert p["legacy_estimate"]["value"] == p["sim_activation"]["people"], r["state_code"]
-        assert p["status"] in ("recorded", "legacy_estimate_only")
-    assert sum(r["population"]["status"] == "recorded" for r in join["rows"]) == 1
+        assert p["candidate"]["value"] is not None  # every play state has an R3 candidate, kept apart from both
+    assert sum(r["population"]["recorded"] is not None for r in join["rows"]) == 1
 
 
 def _pop(**kw):
@@ -184,6 +224,11 @@ def _pop(**kw):
     ({"state_code": "hist1836.FRA_ALSACE"}, "UID"),
     ({"date": ""}, "date"),
     ({"evidence": {"status": "guess", "source": "x", "field": "y"}}, "evidence"),
+    ({"date": "1836-12-31"}, "proxy_for_start"),
+    ({"components": [600, 300]}, "components"),
+    ({"components": [1000, -1]}, "components"),
+    ({"scope_constraint": " "}, "scope_constraint"),
+    ({"guess": 1}, "규격"),
 ])
 def test_population_contract_refuses(by_uid, change, fragment):
     errs = wda.population_errors(_pop(**change), by_uid)
@@ -272,8 +317,8 @@ def test_transferred_area_uses_real_piece_areas(inputs, by_uid):
 def test_industry_has_no_fabricated_rows_and_legacy_over_cap_is_flagged(join, inputs):
     assert inputs["industry"]["rows"] == []
     cov = join["coverage_by_team"]["ALL"]
-    assert (cov["ind_documented"], cov["ind_gdp_fallback"]) == (0, 0)
-    assert (cov["ind_legacy_sim_only"], cov["ind_unknown"]) == (178, 1117)
+    assert (cov["ind_accepted_documentary"], cov["ind_accepted_gdp_fallback"]) == (0, 0)
+    assert (cov["ind_documentary_1836"], cov["ind_indirect_only"], cov["ind_unknown_hold"]) == (84, 231, 980)
     assert cov["ind_legacy_over_cap_pairs"] == join["overlaps"]["legacy_over_cap_pairs"] == 169
     java = _row(join, "hist1836.DEI_CENTRAL_JAVA")["industry"]
     assert java["legacy_sim_levels"]["building.earth_farm"] == 24  # kept as it is
@@ -281,7 +326,7 @@ def test_industry_has_no_fabricated_rows_and_legacy_over_cap_is_flagged(join, in
     for r in join["rows"]:
         ind = r["industry"]
         if r["link"] == "readonly":
-            assert ind["legacy_sim_levels"] is None and ind["status"] == "unknown"
+            assert ind["legacy_sim_levels"] is None
         for k in ind["legacy_over_cap"]:
             assert ind["legacy_sim_levels"][k] > wda.FACILITY_CAP
 
@@ -346,6 +391,194 @@ def test_industry_cap_is_10_in_the_official_file(inputs):
     bad = copy.deepcopy(inputs["industry"])
     bad["cap_per_facility_type"] = 12
     assert wda.industry_errors(bad, {}, {}, set())
+
+
+# ------------------------------------------------------------------------------------------------ R2 packages
+ZIPS = {"population_r3": "33204c8204b7cf7c240c15f3627d64b4f752c32138df931f767da376062460aa",
+        "industry_r2": "8af80bee", "facilities_r3": "89d4cde1", "resource_r2": "a01488cd"}
+
+
+def test_committed_input_tables_are_the_zip_members_byte_for_byte(inputs):
+    pk = {p["id"]: p for p in inputs["archives"]["packages"]}
+    assert set(pk) == set(ZIPS)
+    for pid, sha in ZIPS.items():
+        assert pk[pid]["zip_sha256"].startswith(sha)
+        for fn, c in pk[pid]["committed"].items():
+            raw = (ROOT / wda.INPUTS_DIR / pid / fn).read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == c["sha256"] == pk[pid]["members"][c["member"]], fn
+    assert sum(len(p["committed"]) for p in pk.values()) == 11
+
+
+def test_edited_input_table_is_refused(tmp_path):
+    _copy_inputs(tmp_path)
+    p = tmp_path / wda.INPUTS_DIR / "facilities_r3" / "KeyAudit.tsv"
+    p.write_bytes(p.read_bytes().replace(b"\tGT10\t0\t0\t", b"\tGT10\t0\t1\t", 1))
+    with pytest.raises(wda.AuditError, match="ZIP"):
+        wda.load_inputs(tmp_path)
+
+
+def test_every_package_row_matches_the_authoritative_uid_code_and_link(inputs, by_uid):
+    for key, name in (("pop_r3", "pop"), ("pop_r3_changes", "chg"), ("ind_evidence", "ev"), ("ind_manifest", "mf"),
+                      ("fac_keys", "ka"), ("fac_states", "st"), ("fac_delta", "d"), ("fac_legacy", "lx")):
+        assert wda.uid_code_errors(inputs[key], by_uid, name) == [], key
+    bad = [dict(inputs["pop_r3"][0], state_code="hist1836.FRA_ALSACE")]
+    assert any("코드" in e for e in wda.uid_code_errors(bad, by_uid, "pop"))
+    bad = [dict(inputs["pop_r3"][0], link="game" if inputs["pop_r3"][0]["link"] == "readonly" else "readonly")]
+    assert any("link" in e for e in wda.uid_code_errors(bad, by_uid, "pop"))
+
+
+def test_population_r3_classes_are_kept_apart_per_state(join, inputs):
+    assert len(inputs["pop_r3"]) == 1295
+    cov = join["coverage_by_team"]["ALL"]
+    got = {b: cov[f"pop_{b}"] for b in wda.POP_BUCKETS}
+    assert got == {"record_start_date": 8, "record_1836_year": 10, "approved_year_end_proxy": 1,
+                   "off_date_record_proxy": 111, "partial_estimate": 13, "grid_estimate": 1110,
+                   "evidenced_zero": 0, "hold_unknown": 42}
+    assert cov["pop_joined_value"] == 1253 == 1295 - 42
+    for team in wda.TEAMS + ("ALL",):
+        c = join["coverage_by_team"][team]
+        assert sum(c[f"pop_{b}"] for b in wda.POP_BUCKETS) == c["states"], team
+        assert c["pop_joined_value"] + c["pop_hold_unknown"] == c["states"], team
+    grid = [r for r in join["rows"] if r["population"]["status"] == "grid_estimate"]
+    assert all(r["population"]["candidate"]["coverage_status"] == "grid_proxy" for r in grid)
+    assert all(r["population"]["candidate"]["date"] != wda.START_DATE for r in grid)
+
+
+def test_population_r3_contract_refuses_zero_or_value_on_a_hold(inputs, by_uid):
+    assert wda.pop_r3_errors(inputs, by_uid) == []
+    rows = copy.deepcopy(inputs["pop_r3"])
+    held = next(r for r in rows if r["decision"] == "hold")
+    held["start_population_persons"] = "1200"
+    grid = next(r for r in rows if r["coverage_status"] == "grid_proxy")
+    grid["start_population_persons"] = "0"
+    errs = wda.pop_r3_errors(dict(inputs, pop_r3=rows), by_uid)
+    assert any("0은 근거 있는 0" in e for e in errs) and any("수치 분류" in e or "decision" in e for e in errs)
+
+
+def test_belgium_canon_and_pilot_values_are_separate_fields(join):
+    bel = [r for r in join["rows"] if r["population"]["belgium_pilot"]]
+    assert len(bel) == 8 and all(r["link"] == "readonly" for r in bel)
+    for r in bel:
+        p = r["population"]
+        cand, pilot = p["candidate"], p["belgium_pilot"]
+        assert cand["ref"]["src"] == "SRC-POP-R3" and pilot["ref"]["src"] == "SRC-BELGIUM-PILOT"
+        assert cand["coverage_status"] == "dated_admin_total" and cand["date"] == pilot["date"] == "1836-01-01"
+        assert pilot["equals_candidate"] is (cand["value"] == pilot["value"]) is True  # equal, still two fields
+        assert pilot["sim_people"] == pilot["sim_units"] * 10 and abs(pilot["sim_people"] - pilot["value"]) < 20
+        assert pilot["activation"] == "opt_in_pilot_off_by_default"
+        assert p["sim_activation"] is None and p["legacy_estimate"] is None  # not in the default scenario
+        assert set(pilot["sim_base_uids"]).isdisjoint(wda.BELGIUM_MIXED_BASES)
+    assert join["overlaps"]["belgium_pilot_and_r3_candidate"] == sorted(r["state_code"] for r in bel)
+
+
+def test_belgium_mixed_parents_are_never_given_whole(join, inputs, by_uid):
+    parents = join["belgium_parents"]
+    assert [p["base_uid"] for p in parents if p["mixed"]] == list(wda.BELGIUM_MIXED_BASES)
+    assert [p["base_uid"] for p in parents if not p["mixed"]] == [279, 280, 281, 284, 286, 288]
+    b287 = next(p for p in parents if p["base_uid"] == 287)["units"]
+    assert {c: u["pieces"] for c, u in b287.items()} == {"hist1836.EUR.BEL_LIEGE": 5,
+                                                         "hist1836.EUR.ONE_LUXEMBOURG": 3, "hist1836.EUR.PRU_PRH": 5}
+    assert wda.belgium_errors(inputs, by_uid, parents) == []
+    scen = copy.deepcopy(inputs["belgium_scenario"]["geography"])
+    scen["region_provinces"]["hist1836.EUR.BEL_BRABANT"] = sorted(
+        scen["region_provinces"]["hist1836.EUR.BEL_BRABANT"] + [278])
+    bad = dict(inputs, belgium_scenario=dict(inputs["belgium_scenario"], geography=scen))
+    errs = wda.belgium_errors(bad, by_uid, parents)
+    assert any("혼합 부모 278" in e for e in errs)
+
+
+def test_industry_r2_evidence_joined_by_uid_with_specific_zero_apart(join, inputs, by_uid):
+    assert len(inputs["ind_evidence"]) == 471 and len({r["state_uid"] for r in inputs["ind_evidence"]}) == 315
+    assert wda.ind_r2_errors(inputs, by_uid) == []
+    assert join["coverage_by_team"]["ALL"]["ind_evidence_rows"] == 471
+    assert sum(bool(r["industry"]["evidence"]) for r in join["rows"]) == 315
+    zero = [(r["state_code"], z) for r in join["rows"] for z in r["industry"]["specific_zero"]]
+    assert zero == [("hist1836.AFR.MOROCCO_SOUS", "IND0419")]
+    for team in wda.TEAMS + ("ALL",):
+        c = join["coverage_by_team"][team]
+        assert c["ind_documentary_1836"] + c["ind_indirect_only"] + c["ind_unknown_hold"] == c["states"]
+    mf = copy.deepcopy(inputs["ind_manifest"])
+    row = next(m for m in mf if m["evidence_ids"])
+    row["evidence_ids"] += ",IND9999"
+    assert any("evidence_ids" in e for e in wda.ind_r2_errors(dict(inputs, ind_manifest=mf), by_uid))
+
+
+def test_facility_candidates_counted_once_and_split_by_decision(join, inputs):
+    f = join["facility_totals"]
+    assert (len(inputs["fac_keys"]), len(inputs["fac_delta"])) == (7770, 49)
+    assert (f["r2_levels"], f["r3_levels"], f["new_levels"]) == (788, 49, 837)
+    # R3 Delta rows are inside KeyAudit r3_delta: the join never adds them a second time
+    assert f["new_levels"] == sum(int(r["cumulative_candidate"]) for r in inputs["fac_keys"])
+    assert f["r3_levels"] == sum(int(r["add_level"]) for r in inputs["fac_delta"])
+    assert f["pairs_by_decision"] == {"gdp_fallback_candidate": 165, "hold_documentary_first": 13,
+                                      "hold_no_document_or_gdp": 359, "refuse_over_cap": 0}
+    assert f["levels_by_decision"] == {"gdp_fallback_candidate": 366, "hold_documentary_first": 24,
+                                       "hold_no_document_or_gdp": 447, "refuse_over_cap": 0}
+    assert sum(f["levels_by_decision"].values()) == f["new_levels"]
+    assert f["documentary_facility_levels"] == 0
+    for r in join["rows"]:
+        fac = r["industry"]["facilities"]
+        doc = r["industry"]["status"] == "documentary_1836"
+        for k in fac["keys"]:
+            assert k["legacy"] + k["new"] <= wda.FACILITY_CAP or k["new"] == 0
+            if k["decision"] == "gdp_fallback_candidate":
+                assert fac["method"] in wda.FAC_GDP_METHODS and not doc
+            if k["decision"] == "hold_documentary_first":
+                assert fac["method"] in wda.FAC_GDP_METHODS and doc
+
+
+def test_legacy_over_cap_169_pairs_flagged_never_reduced(join, inputs):
+    legacy = wda.legacy_levels(inputs["scenario"])
+    f = join["facility_totals"]
+    over = [(r["state_code"], k) for r in join["rows"] for k in r["industry"]["facilities"]["keys"]
+            if k["legacy_over_cap_flag"]]
+    assert len(over) == f["legacy_over_cap_pairs"] == join["overlaps"]["legacy_over_cap_pairs"] == 169
+    assert len(inputs["fac_legacy"]) == 169
+    kept = 0
+    for code, k in over:
+        assert k["legacy"] == legacy[code][k["key"]] > wda.FACILITY_CAP  # exactly the scenario level, not cut
+        assert k["new"] == 0 and k["decision"] is None and k["legacy_class"] == "GT10"
+        kept += k["legacy"]
+    assert kept == f["legacy_over_cap_levels_kept"] == 5056
+
+
+@pytest.mark.parametrize("legacy, new, method, doc, want", [
+    (0, 0, "MPD_1836", False, None),
+    (0, 3, "MPD_1836", False, "gdp_fallback_candidate"),
+    (7, 3, "MPD_NEAR", False, "gdp_fallback_candidate"),
+    (8, 3, "MPD_1836", False, "refuse_over_cap"),
+    (12, 1, "MPD_1836", False, "refuse_over_cap"),
+    (0, 2, "MPD_1836", True, "hold_documentary_first"),
+    (0, 2, "POP_ALTERNATIVE", False, "hold_no_document_or_gdp"),
+    (0, 1, "POP_UID_SUBSET", True, "hold_no_document_or_gdp"),
+])
+def test_facility_decision_rule(legacy, new, method, doc, want):
+    assert wda.facility_decision(legacy, new, method, doc) == want
+
+
+def test_facility_audit_arithmetic_tamper_is_refused(inputs, by_uid):
+    legacy = wda.legacy_levels(inputs["scenario"])
+    keys = {k for per in legacy.values() for k in per}
+    for field, value, fragment in (("r3_delta", "5", "cumulative"), ("legacy_class", "EMPTY", "legacy_class"),
+                                   ("room_after", "9", "room_after")):
+        ka = copy.deepcopy(inputs["fac_keys"])
+        row = next(r for r in ka if r["legacy_class"] == "GT10")
+        row[field] = value
+        errs = wda.fac_r3_errors(dict(inputs, fac_keys=ka), by_uid, legacy, keys)
+        assert any(fragment in e for e in errs), (field, errs[:3])
+    delta = copy.deepcopy(inputs["fac_delta"])
+    delta.append(dict(delta[0], _line=999))
+    errs = wda.fac_r3_errors(dict(inputs, fac_delta=delta), by_uid, legacy, keys)
+    assert any("Delta" in e for e in errs)
+
+
+def test_resource_rows_equal_the_r2_input(inputs):
+    assert wda.resource_r2_errors(inputs["resources"], inputs["res_r2"]) == []
+    bad = copy.deepcopy(inputs["res_r2"])
+    bad["deposits"][0]["status"] = "producing"
+    bad["deposits"][1]["parts"][0]["share"] = 0.5
+    errs = wda.resource_r2_errors(inputs["resources"], bad)
+    assert any("status" in e for e in errs) and any("parts" in e for e in errs)
 
 
 # ------------------------------------------------------------------------------------------------ scope

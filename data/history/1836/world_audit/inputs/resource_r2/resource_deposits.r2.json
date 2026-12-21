@@ -1,0 +1,268 @@
+{
+  "schema": "ets.m46.resource_deposits.v1",
+  "scenario_id": "scenario_1836",
+  "synthetic": false,
+  "note": "1836-01-01 문헌 기반 표시 후보. 역사적 활동 표시는 시뮬레이션의 생산·시설·수량을 생성하지 않는다. 기본 OFF 검증용.",
+  "deposits": [
+    {
+      "deposit_id": "ets36_coalcliff",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "콜클리프 탄층",
+      "status": "known_undeveloped",
+      "parts": [
+        {
+          "state_uid": 389492401,
+          "state_code": "hist1836.GBR_NEW_SOUTH_WALES",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "E065 / Coalcliff / 1797 (attested_by, year). 1836-01-01 판정 문헌 근거. Reported seams and Bass survey in 1797. Monopoly prevented local commercial development until after 1848. Tunnelling 1877. Incidental fuel use acknowledged.",
+        "ref": "https://www.wollongong.nsw.gov.au/library/explore-our-past/your-suburb/suburbs/coalcliff"
+      }
+    },
+    {
+      "deposit_id": "ets36_oignies",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "우아니 성 공원 탄층",
+      "status": "hidden_post_start",
+      "parts": [
+        {
+          "state_uid": 1182737656,
+          "state_code": "hist1836.FRA_FLANDERS",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "E034 / Oignies château park / 1842-06-07 (discovery, day). 1836-01-01 판정 추정. Municipal discovery date and accidental deep water boring begun in 1841 intersecting covered coal measures at 151 m. Strong inference of site-specific nonrecognition. Basin extension only. Boulonnais and Anzin not hidden.",
+        "ref": "https://www.oignies.fr/notre-histoire | https://api.pageplace.de/preview/DT0400.9783110905298_A39082516/preview-9783110905298_A39082516.pdf#page=45 | https://www.archivespasdecalais.fr/podcast-courrieres-1906-1"
+      },
+      "discovery": {
+        "annual_probability": 0.1,
+        "probability_basis": "R2 기본 OFF 시험 전용 연간 밸런스 가정. 사료에서 추정하지 않았으며 실제 반영 수치는 미정이다. 과거 발견일은 게임 제한이 아니다.",
+        "earliest_year": null,
+        "earliest_year_basis": null,
+        "requires_tech": null,
+        "requires_tech_basis": null
+      }
+    },
+    {
+      "deposit_id": "ets36_newcastle_a",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "뉴캐슬 A 탄광",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 389492401,
+          "state_code": "hist1836.GBR_NEW_SOUTH_WALES",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "E066 / Newcastle A Pit / 1831-12-10 (attested_by, day). 1836-01-01 판정 추정. A Pit opened 1831, 1832 extraction, 1836 workforce. Continuity inferred. Excludes B Pit and Coalcliff.",
+        "ref": "https://archives.anu.edu.au/exhibitions/200-years-australian-agricultural-company/newcastle | https://newcastle.nsw.gov.au/Newcastle/media/Documents/Heritage%20publications/Newcastle-Archaeological-Management-Plan-Review-2013-Volume3.pdf#page=89"
+      }
+    },
+    {
+      "deposit_id": "ets36_plunkett",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "플렁킷 포인트 탄광",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 421416898,
+          "state_code": "hist1836.GBR_VAN_DIEMENS_LAND",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "W028 / Plunkett Point / 1833 (attested_by, year). 1836-01-01 판정 추정. Convict mine shipped in 1834 and reported shipments in 1835 and 1836. Excludes Slopen Island.",
+        "ref": "https://coalmines.org.au/history/ | https://www.mrt.tas.gov.au/mrtdoc/dominfo/download/TR2_127_143/TR2_127_143.pdf#page=9"
+      }
+    },
+    {
+      "deposit_id": "ets36_rappenau",
+      "resource": "salt",
+      "resource_name_ko": "소금",
+      "name_ko": "라페나우 염전",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 1104741332,
+          "state_code": "hist1836.EUR.ONE_BADEN",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "W052 / Rappenau / 1823 (attested_by, year). 1836-01-01 판정 추정. Municipality dates saltworks to 1823 and final cessation to 1973. Operating interval inference.",
+        "ref": "https://badrappenau.de/tourismus/entdecken-erleben/sehenswertes/61bb9e74-7c98-4597-b9d8-bd181e96d2c3"
+      }
+    },
+    {
+      "deposit_id": "ets36_duerrheim",
+      "resource": "salt",
+      "resource_name_ko": "소금",
+      "name_ko": "뒤르하임 염전",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 1104741332,
+          "state_code": "hist1836.EUR.ONE_BADEN",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "W052 / Dürrheim / 1822-02-25 (attested_by, day). 1836-01-01 판정 추정. Municipal and museum accounts disagree on works completion 1828 versus 1824. Both predate start. Salt industry continuity inferred.",
+        "ref": "https://www.badduerrheim.de/Stadt-Buerger/Leben-Lernen/Stadtportrait/Geschichte-Bad-Duerrheims | https://salinenmuseum-rottweil.de/wp-content/uploads/2022/03/Salinenmuseum_Jahresprogramm-2022.pdf#page=10"
+      }
+    },
+    {
+      "deposit_id": "ets36_shenhai",
+      "resource": "salt",
+      "resource_name_ko": "소금",
+      "name_ko": "쯔궁 선하이 염정",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 1316175024,
+          "state_code": "hist1836.ASI.QING_SICHUAN",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "W041 / Zigong Shenhai well / 1835 (attested_by, year). 1836-01-01 판정 추정. Official completion year and retrospective site account of brine after completion. No gas or brine volume inferred.",
+        "ref": "https://www.gwytb.gov.cn/local/201706/t20170612_11798675.htm | https://finance.sina.com.cn/roll/2017-04-26/doc-ifyepsec1261833.shtml"
+      }
+    },
+    {
+      "deposit_id": "ets36_te_waimate",
+      "resource": "wheat",
+      "resource_name_ko": "밀",
+      "name_ko": "테 와이마테 밀 경작지",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 327226401,
+          "state_code": "hist1836.NAO.UK_NEW_ZEALAND",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "W018 / Te Waimate farm / 1835-12-23 (attested_by, day). 1836-01-01 판정 추정. Diary p668 standing crop nine days before cutoff. Farm activity inferred. No harvest or sovereignty claim.",
+        "ref": "https://darwin-online.org.uk/content/contentblock?basepage=1&hitpage=525&itemID=EH88202366&viewtype=text"
+      }
+    },
+    {
+      "deposit_id": "ets36_gersweiler",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "게르스바일러 프린츠 빌헬름 탄광",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 2108941743,
+          "state_code": "hist1836.PRU_RHINELAND",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "E008 / Prinz Wilhelm Gersweiler / 1835 (attested_by, year). 1836-01-01 판정 추정. Named mine in 1835 and 1840 output table p128. Linked to district return for 1836 as context only. Do not sum district.",
+        "ref": "https://libarch.nmu.org.ua/bitstream/handle/GenofondUA/3320/1bd731f64f284fa045af8c4149f782a3.pdf?isAllowed=y&sequence=1#page=129"
+      }
+    },
+    {
+      "deposit_id": "ets36_gerhard",
+      "resource": "coal",
+      "resource_name_ko": "석탄",
+      "name_ko": "게르하르트 탄광",
+      "status": "producing",
+      "parts": [
+        {
+          "state_uid": 2108941743,
+          "state_code": "hist1836.PRU_RHINELAND",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "E008 / Gerhard Obervölklingen / 1835 (attested_by, year). 1836-01-01 판정 추정. 1835 and 1840 table p128 supports activity across cutoff. Same office as Gersweiler.",
+        "ref": "https://libarch.nmu.org.ua/bitstream/handle/GenofondUA/3320/1bd731f64f284fa045af8c4149f782a3.pdf?isAllowed=y&sequence=1#page=129"
+      }
+    },
+    {
+      "deposit_id": "ets36_carolusberg",
+      "resource": "copper",
+      "resource_name_ko": "구리",
+      "name_ko": "카롤루스베르크 구리 광상",
+      "status": "known_undeveloped",
+      "parts": [
+        {
+          "state_uid": 203945676,
+          "state_code": "hist1836.AFR.BRITISH_CAPE_NAMAQUALAND",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "X001 / Carolusberg Copper Mountain / 1685 (attested_by, year). 1836-01-01 판정 추정. Municipal prospect site and historical account of failed exploitation owing to transport. Commercial status only. Neither Springbok Blue Mine C037 nor O'Okiep.",
+        "ref": "https://www.namakwa-dm.gov.za/wp-content/uploads/2017/07/Experience-Namibia-Map.pdf#page=1 | https://sahistory.org.za/place/namaqualand-flower-route"
+      }
+    },
+    {
+      "deposit_id": "ets36_betts",
+      "resource": "manganese",
+      "resource_name_ko": "망간",
+      "name_ko": "플레인필드 베츠 망간 광상",
+      "status": "known_undeveloped",
+      "parts": [
+        {
+          "state_uid": 1388439106,
+          "state_code": "hist1836.USA_MASSACHUSETTS",
+          "share": 1.0
+        }
+      ],
+      "amount": null,
+      "amount_unit": null,
+      "evidence": {
+        "status": "sourced",
+        "source": "X002 / Betts Plainfield / 1827 (attested_by, year). 1836-01-01 판정 추정. Geological study cites Nash 1827 for deposit, mining began 1848. MRDS 10067329 1830 identification date differs, 1925 was reopening. Not glacial float.",
+        "ref": "https://publications.gc.ca/collections/collection_2017/rncan-nrcan/M41-8-36-eng.pdf#page=70 | https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=10067329"
+      }
+    }
+  ]
+}

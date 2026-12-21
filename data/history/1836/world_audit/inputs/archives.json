@@ -1,0 +1,147 @@
+{
+ "note": "The four evidence packages supplied for ETS-M46-WORLD-DATA-AUDIT-R2 (2026-12-21). members = SHA-256 of every file in each ZIP; committed = the members copied byte for byte into this folder (only the tables the join reads). The checker refuses a committed table whose bytes differ.",
+ "packages": [
+  {
+   "committed": {
+    "changes.tsv": {
+     "member": "changes.tsv",
+     "sha256": "f5f4199fe13c120137c7b961b110ecede9b6ca2ddca11efec17e6728d8545e59"
+    },
+    "r1_bindings.tsv": {
+     "member": "r1_bindings.tsv",
+     "sha256": "edce41a3dd3aa50a3ccc2b8ee0a7dfb78de66d631efecaba078a63d0201056db"
+    },
+    "states_1295.tsv": {
+     "member": "states_1295.tsv",
+     "sha256": "10fd746b98879fe19bb59ebb7ffc6521355f67f77205b05fae01d7533bda7317"
+    }
+   },
+   "description": "인구 R3 시작 인구 후보 (1,253 수치 / 42 보류)",
+   "id": "population_r3",
+   "members": {
+    "README.ko.md": "bd89ea35ed6cd889fc1365c68224fdd6b02623f7afdc2cd3b4cb75adf7e2e545",
+    "SHA256SUMS": "d9c11e12f8ff9be1b849d64dc6ea0df2a36034df4dfc47f8324ea31c61b86c95",
+    "azores_tests.tsv": "0c1686a0c8dd30149346d199cbe85b76f46e7ad1ff89bd196acfa234ee39b694",
+    "changes.tsv": "f5f4199fe13c120137c7b961b110ecede9b6ca2ddca11efec17e6728d8545e59",
+    "checks.tsv": "1feec12e0a9ba7c7d6ff9813a11954e91ec9559aea5d352f059597fcee3239ef",
+    "coverage.tsv": "19b5002e3e2861caffc5ab0123d8a7f5e02d62cd97f397bdd53cb0f6d0e88d90",
+    "eastern_roll_tests.tsv": "91f667134cf67744a11721f9fc3bce19d2fb8b5e42591a4c67f84d8fd6927f18",
+    "guam_inputs.tsv": "3fb6afac8e962ad937304eb120c2883bf4a5a8683610825023ab336f2ea622cf",
+    "guam_tests.tsv": "b992f1cf2f65fb4a1b66dedb5d806240c25809ec52c8b819cc3e31ab648957a1",
+    "holds.tsv": "e9da7ddd160fa229b9a3a5bcd18260a2f7e0900874c9913f8930cf803fa3b90c",
+    "previous_sha256.tsv": "76d08119a21c4cdd46eec265794a4c94b54a1d435416c89771e5e5561108a112",
+    "r1_US_endpoints.tsv": "a3f1ff22f62b732e3307f6a1e999cd53077db489c2e5c762a9c069cb6b60603f",
+    "r1_bindings.tsv": "edce41a3dd3aa50a3ccc2b8ee0a7dfb78de66d631efecaba078a63d0201056db",
+    "r1_evidence.tsv": "f6a15e8683c7f9dc78e5e925ffc999c5b8aebbe534e0100475566745e23fddc5",
+    "r1_sources.tsv": "bb8c626aa7c49ab906addec543220fc1c0f4796c9e21b53b33dba308b78f9ad3",
+    "r2_crosswalk.tsv": "996dcf56907113490dc4091ce9550ac7c2835609bfb6439621c462db1c8a4984",
+    "r2_evidence.tsv": "b6f34c7302b75349ee83b9d40e6f7b42a7ee64c3d36d8396c42209dd65014648",
+    "r2_sources.tsv": "26d56c905ce9141898ef63d1126a850720ff4bafcd83f7882fdea92f5789006b",
+    "r3_sources.tsv": "7df560eed62d00ceacbe5c3568b878bb62cfbc0f1ae751aa430acee2ff6200ad",
+    "review.tsv": "5789d2140041d159ad0f2377d14407d827e542640debe251eda8438e07a842fa",
+    "states_1295.tsv": "10fd746b98879fe19bb59ebb7ffc6521355f67f77205b05fae01d7533bda7317",
+    "status_296_unchanged.tsv": "4bae3d90e1cd41407f66bdb4e74dff291bf8c1c5d95a9d3e2a990e1ee0e66f4c"
+   },
+   "zip": "ETS_M46_1836_population_1a0b114_r3.zip",
+   "zip_sha256": "33204c8204b7cf7c240c15f3627d64b4f752c32138df931f767da376062460aa"
+  },
+  {
+   "committed": {
+    "ETS-M46-1836-Industry-R2-Evidence.tsv": {
+     "member": "ETS-M46-1836-Industry-R2-Evidence.tsv",
+     "sha256": "65c595bba15594004b49d89aea9345f3ab03852f9fb580d635cb590ba0ca353d"
+    },
+    "ETS-M46-1836-Industry-R2-Manifest.tsv": {
+     "member": "ETS-M46-1836-Industry-R2-Manifest.tsv",
+     "sha256": "d4958a11a4d4898cff064353322f0da4f1bdf264f4e6ca2f0e8a455a71449ed5"
+    }
+   },
+   "description": "산업 R2 근거표 471행",
+   "id": "industry_r2",
+   "members": {
+    "ETS-M46-1836-Industry-R2-Areas.tsv": "806f862b0223eb369bb0350386b864f8560de6f07d426f9e49814b2c6e4bcd47",
+    "ETS-M46-1836-Industry-R2-Coverage.tsv": "12e3cd8153fcd0ca1c3d5b5d32f49fdcb073282869943a8cab1c3a0aff3158dc",
+    "ETS-M46-1836-Industry-R2-Delta.tsv": "7b711da152ce7886f078f3925ff73ad4d2f5d52e50c96d800a27319c0b0c5d15",
+    "ETS-M46-1836-Industry-R2-Evidence.tsv": "65c595bba15594004b49d89aea9345f3ab03852f9fb580d635cb590ba0ca353d",
+    "ETS-M46-1836-Industry-R2-Manifest.tsv": "d4958a11a4d4898cff064353322f0da4f1bdf264f4e6ca2f0e8a455a71449ed5",
+    "ETS-M46-1836-Industry-R2-Research-KO.md": "9f611ebb78df77fd604b0a14a9e7ba40a04709561bfbae61cca1497dd96801fd"
+   },
+   "zip": "ETS-M46-1836-Industry-R2-Research.zip",
+   "zip_sha256": "8af80bee8749bc1d3a9d06cd4cc159c301f78f061d92e135a9201e0b0e3fb04b"
+  },
+  {
+   "committed": {
+    "BudgetScopes.tsv": {
+     "member": "R3-output/BudgetScopes.tsv",
+     "sha256": "0420c5ce139fead7efbd5ad8515aaf031f68870452ad5f1326cd50480da8bab9"
+    },
+    "Delta.tsv": {
+     "member": "R3-output/Delta.tsv",
+     "sha256": "df7dca51217f60a18c08b97c053f3edbebf305cfb903a6894e2fe79cb4aa6800"
+    },
+    "KeyAudit.tsv": {
+     "member": "R3-output/KeyAudit.tsv",
+     "sha256": "24edcaa9d8c26da2cf2a7f17e55cbfba466db66663cd0dbb50ce06141c419b0d"
+    },
+    "LegacyExceptionsIndex.tsv": {
+     "member": "R3-output/LegacyExceptionsIndex.tsv",
+     "sha256": "b7dfa156fb2c9096af8c9232eb5a4edbbd9f8b29b2e9a5529dab55bfb0ba0c01"
+    },
+    "States.tsv": {
+     "member": "R3-output/States.tsv",
+     "sha256": "86d481fcd9a086bc5770e9764fc1d80c4d61688b0f338604779815adf7528c6d"
+    }
+   },
+   "description": "시설 R3 오프라인 후보 (키 감사 7,770행)",
+   "id": "facilities_r3",
+   "members": {
+    "R3-output/BudgetScopes.tsv": "0420c5ce139fead7efbd5ad8515aaf031f68870452ad5f1326cd50480da8bab9",
+    "R3-output/Continents.tsv": "8509bbc7e70e859e87ad6b2bbe9d524509dfeed7d6f4b04b1998febaf2897183",
+    "R3-output/Delta.tsv": "df7dca51217f60a18c08b97c053f3edbebf305cfb903a6894e2fe79cb4aa6800",
+    "R3-output/IndustryRefs.tsv": "53d85a9a57471730a678ae0b215e9183d360272e0b156ba0ae22637f7f56f068",
+    "R3-output/KeyAudit.tsv": "24edcaa9d8c26da2cf2a7f17e55cbfba466db66663cd0dbb50ce06141c419b0d",
+    "R3-output/LegacyExceptionsIndex.tsv": "b7dfa156fb2c9096af8c9232eb5a4edbbd9f8b29b2e9a5529dab55bfb0ba0c01",
+    "R3-output/OutsideR2.tsv": "9daebec0ced50cb0efc8539a73ccbdf1da57f24d38d9f78f3e816fcbb7dc9661",
+    "R3-output/OwnerTotals.tsv": "08b3e8b8d06bf76c6cc3c063bf9a1b5f503079e6fb5983f814c305b422356e40",
+    "R3-output/PlansByCountry.tsv": "715bddd9b78b1792c94bf627bb1fd6132187a800d5095dd8700e903d2c28a2cd",
+    "R3-output/PopulationReview.tsv": "25ca09700c0bf2f03fedd06efdb7c195c2436a90dcb8940228551c6ac6251206",
+    "R3-output/Reasons.tsv": "16d48784ff66ec29bf7a17a987c14a2deed56ea798b718bf3ad7acbed21ce5bf",
+    "R3-output/ResourceLocations.tsv": "da6dc7ae597fc532ec58bc017c1cc0b7c260d76265842f4ca18cb5cd56e526ce",
+    "R3-output/ResourceRefs.tsv": "bc3a5df8c5ca5160d3d9422bbefa754596c7291b111bb89a8fc31db0830ad9f4",
+    "R3-output/Sectors.tsv": "187059249a45742b4bd0045e53f82a583b06179e85bfd7a2b1d81e812c9c8d58",
+    "R3-output/States.tsv": "86d481fcd9a086bc5770e9764fc1d80c4d61688b0f338604779815adf7528c6d",
+    "R3-output/StatusOnly.tsv": "48592aabb6fa910a8fb3129d8e14d1f0583a0ade35a245161587062c62623473",
+    "R3-output/WebSources.tsv": "254aad9de5a267a2fb5afa5a7b42b87fec08310a6ede420a2d1891f36e4961b5",
+    "README-KO.md": "ced384e3292aade352499a4417421eae7c1174d986647e98e2a4a3ebebece899",
+    "SHA256SUMS": "d5b4458e83126cc8a18e29030af67665524b8c6256791e5e55bf8923f22d493f",
+    "generate.py": "266b710a6fda8af7b9ce77950490b7bebe36c37166bfbf26074c88795c23010a",
+    "rules.json": "783333c3c9b3153c4e1cf175ebf9ffcdab87226de12daa36f9ece9a649743053",
+    "verify.py": "57976b235be2845b0bf513d153a447517358029b21a1129e3a28f3bfc8aca369"
+   },
+   "zip": "ETS-M46-1836-Facilities-R3-Offline.zip",
+   "zip_sha256": "89d4cde1ba28fe71e215b0e3810e90e58d453fb5b92cd6cd643dc77a5a0fed23"
+  },
+  {
+   "committed": {
+    "resource_deposits.r2.json": {
+     "member": "handoff/resource_deposits.r2.json",
+     "sha256": "1defebb485045495e2a87fed6aa1cf3b5f1eff3a270b07519cca1c217e115d10"
+    }
+   },
+   "description": "자원 R2 광상 12행 입력",
+   "id": "resource_r2",
+   "members": {
+    "handoff/README.md": "817359802e656e5b95bb01676cc4e2fee8bf9afc0a4efec4001e2703cd17d76b",
+    "handoff/audit.log": "40189d2083a2c24c5f2e83cd4a8002412173bb0da2651d8af6a7ac3b656f3020",
+    "handoff/bindings.csv": "5c4f4f20444942da2cc041357b6a8a5fe1376d791b86e079e20563517935aa21",
+    "handoff/join.tsv": "07821f902a41daeb49df618dd2d46fb65dd407fe84ac27a80163c0b0e1c7251d",
+    "handoff/provenance.json": "0efe716d4ea0ffc1975b50cb455d41a0a1d077be912035a530b6973d5e1d7264",
+    "handoff/resource_deposits.r2.json": "1defebb485045495e2a87fed6aa1cf3b5f1eff3a270b07519cca1c217e115d10",
+    "handoff/verify.py": "5e6384bb921c4229f4a6fe2dd329dd04812c07278fe2cc6f778507cb20d8030e"
+   },
+   "zip": "ETS-M46-Resource-R2-input.zip",
+   "zip_sha256": "a01488cdef8a6781c783253d48d3c9341900da53cb6833d4329c0011f1f2035b"
+  }
+ ],
+ "schema": "ets.m46.world_audit_archives.v1"
+}
