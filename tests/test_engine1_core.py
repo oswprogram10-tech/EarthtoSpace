@@ -329,8 +329,8 @@ NAMES = re.compile(r"earth|moon|luna|saturn|jupiter|shackleton|tongyeong|통영|
 
 
 CORE_MODULES = ("coords", "camera", "lighting", "lod", "scene", "nav", "frame", "assets", "render", "shaders")
-# Integration layer (allowed to name the game): __init__ (switch), session (wires the adapter), controller and
-# widget (the app page), adapters/earthtospace.py (all names, orbits, assets and game reads).
+# Integration layer (allowed to name the game): __init__ (switch), session (wires the adapter), controller,
+# widget and glcontext (the app page), adapters/earthtospace.py (all names, orbits, assets and game reads).
 
 
 def test_core_modules_name_no_game_content():
@@ -341,7 +341,8 @@ def test_core_modules_name_no_game_content():
             if NAMES.search(line):
                 bad.append(f"{p.name}:{i}: {line.strip()}")
     assert bad == []
-    unknown = {p.stem for p in CORE.glob("*.py")} - set(CORE_MODULES) - {"__init__", "session", "controller", "widget"}
+    unknown = {p.stem for p in CORE.glob("*.py")} - set(CORE_MODULES) - {"__init__", "session", "controller", "widget",
+                                                                               "glcontext"}
     assert unknown == set()  # a new module is either core (scanned above) or named here as integration
 
 

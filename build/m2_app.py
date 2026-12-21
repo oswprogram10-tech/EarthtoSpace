@@ -63,6 +63,11 @@ def launch_m2_app() -> int:
     if os.environ.get("EARTHTOSPACE_GIANTS_VIEW"):
         from game.giants_view import install as install_giants
         install_giants(win)
+    # M5-D engine 1.0 foundation (display only, default OFF): unset means the package is never imported;
+    # "1" adds the "엔진 1.0 탐색(시험)" menu entry (F9). See game/engine1/__init__.py.
+    if os.environ.get("EARTHTOSPACE_ENGINE1"):
+        from game.engine1 import install as install_engine1
+        install_engine1(win)
     win.show()
     return int(app.exec())
 

@@ -190,8 +190,8 @@ class Navigator:
 
     def orbit(self, view: View, t_s: float) -> OrbitState:
         st = self.orbits.get(view)
-        if st is None:
-            st = self.default_orbit(view, t_s)
+        if st is None:  # first visit: the default is kept, so moving the sun later does not turn the camera
+            st = self.orbits[view] = self.default_orbit(view, t_s).clamped(*self.limits(view))
         return st.clamped(*self.limits(view))
 
     def set_orbit(self, st: OrbitState, t_s: float) -> None:
