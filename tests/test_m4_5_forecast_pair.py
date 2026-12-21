@@ -366,19 +366,49 @@ def test_shutdown_ends_the_worker(pair_on):
 
 
 # ------------------------------------------------------------------------------------------ 5. lifecycle (R10)
-def _resources():
-    """(threads, handle census): the census counts this process's handles by kind (R12; a total alone cannot tell the
-    pair's own pipes from handles the host opens and closes meanwhile)."""
+_BASELINES: list = []  # identity baselines of the running test (released and verified after it)
+
+
+@pytest.fixture(autouse=True)
+def _release_identity_baselines():
+    """ETS-M45-R13-EXACT-HEAD-IDENTITY-EVIDENCE: every diagnostic reference a test's identity baselines hold is
+    released after the test, each close verified, none left held."""
+    yield
+    from game.economy import handle_identity as HI
+
+    reports = [b.close() for b in _BASELINES]
+    _BASELINES.clear()
+    assert all(r["ok"] for r in reports), reports
+    assert HI.held_references() == 0, HI.held_references()
+
+
+def _baseline():
+    """(threads, census, identity baseline): one fixed baseline of this process's handles by KERNEL OBJECT (Windows
+    NtCompareObjects / CompareObjectHandles, Linux kcmp; a slot number, type and access is not an identity), taken
+    once, with the pair's ended threads joined and garbage collected first."""
     assert FP.open_handles() >= 0, "open handle count unavailable on this platform: 미검증 (cannot pass without it)"
-    c = FP.handle_census()
+    FP.reclaim(FP.JOIN_S)
+    gc.collect()
+    ident = FP.identity_baseline()
+    _BASELINES.append(ident)
+    assert not ident.problems, f"identity baseline unavailable: 미검증 {ident.problems}"
+    c = ident.census()
     assert c is not None, "handle census unavailable on this platform: 미검증 (the check cannot pass without it)"
-    return threading.active_count(), c
+    return threading.active_count(), c, ident
+
+
+def _resources(base):
+    """(threads, census against ``base``'s fixed identity baseline, that baseline)."""
+    c = base[2].census()
+    assert c is not None, "handle census unavailable on this platform: 미검증 (the check cannot pass without it)"
+    return threading.active_count(), c, base[2]
 
 
 def _same(a, b) -> bool:
-    """Back to ``b``: the same threads, and the census passes ``census_gate`` (R13: the pair's own handles and Python
-    locks' Semaphores exact, the same pipes, no kind above ``b``)."""
-    return a[0] == b[0] and not FP.census_gate(b[1], [a[1]])
+    """Back to ``b``: the same threads, and the census passes ``census_gate`` by kernel object against ``b``'s
+    baseline (no new handle of the pair's kinds, the pair's own handles and Python locks' Semaphores exact, the same
+    pipes, no kind above ``b``)."""
+    return a[0] == b[0] and not FP.census_gate(b[2], [a[1]])
 
 
 def _settle(base, timeout: float = 5.0):
@@ -387,12 +417,12 @@ def _settle(base, timeout: float = 5.0):
     t0 = time.time()
     FP.reclaim(0.0)
     gc.collect()
-    x = _resources()
+    x = _resources(base)
     while not _same(x, base) and time.time() - t0 < timeout:
         FP.reclaim(0.0)
         gc.collect()
         time.sleep(0.05)
-        x = _resources()
+        x = _resources(base)
     return x
 
 
@@ -418,13 +448,13 @@ class _Ledger:
         assert not FP.live_workers(), (i, FP.live_workers())
         assert not [t for t in threading.enumerate() if t.name.startswith("ets-m45-forecast-pair")], i
         assert x[0] == self.base[0], (i, x[0], self.base[0])
-        bad = FP.census_gate(self.base[1], self.series, final=False)
+        bad = FP.census_gate(self.base[2], self.series, final=False)
         assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"])
         assert not _no_objects_left(), (i, _no_objects_left())
         assert FP.python_sync_objects() == self.objects, (i, FP.python_sync_objects(), self.objects)
 
     def finish(self) -> None:
-        bad = FP.census_gate(self.base[1], self.series)
+        bad = FP.census_gate(self.base[2], self.series)
         assert not bad, (bad, [c["kinds"] for c in self.series], self.base[1]["kinds"])
 
 
@@ -459,7 +489,7 @@ def test_repeated_worker_failures_leave_nothing_behind(w11, pair_on, monkeypatch
     FP.shutdown()  # the baseline after one generation (Linux keeps Python's one shared resource-tracker pipe)
     FP.set_enabled(True, check_pool=False)
     FP.session()  # R13: with the idle session this test keeps across its iterations (its own lock is no leak)
-    base = _settle(_resources())
+    base = _baseline()
     led = _Ledger(base)
     for i in range(6):
         s = _warm()
@@ -704,7 +734,7 @@ def _baseline_after_one_generation():
     _warm()
     FP.shutdown()
     FP.set_enabled(True, check_pool=False)
-    return _settle(_resources())
+    return _baseline()
 
 
 def test_shutdown_before_ready_six_times_leaves_nothing(w11, pair_on):
@@ -1016,7 +1046,7 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
     (on Linux nothing: Python locks are no descriptors); with none held, every kind is exactly back and no pair
     object is left."""
     _end_one_generation()
-    base = _settle(_resources())
+    base = _baseline()
     share = None
     owned = set(FP.OWNED_KINDS)
     for cycle in range(3):
@@ -1030,12 +1060,12 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
             FP.reclaim(FP.JOIN_S)
             gc.collect()
             if share is None:
-                x = _resources()
+                x = _resources(base)
                 t0 = time.time()
                 while time.time() - t0 < 3:  # one generation's share: the same over two readings
                     time.sleep(0.1)
                     gc.collect()
-                    y = _resources()
+                    y = _resources(base)
                     if y[1]["kinds"] == x[1]["kinds"]:
                         break
                     x = y
@@ -1047,11 +1077,11 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
                 return {kk: c["kinds"].get(kk, 0) for kk in FP.EXACT_KINDS}
 
             t0 = time.time()
-            x = _resources()
+            x = _resources(base)
             while exact(x[1]) != want and time.time() - t0 < 3:
                 time.sleep(0.05)
                 gc.collect()
-                x = _resources()
+                x = _resources(base)
             objs = FP.live_objects()
             assert not set(share) & owned, share  # a held ended generation keeps no pipe / File / Process
             assert exact(x[1]) == want, (cycle, k, x[1]["kinds"], want)
@@ -1063,9 +1093,109 @@ def test_ended_generations_held_by_a_caller_keep_no_handle_and_go_when_let_go(pa
             assert objs["threads"] == k  # the thread objects of the held generations only (all joined)
         assert not _no_objects_left(), _no_objects_left()
         x = _settle(base)  # none held: no handle opened meanwhile is still open (by identity), the same threads
-        assert _same(x, base), (cycle, FP.census_gate(base[1], [x[1]]))
+        assert _same(x, base), (cycle, FP.census_gate(base[2], [x[1]]))
     if sys.platform != "win32":
         assert share == {}, share
+
+
+# ------------------------------------------------------- 7. identity of handles (ETS-M45-R13-EXACT-HEAD-IDENTITY)
+def test_a_handle_census_by_slot_number_alone_is_never_accepted():
+    """A slot number, type and access (or descriptor number and target) is not an identity: the gate refuses such a
+    census as 미검증 instead of judging it."""
+    raw = FP.handle_census()
+    assert raw is not None
+    bad = FP.census_gate(raw, [FP.handle_census()])
+    assert bad and "미검증" in bad[0], bad
+
+
+def test_a_stable_fixed_baseline_passes_and_its_references_are_released():
+    base = _baseline()
+    for _ in range(3):
+        time.sleep(0.2)
+        gc.collect()
+        x = _resources(base)
+        assert _same(x, base), FP.census_gate(base[2], [x[1]])
+    from game.economy import handle_identity as HI
+
+    held = HI.held_references()
+    assert held == len(base[2].refs) > 0, (held, len(base[2].refs))
+    rel = base[2].close()
+    assert rel["ok"] and rel["held"] == rel["released"] == held and not rel["left"], rel
+    assert HI.held_references() == 0
+
+
+def _same_slot_kinds():
+    """(kind, open object A, open another object B of the same type with the same access, close) for this
+    platform: Windows Semaphore and Event (the full five kinds are in ``m45_r12_isolated_stress.py --probe``), POSIX
+    the same file opened again."""
+    tmp = tempfile.mkdtemp(prefix="ets_m45_id_test_")
+    path = os.path.join(tmp, "same.txt")
+    with open(path, "w") as f:
+        f.write("x")
+    if sys.platform != "win32":
+        return [("file", lambda: os.open(path, os.O_RDONLY), lambda: os.open(path, os.O_RDONLY), os.close)]
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateSemaphoreW.restype = wintypes.HANDLE
+    k32.CreateSemaphoreW.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_long, ctypes.c_wchar_p]
+    k32.CreateEventW.restype = wintypes.HANDLE
+    k32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, ctypes.c_wchar_p]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    def close(h):
+        k32.CloseHandle(wintypes.HANDLE(h))
+
+    sem = lambda: int(k32.CreateSemaphoreW(None, 0, 1, None))  # noqa: E731
+    ev = lambda: int(k32.CreateEventW(None, True, False, None))  # noqa: E731
+    return [("Semaphore", sem, sem, close), ("Event", ev, ev, close)]
+
+
+def test_another_object_in_the_same_slot_fails_the_gate():
+    """The independent Windows review's 5/5 miss: object A's handle is in the baseline, closed, and another object of
+    the same type and access is opened into the very same slot (slot number, type and access unchanged). The gate
+    must fail on it by kernel object, naming the slot."""
+    for kind, make_a, make_b, close in _same_slot_kinds():
+        for _attempt in range(10):
+            ha = make_a()
+            row = [r for r in FP.handle_census()["handles"] if r[0] == (f"0x{ha:x}" if sys.platform == "win32"
+                                                                        else str(ha))]
+            base = _baseline()
+            close(ha)
+            hb = make_b()
+            if hb == ha:
+                break
+            close(hb)  # another thread took the freed slot first: not this case, again
+        else:
+            pytest.fail(f"{kind}: the same slot was not reproduced in 10 attempts")
+        slot = f"0x{hb:x}" if sys.platform == "win32" else str(hb)
+        after = [r for r in FP.handle_census()["handles"] if r[0] == slot]
+        assert row == after, (row, after)  # what the old check took as identity: unchanged
+        bad = FP.census_gate(base[2], [base[2].census()])
+        assert any(f"new {kind} {slot} " in b and "same slot" in b for b in bad), (kind, bad)
+        close(hb)
+
+
+def test_a_kept_outbox_mutex_of_a_real_generation_fails_the_gate(pair_on):
+    """The independent Windows review's 3/3 miss: a real generation's ``_Gen.outbox.mutex`` deliberately kept. On
+    Windows (a Python lock is one Semaphore) the gate must fail while it is kept, and pass against the same fixed
+    baseline once it is let go. On POSIX a lock holds no descriptor: the kept case cannot show there (the gate passes,
+    and the let-go case is checked the same)."""
+    _end_one_generation()
+    for cycle in range(3):
+        base = _baseline()
+        g = _end_one_generation()
+        m = g.outbox.mutex
+        g = None
+        kept = FP.census_gate(base[2], [FP.settled_census(base[2], 3.0)])
+        if sys.platform == "win32":
+            assert any("new Semaphore" in b for b in kept), (cycle, kept)
+        else:
+            assert not kept, (cycle, kept)
+        m = None  # noqa: F841
+        freed = FP.census_gate(base[2], [FP.settled_census(base[2], 5.0)])
+        assert not freed, (cycle, freed)
 
 
 def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
@@ -1079,7 +1209,7 @@ def test_a_normal_call_on_a_warm_worker_leaves_nothing_behind(w11, pair_on):
     base = _baseline_after_one_generation()
     led = _Ledger(base)
     s = _warm()
-    warm = _settle(_resources(), 1.0)
+    warm = _baseline()  # with the worker running, before the first call; fixed
     used0 = s.stats["used"]
     for i in range(6):
         q = float(40 + 13 * i)

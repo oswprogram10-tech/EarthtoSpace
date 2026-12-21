@@ -295,13 +295,23 @@ def open_handles() -> int:
             k32.GetProcessHandleCount.restype = wintypes.BOOL
             n = wintypes.DWORD()
             if k32.GetProcessHandleCount(k32.GetCurrentProcess(), ctypes.byref(n)):
-                return int(n.value)
+                return int(n.value) - _diagnostic_references()
             return -1
         if os.path.isdir("/proc/self/fd"):
-            return len(os.listdir("/proc/self/fd"))
+            return len(os.listdir("/proc/self/fd")) - _diagnostic_references()
     except Exception:  # noqa: BLE001 - a measurement only
         pass
     return -1
+
+
+def _diagnostic_references(values: bool = False):
+    """The handles a check's identity baseline holds itself (``handle_identity``; never loaded by the game): not
+    counted in ``open_handles`` / ``handle_census``. Their number, or with ``values`` their slot values."""
+    hi = sys.modules.get("game.economy.handle_identity")
+    if hi is None:
+        return set() if values else 0
+    with hi._REG_LOCK:
+        return set(hi._HELD) if values else len(hi._HELD)
 
 
 # Kinds of handle the pair itself opens and closes: their counts must come back exactly (Linux: the very same pipes).
@@ -383,6 +393,7 @@ def handle_census() -> dict | None:
                 n = struct.unpack_from("<Q", buf, 0)[0]
                 kinds: dict = {}
                 handles = []
+                held = _diagnostic_references(values=True)
                 for i in range(int(n)):
                     # PROCESS_HANDLE_TABLE_ENTRY_INFO, 40 bytes: HandleValue at 0, GrantedAccess at 24,
                     # ObjectTypeIndex at 28
@@ -390,17 +401,23 @@ def handle_census() -> dict | None:
                     if at + 40 > size:
                         return None
                     value = struct.unpack_from("<Q", buf, at)[0]
+                    if value in held:
+                        continue  # a check's own diagnostic reference
                     access, t = struct.unpack_from("<II", buf, at + 24)
                     k = names.get(t, f"type#{t}")
                     kinds[k] = kinds.get(k, 0) + 1
-                    handles.append([f"0x{value:x}", k, f"0x{access:x}"])  # R13: the identity of each handle
-                return {"total": int(n), "kinds": kinds, "pipes": [], "handles": sorted(handles),
+                    # slot, type, access: NOT an identity (another object reuses a freed slot); see identity_baseline
+                    handles.append([f"0x{value:x}", k, f"0x{access:x}"])
+                return {"total": len(handles), "kinds": kinds, "pipes": [], "handles": sorted(handles),
                         "how": "NtQueryInformationProcess/51"}
             return None
         if os.path.isdir("/proc/self/fd"):
             kinds, pipes, handles = {}, [], []
             fds = os.listdir("/proc/self/fd")
+            held = _diagnostic_references(values=True)
             for fd in fds:
+                if int(fd) in held:
+                    continue  # a check's own diagnostic reference
                 try:
                     link = os.readlink(f"/proc/self/fd/{fd}")
                 except OSError:
@@ -415,7 +432,7 @@ def handle_census() -> dict | None:
                 else:
                     k = "file"
                 kinds[k] = kinds.get(k, 0) + 1
-                handles.append([str(fd), k, link])  # R13: the identity of each descriptor
+                handles.append([str(fd), k, link])  # number, kind, target: not an identity (see identity_baseline)
             return {"total": sum(kinds.values()), "kinds": kinds, "pipes": sorted(pipes), "handles": sorted(handles),
                     "how": "/proc/self/fd"}
     except Exception:  # noqa: BLE001 - a measurement only
@@ -423,68 +440,58 @@ def handle_census() -> dict | None:
     return None
 
 
-def _ids(c: dict) -> set:
-    return {tuple(h) for h in c.get("handles", [])}
+def identity_baseline():
+    """ETS-M45-R13-EXACT-HEAD-IDENTITY-EVIDENCE: a baseline of this process's handles by KERNEL OBJECT (Windows
+    ``NtCompareObjects`` / ``CompareObjectHandles`` against a diagnostic reference to each baseline handle; Linux
+    ``kcmp``), for ``census_gate`` and the other checks below. A slot number, type and access (or descriptor number and
+    target) is not an identity: another object of the same type and access reuses a freed slot. Diagnostics only (the
+    game never calls it); release it with ``close()``, which verifies that every diagnostic reference is closed."""
+    from game.economy import handle_identity
+
+    return handle_identity.Baseline()
 
 
-def census_new(base: dict | None, c: dict | None) -> list:
-    """Handles open now that were not open at the baseline (identity: Windows handle value, object type and granted
-    access; Linux descriptor number, kind and target), sorted."""
-    if base is None or c is None:
-        return []
-    return sorted(_ids(c) - _ids(base))
+def _baseline_of(base):
+    from game.economy import handle_identity
+
+    return base if isinstance(base, handle_identity.Baseline) else None
 
 
-def census_gone(base: dict | None, c: dict | None) -> list:
-    """Handles open at the baseline that are closed now (same identity), sorted: the evidence for a count below the
-    baseline (each one existed before the run, so nothing the run opened)."""
-    if base is None or c is None:
-        return []
-    return sorted(_ids(base) - _ids(c))
+def census_new(base, c: dict | None) -> list:
+    """New handles now (another kernel object than the baseline's at that slot, or a slot not in the baseline):
+    [[slot, kind, detail]]. ``base``: an ``identity_baseline()``; ``c``: its ``census()``."""
+    b = _baseline_of(base)
+    return [] if b is None else b.new(c)
 
 
-def census_gate(base: dict | None, series: list, final: bool = True) -> list:
-    """The per-resource check of a run against its baseline (ETS-M45-R12; R13: by the identity of every handle): the
-    problems found, [] when it passes. No allowance, no moving baseline:
-
-    * Not measured (None, or a census without handle identities) fails.
-    * A handle that was not open at the baseline and is still open (``census_new``) fails, whatever its kind: a new
-      handle not taken back.
-    * A baseline handle of ``EXACT_KINDS`` (the pair's own pipes / File / Process, and on Windows the Semaphores of
-      Python locks) that is gone fails too: those kinds must be exactly the baseline's handles (Linux: the same
-      pipes).
-    * A baseline handle of any other kind that is gone (``census_gone``) is not a leak (it existed before the run;
-      Windows closes some of its own: idle ALPC connections, thread-pool threads with their events and timers, seen
-      also with the worker OFF) and is listed by its identity as evidence, not hidden.
-    A handle the host opens and closes by itself is told apart only by waiting a bounded time for it to go
-    (``settled_census``). ``final`` is kept for callers; every iteration is held to the same rule."""
-    bad = []
-    if base is None or not series or any(c is None for c in series):
-        return ["handle census unavailable: 미검증"]
-    if "handles" not in base or any("handles" not in c for c in series):
-        return ["handle identities unavailable: 미검증"]
-    for i, c in enumerate(series):
-        for h in census_new(base, c):
-            bad.append(f"iteration {i}: new {h[1]} {h[0]} ({h[2]}) not closed")
-        for h in census_gone(base, c):
-            if h[1] in EXACT_KINDS:
-                bad.append(f"iteration {i}: baseline {h[1]} {h[0]} ({h[2]}) gone")
-        for k in EXACT_KINDS:  # implied by the identities; kept as a count check of its own
-            if c["kinds"].get(k, 0) != base["kinds"].get(k, 0):
-                bad.append(f"iteration {i}: {k} {base['kinds'].get(k, 0)} -> {c['kinds'].get(k, 0)}")
-        if c["pipes"] != base["pipes"]:
-            bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(base['pipes']))}")
-    return bad
+def census_gone(base, c: dict | None) -> list:
+    """Baseline handles whose slot no longer refers to their kernel object: [[slot, kind, detail]]."""
+    b = _baseline_of(base)
+    return [] if b is None else b.gone(c)
 
 
-def census_host_closed(base: dict | None, c: dict | None) -> dict:
-    """Baseline handles of kinds the pair never holds that are closed now, by kind: {kind: [identity, ...]} (each
-    one open before the run: the evidence behind a count below the baseline)."""
-    out: dict = {}
-    for h in census_gone(base, c):
-        if h[1] not in EXACT_KINDS:
-            out.setdefault(h[1], []).append(h[0] if h[1] != "file" else f"{h[0]} {h[2]}")
-    return out
+def census_gate(base, series: list, final: bool = True) -> list:
+    """The per-resource check of a run against its baseline (ETS-M45-R12; R13: by kernel object identity, see
+    ``game/economy/handle_identity.py``): the problems found, [] when it passes. No allowance, no moving baseline.
+    ``base`` must be an ``identity_baseline()`` and every census its ``census()``: anything else (a census by slot
+    number only, None, a comparison that failed) fails as 미검증. ``final`` is kept for callers."""
+    b = _baseline_of(base)
+    if b is None:
+        return ["no kernel-object identity baseline (a slot number, type and access is not an identity): 미검증"]
+    return b.gate(series)
+
+
+def census_host_closed(base, c: dict | None) -> dict:
+    """Baseline handles of kinds the pair never holds that no longer refer to their object: {kind: [slot]}."""
+    b = _baseline_of(base)
+    return {} if b is None else b.host_closed(c)
+
+
+def census_host_replaced(base, c: dict | None) -> dict:
+    """New handles of kinds only the host opens (Windows), within their baseline count: {kind: [slot]} (observed,
+    listed, never counted away)."""
+    b = _baseline_of(base)
+    return {} if b is None else b.host_replaced(c)
 
 
 def python_sync_objects() -> dict:
@@ -506,27 +513,25 @@ def python_sync_objects() -> dict:
     return out
 
 
-def settled_census(base: dict | None, timeout: float = 5.0) -> dict | None:
-    """The census once it passes ``census_gate`` against ``base`` (exact kinds exact, the same pipes, no kind above the
-    baseline), waited for at most ``timeout`` seconds, with the pair's threads reclaimed and garbage collected between
-    tries; else the last one measured (a check then fails on it)."""
+def settled_census(base, timeout: float = 5.0) -> dict | None:
+    """The census against ``base`` (an ``identity_baseline()``) once it passes ``census_gate``, waited for at most
+    ``timeout`` seconds, with the pair's threads reclaimed and garbage collected between tries; else the last one
+    measured (a check then fails on it)."""
     import gc
 
-    t_end = time.perf_counter() + max(0.0, float(timeout))
-    while True:
+    from game.economy import handle_identity
+
+    b = _baseline_of(base)
+    if b is None:
+        return None
+
+    def before() -> None:
         reclaim(0.0)
         gc.collect()
-        c = handle_census()
-        if base is None or c is None:
-            return c
-        if not census_gate(base, [c]):
-            return c
-        if time.perf_counter() >= t_end:
-            return c
-        time.sleep(0.05)
+
+    return handle_identity.settled(b, timeout, before)
 
 
-# Objects of the pair that still exist, registered weakly (ETS-M45-R13): the checks that ended ones are collected.
 _OBJECTS = {k: weakref.WeakSet() for k in ("generations", "threads", "processes", "pipe_ends")}
 # Sender threads started and not yet seen ended by another thread (joined): see ``reclaim``.
 _UNJOINED: list = []

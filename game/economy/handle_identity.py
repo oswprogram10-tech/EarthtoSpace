@@ -1,0 +1,421 @@
+"""Kernel-object identity of this process's handles, for the M4-5 forecast pair's leak checks (ETS-M45-R13-EXACT-
+HEAD-IDENTITY-EVIDENCE). Diagnostics only: the game never imports this module; the checks, tests and tools do.
+
+Why: up to R13 ``3efb03d`` a handle's "identity" was its slot number, object type and granted access (Windows) or
+descriptor number, kind and target (Linux). Those three values say nothing about WHICH kernel object the slot refers
+to: a handle closed and a different object of the same type opened with the same access usually lands in the very
+same slot (Windows reuses the last freed slot first; POSIX the lowest free descriptor), and looked unchanged. The
+independent Windows review reproduced it 5/5 for Semaphore / Event / File / Process / Thread, and a deliberately kept
+``_Gen.outbox.mutex`` 3/3.
+
+How (no slot number or access value is taken as identity):
+
+* At the baseline, every handle of this process is referenced once more by the check itself (Windows
+  ``DuplicateHandle`` into this process, same access, not inheritable; Linux ``os.dup``, close-on-exec): these
+  "diagnostic references" keep the baseline objects alive, so a later slot can be compared with the object that was
+  there at the baseline. The references are excluded from every census, and ``close`` releases each one and
+  verifies it (every close must succeed, none may remain).
+* At each measurement, every slot of the baseline is compared with its diagnostic reference by the kernel: Windows
+  ``NtCompareObjects`` (the system call behind ``CompareObjectHandles``), Linux ``kcmp(KCMP_FILE)`` (the same open
+  file description). Same object -> "same"; another object, or a slot that was not in the baseline -> "new"; a
+  baseline slot no longer referring to its object -> "gone".
+* Anything not measured (no reference could be taken, the comparison failed, the platform offers neither call) is
+  "unverified" and fails the gate: never passed, never hidden.
+
+The gate (``Baseline.gate``), with no allowance and no moving baseline:
+
+* unverified -> fails.
+* a "new" handle of a kind the pair or its Python objects can hold (Windows: Semaphore, Event, File, Process, Thread;
+  Linux: every kind) -> fails, whatever its slot.
+* a "new" handle of a kind only the host itself opens (Windows: timers, ALPC ports, thread-pool and ETW objects, ...)
+  is a host-side REPLACEMENT only while that kind is not above its baseline count; it is listed by slot and kind
+  (``host_replaced``), never counted away. Above the baseline count -> fails.
+* a "gone" baseline handle of the pair's own kinds (Windows File / Process / Semaphore, Linux pipe) -> fails; of any
+  other kind it is listed as closed by the host (``host_closed``), with its slot, as evidence.
+* the pair's own kinds' counts exact; Linux: the same pipes.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+
+from game.economy.forecast_pair import EXACT_KINDS, OWNED_KINDS  # noqa: F401 - the pair's own kinds, one place
+
+WIN = sys.platform == "win32"
+# Windows kinds the pair or Python objects of its generations can hold: Semaphore (every Python lock / event / queue:
+# the runtime's emulated condition variable), Event (overlapped pipe I/O), File (pipes), Process (the worker), Thread
+# (the worker's first thread at process creation). A new one of these is never a host replacement.
+PAIR_KINDS = ("Semaphore", "Event", "File", "Process", "Thread") if WIN else ()
+
+_STATUS_SUCCESS = 0
+_STATUS_NOT_SAME_OBJECT = 0xC00001AC
+_STATUS_INVALID_HANDLE = 0xC0000008
+_DUPLICATE_SAME_ACCESS = 2
+_KCMP_FILE = 0
+_SYS_KCMP = {"x86_64": 312, "amd64": 312, "aarch64": 272, "arm64": 272}
+
+_REG_LOCK = threading.Lock()
+_HELD: set = set()  # slot values (Windows) / descriptor numbers (Linux) of every live Baseline's references
+
+
+# --------------------------------------------------------------------------------------------- platform calls
+class _Win:
+    def __init__(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        from game.economy import forecast_pair as FP
+
+        self.ctypes, self.FP = ctypes, FP
+        self.k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.ntdll = ctypes.WinDLL("ntdll")
+        self.k32.GetCurrentProcess.argtypes = []
+        self.k32.GetCurrentProcess.restype = wintypes.HANDLE
+        self.k32.DuplicateHandle.argtypes = [wintypes.HANDLE, wintypes.HANDLE, wintypes.HANDLE,
+                                             ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD, wintypes.BOOL,
+                                             wintypes.DWORD]
+        self.k32.DuplicateHandle.restype = wintypes.BOOL
+        self.k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.k32.CloseHandle.restype = wintypes.BOOL
+        self.ntdll.NtCompareObjects.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        self.ntdll.NtCompareObjects.restype = ctypes.c_long
+        self.HANDLE = wintypes.HANDLE
+        try:  # the documented wrapper (Windows 10 1607+): used for the cross-check of the native call
+            kb = ctypes.WinDLL("kernelbase", use_last_error=True)
+            kb.CompareObjectHandles.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+            kb.CompareObjectHandles.restype = wintypes.BOOL
+            self.compare_object_handles = kb.CompareObjectHandles
+        except (OSError, AttributeError):
+            self.compare_object_handles = None
+
+    def table(self) -> list | None:
+        """[(slot value, kind, granted access)] of this process's handle table (one snapshot), or None."""
+        c = self.FP.handle_census()
+        if c is None or "handles" not in c:
+            return None
+        return [(int(h[0], 16), h[1], int(h[2], 16)) for h in c["handles"]]
+
+    def reference(self, value: int) -> tuple[int, int]:
+        """(reference value, 0) or (0, error)."""
+        out = self.HANDLE()
+        me = self.k32.GetCurrentProcess()
+        if self.k32.DuplicateHandle(me, self.HANDLE(value), me, self.ctypes.byref(out), 0, False,
+                                    _DUPLICATE_SAME_ACCESS):
+            return int(out.value or 0), 0
+        return 0, self.ctypes.get_last_error() or -1
+
+    def same(self, ref: int, value: int) -> str:
+        """"same", "other", "closed" (the slot was closed meanwhile) or "error 0x..."."""
+        st = self.ntdll.NtCompareObjects(self.HANDLE(ref), self.HANDLE(value)) & 0xFFFFFFFF
+        if st == _STATUS_SUCCESS:
+            return "same"
+        if st == _STATUS_NOT_SAME_OBJECT:
+            return "other"
+        if st == _STATUS_INVALID_HANDLE:
+            return "closed"
+        return f"error 0x{st:08x}"
+
+    def release(self, ref: int) -> int:
+        return 0 if self.k32.CloseHandle(self.HANDLE(ref)) else (self.ctypes.get_last_error() or -1)
+
+
+class _Posix:
+    def __init__(self) -> None:
+        import ctypes
+        import platform
+
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.ctypes = ctypes
+        self.nr = _SYS_KCMP.get(platform.machine().lower())
+        self.pid = os.getpid()
+
+    def table(self) -> list | None:
+        try:
+            fds = os.listdir("/proc/self/fd")
+        except OSError:
+            return None
+        out = []
+        for fd in fds:
+            try:
+                link = os.readlink(f"/proc/self/fd/{fd}")
+            except OSError:
+                continue  # the listing's own descriptor, closed meanwhile
+            if link.startswith("pipe:"):
+                k = "pipe"
+            elif link.startswith("socket:"):
+                k = "socket"
+            elif link.startswith("anon_inode:"):
+                k = link
+            else:
+                k = "file"
+            out.append((int(fd), k, link))
+        return out
+
+    def reference(self, value: int) -> tuple[int, int]:
+        try:
+            return os.dup(value), 0
+        except OSError as e:
+            return 0, e.errno or -1
+
+    def same(self, ref: int, value: int) -> str:
+        if self.nr is None:
+            return "error kcmp unavailable on this machine"
+        self.ctypes.set_errno(0)
+        r = self.libc.syscall(self.nr, self.pid, self.pid, _KCMP_FILE, ref, value)
+        if r == 0:
+            return "same"
+        if r in (1, 2):
+            return "other"
+        err = self.ctypes.get_errno()
+        if err == 9:  # EBADF: the descriptor was closed meanwhile
+            return "closed"
+        return f"error errno {err}"
+
+    def release(self, ref: int) -> int:
+        try:
+            os.close(ref)
+            return 0
+        except OSError as e:
+            return e.errno or -1
+
+
+def _platform():
+    return _Win() if WIN else _Posix()
+
+
+def _fmt(v: int) -> str:
+    return f"0x{v:x}" if WIN else str(v)
+
+
+# ------------------------------------------------------------------------------------------------ the baseline
+class Baseline:
+    """This process's handles at one moment, each referenced once more so it can later be compared by the kernel
+    (see the module text). Release it with ``close()`` (or use it as a context manager); ``close`` reports and
+    verifies the release of every diagnostic reference."""
+
+    def __init__(self, attempts: int = 6) -> None:
+        self.how = "NtCompareObjects (CompareObjectHandles)" if WIN else "kcmp(KCMP_FILE)"
+        self.problems: list = []  # anything that makes this baseline unverified
+        self.refs: dict = {}  # slot -> (kind, detail, reference)
+        self.closed = False
+        self.release_report: dict | None = None
+        try:
+            self._p = _platform()
+        except Exception as e:  # noqa: BLE001
+            self._p = None
+            self.problems.append(f"identity calls unavailable: {type(e).__name__}: {e}")
+            return
+        for _ in range(max(1, attempts)):
+            if self._acquire():
+                break
+        else:
+            self.problems.append("no consistent baseline after several attempts (handles kept changing)")
+        self.census0 = self.census() if not self.problems else None
+        self.kinds = dict(self.census0["kinds"]) if self.census0 else {}
+
+    # -- acquisition: one snapshot, a reference to each slot, then the same snapshot again with every slot the same
+    def _acquire(self) -> bool:
+        self._drop_refs()
+        tab = self._snapshot()
+        if tab is None:
+            self.problems.append("handle table unavailable")
+            return True
+        refs, failed = {}, []
+        for v, k, d in tab:
+            ref, err = self._p.reference(v)
+            if ref:
+                refs[v] = (k, d, ref)
+                with _REG_LOCK:
+                    _HELD.add(ref)
+            else:
+                failed.append((v, k, d, err))
+        self.refs = refs
+        again = self._snapshot()
+        if again is None:
+            self.problems.append("handle table unavailable")
+            return True
+        if {(v, k) for v, k, _ in again} != {(v, k) for v, k, _ in tab} or \
+                any(self._p.same(refs[v][2], v) != "same" for v, *_ in again if v in refs):
+            return False  # the host opened or closed a handle meanwhile: take the baseline again
+        for v, k, d, err in failed:
+            self.problems.append(f"no diagnostic reference to baseline {k} {_fmt(v)} (error {err}): 미검증")
+        return True
+
+    def _snapshot(self) -> list | None:
+        tab = self._p.table()
+        if tab is None:
+            return None
+        with _REG_LOCK:
+            held = set(_HELD)
+        return [t for t in tab if t[0] not in held]
+
+    def _drop_refs(self) -> list:
+        errs = []
+        for v, (k, _d, ref) in sorted(self.refs.items()):
+            e = self._p.release(ref)
+            with _REG_LOCK:
+                _HELD.discard(ref)
+            if e:
+                errs.append(f"{k} {_fmt(v)}: reference {_fmt(ref)} close error {e}")
+        self.refs = {}
+        return errs
+
+    # -- measurement
+    def census(self, attempts: int = 6) -> dict | None:
+        """This process's handles now, against this baseline: ``{"total", "kinds", "pipes", "handles": [[slot, kind,
+        detail, "same"|"new"]], "gone": [[slot, kind, detail]], "replaced_same_slot": [...], "unverified": [...],
+        "how"}`` (the diagnostic references of every live Baseline excluded), or None when not measurable."""
+        if self._p is None or self.closed:
+            return None
+        for _ in range(max(1, attempts)):
+            tab = self._snapshot()
+            if tab is None:
+                return None
+            rows, unverified, retry = [], [], False
+            for v, k, d in tab:
+                r = self.refs.get(v)
+                if r is None or r[0] != k:
+                    rows.append([_fmt(v), k, self._detail(k, d), "new"])
+                    continue
+                verdict = self._p.same(r[2], v)
+                if verdict == "same":
+                    rows.append([_fmt(v), k, self._detail(k, d), "same"])
+                elif verdict == "other":
+                    rows.append([_fmt(v), k, self._detail(k, d), "new"])
+                elif verdict == "closed":
+                    retry = True  # closed between the snapshot and the comparison: measure again
+                    break
+                else:
+                    unverified.append(f"{k} {_fmt(v)}: {verdict}")
+            if retry:
+                continue
+            same_slots = {r[0] for r in rows if r[3] == "same"}
+            gone = [[_fmt(v), k, self._detail(k, d)] for v, (k, d, _ref) in sorted(self.refs.items())
+                    if _fmt(v) not in same_slots]
+            replaced = [r[0] for r in rows if r[3] == "new" and int(r[0], 0) in self.refs]
+            kinds: dict = {}
+            for r in rows:
+                kinds[r[1]] = kinds.get(r[1], 0) + 1
+            return {"total": len(rows), "kinds": kinds, "handles": sorted(rows), "gone": gone,
+                    "replaced_same_slot": sorted(replaced), "unverified": unverified + list(self.problems),
+                    "pipes": sorted(d for _v, k, d in tab if k == "pipe") if not WIN else [], "how": self.how}
+        return None
+
+    @staticmethod
+    def _detail(kind: str, d) -> str:
+        return f"0x{d:x}" if isinstance(d, int) else str(d)
+
+    # -- verdicts
+    def new(self, c: dict | None) -> list:
+        return [] if c is None else [r[:3] for r in c["handles"] if r[3] == "new"]
+
+    def gone(self, c: dict | None) -> list:
+        return [] if c is None else [list(g) for g in c["gone"]]
+
+    def gate(self, series: list) -> list:
+        """The problems of a run's measurements against this baseline ([] = passes); see the module text."""
+        if self.problems:
+            return [f"baseline: {p}" for p in self.problems]
+        if self.census0 is None or not series or any(c is None for c in series):
+            return ["handle census unavailable: 미검증"]
+        bad = []
+        for i, c in enumerate(series):
+            if c.get("how") != self.how:
+                bad.append(f"iteration {i}: not measured against this baseline: 미검증")
+                continue
+            for u in c["unverified"]:
+                bad.append(f"iteration {i}: identity unverified: {u}: 미검증")
+            for slot, k, d in self.new(c):
+                if not WIN or k in PAIR_KINDS:
+                    same_slot = " (same slot as a baseline handle, another object)" if slot in \
+                        c["replaced_same_slot"] else ""
+                    bad.append(f"iteration {i}: new {k} {slot} ({d}) not closed{same_slot}")
+            for k, n in c["kinds"].items():
+                if WIN and k not in PAIR_KINDS and n > self.kinds.get(k, 0):
+                    bad.append(f"iteration {i}: {k} {self.kinds.get(k, 0)} -> {n} (above the baseline)")
+            for slot, k, d in self.gone(c):
+                if k in EXACT_KINDS:
+                    bad.append(f"iteration {i}: baseline {k} {slot} ({d}) gone")
+            for k in EXACT_KINDS:
+                if c["kinds"].get(k, 0) != self.kinds.get(k, 0):
+                    bad.append(f"iteration {i}: {k} {self.kinds.get(k, 0)} -> {c['kinds'].get(k, 0)}")
+            if c["pipes"] != self.census0["pipes"]:
+                bad.append(f"iteration {i}: pipes {sorted(set(c['pipes']) ^ set(self.census0['pipes']))}")
+        return bad
+
+    def host_closed(self, c: dict | None) -> dict:
+        """Baseline handles of kinds other than the pair's own that no longer refer to their object: {kind: [slot]}."""
+        out: dict = {}
+        for slot, k, d in self.gone(c):
+            if k not in EXACT_KINDS:
+                out.setdefault(k, []).append(slot if k != "file" else f"{slot} {d}")
+        return out
+
+    def host_replaced(self, c: dict | None) -> dict:
+        """New handles of kinds only the host opens (Windows), not above their baseline count: {kind: [slot (*: the
+        same slot as a baseline handle, another object)]}. Observed and listed; empty off Windows."""
+        out: dict = {}
+        if not WIN or c is None:
+            return out
+        for slot, k, _d in self.new(c):
+            if k not in PAIR_KINDS:
+                out.setdefault(k, []).append(slot + ("*" if slot in c["replaced_same_slot"] else ""))
+        return out
+
+    # -- release of the diagnostic references
+    def close(self) -> dict:
+        """Release every diagnostic reference and verify it: ``{"held", "released", "errors", "left", "ok"}`` (each
+        close must succeed and none of the references may still be open afterwards)."""
+        if self.closed:
+            return self.release_report or {"held": 0, "released": 0, "errors": [], "left": [], "ok": True}
+        held = sorted(r[2] for r in self.refs.values())
+        errs = self._drop_refs()
+        self.closed = True
+        left = []
+        if self._p is not None:
+            import time
+
+            # every close above returned success (that alone means released); a slot value still open afterwards is
+            # looked at again a bounded number of times (a host handle may briefly reuse a freed slot); one that
+            # stays open fails the release, not passed
+            for _ in range(10):
+                tab = self._p.table()
+                if tab is None:
+                    errs.append("handle table unavailable after release: 미검증")
+                    break
+                open_now = {t[0] for t in tab}
+                left = [_fmt(r) for r in held if r in open_now]
+                if not left:
+                    break
+                time.sleep(0.2)
+        self.release_report = {"held": len(held), "released": len(held) - len(errs), "errors": errs, "left": left,
+                               "ok": not errs and not left}
+        return self.release_report
+
+    def __enter__(self) -> "Baseline":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+def held_references() -> int:
+    """Diagnostic references currently held by live baselines (0 once every baseline is closed)."""
+    with _REG_LOCK:
+        return len(_HELD)
+
+
+def settled(base: Baseline, timeout: float = 5.0, before=None) -> dict | None:
+    """The census once ``base.gate`` passes on it, waited for at most ``timeout`` seconds with ``before()`` (for
+    example the pair's thread reclaim and a garbage collection) between tries; else the last one measured."""
+    import time
+
+    t_end = time.perf_counter() + max(0.0, float(timeout))
+    while True:
+        if before is not None:
+            before()
+        c = base.census()
+        if c is None or not base.gate([c]) or time.perf_counter() >= t_end:
+            return c
+        time.sleep(0.05)
