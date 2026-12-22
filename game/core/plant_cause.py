@@ -51,9 +51,21 @@ def _good(gid: int) -> str:
     return GOOD_DISPLAY_NAMES.get(code, code)
 
 
+def _digits(x: float, digits: int) -> str:
+    """At most ``digits`` decimals; a positive amount too small for them is "0.001 미만", so 0 is only written for a real 0."""
+    text = f"{x:,.{digits}f}"
+    text = text.rstrip("0").rstrip(".") if digits else text
+    return f"{10.0 ** -digits:.{digits}f} 미만" if x > 0.0 and text == "0" else text
+
+
 def _n(x: float) -> str:
     """Small amounts keep their decimals: 1.406 of 4.5 is the whole story."""
-    return f"{x:,.0f}" if x >= 100.0 else f"{x:,.3f}".rstrip("0").rstrip(".")
+    return _digits(x, 0 if x >= 100.0 else 3)
+
+
+def _left(x: float) -> str:
+    """What is left in a store: 5 - 4.5 - 0.5 may leave a 1e-16 that is no stock."""
+    return _n(0.0 if 0.0 < x <= 1e-9 else x)
 
 
 def _pct(x: float) -> str:
@@ -61,13 +73,24 @@ def _pct(x: float) -> str:
     return "1% 미만" if 0.0 < x < 0.01 else f"{x:.0%}"
 
 
+def _ratio(x: float) -> float:
+    """An input ratio is stored with 7 digits: 1 % comes back as 0.99999998 %. Only that error is taken off, so a small
+    positive ratio stays positive and one that really is below 1 % stays below."""
+    near = round(x, 5)
+    return near if abs(x - near) <= 5e-7 * x else x
+
+
 def _of(order: float, got: float) -> str:
-    """"주문 X 중 Y": two different amounts never look the same."""
+    """"주문 X 중 Y": two different amounts never look the same, however close; beyond 6 decimals it is said in words."""
     a, b = _n(order), _n(got)
-    for digits in range(1, 10):
-        if a != b or order == got:
-            break
-        a, b = (f"{x:,.{digits}f}".rstrip("0").rstrip(".") for x in (order, got))
+    if a == b and order != got:
+        for digits in range(1 if order >= 100.0 else 4, 7):
+            a, b = _digits(order, digits), _digits(got, digits)
+            if a != b:
+                break
+        else:
+            if got < order:
+                return f"주문 {a} 중 전량보다 0.000001 미만 모자라게"
     return f"주문 {a} 중 {b}"
 
 
@@ -126,7 +149,7 @@ def _received(st, r: int, b: int, k: int) -> str:
         text += f": 창고 재고도 이번 주 구매용으로 잡아 둔 돈도 모자람(시장 값 ${price:,.0f})"
     else:
         text += ": 재고가 모자랐는지 돈이 모자랐는지는 기록만으로 알 수 없음"
-    return text + ("" if left is None else f", 주말 비축 {_n(left)}")
+    return text + ("" if left is None else f", 주말 비축 {_left(left)}")
 
 
 def _effect(st, b: int) -> str:
@@ -155,11 +178,11 @@ def _plant(st, b: int, r: int) -> str:
         return ""
     cash, wages = float(st.bldg_cash_reserve[b]), float(st.bldg_expected_wages[b])
     money = f"주말 시설 현금 ${cash:,.0f}(구매할 때의 돈과 다름), 주간 임금 ${wages:,.0f}"
-    head = f"이번 주 투입 {_pct(got)}{_effect(st, b)}"
+    head = f"이번 주 투입 {_pct(_ratio(got))}{_effect(st, b)}"
 
     def stores() -> str:
         gids = [int(st.bldg_in_good_ids[b, k]) for k in slots]
-        return ", ".join(_good(g) + ("" if _store(st, r, g) is None else f" 주말 비축 {_n(_store(st, r, g))}") for g in gids)
+        return ", ".join(_good(g) + ("" if _store(st, r, g) is None else f" 주말 비축 {_left(_store(st, r, g))}") for g in gids)
 
     ordered = {k: float(st.bldg_submitted_in_qty[b, k]) for k in slots}
     if sum(ordered.values()) <= 0.0:
@@ -240,7 +263,7 @@ def last_week_input(st, plants: list[int], made: float) -> float | None:
         if run is None:
             return None
         full += _capacity(st, b) * run
-    return min(1.0, round(made / full, 5)) if full > 0.0 else None  # the ratio is stored with 7 digits
+    return min(1.0, _ratio(made / full)) if full > 0.0 else None
 
 
 def _power_line(st, r: int) -> str:
