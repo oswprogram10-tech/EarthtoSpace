@@ -9,9 +9,10 @@ from types import MappingProxyType
 import numpy as np
 
 from game.core.commands import SafetyMode
-from game.core.construction_status import construction_note, projects_waiting_for_capacity
+from game.core.construction_status import construction_note, construction_stall_texts
 from game.core.constants import (
     ESCROW_IN_TRANSIT,
+    GENERAL_GOOD_END,
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
     GOOD_ID_BY_CODE,
@@ -757,13 +758,13 @@ def build_state_diff(
     projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
     for q in st.construction_queue:
         projects_of.setdefault(int(q["building_id"]), []).append(q)
-    supply = core.general_supply_this_week() if projects_of else None
 
     def for_sale(r: int, code: str) -> bool:
         g, m = GOOD_ID_BY_CODE.get(code, -1), int(st.region_market_id[r])
-        return supply is not None and 0 <= m < supply.shape[0] and 0 <= g < supply.shape[1] and supply[m, g] > 0.0
+        known = 0 <= g < GENERAL_GOOD_END and 0 <= m < st.market_sell_orders.shape[0]
+        return known and float(st.market_sell_orders[m, g]) > 0.0
 
-    waiting = projects_waiting_for_capacity(
+    stall_texts = construction_stall_texts(
         st.construction_queue, p_cid, float(st.country_construction_capacity[p_cid]) if n_c else 0.0,
         bool(st.country_construction_paused[p_cid]) if n_c else False, for_sale)
 
@@ -812,7 +813,7 @@ def build_state_diff(
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
                     pilot_pm=pilot_pm,
                     pilot_lock=pilot_lock,
-                    build_note=(construction_note(projects_of.get(b, []), waiting) if oc == p_cid else ""),
+                    build_note=(construction_note(projects_of.get(b, []), stall_texts) if oc == p_cid else ""),
                 )
             )
 

@@ -4,40 +4,56 @@ from __future__ import annotations
 
 from game.core.constants import GOOD_DISPLAY_NAMES
 
+WAITING_TEXT = "앞선 공사에 건설 능력이 먼저 배정됨"
 _STALL_TEXT = {"PAUSED": "건설 일시 중지", "INSUFFICIENT_ESCROW": "공사비 부족", "NO_MATERIALS": "자재 부족",
-               "WAITING_CAPACITY": "앞선 공사가 건설 능력을 모두 쓰는 중"}
+               "WAITING_CAPACITY": WAITING_TEXT}
 
 
-def projects_waiting_for_capacity(queue: list[dict], country_id: int, capacity: float, paused: bool,
-                                  for_sale) -> set[int]:
-    """Queue ids of one country's projects that a save of an older version records as short of a good that is in fact
-    for sale (``for_sale(region, good code)``): the older engine let earlier projects reserve all the capacity and
-    wrote down a missing material for the rest. The present engine records WAITING_CAPACITY itself, from the first
-    week played on."""
-    left, waiting = float(capacity), set()
+def _stall_text(why: str) -> str:
+    if why.startswith("MISSING_"):
+        code = why[len("MISSING_"):]
+        return f"'{GOOD_DISPLAY_NAMES.get(code, code)}' 재화 부족"
+    return _STALL_TEXT.get(why, why)
+
+
+def _real_stall(q: dict, for_sale) -> str:
+    """Why the project stands still. The queue records "missing" for every general good a project holds none of. When
+    that good was sold in its market the same week, a project that had ordered it would hold some (sellers serve every
+    buyer in proportion), so it bought nothing for another reason: no deposit money, or no construction capacity."""
+    why = str(q.get("stalled_reason", ""))
+    if why.startswith("MISSING_") and for_sale(int(q["region_id"]), why[len("MISSING_"):]):
+        return "INSUFFICIENT_ESCROW" if float(q.get("escrow_cash", 0.0)) <= 1e-9 else "WAITING_CAPACITY"
+    return why
+
+
+def construction_stall_texts(queue: list[dict], country_id: int, capacity: float, paused: bool, for_sale) -> dict[int, str]:
+    """Queue id -> why it stands still ("" = it does not) for one country's projects.
+    ``for_sale(region, good code)``: was this general good sold in the region's market this week.
+
+    Capacity is set aside in queue order for the points each project wishes for, also for one that stands still. The
+    text of a waiting project names what those ahead of it stand still for, so that it does not read as if they used
+    the capacity up. (Where the engine records the wait itself, projects that stand still hold none.)"""
+    left, texts, stopped = float(capacity), {}, []
     mine = [q for q in queue if int(q["country_id"]) == country_id]
     for q in sorted(mine, key=lambda x: (int(x.get("priority_slot", 1)), int(x.get("queue_id", 0)))):
+        why = _real_stall(q, for_sale)
+        text = _stall_text(why)
+        if why == "WAITING_CAPACITY" and q.get("stalled_reason") != why and stopped:
+            text += f" (그중 멈춘 공사 {len(stopped)}건: {', '.join(dict.fromkeys(stopped))})"
+        texts[int(q.get("queue_id", 0))] = text
         if paused and int(q.get("priority_slot", 1)) > 0:
             continue
-        need = max(0.0, float(q["required_points"]) - float(q["points_done"]))
-        why = str(q.get("stalled_reason", ""))
-        if need > 1e-6 and left <= 0.0 and why.startswith("MISSING_") and for_sale(int(q["region_id"]), why[8:]):
-            waiting.add(int(q.get("queue_id", 0)))
-        left = max(0.0, left - need)
-    return waiting
+        if left > 0.0 and why not in ("", "WAITING_CAPACITY"):
+            stopped.append(_stall_text(why))
+        left = max(0.0, left - max(0.0, float(q["required_points"]) - float(q["points_done"])))
+    return texts
 
 
-def construction_note(projects: list[dict], waiting: set[int] = frozenset()) -> str:
+def construction_note(projects: list[dict], texts: dict[int, str]) -> str:
     """One line per waiting order of a building: its progress and why it stands still ("" = no order)."""
     lines = []
     for q in projects:
-        why = str(q.get("stalled_reason", ""))
-        if int(q.get("queue_id", -1)) in waiting:
-            why = "WAITING_CAPACITY"
-        elif why.startswith("MISSING_"):
-            code = why[len("MISSING_"):]
-            why = f"'{GOOD_DISPLAY_NAMES.get(code, code)}' 재화 부족"
-        why = _STALL_TEXT.get(why, why)
+        why = texts.get(int(q.get("queue_id", 0)), "")
         pct = 100.0 * float(q["points_done"]) / max(1e-9, float(q["required_points"]))
         lines.append(f"증설 공사 {min(100.0, pct):.0f}%" + (f" — 멈춤: {why}" if why else ""))
     return "\n".join(lines)

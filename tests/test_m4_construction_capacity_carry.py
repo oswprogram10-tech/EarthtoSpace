@@ -1,32 +1,39 @@
-"""ETS-M4-CONSTRUCTION-CAPACITY-CARRY-R1: capacity a project cannot use this week passes to the projects behind it.
+"""ETS-M4-CONSTRUCTION-CAPACITY-CARRY: in an old save, a project whose material exists nowhere gives its capacity on.
 
 Before, the order stage set aside the points a project wished for, and nothing gave them back when no material came: in
 1836 the expansions that wait for alloys took each country's whole capacity and the farms and mills behind them never
-even ordered their steel.
+even ordered their steel. Only a country with such a project passes capacity on. A shortage that ends by itself (M1 waits
+for propellants another region makes) is left alone, so every game without such a project stays the same week by week.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from game.core.commands import BuildModuleCommand
-from game.core.constants import GENERAL_GOOD_END, GOOD_ID_BY_CODE
-from game.core.engine import STALL_WAITING_CAPACITY, SimulationCore
+from game.core.constants import GOOD_ID_BY_CODE
+from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOYS, STEEL = GOOD_ID_BY_CODE["goods.alloys"], GOOD_ID_BY_CODE["goods.steel"]
+FIXTURE = ROOT / "tests" / "fixtures" / "m4_stuck_1836"
 FAB, FARM = "building.earth_hitech_fab", "building.earth_farm"
+
+
+def _fix_capacity(core, capacity: float) -> None:
+    """One fixed weekly capacity for every country instead of the construction sector's."""
+    core._update_country_construction_capacity = lambda: core.state.country_construction_capacity.fill(capacity)
+    core.state.country_construction_capacity.fill(capacity)
 
 
 def _game(capacity: float = 0.0) -> tuple[SimulationCore, int]:
     core = SimulationCore.load_scenario(ROOT / "data/scenario_1836.json", seed=42)
-    if capacity:  # one fixed weekly capacity for every country instead of the construction sector's
-        core._update_country_construction_capacity = lambda: core.state.country_construction_capacity.fill(capacity)
-        core.state.country_construction_capacity.fill(capacity)
+    if capacity:
+        _fix_capacity(core, capacity)
     return core, core.state.country_code_to_idx["PRU"]
 
 
@@ -43,23 +50,31 @@ def _order(core, cid: int, key: str, n: int) -> list[int]:
     return [q["queue_id"] for q in st.construction_queue if q["queue_id"] not in before]
 
 
-def _old_fabs(core, cid: int, n: int) -> list[int]:
-    """Manufactory orders as a save of an older version holds them. A new one is refused (its alloys exist nowhere),
-    so only the taking of the order is played as the game did it before; every week after that is the present game."""
-    with pytest.MonkeyPatch.context() as m:
-        m.setattr("game.core.engine.material_without_source", lambda *_a: None)
-        return _order(core, cid, FAB, n)
+def _old_save(capacity: float = 0.0) -> tuple[SimulationCore, int, list[int], list[int]]:
+    """A format 6 save of the game before new orders without a source were refused: Prussia's queue holds four
+    manufactories (their alloys exist nowhere) and three farms behind them. A new game cannot make this queue."""
+    core = load_simulation(FIXTURE / "prussia_w0.sav")
+    if capacity:
+        _fix_capacity(core, capacity)
+    ids = [[i for i, q in sorted(_queue(core).items()) if q["module_key"] == key] for key in (FAB, FARM)]
+    return core, core.state.country_code_to_idx["PRU"], ids[0], ids[1]
 
 
 def _queue(core) -> dict[int, dict]:
     return {q["queue_id"]: q for q in core.state.construction_queue}
 
 
+def test_the_old_save_is_the_one_described():
+    core, _cid, fabs, farms = _old_save()
+    told = json.loads((FIXTURE / "prussia_w0.json").read_text(encoding="utf-8"))
+    assert core.get_state_hash() == told["state_hash"]
+    assert [(q["queue_id"], q["module"]) for q in told["queue"]] == [(i, FAB) for i in fabs] + [(i, FARM) for i in farms]
+    assert (len(fabs), len(farms)) == (4, 3)
+
+
 def test_the_projects_behind_a_blocked_one_are_built_the_same_weeks():
-    core, cid = _game(capacity=30.0)
+    core, _cid, fabs, farms = _old_save(capacity=30.0)
     st = core.state
-    fabs = _old_fabs(core, cid, 2)
-    farms = _order(core, cid, FARM, 1)
     farm = _queue(core)[farms[0]]
     escrow = {q: _queue(core)[q]["escrow_cash"] for q in fabs}
     level = int(st.bldg_level[farm["building_id"]])
@@ -89,14 +104,12 @@ def test_capacity_is_never_spent_twice_and_goes_by_queue_order():
         live = [done[q] for q in ids if now[q] is not None]
         assert live == sorted(live, reverse=True)  # an earlier order is never behind a later one
     waiting = _queue(core)[ids[-1]]
-    assert waiting["points_done"] == 0.0 and waiting["stalled_reason"] == STALL_WAITING_CAPACITY  # not "no steel"
+    assert waiting["points_done"] == 0.0
     assert float(waiting["materials_buffered"].get(str(STEEL), 0.0)) == 0.0
 
 
 def test_blocked_projects_far_behind_do_not_pile_up_materials():
-    core, cid = _game(capacity=30.0)
-    fabs = _old_fabs(core, cid, 4)
-    farm = _order(core, cid, FARM, 1)[0]
+    core, _cid, fabs, (farm, *_later) = _old_save(capacity=30.0)
     item = _queue(core)[farm]
     core.step_week()
     assert float(item["points_done"]) == pytest.approx(min(30.0, float(item["required_points"])))
@@ -109,40 +122,20 @@ def test_blocked_projects_far_behind_do_not_pile_up_materials():
 
 
 def test_a_blocked_project_goes_first_again_once_its_material_is_there():
-    core, cid = _game(capacity=30.0)
-    fab = _old_fabs(core, cid, 1)[0]
-    farm = _order(core, cid, FARM, 1)[0]
-    item = _queue(core)[fab]
+    core, _cid, fabs, (farm, *_later) = _old_save(capacity=30.0)
+    core.step_week()
+    assert _queue(core)[farm]["points_done"] > 0.0
+    farm_made = _queue(core)[farm]["points_done"]
+    item = _queue(core)[fabs[0]]
     item["materials_buffered"] = {g: float(q) for g, q in item["materials_remaining"].items()}
     core.step_week()
     assert item["points_done"] == pytest.approx(min(30.0, item["required_points"]))
-    assert _queue(core)[farm]["points_done"] == pytest.approx(max(0.0, 30.0 - item["points_done"]))
-
-
-def test_the_supply_it_reads_is_the_supply_the_market_sells(monkeypatch):
-    core, cid = _game()
-    st = core.state
-    _old_fabs(core, cid, 1)  # never finishes, so the queue is read every week
-    core.step_week()
-    seen = {}
-    real = core.general_supply_this_week
-
-    def spy():
-        seen["supply"] = real()
-        return seen["supply"]
-
-    monkeypatch.setattr(core, "general_supply_this_week", spy)
-    for _ in range(3):
-        seen.clear()
-        core.step_week()
-        assert np.allclose(st.market_sell_orders[:, :GENERAL_GOOD_END], seen["supply"], rtol=1e-12, atol=1e-9)
+    assert _queue(core)[farm]["points_done"] == pytest.approx(farm_made + max(0.0, 30.0 - item["points_done"]))
 
 
 def test_money_is_conserved_and_a_save_goes_on_the_same(tmp_path):
-    core, cid = _game()
+    core, _cid, _fabs, _farms = _old_save()
     st = core.state
-    _old_fabs(core, cid, 3)
-    _order(core, cid, FARM, 3)
     for _ in range(6):
         before = core.get_total_system_money()
         core.step_week()
@@ -155,16 +148,40 @@ def test_money_is_conserved_and_a_save_goes_on_the_same(tmp_path):
     assert core.state.compute_state_hash() == again.state.compute_state_hash()
 
 
-def test_a_project_without_deposit_money_keeps_its_capacity_as_before():
-    """Only materials nobody can sell pass capacity on; an empty deposit is a separate open question."""
-    core, cid = _game(capacity=30.0)
-    first, second = _order(core, cid, FARM, 2)
+def test_an_empty_deposit_keeps_no_capacity_where_capacity_is_passed_on():
+    """Brazil's #350: 190 of 200 points, no deposit money left, 10 points set aside every week and never made."""
+    core, cid, fabs, (first, second, _third) = _old_save(capacity=30.0)
     item = _queue(core)[first]
     core.state.country_treasury[cid] += item["escrow_cash"]  # the money stays in the world
     item["escrow_cash"] = 0.0
     core.step_week()
-    left = max(0.0, 30.0 - float(item["required_points"]))
-    assert item["points_done"] == 0.0
-    assert _queue(core)[second]["points_done"] == pytest.approx(left)
-    if left == 0.0:
-        assert _queue(core)[second]["stalled_reason"] == STALL_WAITING_CAPACITY
+    assert item["points_done"] == 0.0 and item["escrow_cash"] == 0.0  # it stays as it is: no refund, no top-up
+    assert _queue(core)[second]["points_done"] == pytest.approx(30.0)
+    assert all(_queue(core)[q]["points_done"] == 0.0 for q in fabs)
+
+
+def test_an_empty_deposit_alone_changes_nothing():
+    """Without a project whose material exists nowhere the queue is worked as before."""
+    core, cid = _game(capacity=30.0)
+    first, second = _order(core, cid, FARM, 2)
+    item = _queue(core)[first]
+    core.state.country_treasury[cid] += item["escrow_cash"]
+    item["escrow_cash"] = 0.0
+    core.step_week()
+    assert item["points_done"] == 0.0 and float(item["required_points"]) >= 30.0
+    assert _queue(core)[second]["points_done"] == 0.0
+    assert _queue(core)[second]["stalled_reason"] == "MISSING_goods.steel"  # what main records for one it did not reach
+
+
+def test_a_shortage_that_ends_by_itself_passes_nothing_on():
+    core, cid = _game(capacity=30.0)
+    ids = _order(core, cid, FARM, 2)
+    st = core.state
+    makers = st.bldg_out_good_ids == STEEL
+    assert makers.any()
+    st.bldg_prev_tick_actual_output[makers] = 0.0  # no steel this week, but there are works that make it
+    core.step_week()
+    assert core._passing_countries == set()
+    first, second = (_queue(core)[q] for q in ids)
+    assert first["points_done"] == 0.0 and first["stalled_reason"] == "MISSING_goods.steel"
+    assert not any(second["materials_buffered"].values())

@@ -1827,8 +1827,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -1837,36 +1837,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.66433599996e-06,
+        "basket_fulfillment": 3.66970499999e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20569090071,
-        "cash_total": -905.115178,
+        "cash_per_person": -0.20569096502,
+        "cash_total": -905.291965,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007148888675,
-        "food_allocated": 3.8295934594,
+        "food_allocated": 3.8296627885,
         "food_fill": 0.0,
-        "food_ordered": 3.8295934594,
+        "food_ordered": 3.8296627885,
         "people": 3720,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
-         "goods.grain": -33.12487722,
-         "goods.packaged_food": -16.29102522
+         "goods.grain": -33.12502666,
+         "goods.packaged_food": -16.2910996
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -1875,8 +1875,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749419424,
-        "cash_total": -1903.83308,
+        "cash_per_person": -0.04749460713,
+        "cash_total": -1904.02043,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -1885,12 +1885,12 @@
         "food_ordered": 4.094307209,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
          "goods.grain": -37.2003171,
-         "goods.packaged_food": -18.29818486
+         "goods.packaged_food": -18.29818487
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -1905,8 +1905,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -1953,7 +1953,7 @@
         "basket_fulfillment": -7.92699994534e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418994801,
+        "cash_per_person": -0.04418994343,
         "cash_total": -592.92908,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -1980,48 +1980,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.32894900004e-06,
+        "basket_fulfillment": 4.32910899995e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17279391489,
-        "cash_total": 174.194204,
+        "cash_per_person": -0.17279370681,
+        "cash_total": 171.589049,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007155230851,
-        "food_allocated": 3.877589764,
+        "food_allocated": 3.8776940686,
         "food_fill": 0.0,
-        "food_ordered": 3.877589764,
+        "food_ordered": 3.8776940686,
         "people": 3800,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -132.13734188,
+         "goods.grain": -132.14022171,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -2031,8 +2031,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959376604,
-        "cash_total": -8499.24008,
+        "cash_per_person": -0.05959908195,
+        "cash_total": -8501.9528,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -2041,11 +2041,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -144.55794818,
+         "goods.grain": -144.55794738,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -2059,7 +2059,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -2069,7 +2069,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -2166,8 +2166,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -2176,36 +2176,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.67151199998e-06,
+        "basket_fulfillment": 3.67691000003e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20630579264,
-        "cash_total": -914.197576,
+        "cash_per_person": -0.20630586109,
+        "cash_total": -914.375133,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007167137847,
-        "food_allocated": 3.8398602414,
+        "food_allocated": 3.8399297452,
         "food_fill": 0.0,
-        "food_ordered": 3.8398602414,
+        "food_ordered": 3.8399297452,
         "people": 3730,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
-         "goods.grain": -33.21430985,
-         "goods.packaged_food": -16.33500781
+         "goods.grain": -33.21445969,
+         "goods.packaged_food": -16.33508239
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -2214,8 +2214,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749423776,
-        "cash_total": -1903.84943,
+        "cash_per_person": -0.04749465065,
+        "cash_total": -1904.03677,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -2224,12 +2224,12 @@
         "food_ordered": 4.0943271,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
          "goods.grain": -37.2004912,
-         "goods.packaged_food": -18.2982764
+         "goods.packaged_food": -18.29827641
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -2244,8 +2244,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -2292,7 +2292,7 @@
         "basket_fulfillment": -8.12599998401e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418995975,
+        "cash_per_person": -0.04418995517,
         "cash_total": -592.93348,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -2319,48 +2319,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.33445600001e-06,
+        "basket_fulfillment": 4.33461600002e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17370323573,
-        "cash_total": 138.911497,
+        "cash_per_person": -0.17370313944,
+        "cash_total": 136.291084,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007173101435,
-        "food_allocated": 3.8878205925,
+        "food_allocated": 3.8879251611,
         "food_fill": 0.0,
-        "food_ordered": 3.8878205925,
+        "food_ordered": 3.8879251611,
         "people": 3810,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -132.49070705,
+         "goods.grain": -132.49359415,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -2370,8 +2370,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959383635,
-        "cash_total": -8499.26676,
+        "cash_per_person": -0.05959915225,
+        "cash_total": -8501.97947,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -2380,11 +2380,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -144.55807141,
+         "goods.grain": -144.55807061,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -2398,7 +2398,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -2408,7 +2408,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -2430,13 +2430,13 @@
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     },
     "B_half_up_tie": {
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     }
    },
    "points": {
@@ -2525,14 +2525,14 @@
       "world_people": 214864000
      },
      "13": {
-      "state_hash": "d83b80fa767a111f",
+      "state_hash": "3f25b0fc7ba1dadb",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 1.0,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 4.11039901991,
-        "cash_total": 412601.853618,
+        "cash_per_person": 4.11049450252,
+        "cash_total": 412611.438163,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.0498107192668,
@@ -2542,37 +2542,37 @@
         "market": 2,
         "people": 100380,
         "price": {
-         "goods.grain": 5.49027030653,
-         "goods.packaged_food": 13.1887095533
+         "goods.grain": 5.49027044236,
+         "goods.packaged_food": 13.1887097424
         },
         "stock": {
-         "goods.grain": 3202.39502853,
-         "goods.packaged_food": 2340.16359686
+         "goods.grain": 3202.39502889,
+         "goods.packaged_food": 2340.16359651
         },
         "wage_rate_mean": 9.14368330209,
         "wages_paid": 4594.9357361
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.827181259082,
+        "basket_fulfillment": 0.827357341302,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.84949604641,
-        "cash_total": 270619.572063,
+        "cash_per_person": 3.84944980267,
+        "cash_total": 270616.321128,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0142247510669,
-        "food_allocated": 72.1343268943,
+        "food_allocated": 72.1355497384,
         "food_fill": 1.0,
-        "food_ordered": 72.1343268943,
+        "food_ordered": 72.1355497384,
         "market": 3,
         "people": 70300,
         "price": {
-         "goods.grain": 5.4916515669,
-         "goods.packaged_food": 13.1895557411
+         "goods.grain": 5.49165161607,
+         "goods.packaged_food": 13.1895558097
         },
         "stock": {
-         "goods.grain": 2505.45388471,
-         "goods.packaged_food": 2234.07655501
+         "goods.grain": 2505.45111571,
+         "goods.packaged_food": 2234.07517679
         },
         "wage_rate_mean": 10.2151114614,
         "wages_paid": 1021.51114614
@@ -2581,8 +2581,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.8951556823,
-        "cash_total": 1446777.67508,
+        "cash_per_person": 3.89514778505,
+        "cash_total": 1446774.7418,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.0323075680478,
@@ -2592,12 +2592,12 @@
         "market": 3,
         "people": 371430,
         "price": {
-         "goods.grain": 5.4916515669,
-         "goods.packaged_food": 13.1895557411
+         "goods.grain": 5.49165161607,
+         "goods.packaged_food": 13.1895558097
         },
         "stock": {
-         "goods.grain": 11258.1423275,
-         "goods.packaged_food": 9108.27822082
+         "goods.grain": 11258.142328,
+         "goods.packaged_food": 9108.2782203
         },
         "wage_rate_mean": 9.92057101673,
         "wages_paid": 11950.8733902
@@ -2608,14 +2608,14 @@
       "world_people": 215622990
      },
      "4": {
-      "state_hash": "95a737b46c0f308b",
+      "state_hash": "4eb1da94f912ce4e",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 0.996153968542,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.97346741672,
-        "cash_total": 398061.965808,
+        "cash_per_person": 3.97346410497,
+        "cash_total": 398061.634036,
         "cohorts_short": 13,
         "employed_units": 500,
         "employment_share": 0.0499101617089,
@@ -2664,8 +2664,8 @@
         "basket_fulfillment": 0.996287814589,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.90267754077,
-        "cash_total": 1446098.13596,
+        "cash_per_person": 3.90267712206,
+        "cash_total": 1446097.98081,
         "cohorts_short": 13,
         "employed_units": 1200,
         "employment_share": 0.0323851675932,
@@ -2691,53 +2691,53 @@
       "world_people": 215108140
      },
      "52": {
-      "state_hash": "abad14cc818cef9e",
+      "state_hash": "a4174f83f52b4885",
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 0.999877495215,
+        "basket_fulfillment": 0.999878750311,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 4.10814688521,
-        "cash_total": 416525.012692,
+        "cash_per_person": 4.10911611159,
+        "cash_total": 416623.282554,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.04931452806,
-        "food_allocated": 102.746884219,
+        "food_allocated": 102.746905708,
         "food_fill": 1.0,
-        "food_ordered": 102.746884219,
+        "food_ordered": 102.746905708,
         "market": 2,
         "people": 101390,
         "price": {
-         "goods.grain": 5.69246322991,
-         "goods.packaged_food": 12.9925609892
+         "goods.grain": 5.69246395208,
+         "goods.packaged_food": 12.9925613176
         },
         "stock": {
-         "goods.grain": 3109.09944521,
+         "goods.grain": 3109.09919839,
          "goods.packaged_food": 3268.0
         },
         "wage_rate_mean": 8.24451506458,
         "wages_paid": 4122.25753229
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.850961535303,
+        "basket_fulfillment": 0.851034268112,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.44715237842,
-        "cash_total": 244747.818868,
+        "cash_per_person": 3.44646271532,
+        "cash_total": 244698.852788,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0140845070423,
-        "food_allocated": 72.6080842787,
+        "food_allocated": 72.6099540013,
         "food_fill": 1.0,
-        "food_ordered": 72.6080842787,
+        "food_ordered": 72.6099540013,
         "market": 3,
         "people": 71000,
         "price": {
-         "goods.grain": 5.7026974681,
-         "goods.packaged_food": 12.9932082871
+         "goods.grain": 5.70269757312,
+         "goods.packaged_food": 12.99320835
         },
         "stock": {
-         "goods.grain": 3176.61203111,
+         "goods.grain": 3176.5608401,
          "goods.packaged_food": 2287.6
         },
         "wage_rate_mean": 10.2151114614,
@@ -2747,8 +2747,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.40850982934,
-        "cash_total": 1279111.48366,
+        "cash_per_person": 3.40834175908,
+        "cash_total": 1279048.41193,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.0319769765769,
@@ -2758,11 +2758,11 @@
         "market": 3,
         "people": 375270,
         "price": {
-         "goods.grain": 5.7026974681,
-         "goods.packaged_food": 12.9932082871
+         "goods.grain": 5.70269757312,
+         "goods.packaged_food": 12.99320835
         },
         "stock": {
-         "goods.grain": 9142.51169771,
+         "goods.grain": 9142.51173044,
          "goods.packaged_food": 12091.5
         },
         "wage_rate_mean": 9.17126415214,
@@ -2859,14 +2859,14 @@
       "world_people": 214880340
      },
      "13": {
-      "state_hash": "9f7cb689d9f6520d",
+      "state_hash": "ba1c19c611df30e1",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 1.0,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.75263270333,
-        "cash_total": 408849.333027,
+        "cash_per_person": 3.75270600893,
+        "cash_total": 408857.319673,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.0458926112896,
@@ -2876,37 +2876,37 @@
         "market": 2,
         "people": 108950,
         "price": {
-         "goods.grain": 5.49044831665,
-         "goods.packaged_food": 13.1889371274
+         "goods.grain": 5.49044845249,
+         "goods.packaged_food": 13.1889373165
         },
         "stock": {
-         "goods.grain": 3124.73481405,
-         "goods.packaged_food": 2301.98536218
+         "goods.grain": 3124.73481443,
+         "goods.packaged_food": 2301.9853618
         },
         "wage_rate_mean": 9.23136306219,
         "wages_paid": 4638.77561615
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.827184923418,
+        "basket_fulfillment": 0.827361011007,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.6438051457,
-        "cash_total": 269714.456885,
+        "cash_per_person": 3.64375883765,
+        "cash_total": 269711.029163,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0135098621994,
-        "food_allocated": 75.9639203537,
+        "food_allocated": 75.9652125269,
         "food_fill": 1.0,
-        "food_ordered": 75.9639203537,
+        "food_ordered": 75.9652125269,
         "market": 3,
         "people": 74020,
         "price": {
-         "goods.grain": 5.49169067752,
-         "goods.packaged_food": 13.1896057297
+         "goods.grain": 5.49169072703,
+         "goods.packaged_food": 13.1896057987
         },
         "stock": {
-         "goods.grain": 2472.32900749,
-         "goods.packaged_food": 2217.78552979
+         "goods.grain": 2472.32608905,
+         "goods.packaged_food": 2217.78407719
         },
         "wage_rate_mean": 12.0177781899,
         "wages_paid": 1201.77781899
@@ -2915,8 +2915,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.84766148806,
-        "cash_total": 1444873.842,
+        "cash_per_person": 3.84765317792,
+        "cash_total": 1444870.72137,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.0319556881125,
@@ -2926,12 +2926,12 @@
         "market": 3,
         "people": 375520,
         "price": {
-         "goods.grain": 5.49169067752,
-         "goods.packaged_food": 13.1896057297
+         "goods.grain": 5.49169072703,
+         "goods.packaged_food": 13.1896057987
         },
         "stock": {
-         "goods.grain": 11220.9420104,
-         "goods.packaged_food": 9089.98003596
+         "goods.grain": 11220.9420109,
+         "goods.packaged_food": 9089.98003543
         },
         "wage_rate_mean": 9.92057101673,
         "wages_paid": 11950.8733902
@@ -2942,14 +2942,14 @@
       "world_people": 215639370
      },
      "4": {
-      "state_hash": "3066deef65820b57",
+      "state_hash": "b9f23628acbb7633",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 0.996154333592,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.65018827103,
-        "cash_total": 396848.468826,
+        "cash_per_person": 3.65018521941,
+        "cash_total": 396848.137055,
         "cohorts_short": 13,
         "employed_units": 500,
         "employment_share": 0.0459896983076,
@@ -2998,8 +2998,8 @@
         "basket_fulfillment": 0.996287806662,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.85848759276,
-        "cash_total": 1445505.20688,
+        "cash_per_person": 3.85848717863,
+        "cash_total": 1445505.05173,
         "cohorts_short": 13,
         "employed_units": 1200,
         "employment_share": 0.0320316045165,
@@ -3025,53 +3025,53 @@
       "world_people": 215124470
      },
      "52": {
-      "state_hash": "c83baf12b4087c61",
+      "state_hash": "7396d7663e0957c8",
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 0.999877979535,
+        "basket_fulfillment": 0.999879234466,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.64356374257,
-        "cash_total": 400974.18987,
+        "cash_per_person": 3.64424894818,
+        "cash_total": 401049.596747,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.0454338936847,
-        "food_allocated": 111.511798639,
+        "food_allocated": 111.511821961,
         "food_fill": 1.0,
-        "food_ordered": 111.511798639,
+        "food_ordered": 111.511821961,
         "market": 2,
         "people": 110050,
         "price": {
-         "goods.grain": 5.69303346056,
-         "goods.packaged_food": 12.9927157299
+         "goods.grain": 5.69303420159,
+         "goods.packaged_food": 12.9927160593
         },
         "stock": {
-         "goods.grain": 2807.18108092,
+         "goods.grain": 2807.18076933,
          "goods.packaged_food": 3268.0
         },
         "wage_rate_mean": 8.33219482469,
         "wages_paid": 4166.09741234
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.850965864252,
+        "basket_fulfillment": 0.851038597221,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.27435846353,
-        "cash_total": 244922.013072,
+        "cash_per_person": 3.27366900851,
+        "cash_total": 244870.441837,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0133689839572,
-        "food_allocated": 76.4856740427,
+        "food_allocated": 76.4876480699,
         "food_fill": 1.0,
-        "food_ordered": 76.4856740427,
+        "food_ordered": 76.4876480699,
         "market": 3,
         "people": 74800,
         "price": {
-         "goods.grain": 5.70282521931,
-         "goods.packaged_food": 12.9932424296
+         "goods.grain": 5.7028253261,
+         "goods.packaged_food": 12.9932424931
         },
         "stock": {
-         "goods.grain": 3044.47468923,
+         "goods.grain": 3044.42061839,
          "goods.packaged_food": 2287.6
         },
         "wage_rate_mean": 12.0177781899,
@@ -3081,8 +3081,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.3489160633,
-        "cash_total": 1270612.24358,
+        "cash_per_person": 3.34874267713,
+        "cash_total": 1270546.45913,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.031628054084,
@@ -3092,11 +3092,11 @@
         "market": 3,
         "people": 379410,
         "price": {
-         "goods.grain": 5.70282521931,
-         "goods.packaged_food": 12.9932424296
+         "goods.grain": 5.7028253261,
+         "goods.packaged_food": 12.9932424931
         },
         "stock": {
-         "goods.grain": 8997.95374953,
+         "goods.grain": 8997.95378306,
          "goods.packaged_food": 12091.5
         },
         "wage_rate_mean": 9.17126415214,
@@ -3193,14 +3193,14 @@
       "world_people": 214880350
      },
      "13": {
-      "state_hash": "e7a65b06b1d39752",
+      "state_hash": "52e89042b8e8bfe0",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 1.0,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.75263270333,
-        "cash_total": 408849.333027,
+        "cash_per_person": 3.75270600893,
+        "cash_total": 408857.319673,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.0458926112896,
@@ -3210,37 +3210,37 @@
         "market": 2,
         "people": 108950,
         "price": {
-         "goods.grain": 5.49044831665,
-         "goods.packaged_food": 13.1889371274
+         "goods.grain": 5.49044845249,
+         "goods.packaged_food": 13.1889373165
         },
         "stock": {
-         "goods.grain": 3124.73481405,
-         "goods.packaged_food": 2301.98536218
+         "goods.grain": 3124.73481443,
+         "goods.packaged_food": 2301.9853618
         },
         "wage_rate_mean": 9.23136306219,
         "wages_paid": 4638.77561615
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.827184930594,
+        "basket_fulfillment": 0.827361018212,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.64319025377,
-        "cash_total": 269705.374487,
+        "cash_per_person": 3.64314394158,
+        "cash_total": 269701.945995,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0135080372822,
-        "food_allocated": 75.9741871357,
+        "food_allocated": 75.9754794836,
         "food_fill": 1.0,
-        "food_ordered": 75.9741871357,
+        "food_ordered": 75.9754794836,
         "market": 3,
         "people": 74030,
         "price": {
-         "goods.grain": 5.4916907633,
-         "goods.packaged_food": 13.1896058395
+         "goods.grain": 5.49169081283,
+         "goods.packaged_food": 13.1896059086
         },
         "stock": {
-         "goods.grain": 2472.23957486,
-         "goods.packaged_food": 2217.7415472
+         "goods.grain": 2472.23665602,
+         "goods.packaged_food": 2217.7400944
         },
         "wage_rate_mean": 12.0177781899,
         "wages_paid": 1201.77781899
@@ -3249,8 +3249,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.84766144454,
-        "cash_total": 1444873.82565,
+        "cash_per_person": 3.8476531344,
+        "cash_total": 1444870.70503,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.0319556881125,
@@ -3260,12 +3260,12 @@
         "market": 3,
         "people": 375520,
         "price": {
-         "goods.grain": 5.4916907633,
-         "goods.packaged_food": 13.1896058395
+         "goods.grain": 5.49169081283,
+         "goods.packaged_food": 13.1896059086
         },
         "stock": {
-         "goods.grain": 11220.9418363,
-         "goods.packaged_food": 9089.97994442
+         "goods.grain": 11220.9418368,
+         "goods.packaged_food": 9089.97994389
         },
         "wage_rate_mean": 9.92057101673,
         "wages_paid": 11950.8733902
@@ -3276,14 +3276,14 @@
       "world_people": 215639380
      },
      "4": {
-      "state_hash": "e4bc569b2f5f2814",
+      "state_hash": "ea9e4dabc611b03f",
       "states": {
        "hist1836.FRA_BOURBON": {
         "basket_fulfillment": 0.996154333592,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.65018827103,
-        "cash_total": 396848.468826,
+        "cash_per_person": 3.65018521941,
+        "cash_total": 396848.137055,
         "cohorts_short": 13,
         "employed_units": 500,
         "employment_share": 0.0459896983076,
@@ -3332,8 +3332,8 @@
         "basket_fulfillment": 0.996287806463,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.85848758102,
-        "cash_total": 1445505.20248,
+        "cash_per_person": 3.85848716689,
+        "cash_total": 1445505.04733,
         "cohorts_short": 13,
         "employed_units": 1200,
         "employment_share": 0.0320316045165,
@@ -3359,53 +3359,53 @@
       "world_people": 215124480
      },
      "52": {
-      "state_hash": "a6373fe488b2bdaa",
+      "state_hash": "f250f75a92473590",
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 0.999877979535,
+        "basket_fulfillment": 0.999879234466,
         "building_levels": 5,
         "buildings": 5,
-        "cash_per_person": 3.64356374257,
-        "cash_total": 400974.18987,
+        "cash_per_person": 3.64424894818,
+        "cash_total": 401049.596747,
         "cohorts_short": 0,
         "employed_units": 500,
         "employment_share": 0.0454338936847,
-        "food_allocated": 111.511798639,
+        "food_allocated": 111.511821961,
         "food_fill": 1.0,
-        "food_ordered": 111.511798639,
+        "food_ordered": 111.511821961,
         "market": 2,
         "people": 110050,
         "price": {
-         "goods.grain": 5.69303346056,
-         "goods.packaged_food": 12.9927157299
+         "goods.grain": 5.69303420159,
+         "goods.packaged_food": 12.9927160593
         },
         "stock": {
-         "goods.grain": 2807.18108092,
+         "goods.grain": 2807.18076933,
          "goods.packaged_food": 3268.0
         },
         "wage_rate_mean": 8.33219482469,
         "wages_paid": 4166.09741234
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 0.850965869759,
+        "basket_fulfillment": 0.851038602728,
         "building_levels": 1,
         "buildings": 1,
-        "cash_per_person": 3.27344914269,
-        "cash_total": 244886.730365,
+        "cash_per_person": 3.27275957588,
+        "cash_total": 244835.143872,
         "cohorts_short": 11,
         "employed_units": 100,
         "employment_share": 0.0133671968988,
-        "food_allocated": 76.4959048712,
+        "food_allocated": 76.4978791624,
         "food_fill": 1.0,
-        "food_ordered": 76.4959048712,
+        "food_ordered": 76.4978791624,
         "market": 3,
         "people": 74810,
         "price": {
-         "goods.grain": 5.70282540248,
-         "goods.packaged_food": 12.993242474
+         "goods.grain": 5.70282550927,
+         "goods.packaged_food": 12.9932425374
         },
         "stock": {
-         "goods.grain": 3044.12132406,
+         "goods.grain": 3044.06724595,
          "goods.packaged_food": 2287.6
         },
         "wage_rate_mean": 12.0177781899,
@@ -3415,8 +3415,8 @@
         "basket_fulfillment": 1.0,
         "building_levels": 12,
         "buildings": 6,
-        "cash_per_person": 3.34891599299,
-        "cash_total": 1270612.2169,
+        "cash_per_person": 3.34874260683,
+        "cash_total": 1270546.43246,
         "cohorts_short": 0,
         "employed_units": 1200,
         "employment_share": 0.031628054084,
@@ -3426,11 +3426,11 @@
         "market": 3,
         "people": 379410,
         "price": {
-         "goods.grain": 5.70282540248,
-         "goods.packaged_food": 12.993242474
+         "goods.grain": 5.70282550927,
+         "goods.packaged_food": 12.9932425374
         },
         "stock": {
-         "goods.grain": 8997.9536263,
+         "goods.grain": 8997.95365983,
          "goods.packaged_food": 12091.5
         },
         "wage_rate_mean": 9.17126415214,
@@ -4231,8 +4231,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -4241,36 +4241,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.66433599996e-06,
+        "basket_fulfillment": 3.66970499999e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20569090071,
-        "cash_total": -905.115178,
+        "cash_per_person": -0.20569096502,
+        "cash_total": -905.291965,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007148888675,
-        "food_allocated": 3.8295934594,
+        "food_allocated": 3.8296627885,
         "food_fill": 0.0,
-        "food_ordered": 3.8295934594,
+        "food_ordered": 3.8296627885,
         "people": 3720,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
-         "goods.grain": -33.12487722,
-         "goods.packaged_food": -16.29102522
+         "goods.grain": -33.12502666,
+         "goods.packaged_food": -16.2910996
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -4279,8 +4279,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749419424,
-        "cash_total": -1903.83308,
+        "cash_per_person": -0.04749460713,
+        "cash_total": -1904.02043,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -4289,12 +4289,12 @@
         "food_ordered": 4.094307209,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
          "goods.grain": -37.2003171,
-         "goods.packaged_food": -18.29818486
+         "goods.packaged_food": -18.29818487
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -4309,8 +4309,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -4357,7 +4357,7 @@
         "basket_fulfillment": -7.92699994534e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418994801,
+        "cash_per_person": -0.04418994343,
         "cash_total": -592.92908,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -4384,48 +4384,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.32894900004e-06,
+        "basket_fulfillment": 4.32910899995e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17279391489,
-        "cash_total": 174.194204,
+        "cash_per_person": -0.17279370681,
+        "cash_total": 171.589049,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007155230851,
-        "food_allocated": 3.877589764,
+        "food_allocated": 3.8776940686,
         "food_fill": 0.0,
-        "food_ordered": 3.877589764,
+        "food_ordered": 3.8776940686,
         "people": 3800,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -132.13734188,
+         "goods.grain": -132.14022171,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -4435,8 +4435,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959376604,
-        "cash_total": -8499.24008,
+        "cash_per_person": -0.05959908195,
+        "cash_total": -8501.9528,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -4445,11 +4445,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -144.55794818,
+         "goods.grain": -144.55794738,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -4463,7 +4463,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -4473,7 +4473,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -4570,8 +4570,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -4580,36 +4580,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.67151199998e-06,
+        "basket_fulfillment": 3.67691000003e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20630579264,
-        "cash_total": -914.197576,
+        "cash_per_person": -0.20630586109,
+        "cash_total": -914.375133,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007167137847,
-        "food_allocated": 3.8398602414,
+        "food_allocated": 3.8399297452,
         "food_fill": 0.0,
-        "food_ordered": 3.8398602414,
+        "food_ordered": 3.8399297452,
         "people": 3730,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
-         "goods.grain": -33.21430985,
-         "goods.packaged_food": -16.33500781
+         "goods.grain": -33.21445969,
+         "goods.packaged_food": -16.33508239
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -4618,8 +4618,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749423776,
-        "cash_total": -1903.84943,
+        "cash_per_person": -0.04749465065,
+        "cash_total": -1904.03677,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -4628,12 +4628,12 @@
         "food_ordered": 4.0943271,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
          "goods.grain": -37.2004912,
-         "goods.packaged_food": -18.2982764
+         "goods.packaged_food": -18.29827641
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -4648,8 +4648,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -4696,7 +4696,7 @@
         "basket_fulfillment": -8.12599998401e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418995975,
+        "cash_per_person": -0.04418995517,
         "cash_total": -592.93348,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -4723,48 +4723,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.33445600001e-06,
+        "basket_fulfillment": 4.33461600002e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17370323573,
-        "cash_total": 138.911497,
+        "cash_per_person": -0.17370313944,
+        "cash_total": 136.291084,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007173101435,
-        "food_allocated": 3.8878205925,
+        "food_allocated": 3.8879251611,
         "food_fill": 0.0,
-        "food_ordered": 3.8878205925,
+        "food_ordered": 3.8879251611,
         "people": 3810,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -132.49070705,
+         "goods.grain": -132.49359415,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -4774,8 +4774,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959383635,
-        "cash_total": -8499.26676,
+        "cash_per_person": -0.05959915225,
+        "cash_total": -8501.97947,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -4784,11 +4784,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -144.55807141,
+         "goods.grain": -144.55807061,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -4802,7 +4802,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -4812,7 +4812,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -4834,13 +4834,13 @@
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     },
     "B_half_up_tie": {
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     }
    }
   },
@@ -5631,8 +5631,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -5641,36 +5641,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.66433599996e-06,
+        "basket_fulfillment": 3.66970499999e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20569090071,
-        "cash_total": -905.115178,
+        "cash_per_person": -0.20569096502,
+        "cash_total": -905.291965,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007148888675,
-        "food_allocated": 3.8295934594,
+        "food_allocated": 3.8296627885,
         "food_fill": 0.0,
-        "food_ordered": 3.8295934594,
+        "food_ordered": 3.8296627885,
         "people": 3720,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
-         "goods.grain": -33.12487722,
-         "goods.packaged_food": -16.29102522
+         "goods.grain": -33.12502666,
+         "goods.packaged_food": -16.2910996
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -5679,8 +5679,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749419424,
-        "cash_total": -1903.83308,
+        "cash_per_person": -0.04749460713,
+        "cash_total": -1904.02043,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -5689,12 +5689,12 @@
         "food_ordered": 4.094307209,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91106200004e-05,
-         "goods.packaged_food": 4.99886000007e-05
+         "goods.grain": 3.91109599995e-05,
+         "goods.packaged_food": 4.99890000007e-05
         },
         "stock": {
          "goods.grain": -37.2003171,
-         "goods.packaged_food": -18.29818486
+         "goods.packaged_food": -18.29818487
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -5709,8 +5709,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -5757,7 +5757,7 @@
         "basket_fulfillment": -7.92699994534e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418994801,
+        "cash_per_person": -0.04418994343,
         "cash_total": -592.92908,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -5784,48 +5784,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.32894900004e-06,
+        "basket_fulfillment": 4.32910899995e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17279391489,
-        "cash_total": 174.194204,
+        "cash_per_person": -0.17279370681,
+        "cash_total": 171.589049,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007155230851,
-        "food_allocated": 3.877589764,
+        "food_allocated": 3.8776940686,
         "food_fill": 0.0,
-        "food_ordered": 3.877589764,
+        "food_ordered": 3.8776940686,
         "people": 3800,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -132.13734188,
+         "goods.grain": -132.14022171,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -5835,8 +5835,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959376604,
-        "cash_total": -8499.24008,
+        "cash_per_person": -0.05959908195,
+        "cash_total": -8501.9528,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -5845,11 +5845,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012775121,
-         "goods.packaged_food": 3.41425000006e-05
+         "goods.grain": 0.00012775298,
+         "goods.packaged_food": 3.41431000006e-05
         },
         "stock": {
-         "goods.grain": -144.55794818,
+         "goods.grain": -144.55794738,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -5863,7 +5863,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -5873,7 +5873,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -5970,8 +5970,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.35776631658,
-        "cash_total": -3752.520591,
+        "cash_per_person": -0.35778849359,
+        "cash_total": -3754.11849,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039181079772,
@@ -5980,36 +5980,36 @@
         "food_ordered": 8.568717216,
         "people": 8570,
         "price": {
-         "goods.grain": 0.00017801012,
-         "goods.packaged_food": 0.000227574099998
+         "goods.grain": 0.00017801013,
+         "goods.packaged_food": 0.0002275741
         },
         "stock": {
-         "goods.grain": -77.66021448,
-         "goods.packaged_food": -38.17823468
+         "goods.grain": -77.66021446,
+         "goods.packaged_food": -38.17823471
         },
         "wage_rate_mean": 0.0876797601,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 3.67151199998e-06,
+        "basket_fulfillment": 3.67691000003e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.20630579264,
-        "cash_total": -914.197576,
+        "cash_per_person": -0.20630586109,
+        "cash_total": -914.375133,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007167137847,
-        "food_allocated": 3.8398602414,
+        "food_allocated": 3.8399297452,
         "food_fill": 0.0,
-        "food_ordered": 3.8398602414,
+        "food_ordered": 3.8399297452,
         "people": 3730,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
-         "goods.grain": -33.21430985,
-         "goods.packaged_food": -16.33500781
+         "goods.grain": -33.21445969,
+         "goods.packaged_food": -16.33508239
         },
         "wage_rate_mean": 1.8026667285,
         "wages_paid": 180.26667285
@@ -6018,8 +6018,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04749423776,
-        "cash_total": -1903.84943,
+        "cash_per_person": -0.04749465065,
+        "cash_total": -1904.03677,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003518799353,
@@ -6028,12 +6028,12 @@
         "food_ordered": 4.0943271,
         "people": 4090,
         "price": {
-         "goods.grain": 3.91964000004e-05,
-         "goods.packaged_food": 5.00984000009e-05
+         "goods.grain": 3.91967599995e-05,
+         "goods.packaged_food": 5.0098900001e-05
         },
         "stock": {
          "goods.grain": -37.2004912,
-         "goods.packaged_food": -18.2982764
+         "goods.packaged_food": -18.29827641
         },
         "wage_rate_mean": 0.0,
         "wages_paid": 0.0
@@ -6048,8 +6048,8 @@
         "basket_fulfillment": 3.65050000006e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.32327914569,
-        "cash_total": -1213.496982,
+        "cash_per_person": -0.32327888556,
+        "cash_total": -1213.496981,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0039204634013,
@@ -6096,7 +6096,7 @@
         "basket_fulfillment": -8.12599998401e-09,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.04418995975,
+        "cash_per_person": -0.04418995517,
         "cash_total": -592.93348,
         "cohorts_short": 0,
         "employed_units": 0,
@@ -6123,48 +6123,48 @@
      "52": {
       "states": {
        "hist1836.FRA_BOURBON": {
-        "basket_fulfillment": 4.84319999994e-07,
+        "basket_fulfillment": 4.8415499998e-07,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.46458314264,
-        "cash_total": -15550.822822,
+        "cash_per_person": -0.46486716341,
+        "cash_total": -15573.685807,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0038806343753,
-        "food_allocated": 8.76491442,
+        "food_allocated": 8.764916253,
         "food_fill": 0.0,
-        "food_ordered": 8.76491442,
+        "food_ordered": 8.764916253,
         "people": 8660,
         "price": {
-         "goods.grain": 0.000570230649999,
-         "goods.packaged_food": 0.000154740700001
+         "goods.grain": 0.00057024951,
+         "goods.packaged_food": 0.000154741699999
         },
         "stock": {
-         "goods.grain": -301.91836429,
+         "goods.grain": -301.91842906,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.08767976011,
         "wages_paid": 43.83988005
        },
        "hist1836.GBR_NEWFOUNDLAND": {
-        "basket_fulfillment": 4.33445600001e-06,
+        "basket_fulfillment": 4.33461600002e-06,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.17370323573,
-        "cash_total": 138.911497,
+        "cash_per_person": -0.17370313944,
+        "cash_total": 136.291084,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0007173101435,
-        "food_allocated": 3.8878205925,
+        "food_allocated": 3.8879251611,
         "food_fill": 0.0,
-        "food_ordered": 3.8878205925,
+        "food_ordered": 3.8879251611,
         "people": 3810,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -132.49070705,
+         "goods.grain": -132.49359415,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 1.8026667285,
@@ -6174,8 +6174,8 @@
         "basket_fulfillment": 0.0,
         "building_levels": 0,
         "buildings": 0,
-        "cash_per_person": -0.05959383635,
-        "cash_total": -8499.26676,
+        "cash_per_person": -0.05959915225,
+        "cash_total": -8501.97947,
         "cohorts_short": 0,
         "employed_units": 0,
         "employment_share": -0.0003489224929,
@@ -6184,11 +6184,11 @@
         "food_ordered": 4.20524388,
         "people": 4140,
         "price": {
-         "goods.grain": 0.00012793438,
-         "goods.packaged_food": 3.41869000007e-05
+         "goods.grain": 0.00012793615,
+         "goods.packaged_food": 3.41874000007e-05
         },
         "stock": {
-         "goods.grain": -144.55807141,
+         "goods.grain": -144.55807061,
          "goods.packaged_food": 0.0
         },
         "wage_rate_mean": 0.0,
@@ -6202,7 +6202,7 @@
     "other_states": {
      "13": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.000729765181828,
+      "max_cash_rel_diff": 0.000729777729071,
       "people_differ": 0
      },
      "4": {
@@ -6212,7 +6212,7 @@
      },
      "52": {
       "cash_differ": 102,
-      "max_cash_rel_diff": 0.00292848450537,
+      "max_cash_rel_diff": 0.0029296957065,
       "people_differ": 0
      }
     },
@@ -6234,13 +6234,13 @@
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     },
     "B_half_up_tie": {
      "burned": 0.0,
      "goods_residual_max": 7.450580596923828e-09,
      "minted": 0.0,
-     "money_residual_max": 2.384185791015625e-07
+     "money_residual_max": 3.5762786865234375e-07
     }
    }
   }

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from game.core.commands import BuildModuleCommand
-from game.core.construction_status import construction_note, projects_waiting_for_capacity
+from game.core.construction_status import construction_note, construction_stall_texts
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation
 from game.core.state_diff import build_state_diff
@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 S1836 = str(ROOT / "data" / "scenario_1836.json")
 FAB, FARM = "building.earth_hitech_fab", "building.earth_farm"
 FIXTURE = ROOT / "tests" / "fixtures" / "m4_stuck_1836"
-WAITING = "앞선 공사가 건설 능력을 모두 쓰는 중"
+WAITING = "앞선 공사에 건설 능력이 먼저 배정됨"
+BEHIND_ALLOYS = f"{WAITING} (그중 멈춘 공사 1건: '우주 합금' 재화 부족)"
 STUCK = "증설 공사 0% — 멈춤: '우주 합금' 재화 부족"
 
 
@@ -88,9 +89,7 @@ def test_note_tells_waiting_for_a_turn_from_a_real_shortage():
     farms = [q for q in st.construction_queue if q["stalled_reason"] == "MISSING_goods.steel"]
     assert [q["queue_id"] for q in farms] == [5, 6, 7, 8, 9, 10, 11]
     diff = build_state_diff(core, player_country_id=0)
-    assert all(_note(diff, q["building_id"]) == f"증설 공사 0% — 멈춤: {WAITING}" for q in farms[1:])
-    # the capacity ahead does reach #5 now, so until a week is played its note is what the old save recorded
-    assert _note(diff, farms[0]["building_id"]) == "증설 공사 0% — 멈춤: '철강' 재화 부족"
+    assert all(_note(diff, q["building_id"]) == f"증설 공사 0% — 멈춤: {BEHIND_ALLOYS}" for q in farms)
     # played on: the engine itself records the wait, the note follows it, and the farms get their turn
     waited = 0
     for _ in range(6):
@@ -103,32 +102,43 @@ def test_note_tells_waiting_for_a_turn_from_a_real_shortage():
     assert waited and [q["queue_id"] for q in st.construction_queue] == [1]  # only the one without alloys is left
 
 
-def test_a_recorded_shortage_stays_when_the_good_is_not_for_sale():
+def test_a_recorded_shortage_is_named_as_what_it_really_is():
     q = {"queue_id": 1, "country_id": 0, "region_id": 0, "points_done": 0.0, "required_points": 100.0,
-         "stalled_reason": "MISSING_goods.alloys"}
+         "escrow_cash": 50.0, "stalled_reason": "MISSING_goods.alloys"}
     behind = {**q, "queue_id": 2, "stalled_reason": "MISSING_goods.steel"}
+    dry = {**behind, "queue_id": 3, "escrow_cash": 0.0}
 
     def steel(_r, code):
         return code == "goods.steel"
 
-    assert projects_waiting_for_capacity([q, behind], 0, 100.0, False, steel) == {2}
-    assert projects_waiting_for_capacity([q, behind], 0, 100.0, False, lambda *_a: False) == set()
-    assert projects_waiting_for_capacity([behind, q], 0, 0.0, False, steel) == {2}  # alloys: a real shortage
-    assert projects_waiting_for_capacity([q, behind], 0, 1e9, False, steel) == set()
-    assert projects_waiting_for_capacity([q, behind], 0, 0.0, True, steel) == set()
+    alloys, no_steel = "'우주 합금' 재화 부족", "'철강' 재화 부족"
+    assert construction_stall_texts([q, behind], 0, 100.0, False, steel) == {1: alloys, 2: BEHIND_ALLOYS}
+    assert construction_stall_texts([q, behind], 0, 100.0, False, lambda *_a: False) == {1: alloys, 2: no_steel}
+    # no deposit money: neither "no steel" nor "the projects ahead use the capacity", and it is named to those behind it
+    assert construction_stall_texts([q, dry], 0, 100.0, False, steel) == {1: alloys, 3: "공사비 부족"}
+    assert construction_stall_texts([dry, {**behind, "queue_id": 4}], 0, 100.0, False, steel) == {
+        3: "공사비 부족", 4: f"{WAITING} (그중 멈춘 공사 1건: 공사비 부족)"}
+    assert construction_stall_texts([q, behind], 1, 100.0, False, steel) == {}  # another country's queue
+    # where the engine recorded the wait itself, projects that stand still hold no capacity: they are not named
+    told = {**behind, "stalled_reason": "WAITING_CAPACITY"}
+    assert construction_stall_texts([q, told], 0, 100.0, False, steel) == {1: alloys, 2: WAITING}
 
 
 def test_every_recorded_reason_has_korean_words():
-    q = {"queue_id": 1, "points_done": 1.0, "required_points": 4.0}
+    q = {"queue_id": 1, "country_id": 0, "region_id": 0, "points_done": 1.0, "required_points": 4.0, "stalled_reason": ""}
+
+    def _note_of(queue):
+        return construction_note(queue, construction_stall_texts(queue, 0, 100.0, False, lambda *_a: False))
+
     for why, text in (("", "증설 공사 25%"), ("PAUSED", "증설 공사 25% — 멈춤: 건설 일시 중지"),
                       ("INSUFFICIENT_ESCROW", "증설 공사 25% — 멈춤: 공사비 부족"),
                       ("NO_MATERIALS", "증설 공사 25% — 멈춤: 자재 부족"),
                       ("WAITING_CAPACITY", f"증설 공사 25% — 멈춤: {WAITING}"),
                       ("MISSING_goods.steel", "증설 공사 25% — 멈춤: '철강' 재화 부족")):
-        assert construction_note([{**q, "stalled_reason": why}]) == text
-    assert construction_note([]) == ""
-    assert construction_note([q, {**q, "queue_id": 2}], {2}).splitlines() == [
-        "증설 공사 25%", "증설 공사 25% — 멈춤: 앞선 공사가 건설 능력을 모두 쓰는 중"]
+        assert _note_of([{**q, "stalled_reason": why}]) == text
+    assert construction_note([], {}) == ""
+    assert _note_of([q, {**q, "queue_id": 2, "stalled_reason": "WAITING_CAPACITY"}]).splitlines() == [
+        "증설 공사 25%", f"증설 공사 25% — 멈춤: {WAITING}"]
 
 
 def test_region_panel_shows_the_note_of_the_selected_building():
@@ -147,7 +157,7 @@ def test_region_panel_shows_the_note_of_the_selected_building():
     table.selectRow(keys.index(FAB))
     assert not label.isHidden() and label.text().endswith(STUCK)
     table.selectRow(keys.index(FARM))
-    assert not label.isHidden() and label.text().endswith(WAITING)
+    assert not label.isHidden() and label.text().endswith(BEHIND_ALLOYS)
     core.step_week()
     core.step_week()
     core.step_week()
