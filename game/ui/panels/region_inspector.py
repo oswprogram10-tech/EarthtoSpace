@@ -665,12 +665,18 @@ class RegionInspectorPanel(QWidget):
         rules = f"<b>{self._diff.power_rules}</b><br>" if self._diff.power_rules else ""
         self._overview_lbl.setText(
             f"<b>{r.name}</b> ({r.code})<br>{rules}"
-            + ("" if r.hidden else f"소속: {r.owner_tag} | ") + f"상태: {explored_txt}<br>"
+            f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
             f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
-            + ("소속, 인구, 시설, 생명유지, 재고: 탐사 전에는 알 수 없음" if r.hidden else
-               f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
-               f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%")
+            f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
+            f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%"
         )
+
+        if r.hidden:  # nothing of the above is known but the place itself
+            self._overview_lbl.setText(
+                f"<b>{r.name}</b> ({r.code})<br>{rules}상태: {explored_txt}<br>"
+                f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}°<br>"
+                "소속, 인구, 시설, 생명유지, 재고: 탐사 전에는 알 수 없음"
+            )
 
         # Buildings table
         self._bldg_table.setRowCount(len(r.buildings))

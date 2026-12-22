@@ -25,6 +25,15 @@ from game.politics.interest_groups import (
 )
 
 
+# The texts say what the game really does today (ETS-M5C-POLICY-UI-TRUTH-R1); a contract of the design that has no rule
+# yet is named "미구현", without a number. The life-support texts (D04) are corrected in their own change (PR #40).
+_FUND = "경제 체제법이 허용하면 건설 보증금의 최대 절반을 투자 기금으로 냄"
+_MONOPOLY = "발사비 -30%, 건설에 투자 기금을 쓸 수 없음, 우리 발사장을 빌리는 나라의 최저 조차료 1.5배"
+_PPP = f"발사비 -15%, {_FUND}"
+_MARKET = f"발사비 할인 없음, {_FUND}. 기업의 거점 소유와 면허 제도는 미구현"
+_MOOD = "이해집단 승인도와 혁명 위험만 변함"
+
+
 @dataclass(frozen=True, slots=True)
 class LawOptionSpec:
     """Single enactable law option within one of the 3 M2 law groups."""
@@ -47,14 +56,6 @@ class LawGroupSpec:
     name: str
     options: tuple[LawOptionSpec, ...]
 
-
-# The texts say what the game really does today (ETS-M5C-POLICY-UI-TRUTH-R1); a contract of the design that has no rule
-# yet is named "미구현", without a number. The life-support texts (D04) are corrected in their own change (PR #40).
-_FUND = "경제 체제법이 허용하면 건설 보증금의 최대 절반을 투자 기금으로 냄"
-_MONOPOLY = "발사비 -30%, 건설에 투자 기금을 쓸 수 없음, 우리 발사장을 빌리는 나라의 최저 조차료 1.5배"
-_PPP = f"발사비 -15%, {_FUND}"
-_MARKET = f"발사비 할인 없음, {_FUND}. 기업의 거점 소유와 면허 제도는 미구현"
-_MOOD = "이해집단 승인도와 혁명 위험만 변함"
 
 LAW_GROUPS: tuple[LawGroupSpec, ...] = (
     LawGroupSpec(
