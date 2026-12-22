@@ -29,6 +29,7 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
+from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
@@ -603,6 +604,7 @@ class StateDiff:
     resources: object | None = None  # ETS-M46: game.history.resource_discovery.ResourceView (None = OFF)
     edit_facts: RegionEditFacts | None = None  # ETS-M45-R6-UI: region edit facts of this completed state
     polity: object | None = None  # ETS-M5C: game.politics.polity_foundation.PolityView (None = OFF)
+    power_rules: str = ""  # ETS-M5B-POWER-RULES-R1: the notice while the opt-in power rules are on ("" = OFF)
 
 
 def _ro(arr) -> np.ndarray:
@@ -1522,4 +1524,5 @@ def build_state_diff(
         resources=_resources_view(st) if st.m46_resources else None,
         edit_facts=edit_facts,
         polity=_polity.safe_view(st, p_cid) if _polity.enabled() else None,  # ETS-M5C: read-only, opt-in
+        power_rules=_power_rules.status_text(st),
     )

@@ -114,6 +114,7 @@ def load_scenario_into_state(
     relief_pilot: bool | None = None,
     civil_journal: bool | None = None,
     m5b_settlement: bool | None = None,
+    m5b_power: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -596,6 +597,11 @@ def load_scenario_into_state(
     from game.history.resource_discovery import maybe_enable as _resource_maybe_enable
 
     _resource_maybe_enable(state, resource_discovery, str(raw.get("scenario_id", "")), resource_data)
+    # ETS-M5B-POWER-RULES-R1: the 2035 electricity fixes (OFF unless m5b_power=True or ETS_M5B_POWER_RULES=1); 2035 only,
+    # never together with another experimental setting above
+    from game.economy.power_rules import maybe_enable as _power_maybe_enable
+
+    _power_maybe_enable(state, m5b_power, str(raw.get("scenario_id", "")))
     return state
 
 
