@@ -9,10 +9,13 @@ from types import MappingProxyType
 import numpy as np
 
 from game.core.commands import SafetyMode
+from game.core.construction_status import construction_note, construction_stall_texts
 from game.core.constants import (
     ESCROW_IN_TRANSIT,
+    GENERAL_GOOD_END,
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
+    GOOD_ID_BY_CODE,
     LAYER_EARTH,
     LOCAL_COMMS,
     LOCAL_ELECTRICITY,
@@ -197,6 +200,7 @@ class BuildingSummary:
     input_ratio: float = 1.0
     inputs_needed: int = 0
     inputs_received: int = 0
+    build_note: str = ""  # the player's own buildings: waiting expansion orders and why they stand still
 
 
 @dataclass(frozen=True, slots=True)
@@ -816,6 +820,19 @@ def build_state_diff(
     node_lens_scalars = np.zeros((n_r, 4), dtype=np.float32)
     node_flags = np.zeros(n_r, dtype=np.int32)
 
+    projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
+    for q in st.construction_queue:
+        projects_of.setdefault(int(q["building_id"]), []).append(q)
+
+    def for_sale(r: int, code: str) -> bool:
+        g, m = GOOD_ID_BY_CODE.get(code, -1), int(st.region_market_id[r])
+        known = 0 <= g < GENERAL_GOOD_END and 0 <= m < st.market_sell_orders.shape[0]
+        return known and float(st.market_sell_orders[m, g]) > 0.0
+
+    stall_texts = construction_stall_texts(
+        st.construction_queue, p_cid, float(st.country_construction_capacity[p_cid]) if n_c else 0.0,
+        bool(st.country_construction_paused[p_cid]) if n_c else False, for_sale)
+
     # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
     prov_rid = np.asarray(st.province_region_id)
     prov_uid = np.asarray(st.province_uid)
@@ -875,6 +892,7 @@ def build_state_diff(
                     input_ratio=float(st.bldg_min_input_ratio[b]),
                     inputs_needed=len(in_slots),
                     inputs_received=sum(1 for k in in_slots if float(st.bldg_alloc_in_qty[b, k]) > 0.0),
+                    build_note=(construction_note(projects_of.get(b, []), stall_texts) if oc == p_cid else ""),
                 )
             )
 

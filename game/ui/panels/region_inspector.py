@@ -110,6 +110,39 @@ class _RegionTabs(QTabWidget):
         return False
 
 
+class _BuildNoteBox(QScrollArea):
+    """The selected building's waiting expansions, as tall as their lines need while there is room; in a lower window it
+    scrolls by itself, so that a long queue leaves the building table its rows."""
+
+    def __init__(self, label: QLabel) -> None:
+        super().__init__()
+        self.setObjectName("BuildNoteScroll")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(label)
+        lay.addStretch(1)
+        self.setWidget(inner)
+        self._label = label
+        self._fit = WrappedLabelFit(self, label)
+
+    def fit(self) -> None:
+        # The room asked for is measured without a scroll bar: a bar coming or going never changes it.
+        self._label.setMinimumHeight(0)
+        need = max(0, self._label.heightForWidth(max(1, self.contentsRect().width())))
+        self.setMinimumHeight(min(need, 2 * self._label.fontMetrics().lineSpacing()))
+        self.setMaximumHeight(need)
+        self._fit.fit()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt API)
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.fit()
+
+
 class RegionInspectorPanel(QWidget):
     """Unified RegionNode Inspector sharing 5 tabs between Earth & Space nodes."""
 
@@ -214,7 +247,18 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         # "효율": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 100 logical px; narrow window: scroll
         self._bldg_fit = keep_columns_fitted(self._bldg_table, {4: EFFICIENCY_COL_FLOOR})
-        b_l.addWidget(self._bldg_table)
+        b_l.addWidget(self._bldg_table, 3)
+
+        self._build_note_lbl = QLabel("")  # the selected building's waiting expansion and what stops it
+        self._build_note_lbl.setObjectName("BuildNote")
+        self._build_note_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._build_note_lbl.setWordWrap(True)
+        self._build_note_box = _BuildNoteBox(self._build_note_lbl)
+        self._build_note_box.setVisible(False)
+        self._build_note_of = -1  # the building the box shows
+        b_l.addWidget(self._build_note_box, 2)
+        self._bldg_table.verticalHeader().sectionResized.connect(self._keep_table_rows)
+        self._bldg_table.horizontalHeader().geometriesChanged.connect(self._keep_table_rows)
 
         b_btns = QHBoxLayout()
         btn_up = QPushButton("증설 (+1 레벨)")
@@ -235,6 +279,7 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.setVisible(False)
         b_btns.addWidget(self._btn_farm_pilot)
         self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
+        self._bldg_table.itemSelectionChanged.connect(self._update_build_note)
         b_l.addLayout(b_btns)
         # UI-ACC-R1 (A): why the expand / PM buttons are off on another country's site (shown only then)
         self._owner_reason = ""
@@ -607,6 +652,7 @@ class RegionInspectorPanel(QWidget):
             self._set_overview_text("<br>".join(state.lines))
             for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
                 table.setRowCount(0)
+            self._update_build_note()
             self._tabs.setCurrentIndex(0)
             return
         self._title_lbl.setText(f"{state.name} [{country.tag}]")
@@ -618,6 +664,7 @@ class RegionInspectorPanel(QWidget):
         )
         for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
             table.setRowCount(0)
+        self._update_build_note()
         self._tabs.setCurrentIndex(0)
 
     def _set_building_actions(self, enabled: bool, why: str = "") -> None:
@@ -798,6 +845,7 @@ class RegionInspectorPanel(QWidget):
                 self._bldg_table.setItem(row, col, it)
         self._bldg_fit.refit()  # widths and row heights from the font metrics, after the cells are filled
         self._update_farm_pilot_btn()
+        self._update_build_note()
 
         # Pops table
         self._pop_table.setRowCount(len(r.pops))
@@ -1091,6 +1139,31 @@ class RegionInspectorPanel(QWidget):
             return
         self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
                                                            order_id=open_o.order_id, timeline=int(v.timeline)))
+
+    def _update_build_note(self) -> None:
+        _r, b = self._selected_building()
+        text = b.build_note if b is not None else ""
+        self._build_note_lbl.setText(f"{b.name}: {text}" if text else "")
+        box = self._build_note_box
+        box.setVisible(bool(text))
+        self._keep_table_rows()
+        box.fit()
+        shown = b.bldg_id if text else -1
+        if shown != self._build_note_of:  # another building starts at its first line; a weekly update stays where it is
+            self._build_note_of = shown
+            box.verticalScrollBar().setValue(0)
+
+    def _keep_table_rows(self, *_section) -> None:
+        """Beside the box the table keeps its header, three rows (its tallest: a cell may have three lines) and its
+        horizontal scroll bar. Again whenever the rows or the header change height (column_fit, font, style)."""
+        table = self._bldg_table
+        if self._build_note_box.isHidden():
+            table.setMinimumHeight(0)
+            return
+        rows = sorted((table.rowHeight(r) for r in range(table.rowCount())), reverse=True)[:3]
+        rows += [table.verticalHeader().defaultSectionSize()] * (3 - len(rows))
+        table.setMinimumHeight(sum(rows) + table.horizontalHeader().sizeHint().height()
+                               + table.horizontalScrollBar().sizeHint().height() + 2 * table.frameWidth())
 
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""
