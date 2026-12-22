@@ -321,3 +321,24 @@ def test_site_views_are_unchanged():
         goto(ses, View(BODY, "earth"), View(BODY, "moon"), View(SITE, "shackleton"))
     assert on.facts() == off.facts() and on.frame(0.0, 640, 400).site.sun_enu == off.frame(0.0, 640, 400).site.sun_enu
     assert on.nav.stack[0] == View(SYSTEM, "sun")
+
+
+def test_the_page_offers_buttons_only_for_moons_placed_now():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    from game.engine1.widget import Engine1Page
+
+    app = QApplication.instance() or QApplication([])
+    ses = session(source(missing={"titan", "rhea"}))
+    page = Engine1Page(ses)
+    try:
+        ses.reset_path([View(BODY, "saturn")])
+        page._rebuild_bar()
+        names = {b.objectName() for b in page.findChildren(QPushButton) if b.objectName().startswith("Engine1Target_")
+                 and b.parent() is not None and page.targets.indexOf(b) >= 0}
+        assert names == {f"Engine1Target_{k}" for k in SATURN - {"titan", "rhea"}}
+    finally:
+        page.release()
+        page.deleteLater()
+        app.processEvents()

@@ -499,7 +499,7 @@ class Engine1Page(QWidget):
             b.clicked.connect(lambda _=False, d=i: self.go_to(d))
             self.crumbs.addWidget(b)
         if not busy:
-            for v in nav.targets():
+            for v in nav.targets(t_s=ses.t_s):  # only bodies placed at this instant (a moon may have no data)
                 b = QPushButton(ses.label(v) + (" 상세" if v.level == SITE else ""))
                 b.setObjectName(f"Engine1Target_{v.focus}")
                 b.clicked.connect(lambda _=False, vv=v: self.open_view(vv))
@@ -535,7 +535,7 @@ class Engine1Page(QWidget):
         if self._released or fr is None:
             return
         busy = nav.busy()
-        key = (tuple(nav.stack), busy)
+        key = (tuple(nav.stack), busy, tuple(nav.targets(t_s=ses.t_s)))
         if key != self._settled:
             self._settled = key
             if not busy:
