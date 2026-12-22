@@ -20,7 +20,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1836 · seed 42 · AI off (end of 2100, week 13780)
@@ -43,7 +43,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1836 · seed 777 · AI off (end of 2100, week 13780)
@@ -66,7 +66,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1836 · seed 1000 · AI on (end of 2100, week 13780)
@@ -89,7 +89,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1836 · seed 42 · AI on (end of 2100, week 13780)
@@ -112,7 +112,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1836 · seed 777 · AI on (end of 2100, week 13780)
@@ -135,7 +135,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - S2_N1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - M1: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
-- M2: BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
+- M1b (count ratio to the most milestones; not a ranking): BRZ 0 · DEI 0 · FRA 0 · GBR 0 · PRU 0 · USA 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 1000 · AI off (end of 2100, week 7488)
@@ -158,7 +158,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 42 · AI off (end of 2100, week 7488)
@@ -181,7 +181,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 777 · AI off (end of 2100, week 7488)
@@ -204,7 +204,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 1000 · AI on (end of 2100, week 7488)
@@ -227,7 +227,45 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 545 · SOV 545 · EUR 545 · CHI 545 · BRZ 545 · IDN 545
-- M2: USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 500 · SOV 255 · EUR 214 · CHI 0 · BRZ 0 · IDN 0
+  observed events (same-week groups of 2+: 0):
+  - 최초 인공위성 발사: 1957년 6주차 USA — 1번째 보상(150) 단독
+  - 최초 인공위성 발사: 1957년 7주차 EUR — 2번째 보상(75) 단독
+  - 최초 인공위성 발사: 1957년 8주차 SOV — 3번째 보상(37.5) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 12주차 USA — 1번째 보상(50) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 13주차 EUR — 2번째 보상(30) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 14주차 SOV — 3번째 보상(15) 단독
+  - 최초 인공위성 발사: 1957년 25주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 31주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1959년 14주차 USA — 1번째 보상(200) 단독
+  - 최초 유인 궤도 비행: 1959년 15주차 EUR — 2번째 보상(100) 단독
+  - 최초 유인 궤도 비행: 1959년 16주차 SOV — 3번째 보상(50) 단독
+  - 최초 인공위성 발사: 1959년 17주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1959년 23주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 인공위성 발사: 1959년 31주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1959년 37주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1960년 9주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1961년 26주차 USA — 1번째 보상(300) 단독
+  - 최초 유인 궤도 비행: 1962년 3주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1962년 5주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1962년 52주차 SOV — 2번째 보상(150) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 15주차 EUR — 3번째 보상(75) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 41주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1964년 8주차 USA — 1번째 보상(250) 단독
+  - 최초 화성·심우주 무인 탐사: 1966년 34주차 SOV — 2번째 보상(125) 단독
+  - 최초 달 유인 착륙: 1967년 10주차 SOV — 1번째 보상(400) 단독
+  - 최초 달 유인 착륙: 1967년 16주차 USA — 2번째 보상(200) 단독
+  - 최초 영구 궤도 정거장 가동: 1967년 21주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1967년 23주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1968년 13주차 EUR — 3번째 보상(62.5) 단독
+  - 최초 달 유인 착륙: 1968년 41주차 EUR — 3번째 보상(100) 단독
+  - 최초 화성·심우주 무인 탐사: 1969년 19주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1969년 47주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1973년 41주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1973년 43주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1974년 17주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1976년 27주차 IDN — 달성, 보상 없음(이미 3개국 이상)
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 42 · AI on (end of 2100, week 7488)
@@ -250,7 +288,45 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 545 · SOV 545 · EUR 545 · CHI 545 · BRZ 545 · IDN 545
-- M2: USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 464 · SOV 341 · EUR 114 · CHI 50 · BRZ 0 · IDN 0
+  observed events (same-week groups of 2+: 0):
+  - 최초 인공위성 발사: 1957년 8주차 SOV — 1번째 보상(150) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 14주차 SOV — 1번째 보상(50) 단독
+  - 최초 인공위성 발사: 1957년 14주차 USA — 2번째 보상(75) 단독
+  - 최초 인공위성 발사: 1957년 17주차 CHI — 3번째 보상(37.5) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 20주차 USA — 2번째 보상(30) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 27주차 CHI — 3번째 보상(15) 단독
+  - 최초 인공위성 발사: 1957년 31주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 37주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1959년 10주차 USA — 1번째 보상(200) 단독
+  - 최초 유인 궤도 비행: 1959년 11주차 EUR — 2번째 보상(100) 단독
+  - 최초 유인 궤도 비행: 1959년 12주차 SOV — 3번째 보상(50) 단독
+  - 최초 인공위성 발사: 1959년 15주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1959년 21주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1959년 21주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 인공위성 발사: 1959년 49주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1960년 3주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1961년 30주차 USA — 1번째 보상(300) 단독
+  - 최초 유인 궤도 비행: 1962년 3주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1962년 5주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1962년 44주차 SOV — 2번째 보상(150) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 11주차 EUR — 3번째 보상(75) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 41주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1964년 8주차 USA — 1번째 보상(250) 단독
+  - 최초 화성·심우주 무인 탐사: 1966년 42주차 SOV — 2번째 보상(125) 단독
+  - 최초 달 유인 착륙: 1967년 16주차 USA — 1번째 보상(400) 단독
+  - 최초 달 유인 착륙: 1967년 18주차 SOV — 2번째 보상(200) 단독
+  - 최초 영구 궤도 정거장 가동: 1967년 21주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1967년 23주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1968년 25주차 EUR — 3번째 보상(62.5) 단독
+  - 최초 달 유인 착륙: 1969년 1주차 EUR — 3번째 보상(100) 단독
+  - 최초 화성·심우주 무인 탐사: 1969년 19주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1969년 47주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1973년 41주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1973년 43주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1974년 17주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1974년 19주차 IDN — 달성, 보상 없음(이미 3개국 이상)
 - countries at settlement: 6, subjects: none
 
 ### scenario_1957 · seed 777 · AI on (end of 2100, week 7488)
@@ -273,7 +349,45 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · SOV 0 · EUR 0 · CHI 0 · BRZ 0 · IDN 0
 - M1: USA 545 · SOV 545 · EUR 545 · CHI 545 · BRZ 545 · IDN 545
-- M2: USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · SOV 1,000 · EUR 1,000 · CHI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 500 · SOV 255 · EUR 214 · CHI 0 · BRZ 0 · IDN 0
+  observed events (same-week groups of 2+: 0):
+  - 최초 인공위성 발사: 1957년 6주차 USA — 1번째 보상(150) 단독
+  - 최초 인공위성 발사: 1957년 7주차 EUR — 2번째 보상(75) 단독
+  - 최초 인공위성 발사: 1957년 8주차 SOV — 3번째 보상(37.5) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 12주차 USA — 1번째 보상(50) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 13주차 EUR — 2번째 보상(30) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 14주차 SOV — 3번째 보상(15) 단독
+  - 최초 인공위성 발사: 1957년 17주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1957년 23주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1959년 14주차 USA — 1번째 보상(200) 단독
+  - 최초 유인 궤도 비행: 1959년 15주차 EUR — 2번째 보상(100) 단독
+  - 최초 유인 궤도 비행: 1959년 16주차 SOV — 3번째 보상(50) 단독
+  - 최초 인공위성 발사: 1959년 17주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1959년 21주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1959년 23주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 인공위성 발사: 1959년 23주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 1959년 29주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1961년 26주차 USA — 1번째 보상(300) 단독
+  - 최초 유인 궤도 비행: 1962년 5주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 유인 궤도 비행: 1962년 43주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 영구 궤도 정거장 가동: 1962년 52주차 SOV — 2번째 보상(150) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 15주차 EUR — 3번째 보상(75) 단독
+  - 최초 영구 궤도 정거장 가동: 1963년 41주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1964년 8주차 USA — 1번째 보상(250) 단독
+  - 최초 화성·심우주 무인 탐사: 1966년 34주차 SOV — 2번째 보상(125) 단독
+  - 최초 달 유인 착륙: 1967년 10주차 SOV — 1번째 보상(400) 단독
+  - 최초 달 유인 착륙: 1967년 16주차 USA — 2번째 보상(200) 단독
+  - 최초 영구 궤도 정거장 가동: 1967년 23주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1968년 13주차 EUR — 3번째 보상(62.5) 단독
+  - 최초 영구 궤도 정거장 가동: 1968년 17주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1968년 41주차 EUR — 3번째 보상(100) 단독
+  - 최초 화성·심우주 무인 탐사: 1969년 19주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1969년 47주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1973년 41주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1974년 17주차 BRZ — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 화성·심우주 무인 탐사: 1974년 23주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 최초 달 유인 착륙: 1974년 51주차 IDN — 달성, 보상 없음(이미 3개국 이상)
 - countries at settlement: 6, subjects: none
 
 ### scenario_2035 · seed 1000 · AI off (end of 2100, week 3432)
@@ -296,7 +410,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 797 · CHI 610 · EUR 701 · INI 660 · BRZ 0 · IDN 429
 - S2_N1: USA 1,000 · CHI 549 · EUR 776 · INI 642 · BRZ 0 · IDN 309
 - M1: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 
@@ -320,7 +434,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 797 · CHI 610 · EUR 701 · INI 660 · BRZ 0 · IDN 429
 - S2_N1: USA 1,000 · CHI 549 · EUR 776 · INI 642 · BRZ 0 · IDN 309
 - M1: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 
@@ -344,7 +458,7 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 797 · CHI 610 · EUR 701 · INI 660 · BRZ 0 · IDN 429
 - S2_N1: USA 1,000 · CHI 549 · EUR 776 · INI 642 · BRZ 0 · IDN 309
 - M1: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
-- M2: USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
+- M1b (count ratio to the most milestones; not a ranking): USA 0 · CHI 0 · EUR 0 · INI 0 · BRZ 0 · IDN 0
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 
@@ -368,7 +482,39 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 828 · CHI 695 · EUR 661 · INI 564 · BRZ 237 · IDN 329
 - S2_N1: USA 1,000 · CHI 668 · EUR 584 · INI 468 · BRZ 37 · IDN 155
 - M1: USA 455 · CHI 455 · EUR 455 · INI 455 · BRZ 455 · IDN 455
-- M2: USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 234 · CHI 260 · EUR 0 · INI 144 · BRZ 194 · IDN 27
+  observed events (same-week groups of 2+: 0):
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 8주차 USA — 1번째 보상(50) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 9주차 CHI — 1번째 보상(60) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 13주차 BRZ — 2번째 보상(30) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 16주차 INI — 2번째 보상(35) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 19주차 BRZ — 3번째 보상(20) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 19주차 USA — 1번째 보상(80) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 22주차 CHI — 2번째 보상(45) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 26주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 26주차 INI — 1번째 보상(100) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 27주차 CHI — 3번째 보상(15) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 29주차 BRZ — 2번째 보상(60) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 30주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 33주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 35주차 IDN — 3번째 보상(30) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 39주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2035년 40주차 BRZ — 3번째 보상(25) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 41주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 41주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 45주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 47주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2035년 47주차 CHI — 1번째 보상(140) 단독
+  - 화성 아카디아 유인 전초기지 정기 보급: 2035년 48주차 USA — 2번째 보상(80) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 3주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 4주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2036년 6주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2036년 8주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 9주차 BRZ — 3번째 보상(40) 단독
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 10주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 27주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 29주차 EUR — 달성, 보상 없음(이미 3개국 이상)
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 
@@ -392,7 +538,39 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 841 · CHI 720 · EUR 636 · INI 550 · BRZ 240 · IDN 354
 - S2_N1: USA 1,000 · CHI 700 · EUR 495 · INI 300 · BRZ 48 · IDN 174
 - M1: USA 455 · CHI 455 · EUR 455 · INI 455 · BRZ 455 · IDN 455
-- M2: USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 273 · CHI 194 · EUR 27 · INI 85 · BRZ 253 · IDN 27
+  observed events (same-week groups of 2+: 0):
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 8주차 USA — 1번째 보상(50) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 13주차 BRZ — 2번째 보상(30) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 17주차 CHI — 1번째 보상(60) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 19주차 BRZ — 2번째 보상(35) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 19주차 USA — 1번째 보상(80) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 24주차 INI — 3번째 보상(20) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 26주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 29주차 EUR — 3번째 보상(15) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 29주차 BRZ — 1번째 보상(100) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 30주차 CHI — 2번째 보상(45) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 34주차 INI — 2번째 보상(60) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 35주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 35주차 IDN — 3번째 보상(30) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 37주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 38주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 39주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2035년 40주차 BRZ — 3번째 보상(25) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 43주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 45주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2035년 48주차 USA — 1번째 보상(140) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 49주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 3주차 CHI — 2번째 보상(80) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2036년 4주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 4주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2036년 6주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 9주차 BRZ — 3번째 보상(40) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 11주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 18주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 25주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 27주차 IDN — 달성, 보상 없음(이미 3개국 이상)
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 
@@ -416,7 +594,39 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
 - S1_N1: USA 0 · CHI 896 · EUR 0 · INI 0 · BRZ 0 · IDN 0
 - S2_N1: USA 0 · CHI 1,000 · EUR 0 · INI 0 · BRZ 0 · IDN 0
 - M1: USA 455 · CHI 455 · EUR 455 · INI 455 · BRZ 455 · IDN 455
-- M2: USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M1b (count ratio to the most milestones; not a ranking): USA 1,000 · CHI 1,000 · EUR 1,000 · INI 1,000 · BRZ 1,000 · IDN 1,000
+- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's records: True): USA 194 · CHI 300 · EUR 0 · INI 144 · BRZ 194 · IDN 27
+  observed events (same-week groups of 2+: 0):
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 9주차 CHI — 1번째 보상(60) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 12주차 USA — 1번째 보상(50) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 13주차 BRZ — 2번째 보상(30) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 16주차 INI — 2번째 보상(35) 단독
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 19주차 BRZ — 3번째 보상(20) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 22주차 CHI — 1번째 보상(80) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 23주차 USA — 2번째 보상(45) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 26주차 INI — 1번째 보상(100) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 27주차 CHI — 3번째 보상(15) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 29주차 BRZ — 2번째 보상(60) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 30주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 30주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 33주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 35주차 IDN — 3번째 보상(30) 단독
+  - 정지궤도(GEO) 물류·통신 허브 구축: 2035년 39주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2035년 40주차 BRZ — 3번째 보상(25) 단독
+  - 달 유인 전초기지 정기 수송 달성: 2035년 41주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2035년 41주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 45주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 남극 영구음영 얼음 정밀 탐사: 2035년 47주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2035년 47주차 CHI — 1번째 보상(140) 단독
+  - 화성 아카디아 유인 전초기지 정기 보급: 2035년 52주차 USA — 2번째 보상(80) 단독
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 3주차 CHI — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2036년 6주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 달 유인 전초기지 정기 수송 달성: 2036년 8주차 EUR — 달성, 보상 없음(이미 3개국 이상)
+  - 근지구 소행성(베누) 심우주 첫 탐사: 2036년 8주차 USA — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 9주차 BRZ — 3번째 보상(40) 단독
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 10주차 INI — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 27주차 IDN — 달성, 보상 없음(이미 3개국 이상)
+  - 화성 아카디아 유인 전초기지 정기 보급: 2036년 29주차 EUR — 달성, 보상 없음(이미 3개국 이상)
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
 

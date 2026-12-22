@@ -1,0 +1,725 @@
+{
+ "scenario": "data/scenario_2035.json",
+ "seed": 777,
+ "ai": true,
+ "start_year": 2035,
+ "final_week": 3380,
+ "initial_records": {
+  "global_milestones": {
+   "milestone.leo_expansion": [
+    "USA"
+   ]
+  },
+  "country_milestones": {}
+ },
+ "events": [
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 8,
+   "date": [
+    2035,
+    9
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [
+    "CHI"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 60.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 95.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 11,
+   "date": [
+    2035,
+    12
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 50.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 12,
+   "date": [
+    2035,
+    13
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [
+    "BRZ"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 30.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 50.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 15,
+   "date": [
+    2035,
+    16
+   ],
+   "new_achievers": [
+    "INI"
+   ],
+   "appended": [
+    "INI"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 35.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "INI": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 18,
+   "date": [
+    2035,
+    19
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [
+    "BRZ"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 20.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 55.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 21,
+   "date": [
+    2035,
+    22
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [
+    "CHI"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 80.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 140.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 22,
+   "date": [
+    2035,
+    23
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 45.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 105.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 25,
+   "date": [
+    2035,
+    26
+   ],
+   "new_achievers": [
+    "INI"
+   ],
+   "appended": [
+    "INI"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 100.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "INI": 170.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 26,
+   "date": [
+    2035,
+    27
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [
+    "CHI"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 15.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 35.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 28,
+   "date": [
+    2035,
+    29
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [
+    "BRZ"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 60.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 130.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 29,
+   "date": [
+    2035,
+    30
+   ],
+   "new_achievers": [
+    "INI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "INI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "INI": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 29,
+   "date": [
+    2035,
+    30
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "USA"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 35.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 32,
+   "date": [
+    2035,
+    33
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "EUR"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 34,
+   "date": [
+    2035,
+    35
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [
+    "IDN"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 30.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 100.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 38,
+   "date": [
+    2035,
+    39
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 39,
+   "date": [
+    2035,
+    40
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [
+    "BRZ"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 25.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 85.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 40,
+   "date": [
+    2035,
+    41
+   ],
+   "new_achievers": [
+    "INI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "INI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "INI": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 40,
+   "date": [
+    2035,
+    41
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "EUR"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 44,
+   "date": [
+    2035,
+    45
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 35.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_survey",
+   "tick_week": 46,
+   "date": [
+    2035,
+    47
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "EUR"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 35.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 46,
+   "date": [
+    2035,
+    47
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [
+    "CHI"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 140.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 260.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 51,
+   "date": [
+    2035,
+    52
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 80.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 200.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 54,
+   "date": [
+    2036,
+    3
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 57,
+   "date": [
+    2036,
+    6
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.lunar_crewed",
+   "tick_week": 59,
+   "date": [
+    2036,
+    8
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "EUR"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.neo_exploration",
+   "tick_week": 59,
+   "date": [
+    2036,
+    8
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "USA"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 60,
+   "date": [
+    2036,
+    9
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [
+    "BRZ"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 40.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 160.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 61,
+   "date": [
+    2036,
+    10
+   ],
+   "new_achievers": [
+    "INI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "INI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "INI": 120.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 78,
+   "date": [
+    2036,
+    27
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 120.0
+   }
+  },
+  {
+   "milestone_id": "milestone.mars_supply",
+   "tick_week": 80,
+   "date": [
+    2036,
+    29
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "EUR"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 120.0
+   }
+  }
+ ],
+ "final_records": {
+  "global_milestones": {
+   "milestone.leo_expansion": [
+    "USA"
+   ],
+   "milestone.lunar_survey": [
+    "CHI",
+    "INI",
+    "BRZ"
+   ],
+   "milestone.geo_network": [
+    "USA",
+    "BRZ",
+    "CHI"
+   ],
+   "milestone.lunar_crewed": [
+    "CHI",
+    "USA",
+    "BRZ"
+   ],
+   "milestone.neo_exploration": [
+    "INI",
+    "BRZ",
+    "IDN"
+   ],
+   "milestone.mars_supply": [
+    "CHI",
+    "USA",
+    "BRZ"
+   ]
+  },
+  "country_milestones": {
+   "CHI": [
+    "milestone.lunar_survey",
+    "milestone.lunar_crewed",
+    "milestone.geo_network",
+    "milestone.mars_supply",
+    "milestone.neo_exploration"
+   ],
+   "USA": [
+    "milestone.geo_network",
+    "milestone.lunar_crewed",
+    "milestone.lunar_survey",
+    "milestone.mars_supply",
+    "milestone.neo_exploration"
+   ],
+   "BRZ": [
+    "milestone.geo_network",
+    "milestone.lunar_survey",
+    "milestone.neo_exploration",
+    "milestone.lunar_crewed",
+    "milestone.mars_supply"
+   ],
+   "INI": [
+    "milestone.lunar_survey",
+    "milestone.neo_exploration",
+    "milestone.geo_network",
+    "milestone.lunar_crewed",
+    "milestone.mars_supply"
+   ],
+   "EUR": [
+    "milestone.geo_network",
+    "milestone.neo_exploration",
+    "milestone.lunar_survey",
+    "milestone.lunar_crewed",
+    "milestone.mars_supply"
+   ],
+   "IDN": [
+    "milestone.neo_exploration",
+    "milestone.geo_network",
+    "milestone.lunar_survey",
+    "milestone.lunar_crewed",
+    "milestone.mars_supply"
+   ]
+  }
+ },
+ "same_tick_groups_larger_than_one": 0,
+ "wall_seconds": 323.6
+}
