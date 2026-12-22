@@ -109,12 +109,30 @@ HOLD 이유와 이번 수정:
 |---|---|
 | 외부 천체력 시험 4개 파일(adapter, manifest, file_release, segment_list) | 174 passed, 2 skipped(실제 커널 폴더가 없을 때만 도는 기존 2건) |
 | R2 순환 재현 | 위 1절 표 |
-| 빠른 전체 시험(최종 head, worktree) | 6절 참고 |
+| 빠른 전체 시험(`24b7523`, worktree) | 3,154 passed, 7 failed(기존 GL/Qt 7건), 104 skipped |
 | CI | 6절 참고 |
 
 ## 6. 전체 시험과 CI
 
-최종 head에서 돌린 결과는 아래 "최종 기록"에 적는다.
+빠른 전체 시험(`pytest -m "not slow"`, 184개 시험 파일, 깨끗한 worktree, 코드 head `24b7523`):
+
+| 결과 | 수 |
+|---|---|
+| passed | 3,154 |
+| failed | 7 |
+| skipped | 104 |
+
+실패 7건은 이 컨테이너에 GL/Qt 화면이 없어서 나는 기존 7건과 정확히 같다(손대지 않은 main에서도 실패):
+- `test_engine1_app`
+- `test_windows_closeout`
+- `test_device_pixels` [1.25]과 [1.5]
+- `test_engine1_dated_app`
+- `test_m5d_giants_runtime`
+- `test_m5d_detail_draw_failure`
+
+`dc96339`(main 병합 전)에서 실패하던 M4-6 범위 검사 4건은 main `dac1dc7`(PR #45, 검사를 고정된 PR 32 병합에만 적용)을 합친 뒤 통과한다.
+
+CI(8개 작업)는 이 보고서가 들어간 커밋에서 `workflow_dispatch`로 돌렸다. 결과와 정확한 SHA는 푸시 보고에 적는다.
 
 ## 7. 남은 문제와 미검증
 
@@ -124,5 +142,3 @@ HOLD 이유와 이번 수정:
 - NEP098 전체 파일: 미확인.
 - 재배포 승인: 없음(`NOT_APPROVED` 유지). 게임 연결과 기본 ON도 없다.
 - 베누 실제 파일 여는 시간(검수 0.2–0.49초 중앙값)은 이번에 바꾸지 않았다.
-
-## 최종 기록
