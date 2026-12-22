@@ -9,8 +9,8 @@ Rules (also written in the registry):
   style, a similar climate's, or the same state's style of another year;
 * nature: an approved generic model whose Köppen prefixes cover the window's class (years null = any year);
 * nothing approved means nothing chosen, with the reason in words. There is no stand-in;
-* a scene without states_by_year is refused, except the three reviewed Korean pilots (PILOTS: exact id, state,
-  region uid, 1836 only). A world scene names the state AND the region uid of each of its years, and both must
+* a scene without the per-year fields (YEAR_FIELDS) is refused, except the three reviewed Korean pilots (PILOTS:
+  exact id, state, region uid, 1836 only), and a pilot is refused as soon as it carries either field. A world scene names the state AND the region uid of each of its years, and both must
   be the registry's (state_uids, taken from the approved SB-05 bindings).
 """
 
@@ -27,6 +27,7 @@ SCHEMA = "ets.m5d.detail_asset_registry/1"
 REGISTRY = Path(__file__).resolve().parents[3] / "assets" / "manifest" / "detail_map_assets.json"
 BUILT_CATEGORIES = ("dwelling", "facility")  # tied to a style (state + years); nature is tied to a climate
 CATEGORIES = BUILT_CATEGORIES + ("nature",)
+YEAR_FIELDS = ("states_by_year", "region_uid_by_year")  # a world scene has both, a reviewed pilot neither
 
 
 class RegistryError(ValueError):
@@ -142,13 +143,16 @@ def state_uid(year: int, state: str, reg: dict | None = None) -> int | None:
 
 def scene_problems(raw: dict, year: int, state: str, reg: dict | None = None) -> list[str]:
     """Why a scene may not be shown for this year and state ([] = it may)."""
-    if "states_by_year" not in raw:  # built before this registry: only the reviewed pilots, each exactly as it was
-        pilot = PILOTS.get(raw.get("id"))
+    pilot = PILOTS.get(raw.get("id"))
+    given = [k for k in YEAR_FIELDS if k in raw]  # present counts, whatever the value (null and {} too)
+    if pilot is not None and given:
+        return [f"검수된 1836년 장면에 없어야 할 연도별 정보가 있습니다: {', '.join(given)}"]
+    if not given:  # built before this registry: only the reviewed pilots, each exactly as it was
         if pilot is None or pilot != (raw.get("state"), raw.get("region_uid")):
             return ["연도별 주 정보(states_by_year)가 없는 장면입니다"]
         return [] if int(year) == 1836 and state == pilot[0] else [f"1836년 {pilot[0]} 전용 장면입니다"]
     reg = registry() if reg is None else reg
-    table, uids = raw["states_by_year"], raw.get("region_uid_by_year")
+    table, uids = raw.get("states_by_year"), raw.get("region_uid_by_year")
     if not isinstance(table, dict) or not table:
         return ["연도별 주 정보(states_by_year)가 비었거나 잘못됐습니다"]
     if table.get(str(int(year))) != state:

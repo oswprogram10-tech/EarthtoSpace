@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -263,7 +263,10 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
     p = scenes / f"{scene_id}.json"
     if not p.is_file():
         raise SceneUnavailable(f"배치 장면이 없습니다: {p} (tools/m5d_detail_map.py build로 만듭니다)")
-    raw = json.loads(p.read_text(encoding="utf-8"))
+    return _load(scenes, kit, json.loads(p.read_text(encoding="utf-8")))
+
+
+def _load(scenes: Path, kit: Path, raw: dict) -> DetailScene:
     if raw.get("schema") != SCENE_SCHEMA:
         raise SceneUnavailable(f"장면 형식이 다릅니다: {raw.get('schema')!r}")
     bad = {k: v for k, v in raw.get("validation", {}).items() if v}
@@ -295,23 +298,23 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
 def load_scene_for(scenes: Path, kit: Path, scene_id: str, year: int, state: str) -> DetailScene:
     """load_scene, after checking the scene against the asset registry for this scenario year and state. The
     returned scene (and its raw record) carries that year's state and region uid, not the first year's."""
-    from .selection import RegistryError, scene_problems
+    from .selection import YEAR_FIELDS, RegistryError, scene_problems, state_uid
 
     p = scenes / f"{scene_id}.json"
-    if p.is_file():  # (a missing file is reported by load_scene)
-        try:
-            raw = json.loads(p.read_text(encoding="utf-8"))
-            bad = scene_problems(raw, year, state)
-            if not bad and raw["id"] != scene_id:
-                bad = [f"장면 이름이 파일과 다릅니다: {raw['id']}"]
-        except RegistryError as exc:
-            raise SceneUnavailable(str(exc)) from exc
-        except (KeyError, TypeError, ValueError, AttributeError) as exc:
-            raise SceneUnavailable(f"장면 내용을 확인할 수 없습니다 ({type(exc).__name__})") from exc
-        if bad:
-            raise SceneUnavailable("; ".join(bad))
-    sc = load_scene(scenes, kit, scene_id)
-    if "region_uid_by_year" in sc.raw:  # a world scene (a pilot has one state and is returned as it is)
-        uid = sc.raw["region_uid_by_year"][str(int(year))]
-        sc = replace(sc, state=state, region_uid=uid, raw={**sc.raw, "state": state, "region_uid": uid})
-    return sc
+    if not p.is_file():
+        return load_scene(scenes, kit, scene_id)  # says that the scene is missing
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        bad = scene_problems(raw, year, state)
+        if not bad and raw["id"] != scene_id:
+            bad = [f"장면 이름이 파일과 다릅니다: {raw['id']}"]
+    except RegistryError as exc:
+        raise SceneUnavailable(str(exc)) from exc
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise SceneUnavailable(f"장면 내용을 확인할 수 없습니다 ({type(exc).__name__})") from exc
+    if bad:
+        raise SceneUnavailable("; ".join(bad))
+    # only now are terrain and models read, for the very record that was checked (the file is not read again)
+    if not any(k in raw for k in YEAR_FIELDS):
+        return _load(scenes, kit, raw)  # a reviewed pilot: its own state and uid, just checked
+    return _load(scenes, kit, {**raw, "state": state, "region_uid": state_uid(year, state)})

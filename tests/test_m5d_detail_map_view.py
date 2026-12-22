@@ -266,6 +266,33 @@ def test_missing_model_shows_the_reason_and_draws_nothing(synthetic, win1836, mo
     assert w._detail_view is None
 
 
+def test_a_pilot_with_a_foreign_year_table_shows_the_reason_and_draws_nothing(synthetic, win1836, monkeypatch):
+    """R3 P1: {"1836": <Djenne uid>}, {} and null added to a reviewed pilot (they opened it as Djenne, or crashed)."""
+    from game.renderer.detail_map import scene as sc
+
+    w = win1836
+    monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
+    p = synthetic[0] / "jeolla_beopseongpo.json"
+    good = p.read_text(encoding="utf-8")
+    h0 = w.worker._core.state.compute_state_hash()
+    _select_jeolla(w)
+    sc.reset_counters()
+    for bad in ({"1836": 961868411}, {}, None):
+        p.write_text(json.dumps(dict(json.loads(good), region_uid_by_year=bad)), encoding="utf-8")
+        assert w.enter_detail_map() is False
+        v = w._detail_view
+        assert v is not None and v.gl is None and v.scene is None
+        assert "region_uid_by_year" in w.detail_map_error and "region_uid_by_year" in v.lbl_message.text()
+        assert all(n == 0 for n in sc.COUNTERS.values())  # nothing read, nothing made on the GPU
+        v.btn_back.click()
+        assert w._detail_view is None and w._view_stack.currentWidget() is w.globe
+        assert w.globe.selected_readonly_uid() == JEOLLA_UID and not w._btn_detail_map.isHidden()
+    p.write_text(good, encoding="utf-8")
+    assert w.enter_detail_map() is True and w._detail_view.scene.region_uid == JEOLLA_UID
+    w.exit_detail_map()
+    assert w.worker._core.state.compute_state_hash() == h0
+
+
 def test_tampered_model_is_refused(synthetic):
     scenes, kit = synthetic
     from game.renderer.detail_map.scene import SceneUnavailable, load_scene

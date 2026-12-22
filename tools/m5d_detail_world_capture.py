@@ -167,6 +167,42 @@ def main() -> int:
             except scene_mod.SceneUnavailable as exc:
                 rep["no_years"][how] = str(exc)
             checks[f"scene_with_{how}_years_refused"] = "states_by_year" in rep["no_years"][how]
+        if a.year == 1836:  # the reviewed pilots: opened as themselves, refused with a foreign year table
+            import shutil
+
+            from game.renderer.detail_map import PILOTS, ENV_SCENES
+
+            rep["pilots"] = {}
+            keep = os.environ.get(ENV_SCENES)
+            good_dir = scenes_dir()
+            for pid, (pcode, puid) in PILOTS.items():
+                if not w.enter_detail_map(pcode):
+                    checks[f"{pid}_opens_as_itself"] = False
+                    continue
+                s = w._detail_view.scene
+                w._detail_view.gl.grabFramebuffer()
+                checks[f"{pid}_opens_as_itself"] = (s.id, s.state, s.region_uid) == (pid, pcode, puid)
+                w.exit_detail_map()
+                shutil.copyfile(good_dir / "summary.json", d / "summary.json")
+                shutil.copyfile(good_dir / f"{pid}_terrain.npz", d / f"{pid}_terrain.npz")
+                src = json.loads((good_dir / f"{pid}.json").read_text(encoding="utf-8"))
+                os.environ[ENV_SCENES] = str(d)
+                for how, v in (("djenne_uid", {"1836": 961868411}), ("empty", {}), ("null", None)):
+                    (d / f"{pid}.json").write_text(json.dumps(dict(src, region_uid_by_year=v)), encoding="utf-8")
+                    c0 = dict(scene_mod.COUNTERS)
+                    opened = w.enter_detail_map(pcode)
+                    pump(app, 2)
+                    rep["pilots"][f"{pid}_{how}"] = w.detail_map_error
+                    checks[f"{pid}_{how}_refused_reading_nothing"] = (
+                        not opened and "region_uid_by_year" in w.detail_map_error and dict(scene_mod.COUNTERS) == c0
+                        and w._detail_view is not None and w._detail_view.gl is None)
+                    w.exit_detail_map()
+                if keep is None:
+                    os.environ.pop(ENV_SCENES)
+                else:
+                    os.environ[ENV_SCENES] = keep
+            c1 = dict(scene_mod.COUNTERS)
+            checks["pilots_gpu_released"] = c1["renderers_released"] == c1["renderers_created"] > 0
         old = os.environ.get("EARTHTOSPACE_DETAIL_KIT")
         os.environ["EARTHTOSPACE_DETAIL_KIT"] = str(d)
         entered = w.enter_detail_map(code)

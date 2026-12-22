@@ -247,6 +247,37 @@ def test_a_scene_without_years_is_only_ever_one_of_the_three_pilots():
     assert sel.scene_problems(fake, 1836, MOPTI[1836]) and sel.scene_problems(fake, 1836, JEOLLA)
 
 
+ABSENT = object()
+PILOT_FORGERIES = {  # R3 P1: what someone may add to a reviewed pilot, as (states_by_year, region_uid_by_year)
+    "djenne uid": (ABSENT, {"1836": 961868411}), "uid {}": (ABSENT, {}), "uid null": (ABSENT, None),
+    "years null": (None, ABSENT), "years {}": ({}, ABSENT), "years own": ("own", ABSENT), "own uid": (ABSENT, "own"),
+    "null + null": (None, None), "null + {}": (None, {}), "{} + null": ({}, None), "{} + {}": ({}, {}),
+    "null + djenne uid": (None, {"1836": 961868411}), "own + djenne uid": ("own", {"1836": 961868411}),
+    "own + own": ("own", "own"), "djenne + djenne": ({"1836": "hist1836.AFR.MASSINA_DJENNE"}, {"1836": 961868411}),
+}
+
+
+def _forge(raw: dict, years, uids) -> dict:
+    out = dict(raw)
+    if years is not ABSENT:
+        out["states_by_year"] = {"1836": raw["state"]} if years == "own" else years
+    if uids is not ABSENT:
+        out["region_uid_by_year"] = {"1836": raw["region_uid"]} if uids == "own" else uids
+    return out
+
+
+@pytest.mark.parametrize("name", PILOT_FORGERIES)
+def test_a_pilot_with_any_per_year_field_is_refused(name):
+    """A reviewed pilot has neither field. One of them, or both, whatever the value, is not that pilot any more."""
+    for sid, (state, u) in sel.PILOTS.items():
+        pilot = {"id": sid, "state": state, "region_uid": u, "koppen": "Cfa", "houses": [{"model": "house_tile"}]}
+        assert sel.scene_problems(pilot, 1836, state) == []
+        bad = _forge(pilot, *PILOT_FORGERIES[name])
+        for y in (1836, 1957, 2035):
+            for c in (state, MOPTI[1836], MOPTI[1957]):
+                assert any("없어야 할 연도별 정보" in p for p in sel.scene_problems(bad, y, c)), (sid, y, c)
+
+
 def test_a_world_scene_names_the_registered_uid_of_every_year():
     ok = _raw()
     good = ok["region_uid_by_year"]
@@ -349,6 +380,54 @@ def test_load_scene_for_refuses_another_year_state_or_model(world):
     p.write_text(json.dumps(dict(raw, nature=[{}])), encoding="utf-8")
     with pytest.raises(SceneUnavailable, match="확인할 수 없습니다"):
         load_scene_for(d, k, "mopti", 1836, MOPTI[1836])
+
+
+def test_a_refused_scene_is_refused_before_terrain_or_models_are_read(world, monkeypatch):
+    from game.renderer.detail_map import scene as sc
+
+    d, k = world
+    pilot, mopti = (json.loads((d / f"{n}.json").read_text(encoding="utf-8")) for n in ("jeolla_beopseongpo", "mopti"))
+    before = dict(sc.COUNTERS)
+
+    def no_read(*a, **kw):
+        raise AssertionError("terrain or model data was read")
+
+    monkeypatch.setattr(sc.np, "load", no_read)
+    monkeypatch.setattr(sc, "load_kit_models", no_read)
+    for name, forged in PILOT_FORGERIES.items():
+        (d / "jeolla_beopseongpo.json").write_text(json.dumps(_forge(pilot, *forged)), encoding="utf-8")
+        with pytest.raises(sc.SceneUnavailable, match="없어야 할 연도별 정보"):
+            sc.load_scene_for(d, k, "jeolla_beopseongpo", 1836, JEOLLA)
+    for key in sel.YEAR_FIELDS:  # a world scene needs both, complete and right
+        for v in (ABSENT, None, {}, [], {"1836": None}):
+            bad = {q: x for q, x in mopti.items() if q != key} | ({} if v is ABSENT else {key: v})
+            (d / "mopti.json").write_text(json.dumps(bad), encoding="utf-8")
+            for y, c in MOPTI.items():
+                with pytest.raises(sc.SceneUnavailable):
+                    sc.load_scene_for(d, k, "mopti", y, c)
+    assert sc.COUNTERS == before
+    # the check is what stops them: a good record does go on to read the data
+    (d / "mopti.json").write_text(json.dumps(mopti), encoding="utf-8")
+    with pytest.raises(AssertionError, match="was read"):
+        sc.load_scene_for(d, k, "mopti", 1957, MOPTI[1957])
+
+
+def test_the_checked_record_is_the_one_that_is_shown(world, monkeypatch):
+    """The scene file is read once: a file changed after the check cannot bring another state or uid in."""
+    from game.renderer.detail_map import scene as sc
+
+    d, k = world
+    p = d / "mopti.json"
+    good = sel.scene_problems
+
+    def check_then_swap(raw, year, state):
+        out = good(raw, year, state)
+        p.write_text(json.dumps(dict(raw, region_uid_by_year={"1836": 1}, name="바뀐 파일")), encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(sel, "scene_problems", check_then_swap)
+    s = sc.load_scene_for(d, k, "mopti", 1957, MOPTI[1957])
+    assert (s.state, s.region_uid, s.name) == (MOPTI[1957], 1391625810, "시험")
 
 
 def test_ground_base_only_changes_scenes_that_name_it(world):
