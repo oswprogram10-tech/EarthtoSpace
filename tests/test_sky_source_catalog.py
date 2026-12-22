@@ -5,8 +5,10 @@ from __future__ import annotations
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from game.sky import source_catalog as SC
@@ -18,8 +20,12 @@ CAT = SC.load()
 IDS = [b["body_id"] for b in CAT["bodies"]]
 
 
+def _text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
 def _json(rel):
-    return json.loads((ROOT / rel).read_text(encoding="utf-8"))
+    return json.loads(_text(rel))
 
 
 def test_exactly_the_32_repo_bodies_with_their_repo_names():
@@ -120,6 +126,49 @@ def test_triton_uses_the_published_nep098_that_horizons_names_and_keeps_nep097_a
     assert "DE440" in o["chain"] and "DE442" in o["chain"]
     assert SC.position_evidence(triton, "2026-07-07") == "fitted_unsplit"
     assert SC.position_evidence(triton, "2026-07-08") == "predicted"
+
+
+def test_the_de440_anchor_is_a_choice_and_not_horizons_absolute_position():
+    # R1.3: 801 and 899 wrt 8 match Horizons, and so does DE440's 8@0; their sum does not. Horizons' own 801@0 and
+    # 899@0 stand on the DE442 barycentre 8 of the nep098 file.
+    k, o = CAT["sources"]["spk_nep098_part1"], SC.body(CAT, "triton")["orbit"]
+    rel, chk = k["same_version_check"], k["absolute_check"]
+    assert chk["vectors"] == ["801@0", "899@0", "8@0"] and (ROOT / chk["tool"]).is_file()
+    assert max(chk["de442_anchor_max_distance_km"].values()) < 1e-5  # double precision at 30 au
+    d = dict(zip((i["label"] for i in _json("tests/data/sky/horizons_vectors.json")["instants"]),
+                 chk["de440_anchor_distance_km"], strict=True))
+    assert (d["start_1836_w0"], d["start_1957_w0"], d["start_2035_w0"]) == (2294.14, 148.32, 516.542)
+    assert min(d.values()) > 100.0  # never close, at no instant
+    assert set(chk["de440_anchor_max_distance_km"].values()) == {max(d.values())} == {2294.503}
+    one = chk["barycentre_8_alone_max_distance_km"]
+    assert one["de440"] < 1e-5 and one["de442"] == rel["barycentre_8_de442_minus_de440_max_km"] == 2294.503
+    assert "segment 8 of de440.bsp" in o["chain"] and "a choice, not the absolute position Horizons gives" in o["chain"]
+    words = " ".join((_text("assets/sky/s32_source_catalog.json"), _text("docs/m5d_s32_ephemeris_source_catalog_r1_report.md")))
+    for claim in ("is the Horizons chain", "the chain Horizons uses", "이것이 Horizons와 같은 연결이다"):
+        assert claim not in words
+
+
+def test_the_range_tool_tells_the_two_anchors_apart_without_the_network():
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import sky_spk_range_compare as T
+    finally:
+        sys.path.remove(str(ROOT / "tools"))
+
+    class Spk:
+        def __init__(self, table):
+            self.position = lambda target, center, et: table[target, center]
+
+    b442, b440, t, n = np.array([4.0e9, 1.0e9, 5.0e8]), np.array([4.0e9, 1.0e9 + 300.0, 5.0e8 - 400.0]), \
+        np.array([3.0e5, 0.0, 1.0e5]), np.array([64.0, 0.0, 0.0])
+    spk = {"nep098_part-1": Spk({(8, 0): b442, (801, 8): t, (899, 8): n}), "de440": Spk({(8, 0): b440})}
+    hz = {p: ({1.5: v}, []) for p, v in
+          {"801@8": t, "899@8": n, "801@0": b442 + t, "899@0": b442 + n, "8@0": b440}.items()}
+    (row,) = T.absolute_rows([("x", 1.5)], [0.0], spk, hz)
+    assert (row["8@0 - de440"], row["8@0 - de442"]) == (0.0, 500.0)
+    for b in ("801", "899"):
+        assert row[f"{b}@0 - de442 anchor"] == row[f"anchor of {b}@0 - de442"] == 0.0
+        assert row[f"{b}@0 - de440 anchor"] == row[f"anchor of {b}@0 - de440"] == 500.0
 
 
 def test_moons_are_never_called_observed_because_their_arc_is_not_stated():
