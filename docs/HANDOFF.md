@@ -24,6 +24,8 @@ M5-D 외부 천체 모델 등록 R2(2026-12-22, 별도 후보): **R1 Windows 검
 
 M5-D 외부 천체 모델 등록(2026-12-22, 별도 후보): **ETS-GFX-S10-41-ASSEMBLY-01 — 41개 천체+태양(42 ID, GLB 126개)의 등록 규격·검사기·안전 대체, 기본 OFF, 화면 미연결**(브랜치 `m5d/s10-body-asset-registry-r1`, main `4299b29` 기준, main 병합·PR·RC·기본 ON·배포 없음, 보고서 `docs/m5d_s10_body_asset_registry_r1_report.md`). 모델·텍스처·링크는 저장소에 없음. 실제 파일은 거대행성 LOD0 4개만 확인, 나머지 122개와 M·S 묶음 권리 문서는 미검증. 남음: 사용자 PC에서 등록표 초안 작성·확인·검사, 권리 확정, 엔진 어댑터·LOD 작업이 끝난 뒤 화면 연결, Windows 실행 확인.
 
+M4 건설 능력 수정 후보(2026-12-22): **ETS-M4-CONSTRUCTION-CAPACITY-CARRY-R1 — 자재를 구할 수 없는 공사가 붙잡던 건설 능력을 같은 주에 뒤 공사로 넘김**(브랜치 `m4/construction-capacity-carry-r1`, main `68f00aa` 기준, PR·병합 없음, 보고서 `docs/m4_construction_capacity_carry_r1_report.md`). 1836 AI 전체 2,600주 완공 156 → 1,023건, 2035·1957·M1은 main과 같다. 생활수준은 거의 오르지 않는다. 예치금이 바닥나 영구히 멈추는 공사는 고치지 않고 `docs/m4_construction_deposit_runs_dry_diagnosis.md`에 진단과 선택지를 적었다.
+
 M5-C 후속(2026-12-22, 별도 후보): **ETS-M5C-REGIONAL-COLONY-LAW-R1 — 독립 위기의 자치·연방을 고른 거점에만 적용(기본 OFF, `ETS_M5C_REGIONAL_AUTONOMY=1`), 독립 계산이 지역 법 예외를 읽음(항상)**(브랜치 `m5c/regional-colony-law-r1`, main `ff7dbf9` 기준, main 병합·PR·기본 ON·배포 없음, 보고서 `docs/m5c_regional_colony_law_r1_report.md`). 끈 상태는 16개 실행(1836·1957·2035, 최대 400주)에서 main과 매주 해시·저장 바이트가 같음. 저장 형식 변경 없음. 남음: Windows 실기·통합 검수, 자연 발생 위기로 본 장기 결과, 보고서 2절의 확인 필요 3건(더 높은 자치는 낮추지 않고 유지하는 것으로 2026-12-22 사용자 확정).
 
 생활유지 막대 R3(2026-12-22): **같은 창에서 글자가 커지면 막대도 반드시 높아지게 수정**(Windows 125%에서 15·18px이 같은 27px이던 실패, 브랜치 `m5b/life-support-strip-r3`, `16ed40a`에서 분기, 화면 배치 한 파일만 변경, main 병합·PR 없음, Windows 재검수 대기, 보고서 `docs/ui_life_support_strip_r3_report.md`). 남은 문제: 창 최소 크기(150%에서 1298×806)는 정치 패널 높이와 가로 패널 폭 때문인 별개 제약.
