@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
 import numpy as np
 
@@ -29,6 +31,7 @@ from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
+from game.economy import life_support_account as _ls_account
 from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
@@ -46,6 +49,7 @@ from game.politics.laws import (
     TRADE_LAW_GROUP,
     compute_law_pass_chance,
     get_enacted_law_option,
+    law_weekly_step,
 )
 from game.space.leases import get_country_launch_sites_with_leases
 from game.space.missions import (
@@ -235,6 +239,9 @@ class RegionSummary:
     # without reading the simulation state again (which waits for a running week).
     region_uid: int = -1
     province_uids: tuple[int, ...] = ()
+    # ETS-M5C-POLICY-UI-TRUTH-R1: another country's unexplored space site (polity_foundation.site_shown). Only its name,
+    # place and natural facts are filled in; owner, market, people, facilities and goods are left out of the screen data.
+    hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -477,7 +484,7 @@ class LawOptionEntry:
     option_id: str
     name: str
     effect_summary: str
-    pass_chance: float
+    weekly_step: float  # percent points an enactment of this law advances a week (a started law never fails)
     is_enacted: bool
 
 
@@ -605,6 +612,8 @@ class StateDiff:
     edit_facts: RegionEditFacts | None = None  # ETS-M45-R6-UI: region edit facts of this completed state
     polity: object | None = None  # ETS-M5C: game.politics.polity_foundation.PolityView (None = OFF)
     power_rules: str = ""  # ETS-M5B-POWER-RULES-R1: the notice while the opt-in power rules are on ("" = OFF)
+    # ETS-M5C-D04-LIFESUPPORT-R1: last week's oxygen/water need, delivery and payers by region id (read-only)
+    life_support: Mapping[int, _ls_account.LifeSupportAccount] = field(default_factory=dict)
 
 
 def _ro(arr) -> np.ndarray:
@@ -703,6 +712,22 @@ def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
     return BillsSummary(body=body, pref_source=v.pref_source, pref_missing=v.pref_missing, gate_010=v.gate_010,
                         options=tuple(opts), active_bill_id=int(active["bill_id"]) if active is not None else -1,
                         active_text=act, history=hist[-8:], input_status=INPUT_STATUS)
+
+
+# Design 8.3.5: a law without a subject is not offered (terraforming in a world without a single celestial body).
+_SPACE_ONLY_LAWS = frozenset({"law.env_terraforming"})
+
+
+def _law_in_force(st, c: int, grp) -> tuple[str, str]:
+    """(option id, name) of the law in force; a value the player's list does not offer keeps its registered name."""
+    val = int(st.country_laws[c, grp.group_idx])
+    if all(o.value != val for o in grp.options):
+        from game.politics.registry import registry
+
+        o = registry().option_at(grp.group_idx, val)
+        return ("", "정해지지 않음") if o is None else (o.id, o.name_ko)
+    cur = get_enacted_law_option(st, c, grp.group_idx)
+    return cur.option_id, cur.name
 
 
 def build_state_diff(
@@ -850,6 +875,11 @@ def build_state_diff(
             for lg in range(LOCAL_GOOD_COUNT)
         )
 
+        hidden = not _polity.site_shown(st, p_cid, r)
+        if hidden:
+            power_bar = o2_bar = h2o_bar = therm_bar = hab_bar = shld_bar = BarTelemetry(0.0, 0.0, 0.0, 0.0, 0.0)
+            b_list, p_list, lg_entries, r_pop_sum, r_avg_sol = [], [], (), 0, 0.0
+
         # Space life support deficit alert check
         max_ls_def = max(
             power_bar.deficit_ratio,
@@ -879,11 +909,11 @@ def build_state_diff(
         if not explored:
             rgba = (0.35, 0.40, 0.50, 0.70)
         node_owner_rgba[r] = rgba
-        node_lens_scalars[r, 0] = float(oc + 1) / max(1.0, float(n_c))
+        node_lens_scalars[r, 0] = 0.0 if hidden else float(oc + 1) / max(1.0, float(n_c))
         node_lens_scalars[r, 1] = min(1.0, max(0.0, (launch_mult - 0.95) / 0.20)) if not is_space else 0.1
         node_lens_scalars[r, 2] = max(0.0, 1.0 - max_ls_def)
         # Resources richness proxy from ice/propellants stockpile + metal output
-        res_score = min(1.0, float(np.sum(st.region_stockpile[r, :5])) / 600.0)
+        res_score = 0.0 if hidden else min(1.0, float(np.sum(st.region_stockpile[r, :5])) / 600.0)
         node_lens_scalars[r, 3] = res_score
         node_flags[r] = (1 if explored else 0) | (2 if has_alert else 0) | (4 if is_space else 0)
 
@@ -895,15 +925,15 @@ def build_state_diff(
                 layer=layer,
                 node_type=int(st.region_node_type[r]),
                 is_space=is_space,
-                owner_country_id=oc,
-                owner_tag=oc_tag,
-                market_id=int(st.region_market_id[r]),
+                owner_country_id=-1 if hidden else oc,
+                owner_tag="" if hidden else oc_tag,
+                market_id=-1 if hidden else int(st.region_market_id[r]),
                 explored=explored,
                 latitude_deg=lat_deg,
                 launch_mult=launch_mult,
                 gravity_g=float(st.region_gravity_g[r]),
                 radiation=float(st.region_radiation[r]),
-                market_access=float(st.region_market_access[r]),
+                market_access=0.0 if hidden else float(st.region_market_access[r]),
                 power=power_bar,
                 oxygen=o2_bar,
                 water=h2o_bar,
@@ -912,13 +942,14 @@ def build_state_diff(
                 shielding=shld_bar,
                 total_pop=r_pop_sum,
                 avg_sol=r_avg_sol,
-                turmoil=float(st.region_turmoil[r]),
-                weekly_deaths=int(st.region_weekly_deaths[r]),
+                turmoil=0.0 if hidden else float(st.region_turmoil[r]),
+                weekly_deaths=0 if hidden else int(st.region_weekly_deaths[r]),
                 buildings=tuple(b_list),
                 pops=tuple(p_list),
                 local_goods=lg_entries,
                 region_uid=int(st.region_uid[r]),
                 province_uids=tuple(int(u) for u in prov_uid[prov_order[prov_lo[r]:prov_hi[r]]]),
+                hidden=hidden,
             )
         )
 
@@ -1009,7 +1040,7 @@ def build_state_diff(
                     message=f"발사장 조차 국유화 위기: {ev.get('host_region_name')}",
                 )
             )
-        elif ev.get("type") == "INDEPENDENCE_CRISIS":
+        elif ev.get("type") == "INDEPENDENCE_CRISIS" and _polity.site_shown(st, p_cid, int(ev["region_id"])):
             alerts.append(
                 AlertItem(
                     severity="CRITICAL",
@@ -1207,6 +1238,8 @@ def build_state_diff(
     for r in range(n_r):
         if int(st.region_layer[r]) == LAYER_EARTH and int(st.region_owner_country_id[r]) != p_cid:
             continue
+        if not _polity.site_shown(st, p_cid, r):
+            continue
         r_n = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
         for sp_i in range(STOCKPILE_COUNT):
             cap = float(st.region_stockpile_max[r, sp_i])
@@ -1225,6 +1258,10 @@ def build_state_diff(
             continue
         orig = int(st.escrow_origin_region[es])
         dest = int(st.escrow_dest_region[es])
+        ends = [r for r in (orig, dest) if 0 <= r < n_r]
+        if not all(_polity.site_shown(st, p_cid, r) for r in ends) \
+                and not any(int(st.region_owner_country_id[r]) == p_cid for r in ends):
+            continue  # other countries' supplies of a site the player has not explored
         gid = int(st.escrow_good_id[es])
         o_n = st.region_display_names[orig] if 0 <= orig < len(st.region_display_names) else str(orig)
         d_n = st.region_display_names[dest] if 0 <= dest < len(st.region_display_names) else str(dest)
@@ -1383,25 +1420,27 @@ def build_state_diff(
     )
     law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
     law_groups_out: list[LawGroupEntry] = []
+    has_space = bool((st.region_layer != LAYER_EARTH).any())
     for grp in law_pool:
-        cur_opt = get_enacted_law_option(st, p_cid, grp.group_idx)
+        cur_id, cur_name = _law_in_force(st, p_cid, grp)
         opts_out = tuple(
             LawOptionEntry(
                 option_id=opt.option_id,
                 name=opt.name,
                 effect_summary=opt.effect_summary,
-                pass_chance=compute_law_pass_chance(st, p_cid, opt.option_id),
-                is_enacted=(opt.option_id == cur_opt.option_id),
+                weekly_step=law_weekly_step(compute_law_pass_chance(st, p_cid, opt.option_id)),
+                is_enacted=(opt.option_id == cur_id),
             )
             for opt in grp.options
+            if has_space or opt.option_id not in _SPACE_ONLY_LAWS or opt.option_id == cur_id
         )
         law_groups_out.append(
             LawGroupEntry(
                 group_idx=grp.group_idx,
                 group_id=grp.group_id,
                 name=grp.name,
-                enacted_id=cur_opt.option_id,
-                enacted_name=cur_opt.name,
+                enacted_id=cur_id,
+                enacted_name=cur_name,
                 options=opts_out,
             )
         )
@@ -1483,7 +1522,8 @@ def build_state_diff(
         edge_metrics=edge_metrics,
         province_region_index=st.province_region_id.astype(np.int32, copy=True),
         geo_map_id=str(st.geo_map_id),
-        region_owner_id=st.region_owner_country_id.astype(np.int32, copy=True),
+        region_owner_id=np.array([-1 if x.hidden else int(st.region_owner_country_id[x.region_id]) for x in regions_out],
+                                 dtype=np.int32),
     )
 
     r_codes = tuple(st.region_idx_to_code) if len(st.region_idx_to_code) == n_r else tuple(f"R{i}" for i in range(n_r))
@@ -1528,4 +1568,5 @@ def build_state_diff(
         edit_facts=edit_facts,
         polity=_polity.safe_view(st, p_cid) if _polity.enabled() else None,  # ETS-M5C: read-only, opt-in
         power_rules=_power_rules.status_text(st),
+        life_support=MappingProxyType(_ls_account.accounts(st, p_cid)),
     )
