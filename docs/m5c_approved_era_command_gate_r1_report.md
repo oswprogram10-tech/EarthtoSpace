@@ -165,3 +165,16 @@ git switch --detach origin/m5c/approved-era-command-gate-r1
 - Windows 실제 창 확인은 미검증이다.
 - 4절의 보류 항목과 5절의 기금 조건은 결정이 필요하다.
 - #43 병합 순서는 상관없다. 둘 다 들어가면 화면 필터가 두 번 적용되지만 결과는 같다. 정리는 이후에 한다.
+
+## 9. main 동기화 상태 (작업 중 main이 움직임)
+- 지시대로 main `8ba1a35`을 기준으로 만들었다.
+- 작업 중에 main이 `68f00aa`(PR #32, M4-6 종료 후보)로 움직였다.
+- 시험 병합 결과
+  - 글자 충돌은 `docs/HANDOFF.md` 남은 문제 표 한 곳뿐이었다.
+  - 그러나 #32가 main에 넣은 M4-6 범위 시험 4개가 실패했다.
+    - `test_m46_1836_closeout.py::test_defaults_1957_2035_belgium_and_engine_are_mains`
+    - `test_m46_scope_rejects.py`의 2개
+    - `test_m46_1836_pop_candidate.py::test_runtime_defaults_saves_belgium_and_bindings_are_mains`
+- 원인: 이 시험들은 승인된 main(`tests/m46_scope.py`의 `MAIN_STEPS`, 마지막 `8ba1a35`) 이후의 `game/` 변경을 R2-23 파일 세 개로만 허용한다. 그래서 main 위에서 `game/`을 바꾸는 어떤 브랜치도 실패한다. 이 브랜치 코드 때문이 아니다(main 자체는 통과, CI run `51088404105` success).
+- 시험을 넓혀 통과시키는 것은 규칙상 하지 않았다. 병합은 되돌렸고, 원격 브랜치는 `8ba1a35` 기준 그대로다.
+- 결정 필요(선택지): (1) M4-6 범위 시험이 M4-6 후보 계보에서만 돌게 하는 별도 수정(추천), (2) 승인된 항목을 `MAIN_STEPS`에 더하는 절차를 다른 브랜치에도 적용, (3) 이 브랜치를 main 병합 직전에 다시 동기화.
