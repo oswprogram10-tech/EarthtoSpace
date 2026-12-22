@@ -152,15 +152,20 @@ def test_every_space_base_has_the_strip_and_no_ground_region(monkeypatch, game_f
     w = _open(monkeypatch)
     try:
         insp = w.region_inspector
-        seen = {True: 0, False: 0}
+        seen, unknown = {True: 0, False: 0}, []
         for region in _week(w).regions:
             insp.set_selected_region(int(region.region_id))
             _settle()
-            assert insp._space_strip.isVisible() == region.is_space, region.region_id
-            seen[region.is_space] += 1
-            if region.is_space:
+            known_base = region.is_space and not region.hidden
+            assert insp._space_strip.isVisible() == known_base, region.region_id
+            seen[known_base] += 1
+            if known_base:
                 _check_whole(w, region.region_id)
+            elif region.is_space:
+                unknown.append(region.code)
         assert seen[True] >= 2 and seen[False] >= 1, seen
+        # ETS-M5C-POLICY-UI-TRUTH-R1: Brazil's asteroid base, unexplored, does not tell the player its supplies
+        assert unknown == ["neo_bennu"]
     finally:
         w.close()
 
