@@ -84,7 +84,7 @@ def test_runtime_status_comes_from_the_law_registry():
     assert status["m5c.authority.residency"] == pf.STORED_ONLY
     assert status["m5c.labor.life_support_floor"] == status["m5c.form.colony_governance"] == pf.LEGACY_EFFECT
     assert status["m5c.labor.return_passage"] == status["m5c.entity.federation"] == pf.NOT_IMPLEMENTED
-    assert status["m5c.entity.corporation"] == pf.RECORD_ONLY
+    assert status["m5c.entity.corporation"] == pf.LEGACY_EFFECT  # a permanent id existing rules already pay by
     assert all(status[f"m5c.formable.{n}"] == pf.NOT_IMPLEMENTED for n in IDS_V1["m5c.formable"].split())
 
 
@@ -152,7 +152,7 @@ def test_state_references_are_uid_based_and_never_guess():
     r = pf.resolve_ref(st, f"region:{int(st.region_uid[row])}")
     assert (r.code, r.index, r.permanent) == (pf.OK, row, True)
     r = pf.resolve_ref(st, "corp:1")
-    assert (r.code, r.index, r.permanent) == (pf.OK, 1, False)  # no permanent corporation id exists: do not store
+    assert (r.code, r.index, r.permanent) == (pf.OK, 1, True)  # the saved corp_id
     for missing in ("corp:2", "country:0", "country:999999", "region:0", f"region:{10**17}"):
         assert (pf.resolve_ref(st, missing).code, pf.resolve_ref(st, missing).index) == (pf.UNKNOWN_ID, -1)
     for bad in ("country:-1", "country:", "country:1 ", "country:１", "fleet:1", "corp:1.0", f"region:{10**30}", 3, None):
@@ -170,7 +170,8 @@ def test_unset_unknown_missing_and_real_zero_stay_apart():
     v = pf.view(_core().state, 0)
     corp = _facts(v.corporations[0])
     assert corp["소유 시설"].status == pf.KNOWN and "0곳" in corp["소유 시설"].text  # recorded: really none
-    assert corp["운영하는 시설"].status == corp["이름"].status == corp["영구 번호"].status == pf.MISSING
+    assert corp["운영하는 시설"].status == corp["이름"].status == pf.MISSING
+    assert (corp["영구 번호"].status, corp["영구 번호"].text) == (pf.KNOWN, "corp:0")
 
 
 def test_what_each_scenario_records():

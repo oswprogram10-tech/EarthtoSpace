@@ -31,10 +31,12 @@ from dataclasses import fields
 
 import numpy as np
 
-from game.core.constants import OWNER_POP, decode_owner_entity_id, encode_owner_entity_id
+from game.core.constants import OWNER_CORP, OWNER_POP, decode_owner_entity_id, encode_owner_entity_id
 from game.core.state import SimState
 
 GROUPS = {"pop": "pop_id", "bldg": "bldg_id"}
+_OWNER_COLUMNS = ("bldg_owner_entity_id", "escrow_buyer_entity_id", "escrow_seller_entity_id")
+_CORP_COLUMNS = ("corp_id", "corp_hq_country_id", "corp_capital")
 
 
 def _group_arrays(state: SimState, group: str) -> list[str]:
@@ -51,13 +53,13 @@ def _group_arrays(state: SimState, group: str) -> list[str]:
     return out
 
 
-def _remap_pop_refs(arr: np.ndarray, new_of_old: np.ndarray) -> np.ndarray:
+def _remap_refs(arr: np.ndarray, new_of_old: np.ndarray, owner_type: int) -> np.ndarray:
     out = arr.copy()
     n = new_of_old.shape[0]
     for i in range(out.shape[0]):
         etype, eidx = decode_owner_entity_id(int(out[i]))
-        if etype == OWNER_POP and 0 <= eidx < n:
-            out[i] = encode_owner_entity_id(OWNER_POP, int(new_of_old[eidx]))
+        if etype == owner_type and 0 <= eidx < n:
+            out[i] = encode_owner_entity_id(owner_type, int(new_of_old[eidx]))
     return out
 
 
@@ -73,9 +75,8 @@ def permute_rows(state: SimState, group: str, order) -> None:
     for name in _group_arrays(state, group):
         setattr(state, name, np.ascontiguousarray(getattr(state, name)[order]))
     if group == "pop":
-        state.bldg_owner_entity_id = _remap_pop_refs(state.bldg_owner_entity_id, new_of_old)
-        state.escrow_buyer_entity_id = _remap_pop_refs(state.escrow_buyer_entity_id, new_of_old)
-        state.escrow_seller_entity_id = _remap_pop_refs(state.escrow_seller_entity_id, new_of_old)
+        for name in _OWNER_COLUMNS:
+            setattr(state, name, _remap_refs(getattr(state, name), new_of_old, OWNER_POP))
         sync_ledgers(state)
         return
     o = order.tolist()
@@ -89,6 +90,24 @@ def permute_rows(state: SimState, group: str, order) -> None:
         if 0 <= b < n:
             item["building_id"] = int(new_of_old[b])
     sync_ledgers(state)
+
+
+def permute_corporations(state: SimState, order) -> None:
+    """Reorder the corporation rows in place (new row i is old row order[i]) with every reference to them.
+
+    The game itself never moves corporation rows; this is the tool that checks nothing depends on their position. It is
+    kept out of GROUPS (canonical order, ``align_to``) so no existing save or run is laid out differently. This week's
+    income ledger names corporations by the rows of its own week: read it before moving rows."""
+    n = int(state.corp_id.shape[0])
+    order = np.asarray(order, dtype=np.int64)
+    if order.shape != (n,) or not np.array_equal(np.sort(order), np.arange(n)):
+        raise ValueError(f"corp: order is not a permutation of {n} rows")
+    new_of_old = np.empty(n, dtype=np.int64)
+    new_of_old[order] = np.arange(n)
+    for name in _CORP_COLUMNS:
+        setattr(state, name, np.ascontiguousarray(getattr(state, name)[order]))
+    for name in _OWNER_COLUMNS:
+        setattr(state, name, _remap_refs(getattr(state, name), new_of_old, OWNER_CORP))
 
 
 def uid_order(state: SimState, group: str) -> np.ndarray:

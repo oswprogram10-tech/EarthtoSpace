@@ -7,8 +7,8 @@ Nothing here changes the game. The module has three parts:
    ``game.politics.registry`` (data/politics/laws.json). ``build_registry`` refuses numbers, unknown fields, unknown
    law / technology / gate / state references and duplicate or reused ids.
 2. A lookup contract that never guesses: ``lookup`` (definition ids) and ``resolve_ref`` (``country:<country_uid>``,
-   ``region:<region_uid>``, ``corp:<corp_id>``) answer with a code and a Korean reason. A corporation has no permanent
-   id yet (design v4.4 CORP-10), so ``corp:`` references are marked not permanent and must not be stored.
+   ``region:<region_uid>``, ``corp:<corp_id>``) answer with a code and a Korean reason. A corporation's
+   permanent id is its saved ``corp_id`` (game.core.owners); a number held by two rows names nobody.
 3. ``view``: what the current state really records about corporations, subject countries, space settlements and the
    player's laws. It is built inside the existing weekly StateDiff pass and only with ``ETS_M5C_POLITY_FOUNDATION=1``.
 
@@ -35,6 +35,8 @@ from typing import Any, Mapping
 import numpy as np
 
 from game.core import constants as K
+from game.core.owners import corp_uids
+from game.politics import facility_rights as _rights
 from game.politics import registry as _laws
 
 ENV_FLAG = "ETS_M5C_POLITY_FOUNDATION"
@@ -324,7 +326,7 @@ def resolve_ref(st, ref: Any) -> RefResult:
     if hit.size != 1:
         why = "등록되지 않은 대상입니다" if hit.size == 0 else "같은 번호가 둘 이상이라 정할 수 없습니다"
         return RefResult(UNKNOWN_ID, why, kind)
-    return RefResult(OK, "", kind, int(hit[0]), kind != "corp")
+    return RefResult(OK, "", kind, int(hit[0]), True)
 
 
 # ----------------------------------------------------------------------------------------------------- weekly view
@@ -337,7 +339,7 @@ class Fact:
 
 @dataclass(frozen=True, slots=True)
 class EntityRow:
-    ref: str
+    ref: str  # "" when the record has no usable permanent id
     name: str
     facts: tuple[Fact, ...]
 
@@ -399,15 +401,66 @@ def _region_law(st, r: int, category_id: str) -> Fact:
     return f if value == national else Fact(f.label, f.status, f"{f.text} (이 지역에만 적용되는 예외)")
 
 
-def _corporations(st, etype: np.ndarray, eidx: np.ndarray) -> tuple[EntityRow, ...]:
-    rows = []
+_AUTHORITY_KO = {"federal_delegation": "연방 위임", "regional_autonomy": "지역 자치", "special_zone": "특별구역",
+                 "emergency": "비상 권한"}
+_BASIS_KO = {"constitution": "헌법", "statute": "법률", "charter": "헌장", "treaty": "조약", "decree": "명령"}
+
+
+def _delegation_fact(st, r: int) -> Fact:
+    """The recorded delegations of one region; an ended or future one is never shown as in force."""
+    rows, words = _rights.delegations(st, r), []
+    if any(d.status == _rights.INVALID for d in rows):
+        return Fact("통치 위임", INVALID, "알 수 없는 위임 기록이 있음")
+    for d in rows:
+        if d.status == _rights.ACTIVE:
+            end = "기한 없음" if d.until_week < 0 else f"{d.until_week}주 전까지"
+            words.append(f"{_AUTHORITY_KO[d.authority]}({_laws.registry().category(d.law_category).name_ko}, "
+                         f"근거 {_BASIS_KO[d.basis]}, {d.since_week}주부터, {end})")
+    ended, future = (sum(d.status == s for d in rows) for s in (_rights.EXPIRED, _rights.NOT_STARTED))
+    text = ", ".join(words) + " — 누가 누구에게 맡겼는지는 기록 없음" if words else "지금 유효한 위임 없음"
+    return Fact("통치 위임", KNOWN, text + (f", 끝난 기록 {ended}건" if ended else "") + (f", 시작 전 {future}건" if future else ""))
+
+
+def _shown(st, p_cid: int, r: int) -> bool:
+    """The page's one visibility rule: an unexplored space site is shown only to the country that governs it."""
+    return (int(st.region_layer[r]) == K.LAYER_EARTH or bool(st.region_explored[r] != 0)
+            or int(st.region_owner_country_id[r]) == p_cid)
+
+
+def _where_owned(st, p_cid: int, rows: np.ndarray) -> str:
+    """Which countries govern the places a corporation's facilities stand in (their jurisdiction, not the owner's).
+    A site the settlement page hides is counted without its government."""
+    count: dict[str, int] = {}
+    hidden = 0
+    for r in st.bldg_region_id[rows].tolist():
+        if not _shown(st, p_cid, r):
+            hidden += 1
+            continue
+        f = _country_fact(st, "", int(st.region_owner_country_id[r]), "다스리는 나라 없음")
+        name = f.text if f.status == KNOWN else "확인할 수 없음"
+        count[name] = count.get(name, 0) + 1
+    words = [f"{k} {n}곳" for k, n in sorted(count.items())]
+    return ", ".join(words + ([f"공개되지 않은 곳 {hidden}곳"] if hidden else []))
+
+
+def _corporations(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[EntityRow, ...]:
+    rows, uids = [], corp_uids(st)
     for k in range(int(st.corp_id.shape[0])):
         hq = int(st.corp_hq_country_id[k]) if k < st.corp_hq_country_id.shape[0] else None
-        owned = int(np.count_nonzero((etype == K.OWNER_CORP) & (eidx == k)))
-        rows.append(EntityRow(f"corp:{int(st.corp_id[k])}", f"기업 {int(st.corp_id[k])}번", (
-            Fact("이름", MISSING), Fact("영구 번호", MISSING, "시나리오 번호만 있음"),
+        mine = np.flatnonzero((etype == K.OWNER_CORP) & (eidx == k))
+        owned = int(mine.size)
+        saved = int(st.corp_id[k])
+        if uids[k] >= 0:
+            ref, name, number = f"corp:{saved}", f"기업 {saved}번", Fact("영구 번호", KNOWN, f"corp:{saved}")
+        else:  # the saved number names nobody, so it is never written as a reference
+            why = "음수라" if saved < 0 else "다른 기업과 겹쳐"
+            ref, name = "", f"번호가 잘못된 기업 (목록 {k + 1}번째)"
+            number = Fact("영구 번호", INVALID, f"저장된 값 {saved}: {why} 기업을 정할 수 없음")
+        where = (Fact("그 시설이 있는 곳을 다스리는 나라", KNOWN, _where_owned(st, p_cid, mine)),) if owned else ()
+        rows.append(EntityRow(ref, name, (
+            Fact("이름", MISSING), number,
             Fact("본사국", MISSING) if hq is None else _country_fact(st, "본사국", hq, "없음"),
-            Fact("소유 시설", KNOWN, f"{owned}곳" + (" (실제로 없음)" if owned == 0 else "")),
+            Fact("소유 시설", KNOWN, f"{owned}곳" + (" (실제로 없음)" if owned == 0 else "")), *where,
             Fact("운영하는 시설", MISSING), Fact("개발·채굴 허가", MISSING), Fact("통치권", MISSING, "기업이라는 이유로 생기지 않음"),
         )))
     return tuple(rows)
@@ -441,7 +494,7 @@ def _settlements(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[t
     rows, hidden = [], False
     for r in np.nonzero(st.region_layer != K.LAYER_EARTH)[0].tolist():
         owner, explored = int(st.region_owner_country_id[r]), bool(st.region_explored[r] != 0)
-        if not explored and owner != p_cid:
+        if not _shown(st, p_cid, r):
             hidden = True
             continue
         here = st.bldg_region_id == r
@@ -461,7 +514,7 @@ def _settlements(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[t
             Fact("탐사", KNOWN, "완료" if explored else "탐사 전 (기록만 있음)"),
             owners,
             Fact("운영권·이용권·통행권", MISSING), Fact("주권과 관할의 구분", MISSING),
-            _region_law(st, r, "D03"), _region_law(st, r, "D08"),
+            _delegation_fact(st, r), _region_law(st, r, "D03"), _region_law(st, r, "D08"),
             Fact("사는 사람", KNOWN, f"{people:,}명" + (" (실제로 없음)" if people == 0 else "")),
             Fact("주민의 국적·거주 허가·고용 계약", MISSING), Fact("연방 회원", MISSING),
         )))
@@ -478,7 +531,7 @@ def view(st, p_cid: int) -> PolityView:
     return PolityView(
         week=int(st.current_week),
         country_name=_at(st.country_display_names, p_cid, "") if 0 <= p_cid < int(st.country_id.shape[0]) else "",
-        corporations=_corporations(st, etype, eidx), subjects=_subjects(st), settlements=settlements,
+        corporations=_corporations(st, p_cid, etype, eidx), subjects=_subjects(st), settlements=settlements,
         hidden_settlements=hidden,
         laws=MappingProxyType({c: law_fact(c, _national_law(st, p_cid, _laws.registry().category(c).slot)) for c in cats}))
 
@@ -505,7 +558,7 @@ def _fact_html(f: Fact) -> str:
 def _rows_html(rows: tuple[EntityRow, ...], empty: str) -> str:
     if not rows:
         return f"<p>{empty}</p>"
-    return "".join(f"<p><b>{_esc(r.name)}</b> <small>[{_esc(r.ref)}]</small><br>"
+    return "".join(f"<p><b>{_esc(r.name)}</b>" + (f" <small>[{_esc(r.ref)}]</small>" if r.ref else "") + "<br>"
                    + "<br>".join(_fact_html(f) for f in r.facts) + "</p>" for r in rows)
 
 

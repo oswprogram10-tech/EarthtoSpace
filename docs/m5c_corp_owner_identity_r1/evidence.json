@@ -1,0 +1,108 @@
+{
+ "parity_with_main": {
+  "scenario_1836 seed 42 60w AI on": {
+   "official": "f8a3d88e10bbcc0c",
+   "semantic": "cc72a90a5b2c01c2",
+   "save_sha256": "4babea3cfea37942073327381d426e3869efdca1043f31e01a14b13aca0ff771",
+   "same_as_main_every_week": true
+  },
+  "scenario_1836 seed 42 60w AI off": {
+   "official": "b5b9634d192e8c5a",
+   "semantic": "90688eca221bfc46",
+   "save_sha256": "d2e9db5d9744020733eae453b3bf1781f342333a1b5efca40c32d1aa9150f32e",
+   "same_as_main_every_week": true
+  },
+  "scenario_1957 seed 42 60w AI on": {
+   "official": "3d1ebebaa0d503bd",
+   "semantic": "12b6d8c40acca0ca",
+   "save_sha256": "c77f18dfa2a98b6d1dcf24bdf7b4eff60a5bd11e59e7ce2d901329b07bba1934",
+   "same_as_main_every_week": true
+  },
+  "scenario_1957 seed 42 60w AI off": {
+   "official": "431b6d5730effb32",
+   "semantic": "d645221552a97c2f",
+   "save_sha256": "65548b3b32aa4bd0e0a770ab6a8c95de54999839673c82876a1e16d1378df1c7",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 42 60w AI on": {
+   "official": "2a2d831ecffa2ec0",
+   "semantic": "883be6096cc5e68e",
+   "save_sha256": "1f80026baefaaa7fd2bc4033902b8ae13b937e86203e3bee597123864af654eb",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 42 60w AI off": {
+   "official": "e4359ff89ea27647",
+   "semantic": "3c3fb38d854a1dbf",
+   "save_sha256": "f16e0a75f2fc79aaeb3e9027a8c015ccb0ae991df29b7ac58b7be94360556493",
+   "same_as_main_every_week": true
+  },
+  "m1_scenario seed 42 60w AI on": {
+   "official": "a1670ab0eda3b7a3",
+   "semantic": "19d8ee79520cbf8a",
+   "save_sha256": "358fe993cae1a12f9d8d7edf2c179509cb3e67a06a80d3a7bd3f4da6c3b0ea3d",
+   "same_as_main_every_week": true
+  },
+  "m1_scenario seed 42 60w AI off": {
+   "official": "a1670ab0eda3b7a3",
+   "semantic": "19d8ee79520cbf8a",
+   "save_sha256": "358fe993cae1a12f9d8d7edf2c179509cb3e67a06a80d3a7bd3f4da6c3b0ea3d",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 42 400w AI on": {
+   "official": "352ff1480eee6ba1",
+   "semantic": "d3748d64dec7cea9",
+   "save_sha256": "bdcf3df3cce84c6b6ae94e4172df1696ed42751b2ddbae69d4679994eb7a6bf7",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 42 400w AI off": {
+   "official": "9239f99c28a02e3d",
+   "semantic": "72f4e6d03cd26bf1",
+   "save_sha256": "591b7fca16581728121aae5c91f031d1cbd3c8fbe6d06b04320d84fa311cf28e",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 777 400w AI on": {
+   "official": "99b45d690d9ce3d1",
+   "semantic": "02780ec0af03482d",
+   "save_sha256": "87e0fa0ce97c5141e5836e814c09cbcd577e19bcbef2081e7094abae45e71562",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 777 400w AI off": {
+   "official": "50439d53a1f55dae",
+   "semantic": "72f4e6d03cd26bf1",
+   "save_sha256": "fe69979a7928f30eeae8a0a15487fe741a45f31326a5c6fe41ee15e780d97c47",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 1000 400w AI on": {
+   "official": "d8e970346aecda51",
+   "semantic": "16cdb795e2744ec7",
+   "save_sha256": "261fec4c11a4c86afe6103349e342bc9e2c08c5ef604feebef9e4821b976fbb7",
+   "same_as_main_every_week": true
+  },
+  "scenario_2035 seed 1000 400w AI off": {
+   "official": "e76f1aa41930050a",
+   "semantic": "72f4e6d03cd26bf1",
+   "save_sha256": "6d65e4b39e03ae20cdc4b7823d5fa5e56fc9bc12220a67e5ea4f35bea40bcccf",
+   "same_as_main_every_week": true
+  },
+  "scenario_1957 seed 42 260w AI on": {
+   "official": "e0e9cfa4dd576f30",
+   "semantic": "e89d7afb01c8818c",
+   "save_sha256": "11a1adb37eb817bc7c977d0eb980c792f7363e18838135cbc702fd8d64c1b596",
+   "same_as_main_every_week": true
+  },
+  "scenario_1957 seed 42 260w AI off": {
+   "official": "ed48b8c2f9704997",
+   "semantic": "d5a935562ae46de7",
+   "save_sha256": "36bdaa1d4a5dac04e864c140a5acacf51a3770e64747574dda30c8e8e3cf95fc",
+   "same_as_main_every_week": true
+  }
+ },
+ "swapped_rows_2035": [
+  "OK   seed 42 400w AI on  received {0: 68396020.88, 1: 18577416.19} ",
+  "OK   seed 42 400w AI off received {0: 74431978.62, 1: 26022931.57} ",
+  "OK   seed 777 400w AI on  received {0: 71665022.66, 1: 19738819.37} ",
+  "OK   seed 777 400w AI off received {0: 74431978.62, 1: 26022931.57} ",
+  "OK   seed 1000 400w AI on  received {0: 72824360.23, 1: 20525157.49} ",
+  "OK   seed 1000 400w AI off received {0: 74431978.62, 1: 26022931.57} "
+ ]
+}
