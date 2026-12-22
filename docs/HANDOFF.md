@@ -2,6 +2,8 @@
 
 M5-B 전력 규칙 분리(2026-12-22): **ETS-M5B-POWER-RULES-R1 — PR #31의 2035 전력 수정 2건(가격 급등 때 연료 구매, 시설 전력 수요 표시)을 기본 OFF 규칙으로 분리, `ETS_M5B_POWER_RULES=1`로 시작한 2035에서만 ON**(브랜치 `review/m5b-power-opt-in-r1` = PR #31 `84944a3` + main `4299b29` + 보완, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_power_rules_opt_in_r1_report.md`). OFF는 12개 실행에서 main과 매주 해시·저장 바이트가 같고 `tools/reference_hashes.py`는 main과 동일. ON은 PR #31과 매주 경제 상태가 같음. ON 저장은 전용 봉투(5202). M5-C 지역법과 함께 사용 가능, 섀클턴 정착 시험과는 동시 사용 불가. 남음: Windows 검수, 기본 ON 여부 결정(OFF에는 원래 결함이 남음), 베누 합금 시장의 일시 공급 0으로 생기는 한 주 정전(기존 동작).
 
+M5-C 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-OWNER-IDENTITY-R1 — 기업을 저장된 고유 번호(`corp_id`)로 가리키고, 시설의 소유·운영·관할·위임을 나눠 읽는 기반**(브랜치 `m5c/corp-owner-identity-r1`, main `4299b29` 기준, main 병합·PR·활성화·배포 없음, 보고서 `docs/m5c_corp_owner_identity_r1_report.md`). 게임 규칙·저장 형식·공식 해시 변경 없음(16개 실행에서 main과 매주 해시·저장 바이트가 같음). 화면은 기존 기본 OFF 미리보기에만 반영. 보류: 새 기업의 번호 발급, 운영자·주권·위임 당사자 기록, 1836 구호 시험판의 기업 판매자 줄 번호(보고서 3절). 남음: Windows 실기·통합 검수.
+
 M5-C 후속(2026-12-22, 별도 후보): **ETS-M5C-REGIONAL-COLONY-LAW-R1 — 독립 위기의 자치·연방을 고른 거점에만 적용(기본 OFF, `ETS_M5C_REGIONAL_AUTONOMY=1`), 독립 계산이 지역 법 예외를 읽음(항상)**(브랜치 `m5c/regional-colony-law-r1`, main `ff7dbf9` 기준, main 병합·PR·기본 ON·배포 없음, 보고서 `docs/m5c_regional_colony_law_r1_report.md`). 끈 상태는 16개 실행(1836·1957·2035, 최대 400주)에서 main과 매주 해시·저장 바이트가 같음. 저장 형식 변경 없음. 남음: Windows 실기·통합 검수, 자연 발생 위기로 본 장기 결과, 보고서 2절의 확인 필요 3건(더 높은 자치는 낮추지 않고 유지하는 것으로 2026-12-22 사용자 확정).
 
 생활유지 막대 R3(2026-12-22): **같은 창에서 글자가 커지면 막대도 반드시 높아지게 수정**(Windows 125%에서 15·18px이 같은 27px이던 실패, 브랜치 `m5b/life-support-strip-r3`, `16ed40a`에서 분기, 화면 배치 한 파일만 변경, main 병합·PR 없음, Windows 재검수 대기, 보고서 `docs/ui_life_support_strip_r3_report.md`). 남은 문제: 창 최소 크기(150%에서 1298×806)는 정치 패널 높이와 가로 패널 폭 때문인 별개 제약.
