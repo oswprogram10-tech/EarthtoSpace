@@ -235,6 +235,7 @@ def stage4_clear_markets_and_trade_kernel(
     bldg_expected_wages: np.ndarray,
     bldg_expected_tax: np.ndarray,
     power_rules: int,
+    fair_export_share: int,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_in_good_ids: np.ndarray,
     bldg_out_good_ids: np.ndarray,
@@ -1331,7 +1332,18 @@ def stage4_clear_markets_and_trade_kernel(
                 if req_sum <= 0.0:
                     continue
 
-                scale = 1.0 if surplus >= req_sum else (surplus / req_sum)
+                share_pool = surplus
+                if fair_export_share and is_strat_g:
+                    # Design 7.4: importers competing for one export surplus share it by requested volume. Only the
+                    # stock above each region's export reserve (export_keep) can leave; `surplus` counts the stock
+                    # above the 20% emergency reserve. Shares of that larger number let the first route slots take all
+                    # that could leave, week after week, and the later ones (the hub's ice) shipped nothing.
+                    share_pool = 0.0
+                    for _ix in range(mkt_reg_ptr[exp_m], mkt_reg_ptr[exp_m + 1]):
+                        oa = mkt_reg_idx[_ix]
+                        share_pool += max(0.0, region_stockpile[oa, sp_idx] - export_keep[oa, sp_idx])
+                    share_pool = min(share_pool, surplus)
+                scale = 1.0 if share_pool >= req_sum else (share_pool / req_sum)
 
                 for tr in range(n_routes):
                     if route_active[tr] != 1 or route_exporter_market[tr] != exp_m or int(route_good_id[tr]) != gid:
@@ -1604,6 +1616,8 @@ def stage4_clear_markets_and_trade(
     outputs (CET collected, internal export duty waived, free quantity of each internal-leg cargo). None = no union:
     every array is empty/neutral and the kernel takes exactly the old path.
     """
+    from game.space.settlement import shares_exports_by_volume  # lazy: game.space imports this package
+
     n_c = int(state.country_id.shape[0])
     if customs is None:
         customs = CustomsUnionArrays.neutral(int(state.market_id.shape[0]), n_c, int(state.escrow_status.shape[0]))
@@ -1672,6 +1686,7 @@ def stage4_clear_markets_and_trade(
         state.bldg_expected_wages,
         state.bldg_expected_tax,
         1 if state.m5b_power else 0,  # recorded in the game at its start, never read from the environment here
+        1 if shares_exports_by_volume(state) else 0,  # likewise: the uncrewed Shackleton test only
         state.bldg_prev_tick_actual_output,
         state.bldg_in_good_ids,
         state.bldg_out_good_ids,
