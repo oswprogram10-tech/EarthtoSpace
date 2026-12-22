@@ -366,15 +366,15 @@ def test_a_price_jump_alone_does_not_starve_arcadia(tab):
     st = core.state
     r = af.base_region(st)
     m, jump = int(st.region_market_id[r]), False
-    for w in range(200):
+    for w in range(205):
         old = float(st.market_current_price[m, FUEL])
         _week(core)
-        if w in (197, 198) and float(st.market_current_price[m, FUEL]) > 3 * old:
+        if w in (202, 203) and float(st.market_current_price[m, FUEL]) > 3 * old:
             v = af.flow_view(core)
             assert next(g for g in v.goods if g.good_id == FUEL).stock > 800
             assert v.facilities[0].input_ratio == pytest.approx(1.0)
             jump = True
-        if w in (198, 199):
+        if w in (203, 204):
             assert af.flow_view(core).row.systems[0][2] == 0.0 and st.region_local_goods[r, LOCAL_ELECTRICITY, 3] == 0.0
     assert jump
 
