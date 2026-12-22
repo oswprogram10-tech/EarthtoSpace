@@ -82,6 +82,55 @@ def test_nothing_is_cut_for_any_font_and_window_size(monkeypatch, game_font):  #
         w.close()
 
 
+def test_every_font_step_raises_the_bars_in_the_same_window(monkeypatch, game_font):  # noqa: F811
+    """Codex, Windows 125 %: 15 and 18 px gave the same 27 px bar, the room lost to the font ate the larger letters."""
+    w = _open(monkeypatch)
+    try:
+        for height in (760, 900, 1080):
+            bars = []
+            for px in range(10, 25):
+                _font_px(w, px)
+                _settle()  # the smallest window of the last font no longer counts
+                w.resize(1920, height)  # a large font may need more: the window is then higher, never lower
+                _settle()
+                bars.append((w.height(), _check_whole(w, (px, height))["bar"]))
+            for (h0, b0), (h1, b1) in zip(bars, bars[1:]):
+                assert h1 >= h0 >= height and b1 > b0, (height, bars)
+    finally:
+        w.close()
+
+
+def test_the_strip_does_not_raise_the_smallest_window_and_the_overview_scrolls(monkeypatch, game_font):  # noqa: F811
+    w = _open(monkeypatch)
+    try:
+        insp = w.region_inspector
+        for px in (10, 12, 15, 18, 24):
+            _font_px(w, px)
+            _settle()
+            w.resize(1, 1)
+            _settle()
+            smallest = (w.width(), w.height())
+            _check_whole(w, (px, smallest))
+            page = insp._tabs.widget(0)
+            assert insp._tabs.currentIndex() == 0 and page.viewport().height() >= 3 * insp._overview_lbl.fontMetrics().height()
+            text = insp._overview_lbl.text()
+            insp._overview_lbl.setText("<br>".join([text] * 6))  # more than fits: its last line can be reached
+            _settle()
+            _check_whole(w, (px, "long overview"))
+            bar = page.verticalScrollBar()
+            assert bar.maximum() > 0, px
+            bar.setValue(bar.maximum())
+            end = insp._overview_lbl.mapTo(page.viewport(), insp._overview_lbl.rect().bottomLeft()).y()
+            assert 0 < end < page.viewport().height(), (px, end)
+            insp._overview_lbl.setText(text)
+            insp._space_strip.setVisible(False)
+            _settle()
+            assert (w.minimumSizeHint().width(), w.minimumSizeHint().height()) == smallest, px  # the same without it
+            insp._space_strip.setVisible(True)
+    finally:
+        w.close()
+
+
 def test_a_longer_text_grows_its_row_and_shrinks_back(monkeypatch, game_font):  # noqa: F811
     w = _open(monkeypatch)
     try:
@@ -116,14 +165,14 @@ def test_every_space_base_has_the_strip_and_no_ground_region(monkeypatch, game_f
         w.close()
 
 
-@pytest.mark.parametrize("scale", ["1.25", "1.5", "2"])
+@pytest.mark.parametrize("scale", ["1", "1.25", "1.5", "2"])
 def test_nothing_is_cut_at_a_screen_scale(scale, game_font):  # noqa: F811
-    """Qt reads the scale once per process, so the font and window test runs again in its own process."""
+    """Qt reads the scale once per process, so the font and window tests run again in its own process."""
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_SCALE_FACTOR=scale, ETS_EXPECT_SCALE=scale)
     out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(Path(__file__)), "-k",
-                          "any_font_and_window or scale_is_on"], env=env, capture_output=True, text=True,
+                          "any_font_and_window or every_font_step or smallest_window or scale_is_on"], env=env, capture_output=True, text=True,
                          encoding="utf-8", errors="replace", timeout=300, cwd=Path(__file__).resolve().parents[1])
-    assert out.returncode == 0 and "2 passed" in out.stdout, out.stdout[-3000:]
+    assert out.returncode == 0 and "4 passed" in out.stdout, out.stdout[-3000:]
 
 
 def test_the_screen_scale_is_on(game_font):  # noqa: F811
