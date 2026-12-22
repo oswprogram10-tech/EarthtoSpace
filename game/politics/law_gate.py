@@ -1,6 +1,6 @@
 """ETS-M5C-APPROVED-ERA-COMMAND-GATE-R1: one answer to "may this country start this law here?" for every path.
 
-The screen's list, the AI, the StartLawCommand path, the weekly enactment step and the save check all ask this module,
+The screen's list, the AI, the StartLawCommand path, the weekly enactment step and loading a save all ask this module,
 so hiding an option on the screen is never the only thing that stops it (design v4.4 8.3.10: every StartLawCommand path
 checks proposal authority, unlock, compatibility and implementation status; no immediate-overwrite bypass).
 
@@ -73,20 +73,44 @@ def offered(state, country_idx: int, law_id: str, in_force: bool) -> bool:
     return in_force or start_block(state, country_idx, law_id) is None
 
 
-def pending_errors(state) -> list[str]:
-    """Save check: a law still being enacted that this world could not start (written by an older build that let the
-    command through). Laws already in force are not errors."""
-    from game.politics.laws import LAW_OPTION_LIST
+def stop_blocked_enactments(state) -> list[tuple[int, str, str, float]]:
+    """Loading a save: stop a law still being enacted that this world could not start (an older build let the command
+    through). Only that enactment ends, through the same reset that follows an enactment; laws in force and everything
+    else are kept, nothing is charged or refunded and its progress is not carried anywhere. Returns
+    (country, law id, code, progress it had) for each one stopped, in country order."""
+    from game.politics.laws import LAW_OPTION_LIST, end_law_enactment
 
     out = []
     for c in range(int(state.country_id.shape[0])):
         k = int(state.country_enacting_law_option[c])
-        if 0 <= k < len(LAW_OPTION_LIST):
-            code = start_block(state, c, LAW_OPTION_LIST[k].option_id)
-            if code is not None:
-                out.append(f"국가 {c}: 제정 중인 법률 {LAW_OPTION_LIST[k].option_id}은(는) 이 세계에서 제정할 수 없습니다"
-                           f"({code})")
+        if not 0 <= k < len(LAW_OPTION_LIST):
+            continue
+        code = start_block(state, c, LAW_OPTION_LIST[k].option_id)
+        if code is None:
+            continue
+        progress = float(state.country_law_progress[c])
+        end_law_enactment(state, c)
+        out.append((c, LAW_OPTION_LIST[k].option_id, code, progress))
     return out
+
+
+def law_name(law_id: str) -> str:
+    from game.politics.laws import resolve_law_option
+
+    opt = resolve_law_option(str(law_id))
+    return opt.name if opt is not None else str(law_id)
+
+
+def reason_text(code: str) -> str:
+    """Korean text for a rejection code of this module (the code itself if it is not one)."""
+    return REASON_KO.get(str(code), str(code))
+
+
+def stop_notice(state, country_idx: int, law_id: str, code: str, progress: float) -> str:
+    names = getattr(state, "country_display_names", None) or []
+    who = names[country_idx] if 0 <= country_idx < len(names) else f"국가 {country_idx}"
+    return (f"{who}: 제정 중이던 '{law_name(law_id)}' 법안(진행 {progress:.1f}%)을 중단했습니다 — {reason_text(code)}. "
+            "시행 중인 법과 다른 저장 내용은 그대로입니다")
 
 
 def offered_groups(state, country_idx: int, groups) -> tuple:

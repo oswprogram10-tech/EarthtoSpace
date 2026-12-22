@@ -4,6 +4,11 @@ celestial body other than Earth (1836), and nothing changes where one exists (19
 Found in the native review of #43: the screen hid "가속 테라포밍" in 1836, but a direct StartLawCommand was accepted
 (progress W1 59.26, W2 93.36, enacted W3; slots 5 and 36 changed). Design v4.4 8.3.5 / 8.3.10: no subject -> hidden,
 not an AI candidate, and every StartLawCommand path checks the same conditions.
+
+R2 (native review of R1, P1/P2): a save an older build wrote while that bill was being enacted (old main 1836 W1
+59.2567 %, W2 93.3620 %) is no longer refused as damaged: loading it stops only that bill, says why in Korean, and keeps
+the laws in force and the rest of the save; damage checks are unchanged. The game window shows the Korean reason for a
+refused command, not the code, and the check tool records the first week's refusal.
 """
 
 from __future__ import annotations
@@ -159,24 +164,107 @@ def test_an_ai_country_command_is_refused_like_the_players():
     assert (core.state.country_laws[:, D06] == 0).all() and before != core.get_state_hash()  # the week itself ran
 
 
-# ---------------------------------------------------------------------------------------------------- saves (atomic)
-def test_a_save_with_it_pending_in_1836_is_refused_and_nothing_changes(tmp_path):
-    bad = _core("scenario_1836")
-    bad.step_week()
-    _start_pending(bad.state, 0)
-    path = save_simulation(bad, tmp_path / "old_build.sgs")
+# ---------------------------------------------------------------------------------------------------- saves
+def _old_build(monkeypatch, weeks: int) -> SimulationCore:
+    """Test input: the 1836 game an older build (main 8ba1a35, no validator) left after the player started terraforming
+    in week 1 and played ``weeks`` weeks (the validator is switched off for exactly those weeks)."""
+    import game.politics.laws as laws_mod
+
+    with monkeypatch.context() as m:
+        m.setattr(law_gate, "start_block", lambda *a, **k: None)
+        m.setattr(laws_mod, "start_block", lambda *a, **k: None)
+        core = _core("scenario_1836")
+        core.enqueue_commands([StartLawCommand(country_id=0, law_id=TERRA)])
+        for _ in range(weeks):
+            core.step_week()
+            assert not core.last_command_rejections
+    return core
+
+
+def _expected_after_stop(core, c: int = 0) -> str:
+    """The saved game with only country c's enactment ended (the reset that follows an enactment)."""
+    import copy
+
+    from game.politics.laws import end_law_enactment
+
+    st = copy.deepcopy(core.state)
+    end_law_enactment(st, c)
+    return st.compute_state_hash()
+
+
+# The native review's numbers on old main 8ba1a35 (1836, seed 42, country 0): week 1 59.2567 %, week 2 93.3620 %.
+@pytest.mark.parametrize("weeks,progress", [(1, 59.2567), (2, 93.3620)])
+def test_an_old_build_save_with_it_pending_loads_and_only_that_bill_stops(monkeypatch, tmp_path, weeks, progress):
+    old = _old_build(monkeypatch, weeks)
+    assert round(float(old.state.country_law_progress[0]), 4) == progress
+    assert int(old.state.country_enacting_law_option[0]) == LAW_OPTION_LIST.index(LAW_OPTION_BY_ID[TERRA])
+    path = save_simulation(old, tmp_path / "old_main.sgs")
     raw = Path(path).read_bytes()
+    expected = _expected_after_stop(old)
+    loaded = load_simulation(path)
+    st = loaded.state
+    # only that bill: nothing is being enacted, the counter is back at 0 (no progress carried), no slot written
+    assert (int(st.country_enacting_law_id[0]), int(st.country_enacting_law_option[0])) == (-1, -1)
+    assert float(st.country_law_progress[0]) == 0.0
+    assert (int(st.country_laws[0, D06]), int(st.country_laws[0, D07])) == (0, -1)
+    # everything else in the save is kept exactly; the file is not touched
+    assert st.compute_state_hash() == expected and Path(path).read_bytes() == raw
+    # the reason is the first load note, in Korean, with the law's name and how far it had got
+    note = loaded.load_warnings[0]
+    assert "가속 테라포밍" in note and f"{progress:.1f}%" in note and law_gate.reason_text(law_gate.NO_SUBJECT) in note
+    assert law_gate.NO_SUBJECT not in note
+    # it stays stopped: weeks run, nothing is enacted, and starting it again is refused with the same code
+    loaded.enqueue_commands([StartLawCommand(country_id=0, law_id=TERRA)])
+    loaded.step_week()
+    assert [code for _, code in loaded.last_command_rejections] == [law_gate.NO_SUBJECT]
+    for _ in range(3):
+        loaded.step_week()
+    assert (int(st.country_laws[0, D06]), int(st.country_laws[0, D07])) == (0, -1)
+
+
+def test_an_old_build_save_after_week_3_keeps_the_law_in_force(monkeypatch, tmp_path):
+    """Week 3 on old main: already enacted. A law in force is not repealed (8.3.5); the save loads unchanged."""
+    old = _old_build(monkeypatch, 3)
+    assert (int(old.state.country_laws[0, D06]), int(old.state.country_laws[0, D07])) == (1, 2)
+    assert int(old.state.country_enacting_law_option[0]) == -1
+    loaded = load_simulation(save_simulation(old, tmp_path / "old_main_w3.sgs"))
+    assert loaded.state.compute_state_hash() == old.state.compute_state_hash()
+    assert not [w for w in loaded.load_warnings if "테라포밍" in w]
+
+
+def test_other_bills_and_countries_are_kept(monkeypatch, tmp_path):
+    """Two countries enacting: the terraforming bill stops, another country's allowed bill keeps its progress."""
+    old = _old_build(monkeypatch, 1)
+    other = next(o for o in LAW_OPTION_LIST if law_gate.start_block(old.state, 1, o.option_id) is None
+                 and int(old.state.country_laws[1, o.group_idx]) != o.value)
+    _start_pending(old.state, 1, other.option_id, progress=40.0)
+    expected = _expected_after_stop(old, 0)
+    loaded = load_simulation(save_simulation(old, tmp_path / "two.sgs"))
+    assert loaded.state.compute_state_hash() == expected
+    assert int(loaded.state.country_enacting_law_option[1]) == LAW_OPTION_LIST.index(other)
+    assert float(loaded.state.country_law_progress[1]) == 40.0
+    assert len([w for w in loaded.load_warnings if "테라포밍" in w]) == 1
+
+
+def test_a_damaged_old_build_save_is_still_refused_and_nothing_changes(monkeypatch, tmp_path):
+    """The existing damage checks are kept: a cut file and a law slot value outside the registry are refused."""
+    old = _old_build(monkeypatch, 1)
+    path = save_simulation(old, tmp_path / "old_main.sgs")
+    cut = tmp_path / "cut.sgs"
+    cut.write_bytes(Path(path).read_bytes()[:-200])
+    old.state.country_laws[0, D06] = 99
+    bad_value = save_simulation(old, tmp_path / "bad_value.sgs")
     current = _core("scenario_1836")
-    current.step_week()
-    before = current.get_state_hash(), int(current.state.current_week)
-    with pytest.raises(SaveLoadError) as err:
-        load_simulation(path)
-    assert "law.env_terraforming" in str(err.value) and law_gate.NO_SUBJECT in str(err.value)
-    assert Path(path).read_bytes() == raw  # the file is not touched
-    assert (current.get_state_hash(), int(current.state.current_week)) == before  # the game in memory is not touched
+    before = current.get_state_hash()
+    for p in (cut, bad_value):
+        raw = Path(p).read_bytes()
+        with pytest.raises(SaveLoadError):
+            load_simulation(p)
+        assert Path(p).read_bytes() == raw
+    assert current.get_state_hash() == before
 
 
-def test_the_game_window_keeps_the_game_when_that_save_is_refused(tmp_path):
+def _worker():
     pytest.importorskip("PySide6")
     import os
 
@@ -186,22 +274,48 @@ def test_the_game_window_keeps_the_game_when_that_save_is_refused(tmp_path):
     QApplication.instance() or QApplication([])
     from game.ui.worker import SimWorker
 
-    bad = _core("scenario_1836")
-    _start_pending(bad.state, 0)
-    path = save_simulation(bad, tmp_path / "old_build.sgs")
+    return SimWorker(str(ROOT / "data" / "scenario_1836.json"), player_country_id=0)
+
+
+def test_the_game_window_opens_that_save_and_says_why_the_bill_stopped(monkeypatch, tmp_path):
+    old = _old_build(monkeypatch, 2)
+    path = save_simulation(old, tmp_path / "old_main_w2.sgs")
     raw = Path(path).read_bytes()
-    worker = SimWorker(str(ROOT / "data" / "scenario_1836.json"), player_country_id=0)
-    for _ in range(2):
-        worker._core.step_week()
-    before = (worker._core, worker._core.get_state_hash(), int(worker._core.state.current_week), worker._paused,
-              worker._player_country_id)
+    worker = _worker()
     failed: list[str] = []
+    said: list[str] = []
     worker.load_failed.connect(failed.append)
-    assert worker._try_load(str(path), 0, 1) is None
-    after = (worker._core, worker._core.get_state_hash(), int(worker._core.state.current_week), worker._paused,
-             worker._player_country_id)
-    assert after == before and Path(path).read_bytes() == raw
-    assert len(failed) == 1 and law_gate.NO_SUBJECT in failed[0]
+    worker.status_message.connect(said.append)
+    assert worker._try_load(str(path), 0, 1) == 0
+    assert not failed and worker._paused and Path(path).read_bytes() == raw
+    assert int(worker._core.state.country_enacting_law_option[0]) == -1
+    assert worker._core.state.compute_state_hash() == _expected_after_stop(old)
+    done = [m for m in said if m.startswith("불러오기 완료")]
+    assert len(done) == 1 and "가속 테라포밍" in done[0] and "93.4%" in done[0]
+    assert law_gate.reason_text(law_gate.NO_SUBJECT) in done[0] and law_gate.NO_SUBJECT not in done[0]
+
+
+def test_the_game_window_shows_the_refusal_in_korean_not_the_code():
+    worker = _worker()
+    said: list[str] = []
+    worker.status_message.connect(said.append)
+    worker._core.enqueue_commands([StartLawCommand(country_id=0, law_id=TERRA)])
+    worker._core.step_week()
+    worker._report_player_rejections(0)
+    assert said == [f"법 제정 거부 — 가속 테라포밍: {law_gate.reason_text(law_gate.NO_SUBJECT)}"]
+    assert law_gate.NO_SUBJECT not in said[0]
+
+
+def test_the_check_tool_records_the_first_weeks_refusal():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("m5c_law_gate_check", ROOT / "tools" / "m5c_law_gate_check.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    rows = tool.rows("scenario_1836", None)
+    assert rows and all(r["ok"] for r in rows)
+    assert all(r["rejection"] == [law_gate.NO_SUBJECT] for r in rows)
+    assert all(r["rejection_ko"] == [law_gate.reason_text(law_gate.NO_SUBJECT)] for r in rows)
 
 
 @pytest.mark.parametrize("name", ["scenario_1957", "scenario_2035"])

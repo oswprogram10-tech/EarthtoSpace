@@ -784,7 +784,7 @@ class SimulationCore:
 
             elif isinstance(cmd, StartLawCommand):
                 # ETS-M5C-APPROVED-ERA-COMMAND-GATE-R1: the same validator as the screen list, the AI, the weekly
-                # enactment step and the save check (a hidden option is not the guarantee); a refusal changes nothing
+                # enactment step and loading a save (a hidden option is not the guarantee); a refusal changes nothing
                 from game.politics.law_gate import start_block
 
                 gate = start_block(st, cid, cmd.law_id)

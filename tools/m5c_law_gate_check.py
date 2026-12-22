@@ -6,7 +6,8 @@ For each start (1836, 1957, 2035) and each country:
   panel     the real politics panel offers it in its law combo box (Qt offscreen; skipped without PySide6)
   gate      the validator's answer (None = may start)
   ai        the AI's snapshot gets the same answer
-  command   a StartLawCommand for it is accepted (fresh game, one week)
+  command   a StartLawCommand for it is accepted (fresh game, one week); rejection is that first week's refusal code
+            (and its Korean text), recorded right after the week, before any later week clears the list
   enacted   slots 5 and 36 are (1, 2) three weeks later
 Exit code 0 when, in every row, list == panel == ai-allowed == command == enacted == (gate is None), and the expected
 answer per start holds (1836 refused, 1957 and 2035 allowed).
@@ -62,14 +63,17 @@ def rows(name: str, panel) -> list[dict]:
         core = SimulationCore.load_scenario(ROOT / "data" / f"{name}.json", seed=42)
         core.enqueue_commands([StartLawCommand(country_id=c, law_id=TERRA)])
         core.step_week()
-        accepted = not core.last_command_rejections
+        first = [(type(cmd).__name__, str(code)) for cmd, code in core.last_command_rejections]  # week 1, as refused
+        accepted = not first
         for _ in range(3):
             core.step_week()
         enacted = (int(core.state.country_laws[c, 5]), int(core.state.country_laws[c, 36])) == (1, 2)
         allowed = gate is None
-        ok = (listed == accepted == enacted == allowed == (ai is None) == EXPECT[name]) and shown in (None, allowed)
+        ok = (listed == accepted == enacted == allowed == (ai is None) == EXPECT[name]) and shown in (None, allowed) \
+            and first == ([] if allowed else [("StartLawCommand", gate)])
         out.append({"start": name, "country": c, "list": listed, "panel": shown, "gate": gate, "ai": ai,
-                    "command": accepted, "rejection": [r for _, r in core.last_command_rejections] if not accepted else [],
+                    "command": accepted, "rejection": [code for _, code in first],
+                    "rejection_ko": [law_gate.reason_text(code) for _, code in first],
                     "enacted": enacted, "ok": ok})
     return out
 
