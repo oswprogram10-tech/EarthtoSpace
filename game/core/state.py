@@ -372,6 +372,10 @@ class SimState:
     # OFF (the default): nothing computed, saved or hashed. ON only by the explicit test start (m5b_settlement=True);
     # saved only inside its own experimental envelope.
     m5b_settlement: dict = field(default_factory=dict)
+    # ETS-M5B-POWER-RULES-R1 the 2035 electricity fixes as an opt-in rule set (game.economy.power_rules). Empty dict = OFF
+    # (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a 2035 game
+    # (m5b_power=True, ETS_M5B_POWER_RULES=1); saved only inside its own experimental envelope.
+    m5b_power: dict = field(default_factory=dict)
     # ETS-M46-RESOURCE-DISCOVERY-R1 isolated 1836 resource visibility and yearly hidden-deposit discovery
     # (game.history.resource_discovery). Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
@@ -839,6 +843,11 @@ class SimState:
             from game.space.settlement import hash_update as _settle_hash
 
             _settle_hash(h, self)
+        if self.m5b_power:
+            # M5-B power rules; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.economy.power_rules import hash_update as _power_hash
+
+            _power_hash(h, self)
         if self.m46_resources:
             # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
             from game.history.resource_discovery import hash_update as _resource_hash
