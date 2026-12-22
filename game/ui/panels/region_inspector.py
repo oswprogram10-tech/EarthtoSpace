@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QHeaderView,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -73,7 +74,9 @@ def building_efficiency_text(b) -> str:
     if (b.is_bankrupt or int(b.level) <= 0 or float(b.efficiency) <= 0.0  # not running at all: nothing to split
             or int(getattr(b, "inputs_needed", 0)) <= 0 or float(getattr(b, "input_ratio", 1.0)) >= 0.995):
         return eff
-    return f"설비 {eff} · 실가동 {_actual_rate(b) * 100:.0f}% (투입 부족)"
+    # three short lines (R2): the default 99 px column cut "설비 100% · 실가동 0% (투입 부족)" after the first figure; each key
+    # figure now has its own line, and the column grows to the longest line (see the table setup)
+    return f"설비 {eff}\n실가동 {_actual_rate(b) * 100:.0f}%\n투입 부족"
 
 
 def _actual_rate(b) -> float:
@@ -205,6 +208,7 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table = QTableWidget(0, 6)
         self._bldg_table.setHorizontalHeaderLabels(["건물", "티어", "레벨", "PM", "효율", "순이익"])
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._bldg_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)  # "효율": never cut
         b_l.addWidget(self._bldg_table)
 
         b_btns = QHBoxLayout()
@@ -787,6 +791,7 @@ class RegionInspectorPanel(QWidget):
             items[0].setData(256, b)
             for col, it in enumerate(items):
                 self._bldg_table.setItem(row, col, it)
+        self._bldg_table.resizeRowsToContents()  # a row with the three-line efficiency cell is taller; the others stay as they were
         self._update_farm_pilot_btn()
 
         # Pops table

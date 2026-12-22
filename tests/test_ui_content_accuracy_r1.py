@@ -246,11 +246,11 @@ def _b(**k):
 
 def test_c_efficiency_cell_separates_the_facility_from_what_it_ran_at():
     assert building_efficiency_text(_b(input_ratio=0.0, inputs_needed=3, inputs_received=0)) == (
-        "설비 100% · 실가동 0% (투입 부족)")
+        "설비 100%\n실가동 0%\n투입 부족")
     tip = building_efficiency_tip(_b(input_ratio=0.0, inputs_needed=3, inputs_received=0))
     assert "필요 3종 중 0종 받음" in tip and "이번 주 실가동(고용 × 설비 × 투입재): 0%" in tip
     assert building_efficiency_text(_b(input_ratio=0.5, inputs_needed=1, inputs_received=1,
-                                       employment_ratio=0.8)) == "설비 100% · 실가동 40% (투입 부족)"
+                                       employment_ratio=0.8)) == "설비 100%\n실가동 40%\n투입 부족"
     # inputs received in full, no market inputs, or not running at all: the single figure, as before
     assert building_efficiency_text(_b(input_ratio=1.0, inputs_needed=2, inputs_received=2)) == "100%"
     assert building_efficiency_text(_b(input_ratio=1.0, inputs_needed=0)) == "100%"
@@ -275,7 +275,7 @@ def test_c_the_ceres_ice_plant_without_its_input(app):
     panel.set_selected_region(int(st.bldg_region_id[b]))
     t = panel._bldg_table
     row = next(i for i in range(t.rowCount()) if t.item(i, 0).data(Qt.UserRole).bldg_id == b)
-    assert t.item(row, 4).text() == "설비 100% · 실가동 0% (투입 부족)"
+    assert t.item(row, 4).text() == "설비 100%\n실가동 0%\n투입 부족"
     assert "필요 1종 중 0종 받음" in t.item(row, 4).toolTip()
 
 
@@ -323,7 +323,12 @@ def test_d_without_frontier_costs_the_cost_never_moved():
     from game.space.tech import TECH_SPECS
 
     owned = [(c, t) for c in range(st.country_id.shape[0]) for t in range(len(TECH_SPECS)) if st.country_tech_owned[c, t]]
-    assert owned and all(completed_tech_cost(st, c, t) == TECH_SPECS[t].cost for c, t in owned)
+    assert owned and all(completed_tech_cost(st, c, t) == -1.0 for c, t in owned)  # R2: 2035's techs are all start grants (999999): no cost recorded
+    c, t = owned[0]  # a tech that research completed in play (progress at or above its cost, below the grant sentinel): the base cost
+    st.country_tech_progress[c, t] = TECH_SPECS[t].cost + 7.0
+    assert completed_tech_cost(st, c, t) == TECH_SPECS[t].cost
+    st.country_tech_progress[c, t] = 0.0  # owned with no progress at all: not recorded either
+    assert completed_tech_cost(st, c, t) == -1.0
 
 
 def test_d_a_real_1957_run_records_each_countrys_own_completion():

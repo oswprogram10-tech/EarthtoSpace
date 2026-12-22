@@ -427,23 +427,31 @@ class TechEntry:
     cost_at_completion: float = -1.0
 
 
+START_GRANT_PROGRESS = 999999.0  # game.core.loader: progress of a tech listed in a country's unlocked_techs (a start grant)
+
+
 def completed_tech_cost(st, country_idx: int, tech_idx: int) -> float:
     """UI-ACC-R1 (D): the target cost an owned tech was completed at, or -1.0 when the state does not record it.
 
     Read only. With research_frontier_cost_mult M > 1 (fixed by the scenario), advance_research_week sets the progress
     of a tech to exactly its effective cost on the week it is completed, and an owned tech's progress is not touched
     again; effective costs lie in [base, base x M]. A tech owned from the start (loader: progress 999999) or by any
-    other path holds no such value. With M <= 1 the cost is the base cost at every moment, so that is the cost."""
+    other path holds no such value (judged first, for every M). With M <= 1 the cost of a tech that research completed is the base
+    cost at every moment, so that is the cost."""
     from game.space.tech import TECH_SPECS
 
     if int(st.country_tech_owned[country_idx, tech_idx]) == 0:
         return -1.0
     base = float(TECH_SPECS[tech_idx].cost)
     m = float(st.research_frontier_cost_mult)
-    if m <= 1.0:
-        return base
     prog = float(st.country_tech_progress[country_idx, tech_idx])
-    if base <= prog <= base * m * (1.0 + 1e-12):
+    # First: what the state cannot have recorded. A tech given at the start (loader sentinel 999999) or owned with progress
+    # below its cost was not completed by research in this game: no cost was paid or recorded, whatever the multiplier is.
+    if prog >= START_GRANT_PROGRESS or prog < base:
+        return -1.0
+    if m <= 1.0:
+        return base  # completed by research, and the cost never moved
+    if prog <= base * m * (1.0 + 1e-12):
         return prog
     return -1.0
 
