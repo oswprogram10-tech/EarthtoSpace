@@ -206,9 +206,8 @@ class GiantGL(_CameraInput, QOpenGLWidget):
         if self.renderer is None:
             return
         try:
-            dpr = self.devicePixelRatioF()
-            w, h = max(1, int(self.width() * dpr)), max(1, int(self.height() * dpr))
             fbo = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
+            w, h = fbo.size  # Qt's own size: it rounds width x scaling, int() lost a pixel at 125%
             self.renderer.draw(fbo, (0, 0, w, h), uniforms(self.spec, self.key, self.camera, w, h, ALL_LAYERS, self.quality))
         except Exception as exc:  # noqa: BLE001
             self._fail("그리기", exc)

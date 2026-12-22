@@ -1,0 +1,334 @@
+{
+ "checks": {
+  "system_bodies": {
+   "ok": true,
+   "detail": {
+    "drawn": [
+     "saturn",
+     "uranus",
+     "mars",
+     "venus",
+     "moon",
+     "earth",
+     "sun",
+     "mercury",
+     "neptune",
+     "jupiter"
+    ]
+   }
+  },
+  "date_or_schematic_label": {
+   "ok": true,
+   "detail": {
+    "text": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준"
+   }
+  },
+  "round_trip": {
+   "ok": true,
+   "detail": {
+    "hops": {
+     "earth": true,
+     "moon": true,
+     "shackleton": true
+    },
+    "cameras_restored": {
+     "moon": true,
+     "earth": true
+    }
+   }
+  },
+  "shackleton_detail_drawn": {
+   "ok": true,
+   "detail": {
+    "site_frames": 11
+   }
+  },
+  "venus_turns_backwards": {
+   "ok": true,
+   "detail": {
+    "drawn_degrees_per_15_days": [
+     -22.22,
+     -22.22,
+     -22.22
+    ],
+    "expected": -22.22
+   }
+  },
+  "moon_phase_changes": {
+   "ok": true,
+   "detail": {
+    "phases": [
+     [
+      "하현달",
+      0.543,
+      true
+     ],
+     [
+      "삭(그믐)",
+      0.027,
+      true
+     ],
+     [
+      "상현달",
+      0.371,
+      true
+     ],
+     [
+      "보름달",
+      0.989,
+      true
+     ]
+    ]
+   }
+  },
+  "saturn_ring_shadow": {
+   "ok": true,
+   "detail": {
+    "darkened_disc_fraction": 0.331,
+    "sun_over_ring_plane_deg": -21.04
+   }
+  },
+  "tongyeong_waves": {
+   "ok": true,
+   "detail": {
+    "pixels_changed_in_1_7_s": 0.087,
+    "pixels_changed_with_time_stopped": 0.0,
+    "animation_runs": true,
+    "hops": [
+     true,
+     true
+    ]
+   }
+  },
+  "local_solar_time": {
+   "ok": true,
+   "detail": {
+    "before": "10:29",
+    "after_2h": "12:29"
+   }
+  },
+  "no_buildings_on_a_globe": {
+   "ok": true,
+   "detail": {
+    "leaked_frames": []
+   }
+  },
+  "exploring_changes_nothing": {
+   "ok": true,
+   "detail": {}
+  },
+  "one_week_is_seven_real_days": {
+   "ok": true,
+   "detail": {
+    "dates": [
+     "2035-01-01",
+     "2035-01-08",
+     "2035-01-15",
+     "2035-01-22"
+    ]
+   }
+  },
+  "load_returns_to_the_saved_date": {
+   "ok": true,
+   "detail": {
+    "week": 0,
+    "text": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준"
+   }
+  },
+  "every_pixel_drawn": {
+   "ok": true,
+   "detail": {
+    "dpr": 1.25,
+    "undrawn": [],
+    "old_truncation_would_leave": [
+     [
+      611,
+      688,
+      0,
+      1
+     ],
+     [
+      611,
+      689,
+      0,
+      1
+     ],
+     [
+      611,
+      693,
+      0,
+      1
+     ]
+    ],
+    "sizes": [
+     [
+      611,
+      685
+     ],
+     [
+      611,
+      686
+     ],
+     [
+      611,
+      688
+     ]
+    ]
+   }
+  },
+  "window_not_widened_by_the_page": {
+   "ok": true,
+   "detail": {
+    "width": 1460,
+    "window_minimum_before": 1295,
+    "window_minimum": 1303,
+    "page_minimum": 462
+   }
+  },
+  "path_buttons_visible": {
+   "ok": true,
+   "detail": {
+    "missing_in": []
+   }
+  },
+  "closed_to_the_entry_page": {
+   "ok": true,
+   "detail": {
+    "counters": {
+     "opened": 1,
+     "closed": 1,
+     "failed": 0,
+     "legacy": 0
+    },
+    "error": ""
+   }
+  },
+  "same_simulation_with_and_without_the_page": {
+   "ok": true,
+   "detail": {
+    "weeks": 3
+   }
+  }
+ },
+ "views": [
+  {
+   "name": "01_system",
+   "view": "system:sun",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  날짜 위치 없는 천체 32개는 그리지 않음(날짜 정보 참고)  ·  CPU 14.8 ms · GPU 14.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "02_earth",
+   "view": "body:earth",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "지구  ·  자전 1.00일 정방향  ·  태양 직하점 23.0°S 178.9°W  ·  표면 단계 1 · 355px  ·  햇빛 1,408 W/m²  ·  CPU 11.1 ms · GPU 21.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "03_moon",
+   "view": "body:moon",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "달  ·  자전 27.32일 정방향  ·  태양 직하점 1.4°N 78.2°W  ·  지구에서 본 위상 하현달 54%  ·  표면 단계 1 · 355px  ·  햇빛 1,407 W/m²  ·  CPU 7.7 ms · GPU 20.8 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "04_shackleton",
+   "view": "site:shackleton",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "달 남극 섀클턴 기지  ·  태양 고도 -1.71° · 지평선 아래(시간 슬라이더로 낮)  ·  현지 태양시 01:52(극점 부근: 방위로 보세요)  ·  태양 방위 152°  ·  지형 단계 2  ·  CPU 14.3 ms · GPU 56.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "05_back_system",
+   "view": "system:sun",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  날짜 위치 없는 천체 32개는 그리지 않음(날짜 정보 참고)  ·  CPU 11.5 ms · GPU 12.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "06_venus_day00",
+   "view": "body:venus",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "금성  ·  자전 243.02일 역방향  ·  태양 직하점 2.6°S 17.3°E  ·  표면 단계 1 · 355px  ·  햇빛 2,636 W/m²  ·  CPU 11.6 ms · GPU 26.1 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "06_venus_day15",
+   "view": "body:venus",
+   "date": "하늘 2035-01-16 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +15.00일(표시만) · 시험 기준",
+   "info": "금성  ·  자전 243.02일 역방향  ·  태양 직하점 2.5°S 63.9°E  ·  표면 단계 1 · 355px  ·  햇빛 2,630 W/m²  ·  CPU 11.6 ms · GPU 14.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "06_venus_day30",
+   "view": "body:venus",
+   "date": "하늘 2035-01-31 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +30.00일(표시만) · 시험 기준",
+   "info": "금성  ·  자전 243.02일 역방향  ·  태양 직하점 1.9°S 110.4°E  ·  표면 단계 1 · 355px  ·  햇빛 2,619 W/m²  ·  CPU 11.6 ms · GPU 24.2 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "06_venus_day45",
+   "view": "body:venus",
+   "date": "하늘 2035-02-15 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +45.00일(표시만) · 시험 기준",
+   "info": "금성  ·  자전 243.02일 역방향  ·  태양 직하점 1.0°S 156.7°E  ·  표면 단계 1 · 355px  ·  햇빛 2,605 W/m²  ·  CPU 11.7 ms · GPU 21.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "07_moon_from_earth_0",
+   "view": "body:moon",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "달  ·  자전 27.32일 정방향  ·  태양 직하점 1.4°N 78.2°W  ·  지구에서 본 위상 하현달 54%  ·  표면 단계 1 · 355px  ·  햇빛 1,407 W/m²  ·  CPU 10.7 ms · GPU 24.5 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "07_moon_from_earth_1",
+   "view": "body:moon",
+   "date": "하늘 2035-01-08 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +7.00일(표시만) · 시험 기준",
+   "info": "달  ·  자전 27.32일 정방향  ·  태양 직하점 1.4°N 163.4°W  ·  지구에서 본 위상 삭(그믐) 3%  ·  표면 단계 1 · 355px  ·  햇빛 1,415 W/m²  ·  CPU 10.8 ms · GPU 24.1 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "07_moon_from_earth_2",
+   "view": "body:moon",
+   "date": "하늘 2035-01-16 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +15.00일(표시만) · 시험 기준",
+   "info": "달  ·  자전 27.32일 정방향  ·  태양 직하점 1.2°N 99.1°E  ·  지구에서 본 위상 상현달 37%  ·  표면 단계 1 · 355px  ·  햇빛 1,408 W/m²  ·  CPU 11.2 ms · GPU 21.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "07_moon_from_earth_3",
+   "view": "body:moon",
+   "date": "하늘 2035-01-23 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +22.00일(표시만) · 시험 기준",
+   "info": "달  ·  자전 27.32일 정방향  ·  태양 직하점 1.1°N 14.1°E  ·  지구에서 본 위상 보름달 99%  ·  표면 단계 1 · 355px  ·  햇빛 1,398 W/m²  ·  CPU 12.3 ms · GPU 36.8 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "08_saturn_ring_shadow",
+   "view": "body:saturn",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "토성  ·  자전 0.44일 정방향  ·  태양 직하점 21.0°S 112.0°E  ·  고리 면 위 태양 고도 -21.0°  ·  위치는 계 질량중심 근사(행성 중심과 표본 최대 312 km 차이)  ·  표면 단계 1 · 145px  ·  햇빛 17 W/m²  ·  CPU 13.3 ms · GPU 24.4 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "09_tongyeong_a",
+   "view": "site:tongyeong",
+   "date": "하늘 2035-01-01 02:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +0.08일(표시만) · 시험 기준",
+   "info": "통영 연안  ·  태양 고도 +28.25°  ·  현지 태양시 10:29  ·  태양 방위 156°  ·  지형 단계 1  ·  CPU 13.5 ms · GPU 53.0 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "11_tongyeong_2h_later",
+   "view": "site:tongyeong",
+   "date": "하늘 2035-01-01 04:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 미리보기 +0.17일(표시만) · 시험 기준",
+   "info": "통영 연안  ·  태양 고도 +31.73°  ·  현지 태양시 12:29  ·  태양 방위 188°  ·  지형 단계 1  ·  CPU 17.6 ms · GPU 54.9 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "12_globe_after_details",
+   "view": "body:earth",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "지구  ·  자전 1.00일 정방향  ·  태양 직하점 23.0°S 178.9°W  ·  표면 단계 1 · 355px  ·  햇빛 1,408 W/m²  ·  CPU 6.4 ms · GPU 13.6 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "13_preview_ahead",
+   "view": "system:sun",
+   "date": "하늘 2035-02-13 16:29 TDB · 게임 2035년 W04 · HUD와 실제 날짜 같음 · 미리보기 +22.69일(표시만) · 시험 기준",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  날짜 위치 없는 천체 32개는 그리지 않음(날짜 정보 참고)  ·  CPU 6.4 ms · GPU 8.8 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  },
+  {
+   "name": "14_after_load",
+   "view": "system:sun",
+   "date": "하늘 2035-01-01 00:00 TDB · 게임 2035년 W01 · HUD와 실제 날짜 같음 · 시험 기준",
+   "info": "태양계  ·  거리·크기는 화면용 압축(로그 축척) · 행성을 눌러 들어가기  ·  날짜 위치 없는 천체 32개는 그리지 않음(날짜 정보 참고)  ·  CPU 6.4 ms · GPU 9.9 ms  ·  표시 전용 · 게임 데이터 변화 없음"
+  }
+ ],
+ "dpr": 1.25,
+ "dated": true,
+ "finished": true,
+ "seconds": 44.7,
+ "ok": true
+}
