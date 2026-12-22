@@ -28,6 +28,7 @@ import sky_ext_check  # noqa: E402
 from sky_ext_synth import (cheb_segment, horizons_comment, line_segment, mda_segment, random_mda,  # noqa: E402
                            spk_bytes)
 
+from game.sky import ext_manifest  # noqa: E402
 from game.sky import source_catalog as SC  # noqa: E402
 from game.sky.daf import DafError, SpkKernel  # noqa: E402
 from game.sky.ext_provider import (REASONS, ExtendedSky, file_name, rotation_decided, rotation_evidence,  # noqa: E402
@@ -39,6 +40,7 @@ from game.sky.timescale import instant_from_tdb_calendar  # noqa: E402
 
 FIX = json.loads((ROOT / "tests" / "data" / "sky" / "horizons_ext_vectors.json").read_text(encoding="utf-8"))
 CAT = SC.load()
+MAN = ext_manifest.load()
 BODIES = {b["body_id"]: b for b in CAT["bodies"]}
 DAY = 86400.0
 # Horizons takes these moons with their own newer system barycentre (ura184 = DE442, nep098), not with DE441's
@@ -115,8 +117,18 @@ def make_files(folder: Path) -> dict:
     return cat
 
 
-def open_sky(folder: Path, cat: dict) -> ExtendedSky:
-    return ExtendedSky(folder, SimpleNamespace(spk=StubSpk(), kernel_dir=folder), cat)
+def synced(cat: dict, man: dict | None = None) -> dict:
+    """The shipped manifest with the synthetic files' sizes and MD5s (the catalogue copy carries the same ones)."""
+    man = copy.deepcopy(MAN if man is None else man)
+    for f in man["files"].values():
+        if f["role"] == "source":
+            k = cat["sources"][f["catalogue_source"]]["kernel"]
+            f.update(bytes=k["bytes"], md5=k["md5"])
+    return man
+
+
+def open_sky(folder: Path, cat: dict, man: dict | None = None, spk=None) -> ExtendedSky:
+    return ExtendedSky(folder, SimpleNamespace(spk=spk or StubSpk(), kernel_dir=folder), cat, synced(cat, man))
 
 
 @pytest.fixture(scope="module")
@@ -230,7 +242,7 @@ def test_the_centre_comes_from_the_base_set_only(full):
         def state(self, target, center, et):
             p, v = super().state(target, center, et)
             return (p + np.array([1.0, -2.0, 0.5]), v) if target == 8 else (p, v)
-    sky = ExtendedSky(full.dir, SimpleNamespace(spk=Shifted(), kernel_dir=full.dir), full.cat)
+    sky = open_sky(full.dir, full.cat, spk=Shifted())
     for et, _, _ in rows("triton", "wrt_center"):
         a, b = full.sky.body_state("triton", et), sky.body_state("triton", et)
         assert np.array_equal(a.offset_from_center_km, b.offset_from_center_km)
@@ -370,7 +382,7 @@ def test_a_missing_file_only_affects_its_bodies(own):
 
 
 def test_no_files_at_all_gives_32_fallbacks(tmp_path, full):
-    sky = ExtendedSky(tmp_path / "nowhere", SimpleNamespace(spk=StubSpk(), kernel_dir=tmp_path), full.cat)
+    sky = open_sky(tmp_path / "nowhere", full.cat)
     for s in sky.snapshot(0.0).values():
         assert s.position_km is None and s.icrf_to_body is None and s.position_reason == "file_missing"
 
@@ -387,7 +399,9 @@ def test_changed_kernel_is_rejected_by_size_or_md5(own):
 
 
 @pytest.mark.parametrize("change,detail", [
-    ({"center": 599}, "relative to 599"), ({"frame": 17}, "frame 17"), ({"data_type": 13}, "type 13"), ({"target": 505}, "no data for 501")])
+    # the manifest check (published header pairs, type 2, frame 1) now finds the first three before the per-target check
+    ({"center": 599}, "holds [(501, 599)], not in the published header"), ({"frame": 17}, "frames [1, 17]"),
+    ({"data_type": 13}, "types [2, 13]"), ({"target": 505}, "no data for 501")])
 def test_wrong_parent_frame_type_or_target_is_rejected(own, change, detail):
     folder, cat = own
     segs = []
@@ -459,7 +473,7 @@ def test_base_without_the_pluto_barycentre_is_refused(full):
         def covers(self, target, center, lo, hi):
             return target != 9
     with pytest.raises(SkyDataUnavailable, match="no 9 wrt the SSB"):
-        ExtendedSky(full.dir, SimpleNamespace(spk=NoPluto(), kernel_dir=full.dir), full.cat)
+        open_sky(full.dir, full.cat, spk=NoPluto())
 
 
 # ------------------------------------------------------------------------------------------------- SPK reader
@@ -550,8 +564,8 @@ def test_file_with_many_segments_in_several_summary_records(tmp_path):
 def test_nothing_in_the_game_uses_the_extended_sky():
     for f in (ROOT / "game").rglob("*.py"):
         src = f.read_text(encoding="utf-8")
-        if f.name not in ("ext_provider.py", "spk_ext.py"):
-            assert "ext_provider" not in src and "spk_ext" not in src, f
+        if f.name not in ("ext_provider.py", "spk_ext.py", "ext_manifest.py"):
+            assert not any(w in src for w in ("ext_provider", "spk_ext", "ext_manifest")), f
         else:
             assert not any(w in src for w in ("os.environ", "urllib", "requests", "socket", "http")), f
     assert not [p for p in ROOT.rglob("*.bsp") if ".git" not in p.parts]
@@ -578,7 +592,7 @@ def test_with_the_real_de440_and_pck(full):
     from game.sky.provider import SkyProvider
     cat = copy.deepcopy(full.cat)
     cat["sources"]["pck00011"] = CAT["sources"]["pck00011"]
-    sky = ExtendedSky(full.dir, SkyProvider(KDIR), cat)
+    sky = ExtendedSky(full.dir, SkyProvider(KDIR), cat, synced(cat))
     assert {f.status for f in sky.files.values()} == {"ok"}
     for k, b in BODIES.items():
         if b["orbit"]["center_naif_id"] not in OTHER_BARYCENTER:

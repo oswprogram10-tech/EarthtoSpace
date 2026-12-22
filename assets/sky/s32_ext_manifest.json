@@ -1,0 +1,632 @@
+{
+ "schema": "ets.sky.s32_ext_manifest/1",
+ "purpose": "Strict list of the external SPK files the S32 adapter may open: the official source files as published (size, MD5, header pairs) and local derivatives made from them (recipe, review, pinned bytes and SHA-256). A file not listed here is not opened; a derivative that is not pinned is HOLD.",
+ "redistribution": "NOT_APPROVED",
+ "catalogue": {
+  "path": "assets/sky/s32_source_catalog.json",
+  "commit": "970537d861dddde825f9a4c259a69cd6c51e03ac",
+  "sha256": "ec25105bc0e7a2eab5af0008cbe73eec1231e277576e9852b9b532c03e63c181"
+ },
+ "anchor": {
+  "file": "de440.bsp",
+  "planetary_ephemeris": "DE440",
+  "rule": "Every orbit centre (system barycentre 4..9, Sun 10) comes from the base DE440 set. A centre carried inside an external file (8 wrt 0 in nep098_part-1.bsp from DE442, for example) is never read; only the used pairs are."
+ },
+ "scope": "SPK orbit files of the satellites, Pluto/Charon and Bennu. Horizons small-body files have no fixed hash and are checked by body and solution (role generated). Rotation text kernels are checked against the catalogue constants.",
+ "generated": {
+  "role": "generated",
+  "name": "horizons_<8-digit NAIF id>.bsp",
+  "check": "one target, centre 10, type 21, the catalogue's orbit solution in the comment"
+ },
+ "files": {
+  "mar099.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_mar099",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099.bsp",
+   "bytes": 1227574272,
+   "md5": "46f5740f86ec78b978ab96a82f0e42b7",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     401,
+     4
+    ],
+    [
+     402,
+     4
+    ],
+    [
+     499,
+     4
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1600-01-01",
+    "2600-01-02"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     401,
+     4
+    ],
+    [
+     402,
+     4
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE440",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+  },
+  "jup365.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_jup365",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp",
+   "bytes": 1136581632,
+   "md5": "9dcee11a333945310db8b76eb695fc9c",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     5,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     501,
+     5
+    ],
+    [
+     502,
+     5
+    ],
+    [
+     503,
+     5
+    ],
+    [
+     504,
+     5
+    ],
+    [
+     505,
+     5
+    ],
+    [
+     514,
+     5
+    ],
+    [
+     515,
+     5
+    ],
+    [
+     516,
+     5
+    ],
+    [
+     599,
+     5
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1600-01-10",
+    "2200-01-10"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     501,
+     5
+    ],
+    [
+     502,
+     5
+    ],
+    [
+     503,
+     5
+    ],
+    [
+     504,
+     5
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE440",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+  },
+  "sat441.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_sat441",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp",
+   "bytes": 661592064,
+   "md5": "0d081d7e58504450cf2aa0b151a36b41",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     601,
+     6
+    ],
+    [
+     602,
+     6
+    ],
+    [
+     603,
+     6
+    ],
+    [
+     604,
+     6
+    ],
+    [
+     605,
+     6
+    ],
+    [
+     606,
+     6
+    ],
+    [
+     607,
+     6
+    ],
+    [
+     608,
+     6
+    ],
+    [
+     609,
+     6
+    ],
+    [
+     612,
+     6
+    ],
+    [
+     613,
+     6
+    ],
+    [
+     614,
+     6
+    ],
+    [
+     632,
+     6
+    ],
+    [
+     634,
+     6
+    ],
+    [
+     699,
+     6
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     601,
+     6
+    ],
+    [
+     602,
+     6
+    ],
+    [
+     603,
+     6
+    ],
+    [
+     604,
+     6
+    ],
+    [
+     605,
+     6
+    ],
+    [
+     606,
+     6
+    ],
+    [
+     608,
+     6
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE440",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+  },
+  "ura184_part-3.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_ura184_part3",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp",
+   "bytes": 386885632,
+   "md5": "cf24471fb9037543cdbe168bc0fd4c2e",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     7,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     701,
+     7
+    ],
+    [
+     702,
+     7
+    ],
+    [
+     703,
+     7
+    ],
+    [
+     704,
+     7
+    ],
+    [
+     705,
+     7
+    ],
+    [
+     716,
+     7
+    ],
+    [
+     717,
+     7
+    ],
+    [
+     718,
+     7
+    ],
+    [
+     719,
+     7
+    ],
+    [
+     720,
+     7
+    ],
+    [
+     721,
+     7
+    ],
+    [
+     722,
+     7
+    ],
+    [
+     723,
+     7
+    ],
+    [
+     724,
+     7
+    ],
+    [
+     799,
+     7
+    ],
+    [
+     75051,
+     7
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     701,
+     7
+    ],
+    [
+     702,
+     7
+    ],
+    [
+     703,
+     7
+    ],
+    [
+     704,
+     7
+    ],
+    [
+     705,
+     7
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE442",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+  },
+  "nep098_part-1.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_nep098_part1",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp",
+   "bytes": 821838848,
+   "md5": "e83c4bf7d362822d35fd6159f4f3a319",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     8,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     801,
+     8
+    ],
+    [
+     802,
+     8
+    ],
+    [
+     803,
+     8
+    ],
+    [
+     899,
+     8
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1800-01-01",
+    "2199-12-31"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     801,
+     8
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE442",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here",
+   "note": "Header also holds 8, 10, 3 wrt 0 and 399 wrt 3 from DE442, and 899 wrt 8 (Neptune). Only 801 wrt 8 is read; the centre 8 comes from de440.bsp."
+  },
+  "plu060.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_plu060",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+   "bytes": 135207936,
+   "md5": "9e8d40339d583273feb94bbf8c95cae4",
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     3,
+     0
+    ],
+    [
+     9,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     399,
+     3
+    ],
+    [
+     901,
+     9
+    ],
+    [
+     902,
+     9
+    ],
+    [
+     903,
+     9
+    ],
+    [
+     904,
+     9
+    ],
+    [
+     905,
+     9
+    ],
+    [
+     999,
+     9
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1800-01-02",
+    "2199-12-30"
+   ],
+   "covers_game_window": true,
+   "header_from": "NAIF aa_summaries.txt of the same folder (2026-10-24) and the R1 catalogue's segment list read by HTTP range",
+   "used_pairs": [
+    [
+     901,
+     9
+    ],
+    [
+     999,
+     9
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE440",
+   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+  },
+  "sb-101955-118_long.bsp": {
+   "role": "source",
+   "catalogue_source": "spk_bennu_long",
+   "url": "https://ssd.jpl.nasa.gov/ftp/xfr/sb-101955-118_long.bsp",
+   "bytes": 84648960,
+   "md5": null,
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     2101955,
+     10
+    ]
+   ],
+   "header_coverage_tdb": [
+    "1900-01-01",
+    "2135-10-01"
+   ],
+   "covers_game_window": false,
+   "header_from": "R1 catalogue: first 200 and last 10 of the 172 210 segments read by HTTP range (not the whole list)",
+   "used_pairs": [
+    [
+     2101955,
+     10
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE424",
+   "full_file": "unverified: no published hash; only the size is checked",
+   "note": "Official data start in 1900: before that the adapter answers no_official_data (catalogue spans), whatever a file holds."
+  },
+  "plu060_901_999.bsp": {
+   "role": "derivative",
+   "derived_from": "plu060.bsp",
+   "tool": "SPKSUB (NAIF Toolkit), SPK type 2 kept",
+   "recipe": {
+    "bodies": [
+     901,
+     999
+    ],
+    "must_cover_tdb": [
+     "1836-01-01",
+     "2101-01-01"
+    ],
+    "begin_tdb": null,
+    "end_tdb": null
+   },
+   "bytes": null,
+   "md5": null,
+   "sha256": null,
+   "data_type": 2,
+   "frame": 1,
+   "header_pairs": [
+    [
+     901,
+     9
+    ],
+    [
+     999,
+     9
+    ]
+   ],
+   "used_pairs": [
+    [
+     901,
+     9
+    ],
+    [
+     999,
+     9
+    ]
+   ],
+   "relative_planetary_ephemeris": "DE440",
+   "review": {
+    "where": "independent Windows review (Win11)",
+    "source_mb": 135.2,
+    "derivative_mb": 25.8,
+    "epochs_compared": 273,
+    "result": "bit identical to plu060.bsp at every compared epoch"
+   },
+   "status": "hold",
+   "hold_reason": "exact bytes, SHA-256 and SPKSUB begin/end of the reviewed file are not recorded in the repository yet; until they are pinned here the file is not used",
+   "note": "The adapter looks for this file name only when plu060.bsp itself is absent; with both present the source is used. The name of the reviewed Windows file was not reported."
+  }
+ }
+}

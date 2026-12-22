@@ -1,0 +1,257 @@
+"""Strict manifest of the external orbit files: official sources, SPKSUB derivatives, HOLD and load priority.
+
+The shipped manifest is checked against the shipped catalogue; the rest uses synthetic files (tests/sky_ext_synth.py)
+whose numbers are the Horizons vectors of the adapter tests. A synthetic plu060.bsp holds Pluto and Charon (over the
+whole game window) plus other pairs of the real file's header; the "SPKSUB" subset keeps the segments of 901 and 999
+only, in file order, as NAIF SPKSUB does for type 2 without a time limit. No real kernel is used or downloaded.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import sky_ext_subset_check as T  # noqa: E402
+import test_sky_ext_adapter as A  # noqa: E402
+from sky_ext_synth import cheb_segment, line_segment, spk_bytes  # noqa: E402
+
+from game.sky import ext_manifest as M  # noqa: E402
+from game.sky import source_catalog as SC  # noqa: E402
+from game.sky.ext_provider import REASONS, tdb_day  # noqa: E402
+from game.sky.provider import SkyDataUnavailable  # noqa: E402
+from game.sky.timescale import RANGE_END_ET, RANGE_START_ET  # noqa: E402
+
+DAY = 86400.0
+DERIV = "plu060_901_999.bsp"
+KEEP = {(901, 9), (999, 9)}
+SHIPPED = M.load()
+
+
+def plu_segments(*, hole=False, extra=True):
+    """Pluto and Charon: one constant segment over the whole window, then the Horizons dates (later in the file, so
+    they answer at those dates); then other pairs of the real header, which a subset must drop."""
+    segs = []
+    for key, n in (("pluto", 999), ("charon", 901)):
+        lo = RANGE_START_ET + (400 * DAY if hole else -DAY)
+        segs.append(cheb_segment(n, 9, [[[1.0e3 + n], [2.0e3], [-3.0e3]]], lo, RANGE_END_ET + DAY - lo))
+        segs += [line_segment(n, 9, et, p, v) for et, p, v in A.rows(key, "wrt_center")]
+    if extra:
+        rng = np.random.default_rng(4)
+        for t, c in ((902, 9), (903, 9), (9, 0), (10, 0), (3, 0), (399, 3)):
+            segs.append(cheb_segment(t, c, rng.normal(size=(2, 3, 5)) * 1e6, RANGE_START_ET, 5e9))
+    return segs
+
+
+def subset(segs, keep=KEEP):
+    return spk_bytes([s for s in segs if (s[2], s[3]) in keep])
+
+
+def pin(man: dict, raw: bytes) -> dict:
+    man = copy.deepcopy(man)
+    man["files"][DERIV].update(status="pinned", bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), hold_reason=None)
+    man["files"][DERIV]["recipe"].update(begin_tdb="1800-01-02", end_tdb="2199-12-30")
+    return man
+
+
+@pytest.fixture
+def plu(tmp_path):
+    """Synthetic files, plu060.bsp replaced by the whole-window version; returns (folder, catalogue, source segments)."""
+    cat = A.make_files(tmp_path)
+    segs = plu_segments()
+    raw = spk_bytes(segs)
+    (tmp_path / "plu060.bsp").write_bytes(raw)
+    cat["sources"]["spk_plu060"]["kernel"].update(bytes=len(raw), md5=hashlib.md5(raw).hexdigest())
+    return tmp_path, cat, segs
+
+
+# ----------------------------------------------------------------------------------------- shipped manifest
+def test_shipped_manifest_matches_the_catalogue_exactly():
+    assert M.problems(SHIPPED, SC.load()) == []
+    cat_file = ROOT / SHIPPED["catalogue"]["path"]
+    assert SHIPPED["catalogue"]["sha256"] == hashlib.sha256(cat_file.read_bytes()).hexdigest()
+    assert (tdb_day(RANGE_START_ET), tdb_day(RANGE_END_ET)) == M.WINDOW
+    assert SHIPPED["redistribution"] == "NOT_APPROVED"
+    assert set(REASONS) >= {"file_on_hold", "rotation_not_decided"}
+
+
+def test_nineteen_moons_have_type2_sources_over_the_whole_window_from_known_headers():
+    cat = SC.load()
+    moons = [b for b in cat["bodies"] if b["orbit"]["center_naif_id"] in (4, 5, 6, 7, 8)]
+    assert len(moons) == 19
+    ephemeris = {}
+    for b in moons:
+        name = cat["sources"][b["orbit"]["source"]]["title"]
+        f = SHIPPED["files"][name]
+        pair = [b["naif_id"], b["orbit"]["center_naif_id"]]
+        assert f["role"] == "source" and f["data_type"] == 2 and f["frame"] == 1 and f["covers_game_window"]
+        assert pair in f["header_pairs"] and pair in f["used_pairs"] and f["md5"]
+        assert f["full_file"].startswith("unverified")  # only the header and published size/MD5 are known
+        ephemeris[b["body_id"]] = f["relative_planetary_ephemeris"]
+    assert {k for k, v in ephemeris.items() if v != "DE440"} == {"ariel", "umbriel", "titania", "oberon", "miranda", "triton"}
+    assert SHIPPED["files"]["nep098_part-1.bsp"]["used_pairs"] == [[801, 8]]
+    assert [8, 0] in SHIPPED["files"]["nep098_part-1.bsp"]["header_pairs"]  # carried, never used (DE442 centre)
+    assert SHIPPED["files"]["plu060.bsp"]["covers_game_window"] and not SHIPPED["files"]["sb-101955-118_long.bsp"]["covers_game_window"]
+
+
+def test_the_plu060_subset_is_on_hold_until_its_bytes_and_hash_are_pinned():
+    f = SHIPPED["files"][DERIV]
+    assert (f["role"], f["derived_from"], f["status"], f["bytes"], f["sha256"]) == ("derivative", "plu060.bsp", "hold", None, None)
+    assert sorted(map(tuple, f["header_pairs"])) == sorted(KEEP) and f["hold_reason"]
+    assert (f["review"]["source_mb"], f["review"]["derivative_mb"], f["review"]["epochs_compared"]) == (135.2, 25.8, 273)
+    assert f["recipe"]["begin_tdb"] is None and f["recipe"]["end_tdb"] is None  # not reported: not invented
+
+
+def broken(change):
+    man = copy.deepcopy(SHIPPED)
+    change(man["files"], man)
+    return man
+
+
+@pytest.mark.parametrize("change,word", [
+    (lambda f, m: m.update(schema="x"), "schema"),
+    (lambda f, m: f[DERIV].update(sha256="0" * 64), "carries a size or hash"),
+    (lambda f, m: f[DERIV].update(status="pinned", bytes=1, sha256="0" * 64), "begin/end"),
+    (lambda f, m: (f[DERIV].update(status="pinned", bytes=1, sha256="XYZ"), f[DERIV]["recipe"].update(
+        begin_tdb="a", end_tdb="b")), "SHA-256"),
+    (lambda f, m: f[DERIV].update(status="ready"), "status"),
+    (lambda f, m: f[DERIV].update(hold_reason=""), "without a reason"),
+    (lambda f, m: f[DERIV]["header_pairs"].append([902, 9]), "not the parent's pairs"),
+    (lambda f, m: f[DERIV].update(derived_from="plu058.bsp"), "not a listed source"),
+    (lambda f, m: f[DERIV]["recipe"].update(must_cover_tdb=["1900-01-01", "2101-01-01"]), "game window"),
+    (lambda f, m: f[DERIV].update(data_type=3), "type 2"),
+    (lambda f, m: f["sat441.bsp"].update(md5="0" * 32), "md5"),
+    (lambda f, m: f["sat441.bsp"].update(bytes=1), "bytes"),
+    (lambda f, m: f["sb-101955-118_long.bsp"].update(covers_game_window=True), "covers_game_window"),
+    (lambda f, m: f["jup365.bsp"]["used_pairs"].pop(), "the catalogue needs"),
+    (lambda f, m: f["jup365.bsp"]["used_pairs"].append([601, 5]), "not all in the header"),
+    (lambda f, m: f["nep098_part-1.bsp"].update(relative_planetary_ephemeris="DE440"), "planetary ephemeris"),
+    (lambda f, m: f.pop("mar099.bsp"), "differ from the catalogue's orbit files"),
+    (lambda f, m: f["plu060.bsp"].update(full_file="whole file read"), "full_file"),
+    (lambda f, m: f["plu060.bsp"].update(md5="ABC"), "md5")])
+def test_a_manifest_that_does_not_describe_the_files_exactly_is_refused(tmp_path, change, word):
+    man = broken(change)
+    assert any(word in p for p in M.problems(man, SC.load())), M.problems(man, SC.load())
+    cat = A.make_files(tmp_path)
+    with pytest.raises(SkyDataUnavailable, match="manifest"):
+        A.ExtendedSky(tmp_path, A.SimpleNamespace(spk=A.StubSpk(), kernel_dir=tmp_path), cat, man)
+
+
+# ---------------------------------------------------------------------------------- derivative at run time
+def test_a_subset_on_hold_is_never_opened(plu):
+    folder, cat, _ = plu
+    (folder / "plu060.bsp").unlink()
+    (folder / DERIV).write_bytes(b"not even a DAF file")  # proves it is not opened
+    sky = A.open_sky(folder, cat)
+    assert (sky.files[DERIV].status, sky.files[DERIV].detail) == ("hold", SHIPPED["files"][DERIV]["hold_reason"])
+    assert "plu060.bsp" not in sky.files
+    A.assert_only(sky, {"pluto", "charon"}, "file_on_hold")
+
+
+def test_a_pinned_subset_answers_bit_for_bit_like_its_source(plu):
+    folder, cat, segs = plu
+    raw = subset(segs)
+    src = A.open_sky(folder, cat)
+    (folder / "plu060.bsp").unlink()
+    (folder / DERIV).write_bytes(raw)
+    der = A.open_sky(folder, cat, pin(SHIPPED, raw))
+    assert der.files[DERIV].status == "ok" and "SHA-256" in der.files[DERIV].check
+    times = [et for k in ("pluto", "charon") for et, _, _ in A.rows(k, "wrt_center")]
+    times += np.linspace(RANGE_START_ET, RANGE_END_ET - 1e-3, 273).tolist()
+    for et in times:
+        for k in ("pluto", "charon"):
+            a, b = src.body_state(k, et), der.body_state(k, et)
+            if a.position_km is None:
+                assert (b.position_km, b.position_reason) == (None, a.position_reason)
+                continue
+            for f in ("position_km", "velocity_km_s", "offset_from_center_km", "offset_from_parent_km"):
+                assert np.array_equal(getattr(a, f), getattr(b, f)), (k, et, f)
+            assert b.position_source == f"{DERIV} (plu060) + de440.bsp" and b.relative_source.startswith(DERIV)
+
+
+def test_with_both_files_the_source_is_used_and_the_subset_is_not(plu):
+    folder, cat, segs = plu
+    raw = subset(segs)
+    (folder / DERIV).write_bytes(raw)
+    sky = A.open_sky(folder, cat, pin(SHIPPED, raw))
+    assert sky.files["plu060.bsp"].status == "ok" and sky.files[DERIV].status == "unused"
+    assert sky.body_state("pluto", A.et_of(2464328.5)).position_source == "plu060.bsp (plu060) + de440.bsp"
+
+
+def test_a_rejected_source_does_not_fall_back_to_the_subset(plu):
+    folder, cat, segs = plu
+    raw = subset(segs)
+    (folder / DERIV).write_bytes(raw)
+    src = bytearray((folder / "plu060.bsp").read_bytes())
+    src[-3000] ^= 1
+    (folder / "plu060.bsp").write_bytes(bytes(src))
+    sky = A.open_sky(folder, cat, pin(SHIPPED, raw))
+    assert sky.files["plu060.bsp"].status == "rejected" and sky.files[DERIV].status == "unused"
+    A.assert_only(sky, {"pluto", "charon"}, "file_rejected")
+
+
+@pytest.mark.parametrize("make,repin,word", [
+    (lambda s: subset(s), "flip", "SHA-256"),
+    (lambda s: subset(s), "size", "size"),
+    (lambda s: subset(s, KEEP | {(902, 9)}), True, "lists exactly"),
+    (lambda s: subset(plu_segments(hole=True)), True, "without a hole"),
+    (lambda s: subset([(*x[:5], 3, x[6]) if i == 6 else x for i, x in enumerate(s)]), True, "types")])  # Charon type 3
+def test_a_pinned_subset_that_differs_is_rejected(plu, make, repin, word):
+    folder, cat, segs = plu
+    raw = make(segs)
+    man = pin(SHIPPED, raw)
+    if repin == "flip":
+        raw = bytearray(raw)
+        raw[-200] ^= 1
+        raw = bytes(raw)
+    elif repin == "size":
+        man["files"][DERIV]["bytes"] += 8
+    (folder / "plu060.bsp").unlink()
+    (folder / DERIV).write_bytes(raw)
+    sky = A.open_sky(folder, cat, man)
+    assert sky.files[DERIV].status == "rejected" and word in sky.files[DERIV].detail, sky.files[DERIV].detail
+    A.assert_only(sky, {"pluto", "charon"}, "file_rejected")
+
+
+def test_files_the_manifest_does_not_list_are_not_opened(plu):
+    folder, cat, _ = plu
+    (folder / "plu060.bsp").unlink()
+    (folder / "plu060_subset.bsp").write_bytes(subset(plu_segments()))
+    sky = A.open_sky(folder, cat)
+    assert "plu060_subset.bsp" not in sky.files and sky.files["plu060.bsp"].status == "missing"
+    A.assert_only(sky, {"pluto", "charon"}, "file_missing")
+
+
+# ----------------------------------------------------------------------------------------------- the tool
+def test_subset_tool_compares_273_epochs_bit_for_bit(plu, capsys):
+    folder, _, segs = plu
+    (folder / DERIV).write_bytes(subset(segs))
+    r = T.compare(folder / "plu060.bsp", folder / DERIV, KEEP, 273)
+    assert r["identical"] and r["epochs"] == 273 and not r["problems"]
+    assert T.main(["--source", str(folder / "plu060.bsp"), "--derivative", str(folder / DERIV)]) == 1  # not the published file
+    out = json.loads(capsys.readouterr().out)
+    assert out["compare"]["identical"] and not out["source"]["is_the_published_file"]
+    assert out["derivative"]["sha256"] == hashlib.sha256((folder / DERIV).read_bytes()).hexdigest()
+
+
+def test_subset_tool_finds_one_changed_bit(plu):
+    folder, _, segs = plu
+    changed = [list(s) for s in segs]
+    w = changed[len(A.rows("pluto", "wrt_center")) + 1]  # Charon's whole-window segment
+    w[6] = w[6].copy()
+    w[6][2] = np.nextafter(w[6][2], np.inf)  # first coefficient, one unit in the last place
+    (folder / DERIV).write_bytes(subset([tuple(s) for s in changed]))
+    r = T.compare(folder / "plu060.bsp", folder / DERIV, KEEP, 273)
+    assert not r["identical"] and r["mismatch"] and {m["target"] for m in r["mismatch"]} == {901}
+    assert 0 < max(m["max_km"] for m in r["mismatch"]) < 1e-9
+    (folder / DERIV).write_bytes(subset(segs, KEEP | {(902, 9)}))
+    assert "expected exactly" in T.compare(folder / "plu060.bsp", folder / DERIV, KEEP, 5)["problems"][0]
