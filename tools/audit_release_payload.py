@@ -30,6 +30,12 @@ from pathlib import Path
 FORBIDDEN_SUFFIXES = (".nbc", ".nbi", ".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
 FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")
 FORBIDDEN_DIRS = ("numba_cache",)
+# Profile names of PUBLIC, disposable build services. A third-party wheel built on such a service records that service's profile
+# folder in its own build metadata (numpy's DELVEWHEEL file, for one); on that same service our own build has the same name, so a
+# hit is not a person's data. They are only tolerated inside third-party package metadata and third-party frozen modules; anywhere
+# else (our data, assets, EXE, game/build/tools modules) they are refused like any other name.
+PUBLIC_CI_NAMES = ("runneradmin",)
+FIRST_PARTY_MODULES = ("game", "build", "tools", "__main__")
 CHUNK = 8 * 1024 * 1024
 MIN_TOKEN = 6
 ADVISORY = re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\\"'<>|\x00-\x1f]{2,40}\\|/(?:home|Users)/[A-Za-z0-9._-]{2,32}/")
@@ -46,6 +52,8 @@ def machine_tokens(root: Path | None = None, extra: list[str] | None = None) -> 
         if os.environ.get(var):
             homes.add(os.environ[var])
     raw["user-profile"] |= homes
+    raw["user-name-public-ci"] = set()
+    raw["user-profile-public-ci"] = set()
     names = set()
     try:
         names.add(getpass.getuser())
@@ -55,7 +63,11 @@ def machine_tokens(root: Path | None = None, extra: list[str] | None = None) -> 
         names.add(Path(h).name)
     for n in names:
         if len(n) >= 3:
-            raw["user-name"] |= {f"Users\\{n}", f"Users/{n}", f"home/{n}"}
+            raw["user-name-public-ci" if n.lower() in PUBLIC_CI_NAMES else "user-name"] |= {f"Users\\{n}", f"Users/{n}", f"home/{n}"}
+    for h in list(raw["user-profile"]):
+        if Path(h).name.lower() in PUBLIC_CI_NAMES:
+            raw["user-profile"].discard(h)
+            raw["user-profile-public-ci"].add(h)
     for p in {sys.prefix, sys.base_prefix, str(Path(sys.executable).resolve().parent)}:
         raw["python-install" if p == sys.base_prefix else "virtual-env"].add(p)
     for e in extra or []:
@@ -123,12 +135,14 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
 
         from PyInstaller.archive.readers import CArchiveReader, ZlibArchiveReader  # type: ignore
     except Exception as exc:  # noqa: BLE001
-        return {"status": f"not inspected ({type(exc).__name__}: PyInstaller not importable)", "modules": 0, "hits": {}}
+        return {"status": f"not inspected ({type(exc).__name__}: PyInstaller not importable)", "modules": 0, "hits": {}, "by_module": {}}
     exes = sorted(p for p in payload.glob("*.exe")) or [p for p in sorted(payload.iterdir()) if p.is_file() and os.access(p, os.X_OK) and p.suffix == ""]
     if not exes:
-        return {"status": "not inspected (no EXE)", "modules": 0, "hits": {}}
+        return {"status": "not inspected (no EXE)", "modules": 0, "hits": {}, "by_module": {}}
     hits: dict[str, int] = {}
+    by_module: dict[str, dict[str, int]] = {}
     modules = 0
+    current = [""]
 
     def look(text: str) -> None:
         low = text.lower()
@@ -139,6 +153,8 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
                 continue
             if tok in low:
                 hits[kind] = hits.get(kind, 0) + 1
+                bm = by_module.setdefault(current[0], {})
+                bm[kind] = bm.get(kind, 0) + 1
 
     def walk(code) -> None:
         look(code.co_filename)
@@ -165,19 +181,25 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
                             continue
                         if code is not None and hasattr(code, "co_consts"):
                             modules += 1
+                            current[0] = str(modname)
                             walk(code)
                 finally:
                     tmp.unlink(missing_ok=True)
     except Exception as exc:  # noqa: BLE001
-        return {"status": f"partly inspected ({type(exc).__name__}: {exc})"[:160], "modules": modules, "hits": hits}
-    return {"status": "inspected", "modules": modules, "hits": hits}
+        return {"status": f"partly inspected ({type(exc).__name__}: {exc})"[:160], "modules": modules, "hits": hits, "by_module": by_module}
+    return {"status": "inspected", "modules": modules, "hits": hits, "by_module": by_module}
+
+
+def _third_party_metadata(rel: str) -> bool:
+    """Package metadata folders of third-party wheels (``*.dist-info`` / ``*.egg-info``)."""
+    return any(part.endswith((".dist-info", ".egg-info")) for part in rel.split("/")[:-1])
 
 
 def audit(payload: Path, root: Path | None = None, extra: list[str] | None = None, inspect: bool = True) -> dict:
     payload = Path(payload)
     tokens = machine_tokens(root, extra)
     needles = _encodings(tokens)
-    files, forbidden, token_hits, advisory = [], [], [], []
+    files, forbidden, token_hits, advisory, public_ci = [], [], [], [], []
     total = 0
     # sort by the forward-slash text: sorting Path objects is case-insensitive on Windows and case-sensitive on Linux, which would
     # give the same payload a different list (and list hash) on each OS
@@ -193,16 +215,23 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
         total += size
         files.append({"path": rel, "sha256": sha, "bytes": size})
         for kind, n in sorted(hits.items()):
-            token_hits.append({"path": rel, "kind": kind, "count": n})
+            if kind.endswith("-public-ci") and _third_party_metadata(rel):
+                public_ci.append({"path": rel, "kind": kind, "count": n})
+            else:
+                token_hits.append({"path": rel, "kind": kind, "count": n})
         if adv:
             advisory.append({"path": rel, "count": adv})
-    pyz = inspect_pyz(payload, needles) if inspect else {"status": "skipped", "modules": 0, "hits": {}}
-    for kind, n in sorted(pyz["hits"].items()):
-        token_hits.append({"path": "(frozen Python modules in the EXE)", "kind": kind, "count": n})
+    pyz = inspect_pyz(payload, needles) if inspect else {"status": "skipped", "modules": 0, "hits": {}, "by_module": {}}
+    for mod, kinds in sorted(pyz.get("by_module", {}).items()):
+        first_party = mod.split(".")[0] in FIRST_PARTY_MODULES
+        for kind, n in sorted(kinds.items()):
+            entry = {"path": f"(frozen module) {mod}", "kind": kind, "count": n}
+            (public_ci if kind.endswith("-public-ci") and not first_party else token_hits).append(entry)
     listing = "".join(f"{f['sha256']}  {f['bytes']}  {f['path']}\n" for f in files)
     return {"audit": "ets-release-payload/1", "payload_files": len(files), "payload_bytes": total,
             "list_sha256": hashlib.sha256(listing.encode("utf-8")).hexdigest(),
             "token_kinds_searched": {k: len(v) for k, v in tokens.items()}, "forbidden": forbidden, "machine_path_hits": token_hits,
+            "third_party_public_ci_records": public_ci,
             "frozen_modules": {k: pyz[k] for k in ("status", "modules")}, "advisory_third_party_paths": {"files": len(advisory), "total": sum(a["count"] for a in advisory), "top": sorted(advisory, key=lambda a: -a["count"])[:10]},
             "ok": not forbidden and not token_hits, "_listing": listing}
 
@@ -230,6 +259,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"build-machine path hits: {len(rep['machine_path_hits'])}")
     for h in rep["machine_path_hits"][:30]:
         print(f"  HIT kind={h['kind']} x{h['count']}  {h['path']}")
+    pub = rep["third_party_public_ci_records"]
+    print(f"third-party records of a public build service's own profile (tolerated only in third-party metadata/modules): {len(pub)}")
+    for h in pub[:20]:
+        print(f"  TOLERATED kind={h['kind']} x{h['count']}  {h['path']}")
     adv = rep["advisory_third_party_paths"]
     print(f"advisory (path-like text in third-party files, reported only): {adv['files']} file(s), {adv['total']} occurrence(s)")
     print("RESULT", "OK" if rep["ok"] else "REFUSED")

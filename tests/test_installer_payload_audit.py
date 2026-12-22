@@ -145,3 +145,61 @@ def test_the_listing_matches_what_the_install_comparison_expects(box):
     rep = _audit(payload, root)
     listed = probe.parse_payload_list(rep["_listing"])
     assert listed == probe.tree_hashes(payload)  # same keys, same SHA-256 strings
+
+
+# ------------------------------------------------------------ a public build service's own profile name (found by CI on a GitHub-hosted runner)
+
+
+@pytest.fixture()
+def ci_runner(tmp_path, monkeypatch):
+    """A machine whose profile is the public GitHub-hosted runner's: the build's own tokens equal a third-party wheel's record."""
+    home = tmp_path / "Users" / "runneradmin"
+    home.mkdir(parents=True)
+    root = tmp_path / "work" / "EarthtoSpace_ci"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr("getpass.getuser", lambda: "runneradmin")
+    payload = tmp_path / "payload"
+    (payload / "_internal" / "numpy-2.2.6.dist-info").mkdir(parents=True)
+    (payload / "EarthtoSpace.exe").write_bytes(b"MZ")
+    return payload, root, home
+
+
+def test_a_third_party_wheel_record_of_the_public_runner_profile_is_tolerated_and_named(ci_runner):
+    payload, root, home = ci_runner
+    (payload / "_internal" / "numpy-2.2.6.dist-info" / "DELVEWHEEL").write_text("Arguments: ['C:\\\\Users\\runneradmin\\\\AppData\\\\Temp\\\\x']", encoding="utf-8")
+    rep = au.audit(payload, root, inspect=False)
+    assert rep["ok"] and rep["machine_path_hits"] == []
+    assert {h["path"] for h in rep["third_party_public_ci_records"]} == {"_internal/numpy-2.2.6.dist-info/DELVEWHEEL"}
+
+
+@pytest.mark.parametrize("where", ["EarthtoSpace.exe", "_internal/data/scenario.json", "_internal/assets/x.json", "_internal/game/themes/builtin/t.json", "STAGE_MANIFEST.json"])
+def test_the_same_text_in_our_own_files_is_still_refused(ci_runner, where):
+    payload, root, home = ci_runner
+    f = payload / where
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("path " + str(home), encoding="utf-8")
+    rep = au.audit(payload, root, inspect=False)
+    assert not rep["ok"] and any(h["path"] == where for h in rep["machine_path_hits"])
+
+
+def test_a_real_person_name_is_never_tolerated_even_in_third_party_metadata(box):
+    payload, root, home = box
+    d = payload / "_internal" / "somepkg-1.0.dist-info"
+    d.mkdir(parents=True)
+    (d / "RECORD").write_text(f"{home}/x", encoding="utf-8")
+    assert not _audit(payload, root)["ok"]
+
+
+def test_frozen_module_hits_are_named_by_module_and_split_by_first_party(monkeypatch, box):
+    payload, root, home = box
+    fake = {"status": "inspected", "modules": 3, "hits": {"user-name": 2},
+            "by_module": {"game.core.x": {"user-name": 1}, "numpy.lib.y": {"user-name": 1}, "numpy.lib.z": {"user-name-public-ci": 1}}}
+    monkeypatch.setattr(au, "inspect_pyz", lambda *a, **k: fake)
+    rep = au.audit(payload, root, inspect=True)
+    assert {h["path"] for h in rep["machine_path_hits"]} == {"(frozen module) game.core.x", "(frozen module) numpy.lib.y"}
+    assert [h["path"] for h in rep["third_party_public_ci_records"]] == ["(frozen module) numpy.lib.z"]
+    fake["by_module"] = {"game.core.x": {"user-name-public-ci": 1}}
+    assert not au.audit(payload, root, inspect=True)["ok"]  # our own module is never excused
