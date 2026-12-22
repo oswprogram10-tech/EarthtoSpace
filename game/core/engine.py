@@ -783,6 +783,14 @@ class SimulationCore:
                 applied.append(cmd)
 
             elif isinstance(cmd, StartLawCommand):
+                # ETS-M5C-APPROVED-ERA-COMMAND-GATE-R1: the same validator as the screen list, the AI, the weekly
+                # enactment step and the save check (a hidden option is not the guarantee); a refusal changes nothing
+                from game.politics.law_gate import start_block
+
+                gate = start_block(st, cid, cmd.law_id)
+                if gate is not None:
+                    _reject(cmd, gate)
+                    continue
                 if st.pol21:
                     # R01 (11.8.6): while M4-2.1C is on, the 23 priority slots change only through bills; the old
                     # immediate path (and its progress carry-over) is closed for every country, player or AI.

@@ -549,6 +549,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.politics.registry import politics_errors
 
     errors.extend(politics_errors(state))  # M42-003: law options, institutions, IG numbers, region overrides
+    from game.politics.law_gate import pending_errors
+
+    errors.extend(pending_errors(state))  # ETS-M5C gate: a law being enacted that this world could not start
     from game.core.owners import owner_errors
 
     errors.extend(owner_errors(state))  # M42-012: building owners point at a real country / pop / corporation

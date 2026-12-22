@@ -14,6 +14,7 @@ from game.core.constants import (
     TRADE_LAW_PROTECTIONISM,
 )
 from game.core.state import SimState
+from game.politics.law_gate import start_block
 from game.politics.interest_groups import (
     IG_BELTER_UNIONS,
     IG_EARTH_WELFARE,
@@ -323,6 +324,13 @@ def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
         if not (0 <= opt_idx < len(LAW_OPTION_LIST)):
             continue
         opt = LAW_OPTION_LIST[opt_idx]
+        if start_block(state, c, opt.option_id) is not None:
+            # ETS-M5C-APPROVED-ERA-COMMAND-GATE-R1: never enact a law this world could not start (only a state edited
+            # outside the commands gets here: the command and the save check refuse it first); no slot is written
+            state.country_enacting_law_id[c] = -1
+            state.country_enacting_law_option[c] = -1
+            state.country_law_progress[c] = np.float32(0.0)
+            continue
         chance = compute_law_pass_chance(state, c, opt.option_id)
         weekly_step = 15.0 + 35.0 * chance
         state.country_law_progress[c] = np.float32(float(state.country_law_progress[c]) + weekly_step)
