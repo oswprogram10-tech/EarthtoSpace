@@ -43,6 +43,14 @@ def _order(core, cid: int, key: str, n: int) -> list[int]:
     return [q["queue_id"] for q in st.construction_queue if q["queue_id"] not in before]
 
 
+def _old_fabs(core, cid: int, n: int) -> list[int]:
+    """Manufactory orders as a save of an older version holds them. A new one is refused (its alloys exist nowhere),
+    so only the taking of the order is played as the game did it before; every week after that is the present game."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr("game.core.engine.material_without_source", lambda *_a: None)
+        return _order(core, cid, FAB, n)
+
+
 def _queue(core) -> dict[int, dict]:
     return {q["queue_id"]: q for q in core.state.construction_queue}
 
@@ -50,7 +58,7 @@ def _queue(core) -> dict[int, dict]:
 def test_the_projects_behind_a_blocked_one_are_built_the_same_weeks():
     core, cid = _game(capacity=30.0)
     st = core.state
-    fabs = _order(core, cid, FAB, 2)
+    fabs = _old_fabs(core, cid, 2)
     farms = _order(core, cid, FARM, 1)
     farm = _queue(core)[farms[0]]
     escrow = {q: _queue(core)[q]["escrow_cash"] for q in fabs}
@@ -87,7 +95,7 @@ def test_capacity_is_never_spent_twice_and_goes_by_queue_order():
 
 def test_blocked_projects_far_behind_do_not_pile_up_materials():
     core, cid = _game(capacity=30.0)
-    fabs = _order(core, cid, FAB, 4)
+    fabs = _old_fabs(core, cid, 4)
     farm = _order(core, cid, FARM, 1)[0]
     item = _queue(core)[farm]
     core.step_week()
@@ -102,7 +110,7 @@ def test_blocked_projects_far_behind_do_not_pile_up_materials():
 
 def test_a_blocked_project_goes_first_again_once_its_material_is_there():
     core, cid = _game(capacity=30.0)
-    fab = _order(core, cid, FAB, 1)[0]
+    fab = _old_fabs(core, cid, 1)[0]
     farm = _order(core, cid, FARM, 1)[0]
     item = _queue(core)[fab]
     item["materials_buffered"] = {g: float(q) for g, q in item["materials_remaining"].items()}
@@ -114,16 +122,16 @@ def test_a_blocked_project_goes_first_again_once_its_material_is_there():
 def test_the_supply_it_reads_is_the_supply_the_market_sells(monkeypatch):
     core, cid = _game()
     st = core.state
-    _order(core, cid, FAB, 1)  # never finishes, so the queue is read every week
+    _old_fabs(core, cid, 1)  # never finishes, so the queue is read every week
     core.step_week()
     seen = {}
-    real = core._general_supply_this_week
+    real = core.general_supply_this_week
 
     def spy():
         seen["supply"] = real()
         return seen["supply"]
 
-    monkeypatch.setattr(core, "_general_supply_this_week", spy)
+    monkeypatch.setattr(core, "general_supply_this_week", spy)
     for _ in range(3):
         seen.clear()
         core.step_week()
@@ -133,7 +141,7 @@ def test_the_supply_it_reads_is_the_supply_the_market_sells(monkeypatch):
 def test_money_is_conserved_and_a_save_goes_on_the_same(tmp_path):
     core, cid = _game()
     st = core.state
-    _order(core, cid, FAB, 3)
+    _old_fabs(core, cid, 3)
     _order(core, cid, FARM, 3)
     for _ in range(6):
         before = core.get_total_system_money()

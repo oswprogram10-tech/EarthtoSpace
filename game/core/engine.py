@@ -1072,7 +1072,7 @@ class SimulationCore:
             st.bldg_throttle,
         )
 
-    def _general_supply_this_week(self) -> np.ndarray:
+    def general_supply_this_week(self) -> np.ndarray:
         """General goods (market, good) that stage 4 will offer this week. Not a forecast: stage 4 sells last week's actual
         output plus the cargo stage 1 has just landed, and both are fixed before the construction orders are made."""
         st = self.state
@@ -1144,7 +1144,7 @@ class SimulationCore:
         cproj_order_qty_l: list[list[float]] = []
         cproj_escrow_l: list[float] = []
         prep_meta: dict[int, tuple[int, float, float]] = {}
-        supply = self._general_supply_this_week()
+        supply = self.general_supply_this_week()
         wished_cap = dict(rem_cap_by_country)  # what is left if every project ahead got all the points it wishes for
 
         for item in ordered_items:

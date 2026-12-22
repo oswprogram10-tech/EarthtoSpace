@@ -12,6 +12,7 @@ from game.core.constants import (
     ESCROW_IN_TRANSIT,
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
+    GOOD_ID_BY_CODE,
     LAYER_EARTH,
     LOCAL_ELECTRICITY,
     LOCAL_GOOD_COUNT,
@@ -751,9 +752,15 @@ def build_state_diff(
     projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
     for q in st.construction_queue:
         projects_of.setdefault(int(q["building_id"]), []).append(q)
+    supply = core.general_supply_this_week() if projects_of else None
+
+    def for_sale(r: int, code: str) -> bool:
+        g, m = GOOD_ID_BY_CODE.get(code, -1), int(st.region_market_id[r])
+        return supply is not None and 0 <= m < supply.shape[0] and 0 <= g < supply.shape[1] and supply[m, g] > 0.0
+
     waiting = projects_waiting_for_capacity(
         st.construction_queue, p_cid, float(st.country_construction_capacity[p_cid]) if n_c else 0.0,
-        bool(st.country_construction_paused[p_cid]) if n_c else False)
+        bool(st.country_construction_paused[p_cid]) if n_c else False, for_sale)
 
     # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
     prov_rid = np.asarray(st.province_region_id)

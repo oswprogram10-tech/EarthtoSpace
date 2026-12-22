@@ -5,6 +5,7 @@ Display only. Nothing here accepts, refuses, cancels or refunds an order: the sa
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -13,11 +14,14 @@ import pytest
 from game.core.commands import BuildModuleCommand
 from game.core.construction_status import construction_note, projects_waiting_for_capacity
 from game.core.engine import SimulationCore
+from game.core.persistence import load_simulation
 from game.core.state_diff import build_state_diff
 
 ROOT = Path(__file__).resolve().parents[1]
 S1836 = str(ROOT / "data" / "scenario_1836.json")
 FAB, FARM = "building.earth_hitech_fab", "building.earth_farm"
+FIXTURE = ROOT / "tests" / "fixtures" / "m4_stuck_1836"
+WAITING = "앞선 공사가 건설 능력을 모두 쓰는 중"
 STUCK = "증설 공사 0% — 멈춤: '우주 합금' 재화 부족"
 
 
@@ -33,7 +37,21 @@ def _note(diff, bldg_id):
     return next(b for r in diff.regions for b in r.buildings if b.bldg_id == bldg_id).build_note
 
 
-def test_note_says_progress_and_shortage_of_the_players_own_orders():
+def _stuck_save():
+    """A format 6 save of the game before the refusal and the capacity fix: a manufactory that waits for alloys first in
+    Brazil's queue and eight farms behind it. A new game cannot make this queue any more, but players have such saves."""
+    return load_simulation(FIXTURE / "brazil_w3.sav")
+
+
+def test_the_stuck_save_is_the_one_described():
+    core, told = _stuck_save(), json.loads((FIXTURE / "brazil_w3.json").read_text(encoding="utf-8"))
+    st = core.state
+    assert core.get_state_hash() == told["state_hash"]
+    assert [(q["queue_id"], st.region_idx_to_code[q["region_id"]], q["stalled_reason"]) for q in st.construction_queue] \
+        == [(q["queue_id"], q["region"], q["reason"]) for q in told["queue"]]
+
+
+def test_note_says_progress_of_a_new_order_and_nothing_for_a_refused_one():
     core = SimulationCore.load_scenario(S1836, seed=42)
     st, at4 = core.state, _at(core.state, 4)
     assert int(st.region_owner_country_id[4]) == 0
@@ -43,33 +61,61 @@ def test_note_says_progress_and_shortage_of_the_players_own_orders():
     assert re.fullmatch(r"증설 공사 \d+%", _note(build_state_diff(core, player_country_id=0), at4[FARM]))
     _order(core, 4, FAB)
     core.step_week()
-    before = core.get_state_hash()
+    assert [w for c, w in core.last_command_rejections if isinstance(c, BuildModuleCommand)] == [
+        "MATERIAL_NO_SOURCE:goods.alloys"]  # a new order of it is refused, so there is no work to describe
     diff = build_state_diff(core, player_country_id=0)
-    assert core.get_state_hash() == before  # looking changes nothing
-    assert _note(diff, at4[FAB]) == STUCK and _note(diff, at4[FARM]) == ""
-    # what it does not say: a ban, an era, or a refund
-    assert not re.search("Era|시대|환불|취소", _note(diff, at4[FAB]))
-    assert _note(build_state_diff(core, player_country_id=1), at4[FAB]) == ""  # another country's order is not shown
+    assert _note(diff, at4[FAB]) == "" and _note(diff, at4[FARM]) == ""
+
+
+def test_note_of_an_old_stuck_order_says_its_real_shortage():
+    core = _stuck_save()
+    fab = _at(core.state, 4)[FAB]
+    for _ in range(3):
+        before = core.get_state_hash()
+        diff = build_state_diff(core, player_country_id=0)
+        assert core.get_state_hash() == before  # looking changes nothing
+        assert _note(diff, fab) == STUCK
+        # what it does not say: a ban, an era, or a refund
+        assert not re.search("Era|시대|환불|취소", _note(diff, fab))
+        assert _note(build_state_diff(core, player_country_id=1), fab) == ""  # another country's order is not shown
+        core.step_week()
 
 
 def test_note_tells_waiting_for_a_turn_from_a_real_shortage():
-    core = SimulationCore.load_scenario(S1836, seed=42)
+    core = _stuck_save()
     st = core.state
-    mine = [r for r in range(st.region_id.shape[0]) if int(st.region_owner_country_id[r]) == 0 and FARM in _at(st, r)][:10]
-    _order(core, 4, FAB)
-    for r in mine:
-        _order(core, r, FARM)
-    core.step_week()
-    waiting = projects_waiting_for_capacity(st.construction_queue, 0, float(st.country_construction_capacity[0]), False)
-    open_ids = {q["queue_id"] for q in st.construction_queue if q["points_done"] < q["required_points"]}
-    assert waiting and waiting == open_ids - set(core._prepare_construction_orders()[-1])  # the engine's own hand-out
+    # as saved: the older engine wrote "steel" on farms that only waited, and steel is for sale
+    farms = [q for q in st.construction_queue if q["stalled_reason"] == "MISSING_goods.steel"]
+    assert [q["queue_id"] for q in farms] == [5, 6, 7, 8, 9, 10, 11]
     diff = build_state_diff(core, player_country_id=0)
-    for q in st.construction_queue:
-        note = _note(diff, q["building_id"])
-        assert ("앞선 공사가 건설 능력을 모두 쓰는 중" in note) == (q["queue_id"] in waiting)
-        assert "철강" not in note  # steel is plentiful: the engine's record of these is only that nothing was bought
-    assert projects_waiting_for_capacity(st.construction_queue, 0, 1e9, False) == set()
-    assert projects_waiting_for_capacity(st.construction_queue, 0, 0.0, True) == set()
+    assert all(_note(diff, q["building_id"]) == f"증설 공사 0% — 멈춤: {WAITING}" for q in farms[1:])
+    # the capacity ahead does reach #5 now, so until a week is played its note is what the old save recorded
+    assert _note(diff, farms[0]["building_id"]) == "증설 공사 0% — 멈춤: '철강' 재화 부족"
+    # played on: the engine itself records the wait, the note follows it, and the farms get their turn
+    waited = 0
+    for _ in range(6):
+        core.step_week()
+        diff = build_state_diff(core, player_country_id=0)
+        for q in st.construction_queue:
+            note = _note(diff, q["building_id"])
+            assert (WAITING in note) == (q["stalled_reason"] == "WAITING_CAPACITY") and "철강" not in note
+            waited += WAITING in note
+    assert waited and [q["queue_id"] for q in st.construction_queue] == [1]  # only the one without alloys is left
+
+
+def test_a_recorded_shortage_stays_when_the_good_is_not_for_sale():
+    q = {"queue_id": 1, "country_id": 0, "region_id": 0, "points_done": 0.0, "required_points": 100.0,
+         "stalled_reason": "MISSING_goods.alloys"}
+    behind = {**q, "queue_id": 2, "stalled_reason": "MISSING_goods.steel"}
+
+    def steel(_r, code):
+        return code == "goods.steel"
+
+    assert projects_waiting_for_capacity([q, behind], 0, 100.0, False, steel) == {2}
+    assert projects_waiting_for_capacity([q, behind], 0, 100.0, False, lambda *_a: False) == set()
+    assert projects_waiting_for_capacity([behind, q], 0, 0.0, False, steel) == {2}  # alloys: a real shortage
+    assert projects_waiting_for_capacity([q, behind], 0, 1e9, False, steel) == set()
+    assert projects_waiting_for_capacity([q, behind], 0, 0.0, True, steel) == set()
 
 
 def test_every_recorded_reason_has_korean_words():
@@ -77,6 +123,7 @@ def test_every_recorded_reason_has_korean_words():
     for why, text in (("", "증설 공사 25%"), ("PAUSED", "증설 공사 25% — 멈춤: 건설 일시 중지"),
                       ("INSUFFICIENT_ESCROW", "증설 공사 25% — 멈춤: 공사비 부족"),
                       ("NO_MATERIALS", "증설 공사 25% — 멈춤: 자재 부족"),
+                      ("WAITING_CAPACITY", f"증설 공사 25% — 멈춤: {WAITING}"),
                       ("MISSING_goods.steel", "증설 공사 25% — 멈춤: '철강' 재화 부족")):
         assert construction_note([{**q, "stalled_reason": why}]) == text
     assert construction_note([]) == ""
@@ -91,9 +138,7 @@ def test_region_panel_shows_the_note_of_the_selected_building():
     from game.ui.panels.region_inspector import RegionInspectorPanel
 
     app = QApplication.instance() or QApplication([])
-    core = SimulationCore.load_scenario(S1836, seed=42)
-    _order(core, 4, FAB)
-    core.step_week()
+    core = _stuck_save()
     panel = RegionInspectorPanel()
     panel.update_state(build_state_diff(core, player_country_id=0))
     panel.set_selected_region(4)
@@ -102,6 +147,14 @@ def test_region_panel_shows_the_note_of_the_selected_building():
     table.selectRow(keys.index(FAB))
     assert not label.isHidden() and label.text().endswith(STUCK)
     table.selectRow(keys.index(FARM))
+    assert not label.isHidden() and label.text().endswith(WAITING)
+    core.step_week()
+    core.step_week()
+    core.step_week()
+    panel.update_state(build_state_diff(core, player_country_id=0))  # the farm behind it is finished, the first is not
+    table.selectRow(keys.index(FARM))
     assert label.isHidden() and label.text() == ""
+    table.selectRow(keys.index(FAB))
+    assert label.text().endswith(STUCK)
     panel.deleteLater()
     app.processEvents()
