@@ -34,6 +34,11 @@ def _ice_plant(st, r: int) -> int:
                 if st.bldg_region_id[b] == r and st.bldg_tier[b] == TIER_LIFE_SUPPORT and ICE in st.bldg_in_good_ids[b])
 
 
+def _own_diff(core, r: int):
+    """The screen data of the country that owns base r (PR #43 hides another country's unexplored site)."""
+    return build_state_diff(core, player_country_id=int(core.state.region_owner_country_id[r]))
+
+
 def _line(st, r: int, b: int) -> str:
     return next((x for x in base_lines(st, r) if x.startswith(st.bldg_display_names[b] + ":")), "")
 
@@ -53,7 +58,19 @@ def test_no_cash_beside_a_full_fuel_store():
     line = _line(st, r, b)
     assert fuel > 100.0 and st.bldg_submitted_in_qty[b].sum() == 0.0
     assert "투입 0%" in line and "살 돈이 없어 주문하지 못함" in line and "핵연료 비축" in line
-    assert line in next(x for x in build_state_diff(core).regions if x.region_id == r).support_causes
+    assert line in next(x for x in _own_diff(core, r).regions if x.region_id == r).support_causes
+
+
+def test_another_countrys_unexplored_base_keeps_its_secret():
+    core, st, r, b = _bennu()
+    st.bldg_cash_reserve[b] = 1.0
+    core.step_week()
+    assert base_lines(st, r)
+    row = next(x for x in build_state_diff(core, player_country_id=0).regions if x.region_id == r)
+    assert row.hidden and row.support_causes == ()
+    st.region_explored[r] = 1
+    row = next(x for x in build_state_diff(core, player_country_id=0).regions if x.region_id == r)
+    assert not row.hidden and row.support_causes == base_lines(st, r)
 
 
 def test_cash_for_part_of_the_order_only():
@@ -103,7 +120,7 @@ def test_the_panel_shows_the_lines(monkeypatch):
     st.bldg_cash_reserve[b] = 1.0
     core.step_week()
     panel = RegionInspectorPanel()
-    panel.update_state(build_state_diff(core))
+    panel.update_state(_own_diff(core, r))
     panel.set_selected_region(r)
     assert "살 돈이 없어 주문하지 못함" in panel._overview_lbl.text()
     assert app is not None
