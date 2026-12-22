@@ -13,7 +13,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QKeySequence, QMouseEvent, QPainter, QPen, QShortcut, QWheelEvent
+from PySide6.QtGui import QColor, QFont, QKeySequence, QMouseEvent, QPainter, QPen, QShortcut, QTextCursor, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSlider, QVBoxLayout, QWidget
 
@@ -263,6 +263,7 @@ class Engine1Page(QWidget):
         self.failure = ""
         self._settled = None
         self._legacy_sent = set()
+        self._sky_state = None  # state the open date panel describes
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -278,6 +279,7 @@ class Engine1Page(QWidget):
         self.sky_panel = QPlainTextEdit()
         self.sky_panel.setObjectName("Engine1SkyPanel")
         self.sky_panel.setReadOnly(True)
+        self.sky_panel.setUndoRedoEnabled(False)  # the date line is rewritten in place; keep no edit history
         self.sky_panel.setFixedHeight(230)
         self.sky_panel.hide()
         lay.addWidget(self.sky_panel)
@@ -375,8 +377,25 @@ class Engine1Page(QWidget):
 
     def _toggle_panel(self, on: bool) -> None:
         if on:
-            self.sky_panel.setPlainText(self.session.sky_report())
+            self._fill_panel()
         self.sky_panel.setVisible(bool(on))
+
+    def _fill_panel(self) -> None:
+        self._sky_state = self.session.sky_state
+        self.sky_panel.setPlainText(self.session.sky_report())
+
+    def _set_panel_date(self, line: str) -> None:
+        """Replace the open panel's first line (``sky_report`` starts with ``date_line``) without rebuilding the
+        report: no kernel status or body list is recomputed, and the reader's scroll position is kept."""
+        block = self.sky_panel.document().firstBlock()
+        if block.text() == line:
+            return
+        bar = self.sky_panel.verticalScrollBar()
+        keep = bar.value()
+        cur = QTextCursor(block)
+        cur.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+        cur.insertText(line)
+        bar.setValue(keep)
 
     def set_play(self, index: int) -> None:
         """Preview speed: moves the picture's time only, never the game's."""
@@ -394,7 +413,7 @@ class Engine1Page(QWidget):
         self.reset_preview()
         self._rebuild_bar(busy=self.session.nav.busy())
         if self.sky_panel.isVisible():
-            self.sky_panel.setPlainText(self.session.sky_report())
+            self._fill_panel()
 
     # ------------------------------------------------------------------ navigation
     def open_view(self, view) -> bool:
@@ -442,8 +461,14 @@ class Engine1Page(QWidget):
         self.gl.update()
 
     def _show_time(self) -> None:
-        self.lbl_date.setText(self.session.date_line())
+        line = self.session.date_line()
+        self.lbl_date.setText(line)
         self.lbl_date.setStyleSheet("" if self.session.dated else "QLabel { color: #F6C177; }")
+        if self.sky_panel.isVisible():
+            if self._sky_state != self.session.sky_state:
+                self._fill_panel()  # the picture went from dated to schematic or back while the panel was open
+            else:
+                self._set_panel_date(line)  # same state, new instant: only the date line moves
         h = int(self.session.hour)
         d, r = divmod(abs(h), 24)
         sign = "+" if h >= 0 else "−"
