@@ -652,7 +652,9 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         payload = _resource_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
-    out_path.write_bytes(compressed)
+    from game.atomic_io import atomic_write_bytes  # installer foundation: same bytes, but a failed write keeps the old save
+
+    atomic_write_bytes(out_path, compressed)
     return out_path
 
 
