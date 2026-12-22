@@ -86,12 +86,28 @@ R3 코드에서 그대로 재현했다.
 | R4 시험 45건, R3 제품 코드 | 42 실패, 3 통과(지키는 시험) |
 | R4 시험 45건, R4 코드 | 45 통과 |
 | 하늘 시험 전체(`tests/test_sky_*.py`) | 394 통과, 19 건너뜀(실제 커널이 있어야 도는 기존 시험) |
-| 빠른 전체 시험 | 4절 참고 |
+| 빠른 전체 시험(`e0e0f67`) | 3,243 통과, 7 실패(기존 GL/Qt 7건), 104 건너뜀 |
 | CI | 4절 참고 |
 
 ## 4. 전체 시험과 CI
 
-빠른 전체 시험 결과는 이 보고서를 넣은 커밋에서 돌려 다음 docs 커밋에 적는다. CI(8개 작업)는 푸시한 최종 SHA에서 돌린다.
+빠른 전체 시험(`pytest -m "not slow"`, 186개 시험 파일, 깨끗한 worktree, 코드 head `e0e0f67`):
+
+| 결과 | 수 |
+|---|---|
+| passed | 3,243 |
+| failed | 7 |
+| skipped | 104 |
+
+실패 7건은 이 컨테이너에 GL/Qt 화면이 없어서 나는 기존 7건과 정확히 같다(손대지 않은 main에서도 실패):
+- `test_engine1_app`
+- `test_windows_closeout`
+- `test_device_pixels` [1.25]과 [1.5]
+- `test_engine1_dated_app`
+- `test_m5d_giants_runtime`
+- `test_m5d_detail_draw_failure`
+
+CI(8개 작업)는 이 기록이 들어간 커밋에서 `workflow_dispatch`로 돌렸다. 결과와 정확한 SHA는 푸시 보고에 적는다.
 
 ## 5. 남은 문제와 미검증
 
