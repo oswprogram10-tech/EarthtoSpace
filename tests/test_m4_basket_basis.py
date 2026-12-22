@@ -173,6 +173,15 @@ def test_the_flag_is_read_once_at_the_start(monkeypatch, value, on):
     assert B.is_on(core.state) is on and validate_loaded_state(core.state) == []
 
 
+@pytest.mark.parametrize("value", ["false", "true", "0", "1", "", 0, 1, 1.0, [], np.bool_(True), np.bool_(False)])
+def test_only_true_false_or_nothing_is_taken_as_the_setting(monkeypatch, value):
+    """A text "false" or a 0 is refused, never read as ON; the flag does not decide for a wrong value either."""
+    for flag in ("0", "1"):
+        monkeypatch.setenv(B.ENV_FLAG, flag)
+        with pytest.raises(B.BasketBasisError, match="True·False·None"):
+            SimulationCore.load_scenario(ROOT / "data" / "scenario_1957.json", basket_basis=value)
+
+
 def test_not_in_m1_and_never_with_another_test(monkeypatch):
     m1 = ROOT / "data" / "m1_scenario.json"
     with pytest.raises(B.BasketBasisError, match="1836·1957·2035"):

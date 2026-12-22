@@ -67,7 +67,9 @@ def is_on(state) -> bool:
 
 def maybe_enable(state, requested: bool | None, scenario_id: str) -> None:
     """Loader hook. ``requested`` None reads the environment flag; an explicit True refuses a wrong start."""
-    want = os.environ.get(ENV_FLAG, "") == "1" if requested is None else bool(requested)
+    if requested is not None and type(requested) is not bool:  # "false" and 0 must never switch the test on
+        raise BasketBasisError(f"basket_basis는 True·False·None만 받습니다(받은 값 {requested!r})")
+    want = os.environ.get(ENV_FLAG, "") == "1" if requested is None else requested
     if not want:
         return
     why = ""
