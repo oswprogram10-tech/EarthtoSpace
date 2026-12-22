@@ -66,7 +66,7 @@ def subset(segs, keep=KEEP):
 def pin(man: dict, raw: bytes) -> dict:
     man = copy.deepcopy(man)
     man["files"][DERIV].update(status="pinned", bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), hold_reason=None)
-    man["files"][DERIV]["recipe"].update(begin_tdb="1800-01-02", end_tdb="2199-12-30")
+    man["files"][DERIV]["recipe"].update(begin_tdb="1836-01-01", end_tdb="2101-01-01")  # what the synthetic file holds
     return man
 
 
@@ -176,7 +176,7 @@ def test_a_manifest_that_does_not_describe_the_files_exactly_is_refused(tmp_path
     assert any(word in p for p in M.problems(man, SC.load())), M.problems(man, SC.load())
     cat = A.make_files(tmp_path)
     with pytest.raises(SkyDataUnavailable, match="manifest"):
-        A.ExtendedSky(tmp_path, A.SimpleNamespace(spk=A.StubSpk(), kernel_dir=tmp_path), cat, man)
+        A.ExtendedSky(tmp_path, A.SimpleNamespace(spk=A.StubSpk(), kernel_dir=tmp_path), A.cat_bytes(cat), man)
 
 
 # ---------------------------------------------------------------------------------- derivative at run time

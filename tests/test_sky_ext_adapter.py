@@ -117,9 +117,16 @@ def make_files(folder: Path) -> dict:
     return cat
 
 
+def cat_bytes(cat: dict) -> bytes:
+    """A synthetic catalogue as file bytes: the adapter reads bytes, hashes them and parses the same bytes."""
+    return json.dumps(cat, ensure_ascii=False, indent=1).encode("utf-8")
+
+
 def synced(cat: dict, man: dict | None = None) -> dict:
-    """The shipped manifest with the synthetic files' sizes and MD5s (the catalogue copy carries the same ones)."""
+    """The shipped manifest with the synthetic files' sizes and MD5s (the catalogue copy carries the same ones), bound
+    to the synthetic catalogue's bytes."""
     man = copy.deepcopy(MAN if man is None else man)
+    man["catalogue"]["sha256"] = hashlib.sha256(cat_bytes(cat)).hexdigest()
     for f in man["files"].values():
         if f["role"] == "source":
             k = cat["sources"][f["catalogue_source"]]["kernel"]
@@ -128,7 +135,7 @@ def synced(cat: dict, man: dict | None = None) -> dict:
 
 
 def open_sky(folder: Path, cat: dict, man: dict | None = None, spk=None) -> ExtendedSky:
-    return ExtendedSky(folder, SimpleNamespace(spk=spk or StubSpk(), kernel_dir=folder), cat, synced(cat, man))
+    return ExtendedSky(folder, SimpleNamespace(spk=spk or StubSpk(), kernel_dir=folder), cat_bytes(cat), synced(cat, man))
 
 
 @pytest.fixture(scope="module")
@@ -615,7 +622,7 @@ def test_with_the_real_de440_and_pck(full):
     from game.sky.provider import SkyProvider
     cat = copy.deepcopy(full.cat)
     cat["sources"]["pck00011"] = CAT["sources"]["pck00011"]
-    sky = ExtendedSky(full.dir, SkyProvider(KDIR), cat, synced(cat))
+    sky = ExtendedSky(full.dir, SkyProvider(KDIR), cat_bytes(cat), synced(cat))
     assert {f.status for f in sky.files.values()} == {"ok"}
     for k, b in BODIES.items():
         if b["orbit"]["center_naif_id"] not in OTHER_BARYCENTER:

@@ -17,8 +17,10 @@ small-body files have no fixed hash and are checked by body and orbit solution (
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / "assets" / "sky" / "s32_ext_manifest.json"
@@ -64,7 +66,43 @@ DERIVATIVE_KEYS = {"role", "derived_from", "tool", "recipe", "bytes", "md5", "sh
                    "header_pairs", "used_pairs", "relative_planetary_ephemeris", "review", "status", "hold_reason"}
 OPTIONAL_KEYS = {"note"}
 RECIPE_KEYS = {"bodies", "must_cover_tdb", "must_cover_interval", "begin_tdb", "end_tdb"}
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # ASCII digits only; fullmatch, so nothing before or after
+
+
+def iso_day(v) -> date | None:
+    """The date if ``v`` is exactly a real ISO day "YYYY-MM-DD" (a str, no time, no spaces, no extra text), else None.
+    Dates are always compared as dates: string order is not date order for a malformed day."""
+    if type(v) is not str or not _DAY.fullmatch(v):
+        return None
+    try:
+        return date(int(v[:4]), int(v[5:7]), int(v[8:10]))
+    except ValueError:  # 2100-14-77, 1836-02-30
+        return None
+
+
+def _range_problems(where: str, v) -> list[str]:
+    """[begin, end] of exact ISO days with begin before end."""
+    if not (isinstance(v, list) and len(v) == 2):
+        return [f"{where}: must be [begin, end]"]
+    days = [iso_day(x) for x in v]
+    if None in days:
+        return [f"{where}: {v} is not two exact ISO dates (YYYY-MM-DD)"]
+    return [] if days[0] < days[1] else [f"{where}: begin {v[0]} must be before end {v[1]}"]
+
+
+def _placeholder(hexdigits: str) -> bool:
+    return len(set(hexdigits)) == 1  # 000..0, fff..f: a slot left unfilled, not a digest or a commit
+
+
+def catalogue_sha256(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def recipe_days(entry: dict) -> tuple[date, date] | None:
+    """The SPKSUB begin/end of a derivative as dates (half-open like the game window), None when not recorded."""
+    r = entry.get("recipe") or {}
+    b, e = iso_day(r.get("begin_tdb")), iso_day(r.get("end_tdb"))
+    return (b, e) if b and e else None
 
 
 def exact_int(v) -> bool:
@@ -107,10 +145,20 @@ def orbit_files(cat: dict) -> dict[str, dict]:
     return out
 
 
-def problems(man: dict, cat: dict) -> list[str]:
-    """Every way the manifest fails to describe the catalogue's files exactly. Empty means usable. Never raises."""
+def problems(man: dict, cat: dict, catalogue_bytes: bytes | None = None) -> list[str]:
+    """Every way the manifest fails to describe the catalogue's files exactly. Empty means usable. Never raises.
+
+    ``catalogue_bytes``: the catalogue file exactly as read (``cat`` parsed from them). When given, the manifest's
+    catalogue SHA-256 must be theirs; the adapter always gives them (``checked``)."""
     try:
-        return _problems(man, cat)
+        out = _problems(man, cat)
+        if catalogue_bytes is not None:
+            c = man.get("catalogue") if isinstance(man, dict) else None
+            have = catalogue_sha256(bytes(catalogue_bytes))
+            if not isinstance(c, dict) or c.get("sha256") != have:
+                out.append(f"catalogue: the manifest's SHA-256 {c.get('sha256') if isinstance(c, dict) else None} "
+                           f"is not that of the catalogue read ({have})")
+        return out
     except Exception as e:  # a malformed manifest is a problem to report, not a crash
         return [f"malformed manifest: {type(e).__name__}: {e}"]
 
@@ -127,8 +175,13 @@ def _problems(man: dict, cat: dict) -> list[str]:
         out.append(f"anchor must be {ANCHOR}: every centre comes from DE440, never from a file's own copy")
     c = man.get("catalogue")
     out += _keys("catalogue", c, {"path", "commit", "sha256"})
-    if isinstance(c, dict) and not (_HEX["sha256"].fullmatch(str(c.get("sha256"))) and re.fullmatch(r"[0-9a-f]{40}", str(c.get("commit")))):
-        out.append("catalogue: commit and sha256 must be full lowercase hex")
+    if isinstance(c, dict):
+        sha, commit = c.get("sha256"), c.get("commit")
+        if not (type(sha) is str and _HEX["sha256"].fullmatch(sha) and type(commit) is str
+                and re.fullmatch(r"[0-9a-f]{40}", commit)):
+            out.append("catalogue: commit and sha256 must be full lowercase hex")
+        elif _placeholder(sha) or _placeholder(commit):
+            out.append("catalogue: commit or sha256 is a placeholder (one digit repeated), not a reference")
     g = man.get("generated")
     out += _keys("generated", g, {"role", "name", "check"})
     if isinstance(g, dict) and g.get("role") != "generated":
@@ -170,6 +223,7 @@ def _source_problems(name, f, hp, used, want, cat) -> list[str]:
     published = PUBLISHED_HEADERS.get(name)
     if published is None:
         return [f"{name}: no published header is on record for this file"]
+    out += _range_problems(f"{name}: header_coverage_tdb", f.get("header_coverage_tdb"))
     if tuple(hp) != published[0]:
         out.append(f"{name}: header pairs {hp} are not the published header {list(published[0])}")
     if f.get("header_coverage_tdb") != list(published[1]):
@@ -226,9 +280,18 @@ def _derivative_problems(name, f, header, used, sources) -> list[str]:
         out.append(f"{name}: planetary ephemeris differs from its parent")
     if list(recipe.get("must_cover_tdb", [])) != list(WINDOW) or recipe.get("must_cover_interval") != WINDOW_INTERVAL:
         out.append(f"{name}: must cover the game window {WINDOW}, {WINDOW_INTERVAL}")
-    for end in ("begin_tdb", "end_tdb"):
-        if recipe.get(end) is not None and not (isinstance(recipe[end], str) and _DAY.match(recipe[end])):
-            out.append(f"{name}: recipe {end} must be null or a TDB date as given to SPKSUB")
+    out += _range_problems(f"{name}: recipe must_cover_tdb", recipe.get("must_cover_tdb"))
+    ends = [recipe.get("begin_tdb"), recipe.get("end_tdb")]
+    if (ends[0] is None) != (ends[1] is None):
+        out.append(f"{name}: recipe begin_tdb and end_tdb: both or neither (the SPKSUB range is one record)")
+    elif ends[0] is not None:
+        days = [iso_day(x) for x in ends]
+        if None in days:
+            out.append(f"{name}: recipe begin_tdb/end_tdb {ends} must be exact ISO dates (YYYY-MM-DD) as given to SPKSUB")
+        elif not days[0] < days[1]:
+            out.append(f"{name}: recipe begin {ends[0]} must be before end {ends[1]}")
+        elif not (days[0] <= iso_day(WINDOW[0]) and iso_day(WINDOW[1]) <= days[1]):
+            out.append(f"{name}: recipe {ends[0]}..{ends[1]} does not hold the game window [{WINDOW[0]}, {WINDOW[1]})")
     status = f.get("status")
     if status == "pinned":
         if not (exact_int(f.get("bytes")) and f["bytes"] > 0):
@@ -247,8 +310,11 @@ def _derivative_problems(name, f, header, used, sources) -> list[str]:
     return out
 
 
-def checked(man: dict, cat: dict) -> dict:
-    p = problems(man, cat)
+def checked(man: dict, cat: dict, catalogue_bytes: bytes) -> dict:
+    """The manifest if usable at run time: it must also be bound to the catalogue bytes actually read."""
+    if not isinstance(catalogue_bytes, (bytes, bytearray)):
+        raise TypeError("checked() needs the catalogue file's bytes")
+    p = problems(man, cat, catalogue_bytes)
     if p:
         raise ManifestError("; ".join(p))
     return man

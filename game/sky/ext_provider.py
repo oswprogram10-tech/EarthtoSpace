@@ -54,7 +54,7 @@ from .naif_text import TextKernelError, parse_text_kernel_checked
 from .orientation import IauModel
 from .provider import SkyDataUnavailable, SkyRangeError
 from .spk_ext import SpkFile, comment_area
-from .timescale import RANGE_END_ET, RANGE_START_ET, SkyInstant
+from .timescale import RANGE_END_ET, RANGE_START_ET, SkyInstant, et_from_tdb_calendar
 
 SSB, SUN = 0, 10
 ANCHOR_FILE, ANCHOR_EPHEMERIS = "de440.bsp", "DE440"  # the base set every centre is taken from
@@ -177,16 +177,29 @@ def _md5(path: Path) -> str:
 
 
 class ExtendedSky:
-    def __init__(self, ext_dir: str | Path, base, catalog: dict | None = None, manifest: dict | None = None):
-        """``base``: a loaded SkyProvider. A missing or bad external file only affects the bodies that need it."""
-        self.catalog = SC.load() if catalog is None else catalog
+    def __init__(self, ext_dir: str | Path, base, catalog: bytes | None = None, manifest: dict | None = None):
+        """``base``: a loaded SkyProvider. A missing or bad external file only affects the bodies that need it.
+
+        ``catalog``: the catalogue file's bytes; None reads the shipped file. They are read once, hashed and parsed
+        from the same bytes, and the manifest must name their SHA-256: an already parsed dict cannot be bound to it."""
+        if catalog is None:
+            try:
+                catalog = SC.CATALOG_PATH.read_bytes()
+            except OSError as e:
+                raise SkyDataUnavailable(f"cannot read the source catalogue: {e}") from e
+        if not isinstance(catalog, (bytes, bytearray)):
+            raise TypeError("catalog must be the catalogue file's bytes (or None for the shipped file), "
+                            f"not {type(catalog).__name__}: only bytes can be checked against the manifest's SHA-256")
+        catalog = bytes(catalog)
+        self.catalog = SC.loads(catalog)
+        self.catalog_sha256 = M.catalogue_sha256(catalog)
         self.dir, self.base = Path(ext_dir), base
         self.bodies = {b["body_id"]: b for b in self.catalog["bodies"]}
         for c in sorted({b["orbit"]["center_naif_id"] for b in self.bodies.values()}):
             if not base.spk.covers(c, SSB, RANGE_START_ET, RANGE_END_ET):
                 raise SkyDataUnavailable(f"the base ephemeris has no {c} wrt the SSB for the whole window")
         try:
-            self.manifest = M.checked(M.load() if manifest is None else manifest, self.catalog)
+            self.manifest = M.checked(M.load() if manifest is None else manifest, self.catalog, catalog)
         except M.ManifestError as e:
             raise SkyDataUnavailable(f"the external file manifest does not match the catalogue: {e}") from e
         self._window = (RANGE_START_ET, RANGE_END_ET)  # = M.WINDOW, half-open [1836-01-01, 2101-01-01) TDB
@@ -305,7 +318,7 @@ class ExtendedSky:
     def _open_derivative(self, name: str, key: str, entry: dict) -> None:
         if entry["status"] != "pinned":
             return self._note(name, key, "hold", "manifest", entry["hold_reason"])
-        path, check = self.dir / name, "manifest: size, SHA-256, exact pairs, type and window"
+        path, check = self.dir / name, "manifest: size, SHA-256, exact pairs, type, window and SPKSUB range"
         try:
             size = path.stat().st_size
             if size != entry["bytes"]:
@@ -313,13 +326,20 @@ class ExtendedSky:
             if _sha256(path) != entry["sha256"]:
                 raise DafError("SHA-256 differs from the pinned one")
             pairs = {tuple(p) for p in entry["header_pairs"]}
+            b, e = M.recipe_days(entry)  # a pinned entry always has them (manifest check)
+            rb, re_ = (et_from_tdb_calendar(d.year, d.month, float(d.day)) for d in (b, e))
+
+            def holds(spk: SpkFile, t: int, lo: float, hi: float) -> bool:  # every instant of [lo, hi)
+                last = float(np.nextafter(hi, -np.inf))
+                return any(a <= lo and last <= z for a, z in spk.coverage(t))
 
             def layout(spk: SpkFile) -> None:
                 self._check_layout(spk, pairs, exact=True)
-                lo, last = self._window[0], float(np.nextafter(self._window[1], -np.inf))
-                for t in spk.targets():  # every instant of [lo, hi): from lo to the last double before hi
-                    if not any(a <= lo and last <= z for a, z in spk.coverage(t)):
+                for t in spk.targets():
+                    if not holds(spk, t, *self._window):
                         raise DafError(f"{t} does not cover the game window [1836-01-01, 2101-01-01) TDB without a hole")
+                    if not holds(spk, t, rb, re_):  # the manifest may not claim more than the file holds
+                        raise DafError(f"{t} does not cover its recorded SPKSUB range [{b}, {e}) TDB without a hole")
             self._spk[name] = self._open_checked(path, layout)
             self._note(name, key, "ok", check)
         except (OSError, DafError) as e:
