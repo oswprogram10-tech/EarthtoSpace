@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from endgame import calendar as cal
-from endgame.preview import UNDECIDED, build_preview, format_preview_lines, sol_status
+from endgame.preview import UNDECIDED, build_preview, format_diagnostic_lines, format_preview_lines, sol_status
 from endgame.raw_metrics import MILESTONE_IDS, NOT_STORED, collect_raw_metrics, gdp_by_country
 from endgame.score import COMPONENTS, WEIGHTS, NormalizedInput, ScoreInputError, validate_inputs, weighted_total
 from game.core.constants import LAYER_EARTH
@@ -28,7 +28,7 @@ from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 from game.core.state_diff import build_state_diff
 from game.politics.independence import compute_region_independence_metrics
-from game.space.missions import MILESTONE_NAME_BY_ID
+from game.space.missions import M3_MISSION_SPECS, MILESTONE_NAME_BY_ID, advance_missions_week
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = {"1836": "data/scenario_1836.json", "1957": "data/scenario_1957.json", "2035": "data/scenario_2035.json"}
@@ -190,29 +190,91 @@ def test_the_eleven_milestones_and_their_stored_records():
     leo = next(m for m in raw.milestones if m.milestone_id == "milestone.leo_expansion")
     # The stock 2035 start lists USA as first holder but gives no country record: reported, not repaired.
     assert leo.recorded_order == ("USA",) and leo.achievers == ()
+    assert leo.reward_record_status == "order_only_rank_unknown" and leo.verified_shared_award == () and leo.rank is None
     assert raw.record_issues == ("milestone.leo_expansion: USA is in global_milestones but not in country_milestones",)
-    assert all("not stored" in n or "cannot be separated" in n or "keeps only" in n or "first three" in n
+    assert all(m.rank is None for m in raw.milestones)
+    assert all("not stored" in n or "cannot be separated" in n or "keeps only" in n or "not a rank" in n
                for n in NOT_STORED)
+    assert not any("first three" in n for n in NOT_STORED)
+    # The player view counts only the country's own record (0/11) and says the records disagree.
+    pv = build_preview(_core("2035").state)
+    usa = next(c for c in pv.countries if c.tag == "USA")
+    ms = dict((k.name, k.raw) for k in usa.components)["milestone"]
+    assert ms["achieved"] == [] and ms["record_mismatch"] == ["milestone.leo_expansion"]
+    assert ms["reward_record"]["milestone.leo_expansion"]["rank"] is None
+    line = next(x for x in format_preview_lines(pv) if x.startswith("- 미합중국"))
+    assert "마일스톤 0/11" in line and "기록이 서로 맞지 않는 마일스톤 1개" in line
 
 
-def test_milestone_records_fixture_keep_order_without_inventing_ranks():
-    """Separate fixture (test copy only): four achievers, two of them co-winners in play. The collector reports the
-    stored order and the achievers; co-rank, week and rank after the third are not in the records."""
+def _arrive_same_week(st, tags, mission_id="mission.first_satellite"):
+    """Separate fixture (test copy only): the given countries' missions arrive in the same weekly tick, resolved by the
+    game's own ``advance_missions_week`` (reliability 1.0 so the roll always succeeds)."""
+    spec = M3_MISSION_SPECS[mission_id]
+    for t in tags:
+        st.active_missions.append({
+            "country_id": st.country_code_to_idx[t], "country_tag": t, "mission_id": mission_id, "mission_name": spec.name,
+            "safety_mode": 0, "launch_site_id": -1, "target_region_id": -1, "reliability": 1.0, "remaining_weeks": 1,
+            "total_weeks": spec.duration_weeks, "prestige_reward": float(spec.prestige_reward),
+            "started_week": int(st.current_week),
+        })
+    advance_missions_week(st)
+
+
+def test_four_same_week_achievers_share_one_award_and_get_no_invented_rank():
     st = _core("1957").state
     tags = list(st.country_idx_to_code)
+    before = [float(x) for x in st.country_prestige]
+    _arrive_same_week(st, tags[:4])
     ms = "milestone.first_satellite"
-    st.global_milestones[ms] = tags[:3]
-    for t in tags[:4]:
-        st.country_milestones[t] = [ms]
-    st.global_milestones["milestone.unknown_test_id"] = [tags[0]]
+    # The game's award rule: all four get the first award (150) + the mission reward (40), the list holds four.
+    assert [float(st.country_prestige[c]) - before[c] for c in range(6)] == [190.0] * 4 + [0.0, 0.0]
+    assert len(st.global_milestones[ms]) == 4
     raw = collect_raw_metrics(st)
     rec = next(m for m in raw.milestones if m.milestone_id == ms)
-    assert rec.recorded_order == tuple(tags[:3]) and rec.achievers == tuple(tags[:4])
-    assert [len(c.milestones) for c in raw.countries] == [1, 1, 1, 1, 0, 0]
-    assert raw.record_issues == ("global_milestones has an id outside the 11-milestone catalogue: milestone.unknown_test_id",)
+    assert rec.recorded_order == tuple(st.global_milestones[ms])  # stored order kept as it is
+    assert rec.reward_record_status == "shared_award_verified" and rec.rank is None
+    assert rec.verified_shared_award == rec.recorded_order[2:]
+    assert raw.record_issues == ()
     pv = build_preview(st)
-    fourth = next(c for c in pv.countries if c.tag == tags[3])
-    assert dict((k.name, k.raw) for k in fourth.components)["milestone"]["recorded_first_three_positions"] == {}
+    for c in pv.countries[:4]:
+        rr = dict((k.name, k.raw) for k in c.components)["milestone"]["reward_record"][ms]
+        assert rr["rank"] is None and rr["stored_position_not_rank"] in (1, 2, 3, 4)
+        assert rr["shared_award_verified"] == (c.tag in rec.recorded_order[2:])
+    fourth = next(c for c in pv.countries if c.tag == rec.recorded_order[3])
+    assert dict((k.name, k.raw) for k in fourth.components)["milestone"]["reward_record"][ms]["shared_award_verified"]
+    assert not any("recorded_first_three" in str(k.raw) for c in pv.countries for k in c.components)
+
+
+def test_three_or_fewer_entries_keep_order_and_leave_the_rank_unknown():
+    """Two weeks: two countries together, then two more (list reaches four only across ticks with 2 before)."""
+    st = _core("1957").state
+    tags = list(st.country_idx_to_code)
+    _arrive_same_week(st, tags[:2])
+    ms = "milestone.first_satellite"
+    rec = next(m for m in collect_raw_metrics(st).milestones if m.milestone_id == ms)
+    # Two tied first-place recipients: the record cannot show the tie, so the rank stays unknown, not 1st and 2nd.
+    assert rec.reward_record_status == "order_only_rank_unknown" and rec.verified_shared_award == () and rec.rank is None
+    st.current_week += 1
+    before = [float(x) for x in st.country_prestige]
+    _arrive_same_week(st, tags[2:4])
+    assert [float(st.country_prestige[c]) - before[c] for c in range(2, 4)] == [37.5 + 40.0] * 2  # game rule: 2 entries before the tick -> rewards[2], the 3rd award
+    rec = next(m for m in collect_raw_metrics(st).milestones if m.milestone_id == ms)
+    assert rec.reward_record_status == "shared_award_verified" and rec.verified_shared_award == rec.recorded_order[2:]
+    # A fifth achiever after the list is full gets the milestone without a reward entry.
+    st.current_week += 1
+    _arrive_same_week(st, [tags[4]])
+    raw = collect_raw_metrics(st)
+    rec = next(m for m in raw.milestones if m.milestone_id == ms)
+    assert tags[4] in rec.achievers and tags[4] not in rec.recorded_order and len(rec.recorded_order) == 4
+    assert [len(c.milestones) for c in raw.countries] == [1, 1, 1, 1, 1, 0]
+
+
+def test_unknown_record_ids_are_reported_not_repaired():
+    st = _core("1957").state
+    st.global_milestones["milestone.unknown_test_id"] = [st.country_idx_to_code[0]]
+    raw = collect_raw_metrics(st)
+    assert raw.record_issues == ("global_milestones has an id outside the 11-milestone catalogue: milestone.unknown_test_id",)
+    assert all(len(c.milestones) == 0 for c in raw.countries)
 
 
 # ------------------------------------------------------------------------------------------------ preview
@@ -227,7 +289,19 @@ def test_preview_is_incomplete_and_never_judges(key):
             assert k.normalized is None and k.reason == UNDECIDED[k.name] and k.weight == WEIGHTS[k.name]
     assert pv.sol.status == "NOT_JUDGED"
     text = "\n".join(format_preview_lines(pv))
-    assert "합계 미산출" in text and "자동 결산·승리 판정 없음" in text and "판정 안 함" in text
+    assert "점수와 순위는 계산하지 않습니다" in text and "승자를 정하지 않습니다" in text and "판정하지 않습니다" in text
+    # Player view: natural language, calendar weeks 1..52, names; no canon reference, codes, tags or internal index.
+    b = pv.raw.boundary
+    assert f"{b.current_year}년 {b.current_week_of_year}주차" in text
+    for internal in ("§", "v4.4", "SF-U11", "DIP", "INCOMPLETE", "NOT_JUDGED", "m5c.", "review.", "milestone.",
+                     f"주 {b.current_week}", f"(주 {b.current_week})", "W01", "W52"):
+        assert internal not in text, internal
+    for c in pv.countries:
+        assert c.name in text
+        if c.name != c.tag:
+            assert f"- {c.tag}" not in text
+    diag = "\n".join(format_diagnostic_lines(pv))
+    assert "§8.5.7" in diag and f"current_week={b.current_week} (0-based)" in diag and "NOT_JUDGED" in diag
 
 
 def test_sol_is_read_from_the_existing_definition_and_not_judged():
@@ -258,7 +332,8 @@ def test_play_continues_through_2100_and_save_reopen_is_identical(key, tmp_path)
     assert int(st.current_week) == W01[key]
     pv = build_preview(st)
     assert pv.raw.boundary.reached_2100 and pv.winner is None and all(c.total is None for c in pv.countries)
-    assert "샌드박스" in "\n".join(format_preview_lines(pv))
+    assert "2100년이 되었습니다. 게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다." in format_preview_lines(pv)
+    assert "reached_2100=True" in "\n".join(format_diagnostic_lines(pv))
     p = save_simulation(core, tmp_path / "w01.sgs")
     again = load_simulation(p)
     assert again.get_state_hash() == core.get_state_hash() and _raw(again) == _raw(core)

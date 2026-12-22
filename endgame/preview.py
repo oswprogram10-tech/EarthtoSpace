@@ -4,6 +4,12 @@ The canonical formula (§8.5.7) needs four inputs normalized to 0..1000. No norm
 normalized value here is ``None`` with the reason, the total is ``None`` and the status is ``INCOMPLETE``. The SOL early
 victory is read from the existing polity definition record and reported as not judged. Nothing here writes to the
 state, ends the game or decides a winner; play simply continues past 2100 (sandbox), as it already does.
+
+Two text views, neither wired into the game:
+- ``format_preview_lines``: the player view, plain Korean, calendar dates only (year and week 1..52), country names,
+  no codes, ids, document references or internal week indexes;
+- ``format_diagnostic_lines``: the developer view with the canon reference, internal 0-based week indexes, country
+  tags, record status codes and the SOL definition ids.
 """
 
 from __future__ import annotations
@@ -96,7 +102,6 @@ def sol_status() -> SolStatus:
 
 def build_preview(st) -> Preview:
     raw = collect_raw_metrics(st)
-    by_ms = {m.milestone_id: m for m in raw.milestones}
     space_by_owner: dict[str, list] = {}
     for r in raw.space_regions:
         if r.owner is not None:
@@ -114,10 +119,20 @@ def build_preview(st) -> Preview:
                 "self_sufficiency_instant": {r.code: round(r.self_sufficiency_instant, 6) for r in regions},
             },
             "milestone": {
-                "achieved": list(c.milestones),
-                "recorded_first_three_positions": {
-                    m: by_ms[m].recorded_order.index(c.tag) + 1 for m in c.milestones if c.tag in by_ms[m].recorded_order
+                "achieved": list(c.milestones),  # from country_milestones only; nothing is added from other records
+                # The country's entries in the stored reward list. The position is the stored append order, NOT a
+                # rank: same-week recipients share one award and the list can be longer than three.
+                "reward_record": {
+                    m.milestone_id: {
+                        "stored_position_not_rank": m.recorded_order.index(c.tag) + 1,
+                        "shared_award_verified": c.tag in m.verified_shared_award,
+                        "rank": None,
+                    }
+                    for m in raw.milestones if c.tag in m.recorded_order
                 },
+                # In the reward list but not in the country's own record: the records disagree; not counted.
+                "record_mismatch": [m.milestone_id for m in raw.milestones
+                                    if c.tag in m.recorded_order and c.tag not in m.achievers],
             },
         }
         comps = tuple(ComponentPreview(k, WEIGHTS[k], raws[k], None, UNDECIDED[k]) for k in COMPONENTS)
@@ -125,21 +140,59 @@ def build_preview(st) -> Preview:
     return Preview(CANON_REF, raw, tuple(countries), SETTLEMENT_UNDECIDED, sol_status())
 
 
+def _date(year: int, week: int) -> str:
+    return f"{year}년 {week}주차"
+
+
 def format_preview_lines(pv: Preview) -> list[str]:
-    """Plain Korean text lines (standalone; not wired into the HUD)."""
+    """Player view: plain Korean, calendar dates (week of year 1..52), country names; no codes or internal indexes.
+    Standalone; not wired into the HUD."""
     b = pv.raw.boundary
     lines = [
-        f"2100년 결산 미리보기 — {pv.canon}",
-        f"현재 {b.current_year}년 W{b.current_week_of_year:02d} (주 {b.current_week}), 2100 W01 = 주 {b.w01_week}, W52 = 주 {b.w52_week}",
-        ("2100년 이후: 게임은 계속된다(샌드박스). 자동 결산·승리 판정 없음." if b.reached_2100
-         else f"2100 W01까지 {b.weeks_until_w01}주. 자동 결산·승리 판정 없음."),
-        "점수 = 0.30×위신 + 0.30×GDP + 0.25×우주 인구·자급 + 0.15×마일스톤 (각 0~1000). 정규화 규칙 미정 → 합계 미산출.",
+        "2100년 결산 미리보기 (아직 완성되지 않은 계산)",
+        f"지금은 {_date(b.current_year, b.current_week_of_year)}입니다. 결산 해는 2100년(1주차~52주차)입니다.",
+        ("2100년이 되었습니다. 게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다." if b.reached_2100
+         else f"2100년 1주차까지 {b.weeks_until_w01}주 남았습니다. 그때도 게임은 계속되며, 자동으로 승자를 정하지 않습니다."),
+        "점수는 위신 30%, 경제 규모(GDP) 30%, 우주 인구와 자급 25%, 우주 업적(마일스톤) 15%를 더해 정합니다.",
+        "각 항목을 0~1000점으로 바꾸는 방법이 아직 정해지지 않아 점수와 순위는 계산하지 않습니다. 아래는 지금의 실제 값입니다.",
     ]
     for c in pv.countries:
         raw = {k.name: k.raw for k in c.components}
-        lines.append(
-            f"- {c.tag}: 위신 {raw['prestige']['prestige']:.1f} · GDP(주간) {raw['gdp']['gdp_weekly_value_added']:,.0f} · "
-            f"우주 인구 {raw['space']['non_earth_pop']:,} · 마일스톤 {len(raw['milestone']['achieved'])}/11 · 합계 미정")
-    lines.append("미정: " + ", ".join(pv.settlement_undecided))
-    lines.append(f"SOL 조기 승리: 판정 안 함 ({pv.sol.status})")
+        ms = raw["milestone"]
+        line = (f"- {c.name}: 위신 {raw['prestige']['prestige']:,.0f}, 지난주 GDP {raw['gdp']['gdp_weekly_value_added']:,.0f}, "
+                f"우주 인구 {raw['space']['non_earth_pop']:,}명, 마일스톤 {len(ms['achieved'])}/11")
+        if ms["record_mismatch"]:
+            line += (f" (기록이 서로 맞지 않는 마일스톤 {len(ms['record_mismatch'])}개: 달성 여부가 확실하지 않아 "
+                     "개수에 넣지 않았습니다)")
+        lines.append(line + ", 점수 미정")
+    lines.append("마일스톤을 같은 주에 함께 달성한 나라들은 같은 보상을 받습니다. 저장된 순서는 순위가 아닙니다.")
+    lines.append("아직 정해지지 않은 것: 결산 시점, 동점 처리, 결산에 넣을 나라.")
+    lines.append("태양계 통합 연방 조기 승리: 조건이 아직 정해지지 않아 판정하지 않습니다.")
+    return lines
+
+
+def format_diagnostic_lines(pv: Preview) -> list[str]:
+    """Developer view: canon reference, internal 0-based week indexes, tags, record status codes, SOL ids."""
+    b = pv.raw.boundary
+    lines = [
+        f"canon: {pv.canon}",
+        f"current_week={b.current_week} (0-based) -> {b.current_year} W{b.current_week_of_year:02d}; "
+        f"2100 W01 = week {b.w01_week}, W52 = week {b.w52_week}; reached_2100={b.reached_2100}",
+        "status: INCOMPLETE (no normalization rule), total=None, winner=None",
+    ]
+    for c in pv.countries:
+        raw = {k.name: k.raw for k in c.components}
+        lines.append(f"- {c.tag}: prestige={raw['prestige']['prestige']!r} gdp_week={raw['gdp']['gdp_weekly_value_added']!r} "
+                     f"non_earth_pop={raw['space']['non_earth_pop']} milestones={raw['milestone']['achieved']} "
+                     f"reward_record={raw['milestone']['reward_record']} mismatch={raw['milestone']['record_mismatch']}")
+    for m in pv.raw.milestones:
+        if m.recorded_order or m.achievers:
+            lines.append(f"  {m.milestone_id}: stored={list(m.recorded_order)} achievers={list(m.achievers)} "
+                         f"status={m.reward_record_status} shared={list(m.verified_shared_award)} rank=None")
+    lines += [f"record_issue: {x}" for x in pv.raw.record_issues]
+    lines += [f"not_stored: {x}" for x in pv.raw.not_stored]
+    lines.append("settlement_undecided: " + "; ".join(pv.settlement_undecided))
+    s = pv.sol
+    lines.append(f"SOL: {s.status} definition={s.definition_id} engine_ref={s.engine_ref} "
+                 f"tech={s.requires_tech_key} permanent_id={s.requires_tech_permanent_id}")
     return lines

@@ -13,7 +13,13 @@ Sources, each the existing single source:
   value of ``game.politics.independence._compute_local_self_sufficiency_pct`` (local goods; separate atmosphere /
   airless rules), which only reads the state.
 - milestones: the 11 ids of ``game.space.missions`` (6 of 2035, 5 of 1957) and the stored records
-  ``global_milestones`` (first three recipients of the rank reward) and ``country_milestones`` (every achiever).
+  ``global_milestones`` (the reward list) and ``country_milestones`` (every achiever).
+
+The reward list is not a ranking. Under the award rule of ``game.space.missions.advance_missions_week`` every country
+that completes the milestone in one weekly tick while the list held fewer than three entries before that tick is
+appended (in processing order) and receives the same reward, ``rewards[entries before the tick]``. Four countries in
+the first week therefore make a list of four, all first. The list position is kept as stored and never presented as a
+rank; the collector only adds what the stored list proves (see ``MilestoneRecord.reward_record_status``).
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ from game.core.constants import LAYER_EARTH
 from game.politics.independence import _compute_local_self_sufficiency_pct
 from game.space.missions import M3_MILESTONE_DEFS, MILESTONE_DEFS
 
-# The catalogue, in the game's own order: (id, name, set, prestige rewards by recorded rank 1..3)
+# The catalogue, in the game's own order: (id, name, set, prestige rewards by entries before the tick: 0, 1, 2)
 MILESTONE_CATALOGUE: tuple[tuple[str, str, str, tuple[float, float, float]], ...] = tuple(
     (m[0], m[1], "2035", tuple(m[2])) for m in MILESTONE_DEFS
 ) + tuple((m[0], m[1], "1957", tuple(m[2])) for m in M3_MILESTONE_DEFS)
@@ -34,8 +40,9 @@ MILESTONE_IDS: tuple[str, ...] = tuple(m[0] for m in MILESTONE_CATALOGUE)
 # Facts the current records do not keep. The preview shows them as unknown instead of guessing.
 NOT_STORED = (
     "milestone_week: the week a milestone was achieved is not stored",
-    "milestone_co_rank: same-week co-winners share a rank in play, but global_milestones keeps only an order",
-    "milestone_rank_after_third: global_milestones keeps the first three recipients only",
+    "milestone_shared_award: same-week recipients share one award in play, but global_milestones keeps only an order; "
+    "only a list longer than three proves a shared award (its 3rd to last entries)",
+    "milestone_award_tier: the reward each recipient received is not stored; a list position is not a rank",
     "milestone_prestige_share: milestone rewards are added into country_prestige and cannot be separated from it",
 )
 
@@ -75,9 +82,19 @@ class MilestoneRecord:
     milestone_id: str
     name: str
     scenario_set: str
-    rank_rewards: tuple[float, float, float]
-    recorded_order: tuple[str, ...]  # global_milestones (first three reward recipients), stored order
+    rank_rewards: tuple[float, float, float]  # the game's rewards for 0, 1, 2 entries before the tick
+    recorded_order: tuple[str, ...]  # global_milestones as stored: reward recipients in append order, NOT a rank
     achievers: tuple[str, ...]  # countries whose country_milestones hold it, country index order
+    # What the stored list proves, nothing more:
+    #   "empty"                  no reward recipient stored;
+    #   "order_only_rank_unknown" 1..3 entries: whether any of them shared one award is not stored;
+    #   "shared_award_verified"  4 or more entries: the game appends only while fewer than three entries were stored
+    #                            before the tick, so the group that reached position 4 started at position 3 or
+    #                            earlier and its entries (at least the 3rd to the last) shared one award; which award
+    #                            (1st, 2nd or 3rd) is not stored.
+    reward_record_status: str
+    verified_shared_award: tuple[str, ...]  # 3rd..last entries when the list is longer than three, else ()
+    rank: None = None  # never derived from the stored order
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,7 +189,13 @@ def collect_raw_metrics(st) -> RawMetrics:
         for t in order:
             if t not in achievers:
                 issues.append(f"{ms_id}: {t} is in global_milestones but not in country_milestones")
-        milestones.append(MilestoneRecord(ms_id, name, sset, rewards, order, achievers))
+        if not order:
+            status, shared = "empty", ()
+        elif len(order) <= 3:
+            status, shared = "order_only_rank_unknown", ()
+        else:
+            status, shared = "shared_award_verified", order[2:]
+        milestones.append(MilestoneRecord(ms_id, name, sset, rewards, order, achievers, status, shared))
 
     countries: list[RawCountry] = []
     for c in range(n_c):
