@@ -30,3 +30,6 @@ saves/
 *.bsp
 *.bpc
 /assets/sky/kernels/
+
+# review-only launcher working folders (tools/m46_1836_closeout.py --play / --save-resume)
+review_runs/
