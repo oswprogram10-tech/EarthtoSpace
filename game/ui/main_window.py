@@ -499,12 +499,22 @@ class MainWindow(QMainWindow):
         st = b.state_by_uid(g.selected_readonly_uid())
         return st.code if st is not None else ""
 
-    def detail_map_scene_for(self, state_code: str) -> str:
-        if not (self.detail_map_enabled() and state_code and self.scenario_meta.start_year == 1836):
-            return ""
-        from game.renderer.detail_map import scene_ids_by_state
+    def _selected_detail_code(self) -> str:
+        """The state the detail button is about: a read-only state selected on the globe, else the year's own
+        state shown in the detail panel (SB-05; water and play regions have none)."""
+        code = self._selected_readonly_code()
+        md, sb = self.region_inspector.map_detail, self.state_bindings
+        if code or md is None or md.kind == "water" or sb is None:
+            return code
+        st = sb.by_uid(self.region_inspector.readonly_state_uid)
+        return st.code if st is not None and st.link != "game" else ""
 
-        return scene_ids_by_state().get(state_code, "")
+    def detail_map_scene_for(self, state_code: str) -> str:
+        if not (self.detail_map_enabled() and state_code):
+            return ""
+        from game.renderer.detail_map import scene_ids_for
+
+        return scene_ids_for(self.scenario_meta.start_year).get(state_code, "")
 
     def _globe_page_active(self) -> bool:
         """The globe page is the one shown AND the globe layer tab is the active one (both, not either)."""
@@ -514,7 +524,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_detail_button(self) -> None:
         b = self._btn_detail_map
-        ok = self._globe_page_active() and bool(self.detail_map_scene_for(self._selected_readonly_code()))
+        ok = self._globe_page_active() and bool(self.detail_map_scene_for(self._selected_detail_code()))
         b.setVisible(ok)
         if ok:
             y = 8 + (self._btn_review_1836.height() + 4 if not self._btn_review_1836.isHidden() else 0)
@@ -522,7 +532,7 @@ class MainWindow(QMainWindow):
             b.raise_()
 
     def enter_detail_map(self, state_code: str | None = None) -> bool:
-        """Open the detail page of a read-only 1836 state (default: the one selected on the globe). False
+        """Open the detail page of a map-only state (default: the one selected on the globe). False
         with a status message when the trial is off, the state has no scene or its models are missing.
         Reads local files only; never touches the simulation, the save or the globe's camera."""
         if self._detail_view is None and not self._globe_page_active():
@@ -531,7 +541,7 @@ class MainWindow(QMainWindow):
             self._lbl_status.setText("상세 지도는 지구본 화면에서만 열 수 있습니다")
             self._refresh_detail_button()
             return False
-        code = state_code or self._selected_readonly_code()
+        code = state_code or self._selected_detail_code()
         sid = self.detail_map_scene_for(code)
         if not sid:
             self._lbl_status.setText("이 주에는 상세 지도가 없습니다")
@@ -539,11 +549,11 @@ class MainWindow(QMainWindow):
         if self._detail_view is not None:
             self.exit_detail_map()  # back on the globe page with the globe layer active, then the new state
         from game.renderer.detail_map import kit_dir, scenes_dir
-        from game.renderer.detail_map.scene import SceneUnavailable, load_scene
+        from game.renderer.detail_map.scene import SceneUnavailable, load_scene_for
         from game.renderer.detail_map.view import DetailMapView
 
         try:
-            scene, msg = load_scene(scenes_dir(), kit_dir(), sid), ""
+            scene, msg = load_scene_for(scenes_dir(), kit_dir(), sid, self.scenario_meta.start_year, code), ""
         except SceneUnavailable as exc:
             scene, msg = None, f"상세 지도를 열 수 없습니다: {exc}"
         self.detail_map_error = msg

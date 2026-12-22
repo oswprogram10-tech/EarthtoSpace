@@ -635,6 +635,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.history.civil_journal import wrap as _journal_wrap
 
         payload = _journal_wrap(core, payload)
+    elif core.state.m5b_settlement and core.state.m5b_power:
+        # ETS-M5B-COMBINED-SETTLEMENT-ENVELOPE-R1: both tests in one game get a third envelope, never one of the single ones
+        from game.space.settlement_power import wrap as _pair_wrap
+
+        payload = _pair_wrap(core, payload)
     elif core.state.m5b_settlement:
         # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the settlement test gets its own envelope (never a normal format-6 save)
         from game.space.settlement import wrap as _settle_wrap
@@ -704,6 +709,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _power.is_payload(payload) or _power.raw_marks_envelope(raw_bytes):
         # ETS-M5B power rules: decoded again with the same repeated-key check (other saves: unchanged)
         payload = _power.strict_unpack(raw_bytes)
+    from game.space import settlement_power as _pair
+
+    if _pair.is_payload(payload) or _pair.raw_marks_envelope(raw_bytes):
+        # ETS-M5B combined tests: decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _pair.strict_unpack(raw_bytes)
     from game.history import belgium_pilot as _bp
 
     if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
@@ -733,10 +743,15 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     elif _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
         payload, player = _journal.unwrap(payload, experiment)
         journal_player = True
+    elif _pair.is_payload(payload):  # ETS-M5B combined envelope: only a session started with both tests
+        payload, player = _pair.unwrap(payload, experiment)
+        settle_player = power_player = True  # both blocks are in their own envelope; the player is found the same way
     elif _settle.is_payload(payload):  # ETS-M5B settlement envelope: only a session started as the test start
+        _pair.refuse_single(experiment)
         payload, player = _settle.unwrap(payload, experiment)
         settle_player = True
     elif _power.is_payload(payload):  # ETS-M5B power rules envelope: only a session started with the rules
+        _pair.refuse_single(experiment)
         payload, player = _power.unwrap(payload, experiment)
         power_player = True
     elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
