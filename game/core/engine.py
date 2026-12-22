@@ -18,6 +18,9 @@ from game.core.buildings import (
     candidate_building_keys,
     estimate_construction_deposit,
     get_construction_spec,
+    good_has_source,
+    material_reject_code,
+    material_without_source,
 )
 from game.core.commands import (
     country_order_ranks,
@@ -396,6 +399,9 @@ def _region_index_of_uid(st: SimState, region_uid: int) -> int:
 M5B_LUNAR_BASE_START_YEAR = 2035
 M5B_LUNAR_BASE_CODES: frozenset[str] = frozenset({"luna_shackleton"})
 
+# stalled_reason of a queued project whose country's construction capacity went to the projects ahead of it this week
+STALL_WAITING_CAPACITY = "WAITING_CAPACITY"
+
 
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
@@ -414,6 +420,7 @@ class SimulationCore:
         # M4-2 (8.3.15): applied commands that used an 'induce'/'conditional' permission (option 가: allowed, recorded)
         self.last_command_permission_notes: list[tuple[Command, str, str]] = []
         self.last_week_events: list[dict] = []
+        self._passing_countries: set[int] = set()  # this week's countries whose construction capacity is passed on
         self.last_tick_ms: float = 0.0
         self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
@@ -599,6 +606,12 @@ class SimulationCore:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
                 if _refused(cmd, building_action(st, cid, target_b, PERM_NEW_CONSTRUCTION)):
+                    continue
+                no_source = material_without_source(spec, lambda g: good_has_source(
+                    g, st.bldg_out_good_ids, st.region_stockpile,
+                    st.escrow_good_id[(st.escrow_status == ESCROW_IN_TRANSIT) & (st.escrow_qty > 0.0)].tolist()))
+                if no_source is not None:  # nothing to buy anywhere: refused before any deposit is taken
+                    _reject(cmd, material_reject_code(no_source))
                     continue
                 funds_perm = decide(st, cid, PERM_PRIVATE_INVESTMENT_FUNDS)
                 mkt_b = int(st.region_market_id[r])
@@ -1072,6 +1085,28 @@ class SimulationCore:
             st.bldg_throttle,
         )
 
+    def _countries_with_sourceless_projects(self, known: dict[int, bool], moving: list[int]) -> set[int]:
+        """Countries with a queued project that lacks a material existing nowhere in the game: no building makes it, no
+        store holds it, none is on its way (the rule new orders are refused by, so only older saves have such projects).
+
+        Only there is capacity passed on. Every other queue, a shortage that ends by itself included, stays as it was."""
+        return {int(q["country_id"]) for q in self.state.construction_queue
+                if self._sourceless_material(q, known, moving) is not None}
+
+    def _sourceless_material(self, item: dict, known: dict[int, bool], moving: list[int]) -> int | None:
+        """First material this project still has to buy that exists nowhere, or None. ``known``: answers of this week."""
+        st = self.state
+        held = item.get("materials_buffered", {})
+        for gid_s, mq in sorted(item.get("materials_remaining", {}).items(), key=lambda x: int(x[0])):
+            gid = int(gid_s)
+            if float(mq) - float(held.get(gid_s, 0.0)) <= 1e-9:
+                continue
+            if gid not in known:
+                known[gid] = good_has_source(gid, st.bldg_out_good_ids, st.region_stockpile, moving)
+            if not known[gid]:
+                return gid
+        return None
+
     def _prepare_construction_orders(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict[int, tuple[int, float, float]]]:
@@ -1101,6 +1136,10 @@ class SimulationCore:
         cproj_order_qty_l: list[list[float]] = []
         cproj_escrow_l: list[float] = []
         prep_meta: dict[int, tuple[int, float, float]] = {}
+        moving = st.escrow_good_id[(st.escrow_status == ESCROW_IN_TRANSIT) & (st.escrow_qty > 0.0)].tolist()
+        known: dict[int, bool] = {}  # good -> does it exist anywhere (asked once a week)
+        passing = self._passing_countries = self._countries_with_sourceless_projects(known, moving)
+        wished_cap = dict(rem_cap_by_country)  # what is left if every project ahead got all the points it wishes for
 
         for item in ordered_items:
             cid = int(item["country_id"])
@@ -1113,18 +1152,34 @@ class SimulationCore:
             if st.country_construction_paused[cid] == 1 and int(item.get("priority_slot", 1)) > 0:
                 continue
             cap_avail = rem_cap_by_country.get(cid, 0.0)
-            if cap_avail <= 0.0:
-                continue
-
             req_pts = float(item["required_points"])
             pts_done = float(item["points_done"])
             rem_pts = max(0.0, req_pts - pts_done)
             if rem_pts <= 1e-6:
                 continue
+            if cap_avail <= 0.0:
+                if cid in passing:
+                    item["stalled_reason"] = STALL_WAITING_CAPACITY
+                continue
 
             desired_pts = min(cap_avail, rem_pts)
-            rem_cap_by_country[cid] = max(0.0, cap_avail - desired_pts)
             frac = min(1.0, desired_pts / rem_pts)
+            idle = False
+            if cid in passing:
+                # A project that cannot make a point this week (a material that exists nowhere, or no deposit money left)
+                # sets no capacity aside: it passes to the projects behind, as stage 6 does with the points really made.
+                # Stage 6 still serves this one first, so the country's capacity is never spent twice.
+                gone = self._sourceless_material(item, known, moving)
+                idle = gone is not None or float(item.get("escrow_cash", 0.0)) <= 1e-9
+                had_turn = wished_cap[cid] > 0.0
+                wished_cap[cid] = max(0.0, wished_cap[cid] - rem_pts)
+                if gone is not None and not had_turn:
+                    # It never had a turn to buy: the capacity passed on is for the projects that can be built, not for
+                    # piling up the other materials of one that cannot.
+                    item["stalled_reason"] = f"MISSING_{GOOD_CODE_BY_ID[gone]}"
+                    continue
+            if not idle:
+                rem_cap_by_country[cid] = max(0.0, cap_avail - desired_pts)
 
             mats_rem: dict[str, float] = item.get("materials_remaining", {})
             mats_buf: dict[str, float] = item.setdefault("materials_buffered", {})
@@ -1342,6 +1397,8 @@ class SimulationCore:
             else:
                 cap_avail = rem_cap_by_country.get(cid, 0.0)
                 if cap_avail <= 0.0:
+                    if cid in self._passing_countries and prep_meta and int(item.get("queue_id", 0)) in prep_meta:
+                        item["stalled_reason"] = STALL_WAITING_CAPACITY  # ordered, but the projects ahead used it all
                     remaining_queue.append(item)
                     continue
 
@@ -1408,7 +1465,9 @@ class SimulationCore:
 
                 actual_pts = desired_pts * avail_ratio
                 if actual_pts <= 1e-9:
-                    item["stalled_reason"] = missing_reason or "NO_MATERIALS"
+                    # Where capacity is passed on, one that had no turn keeps the reason the order stage gave it
+                    if cid not in self._passing_countries or not prep_meta or qid in prep_meta:
+                        item["stalled_reason"] = missing_reason or "NO_MATERIALS"
                     remaining_queue.append(item)
                     continue
 

@@ -9,10 +9,13 @@ from types import MappingProxyType
 import numpy as np
 
 from game.core.commands import SafetyMode
+from game.core.construction_status import construction_note, construction_stall_texts
 from game.core.constants import (
     ESCROW_IN_TRANSIT,
+    GENERAL_GOOD_END,
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
+    GOOD_ID_BY_CODE,
     LAYER_EARTH,
     LOCAL_ELECTRICITY,
     LOCAL_GOOD_COUNT,
@@ -23,6 +26,7 @@ from game.core.constants import (
     LOCAL_THERMAL,
     LOCAL_WATER,
     M2_CORE_GOOD_IDS,
+    MARKET_GOOD_COUNT,
     PROF_NAME_BY_ID,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
@@ -186,6 +190,7 @@ class BuildingSummary:
     # player cannot switch it now ("" = can)
     pilot_pm: str = ""
     pilot_lock: str = ""
+    build_note: str = ""  # the player's own buildings: waiting expansion orders and why they stand still
 
 
 @dataclass(frozen=True, slots=True)
@@ -721,6 +726,14 @@ def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
                         active_text=act, history=hist[-8:], input_status=INPUT_STATUS)
 
 
+def market_good_ids(st: SimState) -> tuple[int, ...]:
+    """Goods the market screen lists: the core list, then every other market good this game's buildings make or use
+    (coal in 1836, for example), in good order. Fixed by the building data, so the list does not jump week to week."""
+    ids = np.unique(np.concatenate((st.bldg_in_good_ids.ravel(), st.bldg_out_good_ids.ravel())))
+    extra = [int(g) for g in ids if 0 <= g < MARKET_GOOD_COUNT and int(g) not in M2_CORE_GOOD_IDS]
+    return M2_CORE_GOOD_IDS + tuple(extra)
+
+
 # Design 8.3.5: a law without a subject is not offered (terraforming in a world without a single celestial body).
 _SPACE_ONLY_LAWS = frozenset({"law.env_terraforming"})
 
@@ -769,6 +782,19 @@ def build_state_diff(
     node_lens_scalars = np.zeros((n_r, 4), dtype=np.float32)
     node_flags = np.zeros(n_r, dtype=np.int32)
 
+    projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
+    for q in st.construction_queue:
+        projects_of.setdefault(int(q["building_id"]), []).append(q)
+
+    def for_sale(r: int, code: str) -> bool:
+        g, m = GOOD_ID_BY_CODE.get(code, -1), int(st.region_market_id[r])
+        known = 0 <= g < GENERAL_GOOD_END and 0 <= m < st.market_sell_orders.shape[0]
+        return known and float(st.market_sell_orders[m, g]) > 0.0
+
+    stall_texts = construction_stall_texts(
+        st.construction_queue, p_cid, float(st.country_construction_capacity[p_cid]) if n_c else 0.0,
+        bool(st.country_construction_paused[p_cid]) if n_c else False, for_sale)
+
     # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
     prov_rid = np.asarray(st.province_region_id)
     prov_uid = np.asarray(st.province_uid)
@@ -814,6 +840,7 @@ def build_state_diff(
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
                     pilot_pm=pilot_pm,
                     pilot_lock=pilot_lock,
+                    build_note=(construction_note(projects_of.get(b, []), stall_texts) if oc == p_cid else ""),
                 )
             )
 
@@ -1138,7 +1165,7 @@ def build_state_diff(
             break
 
     m_goods: list[MarketGoodEntry] = []
-    for gid in M2_CORE_GOOD_IDS:
+    for gid in market_good_ids(st):
         code = GOOD_CODE_BY_ID[gid]
         bp = float(st.market_base_price[p_market, gid])
         cp = float(st.market_current_price[p_market, gid])

@@ -1,0 +1,80 @@
+{
+ "made_by": "main 5f31c86316637da0de5cf42ebd2a2be74d38d2e2 (before the refusal and the capacity fix)",
+ "how": "scenario_1836, seed 42, AI off: week 1 orders one manufactory in region 4; week 2 orders a farm in each of Brazil's first ten farm regions; saved after week 3",
+ "state_hash": "2c21a4cf9574f274009675c35261d645cc7b7c4d56c487901929028ce11a48d5",
+ "capacity": 460.0,
+ "queue": [
+  {
+   "queue_id": 1,
+   "region": "hist1836.BRZ_PARAIBA",
+   "module": "building.earth_hitech_fab",
+   "points": 0.0,
+   "escrow": 1765.067,
+   "reason": "MISSING_goods.alloys"
+  },
+  {
+   "queue_id": 4,
+   "region": "hist1836.BRZ_RIO_GRANDE_DO_NORTE",
+   "module": "building.earth_farm",
+   "points": 80.0,
+   "escrow": 430.935,
+   "reason": ""
+  },
+  {
+   "queue_id": 5,
+   "region": "hist1836.BRZ_PIAUI",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 6,
+   "region": "hist1836.BRZ_RIO_DE_JANEIRO",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 7,
+   "region": "hist1836.BRZ_ALAGOAS",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 8,
+   "region": "hist1836.BRZ_PARAIBA",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 9,
+   "region": "hist1836.BRZ_PARANA",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 10,
+   "region": "hist1836.BRZ_BAHIA",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  },
+  {
+   "queue_id": 11,
+   "region": "hist1836.BRZ_CEARA",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 800.0,
+   "reason": "MISSING_goods.steel"
+  }
+ ]
+}
