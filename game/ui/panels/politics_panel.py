@@ -629,12 +629,11 @@ class PoliticsPanel(QWidget):
             lines.append(f"<b>[{grp.name}]</b> 현재: {grp.enacted_name}")
             for opt in grp.options:
                 mark = "★ " if opt.is_enacted else "   "
-                lines.append(
-                    f"{mark}{opt.name} (통과확률 {opt.pass_chance*100:.0f}%) — {opt.effect_summary}"
-                )
+                speed = "시행 중" if opt.is_enacted else f"제정 속도 주당 +{opt.weekly_step:.0f}%p"
+                lines.append(f"{mark}{opt.name} ({speed}) — {opt.effect_summary}")
                 if not opt.is_enacted:
                     self._law_option_combo.addItem(
-                        f"[{grp.name}] {opt.name} ({opt.pass_chance*100:.0f}%)",
+                        f"[{grp.name}] {opt.name} (주당 +{opt.weekly_step:.0f}%p)",
                         opt.option_id,
                     )
         if current_selected:
