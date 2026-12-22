@@ -27,8 +27,11 @@ from game.core.constants import (
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
 )
+from game.core.display_names import region_display_name as _region_display_name
 from game.core.engine import SimulationCore
 from game.core.state import SimState
+from game.core.week_label import week_date as _week_date
+from game.economy.cargo_eta import cargo_eta as _cargo_eta
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
 from game.economy import life_support_account as _ls_account
@@ -38,6 +41,7 @@ from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
 from game.history.resource_discovery import view as _resources_view
 from game.space import arcadia_flow as _arcadia
+from game.politics import law_gate as _law_gate
 from game.politics import polity_foundation as _polity
 from game.space import supply_readiness as _supply
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
@@ -332,7 +336,11 @@ class InTransitCargoEntry:
     dest_name: str
     good_name: str
     qty: float
-    eta_week: int
+    eta_week: int  # stored arrival week of the current leg; stale while waiting for a window (see status)
+    # ETS-M5C-WEEK-DISPLAY-TRUTH-R1 (game.economy.cargo_eta): what may truthfully be said, in top-bar dates
+    status: str = ""  # e.g. "구간 1/2 2035년 W05 중계지 … 도착 예정 …" or "… 창 대기 — 다음 창 2036년 W03 (…)"
+    state: str = ""  # cargo_eta.MOVING / WAITING / BLOCKED
+    status_short: str = ""  # the table cell: the leading fact of ``status`` (which is the cell's tooltip)
 
 
 @dataclass(frozen=True, slots=True)
@@ -641,9 +649,8 @@ def _settlement_view(st, p_cid: int):
 
 
 def _format_week_date(week: int, start_year: int = 2035) -> str:
-    yr = start_year + (week // 52)
-    wk = (week % 52) + 1
-    return f"{yr}년 W{wk:02d}"
+    """The top bar's date words; shared with every screen through game.core.week_label."""
+    return _week_date(week, start_year)
 
 
 def _pause_found(st, bill: dict) -> str:
@@ -773,7 +780,7 @@ def build_state_diff(
     for r in range(n_r):
         oc = int(st.region_owner_country_id[r])
         oc_tag = st.country_idx_to_code[oc] if 0 <= oc < len(st.country_idx_to_code) else f"C{oc}"
-        r_name = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        r_name = _region_display_name(st, r)  # display only: the scenario's "(미탐사)" label goes once explored (saved flag)
         layer = int(st.region_layer[r])
         is_space = layer != LAYER_EARTH
         explored = bool(st.region_explored[r] != 0)
@@ -1274,6 +1281,9 @@ def build_state_diff(
                 good_name=GOOD_DISPLAY_NAMES.get(gc, gc),
                 qty=float(st.escrow_qty[es]),
                 eta_week=int(st.escrow_eta_week[es]),
+                status=(eta := _cargo_eta(st, es)).text,
+                state=eta.state,
+                status_short=eta.short,
             )
         )
 
@@ -1418,7 +1428,7 @@ def build_state_diff(
         )
         for ig in ig_pool
     )
-    law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
+    law_pool = _law_gate.offered_groups(st, p_cid, M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP))
     law_groups_out: list[LawGroupEntry] = []
     has_space = bool((st.region_layer != LAYER_EARTH).any())
     for grp in law_pool:
@@ -1509,7 +1519,7 @@ def build_state_diff(
     render_frame = RendererFrameData(
         week=int(st.current_week),
         region_ids=r_ids,
-        node_names=tuple(st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r] for r in range(n_r)),
+        node_names=tuple(_region_display_name(st, r) for r in range(n_r)),
         node_codes=tuple(st.region_idx_to_code),
         node_layer=n_layer,
         node_visual_xy=n_xy,

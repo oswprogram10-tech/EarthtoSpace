@@ -332,6 +332,11 @@ class SimWorker(QThread):
                     text += ": " + " / ".join(_settle.support_failures(
                         _settle.support_gates(self._core.state, int(getattr(cmd, "count", 0)))))
                 self.status_message.emit(f"{site_ko} 정착 명령 거부 — {text}")
+            elif str(reason).startswith("LAW_") and type(cmd).__name__ == "StartLawCommand":
+                from game.politics import law_gate as _law_gate  # ETS-M5C gate: the same rule the law list uses
+
+                self.status_message.emit(
+                    f"법 제정 거부 — {_law_gate.law_name(cmd.law_id)}: {_law_gate.reason_text(str(reason))}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
