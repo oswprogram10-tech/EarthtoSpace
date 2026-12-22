@@ -213,6 +213,22 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
     return manifest
 
 
+def worktree_note(commit: str, roots: list[str], cwd: Path = ROOT) -> str:
+    """A reminder (never part of the manifest, so staging stays deterministic) when the working folder differs from the commit
+    that was staged: uncommitted or untracked files under the staging roots are NOT packaged."""
+    try:
+        if _git("rev-parse", "--verify", f"{commit}^{{commit}}", cwd=cwd).strip() != _git("rev-parse", "HEAD", cwd=cwd).strip():
+            return f"NOTE: {commit} is not the checked-out commit; the stage uses {commit}."
+        out = _git("status", "--porcelain", "--", *roots, cwd=cwd)
+    except StageError:
+        return ""
+    lines = [ln for ln in out.splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    return (f"NOTE: {len(lines)} path(s) under the staging roots differ from the commit (uncommitted or untracked) and are NOT packaged: "
+            + ", ".join(ln[3:] for ln in lines[:5]) + (" ..." if len(lines) > 5 else ""))
+
+
 def verify(stage_dir: Path) -> list[str]:
     """Problems found re-hashing a staged tree against its own manifest (empty list = identical)."""
     mp = stage_dir / MANIFEST_NAME
@@ -259,6 +275,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"stage_release_assets: {exc}", file=sys.stderr)
         return 1 if "not approved" in str(exc) or "required asset groups" in str(exc) else 2
     print(f"staged {m['totals']['files']} files, {m['totals']['bytes']:,} bytes from {m['source_commit'][:12]} -> {args.out}")
+    note = worktree_note(args.commit, load_policy(args.policy)["roots"], args.repo)
+    if note:
+        print(note)
     print(f"tree_sha256 {m['tree_sha256']}")
     if m["excluded"]:
         print(f"excluded {len(m['excluded'])} (NOT_APPROVED / personal / link): " + ", ".join(sorted({e['reason'] for e in m['excluded']})))

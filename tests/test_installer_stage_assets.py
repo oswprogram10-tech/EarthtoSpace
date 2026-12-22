@@ -239,3 +239,16 @@ def test_a_package_without_the_builtin_theme_folder_still_gets_a_default_style(t
     assert reg.available() == [] and reg.default_style() == DEFAULT_STYLE
     style, reason = reg.resolve("builtin.antique")
     assert style == DEFAULT_STYLE and "기본 테마" in reason
+
+
+def test_cli_reminds_that_uncommitted_and_untracked_files_are_not_packaged(tmp_path, capsys):
+    repo = _repo(tmp_path, GOOD)
+    assert sra.main(["--out", str(tmp_path / "clean"), "--repo", str(repo)]) == 0
+    assert "NOTE" not in capsys.readouterr().out
+    (repo / "data" / "scenario.json").write_bytes(b'{"edited":1}')
+    (repo / "assets" / "maps" / "earth" / "mine.json").write_bytes(b"{}")
+    assert sra.main(["--out", str(tmp_path / "dirty"), "--repo", str(repo)]) == 0
+    out = capsys.readouterr().out
+    assert "NOTE: 2 path(s)" in out and "NOT packaged" in out and "data/scenario.json" in out
+    assert json.loads((tmp_path / "dirty" / sra.MANIFEST_NAME).read_text(encoding="utf-8"))["tree_sha256"] == \
+        json.loads((tmp_path / "clean" / sra.MANIFEST_NAME).read_text(encoding="utf-8"))["tree_sha256"]  # the note never changes the stage
