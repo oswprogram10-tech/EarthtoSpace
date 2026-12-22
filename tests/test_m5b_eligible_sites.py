@@ -774,29 +774,105 @@ def test_the_cancel_button_is_on_only_for_a_movement_that_can_be_cancelled(roomy
     assert tab2.back_btn.isEnabled() or tab2.back_lbl.text() != ""  # return stays available
 
 
-def test_the_narrow_tab_reflows_instead_of_scrolling_sideways():
+@pytest.mark.parametrize("scale", [1.25, 1.5, 1.75])
+def test_the_narrow_tab_reflows_instead_of_scrolling_sideways(scale):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QGroupBox, QLabel, QScrollArea
+    from PySide6.QtWidgets import QApplication, QGroupBox, QLabel, QScrollArea
 
-    core = _core("tranq")  # the longest warnings
+    core = _core("tranq")  # the longest warnings, and the group titles of the Mare Tranquillitatis game
     pnl, tab, _d = _tab_for(core)
     f = tab.font()
-    f.setPointSizeF(f.pointSizeF() * 1.25)  # the 125 % case
+    f.setPointSizeF(f.pointSizeF() * scale)  # the enlarged-font case that scrolled by 24 px on Windows
     tab.setFont(f)
     tab.setParent(None)
     tab.resize(358, 900)
     tab.show()
-    from PySide6.QtWidgets import QApplication
-
     QApplication.processEvents()
     sa = tab.findChildren(QScrollArea)[0]
     assert sa.horizontalScrollBar().maximum() == 0
     assert tab.minimumSizeHint().width() <= 358 and sa.widget().minimumSizeHint().width() <= 358
-    assert max(g.minimumSizeHint().width() for g in tab.findChildren(QGroupBox)) <= 358
+    assert max(g.minimumSizeHint().width() for g in tab.findChildren(QGroupBox)) <= 358 or all(g.minimumWidth() == 0 for g in tab.findChildren(QGroupBox))
     assert any("1,538명" in lbl.text() for lbl in tab.findChildren(QLabel))  # the text is still all there (wrapped)
+    assert any("고요의 바다 주민 → 소유국 지구 지역" in lbl.text() for lbl in tab.findChildren(QLabel))  # the return group's base name, in text
     for name in ("send_btn", "back_btn", "cancel_btn", "hab_btn"):
         assert getattr(tab, name).text()  # controls kept
     tab.close()
+
+
+def _two_voyages_one_waiting():
+    """A Mare Tranquillitatis game with a group waiting in orbit (cancellable) and another already flying."""
+    core = _core("tranq")
+    st = core.state
+    for q, n in ((2, 170), (3, 200), (4, 120), (6, 60)):
+        _order(core, "tranq", "withdraw", n, q, f"home{q}")
+    _week(core, 12)
+    hops, edges = S.route(st, _home(st, "tranq"), _base(st, "tranq"), core.player_country_id)
+    while S._next_open(st, edges[1], int(st.current_week) + 1) == int(st.current_week) + 1:
+        _week(core)
+    _order(core, "tranq", "dispatch", 5, rid="late")
+    _order(core, "tranq", "withdraw", 3, PROF_LABORER, "back")
+    _week(core, 2)
+    by = {v["request_id"]: v for v in st.m5b_settlement["voyages"]}
+    assert by["late"]["status"] == S.WAITING and by["back"]["status"] in (S.EN_ROUTE, S.ARRIVED)
+    return core, by["late"], by["back"]
+
+
+def _row_of(tab, voyage_id):
+    return next(i for i in range(tab.voy_table.rowCount()) if int(tab.voy_table.item(i, 0).data(256)) == voyage_id)
+
+
+def test_a_cleared_selection_neither_enables_the_cancel_button_nor_sends_a_command():
+    """Windows W26/W38: select a waiting movement, Ctrl+click it off (the current cell stays, nothing is selected): the button
+    stayed on and a click cancelled that movement (and sent the group home)."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    core, waiting, flying = _two_voyages_one_waiting()
+    pnl, tab, diff = _tab_for(core)
+    pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+    got = []
+    pnl.command_emitted.connect(got.append)
+    tab.show()
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    assert tab.cancel_btn.isEnabled() and tab._selected_cancellable() == waiting["id"]
+    pos = tab.voy_table.visualRect(tab.voy_table.model().index(_row_of(tab, waiting["id"]), 1)).center()
+    QTest.mouseClick(tab.voy_table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, QPoint(pos))  # Ctrl+click off
+    assert tab.voy_table.selectionModel().selectedRows() == [] and tab.voy_table.currentRow() >= 0  # the exact Windows state
+    assert not tab.cancel_btn.isEnabled() and tab._selected_cancellable() is None
+    tab.cancel_btn.click()
+    tab._on_cancel()  # even called directly (the command side re-checks the selection)
+    assert got == []
+    tab.voy_table.clearSelection()
+    tab._on_cancel()
+    assert got == [] and not tab.cancel_btn.isEnabled()
+    # a flying movement selected: still no command; the waiting one selected again: exactly that one
+    tab.voy_table.selectRow(_row_of(tab, flying["id"]))
+    tab._on_cancel()
+    assert got == [] and not tab.cancel_btn.isEnabled()
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    tab.cancel_btn.click()
+    assert [(c.action, c.voyage_id) for c in got] == [("cancel", waiting["id"])]
+
+
+def test_the_selection_is_one_movement_and_follows_the_uid_not_the_row_number():
+    core, waiting, flying = _two_voyages_one_waiting()
+    pnl, tab, diff = _tab_for(core)
+    pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+    tab.voy_table.selectAll()  # single-selection mode: at most one row
+    assert len(tab.voy_table.selectionModel().selectedRows()) <= 1
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    uid = tab._selected_cancellable()
+    assert uid == waiting["id"]
+    # the view changes under the same row number (the waiting group is turned round): the stale selection cancels nothing new
+    _order(core, "tranq", "cancel", rid="turn", voyage_id=waiting["id"])
+    _week(core, 1)
+    pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+    sel = tab._selected_cancellable()
+    assert sel is None or sel != waiting["id"]
+    got = []
+    pnl.command_emitted.connect(got.append)
+    tab._on_cancel()
+    assert all(c.voyage_id != waiting["id"] for c in got)
 
 
 def test_the_start_state_employment_record_is_shown_as_what_it_is():

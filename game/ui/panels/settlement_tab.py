@@ -143,19 +143,22 @@ class SettlementTab(QWidget):
         self.voy_table.setMinimumWidth(0)  # a narrow tab scrolls the table itself, never the whole tab
         self.voy_table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.voy_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.voy_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)  # one movement at a time
         self.cancel_btn = QPushButton("선택 이동 취소 (출발 전) / 회항 (환승 대기 중)")
         self.cancel_btn.setObjectName("SettlementCancel")
         self.cancel_btn.setToolTip(self.cancel_btn.text())
         self.cancel_btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)  # long label: shrink, never widen the tab
         self.cancel_btn.clicked.connect(self._on_cancel)
         self.voy_table.currentCellChanged.connect(lambda *_a: self._refresh_cancel())
+        self.voy_table.itemSelectionChanged.connect(self._refresh_cancel)  # also Ctrl+click off / clear: the current cell stays
         voy_l.addWidget(self.voy_table)
         voy_l.addWidget(self.cancel_btn)
         lay.addWidget(voy_box)
 
-        back_box = self.back_box = QGroupBox("5. 귀환 · 철수 (섀클턴)")
+        back_box = self.back_box = QGroupBox("5. 귀환 · 철수")
         back_l = _wrapping_form(back_box)
-        back_l.addRow(_label("주민 → 소유국 지구 지역"))
+        self.back_hint = _label("섀클턴 주민 → 소유국 지구 지역")  # the base name lives in wrapping text, not in the title
+        back_l.addRow(self.back_hint)
         self.home_combo = QComboBox()
         self.back_prof_combo = QComboBox()
         for q, name in PROF_CHOICES:
@@ -170,6 +173,8 @@ class SettlementTab(QWidget):
         back_l.addRow("인원", self.back_spin)
         back_l.addRow(self.back_btn)
         lay.addWidget(back_box)
+        for box in (hab_box, gate_box, send_box, voy_box, back_box):  # a group title is never wrapped: it must not set the tab's minimum width
+            box.setMinimumWidth(0)
         self.back_lbl = _label("", "SettlementWithdrawPreview")
         lay.addWidget(self.back_lbl)
         for w in (self.home_combo, self.back_prof_combo):
@@ -194,7 +199,7 @@ class SettlementTab(QWidget):
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
         self.start_lbl.setText(view.start_text)
         self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건")
-        self.back_box.setTitle(f"5. 귀환 · 철수 ({view.site_ko})")
+        self.back_hint.setText(f"{view.site_ko} 주민 → 소유국 지구 지역")
         prof = ", ".join(f"{n} {c:,}" for n, c in view.residents_by_prof)
         self.status_lbl.setText(
             f"주민 {view.residents:,}명 ({prof}) · 고용 {view.employed:,}명 · 오는 중(출발 대기 포함) {view.inbound:,}명 · "
@@ -314,12 +319,25 @@ class SettlementTab(QWidget):
         when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
         return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
 
+    def _selected_cancellable(self) -> int | None:
+        """UID of the ONE movement that is selected now and that the current view says may be cancelled or turned round, else
+        None. The button and the command both read this, so no selection (cleared, Ctrl+click off) can never cancel anything."""
+        v = self._view
+        if v is None or not v.is_owner or self._pending is not None:
+            return None
+        rows = sorted({i.row() for i in self.voy_table.selectionModel().selectedRows()}) if self.voy_table.selectionModel() else []
+        if len(rows) != 1:
+            return None
+        item = self.voy_table.item(rows[0], 0)
+        if item is None or item.data(256) is None:
+            return None
+        uid = int(item.data(256))
+        row = next((x for x in v.voyages if int(x.voyage_id) == uid), None)
+        return uid if row is not None and bool(row.cancellable) else None
+
     def _refresh_cancel(self) -> None:
-        """On only when the selected movement can really be cancelled or turned round (the same flag the engine's rule gave)."""
-        v, row = self._view, self.voy_table.currentRow()
-        item = self.voy_table.item(row, 0) if row >= 0 else None
-        self.cancel_btn.setEnabled(bool(v is not None and v.is_owner and self._pending is None and item is not None
-                                        and bool(item.data(257))))
+        """On only for a selected movement that can really be cancelled or turned round."""
+        self.cancel_btn.setEnabled(self._selected_cancellable() is not None)
 
     def _refresh_preview(self) -> None:
         v = self._view
@@ -386,13 +404,10 @@ class SettlementTab(QWidget):
 
     def _on_cancel(self) -> None:
         v = self._view
-        row = self.voy_table.currentRow()
-        if v is None or not v.is_owner or row < 0 or self._pending is not None:
-            return
-        item = self.voy_table.item(row, 0)
-        if item is None or not bool(item.data(257)):
+        uid = self._selected_cancellable()  # re-checked at the click: nothing selected, nothing sent
+        if v is None or uid is None:
             return
         self.command_emitted.emit(SettlementCommand(country_id=self._player, action="cancel",
-                                                    voyage_id=int(item.data(256)), request_id=self._request_id(),
+                                                    voyage_id=uid, request_id=self._request_id(),
                                                     timeline=int(v.timeline)))
         self._mark_pending()
