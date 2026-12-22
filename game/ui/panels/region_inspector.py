@@ -163,6 +163,13 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         b_l.addWidget(self._bldg_table)
 
+        self._build_note_lbl = QLabel("")  # the selected building's waiting expansion and what stops it
+        self._build_note_lbl.setObjectName("BuildNote")
+        self._build_note_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._build_note_lbl.setWordWrap(True)
+        self._build_note_lbl.setVisible(False)
+        b_l.addWidget(self._build_note_lbl)
+
         b_btns = QHBoxLayout()
         btn_up = QPushButton("증설 (+1 레벨)")
         btn_up.setObjectName("PrimaryAction")
@@ -182,6 +189,7 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.setVisible(False)
         b_btns.addWidget(self._btn_farm_pilot)
         self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
+        self._bldg_table.itemSelectionChanged.connect(self._update_build_note)
         b_l.addLayout(b_btns)
         self._tabs.addTab(b_w, "건물·PM")
 
@@ -545,6 +553,7 @@ class RegionInspectorPanel(QWidget):
             self._set_overview_text("<br>".join(state.lines))
             for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
                 table.setRowCount(0)
+            self._update_build_note()
             self._tabs.setCurrentIndex(0)
             return
         self._title_lbl.setText(f"{state.name} [{country.tag}]")
@@ -556,6 +565,7 @@ class RegionInspectorPanel(QWidget):
         )
         for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
             table.setRowCount(0)
+        self._update_build_note()
         self._tabs.setCurrentIndex(0)
 
     def _set_building_actions(self, enabled: bool, why: str = "") -> None:
@@ -698,6 +708,7 @@ class RegionInspectorPanel(QWidget):
             for col, it in enumerate(items):
                 self._bldg_table.setItem(row, col, it)
         self._update_farm_pilot_btn()
+        self._update_build_note()
 
         # Pops table
         self._pop_table.setRowCount(len(r.pops))
@@ -989,6 +1000,12 @@ class RegionInspectorPanel(QWidget):
             return
         self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
                                                            order_id=open_o.order_id, timeline=int(v.timeline)))
+
+    def _update_build_note(self) -> None:
+        _r, b = self._selected_building()
+        text = b.build_note if b is not None else ""
+        self._build_note_lbl.setText(f"{b.name}: {text}" if text else "")
+        self._build_note_lbl.setVisible(bool(text))
 
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""
