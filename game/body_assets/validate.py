@@ -2,11 +2,18 @@
 
 Two steps: ``Report`` (the manifest alone, no model file opened) and ``Report.check_files(body)`` (size, SHA-256 and
 the content of that body's GLBs). A value that is empty or not marked CONFIRMED is an issue, not a default.
+
+R2: rights are checked again every time a file is read (``Report.read``): the manifest itself, the pack's third-party
+document and its optional ``valid_until`` date must still be what was checked, otherwise the whole pack (or, for a
+changed manifest, everything) falls back to the existing view. The files are only read, never moved or changed. A
+reference to a body or level that is not (or no longer) usable answers None, never an exception, and so does every
+number too large for a float.
 """
 
 from __future__ import annotations
 
 import collections
+import datetime
 import hashlib
 import json
 import math
@@ -50,6 +57,15 @@ def _num(v) -> float | None:
     return float(v) if ok else None
 
 
+def _date(v) -> datetime.date | None:
+    """``valid_until`` as a date; None when absent. A malformed value raises ValueError."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError("valid_until must be a YYYY-MM-DD text")
+    return datetime.date.fromisoformat(v)
+
+
 def _is_sha(v) -> bool:
     return isinstance(v, str) and len(v) == 64 and set(v) <= HEX
 
@@ -82,6 +98,9 @@ class Report:
     models: dict[str, ModelRow] = field(default_factory=dict)  # rows whose manifest part is complete
     rights: dict[str, dict] = field(default_factory=dict)
     usable: dict[str, tuple[int, ...]] = field(default_factory=dict)  # filled by check_files: GLB LODs that passed
+    manifest_path: Path | None = None
+    manifest_sha256: str | None = None  # the manifest as it was checked; any later change stops everything
+    today: object = datetime.date.today  # clock for valid_until (tests replace it)
 
     def add(self, code: str, scope: str, text: str, body_id: str | None = None, lod: int | None = None) -> None:
         self.issues.append(Issue(code, scope, text, body_id, lod))
@@ -93,14 +112,22 @@ class Report:
         return any(i.scope in ("manifest", "body") for i in self.of(body_id))
 
     # ------------------------------------------------------------------ files
-    def check_files(self, body_id: str) -> tuple[int, ...]:
+    def check_files(self, body_id) -> tuple[int, ...]:
+        """GLB LODs of ``body_id`` that passed; () for anything unknown, blocked or failing. Never raises."""
+        if not isinstance(body_id, str) or body_id not in self.table:
+            return ()
         if body_id not in self.usable:
-            self.usable[body_id] = () if self.blocked(body_id) or body_id not in self.models else self._files(body_id)
+            try:
+                ok = not self.blocked(body_id) and body_id in self.models
+                self.usable[body_id] = self._files(body_id) if ok else ()
+            except Exception as exc:  # noqa: BLE001 - a structured fallback, never a crash
+                self.usable[body_id] = ()
+                self.add("CHECK_FAILED", "body", f"{type(exc).__name__}: {str(exc)[:160]}", body_id)
         return self.usable[body_id]
 
     def _files(self, body_id: str) -> tuple[int, ...]:
         m, ref = self.models[body_id], self.table[body_id]
-        if not self._third_party_doc(body_id, m.rights_id):
+        if not self.rights_live(body_id):
             return ()
         infos = {}
         for lod, row in sorted(m.lods.items()):
@@ -117,9 +144,18 @@ class Report:
         self._lod_order(body_id, infos)
         return () if self.blocked(body_id) else tuple(sorted(infos))
 
-    def read(self, body_id: str, lod: int) -> bytes | None:
-        """The bytes of one file, only if size and SHA-256 are the registered ones at this moment."""
-        row = self.models[body_id].lods[lod]
+    def read(self, body_id, lod) -> bytes | None:
+        """The bytes of one file, only if the rights are still the checked ones and size and SHA-256 are the registered
+        ones at this moment. None for a body or level that is not registered (a stale reference)."""
+        m = self.models.get(body_id) if isinstance(body_id, str) else None
+        row = m.lods.get(lod) if m is not None and isinstance(lod, int) and not isinstance(lod, bool) else None
+        if row is None:
+            if isinstance(body_id, str) and body_id in self.table:
+                self.add("NOT_REGISTERED", "lod", f"no usable registration for LOD{lod!r}", body_id,
+                         lod if isinstance(lod, int) and not isinstance(lod, bool) else None)
+            return None
+        if not self.rights_live(body_id):
+            return None
         path = safe_path(self.root, row.file)
         if path is None:
             self.add("PATH_UNSAFE", "lod", "path leaves the asset folder", body_id, lod)
@@ -141,16 +177,54 @@ class Report:
             return None
         return data
 
-    def _third_party_doc(self, body_id: str, rights_id: str) -> bool:
-        doc = self.rights[rights_id]["third_party_doc"]
-        path = safe_path(self.root, doc["file"])
-        try:
-            ok = path is not None and hashlib.sha256(path.read_bytes()).hexdigest() == doc["sha256"]
-        except OSError:
-            ok = False
-        if not ok:
-            self.add("RIGHTS_DOC_MISMATCH", "body", f"{doc['file']}: missing or not the registered document", body_id)
-        return ok
+    def rights_live(self, body_id: str) -> bool:
+        """Checked again at every read: the manifest, the pack's third-party document and its validity date.
+
+        A changed manifest stops every body; a changed or missing document, or a passed ``valid_until``, stops every
+        body of that pack. The stop is recorded (``usable`` emptied, an issue added); no file is touched."""
+        if self.manifest_path is not None and self.manifest_sha256 is not None:
+            try:
+                same = hashlib.sha256(Path(self.manifest_path).read_bytes()).hexdigest() == self.manifest_sha256
+            except OSError:
+                same = False
+            if not same:
+                if not any(i.code == "MANIFEST_CHANGED" for i in self.issues):
+                    self.add("MANIFEST_CHANGED", "manifest", "the manifest changed after it was checked")
+                for b in self.table:
+                    self.usable[b] = ()
+                return False
+        m = self.models.get(body_id)
+        if m is None:
+            return False
+        rec = self.rights.get(m.rights_id)
+        code, why = None, ""
+        if not isinstance(rec, dict) or rec.get("status") != C.CONFIRMED:
+            code, why = "RIGHTS_UNCONFIRMED", "the rights record is no longer confirmed"
+        else:
+            doc = rec.get("third_party_doc") or {}
+            path = safe_path(self.root, doc.get("file"))
+            try:
+                ok = path is not None and hashlib.sha256(path.read_bytes()).hexdigest() == doc.get("sha256")
+            except OSError:
+                ok = False
+            if not ok:
+                code, why = "RIGHTS_DOC_MISMATCH", f"{doc.get('file')}: missing or not the registered document"
+            else:
+                try:
+                    until = _date(rec.get("valid_until"))
+                except ValueError:
+                    code, why = "RIGHTS_UNCONFIRMED", "valid_until is not a YYYY-MM-DD date"
+                else:
+                    if until is not None and self.today() > until:
+                        code, why = "RIGHTS_EXPIRED", f"rights valid until {until.isoformat()}"
+        if code is None:
+            return True
+        for b, row in self.models.items():
+            if row.rights_id == m.rights_id:
+                self.usable[b] = ()
+                if not any(i.code == code and i.body_id == b for i in self.issues):
+                    self.add(code, "body", why, b)
+        return False
 
     def _embedded(self, m: ModelRow, lod: int, info) -> None:
         """Notes the maker wrote inside the file must agree with the manifest."""
@@ -214,7 +288,9 @@ def validate(root, manifest, table: dict[str, BodyRef] | None = None) -> Report:
     """Manifest part only. A manifest that cannot be read is one "manifest" issue, never an exception."""
     rep = Report(Path(root), table if table is not None else C.body_table())
     try:
-        doc = json.loads(Path(manifest).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicate_keys)
+        raw = Path(manifest).read_bytes()
+        rep.manifest_path, rep.manifest_sha256 = Path(manifest), hashlib.sha256(raw).hexdigest()
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
     except FileNotFoundError:
         rep.add("MANIFEST_MISSING", "manifest", "no manifest file")
         return rep
@@ -354,3 +430,10 @@ def _rights(bad, x) -> None:
         empty.append("third_party_doc")
     if x.get("status") != C.CONFIRMED or empty:
         bad("RIGHTS_UNCONFIRMED", f"status is {x.get('status')!r}; empty: {', '.join(empty) or 'none'}")
+    elif x.get("hold") or x.get("provenance") not in (None, "SINGLE"):
+        bad("RIGHTS_UNCONFIRMED", f"rights are on hold ({x.get('provenance')!r}): a person must pick the document")
+    else:
+        try:
+            _date(x.get("valid_until"))
+        except ValueError:
+            bad("RIGHTS_UNCONFIRMED", "valid_until is not a YYYY-MM-DD date")

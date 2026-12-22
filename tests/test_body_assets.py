@@ -460,3 +460,83 @@ def test_khronos_validator_agrees_when_available(tmp_path):
     errors = {d["file"]: d["errors"] for d in map(json.loads, r.stdout.splitlines())}
     assert errors.pop("good.glb") == 0 and len(errors) == 6 and all(v > 0 for v in errors.values())
 
+
+# ---------------------------------------------------------------------- (2) rights at read time, stale references
+def _own_copy(pack, tmp_path, env):
+    root = tmp_path / "own"
+    shutil.copytree(pack[0], root)
+    return root, {**env, C.ENV_DIR: str(root)}
+
+
+def test_rights_document_changed_after_the_check_stops_reading_the_pack(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    reg = R.BodyAssetRegistry.from_env(e)
+    io, earth = reg.model("io", 2), reg.model("earth", 2)
+    assert reg.read(io) is not None
+    before = _tree_hashes(root)
+    (root / "M/THIRD_PARTY_ASSETS.md").write_bytes(b"another text")
+    assert reg.read(io) is None
+    m_bodies = [b for b, ref in C.body_table().items() if F.pack_of(ref) == "M"]
+    assert all(reg.available(b) == (False,) * 3 for b in m_bodies)
+    assert any("RIGHTS_DOC_MISMATCH" in w for w in reg.why("europa"))
+    assert reg.read(earth) is not None and reg.available("earth") == (True,) * 3  # other packs keep going
+    after = _tree_hashes(root)
+    assert {k for k in before if before[k] != after[k]} == {"M/THIRD_PARTY_ASSETS.md"}  # nothing else touched
+
+
+def test_stale_reference_after_rights_change_is_a_safe_none(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    old = R.BodyAssetRegistry.from_env(e).model("io", 2)
+    (root / "M/THIRD_PARTY_ASSETS.md").write_bytes(b"another text")
+    new = R.BodyAssetRegistry.from_env(e)  # the M pack is blocked in the new registry: io has no model row
+    assert new.model("io", 2) is None and new.read(old) is None  # R1: KeyError
+    forged = R.BodyModel("not_a_body", 0, 2, 1.0, None, None, None, "")
+    for ref in (forged, R.BodyModel("io", 7, 2, 1.0, None, None, None, ""), None, "io", 3):
+        assert new.read(ref) is None
+    assert new.model("io", True) is None and new.model(["io"], 2) is None and new.available(["io"]) == (False,) * 3
+
+
+def test_manifest_changed_after_the_check_stops_everything(env, pack, tmp_path):
+    reg = R.BodyAssetRegistry.from_env(env)
+    m = reg.model("earth", 2)
+    path = Path(env[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["rights"]["P"]["status"] = "REVOKED"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert reg.read(m) is None
+    assert all(reg.available(b) == (False,) * 3 for b in C.body_table())
+    assert any("MANIFEST_CHANGED" in w for w in reg.why("io"))
+
+
+@pytest.mark.parametrize("until, today, usable", [
+    (None, None, True), ("2099-01-01", None, True), ("2020-01-01", None, False), ("01/01/2099", None, False),
+    ("2030-06-30", datetime.date(2030, 6, 30), True), ("2030-06-30", datetime.date(2030, 7, 1), False)])
+def test_rights_validity_date(case, until, today, usable):
+    rep = case(lambda d, r: d["rights"]["S"].update(valid_until=until))
+    if today is not None:
+        rep.today = lambda: today
+    assert (rep.check_files("bennu") == ALL) is usable and rep.check_files("earth") == ALL
+    if not usable:
+        assert codes(rep, "bennu") & {"RIGHTS_EXPIRED", "RIGHTS_UNCONFIRMED"}
+
+
+def test_rights_expire_while_the_game_runs(env, monkeypatch):
+    path = Path(env[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["rights"]["S"]["valid_until"] = "2040-01-01"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    reg = R.BodyAssetRegistry.from_env(env)
+    m = reg.model("bennu", 2)
+    assert reg.read(m) is not None
+    reg._rep.today = lambda: datetime.date(2040, 1, 2)
+    assert reg.read(m) is None and reg.available("ceres") == (False,) * 3
+    assert reg.available("io") == (True,) * 3 and any("RIGHTS_EXPIRED" in w for w in reg.why("bennu"))
+
+
+@pytest.mark.parametrize("change", [{"hold": "two documents"}, {"provenance": "AMBIGUOUS"}])
+def test_rights_on_hold_are_never_used(case, change):
+    rep = case(lambda d, r: d["rights"]["S"].update(change))
+    assert rep.check_files("bennu") == () and "RIGHTS_UNCONFIRMED" in codes(rep, "bennu")
+    assert rep.check_files("earth") == ALL
+
+

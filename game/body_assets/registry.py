@@ -71,12 +71,15 @@ class BodyAssetRegistry:
             try:
                 lods = self._rep.check_files(body_id)
             except Exception as exc:  # noqa: BLE001 - optional art must never stop the game
-                self._rep.usable[body_id] = ()
-                self._rep.add("CHECK_FAILED", "body", f"{type(exc).__name__}: {exc}", body_id)
+                if isinstance(body_id, str):
+                    self._rep.usable[body_id] = ()
+                    self._rep.add("CHECK_FAILED", "body", f"{type(exc).__name__}: {exc}", body_id)
         return tuple(C.glb_lod(k) in lods for k in range(len(C.GLB_LODS)))
 
     def model(self, body_id: str, level: int) -> BodyModel | None:
         """The wanted engine level or the next coarser one that exists; None means the existing view."""
+        if isinstance(level, bool) or not isinstance(level, int):
+            return None
         have = self.available(body_id)
         for k in range(min(level, len(have) - 1), -1, -1):
             if have[k]:
@@ -87,11 +90,21 @@ class BodyAssetRegistry:
         return None
 
     def read(self, model: BodyModel) -> bytes | None:
-        """The GLB bytes, checked again as they are read. None (and the level is dropped) if the file changed."""
-        data = self._rep.read(model.body_id, model.lod) if self._rep is not None else None
-        if data is None and self._rep is not None:
-            self._rep.usable[model.body_id] = tuple(x for x in self._rep.usable.get(model.body_id, ())
-                                                    if x != model.lod)
+        """The GLB bytes, checked again as they are read: the level must still be usable here, the rights still the
+        checked ones and the file still the registered one. Otherwise None (and that level, or for rights the
+        whole pack, is dropped). A reference from another or older registry, or to a body that is now blocked,
+        is answered with None, never an exception."""
+        if self._rep is None or not isinstance(model, BodyModel):
+            return None
+        try:
+            if model.lod not in self._rep.check_files(model.body_id):
+                return None
+            data = self._rep.read(model.body_id, model.lod)
+        except Exception as exc:  # noqa: BLE001 - optional art must never stop the game
+            self._rep.add("CHECK_FAILED", "lod", f"{type(exc).__name__}: {exc}", model.body_id, model.lod)
+            data = None
+        if data is None and model.body_id in self._rep.usable:
+            self._rep.usable[model.body_id] = tuple(x for x in self._rep.usable[model.body_id] if x != model.lod)
         return data
 
     def why(self, body_id: str) -> list[str]:
