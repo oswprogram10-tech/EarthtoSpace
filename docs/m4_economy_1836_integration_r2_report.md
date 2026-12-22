@@ -1,5 +1,7 @@
 # ETS-M4-ECONOMY-1836-INTEGRATION-R2: Windows 검수 HOLD 수정
 
+> **2026-12-23 후속:** 사용자가 4절의 새 기준값을 승인했다. 적용과 최신 main 확인은 `docs/m4_economy_1836_r2_approved_report.md`에 있다. 아래 "일부러 실패로 남긴 시험 3개"는 승인 전 상태다.
+
 작성 2026-12-22. 브랜치 `m4/economy-1836-integration-r2`, 기준 main `e0038df`(PR #47까지). R1(`f458bea`, 문서 `b222bf9`)의 다음 판이다. PR·main 병합·RC 없음.
 
 **상태: M1과 화면 문제는 고쳤다. 1836 비교 기준값 시험 3개는 일부러 실패로 남겼다(4절). 새 기준값의 승인이 필요하다.**
