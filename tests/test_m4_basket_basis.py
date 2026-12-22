@@ -239,6 +239,37 @@ def test_only_a_running_game_of_the_rule_and_scenario_opens_its_save(monkeypatch
     assert load_simulation(q, experiment=context_of(on)).get_state_hash() == off.get_state_hash()  # stays OFF
 
 
+def test_the_other_2035_test_saves_and_this_one_never_open_each_other(monkeypatch, tmp_path):
+    """5201-5204 (settlement, power, both) next to this save: each opens in its own game only, and this rule's block hidden in one
+    of theirs is refused and left alone."""
+    monkeypatch.delenv(B.ENV_FLAG, raising=False)
+    kinds = {"settlement": {"m5b_settlement": True}, "power": {"m5b_power": True},
+             "both": {"m5b_settlement": True, "m5b_power": True, "m5b_combined": True}}
+    games = {k: _core(False, "scenario_2035", **kw) for k, kw in kinds.items()} | {"mine": _core(True, "scenario_2035")}
+    saves = {k: save_simulation(c, tmp_path / f"{k}.sav") for k, c in games.items()}
+    formats = {k: _env(p)["__save_format__"] for k, p in saves.items()}
+    assert formats["both"] == 5204 and formats["mine"] == 4701 and len(set(formats.values())) == 4
+    for k, p in saves.items():
+        before = p.read_bytes()
+        for other, c in games.items():
+            if other == k:
+                assert load_simulation(p, experiment=context_of(c)).get_state_hash() == c.get_state_hash()
+            else:
+                with pytest.raises(SaveLoadError):
+                    load_simulation(p, experiment=context_of(c))
+        assert p.read_bytes() == before
+    block = _env(saves["mine"])["state"]["m4_basket_basis"]
+    for k in kinds:
+        env = _env(saves[k])
+        env["state"]["m4_basket_basis"] = block
+        p = tmp_path / f"{k}_mixed.sav"
+        p.write_bytes(zstd.ZstdCompressor(level=3).compress(msgpack.packb(env, use_bin_type=True)))
+        before = p.read_bytes()
+        with pytest.raises(SaveLoadError):
+            load_simulation(p, experiment=context_of(games[k]))
+        assert p.read_bytes() == before
+
+
 @pytest.mark.parametrize("damage", ["block_version", "block_extra", "block_missing", "block_scenario", "scenario", "map",
                                     "player", "other_block", "version_true", "format_6", "plain", "plain_empty", "repeated_key"])
 def test_a_damaged_save_is_refused_and_left_alone(tmp_path, damage):
