@@ -182,6 +182,14 @@
    "patterns": [
     "assets/sky/s32_source_catalog.json"
    ]
+  },
+  {
+   "id": "s32-ext-manifest",
+   "status": "NOT_APPROVED",
+   "reason": "list of the external ephemeris (SPK) files the S32 adapter may open, with their source URLs; it declares redistribution NOT_APPROVED, points at the NOT_APPROVED source catalog and nothing in the running game imports it (game/sky/ext_manifest.py is a technical base used by tools and tests only)",
+   "patterns": [
+    "assets/sky/s32_ext_manifest.json"
+   ]
   }
  ],
  "deny_components": [

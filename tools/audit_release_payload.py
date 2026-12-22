@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 FORBIDDEN_SUFFIXES = (".nbc", ".nbi", ".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
-FORBIDDEN_NAMES = ("s32_source_catalog.json",)
+FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")
 FORBIDDEN_DIRS = ("numba_cache",)
 CHUNK = 8 * 1024 * 1024
 MIN_TOKEN = 6

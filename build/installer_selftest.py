@@ -26,7 +26,7 @@ ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
 FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls", ".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
-FORBIDDEN_NAMES = ("s32_source_catalog.json",)  # explicitly NOT_APPROVED in build/release_assets_policy.json
+FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")  # explicitly NOT_APPROVED in build/release_assets_policy.json
 ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
 LAYOUTS = ("separate", "inside", "contains")
 MOD_FILES = {"mods/dummy_mod/mod.json": (json.dumps({"id": "dummy_mod", "note": "installer probe sentinel; the game never reads it"}, sort_keys=True) + "\n").encode("utf-8"),

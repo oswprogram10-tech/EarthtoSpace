@@ -213,7 +213,8 @@ def test_every_tracked_asset_of_this_commit_is_classified_and_nothing_forbidden_
     pl = sra.plan("HEAD", sra.load_policy(POLICY), ROOT)
     assert pl["unclassified"] == [] and pl["missing_required"] == []
     # a tracked GLB, kernel or personal file would be listed here; the only entry is the explicitly NOT_APPROVED source catalog
-    assert pl["excluded"] == [{"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"}]
+    assert pl["excluded"] == [{"path": "assets/sky/s32_ext_manifest.json", "reason": "NOT_APPROVED:s32-ext-manifest"},
+                              {"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"}]
     tracked = set(subprocess.run(["git", "ls-files", "--", "assets", "data", "game/themes/builtin"], cwd=ROOT, capture_output=True, text=True,
                                  check=True).stdout.split("\n")) - {""}
     staged = {p for p, _, _ in pl["staged"]}
@@ -406,3 +407,23 @@ def test_a_crlf_checkout_of_the_policy_file_does_not_change_the_manifest(tmp_pat
     ma = (tmp_path / "lf" / sra.MANIFEST_NAME).read_text(encoding="utf-8").replace(POLICY.name, "X")
     mb = (tmp_path / "crlf" / sra.MANIFEST_NAME).read_text(encoding="utf-8").replace(crlf.name, "X")
     assert ma == mb  # only the policy's file name differs between the two runs
+
+
+def test_the_s32_external_kernel_list_is_excluded_by_exact_path_and_a_renamed_copy_is_unclassified(tmp_path):
+    ext = {"assets/sky/s32_ext_manifest.json": b'{"redistribution":"NOT_APPROVED","files":{}}'}
+    repo = _repo(tmp_path, {**GOOD, **ext})
+    out = tmp_path / "s"
+    m = sra.stage(out, "HEAD", POLICY, True, cwd=repo)
+    assert {"path": "assets/sky/s32_ext_manifest.json", "reason": "NOT_APPROVED:s32-ext-manifest"} in m["excluded"]
+    assert not (out / "assets" / "sky" / "s32_ext_manifest.json").exists()
+    (tmp_path / "b").mkdir()
+    repo2 = _repo(tmp_path / "b", {**GOOD, "assets/sky/s32_ext_manifest_copy.json": ext["assets/sky/s32_ext_manifest.json"]})
+    with pytest.raises(sra.StageError):
+        sra.stage(tmp_path / "s2", "HEAD", POLICY, True, cwd=repo2)  # not listed, so strict staging refuses
+
+
+def test_real_tree_the_ext_manifest_is_tracked_here_and_never_staged():
+    out = subprocess.run(["git", "ls-files", "assets/sky/s32_ext_manifest.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    if not out:
+        pytest.skip("this checkout does not track the S32 ext manifest")
+    assert json.loads((ROOT / out[0]).read_text(encoding="utf-8"))["redistribution"] == "NOT_APPROVED"  # it says so itself
