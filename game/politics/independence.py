@@ -30,6 +30,7 @@ from game.core.constants import (
 )
 from game.core.state import SimState
 from game.core.uids import issue_country_uid
+from game.politics.registry import effective_law
 
 QUAD_COMPLIANT = 0
 QUAD_UNREST = 1
@@ -199,8 +200,8 @@ def compute_region_independence_metrics(
         c_weighted += sz * min(100.0, base_c + res_bonus)
     identity_c = (c_weighted / pop_sum) if pop_sum > 0.0 else 10.0
 
-    # 2) Autonomy A from colony governance law + subject status
-    col_law = int(state.country_laws[oc, LAW_SLOT_COLONY]) if state.country_laws.shape[1] > LAW_SLOT_COLONY else 1
+    # 2) Autonomy A from the colony governance law in force in this region (own exception, else national) + subject status
+    col_law = effective_law(state, region_idx, LAW_SLOT_COLONY)
     a_by_law = {0: 10.0, 1: 35.0, 2: 70.0, 3: 90.0}
     autonomy_a = a_by_law.get(col_law, 35.0)
     subj_type = int(state.country_subject_type[oc]) if state.country_subject_type.shape[0] > oc else 0
@@ -213,7 +214,7 @@ def compute_region_independence_metrics(
 
     # 3) Extraction/tax intensity T from tax level & life-support oxygen tax
     tax_lvl = int(state.country_tax_level[oc])
-    ls_law = int(state.country_laws[oc, LAW_SLOT_LIFE_SUPPORT])
+    ls_law = effective_law(state, region_idx, LAW_SLOT_LIFE_SUPPORT)
     taxation_t = min(100.0, max(0.0, (tax_lvl - 1) * 15.0 + 10.0 + (25.0 if ls_law == 0 else 0.0)))
 
     will_w = float(round(min(100.0, max(0.0, 0.35 * (100.0 - autonomy_a) + 0.35 * taxation_t + 0.30 * identity_c))))
