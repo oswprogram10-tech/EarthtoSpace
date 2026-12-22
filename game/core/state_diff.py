@@ -27,6 +27,7 @@ from game.core.constants import (
 )
 from game.core.engine import SimulationCore
 from game.core.state import SimState
+from game.core.week_label import week_date as _week_date
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
 from game.economy import power_rules as _power_rules
@@ -632,9 +633,8 @@ def _settlement_view(st, p_cid: int):
 
 
 def _format_week_date(week: int, start_year: int = 2035) -> str:
-    yr = start_year + (week // 52)
-    wk = (week % 52) + 1
-    return f"{yr}년 W{wk:02d}"
+    """The top bar's date words; shared with every screen through game.core.week_label."""
+    return _week_date(week, start_year)
 
 
 def _pause_found(st, bill: dict) -> str:
