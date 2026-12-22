@@ -10,6 +10,7 @@ from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication
 
 from build.numba_cache import (
+    CacheDirError,
     MissingResourceError,
     apply_forecast_pair_thread_budget,
     configure_numba_cache,
@@ -18,6 +19,15 @@ from build.numba_cache import (
 )
 
 apply_forecast_pair_thread_budget()  # ETS-M45-R9-FORECAST-PAIR: only when requested; before Numba loads below
+# Numba reads its cache folder once, when it is first imported, and the game modules below import it. A packaged build (or the
+# installer self-test) must therefore choose the folder here, before those imports; otherwise Numba writes next to the program
+# files. A source run keeps configuring it in launch_m2_app() as before.
+_CACHE_ERROR: CacheDirError | None = None
+if getattr(sys, "frozen", False) or os.environ.get("EARTHTOSPACE_SELFTEST"):
+    try:
+        configure_numba_cache()
+    except CacheDirError as _exc:  # reported by main(); an explicit NUMBA_CACHE_DIR is never silently replaced
+        _CACHE_ERROR = _exc
 from game.ui.country_select import CountrySelectDialog  # noqa: E402
 from game.ui.main_window import MainWindow  # noqa: E402
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS  # noqa: E402
@@ -98,7 +108,24 @@ def _report_missing_resource(exc: MissingResourceError) -> None:
         pass
 
 
+def _report_cache_error(exc: CacheDirError) -> None:
+    msg = f"EarthtoSpace could not start: {exc}\nSet NUMBA_CACHE_DIR to a writable folder or unset it to use the default."
+    if sys.stderr is not None:
+        print(msg, file=sys.stderr)
+    out = os.environ.get("EARTHTOSPACE_SELFTEST_OUT")
+    if os.environ.get("EARTHTOSPACE_SELFTEST") and out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text('{"selftest": "ets-installer-selftest/1", "passed": false, "exit_code": 2, "checks": [{"name": "numba cache folder is usable", "ok": false, "detail": "%s"}]}' % str(exc).replace('"', "'"), encoding="utf-8")
+
+
 def main() -> int:
+    if _CACHE_ERROR is not None:
+        _report_cache_error(_CACHE_ERROR)
+        return 2
+    if os.environ.get("EARTHTOSPACE_SELFTEST"):  # headless packaging check for the installer probe; unset in normal play
+        from build.installer_selftest import run_selftest
+
+        return run_selftest()
     try:
         return launch_m2_app()
     except MissingResourceError as exc:

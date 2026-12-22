@@ -8,6 +8,8 @@ to builtin.antique and says why.
 from __future__ import annotations
 
 import logging
+import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +20,25 @@ from game.themes.style import DEFAULT_STYLE, MapStyle
 log = logging.getLogger(__name__)
 
 BUILTIN_DIR = Path(__file__).resolve().parent / "builtin"
-DEFAULT_USER_DIR = Path(__file__).resolve().parents[2] / "themes"
+REPO_THEMES_DIR = Path(__file__).resolve().parents[2] / "themes"
+
+
+def default_user_theme_dir() -> Path:
+    """Where player theme add-ons are looked up when no folder is given.
+
+    An installed (frozen) build, or a run with ``EARTHTOSPACE_USER_DATA`` set, uses the player's own themes folder
+    (``game.user_paths.themes_dir``), which an upgrade or uninstall of the install folder never touches. A source checkout
+    keeps the repository's ``themes/`` folder, exactly as before. Nothing is moved or copied between the two here;
+    ``tools/migrate_user_themes.py`` copies on request only.
+    """
+    from game import user_paths
+
+    if getattr(sys, "frozen", False) or os.environ.get(user_paths.ENV_USER_DATA):
+        return user_paths.themes_dir()
+    return REPO_THEMES_DIR
+
+
+DEFAULT_USER_DIR = default_user_theme_dir()
 
 
 @dataclass(frozen=True, slots=True)

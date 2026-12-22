@@ -54,18 +54,203 @@ def resolve_resource(rel_path: str | Path) -> Path:
     raise MissingResourceError(f"Required resource '{rel.as_posix()}' not found. Searched:\n{listing}")
 
 
-def configure_numba_cache(cache_dir: str | Path | None = None) -> Path:
-    """Set NUMBA_CACHE_DIR to a writable location before importing Numba-compiled kernels."""
+ENV_NUMBA_CACHE = "NUMBA_CACHE_DIR"
+STABLE_MARKER = "STAGE_MANIFEST.json"  # sits next to the EXE of a stable-candidate package (and not in the legacy M2 package)
+CACHE_APP_DIR = "EarthtoSpace"
+
+
+class CacheDirError(RuntimeError):
+    """An explicitly requested Numba cache folder cannot be used. Nothing is silently replaced by another location."""
+
+
+def is_stable_package() -> bool:
+    """True for a packaged stable-candidate build (its EXE folder holds STAGE_MANIFEST.json)."""
+    return bool(getattr(sys, "frozen", False)) and (Path(sys.executable).resolve().parent / STABLE_MARKER).is_file()
+
+
+def runtime_cache_root(environ=None, home: Path | None = None) -> Path:
+    """Game-specific, per-user, NON-roaming cache folder outside the install folder (a cache is rebuilt on demand).
+
+    Windows ``%LOCALAPPDATA%\\EarthtoSpace\\cache``; elsewhere ``$XDG_CACHE_HOME`` or ``~/.cache`` + ``EarthtoSpace/cache``.
+    Deliberately separate from the player's data folder (saves, settings, themes, mods): removing or filling it never
+    touches those, and an uninstall never has to look at it."""
+    env = os.environ if environ is None else environ
+    h = home if home is not None else Path.home()
+    if os.name == "nt" or env.get("LOCALAPPDATA"):
+        base = env.get("LOCALAPPDATA") or str(h / "AppData" / "Local")
+    else:
+        base = env.get("XDG_CACHE_HOME") or str(h / ".cache")
+    return Path(base) / CACHE_APP_DIR / "cache"
+
+
+def folder_is_writable(path: Path) -> bool:
+    """Create the folder if needed and prove a file can be written and removed there. Never raises."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / f".write_probe_{os.getpid()}"
+        probe.write_bytes(b"x")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _inside(child: Path, parent: Path) -> bool:
+    try:
+        return child.resolve().is_relative_to(parent.resolve())
+    except OSError:
+        return False
+
+
+def choose_cache_dir(environ=None, frozen: bool | None = None, stable: bool | None = None) -> tuple[Path, str]:
+    """Pick the Numba cache folder and say why: ``(path, kind)``.
+
+    Order, first usable wins:
+      1. ``NUMBA_CACHE_DIR`` already in the environment (explicit; a developer or checker override, e.g. a folder on D:).
+         If it cannot be written the answer is ``CacheDirError``: an explicit choice is never silently replaced.
+      2. a stable-candidate package: the per-user cache folder (``runtime_cache_root``/numba) outside the install folder,
+         then, only if that is not writable, ``<user data>/cache/numba`` (the player's own data root), then a private
+         folder in the system temp directory.
+      3. the legacy packaged M2 build: ``%LOCALAPPDATA%\\SolarisGrandStrategyM1\\numba_cache`` as before.
+      4. a source checkout: ``<repo>/.numba_cache`` as before."""
+    env = os.environ if environ is None else environ
+    is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
+    explicit = env.get(ENV_NUMBA_CACHE)
+    if explicit:
+        target = Path(explicit)
+        if not folder_is_writable(target):
+            raise CacheDirError(f"{ENV_NUMBA_CACHE} points to a folder that cannot be written; not replacing it with another location.")
+        return target, "explicit-env"
+    if is_frozen:
+        if (is_stable_package() if stable is None else stable):
+            from game import user_paths
+
+            install = Path(sys.executable).resolve().parent
+            candidates = [(runtime_cache_root(env) / "numba", "user-cache"),
+                          (user_paths.user_data_root(env) / "cache" / "numba", "user-data-cache")]
+            for cand, kind in candidates:
+                if not _inside(cand, install) and folder_is_writable(cand):
+                    return cand, kind
+            import tempfile
+
+            tmp = Path(tempfile.gettempdir()) / f"{CACHE_APP_DIR}-numba-cache"
+            if not _inside(tmp, install) and folder_is_writable(tmp):
+                return tmp, "temp-cache"
+            raise CacheDirError("no writable Numba cache folder outside the install folder was found.")
+        local_app = env.get("LOCALAPPDATA") or str(Path.home())
+        legacy = Path(local_app) / "SolarisGrandStrategyM1" / "numba_cache"
+        legacy.mkdir(parents=True, exist_ok=True)
+        return legacy, "legacy-packaged"
+    src = resolve_app_root() / ".numba_cache"
+    src.mkdir(parents=True, exist_ok=True)
+    return src, "source"
+
+
+_LOCATOR_CLASS = None
+
+
+def packaged_locator_class():
+    """Numba cache locator for a frozen program (built on first use: it needs Numba's own base class, and importing Numba here at
+    module level would defeat the early thread-budget and cache-folder settings).
+
+    Why it exists. In Numba 0.68 the locator that honours NUMBA_CACHE_DIR (``UserProvidedCacheLocator``) refuses any function whose
+    Python source file is missing, and a frozen program has none, so it steps aside; the next locator (``UserWideCacheLocator``)
+    accepts a frozen program but chooses its own folder with ``appdirs``, which on an isolated or empty Windows profile ends up as
+    a relative ``numba/Cache`` under the CURRENT WORKING DIRECTORY. That is how a packaged EXE wrote .nbc/.nbi files into whatever
+    folder it was started from, while the chosen cache folder stayed empty.
+
+    This locator always answers with the absolute folder chosen by ``choose_cache_dir`` (one sub-folder per Python module name,
+    never a path of this machine), and its freshness stamp is the SHA-256 of the program file itself, so a new build never
+    reuses an older build's compiled kernels and the same build always does."""
+    global _LOCATOR_CLASS
+    if _LOCATOR_CLASS is not None:
+        return _LOCATOR_CLASS
+    import functools
+    import hashlib
+    import re
+
+    from numba.core.caching import _CacheLocator  # internal API: guarded by install_packaged_locator
+
+    @functools.lru_cache(maxsize=None)
+    def _file_digest(path: str, mtime_ns: int, size: int) -> bytes:  # the key makes a changed file hash again
+        with open(path, "rb") as fh:
+            return hashlib.sha256(fh.read()).digest()
+
+    class PackagedCacheLocator(_CacheLocator):
+        cache_root: str | None = None
+
+        def __init__(self, py_func, py_file):
+            self._py_file = py_file
+            self._lineno = py_func.__code__.co_firstlineno
+            module = re.sub(r"[^A-Za-z0-9_.-]", "_", str(getattr(py_func, "__module__", None) or "module"))
+            self._cache_path = os.path.join(str(self.cache_root), module)
+
+        def get_cache_path(self):
+            return self._cache_path
+
+        def get_source_stamp(self):
+            path = sys.executable if getattr(sys, "frozen", False) else self._py_file
+            st = os.stat(path)
+            return _file_digest(path, st.st_mtime_ns, st.st_size)
+
+        def get_disambiguator(self):
+            return str(self._lineno)
+
+        @classmethod
+        def from_function(cls, py_func, py_file):
+            if not cls.cache_root or not os.path.isabs(cls.cache_root):
+                return None  # never a relative folder
+            self = cls(py_func, py_file)
+            try:
+                self.ensure_cache_path()
+            except OSError:
+                return None  # Numba then raises instead of writing somewhere else
+            return self
+
+    _LOCATOR_CLASS = PackagedCacheLocator
+    return _LOCATOR_CLASS
+
+
+def install_packaged_locator(cache_dir: str | Path) -> None:
+    """Make the packaged-program locator the ONLY one Numba may use, rooted at the absolute folder ``cache_dir``.
+
+    Removing the other locators means there is no fallback: if this one cannot write, Numba stops with an error rather than
+    writing a cache next to the program or into the working directory. Must run before the kernels are decorated. Raises
+    ``CacheDirError`` if this Numba version does not offer the internal interface (the program then refuses to start)."""
+    target = Path(cache_dir)
+    if not target.is_absolute():
+        raise CacheDirError("the Numba cache folder must be an absolute path.")
+    try:
+        from numba.core import caching
+
+        cls = packaged_locator_class()
+        cls.cache_root = str(target)
+        impl = getattr(caching, "CacheImpl", None) or caching._CacheImpl  # the class lost its underscore in newer Numba
+        impl._locator_classes[:] = [cls]
+    except (ImportError, AttributeError, TypeError) as exc:
+        raise CacheDirError(f"this Numba version does not offer the cache interface the packaged program needs ({type(exc).__name__}).") from exc
+
+
+def configure_numba_cache(cache_dir: str | Path | None = None, packaged: bool | None = None) -> Path:
+    """Set NUMBA_CACHE_DIR to a writable location BEFORE the Numba-compiled kernels are imported.
+
+    Numba reads the variable once, when it is first imported; after that only ``numba.config.CACHE_DIR`` counts. This function
+    therefore sets both, so calling it late still redirects kernels that are decorated afterwards. An explicit ``cache_dir`` wins,
+    then ``NUMBA_CACHE_DIR`` from the environment, then the rules of ``choose_cache_dir``. A stable-candidate package (``packaged``
+    defaults to ``is_stable_package()``) also gets the packaged-program locator, because the standard one cannot work without
+    Python source files (see ``packaged_locator_class``)."""
     if cache_dir is not None:
         target = Path(cache_dir)
-    elif getattr(sys, "frozen", False):
-        local_app = os.environ.get("LOCALAPPDATA") or str(Path.home())
-        target = Path(local_app) / "SolarisGrandStrategyM1" / "numba_cache"
+        target.mkdir(parents=True, exist_ok=True)
     else:
-        target = resolve_app_root() / ".numba_cache"
-
-    target.mkdir(parents=True, exist_ok=True)
-    os.environ["NUMBA_CACHE_DIR"] = str(target)
+        target, _kind = choose_cache_dir()
+    os.environ[ENV_NUMBA_CACHE] = str(target)
+    if (is_stable_package() if packaged is None else packaged):
+        install_packaged_locator(target.resolve() if not target.is_absolute() else target)
+    numba_mod = sys.modules.get("numba")  # only when Numba is already loaded; importing it here would defeat the purpose
+    cfg = getattr(numba_mod, "config", None)
+    if cfg is not None and hasattr(cfg, "CACHE_DIR"):
+        cfg.CACHE_DIR = str(target)
     return target
 
 

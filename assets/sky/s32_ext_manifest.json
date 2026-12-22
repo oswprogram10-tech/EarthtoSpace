@@ -4,8 +4,8 @@
  "redistribution": "NOT_APPROVED",
  "catalogue": {
   "path": "assets/sky/s32_source_catalog.json",
-  "commit": "700872671105fa977ec8a9dd7dd7c90b36d8e210",
-  "sha256": "bb057a690f83bc3c329f5b56c97fc9cb2538e2df61ed35555da30f27291dfa9c"
+  "commit": "681d5ac5bf12ce721eaaafddccc819bc5f4fd109",
+  "sha256": "640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf"
  },
  "anchor": {
   "file": "de440.bsp",
@@ -75,7 +75,7 @@
     ]
    ],
    "relative_planetary_ephemeris": "DE440",
-   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+   "full_file": "verified 2026-12-22 (cloud session, R5): whole file read once; size and MD5 equal the published ones; SHA-256 of those bytes 9991e57b196bae1a096acc6e2afc6718102ee420d684695de0f0333064c046bc (computed here, NAIF publishes none; not pinned, the adapter checks MD5)"
   },
   "jup365.bsp": {
    "role": "source",
@@ -165,7 +165,7 @@
     ]
    ],
    "relative_planetary_ephemeris": "DE440",
-   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+   "full_file": "verified 2026-12-22 (cloud session, R5): whole file read once; size and MD5 equal the published ones; SHA-256 of those bytes dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb (computed here, NAIF publishes none; not pinned, the adapter checks MD5)"
   },
   "sat441.bsp": {
    "role": "source",
@@ -291,7 +291,7 @@
     ]
    ],
    "relative_planetary_ephemeris": "DE440",
-   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+   "full_file": "verified 2026-12-22 (cloud session, R5): whole file read once; size and MD5 equal the published ones; SHA-256 of those bytes d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5 (computed here, NAIF publishes none; not pinned, the adapter checks MD5)"
   },
   "ura184_part-3.bsp": {
    "role": "source",
@@ -413,7 +413,7 @@
     ]
    ],
    "relative_planetary_ephemeris": "DE442",
-   "full_file": "unverified: published size and MD5 known, the whole file not read here"
+   "full_file": "verified 2026-12-22 (cloud session, R5): whole file read once; size and MD5 equal the published ones; SHA-256 of those bytes 273cd4ccc470d1098562cd4e94fa48fc2b4c6b1c2896308e473c949b87937c53 (computed here, NAIF publishes none; not pinned, the adapter checks MD5)"
   },
   "nep098_part-1.bsp": {
    "role": "source",
@@ -471,7 +471,7 @@
     ]
    ],
    "relative_planetary_ephemeris": "DE442",
-   "full_file": "unverified: published size and MD5 known, the whole file not read here",
+   "full_file": "verified 2026-12-22 (cloud session, R5): whole file read once; size and MD5 equal the published ones; SHA-256 of those bytes 5327f47abba438d993237ff676ab03b728778a965bb238f86de883c0ad7790b8 (computed here, NAIF publishes none; not pinned, the adapter checks MD5)",
    "note": "Header also holds 8, 10, 3 wrt 0 and 399 wrt 3 from DE442, and 899 wrt 8 (Neptune). Only 801 wrt 8 is read; the centre 8 comes from de440.bsp."
   },
   "plu060.bsp": {

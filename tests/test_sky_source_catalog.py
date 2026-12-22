@@ -6,6 +6,7 @@ import copy
 import json
 import os
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -124,7 +125,10 @@ def test_triton_uses_the_published_nep098_that_horizons_names_and_keeps_nep097_a
     assert (ROOT / chk["tool"]).is_file()
     assert "800.219 km" in src["spk_nep097"]["note"] and "131.717 km" in src["spk_nep097"]["note"]
     assert "DE440" in o["chain"] and "DE442" in o["chain"]
-    assert SC.position_evidence(triton, "2026-07-07") == "fitted_unsplit"
+    # R5: the solution date is the day NEP098 was made (file comment "Enter SATEPHGEN ... 07-Jul-2026"), not the day
+    # JPL SSD wrote nep098.bsp (2026-07-08); a fit made on 07-07 cannot hold data from that day on.
+    assert SC.position_evidence(triton, "2026-07-06") == "fitted_unsplit"
+    assert SC.position_evidence(triton, "2026-07-07") == "predicted"
     assert SC.position_evidence(triton, "2026-07-08") == "predicted"
 
 
@@ -325,3 +329,38 @@ def test_numbers_match_the_real_pck():
         radii = [z["km"] for z in b["size"] if z["source"] == "pck00011"]
         assert radii == ([list(pck[f"BODY{n}_RADII"])] if f"BODY{n}_RADII" in pck else [])
     assert checked == 24
+
+
+# R5: solution names and dates as the real kernels state them (segment names and "Enter SATEPHGEN" lines of the comment
+# area, read from the official files size- and MD5-checked in a cloud session; the files are not in the repository).
+SOLUTIONS = {
+    "spk_mar099": ("mar099", "2025-05-19", ("phobos", "deimos")),
+    "spk_jup365": ("jup365", "2021-01-14", ("io", "europa", "ganymede", "callisto")),
+    "spk_sat441": ("sat441", "2021-12-01", ("mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus")),
+    "spk_ura184_part3": ("ura182", "2024-05-21", ("miranda", "ariel", "umbriel", "titania", "oberon")),
+    "spk_nep098_part1": ("nep098", "2026-07-07", ("triton",)),
+}
+
+
+def test_satellite_solutions_are_the_ones_inside_the_files_with_their_creation_dates():
+    for key, (sol, made, bodies) in SOLUTIONS.items():
+        src = CAT["sources"][key]
+        assert src["kernel"]["released"] >= made  # a file cannot be published before its solution was made
+        users = sorted(b["body_id"] for b in CAT["bodies"] if b["orbit"]["source"] == key)
+        assert users == sorted(bodies)
+        for name in bodies:
+            o = SC.body(CAT, name)["orbit"]
+            assert (o["solution"]["id"], o["solution"]["date"]) == (sol, made), name
+            fitted = [s for s in o["spans"] if s["evidence"] == "fitted_unsplit"]
+            assert len(fitted) == 1 and fitted[0]["to"] == made, name  # nothing after the fit is called fitted
+            day_before = (date.fromisoformat(made) - timedelta(days=1)).isoformat()
+            assert SC.position_evidence(SC.body(CAT, name), day_before) == "fitted_unsplit"
+            assert SC.position_evidence(SC.body(CAT, name), made) == "predicted"
+
+
+def test_uranus_major_moons_cite_ura182_and_keep_the_file_name_ura184_part3():
+    src = CAT["sources"]["spk_ura184_part3"]
+    assert src["title"] == "ura184_part-3.bsp" and src["url"].endswith("/ura184_part-3.bsp")  # the real file name stays
+    assert "URA182.21" in src["reference"] and "Jacobson, R.A. and Park, R.S., 2025" in src["reference"]
+    assert "AJ 169 (2), 65-82" in src["reference"] and "URA184" in src["reference"]
+    assert sorted(src["kernel"]["naif_ids"]) == [701, 702, 703, 704, 705]
