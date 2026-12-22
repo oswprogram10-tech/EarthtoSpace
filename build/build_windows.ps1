@@ -184,10 +184,24 @@ if ($Tool -eq "nuitka") {
     }
 }
 
-if (Test-Path $NumbaCacheDir) {
+if (($Target -ne "stable") -and (Test-Path $NumbaCacheDir)) {
+    # Not for the stable candidate: those .nbc/.nbi files record the builder's absolute source paths, Numba never reuses them on
+    # another machine, and the packaged program builds its own cache in the player's per-user cache folder (build/numba_cache.py).
     $TargetCache = Join-Path $DistDir "numba_cache"
     New-Item -ItemType Directory -Force -Path $TargetCache | Out-Null
     Copy-Item -Path "$NumbaCacheDir\*" -Destination $TargetCache -Recurse -Force
+}
+
+if ($Target -eq "stable") {
+    # The audit of the exact payload, right before it can be packed: no build-time Numba cache, no model/kernel/unapproved file, and none of
+    # THIS machine's paths or names (checkout, profile, user name, Python, venv) in any file's bytes. Refuses; deletes nothing.
+    Write-Host "Auditing the payload the installer will pack..."
+    $AuditReport = Join-Path $ProjectRoot "dist\_reports\payload-audit.json"
+    $AuditList = Join-Path $ProjectRoot "dist\_reports\payload-files.sha256"
+    & $PythonExe (Join-Path $ProjectRoot "tools\audit_release_payload.py") --payload $DistDir --root $ProjectRoot --report $AuditReport --list $AuditList
+    if ($LASTEXITCODE -ne 0) {
+        throw "Payload audit refused the package (see above and $AuditReport). Nothing was packed into an installer."
+    }
 }
 
 if (-not $SkipInstaller) {

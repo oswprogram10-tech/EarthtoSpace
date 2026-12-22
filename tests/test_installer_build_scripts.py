@@ -146,7 +146,7 @@ def test_stable_installer_never_deletes_player_data():
 
 def test_stable_installer_ships_only_the_staged_package():
     files = [ln for ln in STABLE.splitlines() if ln.startswith("Source:")]
-    assert files == ['Source: "..\\dist\\stable_app\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs']
+    assert files == ['Source: "..\\dist\\stable_app\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.nbc,*.nbi"']  # r3: build-time Numba cache is never packed
     assert {"Setup", "Languages", "Tasks", "Files", "Icons", "Run"} == _sections(STABLE)
     assert "{app}\\{#MyAppExeName}" in STABLE and 'MyAppExeName "EarthtoSpace.exe"' in STABLE
     assert "release" not in _iss(STABLE, "AppVersion").lower()  # a candidate must not read like a release

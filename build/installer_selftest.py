@@ -25,7 +25,7 @@ ENV_FLAG = "EARTHTOSPACE_SELFTEST"
 ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
-FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
+FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls", ".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
 FORBIDDEN_NAMES = ("s32_source_catalog.json",)  # explicitly NOT_APPROVED in build/release_assets_policy.json
 ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
 LAYOUTS = ("separate", "inside", "contains")
@@ -227,6 +227,60 @@ def _step_saves(rep: _Report, env, start: str, first: bool) -> None:
         rep.add("sentinel save loads and its state hash is the recorded one", False, f"{type(exc).__name__}: {exc}")
 
 
+def _cache_files(folder: Path) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    return [p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in (".nbi", ".nbc")]
+
+
+def _same_path(a: str | Path, b: str | Path) -> bool:
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def _step_cache(rep: _Report, env, first: bool, files_before: int) -> dict:
+    """Numba cache folder: chosen before Numba loaded, outside the install folder, used, and the cached kernels reproduce the
+    same simulation as the first (cold) start. Records cold/warm timing."""
+    import time
+
+    import numba
+
+    from build.numba_cache import ENV_NUMBA_CACHE, configure_numba_cache, resolve_resource
+    from game.core.engine import SimulationCore
+
+    frozen = bool(getattr(sys, "frozen", False))
+    if not frozen:  # a source run (tests) has not gone through the packaged start-up; do what it does
+        configure_numba_cache()
+    chosen = os.environ.get(ENV_NUMBA_CACHE, "")
+    cfg = str(getattr(numba.config, "CACHE_DIR", "") or "")
+    rep.add("Numba cache folder is chosen and Numba itself uses it", bool(chosen) and bool(cfg) and _same_path(cfg, chosen), "set by the program before its kernels were loaded" if chosen and cfg else "NUMBA_CACHE_DIR / numba.config.CACHE_DIR missing")
+    inst = install_root()
+    if frozen:
+        inside = _same_path(chosen, inst) or Path(os.path.abspath(chosen)).is_relative_to(Path(os.path.abspath(inst))) if chosen else True
+        rep.add("Numba cache folder is outside the install folder", not inside, "cache folder is not inside the program folder")
+    t0 = time.perf_counter()
+    core = SimulationCore.load_scenario(str(resolve_resource("data/m1_scenario.json")), seed=42)
+    for _ in range(3):
+        core.step_week()
+    secs = time.perf_counter() - t0
+    digest = core.state.compute_state_hash()
+    files_after = len(_cache_files(Path(chosen))) if chosen else 0
+    rep.add("Numba wrote its cache files into that folder", files_after > 0, f"cache files before {files_before}, after {files_after}; load + 3 weeks took {secs:.1f}s ({'cold' if files_before == 0 else 'warm'} start)")
+    state_path = __import__("game.user_paths", fromlist=["x"]).user_data_root(env) / STATE_FILE
+    rec = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+    if not first:
+        rep.add("kernels from the cache reproduce the first start's simulation hash", digest == rec.get("hash"), "same seed and weeks as the first start")
+    if frozen:
+        stray = sorted({p.relative_to(root).as_posix() for root in {Path(inst), resolve_app_root_path()} for p in _cache_files(root) if root.is_dir()})
+        rep.add("no Numba cache file anywhere in the install folder", not stray, ", ".join(stray[:5]) or "none")
+    return {"numba_cache_files_before": files_before, "numba_cache_files_after": files_after, "warm_seconds": round(secs, 2)}
+
+
+def resolve_app_root_path() -> Path:
+    from build.numba_cache import resolve_app_root
+
+    return resolve_app_root()
+
+
 def run_selftest(environ=None) -> int:
     """Run all checks; write the JSON report; return 0 (all passed), 1 (a check failed) or 2 (refused / unusable setup)."""
     env = os.environ if environ is None else environ
@@ -243,6 +297,7 @@ def run_selftest(environ=None) -> int:
             code = 2
         else:
             first = start == "1"
+            files_before = len(_cache_files(Path(os.environ.get("NUMBA_CACHE_DIR", "")))) if os.environ.get("NUMBA_CACHE_DIR") else 0
             result["paths"] = _step_paths(rep, env)
             _step_resources(rep)
             _step_bundle(rep)
@@ -250,6 +305,7 @@ def run_selftest(environ=None) -> int:
             _step_settings(rep, env, first)
             _step_mods(rep, env, first)
             _step_saves(rep, env, start, first)
+            result["cache"] = _step_cache(rep, env, first, files_before)
             code = 0 if rep.passed else 1
     except Exception as exc:  # noqa: BLE001 - the report must still be written
         rep.add("self-test ran to the end", False, f"{type(exc).__name__}: {exc}\n{traceback.format_exc(limit=4)}")

@@ -47,8 +47,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; One source only: the PyInstaller onedir of the stable target. Its data and assets come from the staged, approved, tracked set
-; (tools/stage_release_assets.py), and its STAGE_MANIFEST.json travels with it. No loose copies of data\ or assets\ from the working folder.
-Source: "..\dist\stable_app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; (tools/stage_release_assets.py), and its STAGE_MANIFEST.json travels with it. Build-time Numba cache files (*.nbc, *.nbi) are never packed:
+; they hold the builder's absolute paths (tools/audit_release_payload.py refuses a payload that has any; this Excludes is a second guard). No loose copies of data\ or assets\ from the working folder.
+Source: "..\dist\stable_app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.nbc,*.nbi"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

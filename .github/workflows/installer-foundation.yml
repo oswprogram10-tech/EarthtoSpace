@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -115,6 +115,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the Windows stage does not match its own manifest" }
           .venv\Scripts\python -c "import filecmp,json,sys; a='dist/_stage/stable/STAGE_MANIFEST.json'; b='linux-reports/STAGE_MANIFEST.json'; same=filecmp.cmp(a,b,shallow=False); ma=json.load(open(a,encoding='utf-8')); mb=json.load(open(b,encoding='utf-8')); msg='windows tree_sha256 '+ma['tree_sha256']+'\nlinux   tree_sha256 '+mb['tree_sha256']+'\nfiles windows '+str(ma['totals']['files'])+' linux '+str(mb['totals']['files'])+' | bytes '+str(ma['totals']['bytes'])+' / '+str(mb['totals']['bytes'])+'\nmanifests byte-identical: '+str(same)+'\n'; print(msg); open('reports/cross-os-stage.txt','w',encoding='utf-8').write(msg); sys.exit(0 if same else 1)"
           if ($LASTEXITCODE -ne 0) { throw "cross-OS staged manifest differs" }
+      - name: Payload audit immediately before the installer is compiled (independent re-run) and comparison with the build's own audit
+        shell: pwsh
+        run: |
+          Copy-Item dist\_reports\payload-audit.json reports\payload-audit-build.json
+          Copy-Item dist\_reports\payload-files.sha256 reports\payload-files-build.sha256
+          .venv\Scripts\python tools/audit_release_payload.py --payload dist/stable_app --root $PWD.Path --report reports/payload-audit.json --list reports/payload-files.sha256 *>&1 | Tee-Object -FilePath reports/payload-audit.log
+          if ($LASTEXITCODE -ne 0) { throw "payload audit refused the package" }
+          $a = (Get-FileHash reports\payload-files-build.sha256 -Algorithm SHA256).Hash
+          $b = (Get-FileHash reports\payload-files.sha256 -Algorithm SHA256).Hash
+          Write-Host "build-time list $a / pre-compile list $b"
+          if ($a -ne $b) { throw "the payload changed between the build's audit and the pre-compile audit" }
+          $bad = Get-ChildItem dist\stable_app -Recurse -Force -Include *.nbc,*.nbi
+          if ($bad) { throw "build-time Numba cache files are in the payload" }
+          if (Test-Path dist\stable_app\numba_cache) { throw "numba_cache folder is in the payload" }
+          Write-Host "no .nbc/.nbi file and no numba_cache folder in dist\stable_app"
       - name: Hash the package
         shell: pwsh
         run: |
@@ -148,6 +163,11 @@ jobs:
         if: steps.iscc.outputs.found == 'true'
         shell: pwsh
         run: |
+          # last look at the exact files Inno will pack (the portable self-test ran in this folder since the first audit)
+          .venv\Scripts\python tools/audit_release_payload.py --payload dist/stable_app --root $PWD.Path --report reports/payload-audit-final.json --list reports/payload-files-final.sha256
+          if ($LASTEXITCODE -ne 0) { throw "final payload audit refused the package" }
+          if ((Get-FileHash reports\payload-files.sha256).Hash -ne (Get-FileHash reports\payload-files-final.sha256).Hash) { throw "the payload changed after the audit (a program run wrote into it?)" }
+          Write-Host "payload identical to the audited list at the moment of compiling"
           & "${{ steps.iscc.outputs.path }}" build\installer_stable1.iss *>&1 | Tee-Object -FilePath reports\iscc.log
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed ($LASTEXITCODE)" }
           Get-FileHash dist\EarthtoSpace_Setup_1.0.0-candidate.0.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Tee-Object -FilePath reports\setup-SHA256.txt
@@ -155,7 +175,7 @@ jobs:
         if: steps.iscc.outputs.found == 'true'
         shell: pwsh
         run: |
-          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports
+          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --payload-list reports/payload-files.sha256
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "installer lifecycle probe FAIL" }
           Write-Host "installer probe exit code $code (0 = PASS, 5 = some NOT_RUN)"
@@ -163,7 +183,7 @@ jobs:
         if: steps.iscc.outputs.found == 'true'
         shell: pwsh
         run: |
-          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout inside --short
+          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout inside --short --payload-list reports/payload-files.sha256
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "overlapping layout 'inside' FAIL" }
           Write-Host "layout inside exit code $code (0 = PASS, 5 = some NOT_RUN)"
@@ -171,7 +191,7 @@ jobs:
         if: steps.iscc.outputs.found == 'true'
         shell: pwsh
         run: |
-          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout contains --short
+          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout contains --short --payload-list reports/payload-files.sha256
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"

@@ -31,9 +31,10 @@ def _remove_installed(install_dir: Path) -> None:
 class Fake:
     """A pretend installer and installed EXE. The 'EXE' runs the real self-test in this process."""
 
-    def __init__(self, monkeypatch, tmp_path, *, bad_uninstall=False, install_code=0, hang_exe=False, tamper_start=None, no_manifest=False):
+    def __init__(self, monkeypatch, tmp_path, *, bad_uninstall=False, install_code=0, hang_exe=False, tamper_start=None, no_manifest=False, stray_cache=False):
         self.mp, self.tmp = monkeypatch, tmp_path
         self.bad_uninstall, self.install_code, self.hang_exe, self.tamper_start, self.no_manifest = bad_uninstall, install_code, hang_exe, tamper_start, no_manifest
+        self.stray_cache, self.envs = stray_cache, []
         self.calls: list[list[str]] = []
 
     def run(self, cmd, cwd, env, timeout):
@@ -58,6 +59,10 @@ class Fake:
         if self.hang_exe:
             return None
         self.user_data = env["EARTHTOSPACE_USER_DATA"]
+        self.envs.append(dict(env))
+        if self.stray_cache:  # a program that writes its Numba cache beside its own files
+            (Path(exe).parent / "numba_cache").mkdir(exist_ok=True)
+            (Path(exe).parent / "numba_cache" / "x.nbi").write_bytes(b"i")
         self.mp.setattr(st, "install_root", lambda: Path(exe).parent)  # a packaged EXE reports its own folder as the install folder
         self.mp.chdir(cwd)
         code = st.run_selftest(dict(env))
@@ -291,3 +296,61 @@ def test_cli_accepts_layout_and_short_and_names_the_report_by_layout(tmp_path):
     assert rc == probe.EXIT_NOT_RUN  # non-Windows answer, but the arguments were accepted
     rep = json.loads((out / "installer-probe-inside.json").read_text(encoding="utf-8"))
     assert rep["layout"] == "inside" and rep["short"] is True
+
+
+# ------------------------------------------------------------ r3: installed bytes == audited payload, no cache beside the program
+
+
+def _payload_list(tmp_path, exe=b"exe", manifest=b"{}"):
+    import hashlib
+
+    lst = tmp_path / "payload-files.sha256"
+    lst.write_text(f"{hashlib.sha256(exe).hexdigest()}  {len(exe)}  {probe.EXE_NAME}\n{hashlib.sha256(manifest).hexdigest()}  {len(manifest)}  STAGE_MANIFEST.json\n", encoding="utf-8")
+    return lst
+
+
+def test_install_must_equal_the_audited_payload_and_says_so(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path, payload_list=_payload_list(tmp_path))
+    results = p.execute()
+    i1 = next(r for r in results if r["case"] == "I1-install")
+    assert i1["verdict"] == "PASS" and "2 audited payload files are byte-identical" in i1["reason"]
+    assert _verdicts(results)["R1-reinstall"] == "PASS"  # the reinstall is held to the same list
+
+
+@pytest.mark.parametrize("what", ["changed", "missing", "extra"])
+def test_a_differing_install_is_a_fail_with_the_file_named(monkeypatch, tmp_path, what):
+    fake = Fake(monkeypatch, tmp_path)
+    lst = _payload_list(tmp_path, exe=b"different" if what == "changed" else b"exe")
+    if what == "missing":
+        lst.write_text(lst.read_text(encoding="utf-8") + "00" * 32 + "  1  data/gone.json\n", encoding="utf-8")
+    if what == "extra":
+        lst.write_text(lst.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")  # the manifest is installed but not in the list
+    p = _probe(fake, tmp_path, payload_list=lst)
+    results = p.execute()
+    i1 = next(r for r in results if r["case"] == "I1-install")
+    assert i1["verdict"] == "FAIL" and {"changed": "changed: " + probe.EXE_NAME, "missing": "missing in install: data/gone.json", "extra": "not in the audited payload: STAGE_MANIFEST.json"}[what] in i1["reason"]
+    assert _verdicts(results)["S1-start-1-foreign-cwd"] == "NOT_RUN"
+
+
+def test_numba_cache_files_beside_the_program_fail_the_start(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path, stray_cache=True)
+    results = _probe(fake, tmp_path).execute()
+    s1 = next(r for r in results if r["case"].startswith("S1"))
+    assert s1["verdict"] == "FAIL" and "numba_cache/x.nbi" in s1["reason"]
+
+
+def test_probe_isolates_the_per_user_cache_folder_and_does_not_set_numba_cache_dir(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path)
+    p.execute(short=True)
+    assert all(Path(e["LOCALAPPDATA"]) == p.work / "local appdata" for e in fake.envs)
+    assert all("NUMBA_CACHE_DIR" not in e for e in fake.envs)
+    monkeypatch.setenv("NUMBA_CACHE_DIR", "/ci/job/cache")
+    assert "NUMBA_CACHE_DIR" not in probe._clean_env({"A": "1"}) and probe._clean_env({"A": "1"})["A"] == "1"
+
+
+def test_list_parsing_and_comparison_helpers():
+    assert probe.parse_payload_list("aa  3  x/y z.txt\n\nbb  1  w\n") == {"x/y z.txt": "aa", "w": "bb"}
+    assert probe.compare_installed_with_payload({"a": "1", "unins000.exe": "9", "unins000.dat": "8"}, {"a": "1"}) == []
+    assert probe.compare_installed_with_payload({"a": "2", "sub/unins000.exe": "9"}, {"a": "1"}) == ["changed: a", "not in the audited payload: sub/unins000.exe"]

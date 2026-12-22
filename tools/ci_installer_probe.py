@@ -56,6 +56,25 @@ def uninstall_command(install_dir: Path) -> list[str]:
     return [str(install_dir / UNINSTALLER), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
+def parse_payload_list(text: str) -> dict[str, str]:
+    """``sha256  bytes  path`` lines (tools/audit_release_payload.py --list) -> {path: sha256}."""
+    out = {}
+    for ln in text.splitlines():
+        if ln.strip():
+            sha, _size, path = ln.split("  ", 2)
+            out[path] = sha
+    return out
+
+
+def compare_installed_with_payload(installed: dict[str, str], payload: dict[str, str]) -> list[str]:
+    """Differences between the installed tree and the audited payload. Only Inno's own uninstaller files may be extra."""
+    extra_ok = lambda p: "/" not in p and p.startswith("unins")  # noqa: E731
+    problems = [f"missing in install: {p}" for p in sorted(payload) if p not in installed]
+    problems += [f"changed: {p}" for p in sorted(payload) if p in installed and installed[p] != payload[p]]
+    problems += [f"not in the audited payload: {p}" for p in sorted(installed) if p not in payload and not extra_ok(p)]
+    return problems
+
+
 def tree_hashes(root: Path, exclude: Path | None = None) -> dict[str, str]:
     """Relative path -> SHA-256 of every file under root (empty when root does not exist). Files under ``exclude`` are skipped."""
     if not root.is_dir():
@@ -99,13 +118,15 @@ class Probe:
 
     def __init__(self, setup: Path, work: Path, run: Callable[[list[str], Path, dict, float], int | None],
                  run_exe: Callable[[Path, Path, dict, float], int | None], timeout: float = 900.0,
-                 keep_logs: Path | None = None, uninstall_wait: float = 120.0, layout: str = "separate") -> None:
+                 keep_logs: Path | None = None, uninstall_wait: float = 120.0, layout: str = "separate",
+                 payload_list: Path | None = None) -> None:
         if layout not in LAYOUTS:
             raise ValueError(f"layout must be one of {LAYOUTS}")
         self.setup, self.work, self.run, self.run_exe, self.timeout = setup, work, run, run_exe, timeout
         self.keep_logs = keep_logs  # setup logs are copied here (the CI report folder) so a failure can be diagnosed
         self.uninstall_wait = uninstall_wait
         self.layout = layout
+        self.payload = parse_payload_list(payload_list.read_text(encoding="utf-8")) if payload_list is not None else None
         if layout == "inside":  # the player's folder lies inside the install folder
             self.install_dir = work / "install target 설치"
             self.user_data = self.install_dir / "EarthtoSpace user data"
@@ -121,7 +142,15 @@ class Probe:
 
     def _env(self, start: str, out: Path) -> dict:
         return {"EARTHTOSPACE_SELFTEST": start, "EARTHTOSPACE_SELFTEST_OUT": str(out), "EARTHTOSPACE_USER_DATA": str(self.user_data),
-                "EARTHTOSPACE_SELFTEST_LAYOUT": self.layout, "SOLARIS_NO_ERROR_DIALOG": "1"}
+                "EARTHTOSPACE_SELFTEST_LAYOUT": self.layout, "SOLARIS_NO_ERROR_DIALOG": "1",
+                # the per-user cache folder is isolated like the player's data; NUMBA_CACHE_DIR is left unset on purpose (see _clean_env)
+                "LOCALAPPDATA": str(self.work / "local appdata")}
+
+    def stray_cache(self) -> list[str]:
+        """Numba cache files that ended up inside the install folder (there must be none)."""
+        if not self.install_dir.is_dir():
+            return []
+        return sorted(p.relative_to(self.install_dir).as_posix() for p in self.install_dir.rglob("*") if p.is_file() and p.suffix.lower() in (".nbi", ".nbc"))
 
     def _snap(self) -> dict[str, str]:
         """Player files only: when the install folder lies inside the user-data folder, the program's own files are not player data."""
@@ -152,8 +181,11 @@ class Probe:
             self.results.append(case(name, "FAIL", "setup reported success but the EXE or the uninstaller is missing; " + self._listing()))
         elif not (self.install_dir / "STAGE_MANIFEST.json").is_file():
             self.results.append(case(name, "FAIL", "the installed folder has no STAGE_MANIFEST.json (not the staged package)"))
+        elif self.payload is not None and (diff := compare_installed_with_payload(tree_hashes(self.install_dir), self.payload)):
+            self.results.append(case(name, "FAIL", f"the installed files are not exactly the audited payload ({len(diff)} differences): {diff[:6]}"))
         else:
-            self.results.append(case(name, "PASS", "installed: EXE, uninstaller and STAGE_MANIFEST.json present"))
+            extra = f"; all {len(self.payload)} audited payload files are byte-identical in the install folder" if self.payload is not None else ""
+            self.results.append(case(name, "PASS", "installed: EXE, uninstaller and STAGE_MANIFEST.json present" + extra))
         return self.results[-1]["verdict"] == "PASS"
 
     def _start(self, name: str, start: str, cwd: Path) -> None:
@@ -173,8 +205,13 @@ class Probe:
             self.results.append(case(name, "FAIL", f"exit {code}; failed checks: {bad[:6]}", cwd=str(cwd), exit_code=code))
         elif lost:
             self.results.append(case(name, "FAIL", f"the start damaged earlier user data: {lost[:6]}", cwd=str(cwd)))
+        elif stray := self.stray_cache():
+            self.results.append(case(name, "FAIL", f"Numba cache files were written into the install folder: {stray[:5]}", cwd=str(cwd)))
         else:
-            self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched", cwd=str(cwd), exit_code=code))
+            c = report.get("cache") or {}
+            note = (f"; Numba cache outside the install folder: {c.get('numba_cache_files_before', '?')} files before, {c.get('numba_cache_files_after', '?')} after, "
+                    f"load + 3 weeks {c.get('warm_seconds', '?')}s") if c else ""
+            self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched{note}", cwd=str(cwd), exit_code=code))
 
     def _skip_rest(self, names: list[str], why: str) -> None:
         self.results.extend(case(n, "NOT_RUN", why) for n in names)
@@ -263,6 +300,14 @@ def write_junit(results: list[dict], path: Path) -> None:
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
+def _clean_env(env: dict) -> dict:
+    """The environment of a probed EXE: this process's, without a NUMBA_CACHE_DIR of the CI job, plus the probe's own variables
+    (the packaged program must choose its cache folder by itself; an explicit variable would hide that)."""
+    base = {k: v for k, v in os.environ.items() if k != "NUMBA_CACHE_DIR"}
+    base.update(env)
+    return base
+
+
 def _subprocess_run(cmd: list[str], cwd: Path, env: dict, timeout: float) -> int | None:
     try:
         return subprocess.run(cmd, cwd=str(cwd), env=dict(os.environ, **env), timeout=timeout).returncode
@@ -271,7 +316,7 @@ def _subprocess_run(cmd: list[str], cwd: Path, env: dict, timeout: float) -> int
 
 
 def _subprocess_exe(exe: Path, cwd: Path, env: dict, timeout: float) -> int | None:
-    proc = subprocess.Popen([str(exe)], cwd=str(cwd), env=dict(os.environ, **env))
+    proc = subprocess.Popen([str(exe)], cwd=str(cwd), env=_clean_env(env))
     try:
         return proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -285,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dist", type=Path, help="a built package folder holding EarthtoSpace.exe: only the 3 starts, no installer")
     ap.add_argument("--out", type=Path, default=Path("reports"))
     ap.add_argument("--layout", choices=LAYOUTS, default="separate", help="where the user-data folder lies relative to the install folder (--setup only)")
+    ap.add_argument("--payload-list", type=Path, help="audited payload list (tools/audit_release_payload.py --list): the install must match it exactly")
     ap.add_argument("--short", action="store_true", help="only I1, S1, U1, R1, S4 (--setup only)")
     ap.add_argument("--timeout", type=float, default=900.0, help="seconds per step (the first start compiles with Numba)")
     args = ap.parse_args(argv)
@@ -301,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         work = Path(tempfile.mkdtemp(prefix="ets installer probe "))
         try:
-            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout, keep_logs=args.out, layout=args.layout)
+            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout, keep_logs=args.out, layout=args.layout, payload_list=args.payload_list)
             results = pr.execute_portable(args.dist.resolve()) if args.dist else pr.execute(short=args.short)
         finally:
             shutil.rmtree(work, ignore_errors=True)
