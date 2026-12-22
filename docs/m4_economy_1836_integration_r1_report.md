@@ -1,5 +1,7 @@
 # ETS-M4-ECONOMY-1836-INTEGRATION-R1: 시장 화면 + 자재 사전 확인 + 건설 능력 통합
 
+> **R2로 대체됨**(`docs/m4_economy_1836_integration_r2_report.md`). Windows 검수에서 R1이 M1의 AI 켬 경제를 바꾼 것이 확인되어 HOLD됐다. 아래 표에는 M1 AI 켬 확인이 없었다.
+
 작성 2026-12-22. 브랜치 `m4/economy-1836-integration-r1`, 기준 main `5f31c86`. PR·main 병합·RC 없음.
 
 합친 순서: `m4/market-build-status-ui-r1` → `m4/unavailable-material-precheck-r1` → `m4/construction-capacity-carry-r1`. 게임 코드는 `f458bea`에서 끝났다. 그 뒤 커밋은 비교 기준값과 문서만 바꾼다.
