@@ -53,16 +53,13 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
-# Windows power review against d16833a. See docs/arcadia_power_windows.md for the
-# intermediate cash-only hashes and the projection of the two display fields.
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("6ab8c0c818ea", "M42-006 + M42-012 + POWER-CASH + POWER-SHOWN"),
-    1: ("1bbcd7035291", "M42-012 + POWER-SHOWN"),
-    2: ("b93b1254eaad", "M42-006 + M42-012 + POWER-SHOWN"),
-    3: ("f90486eea851", "POWER-SHOWN"),
-    4: ("79ba165c743a", "M42-006 + M42-012 + POWER-CASH + POWER-SHOWN"),
-    5: ("2084fa410558", "M42-012 + POWER-CASH + POWER-SHOWN"),
-    6: ("552160ab155d", "M42-006 + M42-012 + POWER-SHOWN"),
+    0: ("a0cffb8e300e", "M42-006 + M42-012"),
+    1: ("953a3286fa8b", "M42-012"),
+    2: ("69da1b5f41da", "M42-006 + M42-012"),
+    4: ("2a175310145f", "M42-006 + M42-012"),
+    5: ("50439d53a1f5", "M42-012"),
+    6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 
 

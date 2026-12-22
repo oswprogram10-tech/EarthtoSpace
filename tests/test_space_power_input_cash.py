@@ -1,4 +1,5 @@
-"""A space base's power and heat-rejection plants keep buying their inputs through a price jump (stage 3-4 cash).
+"""Power rules ON (game.economy.power_rules): a space base's power and heat-rejection plants keep buying their inputs
+through a price jump (stage 3-4 cash). OFF keeps the old limit (test_industry_...).
 
 Before: a building set aside 1.5 x last week's price for its inputs. The nuclear fuel price can jump more than fourfold
 in a week, and a reactor with a full store and plenty of cash then got about a third of its fuel and the base lost power
@@ -24,6 +25,7 @@ from game.core.constants import (
 )
 from game.core.engine import SimulationCore
 from game.core.state import SimState
+from game.economy import power_rules
 from game.economy.accounting import stage7_accounting_and_dividends
 from game.economy.escrow import stage6_release_reserved_cash
 from game.economy.market import stage4_clear_markets_and_trade
@@ -34,9 +36,11 @@ FUEL = int(GOOD_ID_BY_CODE["goods.nuclear_fuel"])
 PREV = 0.25  # last week's price as a share of the base price: the market floor
 
 
-def _one_plant(tier: int, cash: float, wages: float = 0.0) -> SimState:
+def _one_plant(tier: int, cash: float, wages: float = 0.0, rules: bool = True) -> SimState:
     """One plant needing 10 fuel a week from a store that holds just that; last week's price stood at the floor, and this week it is 4.6 times as high."""
     st = SimState.allocate(1, 0, 1, 1, 1, 0, 0)
+    if rules:
+        power_rules.enable(st)
     st.region_has_atmosphere[0] = 0
     st.region_stockpile_max[0, FUEL - STOCKPILE_OFFSET] = 10.0
     st.region_stockpile[0, FUEL - STOCKPILE_OFFSET] = 10.0
@@ -72,9 +76,10 @@ def test_a_space_plant_with_cash_gets_its_whole_order_after_a_jump(tier):
     assert st.total_system_money() == pytest.approx(money, abs=1e-6)
 
 
-@pytest.mark.parametrize("tier,earth", [(TIER_INDUSTRY, 0), (TIER_LIFE_SUPPORT, 0), (TIER_POWER, 1)])
-def test_industry_life_support_and_earth_keep_the_old_limit(tier, earth):
-    st = _one_plant(tier, cash=1e6)
+@pytest.mark.parametrize("tier,earth,rules", [(TIER_INDUSTRY, 0, True), (TIER_LIFE_SUPPORT, 0, True), (TIER_POWER, 1, True),
+                                              (TIER_POWER, 0, False), (TIER_RADIATOR, 0, False)])
+def test_industry_life_support_earth_and_games_without_the_rules_keep_the_old_limit(tier, earth, rules):
+    st = _one_plant(tier, cash=1e6, rules=rules)
     st.region_has_atmosphere[0] = earth
     limit = 1.5 * 10.0 * PREV * float(st.market_base_price[0, FUEL])
     _market_week(st)
@@ -123,7 +128,7 @@ def test_2035_no_settled_base_loses_power_to_a_price_jump(monkeypatch, seed, ai)
         return out
 
     monkeypatch.setattr(eng, "stage2_tiered_infrastructure", watched)
-    core = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=seed)
+    core = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=seed, m5b_power=True)
     st = core.state
     worst_jump = 1.0
     for _ in range(260 if ai else 480):
@@ -140,6 +145,7 @@ def test_2035_no_settled_base_loses_power_to_a_price_jump(monkeypatch, seed, ai)
 
 
 def test_saving_just_before_the_jump_and_a_second_run_give_the_same_game(tmp_path):
+    from game.core.experiment_save import context_of
     from game.core.persistence import load_simulation, save_simulation
 
     def run(core, weeks):
@@ -149,10 +155,11 @@ def test_saving_just_before_the_jump_and_a_second_run_give_the_same_game(tmp_pat
             )
             core.step_week()
 
-    first = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=1000)
+    first = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=1000, m5b_power=True)
+    first.set_player_country(0)  # an opt-in save records its player country
     run(first, 197)
-    loaded = load_simulation(save_simulation(first, tmp_path / "before_the_jump.sav"))
-    second = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=1000)
+    loaded = load_simulation(save_simulation(first, tmp_path / "before_the_jump.sav"), experiment=context_of(first))
+    second = SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=1000, m5b_power=True)
     run(first, 13)
     run(loaded, 13)
     run(second, 210)

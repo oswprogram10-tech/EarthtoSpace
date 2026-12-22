@@ -100,7 +100,7 @@ def _top_up_reserved_cash(
     bldg_expected_wages: np.ndarray,
     bldg_expected_tax: np.ndarray,
 ) -> None:
-    """Let a space base's power or heat-rejection plant pay this week's price out of its own cash.
+    """Power rules on (game.economy.power_rules): let a space base's power or heat-rejection plant pay this week's price out of its own cash.
 
     Stage 3 sets aside at most 1.5x last week's price. A price can rise more than fourfold in a week, and a reactor
     with a full store beside it and plenty of cash then got a third of its fuel and the base went short of power.
@@ -234,6 +234,7 @@ def stage4_clear_markets_and_trade_kernel(
     bldg_reserved_cash: np.ndarray,
     bldg_expected_wages: np.ndarray,
     bldg_expected_tax: np.ndarray,
+    power_rules: int,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_in_good_ids: np.ndarray,
     bldg_out_good_ids: np.ndarray,
@@ -549,7 +550,7 @@ def stage4_clear_markets_and_trade_kernel(
                             if int(bldg_in_good_ids[b, slot]) == g:
                                 want = bldg_submitted_in_qty[b, slot] * ls_fill_ratio
                                 if want > 0.0:
-                                    if bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
+                                    if power_rules and bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
                                         _top_up_reserved_cash(
                                             b, want * p_buyer, bldg_cash_reserve, bldg_reserved_cash, bldg_expected_wages, bldg_expected_tax
                                         )
@@ -703,7 +704,7 @@ def stage4_clear_markets_and_trade_kernel(
                                 if int(bldg_in_good_ids[b, slot]) == g:
                                     want = bldg_submitted_in_qty[b, slot] * ls_fill_r
                                     if want > 0.0:
-                                        if bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
+                                        if power_rules and bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
                                             _top_up_reserved_cash(
                                                 b, want * p_buyer, bldg_cash_reserve, bldg_reserved_cash, bldg_expected_wages, bldg_expected_tax
                                             )
@@ -827,10 +828,10 @@ def stage4_clear_markets_and_trade_kernel(
             if loc_dem <= 0.0:
                 continue
             p_loc = region_local_goods[r, lg, 2]
-            # Electricity: stage 2 has just written what the facilities need; the residents' order comes on top of it.
-            # Replacing it hid every blackout from the screen, the AI and the independence rule. No other good has
-            # both: stage 2 writes no demand for transport, services and comms (last week's is still in the row).
-            total_dem = loc_dem + (region_local_goods[r, lg, 1] if lg == LOCAL_ELECTRICITY else 0.0)
+            # Electricity (power rules on, game.economy.power_rules): stage 2 has just written what the facilities need;
+            # the residents' order comes on top of it. Replacing it, as games without the rules still do, hides every
+            # blackout from the screen, the AI and the independence rule. No other good has both: stage 2 writes no demand for transport, services and comms (last week's is still in the row).
+            total_dem = loc_dem + (region_local_goods[r, lg, 1] if power_rules and lg == LOCAL_ELECTRICITY else 0.0)
             region_local_goods[r, lg, 1] = total_dem
             if loc_sup <= 0.0:
                 region_local_goods[r, lg, 3] = 1.0
@@ -1670,6 +1671,7 @@ def stage4_clear_markets_and_trade(
         state.bldg_reserved_cash,
         state.bldg_expected_wages,
         state.bldg_expected_tax,
+        1 if state.m5b_power else 0,  # recorded in the game at its start, never read from the environment here
         state.bldg_prev_tick_actual_output,
         state.bldg_in_good_ids,
         state.bldg_out_good_ids,

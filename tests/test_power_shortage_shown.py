@@ -1,4 +1,5 @@
-"""A base short of power says so at the week's end: on the screen, to the AI and in the independence rule.
+"""Power rules ON (game.economy.power_rules): a base short of power says so at the week's end: on the screen, to the AI
+and in the independence rule. OFF keeps the old row (last test).
 
 Before: stage 4 replaced the region's electricity demand (165 for Arcadia's facilities) with the residents' household
 order (about 2), so a reactor giving a third of what the base needs left "supply 126, demand 2, no shortage"."""
@@ -21,7 +22,7 @@ FUEL = int(GOOD_ID_BY_CODE["goods.nuclear_fuel"]) - STOCKPILE_OFFSET
 POWER_GID = LOCAL_GOOD_OFFSET + LOCAL_ELECTRICITY
 
 
-def _weeks(monkeypatch, fuel_share: float | None, weeks: int = 6):
+def _weeks(monkeypatch, fuel_share: float | None, weeks: int = 6, rules: bool = True):
     """Arcadia with only this share of the fuel its reactor orders; the row as stage 2 left it in the last week."""
     stage2, real = engine.stage2_tiered_infrastructure, {}
 
@@ -31,7 +32,7 @@ def _weeks(monkeypatch, fuel_share: float | None, weeks: int = 6):
         return out
 
     monkeypatch.setattr(engine, "stage2_tiered_infrastructure", watched)
-    core = engine.SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=42)
+    core = engine.SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=42, m5b_power=rules)
     st = core.state
     r = st.region_code_to_idx["mars_arcadia"]
     b = int(np.flatnonzero((st.bldg_region_id == r) & (st.bldg_tier == TIER_POWER) & (st.bldg_level > 0))[0])
@@ -101,3 +102,11 @@ def test_the_inspector_bar_shows_the_shortage(monkeypatch):
     assert bar.objectName() in ("AlertWarn", "AlertDanger") and bar.value() < 100
     assert f"적자 {data.deficit_ratio * 100:.0f}%" in label.text()
     assert app is not None
+
+
+def test_without_the_rules_the_row_is_the_residents_order_as_before(monkeypatch):
+    core, r, (supply, facilities, _price, real_deficit) = _weeks(monkeypatch, 0.35, rules=False)
+    st = core.state
+    assert not st.m5b_power and supply < facilities and real_deficit > 0.1
+    row = st.region_local_goods[r, LOCAL_ELECTRICITY]
+    assert row[1] == pytest.approx(_household(st, r)) and row[3] == 0.0
