@@ -118,8 +118,8 @@ class MarketLogisticsPanel(QWidget):
                 self._export_combo.setCurrentIndex(1)
                 self._import_combo.setCurrentIndex(0)
 
-        if self._good_combo.count() != len(diff.markets.goods):
-            self._good_combo.clear()
+        if [self._good_combo.itemData(i) for i in range(self._good_combo.count())] != [g.good_id for g in diff.markets.goods]:
+            self._good_combo.clear()  # another game: its own list, not one that merely has as many goods
             for g in diff.markets.goods:
                 self._good_combo.addItem(g.name, g.good_id)
 

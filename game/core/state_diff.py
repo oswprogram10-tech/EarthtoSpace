@@ -22,6 +22,7 @@ from game.core.constants import (
     LOCAL_THERMAL,
     LOCAL_WATER,
     M2_CORE_GOOD_IDS,
+    MARKET_GOOD_COUNT,
     PROF_NAME_BY_ID,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
@@ -707,6 +708,14 @@ def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
                         active_text=act, history=hist[-8:], input_status=INPUT_STATUS)
 
 
+def market_good_ids(st: SimState) -> tuple[int, ...]:
+    """Goods the market screen lists: the core list, then every other market good this game's buildings make or use
+    (coal in 1836, for example), in good order. Fixed by the building data, so the list does not jump week to week."""
+    ids = np.unique(np.concatenate((st.bldg_in_good_ids.ravel(), st.bldg_out_good_ids.ravel())))
+    extra = [int(g) for g in ids if 0 <= g < MARKET_GOOD_COUNT and int(g) not in M2_CORE_GOOD_IDS]
+    return M2_CORE_GOOD_IDS + tuple(extra)
+
+
 def build_state_diff(
     core: SimulationCore,
     player_country_id: int = 0,
@@ -1105,7 +1114,7 @@ def build_state_diff(
             break
 
     m_goods: list[MarketGoodEntry] = []
-    for gid in M2_CORE_GOOD_IDS:
+    for gid in market_good_ids(st):
         code = GOOD_CODE_BY_ID[gid]
         bp = float(st.market_base_price[p_market, gid])
         cp = float(st.market_current_price[p_market, gid])
