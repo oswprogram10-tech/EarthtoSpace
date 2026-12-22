@@ -4,8 +4,8 @@
  "redistribution": "NOT_APPROVED",
  "catalogue": {
   "path": "assets/sky/s32_source_catalog.json",
-  "commit": "700872671105fa977ec8a9dd7dd7c90b36d8e210",
-  "sha256": "bb057a690f83bc3c329f5b56c97fc9cb2538e2df61ed35555da30f27291dfa9c"
+  "commit": "681d5ac5bf12ce721eaaafddccc819bc5f4fd109",
+  "sha256": "640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf"
  },
  "anchor": {
   "file": "de440.bsp",
