@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QHeaderView,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game.ui.column_fit import keep_columns_fitted
 from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.economy.life_support_account import panel_text as _ls_text
@@ -51,6 +53,50 @@ def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, u
     bar.style().polish(bar)
     stk_txt = f" | 비축 {data.stockpile:.0f}" if data.stockpile_max > 0.0 else ""
     label.setText(f"{title}: {sup:.0f}/{dem:.0f}{unit} (적자 {d_r*100:.0f}%{stk_txt})")
+
+
+def foreign_site_reason(r: RegionSummary | None, player_country_id: int) -> str:
+    """UI-ACC-R1 (A): why the building orders (expand +1, PM switch) cannot be given for this place, or "".
+    The same rule as the engine's own check (game/core/engine.py: BuildModuleCommand -> UNAUTHORIZED_REGION,
+    ChangePMCommand -> UNAUTHORIZED_FACILITY): only the country that governs the region. A place not yet explored is
+    left as it was (its owner and buildings are not shown, so nothing is said about it)."""
+    if r is None or r.hidden or int(r.owner_country_id) == int(player_country_id):
+        return ""
+    if int(r.owner_country_id) < 0:
+        return "다스리는 나라가 없는 곳이라 증설·생산 방식 전환을 할 수 없습니다."
+    who = f"{r.owner_tag}의" if r.owner_tag else "다른 나라의"
+    return f"{who} 거점입니다: 증설·생산 방식 전환은 이곳을 다스리는 나라만 할 수 있습니다."
+
+
+EFFICIENCY_COL_FLOOR = 100  # logical px: the least width Windows needed to show the two key figures of the cell
+
+
+def building_efficiency_text(b) -> str:
+    """UI-ACC-R1 (C): the "효율" cell. The facility's own efficiency (power, heat, throttle: the engine's
+    bldg_efficiency) is not what it ran at when its market inputs were short: then both are shown. Nothing is
+    recomputed by the engine; the actual rate is employment x efficiency x input fill, as stage 5 produces."""
+    eff = f"{b.efficiency * 100:.0f}%"
+    if (b.is_bankrupt or int(b.level) <= 0 or float(b.efficiency) <= 0.0  # not running at all: nothing to split
+            or int(getattr(b, "inputs_needed", 0)) <= 0 or float(getattr(b, "input_ratio", 1.0)) >= 0.995):
+        return eff
+    # three short lines (R2): the default 99 px column cut "설비 100% · 실가동 0% (투입 부족)" after the first figure; each key
+    # figure now has its own line, and the column grows to the longest line (see the table setup)
+    return f"설비 {eff}\n실가동 {_actual_rate(b) * 100:.0f}%\n투입 부족"
+
+
+def _actual_rate(b) -> float:
+    return max(0.0, float(b.employment_ratio) * float(b.efficiency) * float(getattr(b, "input_ratio", 1.0)))
+
+
+def building_efficiency_tip(b) -> str:
+    lines = [f"설비 효율(전력·방열·가동 조절): {b.efficiency * 100:.0f}%", f"고용률: {b.employment_ratio * 100:.0f}%"]
+    need = int(getattr(b, "inputs_needed", 0))
+    if need > 0:
+        lines.append(f"투입재 충족: {float(b.input_ratio) * 100:.0f}% (필요 {need}종 중 {int(b.inputs_received)}종 받음)")
+    else:
+        lines.append("시장 투입재: 없음")
+    lines.append(f"이번 주 실가동(고용 × 설비 × 투입재): {_actual_rate(b) * 100:.0f}%")
+    return "\n".join(lines)
 
 
 def _region_label(r: RegionSummary) -> str:
@@ -167,6 +213,8 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table = QTableWidget(0, 6)
         self._bldg_table.setHorizontalHeaderLabels(["건물", "티어", "레벨", "PM", "효율", "순이익"])
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        # "효율": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 100 logical px; narrow window: scroll
+        self._bldg_fit = keep_columns_fitted(self._bldg_table, {4: EFFICIENCY_COL_FLOOR})
         b_l.addWidget(self._bldg_table)
 
         b_btns = QHBoxLayout()
@@ -189,6 +237,13 @@ class RegionInspectorPanel(QWidget):
         b_btns.addWidget(self._btn_farm_pilot)
         self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
         b_l.addLayout(b_btns)
+        # UI-ACC-R1 (A): why the expand / PM buttons are off on another country's site (shown only then)
+        self._owner_reason = ""
+        self._bldg_reason_lbl = QLabel("")
+        self._bldg_reason_lbl.setObjectName("BuildingActionReason")
+        self._bldg_reason_lbl.setWordWrap(True)
+        self._bldg_reason_lbl.setVisible(False)
+        b_l.addWidget(self._bldg_reason_lbl)
         self._tabs.addTab(b_w, "건물·PM")
 
         # Tab 2: Pops & SoL
@@ -539,6 +594,8 @@ class RegionInspectorPanel(QWidget):
         ro_uid = -1 if getattr(state, "kind", "state") == "water" else int(state.region_uid)
         self._render_resources(-1, state_uid=ro_uid)
         self._set_building_actions(False, why)
+        self._owner_reason = ""
+        self._bldg_reason_lbl.setVisible(False)
         self._set_relief_actions(False, why)  # ETS-M45-CIVIL-CLOSEOUT-R2: neither order nor cancel from a read-only view
         self._release_stale_relief_press()
         self._space_strip.setVisible(False)
@@ -571,6 +628,28 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.setEnabled(enabled)
         if not enabled:
             self._btn_farm_pilot.setToolTip(why)
+
+    def _apply_owner_rule(self, r: RegionSummary) -> None:
+        """UI-ACC-R1 (A): another country's (or nobody's) explored site: the expand and PM buttons are off with the
+        reason, as the engine would refuse both orders next week. The isolated 1836 farm pilot button keeps its own
+        rule (the engine answers there with a reason)."""
+        why = foreign_site_reason(r, int(self._diff.tick.player_country_id)) if self._diff is not None else ""
+        if why:
+            for b in (self._btn_upgrade, self._btn_pm):
+                b.setEnabled(False)
+                b.setToolTip(why)
+        self._owner_reason = why
+        self._bldg_reason_lbl.setText(why)
+        self._bldg_reason_lbl.setVisible(bool(why))
+
+    def building_actions_reason(self) -> str:
+        """Why the expand and PM buttons are off on the shown site ("" when they are on), for checks."""
+        return self._owner_reason
+
+    def _player_may_build(self, r: RegionSummary | None) -> bool:
+        """Also checked when the handler is reached directly (not through the button): no order the engine is
+        certain to refuse as unauthorised is sent."""
+        return self._diff is not None and not foreign_site_reason(r, int(self._diff.tick.player_country_id))
 
     def _set_relief_actions(self, enabled: bool, why: str = "") -> None:
         """ETS-M45-CIVIL-CLOSEOUT-R2: the relief order and cancel buttons follow the same read-only rule as the other
@@ -666,10 +745,13 @@ class RegionInspectorPanel(QWidget):
         self._map_note_lbl.setVisible(bool(note))
         if r is None or self._diff is None:
             self._title_lbl.setText("")
+            self._owner_reason = ""
+            self._bldg_reason_lbl.setVisible(False)
             return
         self._title_lbl.setText(f"{r.name} [{'미탐사' if r.hidden else r.owner_tag}]" if r.name else "")
         self._refresh_edit_buttons()
         self._set_building_actions(True)
+        self._apply_owner_rule(r)
 
         known_site = r.is_space and not r.hidden
         self._space_strip.setVisible(known_site)
@@ -710,12 +792,14 @@ class RegionInspectorPanel(QWidget):
                 QTableWidgetItem(f"T{b.tier}"),
                 QTableWidgetItem(str(b.level)),
                 QTableWidgetItem(pm_txt),
-                QTableWidgetItem(f"{b.efficiency*100:.0f}%"),
+                QTableWidgetItem(building_efficiency_text(b)),
                 QTableWidgetItem(f"${b.profit:,.0f}"),
             )
+            items[4].setToolTip(building_efficiency_tip(b))
             items[0].setData(256, b)
             for col, it in enumerate(items):
                 self._bldg_table.setItem(row, col, it)
+        self._bldg_fit.refit()  # widths and row heights from the font metrics, after the cells are filled
         self._update_farm_pilot_btn()
 
         # Pops table
@@ -734,12 +818,14 @@ class RegionInspectorPanel(QWidget):
         # Local goods table
         self._local_table.setRowCount(len(r.local_goods))
         for row, lg in enumerate(r.local_goods):
+            # UI-ACC-R1 (B): nobody orders it this week: the row's demand and shortage are an earlier week's
+            idle = getattr(lg, "no_current_demand", False)
             vals = (
                 lg.name,
                 f"{lg.supply:.1f}",
-                f"{lg.demand:.1f}",
+                "수요 없음" if idle else f"{lg.demand:.1f}",
                 f"${lg.price:.1f}",
-                f"{lg.deficit_ratio*100:.1f}%",
+                "—" if idle else f"{lg.deficit_ratio*100:.1f}%",
             )
             for col, v in enumerate(vals):
                 self._local_table.setItem(row, col, QTableWidgetItem(v))
@@ -798,7 +884,7 @@ class RegionInspectorPanel(QWidget):
         if gen != self._load_generation:
             return  # R5: pressed on the game before a successful load, released on the loaded one: no order
         r, b = self._selected_building()
-        if b is None:
+        if b is None or not self._player_may_build(r):
             return
         self.command_emitted.emit(
             BuildModuleCommand(
@@ -1040,8 +1126,8 @@ class RegionInspectorPanel(QWidget):
         )
 
     def _on_toggle_pm(self) -> None:
-        _r, b = self._selected_building()
-        if b is None:
+        r, b = self._selected_building()
+        if b is None or not self._player_may_build(r):
             return
         target_pm = "pm.basic" if b.active_pm == 1 else "pm.advanced"
         self.command_emitted.emit(
