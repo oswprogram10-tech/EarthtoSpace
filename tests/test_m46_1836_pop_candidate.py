@@ -177,7 +177,7 @@ def test_runtime_defaults_saves_belgium_and_bindings_are_mains():
     # Pin every allowed blob, so even a population edit within one of these files fails.
     closeout = {
         "game/history/resource_discovery.py": "4efb48c5890f44fb9195542cc98616d159f14f88",
-        "game/ui/panels/region_inspector.py": "975656189d32be0b8c9604f2e5f0f12a14bcf85a",
+        "game/ui/panels/region_inspector.py": "cd88120b78af0864c0a5f4ca531967d2724dae0e",  # + main power-rules line
         "game/ui/wrap_fit.py": "ad69e0d31fc3c493fbe5968c321d0ac5f09fb7c1",
     }
     assert set(git_diff(base, ["game"]).splitlines()) == set(closeout)
