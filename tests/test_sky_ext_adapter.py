@@ -411,6 +411,27 @@ def test_a_missing_file_only_affects_its_bodies(own):
     assert sky.files["plu060.bsp"].status == "missing"
 
 
+def test_bodies_selection_opens_only_their_files_and_gives_the_same_states(own, full):
+    folder, cat = own
+    moons = ("titan", "triton", "charon")
+    (folder / "bennu_v17.tpc").write_bytes(b"garbage")  # files of bodies not selected are never looked at
+    with ExtendedSky(folder, SimpleNamespace(spk=StubSpk(), kernel_dir=folder), cat_bytes(cat), synced(cat),
+                     bodies=moons) as sky:
+        assert set(sky.bodies) == set(moons)
+        assert set(sky.files) == {"sat441.bsp", "nep098_part-1.bsp", "plu060.bsp", "pck00011.tpc"}
+        et = et_of(2464328.5)
+        for k in ("titan", "triton"):
+            a, b = sky.body_state(k, et), full.sky.body_state(k, et)
+            assert np.array_equal(a.position_km, b.position_km) and np.array_equal(a.icrf_to_body, b.icrf_to_body)
+        c = sky.body_state("charon", et)  # its parent Pluto is not served here: no offset from it is made up
+        assert c.position_km is not None and c.offset_from_parent_km is None
+        with pytest.raises(KeyError):
+            sky.body_state("bennu", et)
+    for bad in ((), ("titan", "nonexistent")):
+        with pytest.raises(ValueError):
+            ExtendedSky(folder, SimpleNamespace(spk=StubSpk(), kernel_dir=folder), cat_bytes(cat), synced(cat), bodies=bad)
+
+
 def test_no_files_at_all_gives_32_fallbacks(tmp_path, full):
     sky = open_sky(tmp_path / "nowhere", full.cat)
     for s in sky.snapshot(0.0).values():

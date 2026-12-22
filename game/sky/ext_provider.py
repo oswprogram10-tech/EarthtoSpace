@@ -1,8 +1,9 @@
 """Dated position and rotation of the 32 bodies outside DE440, from external official files and the source catalogue.
 
-Technical base only: nothing in the running game imports this, there is no flag or environment variable for it, and
-it never downloads. ``ExtendedSky(ext_dir, base)`` adds to a loaded ``SkyProvider`` (which stays untouched and still
-owns the Sun and the nine planets/Moon) whatever official files the user has put in ``ext_dir``:
+The running game imports this only in the explore page's dated sky adapter (adapters/dated_sky.py), and only when its
+satellite switch is on (EARTHTOSPACE_SKY_SATELLITES, default off), for the 19 moons (``bodies=``). It never downloads.
+``ExtendedSky(ext_dir, base)`` adds to a loaded ``SkyProvider`` (which stays untouched and still owns the Sun and the
+nine planets/Moon) whatever official files the user has put in ``ext_dir``:
 
 * satellites, Pluto, Charon: the NAIF satellite kernels named in the catalogue (size and MD5 must match), holding
   only (target, centre) pairs of their published header, SPK type 2, ICRF. Every such file is listed in the strict
@@ -177,11 +178,15 @@ def _md5(path: Path) -> str:
 
 
 class ExtendedSky:
-    def __init__(self, ext_dir: str | Path, base, catalog: bytes | None = None, manifest: dict | None = None):
+    def __init__(self, ext_dir: str | Path, base, catalog: bytes | None = None, manifest: dict | None = None,
+                 bodies=None):
         """``base``: a loaded SkyProvider. A missing or bad external file only affects the bodies that need it.
 
         ``catalog``: the catalogue file's bytes; None reads the shipped file. They are read once, hashed and parsed
-        from the same bytes, and the manifest must name their SHA-256: an already parsed dict cannot be bound to it."""
+        from the same bytes, and the manifest must name their SHA-256: an already parsed dict cannot be bound to it.
+
+        ``bodies``: body ids to serve (None: all 32). Only their files are looked at, checked and opened; any other
+        body is unknown to this instance (``body_state`` raises KeyError), even when its file sits in ``ext_dir``."""
         if catalog is None:
             try:
                 catalog = SC.CATALOG_PATH.read_bytes()
@@ -194,7 +199,13 @@ class ExtendedSky:
         self.catalog = SC.loads(catalog)
         self.catalog_sha256 = M.catalogue_sha256(catalog)
         self.dir, self.base = Path(ext_dir), base
-        self.bodies = {b["body_id"]: b for b in self.catalog["bodies"]}
+        every = {b["body_id"]: b for b in self.catalog["bodies"]}
+        if bodies is not None:
+            unknown = sorted(set(bodies) - set(every))
+            if unknown or not bodies:
+                raise ValueError(f"bodies must be catalogue body ids, at least one: {unknown or 'none given'}")
+        self._every = every
+        self.bodies = every if bodies is None else {k: every[k] for k in every if k in set(bodies)}
         for c in sorted({b["orbit"]["center_naif_id"] for b in self.bodies.values()}):
             if not base.spk.covers(c, SSB, RANGE_START_ET, RANGE_END_ET):
                 raise SkyDataUnavailable(f"the base ephemeris has no {c} wrt the SSB for the whole window")
@@ -443,8 +454,9 @@ class ExtendedSky:
             parent = offset  # a moon's planet is drawn at the system barycentre; small bodies go round the Sun itself
             if b["parent_id"] == "sun" and c != SUN:  # Pluto: orbit centre is its system barycentre, parent the Sun
                 parent = pos - self.base.spk.state(SUN, SSB, et)[0]
-            elif b["parent_id"] in self.bodies:  # Charon: its parent is itself one of the 32
-                up = self._from_center(self.bodies[b["parent_id"]], et, day)[0]
+            elif b["parent_id"] in self._every:  # Charon: its parent is itself one of the 32
+                up = (self._from_center(self.bodies[b["parent_id"]], et, day)[0]
+                      if b["parent_id"] in self.bodies else None)  # a parent not served here has no position
                 parent = None if up is None else offset - up[0]
         matrix, rot_evidence, rot_reason = self._rotation(b, et, day)
         radii, kind, size_source = size_of(b)
