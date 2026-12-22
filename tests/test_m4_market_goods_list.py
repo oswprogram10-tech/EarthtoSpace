@@ -78,6 +78,7 @@ def test_market_panel_list_follows_a_loaded_game():
         combo = panel._good_combo
         assert [combo.itemData(i) for i in range(combo.count())] == want == list(market_good_ids(core.state))
         assert panel._goods_table.rowCount() == len(want)
+        assert panel._tabs.tabText(panel._goods_tab) == f"시장 가격 ({len(want)}종)"
         names = [panel._goods_table.item(r, 0).text() for r in range(len(want))]
         assert ("석탄" in names) == (scenario == "scenario_1836")
         assert names == [combo.itemText(i) for i in range(combo.count())]

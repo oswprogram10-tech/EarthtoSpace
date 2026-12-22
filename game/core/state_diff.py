@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from game.core.buildings import construction_note, get_construction_spec
+from game.core.buildings import construction_note, get_construction_spec, projects_waiting_for_capacity
 from game.core.commands import SafetyMode
 from game.core.constants import (
     ESCROW_IN_TRANSIT,
@@ -751,6 +751,9 @@ def build_state_diff(
     projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
     for q in st.construction_queue:
         projects_of.setdefault(int(q["building_id"]), []).append(q)
+    waiting = projects_waiting_for_capacity(
+        st.construction_queue, p_cid, float(st.country_construction_capacity[p_cid]) if n_c else 0.0,
+        bool(st.country_construction_paused[p_cid]) if n_c else False)
 
     # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
     prov_rid = np.asarray(st.province_region_id)
@@ -797,7 +800,7 @@ def build_state_diff(
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
                     pilot_pm=pilot_pm,
                     pilot_lock=pilot_lock,
-                    build_note=(construction_note(projects_of.get(b, []), get_construction_spec(b_key), int(st.era))
+                    build_note=(construction_note(projects_of.get(b, []), get_construction_spec(b_key), int(st.era), waiting)
                                 if oc == p_cid else ""),
                 )
             )

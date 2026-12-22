@@ -258,14 +258,32 @@ def build_reject_text(reason: str) -> str:
 _STALL_TEXT = {"PAUSED": "건설 일시 중지", "INSUFFICIENT_ESCROW": "공사비 부족", "NO_MATERIALS": "자재 부족"}
 
 
-def construction_note(projects: list[dict], spec: BuildingConstructionSpec | None, era: int) -> str:
+def projects_waiting_for_capacity(queue: list[dict], country_id: int, capacity: float, paused: bool) -> set[int]:
+    """Queue ids of one country's projects that earlier ones leave no construction capacity (the engine hands it out
+    in this order). They buy nothing yet, and the engine still records a missing material for them."""
+    left, waiting = float(capacity), set()
+    mine = [q for q in queue if int(q["country_id"]) == country_id]
+    for q in sorted(mine, key=lambda x: (int(x.get("priority_slot", 1)), int(x.get("queue_id", 0)))):
+        if paused and int(q.get("priority_slot", 1)) > 0:
+            continue
+        need = max(0.0, float(q["required_points"]) - float(q["points_done"]))
+        if need > 1e-6 and left <= 0.0:
+            waiting.add(int(q.get("queue_id", 0)))
+        left = max(0.0, left - need)
+    return waiting
+
+
+def construction_note(projects: list[dict], spec: BuildingConstructionSpec | None, era: int,
+                      waiting: set[int] = frozenset()) -> str:
     """What the player should know about one building's expansion ("" = nothing): the orders waiting in the queue,
     their progress and the last recorded reason they stand still, and whether this era can supply it at all."""
     lock = "" if spec is None else (material_era_reject(spec, era) or "")
     lines = []
     for q in projects:
         why = str(q.get("stalled_reason", ""))
-        if why.startswith("MISSING_"):
+        if int(q.get("queue_id", -1)) in waiting:
+            why = "앞선 공사가 건설 능력을 모두 쓰는 중"
+        elif why.startswith("MISSING_"):
             code = why[len("MISSING_"):]
             why = f"'{GOOD_DISPLAY_NAMES.get(code, code)}' 재화 부족"
         why = _STALL_TEXT.get(why, why)

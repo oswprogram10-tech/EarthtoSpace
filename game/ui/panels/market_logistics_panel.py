@@ -40,7 +40,7 @@ class MarketLogisticsPanel(QWidget):
         self._goods_table = QTableWidget(0, 6)
         self._goods_table.setHorizontalHeaderLabels(["재화", "기준가", "현재가", "등락(%)", "매수 주문", "매도 주문"])
         m_l.addWidget(self._goods_table)
-        tabs.addTab(m_w, "시장 가격 (15종)")
+        self._tabs, self._goods_tab = tabs, tabs.addTab(m_w, "시장 가격")
 
         # Tab 1: Trade Routes & Orbital Logistics
         l_w = QWidget()
@@ -125,6 +125,7 @@ class MarketLogisticsPanel(QWidget):
 
         goods = diff.markets.goods
         self._goods_table.setRowCount(len(goods))
+        self._tabs.setTabText(self._goods_tab, f"시장 가격 ({len(goods)}종)")
         for row, g in enumerate(goods):
             self._goods_table.setItem(row, 0, QTableWidgetItem(g.name))
             self._goods_table.setItem(row, 1, QTableWidgetItem(f"${g.base_price:.0f}"))

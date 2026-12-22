@@ -173,6 +173,29 @@ def test_building_note_says_era_limit_progress_and_shortage(monkeypatch):
     assert note == f"증설 공사 0% — 멈춤: '우주 합금' 재화 부족\n이 공사는 끝날 수 없습니다. {limit}"
 
 
+def test_building_note_tells_waiting_for_a_turn_from_a_real_shortage():
+    from game.core.buildings import projects_waiting_for_capacity
+    from game.core.state_diff import build_state_diff
+
+    core = SimulationCore.load_scenario(S1836, seed=42)
+    st = core.state
+    farms = [i for i in range(st.bldg_id.shape[0]) if st.bldg_idx_to_key[i] == FARM
+             and int(st.region_owner_country_id[int(st.bldg_region_id[i])]) == 0][:10]
+    for b in farms:
+        _order(core, int(st.bldg_region_id[b]), FARM)
+    core.step_week()
+    waiting = projects_waiting_for_capacity(st.construction_queue, 0, float(st.country_construction_capacity[0]), False)
+    open_ids = {q["queue_id"] for q in st.construction_queue if q["points_done"] < q["required_points"]}
+    assert waiting and waiting == open_ids - set(core._prepare_construction_orders()[-1])  # the engine's own hand-out
+    diff = build_state_diff(core, player_country_id=0)
+    for q in st.construction_queue:
+        note = _summary(diff, q["building_id"]).build_note
+        assert ("앞선 공사가 건설 능력을 모두 쓰는 중" in note) == (q["queue_id"] in waiting)
+        assert "철강" not in note  # steel is plentiful: the engine's record of these is only that nothing was bought
+    assert projects_waiting_for_capacity(st.construction_queue, 0, 1e9, False) == set()
+    assert projects_waiting_for_capacity(st.construction_queue, 0, 0.0, True) == set()
+
+
 def test_region_panel_shows_the_note_of_the_selected_building():
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
@@ -194,3 +217,17 @@ def test_region_panel_shows_the_note_of_the_selected_building():
     assert label.isHidden() and label.text() == ""
     panel.deleteLater()
     app.processEvents()
+
+
+def test_coverage_tool_reports_the_real_connections():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("m4_cov", ROOT / "tools" / "m4_economy_construction_coverage.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    assert tool.order_answer("scenario_1836", FAB) == LOCK
+    assert tool.order_answer("scenario_1836", FARM) == tool.order_answer("scenario_2035", FAB) == "ACCEPTED"
+    assert tool.order_answer("scenario_1836", "building.earth_civic_services") == "BUILDING_NOT_FOUND"
+    t = tool.techs()
+    assert (t["design"], t["design_with_permanent_id"], t["runtime_slots"]) == (124, 0, 20)
+    assert t["scenarios"]["scenario_1836"]["researchable_now"] == 0
