@@ -350,7 +350,9 @@ class EngineRenderer:
             try:
                 self.p_model = self.ctx.program(vertex_shader=S.MODEL_VS, fragment_shader=S.MODEL_FS)
             except Exception as exc:  # noqa: BLE001 - no models, the existing picture; nothing is left made
-                why = f"{type(exc).__name__}: {str(exc).strip().splitlines()[0][:200]}"
+                message = str(exc).strip()  # may be empty: gl.Error(""), blanks only, MemoryError()
+                detail = message.splitlines()[0][:200] if message else ""
+                why = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
                 errs, cleared = self._gl_errors()
                 if cleared:
                     self.model_program_error = why
