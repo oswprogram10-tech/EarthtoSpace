@@ -6,6 +6,13 @@ win.worker.read_snapshot() (labels and built structures of site regions), win.wo
 loaded: read all of it again) and win._lbl_status. It never sends a Command and never writes the
 simulation, a save or a setting.
 
+Lifetime: ``dispose()`` runs once, before the Qt event loop returns, whichever way the game ends: the application's
+aboutToQuit (emitted inside exec() before it returns: window closed, menu quit, QApplication.exit(code) after an
+error) and the window's own accepted close (its Close event followed by its hide). It closes the page (the GPU
+resources are released exactly once, by the page) and the satellite kernels (through the dated sky adapter: no mapping
+stays, so Windows can rename or replace the files). It is idempotent and re-entrant; a step that fails is recorded
+in ``dispose_errors`` and the next steps still run. No code of the window or of build/m2_app.py is changed.
+
 Entry respects the existing navigation: opened from the globe page the path starts at Earth; with the solar
 view still locked (early eras) the overview is skipped and "뒤로" from Earth leaves the page. Closing returns to
 the page it was opened from. Where an asset is missing the existing view takes over (globe / 천체 지표 /
@@ -14,7 +21,7 @@ the solar view, where the giant-planet observation is entered).
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer
 
 from game.renderer.picking import VIEW_LAYER_SOLAR
 
@@ -47,6 +54,28 @@ class Engine1Controller(QObject):
         self._loads = getattr(getattr(win, "worker", None), "load_finished", None)
         if self._loads is not None:
             self._loads.connect(self._on_game_loaded)
+        self.disposed = False
+        self.dispose_errors: list[str] = []
+        self._closing = False  # between the window's Close event and its hide (an ignored close never hides)
+        self._app = QCoreApplication.instance()
+        if self._app is not None:
+            self._app.aboutToQuit.connect(self.dispose)
+        win.installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt name
+        """The window's accepted close: Close, then (same call) a non-spontaneous Hide. Never consumes an event."""
+        if obj is self.win and not self.disposed:
+            kind = event.type()
+            if kind == QEvent.Type.Close:
+                self._closing = True
+                QTimer.singleShot(0, self._close_settled)
+            elif kind == QEvent.Type.Hide and self._closing and not event.spontaneous():
+                self._closing = False
+                self.dispose()
+        return False
+
+    def _close_settled(self) -> None:
+        self._closing = False  # the close was ignored (no hide followed): keep everything
 
     # ------------------------------------------------------------------ game reads
     def _week(self) -> int:
@@ -88,6 +117,8 @@ class Engine1Controller(QObject):
 
     # ------------------------------------------------------------------ page
     def open(self) -> bool:
+        if self.disposed:
+            return False
         if self.page is not None:
             self.stack.setCurrentWidget(self.page)
             return True
@@ -186,18 +217,36 @@ class Engine1Controller(QObject):
             self._status(f"엔진 1.0 자산이 없어 이전 화면으로 돌아왔습니다 ({target or key})")
 
     def dispose(self) -> None:
-        self.close(quiet=True)
-        if self.source is not None:  # satellite kernels (switch on only) are closed so Windows can replace them
-            from .adapters.dated_sky import release_source
+        """Close the page and release the satellite kernels, once. Safe to call again and from inside itself."""
+        if self.disposed:
+            return
+        self.disposed = True
+        self._closing = False
 
-            release_source(self.source)
-        try:
-            self.stack.currentChanged.disconnect(self._on_page_changed)
-        except (RuntimeError, TypeError):
-            pass
-        if self._loads is not None:
+        def step(name, fn) -> None:
             try:
-                self._loads.disconnect(self._on_game_loaded)
-            except (RuntimeError, TypeError):
-                pass
-        self.win.menuBar().removeAction(self.action)
+                fn()
+            except Exception as exc:  # noqa: BLE001 - quitting goes on; the next steps (the kernels) still run
+                self.dispose_errors.append(f"{name}: {type(exc).__name__}: {exc}")
+
+        def release_kernels() -> None:
+            if self.source is not None:  # satellite kernels (switch on only): Windows can then replace them
+                from .adapters.dated_sky import release_source
+
+                release_source(self.source)
+
+        def drop_page() -> None:  # close() could not finish: the page must still give its GPU resources back
+            page, self.page = self.page, None
+            if page is not None:
+                page.release()
+
+        step("page", lambda: self.close(quiet=True))
+        step("page", drop_page)
+        step("kernels", release_kernels)
+        step("window", lambda: self.win.removeEventFilter(self))
+        if self._app is not None:
+            step("quit", lambda: self._app.aboutToQuit.disconnect(self.dispose))
+        step("stack", lambda: self.stack.currentChanged.disconnect(self._on_page_changed))
+        if self._loads is not None:
+            step("loads", lambda: self._loads.disconnect(self._on_game_loaded))
+        step("menu", lambda: self.win.menuBar().removeAction(self.action))
