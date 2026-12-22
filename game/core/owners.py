@@ -8,13 +8,69 @@ stays valid for the whole game and in saves.
 Foreign ownership is allowed: a building may belong to another country or to a pop of another country.
 ``classify_owners`` reports it so an audit can tell a deliberate foreign owner from a broken reference;
 ``owner_errors`` only refuses owners that point at nothing.
+
+Permanent references (ETS-M5C-CORP-OWNER-IDENTITY-R1, design v4.4 R2D-APP-10 plan H: the permanent id is the record,
+the row index is derived). ``owner_ref`` turns an encoded owner into (kind, permanent id) and ``entity_id_of`` turns it
+back into this week's encoded row. A corporation's permanent id is its saved ``corp_id`` (the scenario's "id"): it moves
+with the row, nothing in the game rewrites it and no corporation is founded during play, so no new save field is
+needed. A negative or shared ``corp_id`` names nobody: it is answered with None, never with a guess.
 """
 
 from __future__ import annotations
 
-from game.core.constants import OWNER_CORP, OWNER_COUNTRY, OWNER_POP, decode_owner_entity_id
+from dataclasses import dataclass
+
+import numpy as np
+
+from game.core.constants import OWNER_CORP, OWNER_COUNTRY, OWNER_POP, decode_owner_entity_id, encode_owner_entity_id
 
 OWNER_TYPE_NAMES = {OWNER_COUNTRY: "COUNTRY", OWNER_POP: "POP", OWNER_CORP: "CORP"}
+_KIND_OF_TYPE = {OWNER_COUNTRY: "country", OWNER_POP: "pop", OWNER_CORP: "corp"}
+_TYPE_OF_KIND = {v: k for k, v in _KIND_OF_TYPE.items()}
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerRef:
+    """Who, independent of row layout: ``kind`` is country / pop / corp, ``uid`` the permanent id."""
+
+    kind: str
+    uid: int
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.uid}"
+
+
+def corp_uids(state) -> np.ndarray:
+    """int64 per corporation row: its permanent id, or -1 where ``corp_id`` is negative or shared by several rows."""
+    ids = np.asarray(state.corp_id, dtype=np.int64)
+    values, counts = np.unique(ids, return_counts=True)
+    return np.where((ids >= 0) & ~np.isin(ids, values[counts > 1]), ids, -1)
+
+
+def _uids_of_type(state, etype: int) -> np.ndarray:
+    if etype == OWNER_CORP:
+        return corp_uids(state)
+    return state.country_uid if etype == OWNER_COUNTRY else state.pop_uid
+
+
+def owner_ref(state, entity_id: int) -> OwnerRef | None:
+    """The permanent reference of an encoded owner / payer / payee; None when it names nobody for certain."""
+    etype, eidx = decode_owner_entity_id(int(entity_id))
+    if etype not in _KIND_OF_TYPE:
+        return None
+    uids = _uids_of_type(state, etype)
+    if not 0 <= eidx < uids.shape[0] or (etype == OWNER_CORP and int(uids[eidx]) < 0):
+        return None
+    return OwnerRef(_KIND_OF_TYPE[etype], int(uids[eidx]))
+
+
+def entity_id_of(state, ref: OwnerRef) -> int | None:
+    """This week's encoded row of a permanent reference (valid until rows move); None when nobody holds it."""
+    etype = _TYPE_OF_KIND.get(ref.kind)
+    if etype is None or ref.uid < 0:
+        return None
+    hit = np.flatnonzero(_uids_of_type(state, etype) == ref.uid)
+    return encode_owner_entity_id(etype, int(hit[0])) if hit.size == 1 else None
 
 
 def entity_ref_error(state, entity_id: int) -> str | None:
