@@ -1,12 +1,19 @@
 param(
     [ValidateSet("nuitka", "pyinstaller")]
     [string]$Tool = "nuitka",
-    [ValidateSet("m2", "m1")]
+    [ValidateSet("m2", "m1", "stable")]
     [string]$Target = "m2",
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+    # Skip the full pytest run of step 1 (CI runs its own tests). Default: tests run, as before.
+    [switch]$SkipTests,
+    # Full path of ISCC.exe. Without it: ISCC_EXE, PATH, the usual per-user and system install folders, the registry.
+    # Nothing is ever installed by this script.
+    [string]$IsccPath = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+. (Join-Path $PSScriptRoot "find_iscc.ps1")
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $PythonExe = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
@@ -20,6 +27,18 @@ if ($Target -eq "m2") {
     $EntryScript = Join-Path $ProjectRoot "build\m2_app.py"
     $IssFile = Join-Path $PSScriptRoot "installer_m2.iss"
     $SetupBase = "SolarisM2_Setup.exe"
+} elseif ($Target -eq "stable") {
+    # Stable 1.0 CANDIDATE installer foundation (not a release). PyInstaller is the official CI path and the only tool here.
+    $AppName = "EarthtoSpace"
+    $DistDir = Join-Path $ProjectRoot "dist\stable_app"
+    $EntryScript = Join-Path $ProjectRoot "build\m2_app.py"
+    $IssFile = Join-Path $PSScriptRoot "installer_stable1.iss"
+    $SetupBase = "EarthtoSpace_Setup_1.0.0-candidate.0.exe"
+    $StageDir = Join-Path $ProjectRoot "dist\_stage\stable"
+    if (-not $PSBoundParameters.ContainsKey("Tool")) { $Tool = "pyinstaller" }
+    if ($Tool -ne "pyinstaller") {
+        throw "-Target stable is built with PyInstaller only (the official CI path); -Tool nuitka is not supported for it."
+    }
 } else {
     $AppName = "SolarisM1"
     $DistDir = Join-Path $ProjectRoot "dist\m1_app"
@@ -32,10 +51,14 @@ if (-not (Test-Path $PythonExe)) {
     throw "Virtual environment Python not found at $PythonExe"
 }
 
-Write-Host "[1/4] Running pytest verification suite..."
-& $PythonExe -m pytest -v (Join-Path $ProjectRoot "tests")
-if ($LASTEXITCODE -ne 0) {
-    throw "pytest failed. Aborting Windows build."
+if ($SkipTests) {
+    Write-Host "[1/4] Skipping the pytest verification suite (-SkipTests)."
+} else {
+    Write-Host "[1/4] Running pytest verification suite..."
+    & $PythonExe -m pytest -v (Join-Path $ProjectRoot "tests")
+    if ($LASTEXITCODE -ne 0) {
+        throw "pytest failed. Aborting Windows build."
+    }
 }
 
 Write-Host "[2/4] Warming up Numba JIT cache..."
@@ -43,6 +66,15 @@ $env:NUMBA_CACHE_DIR = $NumbaCacheDir
 & $PythonExe -c "from build.numba_cache import warmup_numba_kernels; p = warmup_numba_kernels(); print('Numba cache:', p)"
 if ($LASTEXITCODE -ne 0) {
     throw "Numba warmup failed."
+}
+
+if ($Target -eq "stable") {
+    # Only approved, tracked assets (build\release_assets_policy.json), read from the git commit, never the working folder.
+    Write-Host "[2b/4] Staging approved tracked assets..."
+    & $PythonExe (Join-Path $ProjectRoot "tools\stage_release_assets.py") --out $StageDir --strict
+    if ($LASTEXITCODE -ne 0) {
+        throw "Asset staging failed. See build\release_assets_policy.json (nothing outside it is packaged)."
+    }
 }
 
 if (Test-Path $DistDir) {
@@ -73,6 +105,39 @@ if ($Tool -eq "nuitka") {
         Move-Item -Path "$NuitkaDist\*" -Destination $DistDir -Force
         Remove-Item -Recurse -Force $NuitkaDist
     }
+} elseif ($Target -eq "stable") {
+    # Stable candidate: data, assets and the built-in theme come from the staged set, not from the working folders.
+    $PyWork = Join-Path $ProjectRoot "dist\_pyinstaller_work\$AppName"
+    & $PythonExe -m PyInstaller `
+        --noconfirm `
+        --clean `
+        --windowed `
+        --name "$AppName" `
+        --distpath "$ProjectRoot\dist" `
+        --workpath "$PyWork" `
+        --specpath "$PyWork" `
+        --paths "$ProjectRoot" `
+        --add-data "$StageDir\data;data" `
+        --add-data "$StageDir\assets;assets" `
+        --add-data "$StageDir\game\themes\builtin;game\themes\builtin" `
+        --hidden-import "numba" `
+        --hidden-import "llvmlite" `
+        --hidden-import "numpy" `
+        --hidden-import "PySide6" `
+        --hidden-import "moderngl" `
+        --hidden-import "glcontext" `
+        --hidden-import "msgpack" `
+        --hidden-import "zstandard" `
+        "$EntryScript"
+    if ($LASTEXITCODE -ne 0) {
+        throw "PyInstaller build failed."
+    }
+    $PyDist = Join-Path $ProjectRoot "dist\$AppName"
+    if (Test-Path $PyDist) {
+        Move-Item -Path "$PyDist\*" -Destination $DistDir -Force
+        Remove-Item -Recurse -Force $PyDist
+    }
+    Copy-Item -Path (Join-Path $StageDir "STAGE_MANIFEST.json") -Destination (Join-Path $DistDir "STAGE_MANIFEST.json") -Force
 } else {
     # Keep PyInstaller's work/spec files out of the source 'build' package (its default workpath is .\build).
     $PyWork = Join-Path $ProjectRoot "dist\_pyinstaller_work\$AppName"
@@ -114,16 +179,15 @@ if (Test-Path $NumbaCacheDir) {
 
 if (-not $SkipInstaller) {
     Write-Host "[4/4] Building Windows setup.exe via Inno Setup..."
-    $Iscc = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
-    if (-not $Iscc) {
-        $DefaultIscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-        if (Test-Path $DefaultIscc) {
-            $Iscc = Get-Item $DefaultIscc
-        } else {
-            throw "Inno Setup compiler (ISCC.exe) not found. Install Inno Setup 6 or run with -SkipInstaller."
-        }
+    $Found = Find-Iscc -Explicit $IsccPath
+    if (-not $Found.Path) {
+        $tried = ($Found.Searched | ForEach-Object { "  - $_" }) -join [Environment]::NewLine
+        throw ("Inno Setup compiler (ISCC.exe) not found. Nothing was installed. Pass -IsccPath <full path to ISCC.exe>, " +
+               "install Inno Setup 6 yourself (per-user or all-users), or run with -SkipInstaller. Searched:" +
+               [Environment]::NewLine + $tried)
     }
-    & $Iscc $IssFile
+    Write-Host "Using ISCC: $($Found.Path)"
+    & $Found.Path $IssFile
     if ($LASTEXITCODE -ne 0) {
         throw "Inno Setup compilation failed."
     }
