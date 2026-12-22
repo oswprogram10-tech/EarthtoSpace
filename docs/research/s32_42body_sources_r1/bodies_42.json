@@ -1,0 +1,894 @@
+{
+ "summary": {
+  "bodies": 42,
+  "reviewed_14": 14,
+  "unconnected_28": 28,
+  "unconnected_full": [
+   "ariel",
+   "callisto",
+   "ceres",
+   "deimos",
+   "dione",
+   "enceladus",
+   "eris",
+   "europa",
+   "ganymede",
+   "haumea",
+   "hygiea",
+   "iapetus",
+   "io",
+   "makemake",
+   "mimas",
+   "miranda",
+   "oberon",
+   "pallas",
+   "phobos",
+   "psyche",
+   "rhea",
+   "tethys",
+   "titan",
+   "titania",
+   "umbriel",
+   "vesta"
+  ],
+  "unconnected_partial": [
+   "apophis",
+   "ryugu"
+  ],
+  "unconnected_none": []
+ },
+ "rows": [
+  {
+   "body": "sun",
+   "naif_id": 10,
+   "position_of": "planet centre",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "mercury",
+   "naif_id": 199,
+   "position_of": "planet centre",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "venus",
+   "naif_id": 299,
+   "position_of": "planet centre",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "earth",
+   "naif_id": 399,
+   "position_of": "planet centre",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU_EARTH: NAIF warns >= 150 arcsec meridian error (game policy GMST/UT; ITRF93 binary PCK only 1962..2126, dev comparison)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "moon",
+   "naif_id": 301,
+   "position_of": "planet centre",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "moon_pa_de440_200625.bpc (binary PCK, 1549..2650)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "mars",
+   "naif_id": 499,
+   "position_of": "system barycentre 4 (centre 499 offset <= 0.001 km)",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "jupiter",
+   "naif_id": 599,
+   "position_of": "system barycentre 5 (centre 599 offset <= 221.0 km)",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "saturn",
+   "naif_id": 699,
+   "position_of": "system barycentre 6 (centre 699 offset <= 312.0 km)",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "uranus",
+   "naif_id": 799,
+   "position_of": "system barycentre 7 (centre 799 offset <= 45.0 km)",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "neptune",
+   "naif_id": 899,
+   "position_of": "system barycentre 8 (centre 899 offset <= 75.0 km)",
+   "group": "main (DE440)",
+   "orbit_source": "de440.bsp (Park et al. 2021, AJ 161:105)",
+   "coverage": "1549-12-31 .. 2650-01-25",
+   "window_1836_2101": "full",
+   "file_check": "119799808 B, SHA-256 a4ce9bf9b328.. (pinned)",
+   "rotation": "pck00011 IAU model (claimed 0.1 deg)",
+   "uncertainty": "DE440: not given per instant",
+   "reviewed_14": true
+  },
+  {
+   "body": "phobos",
+   "naif_id": 401,
+   "position_of": "body centre wrt 4",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "mar099.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-01",
+    "2600-01-02"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "MAR099.01"
+   ],
+   "kernel_minus_horizons_max_km": 2.5724394843074972e-12,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "deimos",
+   "naif_id": 402,
+   "position_of": "body centre wrt 4",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "mar099.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-01",
+    "2600-01-02"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "MAR099.01"
+   ],
+   "kernel_minus_horizons_max_km": 8.134966513668634e-12,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "ceres",
+   "naif_id": 2000001,
+   "position_of": "body centre wrt 10",
+   "group": "dwarf planet",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "pck00011.tpc",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2021-Apr-13_11:04:44   # obs: 1075 (1995-2021)",
+   "horizons_1sigma_km_1836_2100": [
+    0.5420511151602203,
+    0.2784253110761902
+   ],
+   "sb441_n16": {
+    "coverage": [
+     "-8000-12-21",
+     "9000-01-01"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     113.6,
+     71.6,
+     10.9,
+     316.2
+    ]
+   },
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "vesta",
+   "naif_id": 2000004,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "pck00011.tpc",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2021-Apr-13_11:15:57   # obs: 9451 (1950-2021)",
+   "horizons_1sigma_km_1836_2100": [
+    103.60874681434073,
+    52.50083147583896
+   ],
+   "sb441_n16": {
+    "coverage": [
+     "-8000-12-21",
+     "9000-01-01"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     178.7,
+     56.3,
+     7.1,
+     137.9
+    ]
+   },
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "psyche",
+   "naif_id": 2000016,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "psyche_v01.tpc",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2025-Feb-06_14:15:44   # obs: 7401 (1984-2024)",
+   "horizons_1sigma_km_1836_2100": [
+    163.53027975127304,
+    76.90162208299147
+   ],
+   "sb441_n16": {
+    "coverage": [
+     "-8000-12-21",
+     "9000-01-01"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     3726.1,
+     159.7,
+     208.2,
+     669.7
+    ]
+   },
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "pallas",
+   "naif_id": 2000002,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "pck00011.tpc",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Jun-05_03:03:25   # obs: 9772 (1804-2025)",
+   "horizons_1sigma_km_1836_2100": [
+    73.48534242009956,
+    51.71588051171729
+   ],
+   "sb441_n16": {
+    "coverage": [
+     "-8000-12-21",
+     "9000-01-01"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     80.4,
+     48.4,
+     71.7,
+     9.6
+    ]
+   },
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "hygiea",
+   "naif_id": 2000010,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "A basin-free spherical shape as an outcome of a giant impact on asteroid Hygiea",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Jun-16_11:32:04   # obs: 5207 (1849-2026)",
+   "horizons_1sigma_km_1836_2100": [
+    103.14785681297991,
+    60.65591178579319
+   ],
+   "sb441_n16": {
+    "coverage": [
+     "-8000-12-21",
+     "9000-01-01"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     1067.8,
+     220.0,
+     73.3,
+     1477.4
+    ]
+   },
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "bennu",
+   "naif_id": 2101955,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": true,
+   "catalogue_orbit_source": "sb-101955-118_long.bsp",
+   "rotation": "bennu_v17.tpc",
+   "horizons_answers_both_ends": false,
+   "note": "Horizons: trajectory sb-101955-118_long 1900-01-01..2135-10-01; 'No ephemeris ... prior to 1900-JAN-02 00:00 TDB'; Horizons will not generate new Bennu SPK. NAIF ORX sb-101955-118.bsp: 2015-01-01..2023-05-31 only",
+   "window_1836_2101": "partial: 1900-01-01.. only (no official source before 1900)"
+  },
+  {
+   "body": "ryugu",
+   "naif_id": 2162173,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "ryugu_v10.tpc",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Aug-11_13:41:47   # obs: 5124 (1986-2025)",
+   "horizons_1sigma_km_1836_2100": [
+    238.7290736593653,
+    9444.191442516327
+   ],
+   "note": "longest official fixed kernel found: NAIF PDS4 hyb2_spice 2162173_ryugu_v02.bsp (Horizons_SPK:JPL#248, 593 KB): 2014-01-01..2050-12-31 only; ryugu_v01 (JPL#102) 2014..2021",
+   "window_1836_2101": "partial (no fixed official kernel for the whole window; Horizons on request)"
+  },
+  {
+   "body": "apophis",
+   "naif_id": 2099942,
+   "position_of": "body centre wrt 10",
+   "group": "small body",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "The tumbling spin state of (99942) Apophis",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2024-Jun-25_10:48:08   # obs: 7370 (2004-2022)",
+   "horizons_1sigma_km_1836_2100": [
+    1082974.8752554406,
+    244922.5864445063
+   ],
+   "note": "NAIF ORX sb-99942-220.bsp (JPL#220, 826 KB): 2021-01-01..2050-01-01 only",
+   "window_1836_2101": "partial (no fixed official kernel for the whole window; Horizons on request)"
+  },
+  {
+   "body": "io",
+   "naif_id": 501,
+   "position_of": "body centre wrt 5",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "jup365.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-10",
+    "2200-01-10"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "JUP365.26"
+   ],
+   "kernel_minus_horizons_max_km": 8.731149137020111e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "europa",
+   "naif_id": 502,
+   "position_of": "body centre wrt 5",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "jup365.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-10",
+    "2200-01-10"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "JUP365.26"
+   ],
+   "kernel_minus_horizons_max_km": 1.3015628661377063e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "ganymede",
+   "naif_id": 503,
+   "position_of": "body centre wrt 5",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "jup365.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-10",
+    "2200-01-10"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "JUP365.26"
+   ],
+   "kernel_minus_horizons_max_km": 1.333705060811434e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "callisto",
+   "naif_id": 504,
+   "position_of": "body centre wrt 5",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "jup365.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-10",
+    "2200-01-10"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "JUP365.26"
+   ],
+   "kernel_minus_horizons_max_km": 4.799926683327254e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "titan",
+   "naif_id": 606,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 2.399963341663627e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "enceladus",
+   "naif_id": 602,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 5.823607568738997e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "rhea",
+   "naif_id": 605,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 8.240094228414985e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "iapetus",
+   "naif_id": 608,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 6.585847011231016e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "mimas",
+   "naif_id": 601,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 5.866064565124215e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "tethys",
+   "naif_id": 603,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 5.832123694519905e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "dione",
+   "naif_id": 604,
+   "position_of": "body centre wrt 6",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "sat441.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1749-12-30",
+    "2250-01-06"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "SAT441.24"
+   ],
+   "kernel_minus_horizons_max_km": 1.166424738903981e-10,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "miranda",
+   "naif_id": 705,
+   "position_of": "body centre wrt 7",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "ura184_part-3.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "URA182 (Jacobson & Park 2025, AJ 169:65-82; JPL ref. 45)"
+   ],
+   "kernel_minus_horizons_max_km": 4.3655745685100555e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "ariel",
+   "naif_id": 701,
+   "position_of": "body centre wrt 7",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "ura184_part-3.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "URA182 (Jacobson & Park 2025, AJ 169:65-82; JPL ref. 45)"
+   ],
+   "kernel_minus_horizons_max_km": 6.517974858859422e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "umbriel",
+   "naif_id": 702,
+   "position_of": "body centre wrt 7",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "ura184_part-3.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "URA182 (Jacobson & Park 2025, AJ 169:65-82; JPL ref. 45)"
+   ],
+   "kernel_minus_horizons_max_km": 3.086927381168996e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "titania",
+   "naif_id": 703,
+   "position_of": "body centre wrt 7",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "ura184_part-3.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "URA182 (Jacobson & Park 2025, AJ 169:65-82; JPL ref. 45)"
+   ],
+   "kernel_minus_horizons_max_km": 5.999908354159067e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "oberon",
+   "naif_id": 704,
+   "position_of": "body centre wrt 7",
+   "group": "satellite",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "ura184_part-3.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1600-01-04",
+    "2399-12-17"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "URA182 (Jacobson & Park 2025, AJ 169:65-82; JPL ref. 45)"
+   ],
+   "kernel_minus_horizons_max_km": 5.820766091346741e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "triton",
+   "naif_id": 801,
+   "position_of": "body centre wrt 8",
+   "group": "satellite",
+   "reviewed_14": true,
+   "catalogue_orbit_source": "nep098_part-1.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1800-01-01",
+    "2199-12-31"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "NEP098"
+   ],
+   "kernel_minus_horizons_max_km": 5.999908354159067e-11,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "pluto",
+   "naif_id": 999,
+   "position_of": "body centre wrt 9",
+   "group": "dwarf planet",
+   "reviewed_14": true,
+   "catalogue_orbit_source": "plu060.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1800-01-02",
+    "2199-12-30"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "PLU060"
+   ],
+   "kernel_minus_horizons_max_km": 4.696037092872503e-13,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "charon",
+   "naif_id": 901,
+   "position_of": "body centre wrt 9",
+   "group": "satellite",
+   "reviewed_14": true,
+   "catalogue_orbit_source": "plu060.bsp",
+   "rotation": "pck00011.tpc",
+   "segments": 2,
+   "segment_coverage": [
+    "1800-01-02",
+    "2199-12-30"
+   ],
+   "holes_in_window": [],
+   "solution_by_segment_name": [
+    "PLU060"
+   ],
+   "kernel_minus_horizons_max_km": 7.346668290394296e-12,
+   "horizons_answers_both_ends": true,
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "haumea",
+   "naif_id": 2136108,
+   "position_of": "body centre wrt 10",
+   "group": "dwarf planet",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "The size, shape, density and ring of the dwarf planet Haumea from a stellar occultation",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Jun-06_21:06:04   # obs: 6692 (1955-2026)",
+   "horizons_1sigma_km_1836_2100": [
+    99820.69772671208,
+    49069.64457817936
+   ],
+   "sb441_n373s": {
+    "coverage": [
+     "1549-12-31",
+     "2650-01-25"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     116949.4,
+     9970.7,
+     5840.1,
+     44046.9
+    ]
+   },
+   "note": "official fixed kernel sb441-n373s.bsp (982,106,112 B, 1549-12-31..2650-01-25, one segment) and sb441-n373.bsp (15,174,420,480 B, -8000..9000); the catalogue uses Horizons instead",
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "makemake",
+   "naif_id": 2136472,
+   "position_of": "body centre wrt 10",
+   "group": "dwarf planet",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "Long-term photometric monitoring of the dwarf planet (136472) Makemake",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Jun-06_21:09:02   # obs: 6348 (1955-2026)",
+   "horizons_1sigma_km_1836_2100": [
+    88922.81879724,
+    47718.861497677855
+   ],
+   "sb441_n373s": {
+    "coverage": [
+     "1549-12-31",
+     "2650-01-25"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     23108.9,
+     15136.5,
+     13224.7,
+     56738.0
+    ]
+   },
+   "note": "official fixed kernel sb441-n373s.bsp (982,106,112 B, 1549-12-31..2650-01-25, one segment) and sb441-n373.bsp (15,174,420,480 B, -8000..9000); the catalogue uses Horizons instead",
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  },
+  {
+   "body": "eris",
+   "naif_id": 2136199,
+   "position_of": "body centre wrt 10",
+   "group": "dwarf planet",
+   "reviewed_14": false,
+   "catalogue_orbit_source": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "rotation": "Synchronous rotation in the (136199) Eris-Dysnomia system",
+   "horizons_answers_both_ends": true,
+   "horizons_solution": "2026-Jun-06_21:06:42   # obs: 4064 (1954-2026)",
+   "horizons_1sigma_km_1836_2100": [
+    546687.7875414748,
+    194320.6989072525
+   ],
+   "sb441_n373s": {
+    "coverage": [
+     "1549-12-31",
+     "2650-01-25"
+    ],
+    "fit_data": "astrometry 1950-01..2021-03 (IOM 392R-21-005)",
+    "minus_horizons_km": [
+     387915.1,
+     126684.1,
+     85107.7,
+     112182.6
+    ]
+   },
+   "note": "official fixed kernel sb441-n373s.bsp (982,106,112 B, 1549-12-31..2650-01-25, one segment) and sb441-n373.bsp (15,174,420,480 B, -8000..9000); the catalogue uses Horizons instead",
+   "window_1836_2101": "full (official fixed kernel, per-body segments)"
+  }
+ ]
+}

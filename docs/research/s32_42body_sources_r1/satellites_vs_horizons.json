@@ -1,0 +1,379 @@
+{
+ "instants": [
+  [
+   "start_1836_w0",
+   2391644.5
+  ],
+  [
+   "start_1957_w0",
+   2435839.5
+  ],
+  [
+   "start_2035_w0",
+   2464328.5
+  ],
+  [
+   "start_1836_last_week_by_2100_12_31",
+   2488433.5
+  ]
+ ],
+ "bodies": {
+  "phobos": {
+   "pair": [
+    401,
+    4
+   ],
+   "kernel": "mar099.bsp",
+   "horizons_target": [
+    "Target body name: Phobos (401)                    {source: mar099}"
+   ],
+   "distance_km": [
+    1.639614891002561e-12,
+    9.094947017729282e-13,
+    1.016845989170083e-12,
+    2.5724394843074972e-12
+   ],
+   "max_distance_km": 2.5724394843074972e-12
+  },
+  "deimos": {
+   "pair": [
+    402,
+    4
+   ],
+   "kernel": "mar099.bsp",
+   "horizons_target": [
+    "Target body name: Deimos (402)                    {source: mar099}"
+   ],
+   "distance_km": [
+    3.637978807091713e-12,
+    8.134966513668634e-12,
+    4.067383956680332e-12,
+    5.4569682106375694e-12
+   ],
+   "max_distance_km": 8.134966513668634e-12
+  },
+  "io": {
+   "pair": [
+    501,
+    5
+   ],
+   "kernel": "jup365.bsp",
+   "horizons_target": [
+    "Target body name: Io (501)                        {source: jup365_merged}"
+   ],
+   "distance_km": [
+    3.637978807091713e-12,
+    2.9103830456733704e-11,
+    5.246767651208195e-11,
+    8.731149137020111e-11
+   ],
+   "max_distance_km": 8.731149137020111e-11
+  },
+  "europa": {
+   "pair": [
+    502,
+    5
+   ],
+   "kernel": "jup365.bsp",
+   "horizons_target": [
+    "Target body name: Europa (502)                    {source: jup365_merged}"
+   ],
+   "distance_km": [
+    1.3015628661377063e-10,
+    3.637978807091713e-12,
+    6.507814330688532e-11,
+    7.275957614183426e-12
+   ],
+   "max_distance_km": 1.3015628661377063e-10
+  },
+  "ganymede": {
+   "pair": [
+    503,
+    5
+   ],
+   "kernel": "jup365.bsp",
+   "horizons_target": [
+    "Target body name: Ganymede (503)                  {source: jup365_merged}"
+   ],
+   "distance_km": [
+    7.219114195322618e-12,
+    1.333705060811434e-10,
+    5.820766091346741e-11,
+    8.731149137020111e-11
+   ],
+   "max_distance_km": 1.333705060811434e-10
+  },
+  "callisto": {
+   "pair": [
+    504,
+    5
+   ],
+   "kernel": "jup365.bsp",
+   "horizons_target": [
+    "Target body name: Callisto (504)                  {source: jup365_merged}"
+   ],
+   "distance_km": [
+    2.399963341663627e-10,
+    3.2927225399135965e-10,
+    4.799926683327254e-10,
+    4.692851652099372e-10
+   ],
+   "max_distance_km": 4.799926683327254e-10
+  },
+  "titan": {
+   "pair": [
+    606,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Titan (606)                     {source: sat441l}"
+   ],
+   "distance_km": [
+    2.399963341663627e-10,
+    2.332849477807962e-10,
+    0.0,
+    2.399963341663627e-10
+   ],
+   "max_distance_km": 2.399963341663627e-10
+  },
+  "enceladus": {
+   "pair": [
+    602,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Enceladus (602)                 {source: sat441l}"
+   ],
+   "distance_km": [
+    5.823607568738997e-11,
+    2.945695949293012e-11,
+    2.9118037843694986e-11,
+    1.4999770885397668e-11
+   ],
+   "max_distance_km": 5.823607568738997e-11
+  },
+  "rhea": {
+   "pair": [
+    605,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Rhea (605)                      {source: sat441l}"
+   ],
+   "distance_km": [
+    8.240094228414985e-11,
+    8.231806349783991e-11,
+    3.637978807091713e-12,
+    5.820766091346741e-11
+   ],
+   "max_distance_km": 8.240094228414985e-11
+  },
+  "iapetus": {
+   "pair": [
+    608,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Iapetus (608)                   {source: sat441l}"
+   ],
+   "distance_km": [
+    0.0,
+    6.585847011231016e-10,
+    4.799926683327254e-10,
+    4.692851652099372e-10
+   ],
+   "max_distance_km": 6.585847011231016e-10
+  },
+  "mimas": {
+   "pair": [
+    601,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Mimas (601)                     {source: sat441l}"
+   ],
+   "distance_km": [
+    5.866064565124215e-11,
+    5.832123694519905e-11,
+    2.945695949293012e-11,
+    5.820766091346741e-11
+   ],
+   "max_distance_km": 5.866064565124215e-11
+  },
+  "tethys": {
+   "pair": [
+    603,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Tethys (603)                    {source: sat441l}"
+   ],
+   "distance_km": [
+    2.9330322825621076e-11,
+    5.832123694519905e-11,
+    5.820766091346741e-11,
+    2.9118037843694986e-11
+   ],
+   "max_distance_km": 5.832123694519905e-11
+  },
+  "dione": {
+   "pair": [
+    604,
+    6
+   ],
+   "kernel": "sat441.bsp",
+   "horizons_target": [
+    "Target body name: Dione (604)                     {source: sat441l}"
+   ],
+   "distance_km": [
+    1.4551915228366852e-11,
+    6.507814330688532e-11,
+    1.166424738903981e-10,
+    5.832123694519905e-11
+   ],
+   "max_distance_km": 1.166424738903981e-10
+  },
+  "miranda": {
+   "pair": [
+    705,
+    7
+   ],
+   "kernel": "ura184_part-3.bsp",
+   "horizons_target": [
+    "Target body name: Miranda (705)                   {source: ura184_merged}"
+   ],
+   "distance_km": [
+    2.9103830456733704e-11,
+    4.3655745685100555e-11,
+    2.9103830456733704e-11,
+    1.7160311712462504e-11
+   ],
+   "max_distance_km": 4.3655745685100555e-11
+  },
+  "ariel": {
+   "pair": [
+    701,
+    7
+   ],
+   "kernel": "ura184_part-3.bsp",
+   "horizons_target": [
+    "Target body name: Ariel (701)                     {source: ura184_merged}"
+   ],
+   "distance_km": [
+    4.119920650884933e-11,
+    5.246767651208195e-11,
+    3.254224914201558e-11,
+    6.517974858859422e-11
+   ],
+   "max_distance_km": 6.517974858859422e-11
+  },
+  "umbriel": {
+   "pair": [
+    702,
+    7
+   ],
+   "kernel": "ura184_part-3.bsp",
+   "horizons_target": [
+    "Target body name: Umbriel (702)                   {source: ura184_merged}"
+   ],
+   "distance_km": [
+    2.9103830456733704e-11,
+    1.4551915228366852e-11,
+    2.9103830456733704e-11,
+    3.086927381168996e-11
+   ],
+   "max_distance_km": 3.086927381168996e-11
+  },
+  "titania": {
+   "pair": [
+    703,
+    7
+   ],
+   "kernel": "ura184_part-3.bsp",
+   "horizons_target": [
+    "Target body name: Titania (703)                   {source: ura184_merged}"
+   ],
+   "distance_km": [
+    5.820766091346741e-11,
+    1.4551915228366852e-11,
+    5.999908354159067e-11,
+    5.999908354159067e-11
+   ],
+   "max_distance_km": 5.999908354159067e-11
+  },
+  "oberon": {
+   "pair": [
+    704,
+    7
+   ],
+   "kernel": "ura184_part-3.bsp",
+   "horizons_target": [
+    "Target body name: Oberon (704)                    {source: ura184_merged}"
+   ],
+   "distance_km": [
+    5.246767651208195e-11,
+    2.9103830456733704e-11,
+    5.820766091346741e-11,
+    2.9103830456733704e-11
+   ],
+   "max_distance_km": 5.820766091346741e-11
+  },
+  "triton": {
+   "pair": [
+    801,
+    8
+   ],
+   "kernel": "nep098_part-1.bsp",
+   "horizons_target": [
+    "Target body name: Triton (801)                    {source: nep098_merged}"
+   ],
+   "distance_km": [
+    5.999908354159067e-11,
+    5.820766091346741e-11,
+    5.0409313045933295e-11,
+    2.9103830456733704e-11
+   ],
+   "max_distance_km": 5.999908354159067e-11
+  },
+  "pluto": {
+   "pair": [
+    999,
+    9
+   ],
+   "kernel": "plu060.bsp",
+   "horizons_target": [
+    "Target body name: Pluto (999)                     {source: plu060_merged}"
+   ],
+   "distance_km": [
+    4.687428401686771e-13,
+    2.2737367544323206e-13,
+    4.582862941503293e-13,
+    4.696037092872503e-13
+   ],
+   "max_distance_km": 4.696037092872503e-13
+  },
+  "charon": {
+   "pair": [
+    901,
+    9
+   ],
+   "kernel": "plu060.bsp",
+   "horizons_target": [
+    "Target body name: Charon (901)                    {source: plu060_merged}"
+   ],
+   "distance_km": [
+    1.8189894035458565e-12,
+    3.637978807091713e-12,
+    3.6662903532026344e-12,
+    7.346668290394296e-12
+   ],
+   "max_distance_km": 7.346668290394296e-12
+  }
+ }
+}

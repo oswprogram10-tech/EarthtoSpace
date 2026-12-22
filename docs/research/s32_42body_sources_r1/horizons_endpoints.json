@@ -1,0 +1,730 @@
+{
+ "instants_jd_tdb": [
+  2391644.5,
+  2488433.5
+ ],
+ "note": "geometric, ICRF, km, TDB; centre = catalogue orbit centre",
+ "bodies": {
+  "phobos": {
+   "naif_id": 401,
+   "center": 4,
+   "catalogue_orbit_source": "spk_mar099",
+   "answered": true,
+   "header": [
+    "Target body name: Phobos (401)                    {source: mar099}",
+    "Center body name: Mars Barycenter (4)             {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 9366.324708485414
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 9517.203723490566
+    }
+   ]
+  },
+  "deimos": {
+   "naif_id": 402,
+   "center": 4,
+   "catalogue_orbit_source": "spk_mar099",
+   "answered": true,
+   "header": [
+    "Target body name: Deimos (402)                    {source: mar099}",
+    "Center body name: Mars Barycenter (4)             {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 23454.331057191408
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 23456.675035806446
+    }
+   ]
+  },
+  "ceres": {
+   "naif_id": 2000001,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:       1 (+COV) Soln.date: 2021-Apr-13_11:04:44   # obs: 1075 (1995-2021)",
+    "EPOCH=  2458849.5 ! 2020-Jan-01.00 (TDB)         Residual RMS= .24563",
+    "Target body name: 1 Ceres (A801 AA)               {source: JPL#48}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458849.5 ! 2020-Jan-01.00 (TDB)         Residual RMS= .24563"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 441313980.45197403,
+     "sigma_pos_km": 0.5420511151602203
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 384429076.2585895,
+     "sigma_pos_km": 0.2784253110761902
+    }
+   ]
+  },
+  "vesta": {
+   "naif_id": 2000004,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:       4 (+COV) Soln.date: 2021-Apr-13_11:15:57   # obs: 9451 (1950-2021)",
+    "EPOCH=  2458849.5 ! 2020-Jan-01.00 (TDB)         Residual RMS= .47385",
+    "Target body name: 4 Vesta (A807 FA)               {source: JPL#36}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458849.5 ! 2020-Jan-01.00 (TDB)         Residual RMS= .47385"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 353381395.20465165,
+     "sigma_pos_km": 103.60874681434073
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 352555974.68329215,
+     "sigma_pos_km": 52.50083147583896
+    }
+   ]
+  },
+  "psyche": {
+   "naif_id": 2000016,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:      16 (+COV) Soln.date: 2025-Feb-06_14:15:44   # obs: 7401 (1984-2024)",
+    "EPOCH=  2457856.5 ! 2017-Apr-13.00 (TDB)         Residual RMS= .1514",
+    "Target body name: 16 Psyche (A852 FA)             {source: JPL#92}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2457856.5 ! 2017-Apr-13.00 (TDB)         Residual RMS= .1514"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 398069704.65037364,
+     "sigma_pos_km": 163.53027975127304
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 405727631.14119214,
+     "sigma_pos_km": 76.90162208299147
+    }
+   ]
+  },
+  "pallas": {
+   "naif_id": 2000002,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:       2 (+COV) Soln.date: 2026-Jun-05_03:03:25   # obs: 9772 (1804-2025)",
+    "EPOCH=  2457870.5 ! 2017-Apr-27.00 (TDB)         Residual RMS= .2715",
+    "Target body name: 2 Pallas (A802 FA)              {source: JPL#74}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2457870.5 ! 2017-Apr-27.00 (TDB)         Residual RMS= .2715"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 507889615.6848371,
+     "sigma_pos_km": 73.48534242009956
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 364129474.2461415,
+     "sigma_pos_km": 51.71588051171729
+    }
+   ]
+  },
+  "hygiea": {
+   "naif_id": 2000010,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:      10 (+COV) Soln.date: 2026-Jun-16_11:32:04   # obs: 5207 (1849-2026)",
+    "EPOCH=  2458286.5 ! 2018-Jun-17.00 (TDB)         Residual RMS= .19672",
+    "Target body name: 10 Hygiea (A849 GA)             {source: JPL#129}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458286.5 ! 2018-Jun-17.00 (TDB)         Residual RMS= .19672"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 520853700.40816367,
+     "sigma_pos_km": 103.14785681297991
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 420599268.04502773,
+     "sigma_pos_km": 60.65591178579319
+    }
+   ]
+  },
+  "bennu": {
+   "naif_id": 2101955,
+   "center": 10,
+   "catalogue_orbit_source": "spk_bennu_long",
+   "answered": false,
+   "header": [
+    "EPOCH=  2455562.5 ! 2011-Jan-01.00 (TDB)         Residual RMS= .23164"
+   ],
+   "text": "g 1900 to \n 2136 is based on ground-based optical and radar astrometry as well as \n pseudo-range measurements from the OSIRIS-REx mission.\n\n The trajectory accounts for the gravity of the Sun, the planets, Pluto, the \n Moon and 343 small-body perturbers, relativistic effect, the Yarkovsky effect,\n and other solar radiation perturbations. Full details are provided in \n Farnocchia et al. (2021): https://doi.org/10.1016/j.icarus.2021.114594\n\n It may be used to generate ephemerides relative to the SPACECRAFT-BASED Bennu\n solution by specifying coordinate center as \"@2101955\", or extended physical\n ephemerides of Bennu such as sub-observer/solar latitude and longitude.\n\n  Trajectory name                                   Start (TDB)    Stop (TDB)\n  ----------------------------------------------    -----------   -----------\n  sb-101955-118_long                                1900-Jan-01   2135-Oct-01\n\n Due to the non-standard dynamical models enabled by extensive high-precision\n spacecraft data, Horizons won't generate new SPK files for Bennu. However, \n the final reconstructed mission SPK can be downloaded for use here: \n\n    https://ssd.jpl.nasa.gov/ftp/xfr/sb-101955-118_long.bsp\n  \nASTEROID comments: \n1: soln ref.= JPL#118, PHA  OCC=0       radar(58 delay, 7 Dop.)\n2: source=ORB; See Farnocchia et al. 2021\n*******************************************************************************\n\nNo ephemeris for target \"101955 Bennu (1999 RQ36)\" prior to A.D. 1900-JAN-02 00:00:00.0000 TDB"
+  },
+  "ryugu": {
+   "naif_id": 2162173,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:  162173 (+COV) Soln.date: 2026-Aug-11_13:41:47   # obs: 5124 (1986-2025)",
+    "EPOCH=  2458753.5 ! 2019-Sep-27.00 (TDB)         Residual RMS= .18156",
+    "Target body name: 162173 Ryugu (1999 JU3)         {source: JPL#270}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458753.5 ! 2019-Sep-27.00 (TDB)         Residual RMS= .18156"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 198515328.00751612,
+     "sigma_pos_km": 238.7290736593653
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 182193237.65197483,
+     "sigma_pos_km": 9444.191442516327
+    }
+   ]
+  },
+  "apophis": {
+   "naif_id": 2099942,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:   99942 (+COV) Soln.date: 2024-Jun-25_10:48:08   # obs: 7370 (2004-2022)",
+    "EPOCH=  2459215.5 ! 2021-Jan-01.00 (TDB)         Residual RMS= .080135",
+    "Target body name: 99942 Apophis (2004 MN4)        {source: JPL#220}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2459215.5 ! 2021-Jan-01.00 (TDB)         Residual RMS= .080135"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 119513866.4265533,
+     "sigma_pos_km": 1082974.8752554406
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 181898969.7412658,
+     "sigma_pos_km": 244922.5864445063
+    }
+   ]
+  },
+  "io": {
+   "naif_id": 501,
+   "center": 5,
+   "catalogue_orbit_source": "spk_jup365",
+   "answered": true,
+   "header": [
+    "Target body name: Io (501)                        {source: jup365_merged}",
+    "Center body name: Jupiter Barycenter (5)          {source: jup365_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 422234.3367241947
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 421215.15791108063
+    }
+   ]
+  },
+  "europa": {
+   "naif_id": 502,
+   "center": 5,
+   "catalogue_orbit_source": "spk_jup365",
+   "answered": true,
+   "header": [
+    "Target body name: Europa (502)                    {source: jup365_merged}",
+    "Center body name: Jupiter Barycenter (5)          {source: jup365_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 667138.5020091222
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 676097.4681891616
+    }
+   ]
+  },
+  "ganymede": {
+   "naif_id": 503,
+   "center": 5,
+   "catalogue_orbit_source": "spk_jup365",
+   "answered": true,
+   "header": [
+    "Target body name: Ganymede (503)                  {source: jup365_merged}",
+    "Center body name: Jupiter Barycenter (5)          {source: jup365_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 1070538.40979312
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 1069338.0582306911
+    }
+   ]
+  },
+  "callisto": {
+   "naif_id": 504,
+   "center": 5,
+   "catalogue_orbit_source": "spk_jup365",
+   "answered": true,
+   "header": [
+    "Target body name: Callisto (504)                  {source: jup365_merged}",
+    "Center body name: Jupiter Barycenter (5)          {source: jup365_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 1889195.7067711446
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 1894312.8752892658
+    }
+   ]
+  },
+  "titan": {
+   "naif_id": 606,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Titan (606)                     {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 1192856.1120469684
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 1227437.0991693279
+    }
+   ]
+  },
+  "enceladus": {
+   "naif_id": 602,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Enceladus (602)                 {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 237601.89113238672
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 237013.81373760643
+    }
+   ]
+  },
+  "rhea": {
+   "naif_id": 605,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Rhea (605)                      {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 526580.6171616459
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 526925.0676573847
+    }
+   ]
+  },
+  "iapetus": {
+   "naif_id": 608,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Iapetus (608)                   {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 3655903.8678235905
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 3660066.737459045
+    }
+   ]
+  },
+  "mimas": {
+   "naif_id": 601,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Mimas (601)                     {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 188847.85337731356
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 188258.97111012426
+    }
+   ]
+  },
+  "tethys": {
+   "naif_id": 603,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Tethys (603)                    {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 294586.20512047724
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 294943.5068422905
+    }
+   ]
+  },
+  "dione": {
+   "naif_id": 604,
+   "center": 6,
+   "catalogue_orbit_source": "spk_sat441",
+   "answered": true,
+   "header": [
+    "Target body name: Dione (604)                     {source: sat441l}",
+    "Center body name: Saturn Barycenter (6)           {source: DE441}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 376959.7584381815
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 377940.74166476313
+    }
+   ]
+  },
+  "miranda": {
+   "naif_id": 705,
+   "center": 7,
+   "catalogue_orbit_source": "spk_ura184_part3",
+   "answered": true,
+   "header": [
+    "Target body name: Miranda (705)                   {source: ura184_merged}",
+    "Center body name: Uranus Barycenter (7)           {source: ura184_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 129857.90822764987
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 129876.12972357831
+    }
+   ]
+  },
+  "ariel": {
+   "naif_id": 701,
+   "center": 7,
+   "catalogue_orbit_source": "spk_ura184_part3",
+   "answered": true,
+   "header": [
+    "Target body name: Ariel (701)                     {source: ura184_merged}",
+    "Center body name: Uranus Barycenter (7)           {source: ura184_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 191178.00683280916
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 190902.06353419952
+    }
+   ]
+  },
+  "umbriel": {
+   "naif_id": 702,
+   "center": 7,
+   "catalogue_orbit_source": "spk_ura184_part3",
+   "answered": true,
+   "header": [
+    "Target body name: Umbriel (702)                   {source: ura184_merged}",
+    "Center body name: Uranus Barycenter (7)           {source: ura184_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 265433.5716121906
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 265599.5104793603
+    }
+   ]
+  },
+  "titania": {
+   "naif_id": 703,
+   "center": 7,
+   "catalogue_orbit_source": "spk_ura184_part3",
+   "answered": true,
+   "header": [
+    "Target body name: Titania (703)                   {source: ura184_merged}",
+    "Center body name: Uranus Barycenter (7)           {source: ura184_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 436453.96639535204
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 436724.87191049894
+    }
+   ]
+  },
+  "oberon": {
+   "naif_id": 704,
+   "center": 7,
+   "catalogue_orbit_source": "spk_ura184_part3",
+   "answered": true,
+   "header": [
+    "Target body name: Oberon (704)                    {source: ura184_merged}",
+    "Center body name: Uranus Barycenter (7)           {source: ura184_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 584857.0634431107
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 583146.7319298948
+    }
+   ]
+  },
+  "triton": {
+   "naif_id": 801,
+   "center": 8,
+   "catalogue_orbit_source": "spk_nep098_part1",
+   "answered": true,
+   "header": [
+    "Target body name: Triton (801)                    {source: nep098_merged}",
+    "Center body name: Neptune Barycenter (8)          {source: nep098_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 354729.22512554104
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 354685.71998003265
+    }
+   ]
+  },
+  "pluto": {
+   "naif_id": 999,
+   "center": 9,
+   "catalogue_orbit_source": "spk_plu060",
+   "answered": true,
+   "header": [
+    "Target body name: Pluto (999)                     {source: plu060_merged}",
+    "Center body name: Pluto Barycenter (9)            {source: plu060_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 2131.5495240766095
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 2131.6038282037007
+    }
+   ]
+  },
+  "charon": {
+   "naif_id": 901,
+   "center": 9,
+   "catalogue_orbit_source": "spk_plu060",
+   "answered": true,
+   "header": [
+    "Target body name: Charon (901)                    {source: plu060_merged}",
+    "Center body name: Pluto Barycenter (9)            {source: plu060_merged}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 17463.94296104969
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 17463.73455143978
+    }
+   ]
+  },
+  "haumea": {
+   "naif_id": 2136108,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:  136108 (+COV) Soln.date: 2026-Jun-06_21:06:04   # obs: 6692 (1955-2026)",
+    "EPOCH=  2458570.5 ! 2019-Mar-28.00 (TDB)         Residual RMS= .15791",
+    "Target body name: 136108 Haumea (2003 EL61)       {source: JPL#132}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458570.5 ! 2019-Mar-28.00 (TDB)         Residual RMS= .15791"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 5285807156.8838005,
+     "sigma_pos_km": 99820.69772671208
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 5630986938.639096,
+     "sigma_pos_km": 49069.64457817936
+    }
+   ]
+  },
+  "makemake": {
+   "naif_id": 2136472,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:  136472 (+COV) Soln.date: 2026-Jun-06_21:09:02   # obs: 6348 (1955-2026)",
+    "EPOCH=  2458666.5 ! 2019-Jul-02.00 (TDB)         Residual RMS= .14409",
+    "Target body name: 136472 Makemake (2005 FY9)      {source: JPL#130}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458666.5 ! 2019-Jul-02.00 (TDB)         Residual RMS= .14409"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 6265944796.75777,
+     "sigma_pos_km": 88922.81879724
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 7180202783.905787,
+     "sigma_pos_km": 47718.861497677855
+    }
+   ]
+  },
+  "eris": {
+   "naif_id": 2136199,
+   "center": 10,
+   "catalogue_orbit_source": "horizons",
+   "answered": true,
+   "header": [
+    "Rec #:  136199 (+COV) Soln.date: 2026-Jun-06_21:06:42   # obs: 4064 (1954-2026)",
+    "EPOCH=  2458430.5 ! 2018-Nov-08.00 (TDB)         Residual RMS= .1807",
+    "Target body name: 136199 Eris (2003 UB313)        {source: JPL#103}",
+    "Center body name: Sun (10)                        {source: DE441}",
+    "Small perturbers: Yes                             {source: SB441-N16}",
+    "EPOCH=  2458430.5 ! 2018-Nov-08.00 (TDB)         Residual RMS= .1807"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2391644.5,
+     "distance_km": 11776681625.94712,
+     "sigma_pos_km": 546687.7875414748
+    },
+    {
+     "jd_tdb": 2488433.5,
+     "distance_km": 12522703457.360273,
+     "sigma_pos_km": 194320.6989072525
+    }
+   ]
+  }
+ },
+ "bennu_before_1900": {
+  "2415019.5": {
+   "answered": false,
+   "header": [
+    "EPOCH=  2455562.5 ! 2011-Jan-01.00 (TDB)         Residual RMS= .23164"
+   ],
+   "text": "g 1900 to \n 2136 is based on ground-based optical and radar astrometry as well as \n pseudo-range measurements from the OSIRIS-REx mission.\n\n The trajectory accounts for the gravity of the Sun, the planets, Pluto, the \n Moon and 343 small-body perturbers, relativistic effect, the Yarkovsky effect,\n and other solar radiation perturbations. Full details are provided in \n Farnocchia et al. (2021): https://doi.org/10.1016/j.icarus.2021.114594\n\n It may be used to generate ephemerides relative to the SPACECRAFT-BASED Bennu\n solution by specifying coordinate center as \"@2101955\", or extended physical\n ephemerides of Bennu such as sub-observer/solar latitude and longitude.\n\n  Trajectory name                                   Start (TDB)    Stop (TDB)\n  ----------------------------------------------    -----------   -----------\n  sb-101955-118_long                                1900-Jan-01   2135-Oct-01\n\n Due to the non-standard dynamical models enabled by extensive high-precision\n spacecraft data, Horizons won't generate new SPK files for Bennu. However, \n the final reconstructed mission SPK can be downloaded for use here: \n\n    https://ssd.jpl.nasa.gov/ftp/xfr/sb-101955-118_long.bsp\n  \nASTEROID comments: \n1: soln ref.= JPL#118, PHA  OCC=0       radar(58 delay, 7 Dop.)\n2: source=ORB; See Farnocchia et al. 2021\n*******************************************************************************\n\nNo ephemeris for target \"101955 Bennu (1999 RQ36)\" prior to A.D. 1900-JAN-02 00:00:00.0000 TDB"
+  },
+  "2415021.5": {
+   "answered": true,
+   "header": [
+    "EPOCH=  2455562.5 ! 2011-Jan-01.00 (TDB)         Residual RMS= .23164",
+    "Target body name: 101955 Bennu (1999 RQ36) (2101955) {source: ORX_merged_DE424}",
+    "Center body name: Sun (10)                        {source: ORX_merged_DE424}"
+   ],
+   "rows": [
+    {
+     "jd_tdb": 2415021.5,
+     "distance_km": 164942213.1418279,
+     "sigma_pos_km": null
+    }
+   ]
+  },
+  "2414000.5": {
+   "answered": false,
+   "header": [
+    "EPOCH=  2455562.5 ! 2011-Jan-01.00 (TDB)         Residual RMS= .23164"
+   ],
+   "text": "g 1900 to \n 2136 is based on ground-based optical and radar astrometry as well as \n pseudo-range measurements from the OSIRIS-REx mission.\n\n The trajectory accounts for the gravity of the Sun, the planets, Pluto, the \n Moon and 343 small-body perturbers, relativistic effect, the Yarkovsky effect,\n and other solar radiation perturbations. Full details are provided in \n Farnocchia et al. (2021): https://doi.org/10.1016/j.icarus.2021.114594\n\n It may be used to generate ephemerides relative to the SPACECRAFT-BASED Bennu\n solution by specifying coordinate center as \"@2101955\", or extended physical\n ephemerides of Bennu such as sub-observer/solar latitude and longitude.\n\n  Trajectory name                                   Start (TDB)    Stop (TDB)\n  ----------------------------------------------    -----------   -----------\n  sb-101955-118_long                                1900-Jan-01   2135-Oct-01\n\n Due to the non-standard dynamical models enabled by extensive high-precision\n spacecraft data, Horizons won't generate new SPK files for Bennu. However, \n the final reconstructed mission SPK can be downloaded for use here: \n\n    https://ssd.jpl.nasa.gov/ftp/xfr/sb-101955-118_long.bsp\n  \nASTEROID comments: \n1: soln ref.= JPL#118, PHA  OCC=0       radar(58 delay, 7 Dop.)\n2: source=ORB; See Farnocchia et al. 2021\n*******************************************************************************\n\nNo ephemeris for target \"101955 Bennu (1999 RQ36)\" prior to A.D. 1900-JAN-02 00:00:00.0000 TDB"
+  }
+ }
+}

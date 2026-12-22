@@ -1,0 +1,289 @@
+{
+ "kernel": "https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp",
+ "center": "10 (Sun)",
+ "frame": "ICRF/J2000",
+ "instants": [
+  [
+   "start_1836_w0",
+   2391644.5
+  ],
+  [
+   "start_1957_w0",
+   2435839.5
+  ],
+  [
+   "start_2035_w0",
+   2464328.5
+  ],
+  [
+   "start_1836_last_week_by_2100_12_31",
+   2488433.5
+  ]
+ ],
+ "bodies": {
+  "ceres": {
+   "naif_id": 2000001,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:44 2026 Pasadena, USA      / Horizons",
+    "Target body name: 1 Ceres (A801 AA)               {source: JPL#48}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 113.59805126467158,
+     "sun_distance_km": 441313980.38298696
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 71.60979054573966,
+     "sun_distance_km": 428968001.3344977
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 10.900476849526221,
+     "sun_distance_km": 438042892.1663644
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 316.1859891219364,
+     "sun_distance_km": 384429076.24941295
+    }
+   ]
+  },
+  "pallas": {
+   "naif_id": 2000002,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:45 2026 Pasadena, USA      / Horizons",
+    "Target body name: 2 Pallas (A802 FA)              {source: JPL#74}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 80.4391996309211,
+     "sun_distance_km": 507889615.7005574
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 48.36304475747906,
+     "sun_distance_km": 480180212.84299475
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 71.71669030635876,
+     "sun_distance_km": 504295653.269491
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 9.594131872907546,
+     "sun_distance_km": 364129474.2571203
+    }
+   ]
+  },
+  "vesta": {
+   "naif_id": 2000004,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:47 2026 Pasadena, USA      / Horizons",
+    "Target body name: 4 Vesta (A807 FA)               {source: JPL#36}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 178.6561407520973,
+     "sun_distance_km": 353381395.17718256
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 56.29883604375724,
+     "sun_distance_km": 328952439.0507781
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 7.124625651141712,
+     "sun_distance_km": 381280072.83071274
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 137.93800548948875,
+     "sun_distance_km": 352555974.70261145
+    }
+   ]
+  },
+  "hygiea": {
+   "naif_id": 2000010,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:49 2026 Pasadena, USA      / Horizons",
+    "Target body name: 10 Hygiea (A849 GA)             {source: JPL#129}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 1067.8110224872003,
+     "sun_distance_km": 520853700.43487483
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 220.0450535053933,
+     "sun_distance_km": 461610491.1912238
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 73.25284798545916,
+     "sun_distance_km": 469103585.2180696
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 1477.3973372578037,
+     "sun_distance_km": 420599268.0297912
+    }
+   ]
+  },
+  "psyche": {
+   "naif_id": 2000016,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:51 2026 Pasadena, USA      / Horizons",
+    "Target body name: 16 Psyche (A852 FA)             {source: JPL#92}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 3726.1021946112846,
+     "sun_distance_km": 398069704.62989
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 159.73243348111498,
+     "sun_distance_km": 472555046.6859152
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 208.23484550601705,
+     "sun_distance_km": 382067213.7632302
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 669.7350045936432,
+     "sun_distance_km": 405727631.15660006
+    }
+   ]
+  },
+  "haumea": {
+   "naif_id": 2136108,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:53 2026 Pasadena, USA      / Horizons",
+    "Target body name: 136108 Haumea (2003 EL61)       {source: JPL#132}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 116949.4056578217,
+     "sun_distance_km": 5285807156.8838005
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 9970.714332025413,
+     "sun_distance_km": 7446430899.404752
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 5840.148194754961,
+     "sun_distance_km": 7307462800.66799
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 44046.93868501351,
+     "sun_distance_km": 5630986938.639096
+    }
+   ]
+  },
+  "makemake": {
+   "naif_id": 2136472,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:55 2026 Pasadena, USA      / Horizons",
+    "Target body name: 136472 Makemake (2005 FY9)      {source: JPL#130}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 23108.948585474573,
+     "sun_distance_km": 6265944796.75777
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 15136.458516276149,
+     "sun_distance_km": 6972294434.165928
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 13224.695962132375,
+     "sun_distance_km": 7897194252.696796
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 56738.038526435594,
+     "sun_distance_km": 7180202783.905787
+    }
+   ]
+  },
+  "eris": {
+   "naif_id": 2136199,
+   "horizons_header": [
+    "Ephemeris / API_USER Tue Dec 22 10:55:57 2026 Pasadena, USA      / Horizons",
+    "Target body name: 136199 Eris (2003 UB313)        {source: JPL#103}"
+   ],
+   "kernel_minus_horizons": [
+    {
+     "label": "start_1836_w0",
+     "jd_tdb": 2391644.5,
+     "distance_km": 387915.0924026386,
+     "sun_distance_km": 11776681626.089071
+    },
+    {
+     "label": "start_1957_w0",
+     "jd_tdb": 2435839.5,
+     "distance_km": 126684.06512322514,
+     "sun_distance_km": 14532881181.658068
+    },
+    {
+     "label": "start_2035_w0",
+     "jd_tdb": 2464328.5,
+     "distance_km": 85107.69159126197,
+     "sun_distance_km": 14162410864.408878
+    },
+    {
+     "label": "start_1836_last_week_by_2100_12_31",
+     "jd_tdb": 2488433.5,
+     "distance_km": 112182.62258299954,
+     "sun_distance_km": 12522703457.332794
+    }
+   ]
+  }
+ }
+}

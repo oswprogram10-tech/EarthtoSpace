@@ -1,0 +1,622 @@
+{
+ "window_tdb": [
+  "1836-01-01",
+  "2101-01-01 (exclusive)"
+ ],
+ "files": {
+  "mar099.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099.bsp",
+   "segments_total": 10,
+   "bodies": {
+    "phobos": {
+     "pair": [
+      401,
+      4
+     ],
+     "segments": 2,
+     "segment_names": [
+      "MAR099.01"
+     ],
+     "segment_names_in_window": [
+      "MAR099.01"
+     ],
+     "first": "1600-01-01.000000",
+     "last": "2600-01-02.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "deimos": {
+     "pair": [
+      402,
+      4
+     ],
+     "segments": 2,
+     "segment_names": [
+      "MAR099.01"
+     ],
+     "segment_names_in_window": [
+      "MAR099.01"
+     ],
+     "first": "1600-01-01.000000",
+     "last": "2600-01-02.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "jup365.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp",
+   "segments_total": 22,
+   "bodies": {
+    "io": {
+     "pair": [
+      501,
+      5
+     ],
+     "segments": 2,
+     "segment_names": [
+      "JUP365.26"
+     ],
+     "segment_names_in_window": [
+      "JUP365.26"
+     ],
+     "first": "1600-01-10.000000",
+     "last": "2200-01-10.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "europa": {
+     "pair": [
+      502,
+      5
+     ],
+     "segments": 2,
+     "segment_names": [
+      "JUP365.26"
+     ],
+     "segment_names_in_window": [
+      "JUP365.26"
+     ],
+     "first": "1600-01-10.000000",
+     "last": "2200-01-10.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "ganymede": {
+     "pair": [
+      503,
+      5
+     ],
+     "segments": 2,
+     "segment_names": [
+      "JUP365.26"
+     ],
+     "segment_names_in_window": [
+      "JUP365.26"
+     ],
+     "first": "1600-01-10.000000",
+     "last": "2200-01-10.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "callisto": {
+     "pair": [
+      504,
+      5
+     ],
+     "segments": 2,
+     "segment_names": [
+      "JUP365.26"
+     ],
+     "segment_names_in_window": [
+      "JUP365.26"
+     ],
+     "first": "1600-01-10.000000",
+     "last": "2200-01-10.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "sat441.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp",
+   "segments_total": 34,
+   "bodies": {
+    "mimas": {
+     "pair": [
+      601,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "enceladus": {
+     "pair": [
+      602,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "tethys": {
+     "pair": [
+      603,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "dione": {
+     "pair": [
+      604,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "rhea": {
+     "pair": [
+      605,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "titan": {
+     "pair": [
+      606,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "iapetus": {
+     "pair": [
+      608,
+      6
+     ],
+     "segments": 2,
+     "segment_names": [
+      "SAT441.24"
+     ],
+     "segment_names_in_window": [
+      "SAT441.24"
+     ],
+     "first": "1749-12-30.000000",
+     "last": "2250-01-06.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "ura184_part-3.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp",
+   "segments_total": 36,
+   "bodies": {
+    "ariel": {
+     "pair": [
+      701,
+      7
+     ],
+     "segments": 2,
+     "segment_names": [
+      "URA182.21"
+     ],
+     "segment_names_in_window": [
+      "URA182.21"
+     ],
+     "first": "1600-01-04.000000",
+     "last": "2399-12-17.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "umbriel": {
+     "pair": [
+      702,
+      7
+     ],
+     "segments": 2,
+     "segment_names": [
+      "URA182.21"
+     ],
+     "segment_names_in_window": [
+      "URA182.21"
+     ],
+     "first": "1600-01-04.000000",
+     "last": "2399-12-17.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "titania": {
+     "pair": [
+      703,
+      7
+     ],
+     "segments": 2,
+     "segment_names": [
+      "URA182.21"
+     ],
+     "segment_names_in_window": [
+      "URA182.21"
+     ],
+     "first": "1600-01-04.000000",
+     "last": "2399-12-17.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "oberon": {
+     "pair": [
+      704,
+      7
+     ],
+     "segments": 2,
+     "segment_names": [
+      "URA182.21"
+     ],
+     "segment_names_in_window": [
+      "URA182.21"
+     ],
+     "first": "1600-01-04.000000",
+     "last": "2399-12-17.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "miranda": {
+     "pair": [
+      705,
+      7
+     ],
+     "segments": 2,
+     "segment_names": [
+      "URA182.21"
+     ],
+     "segment_names_in_window": [
+      "URA182.21"
+     ],
+     "first": "1600-01-04.000000",
+     "last": "2399-12-17.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "nep098_part-1.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp",
+   "segments_total": 12,
+   "bodies": {
+    "triton": {
+     "pair": [
+      801,
+      8
+     ],
+     "segments": 2,
+     "segment_names": [
+      "NEP098"
+     ],
+     "segment_names_in_window": [
+      "NEP098"
+     ],
+     "first": "1800-01-01.000000",
+     "last": "2199-12-31.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "plu060.bsp": {
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+   "segments_total": 16,
+   "bodies": {
+    "charon": {
+     "pair": [
+      901,
+      9
+     ],
+     "segments": 2,
+     "segment_names": [
+      "PLU060"
+     ],
+     "segment_names_in_window": [
+      "PLU060"
+     ],
+     "first": "1800-01-02.000000",
+     "last": "2199-12-30.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "pluto": {
+     "pair": [
+      999,
+      9
+     ],
+     "segments": 2,
+     "segment_names": [
+      "PLU060"
+     ],
+     "segment_names_in_window": [
+      "PLU060"
+     ],
+     "first": "1800-01-02.000000",
+     "last": "2199-12-30.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "sb441-n16.bsp": {
+   "url": "https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n16.bsp",
+   "segments_total": 64,
+   "bodies": {
+    "ceres": {
+     "pair": [
+      2000001,
+      10
+     ],
+     "segments": 4,
+     "segment_names": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "segment_names_in_window": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "first": "-8000-12-21.000000",
+     "last": "9000-01-01.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "pallas": {
+     "pair": [
+      2000002,
+      10
+     ],
+     "segments": 4,
+     "segment_names": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "segment_names_in_window": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "first": "-8000-12-21.000000",
+     "last": "9000-01-01.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "vesta": {
+     "pair": [
+      2000004,
+      10
+     ],
+     "segments": 4,
+     "segment_names": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "segment_names_in_window": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "first": "-8000-12-21.000000",
+     "last": "9000-01-01.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "hygiea": {
+     "pair": [
+      2000010,
+      10
+     ],
+     "segments": 4,
+     "segment_names": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "segment_names_in_window": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "first": "-8000-12-21.000000",
+     "last": "9000-01-01.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    "psyche": {
+     "pair": [
+      2000016,
+      10
+     ],
+     "segments": 4,
+     "segment_names": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "segment_names_in_window": [
+      "MONTE Chebyshev Polynomial Table"
+     ],
+     "first": "-8000-12-21.000000",
+     "last": "9000-01-01.000000",
+     "holes_in_window": [],
+     "types_frames": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  }
+ }
+}
