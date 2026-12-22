@@ -439,17 +439,25 @@ class _Ledger:
     its own references to ended generations first)."""
 
     def __init__(self, base) -> None:
+        from game.economy import thread_origin as TO
+
         self.base, self.series = base, []
         self.objects = FP.python_sync_objects()  # R13: live Thread / Event / Queue / Process / pipe-end objects
+        self.threads0 = TO.threads()[0]  # R14 (report only): the threads at the start, for a failure's message
+        TO.mark("ledger start")
 
     def check(self, i) -> None:
+        from game.economy import thread_origin as TO
+
+        TO.mark(f"ledger iteration {i}")
         x = _settle(self.base)
         self.series.append(x[1])
         assert not FP.live_workers(), (i, FP.live_workers())
         assert not [t for t in threading.enumerate() if t.name.startswith("ets-m45-forecast-pair")], i
         assert x[0] == self.base[0], (i, x[0], self.base[0])
         bad = FP.census_gate(self.base[2], self.series, final=False)
-        assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"], self.base[2].describe_new(x[1]))
+        assert not bad, (i, bad, x[1]["kinds"], self.base[1]["kinds"], self.base[2].describe_new(x[1]),
+                         TO.origin_report(self.threads0))  # the message only: evaluated on a failure
         assert not _no_objects_left(), (i, _no_objects_left())
         assert FP.python_sync_objects() == self.objects, (i, FP.python_sync_objects(), self.objects)
 
@@ -1776,6 +1784,147 @@ def test_the_host_resource_is_prepared_once_before_any_baseline_and_verified(mon
     monkeypatch.setattr(HI, "WIN", False)
     calls.clear()
     assert HI.prepare_host_once() == {"ok": True, "detail": "not Windows: nothing to prepare"} and not calls
+
+
+def _process_record(pid: int, tids: list, nxt: int, name_at: int = 0, name_len: int = 0, thread_pid=None) -> bytes:
+    """One SystemExtendedProcessInformation record in the 64-bit layout ``thread_origin`` reads (test data)."""
+    import struct
+
+    from game.economy import thread_origin as TO
+
+    rec = bytearray(TO._P_SIZE + len(tids) * TO._T_SIZE)
+    struct.pack_into("<II", rec, TO._P_NEXT, nxt, len(tids))
+    struct.pack_into("<HH", rec, TO._P_NAME_LEN, name_len, name_len)
+    struct.pack_into("<Q", rec, TO._P_NAME_BUF, name_at)
+    struct.pack_into("<Q", rec, TO._P_PID, pid)
+    struct.pack_into("<I", rec, TO._P_HANDLES, 200 + pid)
+    for i, tid in enumerate(tids):
+        t = TO._P_SIZE + i * TO._T_SIZE
+        struct.pack_into("<Q", rec, t + TO._T_CREATE, 1000 + tid)
+        struct.pack_into("<Q", rec, t + TO._T_START, 0x7FF0_0000 + tid)
+        struct.pack_into("<QQ", rec, t + TO._T_PID, pid if thread_pid is None else thread_pid, tid)
+        struct.pack_into("<II", rec, t + TO._T_STATE, 5, 15)
+        struct.pack_into("<Q", rec, t + TO._T_WIN32_START, 0x7FF1_0000 + tid)
+    return bytes(rec)
+
+
+def test_the_thread_census_layout_is_checked_before_it_is_trusted():
+    """R14 (report only): the thread census is read field by field from the 64-bit layout, and a record that does not
+    hold together (a thread naming another process, a record running past the buffer or into the next) is refused
+    with a reason, never read on."""
+    from game.economy import thread_origin as TO
+
+    base = 0x10_0000
+    a = _process_record(4, [8, 12], nxt=0)  # length fixed below
+    name = "python.exe".encode("utf-16-le")
+    first_len = len(a)
+    b = _process_record(36, [40], nxt=0)
+    name_at = base + first_len + len(b)
+    a = _process_record(4, [8, 12], nxt=first_len, name_at=name_at, name_len=len(name))
+    buf = a + b + name
+    procs, why = TO.parse_processes(buf, base)
+    assert why == "" and sorted(procs) == [4, 36]
+    assert procs[4]["name"] == "python.exe" and procs[4]["handles"] == 204 and procs[36]["name"] == ""
+    assert [t["tid"] for t in procs[4]["threads"]] == [8, 12]
+    t = procs[4]["threads"][1]
+    assert (t["create"], t["start"], t["win32_start"], t["state"], t["wait"]) == (1012, 0x7FF0_000C, 0x7FF1_000C, 5, 15)
+    assert "WrQueue 15" in TO.thread_text(t) and "waiting" in TO.thread_text(t)
+    # a thread record naming another process: the layout is not what was assumed
+    bad = _process_record(4, [8], nxt=0, thread_pid=99)
+    assert TO.parse_processes(bad, base) == (None, "process 4: thread record 0 names process 99 (layout not as "
+                                                   "expected)")
+    # thread records running past the buffer, or past the next record
+    assert TO.parse_processes(a[:-8], base)[0] is None
+    short = _process_record(4, [8, 12], nxt=TO._P_SIZE + TO._T_SIZE)  # next record starts inside the second thread
+    assert "run past the record" in TO.parse_processes(short + b, base)[1]
+    inside = _process_record(4, [], nxt=8)  # a next record inside this one (also no endless walk)
+    assert "run past the record" in TO.parse_processes(inside + b, base)[1]
+    assert "runs past the buffer" in TO.parse_processes(b"\0" * 16, base)[1]
+    # new threads are (id, creation time): a reused id with another creation time is a new thread
+    before = [{"tid": 8, "create": 1}, {"tid": 9, "create": 2}]
+    after = [{"tid": 8, "create": 1}, {"tid": 9, "create": 5}, {"tid": 10, "create": 6}]
+    assert TO.new_threads(before, after) == after[1:] and TO.new_threads(after, before) == [before[1]]
+    assert TO.new_threads(None, after) == []
+
+
+def test_a_creation_time_is_placed_between_the_marks_around_it():
+    """R14 (report only): a creation time is placed after the last mark at or before it and before the first mark
+    after it; outside the timeline it says so (no mark), never a nearest guess."""
+    from game.economy import thread_origin as TO
+
+    tl = [(100, "a", "MainThread"), (300, "c", "ets-m45-forecast-pair-1"), (200, "b", "MainThread")]
+    p = TO.place(250, tl)
+    assert (p["after_mark"], p["after_mark_thread"], p["before_mark"]) == ("b", "MainThread", "c")
+    assert (p["ms_after_it"], p["ms_before_it"]) == (0.005, 0.005)
+    assert (TO.place(200, tl)["after_mark"], TO.place(200, tl)["before_mark"]) == ("b", "c")  # at a mark: after it
+    assert (TO.place(50, tl)["after_mark"], TO.place(50, tl)["before_mark"]) == (None, "a")
+    assert (TO.place(400, tl)["after_mark"], TO.place(400, tl)["before_mark"]) == ("c", None)
+    assert TO.place(None, tl) == {"placed": False, "why": "no creation time"}
+    assert TO.place(5, []) == {"placed": False, "after_mark": None, "before_mark": None}
+    t0 = TO.mark("test mark one")
+    t1 = TO.mark("test mark two")
+    assert t0 <= t1 and TO.place(t1)["after_mark"] == "test mark two"
+    assert TO.ft_text(116444736000000000 + 15) == "1970-01-01T00:00:00.0000015Z"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows thread handles and start addresses")
+def test_a_new_thread_handle_is_described_by_its_start_and_creation_time():
+    """R14 positive control (Windows, report only): a thread started here at a known address (``kernel32`` Sleep)
+    with its handle kept is, against an identity baseline, a new Thread handle described with its own thread id,
+    this process, exactly that start address, a creation time between the marks around the start (within the
+    measured system timer resolution, the clock a creation time is kept in), and its place on the timeline; it is
+    in the thread census as a new thread. The handle is then closed and the thread waited for."""
+    import ctypes
+    from ctypes import wintypes as wt
+
+    from game.economy import handle_identity as HI
+    from game.economy import thread_origin as TO
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetModuleHandleW.argtypes = [wt.LPCWSTR]
+    k.GetModuleHandleW.restype = wt.HMODULE
+    k.GetProcAddress.argtypes = [wt.HMODULE, ctypes.c_char_p]
+    k.GetProcAddress.restype = ctypes.c_void_p
+    k.CreateThread.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD,
+                               ctypes.POINTER(wt.DWORD)]
+    k.CreateThread.restype = wt.HANDLE
+    k.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+    k.WaitForSingleObject.restype = wt.DWORD
+    k.CloseHandle.argtypes = [wt.HANDLE]
+    k.CloseHandle.restype = wt.BOOL
+    sleep = k.GetProcAddress(k.GetModuleHandleW("kernel32"), b"Sleep")
+    assert sleep
+    threads0, why = TO.threads()
+    assert threads0 is not None, why
+    b = HI.Baseline()
+    h = None
+    try:
+        assert not b.problems, b.problems
+        tid = wt.DWORD()
+        before = TO.mark("control: before CreateThread")
+        h = k.CreateThread(None, 0, sleep, ctypes.c_void_p(3000), 0, ctypes.byref(tid))
+        after = TO.mark("control: after CreateThread")
+        assert h, ctypes.get_last_error()
+        c = b.census()
+        d = TO.thread_of_handle(int(h))
+        res = TO.timer_resolution()
+        assert res and res["current"] > 0, res
+        assert (d["tid"], d["pid"], d["exit"]) == (tid.value, os.getpid(), "running"), d
+        assert d["win32_start"] == sleep, (hex(d["win32_start"]), hex(sleep))
+        assert TO.module_of(d["win32_start"]) == TO.module_of(sleep) and "+0x" in TO.module_of(sleep)
+        assert before - res["current"] <= d["create"] <= after, (d["create"], before, after, res)
+        new = [r for r in b.describe_new(c) if r[1] == "Thread"]
+        assert len(new) == 1 and f"thread tid {tid.value} of this process" in new[0][3], new
+        assert f"start {TO.module_of(sleep)}" in new[0][3], new
+        now, why = TO.threads()
+        assert [t["tid"] for t in TO.new_threads(threads0, now) if t["tid"] == tid.value] == [tid.value], why
+        assert any(f"tid {tid.value} " in line for line in TO.origin_report(threads0)), TO.origin_report(threads0)
+    finally:
+        if h:
+            k.WaitForSingleObject(h, 10000)
+            k.CloseHandle(h)
+        b.close()
+    assert HI.held_references() == 0
 
 
 def test_the_wait_identity_controls_on_a_real_waiting_thread():

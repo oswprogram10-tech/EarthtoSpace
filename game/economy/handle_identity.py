@@ -218,6 +218,13 @@ class _Win:
             length = ctypes.c_ushort.from_buffer(buf, 0).value
             ptr = ctypes.c_void_p.from_buffer(buf, 8).value
             name = ctypes.wstring_at(ptr, length // 2) if ptr and length else "(no name)"
+        if kind in ("Thread", "Event"):  # ETS-M45-R14-THREAD-ORIGIN: report only (``thread_origin``)
+            from game.economy import thread_origin as TO
+
+            try:
+                what = TO.describe_thread(value) if kind == "Thread" else TO.describe_event(value)
+            except Exception as e:  # noqa: BLE001
+                what = f"{kind.lower()} details not readable: {type(e).__name__}: {e}"
         return f"{what}; object name {name}" if what else f"object name {name}"
 
 
