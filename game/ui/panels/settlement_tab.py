@@ -256,6 +256,8 @@ class SettlementTab(QWidget):
             return False, f"{v.site_ko} 소유국({v.owner_code})만 보낼 수 있습니다"
         if self._pending is not None:
             return False, "요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중"
+        if v.send_block:  # the engine's own refusal of a NEW group (unexplored base); returns and cancels are not held back
+            return False, f"보낼 수 없음 — {reason_text(v.send_block, v.site_ko)}"
         origin, prof, n = self.origin_combo.currentData(), self.prof_combo.currentData(), int(self.count_spin.value())
         if origin is None:
             return False, "출발할 소유국 지구 지역이 없습니다"

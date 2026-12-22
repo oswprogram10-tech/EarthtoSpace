@@ -575,3 +575,78 @@ def test_start_screen_offers_the_new_starts_only_with_the_flag_and_lists_only_th
         texts = [on._list.item(i).text() for i in range(on._list.count())]
         assert len(texts) == 1 and tag in texts[0]
     on.close()
+
+
+# ------------------------------------------------------------------------------------------------ R2: the screen follows the engine's restriction and the real exploration
+def test_the_view_carries_the_engines_refusal_of_a_new_group_only_while_unexplored():
+    bennu, tranq = _core("bennu"), _core("tranq")
+    me = int(bennu.player_country_id)
+    assert S.view(bennu.state, me).send_block == "M5B_UNEXPLORED"
+    assert S.view(bennu.state, int(bennu.state.country_code_to_idx["USA"])).send_block == "M5B_UNEXPLORED"  # a read-only view too
+    assert S.view(tranq.state, int(tranq.player_country_id)).send_block == ""
+    code = S.dispatch_check(bennu.state, me, me, _home(bennu.state, "bennu"), PROF_LABORER, 1)[0]
+    assert code == S.view(bennu.state, me).send_block  # the very code the engine refuses with
+    _explore(bennu, "bennu")
+    assert S.view(bennu.state, me).send_block == ""
+
+
+def test_the_base_name_drops_its_unexplored_tag_after_the_real_exploration_and_after_a_reload(tmp_path):
+    core = _core("bennu")
+    st, me = core.state, int(core.player_country_id)
+    tag = S.UNEXPLORED_TAG
+    v0 = S.view(st, me)
+    assert v0.site_name.endswith(tag) and any(tag in t for _o, t in v0.route_by_origin)
+    other = S._region_name(st, int(st.region_code_to_idx["luna_tranquillitatis"]))
+    _explore(core, "bennu")
+    v1 = S.view(st, me)
+    assert tag not in v1.site_name and v1.site_name == v0.site_name[: -len(tag)] == "근지구 소행성 베누"
+    assert all(tag not in t for _o, t in v1.route_by_origin) and "근지구 소행성 베누" in v1.route_by_origin[0][1]
+    assert S._region_name(st, int(st.region_code_to_idx["luna_tranquillitatis"])) == other  # nothing else changes
+    again = load_simulation(save_simulation(core, tmp_path / "x.sav"), experiment=context_of(core))
+    assert tag not in S.view(again.state, me).site_name and S.view(again.state, me).send_block == ""
+    unexplored = load_simulation(save_simulation(_core("bennu"), tmp_path / "y.sav"), experiment=context_of(core))
+    assert S.view(unexplored.state, me).site_name.endswith(tag)  # an unexplored game still shows it
+
+
+def test_the_names_a_foreign_player_sees_follow_the_same_rule():
+    core = _core("bennu")
+    st, usa = core.state, int(core.state.country_code_to_idx["USA"])
+    assert S.view(st, usa).site_name.endswith(S.UNEXPLORED_TAG)
+    _explore(core, "bennu")
+    assert not S.view(st, usa).site_name.endswith(S.UNEXPLORED_TAG)
+
+
+def test_tab_disables_only_the_new_send_for_an_unexplored_base_and_follows_the_exploration(monkeypatch):
+    pytest.importorskip("PySide6")
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from game.core.state_diff import build_state_diff
+    from game.ui.panels.space_agency_panel import SpaceAgencyPanel
+
+    core = _core("bennu")
+    me = int(core.player_country_id)
+    pnl = SpaceAgencyPanel()
+    tab = pnl.settlement_tab
+    got = []
+    pnl.command_emitted.connect(got.append)
+    pnl.update_state(build_state_diff(core, player_country_id=me))
+    tab.count_spin.setValue(20)
+    ok, text = tab.preview_text()
+    assert not ok and "아직 탐사되지 않아" in text and not tab.send_btn.isEnabled() and "보낼 수 있음" not in tab.preview_lbl.text()
+    tab.send_btn.click()  # a disabled button sends nothing
+    assert got == []
+    # returns are not held back: the 200 engineers may go home, and the 200 stay in the start
+    tab.back_prof_combo.setCurrentIndex(tab.back_prof_combo.findData(PROF_ENGINEER))
+    tab.back_spin.setValue(10)
+    assert tab.back_btn.isEnabled() and tab.back_lbl.text().startswith("귀환시킬 수 있음")
+    assert S.residents(core.state, _base(core.state, "bennu")) == 200 and "(미탐사)" in tab.title_lbl.text()
+    _explore(core, "bennu")
+    pnl.update_state(build_state_diff(core, player_country_id=me))
+    assert "(미탐사)" not in tab.title_lbl.text() and tab.route_lbl.text().count("(미탐사)") == 0
+    assert tab.send_btn.isEnabled() and tab.preview_lbl.text().startswith("보낼 수 있음")
+    tab.send_btn.click()
+    assert got and got[-1].action == "dispatch" and got[-1].count == 20

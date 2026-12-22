@@ -1496,12 +1496,21 @@ class SettlementView:
     tab_title: str = "섀클턴 정착 (시험)"
     back_by_home: tuple[tuple[int, str], ...] = ()  # ARCADIA: when a group sent home now would leave and arrive
     timeline: int = 0  # the UI worker's load generation (game.ui.worker stamps it; the engine never reads it)
+    send_block: str = ""  # the engine's own refusal code for ANY new group right now ("M5B_UNEXPLORED"), else "" (returns never)
+
+
+UNEXPLORED_TAG = " (미탐사)"  # the scenario file writes this into the name of a base that starts unexplored
 
 
 def _region_name(state, r: int) -> str:
+    """Display name. The scenario's "(미탐사)" tag is a start-state label: it goes once the region is really explored
+    (the flag a completed exploration mission sets, saved with the game); an unexplored region keeps it."""
     names = getattr(state, "region_display_names", None)
     if isinstance(names, list) and 0 <= r < len(names) and names[r]:
-        return str(names[r])
+        name = str(names[r])
+        if name.endswith(UNEXPLORED_TAG) and int(state.region_explored[r]) != 0:
+            return name[: -len(UNEXPLORED_TAG)]
+        return name
     return str(state.region_idx_to_code[r])
 
 
@@ -1736,7 +1745,8 @@ def view(state, player: int) -> SettlementView | None:
                           headroom=headroom(state), next_id=int(d["next_id"]), week=int(state.current_week),
                           warnings=staffing_warnings(state) + (() if site.uncrewed else crewed_notices(state)),
                           site_ko=site.name_ko, tab_title=site.tab_title, back_by_home=tuple(back), routes=tuple(routes), route_by_origin=tuple(by_origin),
-                          site_people=tuple(site_people))
+                          site_people=tuple(site_people),
+                          send_block="M5B_UNEXPLORED" if site.needs_explored and not site_explored(state) else "")
 
 
 # ------------------------------------------------------------------------------------------ save envelope
