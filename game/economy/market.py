@@ -854,6 +854,9 @@ def stage4_clear_markets_and_trade_kernel(
                             pop_alloc_good_qty[p, gid] += filled
                             paid_sum += cost
             if paid_sum > 0.0:
+                # Split by each facility's real contribution: qty x level x employment x efficiency, the product
+                # stage 2 sums into the transport, services and comms supply (game.economy.infrastructure). An
+                # unstaffed facility supplies nothing and is paid nothing (TELECOM-REVENUE-REAL-SUPPLY-R1).
                 cap_sum = 0.0
                 for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
                     b = reg_bldg_idx[_ix]
@@ -861,7 +864,12 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     for slot in range(4):
                         if int(bldg_out_good_ids[b, slot]) == gid:
-                            cap_sum += bldg_out_qty_per_lvl[b, slot] * float(bldg_level[b]) * float(bldg_efficiency[b])
+                            cap_sum += (
+                                bldg_out_qty_per_lvl[b, slot]
+                                * float(bldg_level[b])
+                                * float(bldg_employment_ratio[b])
+                                * float(bldg_efficiency[b])
+                            )
                 if cap_sum > 0.0:
                     for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
                         b = reg_bldg_idx[_ix]
@@ -870,7 +878,12 @@ def stage4_clear_markets_and_trade_kernel(
                         b_c = 0.0
                         for slot in range(4):
                             if int(bldg_out_good_ids[b, slot]) == gid:
-                                b_c += bldg_out_qty_per_lvl[b, slot] * float(bldg_level[b]) * float(bldg_efficiency[b])
+                                b_c += (
+                                    bldg_out_qty_per_lvl[b, slot]
+                                    * float(bldg_level[b])
+                                    * float(bldg_employment_ratio[b])
+                                    * float(bldg_efficiency[b])
+                                )
                         if b_c > 0.0:
                             bldg_revenue[b] += paid_sum * (b_c / cap_sum)
                 else:
