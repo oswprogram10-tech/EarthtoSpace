@@ -326,6 +326,18 @@ def test_triton_comes_from_nep098_part1_and_not_nep097(full):
     assert s.position_source == "nep098_part-1.bsp (nep098) + de440.bsp"
 
 
+def test_nep097_never_stands_in_for_a_missing_nep098(own):
+    """nep097 is a catalogue alternate with another orbit solution (up to 800 km apart): never a silent substitute."""
+    folder, cat = own
+    raw = (folder / "nep098_part-1.bsp").read_bytes()
+    (folder / "nep098_part-1.bsp").unlink()
+    (folder / "nep097.bsp").write_bytes(raw)  # even a file that would read well
+    with open_sky(folder, cat) as sky:
+        assert "nep097.bsp" not in sky.files and sky.files["nep098_part-1.bsp"].status == "missing"
+        assert_only(sky, {"triton"}, "file_missing")
+    assert "nep097.bsp" not in json.dumps(ext_manifest.load()["files"])
+
+
 def test_unknown_facing_side_is_a_fallback(own):
     folder, cat = own
     SC.body(cat, "vesta")["rotation"]["rate_sigma_deg_per_day"] = 0.01
