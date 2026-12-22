@@ -28,9 +28,9 @@
 
 변경 파일: `game/politics/independence.py`, `game/politics/registry.py`, `game/core/commands.py`, `game/core/snapshot.py`(읽기 전용 사본에 시작 주 1개), `game/ai/layers.py`, `game/ui/panels/politics_panel.py`, `tests/test_m5c_regional_colony_law.py`, `tools/m5c_regional_law_check.py`, 이 보고서와 `docs/m5c_regional_colony_law_r1/`, `docs/HANDOFF.md`.
 
-## 2. 기획에 없어 정한 것 (확인 필요)
+## 2. 기획에 없어 정한 것 (1번 확정, 2~4번 확인 필요)
 
-1. 이미 더 높은 자치를 가진 거점에 낮은 답을 주면 낮추지 않고 그대로 둔다. (기존 본국 방식은 연방 90을 자치 70으로 낮출 수 있으며, 끈 상태에서는 그대로다.)
+1. **(2026-12-22 사용자 확정: 유지)** 이미 더 높은 자치를 가진 거점에 낮은 답을 주면 낮추지 않고 그대로 둔다. (기존 본국 방식은 연방 90을 자치 70으로 낮출 수 있으며, 끈 상태에서는 그대로다.)
 2. 예외의 법적 표시는 자치 = 지역 자치, 연방 = 연방 위임, 근거 = 헌장으로 적었다. 표시일 뿐 효과는 없다.
 3. 기한은 무기한이다. 거둬들이는 방법은 아직 없고, 본국이 나중에 더 자치적인 법을 만들어도 이 거점은 자기 법을 따른다.
 4. 이해집단은 전처럼 본국 법에만 반응한다. 한 거점의 자치에 대한 정치적 반응은 기획에 없어 만들지 않았다.
