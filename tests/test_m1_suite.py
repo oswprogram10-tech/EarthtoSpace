@@ -278,3 +278,30 @@ def test_determinism_and_benchmark(benchmark):
     mean_sec = float(benchmark.stats["mean"])
     print(f"\n[M1 BENCHMARK] Numba post-warmup mean weekly tick = {mean_sec * 1000.0:.3f} ms")
     assert mean_sec < 0.010, f"Weekly tick exceeded 10ms target: {mean_sec * 1000.0:.3f} ms"
+
+
+def test_m1_construction_queue_with_ai_260_weeks_is_the_recorded_one():
+    """M1 with the AI on, seed 42: the values are main 5f31c86's. From week 131 on a mine (#34) waits for propellants that
+    another region makes; the projects behind it wait too, and nothing may give them its capacity. Repairs of old 1836
+    queues must not reach here (integration R1 did: #33 went on to 90.79 points and 140 building levels)."""
+    from game.ai import evaluate_all_ai_countries
+
+    core = SimulationCore.load_scenario(SCENARIO_PATH, seed=42)
+    st = core.state
+
+    def points():
+        return {int(q["queue_id"]): round(float(q["points_done"]), 5) for q in st.construction_queue}
+
+    for week in range(1, 261):
+        cmds = evaluate_all_ai_countries(core.create_snapshot(), list(range(st.country_id.shape[0])))
+        if cmds:
+            core.enqueue_commands(cmds)
+        core.step_week()
+        if week == 130:
+            assert points() == {30: 259.99999, 31: 359.93208, 32: 284.1498, 33: 28.86555}
+        if week == 131:
+            assert points() == {34: 0.0, 30: 259.99999, 31: 359.93208, 32: 284.1498, 33: 28.86555}
+    assert points() == {34: 0.0, 30: 259.99999, 31: 359.93208, 32: 284.1498, 33: 28.86555, 35: 0.0, 36: 0.0}
+    assert int(st.bldg_level.sum()) == 107
+    assert [int(st.pop_size[st.pop_region_id == r].sum()) for r in range(3)] == [5357982, 378, 2147]
+    assert abs(float(st.country_treasury[0]) - 155184623.703778) < 1.0

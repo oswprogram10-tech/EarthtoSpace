@@ -42,7 +42,7 @@ class MarketLogisticsPanel(QWidget):
         self._goods_table = QTableWidget(0, 6)
         self._goods_table.setHorizontalHeaderLabels(["재화", "기준가", "현재가", "등락(%)", "매수 주문", "매도 주문"])
         m_l.addWidget(self._goods_table)
-        tabs.addTab(m_w, "시장 가격 (15종)")
+        self._tabs, self._goods_tab = tabs, tabs.addTab(m_w, "시장 가격")
 
         # Tab 1: Trade Routes & Orbital Logistics
         l_w = QWidget()
@@ -132,13 +132,14 @@ class MarketLogisticsPanel(QWidget):
                 self._export_combo.setCurrentIndex(1)
                 self._import_combo.setCurrentIndex(0)
 
-        if self._good_combo.count() != len(diff.markets.goods):
-            self._good_combo.clear()
+        if [self._good_combo.itemData(i) for i in range(self._good_combo.count())] != [g.good_id for g in diff.markets.goods]:
+            self._good_combo.clear()  # another game: its own list, not one that merely has as many goods
             for g in diff.markets.goods:
                 self._good_combo.addItem(g.name, g.good_id)
 
         goods = diff.markets.goods
         self._goods_table.setRowCount(len(goods))
+        self._tabs.setTabText(self._goods_tab, f"시장 가격 ({len(goods)}종)")
         for row, g in enumerate(goods):
             self._goods_table.setItem(row, 0, QTableWidgetItem(g.name))
             self._goods_table.setItem(row, 1, QTableWidgetItem(f"${g.base_price:.0f}"))

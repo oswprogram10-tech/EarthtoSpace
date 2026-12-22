@@ -1,0 +1,64 @@
+{
+ "made_by": "main 5f31c86316637da0de5cf42ebd2a2be74d38d2e2 (before the refusal and the capacity fix)",
+ "how": "scenario_1836, seed 42: 10,000,000 added to Prussia's treasury, then orders for four manufactories and three farms are taken; saved before the first week",
+ "state_hash": "08d40ceaa365f796598079923fddcbac74b45efeb82c6611fcc8d3e91164e0f2",
+ "capacity": 100.0,
+ "queue": [
+  {
+   "queue_id": 1,
+   "region": "hist1836.PRU_EAST_PRUSSIA",
+   "module": "building.earth_hitech_fab",
+   "points": 0.0,
+   "escrow": 2304.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 2,
+   "region": "hist1836.PRU_SAXONY",
+   "module": "building.earth_hitech_fab",
+   "points": 0.0,
+   "escrow": 2304.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 3,
+   "region": "hist1836.PRU_BRANDENBURG",
+   "module": "building.earth_hitech_fab",
+   "points": 0.0,
+   "escrow": 2304.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 4,
+   "region": "hist1836.PRU_POSEN",
+   "module": "building.earth_hitech_fab",
+   "points": 0.0,
+   "escrow": 2304.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 5,
+   "region": "hist1836.PRU_EAST_PRUSSIA",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 992.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 6,
+   "region": "hist1836.PRU_SAXONY",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 992.0,
+   "reason": ""
+  },
+  {
+   "queue_id": 7,
+   "region": "hist1836.PRU_POSEN",
+   "module": "building.earth_farm",
+   "points": 0.0,
+   "escrow": 992.0,
+   "reason": ""
+  }
+ ]
+}
