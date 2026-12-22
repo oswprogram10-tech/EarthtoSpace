@@ -30,6 +30,7 @@ class CountrySelectDialog(QDialog):
         self.enable_m3: bool = False
         # ETS-M5B: "" for every normal start; the settlement test start ("m5b_settlement_uncrewed") only when it is
         # offered (ETS_M5B_SETTLEMENT=1) and chosen. It loads the normal 2035 file and changes Shackleton at load time.
+        # "m5b_arcadia_passengers" (same flag): the unchanged 2035 start plus Arcadia passenger orders.
         self.selected_start_variant: str = ""
 
         layout = QVBoxLayout(self)
@@ -58,8 +59,9 @@ class CountrySelectDialog(QDialog):
 
         p2035 = base_dir / "scenario_2035.json"
         if settlement.env_offered() and p2035.exists():
-            self._scen_combo.addItem(settlement.START_LABEL, str(p2035))
-            self._scen_combo.setItemData(self._scen_combo.count() - 1, settlement.START_VARIANT, 257)
+            for site in settlement.SITES:  # Shackleton (uncrewed start), Arcadia (normal start + passengers)
+                self._scen_combo.addItem(site.label, str(p2035))
+                self._scen_combo.setItemData(self._scen_combo.count() - 1, site.variant, 257)
         if self._scen_combo.count() == 0:
             self._scen_combo.addItem(str(scenario_path), str(scenario_path))
         self._scen_combo.currentIndexChanged.connect(self._on_scenario_changed)
@@ -113,9 +115,10 @@ class CountrySelectDialog(QDialog):
         only = None
         if self.selected_start_variant:
             # M5-B settlement test start: only Shackleton's owner can play it (the other countries keep their AI)
-            from game.space.settlement import SITE_CODE
+            from game.space.settlement import site_of_variant  # Shackleton's (or Arcadia's) owner
 
-            only = next((r.get("owner_country") for r in raw.get("regions", []) if r.get("code") == SITE_CODE), None)
+            code = site_of_variant(self.selected_start_variant).code
+            only = next((r.get("owner_country") for r in raw.get("regions", []) if r.get("code") == code), None)
         for idx, c in enumerate(countries):
             if only is not None and c.get("code", c.get("tag")) != only:
                 continue

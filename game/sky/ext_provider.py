@@ -9,7 +9,9 @@ owns the Sun and the nine planets/Moon) whatever official files the user has put
   centre and the *orbit solution number* in the file must be the catalogue's);
 * Bennu: the pre-computed JPL file (its size must match; no published hash was found);
 * rotation: ``pck00011.tpc`` from the base folder, ``bennu_v17.tpc`` and ``ryugu_v10.tpc`` from ``ext_dir``, whose
-  constants must equal the catalogue's.
+  constants must equal the catalogue's. A rotation whose catalogue entry has a ``selection`` with ``adopted: null``
+  (Psyche: mission kernel psyche_v01.tpc or Shepard 2021) is not decided: no file is opened for it and the reason is
+  ``rotation_not_decided``. This module never picks one of the candidates.
 
 Chain: body -> orbit centre (external file) -> SSB (DE440), all ICRF, km, km/s, TDB, geometric. Moons are relative to
 their *system barycentre*; the base sky also draws Mars..Neptune at that barycentre.
@@ -47,6 +49,7 @@ REASONS = {
     "outside_file": "the installed file does not cover this date",
     "no_rotation_model": "no published rotation gives a facing side",
     "paper_values_not_approved": "rotation is known from a paper only and is not approved as a rotation file",
+    "rotation_not_decided": "two official rotation sources disagree and the catalogue has not adopted one",
     "meridian_unknown": "the published rate error adds up to half a turn or more at this date",
 }
 
@@ -125,6 +128,12 @@ def rotation_model(pck: dict, naif_id: int, separate_radii_km=None) -> IauModel:
     return IauModel.from_pck({**pck, key: r}, naif_id)
 
 
+def rotation_decided(b: dict) -> bool:
+    """False when the catalogue lists rotation candidates and has adopted none of them."""
+    sel = b["rotation"].get("selection")
+    return sel is None or sel.get("adopted") is not None
+
+
 def file_name(cat: dict, b: dict, key: str) -> str:
     return f"horizons_{b['naif_id_extended']}.bsp" if key == "horizons" else cat["sources"][key]["title"]
 
@@ -152,7 +161,7 @@ class ExtendedSky:
         self._models: dict[str, IauModel] = {}
         for b in self.bodies.values():
             self._load_orbit(b)
-            if b["with_external_files"]["rotation"] == "full":
+            if b["with_external_files"]["rotation"] == "full" and rotation_decided(b):
                 self._load_rotation(b)
 
     # -- files ---------------------------------------------------------------------------------------------
@@ -262,6 +271,8 @@ class ExtendedSky:
         word = b["with_external_files"]["rotation"]
         if word != "full":
             return None, "none", "paper_values_not_approved" if word == "paper_values" else "no_rotation_model"
+        if not rotation_decided(b):
+            return None, "none", "rotation_not_decided"
         model = self._models.get(b["body_id"])
         if model is None:
             return None, "none", self._file_reason(self.catalog["sources"][b["rotation"]["source"]]["title"])

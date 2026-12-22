@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from game.sky import source_catalog as SC  # noqa: E402
-from game.sky.ext_provider import REASONS, ExtendedSky, file_name  # noqa: E402
+from game.sky.ext_provider import REASONS, ExtendedSky, file_name, rotation_decided  # noqa: E402
 from game.sky.timescale import instant_from_tdb_calendar  # noqa: E402
 
 
@@ -42,6 +42,8 @@ def needed_files(cat: dict) -> dict[str, dict]:
                 "bytes": s.get("kernel", {}).get("bytes"), "md5": s.get("kernel", {}).get("md5"), "bodies": [],
                 "url": horizons_request(b) if key == "horizons" else s["url"]})
             row["bodies"].append(b["body_id"])
+            if key == b["rotation"]["source"] and not rotation_decided(b):
+                row["note"] = "listed rotation candidate; not opened until the catalogue adopts a rotation source"
     return out
 
 
@@ -55,7 +57,8 @@ def main() -> int:
     if a.list:
         for name, r in needed_files(SC.load()).items():
             size = f"{r['bytes'] / 1e6:.1f} MB" if r["bytes"] else "size not fixed"
-            print(f"{name}  [{size}; md5 {r['md5'] or '-'}]\n  bodies: {', '.join(r['bodies'])}\n  {r['url']}")
+            note = f"\n  note: {r['note']}" if r.get("note") else ""
+            print(f"{name}  [{size}; md5 {r['md5'] or '-'}]\n  bodies: {', '.join(r['bodies'])}\n  {r['url']}{note}")
         return 0
     if not a.kernels or not a.ext:
         ap.error("--kernels and --ext are needed (or --list)")

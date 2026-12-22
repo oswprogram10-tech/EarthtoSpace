@@ -164,6 +164,8 @@ class SpaceAgencyPanel(QWidget):
         self._diff = diff
         sv = getattr(diff, "settlement", None)  # ETS-M5B settlement test (None = OFF: the tab stays hidden)
         self._tabs.setTabVisible(self._settlement_tab_index, sv is not None)
+        if sv is not None and self._tabs.tabText(self._settlement_tab_index) != sv.tab_title:
+            self._tabs.setTabText(self._settlement_tab_index, sv.tab_title)
         if sv is not None:
             self.settlement_tab.update_view(sv, int(diff.tick.player_country_id))
 

@@ -247,12 +247,12 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         except (JournalPilotError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"역사 저널 시험판(M5-A) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m5b_settlement"):
-        from game.space.settlement import SettlementError, decode as _settle_decode
+        from game.space.settlement import SettlementError, block_name as _settle_name, decode as _settle_decode
 
         try:
             state.m5b_settlement = _settle_decode(payload["m5b_settlement"], state)
         except (SettlementError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"섀클턴 정착 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+            raise SaveLoadError(f"{_settle_name(payload['m5b_settlement'])}(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m5b_power"):
         from game.economy.power_rules import PowerRulesError, decode as _power_decode
 
@@ -765,7 +765,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         raise SaveLoadError(_journal.MSG_PLAIN_BLOCK)
     if not settle_player and isinstance(payload, dict) and "m5b_settlement" in payload:
         # a settlement block outside its own envelope (a normal save or another experiment's envelope) is never opened
-        raise SaveLoadError(_settle.MSG_PLAIN_BLOCK)
+        raise SaveLoadError(_settle.plain_block_message(payload["m5b_settlement"]))
     if not power_player and isinstance(payload, dict) and "m5b_power" in payload:
         # a power rules block outside its own envelope is never opened
         raise SaveLoadError(_power.MSG_PLAIN_BLOCK)

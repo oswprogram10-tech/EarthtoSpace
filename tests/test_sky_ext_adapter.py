@@ -30,8 +30,8 @@ from sky_ext_synth import (cheb_segment, horizons_comment, line_segment, mda_seg
 
 from game.sky import source_catalog as SC  # noqa: E402
 from game.sky.daf import DafError, SpkKernel  # noqa: E402
-from game.sky.ext_provider import (REASONS, ExtendedSky, file_name, rotation_evidence, rotation_model,  # noqa: E402
-                                   size_of, tdb_day)
+from game.sky.ext_provider import (REASONS, ExtendedSky, file_name, rotation_decided, rotation_evidence,  # noqa: E402
+                                   rotation_model, size_of, tdb_day)
 from game.sky.naif_text import parse_text_kernel_checked  # noqa: E402
 from game.sky.provider import ENV_KERNEL_DIR, SkyDataUnavailable, SkyRangeError  # noqa: E402
 from game.sky.spk_ext import SpkFile, comment_area  # noqa: E402
@@ -210,7 +210,7 @@ def test_window_and_bad_times_are_refused(full):
 def test_rotation_classes(full):
     s = full.sky.snapshot(et_of(2391644.5))
     none = {k: v.rotation_reason for k, v in s.items() if v.icrf_to_body is None}
-    assert none == {"psyche": "paper_values_not_approved", **dict.fromkeys(
+    assert none == {"psyche": "rotation_not_decided", **dict.fromkeys(
         ("hygiea", "apophis", "haumea", "makemake", "eris"), "no_rotation_model")}
     for k, v in s.items():
         if v.icrf_to_body is None:
@@ -227,6 +227,29 @@ def test_rotation_is_called_observed_only_in_whole_measured_months():
     assert [rotation_evidence(r, d) for d in ("2018-06-30", "2018-07-01", "2019-10-31", "2019-11-01", "1836-01-01")] == \
         ["approximate", "observed", "observed", "approximate", "approximate"]
     assert rotation_evidence(BODIES["apophis"], "2013-01-15") == "none"  # tumbling: measured, but no facing side
+
+
+def test_psyche_rotation_is_not_decided_and_no_candidate_is_opened(own):
+    """The catalogue lists the mission kernel and Shepard 2021 and adopts neither: the adapter must not pick one."""
+    folder, cat = own
+    p = BODIES["psyche"]["rotation"]
+    assert p["selection"]["adopted"] is None and not rotation_decided(BODIES["psyche"])
+    assert [b for b in BODIES.values() if not rotation_decided(b)] == [BODIES["psyche"]]
+    (folder / "psyche_v01.tpc").write_text("KPL/PCK\n\\begindata\nBODY2000016_POLE_RA = ( 36.0 0.0 0.0 )\n\\begintext\n")
+    sky = open_sky(folder, cat)
+    assert "psyche_v01.tpc" not in sky.files  # not even opened
+    s = sky.body_state("psyche", et_of(2464328.5))
+    assert (s.icrf_to_body, s.rotation_evidence, s.rotation_reason, s.rotation_source) == (None, "none", "rotation_not_decided", "")
+    assert s.position_km is not None  # the orbit is not held back by the open rotation question
+    SC.body(cat, "psyche")["rotation"]["selection"]["adopted"] = "psyche_v01"  # what a later decision would look like
+    assert rotation_decided(SC.body(cat, "psyche"))
+
+
+def test_triton_comes_from_nep098_part1_and_not_nep097(full):
+    assert file_name(CAT, BODIES["triton"], BODIES["triton"]["orbit"]["source"]) == "nep098_part-1.bsp"
+    assert full.sky.files["nep098_part-1.bsp"].status == "ok" and "nep097.bsp" not in full.sky.files
+    s = full.sky.body_state("triton", et_of(2464328.5))
+    assert s.position_source == "nep098_part-1.bsp (nep098) + de440.bsp"
 
 
 def test_unknown_facing_side_is_a_fallback(own):
@@ -306,9 +329,9 @@ def test_changed_kernel_is_rejected_by_size_or_md5(own):
     raw = bytearray((folder / "sat441.bsp").read_bytes())
     raw[-2000] ^= 1  # one bit, same size
     (folder / "sat441.bsp").write_bytes(raw)
-    (folder / "nep097.bsp").write_bytes((folder / "nep097.bsp").read_bytes() + b"\0" * 1024)
+    (folder / "nep098_part-1.bsp").write_bytes((folder / "nep098_part-1.bsp").read_bytes() + b"\0" * 1024)
     sky = open_sky(folder, cat)
-    assert "MD5" in sky.files["sat441.bsp"].detail and "size" in sky.files["nep097.bsp"].detail
+    assert "MD5" in sky.files["sat441.bsp"].detail and "size" in sky.files["nep098_part-1.bsp"].detail
     assert_only(sky, users(cat, "sat441.bsp") | {"triton"}, "file_rejected")
 
 
@@ -485,12 +508,14 @@ def test_nothing_in_the_game_uses_the_extended_sky():
 
 def test_tool_lists_every_needed_file(capsys, monkeypatch):
     need = sky_ext_check.needed_files(CAT)
-    assert len(need) == 6 + 10 + 1 + 3  # satellite kernels, Horizons files, Bennu orbit, rotation files
+    # satellite kernels, Horizons files, Bennu orbit, rotation files (psyche_v01.tpc listed; unused until a choice is made)
+    assert len(need) == 6 + 10 + 1 + 4
     assert {b for r in need.values() for b in r["bodies"]} == set(BODIES)
     monkeypatch.setattr(sys, "argv", ["x", "--list"])
     assert sky_ext_check.main() == 0
     out = capsys.readouterr().out
     assert all(name in out for name in need) and "46f5740f86ec78b978ab96a82f0e42b7" in out
+    assert [n for n, r in need.items() if r.get("note")] == ["psyche_v01.tpc"] and "not opened until" in out
 
 
 KDIR, XDIR = os.environ.get(ENV_KERNEL_DIR), os.environ.get("ETS_TEST_SKY_EXT_DIR")
