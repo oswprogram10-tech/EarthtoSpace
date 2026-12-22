@@ -186,6 +186,8 @@ def widen_columns(old: np.ndarray, width: int) -> np.ndarray:
 
 
 AUTHORITY_CODES = {"national": 0, "federal_delegation": 1, "regional_autonomy": 2, "special_zone": 3, "emergency": 4}
+LAWOVR_COLUMNS = ("lawovr_region_uid", "lawovr_slot", "lawovr_value", "lawovr_authority", "lawovr_basis",
+                  "lawovr_since_week", "lawovr_until_week")
 BASIS_CODES = {"constitution": 0, "statute": 1, "charter": 2, "treaty": 3, "decree": 4}
 
 
@@ -307,9 +309,33 @@ def politics_errors(state) -> list[str]:
     return errors
 
 
+def end_region_law(state, region_idx: int, slot: int) -> None:
+    """End a region's own law in one slot from this week on: past rows stay as history, an active row is closed at this
+    week, rows that would start now or later are removed."""
+    week = int(state.current_week)
+    mine = (state.lawovr_region_uid == int(state.region_uid[region_idx])) & (state.lawovr_slot == slot)
+    active = mine & (state.lawovr_since_week < week) & ((state.lawovr_until_week < 0) | (state.lawovr_until_week > week))
+    state.lawovr_until_week[active] = week
+    keep = ~(mine & (state.lawovr_since_week >= week))
+    for name in LAWOVR_COLUMNS:
+        setattr(state, name, getattr(state, name)[keep])
+
+
+def set_region_law(state, region_idx: int, slot: int, value: int, authority: str, basis: str) -> None:
+    """Give one region its own law from this week on (open-ended); its previous own law in that slot ends."""
+    end_region_law(state, region_idx, slot)
+    row = (int(state.region_uid[region_idx]), slot, value, AUTHORITY_CODES[authority], BASIS_CODES[basis],
+           int(state.current_week), -1)
+    for name, v in zip(LAWOVR_COLUMNS, row):
+        arr = getattr(state, name)
+        setattr(state, name, np.append(arr, np.array([v], dtype=arr.dtype)))
+
+
 def effective_law(state, region_idx: int, slot: int) -> int:
-    """The law value that applies in a region: an active override, else its owner's national law."""
-    uid = int(state.region_uid[region_idx]) if state.region_uid.shape[0] > region_idx else -1
+    """The law value that applies in a region: an active override, else its owner's national law. ``state`` is the
+    SimState or a StateSnapshot (same column names)."""
+    uids = state.region_uid if hasattr(state, "region_uid") else state.region_uids  # the snapshot's name for it
+    uid = int(uids[region_idx]) if uids.shape[0] > region_idx else -1
     week = int(state.current_week)
     hit = np.nonzero((state.lawovr_region_uid == uid) & (state.lawovr_slot == slot))[0]
     for k in hit:
