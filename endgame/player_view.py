@@ -137,15 +137,18 @@ def build_player_view(snap, player: int) -> PlayerView:
                       else "태양계 통합 연방 조기 승리: 판정하지 않습니다.")
 
 
-def arrival_notice(phase: str, date: str) -> tuple[str, str] | None:
-    """Title and text of the once-per-game notice; None before 2100."""
+def arrival_notice(phase: str, date: str, loaded: bool = False) -> tuple[str, str] | None:
+    """Title and text of the once-per-phase notice; None before 2100. ``date`` is the week the notice appeared, named
+    as such: the notice may stay open while the game goes on (the window shows the current week on its own line)."""
+    first = "불러온 게임입니다. " if loaded else ""
     if phase == "during":
-        return ("2100년 결산 해", f"지금은 {date}로, 결산 해(2100년 1주차~52주차) 안에 있습니다. 게임은 그대로 계속되며, "
-                "자동으로 끝나거나 승자를 정하지 않습니다. 결산 미리보기는 지금의 원자료만 보여 주고 점수와 순위는 아직 정하지 않습니다.")
+        return ("2100년 결산 해", f"{first}이 알림이 뜬 시점: {date}. 그때 게임은 결산 해(2100년 1주차~52주차) 안에 있었습니다. "
+                "게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다. "
+                "결산 미리보기는 열 때의 원자료만 보여 주고 점수와 순위는 아직 정하지 않습니다.")
     if phase == "after":
-        return ("결산 해가 지난 게임", f"지금은 {date}이고 게임은 계속 진행 중입니다. 결산 해(2100년 1주차~52주차)는 이미 지났습니다. "
-                "2100년 당시의 값은 저장되어 있지 않아 보여 줄 수 없고, 결산 미리보기는 지금의 값을 보여 줍니다. "
-                "점수와 순위는 아직 정하지 않습니다.")
+        return ("결산 해가 지난 게임", f"{first}이 알림이 뜬 시점: {date}. 그때 결산 해(2100년 1주차~52주차)는 이미 지났고 "
+                "게임은 계속 진행 중이었습니다. 2100년 당시의 값은 저장되어 있지 않아 보여 줄 수 없고, "
+                "결산 미리보기는 열 때의 값을 보여 줍니다. 점수와 순위는 아직 정하지 않습니다.")
     return None
 
 

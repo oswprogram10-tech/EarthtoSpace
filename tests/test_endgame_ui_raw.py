@@ -152,10 +152,12 @@ def test_phase_and_notice_tell_2100_from_the_sandbox_after_it(key):
     for week, ph in ((w, "during"), (w + 51, "during"), (w + 52, "after"), (w + 53, "after")):
         assert phase_of(start, week) == ph
     t, text = arrival_notice("during", "2100년 1주차")
-    assert t == "2100년 결산 해" and "결산 해(2100년 1주차~52주차) 안에" in text and "자동으로 끝나거나 승자를 정하지 않습니다" in text
+    assert t == "2100년 결산 해" and text.startswith("이 알림이 뜬 시점: 2100년 1주차. 그때 게임은 결산 해(2100년 1주차~52주차) 안에")
+    assert "자동으로 끝나거나 승자를 정하지 않습니다" in text and "지금은" not in text
     t, text = arrival_notice("after", "2101년 1주차")
-    assert t == "결산 해가 지난 게임" and "2100년 당시의 값은 저장되어 있지 않아 보여 줄 수 없고" in text
-    assert "지금의 값" in text
+    assert t == "결산 해가 지난 게임" and text.startswith("이 알림이 뜬 시점: 2101년 1주차. 그때 결산 해(2100년 1주차~52주차)는 이미 지났고")
+    assert "2100년 당시의 값은 저장되어 있지 않아 보여 줄 수 없고" in text and "지금은" not in text
+    assert arrival_notice("after", "2101년 1주차", loaded=True)[1].startswith("불러온 게임입니다. 이 알림이 뜬 시점: 2101년 1주차.")
 
 
 # ------------------------------------------------------------------------------------------------ product entry
@@ -262,7 +264,7 @@ def test_2099w52_to_2101w2_in_the_window_with_save_and_reopen(key, tmp_path, gam
         assert "기준 시점: 2099년 52주차 (지금 값)" in dlg.body.toPlainText()
         _week(w, app, player)  # -> 2100 W01
         assert ctl.notice.isVisible() and ctl.notice.phase == "during" and ctl.noticed == {"during"}
-        assert "지금은 2100년 1주차로" in ctl.notice.text.text()
+        assert ctl.notice.text.text().startswith("이 알림이 뜬 시점: 2100년 1주차.") and ctl.notice.now.text() == "지금: 2100년 1주차"
         assert dlg.stale.isVisible() and "2099년 52주차 기준" in dlg.stale.text() and "지금은 2100년 1주차" in dlg.stale.text()
         assert dlg.view.reference_date == "2099년 52주차"  # the open window keeps its week until refreshed
         ctl.notice.continue_btn.click()
@@ -303,6 +305,8 @@ def test_2099w52_to_2101w2_in_the_window_with_save_and_reopen(key, tmp_path, gam
         assert int(core2.state.current_week) == W01[key] and _view_dict(core2, player) == view_w01
         assert dlg.view.reference_date == "2100년 1주차" and dlg.body.toHtml() == html1
         assert ctl.notice.isVisible() and ctl.notice.phase == "during" and ctl.noticed == {"during"}
+        assert ctl.notice.text.text().startswith("불러온 게임입니다. 이 알림이 뜬 시점: 2100년 1주차.")
+        assert ctl.notice.now.text() == "지금: 2100년 1주차"
         assert p.read_bytes() == saved
         again = load_simulation(p)
         assert again.get_state_hash() == core2.get_state_hash() == before[0]
@@ -310,20 +314,27 @@ def test_2099w52_to_2101w2_in_the_window_with_save_and_reopen(key, tmp_path, gam
         w.close()
 
 
-def test_opening_it_every_week_changes_no_state_rng_money_or_save(tmp_path):
+def test_165_weeks_with_it_open_change_no_state_rng_money_or_any_of_12_saves(tmp_path):
+    """One window with the preview opened and refreshed every week, one without it: 165 weeks, 12 saves."""
     app, a, ctl = _win(SCENARIOS["2035"], EUR)
     _, b, _ = _win(SCENARIOS["2035"], EUR, install=False)
     try:
-        for _ in range(6):
+        saves = 0
+        for week in range(166):
+            if week % 15 == 0:
+                assert _fingerprint(a.worker._core) == _fingerprint(b.worker._core), week
+                pa = save_simulation(a.worker._core, tmp_path / f"a{week}.sgs").read_bytes()
+                pb = save_simulation(b.worker._core, tmp_path / f"b{week}.sgs").read_bytes()
+                assert pa == pb, week
+                saves += 1
+            if week == 165:
+                break
             _week(a, app, EUR)
             ctl.open_preview()
             ctl.refresh()
             _settle(app)
             _week(b, app, EUR)
-        assert _fingerprint(a.worker._core) == _fingerprint(b.worker._core)
-        pa = save_simulation(a.worker._core, tmp_path / "a.sgs").read_bytes()
-        pb = save_simulation(b.worker._core, tmp_path / "b.sgs").read_bytes()
-        assert pa == pb
+        assert saves == 12 and int(a.worker._core.state.current_week) == 165
     finally:
         a.close()
         b.close()
@@ -338,6 +349,57 @@ def test_the_window_hides_the_unexplored_foreign_base(game_font):  # noqa: F811
         name = str(st.region_display_names[bennu])
         text = ctl.open_preview().body.toPlainText()
         assert name not in text and "neo_bennu" not in text and "[보이는 지역만]" in text
+    finally:
+        w.close()
+
+
+# ------------------------------------------------------------------------------------------------ notice regressions
+def _save_at(path: str, week: int, out: Path) -> Path:
+    """Separate test fixture: a stock game loaded and its week counter moved to ``week``, saved to ``out``."""
+    core = _core(path, weeks=1)
+    core.state.current_week = week
+    return save_simulation(core, out)
+
+
+@pytest.mark.parametrize("key", sorted(SCENARIOS))
+def test_the_notice_follows_the_game_and_a_load_closes_it(key, tmp_path, game_font):  # noqa: F811
+    player = 0
+    app, w, ctl = _win(SCENARIOS[key], player)
+    try:
+        core = w.worker._core
+        core.state.current_week = W01[key] - 1  # separate test fixture: this window's in-memory copy only
+        p2099 = save_simulation(core, tmp_path / "2099w52.sgs")
+        _week(w, app, player)  # -> 2100 W01: the notice appears
+        n = ctl.notice
+        assert n.isVisible() and n.phase == "during" and n.week == W01[key]
+        for k in (2, 3):  # left open while the game goes on: it keeps the week it appeared and shows today
+            _week(w, app, player)
+            assert n.isVisible() and n.text.text().startswith("이 알림이 뜬 시점: 2100년 1주차.")
+            assert n.now.text() == f"지금: 2100년 {k}주차" and "지금은" not in n.text.text()
+        # rollback: the 2099 W52 save of the same game closes the notice; reaching 2100 again tells it again
+        w.worker._try_load(str(p2099), player, 1)
+        _settle(app)
+        assert not n.isVisible() and ctl.noticed == set() and n.text.text() == "" and n.phase == ""
+        assert int(w.worker._core.state.current_week) == W01[key] - 1
+        _week(w, app, player)
+        assert n.isVisible() and n.text.text().startswith("이 알림이 뜬 시점: 2100년 1주차.") and n.now.text() == "지금: 2100년 1주차"
+        # cross-load: another start's 2101 W01 save closes this notice and tells its own phase with its own date
+        other = sorted(k2 for k2 in SCENARIOS if k2 != key)
+        pa = _save_at(SCENARIOS[other[0]], W01[other[0]] + 52, tmp_path / "other_2101.sgs")
+        w.worker._try_load(str(pa), player, 1)
+        _settle(app)
+        assert ctl.start_year == int(other[0]) and n.isVisible() and n.phase == "after" and ctl.noticed == {"after"}
+        assert n.text.text().startswith("불러온 게임입니다. 이 알림이 뜬 시점: 2101년 1주차.") and n.now.text() == "지금: 2101년 1주차"
+        _week(w, app, player)
+        assert n.now.text() == "지금: 2101년 2주차" and n.text.text().startswith("불러온 게임입니다. 이 알림이 뜬 시점: 2101년 1주차.")
+        # cross-load into a third start's 2099: no notice is left over and none is due
+        pb = _save_at(SCENARIOS[other[1]], W01[other[1]] - 1, tmp_path / "third_2099.sgs")
+        w.worker._try_load(str(pb), player, 1)
+        _settle(app)
+        assert ctl.start_year == int(other[1]) and not n.isVisible() and ctl.noticed == set()
+        dlg = ctl.open_preview()
+        _settle(app)
+        assert dlg.view.reference_date == "2099년 52주차" and dlg.view.phase == "before"
     finally:
         w.close()
 
@@ -397,10 +459,11 @@ def _whole(app, ctl) -> None:
     body = ctl.dialog.body
     assert body.horizontalScrollBar().maximum() == 0
     assert body.document().size().width() <= body.viewport().width() + 1
-    label = ctl.notice.text
     flags = int(Qt.TextFlag.TextWordWrap) | int(Qt.AlignmentFlag.AlignLeft)
-    need = label.fontMetrics().boundingRect(QRect(0, 0, label.width(), 10_000), flags, label.text())
-    assert need.width() <= label.width() and need.height() <= label.height(), (need, label.size())
+    for label in (ctl.notice.text, ctl.notice.now):
+        assert label.text()
+        need = label.fontMetrics().boundingRect(QRect(0, 0, label.width(), 10_000), flags, label.text())
+        assert need.width() <= label.width() and need.height() <= label.height(), (need, label.size())
 
 
 def test_nothing_is_cut_in_the_window(game_font):  # noqa: F811
@@ -425,9 +488,9 @@ def test_nothing_is_cut_at_a_screen_scale(scale, game_font):  # noqa: F811
     """Qt reads the scale once per process, so the window test runs again in its own process."""
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_SCALE_FACTOR=scale, ETS_EXPECT_SCALE=scale)
     out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(Path(__file__)), "-k",
-                          "nothing_is_cut_in_the_window"], env=env, capture_output=True, text=True, encoding="utf-8",
-                         errors="replace", timeout=300, cwd=ROOT)
-    assert out.returncode == 0 and "1 passed" in out.stdout, out.stdout[-3000:]
+                          "nothing_is_cut_in_the_window or 2099w52_to_2101w2 or notice_follows"], env=env,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, cwd=ROOT)
+    assert out.returncode == 0 and "7 passed" in out.stdout, out.stdout[-3000:]
 
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401  (tests/ is on sys.path under pytest)

@@ -6,7 +6,9 @@ never imports this package (build/m2_app.py). What it does, and nothing more:
   shows ``endgame.player_view``: raw values of that week only, labelled with that week ("기준 시점 ... (지금 값)").
   While it stays open and the game goes on, it says the game has moved on, until "새로 고침" reads again;
 - when the game is in 2100, or past it, a notice says so once per phase in this window ("미리보기 열기" /
-  "계속 플레이"). It does not pause or end the game and remembers nothing outside this window;
+  "계속 플레이"). It names the week it appeared and shows the current week on its own line while it stays open. A
+  load closes the notice of the game before; the loaded game's phase is told once again. It does not pause or end
+  the game and remembers nothing outside this window;
 - it sends no command, writes no state or file and keeps no 2100 copy: a past 2100 that the save does not hold is
   never rebuilt.
 """
@@ -105,6 +107,8 @@ class NoticeDialog(QDialog):
         lay = QVBoxLayout(self)
         self.text = QLabel("")
         self.text.setWordWrap(True)
+        self.now = QLabel("")  # the current week, kept up to date while the notice stays open
+        self.now.setWordWrap(True)
         row = QHBoxLayout()
         self.open_btn = QPushButton("결산 미리보기 열기")
         self.continue_btn = QPushButton("계속 플레이")
@@ -112,9 +116,11 @@ class NoticeDialog(QDialog):
         row.addWidget(self.open_btn)
         row.addWidget(self.continue_btn)
         lay.addWidget(self.text, 1)
+        lay.addWidget(self.now)
         lay.addLayout(row)
         self.continue_btn.clicked.connect(self.close)
         self.phase = ""
+        self.week = -1  # the week it appeared
         _fit(self, 520, 220)
 
 
@@ -131,6 +137,9 @@ class EndgamePreview(QObject):
         self.noticed: set[str] = set()
         self.start_year = int(win.worker.read_snapshot().start_year)
         self.week = -1
+        self.loading = False
+        # A load sends timeline_changed, then the loaded game's first week, then load_finished (game.ui.worker).
+        win.worker.timeline_changed.connect(self.on_new_game)
         win.worker.state_diff_ready.connect(self.on_week)
         win.worker.load_finished.connect(self.on_load)
         # the game may already be in or past 2100 (a loaded save): tell it once the window is up
@@ -175,40 +184,59 @@ class EndgamePreview(QObject):
 
     # ---------------------------------------------------------------- game progress (display only)
     def on_week(self, diff) -> None:
-        self.on_week_number(int(diff.tick.week))
+        loaded, self.loading = self.loading, False
+        self.on_week_number(int(diff.tick.week), loaded=loaded)
 
-    def on_week_number(self, week: int) -> None:
+    def on_week_number(self, week: int, loaded: bool = False) -> None:
         self.week = week
         self._mark_stale()
+        self._show_now()
         phase = phase_of(self.start_year, week)
         if phase in self.noticed:
             return
-        msg = arrival_notice(phase, _date(self.start_year, week))
+        msg = arrival_notice(phase, _date(self.start_year, week), loaded)
         if msg is None:
             return
         self.noticed.add(phase)
         if self.notice is None:
             self.notice = NoticeDialog(self.win)
             self.notice.open_btn.clicked.connect(self._open_from_notice)
-        self.notice.phase = phase
+        self.notice.phase, self.notice.week = phase, week
         self.notice.setWindowTitle(msg[0])
         self.notice.text.setText(msg[1])
         self.notice.show()
+        self._show_now()
         self.notice.raise_()
+
+    def _show_now(self) -> None:
+        n = self.notice
+        if n is not None and n.isVisible():
+            n.now.setText(f"지금: {_date(self.start_year, self.week)}")
 
     def _open_from_notice(self) -> None:
         if self.notice is not None:
             self.notice.close()
         self.open_preview()
 
-    def on_load(self, diff) -> None:
-        """Another game (or the same save again) is now loaded: read its start year, tell its phase once again and
-        replace an open window's content with the loaded game's own values."""
+    def on_new_game(self, _timeline=None) -> None:
+        """A save was loaded (another game, an earlier save of this one, or the same save again), before its first
+        week is shown: the notice of the game before is closed and cleared, the loaded game's start year is read
+        and its phase will be told once again if it is 2100 or later."""
+        if self.notice is not None:
+            self.notice.close()
+            self.notice.phase, self.notice.week = "", -1
+            self.notice.text.setText("")
+            self.notice.now.setText("")
         self.start_year = int(self.win.worker.read_snapshot().start_year)
         self.noticed.clear()
+        self.loading = True
+
+    def on_load(self, diff) -> None:
+        """The load is complete: an open window shows the loaded game's own values."""
+        if self.loading:  # no week was shown for it yet
+            self.on_week(diff)
         if self.dialog is not None and self.dialog.isVisible():
             self.refresh()
-        self.on_week(diff)
 
 
 def install(win, force: bool = False):
