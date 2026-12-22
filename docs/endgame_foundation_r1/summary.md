@@ -1,0 +1,20 @@
+| run | 2100 W01 | read pure | reopen same | same after +1y | non-Earth bases with people at end of 2100 / all | countries | GDP leader week / mean | milestone achievers per id | prestige range | seconds |
+|---|---:|---|---|---|---|---:|---|---|---|---:|
+| 1836 s1000 AI off | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1215 |
+| 1836 s42 AI off | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1223 |
+| 1836 s777 AI off | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1214 |
+| 1836 s1000 AI on | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1456 |
+| 1836 s42 AI on | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1473 |
+| 1836 s777 AI on | 13728 | True | True | True | 0/0 (countries with space people at start: 0) | 6 | GBR / GBR | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 30–150 | 1466 |
+| 1957 s1000 AI off | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 50–125 | 686 |
+| 1957 s42 AI off | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 50–125 | 643 |
+| 1957 s777 AI off | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 50–125 | 666 |
+| 1957 s1000 AI on | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 6, 0, 0, 0, 0, 6, 6, 6, 6, 6] | 520–1815 | 640 |
+| 1957 s42 AI on | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 6, 0, 0, 0, 0, 6, 6, 6, 6, 6] | 575–1960 | 656 |
+| 1957 s777 AI on | 7436 | True | True | True | 0/4 (countries with space people at start: 0) | 6 | CHI / CHI | [0, 6, 0, 0, 0, 0, 6, 6, 6, 6, 6] | 465–1855 | 653 |
+| 2035 s1000 AI off | 3380 | True | True | True | 7/8 (countries with space people at start: 6) | 6 | USA / INI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 65–140 | 449 |
+| 2035 s42 AI off | 3380 | True | True | True | 7/8 (countries with space people at start: 6) | 6 | USA / INI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 65–140 | 450 |
+| 2035 s777 AI off | 3380 | True | True | True | 7/8 (countries with space people at start: 6) | 6 | USA / INI | [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] | 65–140 | 422 |
+| 2035 s1000 AI on | 3380 | True | True | True | 8/8 (countries with space people at start: 6) | 6 | CHI / CHI | [0, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0] | 670–935 | 335 |
+| 2035 s42 AI on | 3380 | True | True | True | 8/8 (countries with space people at start: 6) | 6 | CHI / CHI | [0, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0] | 670–940 | 341 |
+| 2035 s777 AI on | 3380 | True | True | True | 1/8 (countries with space people at start: 6) | 6 | USA / USA | [0, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0] | 670–970 | 336 |

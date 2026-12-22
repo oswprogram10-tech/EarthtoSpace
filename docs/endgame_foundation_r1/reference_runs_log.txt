@@ -1,0 +1,19 @@
+data/scenario_2035.json seed 777 AI off: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 421.7s
+data/scenario_2035.json seed 1000 AI off: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 449.2s
+data/scenario_2035.json seed 42 AI off: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 450.3s
+data/scenario_2035.json seed 42 AI on: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 340.9s
+data/scenario_2035.json seed 1000 AI on: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 335.2s
+data/scenario_2035.json seed 777 AI on: W01=3380 final=3484 pure=True reopen=True continued=[True, True, True] 336.2s
+data/scenario_1957.json seed 42 AI off: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 642.6s
+data/scenario_1957.json seed 777 AI off: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 665.6s
+data/scenario_1957.json seed 1000 AI off: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 685.6s
+data/scenario_1957.json seed 42 AI on: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 655.7s
+data/scenario_1957.json seed 777 AI on: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 653.1s
+data/scenario_1957.json seed 1000 AI on: W01=7436 final=7540 pure=True reopen=True continued=[True, True, True] 640.3s
+data/scenario_1836.json seed 42 AI off: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1223.0s
+data/scenario_1836.json seed 777 AI off: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1214.3s
+data/scenario_1836.json seed 1000 AI off: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1215.4s
+data/scenario_1836.json seed 42 AI on: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1473.1s
+data/scenario_1836.json seed 1000 AI on: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1456.2s
+data/scenario_1836.json seed 777 AI on: W01=13728 final=13832 pure=True reopen=True continued=[True, True, True] 1466.4s
+ALLDONE

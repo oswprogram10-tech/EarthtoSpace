@@ -36,6 +36,9 @@ class BodyDraw:
     distance: float  # eye to centre, render units
     radius_px: float
     radius_m: float = 1.0  # physical radius (height textures are in metres)
+    model: object | None = None  # adapters.body_models.ModelRef: draw the registered mesh instead (None: the existing way)
+    center: tuple = (0.0, 0.0, 0.0)  # centre - eye, render units (float64 -> float32), for a model
+    display: float = 1.0  # render units per physical metre (1 in a body view; the overview's zoom otherwise)
 
 
 @dataclass
@@ -98,6 +101,8 @@ class RenderFrame:
     sky: str = "space"  # "space" | "air"
     anim_s: float = 0.0
     legacy: str | None = None  # focused body with no drawable asset: show the existing renderer instead
+    model_keys: frozenset | None = None  # GPU keys of the registered models in this frame (None: the hook is off)
+    models: object | None = None  # adapters.body_models.ModelSource the model refs come from
 
     def pick(self, x: float, y: float) -> View | None:
         best, best_d = None, None
@@ -175,7 +180,8 @@ def spin_guides(flattening: float, rate_deg_day: float) -> list[tuple[np.ndarray
 
 
 def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: int, lod: LodState, assets,
-                anim_s: float = 0.0, labels: dict | None = None, show_spin: bool = False) -> RenderFrame:
+                anim_s: float = 0.0, labels: dict | None = None, show_spin: bool = False, models=None) -> RenderFrame:
+    """``models``: adapters.body_models.ModelSource (registered meshes, default OFF); None draws exactly as before."""
     sc = nav.scene
     labels = labels or {}
     space = nav.space(view, t_s)
@@ -209,9 +215,10 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
         sel = lod.body(bid)
         wanted = sel.update(rpx)
         level = wanted
+        model = models.resolve(bid, wanted, needs_ring=b.rings is not None) if models is not None else None
         if b.asset is not None:
             level = assets.levels(b.asset).resolve(wanted)
-            if level == LEGACY and bid == focus_body and view.level == BODY:
+            if level == LEGACY and bid == focus_body and view.level == BODY and model is None:
                 fr.legacy = bid
         elif b.surface not in ("star", "banded", "flat"):
             level = LEGACY
@@ -220,8 +227,11 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
         si = irradiance(star_w, sc.position(bid, t_s)) / 1361.0 if b.kind != "star" else 1.0
         fr.bodies.append(BodyDraw(
             bid, b.surface, float(r), tuple(((eye - c) / r).astype(np.float32)), (srot @ sc.body_rotation(bid, t_s)).astype(np.float32),
-            tuple((srot @ sdir).astype(np.float32)), float(si), b.flattening, b.color, b.asset, level, b.rings, d, rpx, b.radius_m))
+            tuple((srot @ sdir).astype(np.float32)), float(si), b.flattening, b.color, b.asset, level, b.rings, d, rpx, b.radius_m,
+            model, tuple((c - eye).astype(np.float32)), float(r) / b.radius_m))
     fr.bodies.sort(key=lambda bd: -bd.distance)
+    if models is not None:
+        fr.model_keys, fr.models = frozenset(bd.model.key for bd in fr.bodies if bd.model is not None), models
 
     # depth range
     gap = max(min_gap if min_gap is not None else 1.0, 1e-6)

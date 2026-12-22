@@ -1,0 +1,855 @@
+{
+ "scenario": "data/scenario_1957.json",
+ "seed": 777,
+ "ai": true,
+ "start_year": 1957,
+ "final_week": 7436,
+ "initial_records": {
+  "global_milestones": {},
+  "country_milestones": {}
+ },
+ "events": [
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 5,
+   "date": [
+    1957,
+    6
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 150.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 190.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 6,
+   "date": [
+    1957,
+    7
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 75.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 115.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 7,
+   "date": [
+    1957,
+    8
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 37.5,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 77.5
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 11,
+   "date": [
+    1957,
+    12
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 50.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 12,
+   "date": [
+    1957,
+    13
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 30.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 50.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 13,
+   "date": [
+    1957,
+    14
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 15.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 35.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 16,
+   "date": [
+    1957,
+    17
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 40.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 22,
+   "date": [
+    1957,
+    23
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 117,
+   "date": [
+    1959,
+    14
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 200.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 260.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 118,
+   "date": [
+    1959,
+    15
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 100.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 160.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 119,
+   "date": [
+    1959,
+    16
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 50.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 110.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 120,
+   "date": [
+    1959,
+    17
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 40.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 124,
+   "date": [
+    1959,
+    21
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 126,
+   "date": [
+    1959,
+    23
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_satellite",
+   "tick_week": 126,
+   "date": [
+    1959,
+    23
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 40.0
+   }
+  },
+  {
+   "milestone_id": "milestone.geo_network",
+   "tick_week": 132,
+   "date": [
+    1959,
+    29
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 20.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 233,
+   "date": [
+    1961,
+    26
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 300.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 385.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 264,
+   "date": [
+    1962,
+    5
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_crewed_orbit",
+   "tick_week": 302,
+   "date": [
+    1962,
+    43
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 60.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 311,
+   "date": [
+    1962,
+    52
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 150.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 235.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 326,
+   "date": [
+    1963,
+    15
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 75.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 160.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 352,
+   "date": [
+    1963,
+    41
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 85.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 371,
+   "date": [
+    1964,
+    8
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 250.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 320.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 501,
+   "date": [
+    1966,
+    34
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 125.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 195.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 529,
+   "date": [
+    1967,
+    10
+   ],
+   "new_achievers": [
+    "SOV"
+   ],
+   "appended": [
+    "SOV"
+   ],
+   "holders_before": 0,
+   "award_index_by_game_rule": 0,
+   "award_value": 400.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "SOV": 500.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 535,
+   "date": [
+    1967,
+    16
+   ],
+   "new_achievers": [
+    "USA"
+   ],
+   "appended": [
+    "USA"
+   ],
+   "holders_before": 1,
+   "award_index_by_game_rule": 1,
+   "award_value": 200.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "USA": 300.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 542,
+   "date": [
+    1967,
+    23
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 85.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 584,
+   "date": [
+    1968,
+    13
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 62.5,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 132.5
+   }
+  },
+  {
+   "milestone_id": "milestone.first_orbital_station",
+   "tick_week": 588,
+   "date": [
+    1968,
+    17
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 85.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 612,
+   "date": [
+    1968,
+    41
+   ],
+   "new_achievers": [
+    "EUR"
+   ],
+   "appended": [
+    "EUR"
+   ],
+   "holders_before": 2,
+   "award_index_by_game_rule": 2,
+   "award_value": 100.0,
+   "no_award": [],
+   "prestige_change_in_tick_all_sources": {
+    "EUR": 200.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 642,
+   "date": [
+    1969,
+    19
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 670,
+   "date": [
+    1969,
+    47
+   ],
+   "new_achievers": [
+    "CHI"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "CHI"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "CHI": 100.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 872,
+   "date": [
+    1973,
+    41
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 900,
+   "date": [
+    1974,
+    17
+   ],
+   "new_achievers": [
+    "BRZ"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "BRZ"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "BRZ": 100.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_deep_space_probe",
+   "tick_week": 906,
+   "date": [
+    1974,
+    23
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 70.0
+   }
+  },
+  {
+   "milestone_id": "milestone.first_lunar_landing",
+   "tick_week": 934,
+   "date": [
+    1974,
+    51
+   ],
+   "new_achievers": [
+    "IDN"
+   ],
+   "appended": [],
+   "holders_before": 3,
+   "award_index_by_game_rule": null,
+   "award_value": null,
+   "no_award": [
+    "IDN"
+   ],
+   "prestige_change_in_tick_all_sources": {
+    "IDN": 100.0
+   }
+  }
+ ],
+ "final_records": {
+  "global_milestones": {
+   "milestone.first_satellite": [
+    "USA",
+    "EUR",
+    "SOV"
+   ],
+   "milestone.geo_network": [
+    "USA",
+    "EUR",
+    "SOV"
+   ],
+   "milestone.first_crewed_orbit": [
+    "USA",
+    "EUR",
+    "SOV"
+   ],
+   "milestone.first_orbital_station": [
+    "USA",
+    "SOV",
+    "EUR"
+   ],
+   "milestone.first_deep_space_probe": [
+    "USA",
+    "SOV",
+    "EUR"
+   ],
+   "milestone.first_lunar_landing": [
+    "SOV",
+    "USA",
+    "EUR"
+   ]
+  },
+  "country_milestones": {
+   "USA": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ],
+   "EUR": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ],
+   "SOV": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ],
+   "CHI": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ],
+   "IDN": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ],
+   "BRZ": [
+    "milestone.first_satellite",
+    "milestone.geo_network",
+    "milestone.first_crewed_orbit",
+    "milestone.first_orbital_station",
+    "milestone.first_deep_space_probe",
+    "milestone.first_lunar_landing"
+   ]
+  }
+ },
+ "same_tick_groups_larger_than_one": 0,
+ "wall_seconds": 663.7
+}

@@ -43,6 +43,7 @@ uniform vec4 u_ring;       // inner, outer, inner_clear_v, opacity (0 = no ring)
 uniform vec2 u_gap;
 uniform float u_ring_shadow;
 uniform vec3 u_ring_color;
+uniform int u_glow_only;   // star with a registered model: the glow only; the model itself is the disc
 
 const float PI = 3.14159265358979;
 
@@ -110,6 +111,7 @@ void main() {
         float d2 = dot(ro_b, ro_b) - b * b;
         float glow = exp(-max(d2 - 1.0, 0.0) * 0.9) * 0.6 + 0.25 / (1.0 + 6.0 * max(d2 - 1.0, 0.0));
         if (tP > 0.0) {
+            if (u_glow_only == 1) discard;  // never under the model: a model that emits nothing must show as dark
             vec3 p = ro_b + rd_b * tP;
             float mu = clamp(dot(normalize(p), -rd_b), 0.0, 1.0);
             emis = u_color * (0.55 + 0.45 * mu) * 1.4;
@@ -438,5 +440,91 @@ void main() {
     vec3 l = max(texture(u_lit, uv).rgb * u_exposure, 0.0);
     vec3 c = pow(l / (1.0 + l), vec3(1.0 / 2.2)) + texture(u_emis, uv).rgb * u_emissive_gain;
     o_color = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+"""
+
+# Registered body models (game/engine1/body_models.py, default OFF): a real mesh in the body-fixed frame, scaled
+# from model units on the CPU side (u_scale = render units per model unit). Same light rule as BODY_FS: sunlight and
+# fill only into LIT; a star model writes EMISSIVE only. Depth is the same logarithmic depth.
+MODEL_VS = """
+#version 330
+in vec3 in_pos;      // model units, body-fixed (+Y north, +Z lon 0, +X lon 90 E)
+in vec3 in_normal;
+in vec2 in_uv;
+uniform mat3 u_rot;      // body-fixed -> render axes
+uniform vec3 u_center;   // body centre - eye, render units (float64 on the CPU)
+uniform float u_scale;   // render units per model unit
+uniform mat4 u_view;
+uniform mat4 u_proj;
+out vec3 v_nb;
+out vec3 v_pb;
+out vec2 v_uv;
+out float v_z;
+void main() {
+    vec3 pb = in_pos * u_scale;
+    vec4 v = u_view * vec4(u_center + u_rot * pb, 1.0);
+    v_z = -v.z;
+    v_nb = in_normal;
+    v_pb = pb;
+    v_uv = in_uv;
+    gl_Position = u_proj * v;
+}
+"""
+
+MODEL_FS = """
+#version 330
+in vec3 v_nb;
+in vec3 v_pb;
+in vec2 v_uv;
+in float v_z;
+layout(location = 0) out vec4 o_lit;
+layout(location = 1) out vec4 o_emis;
+""" + COMMON + """
+uniform vec3 u_sun_b;      // sun direction, body-fixed
+uniform float u_si;
+uniform float u_ambient;
+uniform vec4 u_base;       // baseColorFactor (linear)
+uniform sampler2D u_tex;   // base colour (sRGB texture: sampled as linear)
+uniform int u_has_tex;
+uniform vec3 u_emis;       // emissiveFactor x KHR_materials_emissive_strength (linear)
+uniform sampler2D u_emis_tex;  // emission (sRGB texture: sampled as linear)
+uniform int u_has_emis_tex;
+uniform float u_emis_gain; // the star's emission scale of the existing disc (1 for other bodies)
+uniform int u_alpha_mode;  // 0 opaque, 1 mask, 2 blend
+uniform float u_cutoff;
+uniform int u_star;        // 1: emission only (the star)
+uniform float u_occ_r;     // the body's radius (render units): its shadow on rings and shells; 0 = none
+uniform int u_ring_part;   // 1: a ring part, lit by the existing ring rule of BODY_FS (thin particle layer)
+void main() {
+    vec4 c = u_base;
+    if (u_has_tex == 1) c *= texture(u_tex, v_uv);
+    if (u_alpha_mode == 1 && c.a < u_cutoff) discard;
+    float a = u_alpha_mode == 2 ? c.a : 1.0;
+    if (a <= 0.002) discard;
+    vec3 e = u_emis;
+    if (u_has_emis_tex == 1) e *= texture(u_emis_tex, v_uv).rgb;
+    e *= u_emis_gain;
+    if (u_star == 1) {  // glTF emission only: the base colour of a star model is not light
+        o_lit = vec4(0.0);
+        o_emis = vec4(e, a);
+        gl_FragDepth = log_depth(v_z);
+        return;
+    }
+    vec3 n = normalize(v_nb);
+    if (!gl_FrontFacing) n = -n;  // glTF: the back of a double-sided surface uses the reversed normal
+    float ndl = max(dot(n, u_sun_b), 0.0);
+    float vis = 1.0;
+    float lp = length(v_pb);
+    if (u_occ_r > 0.0 && lp > u_occ_r * 1.02) {  // the body's shadow on its rings and outer shells
+        float t = dot(v_pb, u_sun_b);
+        if (t < 0.0 && lp * lp - t * t < u_occ_r * u_occ_r) vis = 0.0;
+    }
+    if (u_ring_part == 1) {  // same as the analytic rings: lit from either side, darker in the planet's shadow
+        o_lit = vec4(c.rgb * (u_ambient + u_si * (0.25 + 0.75 * abs(u_sun_b.y)) * (1.0 - 0.82 * (1.0 - vis))), a);
+    } else {
+        o_lit = vec4(c.rgb * (u_ambient + u_si * ndl * vis), a);
+    }
+    o_emis = max(u_emis.r, max(u_emis.g, u_emis.b)) > 0.0 ? vec4(e, a) : vec4(0.0);  // glTF emission adds light
+    gl_FragDepth = log_depth(v_z);
 }
 """

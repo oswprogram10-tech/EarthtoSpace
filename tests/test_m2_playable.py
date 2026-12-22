@@ -197,7 +197,7 @@ def test_m2_statediff_and_ui_worker_offscreen():
         win.region_inspector.set_selected_region(leo_id)
         app.processEvents()
         assert win.region_inspector.selected_region_id == leo_id
-        assert len(win.current_diff.markets.goods) == 15
+        assert len(win.current_diff.markets.goods) == 20  # the 15 core goods + the 5 consumer goods 2035 buildings make
         assert len(win.current_diff.politics.igs) == 4
         assert len(win.current_diff.space_agency.techs) == 20
 
