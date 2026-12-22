@@ -9,6 +9,11 @@ What goes into the package is decided here and nowhere else:
   * A tracked file under a staging root that nothing names is UNCLASSIFIED: reported, not staged, and an error with
     ``--strict`` (the build script uses it), so a new asset needs an explicit approval line before it can ship.
   * A missing optional group is recorded and skipped (the game starts without it); a missing required group is an error.
+  * A policy entry may name a JSON file whose top-level keys are cut down to an allow-list (``json_keep_keys``), for registries that
+    carry development-only sections. The tracked file is never modified; the stage holds the projection and the manifest records
+    the SHA-256 of the original blob next to the staged one.
+  * Content gate: every staged text file is scanned for private data (absolute local paths, e-mail addresses, secret keywords,
+    local addresses). A file that matches is not staged (an error with ``--strict``), whatever group approved it.
   * Same commit + same policy => byte-identical STAGE_MANIFEST.json and the same ``tree_sha256``; staged files get a fixed
     modification time. The manifest holds no dates, host names or absolute paths.
 
@@ -26,6 +31,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -102,6 +108,34 @@ def read_blobs(shas: list[str], cwd: Path = ROOT) -> dict[str, bytes]:
     return got
 
 
+def project_json(path: str, data: bytes, policy: dict) -> tuple[bytes, dict | None]:
+    """Apply the policy's top-level key allow-list for ``path`` (if any). Returns (bytes to stage, derived-record or None).
+    Deterministic: same input, same output bytes; key order is the original's."""
+    rule = policy.get("json_keep_keys", {}).get(path)
+    if rule is None:
+        return data, None
+    obj = json.loads(data.decode("utf-8"))
+    if not isinstance(obj, dict):
+        raise StageError(f"{path}: json_keep_keys applies to a JSON object")
+    keep = list(rule["keep"])
+    missing = [k for k in keep if k not in obj]
+    if missing:
+        raise StageError(f"{path}: allow-listed key(s) missing from the file: {', '.join(missing)}")
+    dropped = [k for k in obj if k not in keep]
+    out = json.dumps({k: obj[k] for k in obj if k in keep}, ensure_ascii=False, indent=1) + "\n"
+    return out.encode("utf-8"), {"from_blob_sha256": hashlib.sha256(data).hexdigest(), "transform": "json-keep-keys/1",
+                                 "kept_keys": keep, "dropped_keys": dropped}
+
+
+def content_gate(path: str, data: bytes, policy: dict) -> list[str]:
+    """Ids of the policy's content rules that a staged text file matches (empty = clean). Binary files are not scanned."""
+    gate = policy.get("content_gate")
+    if not gate or PurePosixPath(path).suffix.lower() not in gate["text_suffixes"]:
+        return []
+    text = data.decode("utf-8", errors="replace")
+    return [r["id"] for r in gate["rules"] if re.search(r["pattern"], text)]
+
+
 def classify(path: str, policy: dict) -> tuple[str, str]:
     """('stage', group id) | ('skip', rule) | ('exclude', reason) | ('unclassified', '')."""
     parts = path.split("/")
@@ -173,19 +207,36 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
         raise StageError(f"{len(pl['unclassified'])} tracked file(s) under the staging roots are not approved by the policy "
                          f"(add a group, a never-rule or a skip-rule in {policy_path.name}):\n  {shown}")
     blobs = read_blobs([sha for _, sha, _ in pl["staged"]], cwd)
+    prepared, gated = [], []
+    for path, sha, gid in pl["staged"]:
+        data, derived = project_json(path, blobs[sha], policy)
+        hits = content_gate(path, data, policy)
+        if hits:
+            gated.append({"path": path, "reason": "content-gate:" + ",".join(hits)})
+        else:
+            prepared.append((path, data, gid, derived))
+    if gated and strict:
+        raise StageError("content gate refused " + str(len(gated)) + " file(s) (private data patterns): "
+                         + "; ".join(f"{g['path']} [{g['reason']}]" for g in gated[:10]))
+    present = {gid for _, _, gid, _ in prepared}
+    lost = [g["id"] for g in policy["groups"] if g.get("required") and g["id"] not in present]
+    if lost:
+        raise StageError("required asset groups have no stageable files after the content gate: " + ", ".join(lost))
     if out.exists():
         if not (out / MANIFEST_NAME).is_file():
             raise StageError(f"{out} exists and is not a previous stage (no {MANIFEST_NAME}); refusing to delete it")
         shutil.rmtree(out)  # our own earlier output only
     files = []
     groups: dict[str, dict] = {}
-    for path, sha, gid in pl["staged"]:
-        data = blobs[sha]
+    for path, data, gid, derived in prepared:
         dest = out / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         os.utime(dest, (FIXED_MTIME, FIXED_MTIME))
-        files.append({"path": path, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "group": gid})
+        entry = {"path": path, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "group": gid}
+        if derived:
+            entry["derived"] = derived
+        files.append(entry)
         g = groups.setdefault(gid, {"files": 0, "bytes": 0})
         g["files"] += 1
         g["bytes"] += len(data)
@@ -201,10 +252,10 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
         "release_rights_signoff": policy.get("release_rights_signoff", "NOT_GIVEN"),
         "totals": {"files": len(files), "bytes": sum(f["bytes"] for f in files)},
         "groups": dict(sorted(groups.items())),
-        "excluded": pl["excluded"],
+        "excluded": sorted(pl["excluded"] + gated, key=lambda e: e["path"]),
         "skipped_by_name": dict(sorted(pl["skipped"].items())),
         "unclassified": pl["unclassified"],
-        "missing_optional_groups": pl["missing_optional"],
+        "missing_optional_groups": sorted(set(pl["missing_optional"]) | {g["id"] for g in policy["groups"] if not g.get("required") and g["id"] not in present}),
         "tree_sha256": tree_hash(files),
         "files": files,
     }

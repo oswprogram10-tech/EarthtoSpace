@@ -1,33 +1,275 @@
 {
  "schema": "ets-release-assets-policy/1",
- "purpose": "Which tracked files the stable 1.0 candidate installer foundation may stage into a package. Fail-closed: a tracked file under a root that no group, never-rule or skip-rule names is UNCLASSIFIED and stops a --strict staging run until someone approves it here.",
+ "purpose": "Which tracked files the stable 1.0 candidate installer foundation may stage into a package. Fail-closed: a tracked file under a root that no group, never-rule or skip-rule names is UNCLASSIFIED and stops a --strict staging run until someone approves it here. Beyond group membership, a content gate refuses private-data patterns in staged text files, and json_keep_keys stages a projection of registries that carry development-only sections.",
  "release_rights_signoff": "NOT_GIVEN",
  "release_rights_note": "STAGED_APPROVED_TRACKED means 'tracked in git and listed here for the installer foundation candidate' (the groups the M2 CI bundle already ships, each with its in-repo rights note). It is NOT a public-release rights decision; that sign-off stays with the project owner and is NOT_GIVEN.",
- "roots": ["assets", "data", "game/themes/builtin"],
+ "roots": [
+  "assets",
+  "data",
+  "game/themes/builtin"
+ ],
  "groups": [
-  {"id": "data", "prefix": "data/", "required": true, "status": "STAGED_APPROVED_TRACKED", "evidence": "scenario and rule data read by the game; already bundled by build_windows.ps1 (--add-data data)"},
-  {"id": "builtin-themes", "prefix": "game/themes/builtin/", "required": true, "status": "STAGED_APPROVED_TRACKED", "evidence": "built-in map theme (own textures); the packaged game needs them next to game/themes"},
-  {"id": "earth-map", "prefix": "assets/maps/earth/", "required": true, "status": "STAGED_APPROVED_TRACKED", "evidence": "assets/THIRD_PARTY_ASSETS.md and assets/manifest/earth_assets.json (Natural Earth, public domain)"},
-  {"id": "earth-map-ledger", "prefix": "assets/manifest/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "SHA-256 ledger of the Earth map build"},
-  {"id": "third-party-notice", "prefix": "assets/THIRD_PARTY_ASSETS.md", "required": true, "status": "STAGED_APPROVED_TRACKED", "evidence": "attribution text that must ship with the map data"},
-  {"id": "map-history", "prefix": "assets/maps/history/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "1836 world layers (ledgers carry the approved-input hashes)"},
-  {"id": "map-provinces", "prefix": "assets/maps/provinces/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "surface runtime manifests: factual axis values only, no kernel, imagery or third-party mesh (their 'rights' field)"},
-  {"id": "map-asteroids", "prefix": "assets/maps/asteroids/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "asteroid surface packs read through resolve_resource"},
-  {"id": "map-mars", "prefix": "assets/maps/mars/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "Mars surface pack; credits in assets/maps/surface_credits/"},
-  {"id": "map-mercury", "prefix": "assets/maps/mercury/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "NASA/USGS data, policy URL in surface_runtime_manifest.json"},
-  {"id": "map-moon", "prefix": "assets/maps/moon/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "NASA SVS / LROC PDS public domain (manifest 'rights')"},
-  {"id": "map-venus", "prefix": "assets/maps/venus/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "NASA Open Data us-pd (manifest 'rights', 'rightsUrl')"},
-  {"id": "map-surface-credits", "prefix": "assets/maps/surface_credits/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "credit texts for the surface packs"},
-  {"id": "map-surfaces-index", "prefix": "assets/maps/surfaces.json", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "index the game checks before installing the optional surface hub"},
-  {"id": "giants-spec", "prefix": "assets/giants/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "text-only spec, no third-party file (assets/THIRD_PARTY_ASSETS.md)"},
-  {"id": "engine1-scene", "prefix": "assets/engine1/", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "text scene description"},
-  {"id": "sky-kernel-metadata", "prefix": "assets/sky/kernel_manifest.json", "required": false, "status": "STAGED_APPROVED_TRACKED", "evidence": "metadata only; the kernels it lists are NOT_APPROVED (see never.kernels)"}
+  {
+   "id": "data",
+   "prefix": "data/",
+   "required": true,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "scenario and rule data read by the game; already bundled by build_windows.ps1 (--add-data data)"
+  },
+  {
+   "id": "builtin-themes",
+   "prefix": "game/themes/builtin/",
+   "required": true,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "built-in map theme (own textures); the packaged game needs them next to game/themes"
+  },
+  {
+   "id": "earth-map",
+   "prefix": "assets/maps/earth/",
+   "required": true,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "assets/THIRD_PARTY_ASSETS.md and assets/manifest/earth_assets.json (Natural Earth, public domain)"
+  },
+  {
+   "id": "earth-map-ledger",
+   "prefix": "assets/manifest/earth_assets.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "SHA-256 ledger of the Earth map build (exact file; other files in assets/manifest/ need their own line)"
+  },
+  {
+   "id": "detail-map-registry",
+   "prefix": "assets/manifest/detail_map_assets.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "opt-in detail map registry (game/renderer/detail_map/selection.py, default OFF): ids, labels, years, states, file NAMES of models that are not in the repository. Staged as a projection: json_keep_keys drops the development-only 'pending_sources' (names of unapproved external source ZIPs and internal work notes), which the game never reads"
+  },
+  {
+   "id": "third-party-notice",
+   "prefix": "assets/THIRD_PARTY_ASSETS.md",
+   "required": true,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "attribution text that must ship with the map data"
+  },
+  {
+   "id": "map-history",
+   "prefix": "assets/maps/history/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "1836 world layers (ledgers carry the approved-input hashes)"
+  },
+  {
+   "id": "map-provinces",
+   "prefix": "assets/maps/provinces/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "surface runtime manifests: factual axis values only, no kernel, imagery or third-party mesh (their 'rights' field)"
+  },
+  {
+   "id": "map-asteroids",
+   "prefix": "assets/maps/asteroids/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "asteroid surface packs read through resolve_resource"
+  },
+  {
+   "id": "map-mars",
+   "prefix": "assets/maps/mars/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "Mars surface pack; credits in assets/maps/surface_credits/"
+  },
+  {
+   "id": "map-mercury",
+   "prefix": "assets/maps/mercury/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "NASA/USGS data, policy URL in surface_runtime_manifest.json"
+  },
+  {
+   "id": "map-moon",
+   "prefix": "assets/maps/moon/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "NASA SVS / LROC PDS public domain (manifest 'rights')"
+  },
+  {
+   "id": "map-venus",
+   "prefix": "assets/maps/venus/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "NASA Open Data us-pd (manifest 'rights', 'rightsUrl')"
+  },
+  {
+   "id": "map-surface-credits",
+   "prefix": "assets/maps/surface_credits/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "credit texts for the surface packs"
+  },
+  {
+   "id": "map-surfaces-index",
+   "prefix": "assets/maps/surfaces.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "index the game checks before installing the optional surface hub"
+  },
+  {
+   "id": "body-asset-ids",
+   "prefix": "assets/bodies/body_asset_ids.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "exact file only: main's own 42 body ids, Korean names, radii and size+SHA-256 of four files; no model, texture, URL or path (assets/THIRD_PARTY_ASSETS.md says so; read by game.body_assets, default OFF). Nothing else under assets/bodies/ is approved"
+  },
+  {
+   "id": "giants-spec",
+   "prefix": "assets/giants/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "text-only spec, no third-party file (assets/THIRD_PARTY_ASSETS.md)"
+  },
+  {
+   "id": "engine1-scene",
+   "prefix": "assets/engine1/",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "text scene description"
+  },
+  {
+   "id": "sky-kernel-metadata",
+   "prefix": "assets/sky/kernel_manifest.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "evidence": "metadata only; the kernels it lists are NOT_APPROVED (see never.kernels)"
+  }
  ],
  "never": [
-  {"id": "glb", "status": "NOT_APPROVED", "reason": "3D model rights are NOT_APPROVED for packaging", "patterns": ["*.glb", "*.gltf", "*.blend", "*.fbx"]},
-  {"id": "kernels", "status": "NOT_APPROVED", "reason": "NAIF/JPL kernel redistribution is NOT_APPROVED (assets/sky/kernel_manifest.json: redistribution NOT_APPROVED)", "patterns": ["*.bsp", "*.bpc", "*.bds", "*.dsk", "*.tpc", "*.tls", "*.tf", "*.tsc", "*.bc", "*.ti", "*.tm", "*.cmt", "*/kernels/*"]}
+  {
+   "id": "glb",
+   "status": "NOT_APPROVED",
+   "reason": "3D model rights are NOT_APPROVED for packaging",
+   "patterns": [
+    "*.glb",
+    "*.gltf",
+    "*.blend",
+    "*.fbx"
+   ]
+  },
+  {
+   "id": "kernels",
+   "status": "NOT_APPROVED",
+   "reason": "NAIF/JPL kernel redistribution is NOT_APPROVED (assets/sky/kernel_manifest.json: redistribution NOT_APPROVED)",
+   "patterns": [
+    "*.bsp",
+    "*.bpc",
+    "*.bds",
+    "*.dsk",
+    "*.tpc",
+    "*.tls",
+    "*.tf",
+    "*.tsc",
+    "*.bc",
+    "*.ti",
+    "*.tm",
+    "*.cmt",
+    "*/kernels/*"
+   ]
+  },
+  {
+   "id": "s32-source-catalog",
+   "status": "NOT_APPROVED",
+   "reason": "external-source list (53 URLs of NAIF/JPL/arXiv/DOI pages) that declares redistribution NOT_APPROVED and that the running game does not read (game/sky/source_catalog.py is used by tools and tests only)",
+   "patterns": [
+    "assets/sky/s32_source_catalog.json"
+   ]
+  }
  ],
- "deny_components": ["local_data", ".m421a-inputs", ".cache", ".venv", "venv", "__pycache__", ".git", ".numba_cache", "saves", "dist", "node_modules"],
- "deny_names": ["*.sgs", "*.pem", "*.key", "*.pfx", "*.p12", ".env", ".env.*", "*secret*", "*credential*", "*.bak", "*.orig", "*.rej", "*~", "thumbs.db", "desktop.ini", ".ds_store"],
- "skip_names": [".gitattributes", ".gitkeep"]
+ "deny_components": [
+  "local_data",
+  ".m421a-inputs",
+  ".cache",
+  ".venv",
+  "venv",
+  "__pycache__",
+  ".git",
+  ".numba_cache",
+  "saves",
+  "dist",
+  "node_modules"
+ ],
+ "deny_names": [
+  "*.sgs",
+  "*.pem",
+  "*.key",
+  "*.pfx",
+  "*.p12",
+  ".env",
+  ".env.*",
+  "*secret*",
+  "*credential*",
+  "*.bak",
+  "*.orig",
+  "*.rej",
+  "*~",
+  "thumbs.db",
+  "desktop.ini",
+  ".ds_store"
+ ],
+ "skip_names": [
+  ".gitattributes",
+  ".gitkeep"
+ ],
+ "json_keep_keys": {
+  "assets/manifest/detail_map_assets.json": {
+   "keep": [
+    "schema",
+    "status",
+    "eras",
+    "state_uids",
+    "rules",
+    "styles",
+    "assets",
+    "required_files"
+   ],
+   "reason": "drop 'pending_sources': development-only list of external source ZIP names and work notes; selection.validate_registry never reads it"
+  }
+ },
+ "content_gate": {
+  "text_suffixes": [
+   ".json",
+   ".md",
+   ".txt",
+   ".csv",
+   ".xml",
+   ".asc",
+   ".tab"
+  ],
+  "rules": [
+   {
+    "id": "windows-abs-path",
+    "pattern": "(?<![A-Za-z0-9])[A-Za-z]:(?:\\\\{1,2}|/(?!/))",
+    "reason": "absolute Windows path, also as JSON-escaped text (a personal or build machine location)"
+   },
+   {
+    "id": "unix-home-path",
+    "pattern": "(?<![\\w.:/-])/(?:home|Users|root|mnt)/[A-Za-z0-9._-]+",
+    "reason": "absolute home-folder path"
+   },
+   {
+    "id": "email",
+    "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+",
+    "reason": "e-mail address"
+   },
+   {
+    "id": "secret-keyword",
+    "pattern": "(?i)\\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd)\\b|-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "reason": "credential-like keyword"
+   },
+   {
+    "id": "local-address",
+    "pattern": "(?i)file:///|\\blocalhost\\b|\\b127\\.0\\.0\\.1\\b|\\b192\\.168\\.\\d{1,3}\\.\\d{1,3}\\b",
+    "reason": "local or private network address"
+   }
+  ]
+ }
 }

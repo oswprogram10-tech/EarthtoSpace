@@ -212,7 +212,8 @@ def test_policy_file_is_complete_and_conservative():
 def test_every_tracked_asset_of_this_commit_is_classified_and_nothing_forbidden_is_tracked():
     pl = sra.plan("HEAD", sra.load_policy(POLICY), ROOT)
     assert pl["unclassified"] == [] and pl["missing_required"] == []
-    assert pl["excluded"] == []  # a tracked GLB, kernel or personal file would be listed here
+    # a tracked GLB, kernel or personal file would be listed here; the only entry is the explicitly NOT_APPROVED source catalog
+    assert pl["excluded"] == [{"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"}]
     tracked = set(subprocess.run(["git", "ls-files", "--", "assets", "data", "game/themes/builtin"], cwd=ROOT, capture_output=True, text=True,
                                  check=True).stdout.split("\n")) - {""}
     staged = {p for p, _, _ in pl["staged"]}
@@ -252,3 +253,142 @@ def test_cli_reminds_that_uncommitted_and_untracked_files_are_not_packaged(tmp_p
     assert "NOTE: 2 path(s)" in out and "NOT packaged" in out and "data/scenario.json" in out
     assert json.loads((tmp_path / "dirty" / sra.MANIFEST_NAME).read_text(encoding="utf-8"))["tree_sha256"] == \
         json.loads((tmp_path / "clean" / sra.MANIFEST_NAME).read_text(encoding="utf-8"))["tree_sha256"]  # the note never changes the stage
+
+
+# ------------------------------------------------------------ content gate (private data never ships, whatever approved the file)
+
+DM = {"schema": "ets.m5d.detail_asset_registry/1", "status": "s", "eras": [1836], "state_uids": {}, "rules": [], "styles": [], "assets": [],
+      "required_files": [], "pending_sources": [{"file": "External-Dev-Copy-01.zip", "why": "internal work note"}]}
+
+
+@pytest.mark.parametrize("rule,text", [
+    ("windows-abs-path", '{"p": "C:\\\\Users\\\\someone\\\\file.glb"}'),
+    ("windows-abs-path", "see D:/work/EarthtoSpace/notes.txt"),
+    ("unix-home-path", "built in /home/someone/EarthtoSpace"),
+    ("unix-home-path", "/Users/someone/Desktop"),
+    ("email", "contact someone@example.com"),
+    ("secret-keyword", '{"api_key": "x"}'),
+    ("secret-keyword", "-----BEGIN RSA PRIVATE KEY-----"),
+    ("local-address", "http://localhost:8080/x"),
+    ("local-address", "host 192.168.0.12"),
+])
+def test_content_gate_refuses_private_data_in_an_approved_group(tmp_path, rule, text):
+    repo = _repo(tmp_path, {**GOOD, "assets/maps/earth/notes.json": text.encode("utf-8")})
+    m = _stage(repo, tmp_path / "out", strict=False)
+    assert {"path": "assets/maps/earth/notes.json", "reason": f"content-gate:{rule}"} in m["excluded"]
+    assert not (tmp_path / "out" / "assets" / "maps" / "earth" / "notes.json").exists()
+    with pytest.raises(sra.StageError, match="content gate refused"):
+        _stage(repo, tmp_path / "out2", strict=True)
+    assert not (tmp_path / "out2").exists()
+
+
+@pytest.mark.parametrize("text", [
+    "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc", "version 10.2.3 and 192 pixels", "a note about passwords policy in prose is fine: no",
+    '{"url": "https://doi.org/10.3847/1538-3881/addab4"}', "ratio 3:4 and time 12:30", "path/like/relative/file.json"])
+def test_content_gate_does_not_flag_ordinary_text(tmp_path, text):
+    repo = _repo(tmp_path, {**GOOD, "assets/maps/earth/ok.json": text.encode("utf-8")})
+    assert _stage(repo, tmp_path / "out", strict=True)["excluded"] == []
+
+
+def test_content_gate_ignores_binary_files(tmp_path):
+    repo = _repo(tmp_path, {**GOOD, "assets/maps/earth/blob.npz": b"someone@example.com C:\\x"})
+    assert "assets/maps/earth/blob.npz" in {f["path"] for f in _stage(repo, tmp_path / "out", strict=True)["files"]}
+
+
+# ------------------------------------------------------------ projection of the detail map registry
+
+
+def test_detail_registry_is_staged_without_its_development_only_section(tmp_path):
+    original = json.dumps(DM, ensure_ascii=False).encode("utf-8")
+    repo = _repo(tmp_path, {**GOOD, "assets/manifest/detail_map_assets.json": original})
+    m = _stage(repo, tmp_path / "out")
+    staged = (tmp_path / "out" / "assets" / "manifest" / "detail_map_assets.json").read_bytes()
+    assert b"pending_sources" not in staged and b"External-Dev-Copy" not in staged and json.loads(staged)["schema"] == DM["schema"]
+    entry = next(f for f in m["files"] if f["path"].endswith("detail_map_assets.json"))
+    assert entry["derived"]["dropped_keys"] == ["pending_sources"] and entry["derived"]["transform"] == "json-keep-keys/1"
+    assert entry["derived"]["from_blob_sha256"] == __import__("hashlib").sha256(original).hexdigest() != entry["sha256"]  # both identities recorded
+    assert (repo / "assets" / "manifest" / "detail_map_assets.json").read_bytes() == original  # the tracked file is never modified
+    assert sra.verify(tmp_path / "out") == []
+    assert _stage(repo, tmp_path / "again")["tree_sha256"] == m["tree_sha256"]  # deterministic
+
+
+def test_projection_refuses_a_registry_that_lost_a_required_key(tmp_path):
+    bad = {k: v for k, v in DM.items() if k != "styles"}
+    repo = _repo(tmp_path, {**GOOD, "assets/manifest/detail_map_assets.json": json.dumps(bad).encode("utf-8")})
+    with pytest.raises(sra.StageError, match="styles"):
+        _stage(repo, tmp_path / "out")
+
+
+# ------------------------------------------------------------ the two files native Windows review found unclassified
+
+
+def test_body_id_table_is_allowed_by_exact_path_only(tmp_path):
+    repo = _repo(tmp_path, {**GOOD, "assets/bodies/body_asset_ids.json": b'{"schema":"ets.body_assets.ids/1","bodies":[]}',
+                            "assets/bodies/other.json": b"{}", "assets/bodies/jupiter_lod0.glb": b"glb", "assets/bodies/de440.bsp": b"k",
+                            "assets/bodies/README.md": b"x"})
+    m = _stage(repo, tmp_path / "out", strict=False)
+    assert "assets/bodies/body_asset_ids.json" in {f["path"] for f in m["files"]}
+    assert not {"assets/bodies/other.json", "assets/bodies/README.md"} & {f["path"] for f in m["files"]}
+    assert m["unclassified"] == ["assets/bodies/README.md", "assets/bodies/other.json"]  # nothing else under assets/bodies/ is approved
+    reasons = {e["path"]: e["reason"] for e in m["excluded"]}
+    assert reasons["assets/bodies/jupiter_lod0.glb"] == "NOT_APPROVED:glb" and reasons["assets/bodies/de440.bsp"] == "NOT_APPROVED:kernels"
+    with pytest.raises(sra.StageError, match="not approved by the policy"):
+        _stage(repo, tmp_path / "strict", strict=True)
+
+
+def test_source_catalog_is_refused_by_name_and_a_renamed_copy_is_not_approved_either(tmp_path):
+    repo = _repo(tmp_path, {**GOOD, "assets/sky/s32_source_catalog.json": b'{"redistribution":"NOT_APPROVED"}', "assets/sky/renamed_catalog.json": b"{}",
+                            "assets/sky/kernel_manifest.json": b'{"redistribution":"NOT_APPROVED"}'})
+    m = _stage(repo, tmp_path / "out", strict=False)
+    assert {"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"} in m["excluded"]
+    staged = {f["path"] for f in m["files"]}
+    assert "assets/sky/s32_source_catalog.json" not in staged and "assets/sky/renamed_catalog.json" not in staged
+    assert "assets/sky/kernel_manifest.json" in staged and m["unclassified"] == ["assets/sky/renamed_catalog.json"]
+
+
+def test_real_tree_stages_the_id_table_and_neither_the_source_catalog_nor_the_development_notes():
+    pl = sra.plan("HEAD", sra.load_policy(POLICY), ROOT)
+    staged = {p for p, _, _ in pl["staged"]}
+    assert "assets/bodies/body_asset_ids.json" in staged and "assets/manifest/detail_map_assets.json" in staged
+    assert "assets/sky/s32_source_catalog.json" not in staged and "assets/sky/kernel_manifest.json" in staged
+    assert pl["unclassified"] == []  # --strict passes on this commit
+
+
+def test_real_id_table_holds_only_ids_radii_and_four_hashes():
+    t = json.loads((ROOT / "assets" / "bodies" / "body_asset_ids.json").read_text(encoding="utf-8"))
+    assert set(t) == {"schema", "assembly_id", "note", "bodies"} and len(t["bodies"]) == 42
+    for b in t["bodies"]:
+        assert set(b) == {"body_id", "name_ko", "source", "radius_m", "radius_kind", "flattening", "pack", "lods"}
+        assert b["source"].startswith("assets/") and not any(x in json.dumps(b) for x in ("http", ".glb", ".bsp", ":\\", "@"))
+        assert all(v is None or set(v) == {"bytes", "sha256"} for v in b["lods"].values())
+    assert sum(v is not None for b in t["bodies"] for v in b["lods"].values()) == 4  # "size and SHA-256 of four files"
+    text = (ROOT / "assets" / "THIRD_PARTY_ASSETS.md").read_text(encoding="utf-8")
+    assert "No model, texture, link or" in text and "only main's own body IDs and radii" in text  # the project's own statement matches
+
+
+def test_real_stage_of_the_detail_registry_drops_every_pending_source_and_still_validates(tmp_path):
+    from game.renderer.detail_map import selection
+
+    original = json.loads((ROOT / "assets" / "manifest" / "detail_map_assets.json").read_text(encoding="utf-8"))
+    names = [p["file"] for p in original["pending_sources"]]
+    assert len(names) >= 14  # the development-only list really is in the tracked file
+    pol = sra.load_policy(POLICY)
+    raw = (ROOT / "assets" / "manifest" / "detail_map_assets.json").read_bytes()
+    staged, derived = sra.project_json("assets/manifest/detail_map_assets.json", raw, pol)
+    text = staged.decode("utf-8")
+    assert derived["dropped_keys"] == ["pending_sources"] and not any(n in text for n in names)
+    assert "클라우드 Drive 연결기" not in text and "not_readable_in_cloud" not in text
+    p = tmp_path / "detail_map_assets.json"
+    p.write_bytes(staged)
+    reg = selection.read_registry(p)
+    assert reg["assets"] == selection.read_registry()["assets"] and set(reg) == set(original) - {"pending_sources"}
+    assert sra.content_gate("assets/manifest/detail_map_assets.json", staged, pol) == []
+
+
+def test_real_staged_text_has_no_private_data():
+    """Every approved text file of this commit passes the content gate (so the stage tool's --strict build does not refuse anything)."""
+    pol = sra.load_policy(POLICY)
+    pl = sra.plan("HEAD", pol, ROOT)
+    blobs = sra.read_blobs([sha for _, sha, _ in pl["staged"]], ROOT)
+    refused = {p: sra.content_gate(p, sra.project_json(p, blobs[sha], pol)[0], pol) for p, sha, _ in pl["staged"]}
+    assert {p: h for p, h in refused.items() if h} == {}
