@@ -61,6 +61,8 @@ from game.core.constants import (
 from game.core.snapshot import StateSnapshot
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.orders import space_reorder_levels
+from game.politics.independence import crisis_scope
+from game.politics.registry import effective_law
 from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
 from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
 from game.space.tech import research_block_reason
@@ -649,9 +651,9 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
         )
 
     # 4) M3 Independence Crisis Resolution (P0-5 / §8.4.3)
-    col_law = int(snapshot.country_laws[country_id, LAW_SLOT_COLONY]) if snapshot.country_laws.shape[1] > LAW_SLOT_COLONY else 1
     for rid, cid, _will_w, cap_k, opened_week in snapshot.independence_crises:
         if cid == country_id and (snapshot.current_week - opened_week) >= 2:
+            col_law = effective_law(snapshot, rid, LAW_SLOT_COLONY)  # the region's own law, else the national one
             choice = "FEDERAL_COMPACT" if (cap_k >= 75.0 and col_law != 3) else "GRANT_AUTONOMY"
             cmds.append(
                 ResolveIndependenceCommand(
@@ -659,6 +661,7 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                     region_id=rid,
                     choice=choice,
                     priority=PRIORITY_L1,
+                    scope=crisis_scope(),
                 )
             )
 

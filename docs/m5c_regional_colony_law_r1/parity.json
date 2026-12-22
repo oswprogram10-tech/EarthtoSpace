@@ -1,0 +1,105 @@
+{
+ "parity_with_main": [
+  {
+   "run": "1836 seed 42 60w AI on",
+   "final_hash": "f8a3d88e10bbcc0c",
+   "save_sha256": "4babea3cfea37942073327381d426e3869efdca1043f31e01a14b13aca0ff771",
+   "same_as_main": true
+  },
+  {
+   "run": "1836 seed 42 60w AI off",
+   "final_hash": "b5b9634d192e8c5a",
+   "save_sha256": "d2e9db5d9744020733eae453b3bf1781f342333a1b5efca40c32d1aa9150f32e",
+   "same_as_main": true
+  },
+  {
+   "run": "1957 seed 42 60w AI on",
+   "final_hash": "3d1ebebaa0d503bd",
+   "save_sha256": "c77f18dfa2a98b6d1dcf24bdf7b4eff60a5bd11e59e7ce2d901329b07bba1934",
+   "same_as_main": true
+  },
+  {
+   "run": "1957 seed 42 60w AI off",
+   "final_hash": "431b6d5730effb32",
+   "save_sha256": "65548b3b32aa4bd0e0a770ab6a8c95de54999839673c82876a1e16d1378df1c7",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 42 60w AI on",
+   "final_hash": "2a2d831ecffa2ec0",
+   "save_sha256": "1f80026baefaaa7fd2bc4033902b8ae13b937e86203e3bee597123864af654eb",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 42 60w AI off",
+   "final_hash": "e4359ff89ea27647",
+   "save_sha256": "f16e0a75f2fc79aaeb3e9027a8c015ccb0ae991df29b7ac58b7be94360556493",
+   "same_as_main": true
+  },
+  {
+   "run": "1957 seed 42 260w AI on",
+   "final_hash": "e0e9cfa4dd576f30",
+   "save_sha256": "11a1adb37eb817bc7c977d0eb980c792f7363e18838135cbc702fd8d64c1b596",
+   "same_as_main": true
+  },
+  {
+   "run": "1957 seed 42 260w AI off",
+   "final_hash": "ed48b8c2f9704997",
+   "save_sha256": "36bdaa1d4a5dac04e864c140a5acacf51a3770e64747574dda30c8e8e3cf95fc",
+   "same_as_main": true
+  },
+  {
+   "run": "1836 seed 42 260w AI on",
+   "final_hash": "c36b27aae3111941",
+   "save_sha256": "c8c903b4d60e4ab9f1f29181ffd076c0d230853e5357edc44ff69134ab761009",
+   "same_as_main": true
+  },
+  {
+   "run": "1836 seed 42 260w AI off",
+   "final_hash": "16f15b66de886941",
+   "save_sha256": "7ffa969b30c7c6cf3bf831c4a0d9721e512f2104d4e31b8f5e82824925c3ad79",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 42 400w AI on",
+   "final_hash": "352ff1480eee6ba1",
+   "save_sha256": "bdcf3df3cce84c6b6ae94e4172df1696ed42751b2ddbae69d4679994eb7a6bf7",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 42 400w AI off",
+   "final_hash": "9239f99c28a02e3d",
+   "save_sha256": "591b7fca16581728121aae5c91f031d1cbd3c8fbe6d06b04320d84fa311cf28e",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 777 400w AI on",
+   "final_hash": "99b45d690d9ce3d1",
+   "save_sha256": "87e0fa0ce97c5141e5836e814c09cbcd577e19bcbef2081e7094abae45e71562",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 777 400w AI off",
+   "final_hash": "50439d53a1f55dae",
+   "save_sha256": "fe69979a7928f30eeae8a0a15487fe741a45f31326a5c6fe41ee15e780d97c47",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 1000 400w AI on",
+   "final_hash": "d8e970346aecda51",
+   "save_sha256": "261fec4c11a4c86afe6103349e342bc9e2c08c5ef604feebef9e4821b976fbb7",
+   "same_as_main": true
+  },
+  {
+   "run": "2035 seed 1000 400w AI off",
+   "final_hash": "e76f1aa41930050a",
+   "save_sha256": "6d65e4b39e03ae20cdc4b7823d5fa5e56fc9bc12220a67e5ea4f35bea40bcccf",
+   "same_as_main": true
+  }
+ ],
+ "switch_on_equals_off_2035_400w_ai_on": [
+  "2035 seed 1000 400w AI on",
+  "2035 seed 42 400w AI on",
+  "2035 seed 777 400w AI on"
+ ]
+}

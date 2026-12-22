@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -30,6 +31,18 @@ from game.core.constants import (
 )
 from game.core.state import SimState
 from game.core.uids import issue_country_uid
+from game.politics.registry import effective_law, end_region_law, set_region_law
+
+# ETS-M5C-REGIONAL-COLONY-LAW-R1 (opt-in, OFF by default): the politics screen and the AI answer an independence crisis
+# with scope="REGION". The engine never reads this switch: the scope is in the command, the result in the saved
+# regional law table (lawovr_*), so a command log or a save means the same with the switch ON or OFF.
+REGIONAL_AUTONOMY_FLAG = "ETS_M5C_REGIONAL_AUTONOMY"
+CRISIS_SCOPES = ("NATIONAL", "REGION")
+
+
+def crisis_scope() -> str:
+    """The scope the player's screen and the AI put in a new ResolveIndependenceCommand."""
+    return "REGION" if os.environ.get(REGIONAL_AUTONOMY_FLAG, "").strip() == "1" else "NATIONAL"
 
 QUAD_COMPLIANT = 0
 QUAD_UNREST = 1
@@ -199,8 +212,8 @@ def compute_region_independence_metrics(
         c_weighted += sz * min(100.0, base_c + res_bonus)
     identity_c = (c_weighted / pop_sum) if pop_sum > 0.0 else 10.0
 
-    # 2) Autonomy A from colony governance law + subject status
-    col_law = int(state.country_laws[oc, LAW_SLOT_COLONY]) if state.country_laws.shape[1] > LAW_SLOT_COLONY else 1
+    # 2) Autonomy A from the colony governance law in force in this region (own exception, else national) + subject status
+    col_law = effective_law(state, region_idx, LAW_SLOT_COLONY)
     a_by_law = {0: 10.0, 1: 35.0, 2: 70.0, 3: 90.0}
     autonomy_a = a_by_law.get(col_law, 35.0)
     subj_type = int(state.country_subject_type[oc]) if state.country_subject_type.shape[0] > oc else 0
@@ -213,7 +226,7 @@ def compute_region_independence_metrics(
 
     # 3) Extraction/tax intensity T from tax level & life-support oxygen tax
     tax_lvl = int(state.country_tax_level[oc])
-    ls_law = int(state.country_laws[oc, LAW_SLOT_LIFE_SUPPORT])
+    ls_law = effective_law(state, region_idx, LAW_SLOT_LIFE_SUPPORT)
     taxation_t = min(100.0, max(0.0, (tax_lvl - 1) * 15.0 + 10.0 + (25.0 if ls_law == 0 else 0.0)))
 
     will_w = float(round(min(100.0, max(0.0, 0.35 * (100.0 - autonomy_a) + 0.35 * taxation_t + 0.30 * identity_c))))
@@ -358,6 +371,18 @@ def update_independence_week(state: SimState) -> list[dict]:
     return events
 
 
+def _apply_colony_law(state: SimState, cid: int, rid: int, value: int, scope: str) -> None:
+    """The D03 change of an autonomy (2) / federation (3) answer. D03 values rise with autonomy (A = 10/35/70/90)."""
+    if scope == "REGION":  # R2D-APP-11: this region only; never less autonomy than it already has
+        if effective_law(state, rid, LAW_SLOT_COLONY) < value:
+            set_region_law(state, rid, LAW_SLOT_COLONY, value,
+                           "federal_delegation" if value == 3 else "regional_autonomy", "charter")
+        return
+    state.country_laws[cid, LAW_SLOT_COLONY] = np.int16(value)
+    if effective_law(state, rid, LAW_SLOT_COLONY) < value:  # the region's own lower law would hide the national answer
+        end_region_law(state, rid, LAW_SLOT_COLONY)
+
+
 def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand) -> dict | None:
     """Handle one of the 4 negotiation crisis resolutions (Master Plan §8.4.3)."""
     rid = int(cmd.region_id)
@@ -371,13 +396,15 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
     valid_choices = {"GRANT_AUTONOMY", "FEDERAL_COMPACT", "PEACEFUL_INDEPENDENCE", "CRACKDOWN"}
     if choice not in valid_choices:
         return None
+    if cmd.scope not in CRISIS_SCOPES:
+        return None
     if not any(int(c["region_id"]) == rid for c in state.independence_crises):
         return None
 
     state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) != rid]
 
     if choice == "GRANT_AUTONOMY":
-        state.country_laws[cid, LAW_SLOT_COLONY] = np.int16(2)
+        _apply_colony_law(state, cid, rid, 2, cmd.scope)
         state.region_crisis_weeks[rid] = 0
         if state.region_crisis_stage.shape[0] > rid:
             state.region_crisis_stage[rid] = np.int8(0)
@@ -385,7 +412,7 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
         return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
 
     if choice == "FEDERAL_COMPACT":
-        state.country_laws[cid, LAW_SLOT_COLONY] = np.int16(3)
+        _apply_colony_law(state, cid, rid, 3, cmd.scope)
         state.region_crisis_weeks[rid] = 0
         if state.region_crisis_stage.shape[0] > rid:
             state.region_crisis_stage[rid] = np.int8(0)
@@ -566,6 +593,8 @@ def release_region_as_subject(state: SimState, cmd: ReleaseRegionCommand) -> dic
     # Transfer regions and country-owned buildings
     for r in valid_rids:
         state.region_owner_country_id[r] = new_cid
+        if np.any(state.lawovr_slot == LAW_SLOT_COLONY):  # autonomy the former overlord delegated ends with its rule
+            end_region_law(state, r, LAW_SLOT_COLONY)
         state.region_crisis_weeks[r] = 0
         state.region_turmoil[r] = np.float32(max(0.0, float(state.region_turmoil[r]) * 0.3))
         if new_market_id >= 0:
