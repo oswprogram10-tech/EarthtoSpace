@@ -162,19 +162,15 @@ def earth_water() -> np.ndarray:
     if _EARTH_WATER is None:
         from PIL import Image
 
-        a = np.asarray(Image.open(EARTH_IDS).convert("RGB"), dtype=np.int32)
-        uid = (a[..., 0] << 16) | (a[..., 1] << 8) | a[..., 2]
-        _EARTH_WATER = (uid >= UID_SEA_MIN).astype(np.float32)
+        with Image.open(EARTH_IDS) as im:
+            red = np.asarray((im if im.mode == "RGB" else im.convert("RGB")).getchannel(0))
+        # id = R<<16 | G<<8 | B and UID_SEA_MIN has no low bits, so the red byte alone decides sea/lake
+        _EARTH_WATER = (red >= UID_SEA_MIN >> 16).astype(np.float32)
     return _EARTH_WATER
 
 
-def earth_albedo(level: int) -> np.ndarray:
-    """RGBA8 equirect albedo: sea / land tinted by latitude, polar ice. Level 0 = 1024x512, 1 = 2048x1024, 2 = 4096x2048."""
-    water = earth_water()
-    step = {0: 4, 1: 2, 2: 1}[level]
-    w = water.reshape(2048 // step, step, 4096 // step, step).mean(axis=(1, 3))
-    hgt, wid = w.shape
-    lat = np.linspace(90, -90, hgt)[:, None] * np.ones((1, wid))
+def _earth_rgba(lat: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """RGBA8 colour of cells at latitude ``lat`` (deg) with water share ``w`` (0..1): the globe's colour formula."""
     ice = np.clip((np.abs(lat) - 62.0) / 10.0, 0, 1) * (lat < 0) + np.clip((np.abs(lat) - 72.0) / 8.0, 0, 1) * (lat > 0)
     arid = np.exp(-((np.abs(lat) - 24.0) / 9.0) ** 2)
     land = np.stack([0.30 + 0.28 * arid, 0.34 + 0.12 * arid, 0.18 + 0.08 * arid], -1)
@@ -182,10 +178,30 @@ def earth_albedo(level: int) -> np.ndarray:
     sea = np.stack([0.03 + 0 * lat, 0.08 + 0 * lat, 0.20 + 0 * lat], -1)
     sea = sea * (1 - ice[..., None] * 0.7) + 0.8 * ice[..., None] * 0.7
     rgb = land * (1 - w[..., None]) + sea * w[..., None]
-    out = np.empty((hgt, wid, 4), np.uint8)
+    out = np.empty((*w.shape, 4), np.uint8)
     out[..., :3] = np.clip(rgb * 255, 0, 255).astype(np.uint8)
     out[..., 3] = np.clip(w * 255, 0, 255).astype(np.uint8)  # alpha = water (specular)
     return out
+
+
+def earth_albedo(level: int) -> np.ndarray:
+    """RGBA8 equirect albedo: sea / land tinted by latitude, polar ice. Level 0 = 1024x512, 1 = 2048x1024, 2 = 4096x2048.
+
+    A cell averages step x step water flags, so its water share is one of k / step^2 exactly. The formula therefore
+    runs once per (latitude row, k) and every cell looks its colour up: same bytes as running it on every cell."""
+    step = {0: 4, 1: 2, 2: 1}[level]
+    hgt, wid, cells = 2048 // step, 4096 // step, step * step
+    k = earth_water().astype(np.uint8)
+    while k.shape[0] > hgt:  # water flags per cell, 0..cells
+        k = k[0::2] + k[1::2]
+        k = k[:, 0::2] + k[:, 1::2]
+    lat = np.linspace(90, -90, hgt)[:, None] * np.ones((1, cells + 1))
+    share = np.broadcast_to(np.arange(cells + 1, dtype=np.float32) / cells, lat.shape)
+    lut = _earth_rgba(lat, share).view(np.uint32)[..., 0]  # one RGBA8 cell per item, moved whole
+    out = np.empty((hgt, wid), np.uint32)
+    for r in range(hgt):
+        np.take(lut[r], k[r], out=out[r], mode="clip")
+    return out.view(np.uint8).reshape(hgt, wid, 4)
 
 
 def _moon_manifest() -> dict:
