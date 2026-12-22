@@ -29,6 +29,8 @@ from game.core.constants import (
 )
 from game.core.engine import SimulationCore
 from game.core.state import SimState
+from game.core.week_label import week_date as _week_date
+from game.economy.cargo_eta import cargo_eta as _cargo_eta
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
 from game.economy import life_support_account as _ls_account
@@ -333,7 +335,11 @@ class InTransitCargoEntry:
     dest_name: str
     good_name: str
     qty: float
-    eta_week: int
+    eta_week: int  # stored arrival week of the current leg; stale while waiting for a window (see status)
+    # ETS-M5C-WEEK-DISPLAY-TRUTH-R1 (game.economy.cargo_eta): what may truthfully be said, in top-bar dates
+    status: str = ""  # e.g. "구간 1/2 2035년 W05 중계지 … 도착 예정 …" or "… 창 대기 — 다음 창 2036년 W03 (…)"
+    state: str = ""  # cargo_eta.MOVING / WAITING / BLOCKED
+    status_short: str = ""  # the table cell: the leading fact of ``status`` (which is the cell's tooltip)
 
 
 @dataclass(frozen=True, slots=True)
@@ -642,9 +648,8 @@ def _settlement_view(st, p_cid: int):
 
 
 def _format_week_date(week: int, start_year: int = 2035) -> str:
-    yr = start_year + (week // 52)
-    wk = (week % 52) + 1
-    return f"{yr}년 W{wk:02d}"
+    """The top bar's date words; shared with every screen through game.core.week_label."""
+    return _week_date(week, start_year)
 
 
 def _pause_found(st, bill: dict) -> str:
@@ -1275,6 +1280,9 @@ def build_state_diff(
                 good_name=GOOD_DISPLAY_NAMES.get(gc, gc),
                 qty=float(st.escrow_qty[es]),
                 eta_week=int(st.escrow_eta_week[es]),
+                status=(eta := _cargo_eta(st, es)).text,
+                state=eta.state,
+                status_short=eta.short,
             )
         )
 
