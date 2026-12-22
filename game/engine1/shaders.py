@@ -43,6 +43,7 @@ uniform vec4 u_ring;       // inner, outer, inner_clear_v, opacity (0 = no ring)
 uniform vec2 u_gap;
 uniform float u_ring_shadow;
 uniform vec3 u_ring_color;
+uniform int u_glow_only;   // star with a registered model: the glow only; the model itself is the disc
 
 const float PI = 3.14159265358979;
 
@@ -110,6 +111,7 @@ void main() {
         float d2 = dot(ro_b, ro_b) - b * b;
         float glow = exp(-max(d2 - 1.0, 0.0) * 0.9) * 0.6 + 0.25 / (1.0 + 6.0 * max(d2 - 1.0, 0.0));
         if (tP > 0.0) {
+            if (u_glow_only == 1) discard;  // never under the model: a model that emits nothing must show as dark
             vec3 p = ro_b + rd_b * tP;
             float mu = clamp(dot(normalize(p), -rd_b), 0.0, 1.0);
             emis = u_color * (0.55 + 0.45 * mu) * 1.4;
@@ -484,6 +486,10 @@ uniform float u_ambient;
 uniform vec4 u_base;       // baseColorFactor (linear)
 uniform sampler2D u_tex;   // base colour (sRGB texture: sampled as linear)
 uniform int u_has_tex;
+uniform vec3 u_emis;       // emissiveFactor x KHR_materials_emissive_strength (linear)
+uniform sampler2D u_emis_tex;  // emission (sRGB texture: sampled as linear)
+uniform int u_has_emis_tex;
+uniform float u_emis_gain; // the star's emission scale of the existing disc (1 for other bodies)
 uniform int u_alpha_mode;  // 0 opaque, 1 mask, 2 blend
 uniform float u_cutoff;
 uniform int u_star;        // 1: emission only (the star)
@@ -495,9 +501,12 @@ void main() {
     if (u_alpha_mode == 1 && c.a < u_cutoff) discard;
     float a = u_alpha_mode == 2 ? c.a : 1.0;
     if (a <= 0.002) discard;
-    if (u_star == 1) {
+    vec3 e = u_emis;
+    if (u_has_emis_tex == 1) e *= texture(u_emis_tex, v_uv).rgb;
+    e *= u_emis_gain;
+    if (u_star == 1) {  // glTF emission only: the base colour of a star model is not light
         o_lit = vec4(0.0);
-        o_emis = vec4(c.rgb * 1.4, 1.0);
+        o_emis = vec4(e, a);
         gl_FragDepth = log_depth(v_z);
         return;
     }
@@ -515,7 +524,7 @@ void main() {
     } else {
         o_lit = vec4(c.rgb * (u_ambient + u_si * ndl * vis), a);
     }
-    o_emis = vec4(0.0);
+    o_emis = max(u_emis.r, max(u_emis.g, u_emis.b)) > 0.0 ? vec4(e, a) : vec4(0.0);  // glTF emission adds light
     gl_FragDepth = log_depth(v_z);
 }
 """

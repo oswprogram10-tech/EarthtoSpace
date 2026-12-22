@@ -13,7 +13,10 @@ Checks (numbers for a person, and pass/fail where a rule is clear):
   model's own texture with a reference map (Earth: the game's land/sea map) under the 8 ways a map can be put on
   wrongly (turned by 90/180/270 degrees of longitude, mirrored, upside down);
 * ``near_far_check``: the Moon's near side (dark maria) faces longitude 0;
-* ``scale_check``: the mesh in metres (pack unit applied) against main's radius (catches a 1000x unit mistake).
+* ``scale_check``: the mesh in metres (pack unit applied) against main's radius (catches a 1000x unit mistake). The
+  mesh's radius is the geometric mean of the semi-axes of the ellipsoid fitted to its body vertices (= the volume-
+  equivalent radius of an ellipsoid), so a tri-axial body such as Haumea (1161 x 852 x 513 km) is judged by its
+  shape and not by how its vertices happen to be spread. The model itself is never rescaled.
 """
 
 from __future__ import annotations
@@ -41,8 +44,9 @@ SUN_TILT_DEG = -25.0  # orbit tilt: the sun ends up about 20 degrees NORTH of th
 FORCE = {0: (1e30, 2e30), 1: (-1.0, 1e30), 2: (-2.0, -1.0)}  # LodSelector thresholds that hold one engine level
 RING_TOL = 0.15  # equatorial radii: model ring edges against the existing view's. TODO(balance): presentation check
 ORIENT_MIN = 0.75  # land/sea agreement the right orientation must reach. TODO(balance): presentation check
-IRREGULAR_SCALE = (0.75, 1.35)  # small irregular bodies: mean vertex radius / main's radius. TODO(balance)
+IRREGULAR_SCALE = (0.75, 1.35)  # small irregular bodies: mesh radius / main's radius. TODO(balance)
 ROUND_SCALE = (0.97, 1.03)
+FIT_RMS_MAX = 0.05  # ellipsoid fit: rms of (|M^1/2 (v - c)| - 1) above this = not an ellipsoid. TODO(balance)
 
 
 def _engine_spec() -> dict:
@@ -106,11 +110,49 @@ def models_unit(models, body_id: str, level: int) -> float:
 
 
 # ---------------------------------------------------------------------------------------------- checks
+def fit_ellipsoid(v: np.ndarray) -> dict | None:
+    """Least-squares ellipsoid (any centre and orientation) through points ``v`` (N, 3): {"centre", "axes" (semi-axes,
+    largest first, input units), "rms"}; None when the points do not describe one (too few, flat, or not definite)."""
+    v = np.asarray(v, np.float64)
+    v = np.unique(v, axis=0)
+    if len(v) < 9:
+        return None
+    s = float(np.abs(v).max()) or 1.0
+    x, y, z = (v / s).T  # scaled to about 1 for a well-conditioned system
+    d = np.stack([x * x, y * y, z * z, 2 * x * y, 2 * x * z, 2 * y * z, 2 * x, 2 * y, 2 * z], 1)
+    p, *_ = np.linalg.lstsq(d, np.ones(len(v)), rcond=None)
+    a = np.array([[p[0], p[3], p[4]], [p[3], p[1], p[5]], [p[4], p[5], p[2]]])
+    if abs(np.linalg.det(a)) < 1e-12:
+        return None
+    c = -np.linalg.solve(a, p[6:9])
+    k = 1.0 + c @ a @ c
+    if not np.isfinite(k) or k <= 0:
+        return None
+    lam = np.linalg.eigvalsh(a / k)
+    if lam.min() <= 0:
+        return None
+    m = a / k
+    q = np.sqrt(np.maximum(np.einsum("ni,ij,nj->n", v / s - c, m, v / s - c), 0.0))
+    return {"centre": c * s, "axes": np.sort(1.0 / np.sqrt(lam))[::-1] * s, "rms": float(np.sqrt(np.mean((q - 1.0) ** 2)))}
+
+
 def scale_check(mesh: BodyMesh, metres_per_unit: float, ref) -> dict:
-    r_m = mesh.body_radius * metres_per_unit
+    """The mesh radius in metres against main's radius. Radius = geometric mean of the fitted ellipsoid's semi-axes;
+    if the body vertices are not an ellipsoid (an irregular body), the mean vertex distance is used and said so."""
+    body = [p.vertices[:, :3] for p in mesh.parts if p.kind == "body"] or [p.vertices[:, :3] for p in mesh.parts]
+    fit = fit_ellipsoid(np.concatenate(body))
+    vm = mesh.body_radius * metres_per_unit
+    if fit is not None and fit["rms"] <= FIT_RMS_MAX:
+        axes = fit["axes"] * metres_per_unit
+        r_m, method = float(np.prod(axes) ** (1.0 / 3.0)), "ellipsoid_geometric_mean"
+    else:
+        axes, r_m, method = None, vm, "mean_vertex_distance"
     k = r_m / ref.mean_radius_m
     lo, hi = IRREGULAR_SCALE if ref.radius_kind == "area_equivalent" else ROUND_SCALE
-    return {"mean_vertex_radius_m": r_m, "main_radius_m": ref.mean_radius_m, "ratio": k,
+    return {"radius_m": r_m, "method": method, "main_radius_m": ref.mean_radius_m, "main_radius_kind": ref.radius_kind,
+            "ratio": k, "ellipsoid_semi_axes_m": None if axes is None else [float(x) for x in axes],
+            "ellipsoid_fit_rms": None if fit is None else fit["rms"], "mean_vertex_radius_m": vm,
+            "mean_vertex_ratio": vm / ref.mean_radius_m,
             "extent_m": [float(x) * metres_per_unit for x in mesh.extent("body")], "ok": bool(lo <= k <= hi)}
 
 

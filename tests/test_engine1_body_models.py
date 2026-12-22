@@ -450,7 +450,7 @@ def test_check_tool_passes_a_good_folder_and_names_no_path(gl, folder, tmp_path)
     assert all(v["ok"] for v in rep["representative"].values())
     text = (tmp_path / "out" / T.REPORT).read_text(encoding="utf-8")
     assert str(folder[0]) not in text and str(tmp_path) not in text
-    assert len(list((tmp_path / "out").glob("*.png"))) == 126 * 3 + 42 * 3 + 1
+    assert len(list((tmp_path / "out").glob("*.png"))) == 126 * 3 + 42 * 3 + 2  # + bennu and (R2) sun checks
 
 
 def test_check_tool_reports_wrong_files(gl, folder, tmp_path):

@@ -99,10 +99,27 @@ def ring_texture() -> np.ndarray:
     return a
 
 
+def sun_texture(w: int = 64, h: int = 32) -> np.ndarray:
+    """An emission map with a pattern of its own (yellow, a green band around longitude 0): its pixels can be told
+    apart from the existing disc's flat colour."""
+    rgb = np.zeros((h, w, 3), np.float64)
+    rgb[...] = (255, 200, 60)
+    lon = np.linspace(-180, 180, w, endpoint=False) + 180.0 / w
+    rgb[:, np.abs(lon) <= 30.0] = (40, 255, 40)
+    return np.concatenate([rgb, np.full((h, w, 1), 255.0)], -1).astype(np.uint8)
+
+
+# the material of the real Sun file (Windows review of R1): black base colour, light only from the emission
+SUN_LIKE = {"base_factor": (0.0, 0.0, 0.0, 1.0), "base_texture": False, "emissive": (1.0, 1.0, 1.0)}
+
+
 def build_glb(parts, extras: dict) -> bytes:
-    """parts: list of dicts {pos, nrm, uv, faces, image (RGBA array), alpha ("OPAQUE"/"BLEND"), double, name}."""
+    """parts: list of dicts {pos, nrm, uv, faces, image (RGBA array), alpha ("OPAQUE"/"BLEND"), double, name,
+    and optionally base_factor (RGBA), base_texture (False: none), emissive (factor), emissive_image (RGBA array),
+    emissive_strength (KHR_materials_emissive_strength), emissive_uv (texCoord of the emission texture)}."""
     blob = b""
     views, accs, meshes, nodes, images, textures, materials = [], [], [], [], [], [], []
+    extensions_used = set()
 
     def add(data: bytes, target=None) -> int:
         nonlocal blob
@@ -121,32 +138,60 @@ def build_glb(parts, extras: dict) -> bytes:
                      "count": len(pos), "type": "VEC3"})
         accs.append({"bufferView": add(np.asarray(p["uv"], "<f4").tobytes(), 34962), "componentType": 5126,
                      "count": len(pos), "type": "VEC2"})
+        if p.get("uv1"):  # a second UV set (a copy), to test a material that names it
+            accs.append({"bufferView": add(np.asarray(p["uv"], "<f4").tobytes(), 34962), "componentType": 5126,
+                         "count": len(pos), "type": "VEC2"})
         faces = np.asarray(p["faces"]).reshape(-1).astype(idx_dt)
+        a_idx = len(accs)
         accs.append({"bufferView": add(faces.tobytes(), 34963), "componentType": idx_ct, "count": len(faces), "type": "SCALAR"})
-        images.append({"bufferView": add(png(p["image"])), "mimeType": "image/png"})
-        textures.append({"source": len(images) - 1, "sampler": 0})
-        materials.append({"pbrMetallicRoughness": {"baseColorTexture": {"index": len(textures) - 1}, "metallicFactor": 0.0},
-                          "alphaMode": p.get("alpha", "OPAQUE"), "doubleSided": bool(p.get("double", False))})
-        meshes.append({"primitives": [{"attributes": {"POSITION": a_pos, "NORMAL": a_pos + 1, "TEXCOORD_0": a_pos + 2},
-                                       "indices": a_pos + 3, "material": len(materials) - 1, "mode": 4}]})
+        pbr = {"metallicFactor": 0.0}
+        if p.get("base_texture", True):
+            images.append({"bufferView": add(png(p["image"])), "mimeType": "image/png"})
+            textures.append({"source": len(images) - 1, "sampler": 0})
+            pbr["baseColorTexture"] = {"index": len(textures) - 1}
+        if "base_factor" in p:
+            pbr["baseColorFactor"] = list(p["base_factor"])
+        mat = {"pbrMetallicRoughness": pbr, "alphaMode": p.get("alpha", "OPAQUE"), "doubleSided": bool(p.get("double", False))}
+        if "emissive" in p:
+            mat["emissiveFactor"] = list(p["emissive"])
+        if p.get("emissive_image") is not None:
+            images.append({"bufferView": add(png(p["emissive_image"])), "mimeType": "image/png"})
+            textures.append({"source": len(images) - 1, "sampler": 0})
+            mat["emissiveTexture"] = {"index": len(textures) - 1, **({"texCoord": p["emissive_uv"]} if "emissive_uv" in p else {})}
+        if "emissive_strength" in p:
+            mat["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": p["emissive_strength"]}}
+            extensions_used.add("KHR_materials_emissive_strength")
+        materials.append(mat)
+        attrs = {"POSITION": a_pos, "NORMAL": a_pos + 1, "TEXCOORD_0": a_pos + 2, **({"TEXCOORD_1": a_pos + 3} if p.get("uv1") else {})}
+        meshes.append({"primitives": [{"attributes": attrs, "indices": a_idx, "material": len(materials) - 1, "mode": 4}]})
         nodes.append({"name": p.get("name", f"part{k}"), "mesh": len(meshes) - 1})
     root = {"name": "root", "children": list(range(1, len(nodes) + 1)), "extras": extras}
     doc = {"asset": {"version": "2.0", "generator": "EarthtoSpace render test fixture"}, "scene": 0,
            "scenes": [{"nodes": [0]}], "nodes": [root] + nodes,
            "meshes": meshes, "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(blob)}],
            "images": images, "samplers": [{"wrapS": 10497, "wrapT": 33071}], "textures": textures, "materials": materials}
+    if extensions_used:
+        doc["extensionsUsed"] = sorted(extensions_used)
     return F.glb(doc, blob)
 
 
 def body_glb(body_id: str, lod: int, unit: float, *, texture=None, ring=None, ring_tilt=0.0, flattening=None,
-             scale_error: float = 1.0) -> bytes:
+             scale_error: float = 1.0, material: dict | None = None, axes_km=None) -> bytes:
+    """``material``: extra material keys of build_glb for the surface (the Sun gets SUN_LIKE with an emission map
+    unless given); ``axes_km``: (x, y, z) semi-axes of a tri-axial body instead of main's radius."""
     ref = C.body_table()[body_id]
     eq = ref.radius_m if ref.radius_kind == "equatorial" else None
     big = (eq or ref.mean_radius_m) / unit * scale_error
     seg = F.SEGMENTS[lod]
     pos, nrm, uv, faces = globe(big, seg, ref.flattening if flattening is None else flattening)
+    if axes_km is not None:  # scale the unit sphere per axis; normals of an ellipsoid: divide by the axes
+        ax = np.asarray(axes_km, np.float64) * 1000.0 / unit * scale_error
+        pos, nrm = pos / big * ax, nrm / ax
+        nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     tex = marked_texture() if texture is None else texture
-    parts = [{"pos": pos, "nrm": nrm, "uv": uv, "faces": faces, "image": tex, "name": "Surface"}]
+    if material is None and body_id == "sun":
+        material = {**SUN_LIKE, "emissive_image": sun_texture()}
+    parts = [{"pos": pos, "nrm": nrm, "uv": uv, "faces": faces, "image": tex, "name": "Surface", **(material or {})}]
     if ring is not None:
         rp, rn, ruv, rf = annulus(ring[0] * big, ring[1] * big, 48, ring_tilt)
         parts.append({"pos": rp, "nrm": rn, "uv": ruv, "faces": rf, "image": ring_texture(), "alpha": "BLEND",

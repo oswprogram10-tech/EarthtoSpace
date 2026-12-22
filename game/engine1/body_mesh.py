@@ -7,8 +7,8 @@ frame of the registration contract (+Y north pole, +Z longitude 0, +X longitude 
 node transforms baked in. Nothing here knows the unit or the display size: the renderer scales by
 ``metres_per_unit`` (P/M 1e6, S 1) and by the display factor of the space it draws in.
 
-Parts: every triangle primitive becomes one ``Part`` with its material (base colour factor and texture, alpha mode,
-double-sidedness). Parts are also sorted by shape for the checks: ``ring`` (flat annulus in the equatorial plane,
+Parts: every triangle primitive becomes one ``Part`` with its material (base colour factor and texture, emission
+factor and texture with ``KHR_materials_emissive_strength``, alpha mode, double-sidedness). Parts are also sorted by shape for the checks: ``ring`` (flat annulus in the equatorial plane,
 away from the centre), ``shell`` (closed surface clearly larger than the body: an atmosphere or cloud layer) and
 ``body``.
 """
@@ -57,10 +57,18 @@ class Part:
     kind: str = "body"  # "body" | "ring" | "shell"
     name: str = ""
     has_uv: bool = True
+    emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)  # linear: emissiveFactor x emissive_strength
+    emissive_image: int | None = None  # index into BodyMesh.images (sRGB, like the base colour)
+    emissive_wrap: tuple[int, int] = (REPEAT, REPEAT)
 
     @property
     def triangles(self) -> int:
         return len(self.indices) // 3
+
+    @property
+    def emits(self) -> bool:
+        """glTF: emission = emissiveFactor x emissiveTexture; a factor of 0 (the default) emits nothing."""
+        return max(self.emissive) > 0.0
 
 
 @dataclass
@@ -78,6 +86,10 @@ class BodyMesh:
     @property
     def vertices(self) -> int:
         return sum(len(p.vertices) for p in self.parts)
+
+    @property
+    def emits(self) -> bool:
+        return any(p.emits for p in self.parts)
 
     def extent(self, kind: str | None = None) -> np.ndarray:
         """(3,) largest |coordinate| per axis (model units) over the parts of ``kind`` (all when None)."""
@@ -157,6 +169,18 @@ def _decode_image(raw: bytes) -> np.ndarray:
         return np.asarray(im.convert("RGBA"), dtype=np.uint8).copy()
 
 
+def _texture(tex_info, textures, samplers, image_index) -> tuple[int | None, tuple[int, int]]:
+    image, wrap = None, (REPEAT, REPEAT)
+    if tex_info is not None:
+        t = textures[tex_info["index"]]
+        if "source" in t:
+            image = image_index[t["source"]]
+        if "sampler" in t:
+            s = samplers[t["sampler"]]
+            wrap = (int(s.get("wrapS", REPEAT)), int(s.get("wrapT", REPEAT)))
+    return image, wrap
+
+
 def _smooth_normals(pos: np.ndarray, faces: np.ndarray) -> np.ndarray:
     a, b, c = pos[faces[:, 0]], pos[faces[:, 1]], pos[faces[:, 2]]
     fn = np.cross(b - a, c - a)  # area weighted
@@ -225,17 +249,19 @@ def _build(d: _Doc, extras: dict) -> BodyMesh:
             mat = materials[prim["material"]] if "material" in prim else {}
             pbr = mat.get("pbrMetallicRoughness") or {}
             tex_info = pbr.get("baseColorTexture")
-            uv_set = int(tex_info.get("texCoord", 0)) if tex_info else 0
-            uv_key = f"TEXCOORD_{uv_set}"
+            emis_info = mat.get("emissiveTexture")
+            sets = {int(t.get("texCoord", 0)) for t in (tex_info, emis_info) if t is not None}
+            if len(sets) > 1:  # one UV per vertex here: refuse rather than map one of them wrongly
+                raise MeshError(f"node {node.get('name', ni)}: base colour and emission use different UV sets")
+            uv_key = f"TEXCOORD_{sets.pop() if sets else 0}"
             uv = d.accessor(attrs[uv_key])[:, :2] if uv_key in attrs else np.zeros((len(pos), 2))
-            image, wrap = None, (REPEAT, REPEAT)
-            if tex_info is not None:
-                t = textures[tex_info["index"]]
-                if "source" in t:
-                    image = image_index[t["source"]]
-                if "sampler" in t:
-                    s = samplers[t["sampler"]]
-                    wrap = (int(s.get("wrapS", REPEAT)), int(s.get("wrapT", REPEAT)))
+            image, wrap = _texture(tex_info, textures, samplers, image_index)
+            e_image, e_wrap = _texture(emis_info, textures, samplers, image_index)
+            strength = float(((mat.get("extensions") or {}).get("KHR_materials_emissive_strength") or {})
+                             .get("emissiveStrength", 1.0))
+            emissive = tuple(float(x) * strength for x in mat.get("emissiveFactor", (0.0, 0.0, 0.0)))
+            if len(emissive) != 3 or not all(math.isfinite(x) and x >= 0.0 for x in emissive):
+                raise MeshError(f"node {node.get('name', ni)}: emissiveFactor is not 3 finite values >= 0")
             bc = tuple(float(x) for x in pbr.get("baseColorFactor", (1.0, 1.0, 1.0, 1.0)))
             verts = np.concatenate([p_world, n, uv], 1).astype(np.float32)
             if not np.isfinite(verts).all():
@@ -243,7 +269,8 @@ def _build(d: _Doc, extras: dict) -> BodyMesh:
             idx = (faces[:, ::-1] if flip else faces).reshape(-1).astype(np.uint32)
             parts.append(Part(verts, idx, bc, image, wrap, ALPHA_MODES.get(mat.get("alphaMode", "OPAQUE"), OPAQUE),
                               float(mat.get("alphaCutoff", 0.5)), bool(mat.get("doubleSided", False)),
-                              name=str(node.get("name", f"node{ni}")) + (f"#{pi}" if pi else ""), has_uv=uv_key in attrs))
+                              name=str(node.get("name", f"node{ni}")) + (f"#{pi}" if pi else ""), has_uv=uv_key in attrs,
+                              emissive=emissive, emissive_image=e_image, emissive_wrap=e_wrap))
     if not parts:
         raise MeshError("no triangles to draw")
     mesh = BodyMesh(parts, images, dict(extras))
@@ -295,10 +322,12 @@ def linear_color(c) -> tuple[float, float, float, float]:
 
 
 # ---------------------------------------------------------------------------------------------- CPU sampling
-def sample_surface(mesh: BodyMesh, lat_deg: np.ndarray, lon_deg: np.ndarray, kind: str = "body") -> np.ndarray:
+def sample_surface(mesh: BodyMesh, lat_deg: np.ndarray, lon_deg: np.ndarray, kind: str = "body",
+                   channel: str = "base") -> np.ndarray:
     """(N, 4) linear RGBA of the outermost ``kind`` surface along body-fixed directions (lat, lon), by casting a ray
     from outside toward the centre and reading the material colour (texture x factor) at the hit. NaN where no
-    surface is hit. For the orientation checks (prime meridian, poles, handedness); CPU, use a coarse level."""
+    surface is hit. For the orientation checks (prime meridian, poles, handedness); CPU, use a coarse level.
+    ``channel="emissive"``: the emission instead (emissiveFactor x emissiveTexture; alpha 1)."""
     la, lo = np.radians(np.asarray(lat_deg, np.float64)), np.radians(np.asarray(lon_deg, np.float64))
     dirs = np.stack([np.cos(la) * np.sin(lo), np.sin(la), np.cos(la) * np.cos(lo)], -1).reshape(-1, 3)
     out = np.full((len(dirs), 4), np.nan)
@@ -329,9 +358,14 @@ def sample_surface(mesh: BodyMesh, lat_deg: np.ndarray, lon_deg: np.ndarray, kin
             fj = f[j]
             uv = (v[fj[:, 0], 6:8] * (1 - uu - ww)[:, None] + v[fj[:, 1], 6:8] * uu[:, None]
                   + v[fj[:, 2], 6:8] * ww[:, None])
-            col = np.tile(np.asarray(p.base_color, np.float64), (len(d), 1))
-            if p.image is not None and p.has_uv:
-                col = col * _sample(mesh.images[p.image], uv, p.wrap)
+            if channel == "emissive":
+                col = np.tile(np.asarray((*p.emissive, 1.0), np.float64), (len(d), 1))
+                if p.emissive_image is not None and p.has_uv:
+                    col[:, :3] *= _sample(mesh.images[p.emissive_image], uv, p.emissive_wrap)[:, :3]
+            else:
+                col = np.tile(np.asarray(p.base_color, np.float64), (len(d), 1))
+                if p.image is not None and p.has_uv:
+                    col = col * _sample(mesh.images[p.image], uv, p.wrap)
             idx = np.arange(i0, i0 + len(d))[better]
             out[idx] = col[better]
             best[idx] = rr[better]
