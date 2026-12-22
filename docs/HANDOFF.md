@@ -1,6 +1,8 @@
 # 인계 문서 (Antigravity → Claude Code)
 
-작성일: 2026-12-22. 최신: **전력 부족이 화면·AI·독립 판정에 보이도록 수정**(브랜치 `claude/laughing-gauss-9e1bhj`, 연료 구매 수정 후보 `3d28490` 위 별도 커밋, main 병합·PR·배포 없음, 독립 검수 대기, 보고서 `docs/power_shortage_shown_report.md`). 비교한 실행의 경제 결과는 매주 같고 전력 수요·부족률 표시만 달라진다. 2035·1957·M1 상태 해시가 바뀐다.
+작성일: 2026-12-22. 최신: **아르카디아 보급 탭 + 전력 수정 통합 검수**(브랜치 `review/arcadia-power-integration-r1` = `fb5132c` + `fe45f03`, 옛 정전을 전제로 한 테스트 1개를 실제 연료 부족 조건으로 변경, main 병합·PR·활성화 없음, Windows 검수 대기, `docs/arcadia_power_integration_review.md`).
+
+이전 최신: **전력 부족이 화면·AI·독립 판정에 보이도록 수정**(브랜치 `claude/laughing-gauss-9e1bhj`, 연료 구매 수정 후보 `3d28490` 위 별도 커밋, main 병합·PR·배포 없음, 독립 검수 대기, 보고서 `docs/power_shortage_shown_report.md`). 비교한 실행의 경제 결과는 매주 같고 전력 수요·부족률 표시만 달라진다. 2035·1957·M1 상태 해시가 바뀐다.
 
 이전 최신: **우주 기지 전력 부족 규칙 수정**(별도 브랜치 `claude/laughing-gauss-9e1bhj`, `origin/main` `ff7dbf9` 기준, main 병합·PR·배포 없음, 독립 검수 대기, 보고서 `docs/space_power_input_cash_report.md`). 핵연료 값이 급등한 주에 우주 기지의 발전·방열 시설이 현금이 있어도 연료를 덜 사던 문제. 2035 우주 기지 전력 부족 400주 4~152 → 0, 1,000주 226~343 → 0. 2035 결과 해시가 기본으로 달라진다. 아르카디아 후보와 합칠 때 그쪽 테스트 1개 갱신 필요.
 
