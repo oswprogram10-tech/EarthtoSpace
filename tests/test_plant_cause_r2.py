@@ -26,7 +26,7 @@ from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
 from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
-from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_LIFE_SUPPORT  # noqa: E402
+from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_LIFE_SUPPORT, TIER_POWER  # noqa: E402
 from game.core.experiment_save import context_of  # noqa: E402
 from game.core.persistence import load_simulation, save_simulation  # noqa: E402
 from game.core.state_diff import build_state_diff  # noqa: E402
@@ -165,6 +165,97 @@ def test_partly_fuelled_week_is_read_back_from_the_generation(w197):
     _week(core)
     assert float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]) == pytest.approx(0.35 * 360.0, rel=1e-4)
     assert "이번 주 발전 126" in pc.base_lines(st, r)[0] and "지난주 투입이 35%였기 때문" in pc.base_lines(st, r)[0]
+
+
+# ------------------------------------------------------------------------------------------------ R3: last week does not move
+def _generation_line(st, r: int) -> str:
+    return next((x for x in pc.base_lines(st, r) if x.startswith("이번 주 발전")), "")
+
+
+@pytest.fixture(scope="module")
+def w198_at_35(w197):
+    """The review's save: W198 finished with the reactor at 35 % of its fuel (1.575 of 4.5)."""
+    core, st, r, b = _branch(w197[1], stock=1.575)
+    _week(core)
+    assert float(st.bldg_min_input_ratio[b]) == pytest.approx(0.35, abs=1e-6)
+    st.region_stockpile[r, SP] = 900.0
+    return core, float(st.market_prev_price[int(st.region_market_id[r]), FUEL])
+
+
+# this week's cash (as a share of the order's cost, beyond the wages), store and earlier price
+W199 = [("same", None, None, 1.0), ("half the money", 0.5, None, 1.0), ("a tenth", 0.1, None, 1.0), ("97 %", 0.97, None, 1.0),
+        ("no money", 0.0, None, 1.0), ("small store", None, 2.0, 1.0), ("empty store", None, 0.0, 1.0),
+        ("price x3", None, None, 3.0), ("price x3, half the money", 0.5, None, 3.0), ("price / 4", None, 2.0, 0.25)]
+
+
+@pytest.mark.parametrize("share,stock,price", [x[1:] for x in W199], ids=[x[0] for x in W199])
+def test_this_weeks_order_never_moves_last_weeks_share(w198_at_35, tmp_path, share, stock, price):
+    """R2 showed 70 % instead of 35 % when only this week's cash halved the order (4.5 -> 2.25), at the same 126 generated."""
+    base, prev = w198_at_35
+    core, st, r, b = _branch(base, stock=stock)
+    m = int(st.region_market_id[r])
+    st.market_prev_price[m, FUEL] = prev * price
+    if share is not None:
+        wages = float(st.bldg_employed_by_prof[b].sum()) * float(st.bldg_wage_rate[b])
+        st.bldg_cash_reserve[b] = wages + share * 4.5 * prev * price
+    _week(core)
+    assert float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]) == pytest.approx(126.0, rel=1e-5)
+    order, got = float(st.bldg_submitted_in_qty[b].sum()), float(st.bldg_alloc_in_qty[b].sum())
+    if share is not None:
+        assert order == pytest.approx(4.5 * share)
+    line = _generation_line(st, r)
+    if got > 0.0:  # what was received and the input ratio give the plant's size back, however little was ordered
+        assert "지난주 투입이 35%였기 때문" in line
+    else:
+        assert NEUTRAL in line and "였기 때문" not in line
+    if share == 0.5:
+        assert "핵연료 주문 2.25 중" in _line(st, r, b)  # this week's own order is shown as it was
+    back = load_simulation(save_simulation(core, tmp_path / "r3.sav"), experiment=context_of(core))
+    assert pc.base_lines(back.state, r) == pc.base_lines(st, r)
+
+
+def test_a_dark_week_stays_proven_whatever_this_weeks_order(w197):
+    """Zero generation by a manned plant proves zero input, with or without an order this week."""
+    _on, base = w197
+    core, st, r, b = _branch(base, cash=1.0)
+    _week(core)
+    for cash in (1.0, 900.0, 500_000.0):
+        c = copy.deepcopy(core)
+        c.state.bldg_cash_reserve[b] = cash
+        _week(c)
+        assert "이번 주 발전 0" in _generation_line(c.state, r) and "지난주 투입이 0%였기 때문" in _generation_line(c.state, r), cash
+
+
+def test_last_weeks_share_matches_the_recorded_one_at_every_base(w197):
+    """Independent check: the input ratio recorded the week before, against what the lines read back the week after, with
+    stores and cash drawn at random; the figure is the true one or it is not given."""
+    _on, base = w197
+    rng = np.random.default_rng(11)
+    said = unknown = 0
+    for _ in range(8):
+        core = copy.deepcopy(base)
+        st = core.state
+        plants = [int(b) for b in np.flatnonzero((st.bldg_tier == TIER_POWER) & (st.bldg_level > 0)
+                                                 & (st.region_has_atmosphere[st.bldg_region_id] == 0)) if FUEL in st.bldg_in_good_ids[b]]
+        for _week_no in range(3):
+            before = {b: float(st.bldg_min_input_ratio[b]) for b in plants}
+            for b in plants:
+                if rng.random() < 0.7:
+                    st.region_stockpile[int(st.bldg_region_id[b]), SP] = rng.uniform(0.0, 9.0)
+                if rng.random() < 0.7:
+                    wages = float(st.bldg_employed_by_prof[b].sum()) * float(st.bldg_wage_rate[b])
+                    st.bldg_cash_reserve[b] = wages * rng.uniform(0.9, 1.0) + rng.uniform(0.0, 1.0) * 6.0 * 1000.0
+            _week(core)
+            for r in sorted({int(st.bldg_region_id[b]) for b in plants}):
+                own = [b for b in range(st.bldg_id.shape[0]) if int(st.bldg_region_id[b]) == r and int(st.bldg_tier[b]) == TIER_POWER
+                       and int(st.bldg_level[b]) > 0]
+                share = pc.last_week_input(st, own, float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]))
+                if share is None:
+                    unknown += 1
+                    continue
+                said += 1
+                assert len(own) == 1 and share == pytest.approx(before[own[0]], abs=2e-5), (r, share, before[own[0]])
+    assert said >= 40, (said, unknown)
 
 
 # ------------------------------------------------------------------------------------------------ no false certainty
@@ -344,6 +435,43 @@ def measure() -> list[dict]:
     return rows
 
 
+def measure_pair() -> list[dict]:
+    """The R3 case on the screen: one W4 with 35 % of the fuel, then a W5 with the money for the whole order or for half."""
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    from game.ui.panels.region_inspector import RegionInspectorPanel
+
+    core = _core(True, seed=42)
+    for _ in range(3):
+        core.step_week()
+    core, st, r, b = _branch(core, stock=1.575)
+    core.step_week()
+    st.region_stockpile[r, SP] = 900.0
+    price = float(st.market_prev_price[int(st.region_market_id[r]), FUEL])
+    rows = []
+    for spare in (None, 2.25 * price):
+        c, s, _r, _b = _branch(core, spare_cash=spare)
+        c.step_week()
+        panel = RegionInspectorPanel()
+        panel.update_state(_own(c, r)[0])
+        panel.set_selected_region(r)
+        app.processEvents()
+        text = panel.overview_text()
+        rows.append({"scale": os.environ.get("QT_SCALE_FACTOR", "1"), "pair": True, "order": float(s.bldg_submitted_in_qty[b].sum()),
+                     "generation": next(x for x in text.split("<br>") if "이번 주 발전" in x)})
+        panel.close()
+        panel.deleteLater()
+        app.processEvents()
+    return rows
+
+
+def check_pair(rows: list[dict]) -> None:
+    full, half = rows
+    assert (full["order"], half["order"]) == pytest.approx((4.5, 2.25))
+    assert all("이번 주 발전 126" in x["generation"] and "지난주 투입이 35%였기 때문" in x["generation"] for x in rows), rows
+
+
 def check(rows: list[dict]) -> None:
     assert len(rows) == 3 * len(SIZES)
     for x in rows:
@@ -362,6 +490,7 @@ def font_ready(game_font):  # noqa: F811
 
 def test_the_lines_fit_at_100_percent(font_ready):
     check(measure())
+    check_pair(measure_pair())
 
 
 def test_the_lines_fit_at_125_percent_in_its_own_process():
@@ -374,9 +503,10 @@ def test_the_lines_fit_at_125_percent_in_its_own_process():
     assert res.returncode == 0, res.stdout[-2000:] + res.stderr[-2000:]
     rows = [json.loads(ln) for ln in res.stdout.splitlines() if ln.startswith("{")]
     assert rows and all(x["scale"] == "1.25" for x in rows)
-    check(rows)
+    check([x for x in rows if "pair" not in x])
+    check_pair([x for x in rows if "pair" in x])
 
 
 if __name__ == "__main__":
-    for item in measure():
+    for item in measure() + measure_pair():
         print(json.dumps(item))

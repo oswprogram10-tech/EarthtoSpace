@@ -153,49 +153,82 @@ def _plant(st, b: int, r: int) -> str:
         return f"{head} — 주문할 때 임금을 떼고 나면 살 돈이 없어 주문하지 못함({stores()}; {money})"
     late = [k for k in slots if float(st.bldg_alloc_in_qty[b, k]) < FULL * ordered[k]]
     if not late:  # everything it ordered came, so it ordered too little
-        return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({stores()}; {money})"
+        amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} 주문 {_n(ordered[k])} 중 "
+                            f"{_n(float(st.bldg_alloc_in_qty[b, k]))} 받음" for k in slots)
+        return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({amounts}; {stores()}; {money})"
     return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)} ({money})"
+
+
+def _ran(st, b: int) -> bool:
+    """Plant ``b`` needed inputs this week, so it had its level, crew and heat rejection when the generation was made (stage 2;
+    none of them moves before stage 6). Read from the receipt and the wages, never from the order or the cash."""
+    return float(st.bldg_alloc_in_qty[b].sum()) > 0.0 or (
+        float(st.bldg_min_input_ratio[b]) <= 0.0 and float(st.bldg_expected_wages[b]) > 0.0)
+
+
+def _capacity_run(st, b: int, slots: list[int]) -> float | None:
+    """Level x crew x heat rejection of this week, as stage 5 used it: ``received / (need per level x input ratio)``. The
+    order must not stand in for it: this week's cash cuts the order, and would then move last week's figure. None when
+    nothing was received, or when a full ratio only bounds it (heat rejection below 1)."""
+    ratio = float(st.bldg_min_input_ratio[b])
+    if ratio <= 0.0 or (ratio >= 1.0 and float(st.bldg_efficiency[b]) < 1.0):
+        return None
+    return min(float(st.bldg_alloc_in_qty[b, k]) / float(st.bldg_in_qty_per_lvl[b, k]) for k in slots) / ratio
+
+
+def _capacity(st, b: int) -> float:
+    cap = float(st.bldg_power_cap_per_lvl[b])
+    return cap * float(st.region_solar_flux[int(st.bldg_region_id[b])]) if float(st.bldg_heat_gen_per_lvl[b]) <= 0.0 else cap
 
 
 def last_week_input(st, plants: list[int], made: float) -> float | None:
     """The share of the inputs the base's power plants got the week before, read back from this week's generation
-    (generation = capacity x crew x last week's share x heat rejection); None when the finished week does not prove it.
-    This week's order carries the level and crew the generation was made with; an order cut for lack of money is smaller,
-    which can only make the share look higher, never invent a shortage."""
+    (generation = capacity x level x crew x heat rejection x last week's share), or None when the finished week does not
+    prove it. It uses nothing that this week's order, cash, price or store can move, except to end up as None."""
     if not plants or float(st.region_power_override[int(st.bldg_region_id[plants[0]])]) >= 0.0:
         return None
-    full, manned = 0.0, False
+    ran = [b for b in plants if _capacity(st, b) > 0.0 and _ran(st, b)]
+    if made <= 0.0:  # a plant that could run made nothing: it had received nothing
+        return 0.0 if any(_input_slots(st, b) for b in ran) else None
+    full = 0.0
     for b in plants:
         slots = _input_slots(st, b)
         if not slots:
             return None  # a plant without inputs: its part of the generation is not recorded apart
-        heat = float(st.bldg_efficiency[b])
-        cap = float(st.bldg_power_cap_per_lvl[b])
-        if float(st.bldg_heat_gen_per_lvl[b]) <= 0.0:
-            cap *= float(st.region_solar_flux[int(st.bldg_region_id[b])])
-        full += cap * heat * float(st.bldg_submitted_in_qty[b, slots[0]]) / float(st.bldg_in_qty_per_lvl[b, slots[0]])
-        manned |= cap * heat > 0.0 and float(st.bldg_expected_wages[b]) > 0.0
-    if full > 0.0:
-        return min(1.0, made / full)
-    return 0.0 if made <= 0.0 and manned else None
+        if b not in ran:
+            if float(st.bldg_min_input_ratio[b]) <= 0.0 and int(st.bldg_is_bankrupt[b]) == 0:
+                return None  # finished or staffed only after the week's orders: no trace of what it did
+            continue
+        run = _capacity_run(st, b, slots)
+        if run is None:
+            return None
+        full += _capacity(st, b) * run
+    return min(1.0, round(made / full, 5)) if full > 0.0 else None  # the ratio is stored with 7 digits
 
 
 def _power_line(st, r: int) -> str:
     """This week's generation, when last week's inputs held it down or the base was short of power."""
     plants = [b for b in np.flatnonzero((np.asarray(st.bldg_region_id) == r) & (np.asarray(st.bldg_tier) == TIER_POWER)
-                                        & (np.asarray(st.bldg_level) > 0) & (np.asarray(st.bldg_is_bankrupt) == 0)).tolist()
-              if float(st.bldg_throttle[b]) > 1e-6]
+                                        & (np.asarray(st.bldg_level) > 0)).tolist()
+              if float(st.bldg_throttle[b]) > 1e-6
+              and (int(st.bldg_is_bankrupt[b]) == 0 or float(st.bldg_expected_wages[b]) > 0.0)]  # bankrupt only since stage 7: it ran
     made, need, _price, short = (float(x) for x in st.region_local_goods[r, LOCAL_ELECTRICITY])
     share = last_week_input(st, plants, made)
     if share is not None and share < FULL:
-        why = f"지난주 투입이 {share:.0%}였기 때문. 발전은 지난주에 받은 물자로 돌아감"
-        if all(float(st.bldg_min_input_ratio[b]) >= FULL for b in plants):
+        why = f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{share:.0%}였기 때문. 발전은 지난주에 받은 물자로 돌아감"
+        if all(float(st.bldg_min_input_ratio[b]) >= FULL and int(st.bldg_is_bankrupt[b]) == 0 for b in plants):
             why += ", 이번 주에는 주문대로 받아 다음 주 발전에 쓰임"
-    elif short > 0.0:
+    elif short > 0.0 or (share is None and _below_size(st, plants, made)):
         why = "발전은 시설 규모, 인력, 햇빛, 방열, 지난주 투입으로 정해지며 어느 쪽인지는 기록만으로 알 수 없음"
     else:
         return ""
     return f"이번 주 발전 {_n(made)}" + (f", 수요 {_n(need)}에 모자람" if short > 0.0 else "") + f" — {why}"
+
+
+def _below_size(st, plants: list[int], made: float) -> bool:
+    """Less was generated than plants of the week-end size and crew can: worth a line, but no proof of a cause."""
+    return bool(plants) and all(_input_slots(st, b) for b in plants) and made < FULL * sum(
+        _capacity(st, b) * float(st.bldg_level[b]) * float(st.bldg_employment_ratio[b]) for b in plants)
 
 
 def base_lines(st, r: int) -> tuple[str, ...]:
