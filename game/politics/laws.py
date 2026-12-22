@@ -48,6 +48,10 @@ class LawGroupSpec:
     options: tuple[LawOptionSpec, ...]
 
 
+# D04: only what the game really does (game.economy.life_support_account). The options' payment and rationing contracts
+# (design v4.4 D04, UD-01) are not built, so the texts must not promise them.
+_LS_SAME = "산소·정제수 배분과 지급은 세 선택이 같음"
+
 LAW_GROUPS: tuple[LawGroupSpec, ...] = (
     LawGroupSpec(
         0,
@@ -78,17 +82,17 @@ LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.ls_market", 1, 0, "시장 원리 자율 구매",
-                "생명유지 재화 시장가 반영. 부족 시 저소득층 우선 타격",
+                f"거점 착취도 +25(독립 의지 상승), 이해집단 승인도 변화. {_LS_SAME}",
                 (IG_SOL_CORPORATIONS,), (IG_BELTER_UNIONS,),
             ),
             LawOptionSpec(
                 "law.ls_public_guarantee", 1, 1, "기본 공공재 보장령",
-                "산소·정제수 무상 배급, 우주 급진파 -40%",
+                f"이해집단 승인도 변화. 국가 예산 대납은 미구현. {_LS_SAME}",
                 (IG_BELTER_UNIONS,), (IG_SOL_CORPORATIONS, IG_TERRESTRIAL_BUREAUCRATS),
             ),
             LawOptionSpec(
                 "law.ls_rationing", 1, 2, "계량 배급 및 쿼터제",
-                "생명유지 소비 15% 감축, 생산성 -5%",
+                f"이해집단 승인도 변화. 할당 규칙은 미구현. {_LS_SAME}",
                 (IG_TECHNOCRATS,), (IG_BELTER_UNIONS,),
             ),
         ),
