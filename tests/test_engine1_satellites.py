@@ -168,6 +168,7 @@ def test_on_moons_can_be_opened_from_their_planet_and_say_where_they_come_from()
                                                                "saturn", "uranus", "neptune"}
     goto(ses, View(BODY, "saturn"))
     assert {v.focus for v in ses.nav.targets(t_s=ses.t_s)} == SATURN
+    assert not any(f.startswith("위성 ") for f in ses.facts())
     fr = ses.frame(0.0, 640, 400)
     assert {m.view.focus for m in fr.markers} == SATURN and len(fr.guide_lines) == 7
     assert all(len(g.pts) == D.GUIDE_N + 2 for g in fr.guide_lines)
@@ -217,6 +218,7 @@ def test_a_missing_file_hides_only_its_moons_with_the_reason():
     assert set(ses.drawn_moons()) == {ses.scene.bodies[k].label for k in set(D.SATELLITES) - SATURN}
     goto(ses, View(BODY, "saturn"))
     assert ses.nav.targets(t_s=ses.t_s) == [] and not ses.nav.open(View(BODY, "titan"), 0.0, ses.t_s)
+    assert ses.facts()[-1] == "위성 7개 그리지 않음(미마스, 엔셀라두스, 테티스, 디오네, 레아, 타이탄, 이아페투스) · 위성 커널 파일 없음"
     fr = ses.frame(0.0, 640, 400)
     assert not {b.id for b in fr.bodies} & SATURN and fr.guide_lines == [] and fr.markers == []
     text = ses.sky_report()

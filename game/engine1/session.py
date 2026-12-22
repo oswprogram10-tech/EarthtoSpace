@@ -158,7 +158,16 @@ class ExploreSession:
         if sc.bodies[body].rings is not None:
             out.append(f"고리 면 위 태양 고도 {lat:+.1f}°")
         note = D.center_note(inst, body)
-        return out + ([note] if note else [])
+        return out + ([note] if note else []) + self._hidden_moons_line(body)
+
+    def _hidden_moons_line(self, planet: str) -> list[str]:
+        """In a planet's view: which of its moons are not drawn now and why (satellite switch on only)."""
+        sc, t = self.scene, self.t_s
+        why: dict[str, list[str]] = {}
+        for k in getattr(sc, "moons", list)():
+            if sc.bodies[k].orbit_parent == planet and not sc.drawn(k, t):
+                why.setdefault(sc.moon_reason(k, t), []).append(sc.bodies[k].label)
+        return [f"위성 {len(v)}개 그리지 않음({', '.join(v)}) · {r}" for r, v in why.items()]
 
     def drawn_moons(self) -> list[str]:
         """Labels of the moons drawn at ``t_s`` (only with the satellite switch on)."""
