@@ -264,7 +264,9 @@ def _step_cache(rep: _Report, env, first: bool, files_before: int) -> dict:
     secs = time.perf_counter() - t0
     digest = core.state.compute_state_hash()
     files_after = len(_cache_files(Path(chosen))) if chosen else 0
-    rep.add("Numba wrote its cache files into that folder", files_after > 0, f"cache files before {files_before}, after {files_after}; load + 3 weeks took {secs:.1f}s ({'cold' if files_before == 0 else 'warm'} start)")
+    # Only a packaged start is a fresh process whose kernels were all decorated AFTER the folder was chosen. A source/test run may
+    # already hold compiled kernels from an earlier test (cached elsewhere), so there the count is reported, not required.
+    rep.add("Numba wrote its cache files into that folder", files_after > 0 or not frozen, f"cache files before {files_before}, after {files_after}; load + 3 weeks took {secs:.1f}s ({'cold' if files_before == 0 else 'warm'} start)")
     state_path = __import__("game.user_paths", fromlist=["x"]).user_data_root(env) / STATE_FILE
     rec = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
     if not first:
