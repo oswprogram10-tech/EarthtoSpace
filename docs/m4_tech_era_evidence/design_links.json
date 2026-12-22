@@ -1,0 +1,22 @@
+{
+ "status_ko": "기획서 문장을 옮긴 근거표. 선행 관계를 확정하지 않으며 게임이 읽지 않는다. named = 문장에 등록부 표시명이 그대로 나온 행, phrase = 기획서 원문 그대로",
+ "source_ko": "공식 기획서 v4.4 §5.5(저장소의 v4.1 사본과 글자까지 같음). 정규 ID·정확한 선행 ID·비용은 원문도 '대조해 확정한다'로 남겨 둠",
+ "links": {
+  "review.e3.mil.07": {"named": ["review.e2.mil.06", "review.e3.mil.01"], "phrase": "군용 항공 기초·동력 항공기·해군 건조/수송 역량의 관련 조건으로"},
+  "review.e3.mil.08": {"named": ["review.e3.mil.03"], "phrase": "기갑·전술, 군용 항공 및 관련 초기 전자 기술에 연결하여"},
+  "review.e4.mil.07": {"named": ["review.e3.mil.03"], "phrase": "기갑·전술 및 재료 기술에 연결하여"},
+  "review.e4.mil.08": {"named": ["review.e3.mil.04"], "phrase": "레이더·원격 유도 및 전자 기술에 연결하여"},
+  "review.e4.mil.09": {"named": ["review.e3.mil.06", "review.e4.prd.03"], "phrase": "핵분열 기초 및 상업 원자력, 조선 기반에 연결하여"},
+  "review.e4.mil.10": {"named": ["review.e3.mil.02"], "phrase": "제트 추진 및 전자 기술에 연결하여"},
+  "review.e4.mil.11": {"named": ["review.e3.mil.01"], "phrase": "동력 항공기 및 관련 산업 조건으로"},
+  "review.e4.mil.12": {"named": ["review.e3.mil.04"], "phrase": "레이더·원격 유도 및 통신/반도체 기술로"},
+  "review.e5.mil.07": {"named": [], "phrase": "현대 항공·센서 및 관련 디지털 기술로"},
+  "review.e5.mil.08": {"named": [], "phrase": "디지털 통신·자동화 드론/AI 기술에 연결하여"},
+  "review.e5.mil.09": {"named": ["review.e4.mil.02"], "phrase": "유인 캡슐·ECLSS, 환경 적응 및 거점 기반으로"},
+  "review.e5.mil.10": {"named": ["review.e5.mil.06"], "phrase": "궤도 방위망 및 우주군 독트린 등 관련 기술로"},
+  "review.e5.mil.11": {"named": [], "phrase": "도킹·궤도 급유망 및 조선소에 연결하여"},
+  "review.e6.mil.07": {"named": [], "phrase": "관련 에너지·전력·방열 기술 조건에 연결된"},
+  "review.e6.mil.08": {"named": [], "phrase": "장거리 추진·급유·정비 등 기술 조건에 연결된"},
+  "review.e6.mil.09": {"named": [], "phrase": "환경 적응·수송·행성 표면 장비 기술에 연결된"}
+ }
+}
