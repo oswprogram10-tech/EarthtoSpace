@@ -36,6 +36,7 @@ import numpy as np
 
 from game.core import constants as K
 from game.core.owners import corp_uids
+from game.core.week_label import week_date
 from game.politics import facility_rights as _rights
 from game.politics import registry as _laws
 
@@ -407,15 +408,18 @@ _BASIS_KO = {"constitution": "헌법", "statute": "법률", "charter": "헌장",
 
 
 def _delegation_fact(st, r: int) -> Fact:
-    """The recorded delegations of one region; an ended or future one is never shown as in force."""
+    """The recorded delegations of one region; an ended or future one is never shown as in force. Weeks are named
+    as the top bar names them: a delegation is in force from ``since_week`` up to the week before ``until_week``
+    (game.politics.facility_rights.delegations), so the line gives its first and its last week in force."""
     rows, words = _rights.delegations(st, r), []
+    start = int(getattr(st, "start_year", 2035))
     if any(d.status == _rights.INVALID for d in rows):
         return Fact("통치 위임", INVALID, "알 수 없는 위임 기록이 있음")
     for d in rows:
         if d.status == _rights.ACTIVE:
-            end = "기한 없음" if d.until_week < 0 else f"{d.until_week}주 전까지"
+            end = "기한 없음" if d.until_week < 0 else f"{week_date(d.until_week - 1, start)}까지"
             words.append(f"{_AUTHORITY_KO[d.authority]}({_laws.registry().category(d.law_category).name_ko}, "
-                         f"근거 {_BASIS_KO[d.basis]}, {d.since_week}주부터, {end})")
+                         f"근거 {_BASIS_KO[d.basis]}, {week_date(d.since_week, start)}부터, {end})")
     ended, future = (sum(d.status == s for d in rows) for s in (_rights.EXPIRED, _rights.NOT_STARTED))
     text = ", ".join(words) + " — 누가 누구에게 맡겼는지는 기록 없음" if words else "지금 유효한 위임 없음"
     return Fact("통치 위임", KNOWN, text + (f", 끝난 기록 {ended}건" if ended else "") + (f", 시작 전 {future}건" if future else ""))

@@ -264,8 +264,9 @@ def test_load_refuses_a_missing_or_broken_file(tmp_path):
 
 
 def test_metadata_only_and_not_used_by_the_running_game():
+    # ext_provider.py is the external-file adapter; test_sky_ext_adapter.py checks that nothing in the game uses it
     for f in (ROOT / "game").rglob("*.py"):
-        if f.name != "source_catalog.py":
+        if f.name not in ("source_catalog.py", "ext_provider.py"):
             src = f.read_text(encoding="utf-8")
             assert "source_catalog" not in src and "s32_source_catalog" not in src, f
     assert (ROOT / "assets" / "sky" / "s32_source_catalog.json").stat().st_size < 200_000

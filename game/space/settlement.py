@@ -386,6 +386,13 @@ def migration_closed_region(state) -> int:
     return site_region(state)
 
 
+def shares_exports_by_volume(state) -> bool:
+    """Stage 4 shares a contested export of strategic goods by requested volume out of what can really leave (design 7.4).
+    Only in the uncrewed start, where the hub lives on such imports once Shackleton makes no ice; every other game keeps
+    the shares it had, and with them its reference hashes."""
+    return is_on(state) and site_spec(state).uncrewed
+
+
 # ------------------------------------------------------------------------------------------------ counts
 def residents(state, r: int) -> int:
     return int(np.asarray(state.pop_size)[np.asarray(state.pop_region_id) == r].sum())
