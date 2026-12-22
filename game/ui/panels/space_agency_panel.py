@@ -105,6 +105,7 @@ class SpaceAgencyPanel(QWidget):
 
         self._tech_table = QTableWidget(0, 5)
         self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
+        self._tech_table.horizontalHeader().setStretchLastSection(True)
         self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tech_table.itemSelectionChanged.connect(self._update_tech_button)
         t_l.addWidget(self._tech_table)
@@ -233,7 +234,9 @@ class SpaceAgencyPanel(QWidget):
             self._tech_table.setItem(row, 1, QTableWidgetItem(f"Era {t.era}"))
             self._tech_table.setItem(row, 2, QTableWidgetItem(st_txt))
             self._tech_table.setItem(row, 3, QTableWidgetItem(f"{t.progress:.0f}/{t.cost:.0f}"))
-            self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+            it4 = QTableWidgetItem(t.effect_summary)
+            it4.setToolTip(t.effect_summary)  # the cell cuts a long text off
+            self._tech_table.setItem(row, 4, it4)
         self._update_tech_button()
 
         # Lease hosts & active leases
