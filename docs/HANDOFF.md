@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-C 주 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-WEEK-DISPLAY-TRUTH-R1 — 위임 줄과 화물표의 주를 위쪽 날짜("2035년 W01")와 같은 형식으로, 창 대기 화물에는 지난 도착 주 대신 "창 대기 — 다음 창 …"**(브랜치 `m5c/week-display-truth-r1`, main `8ba1a35` 기준, Windows 125% 검수의 기존 P2 2건, 표시만 변경, 위임 판정·화물 계산·장부·RNG·저장 그대로, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5c_week_display_truth_r1_report.md`). 위임은 처음~마지막 유효 주("2035년 W01부터, 2035년 W52까지", #40 후속 문서 방식), 화물은 지금 구간 도착 예정·이번 주 도착·창 대기(다음 창 주, 용량 조건, 도착 주 미정)·경로 막힘을 나눠 말함. #40·#43과 시험 병합 시 코드 충돌 없음(HANDOFF 맨 위 줄만). 남음: Windows 화면에서 화물표 다섯째 칸 길이 확인.
+
 M5-B 아르카디아 여객 후보(2026-12-22): **ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1 — #24 섀클턴 여객·귀환 코드를 2035 유럽연합 화성 기지에 연결, 기본 OFF**(브랜치 `m5b/arcadia-settlement-flow-r1`, main `caaf5b3` 기준, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_arcadia_settlement_flow_r1_report.md`). `ETS_M5B_SETTLEMENT=1`이면 시작 화면에 "2035년 아르카디아 여객 시험" 항목이 보인다(코드: `m5b_settlement="m5b_arcadia_passengers"`). 시작 상태는 공식 2035 그대로, 기록 칸은 `m5b_settlement` 공용, 저장 봉투는 5203(섀클턴 5201과 서로 열지 못함). OFF 12개 실행과 섀클턴 시험이 main과 같음. 지역법과 함께 사용 가능, #33 전력 규칙과는 동시 사용 불가. 알려진 한계: #24의 26주 비축 조건 때문에 주민 1,538명 이상이면 새로 보낼 수 없어(시작 1,950명) 귀환이 먼저 필요. 결정 대기: 사람이 사는 기지의 지원 조건, 전력 규칙과의 결합 저장, 저궤도 장기 대기(보고서 7절). 남음: Windows 실기 검수.
 
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
