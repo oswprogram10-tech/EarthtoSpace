@@ -26,7 +26,15 @@ NtCompareObjects / CompareObjectHandles, Linux kcmp; a slot number, type and acc
 replacement of a kind the pair never opens is listed, never counted away; the diagnostic references of the baseline
 are released and verified at the end.
 
-    python tools/m45_r11_pre_ready_check.py [--count 6]
+    python tools/m45_r11_pre_ready_check.py [--count 6] [--thread-origin] [--linger S] [--trace-calls]
+
+ETS-M45-R14-THREAD-ORIGIN (report only, never a verdict; the gate and every check are unchanged): each case's steps
+are marked on a timeline (``game.economy.thread_origin``). When the handle gate fails (or with ``--thread-origin``)
+the tool also prints, per measurement, the new handles by kind with the case they followed, every new Thread / Event
+handle's thread id, owning process, creation time, start module+offset and place on the timeline, and every thread
+of this process that was not there at the baseline. ``--linger S`` measures once more S seconds after the end (same
+objects or not, threads still there); ``--trace-calls`` also marks process creation / termination, pipe waits,
+Python thread starts, the W11 week and the pair's shutdown.
 
 A handle count that cannot be measured (-1) fails the check as 미검증 (unverified); it never passes.
 Exit code 0 = every check passed. Real app entry and exit: tools/m45_r9_app_pair_check.py.
@@ -56,6 +64,9 @@ def _r10():
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--count", type=int, default=6)
+    ap.add_argument("--thread-origin", action="store_true", help="print the thread-origin report even on PASS")
+    ap.add_argument("--linger", type=float, default=0.0, help="report only: measure again S seconds after the end")
+    ap.add_argument("--trace-calls", action="store_true", help="report only: mark the process / pipe / thread calls")
     args = ap.parse_args()
     for f in (sys.stdout, sys.stderr):  # Korean words (미검증): a Windows console code page cannot print them
         try:
@@ -72,6 +83,12 @@ def main() -> int:
 
     from game.core.persistence import save_simulation
     from game.economy import forecast_pair as FP
+    from game.economy import thread_origin as TO
+
+    case = ["start"]  # the case being run, for the timeline and the per-measurement report
+    TO.mark("tool start")
+    if args.trace_calls:
+        _trace_calls(T, FP, TO)
 
     tmp = tempfile.mkdtemp(prefix="ets_m45_r11_")
     save = os.path.join(tmp, "W11.sgs")
@@ -124,6 +141,8 @@ def main() -> int:
     gc.collect()
     ident = FP.identity_baseline()  # by kernel object; fixed for the whole run, never taken again
     base = snap()
+    base_threads, base_threads_why = TO.threads()  # report only (thread origin); no handle is opened
+    TO.mark("baseline")
     measured = base[1] >= 0 and base[2] >= 0 and not ident.problems
     print(f"baseline: threads {base[0]}  handles {base[1]}  RSS {base[2]:.0f} MiB  workers {base[3]}", flush=True)
     check("handle and memory counts and kernel-object identity measurable on this platform (else 미검증)", measured,
@@ -133,6 +152,7 @@ def main() -> int:
     tol = 0  # R13: exact on every platform (R12 let Windows differ by 1)
 
     censuses: list = []
+    labels: list = []  # the case each measurement followed (report only)
     objects: list = []  # R13: the pair's objects still existing after each case (all must be 0)
 
     def settle(timeout: float = 5.0, off: bool = False) -> tuple:
@@ -158,6 +178,8 @@ def main() -> int:
             time.sleep(0.05)
         censuses.append(c)
         objects.append(o)
+        labels.append(case[0])
+        TO.mark(f"{case[0]} measured")
         return x
 
     def pair_objects(timeout: float) -> dict:
@@ -192,6 +214,8 @@ def main() -> int:
     # OFF W11 control: the real W11 week with the pair OFF, measured exactly like the cases below
     off_rows = []
     for i in range(args.count):
+        case[0] = f"OFF{i + 1}"
+        TO.mark(f"{case[0]} start")
         FP.set_enabled(False)
         core = copy.deepcopy(template)
         week0 = int(core.state.current_week)
@@ -214,6 +238,8 @@ def main() -> int:
     FP.set_enabled(True, check_pool=False)
     # A: shutdown before ready
     for i in range(args.count):
+        case[0] = f"A{i + 1}"
+        TO.mark(f"{case[0]} start")
         s = FP.session()
         s.start_background()
         gen = s._gen
@@ -233,6 +259,8 @@ def main() -> int:
     done = tries = 0
     while done < args.count and tries < 4 * args.count:
         tries += 1
+        case[0] = f"B try {tries}"
+        TO.mark(f"{case[0]} start")
         s = FP.session()
         s.start_background()
         gen = s._gen
@@ -245,6 +273,8 @@ def main() -> int:
             FP.set_enabled(True, check_pool=False)
             continue
         done += 1
+        case[0] = f"B{done}"
+        TO.mark(f"{case[0]} kill")
         b = dict(s.stats)
         gen.proc_kill()  # R12: through the pair's process lock
         r = T._step(copy.deepcopy(template), s)
@@ -262,6 +292,8 @@ def main() -> int:
         check("B enough deaths before ready", False, f"{done} of {args.count} (the worker was ready too soon)")
     # C: death after ready, right after the answer was asked
     for i in range(args.count):
+        case[0] = f"C{i + 1}"
+        TO.mark(f"{case[0]} start")
         s = FP.session()
         if not s.wait_ready(300):
             check(f"C{i + 1} ready", False, str(s.stats))
@@ -289,6 +321,8 @@ def main() -> int:
         check(f"C{i + 1} worker death after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
     # D: late answer after ready
     for i in range(args.count):
+        case[0] = f"D{i + 1}"
+        TO.mark(f"{case[0]} start")
         s = FP.session()
         if not s.wait_ready(300):
             check(f"D{i + 1} ready", False, str(s.stats))
@@ -309,6 +343,8 @@ def main() -> int:
             d["fallback_wait"] == 1 and d["ended_timeout"] == 1 and d["used"] == 0
         check(f"D{i + 1} late answer after ready", ok, f"hash same {r['hash'] == ref['hash']}, {d}, {res(x)}")
     # E: reuse
+    case[0] = "E"
+    TO.mark("E start")
     s = FP.session()
     ok_ready = s.wait_ready(300)
     b = dict(s.stats)
@@ -317,6 +353,8 @@ def main() -> int:
     check("E reuse: a new worker, ready, its answer used", ok_ready and r["hash"] == ref["hash"] and d["used"] == 1,
           f"{d}, {r['wall_ms']:.0f} ms")
     # F: save and resume
+    case[0] = "F"
+    TO.mark("F start")
     p2 = os.path.join(tmp, "resaved.sgs")
     save_simulation(copy.deepcopy(template), p2)
     b = dict(s.stats)
@@ -328,6 +366,8 @@ def main() -> int:
     check("F save and resume: loaded and played at once, twice", r1["hash"] == ref["hash"] and r2["hash"] ==
           ref["hash"] and d["fallback_error"] == 0 and d["failed_generations"] == 0,
           f"{d}, {r1['wall_ms']:.0f} / {r2['wall_ms']:.0f} ms")
+    case[0] = "end"
+    TO.mark("end start")
     FP.shutdown()
     s = core = None
     x = settle()
@@ -351,6 +391,18 @@ def main() -> int:
           f"only in the pair cases {on_kinds or 'none'} (listed, not counted away)")
     if bad and censuses:  # report only (after every measurement): what each new handle left open refers to
         print(f"new handles described (last measurement): {ident.describe_new(censuses[-1])}")
+    if bad or args.thread_origin:  # ETS-M45-R14-THREAD-ORIGIN: report only, after every measurement
+        _origin_report(ident, censuses, labels, base_threads, base_threads_why, TO)
+    if args.linger > 0:  # report only: the same objects S seconds later, or not
+        TO.mark("linger start")
+        time.sleep(args.linger)
+        c2 = ident.census()
+        TO.mark("linger measured")
+        print(f"after {args.linger:.0f} s more (report only): new {_kinds_of(ident.new(c2))}, gone "
+              f"{ident.gone(c2) if c2 is not None else '미검증'}")
+        print(f"  described: {ident.describe_new(c2)}")
+        for line in TO.origin_report(base_threads, " after the linger"):
+            print(line)
     rel = ident.close()
     from game.economy import handle_identity as HI
 
@@ -367,6 +419,55 @@ def main() -> int:
     print(f"test saves in {tmp}")
     print("RESULT:", "PASS" if allok else "FAIL")
     return 0 if allok else 1
+
+
+def _kinds_of(rows: list) -> dict:
+    out: dict = {}
+    for _slot, kind, _d in rows:
+        out[kind] = out.get(kind, 0) + 1
+    return out
+
+
+def _origin_report(ident, censuses: list, labels: list, base_threads, why: str, TO) -> None:
+    """ETS-M45-R14-THREAD-ORIGIN, report only: when the new handles appeared (per measurement, with the case it
+    followed: a fixed set appears once and stays, a growing leak grows) and where their threads came from."""
+    print("thread origin (report only, not a verdict):")
+    for k, c in enumerate(censuses):
+        rows = ident.new(c) if c is not None else None
+        print(f"  measurement {k + 1} after {labels[k] if k < len(labels) else '?'}: new "
+              f"{_kinds_of(rows) if rows is not None else '미검증'}")
+    if base_threads is None:
+        print(f"  baseline thread census 미검증: {why}")
+    for line in TO.origin_report(base_threads):
+        print(line)
+
+
+def _trace_calls(T, FP, TO) -> None:
+    """ETS-M45-R14-THREAD-ORIGIN, ``--trace-calls`` only: mark entry and exit of the calls that can start a system
+    thread on the way (process creation / termination, pipe waits, Python thread starts, the W11 week, the pair's
+    shutdown). Report only: each wrapper calls the original with the same arguments and returns its result."""
+    import functools
+    import multiprocessing.connection as mpc
+
+    def traced(fn, name):
+        @functools.wraps(fn)
+        def w(*a, **k):
+            TO.mark(f"> {name}")
+            try:
+                return fn(*a, **k)
+            finally:
+                TO.mark(f"< {name}")
+        return w
+
+    T._step = traced(T._step, "W11 week")
+    FP.shutdown = traced(FP.shutdown, "FP.shutdown")
+    mpc.wait = traced(mpc.wait, "connection.wait")
+    threading.Thread.start = traced(threading.Thread.start, "Thread.start")
+    if sys.platform == "win32":
+        import _winapi
+
+        for name in ("CreateProcess", "TerminateProcess", "WaitForMultipleObjects"):
+            setattr(_winapi, name, traced(getattr(_winapi, name), f"_winapi.{name}"))
 
 
 if __name__ == "__main__":

@@ -73,6 +73,15 @@ jobs:
         if: always()
         continue-on-error: true
         run: python tools/m45_mui_observe.py --matrix --loop 10 --r10 5
+      # ETS-M45-R14-THREAD-ORIGIN, observation only (never a verdict): which action starts a system thread that stays
+      # with a Thread / Event handle (each trigger in a fresh process, twice, then after a wait), and R11 with every
+      # step on a timeline, the thread-origin report printed even on PASS, a re-measurement 30 s after the end
+      - name: Observation only - thread origin (trigger matrix in fresh processes; R11 count 6 with timeline, linger 30 s)
+        if: always()
+        continue-on-error: true
+        run: |
+          python tools/m45_thread_origin_observe.py --matrix --repeat 2 --linger 5
+          python tools/m45_r11_pre_ready_check.py --count 6 --thread-origin --linger 30 --trace-calls
       - uses: actions/upload-artifact@v4
         if: always()
         with:
