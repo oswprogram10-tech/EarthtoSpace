@@ -22,6 +22,7 @@ import hashlib
 import numpy as np
 
 from game.core.constants import OWNER_CORP, OWNER_COUNTRY, OWNER_POP
+from game.core.owners import corp_uids
 
 _COUNTRY = ("country_treasury", "country_investment_pool", "country_laws", "country_tax_level",
             "country_tech_owned", "country_tech_progress", "country_ig_clout", "country_ig_approval",
@@ -51,7 +52,11 @@ def owner_uid_pairs(state) -> np.ndarray:
         m = (etype == t) & (idx < uids.shape[0])
         out[m, 1] = uids[idx[m]]
     m = (etype == OWNER_CORP) & (idx < state.corp_id.shape[0])
-    out[m, 1] = idx[m]  # corporations have no permanent id yet (none exist in the shipped scenarios)
+    if m.any():
+        # the saved corp_id; equal to the row in every shipped scenario and save, so those hashes are unchanged.
+        # A corporation without a usable id stays distinct (-2 - row): two of them never hash as one.
+        uids = corp_uids(state)[idx[m]]
+        out[m, 1] = np.where(uids >= 0, uids, -2 - idx[m])
     return out
 
 
