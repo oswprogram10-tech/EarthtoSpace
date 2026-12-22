@@ -65,19 +65,19 @@ def main() -> int:
     from game.sky.provider import SkyProvider
     base = SkyProvider(a.kernels)
     t0 = time.perf_counter()
-    sky = ExtendedSky(a.ext, base)
-    print(f"external files checked in {time.perf_counter() - t0:.1f} s")
-    for f in sky.files.values():
-        print(f"  {f.status:8} {f.name}  {f'({f.check}) ' if f.check else ''}{f.detail}")
-    for day in a.date or ["1836-01-01", "2035-01-01", "2100-12-31"]:
-        d = date.fromisoformat(day)
-        t = instant_from_tdb_calendar(d.year, d.month, float(d.day))
-        print(f"\n{t.iso_tdb()}")
-        for s in sky.snapshot(t).values():
-            pos = f"{s.position_evidence} {s.position_source}" if not s.position_reason else "SCHEMATIC: " + REASONS[s.position_reason]
-            rot = f"{s.rotation_evidence} {s.rotation_source}" if not s.rotation_reason else "SCHEMATIC: " + REASONS[s.rotation_reason]
-            print(f"  {s.body_id:10} position {pos} | rotation {rot}")
-    return int(any(f.status == "rejected" for f in sky.files.values()))
+    with ExtendedSky(a.ext, base) as sky:  # every external file is released when this ends
+        print(f"external files checked in {time.perf_counter() - t0:.1f} s")
+        for f in sky.files.values():
+            print(f"  {f.status:8} {f.name}  {f'({f.check}) ' if f.check else ''}{f.detail}")
+        for day in a.date or ["1836-01-01", "2035-01-01", "2100-12-31"]:
+            d = date.fromisoformat(day)
+            t = instant_from_tdb_calendar(d.year, d.month, float(d.day))
+            print(f"\n{t.iso_tdb()}")
+            for s in sky.snapshot(t).values():
+                pos = f"{s.position_evidence} {s.position_source}" if not s.position_reason else "SCHEMATIC: " + REASONS[s.position_reason]
+                rot = f"{s.rotation_evidence} {s.rotation_source}" if not s.rotation_reason else "SCHEMATIC: " + REASONS[s.rotation_reason]
+                print(f"  {s.body_id:10} position {pos} | rotation {rot}")
+        return int(any(f.status == "rejected" for f in sky.files.values()))
 
 
 if __name__ == "__main__":

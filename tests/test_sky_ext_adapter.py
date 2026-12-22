@@ -135,7 +135,8 @@ def open_sky(folder: Path, cat: dict, man: dict | None = None, spk=None) -> Exte
 def full(tmp_path_factory):
     folder = tmp_path_factory.mktemp("ext")
     cat = make_files(folder)
-    return SimpleNamespace(dir=folder, cat=cat, sky=open_sky(folder, cat))
+    with open_sky(folder, cat) as sky:  # released at the end of the module, before pytest removes the folder
+        yield SimpleNamespace(dir=folder, cat=cat, sky=sky)
 
 
 @pytest.fixture

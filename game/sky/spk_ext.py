@@ -17,17 +17,24 @@ The segment list is read by ``FastDaf``: the same checks, in the same order and 
 of one Python step per segment, and a ``Segment`` is only built when it is used. The Bennu file has 172 210 segments.
 Overlap rule and boundaries are unchanged: a time belongs to a segment when start <= t <= end (both ends included);
 where several segments of one target hold it, the one that comes last in the file wins.
+
+File lifetime is explicit (Windows cannot delete, rename or rewrite a file while it is mapped). ``FastDaf`` maps the
+file itself with one ``mmap`` and no handle stays open; ``close()`` (or ``with``) drops every view and unmaps it, and a
+constructor that fails releases the file before the error leaves. Nothing refers back to its owner, so dropping the
+last reference also unmaps at once, without the garbage collector.
 """
 
 from __future__ import annotations
 
 import math
+import mmap
+import traceback
 from pathlib import Path
 
 import numpy as np
 from numpy.polynomial import chebyshev as _cheb
 
-from .daf import RECORD_BYTES, WORDS_PER_RECORD, DafError, DafFile, Segment
+from .daf import EXPECTED_ND_NI, RECORD_BYTES, WORDS_PER_RECORD, DafError, DafFile, Segment
 
 MAX_DIFFERENCE_DIM = 25  # SPK Required Reading limit for type 21
 
@@ -40,10 +47,11 @@ def comment_area(daf: DafFile) -> str:
 
 
 class _SegmentList:
-    """The segments of a file in file order, as arrays; ``Segment`` objects (with their names) are built on demand."""
+    """The segments of a file in file order, as arrays; ``Segment`` objects (with their names) are built on demand.
+    It keeps the file's bytes for the names, never the file object itself (no reference cycle)."""
 
-    def __init__(self, daf: DafFile, cols: dict[str, np.ndarray]):
-        self._daf, self.cols = daf, cols
+    def __init__(self, raw: np.ndarray, summary_words: int, cols: dict[str, np.ndarray]):
+        self._raw, self._ss, self.cols = raw, summary_words, cols
 
     def __len__(self) -> int:
         return int(self.cols["start"].size)
@@ -60,14 +68,83 @@ class _SegmentList:
         return (self[i] for i in range(len(self)))
 
     def name(self, i: int) -> str:
-        d, c = self._daf, self.cols
-        ss = d.nd + (d.ni + 1) // 2
+        if self._raw is None:
+            raise DafError("the file is closed")
+        c, ss = self.cols, self._ss
         at = int(c["record"][i]) * RECORD_BYTES + int(c["slot"][i]) * ss * 8
-        return bytes(d._raw[at: at + ss * 8]).decode("ascii", "replace").strip()
+        return bytes(self._raw[at: at + ss * 8]).decode("ascii", "replace").strip()
+
+    def release(self) -> None:
+        self._raw = None
 
 
 class FastDaf(DafFile):
-    """``DafFile`` with the summary records read record by record in NumPy. Same checks, order and messages."""
+    """``DafFile`` with the summary records read record by record in NumPy. Same checks, order and messages.
+    The file is mapped once with ``mmap`` (no open handle is kept) and unmapped by ``close()``."""
+
+    def __init__(self, path: str | Path):  # noqa: D107 - the checks of DafFile.__init__, in its order and words
+        self.path = Path(path)
+        self._mm: mmap.mmap | None = None
+        self._raw = self.words = self.segments = None  # type: ignore[assignment]
+        try:
+            size = self.path.stat().st_size
+        except OSError as e:
+            raise DafError(f"{self.path.name}: cannot read ({e})") from e
+        if size < 2 * RECORD_BYTES or size % 8:
+            raise DafError(f"{self.path.name}: size {size} is not a DAF file")
+        try:
+            with self.path.open("rb") as f:  # the handle is closed here; the mapping keeps what it needs
+                self._mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        except (OSError, ValueError) as e:
+            raise DafError(f"{self.path.name}: cannot read ({e})") from e
+        try:
+            self._read_header(size)
+        except BaseException as e:
+            traceback.clear_frames(e.__traceback__)  # the error's frames would keep views of the mapping alive
+            self.close()
+            raise
+
+    def _read_header(self, size: int) -> None:
+        raw = np.frombuffer(self._mm, dtype=np.uint8)
+        head = bytes(raw[:RECORD_BYTES])
+        idword = head[:8].decode("ascii", "replace")
+        if not idword.startswith("DAF/"):
+            raise DafError(f"{self.path.name}: not a DAF file (id word {idword!r})")
+        fmt = head[88:96].decode("ascii", "replace")
+        if fmt != "LTL-IEEE":
+            raise DafError(f"{self.path.name}: binary format {fmt!r} is not supported (need LTL-IEEE)")
+        self.kind = idword[4:].strip()
+        if self.kind not in EXPECTED_ND_NI:
+            raise DafError(f"{self.path.name}: DAF kind {self.kind!r} is not SPK or PCK")
+        self.nd, self.ni = (int(v) for v in np.frombuffer(head[8:16], dtype="<i4"))
+        if (self.nd, self.ni) != EXPECTED_ND_NI[self.kind]:
+            raise DafError(f"{self.path.name}: ND/NI {self.nd}/{self.ni} invalid for {self.kind}")
+        fward = int(np.frombuffer(head[76:80], dtype="<i4")[0])
+        self.words = np.frombuffer(self._mm, dtype="<f8")
+        self.n_records = size // RECORD_BYTES
+        self._raw = raw
+        self.segments = self._summaries(fward)
+        if not self.segments:
+            raise DafError(f"{self.path.name}: no segments")
+
+    @property
+    def closed(self) -> bool:
+        return self._mm is None
+
+    def close(self) -> None:
+        """Drop every view of the file and unmap it. Safe to call twice."""
+        if self.segments is not None:
+            self.segments.release()
+        self._raw = self.words = None  # type: ignore[assignment]
+        mm, self._mm = self._mm, None
+        if mm is not None:
+            mm.close()  # BufferError here would mean a view escaped: a bug, not something to hide
+
+    def __enter__(self) -> FastDaf:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
     def _summaries(self, record: int) -> _SegmentList:  # type: ignore[override]
         ss = self.nd + (self.ni + 1) // 2
@@ -112,7 +189,7 @@ class FastDaf(DafFile):
             center = np.full(n, -1, dtype=np.int64)
         cols = dict(start=dc[:, 0], end=dc[:, 1], target=target, center=center, frame=frame, type=dtype, first=a0,
                     last=a1, record=rec, slot=slot)
-        out = _SegmentList(self, cols)
+        out = _SegmentList(self._raw, ss, cols)
         with np.errstate(invalid="ignore"):
             bad_time = ~(np.all(np.isfinite(dc), axis=1) & (dc[:, 0] <= dc[:, 1]))
         base = (rec - 1) * WORDS_PER_RECORD
@@ -224,7 +301,9 @@ class SpkFile:
     def __init__(self, path: str | Path):
         self.daf = FastDaf(path)
         self.name = Path(path).name
+        self._open: dict[int, _Chebyshev | _DifferenceArray] = {}
         if self.daf.kind != "SPK":
+            self.daf.close()
             raise DafError(f"{self.name}: not an SPK file ({self.daf.kind})")
         segs: _SegmentList = self.daf.segments  # type: ignore[assignment]
         c = segs.cols
@@ -234,8 +313,22 @@ class SpkFile:
         self._index: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {
             int(c["target"][g[0]]): (c["start"][g], c["end"][g], g) for g in np.split(order, cut) if g.size}
         self._segments = segs
-        self._open: dict[int, _Chebyshev | _DifferenceArray] = {}
         self._required: set[tuple[int, int]] = set()
+
+    @property
+    def closed(self) -> bool:
+        return self.daf.closed
+
+    def close(self) -> None:
+        """Release the file (Windows can then delete, rename or rewrite it). Reading afterwards is a DafError."""
+        self._open.clear()  # readers hold views of the mapping
+        self.daf.close()
+
+    def __enter__(self) -> SpkFile:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
     def targets(self) -> list[int]:
         return sorted(self._index)
@@ -288,8 +381,16 @@ class SpkFile:
         hit = np.flatnonzero((a <= et) & (et <= z))
         if not math.isfinite(et) or not hit.size:
             raise DafError(f"{self.name}: no data for {target} at ET {et}")
+        if self.daf.closed:
+            raise DafError(f"{self.name}: the file is closed")
         seg = self._segments[int(g[hit[-1]])]  # the last segment in the file that holds et wins
-        reader = self._open.get(seg.start_word)
-        if reader is None:
-            reader = self._open[seg.start_word] = _READERS[seg.data_type](self.daf.words, seg)
-        return reader.evaluate(et)
+        reader = None
+        try:
+            reader = self._open.get(seg.start_word)
+            if reader is None:
+                reader = self._open[seg.start_word] = _READERS[seg.data_type](self.daf.words, seg)
+            return reader.evaluate(et)
+        except Exception as e:  # damage found now: the caller may close the file, so no frame may keep a view
+            reader = None  # noqa: F841 - this frame stays in the traceback
+            traceback.clear_frames(e.__traceback__)
+            raise

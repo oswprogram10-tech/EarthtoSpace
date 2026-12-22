@@ -43,7 +43,11 @@ def window_et() -> tuple[float, float]:
 
 
 def compare(source: Path, derivative: Path, pairs: set[tuple[int, int]], epochs: int) -> dict:
-    src, der = SpkFile(source), SpkFile(derivative)
+    with SpkFile(source) as src, SpkFile(derivative) as der:  # both released before returning, also on errors
+        return _compare(src, der, pairs, epochs)
+
+
+def _compare(src: SpkFile, der: SpkFile, pairs: set[tuple[int, int]], epochs: int) -> dict:
     lo, hi = window_et()
     out: dict = {"pairs": sorted(pairs), "epochs": epochs, "mismatch": [], "problems": []}
     if der.pairs() != pairs:

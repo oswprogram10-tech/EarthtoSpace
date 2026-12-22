@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -158,24 +159,25 @@ def test_a_subset_on_hold_is_never_opened(plu):
 
 
 def test_a_pinned_subset_answers_bit_for_bit_like_its_source(plu):
+    """Two separate folders, both open at once: the source set, and the same set with the subset instead of plu060."""
     folder, cat, segs = plu
     raw = subset(segs)
-    src = A.open_sky(folder, cat)
-    (folder / "plu060.bsp").unlink()
-    (folder / DERIV).write_bytes(raw)
-    der = A.open_sky(folder, cat, pin(SHIPPED, raw))
-    assert der.files[DERIV].status == "ok" and "SHA-256" in der.files[DERIV].check
-    times = [et for k in ("pluto", "charon") for et, _, _ in A.rows(k, "wrt_center")]
-    times += np.linspace(RANGE_START_ET, RANGE_END_ET - 1e-3, 273).tolist()
-    for et in times:
-        for k in ("pluto", "charon"):
-            a, b = src.body_state(k, et), der.body_state(k, et)
-            if a.position_km is None:
-                assert (b.position_km, b.position_reason) == (None, a.position_reason)
-                continue
-            for f in ("position_km", "velocity_km_s", "offset_from_center_km", "offset_from_parent_km"):
-                assert np.array_equal(getattr(a, f), getattr(b, f)), (k, et, f)
-            assert b.position_source == f"{DERIV} (plu060) + de440.bsp" and b.relative_source.startswith(DERIV)
+    other = folder.parent / f"{folder.name}_subset"
+    shutil.copytree(folder, other, ignore=shutil.ignore_patterns("plu060.bsp"))
+    (other / DERIV).write_bytes(raw)
+    with A.open_sky(folder, cat) as src, A.open_sky(other, cat, pin(SHIPPED, raw)) as der:
+        assert der.files[DERIV].status == "ok" and "SHA-256" in der.files[DERIV].check and "plu060.bsp" not in der.files
+        times = [et for k in ("pluto", "charon") for et, _, _ in A.rows(k, "wrt_center")]
+        times += np.linspace(RANGE_START_ET, RANGE_END_ET - 1e-3, 273).tolist()
+        for et in times:
+            for k in ("pluto", "charon"):
+                a, b = src.body_state(k, et), der.body_state(k, et)
+                if a.position_km is None:
+                    assert (b.position_km, b.position_reason) == (None, a.position_reason)
+                    continue
+                for f in ("position_km", "velocity_km_s", "offset_from_center_km", "offset_from_parent_km"):
+                    assert np.array_equal(getattr(a, f), getattr(b, f)), (k, et, f)
+                assert b.position_source == f"{DERIV} (plu060) + de440.bsp" and b.relative_source.startswith(DERIV)
 
 
 def test_with_both_files_the_source_is_used_and_the_subset_is_not(plu):
@@ -249,9 +251,11 @@ def test_subset_tool_finds_one_changed_bit(plu):
     w = changed[len(A.rows("pluto", "wrt_center")) + 1]  # Charon's whole-window segment
     w[6] = w[6].copy()
     w[6][2] = np.nextafter(w[6][2], np.inf)  # first coefficient, one unit in the last place
-    (folder / DERIV).write_bytes(subset([tuple(s) for s in changed]))
-    r = T.compare(folder / "plu060.bsp", folder / DERIV, KEEP, 273)
+    one_bit, extra = folder / "one_bit" / DERIV, folder / "extra_pair" / DERIV  # each variant in its own file
+    for f, raw in ((one_bit, subset([tuple(s) for s in changed])), (extra, subset(segs, KEEP | {(902, 9)}))):
+        f.parent.mkdir()
+        f.write_bytes(raw)
+    r = T.compare(folder / "plu060.bsp", one_bit, KEEP, 273)
     assert not r["identical"] and r["mismatch"] and {m["target"] for m in r["mismatch"]} == {901}
     assert 0 < max(m["max_km"] for m in r["mismatch"]) < 1e-9
-    (folder / DERIV).write_bytes(subset(segs, KEEP | {(902, 9)}))
-    assert "expected exactly" in T.compare(folder / "plu060.bsp", folder / DERIV, KEEP, 5)["problems"][0]
+    assert "expected exactly" in T.compare(folder / "plu060.bsp", extra, KEEP, 5)["problems"][0]

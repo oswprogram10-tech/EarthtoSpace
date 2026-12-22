@@ -195,10 +195,40 @@ class ExtendedSky:
         self._spk: dict[str, SpkFile] = {}
         self._pck: dict[str, dict] = {}
         self._models: dict[str, IauModel] = {}
-        for b in self.bodies.values():
-            self._load_orbit(b)
-            if b["with_external_files"]["rotation"] == "full" and rotation_decided(b):
-                self._load_rotation(b)
+        try:
+            for b in self.bodies.values():
+                self._load_orbit(b)
+                if b["with_external_files"]["rotation"] == "full" and rotation_decided(b):
+                    self._load_rotation(b)
+        except BaseException:
+            self.close()  # nothing stays mapped when the constructor fails
+            raise
+
+    # -- lifetime --------------------------------------------------------------------------------------------
+    def close(self) -> None:
+        """Release every external file (Windows can then delete, rename or rewrite them). Safe to call twice."""
+        for name in sorted(self._spk):
+            self._spk.pop(name).close()
+
+    def __enter__(self) -> ExtendedSky:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def _drop(self, name: str) -> None:
+        self._spk.pop(name).close()
+
+    @staticmethod
+    def _open_checked(path: Path, check) -> SpkFile:
+        """Open, run ``check(spk)``; a file that fails is closed before the error leaves."""
+        spk = SpkFile(path)
+        try:
+            check(spk)
+        except BaseException:
+            spk.close()
+            raise
+        return spk
 
     # -- files ---------------------------------------------------------------------------------------------
     def _note(self, name: str, key: str, status: str, check: str, detail: str = "") -> None:
@@ -214,7 +244,7 @@ class ExtendedSky:
             try:
                 self._spk[use].require(self._target(b), c)
             except DafError as e:
-                del self._spk[use]
+                self._drop(use)
                 self._note(use, key, "rejected", self.files[use].check, f"{n}: {e}")
 
     def _open_horizons(self, name: str, b: dict) -> str:
@@ -224,9 +254,7 @@ class ExtendedSky:
             return name
         check = "body, centre and orbit solution"
         try:
-            spk = SpkFile(path)
-            self._check_horizons(spk, b)
-            self._spk[name] = spk
+            self._spk[name] = self._open_checked(path, lambda spk: self._check_horizons(spk, b))
             self._note(name, "horizons", "ok", check)
         except (OSError, DafError) as e:
             self._note(name, "horizons", "rejected", check, str(e))
@@ -268,9 +296,8 @@ class ExtendedSky:
                 raise DafError(f"size {size}, published {k['bytes']}")
             if k["md5"] and _md5(path) != k["md5"]:
                 raise DafError("MD5 differs from the published one")
-            spk = SpkFile(path)
-            self._check_layout(spk, {tuple(p) for p in entry["header_pairs"]}, exact=False)
-            self._spk[name] = spk
+            pairs = {tuple(p) for p in entry["header_pairs"]}
+            self._spk[name] = self._open_checked(path, lambda spk: self._check_layout(spk, pairs, exact=False))
             self._note(name, key, "ok", check)
         except (OSError, DafError) as e:
             self._note(name, key, "rejected", check, str(e))
@@ -285,13 +312,15 @@ class ExtendedSky:
                 raise DafError(f"size {size}, pinned {entry['bytes']}")
             if _sha256(path) != entry["sha256"]:
                 raise DafError("SHA-256 differs from the pinned one")
-            spk = SpkFile(path)
-            self._check_layout(spk, {tuple(p) for p in entry["header_pairs"]}, exact=True)
-            lo, hi = self._window
-            for t in spk.targets():
-                if not any(a <= lo and hi <= z for a, z in spk.coverage(t)):
-                    raise DafError(f"{t} does not cover the game window without a hole")
-            self._spk[name] = spk
+            pairs = {tuple(p) for p in entry["header_pairs"]}
+
+            def layout(spk: SpkFile) -> None:
+                self._check_layout(spk, pairs, exact=True)
+                lo, hi = self._window
+                for t in spk.targets():
+                    if not any(a <= lo and hi <= z for a, z in spk.coverage(t)):
+                        raise DafError(f"{t} does not cover the game window without a hole")
+            self._spk[name] = self._open_checked(path, layout)
             self._note(name, key, "ok", check)
         except (OSError, DafError) as e:
             self._note(name, key, "rejected", check, str(e))
@@ -362,7 +391,7 @@ class ExtendedSky:
             return spk.state(target, b["orbit"]["center_naif_id"], et), evidence, ""
         except DafError as e:  # damage inside a segment that is only read now
             self._note(name, b["orbit"]["source"], "rejected", self.files[name].check, str(e))
-            del self._spk[name]
+            self._drop(name)
             return None, "none", "file_rejected"
 
     def _rotation(self, b: dict, et: float, day: str):
