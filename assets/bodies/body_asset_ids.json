@@ -1,0 +1,607 @@
+{
+ "schema": "ets.body_assets.ids/1",
+ "assembly_id": "ETS-GFX-S10-41-ASSEMBLY-01",
+ "note": "Metadata only; no model, texture or link is in git. IDs and radii come from the source files named here (tools/body_asset_check.py ids). radius_kind mean: a round body; the source file does not say more. pack: only where the pack's own document names the body. lods: size and SHA-256 only of files somebody opened in this project; null = not checked.",
+ "bodies": [
+  {
+   "body_id": "sun",
+   "name_ko": "태양",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 695700000.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "mercury",
+   "name_ko": "수성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 2439700.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "venus",
+   "name_ko": "금성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 6051800.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "earth",
+   "name_ko": "지구",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 6371000.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "moon",
+   "name_ko": "달",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 1737400.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "mars",
+   "name_ko": "화성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 3389500.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": "P",
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "jupiter",
+   "name_ko": "목성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 71492000.0,
+   "radius_kind": "equatorial",
+   "flattening": 0.06487,
+   "pack": "P",
+   "lods": {
+    "0": {
+     "bytes": 1801084,
+     "sha256": "2890ca7b65c4cde82c31af18d102c77b989cd519a1a1d5d4d696ec1369863cc5"
+    },
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "saturn",
+   "name_ko": "토성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 60268000.0,
+   "radius_kind": "equatorial",
+   "flattening": 0.09796,
+   "pack": "P",
+   "lods": {
+    "0": {
+     "bytes": 1503388,
+     "sha256": "682b195a2d7fb34f4c9cf0a1ffa3518cf77d1a564f9e6b719094dfb0caa473df"
+    },
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "uranus",
+   "name_ko": "천왕성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 25559000.0,
+   "radius_kind": "equatorial",
+   "flattening": 0.02293,
+   "pack": "P",
+   "lods": {
+    "0": {
+     "bytes": 1380588,
+     "sha256": "a5d0b88fa39a82255c147148cf934c0b212ba8d7565c910d6b51d13f8e0755b4"
+    },
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "neptune",
+   "name_ko": "해왕성",
+   "source": "assets/engine1/earthtospace_scene.json",
+   "radius_m": 24764000.0,
+   "radius_kind": "equatorial",
+   "flattening": 0.01708,
+   "pack": "P",
+   "lods": {
+    "0": {
+     "bytes": 1543976,
+     "sha256": "16738b95f357e3cc07718e5d14f712846a83f42e70766a495599d802f18a968f"
+    },
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "phobos",
+   "name_ko": "포보스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 11460.323,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "deimos",
+   "name_ko": "데이모스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 6424.011,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "ceres",
+   "name_ko": "세레스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 470361.204,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "pallas",
+   "name_ko": "팔라스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 259045.144,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "hygiea",
+   "name_ko": "히기에이아",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 217312.626,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "io",
+   "name_ko": "이오",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 1821498.154,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "europa",
+   "name_ko": "유로파",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 1560799.889,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "ganymede",
+   "name_ko": "가니메데",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 2631200.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "callisto",
+   "name_ko": "칼리스토",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 2410300.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "titan",
+   "name_ko": "타이탄",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 2574799.985,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "enceladus",
+   "name_ko": "엔셀라두스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 252076.803,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "rhea",
+   "name_ko": "레아",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 763499.21,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "iapetus",
+   "name_ko": "이아페투스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 734327.44,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "mimas",
+   "name_ko": "미마스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 198239.838,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "tethys",
+   "name_ko": "테티스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 530973.7,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "dione",
+   "name_ko": "디오네",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 561431.183,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "miranda",
+   "name_ko": "미란다",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 235828.692,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "ariel",
+   "name_ko": "아리엘",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 578899.579,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "umbriel",
+   "name_ko": "움브리엘",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 584700.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "titania",
+   "name_ko": "티타니아",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 788900.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "oberon",
+   "name_ko": "오베론",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 761400.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "triton",
+   "name_ko": "트리톤",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 1352600.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "pluto",
+   "name_ko": "명왕성",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 1188300.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "charon",
+   "name_ko": "카론",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 606000.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "haumea",
+   "name_ko": "하우메아",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 797620.658,
+   "radius_kind": "volume_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "makemake",
+   "name_ko": "마케마케",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 714000.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "eris",
+   "name_ko": "에리스",
+   "source": "assets/maps/provinces/catalog.json",
+   "radius_m": 1163000.0,
+   "radius_kind": "mean",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "bennu",
+   "name_ko": "베누",
+   "source": "assets/maps/asteroids/index.json",
+   "radius_m": 244.615,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "ryugu",
+   "name_ko": "류구",
+   "source": "assets/maps/asteroids/index.json",
+   "radius_m": 449.065,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "vesta",
+   "name_ko": "베스타",
+   "source": "assets/maps/asteroids/index.json",
+   "radius_m": 261459.409,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "psyche",
+   "name_ko": "프시케",
+   "source": "assets/maps/asteroids/index.json",
+   "radius_m": 111212.276,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  },
+  {
+   "body_id": "apophis",
+   "name_ko": "아포피스",
+   "source": "assets/maps/asteroids/index.json",
+   "radius_m": 167.899,
+   "radius_kind": "area_equivalent",
+   "flattening": 0.0,
+   "pack": null,
+   "lods": {
+    "0": null,
+    "1": null,
+    "2": null
+   }
+  }
+ ]
+}
