@@ -1,0 +1,186 @@
+{
+ "NATIONAL": {
+  "before": {
+   "earth_leo_hub": [
+    35.0,
+    44.0
+   ],
+   "earth_geo_station": [
+    35.0,
+    35.0
+   ],
+   "luna_shackleton": [
+    35.0,
+    44.0
+   ],
+   "luna_tranquillitatis": [
+    35.0,
+    35.0
+   ],
+   "mars_arcadia": [
+    35.0,
+    35.0
+   ],
+   "asteroid_ceres": [
+    35.0,
+    44.0
+   ],
+   "asteroid_psyche": [
+    35.0,
+    44.0
+   ],
+   "neo_bennu": [
+    35.0,
+    44.0
+   ]
+  },
+  "after": {
+   "earth_leo_hub": [
+    70.0,
+    31.0
+   ],
+   "earth_geo_station": [
+    35.0,
+    35.0
+   ],
+   "luna_shackleton": [
+    70.0,
+    31.0
+   ],
+   "luna_tranquillitatis": [
+    35.0,
+    40.0
+   ],
+   "mars_arcadia": [
+    35.0,
+    35.0
+   ],
+   "asteroid_ceres": [
+    35.0,
+    44.0
+   ],
+   "asteroid_psyche": [
+    35.0,
+    44.0
+   ],
+   "neo_bennu": [
+    35.0,
+    44.0
+   ]
+  },
+  "people_start": {
+   "earth_leo_hub": 1950,
+   "earth_geo_station": 1950,
+   "luna_shackleton": 1950,
+   "luna_tranquillitatis": 1950,
+   "mars_arcadia": 1950,
+   "asteroid_ceres": 1950,
+   "asteroid_psyche": 1950,
+   "neo_bennu": 200
+  },
+  "people_end": {
+   "earth_leo_hub": 2128,
+   "earth_geo_station": 2131,
+   "luna_shackleton": 2121,
+   "luna_tranquillitatis": 2133,
+   "mars_arcadia": 2132,
+   "asteroid_ceres": 2134,
+   "asteroid_psyche": 2130,
+   "neo_bennu": 354
+  },
+  "regional_law_rows": 0,
+  "ok": true
+ },
+ "REGION": {
+  "before": {
+   "earth_leo_hub": [
+    35.0,
+    44.0
+   ],
+   "earth_geo_station": [
+    35.0,
+    35.0
+   ],
+   "luna_shackleton": [
+    35.0,
+    44.0
+   ],
+   "luna_tranquillitatis": [
+    35.0,
+    35.0
+   ],
+   "mars_arcadia": [
+    35.0,
+    35.0
+   ],
+   "asteroid_ceres": [
+    35.0,
+    44.0
+   ],
+   "asteroid_psyche": [
+    35.0,
+    44.0
+   ],
+   "neo_bennu": [
+    35.0,
+    44.0
+   ]
+  },
+  "after": {
+   "earth_leo_hub": [
+    35.0,
+    44.0
+   ],
+   "earth_geo_station": [
+    35.0,
+    35.0
+   ],
+   "luna_shackleton": [
+    70.0,
+    31.0
+   ],
+   "luna_tranquillitatis": [
+    35.0,
+    40.0
+   ],
+   "mars_arcadia": [
+    35.0,
+    35.0
+   ],
+   "asteroid_ceres": [
+    35.0,
+    44.0
+   ],
+   "asteroid_psyche": [
+    35.0,
+    44.0
+   ],
+   "neo_bennu": [
+    35.0,
+    44.0
+   ]
+  },
+  "people_start": {
+   "earth_leo_hub": 1950,
+   "earth_geo_station": 1950,
+   "luna_shackleton": 1950,
+   "luna_tranquillitatis": 1950,
+   "mars_arcadia": 1950,
+   "asteroid_ceres": 1950,
+   "asteroid_psyche": 1950,
+   "neo_bennu": 200
+  },
+  "people_end": {
+   "earth_leo_hub": 2128,
+   "earth_geo_station": 2131,
+   "luna_shackleton": 2121,
+   "luna_tranquillitatis": 2133,
+   "mars_arcadia": 2132,
+   "asteroid_ceres": 2134,
+   "asteroid_psyche": 2130,
+   "neo_bennu": 354
+  },
+  "regional_law_rows": 1,
+  "ok": true
+ }
+}
