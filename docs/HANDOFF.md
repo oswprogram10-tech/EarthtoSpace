@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-D 상세 지도 세계 배치(2026-12-22, 별도 후보): **ETS-M5D-WORLD-DETAIL-PLACEMENT-R1 — 승인 자산 등록부와 1836·1957·2035 선택 규칙, 상세 지도 지역 3곳 추가(통영 부근 해안 1836, 젠네 부근·뱅크스 반도 해안은 지형·식생만 세 시대)**(브랜치 `m5d/world-detail-placement-r1`, main `6f5098c` 기준, 기본 OFF 그대로, main 병합·PR·RC·모델 업로드 없음, 보고서 `docs/m5d_world_detail_placement_r1_report.md`). 승인 주거 모델은 1836 남해안 4종뿐이라 1957·2035와 조선 밖에는 집을 놓지 않는다. 기존 pilot 3곳은 장면·화면이 바이트까지 같음. 남음: Windows 확인, 보고서 3절의 모델 파일.
+
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
 
 M5-B 전력 규칙 분리(2026-12-22): **ETS-M5B-POWER-RULES-R1 — PR #31의 2035 전력 수정 2건(가격 급등 때 연료 구매, 시설 전력 수요 표시)을 기본 OFF 규칙으로 분리, `ETS_M5B_POWER_RULES=1`로 시작한 2035에서만 ON**(브랜치 `review/m5b-power-opt-in-r1` = PR #31 `84944a3` + main `4299b29` + 보완, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_power_rules_opt_in_r1_report.md`). OFF는 12개 실행에서 main과 매주 해시·저장 바이트가 같고 `tools/reference_hashes.py`는 main과 동일. ON은 PR #31과 매주 경제 상태가 같음. ON 저장은 전용 봉투(5202). M5-C 지역법과 함께 사용 가능, 섀클턴 정착 시험과는 동시 사용 불가. PR #33 후속으로 최신 main `29adaf4`(#34) 병합, 거점 개요의 켜짐 한 줄, 저장 거부 안내 3종 구분을 더함(보고서 6절). 남음: 새 안내 문구의 Windows 화면 확인, 기본 ON 여부 결정(OFF에는 원래 결함이 남음), 베누 합금 시장의 일시 공급 0으로 생기는 한 주 정전(기존 동작).
