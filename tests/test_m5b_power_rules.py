@@ -16,14 +16,17 @@ import zstandard as zstd
 import game.core.engine  # noqa: F401  (engine before game.space)
 from game.ai.controller import evaluate_all_ai_countries
 from game.core.commands import ResolveIndependenceCommand
-from game.core.constants import (GOOD_ID_BY_CODE, LAW_SLOT_COLONY, LOCAL_ELECTRICITY, LOCAL_GOOD_OFFSET, STOCKPILE_OFFSET,
-                                 TIER_POWER)
+from game.core.constants import (GOOD_ID_BY_CODE, LAW_SLOT_COLONY, LOCAL_ELECTRICITY, LOCAL_GOOD_OFFSET, OWNER_CORP,
+                                 STOCKPILE_OFFSET, TIER_POWER, encode_owner_entity_id)
 from game.core.engine import SimulationCore
 from game.core.experiment_save import NO_CONTEXT, context_of
+from game.core.layout import permute_corporations, state_differences
+from game.core.owners import owner_ref
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation, validate_loaded_state
+from game.core.semantic_hash import compute_semantic_hash
 from game.economy import power_rules as P
 from game.politics.independence import compute_region_independence_metrics as metrics
-from game.politics.registry import effective_law
+from game.politics.registry import effective_law, set_region_law
 from game.space import arcadia_flow as af
 from game.space import settlement as S
 
@@ -213,6 +216,64 @@ def test_the_window_worker_restores_the_player_and_refuses_from_a_normal_game(tm
     assert app is not None
 
 
+def _refused(raw: dict, p: Path, ctx) -> str:
+    _write(msgpack.packb(raw, use_bin_type=True), p)
+    before = p.read_bytes()
+    with pytest.raises(SaveLoadError) as e:
+        load_simulation(p, experiment=ctx)
+    assert p.read_bytes() == before
+    return str(e.value)
+
+
+def test_a_refusal_says_which_kind_of_file_it_is(tmp_path):
+    """Test save in a normal game / another version of the test / a file the game never writes: three different words."""
+    on, off = _core(), _core(False)
+    good, plain = _env(save_simulation(on, tmp_path / "on.sav")), _env(save_simulation(off, tmp_path / "off.sav"))
+    p, on_ctx, off_ctx = tmp_path / "x.sav", context_of(on), context_of(off)
+    assert _refused(good, p, off_ctx).startswith(P.KIND_TEST)
+    older = [dict(good, __experiment_version__=2), dict(good, base_format=5)]
+    older.append(dict(good, state=dict(good["state"], m5b_power=dict(good["state"]["m5b_power"], version=0))))
+    bad = [dict(plain, m5b_power=v) for v in (0, {}, None, "", good["state"]["m5b_power"])]
+    bad += [dict(plain, __experiment__=P.EXPERIMENT_TAG), dict(good, __save_format__=6), dict(good, __experiment_version__="1")]
+    for ctx in (off_ctx, on_ctx):  # the answer does not depend on the running game
+        assert all(_refused(x, p, ctx) == P.MSG_OTHER_VERSION for x in older)
+        assert all(_refused(x, p, ctx).startswith(P.KIND_BAD) for x in bad)
+
+
+def test_a_normal_save_and_its_other_unknown_keys_open_as_before(tmp_path):
+    core = _core(False)
+    env = _env(save_simulation(core, tmp_path / "off.sav"))
+    for extra in ({}, {"some_other_key": 1}, {"m5b_powers": {}, "x": None}):
+        p = _write(msgpack.packb(dict(env, **extra), use_bin_type=True), tmp_path / "n.sav")
+        assert load_simulation(p, experiment=NO_CONTEXT).get_state_hash() == core.get_state_hash()
+
+
+def test_the_region_panel_says_the_rules_are_on_and_nothing_when_off():
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from game.core.state_diff import build_state_diff
+    from game.ui.panels.region_inspector import RegionInspectorPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = RegionInspectorPanel()
+    cores = {on: _core(on) for on in (False, True)}
+    hashes = {on: c.get_state_hash() for on, c in cores.items()}
+    texts = {}
+    for on in (False, True, False):  # ON goes away again when a normal game is opened
+        diff = build_state_diff(cores[on], player_country_id=0)
+        assert diff.power_rules == (P.STATUS_KO if on else "")
+        panel.update_state(diff)
+        for r in diff.regions:
+            panel.set_selected_region(r.region_id)
+            assert (P.STATUS_KO in panel._overview_lbl.text()) is on
+        texts.setdefault(on, panel._overview_lbl.text())
+        assert texts[on] == panel._overview_lbl.text()
+    assert texts[True].replace(f"<b>{P.STATUS_KO}</b><br>", "") == texts[False]
+    assert {on: c.get_state_hash() for on, c in cores.items()} == hashes and app is not None
+
+
 # ------------------------------------------------------------------------------------------------ with the regional law
 def test_rules_and_the_regional_colony_law_work_together(tmp_path):
     """A base short of power gets its own colony law: autonomy moves there only, the shortage counts there only, and the
@@ -245,6 +306,41 @@ def test_rules_and_the_regional_colony_law_work_together(tmp_path):
         _week(core)
         _week(again)
     assert again.get_state_hash() == core.get_state_hash() and _people(st, luna) > 0
+
+
+@pytest.mark.parametrize("rules", [False, True])
+def test_rules_regional_law_and_corporation_owners_together(rules, tmp_path):
+    """Corporations (test owners, PR #34) run the reactors of two bases, one base has its own colony law and one is short
+    of fuel. Swapping the corporation rows and saving half way changes nobody's money, and nothing else either."""
+    one = _core(rules)
+    st = one.state
+    luna, mars = st.region_code_to_idx["luna_shackleton"], st.region_code_to_idx["mars_arcadia"]
+    st.bldg_owner_entity_id[_reactor(st, luna)] = encode_owner_entity_id(OWNER_CORP, 0)
+    st.bldg_owner_entity_id[_reactor(st, mars)] = encode_owner_entity_id(OWNER_CORP, 1)
+    for _ in range(4):
+        _week(one, ai=False)
+    set_region_law(st, luna, LAW_SLOT_COLONY, 2, "regional_autonomy", "charter")
+    ctx = context_of(one)
+    two = load_simulation(save_simulation(one, tmp_path / "a.sav"), experiment=ctx)
+    permute_corporations(two.state, [1, 0])
+    ref = {r: owner_ref(st, st.bldg_owner_entity_id[_reactor(st, r)]) for r in (luna, mars)}
+    start = dict(zip(st.corp_id.tolist(), st.corp_capital.tolist()))
+    for w in range(12):
+        for c in (one, two):
+            if w in (5, 6):
+                _starve(c, "mars_arcadia", 0.35)
+            _week(c)
+        if w == 7:  # the shortage shows only with the rules
+            assert bool(st.region_local_goods[mars, LOCAL_ELECTRICITY, 3] > 0.05) is rules
+            two = load_simulation(save_simulation(two, tmp_path / "b.sav"), experiment=ctx)
+        money = [dict(zip(c.state.corp_id.tolist(), c.state.corp_capital.tolist())) for c in (one, two)]
+        assert money[0] == money[1]
+        assert compute_semantic_hash(st) == compute_semantic_hash(two.state)
+    assert all(money[0][k] > v for k, v in start.items())
+    assert {r: owner_ref(two.state, two.state.bldg_owner_entity_id[_reactor(two.state, r)]) for r in (luna, mars)} == ref
+    assert effective_law(two.state, luna, LAW_SLOT_COLONY) == 2 and P.is_on(two.state) is rules
+    permute_corporations(two.state, [1, 0])
+    assert state_differences(st, two.state) == [] and two.get_state_hash() == one.get_state_hash()
 
 
 # ------------------------------------------------------------------------------------------------ with the Arcadia tab

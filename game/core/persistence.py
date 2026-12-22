@@ -259,7 +259,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         try:
             state.m5b_power = _power_decode(payload["m5b_power"], state)
         except (PowerRulesError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+            raise SaveLoadError(f"[잘못된 저장] 전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m46_resources"):
         from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
 

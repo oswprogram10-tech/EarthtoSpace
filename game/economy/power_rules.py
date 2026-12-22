@@ -42,9 +42,20 @@ BASE_FORMAT = 6
 CONTEXT_KIND = "m5b_power"
 OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal", "m5b_settlement", "m46_resources")
 
-MSG_NEEDS_OPT_IN = (f"전력 규칙 시험(M5-B) 저장입니다. 이 규칙을 켜고({ENV_FLAG}=1) 시작한 2035 게임에서만 열 수 있습니다"
-                    "(현재 게임은 그대로)")
-MSG_PLAIN_BLOCK = "전력 규칙 시험(M5-B) 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
+# What the load dialog says. Every refusal starts with its kind, so a player can tell a test save opened in the wrong game
+# from a save of another version of the test and from a file no version of the game writes.
+KIND_TEST, KIND_OLD, KIND_BAD = "[시험 전용 저장]", "[다른 판의 시험 저장]", "[잘못된 저장]"
+MSG_NEEDS_OPT_IN = (f"{KIND_TEST} 전력 규칙 시험(M5-B)을 켠 게임의 저장입니다. 지금 게임은 그 시험을 켜지 않았습니다. "
+                    f"{ENV_FLAG}=1 로 시작한 2035 게임에서 여세요")
+MSG_PLAIN_BLOCK = (f"{KIND_BAD} 전력 규칙 시험(M5-B)만 쓰는 표시(m5b_power)가 다른 저장에 들어 있습니다. 게임이 만든 일반 저장에는 "
+                   "없는 표시입니다. 열지 않고 파일도 바꾸지 않습니다")
+MSG_BAD_MARK = (f"{KIND_BAD} 전력 규칙 시험(M5-B) 표식과 저장 형식 번호가 서로 맞지 않습니다. 게임이 만든 일반 저장도 시험 저장도 "
+                "아닙니다. 열지 않고 파일도 바꾸지 않습니다")
+MSG_OTHER_VERSION = (f"{KIND_OLD} 이 게임과 판이 다른 전력 규칙 시험(M5-B) 저장입니다. 시험 저장은 판이 바뀌면 이어지지 않습니다. "
+                     "일반 저장은 영향이 없습니다. 열지 않고 파일도 바꾸지 않습니다")
+
+# The one line the region panel shows while the rules are on (StateDiff.power_rules).
+STATUS_KO = "[시험] 전력 규칙 켜짐 · 전력 수요 = 시설 + 주민"
 
 
 class PowerRulesError(ValueError):
@@ -57,6 +68,11 @@ def _int(x) -> bool:
 
 def is_on(state) -> bool:
     return bool(getattr(state, "m5b_power", None))
+
+
+def status_text(state) -> str:
+    """The notice for the screen; empty when OFF."""
+    return STATUS_KO if is_on(state) else ""
 
 
 def env_requested() -> bool:
@@ -167,10 +183,10 @@ def strict_unpack(raw: bytes) -> dict:
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
     except _RepeatedKey as exc:
-        raise SaveLoadError(f"전력 규칙 시험 저장에 같은 키({exc.args[0]!r})가 두 번 이상 있습니다(손상). "
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장에 같은 키({exc.args[0]!r})가 두 번 이상 있습니다(손상). "
                             "열지 않고 파일도 바꾸지 않습니다") from None
     except Exception as exc:
-        raise SaveLoadError("전력 규칙 시험 저장 데이터를 해독할 수 없습니다(손상)") from exc
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장 데이터를 해독할 수 없습니다(손상)") from exc
 
 
 def is_payload(payload: Any) -> bool:
@@ -199,25 +215,30 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
     from game.core.persistence import SaveLoadError
 
-    if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND:
-        raise SaveLoadError(MSG_NEEDS_OPT_IN)
+    # what the file is comes first, so a forged mark or another version is not reported as "open it in a test game"
     if env.get("__experiment__") != EXPERIMENT_TAG or not _int(env.get("__save_format__")) \
             or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
-        raise SaveLoadError("알 수 없는 전력 규칙 시험 저장 형식입니다")
-    if not _int(env.get("__experiment_version__")) or env.get("__experiment_version__") != EXPERIMENT_VERSION \
-            or not _int(env.get("base_format")) or env.get("base_format") != BASE_FORMAT:
-        raise SaveLoadError("지원하지 않는 전력 규칙 시험 저장 판입니다")
-    if env.get("scenario_id") != SCENARIO_2035 or ctx.scenario_id != SCENARIO_2035:
-        raise SaveLoadError(f"다른 시나리오의 전력 규칙 시험 저장입니다({env.get('scenario_id')!r})")
-    if env.get("geo_map_id") != ctx.geo_map_id:
-        raise SaveLoadError("다른 지도의 전력 규칙 시험 저장입니다")
+        raise SaveLoadError(MSG_BAD_MARK)
     inner, player = env.get("state"), env.get("player")
+    versions = [(env.get("__experiment_version__"), EXPERIMENT_VERSION), (env.get("base_format"), BASE_FORMAT)]
+    if isinstance(inner, dict) and isinstance(inner.get("m5b_power"), dict):
+        versions.append((inner["m5b_power"].get("version"), RULES_VERSION))
+    if any(not _int(v) for v, _want in versions):
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장의 판 번호가 손상되었습니다")
+    if any(v != want for v, want in versions):
+        raise SaveLoadError(MSG_OTHER_VERSION)
+    if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND:
+        raise SaveLoadError(MSG_NEEDS_OPT_IN)
+    if env.get("scenario_id") != SCENARIO_2035 or ctx.scenario_id != SCENARIO_2035:
+        raise SaveLoadError(f"{KIND_BAD} 다른 시나리오의 전력 규칙 시험 저장입니다({env.get('scenario_id')!r})")
+    if env.get("geo_map_id") != ctx.geo_map_id:
+        raise SaveLoadError(f"{KIND_BAD} 다른 지도의 전력 규칙 시험 저장입니다")
     if not isinstance(inner, dict) or not _int(inner.get("__save_format__")) \
             or inner.get("__save_format__") != BASE_FORMAT or not inner.get("m5b_power") \
             or any(inner.get(n) for n in OTHER_BLOCKS):
-        raise SaveLoadError("전력 규칙 시험 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
     if not isinstance(player, dict) or not _int(player.get("uid")) or not isinstance(player.get("code"), str):
-        raise SaveLoadError("전력 규칙 시험 저장의 조작국 기록이 없습니다(손상)")
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장의 조작국 기록이 없습니다(손상)")
     return inner, player
 
 
@@ -226,5 +247,5 @@ def resolve_player(state, player: dict) -> int:
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:
-        raise SaveLoadError(f"전력 규칙 시험 저장의 조작국 UID {player['uid']}를 상태에서 찾을 수 없습니다")
+        raise SaveLoadError(f"{KIND_BAD} 전력 규칙 시험 저장의 조작국 UID {player['uid']}를 상태에서 찾을 수 없습니다")
     return int(rows[0])
