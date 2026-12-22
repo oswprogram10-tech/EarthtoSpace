@@ -48,6 +48,14 @@ class LawGroupSpec:
     options: tuple[LawOptionSpec, ...]
 
 
+# The texts say what the game really does today (ETS-M5C-POLICY-UI-TRUTH-R1); a contract of the design that has no rule
+# yet is named "미구현", without a number. The life-support texts (D04) are corrected in their own change (PR #40).
+_FUND = "경제 체제법이 허용하면 건설 보증금의 최대 절반을 투자 기금으로 냄"
+_MONOPOLY = "발사비 -30%, 건설에 투자 기금을 쓸 수 없음, 우리 발사장을 빌리는 나라의 최저 조차료 1.5배"
+_PPP = f"발사비 -15%, {_FUND}"
+_MARKET = f"발사비 할인 없음, {_FUND}. 기업의 거점 소유와 면허 제도는 미구현"
+_MOOD = "이해집단 승인도와 혁명 위험만 변함"
+
 LAW_GROUPS: tuple[LawGroupSpec, ...] = (
     LawGroupSpec(
         0,
@@ -56,17 +64,17 @@ LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.space_state_monopoly", 0, 0, "국가 주도 독점 체제",
-                "국가 위탁 발사비 -30%, 민간 투자 풀 형성 -50%",
+                _MONOPOLY,
                 (IG_TERRESTRIAL_BUREAUCRATS,), (IG_SOL_CORPORATIONS,),
             ),
             LawOptionSpec(
                 "law.space_ppp", 0, 1, "민·관 공조 인센티브제",
-                "민간 궤도 건설 투입 허용, 발사 보조금 15%",
+                _PPP,
                 (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (),
             ),
             LawOptionSpec(
                 "law.space_privatization", 0, 2, "완전 민영화 및 자유 면허",
-                "기업 자유 거점·발사 면허세 폐지, 본국 세수 -25%",
+                _MARKET,
                 (IG_SOL_CORPORATIONS,), (IG_TERRESTRIAL_BUREAUCRATS, IG_BELTER_UNIONS),
             ),
         ),
@@ -100,17 +108,17 @@ LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.ai_human_licensed", 2, 0, "전면 인간 면허 노동제",
-                "드론 투입 상한(30%), 일자리 보존, 생산성 정체",
+                f"{_MOOD}. 자동화 제한은 미구현",
                 (IG_BELTER_UNIONS, IG_TERRESTRIAL_BUREAUCRATS), (IG_SOL_CORPORATIONS, IG_TECHNOCRATS),
             ),
             LawOptionSpec(
                 "law.ai_licensed_agents", 2, 1, "자율 에이전트 인가제",
-                "반도체·드론 투입 시 요구 인력 50% 절감",
+                f"{_MOOD}. 자동화 인가제는 미구현",
                 (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (IG_BELTER_UNIONS,),
             ),
             LawOptionSpec(
                 "law.ai_agi_governance", 2, 2, "AGI 통합 거버넌스",
-                "연구 효율 +30%, 고자동화, 인간 소외 급진파 증가",
+                "연구 효율 +30%. 자동화 확대와 고용 변화는 미구현",
                 (IG_TECHNOCRATS,), (IG_BELTER_UNIONS, IG_TERRESTRIAL_BUREAUCRATS),
             ),
         ),
@@ -124,22 +132,22 @@ TRADE_LAW_GROUP = LawGroupSpec(
     (
         LawOptionSpec(
             "law.trade_isolationism", LAW_SLOT_TRADE, TRADE_LAW_ISOLATIONISM, "고립주의 (교역 중단)",
-            "국제·행성 간 교역 전면 차단, 내수 자급 우선",
+            "모든 수출입 교역로 중단",
             (IG_TERRESTRIAL_BUREAUCRATS,), (IG_SOL_CORPORATIONS,),
         ),
         LawOptionSpec(
             "law.trade_mercantilism", LAW_SLOT_TRADE, TRADE_LAW_MERCANTILISM, "중상주의 (수출 5% · 수입 15%)",
-            "국고 관세 수입 확보, 국내 전략 산업 보호",
+            "수출 관세 5%와 수입 관세 15%를 국고로 걷음",
             (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_SOL_CORPORATIONS,),
         ),
         LawOptionSpec(
-            "law.trade_protectionism", LAW_SLOT_TRADE, TRADE_LAW_PROTECTIONISM, "보호무역 (수입 25% 관세)",
-            "고율 수입 관세로 역내 제조업 방어",
+            "law.trade_protectionism", LAW_SLOT_TRADE, TRADE_LAW_PROTECTIONISM, "보호무역 (수출 5% · 수입 25%)",
+            "수출 관세 5%와 수입 관세 25%를 국고로 걷음",
             (IG_EARTH_WELFARE, IG_BELTER_UNIONS), (IG_SOL_CORPORATIONS,),
         ),
         LawOptionSpec(
             "law.trade_free_trade", LAW_SLOT_TRADE, TRADE_LAW_FREE_TRADE, "자유무역 (관세 0%)",
-            "무관세 교역 전면 개방, 궤도 물류 비용 최소화",
+            "수출입 관세 없음",
             (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (IG_EARTH_WELFARE,),
         ),
     ),
@@ -153,22 +161,22 @@ M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.space_state_monopoly", 0, 0, "국가 독점 우주국",
-                "위신·안정성 높음, 발사비 -30%, 민간 우주 투자 비활성",
+                _MONOPOLY,
                 (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_SOL_CORPORATIONS,),
             ),
             LawOptionSpec(
                 "law.space_ppp", 0, 1, "민관 합작 컨소시엄",
-                "민간 궤도 투자 기금 활성화, 발사 보조금 15%",
+                _PPP,
                 (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (),
             ),
             LawOptionSpec(
                 "law.space_privatization", 0, 2, "자유 상업 우주 시장",
-                "기업 자유 거점 소유·면허세 폐지, 본국 세수 -25%",
+                _MARKET,
                 (IG_SOL_CORPORATIONS,), (IG_TERRESTRIAL_BUREAUCRATS, IG_BELTER_UNIONS),
             ),
             LawOptionSpec(
                 "law.space_charter_monopoly", 0, 3, "초국가 기업 특허령",
-                "초대형 투자 기금 유입, 거대기업 정치력 독점",
+                "지금은 자유 상업 우주 시장과 효과가 같음. 기업 특허 규칙은 미구현",
                 (IG_SOL_CORPORATIONS,), (IG_EARTH_WELFARE, IG_BELTER_UNIONS),
             ),
         ),
@@ -180,22 +188,22 @@ M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.col_direct_exploitation", 4, 0, "본국 직할 착취령",
-                "자치도 10, 본국 세수 극대화, 독립 의지 W 급등",
+                "거점 자치도 10(독립 의지가 가장 높음). 본국 세수 변화는 미구현",
                 (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES), (IG_BELTER_UNIONS,),
             ),
             LawOptionSpec(
                 "law.col_governor", 4, 1, "총독부 통치",
-                "자치도 35, 균형 행정 통제",
+                "거점 자치도 35",
                 (IG_TERRESTRIAL_BUREAUCRATS,), (),
             ),
             LawOptionSpec(
                 "law.col_autonomy", 4, 2, "식민지 자치제 (관세 자율)",
-                "자치도 70, 독립 긴장 완화 및 자치령 안정",
+                "거점 자치도 70(독립 의지 낮아짐). 관세 자율은 미구현",
                 (IG_BELTER_UNIONS, IG_SOL_CORPORATIONS), (IG_TERRESTRIAL_BUREAUCRATS,),
             ),
             LawOptionSpec(
                 "law.col_federation", 4, 3, "행성 연방 (평등 참정권)",
-                "자치도 90, 독립 반란 종식·평화 연방 체제",
+                "거점 자치도 90(독립 의지가 가장 낮음, 위기가 사라지는 것은 아님). 평등 참정권은 미구현",
                 (IG_BELTER_UNIONS, IG_TECHNOCRATS), (IG_TERRESTRIAL_BUREAUCRATS, IG_SPACE_FORCES),
             ),
         ),
@@ -208,22 +216,22 @@ M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.ai_human_licensed", 2, 0, "인간 노동 보호 (자동화 금지)",
-                "드론 투입 제한, 인간 일자리 보존",
+                f"{_MOOD}. 자동화 금지는 미구현",
                 (IG_BELTER_UNIONS, IG_EARTH_WELFARE), (IG_SOL_CORPORATIONS, IG_TECHNOCRATS),
             ),
             LawOptionSpec(
                 "law.ai_licensed_agents", 2, 1, "제한적 자동화 (인가제)",
-                "반도체·드론 투입 시 요구 인력 50% 절감",
+                f"{_MOOD}. 자동화 인가제는 미구현",
                 (IG_SOL_CORPORATIONS, IG_TECHNOCRATS), (IG_BELTER_UNIONS,),
             ),
             LawOptionSpec(
                 "law.ai_agi_governance", 2, 2, "무제한 완전 자동화",
-                "연구 효율 +30%, 인간 소외 급진파 증가",
+                "연구 효율 +30%. 자동화 확대와 고용 변화는 미구현",
                 (IG_TECHNOCRATS, IG_SOL_CORPORATIONS), (IG_BELTER_UNIONS, IG_EARTH_WELFARE),
             ),
             LawOptionSpec(
                 "law.ai_ubi_dividend", 2, 3, "자동화 배당 · 보편 기본소득(UBI)",
-                "고자동화 소비 시장 방어, 급진파 완화, 막대한 세수 소모",
+                f"{_MOOD}. 기본소득 지급은 미구현",
                 (IG_EARTH_WELFARE, IG_TECHNOCRATS), (IG_SOL_CORPORATIONS,),
             ),
         ),
@@ -235,17 +243,17 @@ M3_LAW_GROUPS: tuple[LawGroupSpec, ...] = (
         (
             LawOptionSpec(
                 "law.env_unrestricted", 5, 0, "무제한 개발 (채굴 우선)",
-                "단기 자원 산출 극대화",
+                f"{_MOOD}. 개발·오염 규칙은 미구현",
                 (IG_SOL_CORPORATIONS,), (IG_ECOLOGISTS,),
             ),
             LawOptionSpec(
                 "law.env_terraforming", 5, 1, "가속 테라포밍",
-                "장기 행성 거주·경작 상한 점진적 확대",
+                f"{_MOOD}. 행성 개조 사업은 미구현",
                 (IG_TECHNOCRATS, IG_BELTER_UNIONS), (IG_ECOLOGISTS,),
             ),
             LawOptionSpec(
                 "law.env_conservation", 5, 2, "행성 생태 보존",
-                "과학력·생태 관광 수익 상승, 생태주의자 지지",
+                f"{_MOOD}(생태주의자 지지). 환경 보존 규칙은 미구현",
                 (IG_ECOLOGISTS,), (IG_SOL_CORPORATIONS,),
             ),
         ),
@@ -286,8 +294,13 @@ def get_enacted_law_option(state: SimState, country_idx: int, group_idx: int) ->
     return LAW_GROUPS[0].options[0]
 
 
+def law_weekly_step(chance: float) -> float:
+    """Percent points an enactment advances a week. A law started never fails: ``chance`` sets its speed only."""
+    return 15.0 + 35.0 * chance
+
+
 def compute_law_pass_chance(state: SimState, country_idx: int, law_id: str) -> float:
-    """Compute estimated enactment success probability (0.10 .. 0.95) from IG clout."""
+    """Weight (0.10 .. 0.95) of the supporting and opposing IGs' clout; see ``law_weekly_step`` for what it does."""
     opt = resolve_law_option(law_id)
     if opt is None:
         return 0.0
@@ -324,7 +337,7 @@ def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
             continue
         opt = LAW_OPTION_LIST[opt_idx]
         chance = compute_law_pass_chance(state, c, opt.option_id)
-        weekly_step = 15.0 + 35.0 * chance
+        weekly_step = law_weekly_step(chance)
         state.country_law_progress[c] = np.float32(float(state.country_law_progress[c]) + weekly_step)
         if float(state.country_law_progress[c]) >= 100.0:
             state.country_laws[c, opt.group_idx] = np.int16(opt.value)

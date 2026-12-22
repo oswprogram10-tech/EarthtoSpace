@@ -46,6 +46,7 @@ from game.politics.laws import (
     TRADE_LAW_GROUP,
     compute_law_pass_chance,
     get_enacted_law_option,
+    law_weekly_step,
 )
 from game.space.leases import get_country_launch_sites_with_leases
 from game.space.missions import (
@@ -477,7 +478,7 @@ class LawOptionEntry:
     option_id: str
     name: str
     effect_summary: str
-    pass_chance: float
+    weekly_step: float  # percent points an enactment of this law advances a week (a started law never fails)
     is_enacted: bool
 
 
@@ -703,6 +704,22 @@ def _bills_summary(st: SimState, p_cid: int) -> BillsSummary | None:
     return BillsSummary(body=body, pref_source=v.pref_source, pref_missing=v.pref_missing, gate_010=v.gate_010,
                         options=tuple(opts), active_bill_id=int(active["bill_id"]) if active is not None else -1,
                         active_text=act, history=hist[-8:], input_status=INPUT_STATUS)
+
+
+# Design 8.3.5: a law without a subject is not offered (terraforming in a world without a single celestial body).
+_SPACE_ONLY_LAWS = frozenset({"law.env_terraforming"})
+
+
+def _law_in_force(st, c: int, grp) -> tuple[str, str]:
+    """(option id, name) of the law in force; a value the player's list does not offer keeps its registered name."""
+    val = int(st.country_laws[c, grp.group_idx])
+    if all(o.value != val for o in grp.options):
+        from game.politics.registry import registry
+
+        o = registry().option_at(grp.group_idx, val)
+        return ("", "정해지지 않음") if o is None else (o.id, o.name_ko)
+    cur = get_enacted_law_option(st, c, grp.group_idx)
+    return cur.option_id, cur.name
 
 
 def build_state_diff(
@@ -1380,25 +1397,27 @@ def build_state_diff(
     )
     law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
     law_groups_out: list[LawGroupEntry] = []
+    has_space = bool((st.region_layer != LAYER_EARTH).any())
     for grp in law_pool:
-        cur_opt = get_enacted_law_option(st, p_cid, grp.group_idx)
+        cur_id, cur_name = _law_in_force(st, p_cid, grp)
         opts_out = tuple(
             LawOptionEntry(
                 option_id=opt.option_id,
                 name=opt.name,
                 effect_summary=opt.effect_summary,
-                pass_chance=compute_law_pass_chance(st, p_cid, opt.option_id),
-                is_enacted=(opt.option_id == cur_opt.option_id),
+                weekly_step=law_weekly_step(compute_law_pass_chance(st, p_cid, opt.option_id)),
+                is_enacted=(opt.option_id == cur_id),
             )
             for opt in grp.options
+            if has_space or opt.option_id not in _SPACE_ONLY_LAWS or opt.option_id == cur_id
         )
         law_groups_out.append(
             LawGroupEntry(
                 group_idx=grp.group_idx,
                 group_id=grp.group_id,
                 name=grp.name,
-                enacted_id=cur_opt.option_id,
-                enacted_name=cur_opt.name,
+                enacted_id=cur_id,
+                enacted_name=cur_name,
                 options=opts_out,
             )
         )
