@@ -1126,12 +1126,16 @@ class MainWindow(QMainWindow):
         )
 
     def _on_save_clicked(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", f"saves/solaris_{self.scenario_meta.start_year or 2035}.sgs", "Solaris Save (*.sgs)")
+        from game.user_paths import default_save_path  # the default is the user's saves folder; a chosen path is used as is
+
+        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", default_save_path(self.scenario_meta.start_year), "Solaris Save (*.sgs)")
         if path:
             self.worker.request_save(path)
 
     def _on_load_clicked(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "세이브 파일 열기", "saves", "Solaris Save (*.sgs)")
+        from game.user_paths import default_load_dir
+
+        path, _ = QFileDialog.getOpenFileName(self, "세이브 파일 열기", default_load_dir(), "Solaris Save (*.sgs)")
         if path:
             self.worker.request_load(path)
 

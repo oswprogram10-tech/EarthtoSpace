@@ -20,8 +20,10 @@ class MapThemeSettings:
 
 
 def default_settings_path() -> Path:
-    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    return Path(base) / "EarthtoSpace" / "settings.json"
+    """Same file as ever (``%APPDATA%/EarthtoSpace/settings.json``); only ``EARTHTOSPACE_USER_DATA`` can redirect it."""
+    from game.user_paths import settings_path
+
+    return settings_path()
 
 
 def load_settings(path: Path) -> tuple[MapThemeSettings, list[str]]:
