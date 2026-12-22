@@ -637,6 +637,15 @@ def errors(state) -> list[str]:
 MSG_NEEDS_OPT_IN = ("M4-6 자원 발견 시험판 저장입니다. 같은 자료로 자원 발견 시험판을 켠 1836 실행에서만 열 수 "
                     "있습니다(현재 게임은 그대로)")
 MSG_PLAIN_BLOCK = "자원 발견 시험판 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
+# ETS-M46-R2-23: the player's guidance when a pilot save was written with other resource data (its data hash differs
+# from this run's). The hash check itself is unchanged: such a save is refused, never bypassed or converted. Only this
+# one case carries this text (kind DATA_MISMATCH_KIND, both hashes as attributes); every other refusal keeps its own.
+MSG_DATA_MISMATCH = ("현재 버전의 자원 데이터와 맞지 않는 저장입니다. 저장할 때 사용한 이전 빌드에서 열거나 "
+                     "새 게임을 시작하세요")
+DATA_MISMATCH_KIND = "m46_resource_data_mismatch"
+# Exactly 64 lowercase hex digits, nothing before or after: used with fullmatch (a "$" anchor would also accept a
+# trailing newline, and such a damaged record must be reported as damage, never as an older data version).
+_SHA_HEX = re.compile(r"[0-9a-f]{64}")
 _ENV_KEYS = {"__save_format__", "__experiment__", "__experiment_version__", "base_format", "scenario_id",
              "geo_map_id", "data_sha256", "player", "state"}
 
@@ -722,13 +731,24 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
         raise SaveLoadError("지원하지 않는 자원 발견 시험판 저장 판입니다")
     if set(env) != _ENV_KEYS:
         raise SaveLoadError("자원 발견 시험판 저장의 항목 구성이 맞지 않습니다(손상)")
+    for key in ("scenario_id", "geo_map_id"):  # R2-23: a padded identifier (e.g. a trailing newline) is damage
+        v = env.get(key)
+        if not isinstance(v, str) or v != v.strip():
+            raise SaveLoadError(f"자원 발견 시험판 저장의 식별값 기록({key})이 올바르지 않습니다(손상)")
     if env.get("scenario_id") != ctx.scenario_id:
         raise SaveLoadError(f"다른 시나리오의 자원 발견 시험판 저장입니다({env.get('scenario_id')!r})")
     if env.get("geo_map_id") != ctx.geo_map_id:
         raise SaveLoadError("다른 지도의 자원 발견 시험판 저장입니다")
     sha = getattr(ctx, "data_sha256", "")
-    if not sha or env.get("data_sha256") != sha:
+    if not sha:
         raise SaveLoadError("다른 자원 자료로 만든 자원 발견 시험판 저장입니다(현재 실행의 자료와 해시가 다름)")
+    saved = env.get("data_sha256")
+    if not isinstance(saved, str) or _SHA_HEX.fullmatch(saved) is None:
+        raise SaveLoadError("자원 발견 시험판 저장의 자료 해시 기록이 올바르지 않습니다(손상)")
+    if saved != sha:  # a well-formed save of other resource data: refused as before, with the player's guidance
+        err = SaveLoadError(MSG_DATA_MISMATCH)
+        err.kind, err.saved_data_sha256, err.current_data_sha256 = DATA_MISMATCH_KIND, saved, sha
+        raise err
     inner, player = env.get("state"), env.get("player")
     if not isinstance(inner, dict) or not _int(inner.get("__save_format__")) \
             or inner.get("__save_format__") != BASE_FORMAT or not isinstance(inner.get("m46_resources"), dict) \
@@ -764,7 +784,7 @@ class ResourceLine:
     amount_unit: str | None
     share: float  # this state's share of the whole deposit
     revealed_year: int  # -1 unless found after the start
-    source: str = ""  # R2: the sourced row's own Korean summary of its evidence ("" for synthetic rows)
+    source: str = ""  # R2: the row's own Korean evidence summary; kept in the data, never shown in the tab (R2-23)
 
 
 @dataclass(frozen=True, slots=True)
@@ -814,5 +834,6 @@ def view(state) -> ResourceView | None:
 def line_text(ln: ResourceLine) -> str:
     amt = "매장량 미상" if ln.amount is None else f"{ln.amount:,} {ln.amount_unit or ''}".rstrip()
     share = "" if ln.share >= 1.0 else f" · 이 주 몫 {ln.share * 100:.0f}%"
-    src = f"<br>&nbsp;&nbsp;근거: {html.escape(ln.source)}" if ln.source else ""
-    return f"<b>{html.escape(ln.name)}</b> — {html.escape(ln.resource)} · {ln.status_text} · {amt}{share}{src}"
+    # ETS-M46-R2-23: the player's tab shows the deposit's name, resource, development status and amount only; its
+    # evidence (ln.source), sources and research notes stay in the data file and the review documents, never here.
+    return f"<b>{html.escape(ln.name)}</b> — {html.escape(ln.resource)} · {ln.status_text} · {amt}{share}"
