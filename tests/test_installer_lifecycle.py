@@ -55,8 +55,8 @@ class Fake:
         return code
 
 
-def _probe(fake, tmp_path, timeout=5.0):
-    p = probe.Probe(Path("EarthtoSpace_Setup_test.exe"), tmp_path / "work", fake.run, fake.run_exe, timeout)
+def _probe(fake, tmp_path, timeout=5.0, **kw):
+    p = probe.Probe(Path("EarthtoSpace_Setup_test.exe"), tmp_path / "work", fake.run, fake.run_exe, timeout, **kw)
     fake.user_data = p.user_data
     return p
 
@@ -175,3 +175,56 @@ def test_exactly_one_of_setup_or_dist_is_required(tmp_path):
     with pytest.raises(SystemExit) as e2:
         probe.main(["--setup", "a.exe", "--dist", "d", "--out", str(tmp_path)])
     assert e1.value.code == 2 and e2.value.code == 2
+
+
+def test_a_late_self_deleting_uninstaller_is_waited_for_before_the_reinstall(monkeypatch, tmp_path):
+    """Windows CI defect (R1): Inno's uninstaller removes unins000.exe from a helper process AFTER it exits; reinstalling at once raced with it."""
+    import threading
+
+    fake = Fake(monkeypatch, tmp_path)
+    plain_run = fake.run
+
+    def run(cmd, cwd, env, timeout):
+        if Path(cmd[0]).name != probe.UNINSTALLER:
+            return plain_run(cmd, cwd, env, timeout)
+        install_dir = Path(cmd[0]).parent
+        (install_dir / probe.EXE_NAME).unlink()  # the program is gone at once ...
+        threading.Timer(1.0, lambda: shutil.rmtree(install_dir, ignore_errors=True)).start()  # ... the uninstaller's own files a moment later
+        return 0
+
+    fake.run = run
+    v = _verdicts(_probe(fake, tmp_path, uninstall_wait=10.0).execute())
+    assert v["U1-uninstall"] == "PASS" and v["R1-reinstall"] == "PASS" and v["S4-start-4-after-reinstall"] == "PASS"
+
+
+def test_an_uninstaller_that_never_finishes_cleaning_up_is_a_fail_with_a_listing(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    plain_run = fake.run
+
+    def run(cmd, cwd, env, timeout):
+        if Path(cmd[0]).name == probe.UNINSTALLER:
+            (Path(cmd[0]).parent / probe.EXE_NAME).unlink()  # leaves unins000.exe behind
+            return 0
+        return plain_run(cmd, cwd, env, timeout)
+
+    fake.run = run
+    results = _probe(fake, tmp_path, uninstall_wait=1.0).execute()
+    u1 = next(r for r in results if r["case"] == "U1-uninstall")
+    assert u1["verdict"] == "FAIL" and "unins000.exe" in u1["reason"] and "STAGE_MANIFEST.json" in u1["reason"]
+    assert next(r for r in results if r["case"] == "R1-reinstall")["verdict"] == "NOT_RUN"
+
+
+def test_setup_logs_are_kept_for_diagnosis(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    plain_run = fake.run
+
+    def run(cmd, cwd, env, timeout):
+        for a in cmd:
+            if a.startswith("/LOG="):
+                Path(a[5:]).write_text("setup log text", encoding="utf-8")
+        return plain_run(cmd, cwd, env, timeout)
+
+    fake.run = run
+    keep = tmp_path / "reports"
+    _probe(fake, tmp_path, keep_logs=keep).execute()
+    assert sorted(p.name for p in keep.iterdir()) == ["I1-install.log", "R1-reinstall.log"]

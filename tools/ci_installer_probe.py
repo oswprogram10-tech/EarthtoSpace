@@ -87,8 +87,11 @@ class Probe:
     installed EXE in self-test mode and returns its exit code. Both are injected so the logic runs on any OS in tests."""
 
     def __init__(self, setup: Path, work: Path, run: Callable[[list[str], Path, dict, float], int | None],
-                 run_exe: Callable[[Path, Path, dict, float], int | None], timeout: float = 900.0) -> None:
+                 run_exe: Callable[[Path, Path, dict, float], int | None], timeout: float = 900.0,
+                 keep_logs: Path | None = None, uninstall_wait: float = 120.0) -> None:
         self.setup, self.work, self.run, self.run_exe, self.timeout = setup, work, run, run_exe, timeout
+        self.keep_logs = keep_logs  # setup logs are copied here (the CI report folder) so a failure can be diagnosed
+        self.uninstall_wait = uninstall_wait
         self.install_dir = work / "install target 설치"
         self.user_data = work / "user data"
         self.out_dir = work / "selftest out"
@@ -99,16 +102,29 @@ class Probe:
         return {"EARTHTOSPACE_SELFTEST": start, "EARTHTOSPACE_SELFTEST_OUT": str(out), "EARTHTOSPACE_USER_DATA": str(self.user_data),
                 "SOLARIS_NO_ERROR_DIALOG": "1"}
 
+    def _listing(self) -> str:
+        try:
+            names = sorted(p.name for p in self.install_dir.iterdir())
+        except OSError:
+            return "install folder does not exist"
+        return "install folder holds: " + (", ".join(names[:25]) + (" ..." if len(names) > 25 else "") if names else "nothing")
+
+    def _keep_log(self, log: Path) -> None:
+        if self.keep_logs is not None and log.is_file():
+            self.keep_logs.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(log, self.keep_logs / log.name)
+
     def _install(self, name: str) -> bool:
         log = self.work / f"{name}.log"
         code = self.run(install_command(self.setup, self.install_dir, log), self.work, {}, self.timeout)
+        self._keep_log(log)
         exe = self.install_dir / EXE_NAME
         if code is None:
             self.results.append(case(name, "NOT_RUN", f"setup still running after {self.timeout}s"))
         elif code != 0:
             self.results.append(case(name, "FAIL", f"setup exit code {code}", log=str(log)))
         elif not (exe.is_file() and (self.install_dir / UNINSTALLER).is_file()):
-            self.results.append(case(name, "FAIL", "setup reported success but the EXE or the uninstaller is missing"))
+            self.results.append(case(name, "FAIL", "setup reported success but the EXE or the uninstaller is missing; " + self._listing()))
         elif not (self.install_dir / "STAGE_MANIFEST.json").is_file():
             self.results.append(case(name, "FAIL", "the installed folder has no STAGE_MANIFEST.json (not the staged package)"))
         else:
@@ -176,14 +192,17 @@ class Probe:
 
         before = tree_hashes(self.user_data)
         code = self.run(uninstall_command(self.install_dir), self.work, {}, self.timeout)
-        deadline = time.monotonic() + 60
-        while (self.install_dir / EXE_NAME).exists() and time.monotonic() < deadline:  # the uninstaller finishes in a helper process
-            time.sleep(1)
+        # Inno's uninstaller finishes in a helper process that removes unins000.exe/.dat after it exits. Reinstalling before that
+        # is done would race with it (the first Windows run showed exactly that), so wait until the program and uninstaller are gone.
+        gone = lambda: not (self.install_dir / EXE_NAME).exists() and not (self.install_dir / UNINSTALLER).exists()  # noqa: E731
+        deadline = time.monotonic() + self.uninstall_wait
+        while not gone() and time.monotonic() < deadline:
+            time.sleep(0.5)
         lost = compare_trees(before, tree_hashes(self.user_data))
         if code is None:
             self.results.append(case("U1-uninstall", "NOT_RUN", f"uninstaller still running after {self.timeout}s"))
-        elif code != 0 or (self.install_dir / EXE_NAME).exists():
-            self.results.append(case("U1-uninstall", "FAIL", f"uninstaller exit {code}; EXE still present: {(self.install_dir / EXE_NAME).exists()}"))
+        elif code != 0 or not gone():
+            self.results.append(case("U1-uninstall", "FAIL", f"uninstaller exit {code}; program or uninstaller still present after {self.uninstall_wait}s; " + self._listing()))
         elif lost:
             self.results.append(case("U1-uninstall", "FAIL", f"uninstall removed or changed player files: {lost[:6]}"))
         else:
@@ -249,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         work = Path(tempfile.mkdtemp(prefix="ets installer probe "))
         try:
-            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout)
+            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout, keep_logs=args.out)
             results = pr.execute_portable(args.dist.resolve()) if args.dist else pr.execute()
         finally:
             shutil.rmtree(work, ignore_errors=True)
