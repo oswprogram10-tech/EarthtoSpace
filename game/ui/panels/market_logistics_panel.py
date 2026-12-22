@@ -99,7 +99,7 @@ class MarketLogisticsPanel(QWidget):
 
         w_l.addWidget(QLabel("운송 중 화물 (EscrowLedger)"))
         self._cargo_table = QTableWidget(0, 5)
-        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "도착 주"])
+        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "지금 상태 (도착 예정 또는 창 대기)"])
         w_l.addWidget(self._cargo_table)
 
         tabs.addTab(w_w, "발사 창 · 비축고 · 화물")
@@ -192,7 +192,8 @@ class MarketLogisticsPanel(QWidget):
             self._cargo_table.setItem(row, 1, QTableWidgetItem(c_ent.origin_name))
             self._cargo_table.setItem(row, 2, QTableWidgetItem(c_ent.dest_name))
             self._cargo_table.setItem(row, 3, QTableWidgetItem(f"{c_ent.good_name} x{c_ent.qty:.1f}"))
-            self._cargo_table.setItem(row, 4, QTableWidgetItem(f"W{c_ent.eta_week}"))
+            # the stored week is only an ETA while the cargo moves; the status says which (state_diff/cargo_eta)
+            self._cargo_table.setItem(row, 4, QTableWidgetItem(c_ent.status))
 
     def _on_open_route(self) -> None:
         if self._diff is None:

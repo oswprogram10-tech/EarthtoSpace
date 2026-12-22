@@ -28,6 +28,7 @@ from game.core.constants import (
 from game.core.engine import SimulationCore
 from game.core.state import SimState
 from game.core.week_label import week_date as _week_date
+from game.economy.cargo_eta import cargo_eta as _cargo_eta
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
 from game.economy import power_rules as _power_rules
@@ -326,7 +327,10 @@ class InTransitCargoEntry:
     dest_name: str
     good_name: str
     qty: float
-    eta_week: int
+    eta_week: int  # stored arrival week of the current leg; stale while waiting for a window (see status)
+    # ETS-M5C-WEEK-DISPLAY-TRUTH-R1 (game.economy.cargo_eta): what may truthfully be said, in top-bar dates
+    status: str = ""  # e.g. "구간 1/2 2035년 W05 중계지 … 도착 예정 …" or "… 창 대기 — 다음 창 2036년 W03 (…)"
+    state: str = ""  # cargo_eta.MOVING / WAITING / BLOCKED
 
 
 @dataclass(frozen=True, slots=True)
@@ -1234,6 +1238,8 @@ def build_state_diff(
                 good_name=GOOD_DISPLAY_NAMES.get(gc, gc),
                 qty=float(st.escrow_qty[es]),
                 eta_week=int(st.escrow_eta_week[es]),
+                status=(eta := _cargo_eta(st, es)).text,
+                state=eta.state,
             )
         )
 
