@@ -52,6 +52,10 @@ def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, u
     label.setText(f"{title}: {sup:.0f}/{dem:.0f}{unit} (적자 {d_r*100:.0f}%{stk_txt})")
 
 
+def _region_label(r: RegionSummary) -> str:
+    return f"[미탐사] {r.name}" if r.hidden else f"[{r.owner_tag}] {r.name}"
+
+
 class _RegionTabs(QTabWidget):
     """Takes the height that is left. A wrapped text in a tab otherwise counts as the least height of all the tabs, and
     in a low window that was taken from the life-support strip above them."""
@@ -638,14 +642,14 @@ class RegionInspectorPanel(QWidget):
             self._region_combo.blockSignals(True)
             self._region_combo.clear()
             for r in diff.regions:
-                tag = f"[{r.owner_tag}] {r.name}"
+                tag = _region_label(r)
                 self._region_combo.addItem(tag, r.region_id)
             self._region_combo.blockSignals(False)
             if self._readonly is None:
                 self.set_selected_region(self._selected_region_id)
         else:  # a rename or an ownership change keeps the count: refresh the labels
             for i, r in enumerate(diff.regions):
-                tag = f"[{r.owner_tag}] {r.name}"
+                tag = _region_label(r)
                 if self._region_combo.itemText(i) != tag:
                     self._region_combo.setItemText(i, tag)
         self._render_region()
@@ -672,12 +676,13 @@ class RegionInspectorPanel(QWidget):
         if r is None or self._diff is None:
             self._title_lbl.setText("")
             return
-        self._title_lbl.setText(f"{r.name} [{r.owner_tag}]" if r.name else "")
+        self._title_lbl.setText(f"{r.name} [{'미탐사' if r.hidden else r.owner_tag}]" if r.name else "")
         self._refresh_edit_buttons()
         self._set_building_actions(True)
 
-        self._space_strip.setVisible(r.is_space)
-        if r.is_space:
+        known_site = r.is_space and not r.hidden
+        self._space_strip.setVisible(known_site)
+        if known_site:
             bars = (r.power, r.oxygen, r.water, r.thermal, r.habitation, r.shielding)
             for (lbl, bar, title, unit), data in zip(self._ls_bars, bars):
                 _set_bar(bar, lbl, title, data, unit)
@@ -685,14 +690,23 @@ class RegionInspectorPanel(QWidget):
         explored_txt = "탐사 완료" if r.explored else "미탐사 (우주국 탐사선 필요)"
         # ETS-M5B-POWER-RULES-R1: one short line while the opt-in power rules are on; nothing at all when they are off
         rules = f"<b>{self._diff.power_rules}</b><br>" if self._diff.power_rules else ""
-        self._set_overview_text(
-            f"<b>{r.name}</b> ({r.code})<br>{rules}"
-            f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
-            f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
-            f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
-            f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%"
-            + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
-        )
+        if r.hidden:  # nothing but the place itself is known
+            # through the same helper as every other overview text, so the label is sized for this shorter text
+            # (game/ui/wrap_fit.py); the full text below is never set for such a site, not even for a moment
+            self._set_overview_text(
+                f"<b>{r.name}</b> ({r.code})<br>{rules}상태: {explored_txt}<br>"
+                f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}°<br>"
+                "소속, 인구, 시설, 생명유지, 재고: 탐사 전에는 알 수 없음"
+            )
+        else:
+            self._set_overview_text(
+                f"<b>{r.name}</b> ({r.code})<br>{rules}"
+                f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
+                f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
+                f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
+                f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%"
+                + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
+            )
 
         # Buildings table
         self._bldg_table.setRowCount(len(r.buildings))
@@ -742,7 +756,7 @@ class RegionInspectorPanel(QWidget):
         self._render_resources(r.region_id)
         self._render_supply(r)
         if self.arcadia_tab is not None:
-            self.arcadia_tab.render(self._diff, r.code)
+            self.arcadia_tab.render(None if r.hidden else self._diff, r.code)
 
         # Connected logistics edges
         rel_edges = [
@@ -823,7 +837,7 @@ class RegionInspectorPanel(QWidget):
             return
         v = getattr(self._diff, "supply", None) if self._diff is not None else None
         # only on the base itself (internal code + the game's start year), an error view included; never elsewhere
-        show = (v is not None and _supply.is_base_summary(r.code, v.start_year)
+        show = (v is not None and not r.hidden and _supply.is_base_summary(r.code, v.start_year)
                 and (bool(v.error) or r.region_id == v.region_id))
         self._tabs.setTabVisible(self._supply_tab_index, show)
         if not show:
