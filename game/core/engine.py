@@ -114,6 +114,7 @@ from game.core import layout as _layout
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
+from game.space import arcadia_flow as _arcadia
 from game.space import settlement as _settle
 from game.space.tech import (
     advance_research_week,
@@ -421,6 +422,9 @@ class SimulationCore:
         self.player_country_id: int = -1
         # (command, Verdict) of every refused region-edit command of the last apply_pending_commands (UI detail text)
         self.last_region_edit_verdicts: list[tuple[Command, object]] = []
+        # ETS-M5B-ARCADIA-R1: read-only recorder of the 2035 Arcadia resupply (None = OFF, the default). Not part of
+        # SimState: not hashed, not saved; it only reads the state between the stages of the weekly step.
+        self.arcadia_flow = _arcadia.recorder_for(state)
 
     @classmethod
     def load_scenario(
@@ -1591,8 +1595,13 @@ class SimulationCore:
         treasury_ops_start = st.country_treasury.copy()
         marks.append(("commands_capacity", _now()))
 
+        flow = self.arcadia_flow  # ETS-M5B-ARCADIA-R1 (None = OFF: nothing runs)
+        if flow is not None:
+            flow.before_arrivals(st)
         # Stage 1: Inbound logistics & escrow clearance
         s1_flags = stage1_clear_escrows(st)
+        if flow is not None:
+            flow.after_arrivals(st)
         if customs is not None:
             # customs composition of the cargo that arrived (or was lost): free-circulation arrivals by market, good
             _customs.take_arrivals(st, s1_flags, customs)
@@ -1603,6 +1612,8 @@ class SimulationCore:
 
         # Stage 2: 4-tier infrastructure & thermal allocation
         stage2_tiered_infrastructure(st)
+        if flow is not None:
+            flow.after_infrastructure(st)
         marks.append(("s2_infrastructure", _now()))
 
         # Stage 3: Pre-verified building cash reservation + pop 8-basket orders & construction material orders
@@ -1645,10 +1656,14 @@ class SimulationCore:
             # ETS-M45: after the normal market used its share (essential demand, shared transport capacity), ship the
             # relief order from real surplus over leftover capacity, then give the relief stock to unmet need
             self.last_week_events.extend(_relief.after_market(st))
+        if flow is not None:
+            flow.after_market(st)
         marks.append(("s4_market_trade", _now()))
 
         # Stage 5: Actual-input-constrained production finalization
         stage5_finalize_production(st)
+        if flow is not None:
+            flow.after_production(st)
         self._update_country_construction_capacity()
         marks.append(("s5_production_capacity", _now()))
 
@@ -1665,6 +1680,8 @@ class SimulationCore:
             prep_meta=prep_meta,
         )
         constr_delta = st.country_treasury - treasury_pre_constr
+        if flow is not None:
+            flow.after_life_support(st)
         marks.append(("s6_life_support_construction", _now()))
 
         # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
@@ -1766,6 +1783,8 @@ class SimulationCore:
         # B2-FIX-02 N01: a re-used empty pop row took a new UID mid-array; leave the tick canonical too, so
         # the AI, the UI and a save between ticks all see the same layout (ledgers are rewritten with it).
         _layout.canonicalize(st)
+        if flow is not None:
+            flow.end_week(st)
         # Advance deterministic RNG state and week counter
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
         st.rng_state = int(new_rng)
