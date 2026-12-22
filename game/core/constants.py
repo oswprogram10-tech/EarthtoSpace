@@ -347,6 +347,15 @@ GOOD_DISPLAY_NAMES: dict[str, str] = {
     "goods.packaged_food": "가공 식품",
     "goods.electronics": "전자기기",
     "goods.drones": "자율 드론",
+    # Outside the core list but made or used by scenario buildings: names of the master design (6.1-6.3)
+    "goods.meat": "육류",
+    "goods.coal": "석탄",
+    "goods.tools": "도구",
+    "goods.engines": "엔진·기계류",
+    "goods.clothes": "일반 의류",
+    "goods.furniture": "일반 가구",
+    "goods.liquor": "주류",
+    "goods.pharmaceuticals": "의약품",
 }
 
 LOCAL_GOOD_DISPLAY_NAMES: dict[int, str] = {

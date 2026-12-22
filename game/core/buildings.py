@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from game.core.constants import GOOD_BASE_PRICES, GOOD_ID_BY_CODE, MARKET_GOOD_COUNT
+from game.core.constants import (
+    GOOD_BASE_PRICES,
+    GOOD_CODE_BY_ID,
+    GOOD_DISPLAY_NAMES,
+    GOOD_ID_BY_CODE,
+    MARKET_GOOD_COUNT,
+    STOCKPILE_COUNT,
+    STOCKPILE_OFFSET,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +212,58 @@ BUILDING_CONSTRUCTION_SPECS: dict[str, BuildingConstructionSpec] = {
 def get_construction_spec(module_key: str) -> BuildingConstructionSpec | None:
     """Look up construction cost spec by raw or canonical building key."""
     return BUILDING_CONSTRUCTION_SPECS.get(canonical_building_key(module_key))
+
+
+def good_has_source(gid: int, bldg_out_good_ids, region_stockpile, in_transit) -> bool:
+    """Whether this good exists anywhere in the game now: a building whose method makes it (closed or empty ones count,
+    they can reopen), a regional stockpile, or cargo under way (``in_transit``: good ids).
+
+    A fact about this week, not a ban and not an era rule: the answer turns by itself once a source appears.
+    """
+    if bool((bldg_out_good_ids == gid).any()) or gid in in_transit:
+        return True
+    slot = gid - STOCKPILE_OFFSET
+    return 0 <= slot < STOCKPILE_COUNT and bool((region_stockpile[:, slot] > 0.0).any())
+
+
+def material_without_source(spec: BuildingConstructionSpec, has_source) -> int | None:
+    """First material (lowest good id) of the project that ``has_source(gid)`` cannot find, or None.
+
+    Such a project takes its deposit, never moves and holds construction capacity. The engine refuses the order before
+    any money moves and the AI does not propose it; projects already in the queue are left as they are.
+    """
+    for gid in sorted(spec.materials):
+        if spec.materials[gid] > 0.0 and not has_source(gid):
+            return gid
+    return None
+
+
+MATERIAL_NO_SOURCE = "MATERIAL_NO_SOURCE"
+BUILD_REJECT_REASON_TEXT: dict[str, str] = {
+    "INVALID_REGION_ID": "없는 지역입니다",
+    "UNAUTHORIZED_REGION": "우리 나라 지역이 아닙니다",
+    "CONSTRUCTION_PAUSED": "건설이 일시 중지되어 있습니다",
+    "UNKNOWN_BUILDING_TYPE": "알 수 없는 건물입니다",
+    "SPACE_ONLY_MODULE": "우주 거점에만 지을 수 있습니다",
+    "EARTH_ONLY_MODULE": "지구에만 지을 수 있습니다",
+    "TECH_LOCKED": "필요한 기술이 없습니다",
+    "BUILDING_NOT_FOUND": "이 지역에는 이 시설이 없습니다. 지금은 이미 있는 시설만 증설할 수 있습니다",
+    "BUILDING_BANKRUPT": "파산한 시설입니다",
+    "INSUFFICIENT_TREASURY": "국고가 부족합니다",
+}
+
+
+def material_reject_code(gid: int) -> str:
+    return f"{MATERIAL_NO_SOURCE}:{GOOD_CODE_BY_ID[gid]}"
+
+
+def build_reject_text(reason: str) -> str:
+    """Korean text of a refused construction order (unknown reasons stay as they are)."""
+    head, _, code = str(reason).partition(":")
+    if head == MATERIAL_NO_SOURCE and code:
+        return (f"지금 '{GOOD_DISPLAY_NAMES.get(code, code)}' 구할 곳 없음"  # first: a narrow status line cuts the end
+                "(만드는 시설·재고·운송 중인 물량이 모두 없음). 공사비는 나가지 않았습니다")
+    return BUILD_REJECT_REASON_TEXT.get(str(reason), str(reason))
 
 
 def estimate_construction_deposit(spec: BuildingConstructionSpec, market_prices=None) -> float:
