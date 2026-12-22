@@ -11,6 +11,12 @@ and record when it is first used. The caller must verify the whole file (size, M
   ``TL, G[MAXDIM], x, vx, y, vy, z, vz, DT[3][MAXDIM], KQMAX1, KQ[3]`` and serves times up to its final epoch.
 
 Nothing outside the stated coverage is ever returned. Times are TDB seconds past J2000, km and km/s.
+
+The segment list is read by ``FastDaf``: the same checks, in the same order and with the same messages, as
+``daf.DafFile`` (which stays as it is for the ten DE440 bodies), but each summary record is checked with NumPy instead
+of one Python step per segment, and a ``Segment`` is only built when it is used. The Bennu file has 172 210 segments.
+Overlap rule and boundaries are unchanged: a time belongs to a segment when start <= t <= end (both ends included);
+where several segments of one target hold it, the one that comes last in the file wins.
 """
 
 from __future__ import annotations
@@ -21,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from numpy.polynomial import chebyshev as _cheb
 
-from .daf import RECORD_BYTES, DafError, DafFile, Segment
+from .daf import RECORD_BYTES, WORDS_PER_RECORD, DafError, DafFile, Segment
 
 MAX_DIFFERENCE_DIM = 25  # SPK Required Reading limit for type 21
 
@@ -31,6 +37,96 @@ def comment_area(daf: DafFile) -> str:
     first_summary = int(np.frombuffer(bytes(daf._raw[76:80]), dtype="<i4")[0])
     raw = b"".join(bytes(daf._raw[r * RECORD_BYTES: r * RECORD_BYTES + 1000]) for r in range(1, first_summary - 1))
     return raw.split(b"\x04")[0].replace(b"\0", b"\n").decode("latin-1")
+
+
+class _SegmentList:
+    """The segments of a file in file order, as arrays; ``Segment`` objects (with their names) are built on demand."""
+
+    def __init__(self, daf: DafFile, cols: dict[str, np.ndarray]):
+        self._daf, self.cols = daf, cols
+
+    def __len__(self) -> int:
+        return int(self.cols["start"].size)
+
+    def __getitem__(self, i: int) -> Segment:
+        c = self.cols
+        if not -len(self) <= i < len(self):
+            raise IndexError(i)
+        i %= len(self)
+        return Segment(float(c["start"][i]), float(c["end"][i]), int(c["target"][i]), int(c["center"][i]),
+                       int(c["frame"][i]), int(c["type"][i]), int(c["first"][i]), int(c["last"][i]), self.name(i))
+
+    def __iter__(self):
+        return (self[i] for i in range(len(self)))
+
+    def name(self, i: int) -> str:
+        d, c = self._daf, self.cols
+        ss = d.nd + (d.ni + 1) // 2
+        at = int(c["record"][i]) * RECORD_BYTES + int(c["slot"][i]) * ss * 8
+        return bytes(d._raw[at: at + ss * 8]).decode("ascii", "replace").strip()
+
+
+class FastDaf(DafFile):
+    """``DafFile`` with the summary records read record by record in NumPy. Same checks, order and messages."""
+
+    def _summaries(self, record: int) -> _SegmentList:  # type: ignore[override]
+        ss = self.nd + (self.ni + 1) // 2
+        max_sum = (WORDS_PER_RECORD - 3) // ss
+        seen: set[int] = set()
+        recs: list[int] = []
+        counts: list[int] = []
+        chain_error: DafError | None = None
+        while record > 0:  # the record chain itself: few thousand steps at most
+            if record in seen:
+                chain_error = DafError(f"{self.path.name}: summary record loop at {record}")
+                break
+            if record < 2 or record + 1 > self.n_records:
+                chain_error = DafError(f"{self.path.name}: summary record {record} outside the file")
+                break
+            seen.add(record)
+            base = (record - 1) * WORDS_PER_RECORD
+            ctrl = np.asarray(self.words[base: base + 3], dtype=np.float64)
+            if not np.all(np.isfinite(ctrl)) or np.any(ctrl != np.floor(ctrl)):
+                chain_error = DafError(f"{self.path.name}: bad control words in record {record}")
+                break
+            nxt, nsum = int(ctrl[0]), int(ctrl[2])
+            if not 0 <= nsum <= max_sum or nxt < 0:
+                chain_error = DafError(f"{self.path.name}: record {record} claims {nsum} summaries / next {nxt}")
+                break
+            recs.append(record)
+            counts.append(nsum)
+            record = nxt
+        cnt = np.array(counts, dtype=np.int64)
+        n = int(cnt.sum())
+        rec = np.repeat(np.array(recs, dtype=np.int64), cnt)
+        slot = np.arange(n, dtype=np.int64) - np.repeat(np.cumsum(cnt) - cnt, cnt)  # place inside its record
+        word0 = (rec - 1) * WORDS_PER_RECORD + 3 + slot * ss  # 0-based word index of each summary
+        words = np.asarray(self.words)
+        dc = words[word0[:, None] + np.arange(self.nd)].astype(np.float64).reshape(n, self.nd)
+        packed = np.ascontiguousarray(words[word0[:, None] + np.arange(self.nd, ss)], dtype="<f8").reshape(n, ss - self.nd)
+        ic = packed.view("<i4").reshape(n, 2 * (ss - self.nd))[:, : self.ni].astype(np.int64)
+        if self.kind == "SPK":
+            target, center, frame, dtype, a0, a1 = (ic[:, j] for j in range(6))
+        else:  # binary PCK: (frame class id, base frame, type, start, end)
+            target, frame, dtype, a0, a1 = (ic[:, j] for j in range(5))
+            center = np.full(n, -1, dtype=np.int64)
+        cols = dict(start=dc[:, 0], end=dc[:, 1], target=target, center=center, frame=frame, type=dtype, first=a0,
+                    last=a1, record=rec, slot=slot)
+        out = _SegmentList(self, cols)
+        with np.errstate(invalid="ignore"):
+            bad_time = ~(np.all(np.isfinite(dc), axis=1) & (dc[:, 0] <= dc[:, 1]))
+        base = (rec - 1) * WORDS_PER_RECORD
+        overlaps_summary = (a0 <= (rec + 1) * WORDS_PER_RECORD) & (a1 >= base + 1)
+        bad_addr = ~((WORDS_PER_RECORD < a0) & (a0 <= a1) & (a1 <= words.size)) | overlaps_summary
+        bad = np.flatnonzero(bad_time | bad_addr)
+        if bad.size:  # the first bad summary in file order, reported as DafFile reports it
+            i = int(bad[0])
+            if bad_time[i]:
+                raise DafError(f"{self.path.name}: segment {out.name(i)!r} has bad time bounds")
+            raise DafError(f"{self.path.name}: segment {out.name(i)!r} addresses {int(a0[i])}..{int(a1[i])} outside the data")
+        if chain_error is not None:  # every summary before the bad record was sound, as DafFile would have found
+            raise chain_error
+        return out
 
 
 class _Chebyshev:
@@ -126,21 +222,34 @@ class SpkFile:
     """One SPK file. Opening it reads the segment list only."""
 
     def __init__(self, path: str | Path):
-        self.daf = DafFile(path)
+        self.daf = FastDaf(path)
         self.name = Path(path).name
         if self.daf.kind != "SPK":
             raise DafError(f"{self.name}: not an SPK file ({self.daf.kind})")
-        self._index: dict[int, tuple[np.ndarray, np.ndarray, list[Segment]]] = {}
-        by_target: dict[int, list[Segment]] = {}
-        for s in self.daf.segments:
-            by_target.setdefault(s.target, []).append(s)
-        for t, segs in by_target.items():
-            self._index[t] = (np.array([s.start_et for s in segs]), np.array([s.end_et for s in segs]), segs)
+        segs: _SegmentList = self.daf.segments  # type: ignore[assignment]
+        c = segs.cols
+        order = np.argsort(c["target"], kind="stable")  # file order kept inside each target
+        cut = np.flatnonzero(np.diff(c["target"][order])) + 1
+        # target -> (starts, ends, positions in the file), each in file order
+        self._index: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {
+            int(c["target"][g[0]]): (c["start"][g], c["end"][g], g) for g in np.split(order, cut) if g.size}
+        self._segments = segs
         self._open: dict[int, _Chebyshev | _DifferenceArray] = {}
         self._required: set[tuple[int, int]] = set()
 
     def targets(self) -> list[int]:
         return sorted(self._index)
+
+    def pairs(self) -> set[tuple[int, int]]:
+        """Every (target, centre) the file holds."""
+        c = self._segments.cols
+        return {(int(t), int(z)) for t, z in set(zip(c["target"].tolist(), c["center"].tolist()))}
+
+    def segment_types(self) -> set[int]:
+        return {int(v) for v in np.unique(self._segments.cols["type"])}
+
+    def segment_frames(self) -> set[int]:
+        return {int(v) for v in np.unique(self._segments.cols["frame"])}
 
     def require(self, target: int, center: int) -> None:
         """Every segment of ``target`` must be relative to ``center``, in ICRF, in a type this reader knows."""
@@ -148,13 +257,15 @@ class SpkFile:
             return
         if target not in self._index:
             raise DafError(f"{self.name}: no data for {target}")
-        for s in self._index[target][2]:
+        g, c = self._index[target][2], self._segments.cols
+        bad = np.flatnonzero((c["center"][g] != center) | (c["frame"][g] != 1) | ~np.isin(c["type"][g], list(_READERS)))
+        if bad.size:  # the first bad segment in file order, its first failing check
+            s = self._segments[int(g[bad[0]])]
             if s.center != center:
                 raise DafError(f"{self.name}: {target} is given relative to {s.center}, expected {center}")
             if s.frame != 1:
                 raise DafError(f"{self.name}: {target} is in frame {s.frame}, only ICRF (1) is supported")
-            if s.data_type not in _READERS:
-                raise DafError(f"{self.name}: {target} uses SPK type {s.data_type}, supported: 2, 3, 21")
+            raise DafError(f"{self.name}: {target} uses SPK type {s.data_type}, supported: 2, 3, 21")
         self._required.add((target, center))
 
     def covers(self, target: int, et: float) -> bool:
@@ -173,11 +284,11 @@ class SpkFile:
 
     def state(self, target: int, center: int, et: float) -> tuple[np.ndarray, np.ndarray]:
         self.require(target, center)
-        a, z, segs = self._index[target]
+        a, z, g = self._index[target]
         hit = np.flatnonzero((a <= et) & (et <= z))
         if not math.isfinite(et) or not hit.size:
             raise DafError(f"{self.name}: no data for {target} at ET {et}")
-        seg = segs[int(hit[-1])]
+        seg = self._segments[int(g[hit[-1]])]  # the last segment in the file that holds et wins
         reader = self._open.get(seg.start_word)
         if reader is None:
             reader = self._open[seg.start_word] = _READERS[seg.data_type](self.daf.words, seg)
