@@ -262,7 +262,7 @@ class StateSnapshot:
     resources: object | None = None
     # ETS-ENDGAME-UI-RAW-R1 (read-only copies for the opt-in 2100 preview; no engine rule reads them): raw prestige,
     # subject relation, the self-sufficiency kept by the independence model (-1 = never evaluated) and the explored
-    # flag the screens' one visibility rule uses (game.politics.polity_foundation.site_shown)
+    # flag behind the screens' one visibility rule for unexplored space sites (site_shown, see endgame.player_view)
     country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     country_subject_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
