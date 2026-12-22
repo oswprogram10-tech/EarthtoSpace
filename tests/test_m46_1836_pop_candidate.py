@@ -12,7 +12,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,7 @@ import pytest
 
 from game.core.engine import SimulationCore
 
-from m46_scope import git_diff, integration_base, is_stock_path
+from m46_scope import git_blob, git_diff, integration_base, is_stock_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "ff7dbf9464f88dfce098ac5887a46d51f6eefcc0"
@@ -182,7 +181,7 @@ def test_runtime_defaults_saves_belgium_and_bindings_are_mains():
     }
     assert set(git_diff(base, ["game"]).splitlines()) == set(closeout)
     for path, blob in closeout.items():
-        assert subprocess.check_output(["git", "hash-object", "--path=" + path, path], cwd=ROOT, text=True).strip() == blob
+        assert git_blob(base, path) == blob
     assert git_diff(base, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
 
