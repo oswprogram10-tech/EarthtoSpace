@@ -103,7 +103,21 @@
 ## 3. 회귀와 main 합성
 
 - 빠른 시험 전체(`-m "not slow"`, 167개 파일을 파일별로 실행): 2676 통과, 0 실패, 94 건너뜀. R2의 2667에 새 시험 9개가 더해졌다.
-- main 합성: 3.1에 적는다.
+- CI(GitHub Actions, 이 브랜치에서 수동 실행): 코드 커밋 `6372c4e`에서 6개 작업 모두 성공.
+
+### 3.1 main 합성 (최신 main `68f00aa`, #32 포함)
+
+- 방법: 임시 작업 폴더에서 `6372c4e`에 main을 병합해 임시 로컬 커밋으로 만들었다. 푸시하지 않았고, 확인 뒤 폴더를 지웠다. 병합 트리는 `294df4580dcaf433fdb5ef33d6918445404a4e73`이다.
+- 충돌은 `.gitignore`(양쪽이 끝에 줄을 덧붙임, 둘 다 둠)와 `docs/HANDOFF.md`뿐이다. 코드 충돌은 없다.
+- 병합 결과에서 돌린 시험: 271 통과, 0 실패, 8 건너뜀.
+  - #35 `test_m5d_detail_draw_failure.py`
+  - R3·R2·R1 모델 시험, `test_engine1_render.py`, `test_engine1_app.py`
+  - 날짜·빛·권리 대체(`test_engine1_dated.py`, 125% 포함), `test_engine1_dated_app.py`, `test_engine1_dated_kernels.py`
+  - 등록기 `test_body_assets.py`
+- 건너뛴 8개(미검증):
+  - 실제 날짜 커널이 필요한 7개(이 환경에 커널 없음)
+  - Khronos 공식 glTF 검사기 비교 1개(미설치)
+- #32 범위 고정 시험 2개가 `game/`·`assets/`를 바꾸는 병합마다 승인 항목을 요구하는 문제(R2 보고서 3.1절)는 이번에도 같다. 사용자 쪽에서 따로 해결 중이라 건드리지 않았다.
 
 ## 4. 알려진 한계
 
