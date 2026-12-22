@@ -2452,10 +2452,11 @@ def validate(scene: dict, T: Terrain, S: StateMap, kit: dict, cfg: dict) -> dict
             bad["landing_run_into_water_long"] += int(run_m > LANDING_MAX_EXTENSION_M)
             sv = sv[:(dry[-1] + 1 if dry.size else 0)]
         bad["roads_on_drawn_water"] += int((sv > SEA_HALF).any())
-    main = np.array(roads["main"]["points"])
-    run = np.hypot(*np.diff(main[:, :2], axis=0).T)
-    grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
-    bad["main_road_steep_segments"] = int((grade > cfg["roads"]["max_slope_deg"]).sum())
+    if "main" in roads or scene["houses"]:  # only a scene without any house (natural terrain) may have no main road
+        main = np.array(roads["main"]["points"])
+        run = np.hypot(*np.diff(main[:, :2], axis=0).T)
+        grade = np.degrees(np.arctan(np.abs(np.diff(main[:, 2])) / np.maximum(run, 1e-6)))
+        bad["main_road_steep_segments"] = int((grade > cfg["roads"]["max_slope_deg"]).sum())
     for r in scene["roads"]:
         if r["class"] in ("lane", "farm") and len(r["points"]) > 1:
             q = np.array(r["points"])
