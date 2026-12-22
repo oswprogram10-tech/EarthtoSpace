@@ -169,3 +169,44 @@ def synthetic_table():
 
     return {k: dataclasses.replace(v, known={}) for k, v in C.body_table().items()}
 
+
+# ---------------------------------------------------------------------- a draft-like folder (structure only)
+# The real pack folders were not readable here. This layout copies only what the user's draft report says about
+# them: P files name their body, M files give physical_radius_km instead of mean_km, S files name nothing inside (the
+# body is only in the file name, each level with its own temporary key) and S has its rights document in two places.
+# Which bodies are in M and which in S is not known: the 20/12 split below matches the counts only.
+S_EXTRA = ("haumea", "makemake")  # arbitrary, to reach 12 S bodies
+
+
+def draft_pack_of(b, ref):
+    if ref.pack:
+        return ref.pack
+    return "S" if ref.radius_kind == "area_equivalent" or b in S_EXTRA else "M"
+
+
+def draft_layout(root):
+    """Write the folder; -> {body: pack}."""
+    packs = {}
+    for b, ref in C.body_table().items():
+        pack = packs[b] = draft_pack_of(b, ref)
+        unit = C.PACK_METRES_PER_UNIT[pack]
+        eq = ref.radius_m if ref.radius_kind == "equatorial" else None
+        big = eq or ref.mean_radius_m
+        for k in C.GLB_LODS:
+            if pack == "P":
+                e = {"body": b.capitalize(), "body_id": None, "lod": k, "km_per_unit": 1000.0,
+                     "temporary_key": f"P.preview.{b}", "equatorial_km": big / 1000.0}
+                rel = f"P/glb/{b.capitalize()}_LOD{k}.glb"
+            elif pack == "M":
+                e = {"body": b.capitalize(), "lod": k, "km_per_unit": 1000.0, "physical_radius_km": big / 1000.0}
+                rel = f"M/glb/{b}_lod{k}.glb"
+            else:
+                e = {"temporary_key": f"S.preview.{b}.lod{k}", "m_per_unit": 1.0}
+                rel = f"S/models/{b}-LOD{k}.glb"
+            write(root, rel, model(big / unit, SEGMENTS[k], e))
+    write(root, "P/THIRD_PARTY_ASSETS.md", b"synthetic P rights")
+    write(root, "P/provenance/THIRD_PARTY_ASSETS.md", b"synthetic P rights, provenance copy")
+    write(root, "M/THIRD_PARTY_ASSETS.md", b"synthetic M rights")
+    write(root, "S/THIRD_PARTY_ASSETS.md", b"synthetic S rights")
+    write(root, "S/docs/THIRD_PARTY_ASSETS.md", b"synthetic S rights")
+    return packs

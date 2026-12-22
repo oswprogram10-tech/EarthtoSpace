@@ -4,8 +4,10 @@
     python tools/body_asset_check.py draft --root <folder> --out <file outside the folder>
     python tools/body_asset_check.py ids [--write]     # assets/bodies/body_asset_ids.json from main's own files
 
-``draft`` writes a manifest from what the files themselves say. It confirms nothing: id_status is PROPOSED, rights are
-UNCONFIRMED and whatever a file does not say stays null, so a draft is never usable until a person fills it in.
+``draft`` writes a manifest from what the files themselves say: 42 rows in main's order, the three levels of a body
+kept together, names that are not exactly an ID listed apart. It confirms nothing: id_status is PROPOSED or
+UNMATCHED, rights are UNCONFIRMED (on hold when a pack has two documents) and whatever a file does not say stays
+null, so a draft is never usable until a person fills it in.
 Reports hold names relative to the folder, never the folder's own path. Exit code 0: all 126 files usable.
 """
 
@@ -15,6 +17,7 @@ import argparse
 import collections
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -23,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from game.body_assets import contract as C  # noqa: E402
 from game.body_assets.glb import GlbError, read_info  # noqa: E402
-from game.body_assets.validate import embedded_unit, validate  # noqa: E402
+from game.body_assets.validate import IRREGULAR_TOL, SPHERE_TOL, embedded_unit, validate  # noqa: E402
 
 SCENE = "assets/engine1/earthtospace_scene.json"
 CATALOG = "assets/maps/provinces/catalog.json"
@@ -114,40 +117,147 @@ def check(args) -> int:
 
 
 # ---------------------------------------------------------------------- draft
+LOD_TOKEN = re.compile(r"(?:^|[-_. ])lod[-_ ]?(\d+)$", re.IGNORECASE)
+RADIUS_KEYS = (("equatorial_km", "equatorial_radius_m"), ("mean_km", "representative_radius_m"),
+               ("fit_radius_km", "framing_radius_m"))
+
+
+def _source(rel: Path, e: dict) -> tuple[str, int | None, str]:
+    """(source name, LOD, where each came from) of one file. The name is what the file itself calls the body;
+    a file that does not say is named by its file name without the LOD suffix. Nothing is translated or guessed."""
+    stem = rel.stem.strip()
+    m = LOD_TOKEN.search(stem)
+    name_lod = int(m.group(1)) if m else None
+    stem_name = stem[:m.start()] if m else stem
+    said = str(e.get("body", "")).strip()
+    lod = e.get("lod")
+    lod = lod if lod in C.GLB_LODS and not isinstance(lod, bool) else None
+    how = "file" if said else "file name"
+    if lod is None:
+        lod = name_lod if name_lod in C.GLB_LODS else None
+    elif name_lod is not None and name_lod != lod:
+        lod, how = None, how + "; LOD in the file and in its name differ"
+    return said or stem_name.strip(" -_."), lod, how
+
+
 def draft_manifest(root: Path) -> dict:
+    """42 rows, one per main ID in the table's order, each with the files whose own body name is exactly that ID.
+
+    Grouping: one group per (pack folder, source name), with the LOD from the file or its name, so the three
+    levels of one body stay together however the files are named. Only an exact match (trimmed, letter case
+    ignored) puts a group on an ID; anything else is listed under ``unassigned`` for a person. Two groups for one
+    ID are not chosen between: both stay unassigned. Nothing is confirmed: id_status is PROPOSED (exact match)
+    or UNMATCHED (no file), rights stay UNCONFIRMED, and a pack with more than one third-party document is put on
+    hold instead of picking one."""
     table = C.body_table()
-    models: dict = {}
+    groups: dict = {}
     for path in sorted(root.rglob("*")):
         if path.suffix.lower() != ".glb" or not path.is_file():
             continue
         rel = path.relative_to(root)
         data = path.read_bytes()
         try:
-            e = read_info(data).extras
-        except GlbError:
-            e = {}
-        name = str(e.get("body", "")).strip().casefold()
-        key = name or rel.as_posix()
+            info = read_info(data)
+            e, problem = info.extras, None
+        except GlbError as exc:
+            e, problem = {}, str(exc)
+        name, lod, how = _source(rel, e)
         pack = rel.parts[0] if rel.parts[0] in C.PACK_METRES_PER_UNIT else None
-        km = {k: e.get(k) for k in ("equatorial_km", "mean_km", "fit_radius_km")}
-        row = models.setdefault((pack, key), {
-            "body_id": name if name in table else None, "id_status": "PROPOSED", "source_key": e.get("temporary_key"),
-            "revision_status": None, "pack": pack, "metres_per_unit": embedded_unit(e), "axes": None,
-            "equatorial_radius_m": _m(km["equatorial_km"]), "representative_radius_m": _m(km["mean_km"]),
-            "framing_radius_m": _m(km["fit_radius_km"]), "rights_id": pack, "lods": []})
-        lod = e.get("lod")
-        row["lods"].append({"lod": lod if lod in C.GLB_LODS and not isinstance(lod, bool) else None,
-                            "file": rel.as_posix(), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
-    rights = {}
-    for pack in C.PACK_METRES_PER_UNIT:
-        docs = sorted(p for p in (root / pack).rglob("*") if p.is_file() and "THIRD_PARTY" in p.name.upper()
-                      and "provenance" not in p.relative_to(root).parts) if (root / pack).is_dir() else []
-        one = docs[0] if len(docs) == 1 else None
-        rights[pack] = {"status": "UNCONFIRMED", "license_id": None, "credit": None, "redistribution": "NOT_APPROVED",
-                        "third_party_doc": {"file": one and one.relative_to(root).as_posix(),
-                                            "sha256": one and hashlib.sha256(one.read_bytes()).hexdigest()}}
-    return {"schema": C.SCHEMA, "assembly_id": C.ASSEMBLY_ID, "glb_lod_order": C.LOD_ORDER, "rights": rights,
-            "models": [models[k] for k in sorted(models, key=str)]}
+        g = groups.setdefault((pack, name.casefold()), {"source_name": name, "pack": pack, "files": []})
+        g["files"].append({"lod": lod, "file": rel.as_posix(), "bytes": len(data),
+                           "sha256": hashlib.sha256(data).hexdigest(), "named_by": how,
+                           "glb_problem": problem, "extras": e})
+    claims = collections.defaultdict(list)
+    for key, g in groups.items():
+        if key[1] in table:
+            claims[key[1]].append(key)
+    rows, unassigned = [], []
+    for b, ref in table.items():
+        mine = claims.get(b, [])
+        if len(mine) == 1:
+            rows.append(_draft_row(b, ref, groups[mine[0]]))
+        else:
+            rows.append(_draft_row(b, ref, None, "two or more source groups claim this ID" if mine else ""))
+    for key in sorted(groups, key=lambda k: (str(k[0]), k[1])):
+        if len(claims.get(key[1], [])) != 1:
+            g = groups[key]
+            why = "more than one group has this name" if key[1] in claims else "no exact main ID for this name"
+            unassigned.append({"source_name": g["source_name"], "pack": g["pack"], "reason": why,
+                               "lods": [_lod_row(x) for x in g["files"]]})
+    return {"schema": C.SCHEMA, "assembly_id": C.ASSEMBLY_ID, "glb_lod_order": C.LOD_ORDER,
+            "draft": {"rows": len(rows), "files": sum(len(g["files"]) for g in groups.values()),
+                      "source_groups": len(groups), "unassigned_groups": len(unassigned),
+                      "note": "Nothing here is confirmed. id_match 'exact' only means the file's own body name equals "
+                              "the ID; a person sets id_status CONFIRMED. Rights stay UNCONFIRMED."},
+            "rights": {p: _draft_rights(root, p) for p in C.PACK_METRES_PER_UNIT},
+            "models": rows, "unassigned": unassigned}
+
+
+def _lod_row(x: dict) -> dict:
+    row = {k: x[k] for k in ("lod", "file", "bytes", "sha256")}
+    if x["glb_problem"]:
+        row["glb_problem"] = x["glb_problem"]
+    if x["named_by"] != "file":
+        row["named_by"] = x["named_by"]
+    return row
+
+
+def _draft_row(b: str, ref, g: dict | None, why: str = "") -> dict:
+    row = {"body_id": b, "id_status": "PROPOSED" if g else "UNMATCHED", "id_match": "exact" if g else "none",
+           "source_name": g and g["source_name"], "source_key": None, "revision_status": None,
+           "pack": g and g["pack"], "metres_per_unit": None, "axes": None, "equatorial_radius_m": None,
+           "representative_radius_m": None, "framing_radius_m": None, "physical_radius_m": None,
+           "rights_id": g and g["pack"], "lods": [], "draft_notes": [why] if why else []}
+    if g is None:
+        return row
+    files = sorted(g["files"], key=lambda x: (x["lod"] is None, x["lod"] or 0, x["file"]))
+    row["lods"] = [_lod_row(x) for x in files]
+    keys = {x["extras"].get("temporary_key") for x in files} - {None}
+    row["source_key"] = keys.pop() if len(keys) == 1 else None
+    if len(keys) > 1:
+        row["draft_notes"].append("the levels carry different temporary keys")
+
+    def agreed(what, fn):
+        vals = {fn(x["extras"]) for x in files} - {None}
+        if len(vals) > 1:
+            row["draft_notes"].append(f"the levels disagree on {what}")
+        return vals.pop() if len(vals) == 1 else None
+
+    row["metres_per_unit"] = agreed("the unit", embedded_unit)
+    for key, field in RADIUS_KEYS:
+        row[field] = agreed(key, lambda e, k=key: _m(e.get(k)))
+    phys = agreed("physical_radius_km", lambda e: _m(e.get("physical_radius_km")))
+    row["physical_radius_m"] = phys
+    if phys is not None:
+        # a proposal only: put the physical radius where it agrees with main's reference of that kind
+        if ref.radius_kind == "equatorial" and abs(phys / ref.radius_m - 1) <= SPHERE_TOL:
+            row["equatorial_radius_m"] = row["equatorial_radius_m"] or phys
+        elif ref.radius_kind != "equatorial" and abs(phys / ref.mean_radius_m - 1) <= (
+                SPHERE_TOL if ref.radius_kind == "mean" else IRREGULAR_TOL):
+            row["representative_radius_m"] = row["representative_radius_m"] or phys
+        else:
+            row["draft_notes"].append("physical_radius_km does not match main's radius: left for a person")
+    if any(x["lod"] is None for x in files) or len({x["lod"] for x in files}) != len(files):
+        row["draft_notes"].append("a level is missing or appears twice")
+    return row
+
+
+def _draft_rights(root: Path, pack: str) -> dict:
+    folder = root / pack
+    docs = sorted(p for p in folder.rglob("*") if p.is_file() and "THIRD_PARTY" in p.name.upper()
+                  and "provenance" not in p.relative_to(root).parts) if folder.is_dir() else []
+    cands = [{"file": p.relative_to(root).as_posix(), "bytes": p.stat().st_size,
+              "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in docs]
+    one = cands[0] if len(cands) == 1 else None
+    rec = {"status": "UNCONFIRMED", "license_id": None, "credit": None, "redistribution": "NOT_APPROVED",
+           "provenance": "SINGLE" if one else "AMBIGUOUS" if cands else "NOT_FOUND",
+           "third_party_doc": {"file": one and one["file"], "sha256": one and one["sha256"]}}
+    if len(cands) > 1:
+        rec["hold"] = (f"{len(cands)} third-party documents"
+                       f"{' with the same content' if len({c['sha256'] for c in cands}) == 1 else ''}: "
+                       "none is chosen; a person picks one and sets provenance SINGLE")
+        rec["third_party_doc_candidates"] = cands
+    return rec
 
 
 def _m(km):
@@ -163,8 +273,10 @@ def _write(root: Path, out: Path, doc: dict) -> None:
 def draft(args) -> int:
     doc = draft_manifest(args.root)
     _write(args.root, args.out, doc)
-    print(f"{len(doc['models'])} models, {sum(len(m['lods']) for m in doc['models'])} files; "
-          f"{sum(m['body_id'] is None for m in doc['models'])} without a body ID. Nothing is confirmed yet.")
+    d = doc["draft"]
+    print(f"{d['rows']} rows, {sum(m['id_match'] == 'exact' for m in doc['models'])} with an exact source name; "
+          f"{d['files']} files in {d['source_groups']} source groups, {d['unassigned_groups']} unassigned; "
+          f"rights on hold: {sorted(p for p, r in doc['rights'].items() if r.get('hold'))}. Nothing is confirmed.")
     return 0
 
 

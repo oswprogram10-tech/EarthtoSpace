@@ -600,3 +600,111 @@ def test_check_tool_survives_a_manifest_full_of_huge_numbers(pack, tmp_path, cap
     capsys.readouterr()
 
 
+# ---------------------------------------------------------------------- (3) draft of a draft-like folder
+@pytest.fixture(scope="module")
+def layout(tmp_path_factory):
+    root = tmp_path_factory.mktemp("draftlike")
+    return root, F.draft_layout(root)
+
+
+def _draft(layout, tmp_path, monkeypatch):
+    table = F.synthetic_table()
+    monkeypatch.setattr(C, "body_table", lambda: table)
+    out = tmp_path / "draft.json"
+    assert T.main(["draft", "--root", str(layout[0]), "--out", str(out)]) == 0
+    return json.loads(out.read_text(encoding="utf-8")), out
+
+
+def test_draft_groups_42_bodies_with_their_three_levels(layout, tmp_path, monkeypatch, capsys):
+    doc, out = _draft(layout, tmp_path, monkeypatch)
+    rows = doc["models"]
+    assert [r["body_id"] for r in rows] == list(C.body_table())  # 42 rows in main's order, not 66
+    assert doc["draft"]["files"] == 126 and doc["draft"]["unassigned_groups"] == 0 and doc["unassigned"] == []
+    assert all(sorted(x["lod"] for x in r["lods"]) == [0, 1, 2] for r in rows)
+    assert {r["id_match"] for r in rows} == {"exact"} and {r["id_status"] for r in rows} == {"PROPOSED"}
+    assert all(r["pack"] == layout[1][r["body_id"]] for r in rows)
+    assert str(layout[0]) not in out.read_text(encoding="utf-8")
+    capsys.readouterr()
+
+
+def test_draft_keeps_the_physical_radius_of_m_files(layout, tmp_path, monkeypatch, capsys):
+    doc, _ = _draft(layout, tmp_path, monkeypatch)
+    table = C.body_table()
+    m = [r for r in doc["models"] if r["pack"] == "M"]
+    assert len(m) == 20
+    for r in m:
+        ref = table[r["body_id"]]
+        assert r["physical_radius_m"] == pytest.approx(ref.mean_radius_m)
+        assert r["representative_radius_m"] == pytest.approx(ref.mean_radius_m) and r["equatorial_radius_m"] is None
+    capsys.readouterr()
+
+
+def test_draft_puts_two_s_rights_documents_on_hold(layout, tmp_path, monkeypatch, capsys):
+    doc, _ = _draft(layout, tmp_path, monkeypatch)
+    s, p = doc["rights"]["S"], doc["rights"]["P"]
+    assert s["status"] == "UNCONFIRMED" and s["provenance"] == "AMBIGUOUS" and s["hold"]
+    assert s["third_party_doc"] == {"file": None, "sha256": None}
+    assert sorted(c["file"] for c in s["third_party_doc_candidates"]) == ["S/THIRD_PARTY_ASSETS.md",
+                                                                        "S/docs/THIRD_PARTY_ASSETS.md"]
+    assert p["provenance"] == "SINGLE" and p["third_party_doc"]["file"] == "P/THIRD_PARTY_ASSETS.md"
+    assert {r["status"] for r in doc["rights"].values()} == {"UNCONFIRMED"}
+    capsys.readouterr()
+
+
+def _fill(doc, rights=("P", "M")):
+    """What a person does after checking: confirm IDs, revision, axes and the rights of ``rights``."""
+    for r in doc["models"]:
+        r.update(id_status=C.CONFIRMED, revision_status="CURRENT", axes=C.AXES)
+    for p in rights:
+        doc["rights"][p].update(status=C.CONFIRMED, license_id="TEST", credit=f"test {p}")
+    return doc
+
+
+def test_draft_is_unusable_until_filled_and_s_stays_held(layout, tmp_path, monkeypatch, capsys):
+    doc, _ = _draft(layout, tmp_path, monkeypatch)
+    table = F.synthetic_table()
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert sum(len(validate(layout[0], path, table).check_files(b)) for b in table) == 0
+    path.write_text(json.dumps(_fill(doc, ("P", "M", "S"))), encoding="utf-8")
+    rep = validate(layout[0], path, table)
+    s = [b for b in table if layout[1][b] == "S"]
+    assert all(rep.check_files(b) == () and "RIGHTS_UNCONFIRMED" in codes(rep, b) for b in s)  # still on hold
+    assert sum(len(rep.check_files(b)) for b in table) == 90  # P + M
+    assert all("RADIUS_UNCONFIRMED" in codes(rep, b) for b in s)  # S files state no radius: none is invented
+    doc["rights"]["S"].update(provenance="SINGLE", hold=None, third_party_doc={
+        "file": "S/THIRD_PARTY_ASSETS.md", "sha256": hashlib.sha256(b"synthetic S rights").hexdigest()})
+    for r in doc["models"]:
+        if r["body_id"] in s:  # a person enters the radius from the source documents
+            r["representative_radius_m"] = table[r["body_id"]].mean_radius_m
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    rep = validate(layout[0], path, table)
+    assert sum(len(rep.check_files(b)) for b in table) == 126 and not rep.issues
+    capsys.readouterr()
+
+
+def test_draft_lists_inexact_and_doubled_names_apart(layout, tmp_path, monkeypatch, capsys):
+    root = tmp_path / "lay"
+    shutil.copytree(layout[0], root)
+    for k in C.GLB_LODS:
+        (root / f"S/models/bennu-LOD{k}.glb").rename(root / f"S/models/101955 Bennu-LOD{k}.glb")
+        shutil.copy(root / f"M/glb/io_lod{k}.glb", root / f"S/models/io-LOD{k}.glb")
+    doc, _ = _draft((root, layout[1]), tmp_path, monkeypatch)
+    rows = {r["body_id"]: r for r in doc["models"]}
+    assert len(rows) == 42 and rows["bennu"]["id_match"] == "none" and rows["bennu"]["lods"] == []
+    assert rows["io"]["id_status"] == "UNMATCHED" and rows["io"]["draft_notes"]  # not chosen between two
+    un = {(u["source_name"].casefold(), u["pack"]): u for u in doc["unassigned"]}
+    assert set(un) == {("101955 bennu", "S"), ("io", "M"), ("io", "S")}
+    assert all(len(u["lods"]) == 3 for u in un.values())
+    capsys.readouterr()
+
+
+def test_draft_level_from_file_and_name_must_agree(tmp_path, monkeypatch, capsys):
+    table = F.synthetic_table()
+    monkeypatch.setattr(C, "body_table", lambda: table)
+    root = tmp_path / "r"
+    F.write(root, "M/glb/io_lod1.glb", F.model(1.8215, 12, {"body": "Io", "lod": 2}))
+    doc = T.draft_manifest(root)
+    io = next(r for r in doc["models"] if r["body_id"] == "io")
+    assert io["lods"][0]["lod"] is None and "differ" in io["lods"][0]["named_by"]
+    capsys.readouterr()
