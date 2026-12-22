@@ -214,7 +214,9 @@ def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: f
     step = window_m / (water.shape[0] - 1)
     sea = mask_texture(water & ~stream, step, window_m, size)
     stm = mask_texture(stream, step, window_m, size)
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    # a world scene may name its bare-ground colour (e.g. semi-arid); without one the terrain colour shows as before
+    base = tuple(int(c) for c in raw.get("ground_base") or (0, 0, 0, 0))
+    img = Image.new("RGBA", (size, size), base)
     d = ImageDraw.Draw(img)
     for f in raw.get("fields", []):
         poly = [(float(a) * k, float(b) * k) for a, b in f["polygon"]]
@@ -288,3 +290,20 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
     a = raw.get("anchor") or [raw["window_m"] / 2, raw["window_m"] / 2]
     return DetailScene(raw["id"], raw.get("name", raw["id"]), raw["state"], int(raw["region_uid"]), float(raw["window_m"]),
                        step, heights, water, stream, ground, models, inst, (float(a[0]), float(a[1])), raw)
+
+
+def load_scene_for(scenes: Path, kit: Path, scene_id: str, year: int, state: str) -> DetailScene:
+    """load_scene, after checking the scene against the asset registry for this scenario year and state."""
+    from .selection import RegistryError, scene_problems
+
+    p = scenes / f"{scene_id}.json"
+    if p.is_file():  # (a missing file is reported by load_scene)
+        try:
+            bad = scene_problems(json.loads(p.read_text(encoding="utf-8")), year, state)
+        except RegistryError as exc:
+            raise SceneUnavailable(str(exc)) from exc
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise SceneUnavailable(f"장면 내용을 확인할 수 없습니다 ({type(exc).__name__})") from exc
+        if bad:
+            raise SceneUnavailable("; ".join(bad))
+    return load_scene(scenes, kit, scene_id)
