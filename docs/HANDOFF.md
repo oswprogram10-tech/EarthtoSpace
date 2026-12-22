@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-C 정책 효과 전수 점검(2026-12-22, 점검 전용): **ETS-M5C-POLICY-EFFECT-COVERAGE-R1 — 법률 40개 분야 157개 선택지, 이념 36종, 시민권·지역법·제도·경제 권한이 실제로 무엇을 바꾸는지 측정하고 분류함**(브랜치 `m5c/policy-effect-coverage-r1`, main `6f5098c` 기준, 제품 코드·데이터 변경 0줄, main 병합·PR·RC 없음, 보고서 `docs/m5c_policy_effect_coverage_r1_report.md`, 표 `docs/m5c_policy_effect_coverage_r1/`). 결과: 실제 효과 5개 분야, 정치 반응만 3개, 저장만 32개. 화면이 사실과 다른 21건을 예상된 실패 시험으로 재현함(문구를 고치면 시험 목록에서 뺄 것). 남음: 문구 수정 후보 여부, 민간 우주 투자 기금의 기획 조건(재사용 발사체·안정 거점) 적용 여부, 미확정 15개 분야 중 1.0 포함 범위 결정, Windows 확인.
+
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
 
 M5-B 전력 규칙 분리(2026-12-22): **ETS-M5B-POWER-RULES-R1 — PR #31의 2035 전력 수정 2건(가격 급등 때 연료 구매, 시설 전력 수요 표시)을 기본 OFF 규칙으로 분리, `ETS_M5B_POWER_RULES=1`로 시작한 2035에서만 ON**(브랜치 `review/m5b-power-opt-in-r1` = PR #31 `84944a3` + main `4299b29` + 보완, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_power_rules_opt_in_r1_report.md`). OFF는 12개 실행에서 main과 매주 해시·저장 바이트가 같고 `tools/reference_hashes.py`는 main과 동일. ON은 PR #31과 매주 경제 상태가 같음. ON 저장은 전용 봉투(5202). M5-C 지역법과 함께 사용 가능, 섀클턴 정착 시험과는 동시 사용 불가. PR #33 후속으로 최신 main `29adaf4`(#34) 병합, 거점 개요의 켜짐 한 줄, 저장 거부 안내 3종 구분을 더함(보고서 6절). 남음: 새 안내 문구의 Windows 화면 확인, 기본 ON 여부 결정(OFF에는 원래 결함이 남음), 베누 합금 시장의 일시 공급 0으로 생기는 한 주 정전(기존 동작).
