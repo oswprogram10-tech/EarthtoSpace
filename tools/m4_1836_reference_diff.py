@@ -1,11 +1,11 @@
-"""ETS-M4-ECONOMY-1836-INTEGRATION-R2: every value in which this code's 1836 comparison differs from the recorded one.
+"""ETS-M4-ECONOMY-1836-INTEGRATION-R2: every value in which the 1836 comparison changed with integration R2.
 
-The recorded comparison (``review/m46_1836_*``, made with main) stays as it is, and so do its tests and tolerances. This
-tool reruns both comparisons with their own tools and writes, next to the report, the full new files (a proposal, read by
-no test) and one row per differing value.
+The proposal was adopted as the recorded comparison (``review/m46_1836_*``) with the user's approval of 2026-12-23. The
+values recorded before that (main up to 854da49) are kept as ``<name>_before.json``; the tests and tolerances did not
+change. This tool reruns both comparisons with their own tools.
 
-    python tools/m4_1836_reference_diff.py --write        # rerun, write proposal and raw difference tables
-    python tools/m4_1836_reference_diff.py --platform P    # rerun here, write the differences from the proposal to P
+    python tools/m4_1836_reference_diff.py --write        # rerun, write the values and the table of changes since before
+    python tools/m4_1836_reference_diff.py --platform P    # rerun here, write the differences from the record to P
 
 The second form is for another machine or operating system. ``kind`` says what a row is: ``hash`` (a digest of the whole
 state, changed by the last bit of any number), ``within`` (a number inside the tests' tolerance, relative 1e-9 or
@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, mod in SETS.items():
         text = mod.dumps(json.loads(mod.dumps(mod.build(ROOT))))  # text keys: the order the recorded files have
         (folder / f"{name}_proposal.json" if args.write else folder / f"{name}_here.json").write_bytes(text.encode("utf-8"))
-        old = ROOT / mod.OUT_JSON if args.write else OUT / f"{name}_proposal.json"
+        old = OUT / f"{name}_before.json" if args.write else ROOT / mod.OUT_JSON
         diff = rows(json.loads(old.read_text(encoding="utf-8")), json.loads(text))
         write_csv(folder / (f"{name}_raw_diff.csv" if args.write else f"{name}_platform_diff.csv"), diff)
         modes = collections.Counter(("ai_on" if "ai_on" in r[0] else "ai_off" if "ai_off" in r[0] else "-", r[1]) for r in diff)
