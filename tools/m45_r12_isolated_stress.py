@@ -110,6 +110,12 @@ def probe() -> int:
     from game.economy import forecast_pair as FP
     from game.economy import handle_identity  # noqa: F401 - loaded before any baseline (its own lock is a Semaphore)
 
+    prep = handle_identity.prepare_host_once()  # before any measurement (report 22.12); not prepared = 미검증
+    print(f"{'PASS' if prep['ok'] else 'FAIL'} host one-time resource prepared before any baseline: "
+          f"{prep['detail']}", flush=True)
+    if not prep["ok"]:
+        return 1
+
     def kinds():
         gc.collect()
         c = FP.handle_census()
@@ -563,6 +569,8 @@ def child(case: str, count: int, out_path: str) -> int:
     os.environ["ETS_M45_RELIEF_PILOT"] = "1"
     T = _r10()
     T._setup_game_imports()
+    if not T._prepare_host():  # before any baseline (report 22.12); not prepared = 미검증: no result, FAIL
+        return 1
     import multiprocessing as mp
 
     from game.core.engine import SimulationCore

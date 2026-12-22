@@ -66,6 +66,8 @@ def main() -> int:
     os.environ["ETS_M45_RELIEF_PILOT"] = "1"
     T = _r10()
     T._setup_game_imports()
+    if not T._prepare_host():  # before any baseline (report 22.12); not prepared = 미검증
+        return 1
     import multiprocessing as mp
 
     from game.core.persistence import save_simulation

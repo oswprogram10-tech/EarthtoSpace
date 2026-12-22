@@ -1229,6 +1229,7 @@ class _FakeWindowsTable:
         self.refuse = dict(refuse)
         self.refs: dict = {}
         self.next_ref = 0x7F000000
+        self.paths: dict = {}  # slot -> disk path, for the File rows that have one
 
     def table(self):
         return [(v, k, a) for v, (k, a, _o) in sorted(self.rows.items())]
@@ -1257,6 +1258,9 @@ class _FakeWindowsTable:
     def describe(self, v, k):
         return "fake"
 
+    def disk_path(self, v):
+        return self.paths.get(v) if v in self.rows and self.rows[v][0] == "File" else None
+
 
 _ETW = 0x804  # an EtwRegistration access value as listed on the Windows runner
 
@@ -1269,6 +1273,9 @@ def fake_windows(monkeypatch):
     monkeypatch.setattr(HI, "WIN", True)
     monkeypatch.setattr(HI, "PAIR_KINDS", ("Semaphore", "Event", "File", "Process", "Thread"))
     monkeypatch.setattr(HI, "EXACT_KINDS", ("File", "Process", "Semaphore"))
+    # the host's one-time resource is not what these tests are about: stubbed here, tested on its own below
+    # (test_the_host_resource_is_prepared_once_before_any_baseline_and_verified)
+    monkeypatch.setattr(HI, "prepare_host_once", lambda p=None: {"ok": True, "detail": "stubbed (fake table)"})
 
     def make(rows, refuse):
         t = _FakeWindowsTable(rows, refuse)
@@ -1690,6 +1697,85 @@ def test_a_failure_comparing_in_measure_with_waits_releases_every_census_duplica
         HI.Baseline()
     assert ei.value is err
     assert t.refs == {} and HI.held_references() == held0
+
+
+_MUI = "\\\\?\\C:\\Windows\\System32\\en-US\\kernel32.dll.mui"
+
+
+def test_the_host_resource_is_prepared_once_before_any_baseline_and_verified(monkeypatch):
+    """ETS-M45 (user-approved, report 22.12): before any baseline the checks call ``sys.getwindowsversion()`` once
+    (its first call makes Windows open kernel32.dll.mui for the process's lifetime; multiprocessing's wait() calls it
+    at a rare moment) and then VERIFY that file is open. Over a fake Windows table: prepared -> the baseline holds it
+    and stays clean; called once per process only; any new handle afterwards, a second kernel32.dll.mui included,
+    still fails (no allowance); not opened, a look-alike name, an error or no table -> 미검증, which fails every
+    census, and is tried again by the next baseline; off Windows nothing is called."""
+    from game.economy import handle_identity as HI
+
+    monkeypatch.setattr(HI, "WIN", True)
+    monkeypatch.setattr(HI, "PAIR_KINDS", ("Semaphore", "Event", "File", "Process", "Thread"))
+    monkeypatch.setattr(HI, "EXACT_KINDS", ("File", "Process", "Semaphore"))
+    monkeypatch.setattr(HI, "_HOST_ONCE", {})
+    t = _FakeWindowsTable({0x10: ("Semaphore", 0x1F0003, 1), 0x20: ("File", 0x120089, 2)}, {})
+    t.paths[0x20] = "\\\\?\\C:\\game\\data.json"
+    monkeypatch.setattr(HI, "_platform", lambda: t)
+    calls = []
+    opens = {"row": (0x30, "File", 0x100001, 9, _MUI)}
+
+    def getwindowsversion():
+        calls.append(1)
+        if len(calls) == 1 and opens["row"]:
+            v, k, a, o, path = opens["row"]
+            t.rows[v] = [k, a, o]
+            t.paths[v] = path
+        return (10, 0, 26100, 2, "")
+
+    monkeypatch.setattr(sys, "getwindowsversion", getwindowsversion, raising=False)
+    held0 = HI.held_references()
+    # 1. not opened by the call -> 미검증 (a baseline problem: every census fails), nothing kept, tried again later
+    opens["row"] = None
+    with HI.Baseline() as b:
+        assert not b.host_prepared["ok"] and "no kernel32.dll.mui open" in b.host_prepared["detail"], b.host_prepared
+        assert any("not prepared" in x for x in b.problems), b.problems
+        assert b.gate([b.census()]), "a baseline without the prepared host resource must fail"
+    assert HI._HOST_ONCE == {} and len(calls) == 1
+    # 2. a look-alike name does not count
+    calls.clear()
+    opens["row"] = (0x34, "File", 0x100001, 8, "\\\\?\\C:\\x\\notkernel32.dll.mui")
+    with HI.Baseline() as b:
+        assert not b.host_prepared["ok"] and any("not prepared" in x for x in b.problems)
+    del t.rows[0x34]
+    # 3. an error in the call, and no handle table -> 미검증
+    monkeypatch.setattr(sys, "getwindowsversion", lambda: (_ for _ in ()).throw(OSError("refused")), raising=False)
+    with HI.Baseline() as b:
+        assert "OSError: refused" in b.host_prepared["detail"] and any("not prepared" in x for x in b.problems)
+    monkeypatch.setattr(sys, "getwindowsversion", getwindowsversion, raising=False)
+    calls.clear()
+    real_table = t.table
+    monkeypatch.setattr(t, "table", lambda: None)
+    assert not HI.prepare_host_once(t)["ok"] and "table unavailable" in HI.prepare_host_once(t)["detail"]
+    monkeypatch.setattr(t, "table", real_table)
+    # 4. prepared: opened by the call, verified, held by the baseline like any handle; the census stays clean
+    calls.clear()
+    opens["row"] = (0x30, "File", 0x100001, 9, _MUI)
+    with HI.Baseline() as b:
+        assert b.host_prepared["ok"] and "0x30" in b.host_prepared["detail"], b.host_prepared
+        assert not b.problems and 0x30 in b.refs, (b.problems, sorted(b.refs))
+        assert not b.gate([b.census()])
+        # 5. once per process: a second baseline does not call it again
+        with HI.Baseline() as b2:
+            assert b2.host_prepared["ok"] and not b2.problems and len(calls) == 1
+        # 6. no allowance: a second kernel32.dll.mui handle (or any new File) after the baseline still fails
+        t.rows[0x38] = ["File", 0x100001, 10]
+        t.paths[0x38] = _MUI
+        bad = b.gate([b.census()])
+        assert any("new File 0x38" in x for x in bad), bad
+        del t.rows[0x38]
+        assert not b.gate([b.census()])
+    assert HI.held_references() == held0 and t.refs == {}
+    # 7. off Windows: nothing to prepare, nothing called
+    monkeypatch.setattr(HI, "WIN", False)
+    calls.clear()
+    assert HI.prepare_host_once() == {"ok": True, "detail": "not Windows: nothing to prepare"} and not calls
 
 
 def test_the_wait_identity_controls_on_a_real_waiting_thread():
