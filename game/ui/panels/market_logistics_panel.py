@@ -5,8 +5,10 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
     QGroupBox,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -99,7 +101,19 @@ class MarketLogisticsPanel(QWidget):
 
         w_l.addWidget(QLabel("운송 중 화물 (EscrowLedger)"))
         self._cargo_table = QTableWidget(0, 5)
-        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "도착 주"])
+        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "지금 상태"])
+        # the 420 px side panel leaves each column 100 px: the short status gets the width it needs (the table scrolls),
+        # and the whole sentence is every cell's tooltip in that row
+        self._cargo_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        self._cargo_table.horizontalHeaderItem(4).setToolTip("도착 예정 또는 창 대기. 줄에 마우스를 올리면 자세한 설명")
+        # The status column's width follows its text, so a new week can widen it. A table scrolled to its right end
+        # keeps showing the right end; any other position is left as the user put it. Scrolling by pixels, a wider
+        # column always widens the scroll range (scrolling by columns, the right end drifted with an unchanged value).
+        self._cargo_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._cargo_at_right = False
+        h_bar = self._cargo_table.horizontalScrollBar()
+        h_bar.valueChanged.connect(self._note_cargo_scroll)
+        h_bar.rangeChanged.connect(self._keep_cargo_right_end)
         w_l.addWidget(self._cargo_table)
 
         tabs.addTab(w_w, "발사 창 · 비축고 · 화물")
@@ -188,11 +202,22 @@ class MarketLogisticsPanel(QWidget):
         cargos = diff.markets.in_transit
         self._cargo_table.setRowCount(len(cargos))
         for row, c_ent in enumerate(cargos):
-            self._cargo_table.setItem(row, 0, QTableWidgetItem(f"#{c_ent.cargo_id}"))
-            self._cargo_table.setItem(row, 1, QTableWidgetItem(c_ent.origin_name))
-            self._cargo_table.setItem(row, 2, QTableWidgetItem(c_ent.dest_name))
-            self._cargo_table.setItem(row, 3, QTableWidgetItem(f"{c_ent.good_name} x{c_ent.qty:.1f}"))
-            self._cargo_table.setItem(row, 4, QTableWidgetItem(f"W{c_ent.eta_week}"))
+            # the stored week is only an ETA while the cargo moves; the status says which (state_diff/cargo_eta)
+            cells = (f"#{c_ent.cargo_id}", c_ent.origin_name, c_ent.dest_name, f"{c_ent.good_name} x{c_ent.qty:.1f}",
+                     c_ent.status_short or c_ent.status)
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setToolTip(c_ent.status)
+                self._cargo_table.setItem(row, col, item)
+
+    def _note_cargo_scroll(self, value: int) -> None:
+        maximum = self._cargo_table.horizontalScrollBar().maximum()
+        if maximum > 0:  # nothing to scroll: keep what was known
+            self._cargo_at_right = value >= maximum
+
+    def _keep_cargo_right_end(self, _minimum: int, maximum: int) -> None:
+        if self._cargo_at_right and maximum > 0:
+            self._cargo_table.horizontalScrollBar().setValue(maximum)
 
     def _on_open_route(self) -> None:
         if self._diff is None:
