@@ -1331,7 +1331,21 @@ def stage4_clear_markets_and_trade_kernel(
                 if req_sum <= 0.0:
                     continue
 
-                scale = 1.0 if surplus >= req_sum else (surplus / req_sum)
+                share_pool = surplus
+                if is_strat_g:
+                    # Design 7.4: importers competing for one export surplus share it by requested volume. `surplus` counts
+                    # the stock above the 20% emergency reserve, but a region ships only what is above its export reserve
+                    # (export_keep). Shares of the larger number let the first route slots take all that could leave,
+                    # week after week, and the later ones (the hub's ice) shipped nothing. Where the two reserves are
+                    # equal (Earth) nothing is taken off and the share is what it always was, bit for bit.
+                    held = 0.0
+                    for _ix in range(mkt_reg_ptr[exp_m], mkt_reg_ptr[exp_m + 1]):
+                        oa = mkt_reg_idx[_ix]
+                        em_oa = 0.20 * region_stockpile_max[oa, sp_idx]
+                        held += max(0.0, min(region_stockpile[oa, sp_idx], export_keep[oa, sp_idx]) - em_oa)
+                    if held > 0.0:
+                        share_pool = max(0.0, surplus - held)
+                scale = 1.0 if share_pool >= req_sum else (share_pool / req_sum)
 
                 for tr in range(n_routes):
                     if route_active[tr] != 1 or route_exporter_market[tr] != exp_m or int(route_good_id[tr]) != gid:
