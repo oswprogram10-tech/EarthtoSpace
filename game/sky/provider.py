@@ -41,7 +41,14 @@ EMB = 3
 
 
 class SkyDataUnavailable(RuntimeError):
-    """Kernel files are not present (or fail their size/hash check). No download is ever attempted."""
+    """Kernel files are not present (or fail their size/hash check). No download is ever attempted.
+
+    ``code`` says which check failed (see status.py for the texts) and ``file`` which file, when it is one file."""
+
+    def __init__(self, message: str = "", code: str = "FORMAT", file: str | None = None):
+        super().__init__(message)
+        self.code = code
+        self.file = file
 
 
 class SkyRangeError(TimeRangeError):
@@ -78,11 +85,12 @@ BARYCENTERS = {"ssb": 0, "mercury_bary": 1, "venus_bary": 2, "emb": 3, "mars_bar
 def resolve_kernel_dir(kernel_dir: str | os.PathLike | None = None) -> Path:
     raw = kernel_dir if kernel_dir is not None else os.environ.get(ENV_KERNEL_DIR)
     if not raw:
-        raise SkyDataUnavailable(f"no kernel directory given and {ENV_KERNEL_DIR} is not set")
+        raise SkyDataUnavailable(f"no kernel directory given and {ENV_KERNEL_DIR} is not set", "DIR_NOT_SET")
     p = Path(raw)
     missing = [f for f in REQUIRED_FILES if not (p / f).is_file()]
     if missing:
-        raise SkyDataUnavailable(f"kernel files missing in {p}: {', '.join(missing)}")
+        raise SkyDataUnavailable(f"kernel files missing in {p}: {', '.join(missing)}",
+                                 "FILE_MISSING" if p.is_dir() else "DIR_MISSING")
     return p
 
 
@@ -101,7 +109,7 @@ def _load_manifest() -> dict[str, dict]:
             out[name] = {"bytes": size, "sha256": digest}
         return out
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise SkyDataUnavailable(f"kernel manifest {MANIFEST_PATH.name} unusable: {e}") from e
+        raise SkyDataUnavailable(f"kernel manifest {MANIFEST_PATH.name} unusable: {e}", "MANIFEST") from e
 
 
 def _sha256(path: Path) -> str:
@@ -137,24 +145,26 @@ class SkyProvider:
                 path = self.kernel_dir / name
                 stamps[name] = _stamp(path)
                 if stamps[name][0] != manifest[name]["bytes"]:
-                    raise SkyDataUnavailable(f"{name}: size {stamps[name][0]} != manifest {manifest[name]['bytes']}")
+                    raise SkyDataUnavailable(f"{name}: size {stamps[name][0]} != manifest {manifest[name]['bytes']}",
+                                             "SIZE", name)
                 if name.endswith((".tpc", ".tf")):
                     raw = path.read_bytes()  # parse exactly the bytes that were hashed
                     if hashlib.sha256(raw).hexdigest() != manifest[name]["sha256"]:
-                        raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest")
+                        raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest", "HASH", name)
                     text[name] = raw.decode("latin-1")
                 elif _sha256(path) != manifest[name]["sha256"]:
-                    raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest")
+                    raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest", "HASH", name)
             self.spk = SpkKernel(self.kernel_dir / "de440.bsp")
             self.moon_pck = BinaryPck(self.kernel_dir / "moon_pa_de440_200625.bpc")
             for big in ("de440.bsp", "moon_pa_de440_200625.bpc"):  # unchanged between hashing and mapping
                 if _stamp(self.kernel_dir / big) != stamps[big]:
-                    raise SkyDataUnavailable(f"{big} changed while it was being loaded")
+                    raise SkyDataUnavailable(f"{big} changed while it was being loaded", "CHANGED", big)
             for pair in REQUIRED_SPK_PAIRS:
                 if not self.spk.covers(*pair, RANGE_START_ET, RANGE_END_ET):
-                    raise SkyDataUnavailable(f"de440.bsp: {pair[0]} wrt {pair[1]} does not cover 1836..2101")
+                    raise SkyDataUnavailable(f"de440.bsp: {pair[0]} wrt {pair[1]} does not cover 1836..2101",
+                                             "RANGE", "de440.bsp")
             if not self.moon_pck.covers(MOON_PA_CLASS, RANGE_START_ET, RANGE_END_ET):
-                raise SkyDataUnavailable("moon PCK does not cover 1836..2101")
+                raise SkyDataUnavailable("moon PCK does not cover 1836..2101", "RANGE", "moon_pa_de440_200625.bpc")
             pck = parse_text_kernel_checked(text["pck00011.tpc"], "PCK")
             fk = parse_text_kernel_checked(text["moon_de440_250416.tf"], "FK")
             self.models = {b.key: IauModel.from_pck(pck, b.naif_id) for b in BODIES.values()}
@@ -162,13 +172,19 @@ class SkyProvider:
                     or fk.get(f"TKFRAME_{MOON_ME_TK}_RELATIVE") != ["MOON_PA_DE440"]
                     or fk.get(f"TKFRAME_{MOON_ME_TK}_AXES") not in ([3.0, 2.0, 1.0],)
                     or len(fk.get(f"TKFRAME_{MOON_ME_TK}_ANGLES", [])) != 3):
-                raise SkyDataUnavailable("moon_de440_250416.tf: unexpected MOON_ME definition")
+                raise SkyDataUnavailable("moon_de440_250416.tf: unexpected MOON_ME definition", "FORMAT",
+                                         "moon_de440_250416.tf")
             self._pa_to_me = tk_matrix(fk[f"TKFRAME_{MOON_ME_TK}_ANGLES"],
                                        [int(a) for a in fk[f"TKFRAME_{MOON_ME_TK}_AXES"]], ARCSEC)
         except SkyDataUnavailable:
             raise
         except (OSError, DafError, TextKernelError, KeyError, ValueError, TypeError, IndexError) as e:
             raise SkyDataUnavailable(f"kernel data unusable: {type(e).__name__}: {e}") from e
+
+    def coverage_et(self) -> tuple[float, float]:
+        """TDB seconds past J2000 that every needed DE440 pair and the Moon PCK of the opened files have in common."""
+        spans = [self.spk.coverage(*pair) for pair in REQUIRED_SPK_PAIRS] + [self.moon_pck.coverage(MOON_PA_CLASS)]
+        return max(s[0] for s in spans), min(s[1] for s in spans)
 
     def with_earth_policy(self, policy: EarthSpinPolicy) -> "SkyProvider":
         """Same verified data (no reload, no re-hash), different Earth spin policy."""
