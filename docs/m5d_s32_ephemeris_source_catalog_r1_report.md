@@ -2,6 +2,7 @@
 
 작업 `m5d/s32-ephemeris-source-catalog-r1`, 시작점 main `caaf5b33d36aaa1e10d5b95cabaab8a29e0b6984`, 조사일 2026-12-22.
 R1.1에서 최신 main `aa336eed5cef8d515c37cc2ac2374ef006359ce7`을 반영하고 프시케 분류를 고쳤다(10절).
+R1.2에서 main `8ba1a35ca2e3321f7a0bf821c50ad464af1c66e1`을 반영하고 트리톤 궤도 출처를 nep098로 고쳤다(11절).
 화면·경제·저장·설정은 바꾸지 않았다. 자료의 출처 정보만 있고, 커널이나 논문 파일은 저장소에 없다.
 
 ## 1. 결론
@@ -74,7 +75,7 @@ DE440으로 날짜별 위치를 낼 수 없는 32개 천체를 1836-01-01부터 
 | 움브리엘 `umbriel` | 702 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1851 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 584.7 (±2.8) · 관측 (`ssd_sat_phys`) | A |
 | 티타니아 `titania` | 703 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 788.9 (±1.8) · 관측 (`ssd_sat_phys`) | A |
 | 오베론 `oberon` | 704 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 761.4 (±2.6) · 관측 (`ssd_sat_phys`) | A |
-| 트리톤 `triton` | 801 | 해왕성 / 8 | nep097.bsp | 1836 예측 → 1846 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1352.6 (±2.4) · 관측 (`ssd_sat_phys`) | A |
+| 트리톤 `triton` | 801 | 해왕성 / 8 | nep098_part-1.bsp | 1836 예측 → 1846 구분 불명 → 2026 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1352.6 (±2.4) · 관측 (`ssd_sat_phys`) | A |
 | 명왕성 `pluto` | 999 | 태양 / 9 | plu060.bsp | 1836 예측 → 1978 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1188.3 (±1.6) · 관측 (`horizons`) | A |
 | 카론 `charon` | 901 | 명왕성 / 9 | plu060.bsp | 1836 예측 → 1978 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 606 (±0.5) · 관측 (`ssd_sat_phys`) | A |
 | 하우메아 `haumea` | 2136108 | 태양 / 10 | Horizons JPL#132 | 1836 예측 → 1955 관측 → 2026 예측 | 극·주기만 · 근사 (`ortiz2017`) | 1161 × 852 × 513 (±30, ±4, ±16) · 근사 (`ortiz2017`) | D |
@@ -130,7 +131,7 @@ Horizons가 준 1σ 값 중 가장 큰 방향(대부분 진행 방향)이다. �
 
 ## 6. 다음 렌더러 작업에 필요한 것
 
-1. **위성 20개와 명왕성**: 위성 커널 6개(합계 약 3.65 GB)가 필요하다. 파일 머리말을 직접 읽어 확인한 결과 모두 SPK 2형, ICRF라서 `game/sky/daf.py`가 이미 지원하는 형식이다. 실제 파일로 읽어 보지는 않았다.
+1. **위성 20개와 명왕성**: 위성 커널 6개(합계 약 4.37 GB, R1의 3.65 GB에서 트리톤 파일이 nep098_part-1로 바뀜)가 필요하다. 파일 머리말을 직접 읽어 확인한 결과 모두 SPK 2형, ICRF라서 `game/sky/daf.py`가 이미 지원하는 형식이다. 실제 파일로 읽어 보지는 않았다.
 2. **천왕성 위성**: `ura184_part-3.bsp`는 DE442로 만들었다. DE440의 천왕성계 중심에 더하면 두 자료가 섞인다. 차이는 재지 않았다.
 3. **소천체 10개**(베누 제외): Horizons에서 SPK를 새로 만들어야 한다. 이 파일은 차분표 형식이라 현재 읽기 코드로는 못 읽는다. 읽기 코드를 추가하거나 승인된 변환 절차를 정해야 한다. 생성 요청은 하지 않았고, 1836년과 2100년의 벡터가 나오는 것만 확인했다.
 4. **세레스·팔라스·베스타·히기에이아·프시케의 대안**: NAIF의 `codes_300ast_20100725.bsp`가 전 기간을 담지만 2010년 자료, DE405 기준, 13형이라 역시 현재 코드로 못 읽는다.
@@ -165,6 +166,7 @@ Horizons가 준 1σ 값 중 가장 큰 방향(대부분 진행 방향)이다. �
 | `spk_jup365` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp> | Jacobson 2021 (JPL internal, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html) | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_sat441` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp> | Jacobson 2022, AJ 164, 199; https://doi.org/10.3847/1538-3881/ac90c9 | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_ura184_part3` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp> | Brozovic 2025 (URA184, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html) | file header only (segment list by HTTP range, no ephemeris data) |
+| `spk_nep098_part1` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp> | Brozovic & Jacobson 2026, NEP098 (Horizons/NAIF 전달, https://ssd.jpl.nasa.gov/sats/ephem/files.html); NAIF 병합 2026-07-13 | 구간 목록과 시험 시각 10개에 필요한 레코드만 HTTP 범위 읽기; .cmt·.mrg 전체 |
 | `spk_nep097` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097.bsp> | Brozovic & Jacobson 2022, AJ 163, 241 (irregular moons); Jacobson 2009, AJ 137, 4322 (Triton); list at https://ssd.jpl.nasa.gov/sats/ephem/files.html | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_plu060` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp> | Brozovic & Jacobson 2024, AJ 167, 256; https://doi.org/10.3847/1538-3881/ad39f0 | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_codes_300ast` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/asteroids/codes_300ast_20100725.bsp> | J. Baer, CODES, described in the .cmt file next to the kernel | file header only (segment list by HTTP range, no ephemeris data) |
@@ -242,3 +244,45 @@ Horizons가 준 1σ 값 중 가장 큰 방향(대부분 진행 방향)이다. �
 | 키 | 주소 | 문헌 | 읽은 범위 |
 |---|---|---|---|
 | `psyche_v01` | <https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/pck/psyche_v01.tpc> | Psyche Project Planetary Constants and Models Document Rev. C (커널 설명); W0은 Shepard et al. 2017, Icarus 281 | full text |
+
+## 11. R1.2 수정: 트리톤 궤도 출처 nep097 → nep098 (2026-12-22)
+
+**보류 이유(독립 Windows 실제 어댑터)**: 트리톤의 nep097 위치가 Horizons 기준표(출처 이름 `nep098_merged`)와 맞지 않았다. 같은 nep097을 CSPICE와 비교한 상대 위치는 2.91e-11 km로 같았지만, Horizons와는 성분 최대 886.210 km, 절대거리 2,899.605 km, 2035년 시작에서도 성분 131.717 km 차이가 났다.
+
+**공식 출처 대조** (2026-12-22, 작은 텍스트 파일만 전체로 읽음):
+
+| 확인 항목 | nep098 (새 해) | nep097 (R1의 출처) |
+|---|---|---|
+| NAIF 공개 파일 | `nep098_part-1.bsp` (2026-07-13, 821,838,848바이트) | `nep097.bsp` (2022-04-10, 105,262,080바이트) |
+| MD5 (`aa_checksums.txt`) | `e83c4bf7d362822d35fd6159f4f3a319` | `937e05462aac5e34cb5cfddae6c99199` |
+| 담긴 대상 (`aa_summaries.txt`) | 801·802·803·899 (모두 기준 8), 그리고 8·10·3·399 | 801·899 (기준 8), 그리고 8·10·3·399 |
+| 기간 | 1800-01-01 ~ 2199-12-31 TDB (게임 기간 1836~2100 포함) | 1600-01-10 ~ 2399-12-31 TDB |
+| 행성 천체력 | DE442 | DE440 |
+| 원본 | JPL SSD `nep098.bsp` (2026-07-08, 4.01 GB), "Integrated orbits - Fit to Earthbased data" | — |
+| 관측/예측 | 관측 기간을 밝히지 않음 → 1846~2026-07-08 "구분 불명", 그 뒤 "예측" | 같은 방식, 2022-04-10까지 구분 불명 |
+| 권한 | NAIF 공개 폴더, 재배포는 목록 전체와 같이 `NOT_APPROVED` | 같음 |
+
+- `_part-N`은 기간이 아니라 **위성 묶음**을 나눈 것이다. part-1이 트리톤을 담고, 세 파일 모두 1800~2199년 전체를 덮는다.
+- SSD 위성 파일 목록(files.html)에 NEP098이 "Delivery of ephemerides for inner satellites of Neptune and Triton"(Brozović & Jacobson 2026)으로 올라 있다. Horizons는 지금 이 해를 `nep098_merged`라는 이름으로 쓴다.
+
+**같은 판인지 확인**:
+- `tools/sky_spk_range_compare.py`(새 개발 도구, 네트워크 필요): 공식 커널에서 필요한 레코드 몇 KB만 범위 요청으로 읽어 NumPy로 계산한다. 같은 시각의 Horizons 값과 비교한다. 시각은 저장소 기준표(`tests/data/sky/horizons_vectors.json`)의 10개다.
+- **nep098_part-1 − Horizons**: 트리톤(801 기준 8) 성분 최대 5.8e-11 km, 해왕성(899 기준 8) 1.4e-14 km, 트리톤−해왕성 1.2e-10 km. 같은 해다.
+- **nep097 − Horizons**: 트리톤 성분 최대 800.219 km(거리 1,005.4 km), 2035년 시작 131.717 km. 보고하신 2035 값을 그대로 재현했다. 성분 886.210 km와 절대거리 2,899.605 km는 이 10개 시각에는 나오지 않았다. 어댑터가 다른 시각을 쓰거나, 절대 위치에 질량중심 차이(아래)가 섞였을 수 있다. 미확인이다.
+- **질량중심 8**: nep098 파일에 들어 있는 DE442 값과 `de440.bsp`가 최대 2,294.5 km 다르다. Horizons가 쓰는 DE441은 이 시각들에서 DE440과 0.000 km 같다.
+- 저장소 기준표의 899−8 값은 오늘 Horizons 값과 0 km 차이다. 기준표·허용치는 바꾸지 않았다.
+
+**무엇을 바꿨나**:
+- 자료목록: 트리톤 궤도 출처를 `spk_nep098_part1`로 바꿨다.
+  - 해 `nep098`(2026-07-08), 구간을 2026-07-08까지 구분 불명, 그 뒤 예측으로 고쳤다.
+  - 연결 방법: DE440의 질량중심 8을 더하고, 파일 안의 DE442 값은 쓰지 않는다.
+  - 출처 기록에 같은 판 확인 결과(`same_version_check`)를 넣었다.
+  - nep097은 출처가 분명한 대안으로 남기고, 측정한 차이를 적었다.
+- 시험: 트리톤 출처·MD5·기간·DE442, 기준표가 `nep098_merged`인지, 확인 시각이 기준표의 10개와 같은지, 차이가 1e-6 km 미만인지, nep097 차이 기재를 확인한다(네트워크 없이).
+- 위성 커널 합계는 약 3.65 GB에서 4.37 GB로 바뀌었다. 분류 26/0/1/5와 Psyche R1.1 내용은 그대로다.
+
+**다음 어댑터 통합에 필요한 것** (이 브랜치에서는 하지 않음):
+1. 트리톤과 해왕성(801·899, 기준 8)은 `nep098_part-1.bsp`에서 읽는다. 파일은 821,838,848바이트, MD5 `e83c4bf7…3f3a319`다.
+2. 질량중심 8은 `de440.bsp`에서 가져온다. part-1에 함께 든 DE442의 8·10·3·399는 쓰지 않는다. 이것이 Horizons와 같은 연결이다.
+3. 어댑터의 nep097 결과는 "다른 해"로 따로 보관한다. 기준표 비교에는 nep098을 쓴다.
+4. 이 브랜치는 Linux에서 원격 범위 읽기로만 확인했다. Windows 실제 어댑터에서 nep098_part-1로 같은 10개 시각을 다시 재는 것은 미검증이다.

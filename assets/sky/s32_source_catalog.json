@@ -114,7 +114,41 @@
     "released": "2022-04-10",
     "planetary_ephemeris": "DE440"
    },
-   "reference": "Brozovic & Jacobson 2022, AJ 163, 241 (irregular moons); Jacobson 2009, AJ 137, 4322 (Triton); list at https://ssd.jpl.nasa.gov/sats/ephem/files.html"
+   "reference": "Brozovic & Jacobson 2022, AJ 163, 241 (irregular moons); Jacobson 2009, AJ 137, 4322 (Triton); list at https://ssd.jpl.nasa.gov/sats/ephem/files.html",
+   "note": "R1.2: an older Triton solution, kept as an alternate with its own provenance, not as the reference. Against Horizons (source nep098_merged) at the 10 test instants of tests/data/sky/horizons_vectors.json: Triton wrt the Neptune barycentre differs by up to 800.219 km per component (1005.409 km distance), 131.717 km per component at the 2035 start (tools/sky_spk_range_compare.py, 2026-12-22)."
+  },
+  "spk_nep098_part1": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "nep098_part-1.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp",
+   "read": "segment list, and the records needed at the 10 test instants, by HTTP range (tools/sky_spk_range_compare.py); .cmt, .mrg, aa_checksums.txt and aa_summaries.txt in full; no whole-file download",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [801, 802, 803],
+    "coverage_tdb": ["1800-01-01", "2199-12-31"],
+    "bytes": 821838848,
+    "md5": "e83c4bf7d362822d35fd6159f4f3a319",
+    "released": "2026-07-13",
+    "planetary_ephemeris": "DE442"
+   },
+   "reference": "M. Brozovic, R. A. Jacobson (2026) Delivery of ephemerides for inner satellites of Neptune and Triton, NEP098, personal communication to Horizons/NAIF (listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html); merged by NAIF (BVS) 2026-07-13 from the JPL SSD nep098.bsp of 2026-07-08 (https://ssd.jpl.nasa.gov/ftp/eph/satellites/bsp/nep098.spk.log)",
+   "note": "part-1/2/3 split the NEP098 satellites (part-1: Triton 801, Nereid 802, Naiad 803, with Neptune 899 wrt 8 in every part), not the time: each covers 1800-01-01..2199-12-31. The file also carries 8, 10, 3, 399 from DE442; take only 801/899 wrt 8 from it. md5 from aa_checksums.txt of the same folder. Redistribution NOT_APPROVED like every file here.",
+   "same_version_check": {
+    "against": "horizons",
+    "horizons_source": "nep098_merged",
+    "instants": "the 10 jd_tdb of tests/data/sky/horizons_vectors.json",
+    "jd_tdb": [2391644.5, 2435839.5, 2464328.5, 2391826.5, 2436021.5, 2464510.5, 2487988.5, 2488433.5, 2488430.5, 2488429.5],
+    "max_abs_component_km": {"801@8": 5.8208e-11, "899@8": 1.4e-14, "801@899": 1.16415e-10},
+    "max_distance_km": {"801@8": 8.3594e-11, "801@899": 1.19998e-10},
+    "method": "Chebyshev records of nep098_part-1.bsp read by HTTP range and evaluated in NumPy, minus Horizons vectors (geometric, ICRF, km, TDB) from the same query as tools/sky_fetch_horizons.py",
+    "tool": "tools/sky_spk_range_compare.py",
+    "checked_utc": "2026-12-22",
+    "barycentre_8_de442_minus_de440_max_km": 2294.503,
+    "barycentre_note": "Horizons gives barycentre 8 from DE441, equal to de440.bsp at these instants (0.000 km), so 801 wrt 8 from this file plus DE440's barycentre 8 is the Horizons chain."
+   }
   },
   "spk_plu060": {
    "kind": "kernel",
@@ -2385,9 +2419,9 @@
     "frame": "ICRF",
     "units": {"position": "km", "velocity": "km/s"},
     "time_scale": "TDB",
-    "source": "spk_nep097",
-    "alternates": ["horizons"],
-    "solution": {"id": "nep097", "date": "2022-04-10", "data_arc": null, "observations": null},
+    "source": "spk_nep098_part1",
+    "alternates": ["spk_nep097", "horizons"],
+    "solution": {"id": "nep098", "date": "2026-07-08", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -2397,16 +2431,16 @@
      },
      {
       "from": "1846-01-01",
-      "to": "2022-04-10",
+      "to": "2026-07-08",
       "evidence": "fitted_unsplit",
-      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+      "basis": "Inside the time when observations exist, but the source (\"Integrated orbits - Fit to Earthbased data\") does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-04-10", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2026-07-08", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution date (JPL SSD nep098.bsp made 2026-07-08)."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
     "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
-    "chain": "Add the DE440 position of the system barycentre (segment 8 of de440.bsp)."
+    "chain": "Add the DE440 position of the system barycentre (segment 8 of de440.bsp), not the DE442 barycentre carried in the same file (up to 2294.5 km apart at the test instants); this is the chain Horizons uses."
    },
    "rotation": {
     "kind": "full_model",
@@ -2448,7 +2482,7 @@
     "outcome": "position_and_rotation",
     "position": "full",
     "rotation": "full",
-    "kernels": ["spk_nep097", "pck00011"],
+    "kernels": ["spk_nep098_part1", "pck00011"],
     "reader": "supported",
     "schematic": []
    }
