@@ -77,6 +77,10 @@ def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
     for p in sorted(app_root.rglob("*")):
         if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES):
             problems.append(f"NOT_APPROVED file in the package: {p.relative_to(app_root).as_posix()}")
+    from build.dist_metadata import find_leaks
+
+    for rel in find_leaks(app_root):  # a developer/build path recorded in package metadata (pip's direct_url.json)
+        problems.append(f"developer or build path in package metadata: {rel}")
     registry = app_root / "assets" / "manifest" / "detail_map_assets.json"
     if registry.is_file() and b"pending_sources" in registry.read_bytes():
         problems.append("development-only 'pending_sources' is in the packaged detail registry")

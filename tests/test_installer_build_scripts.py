@@ -150,3 +150,13 @@ def test_stable_installer_ships_only_the_staged_package():
     assert {"Setup", "Languages", "Tasks", "Files", "Icons", "Run"} == _sections(STABLE)
     assert "{app}\\{#MyAppExeName}" in STABLE and 'MyAppExeName "EarthtoSpace.exe"' in STABLE
     assert "release" not in _iss(STABLE, "AppVersion").lower()  # a candidate must not read like a release
+
+
+def test_stable_build_cleans_package_metadata_before_the_manifest_is_hashed_and_keeps_the_proof():
+    text = (ROOT / "build" / "build_windows.ps1").read_text(encoding="utf-8")
+    stable = text[text.index('} elseif ($Target -eq "stable") {\n    # Stable candidate: data'):]
+    stable = stable[:stable.index("} else {")]
+    assert stable.index("build.dist_metadata scan") < stable.index("build.dist_metadata apply") < stable.index("build.dist_metadata check")
+    assert "metadata-hygiene.json" in stable and "throw" in stable[stable.index("build.dist_metadata apply"):]
+    legacy = text[text.index("} else {\n    # Keep PyInstaller's work/spec"):]
+    assert "dist_metadata" not in legacy  # the legacy M2 path is untouched

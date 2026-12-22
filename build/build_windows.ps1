@@ -138,6 +138,19 @@ if ($Tool -eq "nuitka") {
         Remove-Item -Recurse -Force $PyDist
     }
     Copy-Item -Path (Join-Path $StageDir "STAGE_MANIFEST.json") -Destination (Join-Path $DistDir "STAGE_MANIFEST.json") -Force
+    # Package-metadata hygiene: pip writes the developer's checkout path into direct_url.json of a local install and PyInstaller
+    # copies it. Remove only those files (and their RECORD line); METADATA, licenses and versions stay byte-identical. Proof is kept.
+    $HygieneReport = Join-Path $ProjectRoot "dist\_reports\metadata-hygiene.json"
+    Write-Host "Package metadata before cleaning:"
+    & $PythonExe -m build.dist_metadata scan $DistDir
+    & $PythonExe -m build.dist_metadata apply $DistDir --report $HygieneReport
+    if ($LASTEXITCODE -ne 0) {
+        throw "Package metadata hygiene failed: see the report $HygieneReport"
+    }
+    & $PythonExe -m build.dist_metadata check $DistDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "A developer/build path is still present in the package metadata."
+    }
 } else {
     # Keep PyInstaller's work/spec files out of the source 'build' package (its default workpath is .\build).
     $PyWork = Join-Path $ProjectRoot "dist\_pyinstaller_work\$AppName"

@@ -230,3 +230,15 @@ def test_bundle_check_refuses_the_source_catalog_and_the_development_section(tmp
     problems = st.verify_bundle(app, manifest)
     assert any(p.startswith("NOT_APPROVED") and p.endswith("s32_source_catalog.json") for p in problems)
     assert any("pending_sources" in p for p in problems)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
+def test_bundle_check_refuses_a_developer_path_in_package_metadata(tmp_path):
+    app, manifest = _bundle(tmp_path)
+    assert st.verify_bundle(app, manifest) == []
+    d = app / "numpy-2.0.0.dist-info"
+    d.mkdir()
+    (d / "direct_url.json").write_text('{"url": "file:///C:/Users/dev/EarthtoSpace", "dir_info": {"editable": true}}', encoding="utf-8")
+    assert any(p.startswith("developer or build path in package metadata") and p.endswith("direct_url.json") for p in st.verify_bundle(app, manifest))
+    (d / "direct_url.json").write_text('{"url": "https://files.pythonhosted.org/x.whl", "archive_info": {}}', encoding="utf-8")
+    assert st.verify_bundle(app, manifest) == []

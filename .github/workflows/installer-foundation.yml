@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,12 +90,20 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
           pwsh -NoProfile -File build/build_windows.ps1 -Target stable -SkipTests -SkipInstaller *>&1 | Tee-Object -FilePath reports/build-stable.log
           if ($LASTEXITCODE -ne 0) { throw "stable build failed ($LASTEXITCODE)" }
+      - name: Package metadata proof (before/after the cleaning that the build script did; independent re-scan of the final folder)
+        shell: pwsh
+        run: |
+          Copy-Item dist\_reports\metadata-hygiene.json reports\metadata-hygiene.json
+          .venv\Scripts\python -m build.dist_metadata scan dist/stable_app --report reports/metadata-after.json
+          .venv\Scripts\python -m build.dist_metadata check dist/stable_app
+          if ($LASTEXITCODE -ne 0) { throw "a developer/build path is still in the package metadata" }
+          Select-String -Path reports\build-stable.log -Pattern "direct_url|removed  |RESULT|metadata folders|other files changed" | ForEach-Object { $_.Line }
       - uses: actions/download-artifact@v4
         with:
           name: installer-foundation-linux
