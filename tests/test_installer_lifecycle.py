@@ -18,6 +18,16 @@ from tools import ci_installer_probe as probe
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _remove_installed(install_dir: Path) -> None:
+    """What Inno's uninstaller does: remove the files the installer placed, then the folder only if it is empty."""
+    for name in (probe.EXE_NAME, probe.UNINSTALLER, "STAGE_MANIFEST.json"):
+        (install_dir / name).unlink(missing_ok=True)
+    try:
+        install_dir.rmdir()
+    except OSError:
+        pass
+
+
 class Fake:
     """A pretend installer and installed EXE. The 'EXE' runs the real self-test in this process."""
 
@@ -30,7 +40,7 @@ class Fake:
         self.calls.append(cmd)
         if Path(cmd[0]).name == probe.UNINSTALLER:
             install_dir = Path(cmd[0]).parent
-            shutil.rmtree(install_dir)
+            _remove_installed(install_dir)
             if self.bad_uninstall:  # a broken uninstaller that also deletes the player's folder
                 shutil.rmtree(Path(self.user_data), ignore_errors=True)
             return 0
@@ -48,6 +58,7 @@ class Fake:
         if self.hang_exe:
             return None
         self.user_data = env["EARTHTOSPACE_USER_DATA"]
+        self.mp.setattr(st, "install_root", lambda: Path(exe).parent)  # a packaged EXE reports its own folder as the install folder
         self.mp.chdir(cwd)
         code = st.run_selftest(dict(env))
         if self.tamper_start and env[st.ENV_FLAG] == self.tamper_start:  # the EXE 'passes' but wrecks a file from an earlier start
@@ -189,7 +200,7 @@ def test_a_late_self_deleting_uninstaller_is_waited_for_before_the_reinstall(mon
             return plain_run(cmd, cwd, env, timeout)
         install_dir = Path(cmd[0]).parent
         (install_dir / probe.EXE_NAME).unlink()  # the program is gone at once ...
-        threading.Timer(1.0, lambda: shutil.rmtree(install_dir, ignore_errors=True)).start()  # ... the uninstaller's own files a moment later
+        threading.Timer(1.0, lambda: _remove_installed(install_dir)).start()  # ... the uninstaller's own files a moment later
         return 0
 
     fake.run = run
@@ -228,3 +239,54 @@ def test_setup_logs_are_kept_for_diagnosis(monkeypatch, tmp_path):
     keep = tmp_path / "reports"
     _probe(fake, tmp_path, keep_logs=keep).execute()
     assert sorted(p.name for p in keep.iterdir()) == ["I1-install.log", "R1-reinstall.log"]
+
+
+# ------------------------------------------------------------ overlapping user-data and install folders, dummy mod sentinel
+
+
+@pytest.mark.parametrize("layout", ["inside", "contains"])
+def test_overlapping_layouts_keep_every_player_file_and_the_dummy_mod(monkeypatch, tmp_path, layout):
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path, layout=layout)
+    results = p.execute(short=True)
+    assert _verdicts(results) == {"I1-install": "PASS", "S1-start-1-foreign-cwd": "PASS", "U1-uninstall": "PASS", "R1-reinstall": "PASS",
+                                  "S4-start-4-after-reinstall": "PASS"}  # short sequence: no S2/S3
+    # the layouts really overlap, as intended
+    if layout == "inside":
+        assert p.user_data.is_relative_to(p.install_dir)
+    else:
+        assert p.install_dir.is_relative_to(p.user_data)
+    for rel in probe.MOD_SENTINELS:
+        assert (p.user_data / rel).is_file()
+    u1 = next(r for r in results if r["case"] == "U1-uninstall")["reason"]
+    assert layout in u1 and "dummy mod sentinel (2 files)" in u1
+    assert (p.install_dir / probe.EXE_NAME).exists()  # reinstalled over / beside the player's files
+
+
+@pytest.mark.parametrize("layout", ["inside", "contains"])
+def test_an_uninstaller_that_wipes_the_overlapping_folder_is_caught_by_the_mod_sentinel_too(monkeypatch, tmp_path, layout):
+    fake = Fake(monkeypatch, tmp_path, bad_uninstall=True)
+    v = _verdicts(_probe(fake, tmp_path, layout=layout).execute(short=True))
+    assert v["U1-uninstall"] == "FAIL" and v["R1-reinstall"] == "NOT_RUN"
+
+
+def test_snapshot_ignores_the_program_files_that_live_inside_the_user_folder(monkeypatch, tmp_path):
+    p = _probe(Fake(monkeypatch, tmp_path), tmp_path, layout="contains")
+    p.install_dir.mkdir(parents=True)
+    (p.install_dir / "EarthtoSpace.exe").write_bytes(b"program")
+    (p.user_data / "saves").mkdir(parents=True)
+    (p.user_data / "saves" / "a.sgs").write_bytes(b"save")
+    assert list(p._snap()) == ["saves/a.sgs"]  # a program file that an uninstall removes is not 'player data lost'
+
+
+def test_unknown_layout_is_refused(tmp_path):
+    with pytest.raises(ValueError):
+        probe.Probe(Path("S.exe"), tmp_path, lambda *a: 0, lambda *a: 0, layout="sideways")
+
+
+def test_cli_accepts_layout_and_short_and_names_the_report_by_layout(tmp_path):
+    out = tmp_path / "rep"
+    rc = probe.main(["--setup", str(tmp_path / "S.exe"), "--out", str(out), "--layout", "inside", "--short"])
+    assert rc == probe.EXIT_NOT_RUN  # non-Windows answer, but the arguments were accepted
+    rep = json.loads((out / "installer-probe-inside.json").read_text(encoding="utf-8"))
+    assert rep["layout"] == "inside" and rep["short"] is True

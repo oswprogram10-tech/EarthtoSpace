@@ -26,6 +26,11 @@ ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
 FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
+FORBIDDEN_NAMES = ("s32_source_catalog.json",)  # explicitly NOT_APPROVED in build/release_assets_policy.json
+ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
+LAYOUTS = ("separate", "inside", "contains")
+MOD_FILES = {"mods/dummy_mod/mod.json": (json.dumps({"id": "dummy_mod", "note": "installer probe sentinel; the game never reads it"}, sort_keys=True) + "\n").encode("utf-8"),
+             "mods/dummy_mod/payload.bin": bytes(range(256)) * 64}
 STAGED_ROOTS = ("data", "assets", "game/themes/builtin")  # the roots tools/stage_release_assets.py fills
 SEED_THEME = {"theme_id": "user.selftest", "schema_version": 1, "game_version_compat": ">=0.1", "display_name": "selftest",
               "author": "installer probe", "license": "CC0-1.0", "eras": [2]}
@@ -70,9 +75,27 @@ def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
                 if p.is_file() and rel not in listed:
                     problems.append(f"not staged: {rel}")
     for p in sorted(app_root.rglob("*")):
-        if p.is_file() and p.suffix.lower() in FORBIDDEN_SUFFIXES:
+        if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES):
             problems.append(f"NOT_APPROVED file in the package: {p.relative_to(app_root).as_posix()}")
+    registry = app_root / "assets" / "manifest" / "detail_map_assets.json"
+    if registry.is_file() and b"pending_sources" in registry.read_bytes():
+        problems.append("development-only 'pending_sources' is in the packaged detail registry")
     return problems
+
+
+def install_root() -> Path:
+    """The install folder: the folder of the EXE in a packaged build (the PyInstaller data folder lies inside it), else the source tree."""
+    from build.numba_cache import resolve_app_root
+
+    return Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else resolve_app_root().resolve()
+
+
+def actual_layout(ud: Path, root: Path) -> str:
+    if ud == root or ud.is_relative_to(root):
+        return "inside"  # the player's folder sits inside the install folder
+    if root.is_relative_to(ud):
+        return "contains"  # the install folder sits inside the player's folder
+    return "separate"
 
 
 def _step_paths(rep: _Report, env) -> dict:
@@ -80,10 +103,13 @@ def _step_paths(rep: _Report, env) -> dict:
     from game import user_paths
 
     root = resolve_app_root().resolve()
+    inst = install_root()
     ud = user_paths.user_data_root(env).resolve()
     info = {"cwd": os.getcwd(), "frozen": bool(getattr(sys, "frozen", False)), "executable": sys.executable,
-            "app_root": str(root), "user_data_root": str(ud)}
-    rep.add("user data is outside the app folder", not ud.is_relative_to(root) and not root.is_relative_to(ud), f"{ud} vs {root}")
+            "app_root": str(root), "install_root": str(inst), "user_data_root": str(ud)}
+    want = str(env.get(ENV_LAYOUT, "separate")).strip() or "separate"
+    got = actual_layout(ud, inst)
+    rep.add(f"user data layout is '{want}' (user data vs install folder)", want in LAYOUTS and got == want, f"actual '{got}': {ud} vs {inst}")
     return info
 
 
@@ -156,6 +182,19 @@ def _step_settings(rep: _Report, env, first: bool) -> None:
     rep.add("a settings save keeps keys it does not know", kept)
 
 
+def _step_mods(rep: _Report, env, first: bool) -> None:
+    """A dummy mod folder the game must never touch (nothing reads mods/ yet): written by start 1, byte-identical ever after."""
+    from game import user_paths
+
+    base = user_paths.mods_dir(env).parent
+    if first:
+        for rel, data in MOD_FILES.items():
+            (base / rel).parent.mkdir(parents=True, exist_ok=True)
+            (base / rel).write_bytes(data)
+    bad = [rel for rel, data in MOD_FILES.items() if not (base / rel).is_file() or (base / rel).read_bytes() != data]
+    rep.add("dummy mod sentinel (mods/dummy_mod, 2 files) is intact", not bad, ", ".join(bad) or str(base / "mods" / "dummy_mod"))
+
+
 def _step_saves(rep: _Report, env, start: str, first: bool) -> None:
     from build.numba_cache import resolve_resource
     from game import user_paths
@@ -205,6 +244,7 @@ def run_selftest(environ=None) -> int:
             _step_bundle(rep)
             _step_themes(rep, env, first)
             _step_settings(rep, env, first)
+            _step_mods(rep, env, first)
             _step_saves(rep, env, start, first)
             code = 0 if rep.passed else 1
     except Exception as exc:  # noqa: BLE001 - the report must still be written

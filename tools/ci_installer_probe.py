@@ -3,6 +3,11 @@
 Runs the real setup program and the installed EXE without user input; it never clicks, types or plays the game. The EXE is
 started in self-test mode (``EARTHTOSPACE_SELFTEST``, see build/installer_selftest.py) with an ISOLATED user-data folder.
 
+Layouts (--layout): separate (default; user data and install folder apart), inside (the user-data folder lies INSIDE the install
+folder) and contains (the install folder lies inside the user-data folder). The overlapping two prove that an uninstall removes
+only what the installer put there: player saves, settings, a theme and a dummy mod folder (mods/dummy_mod) must come back
+byte-identical. --short runs only I1, S1, U1, R1, S4 (used for the overlapping layouts).
+
 Cases, in order
   I1 install            silent per-user install into a temp folder: EXE, uninstaller and STAGE_MANIFEST.json exist
   S1 start-1 foreign    cwd = a folder holding BROKEN data/*.json: the start must ignore it; creates the sentinel save,
@@ -38,6 +43,8 @@ EXIT_FAIL = 1
 EXIT_NOT_RUN = 5
 EXE_NAME = "EarthtoSpace.exe"
 UNINSTALLER = "unins000.exe"
+LAYOUTS = ("separate", "inside", "contains")
+MOD_SENTINELS = ("mods/dummy_mod/mod.json", "mods/dummy_mod/payload.bin")  # written by the self-test of start 1
 
 
 def install_command(setup: Path, install_dir: Path, log: Path) -> list[str]:
@@ -49,11 +56,15 @@ def uninstall_command(install_dir: Path) -> list[str]:
     return [str(install_dir / UNINSTALLER), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
-def tree_hashes(root: Path) -> dict[str, str]:
-    """Relative path -> SHA-256 of every file under root (empty when root does not exist)."""
+def tree_hashes(root: Path, exclude: Path | None = None) -> dict[str, str]:
+    """Relative path -> SHA-256 of every file under root (empty when root does not exist). Files under ``exclude`` are skipped."""
     if not root.is_dir():
         return {}
-    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not (exclude is not None and p.is_relative_to(exclude)):
+            out[p.relative_to(root).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return out
 
 
 def compare_trees(before: dict[str, str], after: dict[str, str]) -> list[str]:
@@ -88,19 +99,33 @@ class Probe:
 
     def __init__(self, setup: Path, work: Path, run: Callable[[list[str], Path, dict, float], int | None],
                  run_exe: Callable[[Path, Path, dict, float], int | None], timeout: float = 900.0,
-                 keep_logs: Path | None = None, uninstall_wait: float = 120.0) -> None:
+                 keep_logs: Path | None = None, uninstall_wait: float = 120.0, layout: str = "separate") -> None:
+        if layout not in LAYOUTS:
+            raise ValueError(f"layout must be one of {LAYOUTS}")
         self.setup, self.work, self.run, self.run_exe, self.timeout = setup, work, run, run_exe, timeout
         self.keep_logs = keep_logs  # setup logs are copied here (the CI report folder) so a failure can be diagnosed
         self.uninstall_wait = uninstall_wait
-        self.install_dir = work / "install target 설치"
-        self.user_data = work / "user data"
+        self.layout = layout
+        if layout == "inside":  # the player's folder lies inside the install folder
+            self.install_dir = work / "install target 설치"
+            self.user_data = self.install_dir / "EarthtoSpace user data"
+        elif layout == "contains":  # the install folder lies inside the player's folder
+            self.user_data = work / "user data"
+            self.install_dir = self.user_data / "app"
+        else:
+            self.install_dir = work / "install target 설치"
+            self.user_data = work / "user data"
         self.out_dir = work / "selftest out"
         self.results: list[dict] = []
         self.sentinel_before: dict[str, str] = {}
 
     def _env(self, start: str, out: Path) -> dict:
         return {"EARTHTOSPACE_SELFTEST": start, "EARTHTOSPACE_SELFTEST_OUT": str(out), "EARTHTOSPACE_USER_DATA": str(self.user_data),
-                "SOLARIS_NO_ERROR_DIALOG": "1"}
+                "EARTHTOSPACE_SELFTEST_LAYOUT": self.layout, "SOLARIS_NO_ERROR_DIALOG": "1"}
+
+    def _snap(self) -> dict[str, str]:
+        """Player files only: when the install folder lies inside the user-data folder, the program's own files are not player data."""
+        return tree_hashes(self.user_data, exclude=self.install_dir if self.install_dir.is_relative_to(self.user_data) else None)
 
     def _listing(self) -> str:
         try:
@@ -134,10 +159,10 @@ class Probe:
     def _start(self, name: str, start: str, cwd: Path) -> None:
         out = self.out_dir / f"selftest-{start}.json"
         out.unlink(missing_ok=True)
-        before = tree_hashes(self.user_data)
+        before = self._snap()
         code = self.run_exe(self.install_dir / EXE_NAME, cwd, self._env(start, out), self.timeout)
         report = read_selftest(out)
-        after = tree_hashes(self.user_data)
+        after = self._snap()
         lost = compare_trees(before, after)
         if code is None:
             self.results.append(case(name, "NOT_RUN", f"EXE still running after {self.timeout}s", cwd=str(cwd)))
@@ -176,7 +201,7 @@ class Probe:
         self._start("P3-start-3-odd-path-cwd", "3", odd)
         return self.results
 
-    def execute(self) -> list[dict]:
+    def execute(self, short: bool = False) -> list[dict]:
         foreign, odd = self._prepare()
 
         rest = ["S1-start-1-foreign-cwd", "S2-start-2-exe-dir-cwd", "S3-start-3-odd-path-cwd", "U1-uninstall", "R1-reinstall", "S4-start-4-after-reinstall"]
@@ -184,13 +209,16 @@ class Probe:
             self._skip_rest(rest, "install did not pass")
             return self.results
         self._start("S1-start-1-foreign-cwd", "1", foreign)
-        self._start("S2-start-2-exe-dir-cwd", "2", self.install_dir)
-        self._start("S3-start-3-odd-path-cwd", "3", odd)
-        if any(r["verdict"] == "FAIL" and r["case"].startswith("S") for r in self.results):
-            self._skip_rest(rest[3:], "an earlier start failed; uninstall and reinstall are not judged")
+        if not short:
+            self._start("S2-start-2-exe-dir-cwd", "2", self.install_dir)
+            self._start("S3-start-3-odd-path-cwd", "3", odd)
+        first = next(r for r in self.results if r["case"].startswith("S1"))["verdict"]
+        if first != "PASS" or any(r["verdict"] == "FAIL" and r["case"].startswith("S") for r in self.results):
+            # without a passed first start there are no player files and no dummy mod yet, so an uninstall proves nothing
+            self._skip_rest(rest[3:], "a start did not pass (the first start creates the sentinel files); uninstall and reinstall are not judged")
             return self.results
 
-        before = tree_hashes(self.user_data)
+        before = self._snap()
         code = self.run(uninstall_command(self.install_dir), self.work, {}, self.timeout)
         # Inno's uninstaller finishes in a helper process that removes unins000.exe/.dat after it exits. Reinstalling before that
         # is done would race with it (the first Windows run showed exactly that), so wait until the program and uninstaller are gone.
@@ -198,15 +226,18 @@ class Probe:
         deadline = time.monotonic() + self.uninstall_wait
         while not gone() and time.monotonic() < deadline:
             time.sleep(0.5)
-        lost = compare_trees(before, tree_hashes(self.user_data))
+        after_u = self._snap()
+        lost = compare_trees(before, after_u)
+        mods_missing = [m for m in MOD_SENTINELS if m not in before or m not in after_u or after_u[m] != before[m]]
         if code is None:
             self.results.append(case("U1-uninstall", "NOT_RUN", f"uninstaller still running after {self.timeout}s"))
         elif code != 0 or not gone():
             self.results.append(case("U1-uninstall", "FAIL", f"uninstaller exit {code}; program or uninstaller still present after {self.uninstall_wait}s; " + self._listing()))
-        elif lost:
-            self.results.append(case("U1-uninstall", "FAIL", f"uninstall removed or changed player files: {lost[:6]}"))
+        elif lost or mods_missing:
+            self.results.append(case("U1-uninstall", "FAIL", f"uninstall removed or changed player files: {lost[:6]}; mod sentinel problems: {mods_missing}"))
         else:
-            self.results.append(case("U1-uninstall", "PASS", f"app removed; all {len(before)} user-data files byte-identical"))
+            self.results.append(case("U1-uninstall", "PASS", f"layout {self.layout}: app removed; all {len(before)} user-data files byte-identical, "
+                                                              f"including the dummy mod sentinel ({len(MOD_SENTINELS)} files)"))
         if self.results[-1]["verdict"] != "PASS":
             self._skip_rest(rest[4:], "uninstall did not pass")
             return self.results
@@ -253,6 +284,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--setup", type=Path, help="the built EarthtoSpace_Setup_*.exe (install, 3 starts, uninstall, reinstall)")
     ap.add_argument("--dist", type=Path, help="a built package folder holding EarthtoSpace.exe: only the 3 starts, no installer")
     ap.add_argument("--out", type=Path, default=Path("reports"))
+    ap.add_argument("--layout", choices=LAYOUTS, default="separate", help="where the user-data folder lies relative to the install folder (--setup only)")
+    ap.add_argument("--short", action="store_true", help="only I1, S1, U1, R1, S4 (--setup only)")
     ap.add_argument("--timeout", type=float, default=900.0, help="seconds per step (the first start compiles with Numba)")
     args = ap.parse_args(argv)
     if bool(args.setup) == bool(args.dist):
@@ -268,14 +301,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         work = Path(tempfile.mkdtemp(prefix="ets installer probe "))
         try:
-            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout, keep_logs=args.out)
-            results = pr.execute_portable(args.dist.resolve()) if args.dist else pr.execute()
+            pr = Probe((args.setup or Path("none")).resolve(), work, _subprocess_run, _subprocess_exe, args.timeout, keep_logs=args.out, layout=args.layout)
+            results = pr.execute_portable(args.dist.resolve()) if args.dist else pr.execute(short=args.short)
         finally:
             shutil.rmtree(work, ignore_errors=True)
     overall = aggregate([r["verdict"] for r in results])
-    report = {"overall": overall, "setup": str(args.setup) if args.setup else None, "dist": str(args.dist) if args.dist else None, "results": results, "github_sha": os.environ.get("GITHUB_SHA"),
+    report = {"overall": overall, "layout": args.layout, "short": bool(args.short), "setup": str(args.setup) if args.setup else None, "dist": str(args.dist) if args.dist else None, "results": results, "github_sha": os.environ.get("GITHUB_SHA"),
               "note": "Non-interactive: no clicks, no gameplay. The user-data folder is isolated (EARTHTOSPACE_USER_DATA), never the runner's real one."}
-    stem = "portable-probe" if args.dist else "installer-probe"
+    stem = "portable-probe" if args.dist else ("installer-probe" if args.layout == "separate" else f"installer-probe-{args.layout}")
     (args.out / f"{stem}.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     write_junit(results, args.out / f"{stem}-junit.xml")
     for r in results:
@@ -284,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
-            fh.write(f"### {'Portable package self-test' if args.dist else 'Installer lifecycle probe'}: {overall}\n\n| case | verdict | reason |\n|---|---|---|\n")
+            fh.write(f"### {'Portable package self-test' if args.dist else 'Installer lifecycle probe, layout ' + args.layout}: {overall}\n\n| case | verdict | reason |\n|---|---|---|\n")
             for r in results:
                 fh.write(f"| {r['case']} | {r['verdict']} | {r['reason']} |\n")
     return {"PASS": 0, "FAIL": EXIT_FAIL, "NOT_RUN": EXIT_NOT_RUN}[overall]

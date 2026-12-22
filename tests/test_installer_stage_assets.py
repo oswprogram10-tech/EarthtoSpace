@@ -392,3 +392,17 @@ def test_real_staged_text_has_no_private_data():
     blobs = sra.read_blobs([sha for _, sha, _ in pl["staged"]], ROOT)
     refused = {p: sra.content_gate(p, sra.project_json(p, blobs[sha], pol)[0], pol) for p, sha, _ in pl["staged"]}
     assert {p: h for p, h in refused.items() if h} == {}
+
+
+def test_a_crlf_checkout_of_the_policy_file_does_not_change_the_manifest(tmp_path):
+    """Windows checkouts may convert build/release_assets_policy.json to CRLF; the manifest must stay byte-identical to Linux's."""
+    repo = _repo(tmp_path, GOOD)
+    crlf = tmp_path / "policy_crlf.json"
+    crlf.write_bytes(POLICY.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    assert b"\r\n" in crlf.read_bytes()
+    a = sra.stage(tmp_path / "lf", "HEAD", POLICY, True, cwd=repo)
+    b = sra.stage(tmp_path / "crlf", "HEAD", crlf, True, cwd=repo)
+    assert a["policy_sha256"] == b["policy_sha256"] and a["tree_sha256"] == b["tree_sha256"]
+    ma = (tmp_path / "lf" / sra.MANIFEST_NAME).read_text(encoding="utf-8").replace(POLICY.name, "X")
+    mb = (tmp_path / "crlf" / sra.MANIFEST_NAME).read_text(encoding="utf-8").replace(crlf.name, "X")
+    assert ma == mb  # only the policy's file name differs between the two runs

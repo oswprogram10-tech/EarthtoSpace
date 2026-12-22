@@ -1,12 +1,12 @@
 name: Installer foundation r1 (stable 1.0 candidate, not a release)
 
 # Separate from ci.yml on purpose: ci.yml and its official PyInstaller job are unchanged. This workflow runs only on the
-# installer-foundation branch (or by hand) and proves what can be proven in CI. It installs NO software: if Inno Setup is not
+# installer-foundation branches (or by hand) and proves what can be proven in CI. It installs NO software: if Inno Setup is not
 # already on the runner, the installer lifecycle is reported NOT_RUN, never PASS.
 
 on:
   push:
-    branches: [ release/installer-foundation-r1 ]
+    branches: [ release/installer-foundation-r1, release/installer-foundation-r2 ]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -55,8 +55,9 @@ jobs:
 
   foundation-windows:
     name: Windows - stable candidate PyInstaller build, EXE self-test, installer lifecycle (if Inno Setup is present)
+    needs: foundation-linux   # the Linux job's staged manifest is compared byte for byte with the one staged here
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -89,12 +90,23 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
           pwsh -NoProfile -File build/build_windows.ps1 -Target stable -SkipTests -SkipInstaller *>&1 | Tee-Object -FilePath reports/build-stable.log
           if ($LASTEXITCODE -ne 0) { throw "stable build failed ($LASTEXITCODE)" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-foundation-linux
+          path: linux-reports
+      - name: Staged tree and every file hash must equal the Linux stage (cross-OS)
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/stage_release_assets.py --verify dist/_stage/stable
+          if ($LASTEXITCODE -ne 0) { throw "the Windows stage does not match its own manifest" }
+          .venv\Scripts\python -c "import filecmp,json,sys; a='dist/_stage/stable/STAGE_MANIFEST.json'; b='linux-reports/STAGE_MANIFEST.json'; same=filecmp.cmp(a,b,shallow=False); ma=json.load(open(a,encoding='utf-8')); mb=json.load(open(b,encoding='utf-8')); msg='windows tree_sha256 '+ma['tree_sha256']+'\nlinux   tree_sha256 '+mb['tree_sha256']+'\nfiles windows '+str(ma['totals']['files'])+' linux '+str(mb['totals']['files'])+' | bytes '+str(ma['totals']['bytes'])+' / '+str(mb['totals']['bytes'])+'\nmanifests byte-identical: '+str(same)+'\n'; print(msg); open('reports/cross-os-stage.txt','w',encoding='utf-8').write(msg); sys.exit(0 if same else 1)"
+          if ($LASTEXITCODE -ne 0) { throw "cross-OS staged manifest differs" }
       - name: Hash the package
         shell: pwsh
         run: |
@@ -138,6 +150,22 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "installer lifecycle probe FAIL" }
           Write-Host "installer probe exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Overlapping folders - user data INSIDE the install folder (real Inno Setup, disposable runner)
+        if: steps.iscc.outputs.found == 'true'
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout inside --short
+          $code = $LASTEXITCODE
+          if ($code -eq 1) { throw "overlapping layout 'inside' FAIL" }
+          Write-Host "layout inside exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Overlapping folders - install folder INSIDE the user-data folder (real Inno Setup, disposable runner)
+        if: steps.iscc.outputs.found == 'true'
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/ci_installer_probe.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports --layout contains --short
+          $code = $LASTEXITCODE
+          if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
+          Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

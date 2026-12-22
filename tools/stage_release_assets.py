@@ -248,7 +248,7 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
         "source_commit": commit_sha,
         "source_tree": tree_sha,
         "policy": POLICY_PATH.name if policy_path == POLICY_PATH else policy_path.name,
-        "policy_sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
+        "policy_sha256": hashlib.sha256(policy_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),  # LF-normalised: a CRLF checkout must not change the manifest
         "release_rights_signoff": policy.get("release_rights_signoff", "NOT_GIVEN"),
         "totals": {"files": len(files), "bytes": sum(f["bytes"] for f in files)},
         "groups": dict(sorted(groups.items())),

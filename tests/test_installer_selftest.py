@@ -55,7 +55,7 @@ def test_three_starts_from_other_working_directories_all_pass(env, tmp_path, mon
 def test_the_report_lists_what_it_proved(env, monkeypatch):
     code, rep = _run(env, "1", monkeypatch)
     names = " | ".join(c["name"] for c in rep["checks"])
-    for needle in ("found in an application folder", "sentinel save", "state hash", "user theme", "settings", "user data is outside the app folder"):
+    for needle in ("found in an application folder", "sentinel save", "state hash", "user theme", "settings", "user data layout is 'separate'"):
         assert needle in names
     assert next(c for c in rep["checks"] if "packaged bundle" in c["name"])["detail"].startswith("skipped")  # source run: no bundle
 
@@ -177,3 +177,56 @@ def test_resources_check_fails_when_the_app_folders_lack_the_data(monkeypatch, t
     (foreign / "data" / "scenario_2035.json").write_text("{}", encoding="utf-8")  # present only in the working directory: not accepted
     rep = _resources(monkeypatch, foreign)
     assert not rep.passed and sum(not c["ok"] for c in rep.checks) == 1
+
+
+# ------------------------------------------------------------ layout check, dummy mod sentinel, stricter bundle check
+
+
+def test_actual_layout_names_the_three_positions(tmp_path):
+    root = tmp_path / "install"
+    assert st.actual_layout(tmp_path / "ud", root) == "separate"
+    assert st.actual_layout(root / "user data", root) == "inside" and st.actual_layout(root, root) == "inside"
+    assert st.actual_layout(tmp_path / "ud", tmp_path / "ud" / "app") == "contains"
+    assert st.actual_layout(tmp_path / "udx", tmp_path / "ud") == "separate"  # a shared name prefix is not overlap
+
+
+def test_layout_check_passes_only_when_the_real_layout_is_the_expected_one(env, monkeypatch, tmp_path):
+    assert _run(env, "1", monkeypatch)[0] == 0  # default: separate
+    for want in ("inside", "contains"):  # the folders are in fact separate, so a different expectation must fail
+        code, rep = _run(dict(env, **{st.ENV_LAYOUT: want}), "2", monkeypatch)
+        assert code == 1 and any(f"layout is '{want}'" in c["name"] and not c["ok"] for c in rep["checks"])
+    code, rep = _run(dict(env, **{st.ENV_LAYOUT: "sideways"}), "2", monkeypatch)
+    assert code == 1
+
+
+def test_expected_overlap_passes_when_the_install_folder_really_overlaps(env, monkeypatch, tmp_path):
+    ud = tmp_path / "ud"
+    monkeypatch.setattr(st, "install_root", lambda: ud / "app")  # a packaged EXE whose folder sits inside the player's folder
+    assert _run(dict(env, **{st.ENV_LAYOUT: "contains"}), "1", monkeypatch)[0] == 0
+    monkeypatch.setattr(st, "install_root", lambda: ud.parent)  # and one whose folder contains the player's folder
+    assert _run(dict(env, **{st.ENV_LAYOUT: "inside"}), "2", monkeypatch)[0] == 0
+
+
+def test_dummy_mod_sentinel_is_created_once_and_must_stay_byte_identical(env, tmp_path, monkeypatch):
+    assert _run(env, "1", monkeypatch)[0] == 0
+    mod = tmp_path / "ud" / "mods" / "dummy_mod"
+    assert sorted(p.name for p in mod.iterdir()) == ["mod.json", "payload.bin"] and (mod / "payload.bin").stat().st_size == 16384
+    assert _run(env, "2", monkeypatch)[0] == 0 and (mod / "mod.json").read_bytes() == st.MOD_FILES["mods/dummy_mod/mod.json"]
+    (mod / "payload.bin").write_bytes(b"changed by something")
+    code, rep = _run(env, "3", monkeypatch)
+    assert code == 1 and any("dummy mod sentinel" in c["name"] and not c["ok"] for c in rep["checks"])
+    (mod / "payload.bin").unlink()
+    assert _run(env, "4", monkeypatch)[0] == 1  # a vanished file is damage as well
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
+def test_bundle_check_refuses_the_source_catalog_and_the_development_section(tmp_path):
+    app, manifest = _bundle(tmp_path)
+    assert st.verify_bundle(app, manifest) == []
+    (app / "assets" / "sky").mkdir(parents=True)
+    (app / "assets" / "sky" / "s32_source_catalog.json").write_text("{}", encoding="utf-8")
+    (app / "assets" / "manifest").mkdir(parents=True)
+    (app / "assets" / "manifest" / "detail_map_assets.json").write_text('{"pending_sources": []}', encoding="utf-8")
+    problems = st.verify_bundle(app, manifest)
+    assert any(p.startswith("NOT_APPROVED") and p.endswith("s32_source_catalog.json") for p in problems)
+    assert any("pending_sources" in p for p in problems)
