@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game.ui.column_fit import keep_columns_fitted
 from game.core.commands import (
     LaunchMissionCommand,
     NegotiateLeaseCommand,
@@ -24,6 +25,28 @@ from game.core.commands import (
 )
 from game.core.state_diff import StateDiff
 from game.space.missions import MISSION_SPECS
+
+
+TECH_PROGRESS_COL_FLOOR = 160  # logical px: the least width Windows needed for "완료 · 당시 비용 미기록" and "완료 · 당시 36,000"
+
+
+def tech_cost_text(t) -> str:
+    """UI-ACC-R1 (D): the "진척도" cell. A tech not owned: progress / this week's quote (as before). An owned tech: the
+    target cost recorded when it was completed, or that it was not recorded; never this week's quote, which keeps
+    falling as other countries own the tech and is not what was paid."""
+    if not t.owned:
+        return f"{t.progress:.0f}/{t.cost:.0f}"
+    done = float(getattr(t, "cost_at_completion", -1.0))
+    return f"완료 · 당시 {done:,.0f}" if done >= 0.0 else "완료 · 당시 비용 미기록"
+
+
+def tech_cost_tip(t) -> str:
+    if not t.owned:
+        return f"진척 {t.progress:,.0f} / 이번 주 견적 {t.cost:,.0f} (다른 나라가 이 기술을 가질수록 견적이 내려갑니다)"
+    done = float(getattr(t, "cost_at_completion", -1.0))
+    head = (f"완료 당시 목표 비용: {done:,.0f} (연구를 마친 주에 엔진이 기록한 값. 독립으로 생긴 나라는 원래 나라의 기록)"
+            if done >= 0.0 else "완료 당시 목표 비용: 기록되지 않음 (시작할 때부터 가진 기술 등)")
+    return f"{head}\n현재 견적: {t.cost:,.0f} (지금 연구한다면의 값. 이미 완료되어 다시 내지 않습니다)"
 
 
 class SpaceAgencyPanel(QWidget):
@@ -107,6 +130,8 @@ class SpaceAgencyPanel(QWidget):
         self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
         self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tech_table.itemSelectionChanged.connect(self._update_tech_button)
+        # "진척도": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 160 logical px; narrow: scroll
+        self._tech_fit = keep_columns_fitted(self._tech_table, {3: TECH_PROGRESS_COL_FLOOR})
         t_l.addWidget(self._tech_table)
 
         self._tech_lock_lbl = QLabel("")
@@ -232,8 +257,11 @@ class SpaceAgencyPanel(QWidget):
             self._tech_table.setItem(row, 0, it0)
             self._tech_table.setItem(row, 1, QTableWidgetItem(f"Era {t.era}"))
             self._tech_table.setItem(row, 2, QTableWidgetItem(st_txt))
-            self._tech_table.setItem(row, 3, QTableWidgetItem(f"{t.progress:.0f}/{t.cost:.0f}"))
+            prog = QTableWidgetItem(tech_cost_text(t))
+            prog.setToolTip(tech_cost_tip(t))
+            self._tech_table.setItem(row, 3, prog)
             self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+        self._tech_fit.refit()
         self._update_tech_button()
 
         # Lease hosts & active leases
