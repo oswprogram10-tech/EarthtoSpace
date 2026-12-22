@@ -27,6 +27,7 @@ from game.core.constants import (
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
 )
+from game.core.display_names import region_display_name as _region_display_name
 from game.core.engine import SimulationCore
 from game.core.plant_cause import base_lines as _support_causes
 from game.core.state import SimState
@@ -782,7 +783,7 @@ def build_state_diff(
     for r in range(n_r):
         oc = int(st.region_owner_country_id[r])
         oc_tag = st.country_idx_to_code[oc] if 0 <= oc < len(st.country_idx_to_code) else f"C{oc}"
-        r_name = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        r_name = _region_display_name(st, r)  # display only: the scenario's "(미탐사)" label goes once explored (saved flag)
         layer = int(st.region_layer[r])
         is_space = layer != LAYER_EARTH
         explored = bool(st.region_explored[r] != 0)
@@ -1522,7 +1523,7 @@ def build_state_diff(
     render_frame = RendererFrameData(
         week=int(st.current_week),
         region_ids=r_ids,
-        node_names=tuple(st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r] for r in range(n_r)),
+        node_names=tuple(_region_display_name(st, r) for r in range(n_r)),
         node_codes=tuple(st.region_idx_to_code),
         node_layer=n_layer,
         node_visual_xy=n_xy,
