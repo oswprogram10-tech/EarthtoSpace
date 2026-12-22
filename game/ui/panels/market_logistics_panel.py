@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QGroupBox,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -99,7 +100,11 @@ class MarketLogisticsPanel(QWidget):
 
         w_l.addWidget(QLabel("운송 중 화물 (EscrowLedger)"))
         self._cargo_table = QTableWidget(0, 5)
-        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "지금 상태 (도착 예정 또는 창 대기)"])
+        self._cargo_table.setHorizontalHeaderLabels(["ID", "출발", "도착", "품목·수량", "지금 상태"])
+        # the 420 px side panel leaves each column 100 px: the short status gets the width it needs (the table scrolls),
+        # and the whole sentence is every cell's tooltip in that row
+        self._cargo_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        self._cargo_table.horizontalHeaderItem(4).setToolTip("도착 예정 또는 창 대기. 줄에 마우스를 올리면 자세한 설명")
         w_l.addWidget(self._cargo_table)
 
         tabs.addTab(w_w, "발사 창 · 비축고 · 화물")
@@ -188,12 +193,13 @@ class MarketLogisticsPanel(QWidget):
         cargos = diff.markets.in_transit
         self._cargo_table.setRowCount(len(cargos))
         for row, c_ent in enumerate(cargos):
-            self._cargo_table.setItem(row, 0, QTableWidgetItem(f"#{c_ent.cargo_id}"))
-            self._cargo_table.setItem(row, 1, QTableWidgetItem(c_ent.origin_name))
-            self._cargo_table.setItem(row, 2, QTableWidgetItem(c_ent.dest_name))
-            self._cargo_table.setItem(row, 3, QTableWidgetItem(f"{c_ent.good_name} x{c_ent.qty:.1f}"))
             # the stored week is only an ETA while the cargo moves; the status says which (state_diff/cargo_eta)
-            self._cargo_table.setItem(row, 4, QTableWidgetItem(c_ent.status))
+            cells = (f"#{c_ent.cargo_id}", c_ent.origin_name, c_ent.dest_name, f"{c_ent.good_name} x{c_ent.qty:.1f}",
+                     c_ent.status_short or c_ent.status)
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setToolTip(c_ent.status)
+                self._cargo_table.setItem(row, col, item)
 
     def _on_open_route(self) -> None:
         if self._diff is None:

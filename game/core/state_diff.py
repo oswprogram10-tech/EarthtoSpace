@@ -331,6 +331,7 @@ class InTransitCargoEntry:
     # ETS-M5C-WEEK-DISPLAY-TRUTH-R1 (game.economy.cargo_eta): what may truthfully be said, in top-bar dates
     status: str = ""  # e.g. "구간 1/2 2035년 W05 중계지 … 도착 예정 …" or "… 창 대기 — 다음 창 2036년 W03 (…)"
     state: str = ""  # cargo_eta.MOVING / WAITING / BLOCKED
+    status_short: str = ""  # the table cell: the leading fact of ``status`` (which is the cell's tooltip)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1240,6 +1241,7 @@ def build_state_diff(
                 eta_week=int(st.escrow_eta_week[es]),
                 status=(eta := _cargo_eta(st, es)).text,
                 state=eta.state,
+                status_short=eta.short,
             )
         )
 

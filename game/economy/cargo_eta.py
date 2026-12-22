@@ -13,6 +13,9 @@ using only the rules game.economy.escrow applies at stage 1 of the next weekly t
   that week is not known in advance, so the departure is "at the earliest", and the arrival is not given.
 * a waiting cargo whose leg is closed (no capacity) is lost at the next tick; that is said, not hidden.
 
+``short`` is the same statement cut to what a narrow table cell can show (the leading fact and every "not known");
+the full ``text`` goes with it as the cell's tooltip.
+
 Nothing is stored, nothing in the state is changed, and no week is invented: when something is not known the text
 says so. ``current_week`` is the week the next tick simulates (the top bar's week).
 """
@@ -38,6 +41,7 @@ class CargoEta:
     leg_arrival_week: int | None  # internal week the current leg arrives (MOVING only)
     window_week: int | None  # internal week the next leg's window is open (WAITING only)
     text: str
+    short: str = ""  # the cell text: the leading fact of ``text``, its unknowns kept ("최종 미정", "용량 조건")
 
 
 def _leg_edge(st, i: int) -> int:
@@ -62,25 +66,29 @@ def cargo_eta(st, i: int) -> CargoEta:
     if int(st.escrow_waiting_window[i]) == 1:
         if not 0 <= eid < n_edges or float(st.edge_capacity_max[eid]) <= 0.0:
             return CargoEta(BLOCKED, hop, hops, None, None,
-                            f"{leg} 출발 대기 중 경로가 막힘 — 다음 주 처리 때 손실로 정리됨")
+                            f"{leg} 출발 대기 중 경로가 막힘 — 다음 주 처리 때 손실로 정리됨", "경로 막힘 · 다음 주 손실")
         hub = _region_name(st, int(st.edge_from_region[eid]))
         tw = max(1, int(st.edge_transit_weeks[eid]))
         is_open, wait = compute_next_window_weeks(now, int(st.edge_window_offset[eid]), int(st.edge_synodic_weeks[eid]))
         when = now if is_open else now + wait
         head = (f"{hub}에서 {leg} 창 대기 — 창 열림, {week_date(now, start)}부터 출발 가능" if is_open
                 else f"{hub}에서 {leg} 창 대기 — 다음 창 {week_date(when, start)}")
+        short = "창 대기 · 지금 출발 가능(용량 조건)" if is_open else f"창 대기 · 다음 창 {week_date(when, start)}"
         return CargoEta(WAITING, hop, hops, None, when,
-                        f"{head} (그 주 수송 용량이 남아야 출발, 출발하면 {tw}주 걸림 · 도착 주 미정)")
+                        f"{head} (그 주 수송 용량이 남아야 출발, 출발하면 {tw}주 걸림 · 도착 주 미정)", short)
     eta = int(st.escrow_eta_week[i])
     if hop < hops and 0 <= eid < n_edges:
         place = f"중계지 {_region_name(st, int(st.edge_to_region[eid]))}"
-        tail = " · 다음 구간은 그곳의 창·용량에 따라 출발 (최종 도착 주 미정)"
+        tail, short_place, short_tail = " · 다음 구간은 그곳의 창·용량에 따라 출발 (최종 도착 주 미정)", "중계지 ", " · 최종 미정"
     else:
-        place, tail = "목적지", ""
+        place, tail, short_place, short_tail = "목적지", "", "", ""
     if eta > now:
         word = f"{week_date(eta, start)} {place} 도착 예정"
+        short = f"{week_date(eta, start)} {short_place}도착 예정"
     elif eta == now:
         word = f"이번 주({week_date(eta, start)}) {place} 도착 처리"
+        short = f"이번 주 {short_place}도착 처리"
     else:  # not expected: a moving leg is handled in its arrival week
         word = f"{place} 도착 처리 대기 (예정 주 {week_date(eta, start)} 지남)"
-    return CargoEta(MOVING, hop, hops, eta, None, f"{leg} {word}{tail}")
+        short = f"{short_place}도착 처리 대기"
+    return CargoEta(MOVING, hop, hops, eta, None, f"{leg} {word}{tail}", short + short_tail)

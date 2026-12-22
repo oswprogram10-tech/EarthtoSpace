@@ -156,6 +156,10 @@ def test_moving_cargo_names_its_leg_arrival_in_top_bar_dates():
     assert "중계지" in mid.text and "최종 도착 주 미정" in mid.text
     now = CE.cargo_eta(st, _row(st, path=[e], eta=60))
     assert "이번 주(2036년 W09) 목적지 도착 처리" in now.text
+    # the narrow cell keeps the leading fact and the unknown
+    assert last.short == "2036년 W11 도착 예정"
+    assert mid.short == "2036년 W11 중계지 도착 예정 · 최종 미정"
+    assert now.short == "이번 주 도착 처리"
 
 
 def test_waiting_cargo_never_shows_its_old_week_as_an_eta():
@@ -170,6 +174,8 @@ def test_waiting_cargo_never_shows_its_old_week_as_an_eta():
     is_open, wait = compute_next_window_weeks(51, int(st.edge_window_offset[e]), int(st.edge_synodic_weeks[e]))
     assert c.window_week == (51 if is_open else 51 + wait)
     assert week_date(c.window_week, 2035) in c.text and "수송 용량이 남아야 출발" in c.text
+    assert c.short.startswith("창 대기 · ") and "W48" not in c.short
+    assert c.short == ("창 대기 · 지금 출발 가능(용량 조건)" if is_open else f"창 대기 · 다음 창 {week_date(c.window_week, 2035)}")
 
 
 def test_waiting_without_periodic_window_and_a_closed_leg():
@@ -177,10 +183,10 @@ def test_waiting_without_periodic_window_and_a_closed_leg():
     e = _edge(st, False)
     st.current_week = 5
     c = CE.cargo_eta(st, _row(st, path=[e, e], hop=1, eta=2, waiting=1))
-    assert "창 열림" in c.text and "용량이 남아야" in c.text
+    assert "창 열림" in c.text and "용량이 남아야" in c.text and c.short == "창 대기 · 지금 출발 가능(용량 조건)"
     st.edge_capacity_max[e] = 0.0
     b = CE.cargo_eta(st, _row(st, path=[e, e], hop=1, eta=2, waiting=1))
-    assert b.state == CE.BLOCKED and "손실" in b.text
+    assert b.state == CE.BLOCKED and "손실" in b.text and b.short == "경로 막힘 · 다음 주 손실"
 
 
 # ---------------------------------------------------------------------- (2) cargo: a real 2035 game with AI
@@ -250,6 +256,7 @@ def test_windows_case_waiting_cargo_in_week_52(run2035):
     for e in waiting:
         assert "창 대기" in e.status and week_date(e.eta_week, 2035) not in e.status, e.status
         assert _dates_ok(e.status, 2035)
+        assert e.status_short.startswith("창 대기 · ") and week_date(e.eta_week, 2035) not in e.status_short
     assert all(_dates_ok(e.status, 2035) for e in tables[52].markets.in_transit)  # 2036 W01
 
 
@@ -260,8 +267,8 @@ def test_the_table_after_save_and_load_is_the_same(run2035, tmp_path):
     loaded = load_simulation(path)
     assert loaded.state.compute_state_hash() == core.state.compute_state_hash()
     after = build_state_diff(loaded, player_country_id=0).markets.in_transit
-    assert [(e.cargo_id, e.eta_week, e.state, e.status) for e in after] == \
-        [(e.cargo_id, e.eta_week, e.state, e.status) for e in before]
+    assert [(e.cargo_id, e.eta_week, e.state, e.status, e.status_short) for e in after] == \
+        [(e.cargo_id, e.eta_week, e.state, e.status, e.status_short) for e in before]
     assert any(e.state == CE.WAITING for e in after) or any(e.state == CE.MOVING for e in after)
 
 
@@ -300,26 +307,69 @@ def test_the_display_changes_no_state_and_no_save(polity_on, monkeypatch, tmp_pa
     assert a == b
 
 
+# ---------------------------------------------------------------------- route names are the public route table's
+def test_places_named_in_the_cargo_text_are_the_public_route_tables(run2035):
+    """Hubs and stopovers are named exactly as the launch-window table (``markets.edges``, shown to every player)
+    names that route's ends; "(미탐사)" in a name is the scenario's own name, not a hidden fact."""
+    _, tables, _, _ = run2035
+    pats = (re.compile(r"^(.+)에서 구간 \d+/\d+ 창 대기"), re.compile(r"중계지 (.+?) 도착"))
+    named = 0
+    for d in tables.values():
+        public = {e.from_name for e in d.markets.edges} | {e.to_name for e in d.markets.edges}
+        for e in d.markets.in_transit:
+            for p in pats:
+                m = p.search(e.status)
+                if m:
+                    named += 1
+                    assert m.group(1) in public, e.status
+    assert named > 20
+
+
+def test_an_unexplored_foreign_hub_is_named_as_the_route_table_names_it():
+    st = _core().state
+    e = _edge(st, True)
+    hub = int(st.edge_from_region[e])
+    st.region_explored[hub] = 0
+    st.region_owner_country_id[hub] = 1  # another country's site, unexplored by player 0
+    st.current_week = 3
+    c = CE.cargo_eta(st, _row(st, path=[e, e], hop=1, eta=2, waiting=1))
+    assert c.text.startswith(f"{st.region_display_names[hub]}에서 구간 2/2 창 대기")
+    assert "소유" not in c.text and "주민" not in c.text  # a route place only: no owner, people or goods
+
+
 # ---------------------------------------------------------------------- the cargo table on screen (offscreen Qt)
-def test_the_cargo_table_shows_the_status_not_the_raw_week(run2035):
+def test_the_narrow_cargo_table_shows_the_short_status_whole_and_the_sentence_as_tooltip(run2035):
+    """In the window the panel is 420 px wide (main_window ``_panel_host``) and each column 100 px. The status column
+    takes the width its short text needs, so no short status is cut; the whole sentence is the row's tooltip."""
     pytest.importorskip("PySide6")
     import os
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
-    QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])
     from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
 
     _, tables, _, _ = run2035
-    panel = MarketLogisticsPanel()
+    host = QWidget()
+    host.setFixedWidth(420)
+    QVBoxLayout(host).addWidget(panel := MarketLogisticsPanel())
+    host.resize(420, 760)
+    host.show()
+    t = panel._cargo_table
     for week in (1, 51, 60):
         d = tables[week]
         panel.update_state(d)
-        t = panel._cargo_table
+        app.processEvents()
         assert t.rowCount() == len(d.markets.in_transit) > 0
         shown = [t.item(row, 4).text() for row in range(t.rowCount())]
-        assert shown == [e.status for e in d.markets.in_transit]
-        assert all(_dates_ok(s, 2035) and not re.fullmatch(r"W\d+", s) for s in shown)
-    assert "창 대기" in t.horizontalHeaderItem(4).text()
-    panel.deleteLater()
+        assert shown == [e.status_short for e in d.markets.in_transit]
+        assert all(_dates_ok(x, 2035) and not re.fullmatch(r"W\d+", x) for x in shown)
+        for row, e in enumerate(d.markets.in_transit):
+            assert all(t.item(row, col).toolTip() == e.status for col in range(5))
+        fm = t.fontMetrics()
+        assert t.columnWidth(4) >= max(fm.horizontalAdvance(x) for x in shown)  # the cell text is not cut
+        assert [t.columnWidth(k) for k in range(4)] == [t.horizontalHeader().defaultSectionSize()] * 4  # others as before
+    assert t.horizontalHeaderItem(4).text() == "지금 상태" and "마우스" in t.horizontalHeaderItem(4).toolTip()
+    host.close()
+    host.deleteLater()
