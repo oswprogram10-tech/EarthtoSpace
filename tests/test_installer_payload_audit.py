@@ -147,7 +147,7 @@ def test_the_listing_matches_what_the_install_comparison_expects(box):
     assert listed == probe.tree_hashes(payload)  # same keys, same SHA-256 strings
 
 
-# ------------------------------------------------------------ a public build service's own profile name (found by CI on a GitHub-hosted runner)
+# ------------------------------------------------------------ the public GitHub runner profile: two exact NumPy sources only
 
 
 @pytest.fixture()
@@ -167,39 +167,84 @@ def ci_runner(tmp_path, monkeypatch):
     return payload, root, home
 
 
-def test_a_third_party_wheel_record_of_the_public_runner_profile_is_tolerated_and_named(ci_runner):
+UPSTREAM = "Arguments: ['C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\cibw-run-ll3k360g\\\\cp312-win_amd64\\\\build']\n"
+UPSTREAM_FWD = 'include directory: r"C:/Users/runneradmin/AppData/Local/Temp/cibw-run-ll3k360g/cp312-win_amd64/build"'
+
+
+def test_the_numpy_delvewheel_record_of_the_upstream_runner_temp_folder_is_tolerated_and_named(ci_runner):
     payload, root, home = ci_runner
-    (payload / "_internal" / "numpy-2.2.6.dist-info" / "DELVEWHEEL").write_text("Arguments: ['C:\\\\Users\\runneradmin\\\\AppData\\\\Temp\\\\x']", encoding="utf-8")
+    (payload / "_internal" / "numpy-2.2.6.dist-info" / "DELVEWHEEL").write_text(UPSTREAM, encoding="utf-8")
     rep = au.audit(payload, root, inspect=False)
     assert rep["ok"] and rep["machine_path_hits"] == []
     assert {h["path"] for h in rep["third_party_public_ci_records"]} == {"_internal/numpy-2.2.6.dist-info/DELVEWHEEL"}
 
 
-@pytest.mark.parametrize("where", ["EarthtoSpace.exe", "_internal/data/scenario.json", "_internal/assets/x.json", "_internal/game/themes/builtin/t.json", "STAGE_MANIFEST.json"])
-def test_the_same_text_in_our_own_files_is_still_refused(ci_runner, where):
+def test_the_same_file_is_refused_when_any_occurrence_is_not_the_cibuildwheel_temp_folder(ci_runner):
+    payload, root, home = ci_runner
+    (payload / "_internal" / "numpy-2.2.6.dist-info" / "DELVEWHEEL").write_text(UPSTREAM + "also C:\\Users\\runneradmin\\work\\EarthtoSpace\\x\n", encoding="utf-8")
+    assert not au.audit(payload, root, inspect=False)["ok"]
+
+
+@pytest.mark.parametrize("where", ["_internal/other-1.0.dist-info/DELVEWHEEL", "_internal/numpy-2.2.6.dist-info/RECORD", "_internal/numpy-2.2.6.dist-info/METADATA",
+                                   "EarthtoSpace.exe", "_internal/data/scenario.json", "_internal/assets/x.json", "_internal/game/themes/builtin/t.json",
+                                   "STAGE_MANIFEST.json", "_internal/numpy/__config__.py"])
+def test_the_identical_upstream_text_anywhere_else_is_refused(ci_runner, where):
     payload, root, home = ci_runner
     f = payload / where
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text("path " + str(home), encoding="utf-8")
+    f.write_text(UPSTREAM_FWD, encoding="utf-8")
     rep = au.audit(payload, root, inspect=False)
     assert not rep["ok"] and any(h["path"] == where for h in rep["machine_path_hits"])
 
 
-def test_a_real_person_name_is_never_tolerated_even_in_third_party_metadata(box):
+def test_a_real_person_name_is_never_tolerated_even_in_the_numpy_file(box):
     payload, root, home = box
-    d = payload / "_internal" / "somepkg-1.0.dist-info"
+    d = payload / "_internal" / "numpy-2.2.6.dist-info"
     d.mkdir(parents=True)
-    (d / "RECORD").write_text(f"{home}/x", encoding="utf-8")
+    (d / "DELVEWHEEL").write_text(f"{home}/x", encoding="utf-8")
     assert not _audit(payload, root)["ok"]
 
 
-def test_frozen_module_hits_are_named_by_module_and_split_by_first_party(monkeypatch, box):
+def test_frozen_module_hits_are_named_by_module_and_only_numpy_config_with_evidence_is_excused(monkeypatch, box):
     payload, root, home = box
-    fake = {"status": "inspected", "modules": 3, "hits": {"user-name": 2},
-            "by_module": {"game.core.x": {"user-name": 1}, "numpy.lib.y": {"user-name": 1}, "numpy.lib.z": {"user-name-public-ci": 1}}}
+    fake = {"status": "inspected", "modules": 3, "hits": {},
+            "by_module": {"game.core.x": {"user-name": 1}, "numpy.lib.y": {"user-name": 1}, "numpy.__config__": {"user-name-public-ci-explained": 1},
+                          "scipy.__config__": {"user-name-public-ci-explained": 1}, "numpy.lib.z": {"user-name-public-ci": 1}}}
     monkeypatch.setattr(au, "inspect_pyz", lambda *a, **k: fake)
     rep = au.audit(payload, root, inspect=True)
-    assert {h["path"] for h in rep["machine_path_hits"]} == {"(frozen module) game.core.x", "(frozen module) numpy.lib.y"}
-    assert [h["path"] for h in rep["third_party_public_ci_records"]] == ["(frozen module) numpy.lib.z"]
-    fake["by_module"] = {"game.core.x": {"user-name-public-ci": 1}}
-    assert not au.audit(payload, root, inspect=True)["ok"]  # our own module is never excused
+    assert {h["path"] for h in rep["machine_path_hits"]} == {"(frozen module) game.core.x", "(frozen module) numpy.lib.y", "(frozen module) scipy.__config__", "(frozen module) numpy.lib.z"}
+    assert [h["path"] for h in rep["third_party_public_ci_records"]] == ["(frozen module) numpy.__config__"]
+
+
+def test_evidence_helper_distinguishes_upstream_temp_folder_from_any_other_use():
+    assert not au._public_ci_unexplained(UPSTREAM_FWD) and not au._public_ci_unexplained(UPSTREAM)
+    assert au._public_ci_unexplained(UPSTREAM_FWD + " C:/Users/runneradmin/Documents/x")
+    assert au._public_ci_unexplained("runneradmin") and not au._public_ci_unexplained("no name here")
+
+
+# ------------------------------------------------------------ the recorded list is the file's real bytes
+
+
+def test_the_list_file_is_lf_bytes_and_its_hash_is_the_hash_of_those_exact_bytes(box, tmp_path):
+    import hashlib
+
+    payload, root, _ = box
+    lst, rep = tmp_path / "files.sha256", tmp_path / "r.json"
+    assert au.main(["--payload", str(payload), "--root", str(root), "--no-pyz", "--list", str(lst), "--report", str(rep)]) == 0
+    raw = lst.read_bytes()
+    assert b"\r" not in raw and raw.endswith(b"\n")
+    assert json.loads(rep.read_bytes())["list_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert b"\r" not in rep.read_bytes()
+
+
+def test_a_write_that_would_turn_lf_into_crlf_is_not_used(box, tmp_path, monkeypatch):
+    """Simulates Windows text mode: Path.write_text would add CR; the tool must not depend on it."""
+    import hashlib
+
+    payload, root, _ = box
+    orig = Path.write_text
+    monkeypatch.setattr(Path, "write_text", lambda self, data, *a, **k: orig(self, data.replace("\n", "\r\n"), *a, **k))
+    lst = tmp_path / "files.sha256"
+    au.main(["--payload", str(payload), "--root", str(root), "--no-pyz", "--list", str(lst)])
+    raw = lst.read_bytes()
+    assert b"\r" not in raw and hashlib.sha256(raw).hexdigest() == au.audit(payload, root, inspect=False)["list_sha256"]

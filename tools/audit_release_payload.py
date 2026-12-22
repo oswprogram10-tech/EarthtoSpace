@@ -19,6 +19,7 @@ what the installer really installed. Exit 0 = clean, 1 = refused, 2 = bad argume
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import getpass
 import hashlib
 import json
@@ -35,7 +36,13 @@ FORBIDDEN_DIRS = ("numba_cache",)
 # hit is not a person's data. They are only tolerated inside third-party package metadata and third-party frozen modules; anywhere
 # else (our data, assets, EXE, game/build/tools modules) they are refused like any other name.
 PUBLIC_CI_NAMES = ("runneradmin",)
-FIRST_PARTY_MODULES = ("game", "build", "tools", "__main__")
+# The only two places NumPy 2.2.x's published Windows wheel records its builder's profile (checked against the wheel itself:
+# numpy/__config__.py and numpy-<version>.dist-info/DELVEWHEEL; nothing else in that wheel mentions it). Both are cibuildwheel
+# temp folders. Nothing else is excused, and even these only while EVERY occurrence of the name is such a temp folder.
+PUBLIC_CI_EXEMPT_FILES = ("_internal/numpy-*.dist-info/DELVEWHEEL",)
+PUBLIC_CI_EXEMPT_MODULES = ("numpy.__config__",)
+PUBLIC_CI_EVIDENCE = re.compile(r"runneradmin(?:[\\/]+)AppData(?:[\\/]+)Local(?:[\\/]+)Temp(?:[\\/]+)cibw-run-", re.I)
+PUBLIC_CI_ANY = re.compile(r"runneradmin", re.I)
 CHUNK = 8 * 1024 * 1024
 MIN_TOKEN = 6
 ADVISORY = re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\\"'<>|\x00-\x1f]{2,40}\\|/(?:home|Users)/[A-Za-z0-9._-]{2,32}/")
@@ -152,6 +159,8 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
             except UnicodeDecodeError:
                 continue
             if tok in low:
+                if kind.endswith("-public-ci") and not _public_ci_unexplained(text):
+                    kind = kind + "-explained"  # still reported, but only as a named, explained record
                 hits[kind] = hits.get(kind, 0) + 1
                 bm = by_module.setdefault(current[0], {})
                 bm[kind] = bm.get(kind, 0) + 1
@@ -190,9 +199,15 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
     return {"status": "inspected", "modules": modules, "hits": hits, "by_module": by_module}
 
 
-def _third_party_metadata(rel: str) -> bool:
-    """Package metadata folders of third-party wheels (``*.dist-info`` / ``*.egg-info``)."""
-    return any(part.endswith((".dist-info", ".egg-info")) for part in rel.split("/")[:-1])
+def _public_ci_unexplained(text: str) -> bool:
+    """True when the text names the public runner profile anywhere other than as its cibuildwheel temp folder."""
+    return len(PUBLIC_CI_ANY.findall(text)) != len(PUBLIC_CI_EVIDENCE.findall(text))
+
+
+def _exempt_file(rel: str, path: Path) -> bool:
+    if not any(fnmatch.fnmatchcase(rel, pat) for pat in PUBLIC_CI_EXEMPT_FILES):
+        return False
+    return not _public_ci_unexplained(path.read_text(encoding="utf-8", errors="replace"))
 
 
 def audit(payload: Path, root: Path | None = None, extra: list[str] | None = None, inspect: bool = True) -> dict:
@@ -215,7 +230,7 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
         total += size
         files.append({"path": rel, "sha256": sha, "bytes": size})
         for kind, n in sorted(hits.items()):
-            if kind.endswith("-public-ci") and _third_party_metadata(rel):
+            if kind.endswith("-public-ci") and _exempt_file(rel, p):
                 public_ci.append({"path": rel, "kind": kind, "count": n})
             else:
                 token_hits.append({"path": rel, "kind": kind, "count": n})
@@ -223,11 +238,11 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
             advisory.append({"path": rel, "count": adv})
     pyz = inspect_pyz(payload, needles) if inspect else {"status": "skipped", "modules": 0, "hits": {}, "by_module": {}}
     for mod, kinds in sorted(pyz.get("by_module", {}).items()):
-        first_party = mod.split(".")[0] in FIRST_PARTY_MODULES
         for kind, n in sorted(kinds.items()):
-            entry = {"path": f"(frozen module) {mod}", "kind": kind, "count": n}
-            (public_ci if kind.endswith("-public-ci") and not first_party else token_hits).append(entry)
-    listing = "".join(f"{f['sha256']}  {f['bytes']}  {f['path']}\n" for f in files)
+            entry = {"path": f"(frozen module) {mod}", "kind": kind.replace("-explained", ""), "count": n}
+            excused = kind.endswith("-public-ci-explained") and mod in PUBLIC_CI_EXEMPT_MODULES
+            (public_ci if excused else token_hits).append(entry)
+    listing = "".join(f"{f['sha256']}  {f['bytes']}  {f['path']}\n" for f in files)  # LF only, written byte for byte below
     return {"audit": "ets-release-payload/1", "payload_files": len(files), "payload_bytes": total,
             "list_sha256": hashlib.sha256(listing.encode("utf-8")).hexdigest(),
             "token_kinds_searched": {k: len(v) for k, v in tokens.items()}, "forbidden": forbidden, "machine_path_hits": token_hits,
@@ -268,10 +283,10 @@ def main(argv: list[str] | None = None) -> int:
     print("RESULT", "OK" if rep["ok"] else "REFUSED")
     if a.report:
         a.report.parent.mkdir(parents=True, exist_ok=True)
-        a.report.write_text(json.dumps(rep, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        a.report.write_bytes((json.dumps(rep, indent=1, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
     if a.listing:
         a.listing.parent.mkdir(parents=True, exist_ok=True)
-        a.listing.write_text(listing, encoding="utf-8")
+        a.listing.write_bytes(listing.encode("utf-8"))  # not write_text: Windows would turn LF into CRLF and the recorded hash would not match the file
     return 0 if rep["ok"] else 1
 
 
