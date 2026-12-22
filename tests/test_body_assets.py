@@ -540,3 +540,63 @@ def test_rights_on_hold_are_never_used(case, change):
     assert rep.check_files("earth") == ALL
 
 
+# ---------------------------------------------------------------------- (4) numbers too large, safe rejection
+BIG = 10 ** 400
+
+
+@pytest.mark.parametrize("field, value, code", [
+    ("equatorial_radius_m", BIG, "RADIUS_UNCONFIRMED"), ("representative_radius_m", BIG, "RADIUS_UNCONFIRMED"),
+    ("metres_per_unit", BIG, "UNIT_UNCONFIRMED"), ("metres_per_unit", -BIG, "UNIT_UNCONFIRMED"),
+    ("representative_radius_m", float("inf"), "RADIUS_UNCONFIRMED")])
+def test_huge_numbers_in_a_row_are_a_structured_rejection(case, field, value, code):
+    def change(d, r):
+        r["moon"].update({field: value})
+        if field != "metres_per_unit":
+            r["moon"].update({k: value for k in ("equatorial_radius_m", "representative_radius_m")})
+
+    only(case(change), "moon", code)
+
+
+@pytest.mark.parametrize("change, code", [
+    ({"bytes": BIG}, "SIZE_UNCONFIRMED"), ({"lod": BIG}, "LOD_UNCONFIRMED"), ({"bytes": -BIG}, "SIZE_UNCONFIRMED")])
+def test_huge_numbers_in_a_level_row(case, change, code):
+    rep = case(lambda d, r: r["io"]["lods"][1].update(change))
+    assert rep.check_files("io") in ((0, 2), ()) and code in codes(rep, "io")
+    assert all(rep.check_files(b) == ALL for b in rep.table if b != "io")
+
+
+@pytest.mark.parametrize("change", [
+    lambda d, r: r["io"].update(framing_radius_m=BIG), lambda d, r: d["rights"]["P"].update(valid_until=BIG),
+    lambda d, r: d["models"].append({"body_id": "io", "lods": [{"lod": BIG, "file": BIG, "sha256": BIG}]})])
+def test_huge_numbers_never_raise(case, change):
+    rep = case(change)  # must return a Report
+    for b in rep.table:
+        rep.check_files(b)
+
+
+@pytest.mark.parametrize("edit", [
+    lambda d: d["accessors"][0].update(min=[-BIG] * 3), lambda d: d["accessors"][0].update(count=BIG),
+    lambda d: d["accessors"][0].update(byteOffset=BIG), lambda d: d["bufferViews"][0].update(byteLength=BIG),
+    lambda d: d["nodes"][1].update(translation=[1e308] * 3, scale=[1e308] * 3),
+    lambda d: d["nodes"][1].update(matrix=[BIG] * 16), lambda d: d["nodes"][1].update(mesh=BIG),
+    lambda d: d.update(scene=BIG), lambda d: d["buffers"][0].update(byteLength=BIG)])
+def test_huge_numbers_in_a_glb_are_a_glb_error(edit):
+    doc, blob = F.parts(1.0, 8)
+    edit(doc)
+    with pytest.raises(GlbError):
+        read_info(F.glb(doc, blob))
+
+
+def test_check_tool_survives_a_manifest_full_of_huge_numbers(pack, tmp_path, capsys):
+    doc = copy.deepcopy(pack[1])
+    for row in doc["models"]:
+        row.update(equatorial_radius_m=BIG, metres_per_unit=BIG)
+        for x in row["lods"]:
+            x.update(bytes=BIG)
+    (tmp_path / "m.json").write_text(json.dumps(doc), encoding="utf-8")
+    out = tmp_path / "r.json"
+    assert T.main(["check", "--root", str(pack[0]), "--manifest", str(tmp_path / "m.json"), "--json", str(out)]) == 1
+    assert json.loads(out.read_text(encoding="utf-8"))["files_usable"] == 0
+    capsys.readouterr()
+
+

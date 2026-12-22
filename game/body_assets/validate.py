@@ -53,8 +53,14 @@ class ModelRow:
 
 
 def _num(v) -> float | None:
-    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
-    return float(v) if ok else None
+    """A positive finite number, or None (also for an integer too large for a float)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) and f > 0 else None
 
 
 def _date(v) -> datetime.date | None:
@@ -300,8 +306,9 @@ def validate(root, manifest, table: dict[str, BodyRef] | None = None) -> Report:
         return rep
     try:
         _manifest(rep, doc)
-    except (KeyError, TypeError, AttributeError, ValueError) as exc:  # wrong types anywhere: stop everything
-        rep.add("MANIFEST_BROKEN", "manifest", f"unexpected structure ({type(exc).__name__}: {exc})")
+    except Exception as exc:  # noqa: BLE001 - wrong types or numbers anywhere: stop everything, never raise
+        rep.models.clear()
+        rep.add("MANIFEST_BROKEN", "manifest", f"unexpected structure ({type(exc).__name__}: {str(exc)[:160]})")
     return rep
 
 
