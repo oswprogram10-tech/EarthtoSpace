@@ -134,6 +134,6 @@ def test_both_key_figures_of_the_ceres_cell_are_shown_whole_at_100_125_150_perce
     pad = 2 * t.style().pixelMetric(t.style().PixelMetric.PM_FocusFrameHMargin) + 4
     assert t.columnWidth(4) >= max(fm.horizontalAdvance(x) for x in lines) + pad  # no line is cut by the column
     assert t.rowHeight(row) >= 3 * fm.lineSpacing()  # and the row is tall enough for the three lines
-    assert t.horizontalHeader().sectionResizeMode(4).name == "ResizeToContents"
+    assert t.horizontalHeader().sectionResizeMode(4).name == "Fixed"  # R3: width from the font metrics, not the style's size hint
     assert "필요 1종 중 0종 받음" in t.item(row, 4).toolTip()  # the explanation stays in the tooltip
     panel.close()

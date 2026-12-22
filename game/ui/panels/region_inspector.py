@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game.ui.column_fit import keep_columns_fitted
 from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.economy.life_support_account import panel_text as _ls_text
@@ -64,6 +65,9 @@ def foreign_site_reason(r: RegionSummary | None, player_country_id: int) -> str:
         return "다스리는 나라가 없는 곳이라 증설·생산 방식 전환을 할 수 없습니다."
     who = f"{r.owner_tag}의" if r.owner_tag else "다른 나라의"
     return f"{who} 거점입니다: 증설·생산 방식 전환은 이곳을 다스리는 나라만 할 수 있습니다."
+
+
+EFFICIENCY_COL_FLOOR = 100  # logical px: the least width Windows needed to show the two key figures of the cell
 
 
 def building_efficiency_text(b) -> str:
@@ -208,7 +212,8 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table = QTableWidget(0, 6)
         self._bldg_table.setHorizontalHeaderLabels(["건물", "티어", "레벨", "PM", "효율", "순이익"])
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self._bldg_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)  # "효율": never cut
+        # "효율": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 100 logical px; narrow window: scroll
+        self._bldg_fit = keep_columns_fitted(self._bldg_table, {4: EFFICIENCY_COL_FLOOR})
         b_l.addWidget(self._bldg_table)
 
         b_btns = QHBoxLayout()
@@ -791,7 +796,7 @@ class RegionInspectorPanel(QWidget):
             items[0].setData(256, b)
             for col, it in enumerate(items):
                 self._bldg_table.setItem(row, col, it)
-        self._bldg_table.resizeRowsToContents()  # a row with the three-line efficiency cell is taller; the others stay as they were
+        self._bldg_fit.refit()  # widths and row heights from the font metrics, after the cells are filled
         self._update_farm_pilot_btn()
 
         # Pops table

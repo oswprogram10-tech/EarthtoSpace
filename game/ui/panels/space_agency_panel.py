@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game.ui.column_fit import keep_columns_fitted
 from game.core.commands import (
     LaunchMissionCommand,
     NegotiateLeaseCommand,
@@ -24,6 +25,9 @@ from game.core.commands import (
 )
 from game.core.state_diff import StateDiff
 from game.space.missions import MISSION_SPECS
+
+
+TECH_PROGRESS_COL_FLOOR = 160  # logical px: the least width Windows needed for "완료 · 당시 비용 미기록" and "완료 · 당시 36,000"
 
 
 def tech_cost_text(t) -> str:
@@ -126,6 +130,8 @@ class SpaceAgencyPanel(QWidget):
         self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
         self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tech_table.itemSelectionChanged.connect(self._update_tech_button)
+        # "진척도": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 160 logical px; narrow: scroll
+        self._tech_fit = keep_columns_fitted(self._tech_table, {3: TECH_PROGRESS_COL_FLOOR})
         t_l.addWidget(self._tech_table)
 
         self._tech_lock_lbl = QLabel("")
@@ -255,6 +261,7 @@ class SpaceAgencyPanel(QWidget):
             prog.setToolTip(tech_cost_tip(t))
             self._tech_table.setItem(row, 3, prog)
             self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+        self._tech_fit.refit()
         self._update_tech_button()
 
         # Lease hosts & active leases
