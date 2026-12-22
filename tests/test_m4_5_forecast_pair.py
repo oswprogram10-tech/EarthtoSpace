@@ -1826,6 +1826,9 @@ def test_the_thread_census_layout_is_checked_before_it_is_trusted():
     t = procs[4]["threads"][1]
     assert (t["create"], t["start"], t["win32_start"], t["state"], t["wait"]) == (1012, 0x7FF0_000C, 0x7FF1_000C, 5, 15)
     assert "WrQueue 15" in TO.thread_text(t) and "waiting" in TO.thread_text(t)
+    # a census start of 0 is not an address (Windows 11 build 26300 gave 0 for a thread whose handle gives its start)
+    assert "start 미검증 (the census gives 0)" in TO.thread_text(dict(t, win32_start=0))
+    assert TO.census_start_text(0) == "미검증 (the census gives 0)" and TO.census_start_text(None).startswith("미검증")
     # a thread record naming another process: the layout is not what was assumed
     bad = _process_record(4, [8], nxt=0, thread_pid=99)
     assert TO.parse_processes(bad, base) == (None, "process 4: thread record 0 names process 99 (layout not as "
@@ -1908,12 +1911,16 @@ def test_a_new_thread_handle_is_described_by_its_start_and_creation_time():
         res = TO.timer_resolution()
         assert res and res["current"] > 0, res
         assert (d["tid"], d["pid"], d["exit"]) == (tid.value, os.getpid(), "running"), d
-        assert d["win32_start"] == sleep, (hex(d["win32_start"]), hex(sleep))
+        assert d["win32_start"] == sleep, (d["win32_start"], hex(sleep), d["start_from"])
+        assert d["start_from"] == "the held handle", d  # R14: read from the handle held, not from the census
         assert TO.module_of(d["win32_start"]) == TO.module_of(sleep) and "+0x" in TO.module_of(sleep)
         assert before - res["current"] <= d["create"] <= after, (d["create"], before, after, res)
         new = [r for r in b.describe_new(c) if r[1] == "Thread"]
         assert len(new) == 1 and f"thread tid {tid.value} of this process" in new[0][3], new
-        assert f"start {TO.module_of(sleep)}" in new[0][3], new
+        assert f"start {TO.module_of(sleep)} (from the held handle)" in new[0][3], new
+        # the census start is reported beside it, never taken for it: the address or, when the census gives 0
+        # (Windows 11 build 26300), 미검증 (report only, not asserted either way)
+        assert "census start " in new[0][3], new
         now, why = TO.threads()
         assert [t["tid"] for t in TO.new_threads(threads0, now) if t["tid"] == tid.value] == [tid.value], why
         assert any(f"tid {tid.value} " in line for line in TO.origin_report(threads0)), TO.origin_report(threads0)

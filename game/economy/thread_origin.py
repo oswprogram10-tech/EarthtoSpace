@@ -184,6 +184,9 @@ def _ntdll():
         n.NtQueryEvent.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong,
                                    ctypes.POINTER(ctypes.c_ulong)]
         n.NtQueryEvent.restype = ctypes.c_long
+        n.NtQueryInformationThread.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong,
+                                               ctypes.POINTER(ctypes.c_ulong)]
+        n.NtQueryInformationThread.restype = ctypes.c_long
         _CACHE["nt"] = n
     return _CACHE["nt"]
 
@@ -299,12 +302,33 @@ def threads(pid: int | None = None) -> tuple[list | None, str]:
     return (other["threads"], "") if other is not None else (None, f"process {pid} not found")
 
 
+def census_start_text(addr: int | None) -> str:
+    """A start address from the thread census: 0 (seen on Windows 11 build 26300 for a thread whose held handle gives
+    the real start) is not an address, it is 미검증."""
+    return module_of(addr) if addr else "미검증 (the census gives 0)"
+
+
 def thread_text(t: dict) -> str:
     st = t.get("state")
     w = t.get("wait")
     state = THREAD_STATES.get(st, str(st)) + (f" ({WAIT_REASONS.get(w, 'reason')} {w})" if st == 5 else "")
-    return (f"tid {t['tid']} created {ft_text(t.get('create'))} start {module_of(t.get('win32_start'))} "
-            f"(kernel start {module_of(t.get('start'))}) {state}")
+    return (f"tid {t['tid']} created {ft_text(t.get('create'))} start {census_start_text(t.get('win32_start'))} "
+            f"(kernel start {census_start_text(t.get('start'))}, from the census, no handle held) {state}")
+
+
+def start_of_handle(value: int) -> tuple[int | None, str]:
+    """(Win32 start address, "") read from a Thread handle this process holds (``NtQueryInformationThread``
+    ThreadQuerySetWin32StartAddress), or (None, why it is 미검증): the call refused (its status: the handle's access
+    may not allow it) or it gave 0."""
+    ctypes = _ct()
+    from ctypes import wintypes as wt
+
+    addr = ctypes.c_void_p()
+    st = _ntdll().NtQueryInformationThread(wt.HANDLE(value), 9, ctypes.byref(addr), ctypes.sizeof(addr),
+                                           None) & 0xFFFFFFFF
+    if st:
+        return None, f"NtQueryInformationThread status 0x{st:08x}"
+    return (int(addr.value), "") if addr.value else (None, "the held handle gives 0")
 
 
 def new_threads(before: list | None, after: list | None) -> list:
@@ -336,11 +360,16 @@ def thread_of_handle(value: int) -> dict:
         if desc(h, ctypes.byref(p)) >= 0 and p.value:
             out["description"] = ctypes.wstring_at(p.value)
             k.LocalFree(p)
+    # R14 (independent Windows 11 review, build 26300): the census gave start 0 for a thread whose held handle gives
+    # its real start: the start is read from the handle held; the census value is reported beside it, 0 = 미검증
+    start, why = start_of_handle(value)
+    out["win32_start"] = start
+    out["start_from"] = "the held handle" if start else f"미검증 ({why})"
     if out["tid"] and out["pid"]:
         ts, why = threads(out["pid"])
         hit = [t for t in (ts or []) if t["tid"] == out["tid"]]
         if hit:
-            out.update(win32_start=hit[0]["win32_start"], start=hit[0]["start"], state=hit[0]["state"],
+            out.update(census_win32_start=hit[0]["win32_start"], census_start=hit[0]["start"], state=hit[0]["state"],
                        wait=hit[0]["wait"], census_create=hit[0]["create"])
         else:
             out["census"] = why or "thread not in the census (exited)"
@@ -354,12 +383,18 @@ def describe_thread(value: int) -> str:
         return f"thread not readable: {type(e).__name__}: {e}"
     whose = "this process" if d["pid"] == os.getpid() else f"process {d['pid']}"
     text = f"thread tid {d['tid']} of {whose}, created {ft_text(d.get('create'))}, {d['exit']}"
-    if "win32_start" in d:
-        text += f", start {module_of(d['win32_start']) if d['pid'] == os.getpid() else hex(d['win32_start'])}"
+    mine = d["pid"] == os.getpid()
+    if d.get("win32_start"):
+        text += f", start {module_of(d['win32_start']) if mine else hex(d['win32_start'])} (from the held handle)"
+    else:
+        text += f", start {d['start_from']}"
+    if "census_win32_start" in d:
+        c = d["census_win32_start"]
+        text += f", census start {census_start_text(c) if mine or not c else hex(c)}"
         st, w = d.get("state"), d.get("wait")
         text += f", {THREAD_STATES.get(st, st)}" + (f" ({WAIT_REASONS.get(w, 'reason')} {w})" if st == 5 else "")
     elif "census" in d:
-        text += f", start unknown ({d['census']})"
+        text += f", not in the census ({d['census']})"
     if d.get("description"):
         text += f", description {d['description']!r}"
     p = place(d.get("create"))
