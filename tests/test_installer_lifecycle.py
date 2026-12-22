@@ -284,6 +284,7 @@ def test_unknown_layout_is_refused(tmp_path):
         probe.Probe(Path("S.exe"), tmp_path, lambda *a: 0, lambda *a: 0, layout="sideways")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="checks the non-Windows answer (on Windows the probe would look for the real setup file)")
 def test_cli_accepts_layout_and_short_and_names_the_report_by_layout(tmp_path):
     out = tmp_path / "rep"
     rc = probe.main(["--setup", str(tmp_path / "S.exe"), "--out", str(out), "--layout", "inside", "--short"])
