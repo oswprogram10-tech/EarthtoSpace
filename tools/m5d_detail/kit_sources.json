@@ -41,6 +41,10 @@
   {"id": "grass_brush_b", "kind": "shrub", "source": "grassland", "near": "glb/NGMR_brush_B_NEAR.glb", "far": "glb/NGMR_brush_B_MAP.glb"},
   {"id": "grass_high_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_highgrass_A_NEAR.glb", "far": "glb/NGMR_highgrass_A_MAP.glb"},
   {"id": "grass_flowers_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_flowers_A_NEAR.glb", "far": "glb/NGMR_flowers_A_MAP.glb"},
+  {"id": "steppe_grass_a", "kind": "grass", "source": "grassland", "near": "glb/NGMR_steppe_A_NEAR.glb", "far": "glb/NGMR_steppe_A_MAP.glb"},
+  {"id": "steppe_grass_b", "kind": "grass", "source": "grassland", "near": "glb/NGMR_steppe_B_NEAR.glb", "far": "glb/NGMR_steppe_B_MAP.glb"},
+  {"id": "umbrella_tree_a", "kind": "tree", "source": "grassland", "near": "glb/NGMR_umbrella_A_NEAR.glb", "far": "glb/NGMR_umbrella_A_MAP.glb"},
+  {"id": "umbrella_tree_b", "kind": "tree", "source": "grassland", "near": "glb/NGMR_umbrella_B_NEAR.glb", "far": "glb/NGMR_umbrella_B_MAP.glb"},
 
   {"id": "wet_reed_a", "kind": "grass", "source": "wetlands", "near": "glb/nature_wet_coast_reed_A_near.glb", "far": "glb/nature_wet_coast_reed_A_MAP.glb"},
   {"id": "wet_sedge_a", "kind": "grass", "source": "wetlands", "near": "glb/nature_wet_coast_sedge_A_near.glb", "far": "glb/nature_wet_coast_sedge_A_MAP.glb"},
