@@ -237,9 +237,18 @@ def _same_path(a: str | Path, b: str | Path) -> bool:
     return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
 
 
-def _step_cache(rep: _Report, env, first: bool, files_before: int) -> dict:
-    """Numba cache folder: chosen before Numba loaded, outside the install folder, used, and the cached kernels reproduce the
-    same simulation as the first (cold) start. Records cold/warm timing."""
+def _cache_listing(folder: Path) -> list[dict]:
+    """Relative name, size and modification time of every cache file (no absolute path): compared between two starts."""
+    out = []
+    for p in sorted(_cache_files(folder), key=lambda q: q.relative_to(folder).as_posix()):
+        st = p.stat()
+        out.append({"name": p.relative_to(folder).as_posix(), "bytes": st.st_size, "mtime_ns": st.st_mtime_ns})
+    return out
+
+
+def _step_cache_run(rep: _Report, env) -> dict:
+    """Runs FIRST in every start, so its time is the cost of the first kernel use in a fresh process: the Numba cache folder is
+    chosen and used by Numba, outside the install folder, and nothing is written next to the program or into the working folder."""
     import time
 
     import numba
@@ -252,29 +261,51 @@ def _step_cache(rep: _Report, env, first: bool, files_before: int) -> dict:
         configure_numba_cache()
     chosen = os.environ.get(ENV_NUMBA_CACHE, "")
     cfg = str(getattr(numba.config, "CACHE_DIR", "") or "")
-    rep.add("Numba cache folder is chosen and Numba itself uses it", bool(chosen) and bool(cfg) and _same_path(cfg, chosen), "set by the program before its kernels were loaded" if chosen and cfg else "NUMBA_CACHE_DIR / numba.config.CACHE_DIR missing")
+    rep.add("Numba cache folder is chosen and Numba itself uses it", bool(chosen) and bool(cfg) and _same_path(cfg, chosen) and os.path.isabs(chosen), "set by the program before its kernels were loaded" if chosen and cfg else "NUMBA_CACHE_DIR / numba.config.CACHE_DIR missing")
     inst = install_root()
     if frozen:
         inside = _same_path(chosen, inst) or Path(os.path.abspath(chosen)).is_relative_to(Path(os.path.abspath(inst))) if chosen else True
         rep.add("Numba cache folder is outside the install folder", not inside, "cache folder is not inside the program folder")
+    locators: list[str] = []
+    try:
+        from numba.core import caching
+
+        impl = getattr(caching, "CacheImpl", None) or caching._CacheImpl
+        locators = [c.__name__ for c in impl._locator_classes]
+    except Exception:  # noqa: BLE001
+        locators = ["?"]
+    from build.numba_cache import is_stable_package
+
+    if frozen and is_stable_package():
+        rep.add("the only Numba cache locator is the packaged-program one (no fallback folder exists)", locators == ["PackagedCacheLocator"], ", ".join(locators))
+    before = _cache_listing(Path(chosen)) if chosen else []
     t0 = time.perf_counter()
     core = SimulationCore.load_scenario(str(resolve_resource("data/m1_scenario.json")), seed=42)
     for _ in range(3):
         core.step_week()
     secs = time.perf_counter() - t0
-    digest = core.state.compute_state_hash()
-    files_after = len(_cache_files(Path(chosen))) if chosen else 0
+    after = _cache_listing(Path(chosen)) if chosen else []
     # Only a packaged start is a fresh process whose kernels were all decorated AFTER the folder was chosen. A source/test run may
     # already hold compiled kernels from an earlier test (cached elsewhere), so there the count is reported, not required.
-    rep.add("Numba wrote its cache files into that folder", files_after > 0 or not frozen, f"cache files before {files_before}, after {files_after}; load + 3 weeks took {secs:.1f}s ({'cold' if files_before == 0 else 'warm'} start)")
-    state_path = __import__("game.user_paths", fromlist=["x"]).user_data_root(env) / STATE_FILE
+    rep.add("Numba wrote or reused cache files in that folder", len(after) > 0 or not frozen,
+            f"cache files before {len(before)}, after {len(after)}; first kernel use took {secs:.1f}s ({'cold' if not before else 'warm'} start, new process)")
+    if frozen:
+        cwd = Path.cwd()
+        stray = sorted({p.relative_to(root).as_posix() for root in {Path(inst), resolve_app_root_path(), cwd} if root.is_dir() for p in _cache_files(root)})
+        rep.add("no Numba cache file in the install folder or in the working folder", not stray and not (cwd / "numba").exists(), ", ".join(stray[:5]) or "none")
+    return {"frozen": frozen, "locators": locators, "files_before": len(before), "files_after": len(after), "first_use_seconds": round(secs, 2),
+            "files": after, "hash": core.state.compute_state_hash()}
+
+
+def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
+    """After the save step wrote (first start) or loaded the recorded hash: the cached kernels reproduce the first start's state."""
+    from game import user_paths
+
+    state_path = user_paths.user_data_root(env) / STATE_FILE
     rec = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
     if not first:
-        rep.add("kernels from the cache reproduce the first start's simulation hash", digest == rec.get("hash"), "same seed and weeks as the first start")
-    if frozen:
-        stray = sorted({p.relative_to(root).as_posix() for root in {Path(inst), resolve_app_root_path()} for p in _cache_files(root) if root.is_dir()})
-        rep.add("no Numba cache file anywhere in the install folder", not stray, ", ".join(stray[:5]) or "none")
-    return {"numba_cache_files_before": files_before, "numba_cache_files_after": files_after, "warm_seconds": round(secs, 2)}
+        rep.add("kernels from the cache reproduce the first start's simulation hash", ctx["hash"] == rec.get("hash"), "same seed and weeks as the first start")
+    return {k: v for k, v in ctx.items() if k != "hash"}
 
 
 def resolve_app_root_path() -> Path:
@@ -299,15 +330,15 @@ def run_selftest(environ=None) -> int:
             code = 2
         else:
             first = start == "1"
-            files_before = len(_cache_files(Path(os.environ.get("NUMBA_CACHE_DIR", "")))) if os.environ.get("NUMBA_CACHE_DIR") else 0
             result["paths"] = _step_paths(rep, env)
             _step_resources(rep)
             _step_bundle(rep)
+            cache_ctx = _step_cache_run(rep, env)
             _step_themes(rep, env, first)
             _step_settings(rep, env, first)
             _step_mods(rep, env, first)
             _step_saves(rep, env, start, first)
-            result["cache"] = _step_cache(rep, env, first, files_before)
+            result["cache"] = _step_cache_finish(rep, env, first, cache_ctx)
             code = 0 if rep.passed else 1
     except Exception as exc:  # noqa: BLE001 - the report must still be written
         rep.add("self-test ran to the end", False, f"{type(exc).__name__}: {exc}\n{traceback.format_exc(limit=4)}")

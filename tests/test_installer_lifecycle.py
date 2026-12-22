@@ -243,7 +243,8 @@ def test_setup_logs_are_kept_for_diagnosis(monkeypatch, tmp_path):
     fake.run = run
     keep = tmp_path / "reports"
     _probe(fake, tmp_path, keep_logs=keep).execute()
-    assert sorted(p.name for p in keep.iterdir()) == ["I1-install.log", "R1-reinstall.log"]
+    assert sorted(p.name for p in keep.iterdir()) == ["I1-install.log", "R1-reinstall.log", "selftest-separate-S1-start-1-foreign-cwd.json", "selftest-separate-S2-start-2-exe-dir-cwd.json",
+                                                      "selftest-separate-S3-start-3-odd-path-cwd.json", "selftest-separate-S4-start-4-after-reinstall.json"]  # r4: the raw self-test reports are evidence too
 
 
 # ------------------------------------------------------------ overlapping user-data and install folders, dummy mod sentinel
@@ -354,3 +355,78 @@ def test_list_parsing_and_comparison_helpers():
     assert probe.parse_payload_list("aa  3  x/y z.txt\n\nbb  1  w\n") == {"x/y z.txt": "aa", "w": "bb"}
     assert probe.compare_installed_with_payload({"a": "1", "unins000.exe": "9", "unins000.dat": "8"}, {"a": "1"}) == []
     assert probe.compare_installed_with_payload({"a": "2", "sub/unins000.exe": "9"}, {"a": "1"}) == ["changed: a", "not in the audited payload: sub/unins000.exe"]
+
+
+# ------------------------------------------------------------ r4: cold/warm across NEW processes, nothing written beside the program or into the cwd
+
+
+def _cache(files, before, seconds, frozen=True):
+    return {"frozen": frozen, "files_before": before, "files_after": len(files), "first_use_seconds": seconds,
+            "files": [{"name": n, "bytes": b, "mtime_ns": m} for n, (b, m) in sorted(files.items())]}
+
+
+FILES = {"game.core.x/x.f-1.py312.nbi": (100, 1_000), "game.core.x/x.f-1.py312.1.nbc": (5000, 2_000)}
+
+
+def test_reuse_is_proved_only_by_identical_files_and_a_much_shorter_first_use():
+    cold = _cache(FILES, 0, 48.0)
+    assert probe.cache_reuse_problems(cold, _cache(FILES, 2, 1.1)) == []
+    assert probe.cache_reuse_problems(cold, _cache(FILES, 2, 30.0)) and "did not help" in probe.cache_reuse_problems(cold, _cache(FILES, 2, 30.0))[0]
+    rewritten = dict(FILES, **{"game.core.x/x.f-1.py312.1.nbc": (5000, 9_999)})
+    assert any("rewritten" in p for p in probe.cache_reuse_problems(cold, _cache(rewritten, 2, 1.0)))
+    extra = dict(FILES, **{"other/y.nbi": (1, 1)})
+    assert any("new" in p for p in probe.cache_reuse_problems(cold, _cache(extra, 2, 1.0)))
+    assert any("no cache files" in p for p in probe.cache_reuse_problems(_cache({}, 0, 1.0), _cache({}, 0, 1.0)))
+    assert any("began with 0" in p for p in probe.cache_reuse_problems(cold, _cache(FILES, 0, 1.0)))
+    assert probe.cache_reuse_problems(_cache(FILES, 0, 1.2), _cache(FILES, 2, 1.0)) == []  # a start that was never slow needs no speed-up
+
+
+class ReportingExe:
+    """A pretend packaged EXE that writes a canned self-test report (no real self-test), to drive the cold/warm comparison."""
+
+    def __init__(self, caches, write_into_cwd=None):
+        self.caches, self.write_into_cwd, self.n = caches, write_into_cwd, 0
+
+    def run_exe(self, exe, cwd, env, timeout):
+        c = self.caches[min(self.n, len(self.caches) - 1)]
+        self.n += 1
+        Path(env["EARTHTOSPACE_SELFTEST_OUT"]).write_text(json.dumps({"passed": True, "exit_code": 0, "checks": [{"name": "x", "ok": True, "detail": ""}], "cache": c}), encoding="utf-8")
+        if self.write_into_cwd:
+            (Path(cwd) / "numba").mkdir(exist_ok=True)
+            (Path(cwd) / "numba" / "k.nbi").write_bytes(b"i")
+        return 0
+
+
+def _portable(tmp_path, exe, **kw):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / probe.EXE_NAME).write_bytes(b"exe")
+    p = probe.Probe(Path("none"), tmp_path / "work", lambda *a: 0, exe.run_exe, 5.0, keep_logs=tmp_path / "keep", **kw)
+    return p, dist
+
+
+def test_three_portable_starts_with_a_reused_cache_pass_and_say_so(tmp_path):
+    exe = ReportingExe([_cache(FILES, 0, 48.0), _cache(FILES, 2, 1.1), _cache(FILES, 2, 0.9)])
+    p, dist = _portable(tmp_path, exe)
+    results = p.execute_portable(dist)
+    assert [r["verdict"] for r in results] == ["PASS"] * 3
+    assert "cold" in results[0]["reason"] and "48.0s" in results[0]["reason"]
+    assert "reused by a new process" in results[1]["reason"] and "48.0s -> 1.1s" in results[1]["reason"]
+    assert sorted(f.name for f in (tmp_path / "keep").iterdir()) == [f"selftest-separate-P{i}-start-{i}-{n}.json" for i, n in ((1, "foreign-cwd"), (2, "exe-dir-cwd"), (3, "odd-path-cwd"))]
+
+
+def test_a_later_start_that_recompiled_is_a_fail(tmp_path):
+    rewritten = dict(FILES, **{"game.core.x/x.f-1.py312.1.nbc": (5000, 7)})
+    exe = ReportingExe([_cache(FILES, 0, 48.0), _cache(rewritten, 2, 47.0)])
+    results = _portable(tmp_path, exe)[0].execute_portable(tmp_path / "dist")
+    assert results[1]["verdict"] == "FAIL" and "not reused" in results[1]["reason"]
+
+
+def test_cache_files_in_the_working_folder_are_a_fail_even_if_the_install_folder_is_clean(tmp_path):
+    results = _portable(tmp_path, ReportingExe([_cache(FILES, 0, 5.0)], write_into_cwd=True))[0].execute_portable(tmp_path / "dist")
+    assert results[0]["verdict"] == "FAIL" and "working folder" in results[0]["reason"] and "numba/k.nbi" in results[0]["reason"]
+
+
+def test_a_source_run_report_is_not_compared(tmp_path):
+    exe = ReportingExe([_cache(FILES, 0, 48.0, frozen=False), _cache({}, 0, 90.0, frozen=False)])
+    assert [r["verdict"] for r in _portable(tmp_path, exe)[0].execute_portable(tmp_path / "dist")][:2] == ["PASS", "PASS"]

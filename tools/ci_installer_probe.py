@@ -66,6 +66,28 @@ def parse_payload_list(text: str) -> dict[str, str]:
     return out
 
 
+def cache_reuse_problems(prev: dict, cur: dict) -> list[str]:
+    """Between two starts of the SAME packaged program (two new processes), the second must reuse the first one's Numba cache:
+    the very same files (names, sizes, modification times: nothing recompiled or rewritten) and a clearly shorter first kernel use."""
+    problems = []
+    a = {f["name"]: (f["bytes"], f["mtime_ns"]) for f in prev.get("files", [])}
+    b = {f["name"]: (f["bytes"], f["mtime_ns"]) for f in cur.get("files", [])}
+    if not a:
+        problems.append("the earlier start left no cache files to reuse")
+    new = sorted(set(b) - set(a))
+    gone = sorted(set(a) - set(b))
+    changed = sorted(n for n in set(a) & set(b) if a[n] != b[n])
+    for label, names in (("new", new), ("missing", gone), ("rewritten (size or time changed)", changed)):
+        if names:
+            problems.append(f"{len(names)} cache file(s) {label}: {names[:4]}")
+    if cur.get("files_before") != prev.get("files_after"):
+        problems.append(f"the start began with {cur.get('files_before')} cache files, the earlier start ended with {prev.get('files_after')}")
+    p_s, c_s = float(prev.get("first_use_seconds", 0)), float(cur.get("first_use_seconds", 0))
+    if p_s >= 3.0 and c_s > p_s * 0.5:
+        problems.append(f"the later start took {c_s:.1f}s against {p_s:.1f}s: the cache did not help")
+    return problems
+
+
 def compare_installed_with_payload(installed: dict[str, str], payload: dict[str, str]) -> list[str]:
     """Differences between the installed tree and the audited payload. Only Inno's own uninstaller files may be extra."""
     extra_ok = lambda p: "/" not in p and p.startswith("unins")  # noqa: E731
@@ -139,6 +161,7 @@ class Probe:
         self.out_dir = work / "selftest out"
         self.results: list[dict] = []
         self.sentinel_before: dict[str, str] = {}
+        self.prev_cache: dict | None = None  # the previous packaged start's cache report (cold/warm across new processes)
 
     def _env(self, start: str, out: Path) -> dict:
         return {"EARTHTOSPACE_SELFTEST": start, "EARTHTOSPACE_SELFTEST_OUT": str(out), "EARTHTOSPACE_USER_DATA": str(self.user_data),
@@ -146,11 +169,12 @@ class Probe:
                 # the per-user cache folder is isolated like the player's data; NUMBA_CACHE_DIR is left unset on purpose (see _clean_env)
                 "LOCALAPPDATA": str(self.work / "local appdata")}
 
-    def stray_cache(self) -> list[str]:
-        """Numba cache files that ended up inside the install folder (there must be none)."""
-        if not self.install_dir.is_dir():
-            return []
-        return sorted(p.relative_to(self.install_dir).as_posix() for p in self.install_dir.rglob("*") if p.is_file() and p.suffix.lower() in (".nbi", ".nbc"))
+    def stray_cache(self, cwd: Path | None = None) -> list[str]:
+        """Numba cache files that ended up inside the install folder or in the folder the program was started from (none allowed)."""
+        found = []
+        for root in {r for r in (self.install_dir, cwd) if r is not None and r.is_dir()}:
+            found += [f"{root.name}/{p.relative_to(root).as_posix()}" for p in root.rglob("*") if p.is_file() and p.suffix.lower() in (".nbi", ".nbc")]
+        return sorted(found)
 
     def _snap(self) -> dict[str, str]:
         """Player files only: when the install folder lies inside the user-data folder, the program's own files are not player data."""
@@ -194,6 +218,9 @@ class Probe:
         before = self._snap()
         code = self.run_exe(self.install_dir / EXE_NAME, cwd, self._env(start, out), self.timeout)
         report = read_selftest(out)
+        if self.keep_logs is not None and out.is_file():  # the raw self-test report (cache file names, sizes, modification times, timings) is kept as evidence
+            self.keep_logs.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(out, self.keep_logs / f"selftest-{self.layout}-{name}.json")
         after = self._snap()
         lost = compare_trees(before, after)
         if code is None:
@@ -205,12 +232,19 @@ class Probe:
             self.results.append(case(name, "FAIL", f"exit {code}; failed checks: {bad[:6]}", cwd=str(cwd), exit_code=code))
         elif lost:
             self.results.append(case(name, "FAIL", f"the start damaged earlier user data: {lost[:6]}", cwd=str(cwd)))
-        elif stray := self.stray_cache():
-            self.results.append(case(name, "FAIL", f"Numba cache files were written into the install folder: {stray[:5]}", cwd=str(cwd)))
+        elif stray := self.stray_cache(cwd):
+            self.results.append(case(name, "FAIL", f"Numba cache files were written into the install folder or the working folder: {stray[:5]}", cwd=str(cwd)))
+        elif (c := report.get("cache") or {}).get("frozen") and self.prev_cache is not None and (reuse := cache_reuse_problems(self.prev_cache, c)):
+            self.results.append(case(name, "FAIL", f"the Numba cache of the earlier start was not reused by this new process: {reuse}", cwd=str(cwd)))
         else:
-            c = report.get("cache") or {}
-            note = (f"; Numba cache outside the install folder: {c.get('numba_cache_files_before', '?')} files before, {c.get('numba_cache_files_after', '?')} after, "
-                    f"load + 3 weeks {c.get('warm_seconds', '?')}s") if c else ""
+            note = ""
+            if c.get("frozen"):
+                if self.prev_cache is None:
+                    note = f"; Numba cache (new process, cold): {c['files_before']} files before, {c['files_after']} after, first kernel use {c['first_use_seconds']}s"
+                else:
+                    note = (f"; Numba cache reused by a new process: {c['files_after']} files identical incl. modification times, "
+                            f"first kernel use {self.prev_cache['first_use_seconds']}s -> {c['first_use_seconds']}s")
+                self.prev_cache = c
             self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched{note}", cwd=str(cwd), exit_code=code))
 
     def _skip_rest(self, names: list[str], why: str) -> None:

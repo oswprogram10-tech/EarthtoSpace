@@ -146,3 +146,117 @@ def test_stable_build_does_not_copy_the_build_cache_and_the_installer_excludes_i
     src = [ln for ln in iss.splitlines() if ln.startswith("Source:")]
     assert len(src) == 1 and 'Excludes: "*.nbc,*.nbi"' in src[0]
     assert "numba_cache" not in "".join(ln for ln in iss.splitlines() if not ln.lstrip().startswith(";"))
+
+
+# ------------------------------------------------------------ r4: the real cause, reproduced with real Numba and no Python source file
+
+_FROZEN_PROGRAM = r'''
+import os, sys, json, time
+sys.frozen = True                      # what a PyInstaller program says about itself; no Python source file exists for its modules
+mode = sys.argv[1]                     # "default" = Numba's own locators, "packaged" = ours
+if mode == "packaged":
+    from build.numba_cache import install_packaged_locator
+    install_packaged_locator(os.environ["NUMBA_CACHE_DIR"])
+import numba
+src = "import numba\n@numba.njit(cache=True)\ndef kernel(x):\n    s = 0\n    for i in range(x):\n        s += i * i\n    return s\n"
+import types
+mod = types.ModuleType("frozen_app_kernels")           # a real, importable module object whose source file does not exist
+mod.__file__ = os.path.join(os.sep, "no", "such", "frozen_app", "kernels.py")
+sys.modules[mod.__name__] = mod
+ns = mod.__dict__
+exec(compile(src, mod.__file__, "exec"), ns)
+t = time.perf_counter()
+value = int(ns["kernel"](1000))
+print(json.dumps({"value": value, "seconds": round(time.perf_counter() - t, 3)}))
+'''
+
+
+def _run_program(tmp_path, mode, cwd, cache, home):
+    env = {k: v for k, v in os.environ.items() if k not in ("NUMBA_CACHE_DIR", "NUMBA_DISABLE_JIT")}
+    env.update(NUMBA_CACHE_DIR=str(cache), HOME=str(home), XDG_CACHE_HOME=str(home / ".cache"), LOCALAPPDATA=str(home / "AppData"), PYTHONPATH=str(ROOT))
+    script = tmp_path / "frozen_program.py"
+    script.write_text(_FROZEN_PROGRAM, encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), mode], cwd=cwd, env=env, capture_output=True, text=True, timeout=300)
+    return r
+
+
+def _nb(folder: Path):
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and p.suffix in (".nbi", ".nbc")) if folder.exists() else []
+
+
+def test_diagnosis_numbas_own_locators_ignore_the_chosen_folder_for_a_program_without_python_source(tmp_path):
+    work, cache, home = tmp_path / "cwd", tmp_path / "chosen cache", tmp_path / "home"
+    for d in (work, cache, home):
+        d.mkdir()
+    r = _run_program(tmp_path, "default", work, cache, home)
+    assert r.returncode == 0, r.stderr[-600:]
+    assert _nb(cache) == []                      # the folder that was chosen stays EMPTY (the observed 0 files)
+    elsewhere = _nb(home) + _nb(work)
+    assert elsewhere                             # ... while Numba wrote the cache somewhere else (user-wide folder or the working folder)
+
+
+def test_the_packaged_locator_puts_every_cache_file_in_the_chosen_folder_and_nowhere_else(tmp_path):
+    work, cache, home = tmp_path / "cwd", tmp_path / "chosen cache", tmp_path / "home"
+    for d in (work, cache, home):
+        d.mkdir()
+    r = _run_program(tmp_path, "packaged", work, cache, home)
+    assert r.returncode == 0, r.stderr[-600:]
+    names = _nb(cache)
+    assert names and all(n.startswith("frozen_app_kernels/") for n in names)   # one folder per module name: no path of any machine
+    assert _nb(home) == [] and _nb(work) == [] and not (work / "numba").exists() and not (home / ".cache" / "numba").exists()
+
+
+def test_a_second_new_process_reuses_the_very_same_files_without_rewriting_them(tmp_path):
+    work, cache, home = tmp_path / "cwd", tmp_path / "chosen cache", tmp_path / "home"
+    for d in (work, cache, home):
+        d.mkdir()
+
+    def snap():
+        return {p.relative_to(cache).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns) for p in cache.rglob("*") if p.is_file()}
+
+    r1 = _run_program(tmp_path, "packaged", work, cache, home)
+    s1 = snap()
+    r2 = _run_program(tmp_path, "packaged", work, cache, home)
+    s2 = snap()
+    assert r1.returncode == r2.returncode == 0 and json.loads(r1.stdout)["value"] == json.loads(r2.stdout)["value"]
+    assert s1 and s1 == s2                       # same files, same sizes, same modification times: nothing recompiled or rewritten
+    assert json.loads(r2.stdout)["seconds"] < json.loads(r1.stdout)["seconds"]
+
+
+def test_an_unwritable_cache_folder_stops_the_program_and_writes_nothing_elsewhere(tmp_path):
+    work, home = tmp_path / "cwd", tmp_path / "home"
+    work.mkdir(); home.mkdir()
+    blocker = tmp_path / "a file"
+    blocker.write_text("x")
+    r = _run_program(tmp_path, "packaged", work, blocker / "sub", home)  # the folder cannot be created
+    assert r.returncode != 0                     # Numba refuses ("cannot cache function") instead of using another folder
+    assert _nb(home) == [] and _nb(work) == [] and not (work / "numba").exists()
+
+
+def test_the_locator_never_accepts_a_relative_folder_and_install_refuses_one():
+    cls = nc.packaged_locator_class()
+    old = cls.cache_root
+    try:
+        cls.cache_root = "numba/Cache"
+        assert cls.from_function(lambda: 0, "x.py") is None
+        cls.cache_root = None
+        assert cls.from_function(lambda: 0, "x.py") is None
+    finally:
+        cls.cache_root = old
+    with pytest.raises(nc.CacheDirError):
+        nc.install_packaged_locator("numba/Cache")
+
+
+def test_a_stable_package_installs_the_locator_and_a_source_run_does_not(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(nc, "install_packaged_locator", lambda d: calls.append(Path(d)))
+    nc.configure_numba_cache(tmp_path / "c1", packaged=False)
+    assert calls == []
+    nc.configure_numba_cache(tmp_path / "c2", packaged=True)
+    assert calls == [tmp_path / "c2"]
+    _frozen(monkeypatch, tmp_path / "install")
+    nc.configure_numba_cache(tmp_path / "c3")
+    assert calls[-1] == tmp_path / "c3"
+    (tmp_path / "install" / nc.STABLE_MARKER).unlink()  # the legacy packaged M2 build is left as it was
+    nc.configure_numba_cache(tmp_path / "c4")
+    assert calls[-1] == tmp_path / "c3"
