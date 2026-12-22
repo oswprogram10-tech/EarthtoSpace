@@ -22,6 +22,9 @@ this week's. So an unpaid order darkens the base a week later, in a week whose o
 
 from __future__ import annotations
 
+from fractions import Fraction
+from math import isfinite
+
 import numpy as np
 
 from game.core.constants import (
@@ -42,6 +45,8 @@ from game.core.constants import (
 FULL = 0.95  # above this share of the week's inputs the plant counts as running
 RESERVE = 0.20  # the share of a store no export may touch (game.economy.market)
 EPS = 1e-6
+ONE = 0.01  # below this share the screen says "1% 미만"
+HALF_ULP = 2.0 ** -24  # an input ratio is stored as a float32: the engine's own figure was within this (relative) of it
 
 CASH, STORE, BOTH, UNKNOWN = "cash", "store", "both", "unknown"
 
@@ -74,29 +79,82 @@ def _pct(x: float) -> str:
 
 
 def _ratio(x: float) -> float:
-    """An input ratio is stored with 7 digits: 1 % comes back as 0.99999998 %. Only that error is taken off, so a small
-    positive ratio stays positive and one that really is below 1 % stays below."""
+    """The short decimal that is stored as the same float32 (0.35 for 0.3499999940395355), else ``x``. For the look of a
+    figure only: which side of 1 % or 95 % it lies on is decided by ``_reaches`` and ``_share_reaches``."""
     near = round(x, 5)
-    return near if abs(x - near) <= 5e-7 * x else x
+    return near if near > 0.0 and np.float32(near) == np.float32(x) else x
+
+
+def _at_least(part: float, whole: float, limit: float) -> bool:
+    """``part >= limit x whole`` in exact arithmetic on the amounts as written (4.275 is 95 % of 4.5, 4.2749999999999995 is
+    not); a quotient would round once more."""
+    part, whole = float(part), float(whole)
+    if not (isfinite(part) and isfinite(whole)):
+        return part >= limit * whole
+    return Fraction(repr(part)) >= Fraction(repr(limit)) * Fraction(repr(whole))
+
+
+def _pair(more: float, less: float) -> tuple[str, str]:
+    """Two amounts with the fewest decimals (at most 6) that tell them apart; the same text twice when even 6 do not."""
+    a, b = _n(more), _n(less)
+    if a == b and more != less:
+        for digits in range(1 if more >= 100.0 else 4, 7):
+            a, b = _digits(more, digits), _digits(less, digits)
+            if a != b:
+                break
+    return a, b
 
 
 def _of(order: float, got: float) -> str:
     """"주문 X 중 Y": two different amounts never look the same, however close; beyond 6 decimals it is said in words."""
-    a, b = _n(order), _n(got)
-    if a == b and order != got:
-        for digits in range(1 if order >= 100.0 else 4, 7):
-            a, b = _digits(order, digits), _digits(got, digits)
-            if a != b:
-                break
-        else:
-            if got < order:
-                return f"주문 {a} 중 전량보다 0.000001 미만 모자라게"
-    return f"주문 {a} 중 {b}"
+    a, b = _pair(order, got)
+    return f"주문 {a} 중 전량보다 0.000001 미만 모자라게" if a == b and got < order else f"주문 {a} 중 {b}"
 
 
 def _input_slots(st, b: int) -> list[int]:
     return [k for k in range(st.bldg_in_good_ids.shape[1])
             if 0 <= int(st.bldg_in_good_ids[b, k]) < MARKET_GOOD_COUNT and float(st.bldg_in_qty_per_lvl[b, k]) > 0.0]
+
+
+def _need(st, b: int, slots: list[int]) -> dict[int, float] | None:
+    """What each input slot needed this week (per level x level x crew x heat rejection), or None when it is not known.
+    Level and crew may move after production (stages 6 to 8); the week-end figures count only when they give back exactly
+    the ratio stage 5 stored, so this is the engine's own figure and not an estimate."""
+    got = float(st.bldg_min_input_ratio[b])
+    if not 0.0 < got < 1.0:
+        return None
+    run = float(st.bldg_level[b]) * float(st.bldg_employment_ratio[b]) * float(st.bldg_efficiency[b])
+    need = {k: float(st.bldg_in_qty_per_lvl[b, k]) * run for k in slots}
+    if not need or min(need.values()) <= 0.0:
+        return None
+    back = min(float(st.bldg_alloc_in_qty[b, k]) / q for k, q in need.items())
+    return need if np.float32(back) == np.float32(got) else None
+
+
+def _reaches(st, b: int, slots: list[int], limit: float) -> bool | None:
+    """Did plant ``b`` get at least ``limit`` of its inputs this week? The stored ratio answers it, except when it is the
+    very float32 that ``limit`` is stored as (0.95 and 0.949999999 both become 0.949999988): then the amounts themselves
+    do, and None is left when they are not known."""
+    got = float(st.bldg_min_input_ratio[b])
+    if got >= limit:
+        return True
+    if got != float(np.float32(limit)):
+        return False
+    need = _need(st, b, slots)
+    if need is not None:
+        return all(_at_least(float(st.bldg_alloc_in_qty[b, k]), q, limit) for k, q in need.items())
+    if float(st.bldg_efficiency[b]) >= 1.0 and any(
+            not _at_least(float(st.bldg_alloc_in_qty[b, k]), float(st.bldg_submitted_in_qty[b, k]), limit) for k in slots):
+        return False  # an order is never above the need, so the share of the need was lower still
+    return None
+
+
+def _share_text(x: float, reaches_one: bool | None) -> str:
+    """The share of a plant already known to be below ``FULL``: 94.98 % is "95% 미만", never plain "95%"."""
+    if reaches_one is None:
+        return "1%"
+    text = "1% 미만" if x > 0.0 and not reaches_one else _pct(_ratio(x))
+    return "95% 미만" if text == f"{FULL:.0%}" else text
 
 
 def _store(st, r: int, gid: int) -> float | None:
@@ -171,14 +229,17 @@ def _plant(st, b: int, r: int) -> str:
     if float(st.bldg_employment_ratio[b]) <= 0.0:
         return "일하는 사람이 없어 멈춤"
     got = float(st.bldg_min_input_ratio[b])
-    if got >= FULL:
-        return ""
     slots = _input_slots(st, b)
-    if not slots:
+    runs = _reaches(st, b, slots, FULL)
+    if runs or not slots:
         return ""
     cash, wages = float(st.bldg_cash_reserve[b]), float(st.bldg_expected_wages[b])
     money = f"주말 시설 현금 ${cash:,.0f}(구매할 때의 돈과 다름), 주간 임금 ${wages:,.0f}"
-    head = f"이번 주 투입 {_pct(_ratio(got))}{_effect(st, b)}"
+    one = _reaches(st, b, slots, ONE)
+    if got <= 0.0 and all(float(st.bldg_alloc_in_qty[b, k]) > 0.0 for k in slots):
+        got = EPS  # received, but too little for the stored ratio: not a zero
+    note = "(저장 정밀도로는 1% 바로 아래와 구분 안 됨)" if one is None else ""
+    head = f"이번 주 투입 {_share_text(got, one)}{note}{_effect(st, b)}"
 
     def stores() -> str:
         gids = [int(st.bldg_in_good_ids[b, k]) for k in slots]
@@ -189,12 +250,25 @@ def _plant(st, b: int, r: int) -> str:
         if wages <= 0.0:  # no crew was counted when the week's orders were made (e.g. a plant finished this week)
             return f"{head} — 이번 주 주문 없음({stores()}; {money})"
         return f"{head} — 주문할 때 임금을 떼고 나면 살 돈이 없어 주문하지 못함({stores()}; {money})"
-    late = [k for k in slots if float(st.bldg_alloc_in_qty[b, k]) < FULL * ordered[k]]
-    if not late:  # everything it ordered came, so it ordered too little
-        amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} {_of(ordered[k], float(st.bldg_alloc_in_qty[b, k]))} 받음"
-                            for k in slots)
-        return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({amounts}; {stores()}; {money})"
-    return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)} ({money})"
+    amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} {_of(ordered[k], float(st.bldg_alloc_in_qty[b, k]))} 받음"
+                        for k in slots)
+    if runs is None:  # on the line itself: no side, and so no cause, can be named
+        return f"이번 주 투입이 95% 가동 기준의 경계(저장 정밀도로는 바로 아래와 구분 안 됨) — {amounts} ({money})"
+    less = _less_than_needed(st, b, slots, ordered)
+    late = [k for k in slots if not _at_least(float(st.bldg_alloc_in_qty[b, k]), ordered[k], FULL)]
+    if not late:  # at least 95 % of the order came and less than 95 % of the need: it ordered too little
+        return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({amounts}{less}; {stores()}; {money})"
+    return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)}{less} ({money})"
+
+
+def _less_than_needed(st, b: int, slots: list[int], ordered: dict[int, float]) -> str:
+    """The need beside an order that was cut below it (only lack of money does that); empty when it was not or is not known."""
+    parts = []
+    for k, need in (_need(st, b, slots) or {}).items():
+        if ordered[k] < need:
+            a, o = _pair(need, ordered[k])
+            parts.append(f"{_good(int(st.bldg_in_good_ids[b, k]))} 필요량 " + (a if a != o else f"{a}(주문보다 0.000001 미만 많음)"))
+    return ", " + ", ".join(parts) if parts else ""
 
 
 def _ran(st, b: int) -> bool:
@@ -215,7 +289,7 @@ def _heat_rejection(st, plants: list[int]) -> float | None:
 def _fuel_this_week(st, plants: list[int]) -> str:
     """What the power plants received this week, for next week; "as ordered" only when every order came in full. Empty when
     nothing was ordered or a plant's own line already gives the amounts."""
-    if any(float(st.bldg_min_input_ratio[b]) < FULL or int(st.bldg_is_bankrupt[b]) != 0 for b in plants):
+    if any(int(st.bldg_is_bankrupt[b]) != 0 or not _reaches(st, b, _input_slots(st, b), FULL) for b in plants):
         return ""
     orders = [(int(st.bldg_in_good_ids[b, k]), float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]))
               for b in plants for k in _input_slots(st, b) if float(st.bldg_submitted_in_qty[b, k]) > 0.0]
@@ -227,9 +301,12 @@ def _fuel_this_week(st, plants: list[int]) -> str:
 
 
 def _capacity_run(st, b: int, slots: list[int]) -> float | None:
-    """Level x crew x heat rejection of this week, as stage 5 used it: ``received / (need per level x input ratio)``. The
-    order must not stand in for it: this week's cash cuts the order, and would then move last week's figure. None when
+    """Level x crew x heat rejection of this week, as stage 5 used it: the need itself where it is known (``_need``), else
+    ``received / (need per level x input ratio)``. The order must not stand in for it: this week's cash cuts the order, and would then move last week's figure. None when
     nothing was received, or when a full ratio only bounds it (heat rejection below 1)."""
+    need = _need(st, b, slots)
+    if need is not None:
+        return need[slots[0]] / float(st.bldg_in_qty_per_lvl[b, slots[0]])
     ratio = float(st.bldg_min_input_ratio[b])
     if ratio <= 0.0 or (ratio >= 1.0 and float(st.bldg_efficiency[b]) < 1.0):
         return None
@@ -263,7 +340,19 @@ def last_week_input(st, plants: list[int], made: float) -> float | None:
         if run is None:
             return None
         full += _capacity(st, b) * run
-    return min(1.0, _ratio(made / full)) if full > 0.0 else None
+    return min(1.0, made / full) if full > 0.0 else None
+
+
+def _share_reaches(st, plants: list[int], share: float, limit: float) -> bool | None:
+    """The same question for last week, of which only the stored float32 is left (inside this week's generation): None when
+    ``limit`` lies within what the stored figures can be off by."""
+    if share <= 0.0:
+        return False
+    off = HALF_ULP * (1.0 + (len(plants) > 1)  # last week's ratio
+                      + any(float(st.bldg_efficiency[b]) < 1.0 for b in plants)  # this week's heat rejection
+                      + any(0.0 < float(st.bldg_min_input_ratio[b]) < 1.0 and _need(st, b, _input_slots(st, b)) is None
+                            for b in plants))  # this week's ratio, where the need is not known
+    return None if abs(share - limit) <= off * limit else share > limit
 
 
 def _power_line(st, r: int) -> str:
@@ -274,12 +363,18 @@ def _power_line(st, r: int) -> str:
               and (int(st.bldg_is_bankrupt[b]) == 0 or float(st.bldg_expected_wages[b]) > 0.0)]  # bankrupt only since stage 7: it ran
     made, need, _price, short = (float(x) for x in st.region_local_goods[r, LOCAL_ELECTRICITY])
     share, heat = last_week_input(st, plants, made), _heat_rejection(st, plants)
-    low = share is not None and share < FULL
-    if not (low or short > 0.0 or (share is None and _below_size(st, plants, made))):
+    runs = None if share is None else _share_reaches(st, plants, share, FULL)
+    low, edge = share is not None and runs is False, share is not None and runs is None
+    if not (low or edge or short > 0.0 or (share is None and _below_size(st, plants, made))):
         return ""
     why = []
     if low:
-        why.append(f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{_pct(share)}{'이었' if 0.0 < share < 0.01 else '였'}기 때문. 발전은 지난주에 받은 물자로 돌아감")
+        one = _share_reaches(st, plants, share, ONE)
+        text = _share_text(share, one)
+        why.append(f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{text}{'이었' if text.endswith('미만') else '였'}기 때문"
+                   + ("(저장 정밀도로는 1% 바로 아래와 구분 안 됨)" if one is None else "") + ". 발전은 지난주에 받은 물자로 돌아감")
+    if edge:
+        why.append("지난주 투입이 95% 가동 기준의 경계였음(저장 정밀도로는 바로 아래와 구분 안 됨)")
     if heat is not None and heat < FULL:  # this week's own reason, kept apart from last week's fuel
         why.append(f"이번 주 방열이 발전소에 필요한 양의 {_pct(heat)}{'이었' if 0.0 < heat < 0.01 else '였'}음")
         if share is None:

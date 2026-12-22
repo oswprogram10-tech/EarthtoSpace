@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M4 우주 기지 정지 원인 표시 R6(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R6 — 1%와 95% 경계를 저장된 근삿값이 아니라 받은 양·필요량으로 판정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r6`, R5 `0e38da3` + main `40de571`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r6_report.md`). 0.9999996%가 1%로, 정확히 95%가 "돈이 모자라 적게 주문"으로 나오던 것을 고침. 저장 정밀도로 구분할 수 없는 값은 경계 문구로 적음. 95% 기준과 규칙·저장·해시 변화 없음. Windows 실기 미검증.
+
 M4 우주 기지 정지 원인 표시 R5(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R5 — 아주 작은 양수를 0으로, 거의 전량을 전량으로 보여 주던 표시 경계 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r5`, R4 `d4ea541` + main `854da49`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r5_report.md`). 0은 실제 0일 때만, 그 밖의 1% 미만은 "1% 미만", 0.001 미만 수량은 "0.001 미만", 전량에 조금 못 미치면 "전량보다 0.000001 미만 모자라게"로 적음. 95% 가동 기준과 규칙·저장·해시 변화 없음. Windows 실기 미검증.
 
 M4 우주 기지 정지 원인 표시 R4(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R4 — R3의 Windows P2 두 건 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r4`, R3 `130fcd4` + main `17d3b49`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r4_report.md`). 방열판이 멈춰 발전이 0인 주를 지난주 연료 0%로 적지 않고, 이번 주 방열 비율을 따로 적으며 지난주 투입은 알 수 없음으로 둠. "주문대로 받아"는 주문과 수령이 정확히 같을 때만, 아니면 수량을 적음. 238개 조합 대조. 규칙·가격·저장·해시 변화 없음. Windows 실기 미검증.
