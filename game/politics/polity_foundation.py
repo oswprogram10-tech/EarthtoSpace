@@ -421,8 +421,9 @@ def _delegation_fact(st, r: int) -> Fact:
     return Fact("통치 위임", KNOWN, text + (f", 끝난 기록 {ended}건" if ended else "") + (f", 시작 전 {future}건" if future else ""))
 
 
-def _shown(st, p_cid: int, r: int) -> bool:
-    """The page's one visibility rule: an unexplored space site is shown only to the country that governs it."""
+def site_shown(st, p_cid: int, r: int) -> bool:
+    """The one visibility rule of the screens (this page and game.core.state_diff): an unexplored space site is shown
+    only to the country that governs it."""
     return (int(st.region_layer[r]) == K.LAYER_EARTH or bool(st.region_explored[r] != 0)
             or int(st.region_owner_country_id[r]) == p_cid)
 
@@ -433,7 +434,7 @@ def _where_owned(st, p_cid: int, rows: np.ndarray) -> str:
     count: dict[str, int] = {}
     hidden = 0
     for r in st.bldg_region_id[rows].tolist():
-        if not _shown(st, p_cid, r):
+        if not site_shown(st, p_cid, r):
             hidden += 1
             continue
         f = _country_fact(st, "", int(st.region_owner_country_id[r]), "다스리는 나라 없음")
@@ -494,7 +495,7 @@ def _settlements(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[t
     rows, hidden = [], False
     for r in np.nonzero(st.region_layer != K.LAYER_EARTH)[0].tolist():
         owner, explored = int(st.region_owner_country_id[r]), bool(st.region_explored[r] != 0)
-        if not _shown(st, p_cid, r):
+        if not site_shown(st, p_cid, r):
             hidden = True
             continue
         here = st.bldg_region_id == r
