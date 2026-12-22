@@ -64,6 +64,8 @@ class SimWorker(QThread):
 
     state_diff_ready = Signal(object)
     status_message = Signal(str)
+    # A later order of the player was taken: an older refusal (last_refusal) still on the status line is out of date
+    refusal_over = Signal()
     save_finished = Signal(str)
     load_finished = Signal(object)
     # ETS-M4-6: a Belgium pilot save restored its own player (row); emitted after load_finished so the window can
@@ -109,6 +111,7 @@ class SimWorker(QThread):
         # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
         # their existing queue semantics.
         self._timeline = 0
+        self.last_refusal = ""  # the last "... 거부 — ..." text sent through status_message
 
     @property
     def player_country_id(self) -> int:
@@ -275,7 +278,8 @@ class SimWorker(QThread):
                 self._core.enqueue_commands(ai_cmds)
 
         self._core.step_week()
-        self._report_player_rejections(p_cid)
+        if not self._report_player_rejections(p_cid) and player_cmds:
+            self.refusal_over.emit()
         for ev in self._core.last_week_events:
             if ev.get("type") == "SUBJECT_RELEASED" and ev.get("play_as"):
                 p_cid = int(ev["new_country_id"])
@@ -288,42 +292,48 @@ class SimWorker(QThread):
             speed=speed,
         ), self._timeline)
 
-    def _report_player_rejections(self, p_cid: int) -> None:
-        """Tell the player why one of their orders was refused (D01; tech reasons in Korean)."""
+    def _say_refused(self, text: str) -> None:
+        self.last_refusal = text
+        self.status_message.emit(text)
+
+    def _report_player_rejections(self, p_cid: int) -> bool:
+        """Tell the player why one of their orders was refused (D01; tech reasons in Korean); True if one was."""
+        refused = False
         for cmd, reason in self._core.last_command_rejections:
             if int(getattr(cmd, "country_id", -1)) != int(p_cid):
                 continue
+            refused = True
             if str(reason).startswith("M43C_") or (
                     isinstance(cmd, SelectTechCommand) and self._core.state.m43_farm
                     and cmd.tech_id == _farm.PILOT_TECH.tech_id):
                 # ETS-M43-C farm pilot (research and farm method refusals, Korean text)
                 what = "연구 착수 거부 — " + _farm.PILOT_TECH.name if isinstance(cmd, SelectTechCommand) else "농장 생산 방식 거부"
                 text = _farm.REASON_KO.get(str(reason), TECH_REJECT_REASON_TEXT.get(str(reason), str(reason)))
-                self.status_message.emit(f"{what}: {text}")
+                self._say_refused(f"{what}: {text}")
             elif isinstance(cmd, SelectTechCommand):
                 tid = TECH_INDEX_BY_ID.get(cmd.tech_id, -1)
                 name = TECH_SPECS[tid].name if tid >= 0 else cmd.tech_id
                 text = TECH_REJECT_REASON_TEXT.get(reason, reason)
                 if reason == "TECH_PREREQ_MISSING" and tid >= 0:
                     text += ": " + ", ".join(missing_tech_prerequisites(self._core.state, int(p_cid), tid))
-                self.status_message.emit(f"연구 착수 거부 — {name}: {text}")
+                self._say_refused(f"연구 착수 거부 — {name}: {text}")
             elif type(cmd).__name__ in ("ProposeBillCommand", "WithdrawBillCommand") or reason == "R01_USE_BILL":
                 from game.politics.bills import REASON_KO  # M4-2.1C: the same text the panel shows
 
-                self.status_message.emit(f"법안 명령 거부 — {REASON_KO.get(str(reason), reason)}")
+                self._say_refused(f"법안 명령 거부 — {REASON_KO.get(str(reason), reason)}")
             elif str(reason).startswith(("M44A_", "M44CU_")):
                 from game.diplomacy.treaties import REASON_KO as _TREATY_KO  # the same text the treaty tab shows
 
-                self.status_message.emit(f"조약 명령 거부 — {_TREATY_KO.get(str(reason), reason)}")
+                self._say_refused(f"조약 명령 거부 — {_TREATY_KO.get(str(reason), reason)}")
             elif type(cmd).__name__ in ("PlaceReliefOrderCommand", "CancelReliefOrderCommand") \
                     or str(reason).startswith("M45_"):
                 from game.economy.relief_pilot import REASON_KO as _RELIEF_KO  # the same text the relief tab shows
 
-                self.status_message.emit(f"구호 조달 명령 거부 — {_RELIEF_KO.get(str(reason), reason)}")
+                self._say_refused(f"구호 조달 명령 거부 — {_RELIEF_KO.get(str(reason), reason)}")
             elif type(cmd).__name__ == "AckJournalCommand" or str(reason).startswith("M5A_"):
                 from game.history.civil_journal import REASON_KO as _JOURNAL_KO  # the same text the journal tab shows
 
-                self.status_message.emit(f"역사 저널 확인 거부 — {_JOURNAL_KO.get(str(reason), reason)}")
+                self._say_refused(f"역사 저널 확인 거부 — {_JOURNAL_KO.get(str(reason), reason)}")
             elif type(cmd).__name__ == "SettlementCommand" or str(reason).startswith("M5B_"):
                 from game.space import settlement as _settle  # the same rule and text the settlement tab shows
 
@@ -332,15 +342,16 @@ class SimWorker(QThread):
                 if str(reason) == "M5B_SUPPORT":
                     text += ": " + " / ".join(_settle.support_failures(
                         _settle.support_gates(self._core.state, int(getattr(cmd, "count", 0)))))
-                self.status_message.emit(f"{site_ko} 정착 명령 거부 — {text}")
+                self._say_refused(f"{site_ko} 정착 명령 거부 — {text}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
-                self.status_message.emit(f"주 편집 거부 — {reason_text(str(reason))}")
+                self._say_refused(f"주 편집 거부 — {reason_text(str(reason))}")
             elif isinstance(cmd, BuildModuleCommand):
-                self.status_message.emit(f"증설 거부 — {build_reject_text(str(reason))}")
+                self._say_refused(f"증설 거부 — {build_reject_text(str(reason))}")
             else:
-                self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
+                self._say_refused(f"명령 거부 — {type(cmd).__name__}: {reason}")
+        return refused
 
     def _try_load(self, load_p: str, p_cid: int, speed: int) -> int | None:
         """Load a save beside the running game and swap only if every check passes (D02).

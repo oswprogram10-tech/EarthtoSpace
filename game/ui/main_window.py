@@ -212,6 +212,7 @@ class MainWindow(QMainWindow):
 
         self.worker.state_diff_ready.connect(self._on_state_diff)
         self.worker.status_message.connect(self._on_status_message)
+        self.worker.refusal_over.connect(self._clear_refusal_notice)
         self.worker.load_failed.connect(self._on_load_failed)
         self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
         self.worker.pilot_player_restored.connect(self._on_pilot_player_restored)
@@ -1003,6 +1004,12 @@ class MainWindow(QMainWindow):
             return
         self._lbl_status.setText(msg)
 
+    def _clear_refusal_notice(self) -> None:
+        """Take an old refusal off the status line (a new order was sent or taken); any other message stays."""
+        old = self.worker.last_refusal
+        if old and self._lbl_status.text() == old:
+            self._lbl_status.setText("준비 완료")
+
     def _show_map_notice(self) -> None:
         """The map warning badge over the map's top-right corner: shown while a map warning is in force."""
         notice, tip = getattr(self, "_map_notice", ("", ""))
@@ -1106,6 +1113,7 @@ class MainWindow(QMainWindow):
 
         if isinstance(cmd, BuildModuleCommand) and int(cmd.timeline) < 0:
             cmd = dataclasses.replace(cmd, timeline=int(self._ui_timeline))
+        self._clear_refusal_notice()
         self.worker.enqueue_command(cmd)
 
     def _on_load_failed(self, reason: str) -> None:
