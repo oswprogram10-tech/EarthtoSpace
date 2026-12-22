@@ -1,0 +1,382 @@
+"""ETS-M4-POWER-OUTAGE-CAUSE-R2: the cause line only claims what the finished week proves, and tells this week's
+generation (made from last week's inputs) from this week's purchase (used next week).
+
+Windows review of R1, 2035 Arcadia, seed 1000, all AI: P1 a reactor with 5 fuel in its store, 4.5 ordered and money for 1.4
+was told "the store is short"; P2 one week after an unpaid order the base was dark and the line was gone."""
+
+from __future__ import annotations
+
+import copy
+import html
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
+from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
+
+from game.core import plant_cause as pc  # noqa: E402
+from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_LIFE_SUPPORT  # noqa: E402
+from game.core.experiment_save import context_of  # noqa: E402
+from game.core.persistence import load_simulation, save_simulation  # noqa: E402
+from game.core.state_diff import build_state_diff  # noqa: E402
+
+FUEL = int(GOOD_ID_BY_CODE["goods.nuclear_fuel"])
+SP = FUEL - STOCKPILE_OFFSET
+STORE = "창고 재고가 주문보다 적었음"
+CASH = "창고에는 있었지만 이번 주 구매용으로 잡아 둔 돈이 모자람"
+BOTH = "창고 재고도 이번 주 구매용으로 잡아 둔 돈도 모자람"
+NEUTRAL = "기록만으로 알 수 없음"
+
+
+@pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
+def w197(request):
+    """The review's own run: 197 AI weeks. Tests work on copies."""
+    core = _core(request.param, seed=1000)
+    for _ in range(197):
+        _week(core)
+    assert int(core.state.current_week) == 197
+    return request.param, core
+
+
+def _branch(core, *, stock: float | None = None, spare_cash: float | None = None, cash: float | None = None):
+    """A copy whose Arcadia reactor starts W198 with this store and this cash (``spare_cash``: beyond the wages)."""
+    c = copy.deepcopy(core)
+    st = c.state
+    r = int(st.region_code_to_idx["mars_arcadia"])
+    b = _reactor(st, r)
+    if stock is not None:
+        st.region_stockpile[r, SP] = stock
+    if spare_cash is not None:
+        cash = spare_cash + float(st.bldg_employed_by_prof[b].sum()) * float(st.bldg_wage_rate[b])
+    if cash is not None:
+        st.bldg_cash_reserve[b] = cash
+    return c, st, r, b
+
+
+def _line(st, r: int, b: int) -> str:
+    return next((x for x in pc.base_lines(st, r) if x.startswith(st.bldg_display_names[b] + ":")), "")
+
+
+def _own(core, r: int):
+    diff = build_state_diff(core, player_country_id=int(core.state.region_owner_country_id[r]))
+    return diff, next(x for x in diff.regions if x.region_id == r)
+
+
+def _slot(st, b: int) -> int:
+    return next(k for k in range(4) if int(st.bldg_in_good_ids[b, k]) == FUEL)
+
+
+# ------------------------------------------------------------------------------------------------ P1, three ways
+def test_p1_money_ran_out_beside_a_store_that_was_never_short(w197):
+    on, base = w197
+    core, st, r, b = _branch(base, stock=5.0, spare_cash=1620.927)
+    _week(core)
+    k = _slot(st, b)
+    order, got, left = float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]), float(st.region_stockpile[r, SP])
+    assert order == pytest.approx(4.5) and got + left == pytest.approx(5.0) and got < order
+    if on:  # the review's figures
+        price = float(st.market_current_price[int(st.region_market_id[r]), FUEL])
+        assert (got, left, price) == pytest.approx((1.405640, 3.594360, 1153.159366), abs=1e-5)
+        assert left < order  # what fooled R1: the store after the plant took its share
+        assert "주문 4.5 중 1.406 받음" in _line(st, r, b) and "주말 비축 3.594" in _line(st, r, b)
+    line = _line(st, r, b)
+    assert pc.why_short(st, r, b, k) == pc.CASH
+    assert CASH in line and STORE not in line and "주말 시설 현금" in line and "다음 주 발전이 줄어듦" in line
+
+
+def test_p1_same_store_with_the_cash_back(w197):
+    on, base = w197
+    core, st, r, b = _branch(base, stock=5.0)
+    _week(core)
+    k = _slot(st, b)
+    got = float(st.bldg_alloc_in_qty[b, k])
+    if on:  # the plant may use its own cash: the whole order comes and nothing is said
+        assert got == pytest.approx(4.5) and float(st.region_stockpile[r, SP]) == pytest.approx(0.5)
+        assert pc.base_lines(st, r) == ()
+    else:  # without the rules the week's money is capped at an earlier price: rich plant, same true answer
+        assert got < 0.95 * 4.5 and float(st.bldg_cash_reserve[b]) > 100_000.0
+        assert pc.why_short(st, r, b, k) == pc.CASH and "구매할 때의 돈과 다름" in _line(st, r, b)
+
+
+def test_p1_a_store_that_really_was_short(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base, stock=1.575)
+    _week(core)
+    k = _slot(st, b)
+    assert float(st.bldg_alloc_in_qty[b, k]) == pytest.approx(1.575) and float(st.region_stockpile[r, SP]) == pytest.approx(0.0, abs=1e-9)
+    line = _line(st, r, b)
+    assert pc.why_short(st, r, b, k) == pc.STORE
+    assert STORE in line and "주문 4.5 중 1.575 받음" in line and "모자람(시장" not in line
+
+
+def test_store_and_money_both_short(w197):
+    on, base = w197
+    core, st, r, b = _branch(base, stock=3.0, spare_cash=1100.0)
+    _week(core)
+    k = _slot(st, b)
+    got, left = float(st.bldg_alloc_in_qty[b, k]), float(st.region_stockpile[r, SP])
+    assert float(st.bldg_submitted_in_qty[b, k]) == pytest.approx(4.5) and got + left == pytest.approx(3.0) and left > 0.01
+    assert pc.why_short(st, r, b, k) == pc.BOTH and BOTH in _line(st, r, b)
+
+
+# ------------------------------------------------------------------------------------------------ P2, W198 and W199
+def test_p2_the_dark_week_keeps_its_reason_after_the_next_order_succeeded(w197):
+    on, base = w197
+    core, st, r, b = _branch(base, cash=1.0)
+    _week(core)  # W198: nothing ordered, still generating from W197's fuel
+    el = st.region_local_goods[r, LOCAL_ELECTRICITY]
+    assert float(el[0]) == pytest.approx(360.0) and float(st.bldg_submitted_in_qty[b].sum()) == 0.0
+    lines = pc.base_lines(st, r)
+    assert len(lines) == 1 and "살 돈이 없어 주문하지 못함" in lines[0] and "다음 주 발전이 줄어듦" in lines[0]
+    assert "주말 시설 현금 $5,329(구매할 때의 돈과 다름)" in lines[0]  # not the $1 it had when it ordered
+    _week(core)  # W199: dark
+    el = st.region_local_goods[r, LOCAL_ELECTRICITY]
+    assert float(el[0]) == 0.0 and float(el[1]) == pytest.approx(190.0)
+    lines = pc.base_lines(st, r)
+    assert lines and lines[0].startswith("이번 주 발전 0, 수요 190에 모자람 — 지난주 투입이 0%였기 때문")
+    if on:  # this week's order came in full: R1 said nothing here
+        assert float(st.bldg_min_input_ratio[b]) >= pc.FULL and len(lines) == 1
+        assert "이번 주에는 주문대로 받아 다음 주 발전에 쓰임" in lines[0]
+    else:  # the price rose in the same week: next week will be short again, and that is said apart
+        assert float(st.bldg_min_input_ratio[b]) < pc.FULL and len(lines) == 2
+        assert "주문대로" not in lines[0] and CASH in lines[1]
+    assert _own(core, r)[1].support_causes == lines
+    _week(core)
+    if on:
+        assert float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]) == pytest.approx(360.0) and pc.base_lines(st, r) == ()
+
+
+def test_partly_fuelled_week_is_read_back_from_the_generation(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base, stock=1.575)
+    _week(core)
+    st.region_stockpile[r, SP] = 900.0
+    _week(core)
+    assert float(st.region_local_goods[r, LOCAL_ELECTRICITY, 0]) == pytest.approx(0.35 * 360.0, rel=1e-4)
+    assert "이번 주 발전 126" in pc.base_lines(st, r)[0] and "지난주 투입이 35%였기 때문" in pc.base_lines(st, r)[0]
+
+
+# ------------------------------------------------------------------------------------------------ no false certainty
+def test_every_claim_matches_the_store_the_settlement_really_saw(w197, monkeypatch):
+    """Independent check: the store and the money are recorded at the settlement itself, for every space base, with stores
+    and cash drawn at random; a named cause must be the true one (staying neutral is allowed, being wrong is not)."""
+    import game.core.engine as engine
+
+    _on, base = w197
+    seen: dict = {}
+    real = engine.stage4_clear_markets_and_trade
+
+    def spy(state, *a, **kw):
+        seen["store"] = state.region_stockpile.copy()
+        return real(state, *a, **kw)
+
+    monkeypatch.setattr(engine, "stage4_clear_markets_and_trade", spy)
+    rng = np.random.default_rng(7)
+    named = {pc.CASH: 0, pc.STORE: 0, pc.BOTH: 0, pc.UNKNOWN: 0}
+    for _ in range(12):
+        core = copy.deepcopy(base)
+        st = core.state
+        plants = np.flatnonzero((st.bldg_tier <= TIER_LIFE_SUPPORT) & (st.bldg_level > 0) & (st.region_has_atmosphere[st.bldg_region_id] == 0))
+        for b in plants:
+            r = int(st.bldg_region_id[b])
+            for k in range(4):
+                sp = int(st.bldg_in_good_ids[b, k]) - STOCKPILE_OFFSET
+                if 0 <= sp < st.region_stockpile.shape[1] and rng.random() < 0.7:
+                    st.region_stockpile[r, sp] = rng.uniform(0.0, 2.0) * max(1.0, float(st.bldg_submitted_in_qty[b, k]))
+            if rng.random() < 0.5:
+                st.bldg_cash_reserve[b] = rng.uniform(1.0, 8.0) * max(1.0, float(st.bldg_expected_wages[b]))
+        _week(core)
+        for b in plants:
+            r = int(st.bldg_region_id[b])
+            for k in range(4):
+                sp, order = int(st.bldg_in_good_ids[b, k]) - STOCKPILE_OFFSET, float(st.bldg_submitted_in_qty[b, k])
+                got = float(st.bldg_alloc_in_qty[b, k])
+                if not 0 <= sp < st.region_stockpile.shape[1] or order <= 0.0 or got >= pc.FULL * order:
+                    continue
+                same = (st.bldg_region_id == r) & (st.bldg_tier <= TIER_LIFE_SUPPORT)
+                orders = float(st.bldg_submitted_in_qty[(st.bldg_in_good_ids == sp + STOCKPILE_OFFSET) & same[:, None]].sum())
+                offered = order * min(1.0, float(seen["store"][r, sp]) / orders)
+                short, broke = offered < order * (1.0 - 1e-9), got < offered * (1.0 - 1e-9)
+                why = pc.why_short(st, r, int(b), k)
+                named[why] += 1
+                assert why == pc.UNKNOWN or (why in (pc.STORE, pc.BOTH) and short) or (why == pc.CASH and broke), (r, b, k)
+                assert why != pc.STORE or not broke, (r, b, k)
+                assert why != pc.BOTH or broke, (r, b, k)
+    assert named[pc.CASH] >= 20 and named[pc.STORE] >= 20 and named[pc.BOTH] >= 1, named
+
+
+def test_no_cause_is_claimed_when_the_week_does_not_prove_one(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base, stock=1.575)
+    _week(core)
+    k = _slot(st, b)
+    # something else used this fuel during the week, more than the shortage: the store may have been full at the settlement
+    st.tick_goods_consumed[FUEL] += 10.0
+    line = _line(st, r, b)
+    assert pc.why_short(st, r, b, k) == pc.UNKNOWN
+    assert NEUTRAL in line and "주문 4.5 중 1.575 받음" in line and STORE not in line and CASH not in line
+
+
+def test_local_production_after_the_settlement_is_not_taken_for_old_stock(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base, stock=1.575)
+    _week(core)
+    k = _slot(st, b)
+    # a plant of the base made fuel after the settlement (stage 5): 4 more in the store now, none of it was there before
+    maker = next(x for x in range(st.bldg_id.shape[0]) if int(st.bldg_region_id[x]) == r and int(st.bldg_tier[x]) == TIER_LIFE_SUPPORT)
+    st.bldg_out_good_ids[maker, 3], st.bldg_out_qty_per_lvl[maker, 3] = FUEL, 4.0 / float(st.bldg_level[maker])
+    st.bldg_min_input_ratio[maker] = 1.0
+    st.region_stockpile[r, SP] += 4.0
+    assert pc.why_short(st, r, b, k) != pc.CASH and CASH not in _line(st, r, b)
+
+
+def test_a_market_wide_good_shows_order_and_receipt_only(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base)
+    k = _slot(st, b)
+    st.bldg_in_good_ids[b, k] = 1  # a good without a store
+    st.bldg_submitted_in_qty[b, k], st.bldg_alloc_in_qty[b, k], st.bldg_min_input_ratio[b] = 4.0, 1.0, 0.25
+    line = _line(st, r, b)
+    assert "주문 4 중 1 받음" in line and NEUTRAL in line and "주말 비축" not in line
+
+
+def test_a_plant_that_was_not_there_when_orders_were_made(w197):
+    """No crew was counted, so nothing proves that money kept it from ordering."""
+    _on, base = w197
+    core, st, r, b = _branch(base)
+    st.bldg_submitted_in_qty[b], st.bldg_alloc_in_qty[b] = 0.0, 0.0
+    st.bldg_expected_wages[b], st.bldg_min_input_ratio[b] = 0.0, 0.0
+    line = _line(st, r, b)
+    assert "이번 주 주문 없음" in line and "살 돈이 없어" not in line
+
+
+def test_power_short_for_another_reason_names_none(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base)
+    st.region_local_goods[r, LOCAL_ELECTRICITY] = (360.0, 500.0, 1.0, 0.28)  # full generation, more demand
+    assert pc.last_week_input(st, [b], 360.0) == pytest.approx(1.0)
+    line = pc.base_lines(st, r)[0]
+    assert "수요 500에 모자람" in line and NEUTRAL in line and "였기 때문" not in line
+
+
+# ------------------------------------------------------------------------------------------------ read only, saves, #43
+def test_reading_is_free_and_a_save_says_the_same(w197, tmp_path):
+    _on, base = w197
+    core, st, r, b = _branch(base, stock=5.0, spare_cash=1620.927)
+    _week(core)
+    before = core.get_state_hash()
+    arrays = {k: v.copy() for k, v in vars(st).items() if isinstance(v, np.ndarray)}
+    lines = pc.base_lines(st, r)
+    assert lines and core.get_state_hash() == before
+    assert all(np.array_equal(getattr(st, k), v, equal_nan=v.dtype.kind == "f") for k, v in arrays.items())
+    back = load_simulation(save_simulation(core, tmp_path / "cause.sav"), experiment=context_of(core))
+    assert back.get_state_hash() == before and pc.base_lines(back.state, r) == lines
+
+
+def test_another_countrys_unexplored_base_stays_hidden(w197):
+    _on, base = w197
+    core, st, r, b = _branch(base, cash=1.0)
+    _week(core)
+    _week(core)
+    st.region_explored[r] = 0
+    other = next(c for c in range(st.country_id.shape[0]) if c != int(st.region_owner_country_id[r]))
+    row = next(x for x in build_state_diff(core, player_country_id=other).regions if x.region_id == r)
+    assert pc.base_lines(st, r) and row.hidden and row.support_causes == ()
+
+
+# ------------------------------------------------------------------------------------------------ the panel at 100 % and 125 %
+SIZES = ((520, 700), (260, 700), (260, 260))
+
+
+def measure() -> list[dict]:
+    """The dark week with a second line for this week's purchase (the longest text), then an unexplored base, then back."""
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    import m46_1836_closeout_r2_23 as r2
+
+    from game.ui.panels.region_inspector import RegionInspectorPanel
+
+    core = _core(True, seed=42)
+    for _ in range(3):
+        core.step_week()
+    st = core.state
+    r = int(st.region_code_to_idx["mars_arcadia"])
+    b = _reactor(st, r)
+    st.bldg_cash_reserve[b] = 1.0
+    core.step_week()
+    st.region_stockpile[r, SP] = 1.0
+    core.step_week()
+    diff, row = _own(core, r)
+    assert len(row.support_causes) >= 2
+    hidden = next(x.region_id for x in diff.regions if x.hidden)
+    rows = []
+    for w, h in SIZES:
+        panel = RegionInspectorPanel()
+        panel.update_state(diff)
+        panel.resize(w, h)
+        panel.show()
+        app.processEvents()
+        panel._tabs.setCurrentIndex(0)
+        app.processEvents()
+        for rid in (r, hidden, r):
+            panel.set_selected_region(rid)
+            m = r2.overview_metrics(panel)
+            m.pop("tabs")
+            rows.append({"scale": os.environ.get("QT_SCALE_FACTOR", "1"), "size": [w, h], "own": rid == r,
+                         "text": panel.overview_text(), "causes": [html.escape(x) for x in row.support_causes],
+                         "label_width": panel._overview_lbl.width(),
+                         "viewport_width": panel._overview_scroll.viewport().width(), **m})
+        panel.close()
+        panel.deleteLater()
+        app.processEvents()
+    return rows
+
+
+def check(rows: list[dict]) -> None:
+    assert len(rows) == 3 * len(SIZES)
+    for x in rows:
+        assert x["label_height"] == x["needed"] > 0 and x["full_height"] and x["last_line_reachable"], x
+        assert not x["hbar_visible"] and x["label_width"] <= x["viewport_width"], x  # wraps, never scrolls sideways
+        if x["own"]:
+            assert all(c in x["text"] for c in x["causes"]) and "이번 주 발전 0" in x["text"], x
+        else:
+            assert "⚠" not in x["text"] and "이번 주 발전" not in x["text"], x
+
+
+@pytest.fixture
+def font_ready(game_font):  # noqa: F811
+    pytest.importorskip("PySide6")
+
+
+def test_the_lines_fit_at_100_percent(font_ready):
+    check(measure())
+
+
+def test_the_lines_fit_at_125_percent_in_its_own_process():
+    """QT_SCALE_FACTOR must be set before Qt starts, so this runs the same check in a fresh process."""
+    pytest.importorskip("PySide6")
+    env = dict(os.environ, QT_SCALE_FACTOR="1.25", QT_QPA_PLATFORM="offscreen")
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(ROOT), env.get("PYTHONPATH", "")) if p)
+    res = subprocess.run([sys.executable, str(Path(__file__))], cwd=ROOT, env=env, capture_output=True, text=True,
+                         timeout=600)
+    assert res.returncode == 0, res.stdout[-2000:] + res.stderr[-2000:]
+    rows = [json.loads(ln) for ln in res.stdout.splitlines() if ln.startswith("{")]
+    assert rows and all(x["scale"] == "1.25" for x in rows)
+    check(rows)
+
+
+if __name__ == "__main__":
+    for item in measure():
+        print(json.dumps(item))

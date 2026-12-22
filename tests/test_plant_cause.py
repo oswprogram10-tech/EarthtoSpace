@@ -57,7 +57,7 @@ def test_no_cash_beside_a_full_fuel_store():
     core.step_week()
     line = _line(st, r, b)
     assert fuel > 100.0 and st.bldg_submitted_in_qty[b].sum() == 0.0
-    assert "투입 0%" in line and "살 돈이 없어 주문하지 못함" in line and "핵연료 비축" in line
+    assert "투입 0%" in line and "살 돈이 없어 주문하지 못함" in line and "핵연료 주말 비축" in line and "주말 시설 현금" in line
     assert line in next(x for x in _own_diff(core, r).regions if x.region_id == r).support_causes
 
 
@@ -88,7 +88,7 @@ def test_an_empty_store_with_plenty_of_cash():
     core.step_week()
     line = _line(st, r, b)
     assert st.bldg_cash_reserve[b] > 10.0 * st.bldg_expected_wages[b]
-    assert "창고에 물자가 모자람" in line and "비축 0" in line and "살 돈" not in line
+    assert "창고 재고가 주문보다 적었음" in line and "주말 비축 0" in line and "살 돈" not in line
     assert _line(st, r, reactor) == ""  # the reactor beside it is fine
 
 

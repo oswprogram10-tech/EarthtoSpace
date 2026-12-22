@@ -1,26 +1,128 @@
-"""Why a space base's heat-rejection, power or life-support plant ran below full last week (read only).
+"""Why a space base's heat-rejection, power or life-support plant ran below full (read only).
 
 A dying base looked the same whatever killed it. Two real cases (2035, Neo Bennu): the reactor stood beside 809 fuel and
 ordered none because its cash only covered the wages; and the ice store was empty while the plant had plenty of cash. These
-lines only tell such cases apart from the finished week's own figures. No rule, order, payment or saved value is touched."""
+lines only tell such cases apart from the finished week's own figures. No rule, order, payment or saved value is touched.
+
+R2: a cause is named only when the finished week proves it; otherwise the line gives the order and the receipt and says so.
+The store on the screen is the one left AFTER the plant was served, so comparing it with the order proves nothing (5 fuel in
+the store, 4.5 ordered, money for 1.4: 3.6 left, and the store was never short). What proves it is the settlement itself
+(game.economy.market, strategic goods): every support plant is offered ``order * min(1, store / orders of the support
+plants)`` and takes less only when its money for the week runs out. The store at that moment is bounded by the week's end:
+
+- from below: what is left, less what the base made of the good later in the week, plus what the plants took;
+- from above: exports never take a store below its 20 % reserve, so a store that ended under it exported nothing; then only
+  other uses of the week (construction; ``tick_goods_consumed`` beyond the buildings' own inputs) can have lowered it.
+
+"Money for the week" is not the plant's cash: stage 3 sets aside at most 1.5 times the order at an earlier price, so a rich
+plant can run out of it. The cash on the screen is the week's end, after sales, wages and the refund of what was not spent.
+
+Timing (stages 2 to 6 of a week): power and heat rejection run on the inputs received the week BEFORE, oxygen and water on
+this week's. So an unpaid order darkens the base a week later, in a week whose own order may be complete."""
 
 from __future__ import annotations
+
+import numpy as np
 
 from game.core.constants import (
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
+    LOCAL_ELECTRICITY,
+    LOCAL_GOOD_OFFSET,
+    LOCAL_OXYGEN,
+    LOCAL_WATER,
     MARKET_GOOD_COUNT,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
     TIER_LIFE_SUPPORT,
+    TIER_POWER,
+    TIER_RADIATOR,
 )
 
 FULL = 0.95  # above this share of the week's inputs the plant counts as running
+RESERVE = 0.20  # the share of a store no export may touch (game.economy.market)
+EPS = 1e-6
+
+CASH, STORE, BOTH, UNKNOWN = "cash", "store", "both", "unknown"
 
 
 def _good(gid: int) -> str:
     code = GOOD_CODE_BY_ID[gid]
     return GOOD_DISPLAY_NAMES.get(code, code)
+
+
+def _n(x: float) -> str:
+    """Small amounts keep their decimals: 1.406 of 4.5 is the whole story."""
+    return f"{x:,.0f}" if x >= 100.0 else f"{x:,.3f}".rstrip("0").rstrip(".")
+
+
+def _input_slots(st, b: int) -> list[int]:
+    return [k for k in range(st.bldg_in_good_ids.shape[1])
+            if 0 <= int(st.bldg_in_good_ids[b, k]) < MARKET_GOOD_COUNT and float(st.bldg_in_qty_per_lvl[b, k]) > 0.0]
+
+
+def _store(st, r: int, gid: int) -> float | None:
+    """What is left at the week's end, or None for a good that has no store."""
+    sp = gid - STOCKPILE_OFFSET
+    return float(st.region_stockpile[r, sp]) if 0 <= sp < STOCKPILE_COUNT else None
+
+
+def why_short(st, r: int, b: int, k: int) -> str:
+    """CASH, STORE or BOTH when the finished week proves why slot ``k`` of plant ``b`` got less than it ordered."""
+    gid = int(st.bldg_in_good_ids[b, k])
+    left = _store(st, r, gid)
+    if left is None:
+        return UNKNOWN  # a market-wide good: the week keeps no figure that tells the market's supply from the money
+    here = np.asarray(st.bldg_region_id) == r
+    uses = np.asarray(st.bldg_in_good_ids) == gid
+    support = uses & (here & (np.asarray(st.bldg_tier) <= TIER_LIFE_SUPPORT))[:, None]
+    orders = float(st.bldg_submitted_in_qty[support].sum())
+    taken = float(st.bldg_alloc_in_qty[support].sum())
+    order, got = float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k])
+    if order <= 0.0 or orders <= 0.0:
+        return UNKNOWN
+    makes = (np.asarray(st.bldg_out_good_ids) == gid) & here[:, None]
+    made = np.asarray(st.bldg_out_qty_per_lvl) * (np.asarray(st.bldg_level) * np.asarray(st.bldg_min_input_ratio))[:, None]
+    least = max(0.0, left - float(made[makes].sum())) + taken  # the store the plants were served from: at least this
+    paid_out = got < order * min(1.0, least / orders) - EPS * order
+    other_use = float(st.tick_goods_consumed[gid]) - float(st.bldg_alloc_in_qty[uses].sum())
+    slack = EPS * max(1.0, float(st.tick_goods_consumed[gid]))
+    most = left + max(0.0, other_use) + slack
+    # under the reserve, so nothing was exported; and the week's own ledger is there to bound the other uses
+    bounded = other_use >= -slack and most < RESERVE * float(st.region_stockpile_max[r, gid - STOCKPILE_OFFSET])
+    empty = bounded and most + taken < orders - EPS * orders
+    if paid_out:
+        return BOTH if empty else CASH
+    if empty and got >= order * (most + taken) / orders - EPS * order - slack:
+        return STORE  # it took everything it was offered
+    return UNKNOWN
+
+
+def _received(st, r: int, b: int, k: int) -> str:
+    gid = int(st.bldg_in_good_ids[b, k])
+    left, why = _store(st, r, gid), why_short(st, r, b, k)
+    price = float(st.market_current_price[int(st.region_market_id[r]), gid])
+    text = f"{_good(gid)} 주문 {_n(float(st.bldg_submitted_in_qty[b, k]))} 중 {_n(float(st.bldg_alloc_in_qty[b, k]))} 받음"
+    if why == CASH:
+        text += f": 창고에는 있었지만 이번 주 구매용으로 잡아 둔 돈이 모자람(시장 값 ${price:,.0f})"
+    elif why == STORE:
+        text += ": 창고 재고가 주문보다 적었음"
+    elif why == BOTH:
+        text += f": 창고 재고도 이번 주 구매용으로 잡아 둔 돈도 모자람(시장 값 ${price:,.0f})"
+    else:
+        text += ": 재고가 모자랐는지 돈이 모자랐는지는 기록만으로 알 수 없음"
+    return text + ("" if left is None else f", 주말 비축 {_n(left)}")
+
+
+def _effect(st, b: int) -> str:
+    """When this week's receipt is felt."""
+    tier = int(st.bldg_tier[b])
+    if tier == TIER_POWER:
+        return " → 다음 주 발전이 줄어듦"
+    if tier == TIER_RADIATOR:
+        return " → 다음 주 방열이 줄어듦"
+    outs = {int(g) for g in st.bldg_out_good_ids[b]}
+    return " → 이번 주 산소·물 생산이 줄어듦" if outs & {LOCAL_GOOD_OFFSET + LOCAL_OXYGEN, LOCAL_GOOD_OFFSET + LOCAL_WATER} else ""
 
 
 def _plant(st, b: int, r: int) -> str:
@@ -33,37 +135,76 @@ def _plant(st, b: int, r: int) -> str:
     got = float(st.bldg_min_input_ratio[b])
     if got >= FULL:
         return ""
-    slots = [k for k in range(st.bldg_in_good_ids.shape[1])
-             if 0 <= int(st.bldg_in_good_ids[b, k]) < MARKET_GOOD_COUNT and float(st.bldg_in_qty_per_lvl[b, k]) > 0.0]
+    slots = _input_slots(st, b)
     if not slots:
         return ""
     cash, wages = float(st.bldg_cash_reserve[b]), float(st.bldg_expected_wages[b])
-    money = f"시설 현금 ${cash:,.0f}, 주간 임금 ${wages:,.0f}"
+    money = f"주말 시설 현금 ${cash:,.0f}(구매할 때의 돈과 다름), 주간 임금 ${wages:,.0f}"
+    head = f"이번 주 투입 {got:.0%}{_effect(st, b)}"
 
-    def stock(k: int) -> float | None:
-        sp = int(st.bldg_in_good_ids[b, k]) - STOCKPILE_OFFSET
-        return float(st.region_stockpile[r, sp]) if 0 <= sp < STOCKPILE_COUNT else None
-
-    def named(ks) -> str:
-        return ", ".join(_good(int(st.bldg_in_good_ids[b, k])) + ("" if stock(k) is None else f" 비축 {stock(k):,.0f}") for k in ks)
+    def stores() -> str:
+        gids = [int(st.bldg_in_good_ids[b, k]) for k in slots]
+        return ", ".join(_good(g) + ("" if _store(st, r, g) is None else f" 주말 비축 {_n(_store(st, r, g))}") for g in gids)
 
     ordered = {k: float(st.bldg_submitted_in_qty[b, k]) for k in slots}
     if sum(ordered.values()) <= 0.0:
-        return f"투입 {got:.0%} — 임금을 떼고 나면 살 돈이 없어 주문하지 못함({named(slots)}; {money})"
+        if wages <= 0.0:  # no crew was counted when the week's orders were made (e.g. a plant finished this week)
+            return f"{head} — 이번 주 주문 없음({stores()}; {money})"
+        return f"{head} — 주문할 때 임금을 떼고 나면 살 돈이 없어 주문하지 못함({stores()}; {money})"
     late = [k for k in slots if float(st.bldg_alloc_in_qty[b, k]) < FULL * ordered[k]]
     if not late:  # everything it ordered came, so it ordered too little
-        return f"투입 {got:.0%} — 돈이 모자라 필요한 양보다 적게 주문({named(slots)}; {money})"
-    empty = [k for k in late if stock(k) is not None and stock(k) < ordered[k]]
-    if empty:
-        return f"투입 {got:.0%} — 창고에 물자가 모자람({named(empty)}; {money})"
-    return f"투입 {got:.0%} — 주문한 만큼 받지 못함: 값이 오르거나 시장 물량이 모자람({named(late)}; {money})"
+        return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({stores()}; {money})"
+    return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)} ({money})"
+
+
+def last_week_input(st, plants: list[int], made: float) -> float | None:
+    """The share of the inputs the base's power plants got the week before, read back from this week's generation
+    (generation = capacity x crew x last week's share x heat rejection); None when the finished week does not prove it.
+    This week's order carries the level and crew the generation was made with; an order cut for lack of money is smaller,
+    which can only make the share look higher, never invent a shortage."""
+    if not plants or float(st.region_power_override[int(st.bldg_region_id[plants[0]])]) >= 0.0:
+        return None
+    full, manned = 0.0, False
+    for b in plants:
+        slots = _input_slots(st, b)
+        if not slots:
+            return None  # a plant without inputs: its part of the generation is not recorded apart
+        heat = float(st.bldg_efficiency[b])
+        cap = float(st.bldg_power_cap_per_lvl[b])
+        if float(st.bldg_heat_gen_per_lvl[b]) <= 0.0:
+            cap *= float(st.region_solar_flux[int(st.bldg_region_id[b])])
+        full += cap * heat * float(st.bldg_submitted_in_qty[b, slots[0]]) / float(st.bldg_in_qty_per_lvl[b, slots[0]])
+        manned |= cap * heat > 0.0 and float(st.bldg_expected_wages[b]) > 0.0
+    if full > 0.0:
+        return min(1.0, made / full)
+    return 0.0 if made <= 0.0 and manned else None
+
+
+def _power_line(st, r: int) -> str:
+    """This week's generation, when last week's inputs held it down or the base was short of power."""
+    plants = [b for b in np.flatnonzero((np.asarray(st.bldg_region_id) == r) & (np.asarray(st.bldg_tier) == TIER_POWER)
+                                        & (np.asarray(st.bldg_level) > 0) & (np.asarray(st.bldg_is_bankrupt) == 0)).tolist()
+              if float(st.bldg_throttle[b]) > 1e-6]
+    made, need, _price, short = (float(x) for x in st.region_local_goods[r, LOCAL_ELECTRICITY])
+    share = last_week_input(st, plants, made)
+    if share is not None and share < FULL:
+        why = f"지난주 투입이 {share:.0%}였기 때문. 발전은 지난주에 받은 물자로 돌아감"
+        if all(float(st.bldg_min_input_ratio[b]) >= FULL for b in plants):
+            why += ", 이번 주에는 주문대로 받아 다음 주 발전에 쓰임"
+    elif short > 0.0:
+        why = "발전은 시설 규모, 인력, 햇빛, 방열, 지난주 투입으로 정해지며 어느 쪽인지는 기록만으로 알 수 없음"
+    else:
+        return ""
+    return f"이번 주 발전 {_n(made)}" + (f", 수요 {_n(need)}에 모자람" if short > 0.0 else "") + f" — {why}"
 
 
 def base_lines(st, r: int) -> tuple[str, ...]:
-    """One line per support plant of region ``r`` that ran short, in building order; empty when nothing is wrong."""
+    """What held the support plants of region ``r`` down in the finished week: first its generation, then one line per plant
+    whose own inputs ran short, in building order; empty when nothing is wrong."""
     if int(st.region_has_atmosphere[r]) != 0 or int(st.current_week) <= 0:
         return ()
-    out = []
+    power = _power_line(st, r)
+    out = [power] if power else []
     for b in range(st.bldg_id.shape[0]):
         if int(st.bldg_region_id[b]) != r or int(st.bldg_tier[b]) > TIER_LIFE_SUPPORT or int(st.bldg_level[b]) <= 0:
             continue
