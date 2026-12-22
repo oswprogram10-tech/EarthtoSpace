@@ -372,3 +372,91 @@ def test_draft_confirms_nothing_and_leaves_originals_alone(pack, tmp_path, capsy
 def test_id_table_command_runs_alone():
     r = subprocess.run([sys.executable, "tools/body_asset_check.py", "ids"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0 and "42 IDs, same" in r.stdout, r.stdout + r.stderr
+
+
+# ====================================================================== R2
+import datetime  # noqa: E402
+import hashlib  # noqa: E402
+import shutil  # noqa: E402
+
+
+def _tree_hashes(root):
+    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+# ---------------------------------------------------------------------- (1) binary content
+def test_fixture_files_are_real_drawable_meshes(pack):
+    """The 126 synthetic files carry vertices, triangle indices and an embedded image in their BIN chunk."""
+    root, doc = pack
+    n = 0
+    for row in doc["models"]:
+        for x in row["lods"]:
+            info = read_info((root / x["file"]).read_bytes())
+            assert info.triangles == F.SEGMENTS[x["lod"]] ** 2 and info.vertices > 0 and info.images == 1
+            n += 1
+    assert n == 126
+
+
+@pytest.mark.parametrize("kind", F.CORRUPT)
+def test_six_corrupt_files_r1_accepted_are_refused(kind):
+    with pytest.raises(GlbError):
+        read_info(F.corrupt(kind))
+
+
+@pytest.mark.parametrize("kind", F.CORRUPT)
+def test_corrupt_file_registered_with_its_true_hash_costs_that_body(case, pack, tmp_path, kind):
+    only(_swap_file(case, pack, tmp_path, "io", 1, F.corrupt(kind)), "io", "GLB_INVALID", (0, 2))
+
+
+@pytest.mark.parametrize("change", [
+    lambda d, b: d["buffers"].__setitem__(0, {"byteLength": len(b)}) or b"",  # buffer without its BIN chunk
+    lambda d, b: d["accessors"][0].update(count=d["accessors"][0]["count"] + 1),  # accessor past its view
+    lambda d, b: d["accessors"][1].update(componentType=5126),  # float indices
+    lambda d, b: d["accessors"][1].update(count=d["accessors"][1]["count"] - 1),  # not whole triangles
+    lambda d, b: d["accessors"][0].update(min=[-9.0, -9.0, -9.0]),  # declared box wider than the data
+    lambda d, b: d["meshes"][0]["primitives"][0]["attributes"].pop("TEXCOORD_0"),  # texture without UVs
+    lambda d, b: d["images"][0].update(mimeType="image/gif"),
+    lambda d, b: d["images"][0].update(bufferView=1),  # index bytes are not a PNG
+    lambda d, b: d["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"].update(index=-1),
+    lambda d, b: d["nodes"][0].update(children=[7]),
+    lambda d, b: d.update(scene=-1),
+    lambda d, b: d["bufferViews"][0].update(byteStride=6),
+    lambda d, b: d["accessors"][0].update(sparse={"count": 1}),
+])
+def test_more_binary_and_reference_errors(change):
+    doc, blob = F.parts(1.0, 8)
+    out = change(doc, blob)
+    with pytest.raises(GlbError):
+        read_info(F.glb(doc, out if isinstance(out, bytes) else blob))
+
+
+def test_degenerate_or_nan_geometry_is_not_drawable():
+    import numpy as np
+
+    doc, blob = F.parts(1.0, 8)
+    n = doc["accessors"][0]["count"]
+    flat = F.glb({**doc, "accessors": [{**doc["accessors"][0], "min": [0.0] * 3, "max": [0.0] * 3},
+                                       *doc["accessors"][1:]]}, b"\0" * (12 * n) + blob[12 * n:])
+    nan = np.frombuffer(blob[:12 * n], "<f4").copy()
+    nan[5] = np.nan
+    for bad in (flat, F.glb(doc, nan.tobytes() + blob[12 * n:])):
+        with pytest.raises(GlbError):
+            read_info(bad)
+
+
+def test_khronos_validator_agrees_when_available(tmp_path):
+    """Optional: the Khronos glTF-Validator (npm, offline) on a good file and the six damaged ones. Not a game
+    dependency; skipped (reported as a skip) without Node or without the package named by ETS_GLTF_VALIDATOR_DIR."""
+    vdir = os.environ.get("ETS_GLTF_VALIDATOR_DIR", "")
+    if not shutil.which("node") or not vdir or not (Path(vdir) / "node_modules" / "gltf-validator").is_dir():
+        pytest.skip("Khronos glTF-Validator not installed here: official cross-check NOT run")
+    files = {"good.glb": F.model(71.492, 24, {"lod": 0})} | {f"{k}.glb": F.corrupt(k) for k in F.CORRUPT}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    r = subprocess.run(["node", str(ROOT / "tools/khronos_gltf_validate.mjs"), vdir, *sorted(str(tmp_path / n)
+                        for n in files)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr
+    errors = {d["file"]: d["errors"] for d in map(json.loads, r.stdout.splitlines())}
+    assert errors.pop("good.glb") == 0 and len(errors) == 6 and all(v > 0 for v in errors.values())
+
