@@ -234,12 +234,17 @@ _GAME = ("game_week_off", "pair_cycle")
 
 
 # ------------------------------------------------------------------------------------------------ one trigger
-def run_trigger(name: str, repeat: int, linger: float) -> int:
+def _utf8_output() -> None:
+    """Korean words (미검증): a Windows console code page (cp1252 on the runner) cannot print them; every mode,
+    the matrix's own process included (6a6ac2a: the matrix stopped at the first 미검증 line it relayed)."""
     for f in (sys.stdout, sys.stderr):
         try:
             f.reconfigure(encoding="utf-8", errors="replace")
         except Exception:  # noqa: BLE001
             pass
+
+
+def run_trigger(name: str, repeat: int, linger: float) -> int:
     sys.path.insert(0, ROOT)
     os.environ.pop("ETS_M45_FORECAST_PAIR", None)
     os.environ["ETS_M45_RELIEF_PILOT"] = "1"
@@ -349,6 +354,7 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=2)
     ap.add_argument("--linger", type=float, default=5.0)
     a = ap.parse_args()
+    _utf8_output()
     if a.trigger:
         return run_trigger(a.trigger, a.repeat, a.linger)
     return matrix(a.repeat, a.linger)
