@@ -96,3 +96,18 @@ def test_selftest_expectations_cover_every_case():
     for case, outcomes in {"healthy": "'success','success','success'", "earlier-failure": "'failure','success','success'", "decoy-binary": "'success','failure','skipped'",
                            "oversize": "'success','failure','skipped'", "cancel": "'success','skipped','skipped'"}.items():
         assert f"'{case}'" in verify and outcomes in verify
+
+
+def test_pyyaml_is_a_dev_only_dependency_so_a_fresh_developer_environment_can_collect_this_file():
+    """This file imports yaml. It must come with `pip install -e .[dev]` (the CI installs exactly that), and must never become a runtime
+    or bundled dependency."""
+    import tomllib
+
+    meta = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dev = [d.lower().replace("_", "-") for d in meta["project"]["optional-dependencies"]["dev"]]
+    assert any(d.startswith("pyyaml>=") for d in dev)
+    runtime = " ".join(meta["project"].get("dependencies", [])).lower()
+    assert "yaml" not in runtime
+    hidden = [ln for ln in (ROOT / "build" / "build_windows.ps1").read_text(encoding="utf-8").splitlines() if "hidden-import" in ln]
+    assert hidden and not any("yaml" in ln.lower() for ln in hidden)  # not added to the packaged program
+    assert "yaml" not in (ROOT / "build" / "installer_stable1.iss").read_text(encoding="utf-8").lower()
