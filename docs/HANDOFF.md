@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 정착 노선 전수 조사(2026-12-22, 문서·도구만): **ETS-M5B-SETTLEMENT-ROUTE-COVERAGE-R1 — 41천체의 실제 지역·노선·주민·시설 표, 기존 여객 규칙 탐침, 전력+정착 시험 결합 설계**(브랜치 `m5b/settlement-route-coverage-r1`, main `acbd20f` 기준, 제품 코드·데이터·저장 형식 변경 없음, PR·병합 없음, 보고서 `docs/m5b_settlement_route_coverage_r1_report.md`). 지역이 있는 천체는 6개, 타이탄을 포함한 35개는 지역·노선 없음. 세레스·프시케·베누·고요의 바다는 새 데이터 없이 기존 여객 규칙으로 왕복 가능(측정만 함). 전력과 정착을 함께 못 켜는 원인은 저장·시작 검사이고, 정착 쪽 `OTHER_BLOCKS`에 `m5b_power`가 빠져 있어 결합 전에 고쳐야 함. 결정 대기: 결합 저장 방식, 다음 거점, 남의 거점 통과·미탐사 거점·장기 대기 규칙.
+
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
 
 M5-B 전력 규칙 분리(2026-12-22): **ETS-M5B-POWER-RULES-R1 — PR #31의 2035 전력 수정 2건(가격 급등 때 연료 구매, 시설 전력 수요 표시)을 기본 OFF 규칙으로 분리, `ETS_M5B_POWER_RULES=1`로 시작한 2035에서만 ON**(브랜치 `review/m5b-power-opt-in-r1` = PR #31 `84944a3` + main `4299b29` + 보완, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_power_rules_opt_in_r1_report.md`). OFF는 12개 실행에서 main과 매주 해시·저장 바이트가 같고 `tools/reference_hashes.py`는 main과 동일. ON은 PR #31과 매주 경제 상태가 같음. ON 저장은 전용 봉투(5202). M5-C 지역법과 함께 사용 가능, 섀클턴 정착 시험과는 동시 사용 불가. PR #33 후속으로 최신 main `29adaf4`(#34) 병합, 거점 개요의 켜짐 한 줄, 저장 거부 안내 3종 구분을 더함(보고서 6절). 남음: 새 안내 문구의 Windows 화면 확인, 기본 ON 여부 결정(OFF에는 원래 결함이 남음), 베누 합금 시장의 일시 공급 0으로 생기는 한 주 정전(기존 동작).
