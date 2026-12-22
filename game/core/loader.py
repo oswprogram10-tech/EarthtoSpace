@@ -115,6 +115,7 @@ def load_scenario_into_state(
     civil_journal: bool | None = None,
     m5b_settlement: bool | str | None = None,
     m5b_power: bool | None = None,
+    basket_basis: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -603,6 +604,11 @@ def load_scenario_into_state(
     from game.economy.power_rules import maybe_enable as _power_maybe_enable
 
     _power_maybe_enable(state, m5b_power, str(raw.get("scenario_id", "")))
+    # ETS-M4-CONSUMPTION-PRICE-BASIS-R1: basket fulfilment on one price basis (OFF unless basket_basis=True or
+    # ETS_M4_BASKET_BASIS=1); 1836, 1957 and 2035 only, never together with another experimental setting above
+    from game.population.basket_basis import maybe_enable as _basket_maybe_enable
+
+    _basket_maybe_enable(state, basket_basis, str(raw.get("scenario_id", "")))
     return state
 
 

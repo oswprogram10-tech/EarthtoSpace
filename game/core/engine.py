@@ -108,6 +108,7 @@ from game.politics.permissions import (
 )
 from game.population.baskets import stage3_compute_pop_orders
 from game.economy.income_v2 import stage7_public_payroll
+from game.population import basket_basis as _basket_basis
 from game.population import income_ledger as _income
 from game.population import movement_ledger as _moves
 from game.core import layout as _layout
@@ -442,6 +443,7 @@ class SimulationCore:
         civil_journal: bool | None = None,
         m5b_settlement: bool | str | None = None,
         m5b_power: bool | None = None,
+        basket_basis: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
     ) -> "SimulationCore":
@@ -450,7 +452,7 @@ class SimulationCore:
                                          treaty_pilot=treaty_pilot, civil=civil,
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
-                                         m5b_power=m5b_power,
+                                         m5b_power=m5b_power, basket_basis=basket_basis,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
         return cls(state)
 
@@ -1621,6 +1623,8 @@ class SimulationCore:
         # Stage 3: Pre-verified building cash reservation + pop 8-basket orders & construction material orders
         stage3_aggregate_orders(st)
         stage3_compute_pop_orders(st)
+        # ETS-M4 basket basis (ON only): the prices these orders were priced at; stage 4 overwrites them
+        order_price = st.market_prev_price.copy() if st.m4_basket_basis else None
         (
             cproj_market,
             cproj_good_ids,
@@ -1706,7 +1710,10 @@ class SimulationCore:
         marks.append(("s7_accounting", _now()))
 
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
-        stage8_pops_lifecycle(st)
+        if order_price is None:
+            stage8_pops_lifecycle(st)
+        else:
+            stage8_pops_lifecycle(st, _basket_basis.received_value(st, order_price))
         if st.m5b_settlement:
             # ETS-M5B settlement test (ON only): passenger groups land, then take their next leg over capacity this
             # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)

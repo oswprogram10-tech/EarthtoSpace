@@ -376,6 +376,10 @@ class SimState:
     # (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a 2035 game
     # (m5b_power=True, ETS_M5B_POWER_RULES=1); saved only inside its own experimental envelope.
     m5b_power: dict = field(default_factory=dict)
+    # ETS-M4-CONSUMPTION-PRICE-BASIS-R1 basket fulfilment on one price basis (game.population.basket_basis). Empty dict =
+    # OFF (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a 1836, 1957 or
+    # 2035 game (basket_basis=True, ETS_M4_BASKET_BASIS=1); saved only inside its own experimental envelope.
+    m4_basket_basis: dict = field(default_factory=dict)
     # ETS-M46-RESOURCE-DISCOVERY-R1 isolated 1836 resource visibility and yearly hidden-deposit discovery
     # (game.history.resource_discovery). Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
@@ -848,6 +852,11 @@ class SimState:
             from game.economy.power_rules import hash_update as _power_hash
 
             _power_hash(h, self)
+        if self.m4_basket_basis:
+            # M4 basket basis; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.population.basket_basis import hash_update as _basket_hash
+
+            _basket_hash(h, self)
         if self.m46_resources:
             # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
             from game.history.resource_discovery import hash_update as _resource_hash

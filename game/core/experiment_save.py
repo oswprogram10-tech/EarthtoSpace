@@ -121,6 +121,12 @@ def context_of(core) -> ExperimentContext:
             from game.economy.power_rules import CONTEXT_KIND as _POWER_KIND
 
             return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _POWER_KIND)
+        basket = getattr(st, "m4_basket_basis", None) if st is not None else None
+        if basket:
+            # ETS-M4: a running game with the basket basis rule opens saves of that rule and the same scenario
+            from game.population.basket_basis import CONTEXT_KIND as _BASKET_KIND
+
+            return ExperimentContext(True, str(basket.get("scenario_id", "")), str(st.geo_map_id), _BASKET_KIND)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

@@ -114,7 +114,7 @@ def _stage8_pops_parallel(
     pop_weekly_deaths: np.ndarray,
     pop_weekly_births: np.ndarray,
     pop_basket_target_cost: np.ndarray,
-    pop_basket_spent: np.ndarray,
+    pop_basket_value: np.ndarray,
     pop_basket_fulfillment: np.ndarray,
     region_has_atmosphere: np.ndarray,
     region_local_goods: np.ndarray,
@@ -130,7 +130,7 @@ def _stage8_pops_parallel(
         r = pop_region_id[p]
         target_cost = pop_basket_target_cost[p]
         if target_cost > 0.0:
-            fulfill = min(1.0, pop_basket_spent[p] / target_cost)
+            fulfill = min(1.0, pop_basket_value[p] / target_cost)
         else:
             fulfill = 1.0
         pop_basket_fulfillment[p] = fulfill
@@ -742,8 +742,11 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             _moves.record(state, _moves.MIGRATION, src_p, tgt, mig, cash_move, incompatible=bad)
 
 
-def stage8_pops_lifecycle(state: SimState) -> None:
-    """Run Stage 8 front half (parallel) and back half (serial barrier)."""
+def stage8_pops_lifecycle(state: SimState, basket_value: np.ndarray | None = None) -> None:
+    """Run Stage 8 front half (parallel) and back half (serial barrier).
+
+    ``basket_value``: what fulfilment compares with ``pop_basket_target_cost``. None (the default) = the week's payment;
+    the opt-in rule ``basket_basis`` passes the received goods valued at the order prices."""
     enable_gen_split = bool(state.m2_space_enabled or state.m3_independence_enabled or state.m3_politics_enabled)
     _stage8_pops_parallel(
         state.pop_id.shape[0],
@@ -758,7 +761,7 @@ def stage8_pops_lifecycle(state: SimState) -> None:
         state.pop_weekly_deaths,
         state.pop_weekly_births,
         state.pop_basket_target_cost,
-        state.pop_basket_spent,
+        state.pop_basket_spent if basket_value is None else basket_value,
         state.pop_basket_fulfillment,
         state.region_has_atmosphere,
         state.region_local_goods,
