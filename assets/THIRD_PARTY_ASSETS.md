@@ -31,3 +31,18 @@ ring and presentation values are copied from the project's own contract
 `4fd30c92ae403fa33fd3503aa07b7f350220002a13fc5f014ef2abc2825d2ab3`), whose physical values are recorded there
 as NASA NSSDCA fact-sheet values to re-check before shipping. The concept textures (Solar System Scope,
 CC BY 4.0) and `M5D-Giants-Source.zip` are not in this repository and were not used.
+
+## External body models ETS-GFX-S10-41-ASSEMBLY-01 (M5-D, default OFF, not in this repository)
+
+`game/body_assets/` can register three GLB levels for each of the 41 bodies and the Sun. **No model, texture, link or
+rights text of that assembly is in this repository or in the installer.** `assets/bodies/body_asset_ids.json` holds
+only main's own body IDs and radii, and size and SHA-256 of four files. Redistribution: **NOT_APPROVED**.
+
+The assembly keeps one third-party document per pack in the user's local folder. A pack is used only when a person has
+confirmed it in the local manifest and the document there has the registered SHA-256.
+
+| Pack | Document seen in this work | What it states | Rights status here |
+|---|---|---|---|
+| P (Sun, eight planets, Moon) | yes, SHA-256 `1cba2cd25e1491ac955661c42de36319c1536af07612df0c5148d1137958e50a` | 12 textures by Solar System Scope (INOVE), CC BY 4.0; geometry generated from reference values; it says this is not a release approval | not confirmed |
+| M | no | - | not confirmed |
+| S | no | - | not confirmed |
