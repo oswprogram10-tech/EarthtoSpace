@@ -217,6 +217,7 @@ def get_construction_spec(module_key: str) -> BuildingConstructionSpec | None:
 MATERIAL_UNLOCK_ERA: dict[int, int] = {_GID_STEEL: 1, _GID_ALLOYS: 3, _GID_PROP: 3, _GID_MODULES: 4}
 if not {g for s in BUILDING_CONSTRUCTION_SPECS.values() for g in s.materials} <= MATERIAL_UNLOCK_ERA.keys():
     raise RuntimeError("every construction material needs its unlock era")
+_LAST_MATERIAL_ERA = max(MATERIAL_UNLOCK_ERA.values())
 
 
 def material_era_lock(spec: BuildingConstructionSpec, era: int) -> tuple[int, int] | None:
@@ -225,6 +226,8 @@ def material_era_lock(spec: BuildingConstructionSpec, era: int) -> tuple[int, in
     Such a project can never be supplied: it would keep its deposit and hold construction capacity for good.
     The engine refuses the order before any money moves, and the AI does not propose it.
     """
+    if era >= _LAST_MATERIAL_ERA:  # 1957 and later: nothing to look up (the AI asks for every candidate building)
+        return None
     for gid in sorted(spec.materials):
         if spec.materials[gid] > 0.0 and MATERIAL_UNLOCK_ERA[gid] > int(era):
             return gid, MATERIAL_UNLOCK_ERA[gid]
