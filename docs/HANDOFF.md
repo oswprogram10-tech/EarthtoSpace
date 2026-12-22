@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+우주 거점 전력·산소 막대(2026-12-22): **글자가 잘리던 막대 6개를 한 줄에 하나씩 놓고, 높이·여백이 글꼴·배율·창 높이를 따르게 함**(같은 브랜치 `m5b/arcadia-width-r2`, 계산·문구·값 변경 없음, main 병합·PR 없음, Windows 확인 대기, 보고서 `docs/ui_life_support_strip_report.md`).
+
 M5-B 아르카디아 너비 후속(2026-12-22): **ETS-M5B-ARCADIA-WIDTH-R2 — 화면 없는 너비 테스트 실패(546 > 400)는 글꼴이 없는 테스트 환경 문제로 확인, 실제 글꼴·실제 표시 폭으로 재도록 수정**(브랜치 `m5b/arcadia-width-r2`, `fb5132c`에서 분기, `game/` 변경 없음, main 병합·PR 없음, Windows 재확인 대기, 보고서 `docs/m5b_arcadia_width_r2_report.md`).
 
 M5-B 아르카디아 후보(2026-12-21): **ETS-M5B-ARCADIA-R1 — 2035 유럽연합 화성 기지의 보급·거주 흐름을 보여 주는 읽기 전용 탭, 기본 OFF(`ETS_M5B_ARCADIA_FLOW=1`)**(브랜치 `m5b/arcadia-resupply-r1`, main `ff7dbf9`에서 갈라짐, main 병합·PR·활성화·배포 없음, 보고서 `docs/m5b_arcadia_resupply_r1_report.md`). 경로·가격·저장 형식 변경 없음, OFF/ON 상태 해시 같음(280·400·1,000주). 빠른 시험 2,172 통과·실패 0, 섀클턴 회귀 156 통과. 찾은 기존 동작: 핵연료 값이 한 주에 4~5배 뛰면 비축이 있어도 다음 주 기지 전력이 모자람(수정 여부 사용자 결정), 기존 화면의 우주 거점 전력 수요는 시장 단계가 덮어쓴 값. Windows 실제 앱은 미검증.
