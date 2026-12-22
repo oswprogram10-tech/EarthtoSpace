@@ -176,9 +176,10 @@ def build_glb(parts, extras: dict) -> bytes:
 
 
 def body_glb(body_id: str, lod: int, unit: float, *, texture=None, ring=None, ring_tilt=0.0, flattening=None,
-             scale_error: float = 1.0, material: dict | None = None, axes_km=None) -> bytes:
+             scale_error: float = 1.0, material: dict | None = None, axes_km=None, split: bool = False) -> bytes:
     """``material``: extra material keys of build_glb for the surface (the Sun gets SUN_LIKE with an emission map
-    unless given); ``axes_km``: (x, y, z) semi-axes of a tri-axial body instead of main's radius."""
+    unless given); ``axes_km``: (x, y, z) semi-axes of a tri-axial body instead of main's radius; ``split``: the
+    surface as two primitives (north and south halves), so that the body has a second VAO like many real files."""
     ref = C.body_table()[body_id]
     eq = ref.radius_m if ref.radius_kind == "equatorial" else None
     big = (eq or ref.mean_radius_m) / unit * scale_error
@@ -192,6 +193,11 @@ def body_glb(body_id: str, lod: int, unit: float, *, texture=None, ring=None, ri
     if material is None and body_id == "sun":
         material = {**SUN_LIKE, "emissive_image": sun_texture()}
     parts = [{"pos": pos, "nrm": nrm, "uv": uv, "faces": faces, "image": tex, "name": "Surface", **(material or {})}]
+    if split:
+        rows = np.asarray(faces).reshape(-1, 3)
+        half = len(rows) // 2
+        parts = [{**parts[0], "faces": rows[:half], "name": "SurfaceNorth"},
+                 {**parts[0], "faces": rows[half:], "name": "SurfaceSouth"}]
     if ring is not None:
         rp, rn, ruv, rf = annulus(ring[0] * big, ring[1] * big, 48, ring_tilt)
         parts.append({"pos": rp, "nrm": rn, "uv": ruv, "faces": rf, "image": ring_texture(), "alpha": "BLEND",

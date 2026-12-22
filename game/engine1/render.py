@@ -20,6 +20,12 @@ SUN_DISC_RAD = math.radians(0.53)
 BUMP = 1.0  # slope exaggeration for height-shaded bodies. TODO(balance): presentation
 STAR_EMIS_GAIN = 1.4  # a star model's glTF emission x the existing disc's own factor (BODY_FS). TODO(balance)
 NO_GL_ERROR = "GL_NO_ERROR"
+MODEL_PASSES = 3  # passes of one frame that may draw models; one more without any model is the last resort
+
+
+class _ModelPassFailed(Exception):
+    """A model failed while this pass was drawing: what it already wrote (colour, emission, depth) cannot be taken
+    back, so the pass is dropped (never composited) and the frame is drawn again from a clean clear."""
 
 
 def site_mesh(heights_up: np.ndarray, half: float) -> tuple[np.ndarray, np.ndarray]:
@@ -222,6 +228,7 @@ class EngineRenderer:
         self.model_program_error = ""
         self.model_gpu: OrderedDict = OrderedDict()  # ModelRef.key -> GL objects of a registered body model
         self.models_drawn: list[str] = []  # bodies drawn with their registered model in the last frame
+        self.frame_passes = 0  # passes the last frame needed (more than 1 only after a model failed while drawing)
         self.model_failures: dict = {}  # ModelRef.key -> reason (upload or draw failed: the existing way instead)
 
     # ------------------------------------------------------------------ resources
@@ -348,6 +355,7 @@ class EngineRenderer:
             return g
         if ref.key in self.model_failures or fr.models is None:
             return None
+        self.ctx.error  # noqa: B018 - clear an older GL error so the upload below is not blamed for it
         mesh = fr.models.get(ref)
         if mesh is None:
             return None
@@ -409,8 +417,8 @@ class EngineRenderer:
 
     def _try_model(self, fr: RenderFrame, bd, g, tfbo, size) -> bool:
         """Draw one model; on any failure (an exception or a GL error) record it, release that model's GL objects
-        (once), and return False so the caller draws the body the existing way in this same frame. The GL state the
-        body loop relies on is set again in every case."""
+        (once) and return False: the caller then drops this pass and draws the frame again, the failed model the
+        existing way. The GL state the frame relies on is set again in every case."""
         ctx, mgl = self.ctx, self.mgl
         try:
             ctx.error  # noqa: B018 - clear an older error so it is not blamed on this model
@@ -483,11 +491,20 @@ class EngineRenderer:
         x, y, w, h = viewport
         if self._query is not None:
             with self._query:
-                self._draw(fbo, viewport, frame)
+                self._frame(fbo, viewport, frame)
         else:
-            self._draw(fbo, viewport, frame)
+            self._frame(fbo, viewport, frame)
         self.last_cpu_ms = (time.perf_counter() - t0) * 1000.0
         self.frames_drawn += 1
+
+    def read_depth(self) -> np.ndarray:
+        """The depth target of the last frame (float, row 0 at the top); tests compare a fallback with a clean frame."""
+        w, h = self._tsize
+        fbo = self.ctx.framebuffer(depth_attachment=self.targets[3])  # depth only: reading it from the two-colour
+        try:  # target left a GL error on Mesa
+            return np.frombuffer(fbo.read(components=1, attachment=-1, dtype="f4"), np.float32).reshape(h, w)[::-1].copy()
+        finally:
+            fbo.release()
 
     def read_targets(self) -> tuple[np.ndarray, np.ndarray]:
         """(lit, emissive) RGBA float arrays of the last frame, row 0 at the top (tests: the two never mix)."""
@@ -504,7 +521,22 @@ class EngineRenderer:
         except Exception:  # noqa: BLE001
             return None
 
-    def _draw(self, out_fbo, viewport, fr: RenderFrame) -> None:
+    def _frame(self, out_fbo, viewport, fr: RenderFrame) -> None:
+        """One frame. Normally one pass. A model that fails while drawing ends its pass before anything reaches
+        ``out_fbo``; the failure is already recorded (that model is the existing picture from now on), so the next
+        pass draws the frame as if that model had never been asked for. At most MODEL_PASSES passes draw models; a
+        last pass draws none, so a frame always ends, after at most MODEL_PASSES + 1 passes."""
+        self.frame_passes = 0
+        for models in [True] * MODEL_PASSES + [False]:
+            self.frame_passes += 1
+            try:
+                self._draw(out_fbo, viewport, fr, models)
+                return
+            except _ModelPassFailed:
+                continue
+        raise AssertionError("unreachable: the pass without models cannot fail on a model")  # pragma: no cover
+
+    def _draw(self, out_fbo, viewport, fr: RenderFrame, models: bool = True) -> None:
         ctx, mgl = self.ctx, self.mgl
         _, _, w, h = viewport
         for b in self._dynamic:
@@ -513,6 +545,8 @@ class EngineRenderer:
         tfbo, lit, emis, _ = self._targets(w, h)
         tfbo.use()
         ctx.viewport = (0, 0, w, h)
+        ctx.scissor = None  # a dropped pass may have stopped anywhere: a full clear, colour and depth
+        tfbo.depth_mask = True
         tfbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
         r, u, f = fr.camera.basis()
         cam3 = np.column_stack([r, u, f]).astype(np.float32)
@@ -550,8 +584,10 @@ class EngineRenderer:
         self.body_px = 0  # pixels the body passes cover (scissored), for the perf report
         for bd in fr.bodies:
             star = bd.style == "star"
-            g = self._model(fr, bd.model, star) if bd.model is not None else None
+            g = self._model(fr, bd.model, star) if (models and bd.model is not None) else None
             drawn = g is not None and self._try_model(fr, bd, g, tfbo, (w, h))
+            if g is not None and not drawn:  # partly drawn, maybe: drop this pass, draw the frame again
+                raise _ModelPassFailed(bd.id)
             if drawn and not star:  # the registered mesh replaces the analytic body (and rings)
                 continue
             ro, radius = bd.ro, bd.radius

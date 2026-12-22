@@ -425,10 +425,9 @@ def test_a_gl_error_without_an_exception_is_a_failure_too(ctx, folder, monkeypat
     assert "venus" not in r.models_drawn and "sun" in r.models_drawn
     word = "GPU 올리기 실패" if stage == "upload" else "그리기 실패"
     assert word in ms.status("venus") and "GL_OUT_OF_MEMORY" in ms.status("venus")
-    if stage == "upload":
-        assert _same(img, ref)  # nothing of the model was drawn: exactly the existing picture
-    else:  # drawn, then reported: the existing Venus is drawn over it in the same frame
-        assert int((img.sum(-1) > 0.02).sum()) > 200
+    # upload: nothing of the model was drawn. draw (R3): drawn, then reported: the pass is dropped and the frame
+    # drawn again, so nothing of the failed model is left either. Both: exactly the existing picture
+    assert _same(img, ref)
     assert not any(k[1] == "venus" for k in r.model_gpu)
     r.release()
     assert track.live() == [] and track.released_more_than_once() == []
