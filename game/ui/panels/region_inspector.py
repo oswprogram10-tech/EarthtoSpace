@@ -30,6 +30,7 @@ from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
 from game.ui.panels import arcadia_tab as _arcadia_tab
+from game.ui.panels.life_support_strip import LifeSupportStrip
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 
 
@@ -47,6 +48,14 @@ def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, u
     bar.style().polish(bar)
     stk_txt = f" | 비축 {data.stockpile:.0f}" if data.stockpile_max > 0.0 else ""
     label.setText(f"{title}: {sup:.0f}/{dem:.0f}{unit} (적자 {d_r*100:.0f}%{stk_txt})")
+
+
+class _RegionTabs(QTabWidget):
+    """Takes the height that is left. A wrapped text in a tab otherwise counts as the least height of all the tabs, and
+    in a low window that was taken from the life-support strip above them."""
+
+    def hasHeightForWidth(self) -> bool:
+        return False
 
 
 class RegionInspectorPanel(QWidget):
@@ -112,32 +121,18 @@ class RegionInspectorPanel(QWidget):
         root.addWidget(self._edit_reason)
 
         # Space-only pinned telemetry: Power MW + 5 Life-Support bars
-        self._space_strip = QFrame()
-        self._space_strip.setObjectName("PanelHost")
-        strip_layout = QGridLayout(self._space_strip)
-        strip_layout.setContentsMargins(6, 6, 6, 6)
-
-        self._ls_bars: list[tuple[QLabel, QProgressBar, str, str]] = []
-        specs = [
+        self._space_strip = LifeSupportStrip([
             ("전력(MW)", "MW"),
             ("산소(O2)", "kg"),
             ("정제수(H2O)", "L"),
             ("방열(MWth)", "MWth"),
             ("거주 공간", "명"),
             ("방사선 차폐", "명"),
-        ]
-        for idx, (t, u) in enumerate(specs):
-            lbl = QLabel(f"{t}: -")
-            bar = QProgressBar()
-            bar.setRange(0, 100)
-            row = idx // 2
-            col = (idx % 2) * 2
-            strip_layout.addWidget(lbl, row, col)
-            strip_layout.addWidget(bar, row, col + 1)
-            self._ls_bars.append((lbl, bar, t, u))
+        ])
+        self._ls_bars = self._space_strip.bars
         root.addWidget(self._space_strip)
 
-        self._tabs = QTabWidget()
+        self._tabs = _RegionTabs()
         # Tab 0: Overview
         ov_w = QWidget()
         ov_l = QVBoxLayout(ov_w)
@@ -145,7 +140,11 @@ class RegionInspectorPanel(QWidget):
         self._overview_lbl.setWordWrap(True)
         ov_l.addWidget(self._overview_lbl)
         ov_l.addStretch(1)
-        self._tabs.addTab(ov_w, "개요")
+        ov_scroll = QScrollArea()  # a large font in a low window: the rest of the text is below, not cut
+        ov_scroll.setWidgetResizable(True)
+        ov_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        ov_scroll.setWidget(ov_w)
+        self._tabs.addTab(ov_scroll, "개요")
 
         # Tab 1: Buildings & PM
         b_w = QWidget()
