@@ -55,8 +55,11 @@ def child(case: str, local: bool) -> int:
     os.environ["EARTHTOSPACE_DETAIL_MAP"] = "1"
     tmp = Path(tempfile.mkdtemp(prefix="ets_detail_"))
     if not local:
+        platform = os.environ.get("QT_QPA_PLATFORM")
         import test_m5d_detail_map_view as T
 
+        if platform is None:  # the test module asks for "offscreen" when nothing is set; this check needs real windows
+            os.environ.pop("QT_QPA_PLATFORM", None)
         T._write_scene(tmp / "scenes")
         T._write_kit(tmp / "kit", {"house_x": ("house", T._box(4, 3, 4, (0.8, 0.2, 0.1))),
                                    "shrub_x": ("nature", T._box(1, 1, 1, (0.1, 0.5, 0.1)))})
@@ -64,7 +67,7 @@ def child(case: str, local: bool) -> int:
 
     import moderngl
     import shiboken6
-    from PySide6.QtCore import QPoint, Qt, QTimer
+    from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
     from PySide6.QtGui import QImage, QOpenGLContext
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
@@ -156,12 +159,33 @@ def child(case: str, local: bool) -> int:
         im = gl.grabFramebuffer().convertToFormat(QImage.Format.Format_RGBA8888)
         return bytes(im.constBits())
 
+    def difference(a: bytes, b: bytes, width: int) -> str:
+        if len(a) != len(b):
+            return f"size {len(a)} -> {len(b)} bytes"
+        px = [i // 4 for i in range(0, len(a), 4) if a[i:i + 4] != b[i:i + 4]]
+        xs, ys = [p % width for p in px], [p // width for p in px]
+        return f"{len(px)} pixels in x {min(xs)}..{max(xs)}, y {min(ys)}..{max(ys)}" if px else "none"
+
+    def picture(g) -> bytes:
+        """The globe without the mark on the state under the mouse (the mouse may be anywhere, also in another program)."""
+        QApplication.sendEvent(g, QEvent(QEvent.Type.Leave))
+        need(g.hover_dense < 0, "the mouse mark is still on the globe")
+        return pixels(g)
+
+    def settle(g) -> None:
+        """Wait until the globe has loaded its relief and its picture stands still: it is compared below."""
+        stop, last, still = time.monotonic() + 60, None, 0
+        while still < 5 and time.monotonic() < stop:
+            pump(20)
+            now, r = pixels(g), g._renderer
+            loading = r.mesh.heights.pending is not None or r.relief.pending is not None
+            still, last = still + 1 if now == last and not loading else 0, now
+        need(still >= 5, "the globe did not finish loading within 60 s")
+
     def play(win) -> None:
         g = win.globe
         g.look_at(LAT, LON, 0.35)
-        for _ in range(40):  # let the globe's relief finish loading: its picture is compared below
-            pump(2)
-        g.grabFramebuffer()
+        settle(g)
         QTest.mouseClick(g, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(g.width() // 2, g.height() // 2))
         pump(20)
 
@@ -187,8 +211,8 @@ def child(case: str, local: bool) -> int:
         size, globe0, sim0 = (win.width(), win.height()), globe(), sim("before.sav")
         need(globe0[1] and globe0[3] and globe0[4], f"start: {globe0}")
         QTest.mouseMove(win._btn_detail_map)
-        pump()
-        picture0 = pixels(g)
+        settle(g)
+        picture0 = picture(g)
 
         v = enter()
         need(v is not None and v.gl.renderer is not None and not v.failure and v.gl.last_stats, "normal visit does not draw")
@@ -209,7 +233,9 @@ def child(case: str, local: bool) -> int:
         need(globe() == globe0, "normal visit: the globe is not as it was")
         for stage in STAGES:
             one(stage, win, enter, click, globe, globe0, normal, size)
-            need(pixels(g) == picture0, f"{stage}: the globe's picture changed")
+            now = picture(g)
+            need(now == picture0,
+                 f"{stage}: the globe's picture changed: {difference(picture0, now, g.grabFramebuffer().width())}")
         # an open page whose GL context goes away and comes back (Qt does this when a window moves to another parent)
         v = enter()
         gl, n = v.gl, len(freed)
@@ -309,8 +335,13 @@ def child(case: str, local: bool) -> int:
         win = next((x for x in QApplication.topLevelWidgets() if isinstance(x, MainWindow)), None)
         if time.monotonic() > t_end:
             timer.stop()
-            need(False, "the window did not open")
+            need(False, f"the window was not ready in 120 s: window={win is not None}, globe={getattr(win, 'globe', None) is not None}, "
+                        f"first week={getattr(win, 'current_diff', None) is not None}, "
+                        f"globe status={win.globe.renderer_status() if win is not None and win.globe is not None else None}")
+            if win is not None:
+                win.close()
             QApplication.exit(3)
+            return
         if win is None or win.globe is None or win.current_diff is None or not win.globe.using_gpu:
             return
         timer.stop()
