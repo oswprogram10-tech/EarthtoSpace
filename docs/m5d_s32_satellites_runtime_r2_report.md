@@ -132,3 +132,22 @@
 
 - Windows에는 `/proc/self/maps`가 없다. 그래서 종료 점검은 `exec()` 반환 직후 위성 파일 5개의 이름을 바꿔 봐서 확인한다(`rename_after_return`이 모두 "ok"여야 함).
 - 캡처 결과의 `memory_start`/`memory_end`에는 숫자가 있어야 하고, `error`가 있으면 실패다.
+
+## 6. R3 — 시험 코드 1건 수정 (브랜치 `m5d/s32-satellites-runtime-r3`, R2 `7c60cf8`에서 분기)
+- **Windows 독립 검수 결과(R2)**: 제품은 GO, 시험 1건만 HOLD였다.
+  - 창 닫기·앱 종료 모두 매핑 5→0이었다.
+  - GL 해제 1회, 파일 이름 변경 15/15, 메모리 553.45/573.67 MiB였다.
+- **원인**: `test_dispose_is_idempotent_and_reentrant`가 명시적 정리 직후 상태를 `{"spk_open": 0, "proc_maps": 0}`과 비교했다.
+  - `proc_maps`는 리눅스 `/proc/self/maps`에서만 셀 수 있고, Windows에서는 -1(지원 안 함)로 나온다.
+  - 그래서 실제로는 매핑이 없는데도 Windows에서 실패했다(34 통과, 1 실패).
+- **수정**(`tests/test_engine1_exit.py`만): 같은 파일의 다른 검사가 이미 쓰던 OS 구분 규칙을 `released()` 하나로 묶어 이 시험에도 적용했다.
+  - 규칙: 열린 SpkFile 0개이고, `proc_maps`가 리눅스에서는 0, 그 밖에서는 -1이어야 한다.
+  - 나머지 단언은 그대로 유지했다: 위성 자료 닫기 1회, 정리 오류 없음, 화면 닫힘 1회, 정리 뒤 다시 열기 거부, 화면마다 GPU 해제 1회.
+  - 두 플랫폼 응답 모두에 대해 규칙을 확인하는 시험 2개를 추가했다.
+- **확인**:
+  - 리눅스 offscreen 12/12, Xvfb 실제 GL(`ETS_TEST_REQUIRE_GL=1`) 12/12.
+  - Windows 형태 자료(`proc_maps` -1)를 넣으면 R2 규칙은 실패하고 새 규칙은 통과한다.
+  - 제품 트리는 R2와 같다: `game`, `build`, `tools`, `data`, `assets`의 git 트리 해시 일치.
+  - 최신 main `8ad8860`(PR #53)과 시험 병합: 충돌 없음, 해당 시험 19 통과.
+- **바꾸지 않은 것**: 제품 코드, 기본 꺼짐, 새 자료·권리, 첫 진입 시간(Windows 8.35~10.45초, 혼잡 시 48초 — 별도 성능 과제).
+- **Windows 재확인**: `.venv\Scripts\python -m pytest tests/test_engine1_exit.py`만 다시 돌리면 된다.
