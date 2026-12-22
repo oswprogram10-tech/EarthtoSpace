@@ -92,6 +92,33 @@ def compute_clearing_price(p_base: float, supply: float, demand: float) -> float
 
 
 @njit(fastmath=False, nogil=True, cache=True)
+def _top_up_reserved_cash(
+    b: int,
+    cost: float,
+    bldg_cash_reserve: np.ndarray,
+    bldg_reserved_cash: np.ndarray,
+    bldg_expected_wages: np.ndarray,
+    bldg_expected_tax: np.ndarray,
+) -> None:
+    """Let a space base's power or heat-rejection plant pay this week's price out of its own cash.
+
+    Stage 3 sets aside at most 1.5x last week's price. A price can rise more than fourfold in a week, and a reactor
+    with a full store beside it and plenty of cash then got a third of its fuel and the base went short of power.
+    Only the missing part is moved, never the money for this week's wages and tax, so a week without such a jump is
+    computed exactly as before. Not for the others: life support has tanks to ride a jump out (buying at any price
+    emptied M1's ice store sooner), and Earth's plants, whose grid is not a matter of life, bled their cash away.
+    """
+    missing = cost - bldg_reserved_cash[b]
+    if missing <= 0.0:
+        return
+    free = bldg_cash_reserve[b] - bldg_expected_wages[b] - bldg_expected_tax[b]
+    extra = min(missing, free)
+    if extra > 0.0:
+        bldg_cash_reserve[b] -= extra
+        bldg_reserved_cash[b] += extra
+
+
+@njit(fastmath=False, nogil=True, cache=True)
 def _trade_law_tariffs(law: int) -> tuple[bool, float, float]:
     """Return (allowed, export_tariff_rate, import_tariff_rate)."""
     if law == TRADE_LAW_ISOLATIONISM:
@@ -205,6 +232,8 @@ def stage4_clear_markets_and_trade_kernel(
     bldg_is_bankrupt: np.ndarray,
     bldg_cash_reserve: np.ndarray,
     bldg_reserved_cash: np.ndarray,
+    bldg_expected_wages: np.ndarray,
+    bldg_expected_tax: np.ndarray,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_in_good_ids: np.ndarray,
     bldg_out_good_ids: np.ndarray,
@@ -520,6 +549,10 @@ def stage4_clear_markets_and_trade_kernel(
                             if int(bldg_in_good_ids[b, slot]) == g:
                                 want = bldg_submitted_in_qty[b, slot] * ls_fill_ratio
                                 if want > 0.0:
+                                    if bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
+                                        _top_up_reserved_cash(
+                                            b, want * p_buyer, bldg_cash_reserve, bldg_reserved_cash, bldg_expected_wages, bldg_expected_tax
+                                        )
                                     affordable = bldg_reserved_cash[b] / p_buyer if p_buyer > 0.0 else want
                                     filled = min(want, affordable)
                                     if filled > 0.0:
@@ -670,6 +703,10 @@ def stage4_clear_markets_and_trade_kernel(
                                 if int(bldg_in_good_ids[b, slot]) == g:
                                     want = bldg_submitted_in_qty[b, slot] * ls_fill_r
                                     if want > 0.0:
+                                        if bldg_tier[b] <= TIER_POWER and region_has_atmosphere[bldg_region_id[b]] == 0:
+                                            _top_up_reserved_cash(
+                                                b, want * p_buyer, bldg_cash_reserve, bldg_reserved_cash, bldg_expected_wages, bldg_expected_tax
+                                            )
                                         affordable = bldg_reserved_cash[b] / p_buyer if p_buyer > 0.0 else want
                                         filled = min(want, affordable)
                                         if filled > 0.0:
@@ -790,12 +827,16 @@ def stage4_clear_markets_and_trade_kernel(
             if loc_dem <= 0.0:
                 continue
             p_loc = region_local_goods[r, lg, 2]
-            region_local_goods[r, lg, 1] = loc_dem
+            # Electricity: stage 2 has just written what the facilities need; the residents' order comes on top of it.
+            # Replacing it hid every blackout from the screen, the AI and the independence rule. No other good has
+            # both: stage 2 writes no demand for transport, services and comms (last week's is still in the row).
+            total_dem = loc_dem + (region_local_goods[r, lg, 1] if lg == LOCAL_ELECTRICITY else 0.0)
+            region_local_goods[r, lg, 1] = total_dem
             if loc_sup <= 0.0:
                 region_local_goods[r, lg, 3] = 1.0
                 continue
-            fill_r = min(1.0, max(0.0, loc_sup / loc_dem))
-            region_local_goods[r, lg, 3] = max(0.0, (loc_dem - loc_sup) / loc_dem)
+            fill_r = min(1.0, max(0.0, loc_sup / loc_dem))  # what residents get and pay is unchanged
+            region_local_goods[r, lg, 3] = max(0.0, (total_dem - loc_sup) / total_dem)
             paid_sum = 0.0
             for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
                 p = reg_pop_idx[_ix]
@@ -1627,6 +1668,8 @@ def stage4_clear_markets_and_trade(
         state.bldg_is_bankrupt,
         state.bldg_cash_reserve,
         state.bldg_reserved_cash,
+        state.bldg_expected_wages,
+        state.bldg_expected_tax,
         state.bldg_prev_tick_actual_output,
         state.bldg_in_good_ids,
         state.bldg_out_good_ids,
