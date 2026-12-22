@@ -277,6 +277,47 @@ def test_unknown_record_ids_are_reported_not_repaired():
     assert all(len(c.milestones) == 0 for c in raw.countries)
 
 
+def test_equal_prestige_is_named_as_such_and_never_ranked():
+    """Separate fixture (test copy only): four countries start at the same prestige and complete the first satellite in
+    one tick through the game's own arrival code, so each gets +190 and all four hold 310."""
+    st = _core("1957").state
+    tags = list(st.country_idx_to_code)
+    for c in range(4):
+        st.country_prestige[c] = 120.0
+    _arrive_same_week(st, tags[:4])
+    assert [float(st.country_prestige[c]) for c in range(4)] == [310.0] * 4
+    others = {c: float(st.country_prestige[c]) for c in (4, 5)}
+    assert all(v != 310.0 for v in others.values()) and others[4] != others[5]
+    pv = build_preview(st)
+    assert pv.winner is None and all(c.total is None and c.status == "INCOMPLETE" for c in pv.countries)
+    lines = format_preview_lines(pv)
+    names = [c.name for c in pv.countries]
+    for i in range(4):
+        line = next(x for x in lines if x.startswith(f"- {names[i]}:"))
+        assert line.startswith(f"- {names[i]}: 위신 310 (동일 위신: {', '.join(n for j, n in enumerate(names[:4]) if j != i)}),")
+    for i in (4, 5):
+        assert "동일 위신" not in next(x for x in lines if x.startswith(f"- {names[i]}:"))
+    assert (f"동일 위신 310: {', '.join(names[:4])}. 위신이 같아도 합성 점수, 공동 순위, 승자는 아직 정하지 않습니다."
+            in lines)
+    assert not any("1위" in x or "공동 1" in x or "승자:" in x for x in lines)
+    assert f"equal_prestige_groups={[tags[:4]]} (sameness only; rank=None)" in format_diagnostic_lines(pv)
+
+
+def test_different_prestige_gets_no_sameness_label():
+    for key in sorted(SCENARIOS):
+        pv = build_preview(_core(key).state)
+        values = [dict((k.name, k.raw) for k in c.components)["prestige"]["prestige"] for c in pv.countries]
+        assert len(set(values)) == len(values)  # the three stock starts: all different
+        text = "\n".join(format_preview_lines(pv))
+        assert "동일 위신" not in text and "표시는 같아 보이지만" not in text
+        assert "equal_prestige_groups=[] (sameness only; rank=None)" in format_diagnostic_lines(pv)
+    st = _core("2035").state
+    st.country_prestige[1] = float(st.country_prestige[0]) + 0.001  # shown alike, stored differently: not "equal"
+    lines = format_preview_lines(build_preview(st))
+    first, second = (next(x for x in lines if x.startswith(f"- {st.country_display_names[c]}:")) for c in (0, 1))
+    assert "동일 위신" not in first + second and "표시는 같아 보이지만 실제 값은 다른 나라가 있음" in first
+
+
 # ------------------------------------------------------------------------------------------------ preview
 @pytest.mark.parametrize("key", ["1836", "1957", "2035", "data/m1_scenario.json"])
 def test_preview_is_incomplete_and_never_judges(key):
@@ -314,6 +355,11 @@ def test_sol_is_read_from_the_existing_definition_and_not_judged():
 
 
 # ------------------------------------------------------------------------------------------------ sandbox after 2100
+def _when(core) -> list[str]:
+    """The two date lines of the player view (read-only)."""
+    return format_preview_lines(build_preview(core.state))[1:3]
+
+
 def _fixture_near_2100(key: str, before: int = 2) -> SimulationCore:
     """Separate test fixture: a loaded stock game played 4 weeks, then its week counter moved to 2 weeks before
     2100 W01. Only this in-memory copy changes; no data, save or game file does."""
@@ -327,19 +373,30 @@ def test_play_continues_through_2100_and_save_reopen_is_identical(key, tmp_path)
     core = _fixture_near_2100(key)
     st = core.state
     assert not build_preview(st).raw.boundary.reached_2100
+    assert _when(core) == ["지금은 2099년 51주차입니다. 결산 해: 2100년 1주차 ~ 2100년 52주차.",
+                           "2100년 1주차까지 2주 남았습니다. 그때도 게임은 계속되며, 자동으로 승자를 정하지 않습니다."]
     for _ in range(2):
         core.step_week()
     assert int(st.current_week) == W01[key]
     pv = build_preview(st)
     assert pv.raw.boundary.reached_2100 and pv.winner is None and all(c.total is None for c in pv.countries)
-    assert "2100년이 되었습니다. 게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다." in format_preview_lines(pv)
+    assert _when(core) == ["지금은 2100년 1주차로, 결산 해 안에 있습니다. 결산 해: 2100년 1주차 ~ 2100년 52주차.",
+                           "게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다."]
     assert "reached_2100=True" in "\n".join(format_diagnostic_lines(pv))
     p = save_simulation(core, tmp_path / "w01.sgs")
     again = load_simulation(p)
     assert again.get_state_hash() == core.get_state_hash() and _raw(again) == _raw(core)
-    for _ in range(53):  # 2100 W01 -> 2101 W02: both keep playing, nothing stops at the boundary
+    for week in range(53):  # 2100 W01 -> 2101 W02: both keep playing, nothing stops at the boundary
         core.step_week()
         again.step_week()
+        if week == 50:  # now 2100 W52: still inside the settlement year
+            assert _when(core)[0] == "지금은 2100년 52주차로, 결산 해 안에 있습니다. 결산 해: 2100년 1주차 ~ 2100년 52주차."
+        if week == 51:  # now 2101 W01: the year has passed, the game is running now
+            assert _when(again) == [
+                "지금은 2101년 1주차이고 게임은 계속 진행 중입니다. 결산 해: 2100년 1주차 ~ 2100년 52주차. 이 기간은 이미 지났습니다.",
+                "아래 값은 2100년 당시의 값이 아니라 지금의 값입니다. 자동으로 끝나거나 승자를 정하지 않습니다."]
+    assert _when(core)[0].startswith("지금은 2101년 2주차이고 게임은 계속 진행 중입니다.")
+    assert "2100년이 되었습니다" not in "\n".join(format_preview_lines(build_preview(st)))
     assert int(st.current_week) == W01[key] + 53 and cal.year_and_week(st.start_year, W01[key] + 53) == (2101, 2)
     assert again.get_state_hash() == core.get_state_hash() and _raw(again) == _raw(core)
     p2 = save_simulation(again, tmp_path / "2101.sgs")

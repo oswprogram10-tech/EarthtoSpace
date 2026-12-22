@@ -180,9 +180,12 @@ def main(argv: list[str]) -> int:
     tdir = None
     if argv and argv[0] == "--timeline":
         tdir, argv = Path(argv[1]), argv[2:]
-    print("PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.\n")
+    out = ["PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.", ""]
     for p in argv:
-        print("\n".join(report(Path(p), tdir)))
+        out += report(Path(p), tdir)
+    while out and not out[-1].strip():
+        out.pop()  # no blank line at the end of the file
+    print("\n".join(line.rstrip() for line in out))
     return 0
 
 

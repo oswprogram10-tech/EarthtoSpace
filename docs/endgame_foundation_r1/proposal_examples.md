@@ -629,4 +629,3 @@ PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.
   - 화성 아카디아 유인 전초기지 정기 보급: 2036년 29주차 EUR — 달성, 보상 없음(이미 3개국 이상)
 - record issues: milestone.leo_expansion: USA is in global_milestones but not in country_milestones
 - countries at settlement: 6, subjects: none
-

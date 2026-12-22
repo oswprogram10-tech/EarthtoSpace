@@ -144,27 +144,60 @@ def _date(year: int, week: int) -> str:
     return f"{year}년 {week}주차"
 
 
+def _num(v: float) -> str:
+    """A prestige value as shown to the player: thousands separators, at most two decimals, no trailing zeros."""
+    return f"{v:,.2f}".rstrip("0").rstrip(".")
+
+
+def _when_lines(b) -> list[str]:
+    """Where the current date stands against the settlement year. 2100 W01 and W52 are named separately, and after
+    2100 the text says the game is still running now and the values are today's, not those of 2100."""
+    year = f"결산 해: {_date(2100, 1)} ~ {_date(2100, 52)}."
+    now = _date(b.current_year, b.current_week_of_year)
+    if b.current_year < 2100:
+        return [f"지금은 {now}입니다. {year}",
+                f"{_date(2100, 1)}까지 {b.weeks_until_w01}주 남았습니다. 그때도 게임은 계속되며, 자동으로 승자를 정하지 않습니다."]
+    if b.current_year == 2100:
+        return [f"지금은 {now}로, 결산 해 안에 있습니다. {year}",
+                "게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다."]
+    return [f"지금은 {now}이고 게임은 계속 진행 중입니다. {year} 이 기간은 이미 지났습니다.",
+            "아래 값은 2100년 당시의 값이 아니라 지금의 값입니다. 자동으로 끝나거나 승자를 정하지 않습니다."]
+
+
 def format_preview_lines(pv: Preview) -> list[str]:
     """Player view: plain Korean, calendar dates (week of year 1..52), country names; no codes or internal indexes.
     Standalone; not wired into the HUD."""
     b = pv.raw.boundary
     lines = [
         "2100년 결산 미리보기 (아직 완성되지 않은 계산)",
-        f"지금은 {_date(b.current_year, b.current_week_of_year)}입니다. 결산 해는 2100년(1주차~52주차)입니다.",
-        ("2100년이 되었습니다. 게임은 그대로 계속되며, 자동으로 끝나거나 승자를 정하지 않습니다." if b.reached_2100
-         else f"2100년 1주차까지 {b.weeks_until_w01}주 남았습니다. 그때도 게임은 계속되며, 자동으로 승자를 정하지 않습니다."),
+        *_when_lines(b),
         "점수는 위신 30%, 경제 규모(GDP) 30%, 우주 인구와 자급 25%, 우주 업적(마일스톤) 15%를 더해 정합니다.",
         "각 항목을 0~1000점으로 바꾸는 방법이 아직 정해지지 않아 점수와 순위는 계산하지 않습니다. 아래는 지금의 실제 값입니다.",
     ]
+    # Equal prestige: the same stored value, compared exactly. Only the sameness is stated; no rank is made from it.
+    prestige = {c.tag: float(dict((k.name, k.raw) for k in c.components)["prestige"]["prestige"]) for c in pv.countries}
+    names = {c.tag: c.name for c in pv.countries}
+    equal = {t: [u for u in prestige if u != t and prestige[u] == v] for t, v in prestige.items()}
     for c in pv.countries:
         raw = {k.name: k.raw for k in c.components}
         ms = raw["milestone"]
-        line = (f"- {c.name}: 위신 {raw['prestige']['prestige']:,.0f}, 지난주 GDP {raw['gdp']['gdp_weekly_value_added']:,.0f}, "
+        p = prestige[c.tag]
+        shown = _num(p)
+        if equal[c.tag]:
+            shown += f" (동일 위신: {', '.join(names[u] for u in equal[c.tag])})"
+        if any(u != c.tag and prestige[u] != p and _num(prestige[u]) == _num(p) for u in prestige):
+            shown += " (표시는 같아 보이지만 실제 값은 다른 나라가 있음)"
+        line = (f"- {c.name}: 위신 {shown}, 지난주 GDP {raw['gdp']['gdp_weekly_value_added']:,.0f}, "
                 f"우주 인구 {raw['space']['non_earth_pop']:,}명, 마일스톤 {len(ms['achieved'])}/11")
         if ms["record_mismatch"]:
             line += (f" (기록이 서로 맞지 않는 마일스톤 {len(ms['record_mismatch'])}개: 달성 여부가 확실하지 않아 "
                      "개수에 넣지 않았습니다)")
         lines.append(line + ", 점수 미정")
+    groups = sorted({tuple(sorted([t, *equal[t]], key=list(prestige).index)) for t in prestige if equal[t]},
+                    key=lambda g: list(prestige).index(g[0]))
+    for g in groups:
+        lines.append(f"동일 위신 {_num(prestige[g[0]])}: {', '.join(names[t] for t in g)}. "
+                     "위신이 같아도 합성 점수, 공동 순위, 승자는 아직 정하지 않습니다.")
     lines.append("마일스톤을 같은 주에 함께 달성한 나라들은 같은 보상을 받습니다. 저장된 순서는 순위가 아닙니다.")
     lines.append("아직 정해지지 않은 것: 결산 시점, 동점 처리, 결산에 넣을 나라.")
     lines.append("태양계 통합 연방 조기 승리: 조건이 아직 정해지지 않아 판정하지 않습니다.")
@@ -180,6 +213,9 @@ def format_diagnostic_lines(pv: Preview) -> list[str]:
         f"2100 W01 = week {b.w01_week}, W52 = week {b.w52_week}; reached_2100={b.reached_2100}",
         "status: INCOMPLETE (no normalization rule), total=None, winner=None",
     ]
+    pres = [(c.tag, dict((k.name, k.raw) for k in c.components)["prestige"]["prestige"]) for c in pv.countries]
+    eq = [[t for t, v in pres if v == pv0] for pv0 in dict.fromkeys(v for _, v in pres)]
+    lines.append(f"equal_prestige_groups={[g for g in eq if len(g) > 1]} (sameness only; rank=None)")
     for c in pv.countries:
         raw = {k.name: k.raw for k in c.components}
         lines.append(f"- {c.tag}: prestige={raw['prestige']['prestige']!r} gdp_week={raw['gdp']['gdp_weekly_value_added']!r} "
