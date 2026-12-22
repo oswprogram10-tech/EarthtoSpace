@@ -263,6 +263,7 @@ class Engine1Page(QWidget):
         self.failure = ""
         self._settled = None
         self._legacy_sent = set()
+        self._sky_state = None  # state the open date panel describes
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -375,8 +376,12 @@ class Engine1Page(QWidget):
 
     def _toggle_panel(self, on: bool) -> None:
         if on:
-            self.sky_panel.setPlainText(self.session.sky_report())
+            self._fill_panel()
         self.sky_panel.setVisible(bool(on))
+
+    def _fill_panel(self) -> None:
+        self._sky_state = self.session.sky_state
+        self.sky_panel.setPlainText(self.session.sky_report())
 
     def set_play(self, index: int) -> None:
         """Preview speed: moves the picture's time only, never the game's."""
@@ -394,7 +399,7 @@ class Engine1Page(QWidget):
         self.reset_preview()
         self._rebuild_bar(busy=self.session.nav.busy())
         if self.sky_panel.isVisible():
-            self.sky_panel.setPlainText(self.session.sky_report())
+            self._fill_panel()
 
     # ------------------------------------------------------------------ navigation
     def open_view(self, view) -> bool:
@@ -444,6 +449,8 @@ class Engine1Page(QWidget):
     def _show_time(self) -> None:
         self.lbl_date.setText(self.session.date_line())
         self.lbl_date.setStyleSheet("" if self.session.dated else "QLabel { color: #F6C177; }")
+        if self.sky_panel.isVisible() and self._sky_state != self.session.sky_state:
+            self._fill_panel()  # the picture went from dated to schematic or back while the panel was open
         h = int(self.session.hour)
         d, r = divmod(abs(h), 24)
         sign = "+" if h >= 0 else "−"
