@@ -22,7 +22,7 @@ from game.economy import life_support_account as LS
 from game.economy.accounting import space_upkeep_contract_value
 from game.politics.independence import compute_region_independence_metrics as metrics
 from game.politics.laws import LAW_OPTION_BY_ID
-from game.politics.registry import LAWOVR_COLUMNS, set_region_law
+from game.politics.registry import LAWOVR_COLUMNS, effective_law, set_region_law
 
 ROOT = Path(__file__).resolve().parents[1]
 O2, H2O = LOCAL_GOOD_OFFSET + LOCAL_OXYGEN, LOCAL_GOOD_OFFSET + LOCAL_WATER
@@ -180,16 +180,74 @@ def test_a_base_with_its_own_law_and_the_week_it_ends(tmp_path):
     assert (a.law, a.own_law, a.own_law_until) == (public, True, -1) and "기한 없음" in LS.panel_text(a)
     assert (b.law, b.own_law, b.own_law_until) == (market, False, -1) and "본국 법" in LS.panel_text(b)
     end = int(st.current_week) + 2
+    assert end == 4  # tick 4 is the screen's 2035 W05 (the top bar counts weeks from 1)
     st.lawovr_until_week[-1] = end
     core = load_simulation(save_simulation(core, tmp_path / "a.sgs"))
     st = core.state
     for _ in range(3):
         a, own = LS.account(st, luna), int(st.current_week) < end
         assert (a.law, a.own_law, a.own_law_until) == ((public, True, end) if own else (market, False, -1))
-        assert (f"{end}주부터는 본국 법" in LS.panel_text(a)) is own
+        # R1 showed the 0-based tick ("4주부터"), one week early on the screen; it is the top bar's date now
+        assert ("2035년 W05부터는 본국 법" in LS.panel_text(a)) is own and "4주부터" not in LS.panel_text(a)
         assert metrics(st, luna).taxation_t - metrics(st, leo).taxation_t == (-25.0 if own else 0.0)
+        if not own:  # the first week under the country's law is the week the panel named
+            assert build_state_diff(core, player_country_id=0).tick.date_str == "2035년 W05"
         core.step_week()
     assert int(st.current_week) > end
+
+
+def _end_at_year_boundary(tmp_path, name: str, r: int, until: int, weeks_before: int):
+    """Shared check: an exception that ends at tick ``until``, saved and resumed ``weeks_before`` weeks earlier.
+    The panel must name the same date the top bar shows in the first week the country's law is in force."""
+    core = _core(name)
+    st = core.state
+    while int(st.current_week) < until - weeks_before:
+        core.step_week()
+    national = int(st.country_laws[int(st.region_owner_country_id[r]), LAW_SLOT_LIFE_SUPPORT])
+    own_value = 1 if national != 1 else 2
+    set_region_law(st, r, LAW_SLOT_LIFE_SUPPORT, own_value, "regional_autonomy", "charter")
+    st.lawovr_until_week[-1] = until
+    core = load_simulation(save_simulation(core, tmp_path / f"{name}.sgs"))
+    st = core.state
+    seen = []
+    named = LS.account(st, r).own_law_until_date
+    for _ in range(weeks_before + 2):
+        a = LS.account(st, r)
+        in_force = int(effective_law(st, r, LAW_SLOT_LIFE_SUPPORT))  # what this week's step reads
+        date = build_state_diff(core, player_country_id=0).tick.date_str
+        seen.append((date, a.own_law, in_force == own_value))
+        assert a.own_law == (in_force == own_value) == (int(st.current_week) < until)
+        if a.own_law:
+            assert a.own_law_until_date == named and f"{named}부터는 본국 법" in LS.panel_text(a)
+        core.step_week()
+    first_national = next(d for d, own, _ in seen if not own)
+    return named, first_national, seen
+
+
+THREE_STARTS = [("scenario_2035", "luna_shackleton", 2035), ("scenario_1957", None, 1957), ("scenario_1836", None, 1836)]
+
+
+def _region(name: str, code: str | None) -> int:
+    """2035: the Moon base. 1957 and 1836 have no inhabited space base, so region 0 (first country) carries the
+    exception; the panel rule does not depend on the layer."""
+    return 0 if code is None else int(_core(name).state.region_code_to_idx[code])
+
+
+@pytest.mark.parametrize("name, code, year", THREE_STARTS)
+def test_the_end_week_across_the_new_year_matches_the_top_bar(tmp_path, name, code, year):
+    """W52 -> next year's W01: tick 52 is the next year's first week, saved and resumed two weeks before."""
+    named, first_national, seen = _end_at_year_boundary(tmp_path, name, _region(name, code), 52, 2)
+    assert named == first_national == f"{year + 1}년 W01"
+    assert [d for d, _, _ in seen] == [f"{year}년 W51", f"{year}년 W52", f"{year + 1}년 W01", f"{year + 1}년 W02"]
+    assert [own for _, own, _ in seen] == [True, True, False, False]
+
+
+@pytest.mark.parametrize("name, code, year", THREE_STARTS)
+def test_the_end_week_inside_the_first_year(tmp_path, name, code, year):
+    """The case found on Windows: a screen at W03 must name W04 for an exception that ends at tick 3."""
+    named, first_national, seen = _end_at_year_boundary(tmp_path, name, _region(name, code), 3, 1)
+    assert named == first_national == f"{year}년 W04"
+    assert [d for d, _, _ in seen] == [f"{year}년 W03", f"{year}년 W04", f"{year}년 W05"]
 
 
 def test_an_exception_that_has_not_started_or_is_about_another_law_is_not_shown():

@@ -41,7 +41,9 @@ class LifeSupportAccount:
     treasury_paid: float | None  # None: a plant also sells something else, so its income cannot be told apart
     law: str  # name of the option in force now ("" = none)
     own_law: bool  # the base's own exception, not its country's law
-    own_law_until: int  # the week that exception ends (-1 = open end, or no exception)
+    own_law_until: int  # the week tick (0-based) that exception ends (-1 = open end, or no exception)
+    # the same week as the screen's date shows it ("2035년 W04"; "" = no end): the first week the country's law is used
+    own_law_until_date: str = ""
 
 
 def _own_law(st, r: int) -> tuple[bool, int]:
@@ -62,6 +64,9 @@ def account(st, r: int) -> LifeSupportAccount:
     row = st.region_local_goods[r]
     option = registry().option_at(LAW_SLOT_LIFE_SUPPORT, effective_law(st, r, LAW_SLOT_LIFE_SUPPORT))
     own, until = _own_law(st, r)
+    from game.core.state_diff import _format_week_date  # the top bar's own 1-based year/week (lazy: it imports us)
+
+    until_date = _format_week_date(until, int(st.start_year)) if own and until >= 0 else ""
     return LifeSupportAccount(
         region_id=r,
         need=tuple(float(row[g, 1]) for g in GOODS),
@@ -70,7 +75,7 @@ def account(st, r: int) -> LifeSupportAccount:
         residents_paid=float(sum((st.pop_alloc_good_qty[here, gid] * row[g, 2]).sum() for g, gid in zip(GOODS, _GIDS))),
         treasury_paid=None if mixed else float(st.bldg_revenue[plants].sum()),
         law="" if option is None else LAW_OPTION_BY_ID[option.id].name,
-        own_law=own, own_law_until=until)
+        own_law=own, own_law_until=until, own_law_until_date=until_date)
 
 
 def accounts(st, p_cid: int) -> dict[int, LifeSupportAccount]:
@@ -107,6 +112,6 @@ def panel_text(a: LifeSupportAccount) -> str:
     elif a.own_law_until < 0:
         where = "이 거점만의 법, 기한 없음"
     else:
-        where = f"이 거점만의 법, {a.own_law_until}주부터는 본국 법"
+        where = f"이 거점만의 법, {a.own_law_until_date}부터는 본국 법"
     lines.append(f"생명유지 법: {a.law or '없음'} ({where}) — 위의 배분과 지급은 어느 법에서나 같음")
     return "<br>".join(lines)
