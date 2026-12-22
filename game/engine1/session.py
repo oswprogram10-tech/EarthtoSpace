@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import os
 
 from .adapters import dated_sky as D
 from .adapters import earthtospace as A
@@ -14,12 +15,25 @@ from .nav import BODY, SITE, SYSTEM, Navigator, View
 HOUR_RANGE = 183 * 24  # preview slider: +-183 days around the game's week (a lunar pole season). TODO(balance)
 
 
+def _model_source(env=None):
+    """body_models.ModelSource, or None (default: the switches are off). Never raises. With the hook's switch off
+    (ETS_M5D_BODY_RENDER, see adapters/body_models.py) neither the hook nor the asset registry is imported."""
+    if (os.environ if env is None else env).get("ETS_M5D_BODY_RENDER", "") != "1":
+        return None
+    try:
+        from .adapters.body_models import ModelSource
+
+        return ModelSource.from_env(env)
+    except Exception:  # noqa: BLE001 - optional art must never stop the explore page
+        return None
+
+
 class ExploreSession:
     """``source``: the dated sky (adapters/dated_sky.load_source()); None or a source without kernels, or an unknown
     ``start_year``, shows the presentation circles. ``week`` is the game's; ``hour`` is preview only."""
 
     def __init__(self, snapshot=None, week: int = 0, hour: float = 0.0, spec: dict | None = None, source=None,
-                 start_year: int = 0):
+                 start_year: int = 0, models_env=None):
         self.spec = spec or A.load_spec()
         self.snapshot = snapshot
         self.labels = dict(self.spec["labels_ko"])
@@ -33,6 +47,7 @@ class ExploreSession:
         self.week = int(week)
         self.hour = float(hour)
         self.show_spin = False  # pole axis, prime meridian and spin arrow on the body in view
+        self.models = _model_source(models_env)  # registered body models: None unless both switches are on
 
     def refresh(self, snapshot=None, week: int | None = None, start_year: int | None = None) -> None:
         """New game snapshot (labels, site structures), week and start year; keeps the navigation, cameras and asset
@@ -202,7 +217,8 @@ class ExploreSession:
     def frame(self, now: float, w: int, h: int, anim_s: float = 0.0) -> RenderFrame:
         t = self.t_s  # one instant for the camera, every body, the light and the paths of this frame
         view, cam = self.nav.active(now, t)
-        return build_frame(self.nav, view, cam, t, w, h, self.lod, self.assets, anim_s, self.labels, self.show_spin)
+        return build_frame(self.nav, view, cam, t, w, h, self.lod, self.assets, anim_s, self.labels, self.show_spin,
+                           models=self.models)
 
     def open(self, level: str, focus: str, now: float) -> bool:
         return self.nav.open(View(level, focus), now, self.t_s)

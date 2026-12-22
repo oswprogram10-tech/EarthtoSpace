@@ -328,9 +328,10 @@ def test_cast_shadow_follows_sun_and_keeps_the_floor_dark():
 NAMES = re.compile(r"earth|moon|luna|saturn|jupiter|shackleton|tongyeong|통영|섀클턴|지구|달\b|토성", re.I)
 
 
-CORE_MODULES = ("coords", "camera", "lighting", "lod", "scene", "nav", "frame", "assets", "render", "shaders")
+CORE_MODULES = ("coords", "camera", "lighting", "lod", "scene", "nav", "frame", "assets", "render", "shaders", "body_mesh")
 # Integration layer (allowed to name the game): __init__ (switch), session (wires the adapter), controller,
-# widget and glcontext (the app page), adapters/earthtospace.py (all names, orbits, assets and game reads).
+# widget and glcontext (the app page), adapters/earthtospace.py (all names, orbits, assets and game reads),
+# adapters/body_models.py (the registered body models: IDs, rights, units).
 
 
 def test_core_modules_name_no_game_content():
