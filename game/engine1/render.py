@@ -21,6 +21,13 @@ BUMP = 1.0  # slope exaggeration for height-shaded bodies. TODO(balance): presen
 STAR_EMIS_GAIN = 1.4  # a star model's glTF emission x the existing disc's own factor (BODY_FS). TODO(balance)
 NO_GL_ERROR = "GL_NO_ERROR"
 MODEL_PASSES = 3  # passes of one frame that may draw models; one more without any model is the last resort
+GL_ERROR_DRAIN = 16  # most GL errors read in one go. OpenGL keeps one flag per kind of error (a handful), so errors
+#                      that do not stop within this many reads mean the context itself keeps failing (lost, reset):
+#                      a fault of the frame, never blamed on a model. A safety bound, not a balance number.
+
+
+class _ContextFault(Exception):
+    """GL errors that do not stop: not a model's fault, so no model is marked failed for good."""
 
 
 class _ModelPassFailed(Exception):
@@ -229,6 +236,9 @@ class EngineRenderer:
         self.model_gpu: OrderedDict = OrderedDict()  # ModelRef.key -> GL objects of a registered body model
         self.models_drawn: list[str] = []  # bodies drawn with their registered model in the last frame
         self.frame_passes = 0  # passes the last frame needed (more than 1 only after a model failed while drawing)
+        self.gl_fault = ""  # the last frame: why models were left out of it (GL errors that never stopped), or ""
+        self.gl_stale_errors = 0  # the last frame: GL errors left by earlier work, cleared before a model's own work
+        self.gl_faults = 0  # frames (passes) so far where GL errors never stopped
         self.model_failures: dict = {}  # ModelRef.key -> reason (upload or draw failed: the existing way instead)
 
     # ------------------------------------------------------------------ resources
@@ -355,7 +365,8 @@ class EngineRenderer:
             return g
         if ref.key in self.model_failures or fr.models is None:
             return None
-        self.ctx.error  # noqa: B018 - clear an older GL error so the upload below is not blamed for it
+        if not self._drain_stale():  # what earlier work left is cleared, so the upload below is not blamed for it
+            return None
         mesh = fr.models.get(ref)
         if mesh is None:
             return None
@@ -395,9 +406,11 @@ class EngineRenderer:
                     if im is not None:
                         texs[im].repeat_x = wrap[0] != CLAMP
                         texs[im].repeat_y = wrap[1] != CLAMP
-            err = self.ctx.error  # an upload the driver refused without an exception (out of memory, ...)
-            if err != NO_GL_ERROR:
-                raise RuntimeError(err)
+            errs, cleared = self._gl_errors()  # this upload's own errors (refused without an exception: memory, ...)
+            if not cleared:
+                raise _ContextFault(errs)
+            if errs:
+                raise RuntimeError(", ".join(errs))
             body = [x.vertices[:, :3] for x in mesh.parts if x.kind == "body"] or [x.vertices[:, :3] for x in mesh.parts]
             g = {"objs": objs, "texs": texs, "opaque": [x for x in parts if x[1].alpha_mode != BLEND],
                  "blend": [x for x in parts if x[1].alpha_mode == BLEND],
@@ -409,29 +422,73 @@ class EngineRenderer:
                     o.release()
                 except Exception:  # noqa: BLE001
                     pass
-            self._model_failed(fr, ref, f"GPU 올리기 실패: {type(exc).__name__}: {exc}")
+            if isinstance(exc, _ContextFault):  # not this model: it may be tried again in a later frame
+                self._fault(f"올리기 중 GL 오류가 멈추지 않음({', '.join(exc.args[0][-2:])})")
+            else:
+                self._model_failed(fr, ref, f"GPU 올리기 실패: {type(exc).__name__}: {exc}")
             return None
         self.model_gpu[ref.key] = g
         self.uploads_ms[ref.key] = (time.perf_counter() - t0) * 1000.0
         return g
 
-    def _try_model(self, fr: RenderFrame, bd, g, tfbo, size) -> bool:
-        """Draw one model; on any failure (an exception or a GL error) record it, release that model's GL objects
-        (once) and return False: the caller then drops this pass and draws the frame again, the failed model the
-        existing way. The GL state the frame relies on is set again in every case."""
-        ctx, mgl = self.ctx, self.mgl
-        try:
-            ctx.error  # noqa: B018 - clear an older error so it is not blamed on this model
-            self._draw_model(fr, bd, g, tfbo)
-            err = ctx.error
-            if err != NO_GL_ERROR:
-                raise RuntimeError(err)
-            self.models_drawn.append(bd.id)
-            return True
-        except Exception as exc:  # noqa: BLE001 - one model failing is one fallback, never a lost frame
-            self._release_model(bd.model.key)
-            self._model_failed(fr, bd.model, f"그리기 실패: {type(exc).__name__}: {exc}")
+    def _gl_errors(self) -> tuple[list[str], bool]:
+        """Read (and so clear) the pending GL errors, at most GL_ERROR_DRAIN; -> (errors, cleared)."""
+        errs = []
+        for _ in range(GL_ERROR_DRAIN):
+            e = self.ctx.error
+            if e == NO_GL_ERROR:
+                return errs, True
+            errs.append(e)
+        return errs, False
+
+    def _fault(self, reason: str) -> None:
+        """GL errors that never stop: no more models in this frame (the existing picture); nothing is recorded
+        against a model, so the next frame tries the same models again."""
+        if not self.gl_fault:
+            self.gl_fault = reason
+        self.gl_faults += 1
+
+    def _drain_stale(self) -> bool:
+        """Clear the errors earlier GL work left, before a model's own work; False (and a frame fault) when they do
+        not stop. Within one frame, after a fault, always False: no further reads."""
+        if self.gl_fault:
             return False
+        stale, cleared = self._gl_errors()
+        self.gl_stale_errors += len(stale)
+        if not cleared:
+            self._fault(f"GL 오류가 멈추지 않음({', '.join(stale[-2:])}): 이 프레임은 모델 없이 기존 그림")
+        return cleared
+
+    def _try_model(self, fr: RenderFrame, bd, g, tfbo, size) -> str:
+        """Draw one model -> "drawn"; "skip" (nothing of it was drawn: GL errors from before it never stopped, the
+        body is drawn the existing way in this pass); "redraw" (it drew, maybe in part, and failed: the caller drops
+        this pass and draws the frame again). A failure of the model itself (an exception, or GL errors that appear
+        after its stale ones were cleared) is recorded and its GL objects released once; GL errors that never stop
+        are a frame fault instead and record nothing against the model. The GL state is set again in every case."""
+        ctx, mgl = self.ctx, self.mgl
+        if not self._drain_stale():
+            return "skip"
+        try:
+            self._draw_model(fr, bd, g, tfbo)
+            errs, cleared = self._gl_errors()
+            if not cleared:
+                raise _ContextFault(errs)
+            if errs:
+                raise RuntimeError(", ".join(errs))
+            self.models_drawn.append(bd.id)
+            return "drawn"
+        except _ContextFault as exc:
+            self._fault(f"그리기 중 GL 오류가 멈추지 않음({', '.join(exc.args[0][-2:])})")
+            return "redraw"
+        except Exception as exc:  # noqa: BLE001 - one model failing is one fallback, never a lost frame
+            more, cleared = self._gl_errors()  # what the failed draw left behind
+            if not cleared:
+                self._fault(f"그리기 실패 뒤 GL 오류가 멈추지 않음({type(exc).__name__}: {exc})")
+                return "redraw"
+            self._release_model(bd.model.key)
+            extra = f" (+{', '.join(more)})" if more else ""
+            self._model_failed(fr, bd.model, f"그리기 실패: {type(exc).__name__}: {exc}{extra}")
+            return "redraw"
         finally:
             tfbo.depth_mask = True
             tfbo.use()
@@ -525,8 +582,10 @@ class EngineRenderer:
         """One frame. Normally one pass. A model that fails while drawing ends its pass before anything reaches
         ``out_fbo``; the failure is already recorded (that model is the existing picture from now on), so the next
         pass draws the frame as if that model had never been asked for. At most MODEL_PASSES passes draw models; a
-        last pass draws none, so a frame always ends, after at most MODEL_PASSES + 1 passes."""
+        last pass draws none, so a frame always ends, after at most MODEL_PASSES + 1 passes. GL errors that never stop
+        (``gl_fault``) leave every model out of the rest of the frame, recorded against none of them."""
         self.frame_passes = 0
+        self.gl_fault, self.gl_stale_errors = "", 0
         for models in [True] * MODEL_PASSES + [False]:
             self.frame_passes += 1
             try:
@@ -584,10 +643,12 @@ class EngineRenderer:
         self.body_px = 0  # pixels the body passes cover (scissored), for the perf report
         for bd in fr.bodies:
             star = bd.style == "star"
-            g = self._model(fr, bd.model, star) if (models and bd.model is not None) else None
-            drawn = g is not None and self._try_model(fr, bd, g, tfbo, (w, h))
-            if g is not None and not drawn:  # partly drawn, maybe: drop this pass, draw the frame again
+            use = models and not self.gl_fault and bd.model is not None
+            g = self._model(fr, bd.model, star) if use else None
+            res = self._try_model(fr, bd, g, tfbo, (w, h)) if g is not None else "none"
+            if res == "redraw":  # partly drawn, maybe: drop this pass, draw the frame again
                 raise _ModelPassFailed(bd.id)
+            drawn = res == "drawn"
             if drawn and not star:  # the registered mesh replaces the analytic body (and rings)
                 continue
             ro, radius = bd.ro, bd.radius
