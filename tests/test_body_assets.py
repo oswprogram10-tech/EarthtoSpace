@@ -709,3 +709,137 @@ def test_draft_level_from_file_and_name_must_agree(tmp_path, monkeypatch, capsys
     io = next(r for r in doc["models"] if r["body_id"] == "io")
     assert io["lods"][0]["lod"] is None and "differ" in io["lods"][0]["named_by"]
     capsys.readouterr()
+
+
+# ====================================================================== R3
+# ---------------------------------------------------------------------- (1) receipts: issuer, generation, fingerprint
+import dataclasses  # noqa: E402
+
+YES = (True,) * 3
+
+
+def test_a_receipt_is_only_good_at_the_registry_that_issued_it(env):
+    a, b = R.BodyAssetRegistry.from_env(env), R.BodyAssetRegistry.from_env(env)  # the same folder, twice
+    ra, rb = a.model("io", 2), b.model("io", 2)
+    assert a.read(ra) is not None and b.read(rb) is not None
+    assert ra.fingerprint == rb.fingerprint and ra.issuer != rb.issuer  # the same file, two issuers
+    assert a.read(rb) is None and b.read(ra) is None
+    assert a.available("io") == YES and b.available("io") == YES  # a foreign receipt takes nothing away
+    assert a.model("io", 2) == ra  # issued again: the same receipt
+
+
+@pytest.mark.parametrize("change", [
+    {"lod": 1}, {"level": 1}, {"lod": 1, "level": 1}, {"lod": 2, "level": 2}, {"metres_per_unit": 1.0},
+    {"credit": "someone else"}, {"equatorial_radius_m": 1.0}, {"representative_radius_m": 1.0},
+    {"framing_radius_m": 9e9}, {"body_id": "europa"}, {"issuer": ""}, {"generation": 99}, {"generation": -1},
+    {"fingerprint": "0" * 64}, {"level": True}, {"level": 7}, {"lod": None}])
+def test_a_changed_receipt_reads_nothing_and_drops_nothing(env, change):
+    reg = R.BodyAssetRegistry.from_env(env)
+    good = reg.model("io", 2)
+    assert reg.read(dataclasses.replace(good, **change)) is None
+    assert reg.available("io") == YES and reg.available("europa") == YES and reg.read(good) is not None
+
+
+def test_level_and_lod_must_belong_together(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    fine, coarse = reg.model("io", 2), reg.model("io", 0)
+    assert (fine.lod, fine.level, coarse.lod, coarse.level) == (0, 2, 2, 0)
+    assert reg.read(dataclasses.replace(fine, lod=coarse.lod)) is None  # LOD2 bytes for a "finest" receipt
+    assert reg.read(dataclasses.replace(fine, level=coarse.level, lod=fine.lod)) is None
+
+
+def test_a_hand_made_or_subclassed_receipt_is_refused(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    good = reg.model("io", 2)
+
+    class Fake(R.BodyModel):
+        pass
+
+    assert reg.read(Fake(**good.__dict__)) is None
+    assert reg.read(R.BodyModel(*[getattr(good, f.name) for f in dataclasses.fields(good)][:8])) is None
+
+
+def test_an_older_receipt_is_stale_once_its_body_changed(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    reg = R.BodyAssetRegistry.from_env(e)
+    lod0, lod2, other = reg.model("io", 2), reg.model("io", 0), reg.model("europa", 2)
+    row = next(r for r in pack[1]["models"] if r["body_id"] == "io")
+    (root / next(x for x in row["lods"] if x["lod"] == 2)["file"]).write_bytes(b"changed")
+    assert reg.read(lod2) is None  # the file changed: LOD2 is taken away, io's generation moves on
+    assert reg.available("io") == (False, True, True)
+    assert reg.read(lod0) is None  # issued before the change: stale, although LOD0 itself is fine
+    new = reg.model("io", 2)
+    assert new.generation > lod0.generation and reg.read(new) is not None
+    assert reg.read(other) is not None  # other bodies keep their receipts
+
+
+# ---------------------------------------------------------------------- (2) a change while the file is being read
+def _while_reading(monkeypatch, root, action):
+    """Run ``action`` right after a model file under ``root`` was read (between the two checks of a read)."""
+    real = Path.read_bytes
+    done = []
+
+    def read_bytes(self):
+        data = real(self)
+        if self.suffix == ".glb" and Path(self).resolve().is_relative_to(root.resolve()) and not done:
+            done.append(self.name)
+            action()
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    return done
+
+
+def _ready(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    reg = R.BodyAssetRegistry.from_env(e)
+    for b in C.body_table():  # every level checked before the race starts
+        reg.available(b)
+    return root, e, reg
+
+
+def test_no_change_while_reading_returns_the_bytes(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: None)
+    assert reg.read(m) is not None and done  # the control: the hook ran and nothing was refused
+
+
+def test_rights_document_changed_while_reading(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: (root / "M/THIRD_PARTY_ASSETS.md").write_bytes(b"other"))
+    assert reg.read(m) is None and done
+    assert reg.available("europa") == (False,) * 3 and reg.available("earth") == YES
+    assert {"RIGHTS_DOC_MISMATCH", "CHANGED_WHILE_READING"} <= codes(reg._rep, "io")
+
+
+def test_manifest_changed_while_reading(env, pack, tmp_path, monkeypatch):
+    root, e, reg = _ready(env, pack, tmp_path)
+    m = reg.model("earth", 2)
+    path = Path(e[C.ENV_MANIFEST])
+    done = _while_reading(monkeypatch, root, lambda: path.write_text(path.read_text(encoding="utf-8") + " ",
+                                                                      encoding="utf-8"))
+    assert reg.read(m) is None and done
+    assert all(reg.available(b) == (False,) * 3 for b in C.body_table())
+
+
+def test_rights_expired_while_reading(env, pack, tmp_path, monkeypatch):
+    root, e, _ = _ready(env, pack, tmp_path)
+    path = Path(e[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["rights"]["S"]["valid_until"] = "2040-01-01"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    reg = R.BodyAssetRegistry.from_env(e)
+    day = [datetime.date(2040, 1, 1)]
+    reg._rep.today = lambda: day[0]
+    m = reg.model("bennu", 2)
+    done = _while_reading(monkeypatch, root, lambda: day.__setitem__(0, datetime.date(2040, 1, 2)))
+    assert reg.read(m) is None and done and "RIGHTS_EXPIRED" in codes(reg._rep, "bennu")
+
+
+def test_level_taken_away_while_reading(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: reg._rep.drop("io", 1))  # e.g. another reader's failure
+    assert reg.read(m) is None and done and "CHANGED_WHILE_READING" in codes(reg._rep, "io")
