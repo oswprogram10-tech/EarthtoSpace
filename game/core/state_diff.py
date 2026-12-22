@@ -40,6 +40,7 @@ from game.economy.cargo_eta import cargo_eta as _cargo_eta
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
 from game.economy import life_support_account as _ls_account
+from game.economy import procurement_check as _procurement
 from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
@@ -197,6 +198,9 @@ class BuildingSummary:
     input_ratio: float = 1.0
     inputs_needed: int = 0
     inputs_received: int = 0
+    # ETS-M5B-1957-PROCUREMENT-GUARD-R1 (read-only text, "" = nothing to say): on the player's own sites, the status of an
+    # order already queued for this building, else why a new order could not get its strategic materials
+    build_note: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -849,6 +853,12 @@ def build_state_diff(
             if int(st.bldg_region_id[b]) != r:
                 continue
             pilot_pm, pilot_lock = _farm_pilot_pm(st, b, oc, p_cid, farm_c)
+            b_note = ""
+            if oc == p_cid and b < len(st.bldg_idx_to_key):
+                try:
+                    b_note = _procurement.build_note(st, r, st.bldg_idx_to_key[b], p_cid)
+                except Exception:  # the note is only a hint: it must never stop the screen data from being built
+                    b_note = ""
             b_rev = float(st.bldg_revenue[b])
             b_cost = float(st.bldg_input_cost[b] + st.bldg_wages_paid[b] + st.bldg_taxes_paid[b])
             if 0 <= oc < n_c:
@@ -875,6 +885,7 @@ def build_state_diff(
                     input_ratio=float(st.bldg_min_input_ratio[b]),
                     inputs_needed=len(in_slots),
                     inputs_received=sum(1 for k in in_slots if float(st.bldg_alloc_in_qty[b, k]) > 0.0),
+                    build_note=b_note,
                 )
             )
 
