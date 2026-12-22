@@ -35,12 +35,51 @@ def device_size(widget) -> tuple[int, int]:
     return max(1, s.width()), max(1, s.height())
 
 
+LABEL_GAP = 11  # logical px between a marker's centre and its name
+MARK_R = 9.0  # logical px a marker's circle covers around its centre
+
+
+def place_labels(marks, ascent: float, descent: float, w: float, h: float) -> list[tuple[float, float]]:
+    """Text start (left, baseline) for every marker (x, y, text width) of a w x h surface, always inside it.
+
+    A name stands right of its marker. Only where the edge would cut it, it moves: left of the marker, or above/below,
+    whichever covers least of the other names and markers."""
+    def inside(tx, base, tw):
+        return max(0.0, min(tx, w - tw)), max(ascent, min(base, h - descent))
+
+    def box(at, tw):
+        return at[0], at[1] - ascent, at[0] + tw, at[1] + descent
+
+    def cover(p, q):
+        return max(0.0, min(p[2], q[2]) - max(p[0], q[0])) * max(0.0, min(p[3], q[3]) - max(p[1], q[1]))
+
+    out: list = [None] * len(marks)
+    taken = [(x - MARK_R, y - MARK_R, x + MARK_R, y + MARK_R) for x, y, _ in marks]
+    moved = []
+    for i, (x, y, tw) in enumerate(marks):
+        if x + LABEL_GAP + tw <= w:
+            out[i] = inside(x + LABEL_GAP, y + 5, tw)
+            taken.append(box(out[i], tw))
+        else:
+            moved.append(i)
+    line = ascent + descent
+    for i in moved:
+        x, y, tw = marks[i]
+        left = x - LABEL_GAP - tw
+        spots = [inside(tx, base, tw) for tx, base in (
+            (left, y + 5), (w - tw, y - MARK_R - descent), (w - tw, y + MARK_R + ascent), (left, y + 5 - line), (left, y + 5 + line))]
+        out[i] = min(spots, key=lambda at: sum(cover(box(at, tw), t) for t in taken))  # the first of equals
+        taken.append(box(out[i], tw))
+    return out
+
+
 class _Labels(QWidget):
     """Marker names over the GL surface (transparent for the mouse)."""
 
     def __init__(self, gl: "Engine1GL") -> None:
         super().__init__(gl)
         self.gl = gl
+        self.placed: list[tuple[str, float, float]] = []  # (name, left, right) of the last paint, logical px
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
 
@@ -54,12 +93,16 @@ class _Labels(QWidget):
         f = QFont(self.font())
         f.setPointSizeF(max(8.0, f.pointSizeF()))
         p.setFont(f)
-        for m in fr.markers:
-            x, y = m.x / dpr, m.y / dpr
+        fm = p.fontMetrics()
+        marks = [(m.x / dpr, m.y / dpr, fm.horizontalAdvance(m.label)) for m in fr.markers]
+        spots = place_labels(marks, fm.ascent(), fm.descent(), self.width(), self.height())
+        self.placed = [(m.label, at[0], at[0] + k[2]) for m, k, at in zip(fr.markers, marks, spots)]
+        for m, spot in zip(fr.markers, spots):
+            at = QPointF(*spot)
             p.setPen(QPen(QColor(0, 0, 0, 200), 3))
-            p.drawText(QPointF(x + 11, y + 5), m.label)
+            p.drawText(at, m.label)
             p.setPen(QColor(226, 236, 248))
-            p.drawText(QPointF(x + 11, y + 5), m.label)
+            p.drawText(at, m.label)
         p.end()
 
 
