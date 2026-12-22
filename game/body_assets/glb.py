@@ -5,7 +5,8 @@ something that exists (no negative or out-of-range mesh, node, accessor, buffer 
 material), every buffer view and accessor must lie inside the bytes the GLB really has (BIN chunk or a data URI),
 triangle indices must stay below the vertex count, POSITION must be finite and match its declared min/max
 (min <= max), and at least one triangle must have an area. Sizes come from the vertex data itself. Any problem,
-including numbers too large for a float, is a ``GlbError``; nothing else escapes ``read_info``.
+including numbers too large for a float or a required extension (Draco, meshopt, KTX2 ...) it cannot read, is a
+``GlbError``; nothing else escapes ``read_info``.
 """
 
 from __future__ import annotations
@@ -373,6 +374,10 @@ class _Reader:
         asset = doc.get("asset")
         if not isinstance(asset, dict) or str(asset.get("version")) != "2.0":
             raise GlbError("not glTF 2.0")
+        required = doc.get("extensionsRequired", [])
+        if not isinstance(required, list) or required:
+            # e.g. Draco or meshopt compression, KTX2 textures: this check cannot read them, so it does not guess
+            raise GlbError(f"needs glTF extensions this check cannot read: {_short(required)}")
         views = self._views(doc, self._buffers(doc, bin_chunk))
         accs = self._accessors(doc, views)
         images = self._images(doc, views)

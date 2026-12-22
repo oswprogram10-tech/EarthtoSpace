@@ -423,6 +423,7 @@ def test_corrupt_file_registered_with_its_true_hash_costs_that_body(case, pack, 
     lambda d, b: d.update(scene=-1),
     lambda d, b: d["bufferViews"][0].update(byteStride=6),
     lambda d, b: d["accessors"][0].update(sparse={"count": 1}),
+    lambda d, b: d.update(extensionsRequired=["KHR_draco_mesh_compression"]),  # cannot be read here: refused
 ])
 def test_more_binary_and_reference_errors(change):
     doc, blob = F.parts(1.0, 8)
