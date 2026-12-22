@@ -11,11 +11,12 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QFormLayout,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -39,6 +40,23 @@ def _label(text: str = "", name: str = "") -> QLabel:
     return lbl
 
 
+def _wrapping_form(parent=None) -> QFormLayout:
+    """Label + control rows that put the label above its control when the tab is narrow (no horizontal scrolling)."""
+    f = QFormLayout(parent) if parent is not None else QFormLayout()
+    f.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+    f.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+    return f
+
+
+def _shrinkable(combo: QComboBox) -> QComboBox:
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(10)
+    return combo
+
+
+NARROW_PX = 480  # below this width the outer left/right margins go (the content needs every pixel; a wide tab keeps the style's)
+
+
 class SettlementTab(QWidget):
     command_emitted = Signal(object)
 
@@ -49,11 +67,11 @@ class SettlementTab(QWidget):
         self._clicks = 0
         self._pending: tuple[int, int] | None = None  # (week, next voyage id) of a click waiting for the next diff
         self._timeline: int | None = None  # R2: load generation of the game the form was filled on
-        outer = QVBoxLayout(self)
+        outer = self._outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         body = QWidget()
-        lay = QVBoxLayout(body)
+        lay = self._body_lay = QVBoxLayout(body)
         scroll.setWidget(body)
         outer.addWidget(scroll)
 
@@ -64,8 +82,9 @@ class SettlementTab(QWidget):
         for w in (self.title_lbl, self.start_lbl, self.status_lbl, self.owner_lbl):
             lay.addWidget(w)
 
-        hab_box = QGroupBox("1. 거주 모듈 (기존 건설·화물 규칙)")
+        hab_box = QGroupBox("1. 거주 모듈")
         hab_l = QVBoxLayout(hab_box)
+        hab_l.addWidget(_label("기존 건설·화물 규칙을 따릅니다"))
         self.hab_lbl = _label("", "SettlementHab")
         self.hab_btn = QPushButton("거주 모듈 건설 주문")
         self.hab_btn.setObjectName("SettlementBuildHab")
@@ -78,8 +97,10 @@ class SettlementTab(QWidget):
         hab_l.addWidget(self.hab_btn)
         lay.addWidget(hab_box)
 
-        gate_box = self.gate_box = QGroupBox("2. 섀클턴 지원 조건 (주민 + 이동 중 인원 기준)")
+        gate_box = self.gate_box = QGroupBox("2. 지원 조건")
         gate_l = QVBoxLayout(gate_box)
+        self.gate_hint = _label("섀클턴: 주민 + 이동 중 인원 기준")  # the base name lives in wrapping text, never in the title
+        gate_l.addWidget(self.gate_hint)
         self.gate_lbls = {k: _label("", f"SettlementGate{k}") for k in ("HAB", "POWER", "LIFE", "FOOD", "FUNDS")}
         for w in self.gate_lbls.values():
             gate_l.addWidget(w)
@@ -89,9 +110,10 @@ class SettlementTab(QWidget):
         gate_l.addWidget(self.warn_lbl)
         lay.addWidget(gate_box)
 
-        send_box = QGroupBox("3. 정착민 보내기 (실제 주민 · 실제 수송 경로)")
+        send_box = QGroupBox("3. 정착민 보내기")
         send_l = QVBoxLayout(send_box)
-        row = QHBoxLayout()
+        send_l.addWidget(_label("실제 주민 · 실제 수송 경로"))
+        row = _wrapping_form()
         self.origin_combo = QComboBox()
         self.prof_combo = QComboBox()
         for q, name in PROF_CHOICES:
@@ -99,12 +121,9 @@ class SettlementTab(QWidget):
         self.count_spin = QSpinBox()
         self.count_spin.setRange(1, 500)
         self.count_spin.setValue(200)
-        row.addWidget(QLabel("출발지"))
-        row.addWidget(self.origin_combo, 1)
-        row.addWidget(QLabel("직업"))
-        row.addWidget(self.prof_combo)
-        row.addWidget(QLabel("인원"))
-        row.addWidget(self.count_spin)
+        row.addRow("출발지", _shrinkable(self.origin_combo))
+        row.addRow("직업", _shrinkable(self.prof_combo))
+        row.addRow("인원", self.count_spin)
         send_l.addLayout(row)
         self.route_lbl = _label("", "SettlementRoute")
         self.preview_lbl = _label("", "SettlementPreview")
@@ -119,21 +138,31 @@ class SettlementTab(QWidget):
             w.currentIndexChanged.connect(self._refresh_preview)
         self.count_spin.valueChanged.connect(self._refresh_preview)
 
-        voy_box = QGroupBox("4. 이동 기록 (최근 20건)")
+        voy_box = QGroupBox("4. 이동 기록")
         voy_l = QVBoxLayout(voy_box)
+        voy_l.addWidget(_label("최근 20건"))
         self.voy_table = QTableWidget(0, 6)
         self.voy_table.setObjectName("SettlementVoyages")
         self.voy_table.setHorizontalHeaderLabels(["번호", "종류", "직업", "인원", "경로", "상태"])
+        self.voy_table.setMinimumWidth(0)  # a narrow tab scrolls the table itself, never the whole tab
+        self.voy_table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.voy_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.voy_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)  # one movement at a time
         self.cancel_btn = QPushButton("선택 이동 취소 (출발 전) / 회항 (환승 대기 중)")
         self.cancel_btn.setObjectName("SettlementCancel")
+        self.cancel_btn.setToolTip(self.cancel_btn.text())
+        self.cancel_btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)  # long label: shrink, never widen the tab
         self.cancel_btn.clicked.connect(self._on_cancel)
+        self.voy_table.currentCellChanged.connect(lambda *_a: self._refresh_cancel())
+        self.voy_table.itemSelectionChanged.connect(self._refresh_cancel)  # also Ctrl+click off / clear: the current cell stays
         voy_l.addWidget(self.voy_table)
         voy_l.addWidget(self.cancel_btn)
         lay.addWidget(voy_box)
 
-        back_box = self.back_box = QGroupBox("5. 귀환 · 철수 (섀클턴 주민 → 소유국 지구 지역)")
-        back_l = QHBoxLayout(back_box)
+        back_box = self.back_box = QGroupBox("5. 귀환 · 철수")
+        back_l = _wrapping_form(back_box)
+        self.back_hint = _label("섀클턴 주민 → 소유국 지구 지역")  # the base name lives in wrapping text, not in the title
+        back_l.addRow(self.back_hint)
         self.home_combo = QComboBox()
         self.back_prof_combo = QComboBox()
         for q, name in PROF_CHOICES:
@@ -143,12 +172,13 @@ class SettlementTab(QWidget):
         self.back_btn = QPushButton("귀환시키기")
         self.back_btn.setObjectName("SettlementWithdraw")
         self.back_btn.clicked.connect(self._on_withdraw)
-        back_l.addWidget(QLabel("도착지"))
-        back_l.addWidget(self.home_combo, 1)
-        back_l.addWidget(self.back_prof_combo)
-        back_l.addWidget(self.back_spin)
-        back_l.addWidget(self.back_btn)
+        back_l.addRow("도착지", _shrinkable(self.home_combo))
+        back_l.addRow("직업", _shrinkable(self.back_prof_combo))
+        back_l.addRow("인원", self.back_spin)
+        back_l.addRow(self.back_btn)
         lay.addWidget(back_box)
+        for box in (hab_box, gate_box, send_box, voy_box, back_box):  # a group title is never wrapped: it must not set the tab's minimum width
+            box.setMinimumWidth(0)
         self.back_lbl = _label("", "SettlementWithdrawPreview")
         lay.addWidget(self.back_lbl)
         for w in (self.home_combo, self.back_prof_combo):
@@ -172,8 +202,8 @@ class SettlementTab(QWidget):
             self._pending = None
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
         self.start_lbl.setText(view.start_text)
-        self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건 (주민 + 이동 중 인원 기준)")
-        self.back_box.setTitle(f"5. 귀환 · 철수 ({view.site_ko} 주민 → 소유국 지구 지역)")
+        self.gate_hint.setText(f"{view.site_ko}: 주민 + 이동 중 인원 기준")
+        self.back_hint.setText(f"{view.site_ko} 주민 → 소유국 지구 지역")
         prof = ", ".join(f"{n} {c:,}" for n, c in view.residents_by_prof)
         self.status_lbl.setText(
             f"주민 {view.residents:,}명 ({prof}) · 고용 {view.employed:,}명 · 오는 중(출발 대기 포함) {view.inbound:,}명 · "
@@ -190,6 +220,10 @@ class SettlementTab(QWidget):
         self.warn_lbl.setText("\n".join(view.warnings))
         self._sync_combo(self.origin_combo, view.origins)
         self._sync_combo(self.home_combo, view.origins)
+        keep = self._selected_uid()  # the movement selected now (None when nothing is): remembered by UID, never by row number
+        self.voy_table.blockSignals(True)
+        self.voy_table.clearSelection()
+        self.voy_table.setCurrentCell(-1, -1)
         self.voy_table.setRowCount(len(view.voyages))
         for i, v in enumerate(view.voyages):
             for j, val in enumerate((str(v.voyage_id), v.kind, v.profession, f"{v.n:,}", v.route_text, v.where_text)):
@@ -198,8 +232,13 @@ class SettlementTab(QWidget):
                     item.setData(256, int(v.voyage_id))
                     item.setData(257, bool(v.cancellable))
                 self.voy_table.setItem(i, j, item)
+        if keep is not None:  # the same UID, still listed and still eligible: select it again; otherwise nothing is selected
+            row = next((i for i, v in enumerate(view.voyages) if int(v.voyage_id) == keep and bool(v.cancellable)), -1)
+            if row >= 0:
+                self.voy_table.selectRow(row)
+        self.voy_table.blockSignals(False)
         self.rule_lbl.setText(view.rule_text)
-        self.cancel_btn.setEnabled(bool(view.is_owner and self._pending is None))
+        self._refresh_cancel()
         self._refresh_preview()
 
     def _reset_form(self) -> None:
@@ -256,6 +295,8 @@ class SettlementTab(QWidget):
             return False, f"{v.site_ko} 소유국({v.owner_code})만 보낼 수 있습니다"
         if self._pending is not None:
             return False, "요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중"
+        if v.send_block:  # the engine's own refusal of a NEW group (unexplored base); returns and cancels are not held back
+            return False, f"보낼 수 없음 — {reason_text(v.send_block, v.site_ko)}"
         origin, prof, n = self.origin_combo.currentData(), self.prof_combo.currentData(), int(self.count_spin.value())
         if origin is None:
             return False, "출발할 소유국 지구 지역이 없습니다"
@@ -290,6 +331,42 @@ class SettlementTab(QWidget):
             return False, f"귀환시킬 수 없음 — {v.site_ko} {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
         when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
         return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
+
+    def _fit_margins(self) -> None:
+        """Responsive margins: narrow tab (large font / small window) -> no side margins, so the body keeps its viewport."""
+        for lay in (self._outer, self._body_lay):
+            if not hasattr(lay, "_wide_margins"):
+                lay._wide_margins = lay.contentsMargins()
+            w = lay._wide_margins
+            side = 0 if self.width() < NARROW_PX else None
+            lay.setContentsMargins(w.left() if side is None else 0, w.top(), w.right() if side is None else 0, w.bottom())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt)
+        super().resizeEvent(event)
+        self._fit_margins()
+
+    def _selected_uid(self) -> int | None:
+        """UID of the one movement that is selected right now, else None (a current cell without a selection is not one)."""
+        sm = self.voy_table.selectionModel()
+        rows = sorted({i.row() for i in sm.selectedRows()}) if sm else []
+        item = self.voy_table.item(rows[0], 0) if len(rows) == 1 else None
+        return int(item.data(256)) if item is not None and item.data(256) is not None else None
+
+    def _selected_cancellable(self) -> int | None:
+        """UID of the ONE movement that is selected now and that the current view says may be cancelled or turned round, else
+        None. The button and the command both read this, so no selection (cleared, Ctrl+click off) can never cancel anything."""
+        v = self._view
+        if v is None or not v.is_owner or self._pending is not None:
+            return None
+        uid = self._selected_uid()
+        if uid is None:
+            return None
+        row = next((x for x in v.voyages if int(x.voyage_id) == uid), None)
+        return uid if row is not None and bool(row.cancellable) else None
+
+    def _refresh_cancel(self) -> None:
+        """On only for a selected movement that can really be cancelled or turned round."""
+        self.cancel_btn.setEnabled(self._selected_cancellable() is not None)
 
     def _refresh_preview(self) -> None:
         v = self._view
@@ -356,13 +433,10 @@ class SettlementTab(QWidget):
 
     def _on_cancel(self) -> None:
         v = self._view
-        row = self.voy_table.currentRow()
-        if v is None or not v.is_owner or row < 0 or self._pending is not None:
-            return
-        item = self.voy_table.item(row, 0)
-        if item is None or not bool(item.data(257)):
+        uid = self._selected_cancellable()  # re-checked at the click: nothing selected, nothing sent
+        if v is None or uid is None:
             return
         self.command_emitted.emit(SettlementCommand(country_id=self._player, action="cancel",
-                                                    voyage_id=int(item.data(256)), request_id=self._request_id(),
+                                                    voyage_id=uid, request_id=self._request_id(),
                                                     timeline=int(v.timeline)))
         self._mark_pending()

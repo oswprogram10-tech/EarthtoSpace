@@ -42,13 +42,18 @@ def test_only_foreign_unexplored_sites_are_emptied(name, player, secret):
     full = {r.region_id: r for r in build_state_diff(core, player_country_id=player).regions}
     for r in diff.regions:
         if not r.hidden:  # own, explored and Earth: the same as with every site open
-            assert dataclasses.replace(r, explored=True) == full[r.region_id]
+            # an own unexplored site differs from the opened view only by the explored flag and its start-state "(미탐사)" name label
+            from game.core.display_names import display_name
+
+            assert dataclasses.replace(r, explored=True, name=display_name(r.name, True)) == full[r.region_id]
             continue
         assert (r.owner_country_id, r.owner_tag, r.market_id) == (-1, "", -1)
         assert (r.total_pop, r.weekly_deaths, r.turmoil, r.market_access) == (0, 0, 0.0, 0.0)
         assert r.buildings == r.pops == r.local_goods == ()
         assert {r.power, r.oxygen, r.water, r.thermal, r.habitation, r.shielding} == {EMPTY}
-        assert (r.name, r.gravity_g) == (full[r.region_id].name, full[r.region_id].gravity_g)
+        # the place itself, by its scenario name: the start-state "(미탐사)" label is shown while it is unexplored and drops once it is
+        # explored (game.core.display_names), so the hidden view is compared with the scenario's own name, not with the opened one
+        assert (r.name, r.gravity_g) == (core.state.region_display_names[r.region_id], full[r.region_id].gravity_g)
 
 
 @pytest.mark.parametrize("name, player, secret", [c for c in CASES if c[2]])

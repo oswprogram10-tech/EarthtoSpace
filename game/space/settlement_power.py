@@ -46,6 +46,13 @@ MSG_SINGLE_IN_COMBINED = (f"{KIND_TEST} 정착(여객) 시험이나 전력 규�
                           "켠 게임이라 함께 켠 저장만 엽니다(현재 게임은 그대로)")
 
 
+# ETS-M5B-ELIGIBLE-EXISTING-SITE-FLOW-R1: the combined envelope (5204) stays what it was: the Shackleton and Arcadia starts only.
+# The later crewed starts (Mare Tranquillitatis, Bennu) have no power-rule pairing and are refused here, not silently paired.
+COMBINED_VARIANTS = (_settle.START_VARIANT, _settle.ARCADIA_VARIANT)
+MSG_SITE_NOT_PAIRED = (f"{NAME_KO}은 섀클턴 정착 시험과 아르카디아 여객 시험에서만 쓸 수 있습니다. 이 시작 방식은 전력 규칙 시험과 "
+                       "함께 켤 수 없습니다")
+
+
 class CombinedError(ValueError):
     """The combined test was asked for where the two tests are not both on."""
 
@@ -63,6 +70,8 @@ def is_on(state) -> bool:
 
 def check_enabled(state, flag: bool | None) -> None:
     """Loader hook after both tests were asked for: an explicit request that did not come true is an error."""
+    if requested(flag) and is_on(state) and _settle.site_spec(state).variant not in COMBINED_VARIANTS:
+        raise CombinedError(MSG_SITE_NOT_PAIRED)
     if not requested(flag) or is_on(state):
         return
     if flag is not None:
@@ -158,7 +167,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     if any(v != want for v, want in versions):
         raise SaveLoadError(f"{KIND_OLD} 이 게임과 판이 다른 {NAME_KO} 저장입니다. {_KEPT}")
     variant = env.get(VARIANT_KEY)
-    site = next((s for s in _settle.SITES if s.variant == variant), None)
+    site = next((s for s in _settle.SITES if s.variant == variant and s.variant in COMBINED_VARIANTS), None)
     if site is None:
         raise SaveLoadError(f"{KIND_BAD} {NAME_KO} 저장의 시작 방식({variant!r})을 알 수 없습니다")
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != _KIND + site.variant:

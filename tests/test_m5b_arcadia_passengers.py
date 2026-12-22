@@ -322,12 +322,12 @@ def test_dialog_worker_and_tab_name_arcadia(roomy, monkeypatch):
     assert "이동 중" in tab.voy_table.item(0, 5).text()
     tab.count_spin.setValue(500)
     assert not tab.send_btn.isEnabled() and "지원 조건 부족" in tab.preview_lbl.text()
-    texts = [w.text() for w in tab.findChildren(QLabel)] + [tab.gate_box.title(), tab.back_box.title()]
+    texts = [w.text() for w in tab.findChildren(QLabel)] + [tab.gate_box.title(), tab.back_box.title(), tab.gate_hint.text()]
     assert not any("섀클턴" in t for t in texts) and app is not None
     # a Shackleton game shown afterwards gets its own names back
     luna = SimulationCore.load_scenario(SCEN, m5b_settlement=True)
     pnl.update_state(build_state_diff(luna, player_country_id=0))
-    assert pnl._tabs.tabText(i) == "섀클턴 정착 (시험)" and "섀클턴" in tab.gate_box.title()
+    assert pnl._tabs.tabText(i) == "섀클턴 정착 (시험)" and "섀클턴" in tab.gate_hint.text()  # the base name moved from the group title into wrapping text (R5)
 
 
 # ------------------------------------------------------------------------------------------------ other settings
