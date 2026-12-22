@@ -343,12 +343,19 @@ class EngineRenderer:
             self._release_model(k)
 
     def _model_program(self):
-        """The model program, made once on first use; None (with the reason kept) when it cannot be made."""
-        if self.p_model is None and not self.model_program_error:
+        """The model program, made once on first use; None when it cannot be made. Its failure is kept (no model is
+        drawn again) only when it is the program's own: when GL errors that never stop come with it, the context is
+        at fault (a frame fault) and the program is tried again in a later frame."""
+        if self.p_model is None and not self.model_program_error and not self.gl_fault:
             try:
                 self.p_model = self.ctx.program(vertex_shader=S.MODEL_VS, fragment_shader=S.MODEL_FS)
             except Exception as exc:  # noqa: BLE001 - no models, the existing picture; nothing is left made
-                self.model_program_error = f"{type(exc).__name__}: {str(exc).strip().splitlines()[0][:200]}"
+                why = f"{type(exc).__name__}: {str(exc).strip().splitlines()[0][:200]}"
+                errs, cleared = self._gl_errors()
+                if cleared:
+                    self.model_program_error = why
+                else:
+                    self._fault(f"모델 셰이더를 만드는 중 GL 오류가 멈추지 않음({why})")
         return self.p_model
 
     def _model_failed(self, fr: RenderFrame, ref, reason: str) -> None:
@@ -374,8 +381,9 @@ class EngineRenderer:
             self._model_failed(fr, ref, "발광 재질 없음(emissiveFactor 0): 별을 검게 그리지 않고 기존 그림")
             return None
         if self._model_program() is None:
-            self._model_failed(fr, ref, f"모델 셰이더를 만들 수 없음: {self.model_program_error}")
-            return None
+            if self.model_program_error:  # the program's own failure: every model the existing way, for good
+                self._model_failed(fr, ref, f"모델 셰이더를 만들 수 없음: {self.model_program_error}")
+            return None  # else a frame fault: nothing is held against this model
         objs = []
         try:
             from .body_mesh import BLEND, CLAMP, fit_image
@@ -424,8 +432,13 @@ class EngineRenderer:
                     pass
             if isinstance(exc, _ContextFault):  # not this model: it may be tried again in a later frame
                 self._fault(f"올리기 중 GL 오류가 멈추지 않음({', '.join(exc.args[0][-2:])})")
-            else:
-                self._model_failed(fr, ref, f"GPU 올리기 실패: {type(exc).__name__}: {exc}")
+                return None
+            more, cleared = self._gl_errors()  # what came with the exception (an allocation the driver refused, ...)
+            if not cleared:  # ... with errors that never stop: the context, not this model
+                self._fault(f"올리기 실패와 함께 GL 오류가 멈추지 않음({type(exc).__name__}: {exc})")
+                return None
+            extra = f" (+{', '.join(more)})" if more else ""
+            self._model_failed(fr, ref, f"GPU 올리기 실패: {type(exc).__name__}: {exc}{extra}")
             return None
         self.model_gpu[ref.key] = g
         self.uploads_ms[ref.key] = (time.perf_counter() - t0) * 1000.0
