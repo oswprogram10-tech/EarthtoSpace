@@ -1,6 +1,9 @@
 # 인계 문서 (Antigravity → Claude Code)
 
 M5-C 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-OWNER-IDENTITY-R1 — 기업을 저장된 고유 번호(`corp_id`)로 가리키고, 시설의 소유·운영·관할·위임을 나눠 읽는 기반**(브랜치 `m5c/corp-owner-identity-r1`, main `4299b29` 기준, main 병합·PR·활성화·배포 없음, 보고서 `docs/m5c_corp_owner_identity_r1_report.md`). 게임 규칙·저장 형식·공식 해시 변경 없음(16개 실행에서 main과 매주 해시·저장 바이트가 같음). 화면은 기존 기본 OFF 미리보기에만 반영. 보류: 새 기업의 번호 발급, 운영자·주권·위임 당사자 기록, 1836 구호 시험판의 기업 판매자 줄 번호(보고서 3절). 남음: Windows 실기·통합 검수.
+
+M5-D 외부 천체 모델 등록 R2(2026-12-22, 별도 후보): **R1 Windows 검수 보류 4건 수정**(브랜치 `m5d/s10-body-asset-registry-r2`, R1 `254fd35` + main `29adaf4` 병합, main 병합·PR·RC·기본 ON·배포 없음, 보고서 `docs/m5d_s10_body_asset_registry_r2_report.md`). (1) GLB를 JSON만이 아니라 실제 바이너리·참조·범위·유한수치로 검사(손상 6종 거절, Khronos 공식 검사기와 판정 일치, 검사기는 개발자용 선택 도구), 시험 파일을 실제 삼각형 메시로 교체 (2) 읽을 때마다 매니페스트·권리 문서·기한 재확인, 낡은 참조는 None (3) 초안을 42행으로 묶고 M `physical_radius_km` 보존, 권리 문서가 둘이면 보류 (4) 큰 수는 구조화된 거부. 화면 미연결 유지. 남음: 실제 126개와 원본 초안 형식은 Codex Windows 재검수(클라우드는 합성 구조로만 시험), 권리 확정, 화면 연결 시 토성 고리·지구/달 자오선·베누 1 m 실기 검사.
+
 M5-D 외부 천체 모델 등록(2026-12-22, 별도 후보): **ETS-GFX-S10-41-ASSEMBLY-01 — 41개 천체+태양(42 ID, GLB 126개)의 등록 규격·검사기·안전 대체, 기본 OFF, 화면 미연결**(브랜치 `m5d/s10-body-asset-registry-r1`, main `4299b29` 기준, main 병합·PR·RC·기본 ON·배포 없음, 보고서 `docs/m5d_s10_body_asset_registry_r1_report.md`). 모델·텍스처·링크는 저장소에 없음. 실제 파일은 거대행성 LOD0 4개만 확인, 나머지 122개와 M·S 묶음 권리 문서는 미검증. 남음: 사용자 PC에서 등록표 초안 작성·확인·검사, 권리 확정, 엔진 어댑터·LOD 작업이 끝난 뒤 화면 연결, Windows 실행 확인.
 
 M5-C 후속(2026-12-22, 별도 후보): **ETS-M5C-REGIONAL-COLONY-LAW-R1 — 독립 위기의 자치·연방을 고른 거점에만 적용(기본 OFF, `ETS_M5C_REGIONAL_AUTONOMY=1`), 독립 계산이 지역 법 예외를 읽음(항상)**(브랜치 `m5c/regional-colony-law-r1`, main `ff7dbf9` 기준, main 병합·PR·기본 ON·배포 없음, 보고서 `docs/m5c_regional_colony_law_r1_report.md`). 끈 상태는 16개 실행(1836·1957·2035, 최대 400주)에서 main과 매주 해시·저장 바이트가 같음. 저장 형식 변경 없음. 남음: Windows 실기·통합 검수, 자연 발생 위기로 본 장기 결과, 보고서 2절의 확인 필요 3건(더 높은 자치는 낮추지 않고 유지하는 것으로 2026-12-22 사용자 확정).
