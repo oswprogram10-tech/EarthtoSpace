@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 저궤도 얼음 공급 수정 후보(2026-12-22): **ETS-M5B-LEO-ICE-R1 — 무인 섀클턴 시작에서 저궤도 허브가 얼음을 못 받아 무너지던 오작동 수정, 그 시험 게임에만 적용**(브랜치 `m5b/leo-ice-supply-r1`, main `68f00aa` 기준, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_leo_ice_supply_r1_report.md`). 원인: 전략 재화 교역로의 몫을 실제로 떠날 수 있는 재고(수출 예비분 제외)가 아니라 비상 비축 20%만 뺀 재고로 나눠, 앞 번호 교역로가 물량을 다 가져감(기획서 7.4절 비례 배분과 다름). 400주 허브 주민 0 → 3,216명(AI 끔), 얼음 최저 0 → 663~711. 일반 2035·1957·아르카디아·전력 규칙 게임은 main과 해시 같음. 새 공급·가격·통행권 없음. 네 후보(고요의 바다·세레스·프시케·베누) 조사는 보고서 7절(연결 후보는 고요의 바다뿐, 나머지 HOLD). 일반 게임까지 같은 규칙을 적용한 정정 후보는 별도 브랜치 `m5b/fair-export-share-all-r1`. 남음: 독립 검수, Windows 실기.
+
 M5-B 아르카디아 여객 후보(2026-12-22): **ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1 — #24 섀클턴 여객·귀환 코드를 2035 유럽연합 화성 기지에 연결, 기본 OFF**(브랜치 `m5b/arcadia-settlement-flow-r1`, main `caaf5b3` 기준, main 병합·PR·기본 ON·RC·배포 없음, 보고서 `docs/m5b_arcadia_settlement_flow_r1_report.md`). `ETS_M5B_SETTLEMENT=1`이면 시작 화면에 "2035년 아르카디아 여객 시험" 항목이 보인다(코드: `m5b_settlement="m5b_arcadia_passengers"`). 시작 상태는 공식 2035 그대로, 기록 칸은 `m5b_settlement` 공용, 저장 봉투는 5203(섀클턴 5201과 서로 열지 못함). OFF 12개 실행과 섀클턴 시험이 main과 같음. 지역법과 함께 사용 가능, #33 전력 규칙과는 동시 사용 불가. 알려진 한계: #24의 26주 비축 조건 때문에 주민 1,538명 이상이면 새로 보낼 수 없어(시작 1,950명) 귀환이 먼저 필요. 결정 대기: 사람이 사는 기지의 지원 조건, 전력 규칙과의 결합 저장, 저궤도 장기 대기(보고서 7절). 남음: Windows 실기 검수.
 
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
@@ -251,6 +253,8 @@ B2-FIX-03 뒤 남은 것(자세히는 `docs/b2_fix_03_report.md` 4절): (1) 후�
 | 57 | 검수 대기 | (M4-6 종료 후보 closeout R1) 1836 실제 초기 데이터 연결 후보(인구 3주·자원 미개발 2행·산업 0, 1,295주 처리 내역) | `review/m46_1836_closeout_r1/`(운영 초기값·패키징 밖, 자원은 기존 opt-in). 다섯 변형 비교·장기 260주·저장 재개 결과는 보고서. 원문 10곳 재확인 못 함(DNS), 위치 좌표는 일반 지명 좌표. 결정 필요: 정식 연결 방식(추천: 검수 GO 뒤 별도 작업으로 data 파일 교체, 자원 opt-in은 OFF 유지), 1836 장기 생활수준 하락(기존 문제) 처리. 임금 지급 차이 원인 미조사. Windows 실행 미검증 | 독립 Codex Windows 검수 대기 | `python tools/m46_1836_closeout.py`, `python tools/m46_1836_closeout_ab.py`, `pytest tests/test_m46_1836_closeout.py`, 보고서 `docs/m46_1836_closeout_r1_report.md` |
 
 | 57 | 검수 대기 | (M4-6 1836 인구 후보 R1) 부르봉섬·어퍼캐나다·뉴펀들랜드 인구만 바꾼 검수용 시나리오 | `review/m46_1836_pop_candidate_r1/`(운영 초기값·패키징 밖). 뉴펀들랜드는 7,370(기존 규칙)으로 결정됨(2026-12-22), 7,371 파일은 비교 기록. 결정 필요: 세이브 형식 격리 필요 여부(추천: 불필요). 원수치 3개는 이 환경에서 원문 재확인 못 함. 임금 지급 차이 원인 미조사. Windows 실행 미검증 | 독립 Codex Windows 검수 대기 | `pytest tests/test_m46_1836_pop_candidate.py`, `tools/m46_1836_pop_candidate_ab.py`, 보고서 `docs/m46_1836_pop_candidate_r1_report.md` |
+| 58 | 검수 대기 | (M5-B LEO-ICE-R1) 전략 재화 교역로의 비례 배분 오작동 | 무인 섀클턴 시험에서는 고침(`m5b/leo-ice-supply-r1`, 미병합; 결합 후보에서 발견한 저궤도 붕괴가 이것). 같은 오작동이 모든 시나리오에 있어 예외 없는 정정 후보를 `m5b/fair-export-share-all-r1`로 따로 준비함. 첫 간선 수송 용량이 번호 순서로 차는 것은 기획 미정(HOLD) | 전 시나리오 후보의 독립 검수 | `docs/m5b_leo_ice_supply_r1_report.md` 5절 |
+| 59 | 설계 대기 | (M5-B LEO-ICE-R1에서 발견) 같은 나라 두 거점이 얼음을 되돌려 보냄 | 정지궤도 ↔ 쿠루, 저궤도 ↔ 케네디가 자동 주문으로 같은 얼음을 주고받아 운임과 수송 용량을 씀. 일반 게임에도 있음 | 자동 주문·예비분 기준 기획 결정 | 같은 보고서 6절 |
 | 35 | 낮음 | 기획서 9.9절 지구 자산 계약 일부만 | Natural Earth ID 지도·마스크·원장은 완료, NASA GLB·DEM은 안 함. M5 천체 41개 안 만듦 | 부분 완료 | `assets/manifest/earth_assets.json` |
 
 ### 2.1 지금까지의 사용자 결정
