@@ -342,6 +342,47 @@ def test_the_window_hides_the_unexplored_foreign_base(game_font):  # noqa: F811
         w.close()
 
 
+# ------------------------------------------------------------------------------------------------ prestige text
+def test_different_raw_prestige_never_looks_the_same_and_an_exact_tie_stays_one_text():
+    core = _core(SCENARIOS["2035"], weeks=1)
+    st = core.state
+    st.country_prestige[[0, 1, 3, 5]] = 310.0  # separate test fixture: this in-memory copy only
+    st.country_prestige[EUR] = 310.001
+    v = build_player_view(core.create_snapshot(), EUR)
+    eu = next(r for r in v.rows if r.tag == "EUR")
+    tied = [r for r in v.rows if r.tag in ("USA", "CHI", "INI", "IDN")]
+    assert eu.prestige_label == "310.001" and eu.equal_prestige_with == ()
+    assert {r.prestige_label for r in tied} == {"310"} and all(len(r.equal_prestige_with) == 3 for r in tied)
+    assert len(v.equal_prestige) == 1 and v.equal_prestige[0].startswith("동일 위신 310: ")
+    assert next(r for r in v.rows if r.tag == "EUR").name not in v.equal_prestige[0]
+    text = "\n".join(player_lines(v))
+    assert "위신 310.001," in text and text.count("위신 310 (동일 위신:") == 4
+    assert all(r.rank is None and r.score is None for r in v.rows) and v.winner is None
+
+
+def test_prestige_labels_part_every_different_value_and_join_every_equal_one():
+    import math
+    import random
+
+    from endgame.preview import prestige_labels
+
+    rng = random.Random(7)
+    cases = [[310.0, 310.0, 310.0, 310.0, 310.001], [125.4567, 125.4571, 125.46], [0.1 + 0.2, 0.3],
+             [1234567.0, math.nextafter(1234567.0, 2e6)], [140.0, 140.0000001, 95.0, 95.0]]
+    for _ in range(200):
+        base = rng.choice([0.0, 50.0, 310.0, 1999.5])
+        cases.append([base + rng.choice([0.0, 0.004, 0.0004, 1e-9, -0.001, 0.5]) for _ in range(6)])
+    for values in cases:
+        labels = prestige_labels(values)
+        assert set(labels) == {float(x) for x in values}
+        assert len(set(labels.values())) == len(labels), (values, labels)  # different values never look the same
+        for x in values:
+            assert labels[float(x)] == labels[float(x)]
+    # values that already differ at two decimals keep the old text
+    assert prestige_labels([140.0, 130.0, 125.0, 95.25]) == {140.0: "140", 130.0: "130", 125.0: "125", 95.25: "95.25"}
+    assert prestige_labels([1234.5, 310.0, 310.001]) == {310.0: "310", 310.001: "310.001", 1234.5: "1,234.5"}
+
+
 # ------------------------------------------------------------------------------------------------ screen scale
 def _whole(app, ctl) -> None:
     from PySide6.QtCore import QRect, Qt

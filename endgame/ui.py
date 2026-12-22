@@ -21,7 +21,6 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QTextBr
 
 from endgame.calendar import year_and_week
 from endgame.player_view import arrival_notice, build_player_view, phase_of
-from endgame.preview import _num
 
 ENV = "EARTHTOSPACE_ENDGAME_PREVIEW"
 MENU_TEXT = "2100 결산 미리보기(시험)"
@@ -50,7 +49,7 @@ def view_html(v) -> str:
         scope = f" [{e(r.scope)}]" if r.scope else ""
         mm = f" (기록이 서로 맞지 않는 마일스톤 {r.milestone_mismatch}개: 개수에 넣지 않음)" if r.milestone_mismatch else ""
         me = " (나)" if r.is_player else ""
-        out.append(f"<li><b>{e(r.name)}{me}</b>: 위신 {e(_num(r.prestige))}{same}, 지난주 GDP {r.gdp:,.0f}{scope}, "
+        out.append(f"<li><b>{e(r.name)}{me}</b>: 위신 {e(r.prestige_label)}{same}, 지난주 GDP {r.gdp:,.0f}{scope}, "
                    f"우주 인구 {r.space_pop:,}명{scope}, 마일스톤 {r.milestones}/11{mm}, 점수 미정</li>")
     out.append("</ul>")
     out += [f"<p>{e(x)}</p>" for x in v.equal_prestige]

@@ -312,10 +312,25 @@ def test_different_prestige_gets_no_sameness_label():
         assert "동일 위신" not in text and "표시는 같아 보이지만" not in text
         assert "equal_prestige_groups=[] (sameness only; rank=None)" in format_diagnostic_lines(pv)
     st = _core("2035").state
-    st.country_prestige[1] = float(st.country_prestige[0]) + 0.001  # shown alike, stored differently: not "equal"
+    st.country_prestige[1] = float(st.country_prestige[0]) + 0.001  # stored differently: not "equal", and shown apart
     lines = format_preview_lines(build_preview(st))
     first, second = (next(x for x in lines if x.startswith(f"- {st.country_display_names[c]}:")) for c in (0, 1))
-    assert "동일 위신" not in first + second and "표시는 같아 보이지만 실제 값은 다른 나라가 있음" in first
+    assert "동일 위신" not in first + second
+    assert ": 위신 140," in first and ": 위신 140.001," in second  # more decimals only where two values would meet
+
+
+def test_four_equal_and_one_a_thousandth_apart_are_shown_as_four_and_one():
+    st = _core("2035").state
+    st.country_prestige[[0, 1, 3, 5]] = 310.0  # separate test fixture: this in-memory copy only
+    st.country_prestige[2] = 310.001
+    lines = format_preview_lines(build_preview(st))
+    names = list(st.country_display_names)
+    eu = next(x for x in lines if x.startswith(f"- {names[2]}:"))
+    assert ": 위신 310.001," in eu and "동일 위신" not in eu
+    assert sum(1 for x in lines if ": 위신 310 (동일 위신:" in x) == 4
+    group = [x for x in lines if x.startswith("동일 위신 ")]
+    assert group == [f"동일 위신 310: {names[0]}, {names[1]}, {names[3]}, {names[5]}. "
+                     "위신이 같아도 합성 점수, 공동 순위, 승자는 아직 정하지 않습니다."]
 
 
 # ------------------------------------------------------------------------------------------------ preview

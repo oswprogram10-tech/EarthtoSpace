@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from endgame.calendar import SETTLEMENT_YEAR, boundary
-from endgame.preview import _date, _num, _when_lines, sol_status
+from endgame.preview import _date, _when_lines, prestige_labels, sol_status
 from endgame.raw_metrics import collect_raw_metrics
 from endgame.score import WEIGHTS
 from endgame.snapshot_view import SnapshotView
@@ -40,6 +40,7 @@ class CountryRow:
     name: str
     is_player: bool
     prestige: float
+    prestige_label: str  # the text shown (endgame.preview.prestige_labels: different values never look the same)
     equal_prestige_with: tuple[str, ...]  # names of the other countries with exactly the same prestige
     gdp: float  # player: the HUD GDP; others: visible regions only
     space_pop: int  # player: all own non-Earth population; others: visible sites only
@@ -103,13 +104,14 @@ def build_player_view(snap, player: int) -> PlayerView:
         if int(snap.region_layers[r]) != LAYER_EARTH:
             vis_space[oc] += int(snap.region_pop[r])
     prestige = {c.tag: c.prestige for c in raw.countries}
+    label = prestige_labels(prestige.values())
     names = {c.tag: c.name for c in raw.countries}
     order = [c.tag for c in raw.countries]
     rows = []
     for c in raw.countries:
         me = c.index == player
         rows.append(CountryRow(
-            c.tag, c.name, me, c.prestige,
+            c.tag, c.name, me, c.prestige, label[c.prestige],
             tuple(names[u] for u in order if u != c.tag and prestige[u] == c.prestige),
             c.gdp_weekly_value_added if me else vis_gdp[c.index],
             c.non_earth_pop if me else vis_space[c.index],
@@ -121,7 +123,7 @@ def build_player_view(snap, player: int) -> PlayerView:
     for t in order:
         g = [u for u in order if prestige[u] == prestige[t]]
         if len(g) > 1 and g[0] == t:
-            groups.append(f"동일 위신 {_num(prestige[t])}: {', '.join(names[u] for u in g)}. "
+            groups.append(f"동일 위신 {label[prestige[t]]}: {', '.join(names[u] for u in g)}. "
                           "위신이 같아도 합성 점수, 공동 순위, 승자는 아직 정하지 않습니다.")
     me_tag = order[player] if 0 <= player < n_c else ""
     names_r = snap.region_display_names
@@ -151,7 +153,7 @@ def player_lines(v: PlayerView) -> list[str]:
     """The same view as plain Korean lines (for tests and a text fallback)."""
     out = [f"기준 시점: {v.reference_date} (지금 값)", *v.when, *v.limits]
     for r in v.rows:
-        p = _num(r.prestige) + (f" (동일 위신: {', '.join(r.equal_prestige_with)})" if r.equal_prestige_with else "")
+        p = r.prestige_label + (f" (동일 위신: {', '.join(r.equal_prestige_with)})" if r.equal_prestige_with else "")
         scope = f" [{r.scope}]" if r.scope else ""
         mm = f" (기록이 서로 맞지 않는 마일스톤 {r.milestone_mismatch}개: 개수에 넣지 않음)" if r.milestone_mismatch else ""
         out.append(f"- {r.name}{' (나)' if r.is_player else ''}: 위신 {p}, 지난주 GDP {r.gdp:,.0f}{scope}, "
