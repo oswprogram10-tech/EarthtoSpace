@@ -26,6 +26,7 @@ from game.core.constants import (
     STOCKPILE_OFFSET,
 )
 from game.core.engine import SimulationCore
+from game.core.plant_cause import base_lines as _support_causes
 from game.core.state import SimState
 from game.economy.logistics import compute_next_window_weeks, get_country_propulsion_tier
 from game.economy import farm_pilot as _farm_mod
@@ -235,6 +236,8 @@ class RegionSummary:
     # without reading the simulation state again (which waits for a running week).
     region_uid: int = -1
     province_uids: tuple[int, ...] = ()
+    # ETS-M4-POWER-OUTAGE-CAUSE-R1: why this space base's support plants ran short last week
+    support_causes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -919,6 +922,7 @@ def build_state_diff(
                 local_goods=lg_entries,
                 region_uid=int(st.region_uid[r]),
                 province_uids=tuple(int(u) for u in prov_uid[prov_order[prov_lo[r]:prov_hi[r]]]),
+                support_causes=_support_causes(st, r) if is_space and r_pop_sum > 0 else (),
             )
         )
 
