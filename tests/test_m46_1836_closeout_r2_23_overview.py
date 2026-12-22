@@ -7,7 +7,6 @@ other tabs are not changed. Measured right after each change, without processing
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -69,19 +68,26 @@ def check_overview(rows):
 
 
 def test_overview_scrolls_only_when_needed_and_reaches_the_last_line(rows):
+    expected = os.environ.get("ETS_EXPECT_SCALE")  # set only by the 125 % test below, for its own process
+    if expected:
+        from PySide6.QtWidgets import QApplication
+
+        assert QApplication.instance().primaryScreen().devicePixelRatio() == float(expected)
+        assert all(r["scale"] == expected for r in rows)
     check_overview(rows)
 
 
 def test_overview_at_125_percent_in_its_own_process():
-    """QT_SCALE_FACTOR must be set before Qt starts, so this runs the same check in a fresh process."""
+    """QT_SCALE_FACTOR must be set before Qt starts, so the same check runs again in a fresh process. It runs there as
+    the 100 % test does, through pytest with the game's font loaded first (game_font: Qt's offscreen platform on
+    Windows sees no installed font, every letter is then a 12 px box), as the other screen-scale tests do
+    (tests/test_life_support_strip.py). The child also checks that the scale is really 1.25."""
     pytest.importorskip("PySide6")
-    env = dict(os.environ, QT_SCALE_FACTOR="1.25", QT_QPA_PLATFORM="offscreen")
-    res = subprocess.run([sys.executable, str(ROOT / "tools" / "m46_1836_closeout_r2_23.py"), "--overview-check"],
-                         cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
-    lines = [ln for ln in res.stdout.splitlines() if ln.startswith("{")]
-    assert res.returncode == 0 and len(lines) == ROWS, res.stdout[-2000:] + res.stderr[-2000:]
-    assert all('"scale": "1.25"' in ln for ln in lines)
-    check_overview([json.loads(ln) for ln in lines])
+    env = dict(os.environ, QT_SCALE_FACTOR="1.25", QT_QPA_PLATFORM="offscreen", ETS_EXPECT_SCALE="1.25")
+    res = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(Path(__file__)), "-k",
+                          "test_overview_scrolls_only_when_needed_and_reaches_the_last_line"], cwd=ROOT, env=env,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    assert res.returncode == 0 and "1 passed" in res.stdout, res.stdout[-3000:] + res.stderr[-2000:]
 
 
 def test_overview_structure_title_and_other_tabs_unchanged():
