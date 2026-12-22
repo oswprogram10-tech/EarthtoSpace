@@ -21,6 +21,7 @@ apply_forecast_pair_thread_budget()  # ETS-M45-R9-FORECAST-PAIR: only when reque
 from game.ui.country_select import CountrySelectDialog  # noqa: E402
 from game.ui.main_window import MainWindow  # noqa: E402
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS  # noqa: E402
+from game.ui.window_fit import fit_to_screen  # noqa: E402
 
 
 def resolve_data_path(rel_path: str | Path) -> Path:
@@ -66,6 +67,12 @@ def launch_m2_app() -> int:
     if os.environ.get("EARTHTOSPACE_GIANTS_VIEW"):
         from game.giants_view import install as install_giants
         install_giants(win)
+    # M5-D engine 1.0 foundation (display only, default OFF): unset means the package is never imported;
+    # "1" adds the "엔진 1.0 탐색(시험)" menu entry (F9). See game/engine1/__init__.py.
+    if os.environ.get("EARTHTOSPACE_ENGINE1"):
+        from game.engine1 import install as install_engine1
+        install_engine1(win)
+    fit_to_screen(win)  # 1460x900 does not fit 1920x1080 at 125% scaling
     win.show()
     return int(app.exec())
 
