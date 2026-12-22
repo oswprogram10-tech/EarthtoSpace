@@ -31,27 +31,30 @@ class TechDefinition:
     effect_summary: str
 
 
+# effect_summary is what the player reads in the research table: only what the game does, with the game's own
+# numbers; an effect that is planned or was once promised is called "미구현", without a number
+# (the rule of the law texts, docs/m5c_policy_ui_truth_r1_report.md; checked by tests/test_m5c_tech_ui_truth.py).
 TECH_SPECS: tuple[TechDefinition, ...] = (
-    TechDefinition(0, "tech.multistage_rockets", "다단 로켓", 4, 2500.0, (), "LAUNCH", "궤도 발사 기본 해금"),
-    TechDefinition(1, "tech.solid_state_semiconductors", "고체 반도체", 4, 3000.0, (), "COMPUTE", "반도체 파운드리 생산성 +15%"),
-    TechDefinition(2, "tech.commercial_fission", "상용 핵분열", 4, 3500.0, (), "ENERGY", "상용 원자력 발전 해금"),
-    TechDefinition(3, "tech.pv_and_rtg", "태양전지 및 RTG", 4, 2800.0, (), "ENERGY", "우주 태양광·방사성동위원소 전원"),
-    TechDefinition(4, "tech.rendezvous_docking", "궤도 랑데부·도킹", 4, 3200.0, (0,), "SPACE_OPS", "궤도 도킹·위성 신뢰도 +3%"),
-    TechDefinition(5, "tech.deep_space_probes", "심우주 탐사선", 4, 4000.0, (4,), "SPACE_OPS", "심우주 무인 탐사 및 베누 탐사선"),
-    TechDefinition(6, "tech.equatorial_launch_leases", "적도 발사장 조차", 4, 3000.0, (), "LAUNCH", "적도 조차 협상·발사비 -10%"),
-    TechDefinition(7, "tech.global_reserve_currency", "글로벌 기축 통화", 4, 3500.0, (), "INDUSTRY", "국채 조달 및 세수 안정 +5%"),
-    TechDefinition(8, "tech.reusable_launch_vehicles", "재사용 발사체(RLV)", 5, 8000.0, (0, 1), "LAUNCH", "재사용 로켓: 발사비 -30%, 신뢰도 +5%"),
-    TechDefinition(9, "tech.nuclear_thermal_propulsion", "핵열 추진(NTP)", 5, 10000.0, (2, 4), "LAUNCH", "핵열 추진(NTP): 델타-V 수송비 -40%"),
-    TechDefinition(10, "tech.orbital_propellant_depots", "궤도 추진제 저장소", 5, 9000.0, (8,), "SPACE_OPS", "궤도 연료 저장소·비축 효율 +20%"),
-    TechDefinition(11, "tech.orbital_shipyard_complexes", "궤도 조선소 단지", 5, 12000.0, (10,), "INDUSTRY", "궤도 무중력 조선소 효율 +25%"),
-    TechDefinition(12, "tech.lunar_regolith_3d_printing", "달 표토 3D 프린팅", 5, 8500.0, (5,), "INDUSTRY", "달 표토 3D 프린팅·기지 건설비 절감"),
-    TechDefinition(13, "tech.centrifugal_artificial_gravity", "원심 인공중력", 5, 11000.0, (11,), "SPACE_OPS", "원심 인공중력·장기 체류 SoL 개선"),
-    TechDefinition(14, "tech.agentic_ai_automation", "에이전틱 AI 자동화", 5, 13000.0, (1,), "COMPUTE", "에이전틱 AI 자동화·연구 속도 +15%"),
-    TechDefinition(15, "tech.early_agi_systems", "초기 AGI 시스템", 5, 20000.0, (14,), "COMPUTE", "초기 AGI 시스템·연구 속도 +25%"),
-    TechDefinition(16, "tech.dt_fusion_breakthrough", "D-T 핵융합 돌파", 5, 25000.0, (9,), "ENERGY", "D-T 핵융합 돌파·심우주 물류비 -35%"),
-    TechDefinition(17, "tech.commercial_space_charters", "상업 우주 특허령", 5, 7500.0, (7,), "INDUSTRY", "상업 우주 특허령·민간 투자 풀 +10%"),
-    TechDefinition(18, "tech.belter_labor_unions", "소행성 노동 협약", 5, 9500.0, (17,), "SPACE_OPS", "소행성 노동 협약·벨터 급진화 완화"),
-    TechDefinition(19, "tech.ai_tripartite_compact", "노사정 AI 대타협", 5, 16000.0, (14, 18), "COMPUTE", "노사정 AI 대타협·자동화 반발 -30%"),
+    TechDefinition(0, "tech.multistage_rockets", "다단 로켓", 4, 2500.0, (), "LAUNCH", "1957 우주 경쟁의 '최초' 임무 5종 모두에 필요"),
+    TechDefinition(1, "tech.solid_state_semiconductors", "고체 반도체", 4, 3000.0, (), "COMPUTE", "고급 생산 방식 사용 가능, 발사 성공률 +4%p(최초 인공위성 제외), 1957 최초 유인 궤도 비행·달 유인 착륙에 필요. 파운드리 생산성 향상은 미구현"),
+    TechDefinition(2, "tech.commercial_fission", "상용 핵분열", 4, 3500.0, (), "ENERGY", "1957 최초 달 유인 착륙에 필요. 원자력 발전 해금은 미구현(발전소는 이 기술 없이도 지을 수 있음)"),
+    TechDefinition(3, "tech.pv_and_rtg", "태양전지 및 RTG", 4, 2800.0, (), "ENERGY", "1957 최초 심우주 무인 탐사·궤도 정거장·달 유인 착륙에 필요. 우주 전원 효과는 미구현"),
+    TechDefinition(4, "tech.rendezvous_docking", "궤도 랑데부·도킹", 4, 3200.0, (0,), "SPACE_OPS", "완료 때 로켓 신뢰도 +3%p(발사 성공률에는 절반 반영), 1957 최초 궤도 정거장·달 유인 착륙에 필요"),
+    TechDefinition(5, "tech.deep_space_probes", "심우주 탐사선", 4, 4000.0, (4,), "SPACE_OPS", "1957 최초 심우주 무인 탐사·달 유인 착륙에 필요. 베누 탐사선은 이 기술 없이도 보낼 수 있음"),
+    TechDefinition(6, "tech.equatorial_launch_leases", "적도 발사장 조차", 4, 3000.0, (), "LAUNCH", "발사비 -10%. 적도 발사장 조차 협상은 이 기술 없이도 할 수 있음"),
+    TechDefinition(7, "tech.global_reserve_currency", "글로벌 기축 통화", 4, 3500.0, (), "INDUSTRY", "상업 우주 특허령의 선행 기술. 국채·세수 효과는 미구현"),
+    TechDefinition(8, "tech.reusable_launch_vehicles", "재사용 발사체(RLV)", 5, 8000.0, (0, 1), "LAUNCH", "발사비 -30%, 완료 때 로켓 신뢰도 +5%p(발사 성공률에는 절반 반영)"),
+    TechDefinition(9, "tech.nuclear_thermal_propulsion", "핵열 추진(NTP)", 5, 10000.0, (2, 4), "LAUNCH", "물류 화면의 추진 단계 표시만 바뀜. 실제 운송비 절감은 미구현"),
+    TechDefinition(10, "tech.orbital_propellant_depots", "궤도 추진제 저장소", 5, 9000.0, (8,), "SPACE_OPS", "발사비 -10%. 궤도 비축·수송 용량 효과는 미구현"),
+    TechDefinition(11, "tech.orbital_shipyard_complexes", "궤도 조선소 단지", 5, 12000.0, (10,), "INDUSTRY", "원심 인공중력의 선행 기술. 조선소 효율 향상은 미구현"),
+    TechDefinition(12, "tech.lunar_regolith_3d_printing", "달 표토 3D 프린팅", 5, 8500.0, (5,), "INDUSTRY", "완료 위신 +15(모든 기술 공통) 말고는 효과 없음. 기지 건설비 절감은 미구현"),
+    TechDefinition(13, "tech.centrifugal_artificial_gravity", "원심 인공중력", 5, 11000.0, (11,), "SPACE_OPS", "물류 화면의 추진 단계 표시만 바뀜. 인공중력과 생활수준 개선은 미구현"),
+    TechDefinition(14, "tech.agentic_ai_automation", "에이전틱 AI 자동화", 5, 13000.0, (1,), "COMPUTE", "연구 속도 +15%"),
+    TechDefinition(15, "tech.early_agi_systems", "초기 AGI 시스템", 5, 20000.0, (14,), "COMPUTE", "연구 속도 +25%"),
+    TechDefinition(16, "tech.dt_fusion_breakthrough", "D-T 핵융합 돌파", 5, 25000.0, (9,), "ENERGY", "물류 화면의 추진 단계 표시만 바뀜. 실제 운송비 절감은 미구현"),
+    TechDefinition(17, "tech.commercial_space_charters", "상업 우주 특허령", 5, 7500.0, (7,), "INDUSTRY", "소행성 노동 협약의 선행 기술. 민간 투자 효과는 미구현"),
+    TechDefinition(18, "tech.belter_labor_unions", "소행성 노동 협약", 5, 9500.0, (17,), "SPACE_OPS", "노사정 AI 대타협의 선행 기술. 벨터 급진화 완화는 미구현"),
+    TechDefinition(19, "tech.ai_tripartite_compact", "노사정 AI 대타협", 5, 16000.0, (14, 18), "COMPUTE", "완료 위신 +15(모든 기술 공통) 말고는 효과 없음. 자동화 반발 완화는 미구현"),
 )
 
 TECH_INDEX_BY_ID: dict[str, int] = {t.tech_id: t.idx for t in TECH_SPECS}
