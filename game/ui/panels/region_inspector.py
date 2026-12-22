@@ -64,6 +64,11 @@ class _RegionTabs(QTabWidget):
         return False
 
 
+# ETS-M5B-1957-PROCUREMENT-GUARD-R2: height range (logical px) of the building tab's notice area
+BUILD_NOTE_MIN_H = 64
+BUILD_NOTE_MAX_H = 170
+
+
 class RegionInspectorPanel(QWidget):
     """Unified RegionNode Inspector sharing 5 tabs between Earth & Space nodes."""
 
@@ -187,14 +192,33 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.setVisible(False)
         b_btns.addWidget(self._btn_farm_pilot)
         self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
-        b_l.addLayout(b_btns)
-        # ETS-M5B-1957-PROCUREMENT-GUARD-R1: read-only line about the selected building's order (hidden when empty)
+        # ETS-M5B-1957-PROCUREMENT-GUARD-R2: read-only text about the selected building's orders, in its own scrolled area
+        # right above the action buttons (hidden when empty): its height never collapses to 0 in a short window and a
+        # long text (several orders) scrolls to its last line, at any display scale
         self._build_note_lbl = QLabel("")
         self._build_note_lbl.setObjectName("BuildNote")
         self._build_note_lbl.setWordWrap(True)
         self._build_note_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self._build_note_lbl.setVisible(False)
-        b_l.addWidget(self._build_note_lbl)
+        nb_inner = QWidget()
+        nb_l = QVBoxLayout(nb_inner)
+        nb_l.setContentsMargins(4, 2, 4, 2)
+        nb_l.addWidget(self._build_note_lbl)
+        nb_l.addStretch(1)
+        nb = QScrollArea()
+        nb.setObjectName("BuildNoteScroll")
+        nb.setWidgetResizable(True)
+        nb.setFrameShape(QFrame.Shape.NoFrame)
+        nb.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        nb.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        nb.setWidget(nb_inner)
+        nb.setMinimumHeight(BUILD_NOTE_MIN_H)
+        nb.setMaximumHeight(BUILD_NOTE_MAX_H)
+        nb.setVisible(False)
+        self._build_note_scroll = nb
+        self._build_note_fit = WrappedLabelFit(nb, self._build_note_lbl)
+        self._bldg_table.setMinimumHeight(60)  # the table gives way before the notice or the buttons do
+        b_l.insertWidget(b_l.indexOf(self._bldg_table) + 1, nb)
+        b_l.addLayout(b_btns)
         self._bldg_table.itemSelectionChanged.connect(self._update_build_note)
         self._tabs.addTab(b_w, "건물·PM")
 
@@ -1019,15 +1043,22 @@ class RegionInspectorPanel(QWidget):
         return self._build_note_lbl.text()
 
     def build_note_shown(self) -> bool:
-        return not self._build_note_lbl.isHidden()
+        return not self._build_note_scroll.isHidden()
+
+    def build_note_scroll(self) -> QScrollArea:
+        return self._build_note_scroll
+
+    def build_note_fit(self) -> WrappedLabelFit:
+        return self._build_note_fit
 
     def _update_build_note(self) -> None:
-        """Read-only: what the engine's own rules say about the selected building's order (see economy.procurement_check)."""
+        """Read-only: what the engine's own rules say about the selected building's orders (economy.procurement_check)."""
         _r, b = self._selected_building() if self._diff is not None else (None, None)
         txt = getattr(b, "build_note", "") if b is not None else ""
         self._build_note_lbl.setText(txt)
         self._build_note_lbl.setToolTip(txt)
-        self._build_note_lbl.setVisible(bool(txt))
+        self._build_note_scroll.setVisible(bool(txt))
+        self._build_note_fit.fit()
 
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""

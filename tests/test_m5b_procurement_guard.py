@@ -104,13 +104,13 @@ def test_queued_orders_stay_unstarted_and_the_status_text_shows_the_engines_own_
         r = _region(st, code)
         assert q[r]["points_done"] == 0.0 and q[r]["required_points"] == 200.0
         txt = pc.build_note(st, r, KEY, int(st.region_owner_country_id[r]))
-        assert "주문 접수됨" in txt and "0 / 200" in txt and "예치금 $" in txt
+        assert "주문 1건 접수됨" in txt and "진행 0 / 200" in txt and "예치금 합계 $" in txt
         assert f"${float(q[r]['escrow_cash']):,.3f}" in txt  # the held deposit, shown as it is
     moon, mars = _region(st, "luna_shackleton"), _region(st, "mars_arcadia")
     assert float(q[moon]["escrow_cash"]) == pytest.approx(6106.375) and q[moon]["materials_buffered"] == {"31": 3.0}
     assert float(q[mars]["escrow_cash"]) == pytest.approx(6457.0) and q[mars]["materials_buffered"] == {}
-    assert "추진제 부족" in pc.build_note(st, moon, KEY, 0) and "우주 합금 3" in pc.build_note(st, moon, KEY, 0)
-    assert "우주 합금 부족" in pc.build_note(st, mars, KEY, 0)
+    assert "대기: 추진제 부족" in pc.build_note(st, moon, KEY, 0) and "확보한 일반 자재: 우주 합금 3" in pc.build_note(st, moon, KEY, 0)
+    assert "대기: 우주 합금 부족" in pc.build_note(st, mars, KEY, 0)
     for _ in range(52):
         core.step_week()
     for code in SITES:
@@ -157,7 +157,7 @@ def test_notes_are_only_on_the_players_own_sites():
     core.step_week()
     d = build_state_diff(core, player_country_id=0)
     notes = {r.code: [b.build_note for b in r.buildings] for r in d.regions if r.code in SITES}
-    assert any("주문 접수됨" in n for n in notes["luna_shackleton"]) and any("주문 접수됨" in n for n in notes["mars_arcadia"])
+    assert any("주문 1건 접수됨" in n for n in notes["luna_shackleton"]) and any("주문 1건 접수됨" in n for n in notes["mars_arcadia"])
     # SOV's LEO hub and EUR's Ceres are other countries' sites for player 0: nothing about their orders or materials
     assert not any(notes["earth_leo_hub"]) and not any(notes["asteroid_ceres"])
     d1 = build_state_diff(_core(), player_country_id=0)
@@ -203,10 +203,110 @@ def test_screen_shows_the_warning_before_the_order_and_the_status_after_it_and_s
     core.enqueue_commands(sent)
     core.step_week()
     p2 = _panel(app, core, "luna_shackleton")
-    assert p2.build_note_shown() and "주문 접수됨" in p2.build_note_text() and "추진제 부족" in p2.build_note_text()
+    assert p2.build_note_shown() and "주문 1건 접수됨" in p2.build_note_text() and "대기: 추진제 부족" in p2.build_note_text()
+    assert "자재 조달 안내" in p2.build_note_text()  # the pre-order warning stays beside the status
 
 
 def test_screen_hides_the_line_where_there_is_nothing_to_say(app):
     for core, code in ((_core(), "earth_usa_ksc"), (_core(S2035), "luna_shackleton")):
         p = _panel(app, core, code)
         assert not p.build_note_shown() and p.build_note_text() == ""
+
+
+# ------------------------------------------------------------------- R2: several orders, scope, true status, cancel
+def _two_orders(core):
+    st = core.state
+    moon = _region(st, "luna_shackleton")
+    for _ in range(2):
+        core.enqueue_commands([BuildModuleCommand(country_id=0, site_id=moon, module_type_id=KEY)])
+        core.step_week()
+    return moon
+
+
+def test_two_orders_on_the_moon_are_counted_summed_and_each_shown_with_its_own_reason():
+    core = _core()
+    moon = _two_orders(core)
+    st = core.state
+    q = [x for x in st.construction_queue if int(x["region_id"]) == moon]
+    assert [round(float(x["escrow_cash"]), 3) for x in q] == [6106.375, 5144.599]
+    assert sum(float(x["escrow_cash"]) for x in q) == pytest.approx(11250.9736842, abs=1e-6)
+    txt = pc.build_note(st, moon, KEY, 0)
+    lines = txt.split("\n")
+    assert lines[0] == "주문 2건 접수됨 · 예치금 합계 $11,250.974"  # the real total held, not the first order's
+    assert lines[1].startswith("1) 진행 0 / 200 · 대기: 추진제 부족 · 예치금 $6,106.375")
+    assert lines[2].startswith("2) 진행 0 / 200 · 대기: 우주 합금 부족 · 예치금 $5,144.599")  # the second order's own shortage
+    assert "우주 합금 3/6" in lines[1] and "우주 합금 0/6" in lines[2]
+    assert "자재 조달 안내" in txt  # the pre-order warning stays after the status lines
+
+
+def test_the_text_is_the_same_after_a_save_and_reload():
+    from game.core.persistence import load_simulation
+
+    core = _core()
+    moon = _two_orders(core)
+    path = ROOT / ".pytest_tmp_procurement_r2.sgs"
+    try:
+        save_simulation(core, str(path))
+        loaded = load_simulation(str(path))
+    finally:
+        path.unlink(missing_ok=True)
+    assert pc.build_note(loaded.state, moon, KEY, 0) == pc.build_note(core.state, moon, KEY, 0)
+    assert "합계 $11,250.974" in pc.build_note(loaded.state, moon, KEY, 0)
+
+
+def test_the_screen_data_carries_the_same_text_for_the_selected_building():
+    core = _core()
+    moon = _two_orders(core)
+    d = build_state_diff(core, player_country_id=0)
+    notes = [b.build_note for r in d.regions if r.region_id == moon for b in r.buildings if b.key == KEY]
+    assert notes == [pc.build_note(core.state, moon, KEY, 0)] and notes[0].startswith("주문 2건 접수됨")
+
+
+def test_scope_is_only_the_four_sites_of_a_1957_game():
+    """2035, 1836, the M1 start and the other 1957 sites say nothing, even with an order waiting on the queue."""
+    for path in (S2035, ROOT / "data" / "scenario_1836.json", ROOT / "data" / "m1_scenario.json"):
+        core = SimulationCore.load_scenario(path, seed=1000)
+        st = core.state
+        d = build_state_diff(core, player_country_id=0)
+        assert not any(b.build_note for r in d.regions for b in r.buildings), path.name
+    core = _core(S2035)
+    st = core.state
+    moon = _region(st, "luna_shackleton")
+    core.enqueue_commands([BuildModuleCommand(country_id=int(st.region_owner_country_id[moon]), site_id=moon, module_type_id=KEY)])
+    core.step_week()
+    assert any(int(x["region_id"]) == moon for x in st.construction_queue)  # a real queued order ...
+    assert pc.build_note(st, moon, KEY, int(st.region_owner_country_id[moon])) == ""  # ... still no notice outside 1957
+    st57 = _core().state
+    assert not pc.in_scope(st57, _region(st57, "earth_usa_ksc"))  # a 1957 Earth port is not one of the four sites
+    st57.start_year = 2035
+    assert not pc.in_scope(st57, _region(st57, "luna_shackleton"))  # a save without the 1957 start year: out of scope
+
+
+def test_a_paused_country_shows_the_pause_in_words_and_never_the_raw_code():
+    core = _core()
+    _order_all(core)
+    core.step_week()
+    st = core.state
+    moon = _region(st, "luna_shackleton")
+    st.country_construction_paused[0] = 1
+    core.step_week()
+    txt = pc.build_note(st, moon, KEY, 0)
+    assert "대기: 국가 건설 일시중지" in txt and "PAUSED" not in txt and "MISSING_" not in txt
+
+
+def test_the_engines_own_cancellation_returns_the_exact_residual_once_and_the_screen_has_no_cancel_command():
+    core = _core()
+    moon = _two_orders(core)
+    st = core.state
+    second = [x for x in st.construction_queue if int(x["region_id"]) == moon][1]
+    qid, escrow = int(second["queue_id"]), float(second["escrow_cash"])
+    money = st.total_system_money()
+    treasury = float(st.country_treasury[0]) + float(st.country_investment_pool[0])
+    assert core.cancel_construction_project(qid) is True
+    assert float(st.country_treasury[0]) + float(st.country_investment_pool[0]) == pytest.approx(treasury + escrow, abs=1e-9)
+    assert st.total_system_money() == pytest.approx(money, abs=1e-6)  # the deposit only moved back: nothing created or lost
+    assert core.cancel_construction_project(qid) is False  # once
+    assert float(st.country_treasury[0]) + float(st.country_investment_pool[0]) == pytest.approx(treasury + escrow, abs=1e-9)
+    assert pc.build_note(st, moon, KEY, 0).startswith("주문 1건 접수됨 · 예치금 합계 $6,106.375")
+    for rel in ("game/ui/panels/region_inspector.py", "game/ui/worker.py", "game/ui/main_window.py", "game/core/commands.py"):
+        assert "cancel_construction" not in (ROOT / rel).read_text(encoding="utf-8"), rel  # still no UI/command path
