@@ -71,6 +71,11 @@ class ExploreSession:
     def dated(self) -> bool:
         return self.scene.dated(self.t_s)
 
+    @property
+    def sky_state(self) -> str:
+        """DATED, or why the schematic is shown: NO_DATA, NO_START_YEAR, OUT_OF_RANGE."""
+        return self.scene.sky_state(self.t_s)
+
     def clamp_hour(self, hour: float) -> float:
         """The preview hour kept inside the slider range and, for a dated game week, inside 1836..2100."""
         h = min(float(HOUR_RANGE), max(-float(HOUR_RANGE), float(hour)))
@@ -138,11 +143,15 @@ class ExploreSession:
     def sky_report(self) -> str:
         """The full list behind the "날짜 정보" button: source, approximations, what has no dated position."""
         why = self.scene.fallback_reason(self.t_s)
-        lines = [self.date_line(), ""]
+        state = self.scene.sky_state(self.t_s)
+        lines = [self.date_line(), "",
+                 *D.status_lines(self.scene.source, state, self.start_year, self.labels, self.unsupported()), ""]
         if why:
-            lines += ["지금은 기존 도식입니다. 행성 배치·자전·달 위상은 실제 날짜와 관계없습니다.",
-                      "실제 날짜로 보려면 검증된 JPL/NAIF 파일 4개가 든 폴더를 EARTHTOSPACE_SKY_KERNEL_DIR로 지정하세요. "
-                      "게임은 이 파일을 포함하거나 내려받지 않습니다.", ""]
+            lines.append("지금은 기존 도식입니다. 행성 배치·자전·햇빛·달 위상은 실제 날짜와 관계없습니다.")
+            if state == D.NO_DATA:
+                lines.append("실제 날짜로 보려면 검증된 JPL/NAIF 파일 4개가 든 폴더를 EARTHTOSPACE_SKY_KERNEL_DIR로 지정하고 "
+                             "게임을 다시 시작하세요. 게임은 이 파일을 포함하거나 내려받지 않습니다.")
+            lines.append("")
         else:
             lines += ["위치: JPL DE440(기하학적 위치, 광행 시간 보정 없음) · 자전: NAIF pck00011, 달은 DE440 달 프레임",
                       "시각: 시작 연도 1월 1일 00:00 TDB + 게임 주×604800초 (시험 기준, 확정 규칙 아님)",
