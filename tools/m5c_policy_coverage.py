@@ -148,6 +148,12 @@ REVIEWED: dict[tuple[str, str], str] = {
     ("space/tech.py", "get_country_research_mult"): EFFECT,
 }
 
+# Reviewed readers of a candidate that is not in main yet: m5c/d04-lifesupport-effects-r1 (4b32d5f), display figures only.
+CANDIDATE: dict[tuple[str, str], str] = {
+    ("economy/life_support_account.py", "_own_law"): OTHER,
+    ("economy/life_support_account.py", "account"): OTHER,
+}
+
 # What the politics screen says about an option and the game does not do: (option, words on the screen, what is so)
 FALSE_CLAIMS: tuple[tuple[str, str, str], ...] = (
     ("law.space_state_monopoly", "위신·안정성 높음", "위신도 안정도도 바뀌지 않는다"),
@@ -191,6 +197,11 @@ def readers() -> dict[tuple[str, str], set[str]]:
 
         walk(ast.parse(path.read_text(encoding="utf-8")), ())
     return out
+
+
+def unreviewed() -> set[tuple[str, str]]:
+    """Readers nobody has looked at, and reviewed ones that are gone (a candidate's may be there or not)."""
+    return (set(readers()) ^ set(REVIEWED)) - set(CANDIDATE)
 
 
 def slot_names() -> dict[str, str]:
@@ -350,7 +361,7 @@ def main() -> int:
         got = class_of(set().union(*found[cat.id].values()))
         ok = ok and got == DESIGN[cat.id][0]
         print(f"{'OK  ' if got == DESIGN[cat.id][0] else 'DIFF'} {cat.id} {cat.name_ko}: {got} | 규칙 {DESIGN[cat.id][1]}")
-    unknown = set(readers()) ^ set(REVIEWED)
+    unknown = unreviewed()
     print("검토하지 않은 코드:", sorted(unknown) or "없음")
     if a.out:
         out = ROOT / a.out

@@ -62,9 +62,9 @@ def _changed(name: str, category: str, a: int, b: int, orders: bool) -> set[str]
 def test_the_table_covers_every_category_and_every_reader_was_reviewed():
     reg = registry()
     assert set(T.DESIGN) == {c.id for c in reg.categories} and len(reg.options) == 157
-    assert set(T.readers()) == set(T.REVIEWED), "new or removed law reader: look at it, then update REVIEWED and DESIGN"
+    assert T.unreviewed() == set(), "new or removed law reader: look at it, then update REVIEWED and DESIGN"
     assert len(INERT) == 32
-    used = {T.slot_names()[n] for where, names in T.readers().items() if T.REVIEWED[where] == T.EFFECT
+    used = {T.slot_names()[n] for where, names in T.readers().items() if T.REVIEWED.get(where) == T.EFFECT
             for n in names if n.startswith("LAW_SLOT_")}
     assert used == set(T.DESIGN) - set(INERT)
 
