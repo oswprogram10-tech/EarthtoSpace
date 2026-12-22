@@ -7,8 +7,8 @@ Nothing here changes the game. The module has three parts:
    ``game.politics.registry`` (data/politics/laws.json). ``build_registry`` refuses numbers, unknown fields, unknown
    law / technology / gate / state references and duplicate or reused ids.
 2. A lookup contract that never guesses: ``lookup`` (definition ids) and ``resolve_ref`` (``country:<country_uid>``,
-   ``region:<region_uid>``, ``corp:<corp_id>``) answer with a code and a Korean reason. A corporation has no permanent
-   id yet (design v4.4 CORP-10), so ``corp:`` references are marked not permanent and must not be stored.
+   ``region:<region_uid>``, ``corp:<corp_id>``) answer with a code and a Korean reason. A corporation's
+   permanent id is its saved ``corp_id`` (game.core.owners); a number held by two rows names nobody.
 3. ``view``: what the current state really records about corporations, subject countries, space settlements and the
    player's laws. It is built inside the existing weekly StateDiff pass and only with ``ETS_M5C_POLITY_FOUNDATION=1``.
 
@@ -35,6 +35,8 @@ from typing import Any, Mapping
 import numpy as np
 
 from game.core import constants as K
+from game.core.owners import corp_uids
+from game.politics import facility_rights as _rights
 from game.politics import registry as _laws
 
 ENV_FLAG = "ETS_M5C_POLITY_FOUNDATION"
@@ -324,7 +326,7 @@ def resolve_ref(st, ref: Any) -> RefResult:
     if hit.size != 1:
         why = "등록되지 않은 대상입니다" if hit.size == 0 else "같은 번호가 둘 이상이라 정할 수 없습니다"
         return RefResult(UNKNOWN_ID, why, kind)
-    return RefResult(OK, "", kind, int(hit[0]), kind != "corp")
+    return RefResult(OK, "", kind, int(hit[0]), True)
 
 
 # ----------------------------------------------------------------------------------------------------- weekly view
@@ -399,15 +401,49 @@ def _region_law(st, r: int, category_id: str) -> Fact:
     return f if value == national else Fact(f.label, f.status, f"{f.text} (이 지역에만 적용되는 예외)")
 
 
+_AUTHORITY_KO = {"federal_delegation": "연방 위임", "regional_autonomy": "지역 자치", "special_zone": "특별구역",
+                 "emergency": "비상 권한"}
+_BASIS_KO = {"constitution": "헌법", "statute": "법률", "charter": "헌장", "treaty": "조약", "decree": "명령"}
+
+
+def _delegation_fact(st, r: int) -> Fact:
+    """The recorded delegations of one region; an ended or future one is never shown as in force."""
+    rows, words = _rights.delegations(st, r), []
+    if any(d.status == _rights.INVALID for d in rows):
+        return Fact("통치 위임", INVALID, "알 수 없는 위임 기록이 있음")
+    for d in rows:
+        if d.status == _rights.ACTIVE:
+            end = "기한 없음" if d.until_week < 0 else f"{d.until_week}주 전까지"
+            words.append(f"{_AUTHORITY_KO[d.authority]}({_laws.registry().category(d.law_category).name_ko}, "
+                         f"근거 {_BASIS_KO[d.basis]}, {d.since_week}주부터, {end})")
+    ended, future = (sum(d.status == s for d in rows) for s in (_rights.EXPIRED, _rights.NOT_STARTED))
+    text = ", ".join(words) + " — 누가 누구에게 맡겼는지는 기록 없음" if words else "지금 유효한 위임 없음"
+    return Fact("통치 위임", KNOWN, text + (f", 끝난 기록 {ended}건" if ended else "") + (f", 시작 전 {future}건" if future else ""))
+
+
+def _where_owned(st, rows: np.ndarray) -> str:
+    """Which countries govern the places a corporation's facilities stand in (their jurisdiction, not the owner's)."""
+    count: dict[str, int] = {}
+    for b in rows.tolist():
+        f = _country_fact(st, "", int(st.region_owner_country_id[st.bldg_region_id[b]]), "다스리는 나라 없음")
+        name = f.text if f.status == KNOWN else "확인할 수 없음"
+        count[name] = count.get(name, 0) + 1
+    return ", ".join(f"{k} {n}곳" for k, n in sorted(count.items()))
+
+
 def _corporations(st, etype: np.ndarray, eidx: np.ndarray) -> tuple[EntityRow, ...]:
-    rows = []
+    rows, uids = [], corp_uids(st)
     for k in range(int(st.corp_id.shape[0])):
         hq = int(st.corp_hq_country_id[k]) if k < st.corp_hq_country_id.shape[0] else None
-        owned = int(np.count_nonzero((etype == K.OWNER_CORP) & (eidx == k)))
+        mine = np.flatnonzero((etype == K.OWNER_CORP) & (eidx == k))
+        owned = int(mine.size)
+        number = (Fact("영구 번호", KNOWN, f"corp:{int(uids[k])}") if uids[k] >= 0 else
+                  Fact("영구 번호", INVALID, "번호가 겹치거나 음수라 기업을 정할 수 없음"))
+        where = (Fact("그 시설이 있는 곳을 다스리는 나라", KNOWN, _where_owned(st, mine)),) if owned else ()
         rows.append(EntityRow(f"corp:{int(st.corp_id[k])}", f"기업 {int(st.corp_id[k])}번", (
-            Fact("이름", MISSING), Fact("영구 번호", MISSING, "시나리오 번호만 있음"),
+            Fact("이름", MISSING), number,
             Fact("본사국", MISSING) if hq is None else _country_fact(st, "본사국", hq, "없음"),
-            Fact("소유 시설", KNOWN, f"{owned}곳" + (" (실제로 없음)" if owned == 0 else "")),
+            Fact("소유 시설", KNOWN, f"{owned}곳" + (" (실제로 없음)" if owned == 0 else "")), *where,
             Fact("운영하는 시설", MISSING), Fact("개발·채굴 허가", MISSING), Fact("통치권", MISSING, "기업이라는 이유로 생기지 않음"),
         )))
     return tuple(rows)
@@ -461,7 +497,7 @@ def _settlements(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[t
             Fact("탐사", KNOWN, "완료" if explored else "탐사 전 (기록만 있음)"),
             owners,
             Fact("운영권·이용권·통행권", MISSING), Fact("주권과 관할의 구분", MISSING),
-            _region_law(st, r, "D03"), _region_law(st, r, "D08"),
+            _delegation_fact(st, r), _region_law(st, r, "D03"), _region_law(st, r, "D08"),
             Fact("사는 사람", KNOWN, f"{people:,}명" + (" (실제로 없음)" if people == 0 else "")),
             Fact("주민의 국적·거주 허가·고용 계약", MISSING), Fact("연방 회원", MISSING),
         )))
