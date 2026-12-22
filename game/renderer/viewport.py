@@ -221,10 +221,9 @@ class SpaceViewportWidget(QOpenGLWidget):
             try:
                 # QOpenGLWidget draws into its own framebuffer object, not framebuffer 0.
                 fbo = self._ctx.detect_framebuffer(self.defaultFramebufferObject())
-                dpr = self.devicePixelRatio()
                 self._gpu.render(
                     fbo,
-                    (0, 0, int(w * dpr), int(h * dpr)),
+                    (0, 0, *fbo.size),  # Qt's own size: it rounds width x scaling, int() lost a pixel at 125%
                     self._frame,
                     self._screen_nodes,
                     self._build_line_vertices(w, h, self._screen_nodes),
