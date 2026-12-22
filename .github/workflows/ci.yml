@@ -156,6 +156,34 @@ jobs:
             reports/m2-dist-SHA256SUMS.txt
           if-no-files-found: warn
 
+  # The M4-6 (PR 32) scope checks compare pinned commits, so they need the full history. The other jobs check out one commit
+  # and do not list these files. M46_SCOPE_REQUIRED makes missing history a failure here instead of a skip.
+  m46-frozen-scope:
+    name: M4-6 frozen PR 32 scope, full history (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: Frozen scope and what it must refuse and allow
+        env:
+          M46_SCOPE_REQUIRED: "1"
+        run: >
+          python -m pytest -v -rs tests/test_m46_scope_rejects.py
+          tests/test_m46_1836_closeout.py::test_defaults_1957_2035_belgium_and_engine_are_mains
+          tests/test_m46_1836_pop_candidate.py::test_runtime_defaults_saves_belgium_and_bindings_are_mains
+
   # C-PR-CI-01: the change must not move any reference state hash. Runs tools/reference_hashes.py on this
   # commit and on the PR base in separate environments on the same runner and requires identical hashes.
   # Official/candidate status is recorded only; cross-OS differences (A0) stay a separate OPEN item.
