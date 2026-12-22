@@ -40,9 +40,9 @@ R3의 자체 점검에도 결함이 있었습니다. "캐시 시간"을 저장 �
 
 ## 5. 공개 runner 경로 예외 (정확한 근거와 파일만)
 
-GitHub가 호스트하는 runner의 프로필 이름(`runneradmin`)은 공개된 일회용 이름이고, NumPy가 공식 Windows wheel을 같은 서비스에서 빌드해 그 흔적이 wheel 안에 남아 있습니다. **wheel 자체를 받아 확인한 결과(numpy 2.2.6, win_amd64) 그 이름이 나오는 곳은 두 곳뿐입니다:** `numpy/__config__.py`(5회)와 `numpy-2.2.6.dist-info/DELVEWHEEL`(3회). 모두 cibuildwheel 임시 폴더(`…\AppData\Local\Temp\cibw-run-…`)입니다.
+GitHub가 호스트하는 runner의 프로필 이름(`runneradmin`)은 공개된 일회용 이름이고, NumPy가 공식 Windows wheel을 같은 서비스에서 빌드해 그 흔적이 wheel 안에 남아 있습니다. **wheel 자체를 받아 확인한 결과(numpy 2.2.6, win_amd64) 그 이름이 나오는 곳은 두 곳뿐입니다:** `numpy/__config__.py`(5회)와 `numpy-2.2.6.dist-info/DELVEWHEEL`(3회). 형태는 두 가지뿐입니다: cibuildwheel 임시 폴더(`…\AppData\Local\Temp\cibw-run-…`, 7회)와 빌더 Python의 pip 빌드 환경 임시 폴더(`…\AppData\Local\Temp\build-env-…\Scripts\python.exe`, `__config__.py`의 1회). 처음에는 앞의 형태만 인정했다가 CI의 감사가 뒤의 1회를 "설명 안 됨"으로 거부해서(frozen `numpy.__config__`의 2건), wheel을 다시 읽어 확인한 뒤 두 번째 형태를 명시했습니다.
 
-그래서 예외는 정확히 `_internal/numpy-*.dist-info/DELVEWHEEL` 파일과 frozen 모듈 `numpy.__config__` 둘이고, **그 안의 모든 출현이 위 임시 폴더일 때만** 허용합니다. 같은 텍스트가 다른 파일·다른 모듈에 있거나, 출현 중 하나라도 다른 용도이면 거부합니다(EXE, 데이터, 자산, 테마, `STAGE_MANIFEST.json`, 다른 dist-info, `game/build/tools` 모듈 각각 시험). 실제 사람 이름은 어디서도 허용하지 않습니다. 허용된 항목은 보고서에 이름으로 남습니다.
+그래서 예외는 정확히 `_internal/numpy-*.dist-info/DELVEWHEEL` 파일과 frozen 모듈 `numpy.__config__` 둘이고, **그 안의 모든 출현이 위 두 가지 임시 폴더일 때만** 허용합니다. 같은 텍스트가 다른 파일·다른 모듈에 있거나, 출현 중 하나라도 다른 용도이면 거부합니다(EXE, 데이터, 자산, 테마, `STAGE_MANIFEST.json`, 다른 dist-info, `game/build/tools` 모듈 각각 시험). 실제 사람 이름은 어디서도 허용하지 않습니다. 허용된 항목은 보고서에 이름으로 남습니다.
 
 ## 6. 확인 (로컬, 리눅스 샌드박스)
 

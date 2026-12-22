@@ -37,11 +37,12 @@ FORBIDDEN_DIRS = ("numba_cache",)
 # else (our data, assets, EXE, game/build/tools modules) they are refused like any other name.
 PUBLIC_CI_NAMES = ("runneradmin",)
 # The only two places NumPy 2.2.x's published Windows wheel records its builder's profile (checked against the wheel itself:
-# numpy/__config__.py and numpy-<version>.dist-info/DELVEWHEEL; nothing else in that wheel mentions it). Both are cibuildwheel
-# temp folders. Nothing else is excused, and even these only while EVERY occurrence of the name is such a temp folder.
+# numpy/__config__.py (5 occurrences: four cibuildwheel temp folders ...\\Temp\\cibw-run-... and the builder's Python at
+# ...\\Temp\\build-env-...\\Scripts\\python.exe) and numpy-<version>.dist-info/DELVEWHEEL (3, all cibw-run). Nothing else is
+# excused, and even these only while EVERY occurrence of the name is one of those two kinds of temp folder.
 PUBLIC_CI_EXEMPT_FILES = ("_internal/numpy-*.dist-info/DELVEWHEEL",)
 PUBLIC_CI_EXEMPT_MODULES = ("numpy.__config__",)
-PUBLIC_CI_EVIDENCE = re.compile(r"runneradmin(?:[\\/]+)AppData(?:[\\/]+)Local(?:[\\/]+)Temp(?:[\\/]+)cibw-run-", re.I)
+PUBLIC_CI_EVIDENCE = re.compile(r"runneradmin(?:[\\/]+)AppData(?:[\\/]+)Local(?:[\\/]+)Temp(?:[\\/]+)(?:cibw-run-|build-env-)", re.I)
 PUBLIC_CI_ANY = re.compile(r"runneradmin", re.I)
 CHUNK = 8 * 1024 * 1024
 MIN_TOKEN = 6

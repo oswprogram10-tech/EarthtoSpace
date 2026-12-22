@@ -216,6 +216,11 @@ def test_frozen_module_hits_are_named_by_module_and_only_numpy_config_with_evide
     assert [h["path"] for h in rep["third_party_public_ci_records"]] == ["(frozen module) numpy.__config__"]
 
 
+def test_numpys_builder_python_in_its_pip_build_env_temp_folder_is_the_second_known_upstream_form():
+    assert not au._public_ci_unexplained('"path": r"C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\build-env-82yfwekj\\\\Scripts\\\\python.exe",')
+    assert au._public_ci_unexplained("C:/Users/runneradmin/AppData/Local/Temp/other-folder/x")  # only the two named kinds of temp folder
+
+
 def test_evidence_helper_distinguishes_upstream_temp_folder_from_any_other_use():
     assert not au._public_ci_unexplained(UPSTREAM_FWD) and not au._public_ci_unexplained(UPSTREAM)
     assert au._public_ci_unexplained(UPSTREAM_FWD + " C:/Users/runneradmin/Documents/x")
