@@ -249,6 +249,7 @@ def test_the_reported_cache_listing_is_the_final_one_taken_after_every_step(env,
     first-use listing), so 'reuse' looked like 'new files'. The report must hold the listing as of the END of the start."""
     import numba
 
+    monkeypatch.setenv("NUMBA_CACHE_DIR", str(tmp_path / "isolated numba cache"))  # a private folder, so no earlier run can leave the 'late' file behind
     code, rep = _run(env, "1", monkeypatch)
     assert code == 0
     chosen = Path(os.environ["NUMBA_CACHE_DIR"])
