@@ -72,6 +72,11 @@ def launch_m2_app() -> int:
     if os.environ.get("EARTHTOSPACE_ENGINE1"):
         from game.engine1 import install as install_engine1
         install_engine1(win)
+    # ETS-ENDGAME-UI-RAW-R1 2100 settlement preview (raw values only, display only, default OFF): unset means the
+    # package is never imported; "1" adds the "2100 결산 미리보기(시험)" menu entry. See endgame/ui.py.
+    if os.environ.get("EARTHTOSPACE_ENDGAME_PREVIEW"):
+        from endgame.ui import install as install_endgame_preview
+        install_endgame_preview(win)
     fit_to_screen(win)  # 1460x900 does not fit 1920x1080 at 125% scaling
     win.show()
     return int(app.exec())

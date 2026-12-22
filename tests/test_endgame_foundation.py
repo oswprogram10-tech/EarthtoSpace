@@ -405,9 +405,14 @@ def test_play_continues_through_2100_and_save_reopen_is_identical(key, tmp_path)
 
 # ------------------------------------------------------------------------------------------------ isolation
 def test_game_package_does_not_import_the_foundation():
-    hits = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) endgame", "--", "game", "build"], cwd=ROOT,
+    """The game package never imports it. Since ETS-ENDGAME-UI-RAW-R1 the app entry imports its opt-in window, once,
+    behind EARTHTOSPACE_ENDGAME_PREVIEW (checked in tests/test_endgame_ui_raw.py)."""
+    hits = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) endgame", "--", "game"], cwd=ROOT,
                           capture_output=True, text=True).stdout.split()
     assert hits == []
+    hits = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) endgame", "--", "build"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.split()
+    assert hits == ["build/m2_app.py"]
 
 
 def test_reference_tool_loads():
