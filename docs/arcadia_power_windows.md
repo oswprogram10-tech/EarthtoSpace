@@ -1,5 +1,7 @@
 # 아르카디아 전력 구매와 표시 · Windows 통합 검수
 
+> 2026-12-22: 아래 규칙은 이제 기본 OFF이고 `ETS_M5B_POWER_RULES=1`로 시작한 2035 게임에만 적용된다. 표의 해시는 항상 켜져 있던 후보(PR #31)의 기록이며 `tools/reference_hashes.py`의 상수는 main 값으로 되돌렸다. 현재 상태는 `docs/m5b_power_rules_opt_in_r1_report.md`.
+
 기준 d16833a640f0805ba192788cd2a063088c80b523, 원 후보 ebbd76867efb456cc079aacead6970632940133e. #28 보급과 #29 생활유지 막대는 그대로 둔다. 실행 코드 차이는 game/economy/market.py에 한정된다.
 
 ## 규칙과 영향
