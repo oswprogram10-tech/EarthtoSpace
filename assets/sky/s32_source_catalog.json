@@ -1,0 +1,2796 @@
+{
+ "schema": "ets.sky.source_catalog/1",
+ "purpose": "Metadata only: which published source could give each of the 32 bodies without a DE440 date position (Stable 1.0) a real orbit, rotation and size for 1836-2100. No kernel or paper is in git, nothing is downloaded, and the running game does not read this file.",
+ "redistribution": "NOT_APPROVED",
+ "accessed_utc": "2026-12-22",
+ "window_tdb": ["1836-01-01", "2101-01-01"],
+ "evidence_words": {
+  "observed": "Published value measured with instruments; for an orbit span: inside the observation arc the source states, position computed from the fitted orbit.",
+  "fitted_unsplit": "Official orbit fitted to observations, but the source does not say which dates were observed. Must not be shown as observed.",
+  "predicted": "Fitted orbit run beyond its observations, forward or backward.",
+  "approximate": "Formula or value that rests on an assumption, rounding or use outside a stated interval.",
+  "none": "No official or published value found that can be used."
+ },
+ "rotation_units": {
+  "frame": "ICRF/J2000 equator",
+  "angle": "deg",
+  "pole_terms": "deg, deg/century, deg/century^2",
+  "prime_meridian_terms": "deg, deg/day, deg/day^2",
+  "epoch": "J2000.0 TDB (JD 2451545.0)"
+ },
+ "sources": {
+  "spk_mar099": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "mar099.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [401, 402],
+    "coverage_tdb": ["1600-01-01", "2600-01-02"],
+    "bytes": 1227574272,
+    "md5": "46f5740f86ec78b978ab96a82f0e42b7",
+    "released": "2025-06-02",
+    "planetary_ephemeris": "DE440"
+   },
+   "reference": "Brozovic, Jacobson & Park 2025, AJ 170, 1; https://doi.org/10.3847/1538-3881/addab4",
+   "note": "mar099s.bsp is the short edition (1995..2050) and does not cover the game window."
+  },
+  "spk_jup365": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "jup365.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [501, 502, 503, 504],
+    "coverage_tdb": ["1600-01-10", "2200-01-10"],
+    "bytes": 1136581632,
+    "md5": "9dcee11a333945310db8b76eb695fc9c",
+    "released": "2021-03-14",
+    "planetary_ephemeris": "DE440"
+   },
+   "reference": "Jacobson 2021 (JPL internal, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html)"
+  },
+  "spk_sat441": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "sat441.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [601, 602, 603, 604, 605, 606, 608],
+    "coverage_tdb": ["1749-12-30", "2250-01-06"],
+    "bytes": 661592064,
+    "md5": "0d081d7e58504450cf2aa0b151a36b41",
+    "released": "2022-01-29",
+    "planetary_ephemeris": "DE440"
+   },
+   "reference": "Jacobson 2022, AJ 164, 199; https://doi.org/10.3847/1538-3881/ac90c9"
+  },
+  "spk_ura184_part3": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "ura184_part-3.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [701, 702, 703, 704, 705],
+    "coverage_tdb": ["1600-01-04", "2399-12-17"],
+    "bytes": 386885632,
+    "md5": "cf24471fb9037543cdbe168bc0fd4c2e",
+    "released": "2025-09-26",
+    "planetary_ephemeris": "DE442"
+   },
+   "reference": "Brozovic 2025 (URA184, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html)",
+   "note": "Made with DE442. The moon position is relative to the Uranus barycentre; adding it to the DE440 barycentre mixes two planetary ephemerides (size of the difference not measured here). part-1/part-2 cover only 1900..2100-01-24 and hold other moons."
+  },
+  "spk_nep097": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "nep097.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [801],
+    "coverage_tdb": ["1600-01-10", "2399-12-31"],
+    "bytes": 105262080,
+    "md5": "937e05462aac5e34cb5cfddae6c99199",
+    "released": "2022-04-10",
+    "planetary_ephemeris": "DE440"
+   },
+   "reference": "Brozovic & Jacobson 2022, AJ 163, 241 (irregular moons); Jacobson 2009, AJ 137, 4322 (Triton); list at https://ssd.jpl.nasa.gov/sats/ephem/files.html"
+  },
+  "spk_plu060": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "plu060.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [901, 999],
+    "coverage_tdb": ["1800-01-02", "2199-12-30"],
+    "bytes": 135207936,
+    "md5": "9e8d40339d583273feb94bbf8c95cae4",
+    "released": "2024-04-03",
+    "planetary_ephemeris": "DE440"
+   },
+   "reference": "Brozovic & Jacobson 2024, AJ 167, 256; https://doi.org/10.3847/1538-3881/ad39f0"
+  },
+  "spk_codes_300ast": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "codes_300ast_20100725.bsp",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/asteroids/codes_300ast_20100725.bsp",
+   "read": "file header only (segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 13,
+    "frame": "ECLIPJ2000_DE405 (NAIF frame 1900017)",
+    "naif_ids": [2000001, 2000002, 2000004, 2000010, 2000016],
+    "coverage_tdb": ["1799-12-30", "2199-12-13"],
+    "bytes": 61864960,
+    "md5": null,
+    "released": "2010-07-29",
+    "planetary_ephemeris": "DE405"
+   },
+   "reference": "J. Baer, CODES, described in the .cmt file next to the kernel",
+   "note": "Old (2010) DE405-based set. Frame 1900017 needs codes_300ast_20100725.tf."
+  },
+  "spk_bennu_long": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL SSD",
+   "title": "sb-101955-118_long.bsp",
+   "url": "https://ssd.jpl.nasa.gov/ftp/xfr/sb-101955-118_long.bsp",
+   "read": "file header only (first 200 and last 10 of the segment list by HTTP range, no ephemeris data)",
+   "kernel": {
+    "form": "SPK",
+    "data_type": 2,
+    "frame": "ICRF",
+    "naif_ids": [2101955],
+    "coverage_tdb": ["1900-01-01", "2135-10-01"],
+    "bytes": 84648960,
+    "md5": null,
+    "released": "2021-11-15",
+    "planetary_ephemeris": "DE424"
+   },
+   "reference": "Farnocchia et al. 2021, Icarus 369, 114594; https://doi.org/10.1016/j.icarus.2021.114594",
+   "note": "Horizons gives this pre-computed trajectory for Bennu and does not integrate Bennu on demand. Very many short segments (half a day each), so loading time in the current reader is unmeasured."
+  },
+  "horizons": {
+   "kind": "service",
+   "publisher": "NASA/JPL SSD",
+   "title": "JPL Horizons system (vectors, 1-sigma uncertainties and small-body SPK on demand)",
+   "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+   "read": "vectors requested at both ends of the window; manual read",
+   "reference": "https://ssd.jpl.nasa.gov/horizons/manual.html",
+   "note": "Small-body SPK files: at most 20 bodies a file, inside 1600..2500, written as integrator difference tables. The answer follows the newest orbit solution, so a later request can differ."
+  },
+  "pck00011": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF",
+   "title": "pck00011.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+   "read": "full text",
+   "kernel": {
+    "form": "text PCK",
+    "bytes": 131226,
+    "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "released": "2022-12-27"
+   },
+   "reference": "Archinal et al. 2018 (IAU WGCCRE 2015), Celest. Mech. Dyn. Astr. 130, 22; https://doi.org/10.1007/s10569-017-9805-5",
+   "note": "Already one of the required files in assets/sky/kernel_manifest.json. States no validity interval."
+  },
+  "dawn_ceres_v06": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF (Dawn archive)",
+   "title": "dawn_ceres_v06.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_ceres_v06.tpc",
+   "read": "full text",
+   "kernel": {"form": "text PCK", "bytes": 16787, "released": "2019-02-22"},
+   "reference": "Label: final official constants for Ceres produced by the project"
+  },
+  "dawn_vesta_v06": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF (Dawn archive)",
+   "title": "dawn_vesta_v06.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_vesta_v06.tpc",
+   "read": "full text",
+   "kernel": {"form": "text PCK", "bytes": 11154, "released": null},
+   "reference": "Rotation rate 0.222588677 +/- 0.000000009 day/rev, pole +/-0.03 deg (3 sigma), as quoted in the file"
+  },
+  "dawn_vesta_grv221108": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF (Dawn archive)",
+   "title": "dawn_vesta_grv221108_v1.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/data/pck/dawn_vesta_grv221108_v1.tpc",
+   "read": "full text",
+   "kernel": {"form": "text PCK", "bytes": 7295, "released": "2022-11-08"},
+   "reference": "Dawn gravity team constants, consistent with the November 2022 Vesta shape kernels"
+  },
+  "bennu_v17": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF (OSIRIS-REx archive)",
+   "title": "bennu_v17.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/pck/bennu_v17.tpc",
+   "read": "full text",
+   "kernel": {"form": "text PCK", "bytes": 18460, "released": "2021-08-23"},
+   "reference": "Version 1.7, FDS/navigation pole solution, shape model v042"
+  },
+  "ryugu_v10": {
+   "kind": "kernel",
+   "publisher": "JAXA/ISAS DARTS (Hayabusa2 archive)",
+   "title": "ryugu_v10.tpc",
+   "url": "https://data.darts.isas.jaxa.jp/pub/pds4/data/hyb2/hyb2_spice/spice_kernels/pck/ryugu_v10.tpc",
+   "read": "not opened (host not allowed here); values from ryugu_coord_doc, which prints them",
+   "kernel": {"form": "text PCK", "bytes": null, "released": null},
+   "reference": "Values printed in Ryugu Coordinate System Description, table 1 and 2"
+  },
+  "ryugu_coord_doc": {
+   "kind": "document",
+   "publisher": "NASA PDS Small Bodies Node / Hayabusa2 (N. Hirata)",
+   "title": "Ryugu Coordinate System Description",
+   "url": "https://sbnarchive.psi.edu/pds4/hayabusa2/hyb2_V2.0/document/Ryugu_Coordinate_System_Description.pdf",
+   "read": "full text",
+   "reference": "Updated 17-Nov-2020; Watanabe et al. 2019, Science 364, 268; https://doi.org/10.1126/science.aav8032"
+  },
+  "ssd_sat_phys": {
+   "kind": "document",
+   "publisher": "NASA/JPL SSD",
+   "title": "Planetary Satellite Physical Parameters",
+   "url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
+   "read": "full table"
+  },
+  "ssd_sat_discovery": {
+   "kind": "document",
+   "publisher": "NASA/JPL SSD",
+   "title": "Planetary Satellite Discovery Circumstances",
+   "url": "https://ssd.jpl.nasa.gov/sats/discovery.html",
+   "read": "full table"
+  },
+  "naif_ids": {
+   "kind": "document",
+   "publisher": "NASA/JPL NAIF",
+   "title": "NAIF Integer ID Codes",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/naif_ids.html",
+   "read": "full text"
+  },
+  "marsset2020": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "The violent collisional history of aqueously evolved (2) Pallas",
+   "url": "https://doi.org/10.1038/s41550-019-1007-5",
+   "read": "main text",
+   "reference": "Marsset et al. 2020, Nature Astronomy 4, 569; author copy https://par.nsf.gov/servlets/purl/10299088"
+  },
+  "vernazza2020": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "A basin-free spherical shape as an outcome of a giant impact on asteroid Hygiea",
+   "url": "https://doi.org/10.1038/s41550-019-0915-8",
+   "read": "main text",
+   "reference": "Vernazza et al., Nature Astronomy (online 2019-10-28); author copy https://www.eso.org/public/archives/releases/sciencepapers/eso1918/eso1918a.pdf"
+  },
+  "shepard2021": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "Asteroid 16 Psyche: Shape, Features, and Global Map",
+   "url": "https://doi.org/10.3847/PSJ/abfdba",
+   "read": "full text",
+   "reference": "Shepard et al. 2021, PSJ 2, 125; https://arxiv.org/abs/2110.03635"
+  },
+  "pravec2014": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "The tumbling spin state of (99942) Apophis",
+   "url": "https://doi.org/10.1016/j.icarus.2014.01.026",
+   "read": "abstract and first sections",
+   "reference": "Pravec et al. 2014, Icarus 233, 48; author copy https://astro.troja.mff.cuni.cz/davok/papers/apophis_Icarus2014.pdf"
+  },
+  "brozovic2018": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "Goldstone and Arecibo radar observations of (99942) Apophis in 2012-2013",
+   "url": "https://doi.org/10.1016/j.icarus.2017.08.032",
+   "read": "abstract and size/spin sections",
+   "reference": "Brozovic et al. 2018, Icarus 300, 115; https://echo.jpl.nasa.gov/asteroids/brozovic.etal.apophis.2018.pdf"
+  },
+  "ortiz2017": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "The size, shape, density and ring of the dwarf planet Haumea from a stellar occultation",
+   "url": "https://doi.org/10.1038/nature24051",
+   "read": "main text and methods (search)",
+   "reference": "Ortiz et al. 2017, Nature 550, 219; https://arxiv.org/abs/2006.03113"
+  },
+  "brown2013": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "On the size, shape, and density of dwarf planet Makemake",
+   "url": "https://arxiv.org/abs/1304.1041",
+   "read": "abstract",
+   "reference": "Brown 2013, arXiv:1304.1041"
+  },
+  "hromakina2019": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "Long-term photometric monitoring of the dwarf planet (136472) Makemake",
+   "url": "https://doi.org/10.1051/0004-6361/201935274",
+   "read": "abstract and results",
+   "reference": "Hromakina et al. 2019, A&A 625, A46; https://arxiv.org/abs/1904.03679"
+  },
+  "sicardy2011": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "A Pluto-like radius and a high albedo for the dwarf planet Eris from an occultation",
+   "url": "https://doi.org/10.1038/nature10550",
+   "read": "abstract",
+   "reference": "Sicardy et al. 2011, Nature 478, 493"
+  },
+  "bernstein2023": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "Synchronous rotation in the (136199) Eris-Dysnomia system",
+   "url": "https://arxiv.org/abs/2303.13445",
+   "read": "abstract and results",
+   "reference": "Bernstein et al. 2023, PSJ; arXiv:2303.13445"
+  },
+  "szakats2023": {
+   "kind": "paper",
+   "publisher": "journal",
+   "title": "Tidally locked rotation of the dwarf planet (136199) Eris discovered via long-term ground-based and space photometry",
+   "url": "https://arxiv.org/abs/2211.07987",
+   "read": "abstract and results",
+   "reference": "Szakats et al. 2023, A&A 669, L3; arXiv:2211.07987"
+  }
+ },
+ "bodies": [
+  {
+   "body_id": "phobos",
+   "name_ko": "포보스",
+   "parent_id": "mars",
+   "naif_id": 401,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 4,
+    "center_name": "Mars system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_mar099",
+    "alternates": ["horizons"],
+    "solution": {"id": "mar099", "date": "2025-06-02", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1877-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year."
+     },
+     {
+      "from": "1877-01-01",
+      "to": "2025-06-02",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-06-02", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 4 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [317.67071657, -0.10844326, 0.0],
+    "pole_dec": [52.88627266, -0.06134706, 0.0],
+    "prime_meridian": [35.1877444, 1128.84475928, 9.536137031212154e-09],
+    "periodic_terms": 13,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [11.08],
+     "sigma_km": [[0.04, 0.04]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [13.0, 11.4, 9.1],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_mar099", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "deimos",
+   "name_ko": "데이모스",
+   "parent_id": "mars",
+   "naif_id": 402,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 4,
+    "center_name": "Mars system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_mar099",
+    "alternates": ["horizons"],
+    "solution": {"id": "mar099", "date": "2025-06-02", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1877-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year."
+     },
+     {
+      "from": "1877-01-01",
+      "to": "2025-06-02",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-06-02", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 4 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [316.65705808, -0.10518014, 0.0],
+    "pole_dec": [53.50992033, -0.05979094, 0.0],
+    "prime_meridian": [79.39932954, 285.16188899, 0.0],
+    "periodic_terms": 15,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [6.2], "sigma_km": [[0.24, 0.24]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [7.8, 6.0, 5.1],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_mar099", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "ceres",
+   "name_ko": "세레스",
+   "parent_id": "sun",
+   "naif_id": 2000001,
+   "naif_id_extended": 20000001,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": ["spk_codes_300ast"],
+    "solution": {"id": "JPL#48", "date": "2021-04-13", "data_arc": ["1995", "2021"], "observations": 1075},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1995-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1995-01-01",
+      "to": "2021-04-13",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2021-04-13", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [0.0263, 0.537, 0.0669],
+     "2100-12-31": [0.00797, 0.275, 0.0439]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "observed",
+    "pole_ra": [291.418, 0.0, 0.0],
+    "pole_dec": [66.764, 0.0, 0.0],
+    "prime_meridian": [170.65, 952.1532, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [
+     {
+      "source": "dawn_ceres_v06",
+      "pole_ra": [291.42763, 0, 0],
+      "pole_dec": [66.76033, 0, 0],
+      "prime_meridian": [170.309, 952.1532635, 0]
+     }
+    ],
+    "note": "Dawn measured; formula used outside the measured time."
+   },
+   "size": [
+    {
+     "source": "dawn_ceres_v06",
+     "kind": "triaxial_radii",
+     "km": [482.1, 482.1, 445.94],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "Final project constants; no error in the data line."
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [487.3, 487.3, 446.0],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "About 5 km larger at the equator than the later Dawn value."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["horizons", "pck00011"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "vesta",
+   "name_ko": "베스타",
+   "parent_id": "sun",
+   "naif_id": 2000004,
+   "naif_id_extended": 20000004,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": ["spk_codes_300ast"],
+    "solution": {"id": "JPL#36", "date": "2021-04-13", "data_arc": ["1950", "2021"], "observations": 9451},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1950-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1950-01-01",
+      "to": "2021-04-13",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2021-04-13", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [8.52, 103.0, 1.21],
+     "2100-12-31": [5.16, 52.2, 1.29]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "observed",
+    "pole_ra": [309.031, 0.0, 0.0],
+    "pole_dec": [42.235, 0.0, 0.0],
+    "prime_meridian": [285.39, 1617.3329428, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": 6.54e-05,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": 0.01,
+    "sigma_source": "dawn_vesta_v06",
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [
+     {
+      "source": "dawn_vesta_grv221108",
+      "pole_ra": [309.06109533038847, -0.2252128522309539, 0.0002980197183368481],
+      "pole_dec": [42.23238610238792, -0.0521838177833105, 0.0001118346176992791],
+      "prime_meridian": [284.643097580454, 1617.333129223909, 5.2334553e-12],
+      "note": "Has periodic terms (NUT_PREC_*); read them from the kernel."
+     }
+    ],
+    "note": "Rate error converted from 0.000000009 day/rev, pole error from 0.03 deg (3 sigma), both quoted in dawn_vesta_v06."
+   },
+   "size": [
+    {
+     "source": "dawn_vesta_grv221108",
+     "kind": "triaxial_radii",
+     "km": [284.62, 277.24, 226.33],
+     "sigma_km": null,
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [289.0, 280.0, 229.0],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "Older shape."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["horizons", "pck00011"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "psyche",
+   "name_ko": "프시케",
+   "parent_id": "sun",
+   "naif_id": 2000016,
+   "naif_id_extended": 20000016,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": ["spk_codes_300ast"],
+    "solution": {"id": "JPL#92", "date": "2025-02-06", "data_arc": ["1984", "2024"], "observations": 7401},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1984-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1984-01-01",
+      "to": "2025-01-01",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2025-01-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [16.6, 163.0, 2.04],
+     "2100-12-31": [8.96, 76.3, 2.06]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "shepard2021",
+    "evidence": "observed",
+    "pole_ra": [36.3, 0, 0],
+    "pole_dec": [6.1, 0, 0],
+    "prime_meridian": [270.4, 2059.129427, 0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": 0.000491,
+    "period_h": 4.195948,
+    "period_sigma_h": 1e-06,
+    "pole_sigma_deg": 2.0,
+    "sigma_source": "shepard2021",
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": ["official rotation kernel (pck00011 has radii only)"],
+    "alternates": [],
+    "note": "Rate is 360*24/period, computed from the published sidereal period; W0 270.4 deg at J2000 TDB."
+   },
+   "size": [
+    {
+     "source": "shepard2021",
+     "kind": "triaxial_radii",
+     "km": [139, 119, 85.5],
+     "sigma_km": [[2, 4], [2, 3], [0.5, 2.5]],
+     "evidence": "observed",
+     "note": "Half of the published 278 x 238 x 171 km dimensions."
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [139.5, 116.0, 94.5],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "Older shape."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "rotation_from_paper",
+    "position": "full",
+    "rotation": "paper_values",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation, until the paper values are approved as a local rotation file"]
+   }
+  },
+  {
+   "body_id": "pallas",
+   "name_ko": "팔라스",
+   "parent_id": "sun",
+   "naif_id": 2000002,
+   "naif_id_extended": 20000002,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": ["spk_codes_300ast"],
+    "solution": {"id": "JPL#74", "date": "2026-06-05", "data_arc": ["1804", "2025"], "observations": 9772},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2026-01-01",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-01-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [7.16, 72.8, 6.94],
+     "2100-12-31": [10.1, 50.6, 3.72]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [33.0, 0.0, 0.0],
+    "pole_dec": [-3.0, 0.0, 0.0],
+    "prime_meridian": [38.0, 1105.8036, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": ["radii in pck00011 (the current IauModel reader refuses a body without them)"],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms. Pole and W0 are whole degrees."
+   },
+   "size": [
+    {
+     "source": "marsset2020",
+     "kind": "triaxial_radii",
+     "km": [284, 266, 224],
+     "sigma_km": [[6, 6], [6, 6], [6, 6]],
+     "evidence": "observed"
+    },
+    {
+     "source": "horizons",
+     "kind": "mean_radius",
+     "km": [256.5],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "Horizons physical data, no error given."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["horizons", "pck00011"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "hygiea",
+   "name_ko": "히기에이아",
+   "parent_id": "sun",
+   "naif_id": 2000010,
+   "naif_id_extended": 20000010,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": ["spk_codes_300ast"],
+    "solution": {"id": "JPL#129", "date": "2026-06-16", "data_arc": ["1849", "2026"], "observations": 5207},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1849-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1849-01-01",
+      "to": "2026-06-16",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-06-16", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [3.05, 103.0, 2.47],
+     "2100-12-31": [4.74, 60.4, 2.39]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "pole_and_rate",
+    "source": "vernazza2020",
+    "evidence": "observed",
+    "pole_ra": [319, 0, 0],
+    "pole_dec": [-46, 0, 0],
+    "prime_meridian": null,
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": 13.82559,
+    "period_sigma_h": 5e-05,
+    "pole_sigma_deg": 3.0,
+    "sigma_source": "vernazza2020",
+    "measured_between": null,
+    "window_evidence": "none",
+    "missing": ["prime meridian angle at an epoch"],
+    "alternates": [],
+    "note": "Half of the period accepted before 2019. pck00011 has nothing for this body."
+   },
+   "size": [
+    {
+     "source": "vernazza2020",
+     "kind": "triaxial_radii",
+     "km": [225, 215, 212],
+     "sigma_km": [[5, 5], [5, 5], [10, 10]],
+     "evidence": "observed"
+    },
+    {
+     "source": "horizons",
+     "kind": "mean_radius",
+     "km": [203.56],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "Disagrees with the imaging result (volume-equivalent 217 +/- 7 km); do not average."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_only",
+    "position": "full",
+    "rotation": "none",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation"]
+   }
+  },
+  {
+   "body_id": "bennu",
+   "name_ko": "베누",
+   "parent_id": "sun",
+   "naif_id": 2101955,
+   "naif_id_extended": 20101955,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_bennu_long",
+    "alternates": ["horizons"],
+    "solution": {"id": "JPL#118", "date": "2021-01-07", "data_arc": ["1999", "2020"], "observations": 554},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1900-01-01",
+      "evidence": "none",
+      "basis": "No official ephemeris before this date."
+     },
+     {
+      "from": "1900-01-01",
+      "to": "1999-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1999-01-01",
+      "to": "2021-01-01",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2021-01-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [
+     {
+      "from": "1836-01-01",
+      "to": "1900-01-01",
+      "reason": "The file starts here; Horizons itself refuses Bennu before 1900-JAN-02, and no other official trajectory was found."
+     }
+    ],
+    "vectors_confirmed_tdb": ["2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp); the trajectory itself was made with DE424."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "bennu_v17",
+    "evidence": "observed",
+    "pole_ra": [85.45864, 0, 0],
+    "pole_dec": [-60.36468, 0, 0],
+    "prime_meridian": [150.48977, 2011.143058731885, 2e-06],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": ["1999-09", "2020-10"],
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "Quadratic term is the fitted spin-up; outside the measured time it is an extrapolation."
+   },
+   "size": [
+    {
+     "source": "bennu_v17",
+     "kind": "triaxial_radii",
+     "km": [0.283065, 0.271215, 0.24972],
+     "sigma_km": null,
+     "evidence": "observed"
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_partial",
+    "position": "from 1900-01-01",
+    "rotation": "full",
+    "kernels": ["spk_bennu_long", "bennu_v17"],
+    "reader": "supported",
+    "schematic": ["position 1836-01-01 .. 1900-01-01"]
+   }
+  },
+  {
+   "body_id": "ryugu",
+   "name_ko": "류구",
+   "parent_id": "sun",
+   "naif_id": 2162173,
+   "naif_id_extended": 20162173,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": [],
+    "solution": {"id": "JPL#270", "date": "2026-08-11", "data_arc": ["1986", "2025"], "observations": 5124},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1986-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1986-01-01",
+      "to": "2026-01-01",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-01-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [36.4, 236.0, 1.74],
+     "2100-12-31": [1790.0, 9270.0, 12.5]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp).",
+    "note": "Solution includes a fitted non-gravitational term (A2)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "ryugu_v10",
+    "evidence": "observed",
+    "pole_ra": [96.43112, 0, 0],
+    "pole_dec": [-66.38741, 0, 0],
+    "prime_meridian": [274.16225, 1131.98280286, 0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": 0.0001,
+    "period_h": 7.6326247,
+    "period_sigma_h": 7e-07,
+    "pole_sigma_deg": 0.03,
+    "sigma_source": "ryugu_coord_doc",
+    "measured_between": ["2018-06", "2019-11"],
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "Values and errors as printed in ryugu_coord_doc. Not in pck00011."
+   },
+   "size": [
+    {
+     "source": "ryugu_coord_doc",
+     "kind": "triaxial_radii",
+     "km": [0.502, 0.502, 0.438],
+     "sigma_km": [[0.002, 0.002], [0.002, 0.002], [0.002, 0.002]],
+     "evidence": "observed"
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["horizons", "ryugu_v10"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "apophis",
+   "name_ko": "아포피스",
+   "parent_id": "sun",
+   "naif_id": 2099942,
+   "naif_id_extended": 20099942,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": [],
+    "solution": {"id": "JPL#220", "date": "2024-06-25", "data_arc": ["2004", "2022"], "observations": 7370},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2004-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "2004-01-01",
+      "to": "2023-01-01",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2023-01-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [145000.0, 1070000.0, 1090.0],
+     "2100-12-31": [46200.0, 241000.0, 420.0]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp).",
+    "note": "Solution includes fitted non-gravitational terms (A1, A2). The 2029-04 Earth flyby makes both far ends very uncertain."
+   },
+   "rotation": {
+    "kind": "tumbling",
+    "source": "pravec2014",
+    "evidence": "observed",
+    "pole_ra": null,
+    "pole_dec": null,
+    "prime_meridian": null,
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": ["2012-12", "2013-04"],
+    "window_evidence": "none",
+    "missing": ["orientation at a date outside 2012-2013", "effect of the 2029 Earth flyby on the spin"],
+    "alternates": [],
+    "note": "Non-principal-axis rotation: precession 27.38 +/- 0.07 h, rotation 263 +/- 6 h (3 sigma); 30.56 h is only the strongest light-curve period. One pole and one rate cannot describe it."
+   },
+   "size": [
+    {
+     "source": "brozovic2018",
+     "kind": "mean_radius",
+     "km": [0.17],
+     "sigma_km": [[0.02, 0.02]],
+     "evidence": "observed",
+     "note": "Half of the equivalent diameter 0.34 +/- 0.04 km; the same paper quotes infrared estimates of 0.375 to 0.393 km."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_only",
+    "position": "full",
+    "rotation": "none",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation"]
+   }
+  },
+  {
+   "body_id": "io",
+   "name_ko": "이오",
+   "parent_id": "jupiter",
+   "naif_id": 501,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 5,
+    "center_name": "Jupiter system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_jup365",
+    "alternates": ["horizons"],
+    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2021-03-14",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 5 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [268.05, -0.009, 0.0],
+    "pole_dec": [64.5, 0.003, 0.0],
+    "prime_meridian": [200.39, 203.4889538, 0.0],
+    "periodic_terms": 6,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [1821.49],
+     "sigma_km": [[0.5, 0.5]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [1829.4, 1819.4, 1815.7],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_jup365", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "europa",
+   "name_ko": "유로파",
+   "parent_id": "jupiter",
+   "naif_id": 502,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 5,
+    "center_name": "Jupiter system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_jup365",
+    "alternates": ["horizons"],
+    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2021-03-14",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 5 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [268.08, -0.009, 0.0],
+    "pole_dec": [64.51, 0.003, 0.0],
+    "prime_meridian": [36.022, 101.3747235, 0.0],
+    "periodic_terms": 12,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [1560.8],
+     "sigma_km": [[0.3, 0.3]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [1562.6, 1560.3, 1559.5],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_jup365", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "ganymede",
+   "name_ko": "가니메데",
+   "parent_id": "jupiter",
+   "naif_id": 503,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 5,
+    "center_name": "Jupiter system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_jup365",
+    "alternates": ["horizons"],
+    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2021-03-14",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 5 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [268.2, -0.009, 0.0],
+    "pole_dec": [64.57, 0.003, 0.0],
+    "prime_meridian": [44.064, 50.3176081, 0.0],
+    "periodic_terms": 9,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [2631.2],
+     "sigma_km": [[1.7, 1.7]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [2631.2, 2631.2, 2631.2],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_jup365", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "callisto",
+   "name_ko": "칼리스토",
+   "parent_id": "jupiter",
+   "naif_id": 504,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 5,
+    "center_name": "Jupiter system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_jup365",
+    "alternates": ["horizons"],
+    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2021-03-14",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 5 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [268.72, -0.009, 0.0],
+    "pole_dec": [64.83, 0.003, 0.0],
+    "prime_meridian": [259.51, 21.5710715, 0.0],
+    "periodic_terms": 9,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [2410.3],
+     "sigma_km": [[1.5, 1.5]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [2410.3, 2410.3, 2410.3],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_jup365", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "titan",
+   "name_ko": "타이탄",
+   "parent_id": "saturn",
+   "naif_id": 606,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [39.4827, 0.0, 0.0],
+    "pole_dec": [83.4279, 0.0, 0.0],
+    "prime_meridian": [186.5855, 22.5769768, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [2574.76],
+     "sigma_km": [[0.02, 0.02]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [2575.15, 2574.78, 2574.47],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "enceladus",
+   "name_ko": "엔셀라두스",
+   "parent_id": "saturn",
+   "naif_id": 602,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [40.66, -0.036, 0.0],
+    "pole_dec": [83.52, -0.004, 0.0],
+    "prime_meridian": [6.32, 262.7318996, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [252.1], "sigma_km": [[0.2, 0.2]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [256.6, 251.4, 248.3],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "rhea",
+   "name_ko": "레아",
+   "parent_id": "saturn",
+   "naif_id": 605,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [40.38, -0.036, 0.0],
+    "pole_dec": [83.55, -0.004, 0.0],
+    "prime_meridian": [235.16, 79.6900478, 0.0],
+    "periodic_terms": 3,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [763.5], "sigma_km": [[0.6, 0.6]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [765.0, 763.1, 762.4],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "iapetus",
+   "name_ko": "이아페투스",
+   "parent_id": "saturn",
+   "naif_id": 608,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [318.16, -3.949, 0.0],
+    "pole_dec": [75.03, -1.143, 0.0],
+    "prime_meridian": [355.2, 4.5379572, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [734.3], "sigma_km": [[2.8, 2.8]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [745.7, 745.7, 712.1],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "mimas",
+   "name_ko": "미마스",
+   "parent_id": "saturn",
+   "naif_id": 601,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [40.66, -0.036, 0.0],
+    "pole_dec": [83.52, -0.004, 0.0],
+    "prime_meridian": [333.46, 381.994555, 0.0],
+    "periodic_terms": 4,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [198.2], "sigma_km": [[0.4, 0.4]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [207.8, 196.7, 190.6],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "tethys",
+   "name_ko": "테티스",
+   "parent_id": "saturn",
+   "naif_id": 603,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [40.66, -0.036, 0.0],
+    "pole_dec": [83.52, -0.004, 0.0],
+    "prime_meridian": [8.95, 190.6979085, 0.0],
+    "periodic_terms": 4,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [531.1], "sigma_km": [[0.6, 0.6]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [538.4, 528.3, 526.3],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "dione",
+   "name_ko": "디오네",
+   "parent_id": "saturn",
+   "naif_id": 604,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 6,
+    "center_name": "Saturn system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_sat441",
+    "alternates": ["horizons"],
+    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2022-01-29",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 6 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [40.66, -0.036, 0.0],
+    "pole_dec": [83.52, -0.004, 0.0],
+    "prime_meridian": [357.6, 131.5349316, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [561.4], "sigma_km": [[0.4, 0.4]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [563.4, 561.3, 559.6],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_sat441", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "miranda",
+   "name_ko": "미란다",
+   "parent_id": "uranus",
+   "naif_id": 705,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 7,
+    "center_name": "Uranus system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_ura184_part3",
+    "alternates": ["horizons"],
+    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1948-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year (earlier photographs, if the fit uses any, are not separated)."
+     },
+     {
+      "from": "1948-01-01",
+      "to": "2025-09-26",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 7 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [257.43, 0.0, 0.0],
+    "pole_dec": [-15.08, 0.0, 0.0],
+    "prime_meridian": [30.7, -254.6906892, 0.0],
+    "periodic_terms": 8,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [235.8], "sigma_km": [[0.7, 0.7]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [240.4, 234.2, 232.9],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_ura184_part3", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "ariel",
+   "name_ko": "아리엘",
+   "parent_id": "uranus",
+   "naif_id": 701,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 7,
+    "center_name": "Uranus system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_ura184_part3",
+    "alternates": ["horizons"],
+    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1851-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year."
+     },
+     {
+      "from": "1851-01-01",
+      "to": "2025-09-26",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 7 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [257.43, 0.0, 0.0],
+    "pole_dec": [-15.1, 0.0, 0.0],
+    "prime_meridian": [156.22, -142.8356681, 0.0],
+    "periodic_terms": 4,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [578.9], "sigma_km": [[0.6, 0.6]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [581.1, 577.9, 577.7],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_ura184_part3", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "umbriel",
+   "name_ko": "움브리엘",
+   "parent_id": "uranus",
+   "naif_id": 702,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 7,
+    "center_name": "Uranus system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_ura184_part3",
+    "alternates": ["horizons"],
+    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1851-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year."
+     },
+     {
+      "from": "1851-01-01",
+      "to": "2025-09-26",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 7 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [257.43, 0.0, 0.0],
+    "pole_dec": [-15.1, 0.0, 0.0],
+    "prime_meridian": [108.05, -86.8688923, 0.0],
+    "periodic_terms": 4,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [584.7], "sigma_km": [[2.8, 2.8]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [584.7, 584.7, 584.7],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_ura184_part3", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "titania",
+   "name_ko": "티타니아",
+   "parent_id": "uranus",
+   "naif_id": 703,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 7,
+    "center_name": "Uranus system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_ura184_part3",
+    "alternates": ["horizons"],
+    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2025-09-26",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 7 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [257.43, 0.0, 0.0],
+    "pole_dec": [-15.1, 0.0, 0.0],
+    "prime_meridian": [77.74, -41.3514316, 0.0],
+    "periodic_terms": 3,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [788.9], "sigma_km": [[1.8, 1.8]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [788.9, 788.9, 788.9],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_ura184_part3", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "oberon",
+   "name_ko": "오베론",
+   "parent_id": "uranus",
+   "naif_id": 704,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 7,
+    "center_name": "Uranus system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_ura184_part3",
+    "alternates": ["horizons"],
+    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "2025-09-26",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 7 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [257.43, 0.0, 0.0],
+    "pole_dec": [-15.1, 0.0, 0.0],
+    "prime_meridian": [6.77, -26.7394932, 0.0],
+    "periodic_terms": 3,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [761.4], "sigma_km": [[2.6, 2.6]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [761.4, 761.4, 761.4],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_ura184_part3", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "triton",
+   "name_ko": "트리톤",
+   "parent_id": "neptune",
+   "naif_id": 801,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 8,
+    "center_name": "Neptune system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_nep097",
+    "alternates": ["horizons"],
+    "solution": {"id": "nep097", "date": "2022-04-10", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1846-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year."
+     },
+     {
+      "from": "1846-01-01",
+      "to": "2022-04-10",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2022-04-10", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 8 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [299.36, 0.0, 0.0],
+    "pole_dec": [41.17, 0.0, 0.0],
+    "prime_meridian": [296.53, -61.2572637, 0.0],
+    "periodic_terms": 25,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {
+     "source": "ssd_sat_phys",
+     "kind": "mean_radius",
+     "km": [1352.6],
+     "sigma_km": [[2.4, 2.4]],
+     "evidence": "observed"
+    },
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [1352.6, 1352.6, 1352.6],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_nep097", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "pluto",
+   "name_ko": "명왕성",
+   "parent_id": "sun",
+   "naif_id": 999,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 9,
+    "center_name": "Pluto system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_plu060",
+    "alternates": ["horizons"],
+    "solution": {"id": "plu060", "date": "2024-04-03", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1978-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year of Charon, which is what fixes Pluto's offset from the system barycentre (earlier photographs, if the fit uses any, are not separated)."
+     },
+     {
+      "from": "1978-01-01",
+      "to": "2024-04-03",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2024-04-03", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 9 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [132.993, 0.0, 0.0],
+    "pole_dec": [-6.163, 0.0, 0.0],
+    "prime_meridian": [302.695, 56.3625225, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "horizons", "kind": "mean_radius", "km": [1188.3], "sigma_km": [[1.6, 1.6]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [1188.3, 1188.3, 1188.3],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_plu060", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "charon",
+   "name_ko": "카론",
+   "parent_id": "pluto",
+   "naif_id": 901,
+   "naif_id_extended": null,
+   "orbit": {
+    "center_naif_id": 9,
+    "center_name": "Pluto system barycentre",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "spk_plu060",
+    "alternates": ["horizons"],
+    "solution": {"id": "plu060", "date": "2024-04-03", "data_arc": null, "observations": null},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1978-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before the discovery year (earlier photographs, if the fit uses any, are not separated)."
+     },
+     {
+      "from": "1978-01-01",
+      "to": "2024-04-03",
+      "evidence": "fitted_unsplit",
+      "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
+     },
+     {"from": "2024-04-03", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+    ],
+    "position_sigma_rtn_km": null,
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the system barycentre (segment 9 of de440.bsp)."
+   },
+   "rotation": {
+    "kind": "full_model",
+    "source": "pck00011",
+    "evidence": "approximate",
+    "pole_ra": [132.993, 0.0, 0.0],
+    "pole_dec": [-6.163, 0.0, 0.0],
+    "prime_meridian": [122.695, 56.3625225, 0.0],
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": null,
+    "period_sigma_h": null,
+    "pole_sigma_deg": null,
+    "sigma_source": null,
+    "measured_between": null,
+    "window_evidence": "approximate",
+    "missing": [],
+    "alternates": [],
+    "note": "IAU recommended formula used outside any stated validity interval; the kernel does not split measured from assumed (for example synchronous) terms."
+   },
+   "size": [
+    {"source": "ssd_sat_phys", "kind": "mean_radius", "km": [606.0], "sigma_km": [[0.5, 0.5]], "evidence": "observed"},
+    {
+     "source": "pck00011",
+     "kind": "triaxial_radii",
+     "km": [606.0, 606.0, 606.0],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "IAU ellipsoid radii; the kernel gives no error."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_and_rotation",
+    "position": "full",
+    "rotation": "full",
+    "kernels": ["spk_plu060", "pck00011"],
+    "reader": "supported",
+    "schematic": []
+   }
+  },
+  {
+   "body_id": "haumea",
+   "name_ko": "하우메아",
+   "parent_id": "sun",
+   "naif_id": 2136108,
+   "naif_id_extended": 20136108,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": [],
+    "solution": {"id": "JPL#132", "date": "2026-06-06", "data_arc": ["1955", "2026"], "observations": 6692},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1955-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1955-01-01",
+      "to": "2026-06-06",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-06-06", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [16000.0, 98500.0, 608.0],
+     "2100-12-31": [21100.0, 44300.0, 836.0]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp).",
+    "note": "Horizons gives one trajectory for 136108. naif_id_extended is the system barycentre by the NAIF rule and 920136108 the primary; their distance is not checked here."
+   },
+   "rotation": {
+    "kind": "pole_and_rate",
+    "source": "ortiz2017",
+    "evidence": "approximate",
+    "pole_ra": [285.1, 0, 0],
+    "pole_dec": [-10.6, 0, 0],
+    "prime_meridian": null,
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": 3.915341,
+    "period_sigma_h": 5e-06,
+    "pole_sigma_deg": 1.2,
+    "sigma_source": "ortiz2017",
+    "measured_between": null,
+    "window_evidence": "none",
+    "missing": ["prime meridian angle at an epoch (only the light-curve minimum on 2017-01-21)"],
+    "alternates": [],
+    "note": "Pole of the ring, taken as the equator pole by the paper; solution 1 of 2 (RA +/-0.5, Dec +/-1.2)."
+   },
+   "size": [
+    {
+     "source": "ortiz2017",
+     "kind": "triaxial_radii",
+     "km": [1161, 852, 513],
+     "sigma_km": [[30, 30], [4, 4], [16, 16]],
+     "evidence": "approximate",
+     "note": "Occultation plus light curve; assumes the ring adds no light. The paper calls the longest axis a lower limit."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_only",
+    "position": "full",
+    "rotation": "none",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation"]
+   }
+  },
+  {
+   "body_id": "makemake",
+   "name_ko": "마케마케",
+   "parent_id": "sun",
+   "naif_id": 2136472,
+   "naif_id_extended": 20136472,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": [],
+    "solution": {"id": "JPL#130", "date": "2026-06-06", "data_arc": ["1955", "2026"], "observations": 6348},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1955-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1955-01-01",
+      "to": "2026-06-06",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-06-06", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [22600.0, 86000.0, 636.0],
+     "2100-12-31": [28100.0, 38600.0, 848.0]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp).",
+    "note": "Horizons gives one trajectory for 136472. naif_id_extended is the system barycentre by the NAIF rule if the moon is counted; not checked here."
+   },
+   "rotation": {
+    "kind": "rate_only",
+    "source": "hromakina2019",
+    "evidence": "approximate",
+    "pole_ra": null,
+    "pole_dec": null,
+    "prime_meridian": null,
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": 22.8266,
+    "period_sigma_h": 0.0001,
+    "pole_sigma_deg": null,
+    "sigma_source": "hromakina2019",
+    "measured_between": null,
+    "window_evidence": "none",
+    "missing": ["pole", "prime meridian angle at an epoch"],
+    "alternates": [],
+    "note": "Double-peaked reading of a 0.03 mag light curve; 11.4133 h also fits, and an earlier study gave 7.77 h."
+   },
+   "size": [
+    {
+     "source": "brown2013",
+     "kind": "triaxial_radii",
+     "km": [717, 717, 711],
+     "sigma_km": [[7, 7], [7, 7], [7, 7]],
+     "evidence": "approximate",
+     "note": "Half of 1434 +/- 14 km (equator) and 1422 +/- 14 km (projected pole); assumes we see it nearly pole-on."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_only",
+    "position": "full",
+    "rotation": "none",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation"]
+   }
+  },
+  {
+   "body_id": "eris",
+   "name_ko": "에리스",
+   "parent_id": "sun",
+   "naif_id": 2136199,
+   "naif_id_extended": 20136199,
+   "orbit": {
+    "center_naif_id": 10,
+    "center_name": "Sun",
+    "frame": "ICRF",
+    "units": {"position": "km", "velocity": "km/s"},
+    "time_scale": "TDB",
+    "source": "horizons",
+    "alternates": [],
+    "solution": {"id": "JPL#103", "date": "2026-06-06", "data_arc": ["1954", "2026"], "observations": 4064},
+    "spans": [
+     {
+      "from": "1836-01-01",
+      "to": "1954-01-01",
+      "evidence": "predicted",
+      "basis": "Backward run of the fitted orbit, before this solution's first observation year."
+     },
+     {
+      "from": "1954-01-01",
+      "to": "2026-06-06",
+      "evidence": "observed",
+      "basis": "Inside this solution's observation arc (years only): position computed from the orbit fitted to those observations, not a measurement of each day."
+     },
+     {"from": "2026-06-06", "to": "2101-01-01", "evidence": "predicted", "basis": "After the last observation used."}
+    ],
+    "position_sigma_rtn_km": {
+     "kind": "formal 1-sigma from Horizons (statistical only, not the total error), order radial/transverse/normal",
+     "1836-01-01": [401000.0, 371000.0, 5790.0],
+     "2100-12-31": [176000.0, 81400.0, 3360.0]
+    },
+    "gaps": [],
+    "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
+    "chain": "Add the DE440 position of the Sun (segment 10 of de440.bsp).",
+    "note": "Horizons gives one trajectory for 136199. naif_id_extended is the system barycentre by the NAIF rule and 920136199 the primary; their distance is not checked here."
+   },
+   "rotation": {
+    "kind": "rate_only",
+    "source": "bernstein2023",
+    "evidence": "observed",
+    "pole_ra": null,
+    "pole_dec": null,
+    "prime_meridian": null,
+    "periodic_terms": 0,
+    "rate_sigma_deg_per_day": null,
+    "period_h": 378.504,
+    "period_sigma_h": 0.192,
+    "pole_sigma_deg": null,
+    "sigma_source": "bernstein2023",
+    "measured_between": null,
+    "window_evidence": "none",
+    "missing": ["pole (only Dysnomia's orbit pole, by assuming a locked spin)", "prime meridian angle at an epoch"],
+    "alternates": [
+     {"source": "szakats2023", "period_h": 379.2, "note": "15.8 day, same as the orbit of Dysnomia"},
+     {
+      "source": "horizons",
+      "period_h": 25.9,
+      "note": "Older value still shown by Horizons; contradicts the two 2023 papers."
+     }
+    ],
+    "note": "15.771 +/- 0.008 day, synchronous with Dysnomia."
+   },
+   "size": [
+    {
+     "source": "sicardy2011",
+     "kind": "mean_radius",
+     "km": [1163],
+     "sigma_km": [[6, 6]],
+     "evidence": "observed",
+     "note": "Occultation; consistent with a sphere."
+    }
+   ],
+   "with_external_files": {
+    "outcome": "position_only",
+    "position": "full",
+    "rotation": "none",
+    "kernels": ["horizons"],
+    "reader": "needs_small_body_spk_types",
+    "schematic": ["rotation"]
+   }
+  }
+ ]
+}

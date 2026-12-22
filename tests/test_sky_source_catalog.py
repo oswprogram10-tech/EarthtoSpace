@@ -1,0 +1,204 @@
+"""Source catalogue of the 32 bodies without a DE440 date position: ids, coverage, evidence words, no kernels."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from game.sky import source_catalog as SC
+from game.sky.provider import BODIES, ENV_KERNEL_DIR
+from game.sky.timescale import RANGE_END, RANGE_START
+
+ROOT = Path(__file__).resolve().parents[1]
+CAT = SC.load()
+IDS = [b["body_id"] for b in CAT["bodies"]]
+
+
+def _json(rel):
+    return json.loads((ROOT / rel).read_text(encoding="utf-8"))
+
+
+def test_exactly_the_32_repo_bodies_with_their_repo_names():
+    provinces = _json("assets/maps/provinces/catalog.json")
+    asteroids = _json("assets/maps/asteroids/index.json")["bodies"]
+    assert sorted(IDS) == sorted([*provinces, *asteroids]) and len(set(IDS)) == 32
+    listed = [n for region, names in _json("assets/engine1/earthtospace_scene.json")["no_dated_position"].items()
+              if not region.startswith("_") for n in names]
+    assert [b["name_ko"] for b in CAT["bodies"]] == listed  # same names, same order as the screen's own list
+    assert {i: SC.body(CAT, i)["name_ko"] for i in provinces} == {i: v["title"] for i, v in provinces.items()}
+    assert not set(IDS) & set(BODIES) and len(set(IDS) | set(BODIES)) == 42
+
+
+def test_naif_ids_are_the_published_ones():
+    want = {"phobos": 401, "deimos": 402, "io": 501, "europa": 502, "ganymede": 503, "callisto": 504, "mimas": 601,
+            "enceladus": 602, "tethys": 603, "dione": 604, "rhea": 605, "titan": 606, "iapetus": 608, "ariel": 701,
+            "umbriel": 702, "titania": 703, "oberon": 704, "miranda": 705, "triton": 801, "charon": 901, "pluto": 999,
+            "ceres": 2000001, "pallas": 2000002, "vesta": 2000004, "hygiea": 2000010, "psyche": 2000016,
+            "bennu": 2101955, "ryugu": 2162173, "apophis": 2099942, "haumea": 2136108, "makemake": 2136472,
+            "eris": 2136199}
+    assert {b["body_id"]: b["naif_id"] for b in CAT["bodies"]} == want
+    parents = {b["parent_id"] for b in CAT["bodies"]}
+    assert parents <= set(BODIES) | set(IDS)
+
+
+def test_window_is_the_sky_window_and_every_day_has_one_word():
+    assert SC.WINDOW == tuple("%04d-%02d-%02d" % d for d in (RANGE_START, RANGE_END))
+    for b in CAT["bodies"]:
+        assert SC.position_evidence(b, "1836-01-01") in SC.EVIDENCE
+        assert SC.position_evidence(b, "2100-12-31") == "predicted"
+        for outside in ("1835-12-31", "2101-01-01"):
+            with pytest.raises(ValueError):
+                SC.position_evidence(b, outside)
+
+
+def test_only_bennu_has_a_date_gap():
+    assert [b["body_id"] for b in CAT["bodies"] if b["orbit"]["gaps"]] == ["bennu"]
+    bennu = SC.body(CAT, "bennu")
+    assert [SC.position_evidence(bennu, d) for d in ("1899-12-31", "1900-01-01", "2010-01-01", "2030-01-01")] == \
+        ["none", "predicted", "observed", "predicted"]
+
+
+def test_outcome_groups():
+    groups = {}
+    for b in CAT["bodies"]:
+        groups.setdefault(b["with_external_files"]["outcome"], set()).add(b["body_id"])
+    assert groups["position_only"] == {"hygiea", "apophis", "haumea", "makemake", "eris"}
+    assert groups["rotation_from_paper"] == {"psyche"} and groups["position_partial"] == {"bennu"}
+    assert len(groups["position_and_rotation"]) == 25
+
+
+def test_moons_are_never_called_observed_because_their_arc_is_not_stated():
+    for b in CAT["bodies"]:
+        words = {s["evidence"] for s in b["orbit"]["spans"]}
+        assert ("observed" in words) == (b["naif_id"] >= 2_000_000), b["body_id"]
+
+
+def test_iau_formulas_are_marked_approximate_and_not_measurements():
+    for b in CAT["bodies"]:
+        r = b["rotation"]
+        assert r["window_evidence"] in ("approximate", "none")
+        if r["source"] == "pck00011" and b["body_id"] not in ("ceres", "vesta"):  # those two were measured by Dawn
+            assert r["evidence"] == "approximate", b["body_id"]
+
+
+def test_mean_radius_and_ellipsoid_agree_and_match_the_repo_maps():
+    provinces = _json("assets/maps/provinces/catalog.json")
+    for b in CAT["bodies"]:
+        z = b["size"][0]
+        mean = (z["km"][0] * z["km"][1] * z["km"][2]) ** (1 / 3) if z["kind"] == "triaxial_radii" else z["km"][0]
+        for other in b["size"]:
+            if other["source"] == "pck00011" and b["naif_id"] < 2_000_000:
+                assert (other["km"][0] * other["km"][1] * other["km"][2]) ** (1 / 3) == pytest.approx(mean, rel=0.01)
+        if b["body_id"] in provinces:  # map area of a sphere-like body: a 6 % window catches a wrong unit or body
+            area_radius = (provinces[b["body_id"]]["area_km2"] / 12.566370614359172) ** 0.5
+            assert area_radius == pytest.approx(mean, rel=0.06), b["body_id"]
+
+
+def test_meridian_error_is_only_given_where_the_source_gives_a_rate_error():
+    known = {b["body_id"] for b in CAT["bodies"] if SC.meridian_sigma_deg(b, "1836-01-01") is not None}
+    assert known == {"vesta", "psyche", "ryugu"}
+    assert SC.meridian_sigma_deg(SC.body(CAT, "ryugu"), "2000-01-01") == 0
+    assert SC.meridian_sigma_deg(SC.body(CAT, "ryugu"), "1836-01-01") == pytest.approx(5.99, abs=0.01)
+
+
+def _bad(change):
+    cat = copy.deepcopy(CAT)
+    change(cat, {b["body_id"]: b for b in cat["bodies"]})
+    return SC.validate(cat)
+
+
+@pytest.mark.parametrize("change, text", [
+    (lambda c, b: c["bodies"].append(copy.deepcopy(b["io"])), "duplicate body_id 'io'"),
+    (lambda c, b: b["io"].update(naif_id=502), "duplicate naif_id 502"),
+    (lambda c, b: b["io"].update(naif_id=601), "does not belong to centre 5"),
+    (lambda c, b: b["io"].update(parent_id="saturn"), "parent 'saturn'"),
+    (lambda c, b: b["ceres"].update(naif_id_extended=2000001), "20000000 + permanent number"),
+    (lambda c, b: b["io"]["orbit"].update(source="spk_mar099"), "does not hold 501"),
+    (lambda c, b: b["io"]["orbit"].update(source="nowhere"), "unknown source 'nowhere'"),
+    (lambda c, b: b["io"]["orbit"].update(frame="ECLIPJ2000"), "orbit must be ICRF"),
+    (lambda c, b: b["io"]["orbit"]["spans"].pop(), "do not end at the window end"),
+    (lambda c, b: b["io"]["orbit"]["spans"][1].update({"from": "2022-01-01"}), "hole, an overlap"),
+    (lambda c, b: b["io"]["orbit"]["spans"][0].update(evidence="observed"), "called observed outside"),
+    (lambda c, b: b["ceres"]["orbit"]["spans"][0].update(evidence="observed"), "called observed outside"),
+    (lambda c, b: b["ceres"]["orbit"]["spans"][0].update(evidence="guess"), "bad evidence"),
+    (lambda c, b: b["bennu"]["orbit"].update(gaps=[]), "gaps must repeat"),
+    (lambda c, b: b["bennu"]["orbit"]["spans"][0].update(evidence="predicted"), "outside the coverage of spk_bennu_long"),
+    (lambda c, b: b["bennu"]["orbit"]["vectors_confirmed_tdb"].append("1836-01-01"), "inside a gap"),
+    (lambda c, b: b["eris"]["rotation"].update(prime_meridian=[0, 1, 0]), "do not fit kind rate_only"),
+    (lambda c, b: b["eris"]["rotation"].update(window_evidence="approximate"), "window_evidence"),
+    (lambda c, b: b["eris"]["rotation"].update(missing=[]), "missing must be named"),
+    (lambda c, b: b["psyche"]["rotation"].update(period_h=4.2), "rate and period disagree"),
+    (lambda c, b: b["eris"]["with_external_files"].update(outcome="position_and_rotation"), "do not fit the outcome"),
+    (lambda c, b: b["eris"]["with_external_files"].update(schematic=[]), "stays schematic"),
+    (lambda c, b: b["io"]["with_external_files"].update(kernels=["pck00011"]), "must include the orbit"),
+    (lambda c, b: b["io"]["size"][0].update(km=[-1]), "positive km"),
+    (lambda c, b: b["io"]["size"][0].update(km=[float("nan")]), "positive km"),
+    (lambda c, b: b["io"].update(size=[]), "no size entry"),
+    (lambda c, b: c.update(redistribution="APPROVED"), "NOT_APPROVED"),
+    (lambda c, b: c["sources"]["pck00011"].update(url="http://x"), "not https"),
+    (lambda c, b: c["sources"].update(extra=copy.deepcopy(c["sources"]["pck00011"])), "extra: not used"),
+    (lambda c, b: b["io"].pop("orbit"), "malformed catalogue"),
+])
+def test_a_broken_catalogue_is_reported(change, text):
+    assert any(text in p for p in _bad(change)), _bad(change)
+
+
+def test_load_refuses_a_missing_or_broken_file(tmp_path):
+    with pytest.raises(SC.CatalogError):
+        SC.load(tmp_path / "none.json")
+    (tmp_path / "c.json").write_text("{", encoding="utf-8")
+    with pytest.raises(SC.CatalogError):
+        SC.load(tmp_path / "c.json")
+    (tmp_path / "d.json").write_text(json.dumps({**CAT, "schema": "x"}), encoding="utf-8")
+    with pytest.raises(SC.CatalogError, match="schema"):
+        SC.load(tmp_path / "d.json")
+
+
+def test_metadata_only_and_not_used_by_the_running_game():
+    for f in (ROOT / "game").rglob("*.py"):
+        if f.name != "source_catalog.py":
+            src = f.read_text(encoding="utf-8")
+            assert "source_catalog" not in src and "s32_source_catalog" not in src, f
+    assert (ROOT / "assets" / "sky" / "s32_source_catalog.json").stat().st_size < 200_000
+    assert {p.suffix for p in (ROOT / "assets" / "sky").iterdir()} == {".json"}
+
+
+def test_document_table_is_the_catalogue():
+    doc = (ROOT / "docs" / "m5d_s32_ephemeris_source_catalog_r1_report.md").read_text(encoding="utf-8")
+    for b in CAT["bodies"]:
+        row = [line for line in doc.splitlines() if line.startswith(f"| {b['name_ko']} `{b['body_id']}` |")]
+        assert len(row) == 1 and f"| {b['naif_id']} |" in row[0], b["body_id"]
+    for s in CAT["sources"].values():
+        assert s["url"] in doc, s["url"]
+
+
+KDIR = os.environ.get(ENV_KERNEL_DIR)
+
+
+@pytest.mark.skipif(not KDIR or not Path(KDIR, "pck00011.tpc").is_file(),
+                    reason=f"{ENV_KERNEL_DIR} not set: NAIF/JPL kernels are not in the repository")
+def test_numbers_match_the_real_pck():
+    from game.sky.naif_text import parse_text_kernel_checked
+    from game.sky.orientation import IauModel
+    pck = parse_text_kernel_checked(Path(KDIR, "pck00011.tpc").read_text(encoding="latin-1"), "PCK")
+    checked = 0
+    for b in CAT["bodies"]:
+        n, r = b["naif_id"], b["rotation"]
+        if r["source"] == "pck00011":
+            assert [r[k] for k in ("pole_ra", "pole_dec", "prime_meridian")] == \
+                [list(pck[f"BODY{n}_{k}"]) for k in ("POLE_RA", "POLE_DEC", "PM")]
+            checked += 1
+            if b["body_id"] == "pallas":  # the kernel has its rotation but no radii; the reader refuses that today
+                with pytest.raises(KeyError):
+                    IauModel.from_pck(pck, n)
+            else:
+                assert IauModel.from_pck(pck, n).pm == tuple(r["prime_meridian"])
+        else:
+            assert f"BODY{n}_PM" not in pck, b["body_id"]
+        radii = [z["km"] for z in b["size"] if z["source"] == "pck00011"]
+        assert radii == ([list(pck[f"BODY{n}_RADII"])] if f"BODY{n}_RADII" in pck else [])
+    assert checked == 24
