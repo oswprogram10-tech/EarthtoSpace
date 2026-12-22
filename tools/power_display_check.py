@@ -1,7 +1,7 @@
 """Compare a space base's real power balance (stage 2) with the one left for the screen, the AI and the independence rule.
 
-Stage 4 replaces the electricity demand and deficit of a region with the residents' household order. This tool changes
-nothing in the game: it reads the row right after stage 2 and again at the end of the week.
+Stage 4 used to replace the electricity demand and deficit of a region with the residents' household order; it now adds
+the two (docs/power_shortage_shown_report.md). This tool changes nothing in the game: it reads the row right after stage 2 and again at the end of the week.
 
     python tools/power_display_check.py --weeks 400 --seed 1000 --ai all
 """

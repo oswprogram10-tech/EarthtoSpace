@@ -29,7 +29,7 @@ import zstandard as zstd
 import game.core.engine  # noqa: F401  (engine before game.space)
 from game.ai import evaluate_all_ai_countries
 from game.core import persistence
-from game.core.constants import PROF_ENGINEER, PROF_MACHINIST
+from game.core.constants import LOCAL_ELECTRICITY, LOCAL_GOOD_OFFSET, PROF_ENGINEER, PROF_MACHINIST
 from game.core.engine import SimulationCore
 from game.core.experiment_save import context_of
 from game.core.persistence import load_simulation, save_simulation
@@ -145,6 +145,19 @@ def test_the_normal_load_has_no_correction_hook():
     assert "leaver_jobs" not in inspect.getsource(S)  # no envelope marker: the save format is as before
 
 
+def _hash_with_the_old_power_row(st) -> str:
+    """The state hash as the code that pinned it wrote the electricity row: residents' demand only (POWER-SHOWN)."""
+    st, gid = copy.deepcopy(st), LOCAL_GOOD_OFFSET + LOCAL_ELECTRICITY
+    for r in range(st.region_id.shape[0]):
+        home = 0.0
+        for q in st.pop_order_good_qty[(st.pop_region_id == r) & (st.pop_size > 0), gid]:  # summed in the game's order
+            home += float(q)
+        if home > 0.0:
+            row = st.region_local_goods[r, LOCAL_ELECTRICITY]
+            row[1], row[3] = home, max(0.0, (home - row[0]) / home) if row[0] > 0.0 else 1.0
+    return st.compute_state_hash()
+
+
 def test_windows_counterexample_loads_unchanged_and_pays_the_continuous_week(ctx, tmp_path):
     p = FIX / "r6_us42_death_then_return.sav"
     sha0 = _sha(p)
@@ -167,9 +180,10 @@ def test_windows_counterexample_loads_unchanged_and_pays_the_continuous_week(ctx
     assert int(core.state.current_week) == 126
     assert float(core.state.bldg_wages_paid[b].sum()) == CE_PAID
     assert float(core.state.country_treasury[0]) == CE["next_week_treasury_usa"]
-    assert core.get_state_hash() == CE["next_week_state_hash"]
+    # the pinned hash still holds for everything but the two power cells that now include the facilities' demand
+    assert _hash_with_the_old_power_row(core.state) == CE["next_week_state_hash"]
     assert float(old.state.bldg_wages_paid[b].sum()) == pytest.approx(CE_OLD_AUTO_PAID, abs=5e-7)
-    assert old.get_state_hash() != CE["next_week_state_hash"]
+    assert _hash_with_the_old_power_row(old.state) != CE["next_week_state_hash"]
     # and the explicit tool refuses it: no R1 provenance (preview and apply)
     _refused(p, tmp_path / "out.sav", ctx, "R1 출처를 확인할 수 없는", apply=False)
     _refused(p, tmp_path / "out.sav", ctx, "R1 출처를 확인할 수 없는")

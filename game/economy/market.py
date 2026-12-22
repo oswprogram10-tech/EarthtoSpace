@@ -827,12 +827,16 @@ def stage4_clear_markets_and_trade_kernel(
             if loc_dem <= 0.0:
                 continue
             p_loc = region_local_goods[r, lg, 2]
-            region_local_goods[r, lg, 1] = loc_dem
+            # Electricity: stage 2 has just written what the facilities need; the residents' order comes on top of it.
+            # Replacing it hid every blackout from the screen, the AI and the independence rule. No other good has
+            # both: stage 2 writes no demand for transport, services and comms (last week's is still in the row).
+            total_dem = loc_dem + (region_local_goods[r, lg, 1] if lg == LOCAL_ELECTRICITY else 0.0)
+            region_local_goods[r, lg, 1] = total_dem
             if loc_sup <= 0.0:
                 region_local_goods[r, lg, 3] = 1.0
                 continue
-            fill_r = min(1.0, max(0.0, loc_sup / loc_dem))
-            region_local_goods[r, lg, 3] = max(0.0, (loc_dem - loc_sup) / loc_dem)
+            fill_r = min(1.0, max(0.0, loc_sup / loc_dem))  # what residents get and pay is unchanged
+            region_local_goods[r, lg, 3] = max(0.0, (total_dem - loc_sup) / total_dem)
             paid_sum = 0.0
             for _ix in range(reg_pop_ptr[r], reg_pop_ptr[r + 1]):  # M4-0 CSR: same members, same order
                 p = reg_pop_idx[_ix]
