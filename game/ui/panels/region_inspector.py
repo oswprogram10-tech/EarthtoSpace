@@ -29,6 +29,7 @@ from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
 from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
+from game.ui.panels import arcadia_tab as _arcadia_tab
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 
 
@@ -299,6 +300,8 @@ class RegionInspectorPanel(QWidget):
             self._supply_tab_index = self._tabs.addTab(sup_w, _supply.TAB_TITLE)
             self._tabs.setTabVisible(self._supply_tab_index, False)
 
+        self.arcadia_tab = _arcadia_tab.attach(self._tabs)  # ETS-M5B-ARCADIA-R1 (None = OFF: no tab)
+
         root.addWidget(self._tabs)
 
     def set_edit_context(
@@ -520,6 +523,8 @@ class RegionInspectorPanel(QWidget):
         self._space_strip.setVisible(False)
         if self._supply_tab_index >= 0:
             self._tabs.setTabVisible(self._supply_tab_index, False)
+        if self.arcadia_tab is not None:
+            self.arcadia_tab.hide_tab()
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
             self._overview_lbl.setText("<br>".join(state.lines))
@@ -706,6 +711,8 @@ class RegionInspectorPanel(QWidget):
         self._render_relief(r)
         self._render_resources(r.region_id)
         self._render_supply(r)
+        if self.arcadia_tab is not None:
+            self.arcadia_tab.render(self._diff, r.code)
 
         # Connected logistics edges
         rel_edges = [
