@@ -1,0 +1,1807 @@
+{
+ "ai": false,
+ "continued_after_reopen": [
+  {
+   "hash_equal": true,
+   "raw_equal": true,
+   "summary": {
+    "countries": {
+     "BRZ": {
+      "earth_pop": 4809435,
+      "gdp_weekly_value_added": 1019719.518493001,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 55.0
+     },
+     "CHI": {
+      "earth_pop": 4777609,
+      "gdp_weekly_value_added": 1171109.8643658215,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 80.0
+     },
+     "EUR": {
+      "earth_pop": 4709338,
+      "gdp_weekly_value_added": 1034174.5700775463,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 95.0
+     },
+     "IDN": {
+      "earth_pop": 4736699,
+      "gdp_weekly_value_added": 913523.3333890468,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 50.0
+     },
+     "SOV": {
+      "earth_pop": 4743906,
+      "gdp_weekly_value_added": 1034289.9369527095,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 125.0
+     },
+     "USA": {
+      "earth_pop": 4725374,
+      "gdp_weekly_value_added": 1108904.5710177703,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 120.0
+     }
+    },
+    "week": 7487
+   },
+   "week": 7487,
+   "year_week": [
+    2100,
+    52
+   ]
+  },
+  {
+   "hash_equal": true,
+   "raw_equal": true,
+   "summary": {
+    "countries": {
+     "BRZ": {
+      "earth_pop": 4810539,
+      "gdp_weekly_value_added": 1019898.0583759804,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 55.0
+     },
+     "CHI": {
+      "earth_pop": 4778708,
+      "gdp_weekly_value_added": 1171302.986849213,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 80.0
+     },
+     "EUR": {
+      "earth_pop": 4710421,
+      "gdp_weekly_value_added": 1034302.8105372903,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 95.0
+     },
+     "IDN": {
+      "earth_pop": 4737788,
+      "gdp_weekly_value_added": 913588.1463900895,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 50.0
+     },
+     "SOV": {
+      "earth_pop": 4744995,
+      "gdp_weekly_value_added": 1034331.7363091669,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 125.0
+     },
+     "USA": {
+      "earth_pop": 4726464,
+      "gdp_weekly_value_added": 1109056.9927854212,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 120.0
+     }
+    },
+    "week": 7488
+   },
+   "week": 7488,
+   "year_week": [
+    2101,
+    1
+   ]
+  },
+  {
+   "hash_equal": true,
+   "raw_equal": true,
+   "summary": {
+    "countries": {
+     "BRZ": {
+      "earth_pop": 4868418,
+      "gdp_weekly_value_added": 1027211.8975674906,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 55.0
+     },
+     "CHI": {
+      "earth_pop": 4836197,
+      "gdp_weekly_value_added": 1181140.3659502824,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 80.0
+     },
+     "EUR": {
+      "earth_pop": 4767091,
+      "gdp_weekly_value_added": 1040969.211207736,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 95.0
+     },
+     "IDN": {
+      "earth_pop": 4794782,
+      "gdp_weekly_value_added": 916341.0892718025,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 50.0
+     },
+     "SOV": {
+      "earth_pop": 4802075,
+      "gdp_weekly_value_added": 1036542.7206849372,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 125.0
+     },
+     "USA": {
+      "earth_pop": 4783327,
+      "gdp_weekly_value_added": 1117144.9272846242,
+      "milestones": 0,
+      "non_earth_pop": 0,
+      "prestige": 120.0
+     }
+    },
+    "week": 7540
+   },
+   "week": 7540,
+   "year_week": [
+    2102,
+    1
+   ]
+  }
+ ],
+ "every_10_years": [
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 878507,
+     "gdp_weekly_value_added": 555490.0848558334,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 878441,
+     "gdp_weekly_value_added": 520859.550026659,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 878465,
+     "gdp_weekly_value_added": 550482.6791012483,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 878480,
+     "gdp_weekly_value_added": 524065.58331786725,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 878474,
+     "gdp_weekly_value_added": 460034.06425973907,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 878507,
+     "gdp_weekly_value_added": 441117.4868082919,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 520
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1008819,
+     "gdp_weekly_value_added": 844522.5805924165,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1008721,
+     "gdp_weekly_value_added": 654935.2051272107,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1008778,
+     "gdp_weekly_value_added": 627100.1152199863,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1008754,
+     "gdp_weekly_value_added": 787638.8009804214,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1008803,
+     "gdp_weekly_value_added": 632142.417874182,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1008786,
+     "gdp_weekly_value_added": 655843.7785543252,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 1040
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1158447,
+     "gdp_weekly_value_added": 541436.0960012334,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1158313,
+     "gdp_weekly_value_added": 1036394.9609558337,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1158198,
+     "gdp_weekly_value_added": 735506.5489904237,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1158241,
+     "gdp_weekly_value_added": 502126.6883239599,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1158438,
+     "gdp_weekly_value_added": 693028.9847259561,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1158371,
+     "gdp_weekly_value_added": 649096.7365400421,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 1560
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1329377,
+     "gdp_weekly_value_added": 803573.4039468456,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1329756,
+     "gdp_weekly_value_added": 628646.0509045734,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1325144,
+     "gdp_weekly_value_added": 623618.8313354034,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1326475,
+     "gdp_weekly_value_added": 663233.1268821141,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1329039,
+     "gdp_weekly_value_added": 760655.6555016632,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1328145,
+     "gdp_weekly_value_added": 721655.7058125976,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 2080
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1519882,
+     "gdp_weekly_value_added": 897235.5912937152,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1522707,
+     "gdp_weekly_value_added": 730884.1821891511,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1507257,
+     "gdp_weekly_value_added": 945224.485266424,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1508128,
+     "gdp_weekly_value_added": 657210.0268491153,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1518865,
+     "gdp_weekly_value_added": 1072517.3811287961,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1515922,
+     "gdp_weekly_value_added": 628853.2982252005,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 2600
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1728535,
+     "gdp_weekly_value_added": 858310.5908080639,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1734467,
+     "gdp_weekly_value_added": 871098.5128951247,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1709426,
+     "gdp_weekly_value_added": 719999.911077079,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1710292,
+     "gdp_weekly_value_added": 501201.47600613645,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1726269,
+     "gdp_weekly_value_added": 821455.0786998391,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1721715,
+     "gdp_weekly_value_added": 618974.1007374751,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 3120
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 1960796,
+     "gdp_weekly_value_added": 790854.9225287928,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 1966065,
+     "gdp_weekly_value_added": 1079698.1327174858,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 1935539,
+     "gdp_weekly_value_added": 657415.2973092692,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 1939185,
+     "gdp_weekly_value_added": 956980.7974593543,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 1954364,
+     "gdp_weekly_value_added": 671427.3329984858,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 1947830,
+     "gdp_weekly_value_added": 639956.5835081196,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 3640
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 2222421,
+     "gdp_weekly_value_added": 836520.8765205477,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 2221802,
+     "gdp_weekly_value_added": 950765.7524374513,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 2188248,
+     "gdp_weekly_value_added": 674345.2774139236,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 2196439,
+     "gdp_weekly_value_added": 745159.8611728298,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 2206920,
+     "gdp_weekly_value_added": 1193178.0111725228,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 2198542,
+     "gdp_weekly_value_added": 1100885.9951166925,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 4160
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 2515469,
+     "gdp_weekly_value_added": 966064.1254983087,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 2505282,
+     "gdp_weekly_value_added": 744122.6364070122,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 2469486,
+     "gdp_weekly_value_added": 703897.1550476556,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 2482376,
+     "gdp_weekly_value_added": 738384.0700313143,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 2487629,
+     "gdp_weekly_value_added": 1233618.1807065478,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 2477905,
+     "gdp_weekly_value_added": 1198204.9586875956,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 4680
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 2841583,
+     "gdp_weekly_value_added": 819466.6144087258,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 2823524,
+     "gdp_weekly_value_added": 994561.2030470332,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 2783240,
+     "gdp_weekly_value_added": 834062.5892779459,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 2799351,
+     "gdp_weekly_value_added": 826224.189082825,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 2803635,
+     "gdp_weekly_value_added": 731137.8040127329,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 2792684,
+     "gdp_weekly_value_added": 910240.0940505263,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 5200
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 3203384,
+     "gdp_weekly_value_added": 943240.9165127955,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 3182193,
+     "gdp_weekly_value_added": 1008609.4589686589,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 3136800,
+     "gdp_weekly_value_added": 831241.9499090137,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 3154952,
+     "gdp_weekly_value_added": 771740.2222615054,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 3159778,
+     "gdp_weekly_value_added": 924269.3786009445,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 3147427,
+     "gdp_weekly_value_added": 915979.7065832128,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 5720
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 3610324,
+     "gdp_weekly_value_added": 661164.2589078796,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 3586436,
+     "gdp_weekly_value_added": 990496.2696335333,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 3535263,
+     "gdp_weekly_value_added": 875180.571500212,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 3555729,
+     "gdp_weekly_value_added": 709199.3803864762,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 3561173,
+     "gdp_weekly_value_added": 732316.4896170571,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 3547226,
+     "gdp_weekly_value_added": 881381.7530908143,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 6240
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 4068959,
+     "gdp_weekly_value_added": 963630.3988179056,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 4042039,
+     "gdp_weekly_value_added": 1026706.1293330352,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 3984279,
+     "gdp_weekly_value_added": 917372.2652433282,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 4007428,
+     "gdp_weekly_value_added": 800210.9165123169,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 4013529,
+     "gdp_weekly_value_added": 944402.983959253,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 3997836,
+     "gdp_weekly_value_added": 994374.5040288215,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 6760
+  },
+  {
+   "countries": {
+    "BRZ": {
+     "earth_pop": 4585851,
+     "gdp_weekly_value_added": 990974.1491281377,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 55.0
+    },
+    "CHI": {
+     "earth_pop": 4555506,
+     "gdp_weekly_value_added": 1132469.7673108722,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 80.0
+    },
+    "EUR": {
+     "earth_pop": 4490403,
+     "gdp_weekly_value_added": 1007691.8658435291,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 95.0
+    },
+    "IDN": {
+     "earth_pop": 4516490,
+     "gdp_weekly_value_added": 880092.2133202163,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 50.0
+    },
+    "SOV": {
+     "earth_pop": 4523364,
+     "gdp_weekly_value_added": 1026286.3154455159,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 125.0
+    },
+    "USA": {
+     "earth_pop": 4505696,
+     "gdp_weekly_value_added": 1078280.3728834311,
+     "milestones": 0,
+     "non_earth_pop": 0,
+     "prestige": 120.0
+    }
+   },
+   "week": 7280
+  }
+ ],
+ "final_week": 7540,
+ "gdp_each_week_of_2100": {
+  "BRZ": [
+   1012572.3862965347,
+   1012543.1331436863,
+   1013002.5907138664,
+   1013176.0352420771,
+   1013130.6571805356,
+   1013101.2274214723,
+   1013561.2561641678,
+   1013735.3174745835,
+   1013689.2725192634,
+   1013659.6067878816,
+   1014120.3072125793,
+   1014294.7651437923,
+   1014248.1543713004,
+   1014218.0961555978,
+   1014679.4971587061,
+   1014854.1837553043,
+   1014806.7095332935,
+   1014776.5555510087,
+   1015238.6195940427,
+   1015413.7726167098,
+   1015365.763902559,
+   1015335.5238096422,
+   1015798.1953480948,
+   1015973.8340291377,
+   1015925.0916172463,
+   1015894.4210545626,
+   1016357.7916228874,
+   1016533.7891402806,
+   1016484.4640956676,
+   1016453.6665573523,
+   1016917.8079165717,
+   1017094.1845841784,
+   1017044.1643237527,
+   1017013.0105314414,
+   1017477.6339313883,
+   1017654.3783315695,
+   1017603.6467750887,
+   1017572.375612245,
+   1018037.6166378574,
+   1018214.8276657938,
+   1018163.438465554,
+   1018131.9334799218,
+   1018598.0728961173,
+   1018775.6488536879,
+   1018723.6109450742,
+   1018691.9481930571,
+   1019158.6841993076,
+   1019336.600799299,
+   1019284.0153706338,
+   1019252.1602087334,
+   1019719.518493001,
+   1019898.0583759804
+  ],
+  "CHI": [
+   1161244.8317771545,
+   1161446.1365745536,
+   1161647.3916390396,
+   1161848.3423906139,
+   1162049.0815052653,
+   1162249.9499340616,
+   1162450.5589742737,
+   1162650.8931241618,
+   1162851.088518363,
+   1163051.294474466,
+   1163251.1992915894,
+   1163450.981240498,
+   1163650.6465500297,
+   1163850.1525052562,
+   1164049.457652317,
+   1164248.5800376604,
+   1164447.4091988734,
+   1164646.0416874783,
+   1164844.6393570956,
+   1165043.060832414,
+   1165241.1365235772,
+   1165439.1507927764,
+   1165637.0548315216,
+   1165834.743267108,
+   1166032.2219571068,
+   1166229.5420886972,
+   1166426.821457543,
+   1166623.923712752,
+   1166820.8018133151,
+   1167017.3940922369,
+   1167214.0755388828,
+   1167410.4963543776,
+   1167606.657473107,
+   1167802.7956259085,
+   1167998.8181952925,
+   1168194.629722772,
+   1168390.1095078264,
+   1168585.4286421433,
+   1168780.612035137,
+   1168975.5869717794,
+   1169170.3439626954,
+   1169364.929783282,
+   1169559.4856939919,
+   1169753.8721456234,
+   1169948.051296454,
+   1170141.942393059,
+   1170335.919252793,
+   1170529.64521509,
+   1170723.1012364351,
+   1170916.53111676,
+   1171109.8643658215,
+   1171302.986849213
+  ],
+  "EUR": [
+   1027770.3377048214,
+   1027898.2623472244,
+   1028026.3132906768,
+   1028154.3440362123,
+   1028282.3463030154,
+   1028410.3616254032,
+   1028538.4999167791,
+   1028666.6257607724,
+   1028794.5735794088,
+   1028922.653769728,
+   1029050.7501862046,
+   1029178.7843245885,
+   1029306.9159089939,
+   1029434.937060325,
+   1029562.9523121977,
+   1029691.1211416662,
+   1029819.273971866,
+   1029947.2633083293,
+   1030075.3852441462,
+   1030203.5299697837,
+   1030331.4964476546,
+   1030459.4612954909,
+   1030587.4693875217,
+   1030715.5939066962,
+   1030843.5700556559,
+   1030971.6607107407,
+   1031099.7822219813,
+   1031227.8800568396,
+   1031356.0787937908,
+   1031484.1264031093,
+   1031612.1534543209,
+   1031740.3146650246,
+   1031868.4513612975,
+   1031996.5552527425,
+   1032124.6701162022,
+   1032252.914144636,
+   1032381.0103747791,
+   1032509.1976079529,
+   1032637.260525526,
+   1032765.3209371634,
+   1032893.4069512974,
+   1033021.491913888,
+   1033149.5680208325,
+   1033277.6415328849,
+   1033405.8521526702,
+   1033533.9139817092,
+   1033661.9531484443,
+   1033790.1532411036,
+   1033918.3257640227,
+   1034046.4531220086,
+   1034174.5700775463,
+   1034302.8105372903
+  ],
+  "IDN": [
+   909539.3913855519,
+   909635.269532961,
+   909730.4049858322,
+   909824.8032302489,
+   909918.4697191481,
+   910011.409872438,
+   910103.62907592,
+   910195.1326811229,
+   910285.9260060122,
+   910376.0143350849,
+   910465.4029188629,
+   910554.0969738376,
+   910642.1016828604,
+   910729.4221952355,
+   910816.0636265124,
+   910902.0310585038,
+   910987.3295395296,
+   911071.9640845193,
+   911155.9396749655,
+   911239.2612589883,
+   911321.9337515204,
+   911403.9620344192,
+   911485.3509565095,
+   911566.1053336832,
+   911646.2299490575,
+   911725.7295531022,
+   911804.6088637349,
+   911882.8725664383,
+   911960.525314418,
+   912037.5717287391,
+   912114.0163984501,
+   912189.8638807202,
+   912265.1187009934,
+   912339.7853531386,
+   912413.8682995905,
+   912487.3719714979,
+   912560.3007688831,
+   912632.6590607968,
+   912704.4511854728,
+   912775.6814504829,
+   912846.3541329014,
+   912916.4734794645,
+   912986.0437067319,
+   913055.0690012487,
+   913123.5535197117,
+   913191.5013891329,
+   913258.9167070057,
+   913325.8035414707,
+   913392.1659314828,
+   913458.0078869793,
+   913523.3333890468,
+   913588.1463900895
+  ],
+  "SOV": [
+   1032240.9035182113,
+   1032281.2006502759,
+   1032321.3565568574,
+   1032361.5740443919,
+   1032401.9868277173,
+   1032442.3887585558,
+   1032482.658509408,
+   1032523.076651455,
+   1032563.54348352,
+   1032604.018735302,
+   1032644.5022957411,
+   1032685.019342398,
+   1032725.6910348091,
+   1032766.3684343819,
+   1032807.0310725394,
+   1032847.5863529427,
+   1032888.4392944946,
+   1032929.1655744555,
+   1032969.8922971372,
+   1033010.8102474711,
+   1033051.7438274685,
+   1033092.6660291246,
+   1033133.4686206372,
+   1033174.3030015628,
+   1033215.1771678681,
+   1033256.0814488931,
+   1033297.1432796168,
+   1033338.0876008034,
+   1033379.187563095,
+   1033420.3187058659,
+   1033461.4451943355,
+   1033502.4618137566,
+   1033543.6191993284,
+   1033584.9432078559,
+   1033626.10987489,
+   1033667.4185121403,
+   1033708.6576640487,
+   1033750.0306144843,
+   1033791.4324845191,
+   1033832.8167757078,
+   1033874.2529905835,
+   1033915.8372312606,
+   1033957.2747092777,
+   1033998.6199989171,
+   1034040.143206748,
+   1034081.6917265626,
+   1034123.2463937998,
+   1034164.9425294485,
+   1034206.5374709324,
+   1034248.2836192099,
+   1034289.9369527095,
+   1034331.7363091669
+  ],
+  "USA": [
+   1102064.9433466322,
+   1101775.206972492,
+   1101724.34055093,
+   1101849.8106821172,
+   1101932.6182783518,
+   1101996.5603548866,
+   1102122.188343692,
+   1102279.3714941684,
+   1102415.2700114355,
+   1102545.3028576493,
+   1102696.985610108,
+   1102855.8254891445,
+   1103004.6135114795,
+   1103153.3072673206,
+   1103309.7977962778,
+   1103465.6618385261,
+   1103617.5758179843,
+   1103772.4499680763,
+   1103929.562559353,
+   1104083.2871577004,
+   1104236.3611169807,
+   1104393.5076711725,
+   1104550.6538344002,
+   1104703.4803061772,
+   1104856.9207411585,
+   1105014.8207720616,
+   1105171.859270514,
+   1105324.1166881835,
+   1105477.5732103882,
+   1105636.0652189434,
+   1105793.0925614277,
+   1105945.2340620733,
+   1106098.7978575449,
+   1106257.500083632,
+   1106414.5502052042,
+   1106566.5242110558,
+   1106720.3680216833,
+   1106879.2139555665,
+   1107036.3653253186,
+   1107188.4682916715,
+   1107342.4128331253,
+   1107501.348707221,
+   1107658.6892964044,
+   1107810.9962962407,
+   1107965.021620314,
+   1108124.1578090256,
+   1108281.4844901273,
+   1108433.7214222625,
+   1108587.8230160093,
+   1108747.057756575,
+   1108904.5710177703,
+   1109056.9927854212
+  ]
+ },
+ "raw_2100_w01": {
+  "boundary": {
+   "current_week": 7436,
+   "current_week_of_year": 1,
+   "current_year": 2100,
+   "reached_2100": true,
+   "start_year": 1957,
+   "w01_week": 7436,
+   "w52_week": 7487,
+   "weeks_until_w01": 0
+  },
+  "countries": [
+   {
+    "completed_missions": 0,
+    "earth_pop": 4670272,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1101842.9433930484,
+    "index": 0,
+    "milestones": [],
+    "name": "미합중국",
+    "non_earth_pop": 0,
+    "non_earth_regions": 2,
+    "prestige": 120.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "USA",
+    "uid": 2
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4688591,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1032200.5026013561,
+    "index": 1,
+    "milestones": [],
+    "name": "소비에트 연방",
+    "non_earth_pop": 0,
+    "non_earth_regions": 1,
+    "prestige": 125.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "SOV",
+    "uid": 3
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4654426,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1027642.3405751335,
+    "index": 2,
+    "milestones": [],
+    "name": "서유럽 우주연합",
+    "non_earth_pop": 0,
+    "non_earth_regions": 1,
+    "prestige": 95.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "EUR",
+    "uid": 4
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4721908,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1161043.4000572124,
+    "index": 3,
+    "milestones": [],
+    "name": "중화인민공화국",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 80.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "CHI",
+    "uid": 5
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4753362,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1012617.1374703328,
+    "index": 4,
+    "milestones": [],
+    "name": "브라질 공화국 (적도)",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 55.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "BRZ",
+    "uid": 6
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4681469,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 909442.7650229877,
+    "index": 5,
+    "milestones": [],
+    "name": "인도네시아 (적도)",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 50.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "IDN",
+    "uid": 7
+   }
+  ],
+  "current_week": 7436,
+  "milestones": [
+   {
+    "achievers": [],
+    "milestone_id": "milestone.leo_expansion",
+    "name": "LEO 궤도 정거장 상업 확장",
+    "rank_rewards": [
+     40.0,
+     25.0,
+     10.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.geo_network",
+    "name": "정지궤도(GEO) 물류·통신 허브 구축",
+    "rank_rewards": [
+     50.0,
+     30.0,
+     15.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.lunar_survey",
+    "name": "달 남극 영구음영 얼음 정밀 탐사",
+    "rank_rewards": [
+     60.0,
+     35.0,
+     20.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.lunar_crewed",
+    "name": "달 유인 전초기지 정기 수송 달성",
+    "rank_rewards": [
+     80.0,
+     45.0,
+     25.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.neo_exploration",
+    "name": "근지구 소행성(베누) 심우주 첫 탐사",
+    "rank_rewards": [
+     100.0,
+     60.0,
+     30.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.mars_supply",
+    "name": "화성 아카디아 유인 전초기지 정기 보급",
+    "rank_rewards": [
+     140.0,
+     80.0,
+     40.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_satellite",
+    "name": "최초 인공위성 발사",
+    "rank_rewards": [
+     150.0,
+     75.0,
+     37.5
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_crewed_orbit",
+    "name": "최초 유인 궤도 비행",
+    "rank_rewards": [
+     200.0,
+     100.0,
+     50.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_lunar_landing",
+    "name": "최초 달 유인 착륙",
+    "rank_rewards": [
+     400.0,
+     200.0,
+     100.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_deep_space_probe",
+    "name": "최초 화성·심우주 무인 탐사",
+    "rank_rewards": [
+     250.0,
+     125.0,
+     62.5
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_orbital_station",
+    "name": "최초 영구 궤도 정거장 가동",
+    "rank_rewards": [
+     300.0,
+     150.0,
+     75.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   }
+  ],
+  "not_stored": [
+   "milestone_week: the week a milestone was achieved is not stored",
+   "milestone_co_rank: same-week co-winners share a rank in play, but global_milestones keeps only an order",
+   "milestone_rank_after_third: global_milestones keeps the first three recipients only",
+   "milestone_prestige_share: milestone rewards are added into country_prestige and cannot be separated from it"
+  ],
+  "record_issues": [],
+  "space_regions": [
+   {
+    "code": "earth_leo_hub",
+    "has_atmosphere": false,
+    "index": 6,
+    "layer": 1,
+    "owner": "SOV",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "luna_shackleton",
+    "has_atmosphere": false,
+    "index": 7,
+    "layer": 2,
+    "owner": "USA",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "mars_arcadia",
+    "has_atmosphere": false,
+    "index": 8,
+    "layer": 3,
+    "owner": "USA",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "asteroid_ceres",
+    "has_atmosphere": false,
+    "index": 9,
+    "layer": 3,
+    "owner": "EUR",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   }
+  ],
+  "start_year": 1957
+ },
+ "raw_end_of_2100": {
+  "boundary": {
+   "current_week": 7488,
+   "current_week_of_year": 1,
+   "current_year": 2101,
+   "reached_2100": true,
+   "start_year": 1957,
+   "w01_week": 7436,
+   "w52_week": 7487,
+   "weeks_until_w01": -52
+  },
+  "countries": [
+   {
+    "completed_missions": 0,
+    "earth_pop": 4726464,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1109056.9927854212,
+    "index": 0,
+    "milestones": [],
+    "name": "미합중국",
+    "non_earth_pop": 0,
+    "non_earth_regions": 2,
+    "prestige": 120.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "USA",
+    "uid": 2
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4744995,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1034331.7363091669,
+    "index": 1,
+    "milestones": [],
+    "name": "소비에트 연방",
+    "non_earth_pop": 0,
+    "non_earth_regions": 1,
+    "prestige": 125.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "SOV",
+    "uid": 3
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4710421,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1034302.8105372903,
+    "index": 2,
+    "milestones": [],
+    "name": "서유럽 우주연합",
+    "non_earth_pop": 0,
+    "non_earth_regions": 1,
+    "prestige": 95.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "EUR",
+    "uid": 4
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4778708,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1171302.986849213,
+    "index": 3,
+    "milestones": [],
+    "name": "중화인민공화국",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 80.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "CHI",
+    "uid": 5
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4810539,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 1019898.0583759804,
+    "index": 4,
+    "milestones": [],
+    "name": "브라질 공화국 (적도)",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 55.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "BRZ",
+    "uid": 6
+   },
+   {
+    "completed_missions": 0,
+    "earth_pop": 4737788,
+    "earth_regions": 1,
+    "gdp_weekly_value_added": 913588.1463900895,
+    "index": 5,
+    "milestones": [],
+    "name": "인도네시아 (적도)",
+    "non_earth_pop": 0,
+    "non_earth_regions": 0,
+    "prestige": 50.0,
+    "subject_of": null,
+    "subject_type": 0,
+    "tag": "IDN",
+    "uid": 7
+   }
+  ],
+  "current_week": 7488,
+  "milestones": [
+   {
+    "achievers": [],
+    "milestone_id": "milestone.leo_expansion",
+    "name": "LEO 궤도 정거장 상업 확장",
+    "rank_rewards": [
+     40.0,
+     25.0,
+     10.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.geo_network",
+    "name": "정지궤도(GEO) 물류·통신 허브 구축",
+    "rank_rewards": [
+     50.0,
+     30.0,
+     15.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.lunar_survey",
+    "name": "달 남극 영구음영 얼음 정밀 탐사",
+    "rank_rewards": [
+     60.0,
+     35.0,
+     20.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.lunar_crewed",
+    "name": "달 유인 전초기지 정기 수송 달성",
+    "rank_rewards": [
+     80.0,
+     45.0,
+     25.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.neo_exploration",
+    "name": "근지구 소행성(베누) 심우주 첫 탐사",
+    "rank_rewards": [
+     100.0,
+     60.0,
+     30.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.mars_supply",
+    "name": "화성 아카디아 유인 전초기지 정기 보급",
+    "rank_rewards": [
+     140.0,
+     80.0,
+     40.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "2035"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_satellite",
+    "name": "최초 인공위성 발사",
+    "rank_rewards": [
+     150.0,
+     75.0,
+     37.5
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_crewed_orbit",
+    "name": "최초 유인 궤도 비행",
+    "rank_rewards": [
+     200.0,
+     100.0,
+     50.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_lunar_landing",
+    "name": "최초 달 유인 착륙",
+    "rank_rewards": [
+     400.0,
+     200.0,
+     100.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_deep_space_probe",
+    "name": "최초 화성·심우주 무인 탐사",
+    "rank_rewards": [
+     250.0,
+     125.0,
+     62.5
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   },
+   {
+    "achievers": [],
+    "milestone_id": "milestone.first_orbital_station",
+    "name": "최초 영구 궤도 정거장 가동",
+    "rank_rewards": [
+     300.0,
+     150.0,
+     75.0
+    ],
+    "recorded_order": [],
+    "scenario_set": "1957"
+   }
+  ],
+  "not_stored": [
+   "milestone_week: the week a milestone was achieved is not stored",
+   "milestone_co_rank: same-week co-winners share a rank in play, but global_milestones keeps only an order",
+   "milestone_rank_after_third: global_milestones keeps the first three recipients only",
+   "milestone_prestige_share: milestone rewards are added into country_prestige and cannot be separated from it"
+  ],
+  "record_issues": [],
+  "space_regions": [
+   {
+    "code": "earth_leo_hub",
+    "has_atmosphere": false,
+    "index": 6,
+    "layer": 1,
+    "owner": "SOV",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "luna_shackleton",
+    "has_atmosphere": false,
+    "index": 7,
+    "layer": 2,
+    "owner": "USA",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "mars_arcadia",
+    "has_atmosphere": false,
+    "index": 8,
+    "layer": 3,
+    "owner": "USA",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   },
+   {
+    "code": "asteroid_ceres",
+    "has_atmosphere": false,
+    "index": 9,
+    "layer": 3,
+    "owner": "EUR",
+    "pop": 0,
+    "self_sufficiency_instant": 1.75,
+    "self_sufficiency_stored": 1.75
+   }
+  ],
+  "start_year": 1957
+ },
+ "read_is_pure": true,
+ "reopen_equal": true,
+ "scenario": "data/scenario_1957.json",
+ "seed": 42,
+ "start": {
+  "countries": {
+   "BRZ": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 55.0
+   },
+   "CHI": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 80.0
+   },
+   "EUR": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 95.0
+   },
+   "IDN": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 50.0
+   },
+   "SOV": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 125.0
+   },
+   "USA": {
+    "earth_pop": 765000,
+    "gdp_weekly_value_added": 0.0,
+    "milestones": 0,
+    "non_earth_pop": 0,
+    "prestige": 120.0
+   }
+  },
+  "week": 0
+ },
+ "start_year": 1957,
+ "state_hash_final": "5b5a438297b1345c01f8d8a0a153384c0beb131fbd5ab95b5a5e9d8f8f0cc4eb",
+ "state_hash_w01": "3560730bfe21ed26e21a0ac7b37b052489df98f46508f5ce7ce7b5f45ce94b4c",
+ "w01_week": 7436,
+ "w52_week": 7487,
+ "wall_seconds": 642.6
+}

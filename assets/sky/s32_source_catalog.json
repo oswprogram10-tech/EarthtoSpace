@@ -94,7 +94,7 @@
     "released": "2025-09-26",
     "planetary_ephemeris": "DE442"
    },
-   "reference": "Brozovic 2025 (URA184, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html)",
+   "reference": "Orbits of 701-705: URA182 (segment name URA182.21, created 2024-05-21), documented in Jacobson, R.A. and Park, R.S., 2025, The Orbits of Uranus, Its Satellites and Rings, the Gravity Field of the Uranian System, and the Orientation of the Poles of Uranus and Its Satellites, AJ 169 (2), 65-82 (as cited in the file comments). The file is part 3 of the URA184 delivery (M. Brozovic 2025, Update of the Uranian rocks orbits with JWST data - URA184, personal communication to Horizons/NAIF, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html), which carries URA182 unchanged for these moons.",
    "note": "Made with DE442. The moon position is relative to the Uranus barycentre; adding it to the DE440 barycentre mixes two planetary ephemerides (size of the difference not measured here). part-1/part-2 cover only 1900..2100-01-24 and hold other moons."
   },
   "spk_nep097": {
@@ -433,7 +433,7 @@
     "time_scale": "TDB",
     "source": "spk_mar099",
     "alternates": ["horizons"],
-    "solution": {"id": "mar099", "date": "2025-06-02", "data_arc": null, "observations": null},
+    "solution": {"id": "mar099", "date": "2025-05-19", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -443,11 +443,11 @@
      },
      {
       "from": "1877-01-01",
-      "to": "2025-06-02",
+      "to": "2025-05-19",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-06-02", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2025-05-19", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: MAR099.01 created 2025-05-19 ('Enter SATEPHGEN' line in the comments of mar099.bsp); the file is dated 2025-06-02."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -513,7 +513,7 @@
     "time_scale": "TDB",
     "source": "spk_mar099",
     "alternates": ["horizons"],
-    "solution": {"id": "mar099", "date": "2025-06-02", "data_arc": null, "observations": null},
+    "solution": {"id": "mar099", "date": "2025-05-19", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -523,11 +523,11 @@
      },
      {
       "from": "1877-01-01",
-      "to": "2025-06-02",
+      "to": "2025-05-19",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-06-02", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2025-05-19", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: MAR099.01 created 2025-05-19 ('Enter SATEPHGEN' line in the comments of mar099.bsp); the file is dated 2025-06-02."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1297,15 +1297,15 @@
     "time_scale": "TDB",
     "source": "spk_jup365",
     "alternates": ["horizons"],
-    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "solution": {"id": "jup365", "date": "2021-01-14", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2021-03-14",
+      "to": "2021-01-14",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-01-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: JUP365.26 created 2021-01-14 ('Enter SATEPHGEN' line in the comments of jup365.bsp); the file is dated 2021-03-14."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1371,15 +1371,15 @@
     "time_scale": "TDB",
     "source": "spk_jup365",
     "alternates": ["horizons"],
-    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "solution": {"id": "jup365", "date": "2021-01-14", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2021-03-14",
+      "to": "2021-01-14",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-01-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: JUP365.26 created 2021-01-14 ('Enter SATEPHGEN' line in the comments of jup365.bsp); the file is dated 2021-03-14."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1445,15 +1445,15 @@
     "time_scale": "TDB",
     "source": "spk_jup365",
     "alternates": ["horizons"],
-    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "solution": {"id": "jup365", "date": "2021-01-14", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2021-03-14",
+      "to": "2021-01-14",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-01-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: JUP365.26 created 2021-01-14 ('Enter SATEPHGEN' line in the comments of jup365.bsp); the file is dated 2021-03-14."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1519,15 +1519,15 @@
     "time_scale": "TDB",
     "source": "spk_jup365",
     "alternates": ["horizons"],
-    "solution": {"id": "jup365", "date": "2021-03-14", "data_arc": null, "observations": null},
+    "solution": {"id": "jup365", "date": "2021-01-14", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2021-03-14",
+      "to": "2021-01-14",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2021-03-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-01-14", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: JUP365.26 created 2021-01-14 ('Enter SATEPHGEN' line in the comments of jup365.bsp); the file is dated 2021-03-14."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1593,15 +1593,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1667,15 +1667,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1735,15 +1735,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1803,15 +1803,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1871,15 +1871,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -1939,15 +1939,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2007,15 +2007,15 @@
     "time_scale": "TDB",
     "source": "spk_sat441",
     "alternates": ["horizons"],
-    "solution": {"id": "sat441", "date": "2022-01-29", "data_arc": null, "observations": null},
+    "solution": {"id": "sat441", "date": "2021-12-01", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2022-01-29",
+      "to": "2021-12-01",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2022-01-29", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2021-12-01", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: SAT441.24 created 2021-12-01 ('Enter SATEPHGEN' line in the comments of sat441.bsp); the file is dated 2022-01-29."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2075,7 +2075,7 @@
     "time_scale": "TDB",
     "source": "spk_ura184_part3",
     "alternates": ["horizons"],
-    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "solution": {"id": "ura182", "date": "2024-05-21", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -2085,11 +2085,11 @@
      },
      {
       "from": "1948-01-01",
-      "to": "2025-09-26",
+      "to": "2024-05-21",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2024-05-21", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: URA182.21 created 2024-05-21 ('Enter SATEPHGEN' line in the comments of ura184_part-3.bsp); the file is dated 2025-09-26."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2149,7 +2149,7 @@
     "time_scale": "TDB",
     "source": "spk_ura184_part3",
     "alternates": ["horizons"],
-    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "solution": {"id": "ura182", "date": "2024-05-21", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -2159,11 +2159,11 @@
      },
      {
       "from": "1851-01-01",
-      "to": "2025-09-26",
+      "to": "2024-05-21",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2024-05-21", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: URA182.21 created 2024-05-21 ('Enter SATEPHGEN' line in the comments of ura184_part-3.bsp); the file is dated 2025-09-26."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2223,7 +2223,7 @@
     "time_scale": "TDB",
     "source": "spk_ura184_part3",
     "alternates": ["horizons"],
-    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "solution": {"id": "ura182", "date": "2024-05-21", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -2233,11 +2233,11 @@
      },
      {
       "from": "1851-01-01",
-      "to": "2025-09-26",
+      "to": "2024-05-21",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2024-05-21", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: URA182.21 created 2024-05-21 ('Enter SATEPHGEN' line in the comments of ura184_part-3.bsp); the file is dated 2025-09-26."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2297,15 +2297,15 @@
     "time_scale": "TDB",
     "source": "spk_ura184_part3",
     "alternates": ["horizons"],
-    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "solution": {"id": "ura182", "date": "2024-05-21", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2025-09-26",
+      "to": "2024-05-21",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2024-05-21", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: URA182.21 created 2024-05-21 ('Enter SATEPHGEN' line in the comments of ura184_part-3.bsp); the file is dated 2025-09-26."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2365,15 +2365,15 @@
     "time_scale": "TDB",
     "source": "spk_ura184_part3",
     "alternates": ["horizons"],
-    "solution": {"id": "ura184_part-3", "date": "2025-09-26", "data_arc": null, "observations": null},
+    "solution": {"id": "ura182", "date": "2024-05-21", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
-      "to": "2025-09-26",
+      "to": "2024-05-21",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2025-09-26", "to": "2101-01-01", "evidence": "predicted", "basis": "After the kernel release date."}
+     {"from": "2024-05-21", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: URA182.21 created 2024-05-21 ('Enter SATEPHGEN' line in the comments of ura184_part-3.bsp); the file is dated 2025-09-26."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
@@ -2433,7 +2433,7 @@
     "time_scale": "TDB",
     "source": "spk_nep098_part1",
     "alternates": ["spk_nep097", "horizons"],
-    "solution": {"id": "nep098", "date": "2026-07-08", "data_arc": null, "observations": null},
+    "solution": {"id": "nep098", "date": "2026-07-07", "data_arc": null, "observations": null},
     "spans": [
      {
       "from": "1836-01-01",
@@ -2443,11 +2443,11 @@
      },
      {
       "from": "1846-01-01",
-      "to": "2026-07-08",
+      "to": "2026-07-07",
       "evidence": "fitted_unsplit",
       "basis": "Inside the time when observations exist, but the source (\"Integrated orbits - Fit to Earthbased data\") does not state its first and last observation, so it is not labelled observed."
      },
-     {"from": "2026-07-08", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution date (JPL SSD nep098.bsp made 2026-07-08)."}
+     {"from": "2026-07-07", "to": "2101-01-01", "evidence": "predicted", "basis": "After the solution was made: NEP098 created 2026-07-07 ('Enter SATEPHGEN' line in the comments of nep098_part-1.bsp); the file is dated 2026-07-08."}
     ],
     "position_sigma_rtn_km": null,
     "gaps": [],
