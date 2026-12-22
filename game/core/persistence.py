@@ -665,7 +665,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     """Restore a SimulationCore from a save file, or raise SaveLoadError without side effects.
 
     The returned core is new; nothing about any running core is changed here. Research that breaks
-    the research rule is stopped and listed in core.load_warnings.
+    the research rule, and a law being enacted that this world could not start, are stopped and listed in
+    core.load_warnings.
 
     ``experiment`` is the running session's ``experiment_save.ExperimentContext``. Only an opted-in 1836 isolated
     run may open an experimental M4-2.1B/C save; its player country is then restored by permanent UID into
@@ -841,7 +842,12 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         if player is not None:
             core.set_player_country(player_row)
         _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
-        core.load_warnings = _research_warnings(core)
+        # ETS-M5C-APPROVED-ERA-COMMAND-GATE-R2: a law an older build let start in a world that cannot have it (1836
+        # terraforming) is stopped like invalid research: only that enactment ends, with its reason first in the list
+        from game.politics import law_gate as _law_gate
+
+        core.load_warnings = [_law_gate.stop_notice(state, *row) for row in _law_gate.stop_blocked_enactments(state)]
+        core.load_warnings += _research_warnings(core)
         for ev in farm_restored:
             core.load_warnings.append(
                 f"농업 시험판: 다른 나라로 넘어간 집약 농장(UID {ev['bldg_uid']})을 전환 전 농법으로 되돌렸습니다"

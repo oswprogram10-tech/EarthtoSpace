@@ -38,6 +38,7 @@ from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
 from game.history.resource_discovery import view as _resources_view
 from game.space import arcadia_flow as _arcadia
+from game.politics import law_gate as _law_gate
 from game.politics import polity_foundation as _polity
 from game.space import supply_readiness as _supply
 from game.diplomacy.treaties import EVENT_KO as _TREATY_EVENT_KO, view as _treaty_view
@@ -1418,7 +1419,7 @@ def build_state_diff(
         )
         for ig in ig_pool
     )
-    law_pool = M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP)
+    law_pool = _law_gate.offered_groups(st, p_cid, M3_LAW_GROUPS if st.m3_politics_enabled else (*LAW_GROUPS, TRADE_LAW_GROUP))
     law_groups_out: list[LawGroupEntry] = []
     has_space = bool((st.region_layer != LAYER_EARTH).any())
     for grp in law_pool:
