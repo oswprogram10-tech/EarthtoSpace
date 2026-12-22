@@ -1,0 +1,374 @@
+"""ETS-GFX-S10-41-ASSEMBLY-01 registration: 42 IDs, 126 synthetic files, and a safe fallback for everything wrong."""
+
+import copy
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import body_asset_fixtures as F
+import pytest
+
+from game.body_assets import contract as C
+from game.body_assets import registry as R
+from game.body_assets.glb import GlbError, read_info
+from game.body_assets.validate import Report, safe_path, validate
+from game.engine1.assets import AssetStore, Provider
+from game.engine1.lod import LEGACY
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import body_asset_check as T  # noqa: E402
+
+ALL = (0, 1, 2)
+
+
+@pytest.fixture(scope="module")
+def pack(tmp_path_factory):
+    root = tmp_path_factory.mktemp("bodies")
+    return root, F.build(root)
+
+
+@pytest.fixture()
+def case(pack, tmp_path):
+    """run(change) -> Report for a changed manifest; the shared files stay as they are."""
+    root, good = pack
+
+    def run(change=None, where=root) -> Report:
+        doc = copy.deepcopy(good)
+        rows = {r["body_id"]: r for r in doc["models"]}
+        if change:
+            change(doc, rows)
+        path = tmp_path / "m.json"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return validate(where, path, F.synthetic_table())
+
+    return run
+
+
+def codes(rep, body):
+    return {i.code for i in rep.of(body)}
+
+
+def only(rep, body, code, usable=()):
+    """``body`` falls back (or keeps ``usable``) for ``code``; every other body still has all three levels."""
+    assert rep.check_files(body) == usable
+    assert code in codes(rep, body)
+    assert all(rep.check_files(b) == ALL for b in rep.table if b != body)
+
+
+# ---------------------------------------------------------------------- the 42 IDs
+def test_table_is_exactly_the_42_main_ids():
+    def load(p):
+        return json.loads((ROOT / p).read_text(encoding="utf-8"))
+
+    a, b, c = list(load(T.SCENE)["bodies"]), list(load(T.CATALOG)), load(T.ASTEROIDS)["bodies"]
+    assert (len(a), len(b), len(c)) == (10, 27, 5)
+    assert list(C.body_table()) == a + b + c and len(set(a + b + c)) == 42
+
+
+def test_table_file_matches_what_main_says_now():
+    doc = json.loads((ROOT / C.TABLE_PATH).read_text(encoding="utf-8"))
+    assert T.build_ids({b["body_id"]: b for b in doc["bodies"]}) == doc
+
+
+def test_table_leaves_unchecked_data_empty_and_holds_no_links():
+    t = C.body_table()
+    assert {b for b, r in t.items() if r.known} == {"jupiter", "saturn", "uranus", "neptune"}
+    assert all(set(r.known) <= {0} for r in t.values())
+    assert sum(r.pack == "P" for r in t.values()) == 10 and all(r.pack in ("P", None) for r in t.values())
+    assert "http" not in (ROOT / C.TABLE_PATH).read_text(encoding="utf-8")
+    assert not [p for p in (ROOT / "assets").rglob("*") if p.suffix.lower() in (".glb", ".gltf")]
+
+
+def test_scenario_codes_are_not_body_ids(case):
+    space = {"neo_bennu": "bennu", "asteroid_ceres": "ceres", "asteroid_psyche": "psyche"}
+    text = (ROOT / "data/scenario_2035.json").read_text(encoding="utf-8")
+    for code, body in space.items():
+        assert f'"{code}"' in text and code not in C.body_table() and body in C.body_table()
+        rep = case(lambda d, r, c=code, b=body: r[b].update(body_id=c))
+        assert rep.check_files(body) == () and "MODEL_MISSING" in codes(rep, body)
+        assert any(i.code == "ID_UNKNOWN" and code in i.text for i in rep.issues)
+
+
+# ---------------------------------------------------------------------- the good case
+def test_all_126_files_pass(case):
+    rep = case()
+    s = T.summary(rep)
+    assert not rep.issues, rep.issues[:3]
+    assert (s["bodies_expected"], s["files_expected"], s["files_usable"], s["bodies_complete"]) == (42, 126, 126, 42)
+
+
+def test_lod_directions_are_opposite():
+    assert [C.engine_level(k) for k in ALL] == [2, 1, 0] and [C.glb_lod(k) for k in ALL] == [2, 1, 0]
+    for f in (C.engine_level, C.glb_lod):
+        with pytest.raises(ValueError):
+            f(3)
+
+
+# ---------------------------------------------------------------------- one body wrong, 41 stay
+@pytest.mark.parametrize("body, change, code", [
+    ("moon", {"id_status": "PROPOSED"}, "ID_UNCONFIRMED"),
+    ("moon", {"id_status": None}, "ID_UNCONFIRMED"),
+    ("moon", {"revision_status": "SUPERSEDED"}, "MODEL_OUTDATED"),
+    ("moon", {"revision_status": None}, "REVISION_UNCONFIRMED"),
+    ("moon", {"pack": None}, "PACK_UNKNOWN"),
+    ("moon", {"pack": "S", "metres_per_unit": 1.0}, "PACK_MISMATCH"),
+    ("moon", {"metres_per_unit": None}, "UNIT_UNCONFIRMED"),
+    ("moon", {"metres_per_unit": True}, "UNIT_UNCONFIRMED"),
+    ("moon", {"metres_per_unit": 1.0}, "UNIT_MISMATCH"),
+    ("bennu", {"metres_per_unit": 1.0e6}, "UNIT_MISMATCH"),
+    ("bennu", {"pack": "M", "rights_id": "M", "metres_per_unit": 1.0e6}, "UNIT_MISMATCH"),  # the file says 1 m
+    ("moon", {"axes": None}, "AXES_UNCONFIRMED"),
+    ("moon", {"equatorial_radius_m": None, "representative_radius_m": None}, "RADIUS_UNCONFIRMED"),
+    ("moon", {"representative_radius_m": 1737.4}, "RADIUS_MISMATCH"),  # km typed as metres
+    ("saturn", {"representative_radius_m": 60268000.0}, "RADIUS_MISMATCH"),  # equatorial given as representative
+    ("saturn", {"equatorial_radius_m": 58232000.0}, "RADIUS_MISMATCH"),  # representative given as equatorial
+    ("oberon", {"representative_radius_m": 788900.0}, "RADIUS_MISMATCH"),  # Titania's
+    ("moon", {"rights_id": None}, "RIGHTS_UNCONFIRMED"),
+    ("moon", {"rights_id": "M"}, "RIGHTS_UNCONFIRMED"),  # confirmed, but for another pack
+])
+def test_one_bad_field_stops_only_that_body(case, body, change, code):
+    only(case(lambda d, r: r[body].update(change)), body, code)
+
+
+@pytest.mark.parametrize("change", [{"status": "UNCONFIRMED"}, {"status": None}, {"license_id": None}, {"credit": " "},
+                                    {"third_party_doc": None}, {"third_party_doc": {"file": None, "sha256": None}}])
+def test_unconfirmed_rights_stop_the_whole_pack(case, change):
+    rep = case(lambda d, r: d["rights"]["S"].update(change))
+    for b, ref in rep.table.items():
+        s = F.pack_of(ref) == "S"
+        assert rep.check_files(b) == (() if s else ALL)
+        assert ("RIGHTS_UNCONFIRMED" in codes(rep, b)) == s
+
+
+def test_changed_third_party_document_stops_the_pack(case):
+    rep = case(lambda d, r: d["rights"]["P"]["third_party_doc"].update(sha256="0" * 64))
+    assert rep.check_files("earth") == () and "RIGHTS_DOC_MISMATCH" in codes(rep, "earth")
+    assert rep.check_files("io") == ALL
+
+
+def test_missing_and_duplicate_rows(case):
+    only(case(lambda d, r: d["models"].remove(r["io"])), "io", "MODEL_MISSING")
+    only(case(lambda d, r: d["models"].append(copy.deepcopy(r["io"]))), "io", "ID_DUPLICATE")
+    only(case(lambda d, r: r["io"].update(body_id=None)), "io", "MODEL_MISSING")
+
+    def same_file(d, r):
+        r["io"]["lods"][0] = dict(r["europa"]["lods"][0])
+
+    rep = case(same_file)
+    assert rep.check_files("io") == rep.check_files("europa") == () and "FILE_DUPLICATE" in codes(rep, "europa")
+
+
+def test_lod_rows(case):
+    def lods(d, r):
+        return r["io"]["lods"]
+
+    only(case(lambda d, r: lods(d, r).append(dict(lods(d, r)[1]))), "io", "LOD_DUPLICATE")
+    only(case(lambda d, r: lods(d, r)[1].update(lod=None)), "io", "LOD_UNCONFIRMED")
+    only(case(lambda d, r: lods(d, r)[1].update(lod=3)), "io", "LOD_UNCONFIRMED")
+    only(case(lambda d, r: lods(d, r).pop(0)), "io", "FILE_MISSING", (1, 2))
+
+    def swapped(d, r):
+        lods(d, r)[0]["lod"], lods(d, r)[2]["lod"] = 2, 0
+
+    only(case(swapped), "io", "LOD_MISMATCH")
+    only(case(swapped), "io", "LOD_ORDER")
+
+
+@pytest.mark.parametrize("change, code", [
+    ({"sha256": "0" * 64}, "HASH_MISMATCH"), ({"sha256": None}, "HASH_UNCONFIRMED"),
+    ({"sha256": "XY"}, "HASH_UNCONFIRMED"),
+    ({"bytes": 5}, "SIZE_MISMATCH"), ({"bytes": None}, "SIZE_UNCONFIRMED"), ({"file": None}, "FILE_MISSING"),
+    ({"file": "M/glb/none.glb"}, "FILE_MISSING"), ({"file": "../x.glb"}, "PATH_UNSAFE"),
+    ({"file": "/etc/x.glb"}, "PATH_UNSAFE"), ({"file": "C:/x.glb"}, "PATH_UNSAFE"),
+    ({"file": "a\\b.glb"}, "PATH_UNSAFE"),
+    ({"file": "M/THIRD_PARTY_ASSETS.md"}, "PATH_UNSAFE")])
+def test_one_bad_file_costs_one_level(case, change, code):
+    only(case(lambda d, r: r["io"]["lods"][1].update(change)), "io", code, (0, 2))
+
+
+def test_link_out_of_the_folder_is_refused(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "out.glb").write_bytes(b"x")
+    try:
+        os.symlink(tmp_path / "out.glb", tmp_path / "in" / "a.glb")
+    except OSError:
+        pytest.skip("no permission to make links here")
+    assert safe_path(tmp_path / "in", "a.glb") is None
+
+
+def _swap_file(case, pack, tmp_path, body, lod, data):
+    """The whole pack linked to a new folder with one other file, registered with its true size and hash."""
+    root = tmp_path / "copy"
+    for p in pack[0].rglob("*"):
+        if p.is_file():
+            q = root / p.relative_to(pack[0])
+            q.parent.mkdir(parents=True, exist_ok=True)
+            q.write_bytes(p.read_bytes())
+
+    def change(d, r):
+        row = r[body]["lods"][lod]
+        row.update(F.write(root, row["file"], data))
+
+    return case(change, root)
+
+
+@pytest.mark.parametrize("extras, half, code", [
+    ({"body": "Europa"}, 1.8215, "ID_MISMATCH"), ({"body_id": "europa"}, 1.8215, "ID_MISMATCH"),
+    ({"lod": 0}, 1.8215, "LOD_MISMATCH"), ({"km_per_unit": 1}, 1.8215, "UNIT_MISMATCH"),
+    ({"lod": 1}, 1821.5, "SIZE_NOT_PHYSICAL"), ({"lod": 1}, 1.5608, "SIZE_NOT_PHYSICAL")])
+def test_registered_but_wrong_content_stops_the_body(case, pack, tmp_path, extras, half, code):
+    rep = _swap_file(case, pack, tmp_path, "io", 1, F.model(half, 12, extras))
+    only(rep, "io", code)
+
+
+def test_level_nobody_confirms(case, pack, tmp_path):
+    """Same triangle count as LOD0 and no note inside: nothing shows which level it is."""
+    only(_swap_file(case, pack, tmp_path, "io", 1, F.model(1.8215, F.SEGMENTS[0])), "io", "LOD_UNCONFIRMED")
+
+
+def test_file_other_than_the_recorded_real_one_is_outdated(pack, tmp_path):
+    """With the real table, synthetic giants are not the files this project checked: LOD0 is refused."""
+    (tmp_path / "m.json").write_text(json.dumps(pack[1]), encoding="utf-8")
+    rep = validate(pack[0], tmp_path / "m.json")
+    assert rep.check_files("saturn") == (1, 2) and "MODEL_OUTDATED" in codes(rep, "saturn")
+    assert rep.check_files("earth") == ALL
+
+
+# ---------------------------------------------------------------------- the manifest itself
+@pytest.mark.parametrize("text, code", [
+    (None, "MANIFEST_MISSING"), ("{", "MANIFEST_BROKEN"), ("[]", "MANIFEST_BROKEN"), ("null", "MANIFEST_BROKEN"),
+    ('{"schema": 1, "schema": 2}', "MANIFEST_BROKEN"), ("{}", "MANIFEST_SCHEMA"), ("\udcff", "MANIFEST_BROKEN")])
+def test_unreadable_manifest_stops_everything(tmp_path, text, code):
+    p = tmp_path / "m.json"
+    if text is not None:
+        p.write_bytes(text.encode("utf-8", "surrogateescape"))
+    rep = validate(tmp_path, p)
+    assert [i.scope for i in rep.issues][:1] == ["manifest"] and code in {i.code for i in rep.issues}
+    assert all(rep.check_files(b) == () for b in rep.table)
+
+
+@pytest.mark.parametrize("change", [
+    lambda d, r: d.update(assembly_id="OLD"), lambda d, r: d.update(glb_lod_order=None),
+    lambda d, r: d.pop("rights"), lambda d, r: d.update(models=[1]), lambda d, r: r["io"].update(body_id=[1]),
+    lambda d, r: r["io"].update(lods=None), lambda d, r: r["io"].update(pack={}),
+    lambda d, r: r["io"]["lods"][0].update(sha256=[1])])
+def test_wrong_header_or_types_stop_everything(case, change):
+    rep = case(change)
+    assert any(i.scope == "manifest" for i in rep.issues) and all(rep.check_files(b) == () for b in rep.table)
+
+
+# ---------------------------------------------------------------------- GLB reader
+def test_glb_reader():
+    tilted = {"rotation": [0, 0, 0.3826834, 0.9238795], "scale": [2, 2, 2], "translation": [9, 0, 0]}
+    info = read_info(F.model(3.0, 8, {"lod": 2}, tilted))
+    assert info.triangles == 64 and info.extras == {"lod": 2}
+    assert info.half_extents[0][1] == pytest.approx(6.0)
+    good = F.model(1.0, 8)
+    for bad in (b"", good[:-4], b"xxxx" + good[4:], F.glb({"asset": {"version": "1.0"}}), F.glb({}),
+                F.model(1.0, 8, images=[{"uri": "other.png"}]), F.model(1.0, 8, buffers=[{"uri": "a.bin"}]),
+                F.model(1.0, 8, nodes=[{"children": [0]}]), F.model(float("inf"), 8), F.model(1.0, 8, meshes=[])):
+        with pytest.raises(GlbError):
+            read_info(bad)
+
+
+# ---------------------------------------------------------------------- registry
+@pytest.fixture()
+def env(pack, tmp_path, monkeypatch):
+    table = F.synthetic_table()
+    monkeypatch.setattr(C, "body_table", lambda: table)
+    (tmp_path / "m.json").write_text(json.dumps(pack[1]), encoding="utf-8")
+    return {C.ENV_SWITCH: "1", C.ENV_DIR: str(pack[0]), C.ENV_MANIFEST: str(tmp_path / "m.json")}
+
+
+@pytest.mark.parametrize("change", [{C.ENV_SWITCH: ""}, {C.ENV_SWITCH: "0"}, {C.ENV_DIR: ""}, {C.ENV_DIR: "/nope"},
+                                    {C.ENV_MANIFEST: "/nope.json"}])
+def test_off_or_incomplete_setting_means_existing_view(env, change):
+    reg = R.BodyAssetRegistry.from_env({**env, **change})
+    assert all(reg.available(b) == (False,) * 3 and reg.model(b, 2) is None for b in C.body_table())
+    assert reg.why("earth")
+    assert not R.enabled({})
+
+
+def test_registry_on(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    fine, coarse = reg.model("saturn", 2), reg.model("saturn", 0)
+    assert (fine.lod, fine.level, coarse.lod, coarse.level) == (0, 2, 2, 0)
+    assert reg.model("not_a_body", 2) is None and reg.model("neo_bennu", 2) is None
+    assert reg.read(fine)[:4] == b"glTF" and fine.credit == "test P"
+    assert reg.model("bennu", 2).metres_per_unit == 1.0 and fine.metres_per_unit == 1e6
+
+
+def test_physical_and_display_size_are_separate(env):
+    m = R.BodyAssetRegistry.from_env(env).model("saturn", 2)
+    eq = m.display_scale(10.0, "equatorial")
+    assert eq * m.equatorial_radius_m / m.metres_per_unit == pytest.approx(10.0)
+    assert m.display_scale(10.0, "representative") / eq == pytest.approx(1.035, abs=0.001)
+    assert m.equatorial_radius_m == 60268000.0  # drawing size changes nothing physical
+    with pytest.raises(ValueError):
+        R.BodyAssetRegistry.from_env(env).model("bennu", 2).display_scale(1.0, "equatorial")
+
+
+def test_file_changed_after_the_check_is_dropped(env, pack, tmp_path):
+    root = tmp_path / "own"
+    row = next(r for r in pack[1]["models"] if r["body_id"] == "io")
+    for rel in [x["file"] for x in row["lods"]] + ["M/THIRD_PARTY_ASSETS.md"]:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes((pack[0] / rel).read_bytes())
+    reg = R.BodyAssetRegistry.from_env({**env, C.ENV_DIR: str(root)})
+    m = reg.model("io", 2)
+    f = root / row["lods"][0]["file"]
+    f.write_bytes(f.read_bytes()[:-1] + b"!")
+    assert reg.read(m) is None
+    assert reg.available("io") == (True, True, False) and reg.model("io", 2).lod == 1
+
+
+def test_fits_engine1_asset_levels_without_changing_it(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    off = R.BodyAssetRegistry.from_env({})
+    store = AssetStore()
+    store.register("io", Provider(3, lambda: reg.available("io"), lambda k: None))
+    store.register("off", Provider(3, lambda: off.available("io"), lambda k: None))
+    assert [store.levels("io").resolve(k) for k in ALL] == [0, 1, 2]
+    assert [store.levels("off").resolve(k) for k in ALL] == [LEGACY] * 3
+
+
+def test_unexpected_error_is_a_fallback(env, monkeypatch):
+    reg = R.BodyAssetRegistry.from_env(env)
+    monkeypatch.setattr(Report, "_files", lambda *a: 1 / 0)
+    assert reg.available("io") == (False,) * 3 and "CHECK_FAILED" in reg.why("io")[-1]
+
+
+def test_nothing_in_the_game_uses_it_yet():
+    hits = [p for d in ("game", "build") for p in (ROOT / d).rglob("*.py")
+            if "body_assets" in p.read_text(encoding="utf-8") and p.parent.name != "body_assets"]
+    assert not hits, hits
+
+
+# ---------------------------------------------------------------------- tool
+def test_draft_confirms_nothing_and_leaves_originals_alone(pack, tmp_path, capsys):
+    root = pack[0]
+    before = {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in root.rglob("*")}
+    out = tmp_path / "draft.json"
+    assert T.main(["draft", "--root", str(root), "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert {m["body_id"] for m in doc["models"]} == set(C.body_table())
+    assert sum(len(m["lods"]) for m in doc["models"]) == 126
+    assert {m["id_status"] for m in doc["models"]} == {"PROPOSED"}
+    assert {r["status"] for r in doc["rights"].values()} == {"UNCONFIRMED"}
+    rep = tmp_path / "report.json"
+    assert T.main(["check", "--root", str(root), "--manifest", str(out), "--json", str(rep)]) == 1
+    s = json.loads(rep.read_text(encoding="utf-8"))
+    assert s["files_usable"] == 0 and s["bodies_fallback"] == 42
+    assert str(root) not in out.read_text(encoding="utf-8") + rep.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit):
+        T.main(["draft", "--root", str(root), "--out", str(root / "x.json")])
+    assert before == {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in root.rglob("*")}
+    capsys.readouterr()
+
+
+def test_id_table_command_runs_alone():
+    r = subprocess.run([sys.executable, "tools/body_asset_check.py", "ids"], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0 and "42 IDs, same" in r.stdout, r.stdout + r.stderr

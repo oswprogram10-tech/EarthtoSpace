@@ -1,0 +1,106 @@
+"""Fail-closed access to the registered models. OFF by default; every problem answers "use the existing view".
+
+The answers fit the explore engine's asset store without importing or changing it: ``available(body)`` is indexed by
+engine level (0 = coarsest), which is what ``AssetLevels``/``Provider.available`` expect.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import contract as C
+from .contract import Issue
+from .validate import Report, validate
+
+
+def enabled(env=None) -> bool:
+    return (os.environ if env is None else env).get(C.ENV_SWITCH, "") == "1"
+
+
+@dataclass(frozen=True)
+class BodyModel:
+    """One verified level. Physical sizes are metres and never change with how large the body is drawn."""
+
+    body_id: str
+    lod: int  # in the files: 0 = finest
+    level: int  # in the explore engine: 0 = coarsest
+    metres_per_unit: float
+    equatorial_radius_m: float | None
+    representative_radius_m: float | None
+    framing_radius_m: float | None
+    credit: str
+
+    def display_scale(self, display_radius: float, basis: str) -> float:
+        """Model units -> display units so that the chosen radius is drawn as ``display_radius``. Presentation only.
+
+        ``basis`` is "equatorial" or "representative" and must be named: on Saturn they differ by 3.5 %."""
+        r = {"equatorial": self.equatorial_radius_m, "representative": self.representative_radius_m}[basis]
+        if r is None:
+            raise ValueError(f"{self.body_id}: no {basis} radius is registered")
+        return display_radius * self.metres_per_unit / r
+
+
+class BodyAssetRegistry:
+    def __init__(self, report: Report | None = None, why: str = ""):
+        self._rep = report
+        self._why = why
+
+    @classmethod
+    def from_env(cls, env=None) -> "BodyAssetRegistry":
+        env = os.environ if env is None else env
+        if not enabled(env):
+            return cls(why=f"OFF ({C.ENV_SWITCH} is not 1)")
+        folder = env.get(C.ENV_DIR, "").strip()
+        if not folder:
+            return cls(why=f"{C.ENV_DIR} is not set")
+        root = Path(folder)
+        if not root.is_dir():
+            return cls(why=f"{C.ENV_DIR} is not a folder")
+        manifest = env.get(C.ENV_MANIFEST, "").strip() or root / C.MANIFEST_NAME
+        try:
+            return cls(validate(root, manifest))
+        except Exception as exc:  # noqa: BLE001 - optional art must never stop the game
+            return cls(why=f"{type(exc).__name__}: {exc}")
+
+    def available(self, body_id: str) -> tuple[bool, ...]:
+        """By engine level, coarsest first. All False means: draw what the game draws today."""
+        lods: tuple[int, ...] = ()
+        if self._rep is not None:
+            try:
+                lods = self._rep.check_files(body_id)
+            except Exception as exc:  # noqa: BLE001 - optional art must never stop the game
+                self._rep.usable[body_id] = ()
+                self._rep.add("CHECK_FAILED", "body", f"{type(exc).__name__}: {exc}", body_id)
+        return tuple(C.glb_lod(k) in lods for k in range(len(C.GLB_LODS)))
+
+    def model(self, body_id: str, level: int) -> BodyModel | None:
+        """The wanted engine level or the next coarser one that exists; None means the existing view."""
+        have = self.available(body_id)
+        for k in range(min(level, len(have) - 1), -1, -1):
+            if have[k]:
+                m = self._rep.models[body_id]
+                return BodyModel(body_id, C.glb_lod(k), k, m.metres_per_unit, m.equatorial_radius_m,
+                                 m.representative_radius_m, m.framing_radius_m,
+                                 self._rep.rights[m.rights_id]["credit"])
+        return None
+
+    def read(self, model: BodyModel) -> bytes | None:
+        """The GLB bytes, checked again as they are read. None (and the level is dropped) if the file changed."""
+        data = self._rep.read(model.body_id, model.lod) if self._rep is not None else None
+        if data is None and self._rep is not None:
+            self._rep.usable[model.body_id] = tuple(x for x in self._rep.usable.get(model.body_id, ())
+                                                    if x != model.lod)
+        return data
+
+    def why(self, body_id: str) -> list[str]:
+        """Reasons a level is not used, for a log or a report."""
+        if self._rep is None:
+            return [self._why]
+        self.available(body_id)
+        return [_text(i) for i in self._rep.of(body_id)]
+
+
+def _text(i: Issue) -> str:
+    return f"{i.code}{'' if i.lod is None else f' LOD{i.lod}'}: {i.text}"
