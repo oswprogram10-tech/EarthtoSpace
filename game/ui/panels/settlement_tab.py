@@ -54,6 +54,9 @@ def _shrinkable(combo: QComboBox) -> QComboBox:
     return combo
 
 
+NARROW_PX = 480  # below this width the outer left/right margins go (the content needs every pixel; a wide tab keeps the style's)
+
+
 class SettlementTab(QWidget):
     command_emitted = Signal(object)
 
@@ -64,11 +67,11 @@ class SettlementTab(QWidget):
         self._clicks = 0
         self._pending: tuple[int, int] | None = None  # (week, next voyage id) of a click waiting for the next diff
         self._timeline: int | None = None  # R2: load generation of the game the form was filled on
-        outer = QVBoxLayout(self)
+        outer = self._outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         body = QWidget()
-        lay = QVBoxLayout(body)
+        lay = self._body_lay = QVBoxLayout(body)
         scroll.setWidget(body)
         outer.addWidget(scroll)
 
@@ -328,6 +331,19 @@ class SettlementTab(QWidget):
             return False, f"귀환시킬 수 없음 — {v.site_ko} {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
         when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
         return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
+
+    def _fit_margins(self) -> None:
+        """Responsive margins: narrow tab (large font / small window) -> no side margins, so the body keeps its viewport."""
+        for lay in (self._outer, self._body_lay):
+            if not hasattr(lay, "_wide_margins"):
+                lay._wide_margins = lay.contentsMargins()
+            w = lay._wide_margins
+            side = 0 if self.width() < NARROW_PX else None
+            lay.setContentsMargins(w.left() if side is None else 0, w.top(), w.right() if side is None else 0, w.bottom())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt)
+        super().resizeEvent(event)
+        self._fit_margins()
 
     def _selected_uid(self) -> int | None:
         """UID of the one movement that is selected right now, else None (a current cell without a selection is not one)."""

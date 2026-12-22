@@ -495,11 +495,8 @@ def test_a_block_outside_its_envelope_and_a_mixed_marker_are_refused(key, tmp_pa
             load_simulation(mixed, experiment=context_of(core))
 
 
-def test_the_existing_save_envelopes_are_byte_for_byte_what_main_writes(tmp_path):
-    """5201 / 5202 / 5203 / 5204 at W0 and W3 (seed 1000), pinned from the base commit 5f31c86 (main, PR #44)."""
+def _existing_envelope_saves(tmp_path) -> dict:
     import hashlib
-
-    from tests.m5b_pinned_saves import PINNED
 
     cases = {
         "5201_shackleton": dict(m5b_settlement=S.START_VARIANT, player="USA"),
@@ -519,7 +516,30 @@ def test_the_existing_save_envelopes_are_byte_for_byte_what_main_writes(tmp_path
                 core.step_week()
             b = save_simulation(core, tmp_path / f"{name}_{w}.sav").read_bytes()
             got[f"{name}_W{w}"] = dict(sha256=hashlib.sha256(b).hexdigest(), bytes=len(b), state_hash=core.get_state_hash())
-    assert got == PINNED
+    return got
+
+
+def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ice_rule_is_off(tmp_path, monkeypatch):
+    """The OLD basis (kept, never overwritten): 5201 / 5202 / 5203 / 5204 at W0 and W3 as main 5f31c86 (PR #44) wrote them. The
+    newest main adds one approved rule since (PR #48, the LEO ice split for the uncrewed Shackleton start); with only that rule
+    switched off every one of the ten saves is byte for byte the old one."""
+    from tests.m5b_pinned_saves import PINNED_5F31C86
+
+    monkeypatch.setattr(S, "shares_exports_by_volume", lambda state: False, raising=False)
+    assert _existing_envelope_saves(tmp_path) == PINNED_5F31C86
+
+
+def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path):
+    """The NEW basis (main 1edbbd3, PR #48): ten saves. Exactly the two uncrewed Shackleton W3 entries differ from the old basis
+    (that is the approved rule at work); the eight others, W0 of everything and every Arcadia/power-only save, do not."""
+    from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_5F31C86
+
+    got = _existing_envelope_saves(tmp_path)
+    if not hasattr(S, "shares_exports_by_volume"):  # a code line from before PR #48: the old basis is the only one
+        assert got == PINNED_5F31C86
+        return
+    assert got == PINNED_1EDBBD3
+    assert {k for k in got if got[k] != PINNED_5F31C86[k]} == {"5201_shackleton_W3", "5204_shackleton_power_W3"}
 
 
 # ------------------------------------------------------------------------------------------------ the combined test (5204) stays as it was
@@ -786,8 +806,10 @@ def test_the_narrow_tab_reflows_instead_of_scrolling_sideways(scale, key):
     else:
         core = _core(key)
     pnl, tab, _d = _tab_for(core)
-    f = tab.font()
-    f.setPointSizeF(f.pointSizeF() * scale)  # the enlarged-font case that scrolled by 24 px on Windows
+    from PySide6.QtGui import QFont
+
+    f = QFont("Sans Serif", int(round(tab.font().pointSizeF() or 9)))  # the Windows reviewer's family (Sans Serif)
+    f.setPointSizeF(f.pointSizeF() * scale)  # the enlarged-font case that scrolled sideways on Windows (12/60/16 px)
     tab.setFont(f)
     tab.setParent(None)
     tab.resize(358, 900)
@@ -973,3 +995,37 @@ def test_selection_by_uid_survives_insert_sort_and_reload_and_is_dropped_on_dele
     tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
     tab.cancel_btn.click()
     assert [(c.action, c.voyage_id) for c in got] == [("cancel", waiting["id"])]
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 1.75])
+def test_margins_are_responsive_and_the_wide_tab_keeps_the_styles(scale):
+    """R6: a 358 px tab at 175 % Sans Serif needed 336 px of body for a 320 px viewport (16 px sideways). Side margins go below
+    480 px; a wide tab keeps the margins it had, so the 100 % look is unchanged."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication, QScrollArea
+
+    for key in ("tranq", "bennu"):
+        pnl, tab, _d = _tab_for(_core(key))
+        f = QFont("Sans Serif", 9)
+        f.setPointSizeF(f.pointSizeF() * scale)
+        tab.setFont(f)
+        tab.setParent(None)
+        wide = (tab._outer.contentsMargins().left(), tab._body_lay.contentsMargins().left())
+        tab.resize(900, 700)
+        tab.show()
+        QApplication.processEvents()
+        assert (tab._outer.contentsMargins().left(), tab._body_lay.contentsMargins().left()) == wide  # wide: the style's own margins
+        sa = tab.findChildren(QScrollArea)[0]
+        assert sa.horizontalScrollBar().maximum() == 0
+        for width in (358, 400, 479):
+            tab.resize(width, 900)
+            QApplication.processEvents()
+            assert tab._outer.contentsMargins().left() == tab._body_lay.contentsMargins().left() == 0
+            assert sa.horizontalScrollBar().maximum() == 0, (key, scale, width)
+            assert sa.widget().minimumSizeHint().width() <= sa.viewport().width()
+            assert tab.warn_lbl.text() == "\n".join(tab._view.warnings)  # the warning text is whole
+        tab.resize(900, 700)
+        QApplication.processEvents()
+        assert (tab._outer.contentsMargins().left(), tab._body_lay.contentsMargins().left()) == wide  # and back to wide again
+        tab.close()
