@@ -214,7 +214,9 @@ def ground_overlay(raw: dict, water: np.ndarray, stream: np.ndarray, window_m: f
     step = window_m / (water.shape[0] - 1)
     sea = mask_texture(water & ~stream, step, window_m, size)
     stm = mask_texture(stream, step, window_m, size)
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    # a world scene may name its bare-ground colour (e.g. semi-arid); without one the terrain colour shows as before
+    base = tuple(int(c) for c in raw.get("ground_base") or (0, 0, 0, 0))
+    img = Image.new("RGBA", (size, size), base)
     d = ImageDraw.Draw(img)
     for f in raw.get("fields", []):
         poly = [(float(a) * k, float(b) * k) for a, b in f["polygon"]]
@@ -261,7 +263,10 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
     p = scenes / f"{scene_id}.json"
     if not p.is_file():
         raise SceneUnavailable(f"배치 장면이 없습니다: {p} (tools/m5d_detail_map.py build로 만듭니다)")
-    raw = json.loads(p.read_text(encoding="utf-8"))
+    return _load(scenes, kit, json.loads(p.read_text(encoding="utf-8")))
+
+
+def _load(scenes: Path, kit: Path, raw: dict) -> DetailScene:
     if raw.get("schema") != SCENE_SCHEMA:
         raise SceneUnavailable(f"장면 형식이 다릅니다: {raw.get('schema')!r}")
     bad = {k: v for k, v in raw.get("validation", {}).items() if v}
@@ -288,3 +293,28 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
     a = raw.get("anchor") or [raw["window_m"] / 2, raw["window_m"] / 2]
     return DetailScene(raw["id"], raw.get("name", raw["id"]), raw["state"], int(raw["region_uid"]), float(raw["window_m"]),
                        step, heights, water, stream, ground, models, inst, (float(a[0]), float(a[1])), raw)
+
+
+def load_scene_for(scenes: Path, kit: Path, scene_id: str, year: int, state: str) -> DetailScene:
+    """load_scene, after checking the scene against the asset registry for this scenario year and state. The
+    returned scene (and its raw record) carries that year's state and region uid, not the first year's."""
+    from .selection import YEAR_FIELDS, RegistryError, scene_problems, state_uid
+
+    p = scenes / f"{scene_id}.json"
+    if not p.is_file():
+        return load_scene(scenes, kit, scene_id)  # says that the scene is missing
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        bad = scene_problems(raw, year, state)
+        if not bad and raw["id"] != scene_id:
+            bad = [f"장면 이름이 파일과 다릅니다: {raw['id']}"]
+    except RegistryError as exc:
+        raise SceneUnavailable(str(exc)) from exc
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise SceneUnavailable(f"장면 내용을 확인할 수 없습니다 ({type(exc).__name__})") from exc
+    if bad:
+        raise SceneUnavailable("; ".join(bad))
+    # only now are terrain and models read, for the very record that was checked (the file is not read again)
+    if not any(k in raw for k in YEAR_FIELDS):
+        return _load(scenes, kit, raw)  # a reviewed pilot: its own state and uid, just checked
+    return _load(scenes, kit, {**raw, "state": state, "region_uid": state_uid(year, state)})

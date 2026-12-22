@@ -1,0 +1,14 @@
+{
+ "schema": "ets.m5d.nature_catalog/1",
+ "status": "detail-map catalog for semi-arid windows (Koppen BS): the approved steppe / savanna models of EarthtoSpace-NGMR-Grassland-R1.zip only; densities are TODO(balance). A separate file so the humid catalog of the three reviewed Joseon pilots keeps its bytes and hashes.",
+ "groups": {
+  "land": "no water-distance band"
+ },
+ "note": "Generic forms (its README: not a species, year or regional reconstruction). No seasonal flood, crop, palm or tropical model is placed here.",
+ "entries": [
+  {"id": "umbrella_tree_a", "group": "land", "kind": "model", "climates": ["BS"], "moisture": ["semi_arid"], "elevation_m": [1, 1500], "slope_max_deg": 15, "spacing_m": 34, "density_per_ha": 0.5, "far_cap_per_km2": 60, "priority": 10, "dense_use": "allowed", "crown_radius_m": 5.0, "lod": {"lod0": "kit:umbrella_tree_a", "far": "kit:umbrella_tree_a"}},
+  {"id": "umbrella_tree_b", "group": "land", "kind": "model", "climates": ["BS"], "moisture": ["semi_arid"], "elevation_m": [1, 1500], "slope_max_deg": 15, "spacing_m": 34, "density_per_ha": 0.4, "far_cap_per_km2": 50, "priority": 11, "dense_use": "allowed", "crown_radius_m": 5.0, "lod": {"lod0": "kit:umbrella_tree_b", "far": "kit:umbrella_tree_b"}},
+  {"id": "steppe_grass_a", "group": "land", "kind": "model", "climates": ["BS"], "moisture": ["semi_arid"], "elevation_m": [1, 1500], "slope_max_deg": 25, "spacing_m": 4, "density_per_ha": 14, "far_cap_per_km2": 900, "priority": 20, "dense_use": "allowed", "lod": {"lod0": "kit:steppe_grass_a", "far": "kit:steppe_grass_a"}},
+  {"id": "steppe_grass_b", "group": "land", "kind": "model", "climates": ["BS"], "moisture": ["semi_arid"], "elevation_m": [1, 1500], "slope_max_deg": 25, "spacing_m": 4, "density_per_ha": 12, "far_cap_per_km2": 800, "priority": 21, "dense_use": "allowed", "lod": {"lod0": "kit:steppe_grass_b", "far": "kit:steppe_grass_b"}}
+ ]
+}

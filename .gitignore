@@ -31,6 +31,10 @@ saves/
 *.bpc
 /assets/sky/kernels/
 
+# External body models (game/body_assets): the user's originals stay on the local disk; see docs/m5d_s10_body_asset_registry_r1_report.md.
+*.glb
+*.gltf
+
 # review-only launcher working folders (tools/m46_1836_closeout.py --play / --save-resume)
 
 # review-only launcher working folders (tools/m46_1836_pop_candidate.py --play)
