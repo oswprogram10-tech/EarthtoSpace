@@ -843,3 +843,79 @@ def test_level_taken_away_while_reading(env, pack, tmp_path, monkeypatch):
     m = reg.model("io", 2)
     done = _while_reading(monkeypatch, root, lambda: reg._rep.drop("io", 1))  # e.g. another reader's failure
     assert reg.read(m) is None and done and "CHANGED_WHILE_READING" in codes(reg._rep, "io")
+
+
+# ---------------------------------------------------------------------- (3) km -> m without overflow, strict JSON
+@pytest.mark.parametrize("value, metres", [
+    (1.5, 1500.0), (1, 1000.0), (1e305, 1e308), (1e306, None), (BIG, None), (float("inf"), None),
+    (float("nan"), None), (0, None), (-3.0, None), (True, None), ("1", None), (None, None)])
+def test_km_to_m_is_finite_and_positive_or_none(value, metres):
+    from game.body_assets.validate import km_to_m
+
+    assert km_to_m(value) == metres
+
+
+@pytest.mark.parametrize("extras, problem", [
+    ({"km_per_unit": 1e306}, "km_per_unit"), ({"km_per_unit": BIG}, "km_per_unit"),
+    ({"m_per_unit": float("inf")}, "m_per_unit"), ({"km_per_unit": 0}, "km_per_unit"),
+    ({"km_per_unit": 1000.0}, ""), ({"km_per_unit": "1000"}, ""), ({}, "")])
+def test_unit_problem(extras, problem):
+    from game.body_assets.validate import embedded_unit, unit_problem
+
+    assert unit_problem(extras).startswith(problem) and (problem == "") == (unit_problem(extras) == "")
+    if problem:
+        assert embedded_unit(extras) is None
+
+
+def test_a_file_with_an_unusable_unit_falls_back(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    path = Path(e[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in doc["models"] if r["body_id"] == "moon")
+    x = row["lods"][0]
+    big = C.body_table()["moon"].mean_radius_m / 1e6
+    x.update(F.write(root, x["file"], F.model(big, F.SEGMENTS[x["lod"]], {"lod": x["lod"], "km_per_unit": 1e306})))
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    rep = validate(root, path)
+    only(rep, "moon", "UNIT_INVALID")  # (Report.check_files answers LODs: ALL)
+    assert T.summary(rep)["bodies_fallback"] == 1
+
+
+def _strict(text):
+    def no(c):
+        raise ValueError(f"non-standard JSON constant {c}")
+
+    return json.loads(text, parse_constant=no)
+
+
+def test_draft_refuses_non_finite_numbers_clearly(tmp_path, monkeypatch, capsys):
+    table = F.synthetic_table()
+    monkeypatch.setattr(C, "body_table", lambda: table)
+    root = tmp_path / "r"
+    r = table["io"].mean_radius_m / 1e6
+    bad = {"body": "Io", "km_per_unit": 1e306, "physical_radius_km": 1e306, "mean_km": BIG,
+           "equatorial_km": float("nan"), "fit_radius_km": float("inf"), "temporary_key": float("nan")}
+    for k in C.GLB_LODS:
+        F.write(root, f"M/glb/io_lod{k}.glb", F.model(r, F.SEGMENTS[k], {**bad, "lod": k}))
+    out = tmp_path / "draft.json"
+    assert T.main(["draft", "--root", str(root), "--out", str(out)]) == 0
+    doc = _strict(out.read_text(encoding="utf-8"))  # strict JSON: no NaN, no Infinity
+    io = next(x for x in doc["models"] if x["body_id"] == "io")
+    for f in ("metres_per_unit", "physical_radius_m", "representative_radius_m", "equatorial_radius_m",
+              "framing_radius_m", "source_key"):
+        assert io[f] is None, f
+    notes = " ".join(io["draft_notes"])
+    for k in ("km_per_unit", "physical_radius_km", "mean_km", "equatorial_km", "fit_radius_km", "temporary_key"):
+        assert k in notes, k
+    assert io["id_status"] == "PROPOSED" and len(io["lods"]) == 3
+    capsys.readouterr()
+
+
+def test_writing_a_non_finite_number_is_refused_and_writes_nothing(tmp_path):
+    out = tmp_path / "x.json"
+    for v in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(SystemExit, match="JSON cannot carry"):
+            T._write(tmp_path / "models", out, {"a": [1, {"b": v}]})
+        assert not out.exists()
+    T._write(tmp_path / "models", out, {"a": 1e308})
+    assert _strict(out.read_text(encoding="utf-8")) == {"a": 1e308}

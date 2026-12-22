@@ -11,7 +11,8 @@ number too large for a float.
 
 R3: ``Report.epoch[body]`` counts every time a body's usable levels were taken away (a failed read, a rights or
 manifest change). ``read`` re-checks the rights, the manifest and that count once more after the bytes and their
-SHA-256 were checked, just before it returns them: a change while the file was being read answers None.
+SHA-256 were checked, just before it returns them: a change while the file was being read answers None. A unit
+written inside a file must be a finite positive number also after km -> m.
 """
 
 from __future__ import annotations
@@ -264,6 +265,9 @@ class Report:
             self.add("ID_MISMATCH", "body", f"the file is a model of {name!r}", b, lod)
         if "lod" in e and (isinstance(e["lod"], bool) or e["lod"] != lod):
             self.add("LOD_MISMATCH", "body", f"registered as LOD{lod}, the file says {e['lod']!r}", b, lod)
+        bad_unit = unit_problem(e)
+        if bad_unit:
+            self.add("UNIT_INVALID", "body", f"the file's unit is not usable: {bad_unit}", b, lod)
         unit = embedded_unit(e)
         if unit is not None and not math.isclose(unit, m.metres_per_unit, rel_tol=1e-9):
             self.add("UNIT_MISMATCH", "body", f"the file says 1 unit = {unit:g} m", b, lod)
@@ -304,12 +308,47 @@ def _extent(ref: BodyRef) -> tuple[float, float]:
     return ROUND_EXTENT if ref.radius_kind == "mean" else IRREGULAR_EXTENT
 
 
+UNIT_KEYS = (("km_per_unit", 1000.0), ("m_per_unit", 1.0), ("metres_per_unit", 1.0))
+
+
+def km_to_m(v) -> float | None:
+    """Kilometres -> metres: a finite positive number before and after, or None (never inf, NaN or an error)."""
+    return _scaled(v, 1000.0)
+
+
+def _scaled(v, factor: float) -> float | None:
+    x = _num(v)
+    if x is None:
+        return None
+    y = x * factor
+    return y if math.isfinite(y) and y > 0 else None
+
+
 def embedded_unit(extras: dict) -> float | None:
-    for key, f in (("km_per_unit", 1000.0), ("m_per_unit", 1.0), ("metres_per_unit", 1.0)):
-        v = _num(extras.get(key))
+    """1 unit in metres as the file writes it (the first unit key that holds a usable number), or None."""
+    for key, f in UNIT_KEYS:
+        v = _scaled(extras.get(key), f)
         if v is not None:
-            return v * f
+            return v
     return None
+
+
+def unit_problem(extras: dict) -> str:
+    """A unit key holding a number that is not finite and positive before and after the conversion; "" if none."""
+    for key, f in UNIT_KEYS:
+        v = extras.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if _scaled(v, f) is None:
+            return f"{key} = {_short(v)}"
+    return ""
+
+
+def _short(v) -> str:
+    try:
+        return f"{float(v):g}"
+    except OverflowError:
+        return f"an integer of {v.bit_length()} bits"
 
 
 def validate(root, manifest, table: dict[str, BodyRef] | None = None) -> Report:
