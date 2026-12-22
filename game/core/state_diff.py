@@ -14,15 +14,20 @@ from game.core.constants import (
     GOOD_CODE_BY_ID,
     GOOD_DISPLAY_NAMES,
     LAYER_EARTH,
+    LOCAL_COMMS,
     LOCAL_ELECTRICITY,
     LOCAL_GOOD_COUNT,
     LOCAL_GOOD_DISPLAY_NAMES,
+    LOCAL_GOOD_OFFSET,
     LOCAL_HABITATION,
     LOCAL_OXYGEN,
+    LOCAL_SERVICES,
     LOCAL_SHIELDING,
     LOCAL_THERMAL,
+    LOCAL_TRANSPORTATION,
     LOCAL_WATER,
     M2_CORE_GOOD_IDS,
+    MARKET_GOOD_COUNT,
     PROF_NAME_BY_ID,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
@@ -185,6 +190,12 @@ class BuildingSummary:
     # player cannot switch it now ("" = can)
     pilot_pm: str = ""
     pilot_lock: str = ""
+    # UI-ACC-R1 (C): what this week's production was limited by, read from the engine's own arrays (unchanged):
+    # bldg_min_input_ratio (stage 5: the input received / needed, the scarcest market input), and how many of the
+    # market inputs it needs were received at all. `efficiency` above is the facility's own (power, heat, throttle).
+    input_ratio: float = 1.0
+    inputs_needed: int = 0
+    inputs_received: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +216,10 @@ class LocalGoodEntry:
     demand: float
     price: float
     deficit_ratio: float
+    # UI-ACC-R1 (B): True when nobody here orders this good this week. Only for the goods whose demand the weekly
+    # stage 2 never rewrites (transport, services, comms): stage 4 skips a region without orders, so the row still
+    # holds an earlier week's demand and shortage; the screen says "수요 없음" instead. Engine arrays are unchanged.
+    no_current_demand: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,6 +422,30 @@ class TechEntry:
     active: bool
     effect_summary: str
     lock_reason: str = ""  # why the player cannot start it now ("" if available), D01
+    # UI-ACC-R1 (D): for an owned tech, the research target cost in force when it was completed, when the engine's
+    # state proves it (-1.0: not recorded). `cost` above is this week's quote, which falls as other countries own it.
+    cost_at_completion: float = -1.0
+
+
+def completed_tech_cost(st, country_idx: int, tech_idx: int) -> float:
+    """UI-ACC-R1 (D): the target cost an owned tech was completed at, or -1.0 when the state does not record it.
+
+    Read only. With research_frontier_cost_mult M > 1 (fixed by the scenario), advance_research_week sets the progress
+    of a tech to exactly its effective cost on the week it is completed, and an owned tech's progress is not touched
+    again; effective costs lie in [base, base x M]. A tech owned from the start (loader: progress 999999) or by any
+    other path holds no such value. With M <= 1 the cost is the base cost at every moment, so that is the cost."""
+    from game.space.tech import TECH_SPECS
+
+    if int(st.country_tech_owned[country_idx, tech_idx]) == 0:
+        return -1.0
+    base = float(TECH_SPECS[tech_idx].cost)
+    m = float(st.research_frontier_cost_mult)
+    if m <= 1.0:
+        return base
+    prog = float(st.country_tech_progress[country_idx, tech_idx])
+    if base <= prog <= base * m * (1.0 + 1e-12):
+        return prog
+    return -1.0
 
 
 def _farm_pilot_pm(st: SimState, b: int, owner: int, p_cid: int, farm_c: int) -> tuple[str, str]:
@@ -776,6 +815,15 @@ def build_state_diff(
     prov_lo = np.searchsorted(prov_sorted, np.arange(n_r), side="left")
     prov_hi = np.searchsorted(prov_sorted, np.arange(n_r), side="right")
 
+    # UI-ACC-R1 (B): this week's residents' orders of the local goods stage 2 leaves without a demand, summed as stage 4
+    # (game/economy/market.py 3a) sums them; read only
+    lg_stale = (LOCAL_TRANSPORTATION, LOCAL_SERVICES, LOCAL_COMMS)
+    lg_order_now = np.zeros((n_r, LOCAL_GOOD_COUNT), dtype=np.float64)
+    if st.pop_size.shape[0] > 0:
+        live = (st.pop_size > 0) & (st.pop_region_id >= 0) & (st.pop_region_id < n_r)
+        for lg in lg_stale:
+            np.add.at(lg_order_now[:, lg], st.pop_region_id[live], st.pop_order_good_qty[live, LOCAL_GOOD_OFFSET + lg])
+
     for r in range(n_r):
         oc = int(st.region_owner_country_id[r])
         oc_tag = st.country_idx_to_code[oc] if 0 <= oc < len(st.country_idx_to_code) else f"C{oc}"
@@ -798,6 +846,8 @@ def build_state_diff(
                 country_gdp[oc] += max(0.0, b_rev - float(st.bldg_input_cost[b]))
             b_key = st.bldg_idx_to_key[b] if b < len(st.bldg_idx_to_key) else f"bldg_{b}"
             b_name = st.bldg_display_names[b] if b < len(st.bldg_display_names) else b_key
+            in_slots = [k for k in range(4) if 0 <= int(st.bldg_in_good_ids[b, k]) < MARKET_GOOD_COUNT
+                        and float(st.bldg_in_qty_per_lvl[b, k]) > 0.0]
             b_list.append(
                 BuildingSummary(
                     bldg_id=b,
@@ -813,6 +863,9 @@ def build_state_diff(
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
                     pilot_pm=pilot_pm,
                     pilot_lock=pilot_lock,
+                    input_ratio=float(st.bldg_min_input_ratio[b]),
+                    inputs_needed=len(in_slots),
+                    inputs_received=sum(1 for k in in_slots if float(st.bldg_alloc_in_qty[b, k]) > 0.0),
                 )
             )
 
@@ -877,6 +930,7 @@ def build_state_diff(
                 demand=float(st.region_local_goods[r, lg, 1]),
                 price=float(st.region_local_goods[r, lg, 2]),
                 deficit_ratio=float(st.region_local_goods[r, lg, 3]),
+                no_current_demand=lg in lg_stale and not lg_order_now[r, lg] > 0.0,
             )
             for lg in range(LOCAL_GOOD_COUNT)
         )
@@ -1363,6 +1417,7 @@ def build_state_diff(
             active=(active_tid == t.idx),
             effect_summary=t.effect_summary,
             lock_reason=tech_lock_reason_text(st, p_cid, t.idx),
+            cost_at_completion=completed_tech_cost(st, p_cid, t.idx),
         )
         for t in TECH_SPECS
     ) + _farm_pilot_tech_entries(st, p_cid)
