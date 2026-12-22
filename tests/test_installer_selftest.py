@@ -242,3 +242,30 @@ def test_bundle_check_refuses_a_developer_path_in_package_metadata(tmp_path):
     assert any(p.startswith("developer or build path in package metadata") and p.endswith("direct_url.json") for p in st.verify_bundle(app, manifest))
     (d / "direct_url.json").write_text('{"url": "https://files.pythonhosted.org/x.whl", "archive_info": {}}', encoding="utf-8")
     assert st.verify_bundle(app, manifest) == []
+
+
+def test_the_reported_cache_listing_is_the_final_one_taken_after_every_step(env, monkeypatch, tmp_path):
+    """CI (4058522): start 1 reported 86 files, start 2 began with 88 (the save/snapshot steps compile two more kernels after the
+    first-use listing), so 'reuse' looked like 'new files'. The report must hold the listing as of the END of the start."""
+    import numba
+
+    code, rep = _run(env, "1", monkeypatch)
+    assert code == 0
+    chosen = Path(os.environ["NUMBA_CACHE_DIR"])
+    assert numba.config.CACHE_DIR == str(chosen)
+    late = chosen / "zz.late_step" / "late.f-1.py312.nbi"  # a kernel that a LATER step of the start would have compiled
+    late.parent.mkdir(parents=True, exist_ok=True)
+    real_finish = st._step_cache_finish
+
+    def finish_after_late_file(rep_, env_, first_, ctx):
+        late.write_bytes(b"i")
+        return real_finish(rep_, env_, first_, ctx)
+
+    monkeypatch.setattr(st, "_step_cache_finish", finish_after_late_file)
+    out = tmp_path / "late.json"
+    e = dict(env, **{st.ENV_FLAG: "2", st.ENV_OUT: str(out)})
+    monkeypatch.chdir(tmp_path)
+    assert st.run_selftest(e) == 0
+    cache = json.loads(out.read_text(encoding="utf-8"))["cache"]
+    assert "zz.late_step/late.f-1.py312.nbi" in [f["name"] for f in cache["files"]] and cache["files_after"] == len(cache["files"])
+    assert cache["files_after_first_use"] < cache["files_after"]

@@ -293,8 +293,8 @@ def _step_cache_run(rep: _Report, env) -> dict:
         cwd = Path.cwd()
         stray = sorted({p.relative_to(root).as_posix() for root in {Path(inst), resolve_app_root_path(), cwd} if root.is_dir() for p in _cache_files(root)})
         rep.add("no Numba cache file in the install folder or in the working folder", not stray and not (cwd / "numba").exists(), ", ".join(stray[:5]) or "none")
-    return {"frozen": frozen, "locators": locators, "files_before": len(before), "files_after": len(after), "first_use_seconds": round(secs, 2),
-            "files": after, "hash": core.state.compute_state_hash()}
+    return {"frozen": frozen, "locators": locators, "files_before": len(before), "files_after_first_use": len(after), "first_use_seconds": round(secs, 2),
+            "chosen": chosen, "hash": core.state.compute_state_hash()}
 
 
 def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
@@ -305,7 +305,12 @@ def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
     rec = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
     if not first:
         rep.add("kernels from the cache reproduce the first start's simulation hash", ctx["hash"] == rec.get("hash"), "same seed and weeks as the first start")
-    return {k: v for k, v in ctx.items() if k != "hash"}
+    # The listing is taken NOW, after every step of this start: later steps (save, load, snapshot) compile more kernels, and those
+    # files belong to this start too. Comparing an earlier listing with the next start's would call them "new".
+    final = _cache_listing(Path(ctx["chosen"])) if ctx["chosen"] else []
+    out = {k: v for k, v in ctx.items() if k not in ("hash", "chosen")}
+    out.update({"files": final, "files_after": len(final)})
+    return out
 
 
 def resolve_app_root_path() -> Path:
