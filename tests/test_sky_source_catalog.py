@@ -67,8 +67,33 @@ def test_outcome_groups():
     for b in CAT["bodies"]:
         groups.setdefault(b["with_external_files"]["outcome"], set()).add(b["body_id"])
     assert groups["position_only"] == {"hygiea", "apophis", "haumea", "makemake", "eris"}
-    assert groups["rotation_from_paper"] == {"psyche"} and groups["position_partial"] == {"bennu"}
-    assert len(groups["position_and_rotation"]) == 25
+    # R1.1: Psyche has an official mission PCK (psyche_v01.tpc), so it is counted by that file: 26 / 0 / 1 / 5
+    assert "rotation_from_paper" not in groups and groups["position_partial"] == {"bennu"}
+    assert len(groups["position_and_rotation"]) == 26 and "psyche" in groups["position_and_rotation"]
+    for b in CAT["bodies"]:  # the grouping rests on an official kernel being the rotation source
+        if b["with_external_files"]["rotation"] == "full":
+            assert CAT["sources"][b["rotation"]["source"]]["kind"] == "kernel", b["body_id"]
+
+
+def test_psyche_keeps_both_rotation_sources_and_adopts_neither():
+    r = SC.body(CAT, "psyche")["rotation"]
+    kernel, paper = CAT["sources"]["psyche_v01"], CAT["sources"]["shepard2021"]
+    assert kernel["url"] == "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/pck/psyche_v01.tpc"
+    assert kernel["kernel"]["released"] == "2023-01-18" and kernel["kind"] == "kernel" and paper["kind"] == "paper"
+    # the mission kernel's \begindata values, and Shepard et al. 2021 table 3, each kept as published
+    assert (r["source"], r["pole_ra"], r["pole_dec"], r["prime_meridian"]) == \
+        ("psyche_v01", [36.0, 0.0, 0.0], [6.0, 0.0, 0.0], [266.75, 2059.12942677, 0.0])
+    assert [(a["source"], a["pole_ra"], a["pole_dec"], a["prime_meridian"]) for a in r["alternates"]] == \
+        [("shepard2021", [36.3, 0, 0], [6.1, 0, 0], [270.4, 2059.129427, 0])]
+    sel = r["selection"]
+    assert sel["adopted"] is None and sel["status"] == "not_decided"
+    assert [c["source"] for c in sel["candidates"]] == ["psyche_v01", "shepard2021"]
+    for c in sel["candidates"]:
+        assert "J2000" in c["frame"] and "J2000.0 TDB" in c["epoch"] and c["for"] and c["against"], c
+    assert sel["difference"]["prime_meridian_deg"] == pytest.approx(270.4 - 266.75)
+    assert sel["difference"]["prime_meridian_deg"] == 3.65
+    assert r["evidence"] == "approximate"  # the kernel rounds the pole to whole degrees
+    assert [z["source"] for z in SC.body(CAT, "psyche")["size"]] == ["shepard2021", "psyche_v01", "pck00011"]
 
 
 def test_moons_are_never_called_observed_because_their_arc_is_not_stated():
@@ -132,6 +157,11 @@ def _bad(change):
     (lambda c, b: b["eris"]["rotation"].update(window_evidence="approximate"), "window_evidence"),
     (lambda c, b: b["eris"]["rotation"].update(missing=[]), "missing must be named"),
     (lambda c, b: b["psyche"]["rotation"].update(period_h=4.2), "rate and period disagree"),
+    (lambda c, b: b["psyche"]["rotation"]["selection"].update(adopted="psyche_v01"), "adopts no rotation model"),
+    (lambda c, b: b["psyche"]["rotation"]["selection"]["candidates"].pop(), "candidates must be"),
+    (lambda c, b: b["psyche"]["rotation"]["selection"]["candidates"][1].update(epoch=""), "each candidate needs"),
+    (lambda c, b: b["psyche"]["rotation"].update(source="shepard2021"), "needs an official kernel"),
+    (lambda c, b: b["ryugu"]["rotation"].update(source="ryugu_coord_doc"), "needs an official kernel"),
     (lambda c, b: b["eris"]["with_external_files"].update(outcome="position_and_rotation"), "do not fit the outcome"),
     (lambda c, b: b["eris"]["with_external_files"].update(schematic=[]), "stays schematic"),
     (lambda c, b: b["io"]["with_external_files"].update(kernels=["pck00011"]), "must include the orbit"),
@@ -177,6 +207,23 @@ def test_document_table_is_the_catalogue():
 
 
 KDIR = os.environ.get(ENV_KERNEL_DIR)
+
+
+@pytest.mark.skipif(not KDIR or not Path(KDIR, "psyche_v01.tpc").is_file(),
+                    reason=f"{ENV_KERNEL_DIR} has no psyche_v01.tpc: the mission kernel is not in the repository")
+def test_psyche_numbers_match_the_real_mission_kernel():
+    import hashlib
+
+    from game.sky.naif_text import parse_text_kernel_checked
+    raw = Path(KDIR, "psyche_v01.tpc").read_bytes()
+    src = CAT["sources"]["psyche_v01"]["kernel"]
+    assert (len(raw), hashlib.sha256(raw).hexdigest()) == (src["bytes"], src["sha256"])
+    pck = parse_text_kernel_checked(raw.decode("latin-1"), "PCK")
+    r = SC.body(CAT, "psyche")["rotation"]
+    assert [r[k] for k in ("pole_ra", "pole_dec", "prime_meridian")] == \
+        [list(pck[f"BODY2000016_{k}"]) for k in ("POLE_RA", "POLE_DEC", "PM")]
+    assert [z["km"] for z in SC.body(CAT, "psyche")["size"] if z["source"] == "psyche_v01"] == \
+        [list(pck["BODY2000016_RADII"])]
 
 
 @pytest.mark.skipif(not KDIR or not Path(KDIR, "pck00011.tpc").is_file(),

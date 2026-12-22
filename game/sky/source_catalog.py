@@ -6,6 +6,11 @@ opened, nothing is downloaded, and no position is computed here. It is the work 
 
 A caller must show ``fitted_unsplit``, ``predicted`` and ``approximate`` as such, never as an observation, and must keep
 a body schematic for every part listed in ``with_external_files.schematic``.
+
+The outcome follows whether an official file exists: a rotation counts as ``full`` only when its source is a kernel, and
+``rotation_from_paper`` only when the source is a paper. Where a ``rotation.selection`` record lists two candidate models
+(Psyche: mission kernel and paper), the catalogue does not adopt either (``adopted`` stays null); the order of
+``source`` and ``alternates`` is then not a recommendation.
 """
 
 from __future__ import annotations
@@ -136,7 +141,8 @@ def _body_problems(b: dict, sources: dict) -> list[str]:
     out = [f"unknown source {k!r}" for k in sorted(_source_keys(b) - set(sources))]
     if out:
         return out
-    return _id_problems(b) + _orbit_problems(b, sources) + _rotation_problems(b) + _size_problems(b) + _outcome_problems(b)
+    return (_id_problems(b) + _orbit_problems(b, sources) + _rotation_problems(b) + _selection_problems(b)
+            + _size_problems(b) + _outcome_problems(b, sources))
 
 
 def _id_problems(b: dict) -> list[str]:
@@ -221,6 +227,29 @@ def _rotation_problems(b: dict) -> list[str]:
     return out
 
 
+SELECTION_FIELDS = ("source", "frame", "epoch", "body_frame", "for", "against")
+
+
+def _selection_problems(b: dict) -> list[str]:
+    """A ``selection`` record names every candidate rotation model with its frame, epoch and reasons, and adopts none."""
+    r = b["rotation"]
+    sel = r.get("selection")
+    if sel is None:
+        return []
+    out = []
+    if sel["adopted"] is not None or sel["status"] != "not_decided" or not sel["decided_by"]:
+        out.append("selection: this catalogue adopts no rotation model (adopted null, status not_decided, decided_by)")
+    names = [c["source"] for c in sel["candidates"]]
+    if sorted(names) != sorted({r["source"], *(a["source"] for a in r["alternates"])}) or len(set(names)) != len(names):
+        out.append("selection: candidates must be the rotation source and its alternates, once each")
+    if any(not isinstance(c.get(k), str) or not c[k] for c in sel["candidates"] for k in SELECTION_FIELDS):
+        out.append("selection: each candidate needs " + ", ".join(SELECTION_FIELDS))
+    d = sel["difference"]
+    if not _finite([d["prime_meridian_deg"], d["pole_arc_deg"]]) or not d["note"]:
+        out.append("selection: the difference must be stated")
+    return out
+
+
 def _size_problems(b: dict) -> list[str]:
     out = [] if b["size"] else ["no size entry"]
     for z in b["size"]:
@@ -234,7 +263,7 @@ def _size_problems(b: dict) -> list[str]:
     return out
 
 
-def _outcome_problems(b: dict) -> list[str]:
+def _outcome_problems(b: dict, sources: dict) -> list[str]:
     w, r = b["with_external_files"], b["rotation"]
     if w["outcome"] not in OUTCOMES or w["reader"] not in READERS:
         return ["unknown outcome word"]
@@ -245,6 +274,9 @@ def _outcome_problems(b: dict) -> list[str]:
         out.append("a body with a date gap cannot be 'full', and one without a gap must be")
     if (rot in ("full", "paper_values")) != (r["kind"] == "full_model"):
         out.append("rotation outcome does not fit the rotation kind")
+    kind = sources[r["source"]]["kind"]
+    if (rot == "full" and kind != "kernel") or (rot == "paper_values" and kind != "paper"):
+        out.append("a full rotation needs an official kernel as its source, paper values a paper")
     if bool(w["schematic"]) != (w["outcome"] != "position_and_rotation"):
         out.append("what stays schematic must be listed")
     if b["orbit"]["source"] not in w["kernels"] or (rot == "full" and r["source"] not in w["kernels"]):

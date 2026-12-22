@@ -289,6 +289,16 @@
    "read": "main text",
    "reference": "Vernazza et al., Nature Astronomy (online 2019-10-28); author copy https://www.eso.org/public/archives/releases/sciencepapers/eso1918/eso1918a.pdf"
   },
+  "psyche_v01": {
+   "kind": "kernel",
+   "publisher": "NASA/JPL NAIF (Psyche mission kernels)",
+   "title": "psyche_v01.tpc",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/pck/psyche_v01.tpc",
+   "read": "full text",
+   "kernel": {"form": "text PCK", "bytes": 5020, "sha256": "db3022d92851b6a1cf61e9fb0204f98a4977a49c92268f94a4d13f3ece7dad56", "released": "2023-01-18", "version": "0.1"},
+   "reference": "Version 0.1, 18 January 2023 (M. Barnes, NAIF/JPL; G. Lantoine, JPL): pole and radii per the Psyche Project Planetary Constants and Models Document, Revision C, which takes Shepard et al. 2021 (shepard2021) rotated from the ecliptic to J2000 and rounded to whole degrees; prime meridian 266.75 deg and rate kept from version 0.0 (Shepard et al. 2017, Icarus 281, https://doi.org/10.1016/j.icarus.2016.08.011, W0 of the 2017 radar shape fit)",
+   "note": "Newest PCK in https://naif.jpl.nasa.gov/pub/naif/PSYCHE/kernels/pck/ on 2026-12-22 (psyche_v00.tpc, psyche_v01.tpc). Defines frame PSYCHE_FIXED (class 2, id 2000016); its primary definition is in the mission FK, not read here. No errors stated."
+  },
   "shepard2021": {
    "kind": "paper",
    "publisher": "journal",
@@ -742,11 +752,11 @@
    },
    "rotation": {
     "kind": "full_model",
-    "source": "shepard2021",
-    "evidence": "observed",
-    "pole_ra": [36.3, 0, 0],
-    "pole_dec": [6.1, 0, 0],
-    "prime_meridian": [270.4, 2059.129427, 0],
+    "source": "psyche_v01",
+    "evidence": "approximate",
+    "pole_ra": [36.0, 0.0, 0.0],
+    "pole_dec": [6.0, 0.0, 0.0],
+    "prime_meridian": [266.75, 2059.12942677, 0.0],
     "periodic_terms": 0,
     "rate_sigma_deg_per_day": 0.000491,
     "period_h": 4.195948,
@@ -755,9 +765,41 @@
     "sigma_source": "shepard2021",
     "measured_between": null,
     "window_evidence": "approximate",
-    "missing": ["official rotation kernel (pck00011 has radii only)"],
-    "alternates": [],
-    "note": "Rate is 360*24/period, computed from the published sidereal period; W0 270.4 deg at J2000 TDB."
+    "missing": [],
+    "alternates": [
+     {
+      "source": "shepard2021",
+      "pole_ra": [36.3, 0, 0],
+      "pole_dec": [6.1, 0, 0],
+      "prime_meridian": [270.4, 2059.129427, 0],
+      "note": "Table 3: equatorial pole (36.3, +6.1) +/- 2 deg converted by the authors from the ecliptic pole (36, -8); W0 270.4 deg at J2000 TDB (major axis of the 2021 shape); sidereal period 4.195948 +/- 0.000001 h, rate 360*24/period."
+     }
+    ],
+    "selection": {
+     "adopted": null,
+     "status": "not_decided",
+     "decided_by": "the separate rotation adapter work, not this catalogue; the order source/alternates is not a recommendation here",
+     "candidates": [
+      {
+       "source": "psyche_v01",
+       "frame": "J2000 (EME2000) equator; the kernel says the paper's ecliptic values were rotated to J2000",
+       "epoch": "J2000.0 TDB (JD 2451545.0), the PCK convention",
+       "body_frame": "PSYCHE_FIXED (class 2, id 2000016): +Z north pole, +X prime meridian",
+       "for": "Official mission kernel, the one the Psyche mission's own SPICE products use; it is why Psyche now counts as having an official rotation file.",
+       "against": "Pole rounded to whole degrees; W0 266.75 is the 2017 radar shape's prime meridian kept from version 0.0 (no text says it was refit to the 2021 shape); no errors stated."
+      },
+      {
+       "source": "shepard2021",
+       "frame": "J2000 equator, converted by the authors from their ecliptic pole (36, -8) to the IAU format",
+       "epoch": "J2000.0 TDB (W0 stated at J2000 TDB)",
+       "body_frame": "prime meridian along the major axis of the 2021 shape model (published .obj)",
+       "for": "Refereed values with errors (pole +/- 2 deg, period +/- 0.000001 h), not rounded; W0 matches the 2021 shape.",
+       "against": "A paper, not a kernel; differs from the mission kernel."
+      }
+     ],
+     "difference": {"prime_meridian_deg": 3.65, "pole_arc_deg": 0.31, "rate_deg_per_day": 2.3e-07, "note": "270.4 - 266.75 at J2000; with the two rates the gap is 3.636 deg on 1836-01-01 and 3.658 deg on 2100-12-31. Inside the paper's 2 deg pole error, but the prime meridians name different longitude zeros."}
+    },
+    "note": "Values are the kernel's (\\begindata). Errors are Shepard 2021's (the kernel states none); the kernel rate equals 360*24/4.195948 to 4e-13."
    },
    "size": [
     {
@@ -769,6 +811,14 @@
      "note": "Half of the published 278 x 238 x 171 km dimensions."
     },
     {
+     "source": "psyche_v01",
+     "kind": "triaxial_radii",
+     "km": [139.0, 119.0, 85.5],
+     "sigma_km": null,
+     "evidence": "observed",
+     "note": "BODY2000016_RADII of the mission kernel, from the project document (same as shepard2021)."
+    },
+    {
      "source": "pck00011",
      "kind": "triaxial_radii",
      "km": [139.5, 116.0, 94.5],
@@ -778,12 +828,12 @@
     }
    ],
    "with_external_files": {
-    "outcome": "rotation_from_paper",
+    "outcome": "position_and_rotation",
     "position": "full",
-    "rotation": "paper_values",
-    "kernels": ["horizons"],
+    "rotation": "full",
+    "kernels": ["horizons", "psyche_v01"],
     "reader": "needs_small_body_spk_types",
-    "schematic": ["rotation, until the paper values are approved as a local rotation file"]
+    "schematic": []
    }
   },
   {
