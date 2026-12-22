@@ -16,7 +16,13 @@ from game.ai.profiles import (
     get_module_spec,
     get_module_weight,
 )
-from game.core.buildings import canonical_building_key, estimate_construction_deposit, get_construction_spec
+from game.core.buildings import (
+    canonical_building_key,
+    estimate_construction_deposit,
+    get_construction_spec,
+    good_has_source,
+    material_without_source,
+)
 from game.core.commands import (
     PRIORITY_L1,
     PRIORITY_L2,
@@ -778,6 +784,13 @@ def evaluate_l2_economy(
         ice_sp_l2 = ice_id_l2 - STOCKPILE_OFFSET
         nf_id_l2 = GOOD_ID_BY_CODE["goods.nuclear_fuel"]
         nf_sp_l2 = nf_id_l2 - STOCKPILE_OFFSET
+        sourced: dict[int, bool] = {}  # material good -> does it exist anywhere now (asked once per good)
+
+        def has_source(g: int) -> bool:
+            if g not in sourced:
+                sourced[g] = good_has_source(g, snapshot.bldg_out_good_ids, snapshot.region_stockpile,
+                                             [t[1] for t in snapshot.in_transit_summary])
+            return sourced[g]
 
         for r in range(n_regions):
             if int(snapshot.region_owner_country_id[r]) != country_id:
@@ -878,6 +891,8 @@ def evaluate_l2_economy(
 
                 tie = hash_uint64(snapshot.world_seed, c_key, snapshot.current_week + b, 2)
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
+                    if material_without_source(cspec, has_source) is not None:  # same rule as the engine's order gate
+                        continue
                     best_score = score
                     best_tie = tie
                     best_candidate = (r, mod_key)
