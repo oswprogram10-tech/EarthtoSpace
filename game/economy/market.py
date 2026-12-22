@@ -45,7 +45,7 @@ from game.economy.logistics import (
     build_region_path_tables,
     build_region_supply_lead_weeks,
 )
-from game.economy.orders import space_reorder_levels
+from game.economy.orders import EARTH_REORDER_SHARE, space_reorder_levels
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -963,6 +963,11 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     # Depots keep 20%, consumers 50% or their own lead-time reorder point
                     keep_qty = export_keep[orig_r, sp_idx]
+                    # Between Earth regions a source stops at its own reorder point, as a space consumer does. Drawn
+                    # below it, the source reorders next week and takes the same stock back, so a country's grain
+                    # went round in transit while its people went short. Cargo to space keeps the rule it had.
+                    if region_has_atmosphere[orig_r] != 0 and region_has_atmosphere[dest_r] != 0:
+                        keep_qty = max(keep_qty, EARTH_REORDER_SHARE * region_stockpile_max[orig_r, sp_idx])
                     avail_surplus = max(0.0, region_stockpile[orig_r, sp_idx] - keep_qty)
                     if avail_surplus <= 0.0:
                         continue

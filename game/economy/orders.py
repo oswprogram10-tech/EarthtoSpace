@@ -20,6 +20,9 @@ from game.core.indexes import build_edge_incidence
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
 
+# An Earth region reorders a strategic good below this share of its store; it gives other Earth regions no more than
+# what is above it (market.py), so filling one never makes the giver order the same stock back.
+EARTH_REORDER_SHARE = 0.25
 # TODO(balance): extra weeks of local demand kept on top of the full-path resupply lead time.
 REORDER_SAFETY_WEEKS = 12.0
 # TODO(balance): minimum batch (fraction of stockpile cap) ordered once the reorder point is crossed.
@@ -230,7 +233,7 @@ def stage3_aggregate_orders_kernel(
             elif is_space:
                 reorder_pt = 0.50 * max_cap
             else:
-                reorder_pt = 0.25 * max_cap
+                reorder_pt = EARTH_REORDER_SHARE * max_cap
             # Account for cargo already in transit to region r
             in_transit = intransit_by_rg[r, gid - STRATEGIC_MARKET_START]
 
