@@ -7,7 +7,8 @@ For each start (1836, 1957, 2035) and each country:
   gate      the validator's answer (None = may start)
   ai        the AI's snapshot gets the same answer
   command   a StartLawCommand for it is accepted (fresh game, one week); rejection is that first week's refusal code
-            (and its Korean text), recorded right after the week, before any later week clears the list
+            (its Korean text as the player reads it, and the design basis kept for diagnostics), recorded right
+            after the week, before any later week clears the list
   enacted   slots 5 and 36 are (1, 2) three weeks later
 Exit code 0 when, in every row, list == panel == ai-allowed == command == enacted == (gate is None), and the expected
 answer per start holds (1836 refused, 1957 and 2035 allowed).
@@ -74,6 +75,7 @@ def rows(name: str, panel) -> list[dict]:
         out.append({"start": name, "country": c, "list": listed, "panel": shown, "gate": gate, "ai": ai,
                     "command": accepted, "rejection": [code for _, code in first],
                     "rejection_ko": [law_gate.reason_text(code) for _, code in first],
+                    "basis": [law_gate.BASIS.get(code, "") for _, code in first],
                     "enacted": enacted, "ok": ok})
     return out
 

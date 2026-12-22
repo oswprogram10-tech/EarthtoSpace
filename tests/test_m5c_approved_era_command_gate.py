@@ -41,6 +41,15 @@ def _offered(core, c: int = 0) -> list[str]:
     return [o.option_id for g in build_state_diff(core, player_country_id=c).politics.law_groups for o in g.options]
 
 
+# What the player reads never carries design or code references (they stay in the tool, the report and these tests).
+INTERNAL = ("기획서", "v4.4", "8.3", "D06", "D07", "LAW_", "law.", "NO_SUBJECT")
+PLAIN_REASON = "이 세계에는 지구 밖 천체가 없어 테라포밍 법을 제정할 수 없습니다"
+
+
+def _plain(text: str) -> bool:
+    return not any(mark in text for mark in INTERNAL)
+
+
 def _start_pending(st, c: int, law_id: str = TERRA, progress: float = 59.26) -> None:
     """Test input: what an older build left in a save after accepting the command (a law being enacted)."""
     opt = LAW_OPTION_BY_ID[law_id]
@@ -212,7 +221,7 @@ def test_an_old_build_save_with_it_pending_loads_and_only_that_bill_stops(monkey
     # the reason is the first load note, in Korean, with the law's name and how far it had got
     note = loaded.load_warnings[0]
     assert "가속 테라포밍" in note and f"{progress:.1f}%" in note and law_gate.reason_text(law_gate.NO_SUBJECT) in note
-    assert law_gate.NO_SUBJECT not in note
+    assert law_gate.NO_SUBJECT not in note and _plain(note) and PLAIN_REASON in note
     # it stays stopped: weeks run, nothing is enacted, and starting it again is refused with the same code
     loaded.enqueue_commands([StartLawCommand(country_id=0, law_id=TERRA)])
     loaded.step_week()
@@ -293,6 +302,7 @@ def test_the_game_window_opens_that_save_and_says_why_the_bill_stopped(monkeypat
     done = [m for m in said if m.startswith("불러오기 완료")]
     assert len(done) == 1 and "가속 테라포밍" in done[0] and "93.4%" in done[0]
     assert law_gate.reason_text(law_gate.NO_SUBJECT) in done[0] and law_gate.NO_SUBJECT not in done[0]
+    assert _plain(done[0]) and PLAIN_REASON in done[0]
 
 
 def test_the_game_window_shows_the_refusal_in_korean_not_the_code():
@@ -304,6 +314,7 @@ def test_the_game_window_shows_the_refusal_in_korean_not_the_code():
     worker._report_player_rejections(0)
     assert said == [f"법 제정 거부 — 가속 테라포밍: {law_gate.reason_text(law_gate.NO_SUBJECT)}"]
     assert law_gate.NO_SUBJECT not in said[0]
+    assert said == [f"법 제정 거부 — 가속 테라포밍: {PLAIN_REASON}"] and _plain(said[0])
 
 
 def test_the_check_tool_records_the_first_weeks_refusal():
@@ -316,6 +327,8 @@ def test_the_check_tool_records_the_first_weeks_refusal():
     assert rows and all(r["ok"] for r in rows)
     assert all(r["rejection"] == [law_gate.NO_SUBJECT] for r in rows)
     assert all(r["rejection_ko"] == [law_gate.reason_text(law_gate.NO_SUBJECT)] for r in rows)
+    # the diagnostic keeps the code and the design basis the screen leaves out
+    assert all(r["basis"] == ["기획서 v4.4 8.3.5, 8.3.4 D07"] and _plain(r["rejection_ko"][0]) for r in rows)
 
 
 @pytest.mark.parametrize("name", ["scenario_1957", "scenario_2035"])

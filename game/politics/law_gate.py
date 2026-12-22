@@ -25,7 +25,10 @@ from __future__ import annotations
 from game.core.constants import LAYER_EARTH
 
 NO_SUBJECT = "LAW_NO_SUBJECT"
-REASON_KO = {NO_SUBJECT: "이 세계에는 지구 밖 천체가 없어 테라포밍 법을 제정할 수 없습니다(기획서 v4.4 8.3.5, D07)"}
+# What the player reads (status bar, load note): plain Korean, no design or code references.
+REASON_KO = {NO_SUBJECT: "이 세계에는 지구 밖 천체가 없어 테라포밍 법을 제정할 수 없습니다"}
+# Where the rule comes from: diagnostics, reports and tests only, never shown in the game.
+BASIS = {NO_SUBJECT: "기획서 v4.4 8.3.5, 8.3.4 D07"}
 D07_ID = "D07"
 
 
@@ -102,15 +105,15 @@ def law_name(law_id: str) -> str:
 
 
 def reason_text(code: str) -> str:
-    """Korean text for a rejection code of this module (the code itself if it is not one)."""
+    """Korean text the player reads for a rejection code of this module (the code itself if it is not one)."""
     return REASON_KO.get(str(code), str(code))
 
 
 def stop_notice(state, country_idx: int, law_id: str, code: str, progress: float) -> str:
     names = getattr(state, "country_display_names", None) or []
-    who = names[country_idx] if 0 <= country_idx < len(names) else f"국가 {country_idx}"
+    who = names[country_idx] if 0 <= country_idx < len(names) else "한 나라"
     return (f"{who}: 제정 중이던 '{law_name(law_id)}' 법안(진행 {progress:.1f}%)을 중단했습니다 — {reason_text(code)}. "
-            "시행 중인 법과 다른 저장 내용은 그대로입니다")
+            "이미 시행 중인 법과 나머지 게임 상태는 그대로입니다")
 
 
 def offered_groups(state, country_idx: int, groups) -> tuple:
