@@ -9,6 +9,9 @@ simulation worker thread). Timers act like the player, one week at a time throug
              (machinists, 200) -> save mid-trip with the window's 저장 (file dialog answered with a temp file) and
              open it again with 불러오기 -> weeks until landed -> jobs and wages of real people only -> "귀환시키기" 20
              -> weeks until home -> close.
+  --mode arcadia (ETS_M5B_SETTLEMENT=1 set here): pick "2035년 아르카디아 여객 시험 (M5-B, 정상 시작)" ([EUR] only) ->
+             tab "아르카디아 여객 (시험)": 1,950 residents, sending refused with its reason -> residents without a job go
+             home (four orders) -> a crew of 20 -> save mid-trip and open it again -> landed once -> one group sent home.
   --mode off (flag removed here): the dialog has no test start; the normal 2035 start keeps Shackleton's 1,950
              residents and never shows the tab.
 
@@ -35,10 +38,10 @@ sys.path.insert(0, str(ROOT))
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--mode", choices=("on", "off"), default="on")
+    ap.add_argument("--mode", choices=("on", "arcadia", "off"), default="on")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    if a.mode == "on":
+    if a.mode != "off":
         os.environ["ETS_M5B_SETTLEMENT"] = "1"
     else:
         os.environ.pop("ETS_M5B_SETTLEMENT", None)
@@ -74,14 +77,15 @@ def main() -> int:
             QTimer.singleShot(200, dialog_step)
             return
         labels = [dlg._scen_combo.itemText(i) for i in range(dlg._scen_combo.count())]
-        if a.mode == "on":
-            check("시작 화면에 시험 시작 항목", S.START_LABEL in labels, labels)
-            dlg._scen_combo.setCurrentIndex(labels.index(S.START_LABEL))
+        if a.mode != "off":
+            site, tag = (S.SHACKLETON, "[USA]") if a.mode == "on" else (S.ARCADIA, "[EUR]")
+            check("시작 화면에 시험 시작 항목", site.label in labels, labels)
+            dlg._scen_combo.setCurrentIndex(labels.index(site.label))
             app.processEvents()
             rows = [dlg._list.item(i).text() for i in range(dlg._list.count())]
-            check("시험 시작은 섀클턴 소유국 [USA]만", len(rows) == 1 and rows[0].startswith("[USA]"), rows[:1])
+            check(f"시험 시작은 {site.name_ko} 소유국 {tag}만", len(rows) == 1 and rows[0].startswith(tag), rows[:1])
         else:
-            check("플래그 없으면 시험 시작 항목 없음", S.START_LABEL not in labels, labels)
+            check("플래그 없으면 시험 시작 항목 없음", not any(s.label in labels for s in S.SITES), labels)
             idx = next(i for i in range(dlg._scen_combo.count())
                        if Path(str(dlg._scen_combo.itemData(i))).name == "scenario_2035.json")
             dlg._scen_combo.setCurrentIndex(idx)
@@ -122,7 +126,7 @@ def main() -> int:
         if w is None or w.current_diff is None:
             QTimer.singleShot(300, window_step)
             return
-        state["gen"] = (flow_on(w) if a.mode == "on" else flow_off(w))
+        state["gen"] = {"on": flow_on, "arcadia": flow_arcadia, "off": flow_off}[a.mode](w)
         drive()
 
     def step(w):
@@ -297,6 +301,76 @@ def main() -> int:
         sv = w.current_diff.settlement
         rep["final"] = {"residents": sv.residents, "arrived_total": sv.arrived_total,
                         "returned_total": sv.returned_total, "gates": [t.text() for t in tab.gate_lbls.values()]}
+
+    def flow_arcadia(w):
+        w.worker.set_paused(True)
+        pnl = w.space_agency_panel
+        tab = pnl.settlement_tab
+        w.switch_panel(1)
+        pnl._tabs.setCurrentIndex(pnl._settlement_tab_index)
+        yield (lambda: w.current_diff.settlement is not None), 30
+        sv = w.current_diff.settlement
+        eur = int(w.worker.player_country_id)
+        check("탭 이름과 소유국", pnl._tabs.isTabVisible(pnl._settlement_tab_index) and sv.is_owner
+              and pnl._tabs.tabText(pnl._settlement_tab_index) == "아르카디아 여객 (시험)", tab.title_lbl.text())
+        check("공식 2035 시작 주민 1,950명", sv.residents == 1950, sv.residents)
+        check("만원: 보내기 꺼짐 + 산소·물 이유와 상한 안내", not tab.send_btn.isEnabled()
+              and "생명유지 부족" in tab.preview_lbl.text() and "1,538명까지만" in tab.warn_lbl.text(),
+              [tab.preview_lbl.text(), tab.warn_lbl.text()])
+        shown = " ".join(x.text() for x in (tab.title_lbl, tab.start_lbl, tab.status_lbl, tab.hab_lbl, tab.preview_lbl,
+                                            tab.route_lbl, tab.back_lbl, tab.warn_lbl, tab.rule_lbl))
+        shown += tab.gate_box.title() + tab.back_box.title()
+        check("화면에 섀클턴 문구가 섞이지 않음", "섀클턴" not in shown)
+        w.grab().save(str(a.out / "m5b_arcadia_app_start.png"))
+        for q, n in ((2, 170), (3, 200), (4, 120), (6, 60)):
+            tab.back_prof_combo.setCurrentIndex(tab.back_prof_combo.findData(q))
+            tab.back_spin.setValue(n)
+            app.processEvents()
+            log("귀환", ok=tab.back_btn.isEnabled(), text=tab.back_lbl.text())
+            QTest.mouseClick(tab.back_btn, Qt.MouseButton.LeftButton)
+            yield step(w)
+        sv = w.current_diff.settlement
+        check("귀환 4건 접수, 첫 창에서 출발", len(sv.voyages) == 4 and sv.in_transit > 0,
+              [v.where_text for v in sv.voyages])
+        tab.prof_combo.setCurrentIndex(tab.prof_combo.findData(2))
+        tab.count_spin.setValue(20)
+        for _ in range(16):
+            if tab.send_btn.isEnabled():
+                break
+            yield step(w)
+        check("빈자리와 비축이 생기면 보내기 켜짐", tab.send_btn.isEnabled(), tab.preview_lbl.text())
+        sent = int(w.worker._core.current_week)
+        log("경로", text=tab.route_lbl.text())
+        QTest.mouseClick(tab.send_btn, Qt.MouseButton.LeftButton)
+        yield step(w)
+        yield step(w)
+        h_before, wk = w.worker._core.get_state_hash(), int(w.worker._core.current_week)
+        w.grab().save(str(a.out / "m5b_arcadia_app_trip.png"))
+        w._on_save_clicked()
+        yield (lambda: save_path.exists() and save_path.stat().st_size > 0), 60
+        w._on_load_clicked()
+        yield (lambda: w.worker._timeline >= 1), 60
+        yield (lambda: w.current_diff is not None and w.current_diff.settlement is not None), 30
+        check("이동 중 저장 → 다시 열기: 같은 주·같은 해시·조작국 EUR",
+              int(w.worker._core.current_week) == wk and w.worker._core.get_state_hash() == h_before
+              and int(w.worker.player_country_id) == eur, {"week": wk})
+        landed = None
+        for _ in range(30):
+            yield step(w)
+            sv = w.current_diff.settlement
+            if landed is None and sv.arrived_total:
+                landed = int(sv.week)
+            if landed is not None and int(sv.week) >= landed + 3:
+                break
+        check("아르카디아 도착 20명(한 번만), 9주 이상", landed is not None and sv.arrived_total == 20
+              and landed - sent >= 9, {"sent": sent, "landed": landed})
+        check("귀환 550명 모두 지구 도착", sv.returned_total == 550, sv.returned_total)
+        st = w.worker._core.state
+        r = S.site_region(st)
+        check("일자리 ≤ 직업별 주민", all(S._job_excess(st, r, q) <= 0 for q in S.SETTLER_PROFESSIONS))
+        w.grab().save(str(a.out / "m5b_arcadia_app_end.png"))
+        rep["final"] = {"residents": sv.residents, "arrived_total": sv.arrived_total,
+                        "returned_total": sv.returned_total, "voyages": [v.where_text for v in sv.voyages]}
 
     QTimer.singleShot(200, dialog_step)
     from build.m2_app import launch_m2_app
