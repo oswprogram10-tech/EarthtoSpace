@@ -30,15 +30,19 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    source = D.load_source(args.kernels)
-    ses = ExploreSession(week=args.week, source=source, start_year=args.start_year)
-    text = ses.sky_report()
-    print(text)
-    if args.json:
-        doc = {"state": ses.sky_state, "data": dataclasses.asdict(source.status), "start_year": args.start_year,
-               "week": args.week, "dated_bodies": list(D.BODIES), "undated_bodies_ko": ses.unsupported()}
-        args.json.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    return 0 if ses.dated else 1
+    source = D.load_source(args.kernels)  # satellites: EARTHTOSPACE_SKY_SATELLITES / _SATELLITE_DIR, default off
+    try:
+        ses = ExploreSession(week=args.week, source=source, start_year=args.start_year)
+        text = ses.sky_report()
+        print(text)
+        if args.json:
+            doc = {"state": ses.sky_state, "data": dataclasses.asdict(source.status), "start_year": args.start_year,
+                   "week": args.week, "dated_bodies": list(D.BODIES), "undated_bodies_ko": ses.unsupported(),
+                   "satellites": source.satellites.state, "drawn_moons_ko": ses.drawn_moons()}
+            args.json.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+        return 0 if ses.dated else 1
+    finally:
+        D.release_source(source)
 
 
 if __name__ == "__main__":
