@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B·C·D Windows 검수용 통합 후보(2026-12-22): **ETS-M5-BCD-WINDOWS-REVIEW-R1 — 아르카디아 보급 탭 + 기업·연방·노동권 탭 + 날짜 태양계 렌더러, 세 기능 모두 기본 OFF, HOLD(Codex Windows 실기 대기)**(브랜치 `integration/m5-bcd-windows-review-r1`, 기준 main `ff7dbf9`, 입력 `fb5132c`·`7169e95`·`c5deb15`, main 병합·PR·기본 켜기·배포 없음). Linux에서 main과 OFF·ON의 매주 해시와 저장 파일이 33조합 모두 같고, 2035에서 세 기능을 함께 켠 화면 전환·저장/재개가 통과했다. **Windows는 전부 미검증.** 전력·지역 자치·C 후속(v4.4 사본)·M4-6은 넣지 않았다. 재현 절차는 `docs/m5_bcd_windows_review_r1_report.md` 3절.
+
 M5-B 아르카디아 후보(2026-12-21): **ETS-M5B-ARCADIA-R1 — 2035 유럽연합 화성 기지의 보급·거주 흐름을 보여 주는 읽기 전용 탭, 기본 OFF(`ETS_M5B_ARCADIA_FLOW=1`)**(브랜치 `m5b/arcadia-resupply-r1`, main `ff7dbf9`에서 갈라짐, main 병합·PR·활성화·배포 없음, 보고서 `docs/m5b_arcadia_resupply_r1_report.md`). 경로·가격·저장 형식 변경 없음, OFF/ON 상태 해시 같음(280·400·1,000주). 빠른 시험 2,172 통과·실패 0, 섀클턴 회귀 156 통과. 찾은 기존 동작: 핵연료 값이 한 주에 4~5배 뛰면 비축이 있어도 다음 주 기지 전력이 모자람(수정 여부 사용자 결정), 기존 화면의 우주 거점 전력 수요는 시장 단계가 덮어쓴 값. Windows 실제 앱은 미검증.
 
 M5-C 최신(2026-12-21, 별도 후보): **ETS-M5C-POLITY-FOUNDATION-R1 — 우주 기업·연방·노동권의 정의와 읽기 전용 화면, 기본 OFF, 게임 효과 없음**(새 브랜치 `m5c/polity-foundation-r1`, 기준 main `ff7dbf9`, 코드 커밋 `5d8b006`, main 병합·PR·기본 활성화·릴리스 없음, 보고서 `docs/m5c_polity_foundation_r1_report.md`). `ETS_M5C_POLITY_FOUNDATION=1`일 때만 정치 화면 맨 끝에 탭이 생긴다. 정의 45개·연결 관문 9개를 영구 ID로 두고 법률은 `laws.json`을 참조만 한다. 상태·저장·해시·명령·AI·시나리오 변경 없음(main과 해시·저장 파일 동일, OFF/ON 동일). 남은 일: Windows 검수(Codex), 실제 효과는 M4-6(기업 원장·노동법·선거)·M5-B(이주·생명유지·정거장 권리)·사용자 결정 뒤. 발견해 보고만 한 불일치: 2035·m1 시나리오에 기업이 있음(기획은 없다고 함), "행성 연방 협정"이 본국 전체 법을 바꿈(기획은 지역 한정), 저장소 기획서 사본이 v4.1.

@@ -1,0 +1,443 @@
+[
+ {
+  "case": "1836_260_1000_ai",
+  "ok": true,
+  "final_hash": "e8ec2a10611403051e4bced98cd29fcf7011b62b01f6d1b00a82d7d34555f842",
+  "save_end_sha256": "2fe9d27f4215129034cf2369df6046bb320bf77882c8efbbd665199d42c089ae",
+  "input_weeks": 189,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_1000_off",
+  "ok": true,
+  "final_hash": "07818f592bf108f11aae77733a9dba1951aa51e1e0996a17ead9c6dabbd13b9c",
+  "save_end_sha256": "b8ca1629e2b77679ca5f34381bd1f4a21caf10cf862ada32ed1259c01856f1e8",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_1000_player",
+  "ok": true,
+  "final_hash": "7db75965a9648cc5535aaa6ed663c77d638f9f0e62f973ba8df5c153d8ddd835",
+  "save_end_sha256": "f10ba72954f4e125c024e9a161bb084f0066956fd6021d98010fbe91bfb598be",
+  "input_weeks": 195,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_42_ai",
+  "ok": true,
+  "final_hash": "903bbaf42878d52eb9dea8883059a75ac54a0f01a006fb91bb9590ec46a67e4d",
+  "save_end_sha256": "97c61a7329ec52b9463576255a488ef227cc0e6f8ad6396e0c74e8ec4f698d85",
+  "input_weeks": 189,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_42_off",
+  "ok": true,
+  "final_hash": "16f15b66de886941fa4bda9841ad60ec989d507694f7cb4334f864db91fbd305",
+  "save_end_sha256": "7ffa969b30c7c6cf3bf831c4a0d9721e512f2104d4e31b8f5e82824925c3ad79",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_42_player",
+  "ok": true,
+  "final_hash": "726a3ab60e90d41483a6f0f1c68eddc66d505a2a6710aa80d498a95270832a85",
+  "save_end_sha256": "9d3e7c93a103aa7cab113453c30c70c4804ec9cd9f46f49549d25d82547d4355",
+  "input_weeks": 195,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_777_ai",
+  "ok": true,
+  "final_hash": "08e21c3600126c95105cb2460e1bc99695bfb1b6ab1ff6b636f5d075a2fb67dd",
+  "save_end_sha256": "112550dd0a39abfae75217be168db3eaae574ed90268fb47948fba6c5118f544",
+  "input_weeks": 189,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_777_off",
+  "ok": true,
+  "final_hash": "44f4250bba4f3073eb7d817d3b9b5f5887f6e75aff1d8d6e3cd36a2292e2521d",
+  "save_end_sha256": "c1827ed4b97d34a8e5dac0351934b534ba52f6d1cd4650efa162b8f37ae8c392",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1836_260_777_player",
+  "ok": true,
+  "final_hash": "26d5f1494d8289933db5069395b976931a6edee7dd55e3fb5be4c89c4b03ba70",
+  "save_end_sha256": "cc7ebc530859cbd36a72652fafad0edaadac384113751c6f2d0c558a9f836df0",
+  "input_weeks": 195,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_1000_ai",
+  "ok": true,
+  "final_hash": "68b4f162f5994dee91ee588a7415a1927589f805820a4b5d122b81bb3b32206e",
+  "save_end_sha256": "348cfc5555388defb4e6e1d85ef1fd651f2ecf3556816d8c19b023d1ea946d36",
+  "input_weeks": 94,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_1000_off",
+  "ok": true,
+  "final_hash": "b048388a82e0ef2109713bff8be81b00e6894253523821d3180d3a6880586207",
+  "save_end_sha256": "b8a4b2446b4c05c52f5dbbbeec53905dcc6df6874cda9d6c0d5fd7e4f231127f",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_1000_player",
+  "ok": true,
+  "final_hash": "1427d6f4727ec2a54f8e2b6f75d1f51f60e70d86f5696db549a8612231c1e9b6",
+  "save_end_sha256": "5ce45bb7860d621f921af136b0bf96fbcd4ccf865347ed22fae7180afeab032e",
+  "input_weeks": 118,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_42_ai",
+  "ok": true,
+  "final_hash": "f206967d2ede6d198a87961d0d06d4163a76c16a14388f50c34d4f53ae4c083e",
+  "save_end_sha256": "cf53fd74068981f277acf494b41ef52870780ee9c56df60d63efa0888ecbc445",
+  "input_weeks": 99,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_42_off",
+  "ok": true,
+  "final_hash": "ed48b8c2f9704997aaf020e12480407dda5a2f17ce4f6abdb1b643f185eefdab",
+  "save_end_sha256": "36bdaa1d4a5dac04e864c140a5acacf51a3770e64747574dda30c8e8e3cf95fc",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_42_player",
+  "ok": true,
+  "final_hash": "9e309fa647a720f6113ab3b763b5b5718be75ae70fdcb56d0d38901d756393de",
+  "save_end_sha256": "a1a0829c0e30870fe02652df32a61f684bf67074b036d1076a46c7cd3c299f15",
+  "input_weeks": 120,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_777_ai",
+  "ok": true,
+  "final_hash": "9921eddb85975aa8539a3ad21e7109712a3ea7296eb579f963caca0ceb05d7fd",
+  "save_end_sha256": "bb145f8979d3d7721737f5d01209aed0668634bf334807354f7b1127738d04f0",
+  "input_weeks": 91,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_777_off",
+  "ok": true,
+  "final_hash": "013f6aa4177790ba2c532dd3c38bc2a0127c0f6b35152c560ced14f14a2d5b8c",
+  "save_end_sha256": "3e1d595b40ab15c6fd96e077eff97b5f9810c6cfc26266bfb4a567116cec8c41",
+  "input_weeks": 0,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "1957_260_777_player",
+  "ok": true,
+  "final_hash": "d9e1509cd15849ff94fff4f5d64eee7e8fdb5d8768dde8a669adae4e8901e09e",
+  "save_end_sha256": "e0dbeeaffafa24fbb04f20ff024f0a7dbcc561772af45cf93dfbf604c2c3e437",
+  "input_weeks": 114,
+  "lowest_base_share": null,
+  "on_views": {
+   "arcadia": 0,
+   "polity": 260
+  }
+ },
+ {
+  "case": "2035_1000_1000_ai",
+  "ok": true,
+  "final_hash": "82df1271ac4d9c525f5559251618e90c3f4ec1bff88e5fd3f5b49370bffb5fdf",
+  "save_end_sha256": "07bd6a3bb63a9dd6ed7d12e5990c1c2d4666cda4df4f74040161b2e664267e9a",
+  "input_weeks": 482,
+  "lowest_base_share": [
+   2.58974358974359,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_1000_1000_off",
+  "ok": true,
+  "final_hash": "856734e1e0da6494284b5bc8ad892a50696ada80f047e1660d5b29f9585117fb",
+  "save_end_sha256": "fd78553a566bed4dae97e5e8dbb81a172732e401ed40020c25bd2d7df9ba53d8",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   2.5071794871794872,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_1000_42_ai",
+  "ok": true,
+  "final_hash": "7d164e051797d5d2e784761e6ae8896b26436c266316f1045d2781c2396b1e66",
+  "save_end_sha256": "323a6653cf8a7076f2080af12dbb97bf3217178cf02606cad9cd01fced5eaed0",
+  "input_weeks": 475,
+  "lowest_base_share": [
+   2.585128205128205,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_1000_42_off",
+  "ok": true,
+  "final_hash": "e6ab5e2f04766372d6d84fd8ba23058f1e9705b05d933b69646ec6d8086e9e39",
+  "save_end_sha256": "c9d093b5b2fba36c579527d682e0db3c5cfdf177d392c106fec40bdfe4014cca",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   2.5071794871794872,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_1000_777_ai",
+  "ok": true,
+  "final_hash": "9e5ecbc94af59be19e1ea5f8332e22332e35ef80b509c09a10e355c485eb7703",
+  "save_end_sha256": "224e2cfd6c7a1c782074a1add7abf0d65bb9c95a54fcd4a453985c12871f97b3",
+  "input_weeks": 478,
+  "lowest_base_share": [
+   2.591794871794872,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_1000_777_off",
+  "ok": true,
+  "final_hash": "27f8c129b1068e6d21376423abfb5665fb60d396f65f6c3f4b777eb3b47da62e",
+  "save_end_sha256": "14b8821e5dcb902ad53ad8ef3b92ef60844580950b238eefdaa61f7f79c09896",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   2.5071794871794872,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 1000,
+   "polity": 1000
+  }
+ },
+ {
+  "case": "2035_400_1000_ai",
+  "ok": true,
+  "final_hash": "785e20addde51b70401a04425efac699f6ecbd534d51ad752baeb0422ff09c1b",
+  "save_end_sha256": "bf2e1cdd54b6a3ea59a0c49ed8e9b39bc0f115984b80c517a6ad4a71b7aaaf75",
+  "input_weeks": 230,
+  "lowest_base_share": [
+   1.6394871794871795,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_1000_off",
+  "ok": true,
+  "final_hash": "e76f1aa41930050ac4eddc3762905995f6b3eb39a884b4c62bd933b3842af2c9",
+  "save_end_sha256": "6d65e4b39e03ae20cdc4b7823d5fa5e56fc9bc12220a67e5ea4f35bea40bcccf",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   1.6333333333333333,
+   "asteroid_psyche"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_1000_player",
+  "ok": true,
+  "final_hash": "56c56b3f0ed9e9c86805ea0dec1e4a76f9904d3fcb9250ecf6aa2a9e7fe6c805",
+  "save_end_sha256": "b9588febf6023950a4dc41ad466d4050fecf1782056f867928b225bc0f7b0406",
+  "input_weeks": 261,
+  "lowest_base_share": [
+   1.6353846153846154,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_42_ai",
+  "ok": true,
+  "final_hash": "b56922822535d8659d4c8575579a188b8207225dd2fe50bad991d7505ab99795",
+  "save_end_sha256": "f61f9d48059830c7faea1b2c35ce6cf526a63113fbc8e1cda76bc99fb8b75c1b",
+  "input_weeks": 249,
+  "lowest_base_share": [
+   1.6374358974358973,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_42_off",
+  "ok": true,
+  "final_hash": "9239f99c28a02e3dab16797f9b83ed5cd4c8c711a055e549db6ef8871b3ed6f7",
+  "save_end_sha256": "591b7fca16581728121aae5c91f031d1cbd3c8fbe6d06b04320d84fa311cf28e",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   1.6333333333333333,
+   "asteroid_psyche"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_42_player",
+  "ok": true,
+  "final_hash": "4b68c2efea91f9c5a5ecd8b96d8a6f370947700a5d1d8993fbdfb994e142186f",
+  "save_end_sha256": "2418ba10c3287e2bf314d2843b13f52e96ca5968ad8f06b30dbfda66d858be84",
+  "input_weeks": 253,
+  "lowest_base_share": [
+   1.6317948717948718,
+   "asteroid_psyche"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_777_ai",
+  "ok": true,
+  "final_hash": "b39c43c971f65b6f16e3742fd5e086dd9f9cd2579e95e0647973befbb7ee3327",
+  "save_end_sha256": "2e14d6739f6980535f148fe44c3ad623b7bbdfd6d08c792a1d36bc7656677f58",
+  "input_weeks": 243,
+  "lowest_base_share": [
+   1.6312820512820514,
+   "asteroid_psyche"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_777_off",
+  "ok": true,
+  "final_hash": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c",
+  "save_end_sha256": "fe69979a7928f30eeae8a0a15487fe741a45f31326a5c6fe41ee15e780d97c47",
+  "input_weeks": 0,
+  "lowest_base_share": [
+   1.6333333333333333,
+   "asteroid_psyche"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ },
+ {
+  "case": "2035_400_777_player",
+  "ok": true,
+  "final_hash": "de2e289752fc23c3d9945c328d8dfcabb804b6a8713848c6d9af1cfa2674a087",
+  "save_end_sha256": "9df705e7576f7592ecdb17505fc1c15e47fd318d3269370e9cdac10b6713e3d9",
+  "input_weeks": 271,
+  "lowest_base_share": [
+   1.6358974358974359,
+   "asteroid_ceres"
+  ],
+  "on_views": {
+   "arcadia": 400,
+   "polity": 400
+  }
+ }
+]
