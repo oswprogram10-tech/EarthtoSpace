@@ -52,7 +52,11 @@ def _leg_edge(st, i: int) -> int:
 
 
 def _region_name(st, r: int) -> str:
-    return st.region_display_names[r] if 0 <= r < len(st.region_display_names) else str(r)
+    """The name the route tables give the place (ETS-M5B-EXPLORED-SITE-DISPLAY-R1: the same display-only helper, so an
+    explored site loses the scenario's "(미탐사)" label here too; an unexplored one keeps it)."""
+    from game.core.display_names import region_display_name
+
+    return region_display_name(st, r) if 0 <= r < len(st.region_display_names) else str(r)
 
 
 def cargo_eta(st, i: int) -> CargoEta:

@@ -1207,8 +1207,9 @@ def build_state_diff(
             phase = 0.0
         surcharge = dv * (prop_price / 100.0) * tech_base_mult * (1.0 + tech_swing_amp * phase)
         win_open, next_w = compute_next_window_weeks(int(st.current_week), off, syn)
-        from_n = st.region_display_names[rf] if rf < len(st.region_display_names) else str(rf)
-        to_n = st.region_display_names[rt] if rt < len(st.region_display_names) else str(rt)
+        # ETS-M5B-EXPLORED-SITE-DISPLAY-R1: display only, the scenario's "(미탐사)" label goes once explored (saved flag)
+        from_n = _region_display_name(st, rf) if rf < len(st.region_display_names) else str(rf)
+        to_n = _region_display_name(st, rt) if rt < len(st.region_display_names) else str(rt)
         edge_endpoints[e, 0] = rf
         edge_endpoints[e, 1] = rt
         edge_metrics[e, 0] = dv
@@ -1270,8 +1271,8 @@ def build_state_diff(
                 and not any(int(st.region_owner_country_id[r]) == p_cid for r in ends):
             continue  # other countries' supplies of a site the player has not explored
         gid = int(st.escrow_good_id[es])
-        o_n = st.region_display_names[orig] if 0 <= orig < len(st.region_display_names) else str(orig)
-        d_n = st.region_display_names[dest] if 0 <= dest < len(st.region_display_names) else str(dest)
+        o_n = _region_display_name(st, orig) if 0 <= orig < len(st.region_display_names) else str(orig)  # display only
+        d_n = _region_display_name(st, dest) if 0 <= dest < len(st.region_display_names) else str(dest)
         gc = GOOD_CODE_BY_ID[gid] if 0 <= gid < len(GOOD_CODE_BY_ID) else str(gid)
         in_transit_out.append(
             InTransitCargoEntry(
@@ -1460,7 +1461,7 @@ def build_state_diff(
     for r in range(n_r):
         if int(st.region_owner_country_id[r]) != p_cid:
             continue
-        r_n = st.region_display_names[r] if r < len(st.region_display_names) else st.region_idx_to_code[r]
+        r_n = _region_display_name(st, r) if r < len(st.region_display_names) else st.region_idx_to_code[r]  # display only
         if int(st.region_layer[r]) != LAYER_EARTH:
             m_ind = compute_region_independence_metrics(st, r, advance_residency=False)
             colonies_out.append(
