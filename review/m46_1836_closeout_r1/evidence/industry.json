@@ -1,0 +1,27 @@
+{
+ "schema": "ets.m46.1836_closeout_evidence.v1",
+ "domain": "industry",
+ "note": "Hand-registered inputs of ETS-M46-FINAL (closeout R1), industry only. Facts and URLs are those of the producer's instruction of 2026-12-22; the source documents were NOT re-read in this environment (their hosts do not resolve from it). Cited, not copied. Rules: GDP may only cap an initial scale estimate, the trade is chosen from period local evidence; at most 10 new levels per state and facility type; the existing 169 over-cap pairs (5,056 levels) stay as they are; no quantity without evidence, no forced early industry, no trade that was not there, no 1849 Port Louis; the market simulation does not change. The 1836 scenario has six generic Earth facility types only (farm, mine, steel mill, manufactory, urban services, construction): none is a transshipment / market or a sugar estate / mill.",
+ "reread_here": false,
+ "rules": {"max_new_levels_per_state_type": 10, "legacy_over_cap_pairs": 169, "legacy_over_cap_levels": 5056,
+           "gdp_use": "upper bound of an initial scale estimate only", "market_simulation": "unchanged"},
+ "decisions": [
+  {"case": "Plunkett Point coal mine, 1834 shipments", "state_code": "hist1836.GBR_VAN_DIEMENS_LAND",
+   "decision": "no_facility",
+   "reason": "Real shipments, but a government penal-labour establishment: it must not be created as a free-wage private mine. The game's mine is a private (POP-owned) wage employer, so no facility is made. The existing resource row ets36_plunkett is unchanged.",
+   "sources": ["https://coalmines.org.au/history/"]},
+  {"case": "Malacca small transshipment / market", "state_code": "hist1836.GBR_MALACCA",
+   "decision": "candidate_record_only",
+   "reason": "Only a small transshipment / market candidate is allowed; the scenario has no transshipment or market facility type (Malacca already sits in the GBR market), and no source quantity is registered. Recorded as a candidate; nothing is created.",
+   "sources": ["https://searcharchives.bl.uk/catalog/036-000177481",
+               "https://biblioasia.nlb.gov.sg/chapters-of-asia/chapters-on-asia-2017-2018-decline-malay-shipping-peninsula/"]},
+  {"case": "Mauritius: Antoinette sugar estate (1834) and Belle Vue sugar factory (1835)", "state_code": "hist1836.GBR_MAURITIUS",
+   "decision": "hold",
+   "reason": "Two distinct establishments (an estate and a factory), kept apart. HOLD: exact map attribution not verified here; the scenario has no sugar facility type, and Mauritius already has farm, mine, steel mill, manufactory and urban services at level 1 each, so mapping either to an existing type would duplicate existing industry or invent a trade. Nothing is created. 1849 Port Louis is excluded.",
+   "sources": ["https://atjhub.csvr.org.za/wp-content/uploads/2021/08/TJC-Final-Report-Vol-2_compressed.pdf#page=88"]}
+ ],
+ "excluded": [
+  {"case": "Delaware manufactory and every facility candidate not named in this instruction (GDP fallback 366 levels, model HOLD 447 levels of the world audit)",
+   "reason": "Out of this instruction's scope: no facility is added or removed anywhere"}
+ ]
+}

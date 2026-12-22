@@ -442,6 +442,7 @@ class SimulationCore:
         civil_journal: bool | None = None,
         m5b_settlement: bool | str | None = None,
         m5b_power: bool | None = None,
+        m5b_combined: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
     ) -> "SimulationCore":
@@ -450,7 +451,7 @@ class SimulationCore:
                                          treaty_pilot=treaty_pilot, civil=civil,
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
-                                         m5b_power=m5b_power,
+                                         m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
         return cls(state)
 
