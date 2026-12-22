@@ -30,6 +30,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+          pip install pyyaml   # only for tests/test_installer_ci_report_guard.py, which reads the workflow files
       - name: Installer foundation tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -37,7 +38,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -196,14 +197,17 @@ jobs:
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
       - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
-        if: always()
+        id: report_guard
+        if: ${{ !cancelled() }}   # runs after a failed earlier step too, so its verdict covers the failure evidence that would be uploaded; not after a cancel
         shell: pwsh
         run: |
           $big = Get-ChildItem reports -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd','.msi','.zip','.glb','.bsp' -or $_.Length -gt 20MB }
           if ($big) { $big | ForEach-Object { Write-Host "NOT ALLOWED in a public artifact: $($_.FullName) ($($_.Length) bytes)" }; throw "the reports folder holds a binary or a very large file" }
           Write-Host "reports/ holds $((Get-ChildItem reports -Recurse -File | Measure-Object).Count) small text/JSON/log files and no binary; only the Setup SHA-256 is published"
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Uploaded only when the guard above PASSED (a failed guard, a skipped guard or a cancelled run uploads nothing). Failure evidence of
+        # an earlier step is still uploaded, because the guard still runs and passes when the reports are clean.
+        if: ${{ !cancelled() && steps.report_guard.outcome == 'success' }}
         with:
           name: installer-foundation-windows
           path: reports/
