@@ -8,6 +8,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from game.core.engine import SimulationCore
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("m4_tech_era", ROOT / "tools" / "m4_tech_era_evidence.py")
 tool = importlib.util.module_from_spec(spec)
@@ -38,11 +40,14 @@ def test_link_sentences_are_the_design_text():
             assert design[other]["name_ko"] in ln["phrase"] and design[other]["era"] <= design[k]["era"], (k, other)
 
 
-def test_1836_can_research_nothing_and_no_code_moves_the_era():
+def test_1836_can_research_nothing_and_the_default_game_never_changes_era(monkeypatch):
     facts = tool.scenarios()
     assert facts["scenario_1836"]["era"] == 1 and set(facts["scenario_1836"]["researchable_per_country"]) == {0}
     assert all(min(facts[s]["researchable_per_country"]) > 0 for s in ("scenario_1957", "scenario_2035"))
     assert len(facts["scenario_1836"]["building_types"]) == 6 and len(facts["scenario_1836"]["market_goods_made"]) == 11
-    writes = {p.relative_to(ROOT).as_posix() for p in (ROOT / "game").rglob("*.py")
-              if re.search(r"\.era\s*[+-]?=[^=]", p.read_text(encoding="utf-8"))}
-    assert writes == set()  # the scenario's (or the save's) era stays for the whole game
+    monkeypatch.delenv("ETS_M4_ERA_CALENDAR", raising=False)  # the separate opt-in candidate, if it is merged as well
+    core = SimulationCore.load_scenario(ROOT / "data" / "scenario_1836.json")
+    core.state.current_week = 52 * (1870 - 1836) - 1
+    core.step_week()
+    core.step_week()
+    assert int(core.state.era) == 1  # 1870 has come, and the scenario's era stays
