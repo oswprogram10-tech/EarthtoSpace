@@ -1545,7 +1545,7 @@ def _where(state, v: dict) -> str:
         here = _region_name(state, _row_of_uid(state.region_uid, int(v["hops"][k])))
         site = site_spec(state)
         why = wait_text(v["wait"], site)
-        if v["wait"] == "WINDOW" and not site.uncrewed:  # up to 68 weeks for Mars: say how long
+        if v["wait"] == "WINDOW" and not site.uncrewed:  # up to 67 weeks for Mars: say how long
             why += f" — 다음 발사 창 {leg_info(state, int(v['edges'][k]), 0, 0).next_window_weeks}주 후"
         return f"{here} 환승 대기" + (f": {why}" if why else "")
     if s == ARRIVED:
