@@ -430,3 +430,16 @@ def test_cache_files_in_the_working_folder_are_a_fail_even_if_the_install_folder
 def test_a_source_run_report_is_not_compared(tmp_path):
     exe = ReportingExe([_cache(FILES, 0, 48.0, frozen=False), _cache({}, 0, 90.0, frozen=False)])
     assert [r["verdict"] for r in _portable(tmp_path, exe)[0].execute_portable(tmp_path / "dist")][:2] == ["PASS", "PASS"]
+
+
+def test_overlap_inside_the_player_files_in_the_install_folder_are_not_payload_differences(monkeypatch, tmp_path):
+    """CI (5dd6095): layout 'inside' keeps the player's folder inside the install folder, so after the first uninstall the reinstall
+    sees saves and mods there; they are player data, not unaudited payload. Everything else is still compared."""
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path, layout="inside", payload_list=_payload_list(tmp_path))
+    results = p.execute(short=True)
+    assert _verdicts(results) == {c: "PASS" for c in ("I1-install", "S1-start-1-foreign-cwd", "U1-uninstall", "R1-reinstall", "S4-start-4-after-reinstall")}
+    assert (p.user_data / "saves" / "sentinel.sgs").is_file()
+    (p.install_dir / "stray_extra.dll").write_bytes(b"x")  # an unaudited file next to the program is still caught
+    diff = probe.compare_installed_with_payload(probe.tree_hashes(p.install_dir, exclude=p.user_data), p.payload)
+    assert diff == ["not in the audited payload: stray_extra.dll"]

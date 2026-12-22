@@ -205,7 +205,7 @@ class Probe:
             self.results.append(case(name, "FAIL", "setup reported success but the EXE or the uninstaller is missing; " + self._listing()))
         elif not (self.install_dir / "STAGE_MANIFEST.json").is_file():
             self.results.append(case(name, "FAIL", "the installed folder has no STAGE_MANIFEST.json (not the staged package)"))
-        elif self.payload is not None and (diff := compare_installed_with_payload(tree_hashes(self.install_dir), self.payload)):
+        elif self.payload is not None and (diff := compare_installed_with_payload(tree_hashes(self.install_dir, exclude=self.user_data if self.user_data.is_relative_to(self.install_dir) else None), self.payload)):
             self.results.append(case(name, "FAIL", f"the installed files are not exactly the audited payload ({len(diff)} differences): {diff[:6]}"))
         else:
             extra = f"; all {len(self.payload)} audited payload files are byte-identical in the install folder" if self.payload is not None else ""
