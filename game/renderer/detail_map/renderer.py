@@ -189,6 +189,17 @@ class DetailRenderer:
         self.ctx, self.scene = ctx, scene
         self.frustum_cull = frustum_cull  # R2: skip instances wholly outside the view (no visible change)
         self._objs: list = []
+        self.sets: list[dict] = []
+        self.released = False
+        try:
+            self._make_objects(ctx, scene)
+        except Exception:  # a half-made renderer reaches nobody: free here what it already made
+            self._free_objects()
+            raise
+        self.last_stats: dict = {}
+        COUNTERS["renderers_created"] += 1
+
+    def _make_objects(self, ctx, scene: DetailScene) -> None:
         self.terrain_prog = self._keep(ctx.program(vertex_shader=TERRAIN_VS, fragment_shader=TERRAIN_FS))
         self.model_prog = self._keep(ctx.program(vertex_shader=MODEL_VS, fragment_shader=MODEL_FS))
         v, idx = _terrain_mesh(scene)
@@ -200,7 +211,6 @@ class DetailRenderer:
         self.ground = self._keep(ctx.texture((g.shape[1], g.shape[0]), 4, np.ascontiguousarray(g).tobytes()))
         self.ground.build_mipmaps()
         self.ground.anisotropy = 8.0
-        self.sets: list[dict] = []
         for s in scene.instances:
             m = scene.models[s.model]
             size = max(m.height_m, m.radius_m) * s.data[:, 3]
@@ -224,9 +234,6 @@ class DetailRenderer:
                                                   ib, index_element_size=4))
                 entry["lods"][lod] = {"vao": vao, "inst": inst, "tris": int(mesh["idx"].size // 3)}
             self.sets.append(entry)
-        self.last_stats: dict = {}
-        self.released = False
-        COUNTERS["renderers_created"] += 1
 
     def _keep(self, obj):
         self._objs.append(obj)
@@ -311,6 +318,11 @@ class DetailRenderer:
     def release(self) -> None:
         if self.released:
             return
+        self._free_objects()
+        self.released = True
+        COUNTERS["renderers_released"] += 1
+
+    def _free_objects(self) -> None:
         for o in reversed(self._objs):
             try:
                 o.release()
@@ -318,5 +330,3 @@ class DetailRenderer:
                 pass
         self._objs.clear()
         self.sets.clear()
-        self.released = True
-        COUNTERS["renderers_released"] += 1
