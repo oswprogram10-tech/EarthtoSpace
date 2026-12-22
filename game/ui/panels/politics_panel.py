@@ -38,11 +38,11 @@ from game.core.commands import (
     TreatyActionCommand,
     WithdrawBillCommand,
 )
+from game.politics.independence import crisis_scope
 from game.core.state_diff import StateDiff
 from game.diplomacy import customs_union as _cu
 from game.diplomacy import treaties as _treaties
 from game.politics import civil_transition as _civil
-from game.politics.independence import crisis_scope
 
 
 def _measured_text(tv, p: int, q: int) -> str:
