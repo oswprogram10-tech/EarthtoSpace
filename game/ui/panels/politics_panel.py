@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -244,7 +244,17 @@ class PoliticsPanel(QWidget):
         action_row.addWidget(enact_btn)
         law_l.addLayout(action_row)
         pol_l.addWidget(law_box, 1)
-        tabs.addTab(pol_w, "이해집단 · 법률")
+        # ETS-M4-POWER-OUTAGE-CAUSE-R7: this page asks for about 630 px, and an unseen page still sets the smallest height of
+        # the whole window: on 1920x1080 at 150 % (1280x680 free) every panel's last lines lay below the screen. It now
+        # scrolls when it has less; with enough room it looks as before. Its width stays that of the panel.
+        pol_scroll = QScrollArea()
+        pol_scroll.setObjectName("LawPageScroll")
+        pol_scroll.setWidgetResizable(True)
+        pol_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        pol_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        pol_w.setMinimumWidth(1)
+        pol_scroll.setWidget(pol_w)
+        tabs.addTab(pol_scroll, "이해집단 · 법률")
 
         # Tab 1 (M3): 2-Axis Independence (W x K) & Subject Release
         ind_w = QWidget()

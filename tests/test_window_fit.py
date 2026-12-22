@@ -26,6 +26,12 @@ def test_a_smaller_screen_holds_the_whole_frame(area):
     assert w == min(1460, aw) and h == min(900, ah - TITLE_BAR)  # as large as the area allows
 
 
+def test_as_wide_as_the_screen_the_client_area_starts_at_its_edge():
+    """1920x1080 at 150 %: 1280x680 free. The frame's unseen left border hangs over, as with a snapped window."""
+    x, y, w, h = fitted(WANT, (1263, 640), (0, 0, 1280, 680), side=7)
+    assert (x + 7, w) == (0, 1280) and (y, h) == (0, 648)
+
+
 def test_never_below_what_the_panels_need():
     x, y, w, h = fitted(WANT, SMALLEST, (0, 0, 1024, 600))
     assert (x, y, w, h) == (0, 0, *SMALLEST)
