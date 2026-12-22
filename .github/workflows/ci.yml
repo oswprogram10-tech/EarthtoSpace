@@ -59,7 +59,7 @@ jobs:
       - name: Install system OpenGL/Qt libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libdbus-1-3 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 xvfb
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libdbus-1-3 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 xvfb fonts-nanum
 
       - name: Install dependencies
         run: |
@@ -74,7 +74,16 @@ jobs:
             tests/test_m3_ui.py \
             tests/test_m2_playable.py \
             tests/test_region_edit_ui.py \
-            tests/test_region_edit_ui_integration.py
+            tests/test_region_edit_ui_integration.py \
+            tests/test_window_fit.py \
+            tests/test_small_screen_window.py \
+            tests/test_life_support_strip.py \
+            tests/test_plant_cause.py \
+            tests/test_plant_cause_r2.py \
+            tests/test_plant_cause_r4.py \
+            tests/test_plant_cause_r5.py \
+            tests/test_plant_cause_r6.py \
+            tests/test_plant_cause_r7.py
 
       - name: Upload UI test report
         if: always()
@@ -103,6 +112,9 @@ jobs:
         run: |
           pytest -v tests/test_build_m1_app.py tests/test_m2_playable.py -k "packaging"
           python -m py_compile build/m1_app.py build/m2_app.py build/numba_cache.py
+
+      - name: Whole game window at 100, 125 and 150 % with the Windows fonts
+        run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py
 
   # C-PR-CI-01: build the M2 PyInstaller onedir exactly as build/build_windows.ps1 -Tool pyinstaller does
   # (without its full pytest and Inno Setup steps) and probe the real EXE without user input.

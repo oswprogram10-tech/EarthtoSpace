@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M4 우주 기지 정지 원인 표시 R7(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R7 — 150% 화면에서 창이 작업 영역 밖으로 나가던 문제, 경계 근처 수량 표시**(브랜치 `m4/power-outage-cause-r7-cross53`, R6 `00c98a2` + main `9c8e859`(#53·#54), main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r7_report.md`). 정치 패널 첫 탭에 세로 스크롤을 넣어 창 최소 크기를 줄임. 0.044999982를 0.045로 줄여 적지 않음. 지난주 1%도 "1% 경계"를 먼저 적음. 실제 메인 창 시험을 CI에 추가. 규칙·저장·해시 변화 없음. Windows 실기 미검증.
+
 M4 우주 기지 정지 원인 표시 R6(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R6 — 1%와 95% 경계를 저장된 근삿값이 아니라 받은 양·필요량으로 판정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r6`, R5 `0e38da3` + main `40de571`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r6_report.md`). 0.9999996%가 1%로, 정확히 95%가 "돈이 모자라 적게 주문"으로 나오던 것을 고침. 저장 정밀도로 구분할 수 없는 값은 경계 문구로 적음. 95% 기준과 규칙·저장·해시 변화 없음. Windows 실기 미검증.
 
 M4 우주 기지 정지 원인 표시 R5(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R5 — 아주 작은 양수를 0으로, 거의 전량을 전량으로 보여 주던 표시 경계 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r5`, R4 `d4ea541` + main `854da49`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r5_report.md`). 0은 실제 0일 때만, 그 밖의 1% 미만은 "1% 미만", 0.001 미만 수량은 "0.001 미만", 전량에 조금 못 미치면 "전량보다 0.000001 미만 모자라게"로 적음. 95% 가동 기준과 규칙·저장·해시 변화 없음. Windows 실기 미검증.
