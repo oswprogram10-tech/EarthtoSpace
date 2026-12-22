@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+생활유지 막대 R3(2026-12-22): **같은 창에서 글자가 커지면 막대도 반드시 높아지게 수정**(Windows 125%에서 15·18px이 같은 27px이던 실패, 브랜치 `m5b/life-support-strip-r3`, `16ed40a`에서 분기, 화면 배치 한 파일만 변경, main 병합·PR 없음, Windows 재검수 대기, 보고서 `docs/ui_life_support_strip_r3_report.md`). 남은 문제: 창 최소 크기(150%에서 1298×806)는 정치 패널 높이와 가로 패널 폭 때문인 별개 제약.
+
 우주 거점 전력·산소 막대(2026-12-22): **글자가 잘리던 막대 6개를 한 줄에 하나씩 놓고, 높이·여백이 글꼴·배율·창 높이를 따르게 함**(같은 브랜치 `m5b/arcadia-width-r2`, 계산·문구·값 변경 없음, main 병합·PR 없음, Windows 확인 대기, 보고서 `docs/ui_life_support_strip_report.md`).
 
 M5-B 아르카디아 너비 후속(2026-12-22): **ETS-M5B-ARCADIA-WIDTH-R2 — 화면 없는 너비 테스트 실패(546 > 400)는 글꼴이 없는 테스트 환경 문제로 확인, 실제 글꼴·실제 표시 폭으로 재도록 수정**(브랜치 `m5b/arcadia-width-r2`, `fb5132c`에서 분기, `game/` 변경 없음, main 병합·PR 없음, Windows 재확인 대기, 보고서 `docs/m5b_arcadia_width_r2_report.md`).
