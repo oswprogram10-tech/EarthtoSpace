@@ -1,6 +1,6 @@
 # 인계 문서 (Antigravity → Claude Code)
 
-M5-D 상세 지도 세계 배치(2026-12-22, 별도 후보): **ETS-M5D-WORLD-DETAIL-PLACEMENT-R1 — 승인 자산 등록부와 1836·1957·2035 선택 규칙, 상세 지도 지역 3곳 추가(통영 부근 해안 1836, 젠네 부근·뱅크스 반도 해안은 지형·식생만 세 시대)**(브랜치 `m5d/world-detail-placement-r1`, main `6f5098c` 기준, 기본 OFF 그대로, main 병합·PR·RC·모델 업로드 없음, 보고서 `docs/m5d_world_detail_placement_r1_report.md`). 승인 주거 모델은 1836 남해안 4종뿐이라 1957·2035와 조선 밖에는 집을 놓지 않는다. 기존 pilot 3곳은 장면·화면이 바이트까지 같음. 남음: Windows 확인, 보고서 3절의 모델 파일.
+M5-D 상세 지도 세계 배치(2026-12-22, 별도 후보): **ETS-M5D-WORLD-DETAIL-PLACEMENT-R1 — 승인 자산 등록부와 1836·1957·2035 선택 규칙, 상세 지도 지역 3곳 추가(통영 부근 해안 1836, 젠네 부근·뱅크스 반도 해안은 지형·식생만 세 시대)**(브랜치 `m5d/world-detail-placement-r1`, main `6f5098c` 기준, 기본 OFF 그대로, PR #42, main 병합·RC·모델 업로드 없음, 보고서 `docs/m5d_world_detail_placement_r1_report.md`). 승인 주거 모델은 1836 남해안 4종뿐이라 1957·2035와 조선 밖에는 집을 놓지 않는다. 기존 pilot 3곳은 장면·화면이 바이트까지 같음. 남음: Windows 확인, 보고서 3절의 모델 파일.
 
 M5-C 표시 후속(2026-12-22, 별도 후보): **ETS-M5C-CORP-VISIBILITY-ID-LABEL-R1 — 기업 쪽에서 미탐사 외국 거점의 관할국을 숨기고, 겹치거나 음수인 기업 번호를 올바른 참조처럼 보이지 않게 함**(브랜치 `m5c/corp-visibility-id-label-r1`, main `29adaf4` 기준, PR #34 검수의 P2 두 건, 기본 OFF 미리보기 표시만 변경, main 병합·PR·배포 없음, 보고서 `docs/m5c_corp_visibility_id_label_r1_report.md`). 남음: Windows 확인.
 

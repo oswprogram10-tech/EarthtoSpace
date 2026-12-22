@@ -1,7 +1,7 @@
 # M5-D 상세 지도 세계 배치 확대 R1
 
 - 브랜치 `m5d/world-detail-placement-r1`, 기준 main `6f5098c598bf4a41bd21c3d615c6f10996149698` (PR #35 병합 후)
-- 상태: **기본 OFF 그대로**(`EARTHTOSPACE_DETAIL_MAP=1`일 때만). main 병합·PR·RC·기본 ON·모델 업로드·배포 없음.
+- 상태: **기본 OFF 그대로**(`EARTHTOSPACE_DETAIL_MAP=1`일 때만). main 병합·RC·기본 ON·모델 업로드·배포 없음. PR #42는 이 작업 세션이 연 것이 아니라 저장소 계정에서 열려 있다.
 - PR #35의 파일(`view.py`, `renderer.py`, `glcontext.py`, 그 시험과 도구)은 바꾸지 않았다.
 
 ## 1. 무엇이 바뀌었나
@@ -48,7 +48,9 @@
 - 기존 시험 `test_local_scenes_lay_fields_along_roads_and_name_missing_assets_honestly`는 장면 폴더의 모든 파일을 pilot으로 보았다. 자연 장면이 같은 폴더에 들어오므로 `summary.json`에 적힌 pilot만 보게 했다. 조건은 줄이지 않았고, 통영 장면은 새 시험이 길·밭·현관 조건을 따로 검사한다.
 - `tools/m5d_detail_map.py`의 검증 함수는 집이 하나도 없는 장면에서만 큰길이 없어도 되게 했다.
 
-전체 빠른 시험(`-m "not slow"`): 이 커밋 시점에 진행 중. 끝나면 결과를 여기에 적는다.
+전체 빠른 시험(`-m "not slow"`, 시험 파일 169개를 3개씩 병렬 실행): 통과 2,572, 건너뜀 63, 실패 3. 실패한 3건은 속도·응답 시간에 민감한 시험(`test_build_m1_app`, `test_smoke_scenarios`, `test_m4_5_forecast_pair`의 `test_a_stale_answer_is_never_used`)이고, 하나씩 따로 실행하면 모두 통과했다.
+
+GitHub CI: 코드가 모두 들어간 커밋 `8beed84`에서 6개 작업 모두 성공. 이 가운데 Windows 작업은 자동 시험·포장·상태 해시 확인이며, 상세 지도 화면은 확인하지 않는다(CI에는 승인 모델이 없다).
 
 ## 3. 필요한 파일
 
