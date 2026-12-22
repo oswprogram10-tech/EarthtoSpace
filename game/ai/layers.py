@@ -62,6 +62,7 @@ from game.core.snapshot import StateSnapshot
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.orders import space_reorder_levels
 from game.politics.independence import crisis_scope
+from game.politics.law_gate import start_block as start_law_block
 from game.politics.registry import effective_law
 from game.space.leases import MAX_LEASE_FEE, MIN_LEASE_FEE
 from game.space.missions import ALL_MISSION_SPECS, M3_MISSION_SPECS, MISSION_SPECS
@@ -1481,10 +1482,14 @@ def evaluate_l3_policy(snapshot: StateSnapshot, country_id: int) -> list[Command
         )
         rlv_owned = int(snapshot.country_tech_owned[country_id, RLV_TECH_IDX]) == 1
 
+        law_id = None
         if space_rad > 0.25 and int(snapshot.country_laws[country_id, LAW_SLOT_LIFE_SUPPORT]) != 1:
-            cmds.append(StartLawCommand(country_id=country_id, law_id="law.public_life_support", priority=PRIORITY_L3))
+            law_id = "law.public_life_support"
         elif space_nodes >= 2 and rlv_owned and int(snapshot.country_laws[country_id, LAW_SLOT_SPACE]) != 1:
-            cmds.append(StartLawCommand(country_id=country_id, law_id="law.ppp_space_consortium", priority=PRIORITY_L3))
+            law_id = "law.ppp_space_consortium"
+        # ETS-M5C gate: the AI drops a candidate the engine would refuse (the same validator, v4.4 8.3.5 AI 후보 제외)
+        if law_id is not None and start_law_block(snapshot, country_id, law_id) is None:
+            cmds.append(StartLawCommand(country_id=country_id, law_id=law_id, priority=PRIORITY_L3))
 
     # 3) Active M3 Equatorial Lease engagement on 12w cadence (space race missions/tech run symmetrically in controller)
     if snapshot.m3_space_race_enabled or snapshot.m3_politics_enabled:

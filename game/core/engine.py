@@ -110,6 +110,7 @@ from game.population.baskets import stage3_compute_pop_orders
 from game.economy.income_v2 import stage7_public_payroll
 from game.population import income_ledger as _income
 from game.population import movement_ledger as _moves
+from game.core import eras as _eras
 from game.core import layout as _layout
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
@@ -425,6 +426,9 @@ class SimulationCore:
         # ETS-M5B-ARCADIA-R1: read-only recorder of the 2035 Arcadia resupply (None = OFF, the default). Not part of
         # SimState: not hashed, not saved; it only reads the state between the stages of the weekly step.
         self.arcadia_flow = _arcadia.recorder_for(state)
+        # ETS-M4-ERA-PROGRESSION-R1: the era follows the design's year table (OFF by default). A setting of the session,
+        # not of the game: not hashed, not saved; the era it reaches is the ordinary saved field.
+        self.era_calendar: bool = _eras.enabled_by_environment()
 
     @classmethod
     def load_scenario(
@@ -784,6 +788,14 @@ class SimulationCore:
                 applied.append(cmd)
 
             elif isinstance(cmd, StartLawCommand):
+                # ETS-M5C-APPROVED-ERA-COMMAND-GATE-R1: the same validator as the screen list, the AI, the weekly
+                # enactment step and loading a save (a hidden option is not the guarantee); a refusal changes nothing
+                from game.politics.law_gate import start_block
+
+                gate = start_block(st, cid, cmd.law_id)
+                if gate is not None:
+                    _reject(cmd, gate)
+                    continue
                 if st.pol21:
                     # R01 (11.8.6): while M4-2.1C is on, the 23 priority slots change only through bills; the old
                     # immediate path (and its progress carry-over) is closed for every country, player or AI.
@@ -1792,6 +1804,8 @@ class SimulationCore:
         new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
         st.rng_state = int(new_rng)
         st.current_week += 1
+        if self.era_calendar:
+            self.last_week_events.extend(_eras.advance_era(st))
         if st.m46_resources:
             # ETS-M46 resource discovery: after the week counter moved, each eligible hidden deposit is checked once per
             # game year entered; reads no RNG stream and changes nothing but its own block (OFF: nothing runs)

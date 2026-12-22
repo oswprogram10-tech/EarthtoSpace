@@ -14,6 +14,7 @@ from game.core.constants import (
     TRADE_LAW_PROTECTIONISM,
 )
 from game.core.state import SimState
+from game.politics.law_gate import start_block
 from game.politics.interest_groups import (
     IG_BELTER_UNIONS,
     IG_EARTH_WELFARE,
@@ -330,6 +331,14 @@ def start_law_enactment(state: SimState, country_idx: int, law_id: str) -> bool:
     return True
 
 
+def end_law_enactment(state: SimState, country_idx: int) -> None:
+    """End the country's enactment: nothing is being enacted and the progress counter is back at 0 (the reset that
+    follows every enactment; no cost is charged or refunded, and no progress is carried to another law)."""
+    state.country_enacting_law_id[country_idx] = -1
+    state.country_enacting_law_option[country_idx] = -1
+    state.country_law_progress[country_idx] = np.float32(0.0)
+
+
 def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
     """Advance weekly law enactment progress; enact on 100% progress."""
     if not (state.m2_politics_enabled or state.m3_politics_enabled):
@@ -341,15 +350,19 @@ def advance_laws_week(state: SimState) -> list[tuple[int, str]]:
         if not (0 <= opt_idx < len(LAW_OPTION_LIST)):
             continue
         opt = LAW_OPTION_LIST[opt_idx]
+        if start_block(state, c, opt.option_id) is not None:
+            # ETS-M5C-APPROVED-ERA-COMMAND-GATE: never enact a law this world could not start (only a state edited
+            # outside the commands gets here: the command refuses it and loading a save stops it first); no slot is
+            # written, the enactment just ends as it does after enacting
+            end_law_enactment(state, c)
+            continue
         chance = compute_law_pass_chance(state, c, opt.option_id)
         weekly_step = law_weekly_step(chance)
         state.country_law_progress[c] = np.float32(float(state.country_law_progress[c]) + weekly_step)
         if float(state.country_law_progress[c]) >= 100.0:
             state.country_laws[c, opt.group_idx] = np.int16(opt.value)
             _mirror_legacy_composite(state, c, opt.option_id)
-            state.country_enacting_law_id[c] = -1
-            state.country_enacting_law_option[c] = -1
-            state.country_law_progress[c] = np.float32(0.0)
+            end_law_enactment(state, c)
             enacted.append((c, opt.option_id))
     return enacted
 

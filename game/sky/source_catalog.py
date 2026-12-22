@@ -45,8 +45,17 @@ class CatalogError(ValueError):
 def load(path: str | Path | None = None) -> dict:
     """The catalogue as a dict. Raises CatalogError with every problem found."""
     try:
-        cat = json.loads(Path(path or CATALOG_PATH).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
+        raw = Path(path or CATALOG_PATH).read_bytes()
+    except OSError as e:
+        raise CatalogError(f"cannot read the catalogue: {e}") from None
+    return loads(raw)
+
+
+def loads(raw: bytes) -> dict:
+    """The catalogue parsed from exactly these bytes (UTF-8 JSON), validated like ``load``."""
+    try:
+        cat = json.loads(bytes(raw).decode("utf-8"))
+    except ValueError as e:
         raise CatalogError(f"cannot read the catalogue: {e}") from None
     problems = validate(cat)
     if problems:
