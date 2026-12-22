@@ -10,7 +10,7 @@ low-spec (NumPy on the CPU at a small size, scaled up). A GPU start or draw fail
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QSize, Qt, Signal
 from PySide6.QtGui import (QImage, QKeySequence, QMouseEvent, QOffscreenSurface, QOpenGLContext, QPainter, QShortcut,
                            QWheelEvent)
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
@@ -72,33 +72,46 @@ class _CameraInput:
 class _GpuObjects:
     """The renderer's GL objects with the context that made them. A plain object, not the widget: Qt's
     "context about to be destroyed" signal reaches it even while the widget itself is being deleted (a slot on
-    the half-destroyed widget is no longer called)."""
+    the half-destroyed widget is no longer called).
+
+    WINDOWS-CLOSEOUT-R2: at the end of the program PySide deletes the Qt objects Python owns in no fixed order, so
+    the surface is a child of its context (Qt deletes it with the context, never before) and the normal release at
+    the end runs on QCoreApplication.aboutToQuit, while window, context and surface still exist."""
 
     def __init__(self) -> None:
         self.renderer = None
         self.context = None  # the QOpenGLContext the objects were made in
-        self.surface = None  # a surface of that context's format, to make it current for the release
-        self._context_ptr = 0
+        self.surface = None  # a surface of that context's format, to make it current for the release (its child)
+        self._context_ptr = self._surface_ptr = 0
+        self._quit_connected = False
         self.releases = 0  # times the objects were released (0 or 1)
         self.note = ""  # why a release could not run GL calls ("" when it did or had nothing to do)
 
     def adopt(self, qctx) -> None:
-        surf = QOffscreenSurface()
+        surf = QOffscreenSurface(None, qctx)
         surf.setFormat(qctx.format())
         surf.create()
         self.context, self.surface = qctx, surf
-        self._context_ptr = _cpp_pointer(qctx)
+        self._context_ptr, self._surface_ptr = _cpp_pointer(qctx), _cpp_pointer(surf)
         qctx.aboutToBeDestroyed.connect(self._on_context_destroyed, Qt.ConnectionType.DirectConnection)
+        app = QCoreApplication.instance()
+        if app is not None and not self._quit_connected:
+            app.aboutToQuit.connect(self.release, Qt.ConnectionType.DirectConnection)
+            self._quit_connected = True
 
     def _on_context_destroyed(self) -> None:
         # Emitted by the context itself from its destroy(): the C++ object is alive, but when the widget is
-        # being deleted shiboken has already invalidated our Python wrapper of it; wrap the same object again
+        # being deleted shiboken has already invalidated our Python wrapper of it; wrap the same object again.
+        # The same goes for the surface: it is the context's child, so its C++ object is alive here as well.
         import shiboken6
 
         if self.context is not None and not shiboken6.isValid(self.context) and self._context_ptr:
             self.context = shiboken6.wrapInstance(self._context_ptr, QOpenGLContext)  # not owned by Python
+        if self.surface is not None and not shiboken6.isValid(self.surface) and self._surface_ptr:
+            self.surface = shiboken6.wrapInstance(self._surface_ptr, QOffscreenSurface)  # owned by the context
         self.release()
         self.context, self._context_ptr = None, 0  # the context is going away: keep nothing of it
+        self._surface_ptr = 0
 
     def release(self) -> None:
         """Release the GL objects once, in the context that made them. Safe to call again.
@@ -108,6 +121,7 @@ class _GpuObjects:
         before is made current again. Nothing is released with another context current."""
         renderer, qctx, surf = self.renderer, self.context, self.surface
         self.renderer = self.surface = None
+        self._forget_quit()
         if renderer is None:  # nothing made (start failed: GiantRenderer cleans up after itself) or released
             if surf is not None:
                 surf.destroy()
@@ -138,6 +152,15 @@ class _GpuObjects:
         finally:
             if surf is not None:
                 surf.destroy()
+
+    def _forget_quit(self) -> None:
+        """Released: the application need not call (and keep) this object any more."""
+        if not self._quit_connected:
+            return
+        self._quit_connected = False
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.disconnect(self.release)
 
 
 def _cpp_pointer(obj) -> int:
