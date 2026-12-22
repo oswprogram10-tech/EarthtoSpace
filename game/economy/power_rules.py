@@ -12,7 +12,8 @@ saved or hashed, and every game and normal save runs exactly the rules it had be
 The rule set belongs to the game, not to the machine: it is recorded in the state, the week reads only that record (never
 the environment), and a game started with it is saved only inside its own envelope (``EXPERIMENT_SAVE_FORMAT``), which
 older versions and every session without the rules refuse. A normal save never changes rules when it is opened, with or
-without the flag. Like the other test settings it is never combined with one of them; the regional colony law
+without the flag. Like the other test settings it is not combined with one of them, except that a 2035 settlement test may run with
+it when the start asks for both explicitly (``game.space.settlement_power``, its own envelope); the regional colony law
 (``ETS_M5C_REGIONAL_AUTONOMY``) is not such a setting (it lives in a command and the regional law table) and works with it.
 """
 
@@ -79,15 +80,21 @@ def env_requested() -> bool:
     return os.environ.get(ENV_FLAG, "") == "1"
 
 
-def maybe_enable(state, requested: bool | None, scenario_id: str) -> None:
-    """Loader hook. ``requested`` None reads the environment flag; an explicit True refuses a wrong scenario."""
+def _others(state, with_settlement: bool) -> bool:
+    """Another test setting is on (``with_settlement``: the settlement test does not count)."""
+    return any(getattr(state, n, None) for n in OTHER_BLOCKS if not (with_settlement and n == "m5b_settlement"))
+
+
+def maybe_enable(state, requested: bool | None, scenario_id: str, with_settlement: bool = False) -> None:
+    """Loader hook. ``requested`` None reads the environment flag; an explicit True refuses a wrong scenario.
+    ``with_settlement``: the start also asked for the combined test (``game.space.settlement_power``)."""
     want = env_requested() if requested is None else bool(requested)
     if not want:
         return
     why = ""
     if scenario_id != SCENARIO_2035 or int(state.start_year) != START_YEAR:
         why = f"전력 규칙 시험은 2035 시나리오에서만 켤 수 있습니다(현재 {scenario_id or '?'})"
-    elif any(getattr(state, n, None) for n in OTHER_BLOCKS):
+    elif _others(state, with_settlement):
         why = "전력 규칙 시험은 다른 시험 설정과 함께 켤 수 없습니다"
     if why:
         if requested is not None:
@@ -112,7 +119,7 @@ def errors(state) -> list[str]:
         return ["전력 규칙 시험 블록의 판/시나리오 표시가 맞지 않습니다"]
     if int(state.start_year) != START_YEAR:
         return [f"전력 규칙 시험 블록이 든 게임의 시작 연도({state.start_year!r})가 {START_YEAR}이 아닙니다"]
-    if any(getattr(state, n, None) for n in OTHER_BLOCKS):
+    if _others(state, True):  # with the settlement test: checked by the start switch and by the envelopes
         return ["전력 규칙 시험 블록이 다른 시험 설정과 함께 들어 있습니다"]
     return []
 
@@ -199,6 +206,8 @@ def wrap(core, inner: dict) -> dict:
 
     st = core.state
     bad = errors(st)
+    if _others(st, False) and not bad:  # this envelope holds the rules alone
+        bad = ["전력 규칙 시험 블록이 다른 시험 설정과 함께 들어 있습니다"]
     if not is_on(st) or bad:
         raise SaveLoadError(bad[0] if bad else "전력 규칙 시험 저장은 규칙을 켠 2035 게임에서만 쓸 수 있습니다")
     p = int(getattr(core, "player_country_id", -1))

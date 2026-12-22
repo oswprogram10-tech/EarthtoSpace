@@ -178,6 +178,7 @@ def test_not_in_m1_and_never_with_another_test(monkeypatch):
     with pytest.raises(B.BasketBasisError, match="1836·1957·2035"):
         SimulationCore.load_scenario(m1, basket_basis=True)
     for scenario, other in (("scenario_2035", {"m5b_power": True}), ("scenario_2035", {"m5b_settlement": True}),
+                            ("scenario_2035", {"m5b_power": True, "m5b_settlement": True, "m5b_combined": True}),
                             ("scenario_1957", {"civil_journal": True}), ("scenario_1836", {"pol21": True}),
                             ("scenario_1836", {"relief_pilot": True}), ("scenario_1836", {"resource_discovery": True})):
         with pytest.raises(B.BasketBasisError, match="다른 시험 설정"):
@@ -218,7 +219,8 @@ def test_only_a_running_game_of_the_rule_and_scenario_opens_its_save(monkeypatch
     before = p.read_bytes()
     monkeypatch.setenv(B.ENV_FLAG, "1")  # the flag alone opens nothing: the running game decides
     others = (NO_CONTEXT, None, context_of(_core(False)), context_of(_core(True, "scenario_1836")),
-              context_of(_core(False, "scenario_2035", m5b_power=True)))
+              context_of(_core(False, "scenario_2035", m5b_power=True)),
+              context_of(_core(False, "scenario_2035", m5b_power=True, m5b_settlement=True, m5b_combined=True)))
     for ctx in others:
         with pytest.raises(SaveLoadError, match="시험 전용 저장"):
             load_simulation(p, experiment=ctx)
