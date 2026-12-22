@@ -965,6 +965,9 @@ def build_state_diff(
                     message=f"[{ev.get('country_tag')}] {ev.get('mission_name')} {status_txt}",
                 )
             )
+        elif ev.get("type") == "ERA":
+            alerts.append(AlertItem(severity="INFO", category="TECH", region_id=-1,
+                                    message=f"Era {int(ev['era'])} 시대가 시작되었습니다"))
         elif ev.get("type") == "TECH" and int(ev.get("country_id", -1)) == p_cid:
             alerts.append(
                 AlertItem(
