@@ -19,10 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import m46_1836_closeout_r2_23 as r2  # noqa: E402
+from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
 
 
-@pytest.fixture(scope="module")
-def rows():
+# Windows offscreen needs the same Korean font as the game to measure wrapped lines.
+@pytest.fixture
+def rows(game_font):  # noqa: F811
     pytest.importorskip("PySide6")
     return r2.overview_check((0, 200, 120, 80))
 

@@ -251,6 +251,10 @@ def test_nothing_the_game_or_packaging_reads_changes():
         assert "review" not in "".join(line for line in t.splitlines() if "add-data" in line)
 
 
+# BASE still pins the historical experiment. The integration guards use main after PR 29.
+INTEGRATION_MAIN = "d16833a640f0805ba192788cd2a063088c80b523"
+
+
 def _git_diff(base, paths):
     if shutil.which("git") is None:
         pytest.skip("git 없음")
@@ -267,9 +271,9 @@ R2_23_GAME_FILES = {"game/history/resource_discovery.py", "game/ui/panels/region
 
 
 def test_defaults_1957_2035_belgium_and_engine_are_mains():
-    assert _git_diff(BASE, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
+    assert _git_diff(INTEGRATION_MAIN, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
-    changed = set(_git_diff(BASE, ["game"]).split())
+    changed = set(_git_diff(INTEGRATION_MAIN, ["game"]).split())
     untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "game"], cwd=ROOT,
                                capture_output=True, text=True).stdout.split()
     assert changed | set(untracked) <= R2_23_GAME_FILES

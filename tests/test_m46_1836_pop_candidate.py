@@ -170,6 +170,10 @@ def test_nothing_the_game_or_packaging_reads_changes():
     assert not list((ROOT / "data").rglob("*pop_candidate*"))
 
 
+# BASE still pins the historical experiment. The integration guards use main after PR 29.
+INTEGRATION_MAIN = "d16833a640f0805ba192788cd2a063088c80b523"
+
+
 def _git_diff(base, paths):
     if shutil.which("git") is None:
         pytest.skip("git 없음")
@@ -181,7 +185,17 @@ def _git_diff(base, paths):
 
 
 def test_runtime_defaults_saves_belgium_and_bindings_are_mains():
-    assert _git_diff(BASE, ["game", "build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
+    # The only runtime delta from PR 29 is the separately integrated R2-23 closeout.
+    # Pin every allowed blob, so even a population edit within one of these files fails.
+    closeout = {
+        "game/history/resource_discovery.py": "4efb48c5890f44fb9195542cc98616d159f14f88",
+        "game/ui/panels/region_inspector.py": "975656189d32be0b8c9604f2e5f0f12a14bcf85a",
+        "game/ui/wrap_fit.py": "ad69e0d31fc3c493fbe5968c321d0ac5f09fb7c1",
+    }
+    assert set(_git_diff(INTEGRATION_MAIN, ["game"]).splitlines()) == set(closeout)
+    for path, blob in closeout.items():
+        assert subprocess.check_output(["git", "hash-object", "--path=" + path, path], cwd=ROOT, text=True).strip() == blob
+    assert _git_diff(INTEGRATION_MAIN, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
 
 
