@@ -16,6 +16,12 @@ owns the Sun and the nine planets/Moon) whatever official files the user has put
 Chain: body -> orbit centre (external file) -> SSB (DE440), all ICRF, km, km/s, TDB, geometric. Moons are relative to
 their *system barycentre*; the base sky also draws Mars..Neptune at that barycentre.
 
+Anchor and relative part are kept apart. Only the (body, centre) pair is read from an external file; the centre itself
+(system barycentre 4..9 or the Sun) always comes from the base DE440 set, even when the external file carries its own
+copy (nep098_part-1.bsp and ura184_part-3.bsp hold 8 or 7 wrt the SSB from DE442; those segments are never read).
+Each state says which planetary ephemeris its relative part was made with (``relative_ephemeris``) and whether that
+differs from the DE440 anchor (``ephemerides_mixed``); Horizons does the same for these moons.
+
 Every answer is per body and per date, never all-or-nothing. A part that cannot be given is ``None`` with a reason from
 ``REASONS`` and evidence ``"none"``: the caller must keep the schematic there. Evidence words come from the catalogue
 for that exact TDB date; only ``"observed"`` may be shown as such, and it means "computed from an orbit or spin model
@@ -42,6 +48,7 @@ from .spk_ext import SpkFile, comment_area
 from .timescale import RANGE_END_ET, RANGE_START_ET, SkyInstant
 
 SSB, SUN = 0, 10
+ANCHOR_FILE, ANCHOR_EPHEMERIS = "de440.bsp", "DE440"  # the base set every centre is taken from
 REASONS = {
     "no_official_data": "no official ephemeris exists for this date",
     "file_missing": "the external file is not installed",
@@ -81,6 +88,10 @@ class ExtBodyState:
     position_evidence: str
     position_source: str
     position_reason: str  # "" or a key of REASONS
+    relative_source: str  # "<file>: <body> wrt <centre> (<solution>)", "" without a position
+    relative_ephemeris: str | None  # planetary ephemeris the relative orbit was made with; None = not stated
+    anchor_source: str  # "de440.bsp: <centre> wrt 0", "" without a position
+    ephemerides_mixed: bool  # relative part from another planetary ephemeris than the DE440 anchor
     # rotation: v_body = icrf_to_body @ v_icrf; None when the schematic must stay
     icrf_to_body: np.ndarray | None
     rotation_evidence: str
@@ -302,11 +313,17 @@ class ExtendedSky:
         radii, kind, size_source = size_of(b)
         solution = b["orbit"]["solution"]["id"]
         source = file_name(self.catalog, b, b["orbit"]["source"])
+        rel_eph = self.catalog["sources"][b["orbit"]["source"]].get("kernel", {}).get("planetary_ephemeris")
         return ExtBodyState(
             body_id=body_id, naif_id=b["naif_id"], parent_id=b["parent_id"], center_naif_id=c, et_tdb_s=et, day_tdb=day,
             position_km=pos, velocity_km_s=vel, offset_from_center_km=offset, offset_from_parent_km=parent,
-            position_evidence=evidence, position_source="" if reason else f"{source} ({solution}) + de440.bsp",
-            position_reason=reason, icrf_to_body=matrix, rotation_evidence=rot_evidence,
+            position_evidence=evidence, position_source="" if reason else f"{source} ({solution}) + {ANCHOR_FILE}",
+            position_reason=reason,
+            relative_source="" if reason else f"{source}: {self._target(b)} wrt {c} ({solution})",
+            relative_ephemeris=None if reason else rel_eph,
+            anchor_source="" if reason else f"{ANCHOR_FILE}: {c} wrt {SSB}",
+            ephemerides_mixed=not reason and rel_eph not in (None, ANCHOR_EPHEMERIS),
+            icrf_to_body=matrix, rotation_evidence=rot_evidence,
             rotation_source="" if rot_reason else self.catalog["sources"][b["rotation"]["source"]]["title"],
             rotation_reason=rot_reason, meridian_sigma_deg=None if rot_reason else SC.meridian_sigma_deg(b, day),
             radii_km=radii, radii_kind=kind, radii_source=size_source)

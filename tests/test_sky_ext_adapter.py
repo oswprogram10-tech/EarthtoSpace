@@ -206,6 +206,57 @@ def test_window_and_bad_times_are_refused(full):
             full.sky.body_state("io", et)
 
 
+# --------------------------------------------------------------------------------- anchor and relative part
+def test_every_state_names_its_relative_part_and_the_de440_anchor(full):
+    s = full.sky.snapshot(et_of(2464328.5))
+    mixed = set()
+    for k, v in s.items():
+        b = BODIES[k]
+        c, eph = b["orbit"]["center_naif_id"], CAT["sources"][b["orbit"]["source"]].get("kernel", {}).get("planetary_ephemeris")
+        assert v.anchor_source == f"de440.bsp: {c} wrt 0" and v.relative_ephemeris == eph
+        assert v.relative_source.startswith(f"{file_name(CAT, b, b['orbit']['source'])}: ") and f" wrt {c} (" in v.relative_source
+        if v.ephemerides_mixed:
+            mixed.add(k)
+    assert mixed == {"ariel", "umbriel", "titania", "oberon", "miranda", "triton", "bennu"}  # DE442 x6, DE424
+    assert s["triton"].relative_source == "nep098_part-1.bsp: 801 wrt 8 (nep098)" and s["triton"].relative_ephemeris == "DE442"
+    assert s["io"].relative_ephemeris == "DE440" and not s["io"].ephemerides_mixed
+    assert s["ceres"].relative_ephemeris is None and not s["ceres"].ephemerides_mixed  # Horizons: not stated
+    s = full.sky.body_state("bennu", instant_from_tdb_calendar(1850, 1, 1.0).et)  # no position: nothing is named
+    assert (s.relative_source, s.relative_ephemeris, s.anchor_source, s.ephemerides_mixed) == ("", None, "", False)
+
+
+def test_the_centre_comes_from_the_base_set_only(full):
+    class Shifted(StubSpk):
+        def state(self, target, center, et):
+            p, v = super().state(target, center, et)
+            return (p + np.array([1.0, -2.0, 0.5]), v) if target == 8 else (p, v)
+    sky = ExtendedSky(full.dir, SimpleNamespace(spk=Shifted(), kernel_dir=full.dir), full.cat)
+    for et, _, _ in rows("triton", "wrt_center"):
+        a, b = full.sky.body_state("triton", et), sky.body_state("triton", et)
+        assert np.array_equal(a.offset_from_center_km, b.offset_from_center_km)
+        assert np.allclose(b.position_km - a.position_km, [1.0, -2.0, 0.5], rtol=0, atol=1e-6)
+
+
+def test_a_de442_centre_carried_in_the_moon_file_is_never_read(own, full):
+    """nep098_part-1.bsp also holds 8, 10, 3 wrt 0, 399 wrt 3 and 899 wrt 8 from DE442. Here those segments are
+    broken (NaN): Triton must still be answered, bit for bit as without them, because only 801 wrt 8 is read."""
+    folder, cat = own
+    segs = [line_segment(801, 8, et, p, v) for et, p, v in rows("triton", "wrt_center")]
+    junk = np.full((2, 3, 4), np.nan)
+    for t, c in ((8, 0), (10, 0), (3, 0), (399, 3), (899, 8)):
+        segs.append(cheb_segment(t, c, junk, et_of(2391644.5), 5e9))
+    raw = spk_bytes(segs)
+    (folder / "nep098_part-1.bsp").write_bytes(raw)
+    cat["sources"]["spk_nep098_part1"]["kernel"].update(bytes=len(raw), md5=hashlib.md5(raw).hexdigest())
+    sky = open_sky(folder, cat)
+    assert sky.files["nep098_part-1.bsp"].status == "ok"
+    for et, _, _ in rows("triton", "wrt_center"):
+        a, b = full.sky.body_state("triton", et), sky.body_state("triton", et)
+        assert np.array_equal(a.position_km, b.position_km) and np.array_equal(a.velocity_km_s, b.velocity_km_s)
+    with pytest.raises(DafError):  # the broken centre is really broken: reading it would have failed
+        sky._spk["nep098_part-1.bsp"].state(8, 0, et_of(2464328.5))
+
+
 # ------------------------------------------------------------------------------------------------------ rotation
 def test_rotation_classes(full):
     s = full.sky.snapshot(et_of(2391644.5))
