@@ -181,9 +181,13 @@ class ResolveIndependenceCommand(Command):
     choice: str = "GRANT_AUTONOMY"
     priority: int = PRIORITY_L1
     type_id: int = 11
+    # ETS-M5C-REGIONAL-COLONY-LAW-R1: whose D03 law an autonomy / federation answer changes. "NATIONAL" = the owner's
+    # national law (M3 behaviour, default); "REGION" = this region only (design v4.4 R2D-APP-11). Others are refused.
+    scope: str = "NATIONAL"
 
     def to_log_key(self) -> str:
-        return f"INDEP:{self.country_id}:{self.region_id}:{self.choice}"
+        tail = "" if self.scope == "NATIONAL" else f":{self.scope}"
+        return f"INDEP:{self.country_id}:{self.region_id}:{self.choice}{tail}"
 
 
 @dataclass(frozen=True, slots=True)

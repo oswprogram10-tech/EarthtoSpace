@@ -38,10 +38,12 @@ from game.core.commands import (
     TreatyActionCommand,
     WithdrawBillCommand,
 )
+from game.politics.independence import crisis_scope
 from game.core.state_diff import StateDiff
 from game.diplomacy import customs_union as _cu
 from game.diplomacy import treaties as _treaties
 from game.politics import civil_transition as _civil
+from game.politics import polity_foundation as _polity
 
 
 def _measured_text(tv, p: int, q: int) -> str:
@@ -253,7 +255,8 @@ class PoliticsPanel(QWidget):
         self._colony_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         ind_l.addWidget(self._colony_table)
 
-        crisis_box = QGroupBox("26주 독립 협상 위기 대응")
+        crisis_box = QGroupBox("26주 독립 협상 위기 대응" + (
+            " (자치·연방은 선택한 거점에만)" if crisis_scope() == "REGION" else ""))
         crisis_l = QHBoxLayout(crisis_box)
         for text, choice in (
             ("자치권 확대", "GRANT_AUTONOMY"),
@@ -305,6 +308,13 @@ class PoliticsPanel(QWidget):
         # the journal is on; the "확인" button is enabled by the rule the engine applies the command with.
         self._journal_tab_index = tabs.addTab(self._build_journal_tab(), "역사 저널 (시험)")
         tabs.setTabVisible(self._journal_tab_index, False)
+        # ETS-M5C-POLITY-FOUNDATION-R1 (opt-in preview): read-only page, no commands. OFF: the tab does not exist.
+        self._polity_tab = None
+        if _polity.enabled():
+            from game.ui.panels.polity_tab import PolityTab
+
+            self._polity_tab = PolityTab()
+            tabs.addTab(self._polity_tab, _polity.TAB_TITLE)
 
         root.addWidget(tabs)
 
@@ -582,6 +592,8 @@ class PoliticsPanel(QWidget):
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
+        if self._polity_tab is not None:
+            self._polity_tab.update_view(diff.polity)
 
         n_ig = len(diff.politics.igs)
         for idx in range(7):
@@ -1169,6 +1181,7 @@ class PoliticsPanel(QWidget):
                 country_id=self._diff.tick.player_country_id,
                 region_id=rid,
                 choice=choice,
+                scope=crisis_scope(),
             )
         )
 

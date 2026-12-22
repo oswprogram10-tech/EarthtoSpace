@@ -25,3 +25,8 @@ saves/
 
 # Local developer data (map builders, M5-D detail kit built from the user's approved originals): never committed.
 /local_data/
+
+# NAIF/JPL kernels for the dated sky (game/sky): never committed or packaged; see assets/sky/kernel_manifest.json.
+*.bsp
+*.bpc
+/assets/sky/kernels/
