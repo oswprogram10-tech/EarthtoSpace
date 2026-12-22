@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import OrderedDict
 
 import numpy as np
 
@@ -198,6 +199,10 @@ class EngineRenderer:
         except Exception:  # noqa: BLE001 - no timer queries on this driver
             self._query = None
         self._dynamic = []  # per-frame buffers to release
+        self.p_model = ctx.program(vertex_shader=S.MODEL_VS, fragment_shader=S.MODEL_FS)
+        self.model_gpu: OrderedDict = OrderedDict()  # ModelRef.key -> GL objects of a registered body model
+        self.models_drawn: list[str] = []  # bodies drawn with their registered model in the last frame
+        self.model_failures: dict = {}  # ModelRef.key -> reason (upload or draw failed: the existing way instead)
 
     # ------------------------------------------------------------------ resources
     def _targets(self, w: int, h: int):
@@ -282,6 +287,116 @@ class EngineRenderer:
     def set_site_sizes(self, halfs: dict) -> None:
         self._halfs = dict(halfs)
 
+    # ------------------------------------------------------------------ registered body models
+    def _release_model(self, key) -> None:
+        g = self.model_gpu.pop(key, None)
+        if g is None:
+            return
+        for o in g["objs"]:
+            try:
+                o.release()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _prune_models(self, fr: RenderFrame) -> None:
+        """Only the models of this frame stay on the GPU (a body that left the frame, changed level, or lost its
+        rights is released here)."""
+        keep = fr.model_keys if fr.model_keys is not None else frozenset()
+        for k in [k for k in self.model_gpu if k not in keep]:
+            self._release_model(k)
+
+    def _model(self, fr: RenderFrame, ref):
+        """GL objects of a registered model (made on first use), or None: the body is drawn the existing way."""
+        g = self.model_gpu.get(ref.key)
+        if g is not None:
+            self.model_gpu.move_to_end(ref.key)
+            return g
+        if ref.key in self.model_failures or fr.models is None:
+            return None
+        mesh = fr.models.get(ref)
+        if mesh is None:
+            return None
+        objs = []
+        try:
+            from .body_mesh import BLEND, CLAMP, fit_image
+
+            t0 = time.perf_counter()
+            limit = int(self.ctx.info.get("GL_MAX_TEXTURE_SIZE", 4096))
+            texs = []
+            for im in mesh.images:
+                a = fit_image(im.rgba, limit)
+                tex = self.ctx.texture((a.shape[1], a.shape[0]), 4, np.ascontiguousarray(a).tobytes(),
+                                       internal_format=0x8C43 if im.srgb else None)  # GL_SRGB8_ALPHA8: sampled linear
+                objs.append(tex)
+                tex.build_mipmaps()
+                tex.filter = (self.mgl.LINEAR_MIPMAP_LINEAR, self.mgl.LINEAR)
+                texs.append(tex)
+            parts = []
+            for p in mesh.parts:
+                vbo = self.ctx.buffer(np.ascontiguousarray(p.vertices, np.float32).tobytes())
+                objs.append(vbo)
+                ibo = self.ctx.buffer(np.ascontiguousarray(p.indices, np.uint32).tobytes())
+                objs.append(ibo)
+                vao = self.ctx.vertex_array(self.p_model, [(vbo, "3f 3f 2f", "in_pos", "in_normal", "in_uv")], ibo,
+                                            index_element_size=4)
+                objs.append(vao)
+                parts.append((vao, p))
+            for _vao, p in parts:  # mirrored repeat is drawn as repeat (presentation)
+                if p.image is not None:
+                    texs[p.image].repeat_x = p.wrap[0] != CLAMP
+                    texs[p.image].repeat_y = p.wrap[1] != CLAMP
+            g = {"objs": objs, "texs": texs, "opaque": [x for x in parts if x[1].alpha_mode != BLEND],
+                 "blend": [x for x in parts if x[1].alpha_mode == BLEND],
+                 "occ_r": mesh.body_radius if (mesh.ring is not None or any(x.kind == "shell" for x in mesh.parts)) else 0.0}
+        except Exception as exc:  # noqa: BLE001 - a model that cannot be uploaded is drawn the existing way
+            for o in objs:
+                try:
+                    o.release()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.model_failures[ref.key] = f"{type(exc).__name__}: {exc}"
+            fr.models.fail(ref, f"GPU 올리기 실패: {type(exc).__name__}: {exc}")
+            return None
+        self.model_gpu[ref.key] = g
+        self.uploads_ms[ref.key] = (time.perf_counter() - t0) * 1000.0
+        return g
+
+    def _draw_model(self, fr: RenderFrame, bd, g, tfbo) -> None:
+        mgl, p = self.mgl, self.p_model
+        ref = bd.model
+        scale = ref.metres_per_unit * bd.display
+        rot = np.asarray(bd.rot, np.float64)
+        p["u_rot"].write(np.asarray(bd.rot, np.float32).T.tobytes())
+        p["u_center"].value = bd.center
+        p["u_scale"].value = float(scale)
+        p["u_view"].write(fr.view_rot.T.tobytes())
+        p["u_proj"].write(fr.proj.T.tobytes())
+        p["u_near"].value, p["u_far"].value = fr.near, fr.far
+        sun_b = rot.T @ np.asarray(bd.sun_dir, np.float64)
+        p["u_sun_b"].value = tuple((sun_b / max(np.linalg.norm(sun_b), 1e-12)).astype(np.float32))
+        p["u_si"].value = bd.sun_intensity
+        p["u_ambient"].value = fr.ambient
+        p["u_star"].value = 1 if bd.style == "star" else 0
+        p["u_occ_r"].value = float(g["occ_r"] * scale)
+        p["u_tex"].value = 0
+        self.ctx.scissor = None
+        for group, write_depth in ((g["opaque"], True), (g["blend"], False)):
+            if not group:
+                continue
+            tfbo.depth_mask = write_depth
+            for vao, part in group:
+                p["u_base"].value = part.base_color
+                p["u_alpha_mode"].value = part.alpha_mode
+                p["u_cutoff"].value = part.alpha_cutoff
+                p["u_ring_part"].value = 1 if part.kind == "ring" else 0
+                has = part.image is not None and part.has_uv
+                p["u_has_tex"].value = 1 if has else 0
+                if has:
+                    g["texs"][part.image].use(0)
+                vao.render(mgl.TRIANGLES)
+        tfbo.depth_mask = True
+        self.models_drawn.append(bd.id)
+
     # ------------------------------------------------------------------ frame
     def render(self, fbo, viewport, frame: RenderFrame) -> None:
         if self._released:
@@ -345,6 +460,8 @@ class EngineRenderer:
             self._lines(fr, [(pts, (0.22, 0.3, 0.42, 0.55), 1) for pts in fr.orbit_lines], 0.0)
             ctx.enable(mgl.DEPTH_TEST)
 
+        self.models_drawn = []
+        self._prune_models(fr)
         p = self.p_body
         p["u_cam"].write(cam3.T.tobytes())
         p["u_tan"].value = tanv
@@ -354,9 +471,15 @@ class EngineRenderer:
         p["u_tex"].value = 0
         self.body_px = 0  # pixels the body passes cover (scissored), for the perf report
         for bd in fr.bodies:
+            g = self._model(fr, bd.model) if bd.model is not None else None
+            if g is not None and bd.style != "star":  # the registered mesh replaces the analytic body (and rings)
+                self._draw_model(fr, bd, g, tfbo)
+                continue
             rect = screen_rect(bd.ro, bound_radius(bd.style, bd.flattening, bd.rings.outer if bd.rings is not None else None),
                                (r, u, f), tanv, w, h)
             if rect is None:
+                if g is not None:
+                    self._draw_model(fr, bd, g, tfbo)
                 continue  # nothing of it on screen
             ctx.scissor = rect
             self.body_px += rect[2] * rect[3]
@@ -394,6 +517,9 @@ class EngineRenderer:
             else:
                 p["u_ring"].value = (0.0, 0.0, 0.0, 0.0)
             self.v_body.render(mgl.TRIANGLES, 3)
+            if g is not None:  # the star: its glow stays, the model is its disc
+                self._draw_model(fr, bd, g, tfbo)
+                p = self.p_body
         ctx.scissor = None
 
         if fr.guide_lines:  # after the bodies, depth-tested: hidden where a body is in front
@@ -525,7 +651,10 @@ class EngineRenderer:
         self._released = True
         objs = [self.quad, self.p_body, self.p_sky, self.p_comp, self.p_line, self.p_mark, self.p_terr, self.p_sea,
                 self.p_prop, self.v_body, self.v_sky, self.v_comp, self.corners, self.box_vbo, self.box_ibo]
-        objs += list(self.textures.values()) + self._dynamic
+        objs += list(self.textures.values()) + self._dynamic + [self.p_model]
+        for g in self.model_gpu.values():
+            objs += g["objs"]
+        self.model_gpu.clear()
         for st in self.sites.values():
             objs += [st["vbo"], st["ibo"], st["vao"], st["field"]]
             if st["shadow"] is not None:

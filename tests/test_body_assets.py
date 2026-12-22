@@ -341,10 +341,17 @@ def test_unexpected_error_is_a_fallback(env, monkeypatch):
     assert reg.available("io") == (False,) * 3 and "CHECK_FAILED" in reg.why("io")[-1]
 
 
-def test_nothing_in_the_game_uses_it_yet():
-    hits = [p for d in ("game", "build") for p in (ROOT / d).rglob("*.py")
-            if "body_assets" in p.read_text(encoding="utf-8") and p.parent.name != "body_assets"]
-    assert not hits, hits
+# The render hook R1 (m5d/s10-body-render-hook-r1) is the registry's first and only user: the engine 1.0 files
+# below, behind their own default-OFF switch ETS_M5D_BODY_RENDER (tests/test_engine1_body_models.py checks that
+# nothing imports the registry while it is off). Anything else in the game must still not use it.
+REGISTRY_USERS = {"game/engine1/body_mesh.py", "game/engine1/adapters/body_models.py",
+                  "game/engine1/adapters/model_view.py"}
+
+
+def test_only_the_engine_render_hook_uses_it():
+    hits = {p.relative_to(ROOT).as_posix() for d in ("game", "build") for p in (ROOT / d).rglob("*.py")
+            if "body_assets" in p.read_text(encoding="utf-8") and p.parent.name != "body_assets"}
+    assert hits == REGISTRY_USERS, hits
 
 
 # ---------------------------------------------------------------------- tool
