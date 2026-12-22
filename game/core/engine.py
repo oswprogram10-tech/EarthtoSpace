@@ -440,7 +440,7 @@ class SimulationCore:
         ideology_diplomacy: bool | None = None,
         relief_pilot: bool | None = None,
         civil_journal: bool | None = None,
-        m5b_settlement: bool | None = None,
+        m5b_settlement: bool | str | None = None,
         m5b_power: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,

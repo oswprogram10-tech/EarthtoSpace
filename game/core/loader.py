@@ -113,7 +113,7 @@ def load_scenario_into_state(
     ideology_diplomacy: bool | None = None,
     relief_pilot: bool | None = None,
     civil_journal: bool | None = None,
-    m5b_settlement: bool | None = None,
+    m5b_settlement: bool | str | None = None,
     m5b_power: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
@@ -588,7 +588,8 @@ def load_scenario_into_state(
 
     _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
     # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the 2035 Shackleton uncrewed test start (OFF unless m5b_settlement=True;
-    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting
+    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting.
+    # ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1: m5b_settlement="m5b_arcadia_passengers" = the Arcadia passenger test instead
     from game.space.settlement import maybe_enable as _settle_maybe_enable
 
     _settle_maybe_enable(state, m5b_settlement, str(raw.get("scenario_id", "")))
