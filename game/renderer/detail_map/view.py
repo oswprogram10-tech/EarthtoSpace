@@ -4,7 +4,9 @@ Left drag orbits, right/middle drag pans, the wheel moves the detail camera (nev
 holds the "지구본으로 돌아가기" button. When the scene or a model is missing the page says so in words and
 draws nothing (no stand-in shapes, no success message). R4: when the GL context or renderer cannot start
 (initializeGL), the page also says so in Korean in place of its normal title, instead of an empty single-colour
-area; the raw exception stays in DetailGL.error (never shown, it can hold local paths).
+area; the raw exception stays in DetailGL.error (never shown, it can hold local paths). A failure while drawing (the
+first frame, any later one, after a resize) is handled the same way: the GPU objects are released once, the page says
+that drawing stopped, and going back and opening the map again work as usual.
 """
 
 from __future__ import annotations
@@ -16,11 +18,14 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 
 from game.ui.elided_label import ElidedLabel
 
+from .glcontext import GpuObjects
 from .scene import DetailScene
 
 
 GL_FAILED_MESSAGE = ("이 화면에서 상세 지도 그래픽(OpenGL 3.3)을 시작하지 못해 상세 지도를 표시할 수 없습니다. "
                      "위의 '지구본으로 돌아가기'로 돌아갈 수 있습니다. 게임 데이터는 바뀌지 않았습니다.")
+DRAW_FAILED_MESSAGE = ("상세 지도를 그리는 도중 그래픽 오류가 나서 표시를 멈췄습니다. 위의 '지구본으로 돌아가기'로 돌아간 뒤 "
+                       "다시 열 수 있습니다. 게임 데이터는 바뀌지 않았습니다.")
 
 
 def asset_note(scene: DetailScene | None) -> str:
@@ -33,50 +38,78 @@ def asset_note(scene: DetailScene | None) -> str:
 
 
 class DetailGL(QOpenGLWidget):
-    gl_failed = Signal()  # initializeGL could not start the context / renderer (details: self.error)
+    gl_failed = Signal()  # starting or drawing failed; sent once (which: self.draw_failed, details: self.error)
 
     def __init__(self, scene: DetailScene, parent=None) -> None:
         super().__init__(parent)
         self.scene = scene
         self.ctx = None
-        self.renderer = None
+        self._gpu = GpuObjects()
+        self._closed = False  # the page was left: nothing is started or drawn any more
         self.camera = None
         self.error = ""
+        self.draw_failed = False  # the failure in self.error came from drawing, not from starting
         self.last_stats: dict = {}
         self._drag = None
         self.setMinimumSize(320, 240)
 
+    @property
+    def renderer(self):
+        return self._gpu.renderer
+
+    @property
+    def gpu_releases(self) -> int:
+        return self._gpu.releases
+
+    @property
+    def release_note(self) -> str:
+        """Why GPU objects could not be released with GL calls ("" when they were, or there were none)."""
+        return self._gpu.note
+
     def initializeGL(self) -> None:  # noqa: N802 - Qt API
+        if self._closed or self.error or self.renderer is not None:
+            return  # failed once: stay failed (Qt may call again for a new context); the next entry is a new widget
         try:
             import moderngl
 
             from .renderer import DetailRenderer
 
             self.ctx = moderngl.create_context(require=330)
-            self.renderer = DetailRenderer(self.ctx, self.scene)
+            self._gpu.adopt(self.context())
+            self._gpu.renderer = DetailRenderer(self.ctx, self.scene)
             if self.camera is None:
                 self.camera = self.renderer.default_camera()
         except Exception as exc:  # no GL 3.3: say so, draw nothing
-            self.error = f"{type(exc).__name__}: {exc}"
-            self.renderer = None
-            self.gl_failed.emit()  # R4: to the page that shows this widget (it replaces its normal title)
+            self._fail(exc, drawing=False)
+
+    def _fail(self, exc: Exception, drawing: bool) -> None:
+        """Stop for good: free the GPU objects now (Qt's call left this widget's context current), then tell the page
+        (R4: it replaces its normal title). The raw text is kept for diagnosis only."""
+        self.error, self.draw_failed = f"{type(exc).__name__}: {exc}", drawing
+        self._release()
+        self.gl_failed.emit()
 
     def paintGL(self) -> None:  # noqa: N802 - Qt API
         if self.renderer is None or self.camera is None:
             return
-        fbo = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
-        w, h = fbo.size  # Qt's own size: it rounds width x scaling, int() lost a pixel at 125%
-        self.last_stats = self.renderer.render(fbo, w, h, self.camera)
+        try:
+            fbo = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
+            w, h = fbo.size  # Qt's own size: it rounds width x scaling, int() lost a pixel at 125%
+            self.last_stats = self.renderer.render(fbo, w, h, self.camera)
+        except Exception as exc:  # noqa: BLE001 - never out of Qt's paint call
+            self._fail(exc, drawing=True)
+
+    def _release(self) -> None:
+        self.ctx = None
+        try:
+            self._gpu.release()
+        except Exception as exc:  # noqa: BLE001 - noted: it must stop neither the failure message nor closing the window
+            self._gpu.note = f"해제 실패 — {type(exc).__name__}: {exc}"
 
     def release_gpu(self) -> None:
-        if self.renderer is None:
-            return
-        self.makeCurrent()
-        try:
-            self.renderer.release()
-        finally:
-            self.doneCurrent()
-        self.renderer = None
+        """The page is being left. Releases once, in the context that made the objects; safe to call again."""
+        self._closed = True
+        self._release()
 
     # ------------------------------------------------------------------ input (detail camera only)
     def mousePressEvent(self, ev: QMouseEvent) -> None:  # noqa: N802
@@ -106,13 +139,13 @@ class DetailGL(QOpenGLWidget):
 class DetailMapView(QWidget):
     exit_requested = Signal()
 
-    failed = Signal(str)  # R4: the Korean message shown on this page when its GL could not start
+    failed = Signal(str)  # R4: the Korean message shown on this page when its GL could not start or stopped drawing
 
     def __init__(self, scene: DetailScene | None, message: str = "", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("DetailMapView")
         self.scene = scene
-        self.failure = ""  # the message this page shows after a GL start failure ("" while it works)
+        self.failure = ""  # the message this page shows after a GL start/draw failure ("" while it works)
         self._released = False
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -153,25 +186,27 @@ class DetailMapView(QWidget):
         self.lbl_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if scene is not None:
             self.gl = DetailGL(scene)
-            # queued: the page changes after Qt's initializeGL call has returned, not inside it
+            # queued: the page changes after Qt's initializeGL/paintGL call has returned, not inside it
             self.gl.gl_failed.connect(self._on_gl_failed, Qt.ConnectionType.QueuedConnection)
             lay.addWidget(self.gl, 1)
             self.lbl_message.setVisible(False)
         lay.addWidget(self.lbl_message, 1)
 
     def _on_gl_failed(self) -> None:
-        """The GL area could not start: show the reason in words instead of an empty area and the normal title.
+        """The GL area could not start or draw: show it in words instead of an empty area and the normal title.
         A page already left (released) ignores a late report, so it can never reach a newer page."""
         if self._released or self.failure:
             return
-        self.failure = GL_FAILED_MESSAGE
+        drawing = self.gl is not None and self.gl.draw_failed
+        self.failure = DRAW_FAILED_MESSAGE if drawing else GL_FAILED_MESSAGE
         name = self.scene.name if self.scene is not None else "상세 지도"
-        self.lbl_title.setText(f"상세 지도(시험) · {name} — 그래픽을 시작하지 못했습니다")
-        self.lbl_message.setText(GL_FAILED_MESSAGE)
+        self.lbl_title.setText(f"상세 지도(시험) · {name} — "
+                               + ("그리는 도중 멈췄습니다" if drawing else "그래픽을 시작하지 못했습니다"))
+        self.lbl_message.setText(self.failure)
         self.lbl_message.setVisible(True)
         if self.gl is not None:
             self.gl.setVisible(False)
-        self.failed.emit(GL_FAILED_MESSAGE)
+        self.failed.emit(self.failure)
 
     def release(self) -> None:
         self._released = True
