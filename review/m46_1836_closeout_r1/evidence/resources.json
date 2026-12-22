@@ -1,0 +1,40 @@
+{
+ "schema": "ets.m46.1836_closeout_evidence.v1",
+ "domain": "resources",
+ "note": "Hand-registered inputs of ETS-M46-FINAL (closeout R1), resources only. Facts, dates and URLs are those of the producer's instruction of 2026-12-22; the source documents were NOT re-read in this environment (their hosts do not resolve from it). Cited, not copied. Locations are checked on the 1836 world UID grid (assets/maps/history/world_1836/world_1836_uid.npz) at the listed check points: the point and every land cell within 3 grid cells must belong to the named state. The check-point coordinates are general place-name coordinates, NOT read from the sources (assumption, marked). A new row is only 'known_undeveloped': amount null (unknown, never 0), no facility, stock, production or money.",
+ "reread_here": false,
+ "add": [
+  {"deposit_id": "ets36_south_cape", "resource": "coal", "resource_name_ko": "석탄",
+   "name_ko": "사우스케이프·사우스이스트케이프 석탄", "status": "known_undeveloped",
+   "state_uid": 421416898, "state_code": "hist1836.GBR_VAN_DIEMENS_LAND",
+   "source_summary": "남부 태즈메이니아 사우스케이프·사우스이스트케이프 일대 석탄: 1793년 기록, 1826년 조사. 1836년 시작 때 알려졌으나 개발되지 않음. 플렁킷 포인트 탄광(ets36_plunkett)과 별개 광상",
+   "refs": ["https://www.mrt.tas.gov.au/mrtdoc/dominfo/download/GSB50/GSB50.pdf#page=26",
+            "https://www.mrt.tas.gov.au/mrtdoc/dominfo/download/UR1986_22/UR1986_22.pdf#page=2"],
+   "check_points": [{"name": "South East Cape", "lat": -43.643, "lon": 146.827},
+                    {"name": "South Cape Bay", "lat": -43.62, "lon": 146.70},
+                    {"name": "Recherche Bay (Catamaran)", "lat": -43.56, "lon": 146.93}],
+   "same_state_as": ["ets36_plunkett"]},
+  {"deposit_id": "ets36_goodna_ipswich", "resource": "coal", "resource_name_ko": "석탄",
+   "name_ko": "구드나–입스위치 노두 석탄", "status": "known_undeveloped",
+   "state_uid": 37335339, "state_code": "hist1836.GBR_MORETON_BAY",
+   "source_summary": "모턴베이 구드나–입스위치 일대 석탄: 1825년 노두 관찰(확인됨). 채굴 시작은 1843년 구드나, 입스위치 탄전 개발은 1850년대 초로 서로 구분함. 1824년이라는 연도는 확인되지 않아 쓰지 않음. 1836년 시작 때는 알려졌으나 개발되지 않음(생산 중으로 보지 않음)",
+   "correction_r2_23": "ETS-M46-R2-23 정정(근거 기록만): R1의 '1824~25년 확인, 상업 채굴은 1840년대'를 위 문구로 바꿈. 미확인 1824년 삭제, 1825년 노두 관찰·1843년 구드나 채굴 시작·1850년대 초 입스위치 탄전 개발을 구분. 연도는 제작자 지시(2026-12) 그대로이며 이 환경에서 출처를 다시 읽지 못함(호스트 미해결). 상태(known_undeveloped)·수량(null)·위치는 바꾸지 않음",
+   "refs": ["https://qhr.detsi.qld.gov.au/asset/?slug=qld-602566-klondyke-coke-c40338"],
+   "check_points": [{"name": "Goodna", "lat": -27.610, "lon": 152.898},
+                    {"name": "Ipswich", "lat": -27.616, "lon": 152.760},
+                    {"name": "Bundamba", "lat": -27.606, "lon": 152.810},
+                    {"name": "Redbank", "lat": -27.600, "lon": 152.870}],
+   "same_state_as": []}
+ ],
+ "hold": [
+  {"name": "Margherita coal", "state_code": "hist1836.GBR_ASSAM",
+   "reason": "HOLD: the particular mine's location could not be confirmed; no row is made (the state code is only where it would belong, not a verified location)"}
+ ],
+ "record_only": [
+  {"name": "Apple Creek iron", "state_code": "hist1836.USA_MISSOURI",
+   "reason": "Research record only: no supported resource key for it in data v1 and mine operation not verified; no row is made"}
+ ],
+ "unchanged": [
+  {"deposit_id": "ets36_plunkett", "reason": "Existing official row (PR #19) kept byte for byte; the penal-labour status of the site is an industry question (see industry.json), not a change to the deposit row"}
+ ]
+}
