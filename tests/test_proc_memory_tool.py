@@ -96,6 +96,8 @@ def test_linux_status_figures():
     assert (round(now, 2), round(peak, 2)) == (560.84, 573.69)
     with pytest.raises(M.MemoryProbeError):
         M.linux_mib("Name:\tpython\n")
+    kb = M.linux_status_kb(text + "RssAnon:\t  265712 kB\nRssFile:\t  308588 kB\n")
+    assert kb == {"VmHWM": 587456.0, "VmRSS": 574300.0, "RssAnon": 265712.0, "RssFile": 308588.0}
 
 
 def test_this_process_is_measured():

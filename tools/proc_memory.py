@@ -62,28 +62,38 @@ def windows_mib(kernel32=None, psapi=None, last_error=None) -> tuple[float, floa
     return c.WorkingSetSize / MIB, c.PeakWorkingSetSize / MIB
 
 
-def linux_mib(status_text: str | None = None) -> tuple[float, float]:
+def linux_status_kb(status_text: str | None = None) -> dict:
     if status_text is None:
         with open("/proc/self/status", encoding="ascii", errors="replace") as f:
             status_text = f.read()
     kb = {}
     for line in status_text.splitlines():
         key, _, rest = line.partition(":")
-        if key in ("VmRSS", "VmHWM"):
+        if key in ("VmRSS", "VmHWM", "RssAnon", "RssFile") and rest.split():
             kb[key] = float(rest.split()[0])
+    return kb
+
+
+def linux_mib(status_text: str | None = None) -> tuple[float, float]:
+    kb = linux_status_kb(status_text)
     if not kb.get("VmRSS") or not kb.get("VmHWM"):
         raise MemoryProbeError(0, "VmRSS / VmHWM missing in /proc/self/status")
     return kb["VmRSS"] / 1024.0, kb["VmHWM"] / 1024.0
 
 
 def memory_mib() -> dict:
-    """{"now_mib", "peak_mib", "method"}; raises MemoryProbeError when it cannot be measured."""
+    """{"now_mib", "peak_mib", "method"} (Linux adds "anon_mib", "file_mib"); raises MemoryProbeError when it cannot
+    be measured."""
     if sys.platform == "win32":
         now, peak = windows_mib()
         method = "GetProcessMemoryInfo working set"
     elif sys.platform.startswith("linux"):
         now, peak = linux_mib()
         method = "/proc/self/status VmRSS/VmHWM"
+        kb = linux_status_kb()
+        if "RssAnon" in kb and "RssFile" in kb:  # file pages include mapped kernel files (vary with the disk cache)
+            return {"now_mib": round(now, 2), "peak_mib": round(peak, 2), "method": method,
+                    "anon_mib": round(kb["RssAnon"] / 1024.0, 2), "file_mib": round(kb["RssFile"] / 1024.0, 2)}
     else:
         import resource
 
