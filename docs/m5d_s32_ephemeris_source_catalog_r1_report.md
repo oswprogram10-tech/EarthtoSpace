@@ -64,18 +64,18 @@ DE440으로 날짜별 위치를 낼 수 없는 32개 천체를 1836-01-01부터 
 | 유로파 `europa` | 502 | 목성 / 5 | jup365.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1560.8 (±0.3) · 관측 (`ssd_sat_phys`) | A |
 | 가니메데 `ganymede` | 503 | 목성 / 5 | jup365.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 2631.2 (±1.7) · 관측 (`ssd_sat_phys`) | A |
 | 칼리스토 `callisto` | 504 | 목성 / 5 | jup365.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 2410.3 (±1.5) · 관측 (`ssd_sat_phys`) | A |
-| 타이탄 `titan` | 606 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 2574.76 (±0.02) · 관측 (`ssd_sat_phys`) | A |
-| 엔셀라두스 `enceladus` | 602 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 252.1 (±0.2) · 관측 (`ssd_sat_phys`) | A |
-| 레아 `rhea` | 605 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 763.5 (±0.6) · 관측 (`ssd_sat_phys`) | A |
-| 이아페투스 `iapetus` | 608 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 734.3 (±2.8) · 관측 (`ssd_sat_phys`) | A |
-| 미마스 `mimas` | 601 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 198.2 (±0.4) · 관측 (`ssd_sat_phys`) | A |
-| 테티스 `tethys` | 603 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 531.1 (±0.6) · 관측 (`ssd_sat_phys`) | A |
-| 디오네 `dione` | 604 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2022 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 561.4 (±0.4) · 관측 (`ssd_sat_phys`) | A |
-| 미란다 `miranda` | 705 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1948 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 235.8 (±0.7) · 관측 (`ssd_sat_phys`) | A |
-| 아리엘 `ariel` | 701 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1851 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 578.9 (±0.6) · 관측 (`ssd_sat_phys`) | A |
-| 움브리엘 `umbriel` | 702 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1851 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 584.7 (±2.8) · 관측 (`ssd_sat_phys`) | A |
-| 티타니아 `titania` | 703 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 788.9 (±1.8) · 관측 (`ssd_sat_phys`) | A |
-| 오베론 `oberon` | 704 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2025 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 761.4 (±2.6) · 관측 (`ssd_sat_phys`) | A |
+| 타이탄 `titan` | 606 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 2574.76 (±0.02) · 관측 (`ssd_sat_phys`) | A |
+| 엔셀라두스 `enceladus` | 602 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 252.1 (±0.2) · 관측 (`ssd_sat_phys`) | A |
+| 레아 `rhea` | 605 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 763.5 (±0.6) · 관측 (`ssd_sat_phys`) | A |
+| 이아페투스 `iapetus` | 608 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 734.3 (±2.8) · 관측 (`ssd_sat_phys`) | A |
+| 미마스 `mimas` | 601 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 198.2 (±0.4) · 관측 (`ssd_sat_phys`) | A |
+| 테티스 `tethys` | 603 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 531.1 (±0.6) · 관측 (`ssd_sat_phys`) | A |
+| 디오네 `dione` | 604 | 토성 / 6 | sat441.bsp | 1836 구분 불명 → 2021 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 561.4 (±0.4) · 관측 (`ssd_sat_phys`) | A |
+| 미란다 `miranda` | 705 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1948 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 235.8 (±0.7) · 관측 (`ssd_sat_phys`) | A |
+| 아리엘 `ariel` | 701 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1851 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 578.9 (±0.6) · 관측 (`ssd_sat_phys`) | A |
+| 움브리엘 `umbriel` | 702 | 천왕성 / 7 | ura184_part-3.bsp | 1836 예측 → 1851 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 584.7 (±2.8) · 관측 (`ssd_sat_phys`) | A |
+| 티타니아 `titania` | 703 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 788.9 (±1.8) · 관측 (`ssd_sat_phys`) | A |
+| 오베론 `oberon` | 704 | 천왕성 / 7 | ura184_part-3.bsp | 1836 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 761.4 (±2.6) · 관측 (`ssd_sat_phys`) | A |
 | 트리톤 `triton` | 801 | 해왕성 / 8 | nep098_part-1.bsp | 1836 예측 → 1846 구분 불명 → 2026 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1352.6 (±2.4) · 관측 (`ssd_sat_phys`) | A |
 | 명왕성 `pluto` | 999 | 태양 / 9 | plu060.bsp | 1836 예측 → 1978 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 1188.3 (±1.6) · 관측 (`horizons`) | A |
 | 카론 `charon` | 901 | 명왕성 / 9 | plu060.bsp | 1836 예측 → 1978 구분 불명 → 2024 예측 | 극·자오선·속도 전부 · 근사 (`pck00011`) | 606 (±0.5) · 관측 (`ssd_sat_phys`) | A |
@@ -133,7 +133,7 @@ Horizons가 준 1σ 값 중 가장 큰 방향(대부분 진행 방향)이다. �
 ## 6. 다음 렌더러 작업에 필요한 것
 
 1. **위성 20개와 명왕성**: 위성 커널 6개(합계 약 4.37 GB, R1의 3.65 GB에서 트리톤 파일이 nep098_part-1로 바뀜)가 필요하다. 파일 머리말을 직접 읽어 확인한 결과 모두 SPK 2형, ICRF라서 `game/sky/daf.py`가 이미 지원하는 형식이다. 실제 파일로 읽어 보지는 않았다.
-2. **천왕성 위성**: `ura184_part-3.bsp`는 DE442로 만들었다. DE440의 천왕성계 중심에 더하면 두 자료가 섞인다. 차이는 재지 않았다.
+2. **천왕성 위성**: `ura184_part-3.bsp`는 DE442로 만들었다. 큰 위성 5개(701–705)의 궤도 해는 파일 안 구간 이름대로 URA182.21(2024-05-21 작성, Jacobson & Park 2025)이고, 파일 이름의 URA184는 작은 위성 갱신을 함께 담은 배포판 이름이다(R5 정정). DE440의 천왕성계 중심에 더하면 두 자료가 섞인다. 차이는 재지 않았다.
 3. **소천체 10개**(베누 제외): Horizons에서 SPK를 새로 만들어야 한다. 이 파일은 차분표 형식이라 현재 읽기 코드로는 못 읽는다. 읽기 코드를 추가하거나 승인된 변환 절차를 정해야 한다. 생성 요청은 하지 않았고, 1836년과 2100년의 벡터가 나오는 것만 확인했다.
 4. **세레스·팔라스·베스타·히기에이아·프시케의 대안**: NAIF의 `codes_300ast_20100725.bsp`가 전 기간을 담지만 2010년 자료, DE405 기준, 13형이라 역시 현재 코드로 못 읽는다.
 5. **팔라스**: `pck00011.tpc`에 회전은 있고 반지름이 없다. 현재 `IauModel`은 반지름이 없으면 거부하므로 크기를 따로 넣는 처리가 필요하다.
@@ -166,7 +166,7 @@ Horizons가 준 1σ 값 중 가장 큰 방향(대부분 진행 방향)이다. �
 | `spk_mar099` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099.bsp> | Brozovic, Jacobson & Park 2025, AJ 170, 1; https://doi.org/10.3847/1538-3881/addab4 | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_jup365` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp> | Jacobson 2021 (JPL internal, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html) | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_sat441` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp> | Jacobson 2022, AJ 164, 199; https://doi.org/10.3847/1538-3881/ac90c9 | file header only (segment list by HTTP range, no ephemeris data) |
-| `spk_ura184_part3` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp> | Brozovic 2025 (URA184, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html) | file header only (segment list by HTTP range, no ephemeris data) |
+| `spk_ura184_part3` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-3.bsp> | URA182 (Jacobson & Park 2025, AJ 169(2):65-82) in the URA184 part-3 file (Brozovic 2025, listed at https://ssd.jpl.nasa.gov/sats/ephem/files.html) | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_nep098_part1` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp> | Brozovic & Jacobson 2026, NEP098 (Horizons/NAIF 전달, https://ssd.jpl.nasa.gov/sats/ephem/files.html); NAIF 병합 2026-07-13 | 구간 목록과 시험 시각 10개에 필요한 레코드만 HTTP 범위 읽기; .cmt·.mrg 전체 |
 | `spk_nep097` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097.bsp> | Brozovic & Jacobson 2022, AJ 163, 241 (irregular moons); Jacobson 2009, AJ 137, 4322 (Triton); list at https://ssd.jpl.nasa.gov/sats/ephem/files.html | file header only (segment list by HTTP range, no ephemeris data) |
 | `spk_plu060` | <https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp> | Brozovic & Jacobson 2024, AJ 167, 256; https://doi.org/10.3847/1538-3881/ad39f0 | file header only (segment list by HTTP range, no ephemeris data) |
