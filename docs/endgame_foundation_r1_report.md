@@ -80,6 +80,8 @@
   - 화면 테스트 7개(`test_device_pixels` 2, `test_engine1_app`, `test_engine1_dated_app`, `test_m5d_detail_draw_failure`, `test_m5d_giants_runtime`, `test_windows_closeout`): main `68f00aa`에서도 똑같이 실패한다. 이 컨테이너의 Qt 화면 라이브러리가 없거나 프로그램이 Qt에서 중단되기 때문이다.
   - 성능 측정 2개(`test_ai_m2::test_ai_tick_overhead`, `test_m1_suite::test_determinism_and_benchmark`): 기준 실행과 동시에 돌 때만 실패했고, 한가할 때 다시 돌리니 통과했다.
 
+- **R1.1, main `ca42ccc` 병합 후 다시 확인**: 전체 빠른 테스트를 파일마다 따로 돌렸다(186개 파일). 3,129개 통과, 7개 실패, 103개 건너뜀. 실패 7개는 위와 같은 화면 테스트 7개(main에서도 이 컨테이너에서 실패)다. 느린 실제 실행 3개 통과(75초, 다른 작업 없이). #32 범위 검사(CI와 같은 `M46_SCOPE_REQUIRED=1`) 33개 통과.
+
 ### 3.4 마일스톤 관측 6건 (R1.1)
 
 1957·2035 AI 켬 × 시드 42·777·1000을 0주부터 2100 W01까지 한 주씩 지켜봤다(읽기만 함, 각 662~674초 / 324~336초). 6건 모두 2100 W01의 보상 목록과 국가별 달성 기록이 기준 실행 18건 중 같은 실행의 기록과 완전히 같았다. 같은 주 2개국 이상 공동 달성은 0번이었다.
