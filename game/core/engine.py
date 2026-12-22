@@ -395,6 +395,9 @@ def _region_index_of_uid(st: SimState, region_uid: int) -> int:
 M5B_LUNAR_BASE_START_YEAR = 2035
 M5B_LUNAR_BASE_CODES: frozenset[str] = frozenset({"luna_shackleton"})
 
+# stalled_reason of a queued project whose country's construction capacity went to the projects ahead of it this week
+STALL_WAITING_CAPACITY = "WAITING_CAPACITY"
+
 
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
@@ -1059,6 +1062,49 @@ class SimulationCore:
             st.bldg_throttle,
         )
 
+    def _general_supply_this_week(self) -> np.ndarray:
+        """General goods (market, good) that stage 4 will offer this week. Not a forecast: stage 4 sells last week's actual
+        output plus the cargo stage 1 has just landed, and both are fixed before the construction orders are made."""
+        st = self.state
+        n_b = int(st.bldg_id.shape[0])
+        supply = np.zeros((int(st.market_id.shape[0]), GENERAL_GOOD_END), dtype=np.float64)
+        gids = st.bldg_out_good_ids[:n_b]
+        out = st.bldg_prev_tick_actual_output[:n_b]
+        sells = ((st.bldg_is_bankrupt[:n_b] == 0) & (st.bldg_level[:n_b] > 0))[:, None]
+        b, slot = np.nonzero(sells & (gids >= 0) & (gids < GENERAL_GOOD_END) & (out > 0.0))
+        mkt = st.region_market_id[st.bldg_region_id[b]]
+        ok = (mkt >= 0) & (mkt < supply.shape[0])
+        np.add.at(supply, (mkt[ok], gids[b, slot][ok]), out[b, slot][ok])
+        n_in = min(supply.shape[0], int(st.market_inbound_general_supply.shape[0]))
+        supply[:n_in] += st.market_inbound_general_supply[:n_in, :GENERAL_GOOD_END]
+        return supply
+
+    def _reachable_construction_share(self, item: dict, frac: float, supply: np.ndarray) -> tuple[float, str]:
+        """The most of its planned points this project can make this week, 0..1, and what stops it when that is 0.
+
+        Every material counts at most what the project already holds plus all there is to buy. Materials only: a project
+        whose deposit ran out keeps its capacity as before, because why that happens is a separate question."""
+        st = self.state
+        r = int(item["region_id"])
+        m = int(st.region_market_id[r])
+        held = item.get("materials_buffered", {})
+        share = 1.0
+        for gid_s, mq in sorted(item.get("materials_remaining", {}).items(), key=lambda x: int(x[0])):
+            need = float(mq) * frac
+            if float(mq) <= 1e-9 or need <= 1e-9:
+                continue
+            gid = int(gid_s)
+            if STRATEGIC_MARKET_START <= gid < STRATEGIC_MARKET_END:
+                have = float(st.region_stockpile[r, gid - STOCKPILE_OFFSET])
+            elif 0 <= gid < GENERAL_GOOD_END:
+                have = float(held.get(gid_s, 0.0)) + (float(supply[m, gid]) if 0 <= m < supply.shape[0] else 0.0)
+            else:
+                continue
+            if have <= 1e-9:
+                return 0.0, f"MISSING_{GOOD_CODE_BY_ID[gid]}"
+            share = min(share, have / need)
+        return share, ""
+
     def _prepare_construction_orders(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict[int, tuple[int, float, float]]]:
@@ -1088,6 +1134,8 @@ class SimulationCore:
         cproj_order_qty_l: list[list[float]] = []
         cproj_escrow_l: list[float] = []
         prep_meta: dict[int, tuple[int, float, float]] = {}
+        supply = self._general_supply_this_week()
+        wished_cap = dict(rem_cap_by_country)  # what is left if every project ahead got all the points it wishes for
 
         for item in ordered_items:
             cid = int(item["country_id"])
@@ -1100,18 +1148,29 @@ class SimulationCore:
             if st.country_construction_paused[cid] == 1 and int(item.get("priority_slot", 1)) > 0:
                 continue
             cap_avail = rem_cap_by_country.get(cid, 0.0)
-            if cap_avail <= 0.0:
-                continue
-
             req_pts = float(item["required_points"])
             pts_done = float(item["points_done"])
             rem_pts = max(0.0, req_pts - pts_done)
             if rem_pts <= 1e-6:
                 continue
+            if cap_avail <= 0.0:
+                item["stalled_reason"] = STALL_WAITING_CAPACITY
+                continue
 
             desired_pts = min(cap_avail, rem_pts)
-            rem_cap_by_country[cid] = max(0.0, cap_avail - desired_pts)
             frac = min(1.0, desired_pts / rem_pts)
+            # Only the capacity this project can use this week is set aside; the rest passes to the projects behind it, as
+            # stage 6 does with the points really made. The project's own plan and purchase orders stay as they were, and
+            # stage 6 still serves it first, so the country's capacity is never spent twice.
+            share, blocked = self._reachable_construction_share(item, frac, supply)
+            rem_cap_by_country[cid] = max(0.0, cap_avail - desired_pts * share)
+            had_turn = wished_cap[cid] > 0.0
+            wished_cap[cid] = max(0.0, wished_cap[cid] - rem_pts)
+            if blocked and not had_turn:
+                # It cannot be built this week and never had a turn to buy: the capacity passed on is for the projects
+                # that can be, not for piling up the other materials of one that cannot.
+                item["stalled_reason"] = blocked
+                continue
 
             mats_rem: dict[str, float] = item.get("materials_remaining", {})
             mats_buf: dict[str, float] = item.setdefault("materials_buffered", {})
@@ -1329,6 +1388,8 @@ class SimulationCore:
             else:
                 cap_avail = rem_cap_by_country.get(cid, 0.0)
                 if cap_avail <= 0.0:
+                    if prep_meta is not None and int(item.get("queue_id", 0)) in prep_meta:
+                        item["stalled_reason"] = STALL_WAITING_CAPACITY  # ordered, but the projects ahead used it all
                     remaining_queue.append(item)
                     continue
 
@@ -1395,7 +1456,8 @@ class SimulationCore:
 
                 actual_pts = desired_pts * avail_ratio
                 if actual_pts <= 1e-9:
-                    item["stalled_reason"] = missing_reason or "NO_MATERIALS"
+                    if prep_meta is None or qid in prep_meta:  # else it had no turn: keeps the reason the order stage gave
+                        item["stalled_reason"] = missing_reason or "NO_MATERIALS"
                     remaining_queue.append(item)
                     continue
 
