@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M4 우주 기지 정지 원인 표시 R4(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R4 — R3의 Windows P2 두 건 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r4`, R3 `130fcd4` + main `17d3b49`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r4_report.md`). 방열판이 멈춰 발전이 0인 주를 지난주 연료 0%로 적지 않고, 이번 주 방열 비율을 따로 적으며 지난주 투입은 알 수 없음으로 둠. "주문대로 받아"는 주문과 수령이 정확히 같을 때만, 아니면 수량을 적음. 238개 조합 대조. 규칙·가격·저장·해시 변화 없음. Windows 실기 미검증.
+
 M4 우주 기지 정지 원인 표시 R3(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R3 — 지난주 투입률이 이번 주 주문에 따라 바뀌던 R2의 Windows P2 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r3`, R2 `2754440` + main `622a0b8`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r3_report.md`). 분모를 이번 주 주문 대신 받은 양 ÷ 투입률(실제 규모 × 인력 × 방열)로 구하고, 구할 수 없으면 %를 적지 않음. 정전 0은 따로 증명. 규칙·가격·저장·해시 변화 없음(210주 켬·끔 main과 같음). Windows 실기 미검증.
 
 M4 우주 기지 정지 원인 표시 R2(2026-12-22, 별도 후보): **ETS-M4-POWER-OUTAGE-CAUSE-R2 — R1의 Windows P1/P2 수정, 읽기 전용 문구만**(브랜치 `m4/power-outage-cause-r2`, R1 `0a925fad` + main `1edbbd32`, main 병합·PR 없음, 보고서 `docs/m4_power_outage_cause_r2_report.md`). P1: 구매 뒤 남은 재고를 주문과 비교해 돈 부족을 재고 부족으로 단정하던 것을, 끝난 주의 기록으로 증명될 때만 원인을 적고 아니면 주문·실수령만 적게 함. P2: 정전된 주의 새 주문이 성공하면 문구가 사라지던 것을, 이번 주 발전은 지난주 투입 결과이고 이번 주 구매는 다음 주에 쓰인다고 따로 적음. 주말 현금과 구매할 때의 돈 구분. 규칙·저장·해시 변화 없음. Windows 실기 미검증.

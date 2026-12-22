@@ -56,6 +56,21 @@ def _n(x: float) -> str:
     return f"{x:,.0f}" if x >= 100.0 else f"{x:,.3f}".rstrip("0").rstrip(".")
 
 
+def _pct(x: float) -> str:
+    """0 % is only written for a real zero."""
+    return "1% 미만" if 0.0 < x < 0.01 else f"{x:.0%}"
+
+
+def _of(order: float, got: float) -> str:
+    """"주문 X 중 Y": two different amounts never look the same."""
+    a, b = _n(order), _n(got)
+    for digits in range(1, 10):
+        if a != b or order == got:
+            break
+        a, b = (f"{x:,.{digits}f}".rstrip("0").rstrip(".") for x in (order, got))
+    return f"주문 {a} 중 {b}"
+
+
 def _input_slots(st, b: int) -> list[int]:
     return [k for k in range(st.bldg_in_good_ids.shape[1])
             if 0 <= int(st.bldg_in_good_ids[b, k]) < MARKET_GOOD_COUNT and float(st.bldg_in_qty_per_lvl[b, k]) > 0.0]
@@ -102,7 +117,7 @@ def _received(st, r: int, b: int, k: int) -> str:
     gid = int(st.bldg_in_good_ids[b, k])
     left, why = _store(st, r, gid), why_short(st, r, b, k)
     price = float(st.market_current_price[int(st.region_market_id[r]), gid])
-    text = f"{_good(gid)} 주문 {_n(float(st.bldg_submitted_in_qty[b, k]))} 중 {_n(float(st.bldg_alloc_in_qty[b, k]))} 받음"
+    text = f"{_good(gid)} {_of(float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]))} 받음"
     if why == CASH:
         text += f": 창고에는 있었지만 이번 주 구매용으로 잡아 둔 돈이 모자람(시장 값 ${price:,.0f})"
     elif why == STORE:
@@ -140,7 +155,7 @@ def _plant(st, b: int, r: int) -> str:
         return ""
     cash, wages = float(st.bldg_cash_reserve[b]), float(st.bldg_expected_wages[b])
     money = f"주말 시설 현금 ${cash:,.0f}(구매할 때의 돈과 다름), 주간 임금 ${wages:,.0f}"
-    head = f"이번 주 투입 {got:.0%}{_effect(st, b)}"
+    head = f"이번 주 투입 {_pct(got)}{_effect(st, b)}"
 
     def stores() -> str:
         gids = [int(st.bldg_in_good_ids[b, k]) for k in slots]
@@ -153,17 +168,39 @@ def _plant(st, b: int, r: int) -> str:
         return f"{head} — 주문할 때 임금을 떼고 나면 살 돈이 없어 주문하지 못함({stores()}; {money})"
     late = [k for k in slots if float(st.bldg_alloc_in_qty[b, k]) < FULL * ordered[k]]
     if not late:  # everything it ordered came, so it ordered too little
-        amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} 주문 {_n(ordered[k])} 중 "
-                            f"{_n(float(st.bldg_alloc_in_qty[b, k]))} 받음" for k in slots)
+        amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} {_of(ordered[k], float(st.bldg_alloc_in_qty[b, k]))} 받음"
+                            for k in slots)
         return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({amounts}; {stores()}; {money})"
     return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)} ({money})"
 
 
 def _ran(st, b: int) -> bool:
-    """Plant ``b`` needed inputs this week, so it had its level, crew and heat rejection when the generation was made (stage 2;
-    none of them moves before stage 6). Read from the receipt and the wages, never from the order or the cash."""
-    return float(st.bldg_alloc_in_qty[b].sum()) > 0.0 or (
-        float(st.bldg_min_input_ratio[b]) <= 0.0 and float(st.bldg_expected_wages[b]) > 0.0)
+    """Plant ``b`` had its level, its crew and heat rejection when the generation was made (stage 2; none of them moves before
+    stage 6), so only its inputs could stop it. A receipt alone proves the level and the crew: support plants order without
+    looking at the heat rejection (stage 3), which is this week's own figure in ``bldg_efficiency``."""
+    return float(st.bldg_efficiency[b]) > 0.0 and (float(st.bldg_alloc_in_qty[b].sum()) > 0.0 or (
+        float(st.bldg_min_input_ratio[b]) <= 0.0 and float(st.bldg_expected_wages[b]) > 0.0))
+
+
+def _heat_rejection(st, plants: list[int]) -> float | None:
+    """The share of their waste heat the base could reject this week, one figure for all its power plants (stage 2); None
+    when no plant was there to be counted (a plant finished this week still holds a 0 that means nothing)."""
+    return next((float(st.bldg_efficiency[b]) for b in plants
+                 if float(st.bldg_expected_wages[b]) > 0.0 or float(st.bldg_submitted_in_qty[b].sum()) > 0.0), None)
+
+
+def _fuel_this_week(st, plants: list[int]) -> str:
+    """What the power plants received this week, for next week; "as ordered" only when every order came in full. Empty when
+    nothing was ordered or a plant's own line already gives the amounts."""
+    if any(float(st.bldg_min_input_ratio[b]) < FULL or int(st.bldg_is_bankrupt[b]) != 0 for b in plants):
+        return ""
+    orders = [(int(st.bldg_in_good_ids[b, k]), float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]))
+              for b in plants for k in _input_slots(st, b) if float(st.bldg_submitted_in_qty[b, k]) > 0.0]
+    if not orders:
+        return ""
+    if all(got == order for _g, order, got in orders):
+        return "이번 주에는 주문대로 받아 다음 주 발전에 쓰임"
+    return "이번 주 " + ", ".join(f"{_good(g)} {_of(order, got)} 받음" for g, order, got in orders) + "(다음 주 발전에 쓰임)"
 
 
 def _capacity_run(st, b: int, slots: list[int]) -> float | None:
@@ -213,16 +250,22 @@ def _power_line(st, r: int) -> str:
               if float(st.bldg_throttle[b]) > 1e-6
               and (int(st.bldg_is_bankrupt[b]) == 0 or float(st.bldg_expected_wages[b]) > 0.0)]  # bankrupt only since stage 7: it ran
     made, need, _price, short = (float(x) for x in st.region_local_goods[r, LOCAL_ELECTRICITY])
-    share = last_week_input(st, plants, made)
-    if share is not None and share < FULL:
-        why = f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{share:.0%}였기 때문. 발전은 지난주에 받은 물자로 돌아감"
-        if all(float(st.bldg_min_input_ratio[b]) >= FULL and int(st.bldg_is_bankrupt[b]) == 0 for b in plants):
-            why += ", 이번 주에는 주문대로 받아 다음 주 발전에 쓰임"
-    elif short > 0.0 or (share is None and _below_size(st, plants, made)):
-        why = "발전은 시설 규모, 인력, 햇빛, 방열, 지난주 투입으로 정해지며 어느 쪽인지는 기록만으로 알 수 없음"
-    else:
+    share, heat = last_week_input(st, plants, made), _heat_rejection(st, plants)
+    low = share is not None and share < FULL
+    if not (low or short > 0.0 or (share is None and _below_size(st, plants, made))):
         return ""
-    return f"이번 주 발전 {_n(made)}" + (f", 수요 {_n(need)}에 모자람" if short > 0.0 else "") + f" — {why}"
+    why = []
+    if low:
+        why.append(f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{_pct(share)}{'이었' if 0.0 < share < 0.01 else '였'}기 때문. 발전은 지난주에 받은 물자로 돌아감")
+    if heat is not None and heat < FULL:  # this week's own reason, kept apart from last week's fuel
+        why.append(f"이번 주 방열이 발전소에 필요한 양의 {_pct(heat)}{'이었' if 0.0 < heat < 0.01 else '였'}음")
+        if share is None:
+            why.append("지난주 투입은 이번 주 기록만으로 알 수 없음")
+    if not why:
+        why.append("발전은 시설 규모, 인력, 햇빛, 방열, 지난주 투입으로 정해지며 어느 쪽인지는 기록만으로 알 수 없음")
+    elif fuel := _fuel_this_week(st, plants):
+        why.append(fuel)
+    return f"이번 주 발전 {_n(made)}" + (f", 수요 {_n(need)}에 모자람" if short > 0.0 else "") + f" — {', '.join(why)}"
 
 
 def _below_size(st, plants: list[int], made: float) -> bool:
