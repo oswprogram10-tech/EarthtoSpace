@@ -415,9 +415,10 @@ def test_local_scenes_lay_fields_along_roads_and_name_missing_assets_honestly():
     every road reaches the main road, ground-only features never take the name of a missing model, and each scene
     lists what it could not place."""
     d = _built()
-    for p in sorted(d.glob("*.json")):
-        if p.name == "summary.json":
-            continue
+    ids = sorted(json.loads((d / "summary.json").read_text(encoding="utf-8"))["states"])
+    assert len(ids) >= 3
+    # (the world regions of tools/m5d_detail_world.py share the folder; tests/test_m5d_detail_world.py checks them)
+    for p in (d / f"{sid}.json" for sid in ids):
         sc = json.loads(p.read_text(encoding="utf-8"))
         assert sc["fields"] and all(f.get("road") and f.get("tier") in (1, 2, 3) for f in sc["fields"]), p.name
         roads = {r["id"] for r in sc["roads"]}
