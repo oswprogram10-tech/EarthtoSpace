@@ -33,6 +33,7 @@ from game.ui.construction_press import ConstructionPressGuard
 from game.ui.panels import arcadia_tab as _arcadia_tab
 from game.ui.panels.life_support_strip import LifeSupportStrip
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
+from game.ui.wrap_fit import WrappedLabelFit
 
 
 def _set_bar(bar: QProgressBar, label: QLabel, title: str, data: BarTelemetry, unit: str = "") -> None:
@@ -134,18 +135,26 @@ class RegionInspectorPanel(QWidget):
         root.addWidget(self._space_strip)
 
         self._tabs = _RegionTabs()
-        # Tab 0: Overview
-        ov_w = QWidget()
-        ov_l = QVBoxLayout(ov_w)
+        # Tab 0: Overview. ETS-M46-R2-23: only its body scrolls, and only vertically: a small window or 125 % scaling
+        # reaches the last line; when everything fits, no scroll bar is shown. The label is sized again at once on
+        # every text change (game/ui/wrap_fit.py). Title, tab buttons and the other tabs are not affected.
+        ov_inner = QWidget()
+        ov_l = QVBoxLayout(ov_inner)
         self._overview_lbl = QLabel("거점 정보 로딩 중...")
+        self._overview_lbl.setObjectName("OverviewText")
         self._overview_lbl.setWordWrap(True)
         ov_l.addWidget(self._overview_lbl)
         ov_l.addStretch(1)
-        ov_scroll = QScrollArea()  # a large font in a low window: the rest of the text is below, not cut
-        ov_scroll.setWidgetResizable(True)
-        ov_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        ov_scroll.setWidget(ov_w)
-        self._tabs.addTab(ov_scroll, "개요")
+        ov_w = QScrollArea()
+        ov_w.setObjectName("OverviewScroll")
+        ov_w.setWidgetResizable(True)
+        ov_w.setFrameShape(QFrame.Shape.NoFrame)
+        ov_w.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        ov_w.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        ov_w.setWidget(ov_inner)
+        self._overview_scroll = ov_w
+        self._overview_fit = WrappedLabelFit(ov_w, self._overview_lbl)
+        self._tabs.addTab(ov_w, "개요")
 
         # Tab 1: Buildings & PM
         b_w = QWidget()
@@ -259,6 +268,8 @@ class RegionInspectorPanel(QWidget):
         rel_w.setFrameShape(QFrame.Shape.NoFrame)
         rel_w.setWidget(rel_inner)
         self._relief_scroll = rel_w
+        # ETS-M46-R2-23: both wrapped texts (current order, history) are sized again at once on every change
+        self._relief_fit = WrappedLabelFit(rel_w, self._relief_lbl, self._relief_hist_lbl)
         self._relief_tab_index = self._tabs.addTab(rel_w, "구호 조달(시험)")
         self._tabs.setTabVisible(self._relief_tab_index, False)
 
@@ -276,6 +287,9 @@ class RegionInspectorPanel(QWidget):
         res_w.setWidgetResizable(True)
         res_w.setFrameShape(QFrame.Shape.NoFrame)
         res_w.setWidget(res_inner)
+        self._resources_scroll = res_w
+        # ETS-M46-R2-23 (#1): the label is sized again at once whenever its text or the tab's width changes
+        self._resources_fit = WrappedLabelFit(res_w, self._resources_lbl)
         self._resources_tab_index = self._tabs.addTab(res_w, "자원(시험)")
         self._tabs.setTabVisible(self._resources_tab_index, False)
 
@@ -283,6 +297,7 @@ class RegionInspectorPanel(QWidget):
         # Shackleton base, shown only while that base is selected. OFF: the tab is never created.
         self._supply_tracker = _supply.SupplyTracker()
         self._supply_lbl: QLabel | None = None
+        self._supply_fit: WrappedLabelFit | None = None
         self._supply_tab_index = -1
         if _supply.enabled():
             sup_inner = QWidget()
@@ -297,6 +312,7 @@ class RegionInspectorPanel(QWidget):
             sup_w.setWidgetResizable(True)
             sup_w.setFrameShape(QFrame.Shape.NoFrame)
             sup_w.setWidget(sup_inner)
+            self._supply_fit = WrappedLabelFit(sup_w, self._supply_lbl)  # ETS-M46-R2-23: sized at once on change
             self._supply_tab_index = self._tabs.addTab(sup_w, _supply.TAB_TITLE)
             self._tabs.setTabVisible(self._supply_tab_index, False)
 
@@ -527,13 +543,13 @@ class RegionInspectorPanel(QWidget):
             self.arcadia_tab.hide_tab()
         if country is None:  # SB-05 map-only detail
             self._title_lbl.setText(state.title)
-            self._overview_lbl.setText("<br>".join(state.lines))
+            self._set_overview_text("<br>".join(state.lines))
             for table in (self._bldg_table, self._pop_table, self._local_table, self._log_table):
                 table.setRowCount(0)
             self._tabs.setCurrentIndex(0)
             return
         self._title_lbl.setText(f"{state.name} [{country.tag}]")
-        self._overview_lbl.setText(
+        self._set_overview_text(
             f"<b>{state.name}</b><br>"
             f"소속: {country.name} ({country.tag})<br>"
             f"프로빈스 {state.pieces:,}개 | 면적 {state.area_km2:,.0f} km²<br>"
@@ -580,7 +596,7 @@ class RegionInspectorPanel(QWidget):
         self.set_selected_region(self._selected_region_id)
         if self._diff is None:
             self._title_lbl.setText("")
-            self._overview_lbl.setText("")
+            self._set_overview_text("")
             self._set_building_actions(True)
 
     def set_selected_region(self, region_id: int, map_note: str = "") -> None:
@@ -659,7 +675,7 @@ class RegionInspectorPanel(QWidget):
         explored_txt = "탐사 완료" if r.explored else "미탐사 (우주국 탐사선 필요)"
         # ETS-M5B-POWER-RULES-R1: one short line while the opt-in power rules are on; nothing at all when they are off
         rules = f"<b>{self._diff.power_rules}</b><br>" if self._diff.power_rules else ""
-        self._overview_lbl.setText(
+        self._set_overview_text(
             f"<b>{r.name}</b> ({r.code})<br>{rules}"
             f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
             f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
@@ -801,9 +817,11 @@ class RegionInspectorPanel(QWidget):
         self._tabs.setTabVisible(self._supply_tab_index, show)
         if not show:
             self._supply_lbl.setText("")
+            self._supply_fit.fit()
             return
         statuses = () if v.error else _supply.readiness(v, self._supply_tracker)
         self._supply_lbl.setText(_supply.panel_html(v, statuses))
+        self._supply_fit.fit()
 
     # ------------------------------------------------------------------ ETS-M45 relief procurement (pilot only)
     def relief_tab_visible(self) -> bool:
@@ -818,6 +836,14 @@ class RegionInspectorPanel(QWidget):
 
     def relief_history_text(self) -> str:
         return self._relief_hist_lbl.text()
+
+    # ------------------------------------------------------------------ overview text (ETS-M46-R2-23: scrolls)
+    def overview_text(self) -> str:
+        return self._overview_lbl.text()
+
+    def _set_overview_text(self, text: str) -> None:
+        self._overview_lbl.setText(text)
+        self._overview_fit.fit()
 
     # ------------------------------------------------------------------ ETS-M46 resource discovery (pilot only)
     def resources_tab_visible(self) -> bool:
@@ -840,6 +866,7 @@ class RegionInspectorPanel(QWidget):
             head += "<br>읽기 전용 역사 주: 시장·소유·인력·시설 계산에 들어가지 않습니다."
         body = "<br>".join(line_text(ln) for ln in lines) if lines else "이 주에 표시할 자원이 없습니다."
         self._resources_lbl.setText(head + "<br><br>" + body)
+        self._resources_fit.fit()
 
     def _render_relief(self, r: RegionSummary) -> None:
         v = getattr(self._diff, "relief", None) if self._diff is not None else None
@@ -851,6 +878,7 @@ class RegionInspectorPanel(QWidget):
         self._relief_cap.setMaximum(max(1.0, float(v.max_service_capacity)))
         self._relief_lbl.setText(relief_status_text(v, r.region_id, self._diff.tick.week))
         self._relief_hist_lbl.setText(relief_history_text(v))
+        self._relief_fit.fit()
         self._set_relief_actions(True)  # the playing screen (a read-only view never reaches here)
         open_o = next((o for o in v.orders if o.status == "open" and o.dispatch_open), None)
         self._btn_relief_cancel.setEnabled(open_o is not None)

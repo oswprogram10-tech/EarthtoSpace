@@ -442,8 +442,14 @@ def test_save_opens_only_with_the_same_data_and_this_pilot(saved, tmp_path):
     for ctx in (None, NO_CONTEXT, ExperimentContext(True, "scenario_1836", "", "m45_relief")):
         with pytest.raises(SaveLoadError):
             load_simulation(str(saved["path"]), experiment=ctx)
-    with pytest.raises(SaveLoadError, match="해시"):
+    # ETS-M46-R2-23: still refused by the data-hash check; the player now reads the guidance (no hash in the text),
+    # and the two hashes stay on the error for the checks
+    from game.history import resource_discovery as rd
+
+    with pytest.raises(SaveLoadError, match="현재 버전의 자원 데이터와 맞지 않는 저장입니다") as ei:
         _load(saved["path"], _on(data=OFFICIAL))
+    assert str(ei.value) == rd.MSG_DATA_MISMATCH and ei.value.kind == rd.DATA_MISMATCH_KIND
+    assert ei.value.saved_data_sha256 == saved["core"].state.m46_resources["data_sha256"] != ei.value.current_data_sha256
     # a block outside its envelope (plain format 6) is never opened
     plain = _write(tmp_path / "plain.sav", _env_and_inner(saved["path"])["state"])
     with pytest.raises(SaveLoadError):

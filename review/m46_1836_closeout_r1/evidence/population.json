@@ -1,0 +1,48 @@
+{
+ "schema": "ets.m46.1836_closeout_evidence.v1",
+ "domain": "population",
+ "note": "Hand-registered inputs of ETS-M46-FINAL (closeout R1), population only. Figures, dates, scopes and URLs are those given in the producer's instruction of 2026-12-22 and in the reviewed preview / candidate rounds; the source documents were NOT re-read in this environment (their hosts do not resolve from it). Cited, not copied. null = unknown, never 0.",
+ "reread_here": false,
+ "apply": [
+  {"state_uid": 250066549, "state_code": "hist1836.FRA_BOURBON", "name_ko": "부르봉섬", "people": 108538,
+   "engine_people_expected": 108540, "rounding": "generator",
+   "date": "1836-12-31", "date_use": "year-end figure used as the 1836-01-01 start (approved proxy)",
+   "jurisdiction": "Ile Bourbon, registered population as printed (free, enslaved and two annexed groups); whether garrison and officials without property are included is not established",
+   "raw_formula": "36803+69296+1346+1093",
+   "sources": ["https://beta-omk.manioc.org/files/original/11294/SCH13274.pdf",
+               "https://beta-omk.manioc.org/files/original/13425/MMC16129-3.pdf#page=29"],
+   "approval": "producer approval 2026-12-20 12:53:17 KST (year-end proxy); candidate R1 d17abc3 Windows review GO (candidate scope)"},
+  {"state_uid": 1003313560, "state_code": "hist1836.GBR_UPPER_CANADA", "name_ko": "어퍼캐나다", "people": 374099,
+   "engine_people_expected": 374100, "rounding": "generator",
+   "date": "1836", "date_use": "year of the count (month unknown)",
+   "jurisdiction": "Upper Canada colonial aggregate; coverage of the interior and of Indigenous people unclear",
+   "raw_formula": "374099",
+   "sources": ["https://www150.statcan.gc.ca/n1/pub/98-187-x/4064809-eng.htm"],
+   "approval": "raw figure confirmed by the independent Windows review (preview R1/R2); candidate R1 d17abc3 Windows review GO (candidate scope)"},
+  {"state_uid": 1435200715, "state_code": "hist1836.GBR_NEWFOUNDLAND", "name_ko": "뉴펀들랜드", "people": 73705,
+   "engine_people_expected": 73700, "rounding": "generator",
+   "date": "1836", "date_use": "year of the count (month unknown)",
+   "jurisdiction": "Newfoundland colonial aggregate; coverage of the interior and of Indigenous people unclear",
+   "raw_formula": "73705 (exactly half way between 7,370 and 7,371 units: the existing generator rule gives 7,370; user decision 2026-12-22 02:10 KST)",
+   "sources": ["https://www150.statcan.gc.ca/n1/pub/98-187-x/4064809-eng.htm"],
+   "approval": "raw figure confirmed by the independent Windows review (preview R1/R2); rounding decided by the user 2026-12-22 02:10 KST"}
+ ],
+ "hold": [
+  {"state_uid": 1518607254, "state_code": "hist1836.NAO.ESP_MARIANAS", "name_ko": "마리아나 제도", "figure": 7241,
+   "figure_scope": "Guam and Rota together (island total)",
+   "reason": "HOLD: the figure covers two islands while the read-only state UID 1518607254 is the whole Marianas group as bound on the 1836 map; the state boundary does not match the figure's scope (boundary-sensitive). The state is read-only: nothing is simulated or changed for it in any case.",
+   "sources": ["https://dialnet.unirioja.es/descarga/articulo/8839159.pdf#page=17"],
+   "archive_ref": "NAP 4336 f.655 (as cited in the instruction)"}
+ ],
+ "no_add": [
+  {"group": "Eastern Cherokee, 1835 enrolment", "figure": 18335,
+   "overlapping_states": ["hist1836.USA_GEORGIA", "hist1836.USA_NORTH_CAROLINA", "hist1836.USA_TENNESSEE", "hist1836.USA_ALABAMA"],
+   "reason": "Not added: a particular enrolled group that may already be inside the existing GA / NC / TN / AL state proxies; adding it would double count. No state value changes.",
+   "sources": ["https://www.archives.gov/files/research/microfilm/m1773.pdf#page=6"]}
+ ],
+ "pending": [
+  {"state_code": "hist1836.GBR_MALACCA", "reason": "1836 record listed by the audit; source and jurisdiction not established (not in this instruction's verified set)"},
+  {"state_code": "hist1836.GBR_MAURITIUS", "reason": "1836 record listed by the audit; source and jurisdiction not established (not in this instruction's verified set)"},
+  {"state_code": "hist1836.GBR_SINGAPORE", "reason": "1836 record listed by the audit; not verified in any review round"}
+ ]
+}
