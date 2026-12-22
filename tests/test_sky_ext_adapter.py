@@ -237,6 +237,16 @@ def test_every_state_names_its_relative_part_and_the_de440_anchor(full):
     assert (s.relative_source, s.relative_ephemeris, s.anchor_source, s.ephemerides_mixed) == ("", None, "", False)
 
 
+def test_the_de440_anchor_is_described_as_a_choice_not_as_horizons_absolute_position():
+    """Catalogue R1.3: Horizons' 801@0 stands on DE442's barycentre 8; the adapter's DE440 anchor is a choice."""
+    src = (ROOT / "game" / "sky" / "ext_provider.py").read_text(encoding="utf-8")
+    report = (ROOT / "docs" / "m5d_s32_ephemeris_adapter_r2_report.md").read_text(encoding="utf-8")
+    assert "Horizons does the same" not in src and "is a choice" in src and "DE442 barycentre 8" in src
+    assert "**선택**" in report and "Horizons 기준표와 같은 결과를 얻으려면 다음" not in report
+    chk = CAT["sources"]["spk_nep098_part1"]["absolute_check"]
+    assert max(chk["de440_anchor_distance_km"]) == 2294.503 and min(chk["de440_anchor_distance_km"]) > 100.0
+
+
 def test_the_centre_comes_from_the_base_set_only(full):
     class Shifted(StubSpk):
         def state(self, target, center, et):

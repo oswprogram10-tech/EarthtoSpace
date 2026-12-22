@@ -25,7 +25,10 @@ Anchor and relative part are kept apart. Only the (body, centre) pair is read fr
 (system barycentre 4..9 or the Sun) always comes from the base DE440 set, even when the external file carries its own
 copy (nep098_part-1.bsp and ura184_part-3.bsp hold 8 or 7 wrt the SSB from DE442; those segments are never read).
 Each state says which planetary ephemeris its relative part was made with (``relative_ephemeris``) and whether that
-differs from the DE440 anchor (``ephemerides_mixed``); Horizons does the same for these moons.
+differs from the DE440 anchor (``ephemerides_mixed``). The DE440 anchor is a choice that keeps these bodies with the
+ten the base sky places; it is not what Horizons gives as an absolute position: Horizons puts Triton (801@0) on the
+DE442 barycentre 8 of nep098, 146.9 .. 2294.5 km from the DE440 one at the catalogue's ten test instants (catalogue
+R1.3, ``absolute_check``). Positions relative to the centre are the same either way.
 
 Every answer is per body and per date, never all-or-nothing. A part that cannot be given is ``None`` with a reason from
 ``REASONS`` and evidence ``"none"``: the caller must keep the schematic there. Evidence words come from the catalogue
