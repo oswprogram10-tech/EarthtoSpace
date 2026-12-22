@@ -339,7 +339,7 @@ class Fact:
 
 @dataclass(frozen=True, slots=True)
 class EntityRow:
-    ref: str
+    ref: str  # "" when the record has no usable permanent id
     name: str
     facts: tuple[Fact, ...]
 
@@ -421,26 +421,43 @@ def _delegation_fact(st, r: int) -> Fact:
     return Fact("통치 위임", KNOWN, text + (f", 끝난 기록 {ended}건" if ended else "") + (f", 시작 전 {future}건" if future else ""))
 
 
-def _where_owned(st, rows: np.ndarray) -> str:
-    """Which countries govern the places a corporation's facilities stand in (their jurisdiction, not the owner's)."""
+def _shown(st, p_cid: int, r: int) -> bool:
+    """The page's one visibility rule: an unexplored space site is shown only to the country that governs it."""
+    return (int(st.region_layer[r]) == K.LAYER_EARTH or bool(st.region_explored[r] != 0)
+            or int(st.region_owner_country_id[r]) == p_cid)
+
+
+def _where_owned(st, p_cid: int, rows: np.ndarray) -> str:
+    """Which countries govern the places a corporation's facilities stand in (their jurisdiction, not the owner's).
+    A site the settlement page hides is counted without its government."""
     count: dict[str, int] = {}
-    for b in rows.tolist():
-        f = _country_fact(st, "", int(st.region_owner_country_id[st.bldg_region_id[b]]), "다스리는 나라 없음")
+    hidden = 0
+    for r in st.bldg_region_id[rows].tolist():
+        if not _shown(st, p_cid, r):
+            hidden += 1
+            continue
+        f = _country_fact(st, "", int(st.region_owner_country_id[r]), "다스리는 나라 없음")
         name = f.text if f.status == KNOWN else "확인할 수 없음"
         count[name] = count.get(name, 0) + 1
-    return ", ".join(f"{k} {n}곳" for k, n in sorted(count.items()))
+    words = [f"{k} {n}곳" for k, n in sorted(count.items())]
+    return ", ".join(words + ([f"공개되지 않은 곳 {hidden}곳"] if hidden else []))
 
 
-def _corporations(st, etype: np.ndarray, eidx: np.ndarray) -> tuple[EntityRow, ...]:
+def _corporations(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[EntityRow, ...]:
     rows, uids = [], corp_uids(st)
     for k in range(int(st.corp_id.shape[0])):
         hq = int(st.corp_hq_country_id[k]) if k < st.corp_hq_country_id.shape[0] else None
         mine = np.flatnonzero((etype == K.OWNER_CORP) & (eidx == k))
         owned = int(mine.size)
-        number = (Fact("영구 번호", KNOWN, f"corp:{int(uids[k])}") if uids[k] >= 0 else
-                  Fact("영구 번호", INVALID, "번호가 겹치거나 음수라 기업을 정할 수 없음"))
-        where = (Fact("그 시설이 있는 곳을 다스리는 나라", KNOWN, _where_owned(st, mine)),) if owned else ()
-        rows.append(EntityRow(f"corp:{int(st.corp_id[k])}", f"기업 {int(st.corp_id[k])}번", (
+        saved = int(st.corp_id[k])
+        if uids[k] >= 0:
+            ref, name, number = f"corp:{saved}", f"기업 {saved}번", Fact("영구 번호", KNOWN, f"corp:{saved}")
+        else:  # the saved number names nobody, so it is never written as a reference
+            why = "음수라" if saved < 0 else "다른 기업과 겹쳐"
+            ref, name = "", f"번호가 잘못된 기업 (목록 {k + 1}번째)"
+            number = Fact("영구 번호", INVALID, f"저장된 값 {saved}: {why} 기업을 정할 수 없음")
+        where = (Fact("그 시설이 있는 곳을 다스리는 나라", KNOWN, _where_owned(st, p_cid, mine)),) if owned else ()
+        rows.append(EntityRow(ref, name, (
             Fact("이름", MISSING), number,
             Fact("본사국", MISSING) if hq is None else _country_fact(st, "본사국", hq, "없음"),
             Fact("소유 시설", KNOWN, f"{owned}곳" + (" (실제로 없음)" if owned == 0 else "")), *where,
@@ -477,7 +494,7 @@ def _settlements(st, p_cid: int, etype: np.ndarray, eidx: np.ndarray) -> tuple[t
     rows, hidden = [], False
     for r in np.nonzero(st.region_layer != K.LAYER_EARTH)[0].tolist():
         owner, explored = int(st.region_owner_country_id[r]), bool(st.region_explored[r] != 0)
-        if not explored and owner != p_cid:
+        if not _shown(st, p_cid, r):
             hidden = True
             continue
         here = st.bldg_region_id == r
@@ -514,7 +531,7 @@ def view(st, p_cid: int) -> PolityView:
     return PolityView(
         week=int(st.current_week),
         country_name=_at(st.country_display_names, p_cid, "") if 0 <= p_cid < int(st.country_id.shape[0]) else "",
-        corporations=_corporations(st, etype, eidx), subjects=_subjects(st), settlements=settlements,
+        corporations=_corporations(st, p_cid, etype, eidx), subjects=_subjects(st), settlements=settlements,
         hidden_settlements=hidden,
         laws=MappingProxyType({c: law_fact(c, _national_law(st, p_cid, _laws.registry().category(c).slot)) for c in cats}))
 
@@ -541,7 +558,7 @@ def _fact_html(f: Fact) -> str:
 def _rows_html(rows: tuple[EntityRow, ...], empty: str) -> str:
     if not rows:
         return f"<p>{empty}</p>"
-    return "".join(f"<p><b>{_esc(r.name)}</b> <small>[{_esc(r.ref)}]</small><br>"
+    return "".join(f"<p><b>{_esc(r.name)}</b>" + (f" <small>[{_esc(r.ref)}]</small>" if r.ref else "") + "<br>"
                    + "<br>".join(_fact_html(f) for f in r.facts) + "</p>" for r in rows)
 
 
