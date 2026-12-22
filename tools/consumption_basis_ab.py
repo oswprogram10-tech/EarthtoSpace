@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 import game.core.engine as engine  # noqa: E402
 from game.ai.controller import evaluate_all_ai_countries  # noqa: E402
 from game.core.constants import GOOD_ID_BY_CODE, MARKET_GOOD_COUNT  # noqa: E402
+from game.economy.price_lag import order_prices  # noqa: E402
 
 
 class Ledger:
@@ -49,7 +50,7 @@ class Ledger:
         engine.stage8_pops_lifecycle = self.s8
 
     def orders(self, st) -> None:
-        self.price, self.cash = st.market_prev_price.copy(), st.pop_cash.copy()
+        self.price, self.cash = order_prices(st).copy(), st.pop_cash.copy()
         self.s3(st)
 
     def market(self, st, *a, **k):
@@ -96,8 +97,9 @@ def _group(w: dict, mask: np.ndarray) -> dict | None:
     return out
 
 
-def run(scenario: str, rule: bool, weeks: int, show: list[int], ai: str, seed: int) -> dict:
-    core = engine.SimulationCore.load_scenario(ROOT / "data" / f"scenario_{scenario}.json", seed=seed, basket_basis=rule)
+def run(scenario: str, rule: bool, weeks: int, show: list[int], ai: str, seed: int, lag: bool = False) -> dict:
+    core = engine.SimulationCore.load_scenario(ROOT / "data" / f"scenario_{scenario}.json", seed=seed, basket_basis=rule,
+                                                price_lag=lag)
     st = core.state
     ids = list(range(int(st.country_id.shape[0]))) if ai == "all" else []
     code = {int(i): str(c) for c, i in st.region_code_to_idx.items()}
@@ -107,7 +109,7 @@ def run(scenario: str, rule: bool, weeks: int, show: list[int], ai: str, seed: i
     low = {r: 1.0 for r in code}
     money0, drift, pay_gap, used_gap = st.total_system_money(), 0.0, 0.0, 0.0
     tot = {"people_weeks": 0.0, "false_shortage": 0.0, "hidden_shortage": 0.0, "used_below_0.7": 0.0, "goods_below_0.7": 0.0}
-    out: dict = {"scenario": scenario, "rule": rule, "ai": ai, "seed": seed, "weeks": {}, "first_cash_short": None}
+    out: dict = {"scenario": scenario, "rule": rule, "lag": lag, "ai": ai, "seed": seed, "weeks": {}, "first_cash_short": None}
     t0 = time.perf_counter()
     with Ledger() as led:
         for week in range(1, weeks + 1):
@@ -153,6 +155,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenario", choices=("1836", "1957", "2035"), required=True)
     ap.add_argument("--rule", choices=("off", "on"), required=True)
+    ap.add_argument("--lag", choices=("off", "on"), default="off", help="orders at last week's prices (game.economy.price_lag)")
     ap.add_argument("--ai", choices=("all", "none"), default="all")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--weeks", type=int, default=187)
@@ -161,7 +164,7 @@ def main() -> int:
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    res = run(a.scenario, a.rule == "on", a.weeks, [int(x) for x in a.show.split(",")], a.ai, a.seed)
+    res = run(a.scenario, a.rule == "on", a.weeks, [int(x) for x in a.show.split(",")], a.ai, a.seed, a.lag == "on")
     if a.out:
         a.out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     for week, d in res["weeks"].items():
