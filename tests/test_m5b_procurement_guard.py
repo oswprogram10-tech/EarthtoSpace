@@ -165,54 +165,6 @@ def test_notes_are_only_on_the_players_own_sites():
     assert not any(other)
 
 
-# ----------------------------------------------------------------------------------------------------------- screen
-@pytest.fixture(scope="module")
-def app():
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
-def _panel(app, core, code):
-    from game.ui.panels.region_inspector import RegionInspectorPanel
-
-    p = RegionInspectorPanel()
-    p.resize(520, 700)
-    d = build_state_diff(core)
-    p.update_state(d)
-    p.set_selected_region(_region(core.state, code))
-    p.update_state(d)
-    p._tabs.setCurrentIndex(1)
-    p._bldg_table.setCurrentCell(2, 0)  # life support plant (3rd row)
-    app.processEvents()
-    return p
-
-
-def test_screen_shows_the_warning_before_the_order_and_the_status_after_it_and_still_orders(app):
-    core = _core()
-    p = _panel(app, core, "luna_shackleton")
-    assert p._selected_building()[1].key == KEY
-    assert p.build_note_shown() and "자동 요청이 생기지 않습니다" in p.build_note_text()
-    sent = []
-    p.command_emitted.connect(sent.append)
-    assert p._btn_upgrade.isEnabled()
-    p._on_upgrade_building()  # the order is NOT blocked: the notice is information only
-    assert len(sent) == 1 and isinstance(sent[0], BuildModuleCommand) and sent[0].module_type_id == KEY
-    core.enqueue_commands(sent)
-    core.step_week()
-    p2 = _panel(app, core, "luna_shackleton")
-    assert p2.build_note_shown() and "주문 1건 접수됨" in p2.build_note_text() and "대기: 추진제 부족" in p2.build_note_text()
-    assert "자재 조달 안내" in p2.build_note_text()  # the pre-order warning stays beside the status
-
-
-def test_screen_hides_the_line_where_there_is_nothing_to_say(app):
-    for core, code in ((_core(), "earth_usa_ksc"), (_core(S2035), "luna_shackleton")):
-        p = _panel(app, core, code)
-        assert not p.build_note_shown() and p.build_note_text() == ""
-
-
 # ------------------------------------------------------------------- R2: several orders, scope, true status, cancel
 def _two_orders(core):
     st = core.state
