@@ -17,7 +17,7 @@ Usage (repository root):
     python tools/m45_thread_origin_observe.py --matrix [--repeat 2] [--linger 5]
     python tools/m45_thread_origin_observe.py --trigger com_mta     (one trigger, in this process)
 
-Not Windows: it runs as a dry run (thread ids only, no start addresses; COM / WMI / thread-pool triggers say n/a).
+Not Windows: it runs as a dry run (thread ids only, no start addresses; COM / WMI / thread-pool triggers are reported 미검증, not run).
 """
 from __future__ import annotations
 
@@ -42,11 +42,13 @@ def _r10():
 
 
 # ------------------------------------------------------------------------------------------------ triggers
+class NotRun(Exception):
+    """The action did not run (not this platform, refused, not completed): that run is 미검증, never "nothing new"."""
 def _sleep_thread(state):
     """Positive control: a thread started here at a known address (kernel32 Sleep, 200 ms) and its handle closed after
     it ended: nothing may stay."""
     if not WIN:
-        return "n/a"
+        raise NotRun("not Windows")
     import ctypes
     from ctypes import wintypes as wt
 
@@ -70,19 +72,22 @@ def _sleep_thread(state):
 
 def _com(state, mode):
     if not WIN:
-        return "n/a"
+        raise NotRun("not Windows")
     import ctypes
 
-    ole = ctypes.OleDLL("ole32")
+    ole = ctypes.WinDLL("ole32")
     ole.CoInitializeEx.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-    ole.CoInitializeEx(None, mode)
-    ctypes.WinDLL("ole32").CoUninitialize()
-    return f"CoInitializeEx({mode}) / CoUninitialize"
+    ole.CoInitializeEx.restype = ctypes.c_long
+    hr = ole.CoInitializeEx(None, mode)
+    if hr < 0:  # e.g. RPC_E_CHANGED_MODE: this thread is already in another apartment; nothing to uninitialize
+        raise NotRun(f"CoInitializeEx({mode}) refused, HRESULT 0x{hr & 0xFFFFFFFF:08x}")
+    ole.CoUninitialize()  # S_OK or S_FALSE: one uninitialize for each successful initialize
+    return f"CoInitializeEx({mode}) HRESULT 0x{hr & 0xFFFFFFFF:08x} / CoUninitialize"
 
 
 def _wmi(state):
     if not WIN:
-        return "n/a"
+        raise NotRun("not Windows")
     import _wmi
 
     return _wmi.exec_query("SELECT Version FROM Win32_OperatingSystem")[:60]
@@ -96,18 +101,48 @@ def _platform_fresh(state):
 
 
 def _thread_pool(state):
+    """``QueueUserWorkItem`` on the system thread pool. Exact per run: one callback object kept alive for the whole
+    process (a queued item may still run after a wait gives up), each run queues its own number as the context and
+    waits for exactly that number to be reported by the callback; queued False or that number not reported = not
+    run (미검증)."""
     if not WIN:
-        return "n/a"
+        raise NotRun("not Windows")
     import ctypes
     import threading
 
-    done = threading.Event()
-    cb_type = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)
-    cb = state.setdefault("tp_cb", cb_type(lambda _p: (done.set(), 0)[1]))
+    if "tp_cb" not in state:
+        raise NotRun("callback not prepared before the baseline")
+    state["tp_next"] += 1
+    run = state["tp_next"]
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.QueueUserWorkItem.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
-    ok = k.QueueUserWorkItem(ctypes.cast(cb, ctypes.c_void_p), None, 0)
-    return f"QueueUserWorkItem {bool(ok)}, ran {done.wait(10)}"
+    k.QueueUserWorkItem.restype = ctypes.c_int
+    queued = bool(k.QueueUserWorkItem(ctypes.cast(state["tp_cb"], ctypes.c_void_p), ctypes.c_void_p(run), 0))
+    if not queued:
+        raise NotRun(f"QueueUserWorkItem returned False, error {ctypes.get_last_error()}")
+    t0 = time.time()
+    while time.time() - t0 < 10:
+        with state["tp_lock"]:
+            tid = state["tp_ran"].get(run)
+        if tid is not None:
+            return f"QueueUserWorkItem True, item {run} ran on thread {tid}"
+        time.sleep(0.01)
+    raise NotRun(f"QueueUserWorkItem True but item {run} not run within 10 s")
+
+
+def _thread_pool_prepare(state) -> None:
+    """Before the baseline (its lock is a Semaphore handle on Windows, not the action's): the callback and its record."""
+    import ctypes
+    import threading
+
+    state.update(tp_ran={}, tp_lock=threading.Lock(), tp_next=0)
+
+    def callback(context):
+        with state["tp_lock"]:
+            state["tp_ran"][int(context or 0)] = threading.get_native_id()
+        return 0
+
+    state["tp_cb"] = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(callback)
 
 
 def _mp(state, kill):
@@ -215,6 +250,8 @@ def run_trigger(name: str, repeat: int, linger: float) -> int:
     state: dict = {}
     if name in _GAME:
         _game(state)  # the game loaded before the baseline: its own threads are not the action's
+    if name == "thread_pool_work" and WIN:
+        _thread_pool_prepare(state)
     import gc
 
     gc.collect()
@@ -222,14 +259,18 @@ def run_trigger(name: str, repeat: int, linger: float) -> int:
     threads0, why0 = TO.threads()
     print(f"{name}: baseline problems {b.problems or 'none'}; threads {len(threads0) if threads0 else why0}",
           flush=True)
+    done = 0
     try:
         prev = threads0
         for i in range(repeat):
             TO.mark(f"{name} run {i + 1} start")
             try:
                 res = TRIGGERS[name](state)
+                done += 1
+            except NotRun as e:
+                res = f"미검증: not run ({e})"
             except Exception as e:  # noqa: BLE001
-                res = f"raised {type(e).__name__}: {e}"
+                res = f"미검증: not run (raised {type(e).__name__}: {e})"
             TO.mark(f"{name} run {i + 1} end")
             time.sleep(0.5)
             gc.collect()
@@ -243,6 +284,9 @@ def run_trigger(name: str, repeat: int, linger: float) -> int:
         rel = b.close()
     print(f"{name}: diagnostic references released {rel['released']}/{rel['held']}, errors {rel['errors'] or 'none'}",
           flush=True)
+    measured = not b.problems and threads0 is not None
+    # one line the matrix reads: how many runs actually ran, and whether the baseline was measured
+    print(f"TRIGGER-RESULT {name} ran {done}/{repeat} measured {measured}", flush=True)
     return 0
 
 
@@ -272,15 +316,29 @@ def _report(name, when, b, threads0, prev, TO) -> None:
 
 
 def matrix(repeat: int, linger: float) -> int:
+    """Every trigger in its own process. "complete" (every process ran to its end) is reported apart from "ran" (every
+    run of the action actually ran, on a measured baseline): a trigger that did not run is 미검증, never "nothing"."""
+    ran_all, unverified, failed = [], [], []
     for name in TRIGGERS:
         r = subprocess.run([sys.executable, os.path.abspath(__file__), "--trigger", name, "--repeat", str(repeat),
                             "--linger", str(linger)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=1200, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         out = (r.stdout or "").rstrip()
         print(out if out else f"{name}: no output", flush=True)
-        if r.returncode:
+        res = [x.split() for x in out.splitlines() if x.startswith("TRIGGER-RESULT ")]
+        if r.returncode or not res:
+            failed.append(name)
             print(f"{name}: exit {r.returncode} {(r.stderr or '')[-600:]}", flush=True)
-    print("observation (not a verdict): complete", flush=True)
+            continue
+        # TRIGGER-RESULT name ran k/n measured True
+        k, n = res[-1][3].split("/")
+        (ran_all if k == n and res[-1][5] == "True" else unverified).append(f"{name} {k}/{n}")
+    print(f"matrix complete: {len(TRIGGERS) - len(failed)} of {len(TRIGGERS)} processes ran to their end"
+          f"{' (did not: ' + ', '.join(failed) + ')' if failed else ''}", flush=True)
+    print(f"triggers that ran every time on a measured baseline: {', '.join(ran_all) or 'none'}", flush=True)
+    print(f"미검증 (an action did not run every time, or the baseline was not measured): "
+          f"{', '.join(unverified) or 'none'}", flush=True)
+    print("observation (not a verdict)", flush=True)
     return 0
 
 
