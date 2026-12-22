@@ -131,6 +131,17 @@
 - 건너뛴 것(미검증): 실제 날짜 커널이 필요한 7개(이 환경에 커널 없음, 125% 날짜 흐름 1개 포함)와 Khronos 공식 glTF 검사기 비교 1개(검사기 미설치).
 - CI(GitHub Actions, 이 브랜치에서 수동 실행): `8d8a550`에서 6개 작업 모두 성공.
 
+### 3.1 작업 중에 main이 `68f00aa`(#32 병합)로 바뀐 경우
+
+- 충돌: `.gitignore`(양쪽이 끝에 줄을 덧붙임, 둘 다 두면 됨)와 `docs/HANDOFF.md`뿐이다. 코드 충돌은 없다.
+- 병합 결과(임시 로컬 커밋, 푸시 안 함)의 위 모델·엔진 시험: 262 통과, 0 실패, 8 건너뜀(위와 같은 이유).
+- **주의:** #32가 main에 넣은 범위 고정 시험 2개가 이 병합에서 실패한다.
+  - `test_m46_1836_closeout.py::test_defaults_1957_2035_belgium_and_engine_are_mains`
+  - `test_m46_scope_rejects.py::test_the_candidate_itself_passes`
+  - 이 시험들은 main의 각 단계를 `tests/m46_scope.py`의 정확한 항목으로 승인받게 되어 있다. 그래서 `game/`·`assets/`를 바꾸는 모든 후속 병합에서 실패한다.
+  - 실패 목록의 `assets/THIRD_PARTY_ASSETS.md`, `assets/bodies/body_asset_ids.json`, `game/body_assets/*`는 등록기 #39에서 온 파일이다. 즉 #39를 main에 병합할 때도 같은 일이 생긴다.
+  - main 병합 때 그 승인 항목을 추가할지는 사용자 결정 사항이다. 이 브랜치에서는 #32 파일을 고치지 않았다.
+
 ## 4. 알려진 한계
 
 - **실제 파일 미검증:**
