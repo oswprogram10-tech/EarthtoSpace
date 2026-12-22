@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+기술 효과 문구(2026-12-22, 별도 후보, main #53 `8ad8860`에서 새로 시작): **연구 화면의 기술 20종 효과 문구를 게임이 실제로 하는 일에 맞추고(설명 변경 20 = 기존 불일치 14 + 모호 4 + 되풀이 2), 발사 성공률 +4%p와 완료 때 로켓 신뢰도 +3%p·+5%p가 상한 99% 적용 전 보너스임을 밝힘**(브랜치 `m5c/tech-effect-description-r3-cross53`, 효과 칸 툴팁과 #53의 진척도 열·시작 부여 "기록 없음" 표시를 함께 유지, 문구와 시험만, 기술 효과·경제·계산·저장 변경 없음, main 병합·PR 없음, 보고서 `docs/m5c_tech_effect_description_r2_report.md`, `docs/m5c_approved_effect_coverage_r1_report.md`). 남음: 독립 Windows 재검수.
+
 UI-ACC-R3(2026-12-22, 별도 후보): **R2 Windows HOLD 6건 — Ceres 효율 열과 기술 진척도 열이 기본 화면에서 잘리던 것을 글꼴 지표로 잰 폭(바닥 100·160 논리 px, 고정 방식)으로, 작은 창은 표 가로 스크롤로**(브랜치 `m5/ui-content-accuracy-r3`, R2 `ac39e7a` + main #51 기준, 화면만, 경제·자료·정책·저장 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r3_report.md`). 남음: 독립 Windows 재검수.
 
 UI-ACC-R2(2026-12-22, 별도 후보): **R1 Windows HOLD 2건 — 2035 시작 부여 기술이 "당시 비용 2,500"으로 보이던 것을 "기록 없음"으로(시작 부여·기록 부재를 먼저 판정), Ceres 효율 칸의 핵심 두 수치가 잘리던 것을 세 줄·열 자동 폭으로**(브랜치 `m5/ui-content-accuracy-r2`, R1 `6e2d0b2` 기준, 화면 글자만, 정책·AI·기술 효과·저장·엔진 값 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r2_report.md`). 새 시험 10개(R1 코드에서 9개 실패)와 R1 15개, 집중 회귀 597개 통과, 참조 해시 빠른 4건 R1과 동일, 1957 실제 완료 기록 보존. 남음: 독립 Windows 재검수.
