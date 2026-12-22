@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
+from game.economy.life_support_account import panel_text as _ls_text
 from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
@@ -683,6 +684,7 @@ class RegionInspectorPanel(QWidget):
             f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
             f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
             f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%{causes}"
+            + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
         )
 
         # Buildings table
