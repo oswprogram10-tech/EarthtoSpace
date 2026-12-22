@@ -119,6 +119,26 @@ def compare_trees(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return problems
 
 
+def tree_info(root: Path, exclude: Path | None = None) -> dict[str, tuple[str, int]]:
+    """Relative path -> (SHA-256, bytes) of every file under root (empty when root does not exist)."""
+    if not root.is_dir():
+        return {}
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not (exclude is not None and p.is_relative_to(exclude)):
+            data = p.read_bytes()
+            out[p.relative_to(root).as_posix()] = (hashlib.sha256(data).hexdigest(), len(data))
+    return out
+
+
+def exact_diff(base: dict[str, tuple[str, int]], cur: dict[str, tuple[str, int]]) -> list[str]:
+    """EVERY difference between two user-data snapshots: files that vanished, appeared, or changed (with both sizes)."""
+    out = [f"deleted: {p} ({base[p][1]} bytes)" for p in sorted(base) if p not in cur]
+    out += [f"changed: {p} ({base[p][1]} -> {cur[p][1]} bytes{', same size, different bytes' if base[p][1] == cur[p][1] else ''})" for p in sorted(base) if p in cur and base[p][0] != cur[p][0]]
+    out += [f"added: {p} ({cur[p][1]} bytes)" for p in sorted(cur) if p not in base]
+    return out
+
+
 def aggregate(verdicts: list[str]) -> str:
     return "FAIL" if "FAIL" in verdicts else ("NOT_RUN" if "NOT_RUN" in verdicts else "PASS")
 
@@ -161,6 +181,7 @@ class Probe:
         self.out_dir = work / "selftest out"
         self.results: list[dict] = []
         self.sentinel_before: dict[str, str] = {}
+        self.baseline: dict[str, tuple[str, int]] | None = None  # every user file as it was right after the uninstall (before the reinstall)
         self.prev_cache: dict | None = None  # the previous packaged start's cache report (cold/warm across new processes)
 
     def _env(self, start: str, out: Path) -> dict:
@@ -179,6 +200,13 @@ class Probe:
     def _snap(self) -> dict[str, str]:
         """Player files only: when the install folder lies inside the user-data folder, the program's own files are not player data."""
         return tree_hashes(self.user_data, exclude=self.install_dir if self.install_dir.is_relative_to(self.user_data) else None)
+
+    def _info(self) -> dict[str, tuple[str, int]]:
+        return tree_info(self.user_data, exclude=self.install_dir if self.install_dir.is_relative_to(self.user_data) else None)
+
+    @staticmethod
+    def _bytes_of(info: dict[str, tuple[str, int]]) -> dict[str, int]:
+        return {p: v[1] for p, v in info.items()}
 
     def _listing(self) -> str:
         try:
@@ -216,13 +244,19 @@ class Probe:
         out = self.out_dir / f"selftest-{start}.json"
         out.unlink(missing_ok=True)
         before = self._snap()
+        before_info = self._info()
         code = self.run_exe(self.install_dir / EXE_NAME, cwd, self._env(start, out), self.timeout)
         report = read_selftest(out)
         if self.keep_logs is not None and out.is_file():  # the raw self-test report (cache file names, sizes, modification times, timings) is kept as evidence
             self.keep_logs.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(out, self.keep_logs / f"selftest-{self.layout}-{name}.json")
         after = self._snap()
+        after_info = self._info()
         lost = compare_trees(before, after)
+        if self.baseline is not None:  # also against the state right after the uninstall: nothing that existed then may differ now
+            lost += [d for d in exact_diff(self.baseline, after_info) if not d.startswith("added:")]
+        own = f"saves/start_{start}.sgs"  # the one file a later start may add: its own round-trip save
+        extra = [d for d in exact_diff(before_info, after_info) if d.startswith("added:") and d.split(": ", 1)[1].split(" (", 1)[0] != own] if start != "1" else []
         if code is None:
             self.results.append(case(name, "NOT_RUN", f"EXE still running after {self.timeout}s", cwd=str(cwd)))
         elif report is None:
@@ -232,6 +266,8 @@ class Probe:
             self.results.append(case(name, "FAIL", f"exit {code}; failed checks: {bad[:6]}", cwd=str(cwd), exit_code=code))
         elif lost:
             self.results.append(case(name, "FAIL", f"the start damaged earlier user data: {lost[:6]}", cwd=str(cwd)))
+        elif extra:
+            self.results.append(case(name, "FAIL", f"the start added user files other than its own save: {extra[:6]}", cwd=str(cwd)))
         elif stray := self.stray_cache(cwd):
             self.results.append(case(name, "FAIL", f"Numba cache files were written into the install folder or the working folder: {stray[:5]}", cwd=str(cwd)))
         elif (c := report.get("cache") or {}).get("frozen") and self.prev_cache is not None and (reuse := cache_reuse_problems(self.prev_cache, c)):
@@ -245,7 +281,12 @@ class Probe:
                     note = (f"; Numba cache reused by a new process: {c['files_after']} files identical incl. modification times, "
                             f"first kernel use {self.prev_cache['first_use_seconds']}s -> {c['first_use_seconds']}s")
                 self.prev_cache = c
-            self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched{note}", cwd=str(cwd), exit_code=code))
+            kept = ""
+            if self.baseline is not None:
+                kept = (f"; all {len(self.baseline)} files that existed right after the uninstall are byte-identical now "
+                        f"({sum(v[1] for v in self.baseline.values())} bytes); new: {sorted(set(after_info) - set(self.baseline))}")
+            self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched{note}{kept}", cwd=str(cwd), exit_code=code,
+                                     user_files=self._bytes_of(after_info)))
 
     def _skip_rest(self, names: list[str], why: str) -> None:
         self.results.extend(case(n, "NOT_RUN", why) for n in names)
@@ -298,6 +339,7 @@ class Probe:
         while not gone() and time.monotonic() < deadline:
             time.sleep(0.5)
         after_u = self._snap()
+        after_u_info = self._info()
         lost = compare_trees(before, after_u)
         mods_missing = [m for m in MOD_SENTINELS if m not in before or m not in after_u or after_u[m] != before[m]]
         if code is None:
@@ -313,7 +355,18 @@ class Probe:
             self._skip_rest(rest[4:], "uninstall did not pass")
             return self.results
 
+        self.baseline = after_u_info
         if self._install("R1-reinstall"):
+            # Straight after the reinstall and BEFORE any start: the user data must be exactly what the uninstall left (no file
+            # deleted, added or replaced, even by another valid save). The baseline stays in force for the start that follows.
+            diff = exact_diff(self.baseline, self._info())
+            if diff:
+                self.results[-1] = case("R1-reinstall", "FAIL", f"the reinstall changed the user data that the uninstall had left: {diff[:8]}")
+                self._skip_rest(["S4-start-4-after-reinstall"], "reinstall did not pass")
+                return self.results
+            self.results[-1]["reason"] += (f"; user data straight after the reinstall: {len(self.baseline)} files, "
+                                           f"{sum(v[1] for v in self.baseline.values())} bytes, identical to the state right after the uninstall")
+            self.results[-1]["user_files"] = self._bytes_of(self.baseline)
             self._start("S4-start-4-after-reinstall", "4", foreign)
         else:
             self._skip_rest(rest[5:], "reinstall did not pass")

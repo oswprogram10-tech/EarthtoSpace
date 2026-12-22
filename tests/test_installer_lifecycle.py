@@ -31,10 +31,11 @@ def _remove_installed(install_dir: Path) -> None:
 class Fake:
     """A pretend installer and installed EXE. The 'EXE' runs the real self-test in this process."""
 
-    def __init__(self, monkeypatch, tmp_path, *, bad_uninstall=False, install_code=0, hang_exe=False, tamper_start=None, no_manifest=False, stray_cache=False):
+    def __init__(self, monkeypatch, tmp_path, *, bad_uninstall=False, install_code=0, hang_exe=False, tamper_start=None, no_manifest=False, stray_cache=False, at_reinstall=None):
         self.mp, self.tmp = monkeypatch, tmp_path
         self.bad_uninstall, self.install_code, self.hang_exe, self.tamper_start, self.no_manifest = bad_uninstall, install_code, hang_exe, tamper_start, no_manifest
         self.stray_cache, self.envs = stray_cache, []
+        self.at_reinstall, self.installs = at_reinstall, 0  # a function(user_data: Path) run when the installer is run the SECOND time
         self.calls: list[list[str]] = []
 
     def run(self, cmd, cwd, env, timeout):
@@ -49,6 +50,9 @@ class Fake:
             return self.install_code
         install_dir = Path(next(a for a in cmd if a.startswith("/DIR="))[5:])
         install_dir.mkdir(parents=True, exist_ok=True)
+        self.installs += 1
+        if self.installs == 2 and self.at_reinstall is not None:  # what a misbehaving reinstall could do to the player's files
+            self.at_reinstall(Path(self.user_data))
         (install_dir / probe.EXE_NAME).write_bytes(b"exe")
         (install_dir / probe.UNINSTALLER).write_bytes(b"unins")
         if not self.no_manifest:
@@ -443,3 +447,83 @@ def test_overlap_inside_the_player_files_in_the_install_folder_are_not_payload_d
     (p.install_dir / "stray_extra.dll").write_bytes(b"x")  # an unaudited file next to the program is still caught
     diff = probe.compare_installed_with_payload(probe.tree_hashes(p.install_dir, exclude=p.user_data), p.payload)
     assert diff == ["not in the audited payload: stray_extra.dll"]
+
+
+# ------------------------------------------------------------ r4: the reinstall may not touch ANY user file, even to replace it with another valid save
+
+
+def _valid_other_save(ud: Path, rel="saves/start_1.sgs"):
+    """Replace a file by a different but VALID save (the case the independent Windows check found): another real game state."""
+    from game.core.engine import SimulationCore
+    from game.core.persistence import save_simulation
+
+    core = SimulationCore.load_scenario(str(ROOT / "data" / "m1_scenario.json"), seed=7)
+    for _ in range(5):
+        core.step_week()
+    (ud / rel).unlink()
+    save_simulation(core, ud / rel)
+
+
+MUTATIONS = {
+    "another-valid-save": (lambda ud: _valid_other_save(ud), "changed: saves/start_1.sgs"),
+    "one-byte-flipped": (lambda ud: (ud / "saves" / "start_1.sgs").write_bytes(bytes([(ud / "saves" / "start_1.sgs").read_bytes()[0] ^ 1]) + (ud / "saves" / "start_1.sgs").read_bytes()[1:]), "changed: saves/start_1.sgs"),
+    "file-missing": (lambda ud: (ud / "saves" / "start_1.sgs").unlink(), "deleted: saves/start_1.sgs"),
+    "unexpected-file-added": (lambda ud: (ud / "saves" / "surprise.sgs").write_bytes(b"x"), "added: saves/surprise.sgs"),
+    "settings-rewritten": (lambda ud: (ud / "settings.json").write_text('{"map_theme": "other"}', encoding="utf-8"), "changed: settings.json"),
+    "mod-sentinel-changed": (lambda ud: (ud / "mods" / "dummy_mod" / "payload.bin").write_bytes(b"x"), "changed: mods/dummy_mod/payload.bin"),
+}
+
+
+@pytest.mark.parametrize("layout", ["separate", "inside", "contains"])
+@pytest.mark.parametrize("mutation", sorted(MUTATIONS))
+def test_a_reinstall_that_alters_the_user_data_in_any_way_fails_R1_before_S4_runs(monkeypatch, tmp_path, layout, mutation):
+    fn, expect = MUTATIONS[mutation]
+    fake = Fake(monkeypatch, tmp_path, at_reinstall=fn)
+    results = _probe(fake, tmp_path, layout=layout).execute(short=(layout != "separate"))
+    v = _verdicts(results)
+    r1 = next(r for r in results if r["case"] == "R1-reinstall")
+    assert v["U1-uninstall"] == "PASS" and r1["verdict"] == "FAIL" and expect in r1["reason"]
+    assert v["S4-start-4-after-reinstall"] == "NOT_RUN"  # S4 never ran, so it could not have masked the change by writing its own files
+
+
+@pytest.mark.parametrize("layout", ["separate", "inside", "contains"])
+def test_a_clean_reinstall_reports_the_real_user_bytes_after_R1_and_after_S4(monkeypatch, tmp_path, layout):
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path, layout=layout)
+    results = p.execute(short=(layout != "separate"))
+    assert all(r["verdict"] == "PASS" for r in results)
+    r1 = next(r for r in results if r["case"] == "R1-reinstall")
+    s4 = next(r for r in results if r["case"].startswith("S4"))
+    assert r1["user_files"]["saves/start_1.sgs"] == (p.user_data / "saves" / "start_1.sgs").stat().st_size  # the actual bytes, not a count
+    assert "identical to the state right after the uninstall" in r1["reason"]
+    assert set(s4["user_files"]) - set(r1["user_files"]) == {"saves/start_4.sgs"}  # S4 adds only its own save
+    assert all(s4["user_files"][k] == v for k, v in r1["user_files"].items())  # and every earlier file keeps its size
+    assert f"all {len(r1['user_files'])} files that existed right after the uninstall are byte-identical now" in s4["reason"]
+
+
+def test_a_start_after_the_reinstall_that_replaces_an_older_file_is_caught_against_the_uninstall_baseline(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path, tamper_start="4")  # the EXE 'passes' but wrecks sentinel.sgs, which existed right after the uninstall
+    results = _probe(fake, tmp_path).execute()
+    s4 = next(r for r in results if r["case"].startswith("S4"))
+    assert s4["verdict"] == "FAIL" and "saves/sentinel.sgs" in s4["reason"]
+
+
+def test_a_start_may_add_only_its_own_save(monkeypatch, tmp_path):
+    class Extra(Fake):
+        def run_exe(self, exe, cwd, env, timeout):
+            code = super().run_exe(exe, cwd, env, timeout)
+            if env[st.ENV_FLAG] == "2":
+                (Path(self.user_data) / "saves" / "extra.sgs").write_bytes(b"x")
+            return code
+
+    results = _probe(Extra(monkeypatch, tmp_path), tmp_path).execute()
+    s2 = next(r for r in results if r["case"].startswith("S2"))
+    assert s2["verdict"] == "FAIL" and "saves/extra.sgs" in s2["reason"]
+
+
+def test_exact_diff_reports_deleted_added_and_changed_with_sizes():
+    a = {"x": ("h1", 10), "y": ("h2", 5), "z": ("h3", 7)}
+    b = {"x": ("h1", 10), "y": ("hX", 9), "w": ("h4", 1)}
+    assert probe.exact_diff(a, b) == ["deleted: z (7 bytes)", "changed: y (5 -> 9 bytes)", "added: w (1 bytes)"]
+    assert probe.exact_diff({"k": ("a", 3)}, {"k": ("b", 3)}) == ["changed: k (3 -> 3 bytes, same size, different bytes)"]
+    assert probe.exact_diff(a, dict(a)) == []

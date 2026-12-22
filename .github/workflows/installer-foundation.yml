@@ -195,6 +195,13 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
+        if: always()
+        shell: pwsh
+        run: |
+          $big = Get-ChildItem reports -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd','.msi','.zip','.glb','.bsp' -or $_.Length -gt 20MB }
+          if ($big) { $big | ForEach-Object { Write-Host "NOT ALLOWED in a public artifact: $($_.FullName) ($($_.Length) bytes)" }; throw "the reports folder holds a binary or a very large file" }
+          Write-Host "reports/ holds $((Get-ChildItem reports -Recurse -File | Measure-Object).Count) small text/JSON/log files and no binary; only the Setup SHA-256 is published"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
