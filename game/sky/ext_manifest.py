@@ -23,7 +23,8 @@ from pathlib import Path
 
 MANIFEST_PATH = Path(__file__).resolve().parents[2] / "assets" / "sky" / "s32_ext_manifest.json"
 SCHEMA = "ets.sky.s32_ext_manifest/1"
-WINDOW = ("1836-01-01", "2101-01-01")  # the validated game window, TDB
+WINDOW = ("1836-01-01", "2101-01-01")  # the game window in TDB, HALF-OPEN: [1836-01-01 00:00, 2101-01-01 00:00)
+WINDOW_INTERVAL = "half_open"  # the end instant is outside the game (timescale refuses it), so a file need not hold it
 _HEX = {"md5": re.compile(r"[0-9a-f]{32}"), "sha256": re.compile(r"[0-9a-f]{64}")}
 
 
@@ -62,7 +63,7 @@ SOURCE_KEYS = {"role", "catalogue_source", "url", "bytes", "md5", "sha256", "dat
 DERIVATIVE_KEYS = {"role", "derived_from", "tool", "recipe", "bytes", "md5", "sha256", "data_type", "frame",
                    "header_pairs", "used_pairs", "relative_planetary_ephemeris", "review", "status", "hold_reason"}
 OPTIONAL_KEYS = {"note"}
-RECIPE_KEYS = {"bodies", "must_cover_tdb", "begin_tdb", "end_tdb"}
+RECIPE_KEYS = {"bodies", "must_cover_tdb", "must_cover_interval", "begin_tdb", "end_tdb"}
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -223,8 +224,8 @@ def _derivative_problems(name, f, header, used, sources) -> list[str]:
         out.append(f"{name}: a derivative holds exactly the pairs it is used for")
     if f.get("relative_planetary_ephemeris") != parent.get("relative_planetary_ephemeris"):
         out.append(f"{name}: planetary ephemeris differs from its parent")
-    if list(recipe.get("must_cover_tdb", [])) != list(WINDOW):
-        out.append(f"{name}: must cover the game window {WINDOW}")
+    if list(recipe.get("must_cover_tdb", [])) != list(WINDOW) or recipe.get("must_cover_interval") != WINDOW_INTERVAL:
+        out.append(f"{name}: must cover the game window {WINDOW}, {WINDOW_INTERVAL}")
     for end in ("begin_tdb", "end_tdb"):
         if recipe.get(end) is not None and not (isinstance(recipe[end], str) and _DAY.match(recipe[end])):
             out.append(f"{name}: recipe {end} must be null or a TDB date as given to SPKSUB")

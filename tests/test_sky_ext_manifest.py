@@ -38,14 +38,20 @@ KEEP = {(901, 9), (999, 9)}
 SHIPPED = M.load()
 
 
-def plu_segments(*, hole=False, extra=True):
+LAST = float(np.nextafter(RANGE_END_ET, -np.inf))  # the last instant of the half-open window [1836, 2101)
+
+
+def plu_segments(*, hole=False, extra=True, span=None, dates=True):
     """Pluto and Charon: one constant segment over the whole window, then the Horizons dates (later in the file, so
-    they answer at those dates); then other pairs of the real header, which a subset must drop."""
+    they answer at those dates); then other pairs of the real header, which a subset must drop. ``span``: the exact
+    (start, end) of the whole-window segments, as SPKSUB would cut them."""
     segs = []
     for key, n in (("pluto", 999), ("charon", 901)):
         lo = RANGE_START_ET + (400 * DAY if hole else -DAY)
-        segs.append(cheb_segment(n, 9, [[[1.0e3 + n], [2.0e3], [-3.0e3]]], lo, RANGE_END_ET + DAY - lo))
-        segs += [line_segment(n, 9, et, p, v) for et, p, v in A.rows(key, "wrt_center")]
+        a, z = span or (lo, RANGE_END_ET + DAY)
+        segs.append(cheb_segment(n, 9, [[[1.0e3 + n], [2.0e3], [-3.0e3]]], a, z - a, bounds=(a, z)))
+        if dates:  # (the 1836-01-01 one reaches half a day before the window)
+            segs += [line_segment(n, 9, et, p, v) for et, p, v in A.rows(key, "wrt_center")]
     if extra:
         rng = np.random.default_rng(4)
         for t, c in ((902, 9), (903, 9), (9, 0), (10, 0), (3, 0), (399, 3)):
@@ -285,3 +291,56 @@ def test_subset_tool_finds_one_changed_bit(plu):
     assert not r["identical"] and r["mismatch"] and {m["target"] for m in r["mismatch"]} == {901}
     assert 0 < max(m["max_km"] for m in r["mismatch"]) < 1e-9
     assert "expected exactly" in T.compare(folder / "plu060.bsp", extra, KEEP, 5)["problems"][0]
+
+
+# --------------------------------------------------------------------------- half-open window [1836, 2101)
+def test_the_window_is_half_open_everywhere():
+    assert SHIPPED["files"][DERIV]["recipe"]["must_cover_interval"] == M.WINDOW_INTERVAL == "half_open"
+    assert LAST == 3187252799.9999995 and RANGE_START_ET == -5175403200.0  # the reported coverage of the real subset
+    assert SHIPPED["files"][DERIV]["review"]["reported_coverage_et"] == [RANGE_START_ET, LAST]
+    assert SHIPPED["files"][DERIV]["status"] == "hold"  # still: the full SHA-256 was not reported
+
+
+@pytest.mark.parametrize("span,ok", [
+    ((RANGE_START_ET, LAST), True),  # as the reviewed Windows file: R2 refused it, asking for 2101-01-01 itself
+    ((RANGE_START_ET, RANGE_END_ET), True),
+    ((RANGE_START_ET, float(np.nextafter(LAST, -np.inf))), False),  # the last instant missing
+    ((float(np.nextafter(RANGE_START_ET, np.inf)), LAST), False)])  # the first instant missing
+def test_a_pinned_subset_must_hold_every_instant_of_the_half_open_window(plu, span, ok):
+    folder, cat, segs = plu
+    raw = subset(plu_segments(dates=False, span=span))
+    sub = folder.parent / f"{folder.name}_span"
+    shutil.copytree(folder, sub, ignore=shutil.ignore_patterns("plu060.bsp"))
+    (sub / DERIV).write_bytes(raw)
+    with A.open_sky(sub, cat, pin(SHIPPED, raw)) as sky:
+        f = sky.files[DERIV]
+        assert f.status == ("ok" if ok else "rejected"), f.detail
+        if not ok:
+            assert "[1836-01-01, 2101-01-01)" in f.detail
+            return
+        for et in (RANGE_START_ET, float(np.nextafter(RANGE_START_ET, np.inf)), LAST):
+            assert sky.body_state("charon", et).position_km is not None
+        for et in (RANGE_END_ET, float(np.nextafter(RANGE_START_ET, -np.inf))):
+            with pytest.raises(A.SkyRangeError):  # outside the game: refused by time, not by the file
+                sky.body_state("charon", et)
+
+
+def test_subset_tool_checks_the_edges_of_the_half_open_window(plu):
+    folder, _, segs = plu
+    source = folder / "source" / "plu060.bsp"  # same layout without the Horizons dates, wider than the window
+    real_like = folder / "real_like" / DERIV
+    for f in (source, real_like):
+        f.parent.mkdir()
+    source.write_bytes(spk_bytes(plu_segments(dates=False)))
+    real_like.write_bytes(subset(plu_segments(dates=False, span=(RANGE_START_ET, LAST))))
+    r = T.compare(source, real_like, KEEP, 273)
+    assert r["identical"] and r["window"] == "half_open" and r["compared_states"] == (273 + 3) * 2
+    assert r["edges"] == {"start": RANGE_START_ET, "just_after_start": float(np.nextafter(RANGE_START_ET, np.inf)),
+                          "just_before_end": LAST}
+    assert r["outside_window"] == {"901": {"before_start": False, "at_end": False},
+                                   "999": {"before_start": False, "at_end": False}}
+    short = folder / "short" / DERIV
+    short.parent.mkdir()
+    short.write_bytes(subset(plu_segments(dates=False, span=(RANGE_START_ET, float(np.nextafter(LAST, -np.inf))))))
+    r = T.compare(source, short, KEEP, 273)
+    assert not r["identical"] and any("does not hold" in p for p in r["problems"])

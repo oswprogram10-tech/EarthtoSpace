@@ -588,6 +588,7 @@
      "1836-01-01",
      "2101-01-01"
     ],
+    "must_cover_interval": "half_open",
     "begin_tdb": null,
     "end_tdb": null
    },
@@ -622,10 +623,19 @@
     "source_mb": 135.2,
     "derivative_mb": 25.8,
     "epochs_compared": 273,
-    "result": "bit identical to plu060.bsp at every compared epoch"
+    "result": "bit identical to plu060.bsp at every compared epoch",
+    "r2_review_of": "c6f271a (merged locally with main 90999a1)",
+    "reported_bytes": 25815040,
+    "reported_sha256_prefix": "14c590",
+    "reported_coverage_et": [
+     -5175403200.0,
+     3187252799.9999995
+    ],
+    "reported_coverage_note": "-5175403200.0 is 1836-01-01 00:00 TDB; 3187252799.9999995 is the last double before 2101-01-01 00:00 TDB, so the file holds the whole half-open window. R2 wrongly asked for 3187252800.0 itself (fixed in R3).",
+    "reported_compare": "exact at 273 epochs x 2 bodies against the real plu060.bsp"
    },
    "status": "hold",
-   "hold_reason": "exact bytes, SHA-256 and SPKSUB begin/end of the reviewed file are not recorded in the repository yet; until they are pinned here the file is not used",
+   "hold_reason": "The full SHA-256 (only its prefix 14c590 was reported) and the SPKSUB begin/end were not recorded, so they are not invented here. The size 25,815,040 bytes and the coverage are recorded under review. To pin: run tools/sky_ext_subset_check.py on Windows against R3 (half-open window and endpoint checks) and record its full SHA-256 with the SPKSUB begin/end.",
    "note": "The adapter looks for this file name only when plu060.bsp itself is absent; with both present the source is used. The name of the reviewed Windows file was not reported."
   }
  }

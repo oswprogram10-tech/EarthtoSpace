@@ -189,7 +189,7 @@ class ExtendedSky:
             self.manifest = M.checked(M.load() if manifest is None else manifest, self.catalog)
         except M.ManifestError as e:
             raise SkyDataUnavailable(f"the external file manifest does not match the catalogue: {e}") from e
-        self._window = (RANGE_START_ET, RANGE_END_ET)  # = M.WINDOW, 1836-01-01 .. 2101-01-01 TDB
+        self._window = (RANGE_START_ET, RANGE_END_ET)  # = M.WINDOW, half-open [1836-01-01, 2101-01-01) TDB
         self._chosen: dict[str, str] = {}  # catalogue file name -> the file actually opened for it
         self.files: dict[str, ExtFile] = {}
         self._spk: dict[str, SpkFile] = {}
@@ -316,10 +316,10 @@ class ExtendedSky:
 
             def layout(spk: SpkFile) -> None:
                 self._check_layout(spk, pairs, exact=True)
-                lo, hi = self._window
-                for t in spk.targets():
-                    if not any(a <= lo and hi <= z for a, z in spk.coverage(t)):
-                        raise DafError(f"{t} does not cover the game window without a hole")
+                lo, last = self._window[0], float(np.nextafter(self._window[1], -np.inf))
+                for t in spk.targets():  # every instant of [lo, hi): from lo to the last double before hi
+                    if not any(a <= lo and last <= z for a, z in spk.coverage(t)):
+                        raise DafError(f"{t} does not cover the game window [1836-01-01, 2101-01-01) TDB without a hole")
             self._spk[name] = self._open_checked(path, layout)
             self._note(name, key, "ok", check)
         except (OSError, DafError) as e:
