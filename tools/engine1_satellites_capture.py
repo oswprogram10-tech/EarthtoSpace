@@ -21,6 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from proc_memory import measure  # noqa: E402
 
 # (name, start year, game week, views to open, camera distance in planet radii or None, spin guides, date panel)
 SHOTS_ON = [
@@ -42,25 +45,6 @@ SHOTS_FALLBACK = [("uranus_2035", 2035, 0, ["uranus"], 30.0, False, False),
                   ("saturn_2035", 2035, 0, ["saturn"], 70.0, False, False)]
 
 
-def rss_mb() -> float:
-    try:
-        import resource
-
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
-    except ImportError:  # Windows
-        import ctypes
-        from ctypes import wintypes
-
-        class PMC(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
-                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t)] + \
-                       [(n, ctypes.c_size_t) for n in ("a", "b", "c", "d", "e", "f")]
-        c = PMC()
-        c.cb = ctypes.sizeof(PMC)
-        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
-        return c.PeakWorkingSetSize / 1048576.0
-
-
 def run(a) -> dict:
     from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
@@ -80,7 +64,7 @@ def run(a) -> dict:
         checks[name] = {"ok": bool(ok), "detail": detail}
 
     app = QApplication.instance() or QApplication(sys.argv)
-    rss0 = rss_mb()
+    mem0 = measure()
     t0 = time.perf_counter()
     src = D.load_source(a.kernels, satellites=not a.off, satellite_dir=None if a.off else a.satellites)
     rep["open_s"] = round(time.perf_counter() - t0, 3)
@@ -154,7 +138,11 @@ def run(a) -> dict:
                 check(f"{name}_labels", any(f.startswith("위치 출처:") for f in ses.facts()), facts=ses.facts())
     cpu = sorted(page.gl.cpu_ms[-120:])
     rep["frame_cpu_ms_median"] = round(cpu[len(cpu) // 2], 2) if cpu else None
-    rep["rss_mb_start"], rep["rss_mb_peak"] = round(rss0, 1), round(rss_mb(), 1)
+    mem1 = measure()  # a failure is written down and fails the run, never read as 0 MiB
+    rep["memory_start"], rep["memory_end"] = mem0, mem1
+    rep["rss_mb_start"] = mem0.get("now_mib")
+    rep["rss_mb_peak"] = mem1.get("peak_mib")
+    check("memory_measured", "error" not in mem0 and "error" not in mem1, start=mem0, end=mem1)
     rep["panel"] = ses.sky_report().splitlines()
     page.release()
     page.deleteLater()
