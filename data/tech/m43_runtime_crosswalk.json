@@ -104,7 +104,7 @@
    "cost": 3000.0,
    "prerequisites": [],
    "track": "COMPUTE",
-   "effect_summary": "고급 생산 방식 사용 가능, 발사 성공률 +4%p(최초 인공위성 제외), 1957 최초 유인 궤도 비행·달 유인 착륙에 필요. 파운드리 생산성 향상은 미구현",
+   "effect_summary": "고급 생산 방식 사용 가능, 발사 성공률 +4%p(최초 인공위성 제외. 상한 99% 적용 전 보너스라 실제 증가는 상한에서 줄거나 없을 수 있음), 1957 최초 유인 궤도 비행·달 유인 착륙에 필요. 파운드리 생산성 향상은 미구현",
    "class": "ONE_TO_MANY",
    "design_candidates": [
     {
@@ -205,7 +205,7 @@
     0
    ],
    "track": "SPACE_OPS",
-   "effect_summary": "완료 때 로켓 신뢰도 +3%p(발사 성공률에는 절반 반영), 1957 최초 궤도 정거장·달 유인 착륙에 필요",
+   "effect_summary": "완료 때 로켓 신뢰도 +3%p(99% 상한까지만 늘어남. 발사 성공률에는 절반 반영), 1957 최초 궤도 정거장·달 유인 착륙에 필요",
    "class": "CANDIDATE",
    "design_candidates": [
     {
@@ -333,7 +333,7 @@
     1
    ],
    "track": "LAUNCH",
-   "effect_summary": "발사비 -30%, 완료 때 로켓 신뢰도 +5%p(발사 성공률에는 절반 반영)",
+   "effect_summary": "발사비 -30%, 완료 때 로켓 신뢰도 +5%p(99% 상한까지만 늘어남. 발사 성공률에는 절반 반영)",
    "class": "CANDIDATE",
    "design_candidates": [
     {

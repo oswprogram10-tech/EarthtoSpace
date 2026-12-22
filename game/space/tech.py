@@ -34,16 +34,18 @@ class TechDefinition:
 # effect_summary is what the player reads in the research table: only what the game does, with the game's own
 # numbers; an effect that is planned or was once promised is called "미구현", without a number
 # (the rule of the law texts, docs/m5c_policy_ui_truth_r1_report.md; checked by tests/test_m5c_tech_ui_truth.py).
+# A bonus that is added before the game's 99 % ceiling (launch success, rocket reliability) is named as such: the real increase
+# is smaller where the ceiling cuts it. Text only: no value or calculation changes.
 TECH_SPECS: tuple[TechDefinition, ...] = (
     TechDefinition(0, "tech.multistage_rockets", "다단 로켓", 4, 2500.0, (), "LAUNCH", "1957 우주 경쟁의 '최초' 임무 5종 모두에 필요"),
-    TechDefinition(1, "tech.solid_state_semiconductors", "고체 반도체", 4, 3000.0, (), "COMPUTE", "고급 생산 방식 사용 가능, 발사 성공률 +4%p(최초 인공위성 제외), 1957 최초 유인 궤도 비행·달 유인 착륙에 필요. 파운드리 생산성 향상은 미구현"),
+    TechDefinition(1, "tech.solid_state_semiconductors", "고체 반도체", 4, 3000.0, (), "COMPUTE", "고급 생산 방식 사용 가능, 발사 성공률 +4%p(최초 인공위성 제외. 상한 99% 적용 전 보너스라 실제 증가는 상한에서 줄거나 없을 수 있음), 1957 최초 유인 궤도 비행·달 유인 착륙에 필요. 파운드리 생산성 향상은 미구현"),
     TechDefinition(2, "tech.commercial_fission", "상용 핵분열", 4, 3500.0, (), "ENERGY", "1957 최초 달 유인 착륙에 필요. 원자력 발전 해금은 미구현(발전소는 이 기술 없이도 지을 수 있음)"),
     TechDefinition(3, "tech.pv_and_rtg", "태양전지 및 RTG", 4, 2800.0, (), "ENERGY", "1957 최초 심우주 무인 탐사·궤도 정거장·달 유인 착륙에 필요. 우주 전원 효과는 미구현"),
-    TechDefinition(4, "tech.rendezvous_docking", "궤도 랑데부·도킹", 4, 3200.0, (0,), "SPACE_OPS", "완료 때 로켓 신뢰도 +3%p(발사 성공률에는 절반 반영), 1957 최초 궤도 정거장·달 유인 착륙에 필요"),
+    TechDefinition(4, "tech.rendezvous_docking", "궤도 랑데부·도킹", 4, 3200.0, (0,), "SPACE_OPS", "완료 때 로켓 신뢰도 +3%p(99% 상한까지만 늘어남. 발사 성공률에는 절반 반영), 1957 최초 궤도 정거장·달 유인 착륙에 필요"),
     TechDefinition(5, "tech.deep_space_probes", "심우주 탐사선", 4, 4000.0, (4,), "SPACE_OPS", "1957 최초 심우주 무인 탐사·달 유인 착륙에 필요. 베누 탐사선은 이 기술 없이도 보낼 수 있음"),
     TechDefinition(6, "tech.equatorial_launch_leases", "적도 발사장 조차", 4, 3000.0, (), "LAUNCH", "발사비 -10%. 적도 발사장 조차 협상은 이 기술 없이도 할 수 있음"),
     TechDefinition(7, "tech.global_reserve_currency", "글로벌 기축 통화", 4, 3500.0, (), "INDUSTRY", "상업 우주 특허령의 선행 기술. 국채·세수 효과는 미구현"),
-    TechDefinition(8, "tech.reusable_launch_vehicles", "재사용 발사체(RLV)", 5, 8000.0, (0, 1), "LAUNCH", "발사비 -30%, 완료 때 로켓 신뢰도 +5%p(발사 성공률에는 절반 반영)"),
+    TechDefinition(8, "tech.reusable_launch_vehicles", "재사용 발사체(RLV)", 5, 8000.0, (0, 1), "LAUNCH", "발사비 -30%, 완료 때 로켓 신뢰도 +5%p(99% 상한까지만 늘어남. 발사 성공률에는 절반 반영)"),
     TechDefinition(9, "tech.nuclear_thermal_propulsion", "핵열 추진(NTP)", 5, 10000.0, (2, 4), "LAUNCH", "물류 화면의 추진 단계 표시만 바뀜. 실제 운송비 절감은 미구현"),
     TechDefinition(10, "tech.orbital_propellant_depots", "궤도 추진제 저장소", 5, 9000.0, (8,), "SPACE_OPS", "발사비 -10%. 궤도 비축·수송 용량 효과는 미구현"),
     TechDefinition(11, "tech.orbital_shipyard_complexes", "궤도 조선소 단지", 5, 12000.0, (10,), "INDUSTRY", "원심 인공중력의 선행 기술. 조선소 효율 향상은 미구현"),
