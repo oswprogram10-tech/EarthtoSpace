@@ -283,5 +283,14 @@ def test_faults_at_every_stage_in_the_real_app(tmp_path):
     rows = json.loads(out.read_text(encoding="utf-8"))
     assert [x["case"] for x in rows] == ["rounds", "close_failing", "close_release"]
     assert all(not x["problems"] for x in rows), [x["problems"] for x in rows]
-    assert set(rows[0]["report"]["stages"]) == {"half_made_renderer", "framebuffer", "first_frame", "mid_draw", "after_resize"}
-    assert rows[0]["report"]["new_context"]["destroyed"] >= 1 and r.returncode == 0
+    rep = rows[0]["report"]
+    # objects really made on the GPU (counted at moderngl, not in the renderer's list) when each stage fails
+    made = {"before_program": 0, "before_buffer": 2, "before_vertex_array": 4, "before_texture": 5, "after_texture": 6,
+            "framebuffer": 22, "first_frame": 22, "mid_draw": 22, "after_resize": 22}
+    assert {k: v["freed"] for k, v in rep["stages"].items()} == {
+        k: [{"made": n, "alive_before": n, "alive_after": 0, "released_once": n}] for k, n in made.items()}
+    assert [(x["made"], x["released_once"], x["alive_after"], x["names_left"]) for x in rep["every_allocation"]] == [
+        (n, n, 0, []) for n in range(22)]
+    assert {x["before"] for x in rep["every_allocation"]} == {"Program", "Buffer", "VertexArray", "Texture"}
+    assert rep["gpu"]["made"] == rep["gpu"]["released_once"] > 0
+    assert rep["new_context"]["destroyed"] >= 1 and r.returncode == 0

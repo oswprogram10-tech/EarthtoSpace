@@ -3,10 +3,16 @@
 Faults are injected in this process only; no game code knows about them. Cases (one program run each):
 
   rounds         a normal visit, then for every stage: enter -> fault -> message -> repaint and resize -> back -> enter
-                 again, normal. Stages: half-made renderer, framebuffer lookup, first frame, middle of a later frame
-                 (ground drawn, models not), first frame after a resize. Then a new GL context for an open page.
+                 again, normal. Stages: just BEFORE the first shader program, buffer, vertex array and texture is made,
+                 just after the texture is made, framebuffer lookup, first frame, middle of a later frame (ground drawn,
+                 models not), first frame after a resize. Then a renderer that fails before each of its allocations in
+                 turn, and a new GL context for an open page.
   close_failing  the window is closed while the report of a drawing fault is still on its way
   close_release  the window is closed and freeing the GPU objects itself fails
+
+GPU objects are counted without asking the game: every object moderngl really made in the detail map's context is noted
+where it is made (not in the renderer's own list), its releases are counted, and OpenGL is asked whether its name still
+exists. For a failed start OpenGL is also asked for every name 1..4096 before and after, whoever made it.
 
 Per stage: nothing is raised out of Qt's paint call, the page and the status line say so in Korean without raw text or
 paths, the GPU objects are gone after exactly one release in the context that made them, going back leaves the globe
@@ -37,7 +43,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ("rounds", "close_failing", "close_release")
-STAGES = ("half_made_renderer", "framebuffer", "first_frame", "mid_draw", "after_resize")
+STARTING = {  # stage: (objects that exist when it fails, what was about to be made)
+    "before_program": (0, "Program"), "before_buffer": (2, "Buffer"), "before_vertex_array": (4, "VertexArray"),
+    "before_texture": (5, "Texture"), "after_texture": (6, "")}
+STAGES = (*STARTING, "framebuffer", "first_frame", "mid_draw", "after_resize")
+KINDS = {"Program": "glIsProgram", "Buffer": "glIsBuffer", "Texture": "glIsTexture", "VertexArray": "glIsVertexArray"}
 SECRET = r"injected GL_OUT_OF_MEMORY C:\Users\tester\local_data\m5d_detail_kit"
 RAW = ("injected", "GL_OUT", "Users", "local_data", "Error", ":\\")
 LAT, LON = 35.3609, 126.4433  # Jeolla
@@ -103,7 +113,6 @@ def child(case: str, local: bool) -> int:
         setattr(cls, name, call)
         return orig
 
-    after(DetailRenderer, "_keep", lambda self, obj: len(self._objs) >= 5 and fire("half_made_renderer"))
     after(DetailRenderer, "render", lambda self, *a, **k: fire("first_frame"))
     lookup = moderngl.Context.detect_framebuffer
 
@@ -119,26 +128,99 @@ def child(case: str, local: bool) -> int:
         def render(self, **k):
             fire("mid_draw")
 
-    # what a release leaves behind, asked of GL itself inside the owning context
+    # what really exists on the GPU: noted where moderngl makes it, independent of the renderer's own list
+    contexts: list = []  # the detail map's moderngl contexts
+    made: list[dict] = []  # every object made in them
+    create = moderngl.create_context
+
+    def create_context(*a, **k):
+        ctx = create(*a, **k)
+        if isinstance(inspect.currentframe().f_back.f_locals.get("self"), V.DetailGL):
+            contexts.append(ctx)
+        return ctx
+
+    moderngl.create_context = create_context
+
+    def of(ctx) -> list[dict]:
+        return [m for m in made if m["ctx"] is ctx]
+
+    def exists(m) -> bool:
+        return bool(getattr(QOpenGLContext.currentContext().extraFunctions(), KINDS[m["kind"]])(m["name"]))
+
+    def every_name() -> set:
+        fn = QOpenGLContext.currentContext().extraFunctions()
+        return {(k, n) for k, is_ in KINDS.items() for n in range(1, 4097) if getattr(fn, is_)(n)}
+
+    def watch_making(method: str, kind: str) -> None:
+        orig = getattr(moderngl.Context, method)
+
+        def make(self, *a, **k):
+            if not any(c is self for c in contexts):
+                return orig(self, *a, **k)
+            if fail_before["at"] == len(of(self)) - fail_before["from"]:  # before moderngl and OpenGL hear of it
+                fail_before["at"] = None
+                armed["fired"] += 1
+                fail_before["kind"] = kind
+                raise Fault(SECRET)
+            obj = orig(self, *a, **k)
+            made.append({"ctx": self, "obj": obj, "kind": kind, "name": obj.glo, "releases": 0})
+            return obj
+
+        setattr(moderngl.Context, method, make)
+
+    def watch_release(kind: str) -> None:
+        cls = getattr(moderngl, kind)
+        orig = cls.release
+
+        def release(self):
+            for m in made:
+                m["releases"] += m["obj"] is self
+            return orig(self)
+
+        cls.release = release
+
+    fail_before = {"at": None, "from": 0, "kind": ""}
+    for method, kind in (("program", "Program"), ("buffer", "Buffer"), ("texture", "Texture"), ("vertex_array", "VertexArray")):
+        watch_making(method, kind)
+        watch_release(kind)
+    mipmaps = moderngl.Texture.build_mipmaps
+
+    def build_mipmaps(self, *a, **k):
+        if any(m["obj"] is self for m in made):
+            fire("after_texture")
+        return mipmaps(self, *a, **k)
+
+    moderngl.Texture.build_mipmaps = build_mipmaps
+
+    starts: list[list] = []  # names that a failed start left in OpenGL
+    init = DetailRenderer.__init__
+
+    def start(self, *a, **k):
+        names = every_name()
+        try:
+            init(self, *a, **k)
+        except Exception:
+            starts.append(sorted(every_name() - names))
+            raise
+
+    DetailRenderer.__init__ = start
+
     freed: list[dict] = []
     free = DetailRenderer._free_objects if hasattr(DetailRenderer, "_free_objects") else DetailRenderer.release
-    kinds = {"Program": "glIsProgram", "Buffer": "glIsBuffer", "Texture": "glIsTexture", "VertexArray": "glIsVertexArray"}
 
     def spy(self):
-        if not self._objs:
-            return free(self)
-        names = [(type(o).__name__, o.glo) for o in self._objs]
-        cur = QOpenGLContext.currentContext()
-        fn = cur.extraFunctions() if cur is not None else None
-
-        def alive():
-            return sum(bool(getattr(fn, kinds[k])(n)) for k, n in names) if fn is not None else -1
-
-        before = alive()
+        mine = [m for m in of(self.ctx) if not m["releases"]]
+        before = sum(map(exists, mine))
         free(self)
-        freed.append({"objects": len(names), "alive_before": before, "alive_after": alive()})
+        freed.append({"made": len(mine), "alive_before": before, "alive_after": sum(map(exists, mine)),
+                      "released_once": sum(m["releases"] == 1 for m in mine)})
 
     setattr(DetailRenderer, free.__name__, spy)
+
+    WHOLE = 0  # objects of a whole renderer, counted at the normal visit
+
+    def clean(f: dict, count: int | None = None) -> bool:
+        return f["made"] == f["alive_before"] == f["released_once"] and f["alive_after"] == 0 and count in (None, f["made"])
 
     # ---------------------------------------------------------------- the player
     def accept(dlg):
@@ -183,6 +265,7 @@ def child(case: str, local: bool) -> int:
         need(still >= 5, "the globe did not finish loading within 60 s")
 
     def play(win) -> None:
+        nonlocal WHOLE
         g = win.globe
         g.look_at(LAT, LON, 0.35)
         settle(g)
@@ -221,21 +304,25 @@ def child(case: str, local: bool) -> int:
             v.gl.repaint()  # fails; the page's report is queued
             need(armed["fired"] == 1 and v.failure == "", "the report is not on its way")
             finish(win, v)
+            need(len(freed) == 1 and clean(freed[0]) and all(m["releases"] == 1 for m in made), f"GPU objects {freed}")
             return
         if case == "close_release":
             DetailRenderer.release = lambda self: (_ for _ in ()).throw(Fault(SECRET))
             finish(win, v)
             need("해제 실패" in getattr(v.gl, "release_note", ""), "the failed release is not noted")
             return
-        normal = pixels(v.gl)
+        normal, WHOLE = pixels(v.gl), len(of(v.gl.ctx))
         need(len({normal[i:i + 4] for i in range(0, len(normal), 4 * 997)}) > 5, "the normal picture is one flat colour")
         click(v.btn_back)
+        need(len(freed) == 1 and clean(freed[0], WHOLE) and WHOLE > 6, f"normal visit: GPU objects {freed}")
         need(globe() == globe0, "normal visit: the globe is not as it was")
         for stage in STAGES:
             one(stage, win, enter, click, globe, globe0, normal, size)
             now = picture(g)
             need(now == picture0,
                  f"{stage}: the globe's picture changed: {difference(picture0, now, g.grabFramebuffer().width())}")
+        every_allocation(enter, click)
+        need(globe() == globe0, "every allocation: the globe is not as it was")
         # an open page whose GL context goes away and comes back (Qt does this when a window moves to another parent)
         v = enter()
         gl, n = v.gl, len(freed)
@@ -254,7 +341,7 @@ def child(case: str, local: bool) -> int:
         rep["new_context"] = {"destroyed": len(gone), "old": old, "releases": getattr(gl, "gpu_releases", None), "freed": freed[n:]}
         need(gone and gl.renderer is not None and not v.failure and not gl.error, "new context: the map does not draw again")
         need((gl.camera.yaw_deg, gl.camera.pitch_deg) == cam, "new context: the camera moved")
-        need(len(freed) - n == getattr(gl, "gpu_releases", -1) and all(f["alive_after"] == 0 for f in freed[n:]),
+        need(len(freed) - n == getattr(gl, "gpu_releases", -1) and all(clean(f, WHOLE) for f in freed[n:]),
              f"new context: {rep['new_context']}")
         click(v.btn_back)
         need(globe() == globe0, "new context: the globe is not as it was")
@@ -262,6 +349,31 @@ def child(case: str, local: bool) -> int:
         need(not other, f"views that are switched off were imported: {other[:3]}")
         need(sim("after.sav") == sim0, "the simulation or the save changed")
         finish(win, None)
+        rep["gpu"] = {"contexts": len(contexts), "made": len(made), "released_once": sum(m["releases"] == 1 for m in made)}
+        need(rep["gpu"]["made"] == rep["gpu"]["released_once"] > 0, f"over the whole run: {rep['gpu']}")
+
+    def every_allocation(enter, click) -> None:
+        """In an open page's own context: a second renderer that fails before its 1st, 2nd, ... last allocation."""
+        v = enter()
+        gl, out = v.gl, []
+        gl.makeCurrent()
+        for n in range(WHOLE):
+            k, was, fired = len(freed), len(of(gl.ctx)), armed["fired"]
+            fail_before.update({"at": n, "from": was, "kind": ""})
+            try:
+                DetailRenderer(gl.ctx, gl.scene)
+                need(False, f"allocation {n + 1}: did not fail")
+            except Fault:
+                pass
+            mine = of(gl.ctx)[was:]
+            row = {"before": fail_before["kind"], "made": len(mine), "alive_after": sum(map(exists, mine)),
+                   "released_once": sum(m["releases"] == 1 for m in mine), "names_left": starts[-1]}
+            out.append(row)
+            need(armed["fired"] == fired + 1 and len(freed) == k + 1 and row["made"] == row["released_once"] == n
+                 and row["alive_after"] == 0 and row["names_left"] == [], f"allocation {n + 1}: {row}")
+        gl.doneCurrent()
+        rep["every_allocation"] = out
+        click(v.btn_back)
 
     def break_models(v) -> None:
         armed.update(stage="mid_draw", fired=0)
@@ -271,8 +383,10 @@ def child(case: str, local: bool) -> int:
 
     def one(stage, win, enter, click, globe, globe0, normal, size) -> None:
         n, raised = len(freed), len(rep["raised"])
-        starting = stage == "half_made_renderer"
-        armed.update(stage=stage if stage in ("half_made_renderer", "framebuffer", "first_frame") else "", fired=0)
+        starting, was = stage in STARTING, len(starts)
+        armed.update(stage=stage if stage in ("after_texture", "framebuffer", "first_frame") else "", fired=0)
+        if starting and stage != "after_texture":
+            fail_before.update({"at": STARTING[stage][0], "from": 0, "kind": ""})
         v = enter()
         if stage == "mid_draw":
             for _ in range(3):
@@ -307,8 +421,12 @@ def child(case: str, local: bool) -> int:
         need(out["message"] and out["gl_hidden"] and out["back_visible"], f"{stage}: message {out}")
         need("표시 전용" not in texts[0] and not any(r in t for r in RAW for t in texts), f"{stage}: texts {texts}")
         got = freed[n:]
-        need(len(got) == 1 and got[0]["alive_after"] == 0 and got[0]["alive_before"] == got[0]["objects"],
-             f"{stage}: GPU objects {got}")
+        need(len(got) == 1 and clean(got[0], STARTING[stage][0] if starting else WHOLE), f"{stage}: GPU objects {got}")
+        if starting:
+            out["names_left"] = starts[was:]
+            need(starts[was:] == [[]], f"{stage}: names left in OpenGL {starts[was:]}")
+            need(stage == "after_texture" or fail_before["kind"] == STARTING[stage][1],
+                 f"{stage}: failed before a {fail_before['kind']}")
         need(out["releases"] == (0 if starting else 1) and out["note"] == "", f"{stage}: releases {out['releases']} {out['note']}")
         armed["stage"] = ""
         click(v.btn_back)
@@ -409,7 +527,10 @@ def main() -> int:
         print("FAIL" if bad else "OK  ", case, *(f"\n     - {b}" for b in bad), flush=True)
         for s, o in rep.get("stages", {}).items():
             print(f"       {s}: fault reached {o['fired_after_more_paints'] if 'fired_after_more_paints' in o else o['fired']}x, "
-                  f"message {o['message']}, freed {o['freed']}, same picture next visit {o.get('same_picture_next_visit')}")
+                  f"message {o['message']}, freed {o['freed']}, names left {o.get('names_left', '-')}, same picture next visit {o.get('same_picture_next_visit')}")
+        if rep.get("every_allocation"):
+            print(f"       fails before each of {len(rep['every_allocation'])} allocations: left alive "
+                  f"{sum(x['alive_after'] for x in rep['every_allocation'])}; whole run {rep['gpu']}")
     if a.json:
         Path(a.json).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     print(f"{len(rows) - failed} of {len(rows)} runs fine")
