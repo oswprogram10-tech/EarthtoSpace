@@ -1,0 +1,7 @@
+data/scenario_2035.json seed 777 AI on: events=30 shared_groups=0 323.6s
+data/scenario_2035.json seed 1000 AI on: events=30 shared_groups=0 329.2s
+data/scenario_2035.json seed 42 AI on: events=30 shared_groups=0 336.2s
+data/scenario_1957.json seed 777 AI on: events=36 shared_groups=0 663.7s
+data/scenario_1957.json seed 42 AI on: events=36 shared_groups=0 674.2s
+data/scenario_1957.json seed 1000 AI on: events=36 shared_groups=0 662.0s
+ALLDONE

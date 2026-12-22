@@ -36,6 +36,7 @@ DAY = 86400.0
 DERIV = "plu060_901_999.bsp"
 KEEP = {(901, 9), (999, 9)}
 SHIPPED = M.load()
+REF_FILES = json.loads((ROOT / "tests" / "data" / "sky" / "cspice_ext_reference.json").read_text(encoding="utf-8"))["files"]
 
 
 LAST = float(np.nextafter(RANGE_END_ET, -np.inf))  # the last instant of the half-open window [1836, 2101)
@@ -102,7 +103,9 @@ def test_nineteen_moons_have_type2_sources_over_the_whole_window_from_known_head
         pair = [b["naif_id"], b["orbit"]["center_naif_id"]]
         assert f["role"] == "source" and f["data_type"] == 2 and f["frame"] == 1 and f["covers_game_window"]
         assert pair in f["header_pairs"] and pair in f["used_pairs"] and f["md5"]
-        assert f["full_file"].startswith("unverified")  # only the header and published size/MD5 are known
+        # R5: the five satellite files were read whole once (cloud): size and MD5 equal, SHA-256 recorded, not pinned
+        assert f["full_file"].startswith("verified 2026-12-22") and f["sha256"] is None
+        assert REF_FILES[name]["sha256"] in f["full_file"]
         ephemeris[b["body_id"]] = f["relative_planetary_ephemeris"]
     assert {k for k, v in ephemeris.items() if v != "DE440"} == {"ariel", "umbriel", "titania", "oberon", "miranda", "triton"}
     assert SHIPPED["files"]["nep098_part-1.bsp"]["used_pairs"] == [[801, 8]]
