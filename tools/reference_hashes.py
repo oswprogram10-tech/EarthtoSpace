@@ -53,12 +53,15 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
+#   FAIR-SHARE: a contested strategic export is shared out of what may really leave (design 7.4). 2035 only; 1836, 1957
+#            and M1 keep their hashes. Measured in docs/m5b_fair_export_share_all_r1_report.md. Cases 1, 4 and 6 match no
+#            recorded prefix on main 68f00aa already, so nothing is recorded for them here.
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("a0cffb8e300e", "M42-006 + M42-012"),
+    0: ("e6a82570d033", "M42-006 + M42-012 + FAIR-SHARE"),
     1: ("953a3286fa8b", "M42-012"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
     4: ("2a175310145f", "M42-006 + M42-012"),
-    5: ("50439d53a1f5", "M42-012"),
+    5: ("f118360bd010", "M42-012 + FAIR-SHARE"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 
