@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from game.core.commands import BuildModuleCommand, SettlementCommand
-from game.space.settlement import REASON_KO
+from game.space.settlement import reason_text
 from game.ui.construction_press import ConstructionPressGuard
 
 PROF_CHOICES = ((2, "노동자"), (3, "광부"), (4, "기계 기술자"), (6, "엔지니어"))
@@ -78,7 +78,7 @@ class SettlementTab(QWidget):
         hab_l.addWidget(self.hab_btn)
         lay.addWidget(hab_box)
 
-        gate_box = QGroupBox("2. 섀클턴 지원 조건 (주민 + 이동 중 인원 기준)")
+        gate_box = self.gate_box = QGroupBox("2. 섀클턴 지원 조건 (주민 + 이동 중 인원 기준)")
         gate_l = QVBoxLayout(gate_box)
         self.gate_lbls = {k: _label("", f"SettlementGate{k}") for k in ("HAB", "POWER", "LIFE", "FOOD", "FUNDS")}
         for w in self.gate_lbls.values():
@@ -132,7 +132,7 @@ class SettlementTab(QWidget):
         voy_l.addWidget(self.cancel_btn)
         lay.addWidget(voy_box)
 
-        back_box = QGroupBox("5. 귀환 · 철수 (섀클턴 주민 → 소유국 지구 지역)")
+        back_box = self.back_box = QGroupBox("5. 귀환 · 철수 (섀클턴 주민 → 소유국 지구 지역)")
         back_l = QHBoxLayout(back_box)
         self.home_combo = QComboBox()
         self.back_prof_combo = QComboBox()
@@ -172,12 +172,14 @@ class SettlementTab(QWidget):
             self._pending = None
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
         self.start_lbl.setText(view.start_text)
+        self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건 (주민 + 이동 중 인원 기준)")
+        self.back_box.setTitle(f"5. 귀환 · 철수 ({view.site_ko} 주민 → 소유국 지구 지역)")
         prof = ", ".join(f"{n} {c:,}" for n, c in view.residents_by_prof)
         self.status_lbl.setText(
             f"주민 {view.residents:,}명 ({prof}) · 고용 {view.employed:,}명 · 오는 중(출발 대기 포함) {view.inbound:,}명 · "
             f"이동 중 {view.in_transit:,}명 · 누적 도착 {view.arrived_total:,}명 · 누적 귀환 {view.returned_total:,}명")
         self.owner_lbl.setText("" if view.is_owner else
-                               f"섀클턴 소유국({view.owner_code})만 정착 명령을 내릴 수 있습니다. 조작국은 보기만 가능합니다")
+                               f"{view.site_ko} 소유국({view.owner_code})만 정착 명령을 내릴 수 있습니다. 조작국은 보기만 가능합니다")
         self.hab_lbl.setText(view.hab_text)
         self.hab_btn.setEnabled(bool(view.is_owner and view.hab_orderable and self._pending is None))
         for g in view.gates:
@@ -251,14 +253,14 @@ class SettlementTab(QWidget):
         if v is None:
             return False, ""
         if not v.is_owner:
-            return False, f"섀클턴 소유국({v.owner_code})만 보낼 수 있습니다"
+            return False, f"{v.site_ko} 소유국({v.owner_code})만 보낼 수 있습니다"
         if self._pending is not None:
             return False, "요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중"
         origin, prof, n = self.origin_combo.currentData(), self.prof_combo.currentData(), int(self.count_spin.value())
         if origin is None:
             return False, "출발할 소유국 지구 지역이 없습니다"
         if not self._route_ok(origin, back=False):  # the engine's M5B_NO_ROUTE, from the same route rule
-            return False, f"보낼 수 없음 — 경로 없음: {REASON_KO['M5B_NO_ROUTE']}"
+            return False, f"보낼 수 없음 — 경로 없음: {reason_text('M5B_NO_ROUTE', v.site_ko)}"
         free = next((c for r, q, c in v.origin_people if r == int(origin) and q == int(prof)), 0)
         if free < n:
             return False, f"출발지 인원 부족: 보낼 수 있는 {self.prof_combo.currentText()} {free:,}명"
@@ -275,18 +277,19 @@ class SettlementTab(QWidget):
         if v is None:
             return False, ""
         if not v.is_owner:
-            return False, f"섀클턴 소유국({v.owner_code})만 귀환시킬 수 있습니다"
+            return False, f"{v.site_ko} 소유국({v.owner_code})만 귀환시킬 수 있습니다"
         if self._pending is not None:
             return False, "요청을 보냈습니다 — 다음 주 처리 결과를 기다리는 중"
         home, prof, n = self.home_combo.currentData(), self.back_prof_combo.currentData(), int(self.back_spin.value())
         if home is None:
             return False, "돌아갈 소유국 지구 지역이 없습니다"
         if not self._route_ok(home, back=True):
-            return False, f"귀환시킬 수 없음 — 경로 없음: {REASON_KO['M5B_NO_ROUTE']}"
+            return False, f"귀환시킬 수 없음 — 경로 없음: {reason_text('M5B_NO_ROUTE', v.site_ko)}"
         free = next((c for q, c in v.site_people if q == int(prof)), 0)
         if free < n:
-            return False, f"귀환시킬 수 없음 — 섀클턴 {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
-        return True, f"귀환시킬 수 있음: {n:,}명"
+            return False, f"귀환시킬 수 없음 — {v.site_ko} {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
+        when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
+        return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
 
     def _refresh_preview(self) -> None:
         v = self._view

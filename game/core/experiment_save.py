@@ -111,10 +111,10 @@ def context_of(core) -> ExperimentContext:
             return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
         settle = getattr(st, "m5b_settlement", None) if st is not None else None
         if settle and str(settle.get("scenario_id", "")) == "scenario_2035":
-            # ETS-M5B: a running Shackleton settlement test start opens only settlement test saves
-            from game.space.settlement import CONTEXT_KIND as _SETTLE_KIND
+            # ETS-M5B: a running settlement test start opens only its own saves (Shackleton's or Arcadia's kind)
+            from game.space.settlement import site_spec as _settle_site
 
-            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _SETTLE_KIND)
+            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _settle_site(st).kind)
         power = getattr(st, "m5b_power", None) if st is not None else None
         if power and str(power.get("scenario_id", "")) == "scenario_2035":
             # ETS-M5B: a running game with the power rules opens power rules saves
