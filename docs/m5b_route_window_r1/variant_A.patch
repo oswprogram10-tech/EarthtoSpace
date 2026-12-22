@@ -1,0 +1,29 @@
+--- a/game/economy/market.py
++++ b/game/economy/market.py
+@@ -1156,6 +1156,26 @@
+                 net_margin = -1e-9
+             if route_reverse_dominated[tr] != 0 and net_margin > 0.0:
+                 net_margin = -1e-9
++            if any_hop_closed and gid >= STRATEGIC_MARKET_START:
++                # a strategic good leaves from the region pair picked below: waiting only if every such lane is closed
++                for oa_w in range(n_regions):
++                    if region_market_id[oa_w] != exp_m or not any_hop_closed:
++                        continue
++                    for db_w in range(n_regions):
++                        if region_market_id[db_w] != imp_m:
++                            continue
++                        ln_w = int(reg_len_tbl[oa_w, db_w])
++                        if ln_w <= 0:
++                            continue
++                        open_w = True
++                        for hk in range(ln_w):
++                            eh = int(reg_hops_tbl[oa_w, db_w, hk])
++                            if eh < 0 or edge_capacity_max[eh] <= 0.0 or compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh])) >= 0.35:
++                                open_w = False
++                                break
++                        if open_w:
++                            any_hop_closed = False
++                            break
+             if any_hop_closed:
+                 # Hold deficit streak and route volume steady while waiting on synodic orbital alignment
+                 if net_margin > 0.0:

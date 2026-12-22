@@ -1,0 +1,11 @@
+--- a/game/economy/market.py
++++ b/game/economy/market.py
+@@ -1156,7 +1156,7 @@
+                 net_margin = -1e-9
+             if route_reverse_dominated[tr] != 0 and net_margin > 0.0:
+                 net_margin = -1e-9
+-            if any_hop_closed:
++            if False:
+                 # Hold deficit streak and route volume steady while waiting on synodic orbital alignment
+                 if net_margin > 0.0:
+                     route_deficit_streak[tr] = 0

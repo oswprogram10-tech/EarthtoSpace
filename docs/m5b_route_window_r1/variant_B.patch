@@ -1,0 +1,11 @@
+--- a/game/economy/market.py
++++ b/game/economy/market.py
+@@ -1160,8 +1160,6 @@
+                 # Hold deficit streak and route volume steady while waiting on synodic orbital alignment
+                 if net_margin > 0.0:
+                     route_deficit_streak[tr] = 0
+-                    new_vol = min(max_cap, route_volume[tr] * 1.10)
+-                    route_volume[tr] = new_vol
+             else:
+                 if net_margin <= 0.0:
+                     route_deficit_streak[tr] += 1
