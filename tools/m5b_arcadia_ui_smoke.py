@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from PySide6.QtGui import QSurfaceFormat  # noqa: E402
+from PySide6.QtGui import QFontInfo, QSurfaceFormat  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 import m5b_supply_ui_smoke as kit  # noqa: E402  (its window helpers: step, select, save, load)
@@ -139,7 +139,11 @@ def run_on(r: Run, win, tmp: Path) -> None:
     for k in (1, 2, 3):
         bar.setValue(bar.maximum() * k // 3)
         r.shot(win, f"w112_scroll{k}")
-    r.check("4b 가로로 잘리지 않음", win.region_inspector.arcadia_tab.horizontalScrollBar().maximum() == 0, "")
+    tab = win.region_inspector.arcadia_tab
+    font = QFontInfo(tab.widget().font())
+    r.check("4b 가로로 잘리지 않음", tab.horizontalScrollBar().maximum() == 0,
+            f"최소 너비 {tab.widget().minimumSizeHint().width()} / 표시 폭 {tab.viewport().width()}, "
+            f"글꼴 {font.family()} {font.pixelSize()}px")
 
     shown = []
     for code in sorted(_state(win).region_code_to_idx):

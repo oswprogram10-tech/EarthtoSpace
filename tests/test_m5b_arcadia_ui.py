@@ -139,8 +139,54 @@ def test_weekly_update_save_load_and_failed_load_in_the_tab(monkeypatch, tmp_pat
         w.close()
 
 
-def test_the_tab_fits_the_panel(monkeypatch):
+def _can_draw_korean() -> bool:
+    from PySide6.QtGui import QFont, QFontMetrics
+
+    font = QFont("Malgun Gothic")  # the first family of the game's own style (game/ui/theme.py)
+    font.setPixelSize(12)
+    return all(QFontMetrics(font).inFontUcs4(ord(ch)) for ch in "한0")
+
+
+@pytest.fixture
+def game_font():
+    """The letters the real window draws with. Qt's offscreen platform on Windows sees no installed font: every letter
+    is then an empty 12 px box ("0" and "i" as wide as "한") and the W112 tab asks for 546 px instead of 311. Load
+    Malgun Gothic, the font of the real window, from the Windows font folder; no usable font is a failure, not a skip."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QFontDatabase
+    from PySide6.QtWidgets import QApplication
+
+    _window.app = QApplication.instance() or QApplication([])
+    added = []
+    if not _can_draw_korean():
+        folder = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        added = [QFontDatabase.addApplicationFont(str(folder / name)) for name in ("malgun.ttf", "malgunbd.ttf")
+                 if (folder / name).is_file()]
+    try:
+        assert _can_draw_korean(), "no Korean font: the width of the tab cannot be measured (Linux: fonts-nanum)"
+        yield
+    finally:
+        for font_id in added:
+            if font_id >= 0:
+                QFontDatabase.removeApplicationFont(font_id)
+
+
+def _layout(w) -> dict:
+    for _ in range(3):
+        _window.app.processEvents()
+    tab = w.region_inspector.arcadia_tab
+    label = tab._lbl
+    return {"panel": w._panel_host.width(), "view": tab.viewport().width(), "needs": tab.widget().minimumSizeHint().width(),
+            "sideways": tab.horizontalScrollBar().maximum(), "down": tab.verticalScrollBar().maximum(),
+            "content": tab.widget().height() - tab.viewport().height(),
+            "text_cut": label.heightForWidth(label.width()) - label.height()}
+
+
+def test_the_tab_fits_the_panel(monkeypatch, game_font):
+    """The real window's conditions: its style, its 420 px panel, the W112 content, and what the player really sees."""
     w = _window(monkeypatch, on=True)
+    from game.space import arcadia_flow as af  # after _window: the import order quirk noted there
+
     try:
         w.resize(1460, 900)
         w.show()
@@ -148,8 +194,32 @@ def test_the_tab_fits_the_panel(monkeypatch):
         insp = w.region_inspector
         insp.set_selected_region(_region(w, "mars_arcadia"))
         assert insp.arcadia_tab.bring_to_front()
-        _window.app.processEvents()
-        tab = insp.arcadia_tab
-        assert tab.widget().minimumSizeHint().width() <= 400
+        text = insp.arcadia_tab.text()
+        for part in [f"<b>{n}. " for n in range(1, 9)] + ["유지</th>"] + [af.CLASS_KO[c] for c in
+                                                                          (af.ON_TIME, af.WINDOW, af.CAPACITY)]:
+            assert part in text, part  # every table, with the widest one (the store) and the three classes
+        smallest = w.minimumSizeHint()
+        for size in ((1460, 900), (smallest.width(), smallest.height())):
+            w.resize(*size)
+            got = _layout(w)
+            assert got["panel"] == 420 and 300 < got["view"] < 420, (size, got)
+            assert got["needs"] <= got["view"] and got["sideways"] == 0, (size, got)  # nothing to the right
+            assert got["down"] == got["content"] > 0 and got["text_cut"] <= 0, (size, got)  # the rest is below, whole
+    finally:
+        w.close()
+
+
+def test_the_width_check_sees_a_row_that_does_not_wrap(monkeypatch, game_font):
+    w = _window(monkeypatch, on=True)
+    try:
+        w.resize(1460, 900)
+        w.show()
+        _week(w)
+        insp = w.region_inspector
+        insp.set_selected_region(_region(w, "mars_arcadia"))
+        assert insp.arcadia_tab.bring_to_front() and _layout(w)["sideways"] == 0
+        insp.arcadia_tab._lbl.setText("&nbsp;".join(["비축"] * 40))
+        got = _layout(w)
+        assert got["needs"] > got["view"] and got["sideways"] > 0, got
     finally:
         w.close()
