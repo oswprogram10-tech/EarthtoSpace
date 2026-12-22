@@ -126,6 +126,12 @@ def context_of(core) -> ExperimentContext:
             from game.economy.power_rules import CONTEXT_KIND as _POWER_KIND
 
             return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _POWER_KIND)
+        lag = getattr(st, "m4_price_lag", None) if st is not None else None
+        if lag:
+            # ETS-M4: a running game with the order price rule opens saves of the same rules (basket basis or not)
+            from game.economy.price_lag import context_kind as _lag_kind
+
+            return ExperimentContext(True, str(lag.get("scenario_id", "")), str(st.geo_map_id), _lag_kind(st))
         basket = getattr(st, "m4_basket_basis", None) if st is not None else None
         if basket:
             # ETS-M4: a running game with the basket basis rule opens saves of that rule and the same scenario

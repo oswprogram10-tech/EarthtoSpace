@@ -109,6 +109,7 @@ from game.politics.permissions import (
 from game.population.baskets import stage3_compute_pop_orders
 from game.economy.income_v2 import stage7_public_payroll
 from game.population import basket_basis as _basket_basis
+from game.economy.price_lag import order_prices as _order_prices
 from game.population import income_ledger as _income
 from game.population import movement_ledger as _moves
 from game.core import layout as _layout
@@ -445,6 +446,7 @@ class SimulationCore:
         m5b_power: bool | None = None,
         m5b_combined: bool | None = None,
         basket_basis: bool | None = None,
+        price_lag: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
     ) -> "SimulationCore":
@@ -454,6 +456,7 @@ class SimulationCore:
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined, basket_basis=basket_basis,
+                                         price_lag=price_lag,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
         return cls(state)
 
@@ -1625,7 +1628,7 @@ class SimulationCore:
         stage3_aggregate_orders(st)
         stage3_compute_pop_orders(st)
         # ETS-M4 basket basis (ON only): the prices these orders were priced at; stage 4 overwrites them
-        order_price = st.market_prev_price.copy() if st.m4_basket_basis else None
+        order_price = _order_prices(st).copy() if st.m4_basket_basis else None
         (
             cproj_market,
             cproj_good_ids,

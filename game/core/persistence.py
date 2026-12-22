@@ -143,6 +143,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _basket_encode(state)
             continue
+        if f.name == "m4_price_lag":
+            if val:  # M4 order price block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.economy.price_lag import encode as _lag_encode
+
+                payload[f.name] = _lag_encode(state)
+            continue
         if f.name == "m46_resources":
             if val:  # M4-6 resource discovery block; OFF writes nothing (OFF saves stay byte-identical)
                 from game.history.resource_discovery import encode as _resource_encode
@@ -189,7 +195,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m4_basket_basis", "m46_resources"):
+                                                  "m5b_settlement", "m5b_power", "m4_basket_basis", "m4_price_lag",
+                                                  "m46_resources"):
             continue
         raw = payload[f.name]
         try:
@@ -273,6 +280,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m4_basket_basis = _basket_decode(payload["m4_basket_basis"], state)
         except (BasketBasisError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"[잘못된 저장] 생활수준 충족률 기준 시험(M4) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m4_price_lag"):
+        from game.economy.price_lag import PriceLagError, decode as _lag_decode
+
+        try:
+            state.m4_price_lag = _lag_decode(payload["m4_price_lag"], state)
+        except (PriceLagError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"[잘못된 저장] 주문 가격 시점 시험(M4) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m46_resources"):
         from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
 
@@ -589,6 +603,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.population.basket_basis import errors as basket_errors
 
     errors.extend(basket_errors(state))  # M4 basket basis block (empty when OFF)
+    from game.economy.price_lag import errors as lag_errors
+
+    errors.extend(lag_errors(state))  # M4 order price block (empty when OFF)
     from game.history.resource_discovery import errors as resource_errors
 
     errors.extend(resource_errors(state))  # M4-6 resource discovery block (empty when OFF)
@@ -666,6 +683,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.economy.power_rules import wrap as _power_wrap
 
         payload = _power_wrap(core, payload)
+    elif core.state.m4_price_lag:
+        # ETS-M4-STAGE3-PRICE-LAG-R1: its own envelope, which also says whether the basket basis runs with it
+        from game.economy.price_lag import wrap as _lag_wrap
+
+        payload = _lag_wrap(core, payload)
     elif core.state.m4_basket_basis:
         # ETS-M4-CONSUMPTION-PRICE-BASIS-R1: its own envelope too (never a normal format-6 save)
         from game.population.basket_basis import wrap as _basket_wrap
@@ -738,6 +760,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _basket.is_payload(payload) or _basket.raw_marks_envelope(raw_bytes):
         # ETS-M4 basket basis: decoded again with the same repeated-key check (other saves: unchanged)
         payload = _basket.strict_unpack(raw_bytes)
+    from game.economy import price_lag as _lag
+
+    if _lag.is_payload(payload) or _lag.raw_marks_envelope(raw_bytes):
+        # ETS-M4 order prices: decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _lag.strict_unpack(raw_bytes)
     from game.history import belgium_pilot as _bp
 
     if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
@@ -757,7 +784,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    resource_player = power_player = basket_player = False
+    resource_player = power_player = basket_player = lag_player = False
     if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
@@ -781,6 +808,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     elif _basket.is_payload(payload):  # ETS-M4 basket basis envelope: only a session started with the rule
         payload, player = _basket.unwrap(payload, experiment)
         basket_player = True
+    elif _lag.is_payload(payload):  # ETS-M4 order price envelope: only a session started with the same rules
+        payload, player = _lag.unwrap(payload, experiment)
+        lag_player = True
     elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
         payload, player = _relief.unwrap(payload, experiment)
         relief_player = True
@@ -813,9 +843,12 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not power_player and isinstance(payload, dict) and "m5b_power" in payload:
         # a power rules block outside its own envelope is never opened
         raise SaveLoadError(_power.MSG_PLAIN_BLOCK)
-    if not basket_player and isinstance(payload, dict) and "m4_basket_basis" in payload:
-        # a basket basis block outside its own envelope is never opened
+    if not (basket_player or lag_player) and isinstance(payload, dict) and "m4_basket_basis" in payload:
+        # a basket basis block outside its own envelope (or the order price one, which names it) is never opened
         raise SaveLoadError(_basket.MSG_PLAIN_BLOCK)
+    if not lag_player and isinstance(payload, dict) and "m4_price_lag" in payload:
+        # an order price block outside its own envelope is never opened
+        raise SaveLoadError(_lag.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -851,7 +884,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         player_row = _settle.resolve_player(state, player)
     elif power_player:
         player_row = _power.resolve_player(state, player)
-    elif basket_player:
+    elif basket_player or lag_player:
         player_row = _basket.resolve_player(state, player)
     elif relief_player:
         player_row = _relief.resolve_player(state, player)

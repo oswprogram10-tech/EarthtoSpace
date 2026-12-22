@@ -117,6 +117,7 @@ def load_scenario_into_state(
     m5b_power: bool | None = None,
     m5b_combined: bool | None = None,
     basket_basis: bool | None = None,
+    price_lag: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -613,6 +614,11 @@ def load_scenario_into_state(
     from game.population.basket_basis import maybe_enable as _basket_maybe_enable
 
     _basket_maybe_enable(state, basket_basis, str(raw.get("scenario_id", "")))
+    # ETS-M4-STAGE3-PRICE-LAG-R1: orders at last week's prices (OFF unless price_lag=True or ETS_M4_PRICE_LAG=1); may run
+    # together with the basket basis above, never with another experimental setting
+    from game.economy.price_lag import maybe_enable as _lag_maybe_enable
+
+    _lag_maybe_enable(state, price_lag, str(raw.get("scenario_id", "")))
     return state
 
 

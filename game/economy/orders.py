@@ -19,6 +19,7 @@ from game.core.constants import (
 from game.core.indexes import build_edge_incidence
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
+from game.economy.price_lag import order_prices
 
 # TODO(balance): extra weeks of local demand kept on top of the full-path resupply lead time.
 REORDER_SAFETY_WEEKS = 12.0
@@ -266,7 +267,7 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.bldg_throttle,
         state.region_market_id,
         state.region_has_atmosphere,
-        state.market_prev_price,
+        order_prices(state),
         state.market_buy_orders,
         state.region_stockpile,
         state.region_stockpile_max,

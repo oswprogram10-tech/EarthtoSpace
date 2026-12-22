@@ -13,6 +13,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
+from game.economy.price_lag import order_prices
 
 # 8 baskets: (base_qty_per_1k, min_sol, items: tuple[(good_id, weight, min_sol_item, min_era_item)])
 # Encoded into flat NumPy arrays for Numba @njit execution.
@@ -261,7 +262,7 @@ def stage3_compute_pop_orders(state: SimState) -> None:
         state.region_market_id,
         state.region_local_goods,
         state.region_stockpile,
-        state.market_prev_price,
+        order_prices(state),
         supply_mask,
         BASKET_BASE_QTY,
         BASKET_MIN_SOL,
