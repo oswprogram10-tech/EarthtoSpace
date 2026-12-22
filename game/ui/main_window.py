@@ -38,6 +38,7 @@ from game.renderer.viewport import (
     SpaceViewportWidget,
 )
 from game.ui.elided_label import ElidedLabel
+from game.ui.panel_page import PanelPage
 from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
 from game.ui.panels.politics_panel import PoliticsPanel
 from game.ui.panels.region_inspector import RegionInspectorPanel
@@ -60,6 +61,12 @@ class MapDetail:
     kind: str  # "state", "area" or "water"
     title: str
     lines: tuple[str, ...]
+
+
+# ETS-M5B-1957-PROCUREMENT-GUARD-R3: the map's smallest size. It was 460 x 340 (set by the viewport and globe widgets), which
+# with the fixed rail (104), panel host (420) and outliner (260) made the window at least 1295 px wide: wider than the 1280 px a
+# 1920 px desktop leaves at 150 %. 400 px is below the lens bar's own minimum (429), so the lens bar now sets the width.
+VIEW_MIN_W, VIEW_MIN_H = 400, 340
 
 
 class MainWindow(QMainWindow):
@@ -118,10 +125,9 @@ class MainWindow(QMainWindow):
         self.market_panel = MarketLogisticsPanel()
         self.politics_panel = PoliticsPanel()
 
-        self._panel_stack.addWidget(self.region_inspector)
-        self._panel_stack.addWidget(self.space_agency_panel)
-        self._panel_stack.addWidget(self.market_panel)
-        self._panel_stack.addWidget(self.politics_panel)
+        # R3: each panel sits in a scrolled page, so the window's smallest size no longer follows the largest panel
+        for _panel in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
+            self._panel_stack.addWidget(PanelPage(_panel))
         ph_layout.addWidget(self._panel_stack)
         body.addWidget(self._panel_host)
 
@@ -131,6 +137,7 @@ class MainWindow(QMainWindow):
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(4)
         self.viewport = SpaceViewportWidget()
+        self.viewport.setMinimumSize(VIEW_MIN_W, VIEW_MIN_H)  # R3: see VIEW_MIN_W
         # The globe is created on first use (it loads a 4096x2048 map).
         self.globe = None
         self.globe_error = ""
@@ -349,7 +356,7 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _chk, l=lid: self.viewport.set_lens(l))
             lay.addWidget(b)
         lay.addStretch(1)
-        self._lbl_status = ElidedLabel("준비 완료", min_width=60)  # M42-011: long messages are cut, not widening
+        self._lbl_status = ElidedLabel("준비 완료", min_width=0)  # M42-011: long messages are cut, not widening; R3: it gives way first, so the centre (and the window) can be 64 px narrower
         lay.addWidget(self._lbl_status)
         return bar
 
@@ -627,6 +634,7 @@ class MainWindow(QMainWindow):
             g.readonly_state_selected.connect(self._on_readonly_state_selected)
             if self.current_diff is not None:
                 g.set_frame_data(self.current_diff.render_frame)
+            g.setMinimumSize(VIEW_MIN_W, VIEW_MIN_H)  # R3: see VIEW_MIN_W
             self._view_stack.addWidget(g)
             self.globe = g
             self._btn_review_1836.raise_()

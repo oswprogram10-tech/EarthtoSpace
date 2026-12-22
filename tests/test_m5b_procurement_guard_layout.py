@@ -28,7 +28,8 @@ KEY = "building.life_support_plant"
 
 
 def _row(panel, app, tag, size) -> dict:
-    app.processEvents()
+    for _ in range(6):  # let every layout request settle (a real window answers them one event at a time)
+        app.processEvents()
     sc, lbl, fit, btn = panel.build_note_scroll(), panel._build_note_lbl, panel.build_note_fit(), panel._btn_upgrade
     vp = sc.viewport()
     p = lambda w: w.mapTo(panel, w.rect().topLeft())  # noqa: E731
