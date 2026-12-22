@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M4 멈춘 공사 문구 후보 R2(2026-12-22): **ETS-M4-OLD-SAVE-QUEUE-STANDALONE-R2 — R1의 Windows 검수 보류 2건 수정. 건설을 재개한 뒤 남은 옛 "건설 일시 중지"를 지금 상태와 대조해 순번 대기로 표시하고, 증설이 많을 때 문구를 별도 스크롤 칸에 넣어 건물 표를 지킴**(브랜치 `m4/old-save-queue-standalone-r2`, 최신 main `17d3b49` 병합, 화면 표시만 변경, PR·병합 없음, 보고서 `docs/m4_old_save_queue_standalone_r2_report.md`). 통합 R2와 25% 후보는 정책 승인 전 HOLD 그대로. 남음: Windows 화면 확인.
+
 M4 멈춘 공사 문구 후보(2026-12-22): **ETS-M4-OLD-SAVE-QUEUE-STANDALONE-R1 — 건물 탭에 증설 진행률과 멈춘 진짜 이유를 표시. 표시만 바뀌고 계산·저장은 main과 같음**(브랜치 `m4/old-save-queue-standalone-r1`, main `1edbbd3` 기준, PR·병합 없음, 보고서 `docs/m4_old_save_queue_standalone_r1_report.md`). 1836 기준값 시험 4개와 구호 시험을 기준·허용치 변경 없이 통과. 건설 능력 수정은 신규 주문 거절 없이는 새 1836 경제와 구호 한도(405.9 > 312)를 깨서 분리하지 않았다. 막힌 옛 공사를 푸는 것은 통합 R2(`m4/economy-1836-integration-r2`, 1836 기준값 교체 승인 전 HOLD)에 남아 있다. 남음: Windows 화면 확인.
 
 M5-D 지구색 계산 속도(2026-12-22, 별도 후보): **ETS-M5D-EARTH-COLOR-PERF-R1 — 탐사 화면 지구색을 픽셀마다가 아니라 위도×물 비율 표로 계산, 그림은 바이트까지 같음**(브랜치 `m5d/earth-color-generation-perf-r1`, main `b263500b` 기준, 제품 변경은 `game/engine1/adapters/earthtospace.py` 한 파일, main 병합·RC·배포 없음, 보고서 `docs/m5d_earth_color_generation_perf_r1_report.md`). 리눅스 중앙값: 지구 첫 화면 443→247ms, L1 전환 466→59ms, L2 전환 1823→95ms. 남음: Windows 실기 확인.
