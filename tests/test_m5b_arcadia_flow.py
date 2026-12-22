@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import game.core.engine  # noqa: E402,F401  (before game.space: a pre-existing import order quirk)
 import m5b_arcadia_flow as tool  # noqa: E402
-from game.core.constants import GOOD_ID_BY_CODE, STOCKPILE_OFFSET  # noqa: E402
+from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_POWER  # noqa: E402
 from game.core.engine import SimulationCore  # noqa: E402
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation  # noqa: E402
 from game.space import arcadia_flow as af  # noqa: E402
@@ -40,6 +40,10 @@ def _steps(core, n: int):
     for _ in range(n):
         core.step_week()
     return core
+
+
+def _fuel_price(st, r: int) -> float:
+    return float(st.market_current_price[int(st.region_market_id[r]), tool.FUEL])
 
 
 def _facts(c: af.Cargo) -> tuple:
@@ -307,20 +311,34 @@ def test_a_recorder_error_stops_the_recorder_not_the_game(monkeypatch):
 
 
 def test_a_starved_facility_is_named_and_the_power_gap_follows():
-    """Seed 1000, all AI: W198 the fuel price jumps fourfold; the reactor's set-aside money (1.5 x last week's price,
-    the existing rule) buys 37% of its need although the store is full, and W199 the base is short of power."""
+    """The store really holds only 35% of the week's fuel: the reactor gets 35%, and the week after the base is short of
+    power on this tab and in the game's own row. (Before the space power fix this case came from a price jump that left
+    the reactor short beside a full store; that no longer happens, tests/test_space_power_input_cash.py.)"""
     core = tool.new_core(1000, True)
-    for w in range(199):
-        tool.ai_week(core, "ai_all", w, 0)
-        core.step_week()
+    _steps(core, 10)
+    st = core.state
+    r = af.base_region(st)
+    reactor_b = next(b for b in np.flatnonzero((st.bldg_region_id == r) & (st.bldg_tier == TIER_POWER))
+                     if tool.FUEL in st.bldg_in_good_ids[b])
+    need, price = float(st.bldg_submitted_in_qty[reactor_b].sum()), _fuel_price(st, r)
+    v = af.flow_view(core)
+    assert v.facilities[0].input_ratio == 1.0 and "만 받음" not in af.panel_html(v)
+    st.region_stockpile[r, tool.FUEL - STOCKPILE_OFFSET] = 0.35 * need
+    core.step_week()
     v = af.flow_view(core)
     reactor = v.facilities[0]
     fuel = next(g for g in v.goods if g.good_id == tool.FUEL)
-    assert 0.3 < reactor.input_ratio < 0.45 and fuel.stock > 800 and v.row.systems[0][2] == 0.0
-    assert f"주의({reactor.name}): 지난주 필요한 재료의 37%만 받음" in af.panel_html(v)
-    tool.ai_week(core, "ai_all", 199, 0)
+    assert reactor.input_ratio == pytest.approx(0.35, abs=1e-3) and v.row.systems[0][2] == 0.0
+    # the fuel is what is missing: the store is empty, the price stands still and the reactor could pay many times over
+    assert fuel.stock == pytest.approx(0.0, abs=1e-6)
+    assert _fuel_price(st, r) == pytest.approx(price, rel=0.01) and reactor.cash > 100 * need * price
+    assert f"주의({reactor.name}): 지난주 필요한 재료의 35%만 받음" in af.panel_html(v)
     core.step_week()
-    assert af.flow_view(core).row.systems[0][2] == pytest.approx(0.292, abs=0.001)
+    supply, demand, short = af.flow_view(core).row.systems[0]
+    assert (supply, demand) == (pytest.approx(126.0, abs=0.01), pytest.approx(165.0))
+    assert short == pytest.approx(0.236, abs=0.001)
+    shown = st.region_local_goods[r, LOCAL_ELECTRICITY]  # what the region screen, the AI and independence read
+    assert shown[0] == pytest.approx(supply) and shown[1] > demand and short <= shown[3] < short + 0.02
 
 
 def test_lost_cargo_is_refunded_and_listed_apart(on):
