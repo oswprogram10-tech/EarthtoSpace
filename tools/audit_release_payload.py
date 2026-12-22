@@ -179,7 +179,9 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
     needles = _encodings(tokens)
     files, forbidden, token_hits, advisory = [], [], [], []
     total = 0
-    for p in sorted(payload.rglob("*")):
+    # sort by the forward-slash text: sorting Path objects is case-insensitive on Windows and case-sensitive on Linux, which would
+    # give the same payload a different list (and list hash) on each OS
+    for p in sorted(payload.rglob("*"), key=lambda q: q.relative_to(payload).as_posix()):
         rel = p.relative_to(payload).as_posix()
         if p.is_dir():
             if p.name in FORBIDDEN_DIRS:
