@@ -1,6 +1,6 @@
 # 인계 문서 (Antigravity → Claude Code)
 
-M5-C 최신(2026-12-21, 별도 후보): **ETS-M5C-POLITY-FOUNDATION-R1 — 우주 기업·연방·노동권의 정의와 읽기 전용 화면, 기본 OFF, 게임 효과 없음**(새 브랜치 `m5c/polity-foundation-r1`, 기준 main `ff7dbf9`, 코드 커밋 `5d8b006`, main 병합·PR·기본 활성화·릴리스 없음, 보고서 `docs/m5c_polity_foundation_r1_report.md`). `ETS_M5C_POLITY_FOUNDATION=1`일 때만 정치 화면 맨 끝에 탭이 생긴다. 정의 45개·연결 관문 9개를 영구 ID로 두고 법률은 `laws.json`을 참조만 한다. 상태·저장·해시·명령·AI·시나리오 변경 없음(main과 해시·저장 파일 동일, OFF/ON 동일). 남은 일: Windows 검수(Codex), 실제 효과는 M4-6(기업 원장·노동법·선거)·M5-B(이주·생명유지·정거장 권리)·사용자 결정 뒤. 발견해 보고만 한 불일치: 2035·m1 시나리오에 기업이 있음(기획은 없다고 함), "행성 연방 협정"이 본국 전체 법을 바꿈(기획은 지역 한정), 저장소 기획서 사본이 v4.1.
+M5-C 최신(2026-12-21, 별도 후보): **ETS-M5C-POLITY-FOUNDATION-R1 — 우주 기업·연방·노동권의 정의와 읽기 전용 화면, 기본 OFF, 게임 효과 없음**(새 브랜치 `m5c/polity-foundation-r1`, 기준 main `ff7dbf9`, 코드 커밋 `5d8b006`, main 병합·PR·기본 활성화·릴리스 없음, 보고서 `docs/m5c_polity_foundation_r1_report.md`). `ETS_M5C_POLITY_FOUNDATION=1`일 때만 정치 화면 맨 끝에 탭이 생긴다. 정의 45개·연결 관문 9개를 영구 ID로 두고 법률은 `laws.json`을 참조만 한다. 상태·저장·해시·명령·AI·시나리오 변경 없음(main과 해시·저장 파일 동일, OFF/ON 동일). 남은 일: Windows 검수(Codex), 실제 효과는 M4-6(기업 원장·노동법·선거)·M5-B(이주·생명유지·정거장 권리)·사용자 결정 뒤. 발견한 불일치: (정리함, 2026-12-22) 기획서 사본을 v4.4로 갱신, 기업 수 문구 정정(1836·1957 0개, 2035 2개, M1 1개). (별도 브랜치 `m5c/regional-colony-law-r1`) 자치·연방 선택이 본국 전체 법을 바꾸는 것과 독립 계산이 지역 법 예외를 읽지 않는 것.
 
 작성일: 2026-12-21. 최신: **ETS-M5B-R1-LEGACY-PAYROLL-R2 — 출처가 확인된 R1 저장만 명시적으로 변환**(새 분리 브랜치 `m5b/shackleton-r1-legacy-payroll-explicit-r2`, 이전 후보 `17e9338`에서 갈라짐(그 브랜치는 보존), 코드 커밋 `5a5be0b`, main 수정·PR·병합·활성화·배포 없음, 보고서 `docs/m5b_r1_legacy_payroll_r2_report.md`). Windows 검수 반례(2035 미국 seed 42 AI 켬, 사망 뒤 엔지니어 20명/21자리, 1명 귀환하면 19/20)를 다시 만들었습니다(R6와 같은 바이트). 이전 자동 보정은 19/19로 줄여 W126 지급이 2401.109079에서 2394.179101로 바뀌었습니다. 그래서 일반 불러오기의 보정·경고·봉투 표시를 없앴습니다(`persistence.py`·`settlement.py` = `6704bdd`). 이제 `tools/m5b_r1_convert.py`(기본 미리 보기, `--apply`)만 R1 커밋 `e06a61d` 재현본 5개의 정확한 SHA-256 허용 목록 파일을 새 경로로 변환합니다. 회귀 시험 18개, 빠른 시험 2,004 통과, OFF 지문 main과 동일. Windows 실제 앱·도구 실행은 미검증.
 
@@ -270,8 +270,7 @@ B2-FIX-03 뒤 남은 것(자세히는 `docs/b2_fix_03_report.md` 4절): (1) 후�
 ## 4. 외부 자료
 
 - M4-0 확장성 보고서: `docs/m4_0_scalability_report.md`
-- 기획서 원본(구글 문서, 공식 v4.1): https://docs.google.com/document/d/1wpp8VMSuSr_tUDKqutdscMNmO8LaNcHCgOK940GllC0/edit
-  저장소 사본은 `docs/design/`에 둔다(버전별 SHA-256은 README). 원본을 고치면 사본도 다시 내보낸다.
+- 기획서 원본: 사용자 Google Drive의 "EarthtoSpace 공식 마스터 기획서 v4.4"(비공개). 저장소 사본은 `docs/design/master_design_v4.4.md`(비공개 링크를 뺀 사본, 만드는 법과 SHA-256은 `docs/design/README.md`).
 - Alpha Test 1 수정 보고서: `docs/alpha1_fix_report.md`
 - 검토 의견 문서(1~4차 기획 검토): https://docs.google.com/document/d/17DbqHssQ884f24ooDvSZd7uoRIUF7oPfRL3S4BaEo4Y/edit
 - 안정화 보고서: `docs/m35_stabilization_report.md`, `docs/m36_simulation_stabilization_report.md`

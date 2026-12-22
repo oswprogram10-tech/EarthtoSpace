@@ -51,7 +51,7 @@ def owner_uid_pairs(state) -> np.ndarray:
         m = (etype == t) & (idx < uids.shape[0])
         out[m, 1] = uids[idx[m]]
     m = (etype == OWNER_CORP) & (idx < state.corp_id.shape[0])
-    out[m, 1] = idx[m]  # corporations have no permanent id yet (none exist in the shipped scenarios)
+    out[m, 1] = idx[m]  # corporations have no permanent id yet (2035 ships two, M1 one; none owns a building)
     return out
 
 
