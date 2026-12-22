@@ -2,6 +2,7 @@
  "schema": "ets.m5d.detail_asset_registry/1",
  "status": "Opt-in detail map only (default OFF). Which approved model may stand where and when; never read by the simulation, saves or the globe. No model file is in the repository: only ids, names, sizes and SHA-256 (tools/m5d_detail/kit_sources.json).",
  "eras": [1836, 1957, 2035],
+ "state_uids": {"1836": {"hist1836.JOS_GYEONGSANG": 1240285317, "hist1836.AFR.MASSINA_DJENNE": 961868411, "area1836.NAO.AOTEAROA": 531188116}, "1957": {"hist1957.ASI.KOR_GYEONGNAM": 1669667303, "hist1957.AFR.SOUDAN_MOPTI": 1391625810, "hist1957.NAO.NZL_CANTERBURY": 675132325}, "2035": {"hist2035.ASI.KOR_SOUTH_GYEONGSANG": 588118702, "hist2035.AFR.MLI_MOPTI": 2019800761, "hist2035.NAO.NZL_CANTERBURY": 1279310610}},
  "rules": [
   "정확한 주(state) 코드에 등록된 양식만 고른다. 이웃 주·같은 기후·같은 문화권으로 넓혀 추정하지 않는다.",
   "등록된 연도 밖에서는 주거·시설을 고르지 않는다. 자연물(years=null)은 연대가 없는 일반 형태라 세 시대에 같은 것을 쓴다.",

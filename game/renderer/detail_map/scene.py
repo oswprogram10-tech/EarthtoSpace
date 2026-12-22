@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -293,17 +293,25 @@ def load_scene(scenes: Path, kit: Path, scene_id: str) -> DetailScene:
 
 
 def load_scene_for(scenes: Path, kit: Path, scene_id: str, year: int, state: str) -> DetailScene:
-    """load_scene, after checking the scene against the asset registry for this scenario year and state."""
+    """load_scene, after checking the scene against the asset registry for this scenario year and state. The
+    returned scene (and its raw record) carries that year's state and region uid, not the first year's."""
     from .selection import RegistryError, scene_problems
 
     p = scenes / f"{scene_id}.json"
     if p.is_file():  # (a missing file is reported by load_scene)
         try:
-            bad = scene_problems(json.loads(p.read_text(encoding="utf-8")), year, state)
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            bad = scene_problems(raw, year, state)
+            if not bad and raw["id"] != scene_id:
+                bad = [f"장면 이름이 파일과 다릅니다: {raw['id']}"]
         except RegistryError as exc:
             raise SceneUnavailable(str(exc)) from exc
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise SceneUnavailable(f"장면 내용을 확인할 수 없습니다 ({type(exc).__name__})") from exc
         if bad:
             raise SceneUnavailable("; ".join(bad))
-    return load_scene(scenes, kit, scene_id)
+    sc = load_scene(scenes, kit, scene_id)
+    if "region_uid_by_year" in sc.raw:  # a world scene (a pilot has one state and is returned as it is)
+        uid = sc.raw["region_uid_by_year"][str(int(year))]
+        sc = replace(sc, state=state, region_uid=uid, raw={**sc.raw, "state": state, "region_uid": uid})
+    return sc

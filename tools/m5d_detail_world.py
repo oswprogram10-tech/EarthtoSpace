@@ -37,7 +37,7 @@ import numpy as np
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from game.renderer.detail_map.selection import read_registry, scene_problems, select  # noqa: E402
+from game.renderer.detail_map.selection import read_registry, scene_problems, select, state_uid  # noqa: E402
 from tools import m5d_detail_map as dm  # noqa: E402
 from tools import m5d_nature_preview as nat  # noqa: E402
 
@@ -262,7 +262,12 @@ def build(cache: Path, kit: Path, out: Path, only: list[str] | None = None, regi
                 raise ValueError(f"{r['id']}: in {y} the window lies in {c['centre']}, not {r['states'].get(y)}")
         for old in (out / f"{r['id']}.json", out / f"{r['id']}_terrain.npz"):
             old.unlink(missing_ok=True)  # this tool's own earlier output of the same region
-        rec = {"kind": r["kind"], "states_by_year": {str(y): r["states"][str(y)] for y in years},
+        by_year = {str(y): r["states"][str(y)] for y in years}
+        uids = {y: maps[int(y)].region_uid[c] for y, c in by_year.items()}
+        for y, c in by_year.items():
+            if state_uid(int(y), c, reg) != uids[y]:
+                raise ValueError(f"{r['id']} {y}: the registry's uid of {c} is not the binding's {uids[y]}")
+        rec = {"kind": r["kind"], "states_by_year": by_year, "region_uid_by_year": uids,
                "unavailable": why, "world_layer_states": cells, "needed_files": needed_files(r, reg)}
         summary["regions"][r["id"]] = rec
         if not years:
@@ -277,7 +282,7 @@ def build(cache: Path, kit: Path, out: Path, only: list[str] | None = None, regi
                 scene = _settlement(r, years[0], sel, cache, kit, tmp)
             else:
                 scene = _natural(r, years, maps, sel, cache, kit, tmp)
-            scene.update(region_kind=r["kind"], states_by_year=rec["states_by_year"],
+            scene.update(region_kind=r["kind"], states_by_year=by_year, region_uid_by_year=uids,
                          selection={"style": sel.style, "match": sel.match, "registry_schema": reg["schema"],
                                     "climate": r["koppen"], "climate_confidence": r["climate_confidence"],
                                     "climate_from": r["climate_from"]})

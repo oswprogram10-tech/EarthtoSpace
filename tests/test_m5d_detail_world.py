@@ -28,6 +28,10 @@ LOCAL = ROOT / "local_data" / "m5d_detail_scenes"
 S2035 = ROOT / "data" / "scenario_2035.json"
 HOUSES = {"house_straw_small", "house_straw_long", "house_tile", "house_tile_hall"}
 GYEONGSANG = {1836: "hist1836.JOS_GYEONGSANG", 1957: "hist1957.ASI.KOR_GYEONGNAM", 2035: "hist2035.ASI.KOR_SOUTH_GYEONGSANG"}
+UIDS = {"inner_niger_delta": {1836: 961868411, 1957: 1391625810, 2035: 2019800761},
+        "banks_peninsula_coast": {1836: 531188116, 1957: 675132325, 2035: 1279310610},
+        "gyeongsang_tongyeong": {1836: 1240285317}}
+JEOLLA = "hist1836.JOS_JEOLLA"
 MOPTI = {1836: "hist1836.AFR.MASSINA_DJENNE", 1957: "hist1957.AFR.SOUDAN_MOPTI", 2035: "hist2035.AFR.MLI_MOPTI"}
 
 
@@ -80,6 +84,9 @@ def test_nothing_unmade_is_registered_as_a_model(reg):
     (lambda r: r["styles"].append(dict(r["styles"][0], id="second")), "양식이 둘"),
     (lambda r: r["required_files"].append({"id": "house_tile", "files": ["x"]}), "이미 자산"),
     (lambda r: r.update(schema="other"), "schema"),
+    (lambda r: r.pop("state_uids"), "state_uids"),
+    (lambda r: r["state_uids"]["1957"].update({MOPTI[1957]: "1391625810"}), "지역 번호"),
+    (lambda r: r["state_uids"]["1957"].update({MOPTI[1957]: 675132325}), "지역 번호"),
 ])
 def test_a_contradicting_registry_is_refused(reg, break_it, word):
     break_it(reg)
@@ -147,7 +154,7 @@ def test_regions_lie_in_their_states_in_every_year(reg):
         for y in reg["eras"]:
             c = dw._state_cells(r, y, maps[y])
             assert c == {"centre": r["states"][str(y)], "window": [r["states"][str(y)]]}, (r["id"], y, c)
-            assert r["states"][str(y)] in maps[y].region_uid
+            assert sel.state_uid(y, r["states"][str(y)], reg) == maps[y].region_uid[r["states"][str(y)]]
         z = zones[r["climate_from"].split("zone ")[1].split()[0]]
         assert (r["koppen"], r["climate_confidence"]) == (z["koppen"], z["climate_confidence"])
         assert len(r["tiles_sha256"]) == 9 and r["placement_seed"] == dm.placement_seed(r)
@@ -188,6 +195,7 @@ def test_settlement_refuses_a_model_of_another_style(tmp_path):
 # ----------------------------------------------------------------------------- the check before a scene is shown
 def _raw(kind="natural", years=MOPTI, koppen="BSh", **kw):
     raw = {"state": years[1836], "region_kind": kind, "koppen": koppen, "states_by_year": {str(y): c for y, c in years.items()},
+           "region_uid_by_year": {str(y): sel.state_uid(y, c) for y, c in years.items()},
            "houses": [], "roads": [], "fields": [], "facilities": [], "nature": [{"e": "t"}], "nature_models": {"t": "umbrella_tree_a"}}
     return dict(raw, **kw)
 
@@ -207,9 +215,48 @@ def test_scene_check():
     assert any("house_tile" in p for p in sel.scene_problems(town, 1957, GYEONGSANG[1957]))
     assert sel.scene_problems(dict(town, houses=[]), 1836, GYEONGSANG[1836])
     assert any("시설" in p for p in sel.scene_problems(dict(town, facilities=[{"model": "castle"}]), 1836, GYEONGSANG[1836]))
-    pilot = {"state": "hist1836.JOS_JEOLLA", "houses": house}
-    assert sel.scene_problems(pilot, 1836, "hist1836.JOS_JEOLLA") == []
-    assert sel.scene_problems(pilot, 1957, "hist1836.JOS_JEOLLA") and sel.scene_problems(pilot, 1836, GYEONGSANG[1836])
+
+
+def test_a_scene_without_years_is_only_ever_one_of_the_three_pilots():
+    """R2 P1: a missing or null states_by_year must not skip the state / year / model checks."""
+    cfg = {s["id"]: s["state"] for s in dm.load_states()["states"]}
+    assert {i: s for i, (s, _u) in sel.PILOTS.items()} == cfg
+    uid = dm.StateMap().region_uid
+    house = [{"model": "house_tile"}]
+    for sid, (state, u) in sel.PILOTS.items():
+        assert u == uid[state]
+        pilot = {"id": sid, "state": state, "region_uid": u, "houses": house}
+        assert sel.scene_problems(pilot, 1836, state) == []
+        others = [s for s, _ in sel.PILOTS.values() if s != state]
+        for y, c in [(1957, state), (2035, state), (1836, MOPTI[1836]), *((1836, o) for o in others)]:
+            assert sel.scene_problems(pilot, y, c), (sid, y, c)
+        for broken in ({"id": "copy"}, {"id": None}, {"state": others[0]}, {"region_uid": 1}, {"region_uid": None},
+                       {"states_by_year": None}, {"states_by_year": {}}, {"states_by_year": []}):
+            bad = dict(pilot, **broken)
+            assert sel.scene_problems(bad, 1836, bad["state"]), (sid, broken)
+    # the overseas scene of the review (Djenne with a Korean tiled house), and every region, clean or not
+    for years, koppen in ((MOPTI, "BSh"), (GYEONGSANG, "Cfa")):
+        for y, c in years.items():
+            for houses in (house, []):
+                raw = _raw(years=years, koppen=koppen, houses=houses, id="inner_niger_delta", region_uid=sel.state_uid(y, c), state=c)
+                gone = {k: v for k, v in raw.items() if k != "states_by_year"}
+                for bad in (gone, dict(raw, states_by_year=None), dict(raw, states_by_year={}), dict(raw, states_by_year="x")):
+                    assert any("states_by_year" in p for p in sel.scene_problems(bad, y, c)), (y, c)
+    # a pilot's id on an overseas scene does not help either
+    fake = {k: v for k, v in _raw(id="jeolla_beopseongpo", region_uid=961868411, houses=house).items() if k != "states_by_year"}
+    assert sel.scene_problems(fake, 1836, MOPTI[1836]) and sel.scene_problems(fake, 1836, JEOLLA)
+
+
+def test_a_world_scene_names_the_registered_uid_of_every_year():
+    ok = _raw()
+    good = ok["region_uid_by_year"]
+    assert good == {str(y): u for y, u in UIDS["inner_niger_delta"].items()}
+    old = {str(y): 961868411 for y in MOPTI}  # R1: the 1836 uid in every year
+    for bad in (None, {}, [], old, {"1836": good["1836"]}, dict(good, **{"1957": None}), dict(good, **{"1957": "1391625810"}),
+                dict(good, **{"1957": good["2035"], "2035": good["1957"]}), dict(good, **{"1900": 5})):
+        for y, c in MOPTI.items():
+            assert any("지역 번호" in p for p in sel.scene_problems(dict(ok, region_uid_by_year=bad), y, c)), (bad, y)
+    assert sel.scene_problems({k: v for k, v in ok.items() if k != "region_uid_by_year"}, 1836, MOPTI[1836])
 
 
 # ----------------------------------------------------------------------------- lookup and game window (synthetic data)
@@ -234,18 +281,19 @@ def world(tmp_path, monkeypatch):
     (k / "kit_manifest.json").write_text(json.dumps({"schema": "test", "models": {"umbrella_tree_a": {
         "kind": "tree", "footprint_r_m": 1.0, "height_m": 1.0, "arrays_sha256": h.hexdigest()}}}), encoding="utf-8")
     n = 11
-    for sid in ("mopti", "jeolla"):
+    pilot = "jeolla_beopseongpo"
+    for sid in ("mopti", pilot):
         np.savez(d / f"{sid}_terrain.npz", heights=np.zeros((n, n), np.float32), water=np.zeros((n, n), bool),
                  stream=np.zeros((n, n), bool), step_m=np.float32(4.0))
     base = {"schema": "ets.m5d.detail_scene/1", "region_uid": 1, "name": "시험", "window_m": 40.0, "anchor": [20, 20]}
     tree = [{"e": "t", "x": 20.0, "y": 20.0, "z": 0.0, "s": 1.0, "yaw": 0.0}]
     m = dict(_raw(nature=tree), **base, id="mopti", terrain={"file": "mopti_terrain.npz", "step_m": 4.0}, ground_base=[170, 146, 98, 225])
-    j = dict(_raw(nature=tree), **base, id="jeolla", terrain={"file": "jeolla_terrain.npz", "step_m": 4.0})
-    j.pop("states_by_year"), j.pop("region_kind")
-    j["state"] = "hist1836.JOS_JEOLLA"
-    for sid, raw in (("mopti", m), ("jeolla", j)):
+    j = dict(_raw(nature=tree), **base, id=pilot, terrain={"file": f"{pilot}_terrain.npz", "step_m": 4.0})
+    j.pop("states_by_year"), j.pop("region_uid_by_year"), j.pop("region_kind")
+    j["state"], j["region_uid"] = sel.PILOTS[pilot]
+    for sid, raw in (("mopti", m), (pilot, j)):
         (d / f"{sid}.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
-    (d / "summary.json").write_text(json.dumps({"states": {"jeolla": {"state": "hist1836.JOS_JEOLLA"}}}), encoding="utf-8")
+    (d / "summary.json").write_text(json.dumps({"states": {pilot: {"state": JEOLLA}}}), encoding="utf-8")
     (d / "summary_world.json").write_text(json.dumps({"regions": {
         "mopti": {"states_by_year": {str(y): c for y, c in MOPTI.items()}},
         "not_built": {"states_by_year": {"1957": "hist1957.X"}}}}), encoding="utf-8")
@@ -258,23 +306,32 @@ def test_scene_lookup_by_year(world):
     from game.renderer.detail_map import scene_ids_for
 
     d, _ = world
-    assert scene_ids_for(1836) == {"hist1836.JOS_JEOLLA": "jeolla", MOPTI[1836]: "mopti"}
+    pilot = {JEOLLA: "jeolla_beopseongpo"}
+    assert scene_ids_for(1836) == {**pilot, MOPTI[1836]: "mopti"}
     assert scene_ids_for(1957) == {MOPTI[1957]: "mopti"} and scene_ids_for(2035) == {MOPTI[2035]: "mopti"}
     assert scene_ids_for(1900) == {}
     for text in ("{", "[]", '{"regions": []}', '{"regions": {"mopti": {}}}'):
         (d / "summary_world.json").write_text(text, encoding="utf-8")
-        assert scene_ids_for(1836) == {"hist1836.JOS_JEOLLA": "jeolla"} and scene_ids_for(1957) == {}
+        assert scene_ids_for(1836) == pilot and scene_ids_for(1957) == {}
     (d / "summary_world.json").unlink()
-    assert scene_ids_for(1836) == {"hist1836.JOS_JEOLLA": "jeolla"}
+    assert scene_ids_for(1836) == pilot
+    # the old summary offers nothing but the pilots, each for its own state
+    for sid, code in (("mopti", MOPTI[1836]), ("mopti", JEOLLA), ("jeolla_beopseongpo", "hist1836.JOS_GANGWON")):
+        (d / "summary.json").write_text(json.dumps({"states": {sid: {"state": code}}}), encoding="utf-8")
+        assert scene_ids_for(1836) == {}
 
 
 def test_load_scene_for_refuses_another_year_state_or_model(world):
     from game.renderer.detail_map.scene import SceneUnavailable, load_scene_for
 
     d, k = world
-    assert load_scene_for(d, k, "mopti", 2035, MOPTI[2035]).counts()["nature"] == 1
-    assert load_scene_for(d, k, "jeolla", 1836, "hist1836.JOS_JEOLLA").counts()["houses"] == 0
-    for sid, y, c in (("mopti", 2035, MOPTI[1957]), ("jeolla", 1957, "hist1836.JOS_JEOLLA"), ("absent", 1836, "x")):
+    for y, c in MOPTI.items():  # R2 P1: the scene handed to the view is this year's state, inside and out
+        s = load_scene_for(d, k, "mopti", y, c)
+        want = (c, UIDS["inner_niger_delta"][y])
+        assert (s.state, s.region_uid) == want == (s.raw["state"], s.raw["region_uid"]) and s.counts()["nature"] == 1
+    s = load_scene_for(d, k, "jeolla_beopseongpo", 1836, JEOLLA)
+    assert (s.state, s.region_uid) == sel.PILOTS["jeolla_beopseongpo"] and s.counts()["houses"] == 0
+    for sid, y, c in (("mopti", 2035, MOPTI[1957]), ("jeolla_beopseongpo", 1957, JEOLLA), ("absent", 1836, "x")):
         with pytest.raises(SceneUnavailable):
             load_scene_for(d, k, sid, y, c)
     p = d / "mopti.json"
@@ -282,6 +339,13 @@ def test_load_scene_for_refuses_another_year_state_or_model(world):
     p.write_text(json.dumps(dict(raw, houses=[{"model": "house_tile"}])), encoding="utf-8")
     with pytest.raises(SceneUnavailable, match="house_tile"):
         load_scene_for(d, k, "mopti", 1836, MOPTI[1836])
+    for bad, word in ((dict(raw, states_by_year=None), "states_by_year"), (dict(raw, id="other"), "이름"),
+                      ({q: v for q, v in raw.items() if q != "states_by_year"}, "states_by_year"),
+                      ({q: v for q, v in raw.items() if q != "region_uid_by_year"}, "다시 만드세요")):
+        p.write_text(json.dumps(bad), encoding="utf-8")
+        for y, c in MOPTI.items():
+            with pytest.raises(SceneUnavailable, match=word):
+                load_scene_for(d, k, "mopti", y, c)
     p.write_text(json.dumps(dict(raw, nature=[{}])), encoding="utf-8")
     with pytest.raises(SceneUnavailable, match="확인할 수 없습니다"):
         load_scene_for(d, k, "mopti", 1836, MOPTI[1836])
@@ -327,6 +391,10 @@ def test_window_2035_button_follows_the_panel_and_changes_nothing(world, monkeyp
         assert not w.enter_detail_map(MOPTI[2035])
         monkeypatch.setenv("EARTHTOSPACE_DETAIL_MAP", "1")
         assert show(MOPTI[2035]) == (MOPTI[2035], True)
+        assert w.enter_detail_map()  # the page's scene is the selected 2035 state, not the 1836 one
+        s = w._detail_view.scene
+        assert (s.state, s.region_uid) == (MOPTI[2035], w.region_inspector.readonly_state_uid) == (MOPTI[2035], 2019800761)
+        w.exit_detail_map()
         assert show(GYEONGSANG[2035]) == (GYEONGSANG[2035], False)  # no approved 2035 house: no scene
         for code in (GYEONGSANG[2035], GYEONGSANG[1836], "hist1836.JOS_JEOLLA", MOPTI[1836], ""):
             assert w.detail_map_scene_for(code) == ""
@@ -351,6 +419,7 @@ def test_local_world_scenes_are_clean_and_allowed(reg):
         assert sum(v["validation"].values()) == 0, (sid, v["validation"])
         raw = json.loads((LOCAL / f"{sid}.json").read_text(encoding="utf-8"))
         assert raw["states_by_year"] == v["states_by_year"]
+        assert raw["region_uid_by_year"] == v["region_uid_by_year"] == {str(y): u for y, u in UIDS[sid].items()}
         for y in reg["eras"]:
             code = v["states_by_year"].get(str(y))
             if code:
@@ -367,6 +436,21 @@ def test_local_world_scenes_are_clean_and_allowed(reg):
             assert dm.road_graph(raw["roads"])["disconnected"] == [] and not raw["facilities"]
             assert raw["crop_layer"]["status"] == "not_placed" and any("작물" in x for x in raw["regional_assets"]["not_placed"])
             assert "근사" in raw["regional_assets"]["houses"] and raw["grading"]["sites"]
+
+
+@need_world
+@pytest.mark.skipif(not (dm.DEFAULT_KIT / "kit_manifest.json").is_file(), reason="model kit not built")
+def test_local_scenes_open_as_the_year_they_are_opened_in():
+    from game.renderer.detail_map.scene import load_scene_for
+
+    for sid, years in UIDS.items():
+        raw = json.loads((LOCAL / f"{sid}.json").read_text(encoding="utf-8"))
+        for y, u in years.items():
+            s = load_scene_for(LOCAL, dm.DEFAULT_KIT, sid, y, raw["states_by_year"][str(y)])
+            assert (s.id, s.state, s.region_uid) == (sid, raw["states_by_year"][str(y)], u)
+    for sid, (state, u) in sel.PILOTS.items():
+        s = load_scene_for(LOCAL, dm.DEFAULT_KIT, sid, 1836, state)
+        assert (s.id, s.state, s.region_uid) == (sid, state, u) and s.counts()["houses"]
 
 
 @need_world

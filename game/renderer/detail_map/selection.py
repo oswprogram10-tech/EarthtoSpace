@@ -8,7 +8,10 @@ Rules (also written in the registry):
 * dwellings and facilities: only a style registered for exactly this state code and year. Never a neighbour's
   style, a similar climate's, or the same state's style of another year;
 * nature: an approved generic model whose Köppen prefixes cover the window's class (years null = any year);
-* nothing approved means nothing chosen, with the reason in words. There is no stand-in.
+* nothing approved means nothing chosen, with the reason in words. There is no stand-in;
+* a scene without states_by_year is refused, except the three reviewed Korean pilots (PILOTS: exact id, state,
+  region uid, 1836 only). A world scene names the state AND the region uid of each of its years, and both must
+  be the registry's (state_uids, taken from the approved SB-05 bindings).
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+
+from . import PILOTS
 
 SCHEMA = "ets.m5d.detail_asset_registry/1"
 REGISTRY = Path(__file__).resolve().parents[3] / "assets" / "manifest" / "detail_map_assets.json"
@@ -49,6 +54,11 @@ def validate_registry(reg: dict) -> dict:
     need(isinstance(reg, dict) and reg.get("schema") == SCHEMA, f"schema {SCHEMA} 필요")
     eras = reg.get("eras")
     need(isinstance(eras, list) and bool(eras) and all(type(y) is int for y in eras), "eras")
+    uids = reg.get("state_uids")
+    need(isinstance(uids, dict) and set(uids) <= {str(y) for y in eras}, "state_uids")
+    for y, table in uids.items():
+        need(all(type(u) is int and u > 0 for u in table.values()) and len(set(table.values())) == len(table),
+             f"{y}년 지역 번호(state_uids)")
     styles = {}
     claimed: dict[tuple[int, str], str] = {}
     for s in reg.get("styles", []):
@@ -124,14 +134,30 @@ def select(year: int, state: str, koppen: str, reg: dict | None = None) -> Selec
     return Selection(year, state, koppen, dw, built("facility"), nature, style["id"] if style else "", match, reason)
 
 
+def state_uid(year: int, state: str, reg: dict | None = None) -> int | None:
+    """The permanent region uid of a registered state in that year (None: not registered)."""
+    reg = registry() if reg is None else reg
+    return reg["state_uids"].get(str(int(year)), {}).get(state)
+
+
 def scene_problems(raw: dict, year: int, state: str, reg: dict | None = None) -> list[str]:
-    """Why a world scene (one with states_by_year) may not be shown for this year and state ([] = it may)."""
-    table = raw.get("states_by_year")
-    if table is None:  # the reviewed 1836 pilots, built before this registry: their own state in 1836 only
-        ok = int(year) == 1836 and raw.get("state") == state
-        return [] if ok else [f"1836년 {raw.get('state')} 전용 장면입니다"]
+    """Why a scene may not be shown for this year and state ([] = it may)."""
+    if "states_by_year" not in raw:  # built before this registry: only the reviewed pilots, each exactly as it was
+        pilot = PILOTS.get(raw.get("id"))
+        if pilot is None or pilot != (raw.get("state"), raw.get("region_uid")):
+            return ["연도별 주 정보(states_by_year)가 없는 장면입니다"]
+        return [] if int(year) == 1836 and state == pilot[0] else [f"1836년 {pilot[0]} 전용 장면입니다"]
+    reg = registry() if reg is None else reg
+    table, uids = raw["states_by_year"], raw.get("region_uid_by_year")
+    if not isinstance(table, dict) or not table:
+        return ["연도별 주 정보(states_by_year)가 비었거나 잘못됐습니다"]
     if table.get(str(int(year))) != state:
         return [f"{year}년 {state}의 장면이 아닙니다"]
+    if not isinstance(uids, dict) or set(uids) != set(table):
+        return ["연도별 지역 번호(region_uid_by_year)가 없거나 빠졌습니다 (tools/m5d_detail_world.py build로 다시 만드세요)"]
+    wrong = sorted(y for y, c in table.items() if type(uids[y]) is not int or uids[y] != state_uid(int(y), c, reg))
+    if wrong:
+        return [f"지역 번호가 등록부와 다릅니다: {', '.join(wrong)}년"]
     sel = select(year, state, str(raw.get("koppen", "")), reg)
     out = []
     houses = {h["model"] for h in raw.get("houses", [])}

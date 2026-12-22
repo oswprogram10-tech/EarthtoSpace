@@ -76,7 +76,7 @@ def main() -> int:
     os.environ["EARTHTOSPACE_DETAIL_MAP"] = "1"
     from game.renderer.detail_map import kit_dir, scene_ids_for, scenes_dir
     from game.renderer.detail_map import scene as scene_mod
-    from game.renderer.detail_map.selection import select
+    from game.renderer.detail_map.selection import select, state_uid
 
     rep["scenes"] = scene_ids_for(a.year)
     for r in regions:
@@ -106,6 +106,11 @@ def main() -> int:
             rec["error"] = w.detail_map_error
             continue
         gl, sc = view.gl, view.scene
+        select_uid = w.region_inspector.readonly_state_uid  # what the player selected on this year's map
+        uid = state_uid(a.year, code)
+        rec["identity"] = {"state": sc.state, "region_uid": sc.region_uid, "selected_uid": select_uid, "registry_uid": uid}
+        checks[f"{sid}_scene_is_the_selected_state_of_this_year"] = (
+            (sc.state, sc.region_uid) == (code, uid) == (sc.raw["state"], sc.raw["region_uid"]) and select_uid == uid)
         gl.grabFramebuffer()
         hs = sc.raw["houses"]
         x0, y0 = sc.anchor
@@ -152,6 +157,16 @@ def main() -> int:
         except scene_mod.SceneUnavailable as exc:
             rep["forbidden_model"] = str(exc)
         checks["forbidden_model_refused"] = "house_tile" in rep["forbidden_model"]
+        rep["no_years"] = {}
+        for how in ("missing", "null"):  # the same forbidden house, without the table the permission check reads
+            bad = {k: v for k, v in raw.items() if k != "states_by_year"} | ({"states_by_year": None} if how == "null" else {})
+            (d / f"{sid}.json").write_text(json.dumps(bad), encoding="utf-8")
+            try:
+                scene_mod.load_scene_for(d, kit_dir(), sid, a.year, code)
+                rep["no_years"][how] = ""
+            except scene_mod.SceneUnavailable as exc:
+                rep["no_years"][how] = str(exc)
+            checks[f"scene_with_{how}_years_refused"] = "states_by_year" in rep["no_years"][how]
         old = os.environ.get("EARTHTOSPACE_DETAIL_KIT")
         os.environ["EARTHTOSPACE_DETAIL_KIT"] = str(d)
         entered = w.enter_detail_map(code)

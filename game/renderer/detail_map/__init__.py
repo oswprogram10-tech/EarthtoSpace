@@ -22,6 +22,10 @@ ENV = "EARTHTOSPACE_DETAIL_MAP"
 ENV_SCENES = "EARTHTOSPACE_DETAIL_SCENES"
 ENV_KIT = "EARTHTOSPACE_DETAIL_KIT"
 _ROOT = Path(__file__).resolve().parents[3]
+# The only scenes built before states_by_year existed (tools/m5d_detail/states_1836.json): id -> (state, region uid)
+PILOTS = {"jeolla_beopseongpo": ("hist1836.JOS_JEOLLA", 1019078490),
+          "gangwon_jeongseon": ("hist1836.JOS_GANGWON", 1454598767),
+          "gyeonggi_anseong": ("hist1836.JOS_GYEONGGI", 2082423381)}
 
 
 def enabled() -> bool:
@@ -63,7 +67,9 @@ def scene_ids_for(year: int) -> dict[str, str]:
     (tools/m5d_detail_world.py) from summary_world.json, each only for the years it lists. Same cost as above."""
     import json
 
-    out = scene_ids_by_state() if int(year) == 1836 else {}
+    out = {}
+    if int(year) == 1836:  # summary.json holds the old format: only the reviewed pilots, by exact id and state
+        out = {c: sid for c, sid in scene_ids_by_state().items() if PILOTS.get(sid, ("",))[0] == c}
     d = scenes_dir()
     try:
         data = json.loads((d / "summary_world.json").read_text(encoding="utf-8"))

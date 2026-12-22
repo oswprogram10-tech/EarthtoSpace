@@ -70,8 +70,11 @@ def _write_scene(d: Path, sid="test_scene", state="hist1836.JOS_JEOLLA", n=26, s
              "fields": [{"id": "f000", "type": "paddy", "polygon": [[60, 70], [90, 70], [90, 95], [60, 95]]}],
              "facilities": [], "nature": [{"e": "shrub", "x": 30.0, "y": 30.0, "z": 0.0, "s": 1.0, "yaw": 0.0}],
              "nature_models": {"shrub": "shrub_x"}, "validation": {"house_overlap": 0}}
-    (d / f"{sid}.json").write_text(json.dumps(scene, ensure_ascii=False), encoding="utf-8")
-    (d / "summary.json").write_text(json.dumps({"states": {sid: {"state": state}}}), encoding="utf-8")
+    # the game opens an old-format scene only under a reviewed pilot's exact id, so the summary names that one
+    for name in dict.fromkeys((sid, "jeolla_beopseongpo")):
+        (d / f"{name}.json").write_text(json.dumps(dict(scene, id=name), ensure_ascii=False), encoding="utf-8")
+    np.savez(d / "jeolla_beopseongpo_terrain.npz", **np.load(d / f"{sid}_terrain.npz"))
+    (d / "summary.json").write_text(json.dumps({"states": {"jeolla_beopseongpo": {"state": state}}}), encoding="utf-8")
 
 
 @pytest.fixture()
