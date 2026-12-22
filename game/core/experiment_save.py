@@ -76,7 +76,7 @@ class ExperimentContext:
     scenario_id: str
     geo_map_id: str
     kind: str = "pol21"  # ETS-M43-C "m43c_farm" / ETS-M44-A "m44a_treaty" / ETS-M45 "m45_relief" / ETS-M5A
-    # "m5a_journal" (1957) / ETS-M5B "m5b_settlement" (2035): an opted-in pilot
+    # "m5a_journal" (1957) / ETS-M5B "m5b_settlement", "m5b_power", both "m5b_settlement_power:<start>" (2035): a pilot
     # opens only its own saves
     data_sha256: str = ""  # ETS-M46 resource discovery: the hash of the deposit data the running session loaded
 
@@ -111,10 +111,21 @@ def context_of(core) -> ExperimentContext:
             return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
         settle = getattr(st, "m5b_settlement", None) if st is not None else None
         if settle and str(settle.get("scenario_id", "")) == "scenario_2035":
-            # ETS-M5B: a running Shackleton settlement test start opens only settlement test saves
-            from game.space.settlement import CONTEXT_KIND as _SETTLE_KIND
+            # ETS-M5B: a running settlement test start opens only its own saves (Shackleton's or Arcadia's kind)
+            from game.space.settlement import site_spec as _settle_site
 
-            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _SETTLE_KIND)
+            if getattr(st, "m5b_power", None):
+                # ETS-M5B combined: both tests in one game, a kind of its own per start
+                from game.space.settlement_power import session_kind as _pair_kind
+
+                return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _pair_kind(st))
+            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _settle_site(st).kind)
+        power = getattr(st, "m5b_power", None) if st is not None else None
+        if power and str(power.get("scenario_id", "")) == "scenario_2035":
+            # ETS-M5B: a running game with the power rules opens power rules saves
+            from game.economy.power_rules import CONTEXT_KIND as _POWER_KIND
+
+            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _POWER_KIND)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

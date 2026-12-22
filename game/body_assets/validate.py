@@ -8,6 +8,11 @@ document and its optional ``valid_until`` date must still be what was checked, o
 changed manifest, everything) falls back to the existing view. The files are only read, never moved or changed. A
 reference to a body or level that is not (or no longer) usable answers None, never an exception, and so does every
 number too large for a float.
+
+R3: ``Report.epoch[body]`` counts every time a body's usable levels were taken away (a failed read, a rights or
+manifest change). ``read`` re-checks the rights, the manifest and that count once more after the bytes and their
+SHA-256 were checked, just before it returns them: a change while the file was being read answers None. A unit
+written inside a file must be a finite positive number also after km -> m.
 """
 
 from __future__ import annotations
@@ -107,6 +112,7 @@ class Report:
     manifest_path: Path | None = None
     manifest_sha256: str | None = None  # the manifest as it was checked; any later change stops everything
     today: object = datetime.date.today  # clock for valid_until (tests replace it)
+    epoch: dict[str, int] = field(default_factory=dict)  # body -> how often its levels were taken away (R3)
 
     def add(self, code: str, scope: str, text: str, body_id: str | None = None, lod: int | None = None) -> None:
         self.issues.append(Issue(code, scope, text, body_id, lod))
@@ -116,6 +122,14 @@ class Report:
 
     def blocked(self, body_id: str) -> bool:
         return any(i.scope in ("manifest", "body") for i in self.of(body_id))
+
+    def drop(self, body_id: str, lod: int | None = None) -> None:
+        """Take one level (``lod``) or every level of a body away for good; references issued before are stale."""
+        if lod is None:
+            self.usable[body_id] = ()
+        elif body_id in self.usable:
+            self.usable[body_id] = tuple(x for x in self.usable[body_id] if x != lod)
+        self.epoch[body_id] = self.epoch.get(body_id, 0) + 1
 
     # ------------------------------------------------------------------ files
     def check_files(self, body_id) -> tuple[int, ...]:
@@ -127,7 +141,7 @@ class Report:
                 ok = not self.blocked(body_id) and body_id in self.models
                 self.usable[body_id] = self._files(body_id) if ok else ()
             except Exception as exc:  # noqa: BLE001 - a structured fallback, never a crash
-                self.usable[body_id] = ()
+                self.drop(body_id)
                 self.add("CHECK_FAILED", "body", f"{type(exc).__name__}: {str(exc)[:160]}", body_id)
         return self.usable[body_id]
 
@@ -152,7 +166,10 @@ class Report:
 
     def read(self, body_id, lod) -> bytes | None:
         """The bytes of one file, only if the rights are still the checked ones and size and SHA-256 are the registered
-        ones at this moment. None for a body or level that is not registered (a stale reference)."""
+        ones at this moment. None for a body or level that is not registered (a stale reference).
+
+        The rights, the manifest and the body's ``epoch`` are checked before the file is opened and once more after
+        its bytes and SHA-256 were checked: anything that changed in between answers None (fail closed)."""
         m = self.models.get(body_id) if isinstance(body_id, str) else None
         row = m.lods.get(lod) if m is not None and isinstance(lod, int) and not isinstance(lod, bool) else None
         if row is None:
@@ -162,6 +179,7 @@ class Report:
             return None
         if not self.rights_live(body_id):
             return None
+        epoch = self.epoch.get(body_id, 0)
         path = safe_path(self.root, row.file)
         if path is None:
             self.add("PATH_UNSAFE", "lod", "path leaves the asset folder", body_id, lod)
@@ -181,6 +199,11 @@ class Report:
         if hashlib.sha256(data).hexdigest() != row.sha256:
             self.add("HASH_MISMATCH", "lod", f"{row.file}: not the registered file", body_id, lod)
             return None
+        if not self.rights_live(body_id) or self.epoch.get(body_id, 0) != epoch:  # changed while reading
+            if not any(i.code == "CHANGED_WHILE_READING" and i.body_id == body_id and i.lod == lod for i in self.issues):
+                self.add("CHANGED_WHILE_READING", "lod", "rights, manifest or registration changed while the file "
+                         "was read", body_id, lod)
+            return None
         return data
 
     def rights_live(self, body_id: str) -> bool:
@@ -197,7 +220,7 @@ class Report:
                 if not any(i.code == "MANIFEST_CHANGED" for i in self.issues):
                     self.add("MANIFEST_CHANGED", "manifest", "the manifest changed after it was checked")
                 for b in self.table:
-                    self.usable[b] = ()
+                    self.drop(b)
                 return False
         m = self.models.get(body_id)
         if m is None:
@@ -227,7 +250,7 @@ class Report:
             return True
         for b, row in self.models.items():
             if row.rights_id == m.rights_id:
-                self.usable[b] = ()
+                self.drop(b)
                 if not any(i.code == code and i.body_id == b for i in self.issues):
                     self.add(code, "body", why, b)
         return False
@@ -242,6 +265,9 @@ class Report:
             self.add("ID_MISMATCH", "body", f"the file is a model of {name!r}", b, lod)
         if "lod" in e and (isinstance(e["lod"], bool) or e["lod"] != lod):
             self.add("LOD_MISMATCH", "body", f"registered as LOD{lod}, the file says {e['lod']!r}", b, lod)
+        bad_unit = unit_problem(e)
+        if bad_unit:
+            self.add("UNIT_INVALID", "body", f"the file's unit is not usable: {bad_unit}", b, lod)
         unit = embedded_unit(e)
         if unit is not None and not math.isclose(unit, m.metres_per_unit, rel_tol=1e-9):
             self.add("UNIT_MISMATCH", "body", f"the file says 1 unit = {unit:g} m", b, lod)
@@ -282,12 +308,47 @@ def _extent(ref: BodyRef) -> tuple[float, float]:
     return ROUND_EXTENT if ref.radius_kind == "mean" else IRREGULAR_EXTENT
 
 
+UNIT_KEYS = (("km_per_unit", 1000.0), ("m_per_unit", 1.0), ("metres_per_unit", 1.0))
+
+
+def km_to_m(v) -> float | None:
+    """Kilometres -> metres: a finite positive number before and after, or None (never inf, NaN or an error)."""
+    return _scaled(v, 1000.0)
+
+
+def _scaled(v, factor: float) -> float | None:
+    x = _num(v)
+    if x is None:
+        return None
+    y = x * factor
+    return y if math.isfinite(y) and y > 0 else None
+
+
 def embedded_unit(extras: dict) -> float | None:
-    for key, f in (("km_per_unit", 1000.0), ("m_per_unit", 1.0), ("metres_per_unit", 1.0)):
-        v = _num(extras.get(key))
+    """1 unit in metres as the file writes it (the first unit key that holds a usable number), or None."""
+    for key, f in UNIT_KEYS:
+        v = _scaled(extras.get(key), f)
         if v is not None:
-            return v * f
+            return v
     return None
+
+
+def unit_problem(extras: dict) -> str:
+    """A unit key holding a number that is not finite and positive before and after the conversion; "" if none."""
+    for key, f in UNIT_KEYS:
+        v = extras.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if _scaled(v, f) is None:
+            return f"{key} = {_short(v)}"
+    return ""
+
+
+def _short(v) -> str:
+    try:
+        return f"{float(v):g}"
+    except OverflowError:
+        return f"an integer of {v.bit_length()} bits"
 
 
 def validate(root, manifest, table: dict[str, BodyRef] | None = None) -> Report:

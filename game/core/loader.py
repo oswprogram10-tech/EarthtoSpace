@@ -113,7 +113,9 @@ def load_scenario_into_state(
     ideology_diplomacy: bool | None = None,
     relief_pilot: bool | None = None,
     civil_journal: bool | None = None,
-    m5b_settlement: bool | None = None,
+    m5b_settlement: bool | str | None = None,
+    m5b_power: bool | None = None,
+    m5b_combined: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -587,7 +589,8 @@ def load_scenario_into_state(
 
     _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
     # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the 2035 Shackleton uncrewed test start (OFF unless m5b_settlement=True;
-    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting
+    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting.
+    # ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1: m5b_settlement="m5b_arcadia_passengers" = the Arcadia passenger test instead
     from game.space.settlement import maybe_enable as _settle_maybe_enable
 
     _settle_maybe_enable(state, m5b_settlement, str(raw.get("scenario_id", "")))
@@ -596,6 +599,14 @@ def load_scenario_into_state(
     from game.history.resource_discovery import maybe_enable as _resource_maybe_enable
 
     _resource_maybe_enable(state, resource_discovery, str(raw.get("scenario_id", "")), resource_data)
+    # ETS-M5B-POWER-RULES-R1: the 2035 electricity fixes (OFF unless m5b_power=True or ETS_M5B_POWER_RULES=1); 2035 only,
+    # never together with another experimental setting above, except the settlement test when the start also asks for
+    # the combined test (ETS-M5B-COMBINED-SETTLEMENT-ENVELOPE-R1: m5b_combined=True or ETS_M5B_COMBINED=1)
+    from game.economy.power_rules import maybe_enable as _power_maybe_enable
+    from game.space import settlement_power as _pair
+
+    _power_maybe_enable(state, m5b_power, str(raw.get("scenario_id", "")), with_settlement=_pair.requested(m5b_combined))
+    _pair.check_enabled(state, m5b_combined)
     return state
 
 

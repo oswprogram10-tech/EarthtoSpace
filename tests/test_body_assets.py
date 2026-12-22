@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import body_asset_fixtures as F
+import numpy as np
 import pytest
 
 from game.body_assets import contract as C
@@ -716,3 +717,250 @@ def test_draft_level_from_file_and_name_must_agree(tmp_path, monkeypatch, capsys
     io = next(r for r in doc["models"] if r["body_id"] == "io")
     assert io["lods"][0]["lod"] is None and "differ" in io["lods"][0]["named_by"]
     capsys.readouterr()
+
+
+# ====================================================================== R3
+# ---------------------------------------------------------------------- (1) receipts: issuer, generation, fingerprint
+import dataclasses  # noqa: E402
+
+YES = (True,) * 3
+
+
+def test_a_receipt_is_only_good_at_the_registry_that_issued_it(env):
+    a, b = R.BodyAssetRegistry.from_env(env), R.BodyAssetRegistry.from_env(env)  # the same folder, twice
+    ra, rb = a.model("io", 2), b.model("io", 2)
+    assert a.read(ra) is not None and b.read(rb) is not None
+    assert ra.fingerprint == rb.fingerprint and ra.issuer != rb.issuer  # the same file, two issuers
+    assert a.read(rb) is None and b.read(ra) is None
+    assert a.available("io") == YES and b.available("io") == YES  # a foreign receipt takes nothing away
+    assert a.model("io", 2) == ra  # issued again: the same receipt
+
+
+@pytest.mark.parametrize("change", [
+    {"lod": 1}, {"level": 1}, {"lod": 1, "level": 1}, {"lod": 2, "level": 2}, {"metres_per_unit": 1.0},
+    {"credit": "someone else"}, {"equatorial_radius_m": 1.0}, {"representative_radius_m": 1.0},
+    {"framing_radius_m": 9e9}, {"body_id": "europa"}, {"issuer": ""}, {"generation": 99}, {"generation": -1},
+    {"fingerprint": "0" * 64}, {"level": True}, {"level": 7}, {"lod": None}])
+def test_a_changed_receipt_reads_nothing_and_drops_nothing(env, change):
+    reg = R.BodyAssetRegistry.from_env(env)
+    good = reg.model("io", 2)
+    assert reg.read(dataclasses.replace(good, **change)) is None
+    assert reg.available("io") == YES and reg.available("europa") == YES and reg.read(good) is not None
+
+
+def test_level_and_lod_must_belong_together(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    fine, coarse = reg.model("io", 2), reg.model("io", 0)
+    assert (fine.lod, fine.level, coarse.lod, coarse.level) == (0, 2, 2, 0)
+    assert reg.read(dataclasses.replace(fine, lod=coarse.lod)) is None  # LOD2 bytes for a "finest" receipt
+    assert reg.read(dataclasses.replace(fine, level=coarse.level, lod=fine.lod)) is None
+
+
+# R4: False == 0 == 0.0 and True == 1 == 1.0, so an equal number of another type is not the issued one
+ODD = [False, True, 0.0, 1.0, 2.0, -1, 3, 10**30, -10**30, float("nan"), float("inf"), "0", None, np.int64(0), np.int64(1)]
+
+
+@pytest.mark.parametrize("generation", [0, 1])
+@pytest.mark.parametrize("name", ["lod", "level", "generation"])
+def test_a_number_of_another_type_or_out_of_range_reaches_no_file_and_drops_nothing(env, monkeypatch, name, generation):
+    reg = R.BodyAssetRegistry.from_env(env)
+    rep = reg._rep
+    assert reg.available("io") == YES
+    if generation:
+        rep.drop("io", 99)  # no level has this LOD: only the generation moves on
+    good = [reg.model("io", k) for k in range(3)]
+    assert [m.generation for m in good] == [generation] * 3 and len({m.lod for m in good}) == 3
+    before = (dict(rep.usable), dict(rep.epoch), list(rep.issues))
+    calls = []
+    with monkeypatch.context() as patch:
+        patch.setattr(rep, "read", lambda *a: calls.append(("read", a)))
+        patch.setattr(rep, "drop", lambda *a: calls.append(("drop", a)))
+        for m in good:
+            for odd in ODD:
+                assert reg.read(dataclasses.replace(m, **{name: odd})) is None, (m.level, odd)
+    assert calls == [] and before == (rep.usable, rep.epoch, rep.issues)
+    assert reg.available("io") == YES and [reg.model("io", k) for k in range(3)] == good
+    assert all(reg.read(m)[:4] == b"glTF" for m in good)  # the issued receipts are as good as before
+
+
+@pytest.mark.parametrize("change", [{"generation": False}, {"generation": 0.0}, {"lod": False}, {"lod": 0.0}])
+def test_the_windows_review_cases_of_r3(env, change):
+    reg = R.BodyAssetRegistry.from_env(env)
+    fine = reg.model("io", 2)
+    assert (fine.lod, fine.generation) == (0, 0)
+    assert dataclasses.replace(fine, **change) == fine  # equal, and still not the receipt
+    assert reg.read(dataclasses.replace(fine, **change)) is None
+    assert reg.available("io") == YES and reg.read(fine) is not None
+
+
+def test_a_hand_made_or_subclassed_receipt_is_refused(env):
+    reg = R.BodyAssetRegistry.from_env(env)
+    good = reg.model("io", 2)
+
+    class Fake(R.BodyModel):
+        pass
+
+    assert reg.read(Fake(**good.__dict__)) is None
+    assert reg.read(R.BodyModel(*[getattr(good, f.name) for f in dataclasses.fields(good)][:8])) is None
+
+
+def test_an_older_receipt_is_stale_once_its_body_changed(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    reg = R.BodyAssetRegistry.from_env(e)
+    lod0, lod2, other = reg.model("io", 2), reg.model("io", 0), reg.model("europa", 2)
+    row = next(r for r in pack[1]["models"] if r["body_id"] == "io")
+    (root / next(x for x in row["lods"] if x["lod"] == 2)["file"]).write_bytes(b"changed")
+    assert reg.read(lod2) is None  # the file changed: LOD2 is taken away, io's generation moves on
+    assert reg.available("io") == (False, True, True)
+    assert reg.read(lod0) is None  # issued before the change: stale, although LOD0 itself is fine
+    new = reg.model("io", 2)
+    assert new.generation > lod0.generation and reg.read(new) is not None
+    assert reg.read(other) is not None  # other bodies keep their receipts
+
+
+# ---------------------------------------------------------------------- (2) a change while the file is being read
+def _while_reading(monkeypatch, root, action):
+    """Run ``action`` right after a model file under ``root`` was read (between the two checks of a read)."""
+    real = Path.read_bytes
+    done = []
+
+    def read_bytes(self):
+        data = real(self)
+        if self.suffix == ".glb" and Path(self).resolve().is_relative_to(root.resolve()) and not done:
+            done.append(self.name)
+            action()
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    return done
+
+
+def _ready(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    reg = R.BodyAssetRegistry.from_env(e)
+    for b in C.body_table():  # every level checked before the race starts
+        reg.available(b)
+    return root, e, reg
+
+
+def test_no_change_while_reading_returns_the_bytes(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: None)
+    assert reg.read(m) is not None and done  # the control: the hook ran and nothing was refused
+
+
+def test_rights_document_changed_while_reading(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: (root / "M/THIRD_PARTY_ASSETS.md").write_bytes(b"other"))
+    assert reg.read(m) is None and done
+    assert reg.available("europa") == (False,) * 3 and reg.available("earth") == YES
+    assert {"RIGHTS_DOC_MISMATCH", "CHANGED_WHILE_READING"} <= codes(reg._rep, "io")
+
+
+def test_manifest_changed_while_reading(env, pack, tmp_path, monkeypatch):
+    root, e, reg = _ready(env, pack, tmp_path)
+    m = reg.model("earth", 2)
+    path = Path(e[C.ENV_MANIFEST])
+    done = _while_reading(monkeypatch, root, lambda: path.write_text(path.read_text(encoding="utf-8") + " ",
+                                                                      encoding="utf-8"))
+    assert reg.read(m) is None and done
+    assert all(reg.available(b) == (False,) * 3 for b in C.body_table())
+
+
+def test_rights_expired_while_reading(env, pack, tmp_path, monkeypatch):
+    root, e, _ = _ready(env, pack, tmp_path)
+    path = Path(e[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["rights"]["S"]["valid_until"] = "2040-01-01"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    reg = R.BodyAssetRegistry.from_env(e)
+    day = [datetime.date(2040, 1, 1)]
+    reg._rep.today = lambda: day[0]
+    m = reg.model("bennu", 2)
+    done = _while_reading(monkeypatch, root, lambda: day.__setitem__(0, datetime.date(2040, 1, 2)))
+    assert reg.read(m) is None and done and "RIGHTS_EXPIRED" in codes(reg._rep, "bennu")
+
+
+def test_level_taken_away_while_reading(env, pack, tmp_path, monkeypatch):
+    root, _, reg = _ready(env, pack, tmp_path)
+    m = reg.model("io", 2)
+    done = _while_reading(monkeypatch, root, lambda: reg._rep.drop("io", 1))  # e.g. another reader's failure
+    assert reg.read(m) is None and done and "CHANGED_WHILE_READING" in codes(reg._rep, "io")
+
+
+# ---------------------------------------------------------------------- (3) km -> m without overflow, strict JSON
+@pytest.mark.parametrize("value, metres", [
+    (1.5, 1500.0), (1, 1000.0), (1e305, 1e308), (1e306, None), (BIG, None), (float("inf"), None),
+    (float("nan"), None), (0, None), (-3.0, None), (True, None), ("1", None), (None, None)])
+def test_km_to_m_is_finite_and_positive_or_none(value, metres):
+    from game.body_assets.validate import km_to_m
+
+    assert km_to_m(value) == metres
+
+
+@pytest.mark.parametrize("extras, problem", [
+    ({"km_per_unit": 1e306}, "km_per_unit"), ({"km_per_unit": BIG}, "km_per_unit"),
+    ({"m_per_unit": float("inf")}, "m_per_unit"), ({"km_per_unit": 0}, "km_per_unit"),
+    ({"km_per_unit": 1000.0}, ""), ({"km_per_unit": "1000"}, ""), ({}, "")])
+def test_unit_problem(extras, problem):
+    from game.body_assets.validate import embedded_unit, unit_problem
+
+    assert unit_problem(extras).startswith(problem) and (problem == "") == (unit_problem(extras) == "")
+    if problem:
+        assert embedded_unit(extras) is None
+
+
+def test_a_file_with_an_unusable_unit_falls_back(env, pack, tmp_path):
+    root, e = _own_copy(pack, tmp_path, env)
+    path = Path(e[C.ENV_MANIFEST])
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in doc["models"] if r["body_id"] == "moon")
+    x = row["lods"][0]
+    big = C.body_table()["moon"].mean_radius_m / 1e6
+    x.update(F.write(root, x["file"], F.model(big, F.SEGMENTS[x["lod"]], {"lod": x["lod"], "km_per_unit": 1e306})))
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    rep = validate(root, path)
+    only(rep, "moon", "UNIT_INVALID")  # (Report.check_files answers LODs: ALL)
+    assert T.summary(rep)["bodies_fallback"] == 1
+
+
+def _strict(text):
+    def no(c):
+        raise ValueError(f"non-standard JSON constant {c}")
+
+    return json.loads(text, parse_constant=no)
+
+
+def test_draft_refuses_non_finite_numbers_clearly(tmp_path, monkeypatch, capsys):
+    table = F.synthetic_table()
+    monkeypatch.setattr(C, "body_table", lambda: table)
+    root = tmp_path / "r"
+    r = table["io"].mean_radius_m / 1e6
+    bad = {"body": "Io", "km_per_unit": 1e306, "physical_radius_km": 1e306, "mean_km": BIG,
+           "equatorial_km": float("nan"), "fit_radius_km": float("inf"), "temporary_key": float("nan")}
+    for k in C.GLB_LODS:
+        F.write(root, f"M/glb/io_lod{k}.glb", F.model(r, F.SEGMENTS[k], {**bad, "lod": k}))
+    out = tmp_path / "draft.json"
+    assert T.main(["draft", "--root", str(root), "--out", str(out)]) == 0
+    doc = _strict(out.read_text(encoding="utf-8"))  # strict JSON: no NaN, no Infinity
+    io = next(x for x in doc["models"] if x["body_id"] == "io")
+    for f in ("metres_per_unit", "physical_radius_m", "representative_radius_m", "equatorial_radius_m",
+              "framing_radius_m", "source_key"):
+        assert io[f] is None, f
+    notes = " ".join(io["draft_notes"])
+    for k in ("km_per_unit", "physical_radius_km", "mean_km", "equatorial_km", "fit_radius_km", "temporary_key"):
+        assert k in notes, k
+    assert io["id_status"] == "PROPOSED" and len(io["lods"]) == 3
+    capsys.readouterr()
+
+
+def test_writing_a_non_finite_number_is_refused_and_writes_nothing(tmp_path):
+    out = tmp_path / "x.json"
+    for v in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(SystemExit, match="JSON cannot carry"):
+            T._write(tmp_path / "models", out, {"a": [1, {"b": v}]})
+        assert not out.exists()
+    T._write(tmp_path / "models", out, {"a": 1e308})
+    assert _strict(out.read_text(encoding="utf-8")) == {"a": 1e308}

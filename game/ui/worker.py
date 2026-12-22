@@ -85,12 +85,12 @@ class SimWorker(QThread):
         start_variant: str = "",
     ) -> None:
         super().__init__(parent)
-        from game.space.settlement import START_VARIANT as _SETTLE_VARIANT  # ETS-M5B test start (explicit only)
+        from game.space.settlement import site_of_variant  # ETS-M5B test starts (explicit only)
 
-        if start_variant and start_variant != _SETTLE_VARIANT:
+        if start_variant and site_of_variant(start_variant) is None:
             raise ValueError(f"알 수 없는 시작 방식입니다: {start_variant!r}")
         self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3,
-                                                  m5b_settlement=True if start_variant else None)
+                                                  m5b_settlement=start_variant or None)
         self._player_country_id = int(player_country_id)
         self._cmd_queue: queue.Queue[Command] = queue.Queue()
         self._control_lock = threading.Lock()
@@ -162,7 +162,10 @@ class SimWorker(QThread):
         # its orders go ahead; orders made on the loaded game carry its timeline and go ahead as usual.
         old_settle = [c for c in cmds if isinstance(c, SettlementCommand) and int(c.timeline) != self._timeline]
         if old_settle:
-            self.status_message.emit(f"불러오기 전 게임에서 낸 섀클턴 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
+            from game.space.settlement import site_spec
+
+            name = site_spec(self._core.state).name_ko
+            self.status_message.emit(f"불러오기 전 게임에서 낸 {name} 정착 명령 {len(old_settle)}건은 불러온 게임에 적용하지 "
                                      "않았습니다 — 필요하면 불러온 게임에서 다시 내리세요")
         # ETS-M5B-LOAD-CONSTRUCTION-R4: the same boundary for construction orders the window stamped (-1 = not from the
         # window: AI and tools keep their existing semantics). (main #22 _drop_stale_upgrades below applies the same
@@ -323,11 +326,12 @@ class SimWorker(QThread):
             elif type(cmd).__name__ == "SettlementCommand" or str(reason).startswith("M5B_"):
                 from game.space import settlement as _settle  # the same rule and text the settlement tab shows
 
-                text = _settle.REASON_KO.get(str(reason), str(reason))
+                site_ko = _settle.site_spec(self._core.state).name_ko
+                text = _settle.reason_text(str(reason), site_ko)
                 if str(reason) == "M5B_SUPPORT":
                     text += ": " + " / ".join(_settle.support_failures(
                         _settle.support_gates(self._core.state, int(getattr(cmd, "count", 0)))))
-                self.status_message.emit(f"섀클턴 정착 명령 거부 — {text}")
+                self.status_message.emit(f"{site_ko} 정착 명령 거부 — {text}")
             elif str(reason).startswith("REGION_EDIT_"):
                 from game.ui.panels.region_edit_dialog import reason_text
 
@@ -357,7 +361,7 @@ class SimWorker(QThread):
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
-                    or new_core.state.m46_resources:
+                    or new_core.state.m5b_power or new_core.state.m46_resources:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

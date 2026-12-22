@@ -341,13 +341,14 @@ def test_region_detail_shows_play_and_readonly_rows_and_hides_oignies(monkeypatc
     insp.set_selected_region(_row(st, "hist1836.PRU_RHINELAND"))
     t = insp.resources_text()
     assert "게르스바일러 프린츠 빌헬름 탄광" in t and "오버푈클링겐 게르하르트 탄광" in t and "추정 지속" in t
-    assert "현재 산출량 보장 없음" in t and "근거: E008" in t and "매장량 미상" in t
+    # ETS-M46-R2-23: the evidence stays in the data (ln.source) and the review documents, never in the player's tab
+    assert "현재 산출량 보장 없음" in t and "매장량 미상" in t and "근거" not in t and "E008" not in t
     insp.set_selected_region(_row(st, "hist1836.FRA_FLANDERS"))
     assert "이 주에 표시할 자원이 없습니다" in insp.resources_text() and "우아니" not in insp.resources_text()
     insp.show_map_detail(MapDetail(1104741332, "state", "바덴 [바덴]", ("<b>바덴</b>",)))
     t = insp.resources_text()
     assert insp.resources_tab_visible() and "라펜아우 제염소" in t and "뒤르하임 제염소" in t
-    assert "읽기 전용 역사 주" in t and "근거: W052" in t
+    assert "읽기 전용 역사 주" in t and "근거" not in t and "W052" not in t
     insp.show_map_detail(MapDetail(1104741332, "water", "물", ("<b>물</b>",)))  # a water body never shows deposits
     assert "이 주에 표시할 자원이 없습니다" in insp.resources_text()
     win.close()

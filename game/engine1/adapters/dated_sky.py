@@ -21,9 +21,10 @@ import numpy as np
 
 from game.sky.contract import CENTER_BARYCENTER, engine_body_to_world, engine_world_m
 from game.sky.orientation import sub_point_lon_lat
-from game.sky.provider import SkyDataUnavailable, SkyProvider
+from game.sky.provider import BODIES
+from game.sky.status import KernelStatus, file_lines, open_sky, reason
 from game.sky.timescale import (RANGE_END_ET, RANGE_START_ET, SECONDS_PER_WEEK, WEEKS_PER_GAME_YEAR, calendar_from_jd,
-                                et_from_tdb_calendar, instant_from_et, jd_from_calendar)
+                                et_from_tdb_calendar, instant_from_et, jd_from_calendar, last_week_on_or_before)
 
 from ..scene import BodySpec, Scene
 
@@ -36,21 +37,17 @@ _SNAPSHOTS = 8  # instants kept (a hop, its two cameras and the page text ask fo
 class SkySource:
     provider: object | None
     reason: str = ""  # Korean, shown on the page when provider is None
+    status: KernelStatus | None = None  # what was found per file
 
 
 def load_source(kernel_dir=None) -> SkySource:
-    """The verified provider, or why there is none. Never raises, never downloads."""
-    try:
-        return SkySource(SkyProvider(kernel_dir))
-    except SkyDataUnavailable as exc:
-        text = str(exc)
-        if "is not set" in text:
-            return SkySource(None, "천체력 자료(JPL 커널) 폴더가 지정되지 않음")
-        if "missing" in text:
-            return SkySource(None, f"천체력 자료(JPL 커널) 파일이 없음 ({text})")
-        return SkySource(None, f"천체력 자료(JPL 커널) 검증 실패 ({text})")
-    except Exception as exc:  # noqa: BLE001 - an optional display must never stop the game
-        return SkySource(None, f"천체력 자료를 읽을 수 없음 ({type(exc).__name__}: {exc})")
+    """The verified provider, or why there is none, with the state of each file. Never raises, never downloads."""
+    provider, status = open_sky(kernel_dir)
+    return SkySource(provider, "" if provider is not None else reason(status), status)
+
+
+# Which sky a moment shows. Only DATED uses the files; every other state draws the presentation circles.
+DATED, NO_DATA, NO_START_YEAR, OUT_OF_RANGE = "DATED", "NO_DATA", "NO_START_YEAR", "OUT_OF_RANGE"
 
 
 # ------------------------------------------------------------------------------------------------ calendar vs HUD
@@ -99,14 +96,20 @@ class DatedScene(Scene):
             return None
         return RANGE_START_ET - self.epoch_et, RANGE_END_ET - self.epoch_et - 1.0
 
+    def sky_state(self, t_s: float) -> str:
+        """Files, start year and date are separate questions: missing files are never reported as a wrong date."""
+        if self.source.provider is None:
+            return NO_DATA
+        if self.start_year <= 0:
+            return NO_START_YEAR
+        lo, hi = self.t_range()
+        return DATED if lo <= t_s <= hi else OUT_OF_RANGE
+
     def fallback_reason(self, t_s: float) -> str:
         """Why ``t_s`` shows the presentation circles; empty when it is dated."""
-        if self.source.provider is None:
-            return self.source.reason or "천체력 자료 없음"
-        if self.start_year <= 0:
-            return "게임 시작 연도를 알 수 없음"
-        lo, hi = self.t_range()
-        return "" if lo <= t_s <= hi else "지원 날짜(1836-01-01 ~ 2100-12-31) 밖"
+        return {DATED: "", NO_DATA: self.source.reason or "천체력 자료 없음",
+                NO_START_YEAR: "게임 시작 연도를 알 수 없음",
+                OUT_OF_RANGE: "지원 날짜(1836-01-01 ~ 2100-12-31) 밖"}[self.sky_state(t_s)]
 
     def sky(self, t_s: float) -> _Instant | None:
         t_s = float(t_s)
@@ -166,6 +169,28 @@ def physical_body(spec: BodySpec, provider) -> BodySpec:
     """The body with NAIF pck00011 radii (equatorial radius, flattening) in place of the scene file's typed values."""
     a, _b, c = provider.models[spec.id].radii_km
     return replace(spec, radius_m=float(a) * 1000.0, flattening=float((a - c) / a))
+
+
+# ------------------------------------------------------------------------------------------------ status text
+STATE_KO = {DATED: "사용 중 (자료와 날짜 모두 정상)",
+            NO_DATA: "사용 안 함 · 자료 문제 → 모식 궤도(원 궤도) 표시",
+            NO_START_YEAR: "사용 안 함 · 게임 시작 연도를 모름 → 모식 궤도(원 궤도) 표시",
+            OUT_OF_RANGE: "사용 안 함 · 자료는 정상이나 날짜가 지원 기간 밖 → 모식 궤도(원 궤도) 표시"}
+
+
+def status_lines(source: SkySource, state: str, start_year: int, labels: dict, undated: list[str]) -> list[str]:
+    """State, files, periods and bodies for the page and tools/sky_kernel_status.py."""
+    out = [f"실제 날짜 하늘: {STATE_KO[state]}"]
+    if source.status is not None:
+        out += file_lines(source.status)
+    out += ["", "게임이 지원하는 날짜: 1836-01-01 ~ 2100-12-31 (TDB). 밖의 날짜는 추정하지 않고 모식 궤도로 바꿉니다."]
+    if 1836 <= start_year <= 2100:
+        last = last_week_on_or_before(start_year, 2100, 12, 31.0)
+        out.append(f"이 게임({start_year}년 시작): 0주 ~ {last}주(HUD {hud_date(start_year, last).label}, "
+                   f"실제 {hud_date(start_year, last).sky_date})까지 가능 · 시험 기준")
+    have = [labels.get(k, k) for k in BODIES]
+    return out + [f"실제 위치 지원 {len(have)}개: {', '.join(have)}",
+                  f"실제 위치 미구현 {len(undated)}개: 자료가 있어도 그리지 않음(아래 이름 목록)"]
 
 
 # ------------------------------------------------------------------------------------------------ facts for the page

@@ -26,7 +26,8 @@ sys.path.insert(0, str(ROOT))
 
 from game.body_assets import contract as C  # noqa: E402
 from game.body_assets.glb import GlbError, read_info  # noqa: E402
-from game.body_assets.validate import IRREGULAR_TOL, SPHERE_TOL, embedded_unit, validate  # noqa: E402
+from game.body_assets.validate import (IRREGULAR_TOL, SPHERE_TOL, embedded_unit, km_to_m, unit_problem,  # noqa: E402
+                                       validate)
 
 SCENE = "assets/engine1/earthtospace_scene.json"
 CATALOG = "assets/maps/provinces/catalog.json"
@@ -212,10 +213,21 @@ def _draft_row(b: str, ref, g: dict | None, why: str = "") -> dict:
         return row
     files = sorted(g["files"], key=lambda x: (x["lod"] is None, x["lod"] or 0, x["file"]))
     row["lods"] = [_lod_row(x) for x in files]
-    keys = {x["extras"].get("temporary_key") for x in files} - {None}
+    raw_keys = [x["extras"].get("temporary_key") for x in files]
+    keys = {k for k in raw_keys if isinstance(k, str)}
     row["source_key"] = keys.pop() if len(keys) == 1 else None
     if len(keys) > 1:
         row["draft_notes"].append("the levels carry different temporary keys")
+    if any(k is not None and not isinstance(k, str) for k in raw_keys):
+        row["draft_notes"].append("a temporary_key is not a text: left out")
+    for x in files:  # numbers the files write that cannot be used: said, never written into the draft
+        bad = [unit_problem(x["extras"])] + [
+            f"{k} = {_shown(x['extras'][k])}" for k, _ in (*RADIUS_KEYS, ("physical_radius_km", None))
+            if _number(x["extras"].get(k)) and km_to_m(x["extras"][k]) is None]
+        bad = [b for b in bad if b]
+        if bad:
+            row["draft_notes"].append(f"LOD{x['lod']}: not a finite positive number after km -> m: "
+                                      f"{'; '.join(bad)} (left for a person)")
 
     def agreed(what, fn):
         vals = {fn(x["extras"]) for x in files} - {None}
@@ -225,8 +237,8 @@ def _draft_row(b: str, ref, g: dict | None, why: str = "") -> dict:
 
     row["metres_per_unit"] = agreed("the unit", embedded_unit)
     for key, field in RADIUS_KEYS:
-        row[field] = agreed(key, lambda e, k=key: _m(e.get(k)))
-    phys = agreed("physical_radius_km", lambda e: _m(e.get("physical_radius_km")))
+        row[field] = agreed(key, lambda e, k=key: km_to_m(e.get(k)))
+    phys = agreed("physical_radius_km", lambda e: km_to_m(e.get("physical_radius_km")))
     row["physical_radius_m"] = phys
     if phys is not None:
         # a proposal only: put the physical radius where it agrees with main's reference of that kind
@@ -260,14 +272,26 @@ def _draft_rights(root: Path, pack: str) -> dict:
     return rec
 
 
-def _m(km):
-    return km * 1000.0 if isinstance(km, (int, float)) and not isinstance(km, bool) else None
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _shown(v) -> str:
+    try:
+        return f"{float(v):g}"
+    except OverflowError:
+        return f"an integer of {v.bit_length()} bits"
 
 
 def _write(root: Path, out: Path, doc: dict) -> None:
+    """Strict JSON only (no NaN or Infinity): a document that cannot be written so is refused, nothing written."""
     if out.resolve().is_relative_to(root.resolve()):
         raise SystemExit("the output must be outside the model folder: originals are never changed")
-    out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    try:
+        text = json.dumps(doc, ensure_ascii=False, indent=1, allow_nan=False) + "\n"
+    except ValueError as exc:
+        raise SystemExit(f"refused: the result holds a number JSON cannot carry ({exc}); nothing was written")
+    out.write_text(text, encoding="utf-8", newline="\n")
 
 
 def draft(args) -> int:
