@@ -88,18 +88,21 @@ def _step_paths(rep: _Report, env) -> dict:
 
 
 def _step_resources(rep: _Report) -> None:
-    from build.numba_cache import resolve_resource
+    """Bundled data must come from the application's own folders. With a foreign working directory that holds broken copies,
+    that is proven by the file being valid; when the working directory IS the app folder, the file is rightly found under it,
+    so the test is 'inside an application search root', never 'outside the working directory'."""
+    from build.numba_cache import resolve_resource, resource_search_roots
 
-    cwd = Path.cwd().resolve()
+    roots = [r.resolve() for r in resource_search_roots()]
     for rel in ("data/m1_scenario.json", "data/scenario_2035.json"):
+        name = f"{rel} found in an application folder and valid"
         try:
             p = resolve_resource(rel).resolve()
             json.loads(p.read_text(encoding="utf-8"))
-            from build.numba_cache import resolve_app_root
-
-            rep.add(f"{rel} found and valid, not via the working directory", p.is_file() and (cwd == resolve_app_root().resolve() or not p.is_relative_to(cwd)), str(p))
+            inside = any(p.is_relative_to(r) for r in roots)
+            rep.add(name, p.is_file() and inside, f"{p} (roots: {[str(r) for r in roots]})")
         except Exception as exc:  # noqa: BLE001
-            rep.add(f"{rel} found and valid, not via the working directory", False, f"{type(exc).__name__}: {exc}")
+            rep.add(name, False, f"{type(exc).__name__}: {exc}")
 
 
 def _step_bundle(rep: _Report) -> None:

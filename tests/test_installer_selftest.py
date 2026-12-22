@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def test_three_starts_from_other_working_directories_all_pass(env, tmp_path, mon
 def test_the_report_lists_what_it_proved(env, monkeypatch):
     code, rep = _run(env, "1", monkeypatch)
     names = " | ".join(c["name"] for c in rep["checks"])
-    for needle in ("not via the working directory", "sentinel save", "state hash", "user theme", "settings", "user data is outside the app folder"):
+    for needle in ("found in an application folder", "sentinel save", "state hash", "user theme", "settings", "user data is outside the app folder"):
         assert needle in names
     assert next(c for c in rep["checks"] if "packaged bundle" in c["name"])["detail"].startswith("skipped")  # source run: no bundle
 
@@ -130,3 +131,49 @@ def test_m2_main_runs_the_selftest_instead_of_a_window_only_when_asked(monkeypat
     monkeypatch.delenv(st.ENV_FLAG)
     monkeypatch.setattr(m2_app, "launch_m2_app", lambda: 0)
     assert m2_app.main() == 0  # unset: the normal path (the self-test is never reached)
+
+
+def _fake_frozen_app(monkeypatch, tmp_path):
+    """A PyInstaller-like onedir: <app>/EarthtoSpace.exe and <app>/_internal/data/*.json (as the Windows CI probe saw)."""
+    app = tmp_path / "stable_app"
+    internal = app / "_internal"
+    (internal / "data").mkdir(parents=True)
+    for n in ("m1_scenario.json", "scenario_2035.json"):
+        (internal / "data" / n).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(internal), raising=False)
+    monkeypatch.setattr(sys, "executable", str(app / "EarthtoSpace.exe"))
+    return app, internal
+
+
+def _resources(monkeypatch, cwd):
+    monkeypatch.chdir(cwd)
+    rep = st._Report()
+    st._step_resources(rep)
+    return rep
+
+
+def test_resources_check_passes_when_the_working_directory_is_the_app_folder(monkeypatch, tmp_path):
+    """Windows CI defect (P2): cwd = the install folder, so the bundled data lies under the working directory; that is correct."""
+    app, internal = _fake_frozen_app(monkeypatch, tmp_path)
+    for cwd in (app, internal):
+        rep = _resources(monkeypatch, cwd)
+        assert rep.passed, rep.checks
+
+
+def test_resources_check_ignores_broken_copies_in_a_foreign_working_directory(monkeypatch, tmp_path):
+    _fake_frozen_app(monkeypatch, tmp_path)
+    foreign = tmp_path / "foreign"
+    (foreign / "data").mkdir(parents=True)
+    (foreign / "data" / "m1_scenario.json").write_text("{ broken", encoding="utf-8")
+    assert _resources(monkeypatch, foreign).passed
+
+
+def test_resources_check_fails_when_the_app_folders_lack_the_data(monkeypatch, tmp_path):
+    app, internal = _fake_frozen_app(monkeypatch, tmp_path)
+    (internal / "data" / "scenario_2035.json").unlink()
+    foreign = tmp_path / "foreign"
+    (foreign / "data").mkdir(parents=True)
+    (foreign / "data" / "scenario_2035.json").write_text("{}", encoding="utf-8")  # present only in the working directory: not accepted
+    rep = _resources(monkeypatch, foreign)
+    assert not rep.passed and sum(not c["ok"] for c in rep.checks) == 1
