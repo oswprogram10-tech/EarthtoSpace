@@ -8,11 +8,18 @@ use no tuning constants: every one is relative to the countries in the same game
   N2 log relative:    1000 * ln(1+x) / ln(1+max x)  (0 for all if max <= 0)
   S1 space = 0.5 * N(non-Earth pop) + 0.5 * 10 * pop-weighted mean S of own non-Earth regions
   S2 space = N(self-sufficient population), self-sufficient population = sum over own regions of pop * S / 100
-  M1 milestone = 1000 * achieved / 11            M2 milestone = N1(achieved count)
+  M1  milestone = 1000 * achieved / 11
+  M1b milestone = N1(achieved count): a COUNT ratio to the country with the most milestones. It is not a ranking and
+      ignores who was first (with equal counts everyone gets 1000).
+  M2  milestone RANKING example, NON-BINDING, only with an observed timeline (tools/endgame_milestone_timeline.py):
+      per milestone a country gets the award it actually received under the game's rule, as a share of the first
+      award (the game's own reward ratios, e.g. 150 / 75 / 37.5 -> 1 / 0.5 / 0.25), 0 if it achieved it without an
+      award; summed and scaled 1000 * sum / 11. Same-week recipients share one award, so ties stay ties. The stored
+      list alone cannot give this (it keeps an order, not the award), which is why M2 needs a new record if adopted.
   G1 GDP = the settlement week's value           G2 GDP = mean of the 52 weeks of 2100
 S uses the stored self-sufficiency where present, otherwise the instantaneous value.
 
-    .venv/bin/python tools/endgame_proposal_examples.py REF.json [REF.json ...] > examples.md
+    .venv/bin/python tools/endgame_proposal_examples.py [--timeline DIR] REF.json [REF.json ...] > examples.md
 """
 
 from __future__ import annotations
@@ -21,6 +28,16 @@ import json
 import math
 import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from endgame.raw_metrics import MILESTONE_CATALOGUE  # noqa: E402
+
+REWARDS = {m[0]: m[3] for m in MILESTONE_CATALOGUE}
+NAMES = {m[0]: m[1] for m in MILESTONE_CATALOGUE}
+TIER_KO = ("1번째 보상", "2번째 보상", "3번째 보상")
 
 
 def n1(vals: dict[str, float]) -> dict[str, float]:
@@ -58,15 +75,42 @@ def components(raw: dict, gdp_mean: dict[str, float] | None) -> dict:
     out["S1_N1"] = {t: 0.5 * np1[t] + 0.5 * 10.0 * mean_s[t] for t in tags}
     out["S2_N1"] = n1(ss_pop)
     out["M1"] = {t: 1000.0 * ms[t] / 11.0 for t in tags}
-    out["M2"] = n1(ms)
+    out["M1b"] = n1(ms)  # count ratio, not a ranking
     return out
+
+
+def ranking_example(timeline: dict, tags: list[str]) -> tuple[dict[str, float], list[str]]:
+    """NON-BINDING M2 example from an observed timeline: the award each country actually received, as a share of the
+    first award, summed over milestones and scaled to 11. Returns the scores and one line per observed event."""
+    share = {t: 0.0 for t in tags}
+    lines = []
+    for e in timeline["events"]:
+        ms = e["milestone_id"]
+        y, w = e["date"]
+        idx = e["award_index_by_game_rule"]
+        if idx is not None:
+            for t in e["appended"]:
+                share[t] = share.get(t, 0.0) + REWARDS[ms][idx] / REWARDS[ms][0]
+            who = ", ".join(e["appended"])
+            tie = f"같은 주 {len(e['appended'])}개국 공동" if len(e["appended"]) > 1 else "단독"
+            lines.append(f"  - {NAMES[ms]}: {y}년 {w}주차 {who} — {TIER_KO[idx]}({REWARDS[ms][idx]:g}) {tie}")
+        if e["no_award"]:
+            lines.append(f"  - {NAMES[ms]}: {y}년 {w}주차 {', '.join(e['no_award'])} — 달성, 보상 없음(이미 3개국 이상)")
+    return {t: 1000.0 * share[t] / 11.0 for t in tags}, lines
 
 
 def _fmt(d: dict[str, float]) -> str:
     return " · ".join(f"{k} {v:,.0f}" for k, v in d.items())
 
 
-def report(path: Path) -> list[str]:
+def _timeline_for(r: dict, tdir: Path | None) -> dict | None:
+    if tdir is None:
+        return None
+    p = tdir / f"timeline_{Path(r['scenario']).stem[9:]}_ai{'on' if r['ai'] else 'off'}_seed{r['seed']}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def report(path: Path, tdir: Path | None = None) -> list[str]:
     r = json.loads(path.read_text(encoding="utf-8"))
     gdp = r["gdp_each_week_of_2100"]
     end = r["raw_end_of_2100"]
@@ -80,9 +124,22 @@ def report(path: Path) -> list[str]:
         lines.append(f"| {t} | {v['prestige']:,.1f} | {v['gdp_week']:,.0f} | {v['gdp_mean_2100'] or 0:,.0f} | {lo:,.0f}–{hi:,.0f} | "
                      f"{v['non_earth_pop']:,.0f} | {v['pop_weighted_S']:.1f} | {v['milestones']:.0f} |")
     lines.append("")
-    for key in ("P_N1", "P_N2", "G1_N1", "G1_N2", "G2_N1", "G2_N2", "S1_N1", "S2_N1", "M1", "M2"):
+    for key in ("P_N1", "P_N2", "G1_N1", "G1_N2", "G2_N1", "G2_N2", "S1_N1", "S2_N1", "M1", "M1b"):
         if key in c:
-            lines.append(f"- {key}: {_fmt(c[key])}")
+            label = " (count ratio to the most milestones; not a ranking)" if key == "M1b" else ""
+            lines.append(f"- {key}{label}: {_fmt(c[key])}")
+    tl = _timeline_for(r, tdir)
+    if tl is not None:
+        recorded = {m: list(v) for m, v in tl["final_records"]["global_milestones"].items()}
+        end_rec = {m["milestone_id"]: m["recorded_order"] for m in end["milestones"] if m["recorded_order"]}
+        same = all(recorded.get(m) == v for m, v in end_rec.items())
+        scores, ev = ranking_example(tl, list(c["raw"]))
+        lines.append(f"- M2 ranking example (NON-BINDING, observed award shares; timeline final records = this run's "
+                     f"records: {same}): {_fmt(scores)}")
+        lines.append(f"  observed events (same-week groups of 2+: {tl['same_tick_groups_larger_than_one']}):")
+        lines.extend(ev)
+    elif any(m["achievers"] for m in end["milestones"]):
+        lines.append("- M2 ranking example: no observed timeline for this run (the stored records do not keep awards)")
     if end["record_issues"]:
         lines.append(f"- record issues: {'; '.join(end['record_issues'])}")
     subj = [x["tag"] for x in end["countries"] if x["subject_type"] != 0 or x["subject_of"]]
@@ -120,9 +177,12 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "--summary":
         print("\n".join(summary_rows([Path(p) for p in argv[1:]])))
         return 0
+    tdir = None
+    if argv and argv[0] == "--timeline":
+        tdir, argv = Path(argv[1]), argv[2:]
     print("PROPOSAL EXAMPLES ONLY — not a decided rule; nothing here is used by the game.\n")
     for p in argv:
-        print("\n".join(report(Path(p))))
+        print("\n".join(report(Path(p), tdir)))
     return 0
 
 
