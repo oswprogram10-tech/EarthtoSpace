@@ -49,6 +49,10 @@ import threading
 import time
 
 from game.economy.forecast_pair import EXACT_KINDS, OWNED_KINDS  # noqa: F401 - the pair's own kinds, one place
+# ETS-M45-R14-THREAD-ORIGIN: loaded with this module, so its own lock (a Semaphore handle on Windows) exists before
+# any baseline is taken; imported only at a report's time it was a new handle the gate rightly failed (Windows run
+# 51036157983, test_repeated_worker_failures_leave_nothing_behind)
+from game.economy import thread_origin as _TO  # noqa: F401,E402
 
 WIN = sys.platform == "win32"
 # Windows kinds the pair or Python objects of its generations can hold: Semaphore (every Python lock / event / queue:

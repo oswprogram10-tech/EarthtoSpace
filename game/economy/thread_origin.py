@@ -113,8 +113,11 @@ def place(ft: int | None, timeline: list | None = None) -> dict:
 def ft_text(ft: int | None) -> str:
     if ft is None:
         return "?"
-    secs, rest = divmod(int(ft) - _EPOCH_FT, 10_000_000)
-    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(secs)) + f".{rest:07d}Z"
+    import datetime
+
+    secs, rest = divmod(int(ft), 10_000_000)  # from 1601 (no platform time conversion: any FILETIME value)
+    when = datetime.datetime(1601, 1, 1) + datetime.timedelta(seconds=secs)
+    return when.strftime("%Y-%m-%dT%H:%M:%S") + f".{rest:07d}Z"
 
 
 def timer_resolution() -> dict | None:

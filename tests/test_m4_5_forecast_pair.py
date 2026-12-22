@@ -49,6 +49,7 @@ from game.core.engine import SimulationCore
 from game.core.persistence import save_simulation
 from game.economy import forecast_pair as FP
 from game.economy import relief_pilot as R
+from game.economy import thread_origin as TO  # R14: loaded before any baseline (its lock is a Windows Semaphore)
 
 
 def _ai(core, others):
@@ -439,16 +440,12 @@ class _Ledger:
     its own references to ended generations first)."""
 
     def __init__(self, base) -> None:
-        from game.economy import thread_origin as TO
-
         self.base, self.series = base, []
         self.objects = FP.python_sync_objects()  # R13: live Thread / Event / Queue / Process / pipe-end objects
         self.threads0 = TO.threads()[0]  # R14 (report only): the threads at the start, for a failure's message
         TO.mark("ledger start")
 
     def check(self, i) -> None:
-        from game.economy import thread_origin as TO
-
         TO.mark(f"ledger iteration {i}")
         x = _settle(self.base)
         self.series.append(x[1])
@@ -1865,6 +1862,7 @@ def test_a_creation_time_is_placed_between_the_marks_around_it():
     t1 = TO.mark("test mark two")
     assert t0 <= t1 and TO.place(t1)["after_mark"] == "test mark two"
     assert TO.ft_text(116444736000000000 + 15) == "1970-01-01T00:00:00.0000015Z"
+    assert TO.ft_text(1012) == "1601-01-01T00:00:00.0001012Z"  # before 1970 too (Windows gmtime refused it)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows thread handles and start addresses")
