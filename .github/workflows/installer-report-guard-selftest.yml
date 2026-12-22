@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   guard-selftest:
-    name: Guard selftest ({{ github.event.inputs.case || 'healthy' }})
+    name: Guard selftest (${{ github.event.inputs.case || 'healthy' }})
     runs-on: windows-latest
     timeout-minutes: 15
     env:
