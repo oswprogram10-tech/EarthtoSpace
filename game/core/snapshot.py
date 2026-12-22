@@ -260,6 +260,14 @@ class StateSnapshot:
     relief: object | None = None
     # ETS-M46-RESOURCE-DISCOVERY-R1 (None = OFF): game.history.resource_discovery.ResourceView (shown deposits only)
     resources: object | None = None
+    # ETS-ENDGAME-UI-RAW-R1 (read-only copies for the opt-in 2100 preview; no engine rule reads them): raw prestige,
+    # subject relation, the self-sufficiency kept by the independence model (-1 = never evaluated) and the explored
+    # flag the screens' one visibility rule uses (game.politics.polity_foundation.site_shown)
+    country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    country_subject_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
+    region_self_sufficiency_ema: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    region_explored: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
 
     @classmethod
     def from_state(
@@ -480,4 +488,9 @@ class StateSnapshot:
             civil=_civil_view(state),
             relief=_relief_view(state),
             resources=_resources_view(state),
+            country_prestige=_ro_copy(state.country_prestige),
+            country_subject_type=_ro_copy(state.country_subject_type),
+            country_subject_of=_ro_copy(state.country_subject_of),
+            region_self_sufficiency_ema=_ro_copy(state.region_self_sufficiency_ema),
+            region_explored=_ro_copy(state.region_explored),
         )
