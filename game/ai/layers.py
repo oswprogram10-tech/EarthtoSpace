@@ -16,7 +16,12 @@ from game.ai.profiles import (
     get_module_spec,
     get_module_weight,
 )
-from game.core.buildings import canonical_building_key, estimate_construction_deposit, get_construction_spec
+from game.core.buildings import (
+    canonical_building_key,
+    estimate_construction_deposit,
+    get_construction_spec,
+    material_era_lock,
+)
 from game.core.commands import (
     PRIORITY_L1,
     PRIORITY_L2,
@@ -834,6 +839,8 @@ def evaluate_l2_economy(
                 if spec.space_only and not is_space:
                     continue
                 if spec.earth_only and is_space:
+                    continue
+                if material_era_lock(cspec, snapshot.era) is not None:  # same rule as the engine's order gate
                     continue
                 if canon_key == "building.construction_sector" and int(snapshot.bldg_level[b]) >= 8:
                     continue

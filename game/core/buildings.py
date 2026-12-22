@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from game.core.constants import GOOD_BASE_PRICES, GOOD_ID_BY_CODE, MARKET_GOOD_COUNT
+from game.core.constants import (
+    GOOD_BASE_PRICES,
+    GOOD_CODE_BY_ID,
+    GOOD_DISPLAY_NAMES,
+    GOOD_ID_BY_CODE,
+    MARKET_GOOD_COUNT,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +210,54 @@ BUILDING_CONSTRUCTION_SPECS: dict[str, BuildingConstructionSpec] = {
 def get_construction_spec(module_key: str) -> BuildingConstructionSpec | None:
     """Look up construction cost spec by raw or canonical building key."""
     return BUILDING_CONSTRUCTION_SPECS.get(canonical_building_key(module_key))
+
+
+# Unlock era of every good used as a construction material: the master design's goods table (6.2, the same rows in
+# v4.1 and v4.4). Approved values only; a new material needs its row here (tests/test_m4_construction_era.py).
+MATERIAL_UNLOCK_ERA: dict[int, int] = {_GID_STEEL: 1, _GID_ALLOYS: 3, _GID_PROP: 3, _GID_MODULES: 4}
+if not {g for s in BUILDING_CONSTRUCTION_SPECS.values() for g in s.materials} <= MATERIAL_UNLOCK_ERA.keys():
+    raise RuntimeError("every construction material needs its unlock era")
+
+
+def material_era_lock(spec: BuildingConstructionSpec, era: int) -> tuple[int, int] | None:
+    """(good, its unlock era) of the first material this era does not have yet, or None.
+
+    Such a project can never be supplied: it would keep its deposit and hold construction capacity for good.
+    The engine refuses the order before any money moves, and the AI does not propose it.
+    """
+    for gid in sorted(spec.materials):
+        if spec.materials[gid] > 0.0 and MATERIAL_UNLOCK_ERA[gid] > int(era):
+            return gid, MATERIAL_UNLOCK_ERA[gid]
+    return None
+
+
+BUILD_REJECT_REASON_TEXT: dict[str, str] = {
+    "INVALID_REGION_ID": "없는 지역입니다",
+    "UNAUTHORIZED_REGION": "우리 나라 지역이 아닙니다",
+    "CONSTRUCTION_PAUSED": "건설이 일시 중지되어 있습니다",
+    "UNKNOWN_BUILDING_TYPE": "알 수 없는 건물입니다",
+    "SPACE_ONLY_MODULE": "우주 거점에만 지을 수 있습니다",
+    "EARTH_ONLY_MODULE": "지구에만 지을 수 있습니다",
+    "TECH_LOCKED": "필요한 기술이 없습니다",
+    "BUILDING_NOT_FOUND": "이 지역에는 이 시설이 없습니다. 지금은 이미 있는 시설만 증설할 수 있습니다",
+    "BUILDING_BANKRUPT": "파산한 시설입니다",
+    "INSUFFICIENT_TREASURY": "국고가 부족합니다",
+}
+MATERIAL_ERA_LOCKED = "MATERIAL_ERA_LOCKED"
+
+
+def build_reject_text(reason: str) -> str:
+    """Korean text of a refused construction order (unknown reasons stay as they are)."""
+    parts = str(reason).split(":")
+    if parts[0] == MATERIAL_ERA_LOCKED and len(parts) == 3:
+        return (f"건설에 필요한 '{GOOD_DISPLAY_NAMES.get(parts[1], parts[1])}' 재화는 Era {parts[2]}부터 나옵니다. "
+                "지금 시대에는 증설할 수 없습니다")
+    return BUILD_REJECT_REASON_TEXT.get(str(reason), str(reason))
+
+
+def material_era_reject(spec: BuildingConstructionSpec, era: int) -> str | None:
+    lock = material_era_lock(spec, era)
+    return None if lock is None else f"{MATERIAL_ERA_LOCKED}:{GOOD_CODE_BY_ID[lock[0]]}:{lock[1]}"
 
 
 def estimate_construction_deposit(spec: BuildingConstructionSpec, market_prices=None) -> float:

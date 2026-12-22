@@ -18,6 +18,7 @@ from game.core.buildings import (
     candidate_building_keys,
     estimate_construction_deposit,
     get_construction_spec,
+    material_era_reject,
 )
 from game.core.commands import (
     country_order_ranks,
@@ -570,6 +571,10 @@ class SimulationCore:
                     continue
                 if spec.earth_only and is_space:
                     _reject(cmd, "EARTH_ONLY_MODULE")
+                    continue
+                era_lock = material_era_reject(spec, int(st.era))
+                if era_lock is not None:  # a material of a later era: refused before any deposit is taken
+                    _reject(cmd, era_lock)
                     continue
                 if (st.m2_space_enabled or st.m3_space_race_enabled) and spec.required_tech_idx >= 0:
                     if st.country_tech_owned[cid, spec.required_tech_idx] == 0:
