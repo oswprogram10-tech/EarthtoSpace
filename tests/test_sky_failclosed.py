@@ -67,8 +67,10 @@ COEFS = np.random.default_rng(7).normal(size=(3, 9)) * 1000.0
 MID, RAD = 1.0e8, 4.0e5
 
 
-def _good(tmp_path: Path) -> Path:
-    f = tmp_path / "good.bsp"
+def _good(tmp_path: Path, name: str = "good.bsp") -> Path:
+    """A well-formed file. Give every file that is opened its own name: a kernel keeps its file memory-mapped, and
+    Windows refuses to rewrite a mapped file (OSError 22)."""
+    f = tmp_path / name
     f.write_bytes(_spk_bytes(COEFS, MID, RAD))
     return f
 
@@ -141,21 +143,22 @@ def test_missing_pair_and_out_of_range_are_daferror(tmp_path):
     with pytest.raises(DafError):
         k.state(499, 4, float("nan"))
     with pytest.raises(DafError):
-        BinaryPck(_good(tmp_path))
+        BinaryPck(_good(tmp_path, "spk_not_pck.bsp"))  # k still maps the first file
 
 
 def test_random_corruption_never_leaks_other_exceptions(tmp_path):
     """Byte flips anywhere in the structural part: either a clean read or DafError, nothing else."""
     good = bytearray(_good(tmp_path).read_bytes())
     rng = np.random.default_rng(20261221)
-    f = tmp_path / "fuzz.bsp"
     outcomes = {"ok": 0, "DafError": 0}
-    for _ in range(400):
+    for i in range(400):
+        f = tmp_path / f"fuzz_{i}.bsp"  # never the file the kernel of the last round still maps
         b = bytearray(good)
         for _ in range(int(rng.integers(1, 4))):
             pos = int(rng.choice([rng.integers(0, 96), rng.integers(1024, 1088), rng.integers(3072, 3072 + 8 * 33)]))
             b[pos] = int(rng.integers(0, 256))
         f.write_bytes(bytes(b))
+        assert f.read_bytes() == bytes(b)  # this round reads this round's damage
         try:
             k = SpkKernel(f)
             for (t, c) in k.pairs():
