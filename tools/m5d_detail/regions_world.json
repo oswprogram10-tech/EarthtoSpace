@@ -1,0 +1,179 @@
+{
+ "schema": "ets.m5d.detail_regions/1",
+ "status": "world expansion of the opt-in detail map; read only by tools/m5d_detail_world.py, never by the simulation, saves or the globe",
+ "rules_from": "tools/m5d_detail/states_1836.json (terrain, roads, houses, site grading, fields: exactly the rules of the three reviewed pilots)",
+ "selection_from": "assets/manifest/detail_map_assets.json",
+ "kinds": {
+  "settlement": "houses, roads, fields and level sites as in the pilots; built only for the years in which the registry has a dwelling style for the state",
+  "natural": "terrain, sea and approved nature of the climate only. No house, road, field, facility or river is drawn, because the repository holds no approved model or source for them; the window is a terrain sample, not a statement that nobody lived there"
+ },
+ "regions": [
+  {
+   "id": "gyeongsang_tongyeong",
+   "kind": "settlement",
+   "name": "경상도 남해안 포구 (통영 북동 해안)",
+   "lat": 34.8738,
+   "lon": 128.4532,
+   "states": {
+    "1836": "hist1836.JOS_GYEONGSANG",
+    "1957": "hist1957.ASI.KOR_GYEONGNAM",
+    "2035": "hist2035.ASI.KOR_SOUTH_GYEONGSANG"
+   },
+   "koppen": "Cfa",
+   "climate_confidence": "medium",
+   "climate_from": "tools/m5d_preview/nature_zones.json zone tongyeong (window about 4.4 km north-east of the zone centre, same coast)",
+   "nature_catalog": "nature_detail_catalog.json",
+   "setting": "coast",
+   "settlement": "port_village",
+   "why": "the coast the approved 1836 houses are drawn for (Tongyeong-v6-3D.zip). The window is about 4 km outside the historical town on purpose: the town held the naval headquarters, which has no approved model, so a village drawn there would mislead. Laid out from the real terrain by the pilots' rules; not a copy of the concept's positions and not a reconstruction",
+   "anchor_hint_m": [
+    600,
+    600
+   ],
+   "anchor_search_m": 320,
+   "anchor_sea_m": [
+    30,
+    320
+   ],
+   "settlement_radius_m": 210,
+   "main_road": [
+    [
+     "N",
+     600
+    ],
+    [
+     "W",
+     500
+    ]
+   ],
+   "lanes": 4,
+   "lane_length_m": [
+    60,
+    130
+   ],
+   "farm_tracks": 5,
+   "landing": false,
+   "market": false,
+   "house_density_per_ha": 1.5,
+   "house_cap": 60,
+   "mix": {
+    "dwelling": {
+     "house_straw_small": 0.385,
+     "house_straw_long": 0.308,
+     "house_tile": 0.231,
+     "house_tile_hall": 0.076
+    }
+   },
+   "mix_note": "shares of the approved concept's 13 houses (5 / 4 / 3 / 1, states_1836.json baseline); density, field and road numbers are the Beopseongpo coast pilot's, TODO(balance)",
+   "shop_rows_m": 0,
+   "shop_share_max": 0.0,
+   "paddy_share": 0.7,
+   "field_target_ha": 16.0,
+   "field_size_m": [
+    [
+     22,
+     48
+    ],
+    [
+     16,
+     34
+    ]
+   ],
+   "architecture": "남해안 승인 초가·기와 4종을 그 시안의 고장(통영 부근 해안)에 배치. 실제 1836 마을의 복원 아님",
+   "house_models_note": "통영 1836 승인 초가·기와 모델(남해안 형식) — 시안과 같은 해안, 건물 배치는 규칙에 따른 근사",
+   "blocked_assets": [
+    "통제영 관아·세병관·성벽 모델",
+    "포구 선창(돌 접안 시설)·배 모델",
+    "남해안 해송·활엽수 숲 모델 (temperate-02~08 / 통영 나무 키트)"
+   ],
+   "tiles_sha256": {
+    "15/28075/12992": "8f5cec453bccc8394364e4be14b0725f47b4fdbbbafb49ce40ffab03c96bb8ec",
+    "15/28076/12992": "642441b6bca4d8da18a34af1147f5ffb3d0b9e56f3e2fc506eade8fcf4b7b013",
+    "15/28077/12992": "69cc5e187d7f8a44fa6773f69c96fd749b7fb33294ac3ecf8d834fac0d11c073",
+    "15/28075/12993": "997e600d5465eb8add6cc337259e668fcd3d8d8a15354ee3f4b357d0bee966f5",
+    "15/28076/12993": "d23fc8edc25cbd349c21d6627cb9d42f26cf390abc2bcf15fa89b2b4c299b018",
+    "15/28077/12993": "2ef175f2a2de91beec8692fe8ea2ed959b198486db451c631d57cabc685435ce",
+    "15/28075/12994": "19a8514507212f52fda3dd9527c22def5136a462b944454012bdc7b72cbe33d3",
+    "15/28076/12994": "98413ccca7cf337608d7bcbb6c521284224cc70f9796b3eb2de0d2e29dcac1c9",
+    "15/28077/12994": "259ef4c92790f88669e2575bd33f68e8d423711c667049beb484f00172c36a88"
+   },
+   "placement_seed": 11077192330172152316
+  },
+  {
+   "id": "inner_niger_delta",
+   "kind": "natural",
+   "name": "젠네 부근 니제르강 내륙 삼각주 (지형·식생만)",
+   "lat": 13.858,
+   "lon": -4.58,
+   "states": {
+    "1836": "hist1836.AFR.MASSINA_DJENNE",
+    "1957": "hist1957.AFR.SOUDAN_MOPTI",
+    "2035": "hist2035.AFR.MLI_MOPTI"
+   },
+   "koppen": "BSh",
+   "climate_confidence": "medium",
+   "climate_from": "tools/m5d_preview/nature_zones.json zone djenne (window about 6 km south-west of the zone centre, inside its locked mosaic)",
+   "nature_catalog": "nature_dry_catalog.json",
+   "ground_base": [
+    170,
+    146,
+    98,
+    225
+   ],
+   "drainage": "off",
+   "drainage_why": "flat floodplain: the DEM noise (about 3 degrees) would read as streams that do not exist; the real river and the seasonal flood are not in the DEM",
+   "blocked_assets": [
+    "이 지역의 시대별 주거 모델",
+    "강·계절 범람 자료",
+    "논밭·작물·길의 근거 자료"
+   ],
+   "tiles_sha256": {
+    "15/15966/15109": "783876b474093adcecf4c0de448fee08e11360a3f1f150b5bf234df8190e95c6",
+    "15/15967/15109": "91346c85bf3f3625b2452826cffb0738ef147ffbd1b170300e8287af87317872",
+    "15/15968/15109": "c46b564ba9298b4f3b74384b89fe293b5cc0610c6267faf80083198e600e7c1e",
+    "15/15966/15110": "491200304a02b546cc0c459520aa9f554635b363ec0c1450262c787f66d360ab",
+    "15/15967/15110": "0e89e7b9b1d0663bafa830a9f911d8a60c8f14a7cba036d80857b26601eaf864",
+    "15/15968/15110": "d61565dc7677026e916ae058896b25bb80ebd3338a67c5cdb6b9a3830f180f6e",
+    "15/15966/15111": "73d0285c1a62d5b47e549e1f4c6457eac8d8e2623a2db5962038b0e7921fdea4",
+    "15/15967/15111": "d7bc9b2bae718d87c37041a1240b69dc9331c81cb26938a849ed5dac92d7af44",
+    "15/15968/15111": "e2b34677734938edb09562636074641c659145f50a33cdc4bc7d018ab224af87"
+   },
+   "placement_seed": 11304537992864196069
+  },
+  {
+   "id": "banks_peninsula_coast",
+   "kind": "natural",
+   "name": "뱅크스 반도 남동 해안 (지형·식생만)",
+   "lat": -43.857,
+   "lon": 173.043,
+   "states": {
+    "1836": "area1836.NAO.AOTEAROA",
+    "1957": "hist1957.NAO.NZL_CANTERBURY",
+    "2035": "hist2035.NAO.NZL_CANTERBURY"
+   },
+   "koppen": "Cfb",
+   "climate_confidence": "medium",
+   "climate_from": "tools/m5d_preview/nature_zones.json zone akaroa (window about 8 km south-east of the zone centre, inside its locked mosaic)",
+   "nature_catalog": "nature_detail_catalog.json",
+   "drainage": "off",
+   "drainage_why": "no stream source for this window; the DEM-derived lines of the pilots are not extended to a natural scene",
+   "blocked_assets": [
+    "이 지역의 시대별 주거 모델",
+    "뱅크스 반도 고유 식생 모델 (일반 온대 해안·초지 형태만 있음)",
+    "물길·길·농지의 근거 자료"
+   ],
+   "tiles_sha256": {
+    "15/32133/20833": "81e060eb6e9c25ef43dd5bbccb8cd71b0e087afb2b1c8e57bc1dfe499346e372",
+    "15/32134/20833": "5143a041e8b71fe3eb4ec9682f5c806d9434f62f162bc33fd37a48434e507ea4",
+    "15/32135/20833": "7a443230b44c1127c7de30817307011246e493a053f8cf0ecfebccd72c030b59",
+    "15/32133/20834": "6243953d02104d2da8a431ed74d5ebcf57c0dcd95cd705542a6d0ed8410a67e3",
+    "15/32134/20834": "3d673b4ba5836cbfc9fe45b6c890ae2a59f5535e27242f7fba3638172d668c2d",
+    "15/32135/20834": "40b1fd753b3be7c386914bf15fa8fa463dcc1e92013fc1394de5b5c7bbe3b588",
+    "15/32133/20835": "e992e42c52e5c455be6dcfa4aebe327fb89a2e618051febe267b571ff8e2f309",
+    "15/32134/20835": "253947c5132892f7d45af460333edd8741688fb6bce2ab1204c90f8cb8d9643c",
+    "15/32135/20835": "178bb700ec952311deceb99e17d79d0fe8fe8f4f740800362e1bec2e56945e59"
+   },
+   "placement_seed": 14449133677406321359
+  }
+ ]
+}
