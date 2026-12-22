@@ -120,7 +120,16 @@
 
 ## 3. main 8ba1a35와의 합성
 
-- 아래 3.1에 결과를 적는다. 임시 작업 폴더에서 병합만 해 보았고, main에 푸시하지 않았다.
+- 방법: 임시 작업 폴더에서 R2 코드 커밋 `8d8a550`에 main `8ba1a35`을 병합만 해 보았다. 커밋·푸시하지 않았다.
+- 충돌: `docs/HANDOFF.md` 1개뿐(문서 맨 위 줄 위치). `game/engine1/session.py`는 자동 병합됐다.
+  - 시험을 위해 이 브랜치 쪽 문서를 골랐다. 병합된 트리는 `fe057c5ddfd84f59aabde4de718dfe687b49d6d0`이다.
+- 병합 결과에서 돌린 시험: 262 통과, 0 실패, 8 건너뜀.
+  - #35 `test_m5d_detail_draw_failure.py`
+  - R2·R1 모델 시험, `test_engine1_render.py`, `test_engine1_app.py`
+  - 날짜·빛·권리 대체 시험 `test_engine1_dated.py`(125% 화면 시험 포함), `test_engine1_dated_app.py`(125% 두 흐름), `test_engine1_dated_kernels.py`
+  - 등록기 `test_body_assets.py`
+- 건너뛴 것(미검증): 실제 날짜 커널이 필요한 7개(이 환경에 커널 없음, 125% 날짜 흐름 1개 포함)와 Khronos 공식 glTF 검사기 비교 1개(검사기 미설치).
+- CI(GitHub Actions, 이 브랜치에서 수동 실행): `8d8a550`에서 6개 작업 모두 성공.
 
 ## 4. 알려진 한계
 
