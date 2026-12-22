@@ -285,12 +285,26 @@ def overview_metrics(insp) -> dict:
             "hbar_visible": hb.isVisible(), "full_height": lb.height() >= need,
             "last_line_reachable": vb.maximum() + sc.viewport().height() >= bottom,
             "vbar_only_when_needed": vb.isVisible() == (bottom > sc.viewport().height()),
-            "tabs": tabs, "title": insp._title_lbl.text()}
+            "bottom_shown_at_end": _bottom_shown_at_end(sc, lb),
+            "tabs": tabs, "title": insp._title_lbl.text(), "text": lb.text()}
+
+
+def _bottom_shown_at_end(sc, lb) -> bool:
+    """Scroll to the end for real and see the label's last pixel row inside the viewport; then scroll back."""
+    vb = sc.verticalScrollBar()
+    old = vb.value()
+    vb.setValue(vb.maximum())
+    try:
+        last = lb.mapTo(sc.viewport(), lb.rect().bottomLeft()).y()
+        return 0 <= last < sc.viewport().height()
+    finally:
+        vb.setValue(old)
 
 
 def overview_check(tab_heights=(0, 200, 120, 80), process_events: int = 0) -> list[dict]:
-    """Offscreen (or any platform): the 2035 window at its normal size; the overview of a Moon base, an Earth region
-    and a long map-only detail (15 lines), with the tab area at its normal height or squeezed. Measured right after
+    """Offscreen (or any platform): the 2035 window at its normal size; the overview of a Moon base (with its
+    life-support account), a short Earth region, a long map-only detail (15 lines), the Moon base and the Earth region
+    again, with the tab area at its normal height or squeezed. Measured right after
     each change (no queued Qt event processed when ``process_events`` is 0). Run with QT_SCALE_FACTOR=1.25 for 125 %."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -311,8 +325,10 @@ def overview_check(tab_heights=(0, 200, 120, 80), process_events: int = 0) -> li
             insp._tabs.setFixedHeight(int(th))
         app.processEvents()
         st = win.worker._core.state
+        # ETS-M5C-D04 + #32: the Moon base's overview also carries its life-support account (several lines), so it is
+        # no longer a short text; the Earth region is the short one, shown again after the long text at the end.
         steps = [("luna_shackleton", None), ("earth_usa_ksc", None), ("map_detail_long", LONG_OVERVIEW),
-                 ("luna_shackleton", None)]
+                 ("luna_shackleton", None), ("earth_usa_ksc", None)]
         for name, lines in steps:
             if lines is None:
                 insp.set_selected_region(int(st.region_code_to_idx[name]))
@@ -320,14 +336,21 @@ def overview_check(tab_heights=(0, 200, 120, 80), process_events: int = 0) -> li
                 insp.show_map_detail(MapDetail(1, "water", "긴 지도 설명", tuple(lines)))
             for _ in range(process_events):
                 app.processEvents()
+            ls = ""
+            if lines is None and name == "luna_shackleton":  # the life-support account the overview must show whole
+                from game.economy.life_support_account import panel_text
+
+                acc = insp._diff.life_support.get(int(st.region_code_to_idx[name]))
+                ls = panel_text(acc) if acc is not None else ""
             out.append({"tab_height": th, "scale": os.environ.get("QT_SCALE_FACTOR", "1"), "shown": name,
-                        **overview_metrics(insp)})
+                        "life_support_text": ls, **overview_metrics(insp)})
         win.close()
     return out
 
 
 def overview_ok(rows: list[dict]) -> bool:
-    return all(r["full_height"] and r["last_line_reachable"] and not r["hbar_visible"] and r["vbar_only_when_needed"]
+    return all(r["full_height"] and r["last_line_reachable"] and r["bottom_shown_at_end"] and not r["hbar_visible"]
+               and r["vbar_only_when_needed"]
                and r["tabs"] == OVERVIEW_TABS for r in rows)
 
 
