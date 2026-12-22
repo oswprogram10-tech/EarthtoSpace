@@ -1,20 +1,35 @@
-"""Read-only checker for the 1.0 body-asset credit candidates (research/m5d-asset-credits-r1).
+"""Read-only checker for the 1.0 body-asset credit candidates (m5d/asset-credit-preflight-r2).
 
-    python tools/asset_credit_candidates_check.py check [--file docs/m5d_asset_credits_r1_candidates.json]
-    python tools/asset_credit_candidates_check.py compare --sums <input_sha256.json> [--file ...]
+    python tools/asset_credit_candidates_check.py check   [--file docs/m5d_asset_credits_r1_candidates.json]
+    python tools/asset_credit_candidates_check.py compare --inputs <inputs.json> [--file ...]
 
-``check`` verifies that the candidate document stays a research record: every row names a real body ID, a candidate
-carries license, credit, attribution and change wording plus an official link, a HOLD row says why, nothing is marked
-approved or confirmed, no private Drive link is present, every DAMIT row cites Ďurech et al. (2010) A&A 513 A46 and the
-model's own paper (or lists it as missing), Triton has an author citation, and the Pluto/Charon identifier mismatch is
-kept unresolved. It also checks the expected split: 18 existing rows (13 candidates, 5 HOLD), 4 new USGS candidates,
-17 PD/CC candidates in all.
+``check`` verifies that the candidate document stays a research record (schema 2): every row names a real body ID, a
+candidate carries license, credit, attribution and change wording plus an official link, a HOLD row says why, nothing is
+marked approved, no private Drive link or local path is present, every DAMIT row cites Ďurech et al. (2010) A&A 513 A46
+and the model's own paper (or an open item asking for it), Triton carries its author citation, the Pluto/Charon
+identifier mismatch stays unresolved, and the Uranian five stay on HOLD. It also checks the per-file evidence matrix:
+every candidate lists the input files it needs (Earth: day + clouds, Venus: surface + atmosphere, others one file), and a
+recorded reference hash always comes with evidence (a repository file that really contains that hash, or an official
+download with URL, date and size).
 
-``compare`` takes a JSON file the reviewer writes from the real downloaded inputs:
-    {"<row id>": {"file": "<name>", "sha256": "<64 hex>"}, ...}
-and reports, for every candidate row, MATCH_REPO_RECORD (same hash as the file this repository already credits),
-DIFFERS_FROM_REPO_RECORD, NO_REPO_RECORD (a hash was given, there is nothing to compare it with) or MISSING. Exit code 1
-while any of the 17 candidates is MISSING or has a malformed hash. It never writes, downloads or approves anything.
+``compare`` takes a JSON file the reviewer writes from the real input files:
+
+    {"schema": "ets.asset_credits.inputs/1",
+     "rows": {"<row id>": {"<role>": {"file": "<name>", "sha256": "<64 hex>", "bytes": <int>,
+                                      "source_url": "<official URL>", "retrieved": "YYYY-MM-DD"}}}}
+
+It fails closed. A file is VERIFIED only when its hash equals the reference hash recorded in the document, and its name,
+size and official provenance agree. A hash with nothing to compare against is UNVERIFIED, never a pass: a well-formed
+SHA-256 proves nothing by itself. Every result line names one of three verdicts:
+
+    PASS        every required file of every candidate row is VERIFIED (inputs match recorded references; this is
+                still not a rights approval)
+    UNVERIFIED  nothing contradicts the record, but some file is missing, has no provenance or has no reference
+    HOLD        something contradicts the record or the input is malformed: wrong hash, size, name or source, an
+                unknown row or role, input for a HOLD row, the same hash for two files, duplicate JSON keys
+
+Exit codes: 0 PASS, 1 HOLD (and any ``check`` problem), 3 UNVERIFIED. It never writes, downloads or approves anything,
+and it prints file names only, never the folders they came from.
 """
 
 from __future__ import annotations
@@ -23,24 +38,66 @@ import argparse
 import json
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = ROOT / "docs" / "m5d_asset_credits_r1_candidates.json"
 IDS_FILE = ROOT / "assets" / "bodies" / "body_asset_ids.json"
 
-SCHEMA = "ets.asset_credits.candidates/1"
+SCHEMA = "ets.asset_credits.candidates/2"
+INPUT_SCHEMA = "ets.asset_credits.inputs/1"
 STATUSES = {"CANDIDATE", "HOLD"}
 SETS = {"existing18", "new_usgs4", "unresolved"}
 EXPECTED = {("existing18", "CANDIDATE"): 13, ("existing18", "HOLD"): 5, ("new_usgs4", "CANDIDATE"): 4,
             ("unresolved", "HOLD"): 2}
 PD_CC_LICENSES = {"CC-BY-4.0", "US-PUBLIC-DOMAIN-USGS"}
 EVIDENCE_KINDS = {"SOURCE_GROUP", "REPO_RECORD", "OFFICIAL_PAGE", "WEB_SEARCH_SUMMARY", "NOT_REACHABLE", "USER_BRIEF"}
+REFERENCE_KINDS = {"REPO_RECORD", "OFFICIAL_DOWNLOAD"}
 PRIVATE_LINK = re.compile(r"drive\.google\.com|docs\.google\.com|googledrive://|drive\.usercontent\.google", re.I)
-APPROVAL_WORDS = re.compile(r"^(CONFIRMED|APPROVED|ACTIVE|ON)$", re.I)
+LOCAL_PATH = re.compile(r"(?:^|[\s'\"(])(?:[A-Za-z]:[\\/]|\\\\[^\\]|/home/|/Users/|/mnt/[a-z]/|file://)")
+APPROVAL_WORDS = re.compile(r"^(CONFIRMED|APPROVED|ACTIVE|ON|VERIFIED|PASS)$", re.I)
 SHA = re.compile(r"^[0-9a-f]{64}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+PREFIX = re.compile(r"^https://[a-z0-9.-]+\.[a-z]{2,}/", re.I)
 DAMIT_CORE = ("Ďurech", "2010", "513", "A46")
 CANDIDATE_FIELDS = ("license_candidate", "credit_candidate", "attribution_template", "modification_template")
+REQUIRED_ROLES = {"sss.earth": ("day", "clouds"), "sss.venus": ("surface", "atmosphere")}
+URANIAN_FIVE = ("miranda", "ariel", "umbriel", "titania", "oberon")
+TRITON_AUTHORS = ("Lunar and Planetary Institute", "Paul Schenk", "PIA18668")
+
+PASS, UNVERIFIED, HOLD = "PASS", "UNVERIFIED", "HOLD"
+_RANK = {PASS: 0, UNVERIFIED: 1, HOLD: 2}
+VERIFIED = "VERIFIED"
+# file result -> verdict class; a file reports its worst reason
+RESULTS = {
+    "VERIFIED": PASS,
+    "MISSING_INPUT": UNVERIFIED, "MISSING_PROVENANCE": UNVERIFIED, "NO_REFERENCE": UNVERIFIED,
+    "BAD_ENTRY": HOLD, "BAD_HASH": HOLD, "DIFFERS_FROM_REFERENCE": HOLD, "SIZE_MISMATCH": HOLD,
+    "NAME_MISMATCH": HOLD, "SOURCE_NOT_OFFICIAL": HOLD, "BAD_PROVENANCE": HOLD, "MULTIPLE_FILES_FOR_ROLE": HOLD,
+    "UNKNOWN_ROLE": HOLD, "UNKNOWN_ROW": HOLD, "HOLD_ROW_INPUT": HOLD, "DUPLICATE_HASH": HOLD,
+    "BAD_INPUT_FORMAT": HOLD, "RECORD_PROBLEM": HOLD,
+}
+_ORDER = ["BAD_ENTRY", "MULTIPLE_FILES_FOR_ROLE", "BAD_HASH", "DIFFERS_FROM_REFERENCE", "SIZE_MISMATCH",
+          "NAME_MISMATCH", "SOURCE_NOT_OFFICIAL", "BAD_PROVENANCE", "DUPLICATE_HASH", "MISSING_PROVENANCE",
+          "NO_REFERENCE", "VERIFIED"]
+
+
+class DuplicateKey(ValueError):
+    pass
+
+
+def _no_duplicates(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise DuplicateKey(f"duplicate JSON key {k!r}")
+        out[k] = v
+    return out
+
+
+def load_json_strict(path) -> dict:
+    """json.loads keeps the last of two equal keys silently; a reviewer file with two entries must not lose one."""
+    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicates)
 
 
 def _strings(x):
@@ -59,7 +116,72 @@ def body_ids() -> set[str]:
     return {b["body_id"] for b in json.loads(IDS_FILE.read_text(encoding="utf-8"))["bodies"]}
 
 
-def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
+def _check_reference(rid: str, role: str, f: dict, p: list[str], root: Path) -> None:
+    ref = f.get("reference_sha256")
+    ev = f.get("reference_evidence")
+    size = f.get("reference_bytes")
+    if size is not None and not (isinstance(size, int) and not isinstance(size, bool) and size > 0):
+        p.append(f"{rid}/{role}: reference_bytes must be a positive integer")
+    if ref is None:
+        if ev is not None or size is not None:
+            p.append(f"{rid}/{role}: reference evidence or size without a reference_sha256")
+        return
+    if not (isinstance(ref, str) and SHA.match(ref)):
+        p.append(f"{rid}/{role}: reference_sha256 is not a 64-hex SHA-256")
+        return
+    if not isinstance(ev, dict) or ev.get("kind") not in REFERENCE_KINDS:
+        p.append(f"{rid}/{role}: reference_sha256 without reference_evidence of kind {sorted(REFERENCE_KINDS)}")
+        return
+    url = ev.get("url")
+    if not (isinstance(url, str) and _official(url, f.get("provenance_prefixes"))):
+        p.append(f"{rid}/{role}: reference evidence URL is not one of the file's official prefixes")
+    if ev["kind"] == "REPO_RECORD":
+        target = (root / str(ev.get("ref") or "")).resolve()
+        if root.resolve() not in target.parents or not target.is_file():
+            p.append(f"{rid}/{role}: REPO_RECORD reference names no file in this repository")
+        elif ref not in target.read_text(encoding="utf-8", errors="replace"):
+            p.append(f"{rid}/{role}: REPO_RECORD file {ev.get('ref')} does not contain the reference hash")
+    else:  # OFFICIAL_DOWNLOAD
+        if not (isinstance(ev.get("retrieved"), str) and DATE.match(ev["retrieved"])):
+            p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD reference without a retrieved date")
+        if size is None or ev.get("bytes") != size:
+            p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD reference without a matching byte size")
+
+
+def _check_files(r: dict, p: list[str], root: Path) -> None:
+    rid = r.get("id") or "?"
+    files = r.get("input_files")
+    if r.get("status") != "CANDIDATE":
+        if files:
+            p.append(f"{rid}: HOLD row lists input files")
+        return
+    if not isinstance(files, list) or not files:
+        p.append(f"{rid}: candidate without input_files (the evidence matrix)")
+        return
+    roles = [f.get("role") if isinstance(f, dict) else None for f in files]
+    if any(not isinstance(x, str) or not x for x in roles):
+        p.append(f"{rid}: input file without a role")
+    if len(set(roles)) != len(roles):
+        p.append(f"{rid}: duplicate input file role")
+    want = REQUIRED_ROLES.get(rid)
+    if want is not None and tuple(sorted(roles, key=str)) != tuple(sorted(want)):
+        p.append(f"{rid}: input files must be exactly {list(want)}, found {roles}")
+    if want is None and len(files) != 1:
+        p.append(f"{rid}: expected one input file, found {len(files)}")
+    for f in files:
+        if not isinstance(f, dict):
+            continue
+        role = f.get("role") or "?"
+        pre = f.get("provenance_prefixes")
+        if not isinstance(pre, list) or not pre or not all(isinstance(x, str) and PREFIX.match(x) for x in pre):
+            p.append(f"{rid}/{role}: provenance_prefixes must list https://host/... prefixes")
+        exp = f.get("expected_file")
+        if exp is not None and (not isinstance(exp, str) or not exp or _base(exp) != exp):
+            p.append(f"{rid}/{role}: expected_file must be a bare file name")
+        _check_reference(rid, role, f, p, root)
+
+
+def check(doc: dict, known_bodies: set[str] | None = None, root: Path = ROOT) -> list[str]:
     """Problems found; an empty list means the document is a well-formed research record."""
     known_bodies = body_ids() if known_bodies is None else known_bodies
     p: list[str] = []
@@ -68,6 +190,8 @@ def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
     for s in _strings(doc):
         if PRIVATE_LINK.search(s):
             p.append(f"private Drive link present: {s[:80]}")
+        if LOCAL_PATH.search(s):
+            p.append(f"local path present: {s[:80]}")
     sources = doc.get("sources") or {}
     rows = doc.get("rows") or []
     seen, counts = set(), {}
@@ -89,18 +213,18 @@ def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
         for key in ("status", "approval", "license_status"):
             if isinstance(r.get(key), str) and APPROVAL_WORDS.match(r[key]):
                 p.append(f"{rid}: {key} {r[key]!r} looks like an approval")
+        for key in ("input_sha256", "repo_recorded_source_sha256"):
+            if key in r:
+                p.append(f"{rid}: {key} is schema 1; hashes live in input_files[]")
         if r.get("source") not in sources:
             p.append(f"{rid}: source {r.get('source')!r} has no entry in sources")
-        for key in ("input_sha256", "repo_recorded_source_sha256"):
-            v = r.get(key)
-            if v is not None and not (isinstance(v, str) and SHA.match(v)):
-                p.append(f"{rid}: {key} is not a 64-hex SHA-256")
         ev = r.get("evidence") or []
         if not ev:
             p.append(f"{rid}: no evidence")
         for e in ev:
             if e.get("kind") not in EVIDENCE_KINDS:
                 p.append(f"{rid}: evidence kind {e.get('kind')!r}")
+        _check_files(r, p, root)
         if st == "CANDIDATE":
             for key in CANDIDATE_FIELDS:
                 if not r.get(key):
@@ -118,6 +242,20 @@ def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
                 p.append(f"{rid}: HOLD without hold_reason")
             if r.get("license_candidate"):
                 p.append(f"{rid}: HOLD row names a license")
+        if r.get("source") == "SSS" and st == "CANDIDATE":
+            credit = str(r.get("credit_candidate"))
+            if not all(t in credit for t in ("INOVE", "NASA", "CC BY 4.0")):
+                p.append(f"{rid}: Solar System Scope credit must name INOVE, NASA and CC BY 4.0")
+            if "Changes:" not in str(r.get("attribution_template")):
+                p.append(f"{rid}: Solar System Scope attribution without a change notice")
+        if rid == "sss.earth":
+            mod = str(r.get("modification_template"))
+            if "screen" not in mod or "83" not in mod:
+                p.append(f"{rid}: Earth change notice must state the clouds screen blend at 83 %")
+        if r.get("source") == "USGS" and st == "CANDIDATE":
+            pages = [e for e in ev if e.get("kind") == "OFFICIAL_PAGE"]
+            if not any("access constraints: public domain" in str(e.get("quote")).lower() for e in pages):
+                p.append(f"{rid}: USGS candidate without the product page's 'Access Constraints: public domain'")
         if r.get("source") == "DAMIT":
             cites = r.get("required_citations") or []
             if not any(all(t in c for t in DAMIT_CORE) for c in cites):
@@ -127,13 +265,24 @@ def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
                 p.append(f"{rid}: DAMIT row without the model's own paper (or an open item naming it)")
             elif any(c.startswith("{") for c in own) and not any("paper" in i for i in r.get("open_items") or []):
                 p.append(f"{rid}: model paper is a placeholder but no open item asks for it")
-        if r.get("body_id") == "triton" and not r.get("required_citations"):
-            p.append(f"{rid}: Triton needs an author citation")
+            if not str(r.get("exact_source_version") or "").startswith("DAMIT model "):
+                p.append(f"{rid}: DAMIT row without its model number")
+        if r.get("body_id") == "triton":
+            text = " ".join(r.get("required_citations") or [])
+            if not all(t in text for t in TRITON_AUTHORS):
+                p.append(f"{rid}: Triton needs its author citation (LPI, Dr. Paul Schenk, PIA18668)")
         if r.get("body_id") in ("pluto", "charon"):
             ic = r.get("identifier_check") or {}
             if st != "HOLD" or ic.get("credited_doi") != "10.26007/qc8b-6p65" \
                     or ic.get("credited_doi_kind") != "geophysics" or ic.get("result") != "MISMATCH_UNRESOLVED":
                 p.append(f"{rid}: Pluto/Charon DOI mismatch must stay HOLD and MISMATCH_UNRESOLVED")
+    held = {h.get("body_id"): h for h in doc.get("held_outside_record") or []}
+    for b in URANIAN_FIVE:
+        if held.get(b, {}).get("status") != "HOLD" or not held.get(b, {}).get("reason"):
+            p.append(f"{b}: Uranian five must stay HOLD (held_outside_record)")
+    for r in rows:
+        if r.get("body_id") in held and r.get("status") == "CANDIDATE":
+            p.append(f"{r.get('id')}: {r.get('body_id')} is held outside the record but listed as a candidate")
     for key, n in EXPECTED.items():
         if counts.get(key, 0) != n:
             p.append(f"expected {n} rows {key}, found {counts.get(key, 0)}")
@@ -146,31 +295,122 @@ def check(doc: dict, known_bodies: set[str] | None = None) -> list[str]:
     return p
 
 
-def compare(doc: dict, sums: dict) -> tuple[list[dict], bool]:
-    """Per-candidate comparison of reviewer-supplied input hashes; ok is False while any candidate is unresolved."""
-    out, ok = [], True
-    for r in doc.get("rows") or []:
+def _base(name: str) -> str:
+    """File name without folders, for Windows or POSIX paths alike, so no reviewer folder is ever printed."""
+    return PureWindowsPath(str(name)).name
+
+
+def _official(url: str, prefixes) -> bool:
+    return any(isinstance(x, str) and url.startswith(x) for x in prefixes or [])
+
+
+def _worst(results) -> str:
+    return max((RESULTS[x] for x in results), key=_RANK.__getitem__, default=UNVERIFIED)
+
+
+def _judge_file(slot: dict, given) -> tuple[str, list[str]]:
+    """(result, reasons) for one required input file."""
+    if given is None:
+        return "MISSING_INPUT", ["no input given for this file"]
+    if isinstance(given, list):
+        return "MULTIPLE_FILES_FOR_ROLE", [f"{len(given)} files given for one role; give exactly one"]
+    if not isinstance(given, dict):
+        return "BAD_ENTRY", ["entry is not an object"]
+    reasons: dict[str, str] = {}
+    sha = given.get("sha256")
+    ref = slot.get("reference_sha256")
+    if not (isinstance(sha, str) and SHA.match(sha)):
+        reasons["BAD_HASH"] = "sha256 is not 64 lowercase hex"
+    elif ref is not None and sha != ref:
+        reasons["DIFFERS_FROM_REFERENCE"] = "sha256 differs from the recorded reference"
+    size = given.get("bytes")
+    if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size <= 0):
+        reasons["BAD_PROVENANCE"] = "bytes is not a positive integer"
+    elif size is not None and slot.get("reference_bytes") is not None and size != slot["reference_bytes"]:
+        reasons["SIZE_MISMATCH"] = "byte size differs from the recorded reference"
+    name = given.get("file")
+    if isinstance(name, str) and name and slot.get("expected_file") and _base(name) != slot["expected_file"]:
+        reasons["NAME_MISMATCH"] = f"file is not {slot['expected_file']}"
+    url, when = given.get("source_url"), given.get("retrieved")
+    missing = [k for k, v in (("file", name), ("source_url", url), ("retrieved", when), ("bytes", size))
+               if v in (None, "")]
+    if url not in (None, "") and not (isinstance(url, str) and _official(url, slot.get("provenance_prefixes"))):
+        reasons["SOURCE_NOT_OFFICIAL"] = "source_url is not under an official prefix for this file"
+    if when not in (None, "") and not (isinstance(when, str) and DATE.match(when)):
+        reasons["BAD_PROVENANCE"] = "retrieved is not YYYY-MM-DD"
+    if name not in (None, "") and not isinstance(name, str):
+        reasons["BAD_PROVENANCE"] = "file is not a string"
+    if missing:
+        reasons["MISSING_PROVENANCE"] = "missing " + ", ".join(missing)
+    if ref is None and "BAD_HASH" not in reasons:
+        reasons["NO_REFERENCE"] = "no reference hash is recorded for this file: a hash alone proves nothing"
+    if not reasons:
+        return VERIFIED, ["matches the recorded reference hash, size and official source"]
+    worst = min(reasons, key=_ORDER.index)
+    return worst, [reasons[k] for k in sorted(reasons, key=_ORDER.index)]
+
+
+def compare(doc: dict, inputs) -> tuple[list[dict], str]:
+    """One item per required input file (plus one per stray input); the overall verdict is PASS, UNVERIFIED or HOLD.
+
+    Only PASS means every required file of every candidate row matched a recorded reference with official provenance.
+    """
+    out: list[dict] = []
+    problems = check(doc)
+    if problems:
+        out.append({"id": "(record)", "role": None, "file": None, "result": "RECORD_PROBLEM",
+                    "reasons": problems})
+    if not isinstance(inputs, dict) or inputs.get("schema") != INPUT_SCHEMA or not isinstance(inputs.get("rows"),
+                                                                                                dict):
+        out.append({"id": "(input)", "role": None, "file": None, "result": "BAD_INPUT_FORMAT",
+                    "reasons": [f"input must be {{'schema': '{INPUT_SCHEMA}', 'rows': {{...}}}} with one entry per "
+                                "row and role; the R1 flat form has no roles or provenance"]})
+        given_rows: dict = {}
+    else:
+        given_rows = inputs["rows"]
+    rows = {r.get("id"): r for r in doc.get("rows") or []}
+    seen_hash: dict[str, list[int]] = {}
+    for rid, r in rows.items():
         if r.get("status") != "CANDIDATE":
             continue
-        rid = r["id"]
-        given = sums.get(rid) or {}
-        sha = given.get("sha256")
-        rec = r.get("repo_recorded_source_sha256")
-        if sha is None:
-            result, ok = "MISSING", False
-        elif not (isinstance(sha, str) and SHA.match(sha)):
-            result, ok = "BAD_HASH", False
-        elif rec is None:
-            result = "NO_REPO_RECORD"
-        elif sha == rec:
-            result = "MATCH_REPO_RECORD"
-        else:
-            result = "DIFFERS_FROM_REPO_RECORD"
-        out.append({"id": rid, "file": given.get("file"), "result": result})
-    for rid in sorted(set(sums) - {r["id"] for r in doc.get("rows") or []}):
-        out.append({"id": rid, "file": sums[rid].get("file"), "result": "UNKNOWN_ID"})
-        ok = False
-    return out, ok
+        g = given_rows.get(rid)
+        if g is not None and not isinstance(g, dict):
+            out.append({"id": rid, "role": None, "file": None, "result": "BAD_ENTRY",
+                        "reasons": ["row entry must map roles to files"]})
+            g = {}
+        g = g or {}
+        slots = r.get("input_files") or []
+        for slot in slots:
+            role = slot.get("role")
+            given = g.get(role)
+            result, reasons = _judge_file(slot, given)
+            name = given.get("file") if isinstance(given, dict) else None
+            out.append({"id": rid, "role": role, "file": _base(name) if isinstance(name, str) else None,
+                        "result": result, "reasons": reasons})
+            sha = given.get("sha256") if isinstance(given, dict) else None
+            if isinstance(sha, str) and SHA.match(sha):
+                seen_hash.setdefault(sha, []).append(len(out) - 1)
+        for role in sorted(set(g) - {s.get("role") for s in slots}, key=str):
+            out.append({"id": rid, "role": role, "file": None, "result": "UNKNOWN_ROLE",
+                        "reasons": [f"{rid} needs only {[s.get('role') for s in slots]}; this input is not compared"]})
+    for rid in sorted(set(given_rows) - set(rows), key=str):
+        out.append({"id": rid, "role": None, "file": None, "result": "UNKNOWN_ROW",
+                    "reasons": ["no such row; this input is not compared"]})
+    for rid in sorted(set(given_rows) & {k for k, r in rows.items() if r.get("status") != "CANDIDATE"}, key=str):
+        out.append({"id": rid, "role": None, "file": None, "result": "HOLD_ROW_INPUT",
+                    "reasons": ["this row is on HOLD and is never compared; remove the input"]})
+    for sha, idx in seen_hash.items():
+        if len(idx) > 1:
+            for i in idx:
+                out[i]["result"] = "DUPLICATE_HASH" if RESULTS[out[i]["result"]] != HOLD else out[i]["result"]
+                out[i]["reasons"] = out[i]["reasons"] + [f"the same sha256 is given for {len(idx)} different files"]
+    verdict = _worst(x["result"] for x in out)
+    if not any(r.get("status") == "CANDIDATE" for r in rows.values()):
+        verdict = max(verdict, UNVERIFIED, key=_RANK.__getitem__)
+    return out, verdict
+
+
+EXIT = {PASS: 0, HOLD: 1, UNVERIFIED: 3}
 
 
 def main(argv=None) -> int:
@@ -180,9 +420,13 @@ def main(argv=None) -> int:
     c.add_argument("--file", default=str(DEFAULT_FILE))
     m = sub.add_parser("compare")
     m.add_argument("--file", default=str(DEFAULT_FILE))
-    m.add_argument("--sums", required=True)
+    m.add_argument("--inputs", required=True)
     a = ap.parse_args(argv)
-    doc = json.loads(Path(a.file).read_text(encoding="utf-8"))
+    try:
+        doc = load_json_strict(a.file)
+    except (OSError, ValueError) as exc:
+        print(f"HOLD record unreadable: {type(exc).__name__}: {exc}")
+        return EXIT[HOLD]
     if a.cmd == "check":
         problems = check(doc)
         for line in problems:
@@ -191,11 +435,23 @@ def main(argv=None) -> int:
         print(f"rows {len(rows)}, candidates {sum(r.get('status') == 'CANDIDATE' for r in rows)}, "
               f"hold {sum(r.get('status') == 'HOLD' for r in rows)}, problems {len(problems)}")
         return 1 if problems else 0
-    sums = json.loads(Path(a.sums).read_text(encoding="utf-8"))
-    report, ok = compare(doc, sums)
+    try:
+        inputs = load_json_strict(a.inputs)
+    except (OSError, ValueError) as exc:
+        print(f"HOLD      inputs unreadable: {type(exc).__name__}: {exc}")
+        print("verdict HOLD (no input was compared)")
+        return EXIT[HOLD]
+    report, verdict = compare(doc, inputs)
     for item in report:
-        print(f"{item['result']:<26} {item['id']:<18} {item['file'] or ''}")
-    return 0 if ok else 1
+        cls = RESULTS[item["result"]]
+        print(f"{cls:<10} {item['result']:<24} {item['id']:<16} {item['role'] or '':<11} {item['file'] or ''}")
+        if cls != PASS:
+            for why in item["reasons"]:
+                print(f"{'':<12}- {why}")
+    n = {k: sum(RESULTS[x["result"]] == k for x in report) for k in (PASS, UNVERIFIED, HOLD)}
+    print(f"verdict {verdict}: verified {n[PASS]}, unverified {n[UNVERIFIED]}, hold {n[HOLD]}"
+          + ("" if verdict == PASS else " (not a pass)") + "; not a rights approval")
+    return EXIT[verdict]
 
 
 if __name__ == "__main__":

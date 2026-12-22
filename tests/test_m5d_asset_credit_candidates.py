@@ -41,9 +41,12 @@ def test_split_is_18_existing_4_new_17_candidates(doc):
 
 
 def test_nothing_is_approved_and_no_input_hash_is_invented(doc):
+    # R2 (schema 2): reviewer input hashes are never stored in the record; only reference hashes with evidence are.
     for r in doc["rows"]:
         assert r["approval"] == "NOT_APPROVED"
-        assert r["input_sha256"] is None  # filled later from the real downloaded file
+        assert "input_sha256" not in r and "repo_recorded_source_sha256" not in r
+        for f in r["input_files"]:
+            assert (f["reference_sha256"] is None) == (f["reference_evidence"] is None)
 
 
 def test_registry_and_third_party_file_untouched_by_this_record():
@@ -66,7 +69,7 @@ def test_registry_and_third_party_file_untouched_by_this_record():
     (lambda d: _row(d, "self.eris").update(license_candidate="CC-BY-4.0"), "names a license"),
     (lambda d: _row(d, "usgs.callisto").update(attribution_template=""), "attribution_template"),
     (lambda d: _row(d, "sss.moon").update(body_id="luna"), "body_asset_ids"),
-    (lambda d: _row(d, "sss.moon").update(input_sha256="abc"), "64-hex"),
+    (lambda d: _row(d, "sss.moon")["input_files"][0].update(reference_sha256="abc"), "64-hex"),
     (lambda d: d["rows"].pop(), "expected"),
 ])
 def test_checker_catches_each_problem(doc, mutate, needle):
@@ -76,26 +79,39 @@ def test_checker_catches_each_problem(doc, mutate, needle):
     assert problems and any(needle in p for p in problems), problems
 
 
+def _entry(doc, rid, sha, name="shape.txt"):
+    f = _row(doc, rid)["input_files"][0]
+    url = (f["reference_evidence"] or {}).get("url") or f["provenance_prefixes"][0] + name
+    return {f["role"]: {"file": f["expected_file"] or name, "sha256": sha, "bytes": f["reference_bytes"] or 100,
+                        "source_url": url, "retrieved": "2026-12-22"}}
+
+
 def test_compare_reports_match_missing_and_differs(doc):
-    pallas = _row(doc, "damit.pallas")["repo_recorded_source_sha256"]
-    sums = {"damit.pallas": {"file": "Pallas.shape", "sha256": pallas},
-            "damit.hygiea": {"file": "Hygiea.shape", "sha256": "0" * 64},
-            "usgs.io": {"file": "io.tif", "sha256": "1" * 64}}
-    report, ok = T.compare(doc, sums)
-    by_id = {x["id"]: x["result"] for x in report}
-    assert not ok
-    assert by_id["damit.pallas"] == "MATCH_REPO_RECORD"
-    assert by_id["damit.hygiea"] == "DIFFERS_FROM_REPO_RECORD"
-    assert by_id["usgs.io"] == "NO_REPO_RECORD"
-    assert by_id["sss.sun"] == "MISSING"
-    assert "nh.pluto" not in by_id and len(report) == 17
+    # R2: per-file results and a PASS/UNVERIFIED/HOLD verdict replace the R1 (result, ok) pair.
+    pallas = _row(doc, "damit.pallas")["input_files"][0]["reference_sha256"]
+    inputs = {"schema": T.INPUT_SCHEMA, "rows": {
+        "damit.pallas": _entry(doc, "damit.pallas", pallas),
+        "damit.hygiea": _entry(doc, "damit.hygiea", "0" * 64),
+        "usgs.io": _entry(doc, "usgs.io", "1" * 64)}}
+    report, verdict = T.compare(doc, inputs)
+    by_id = {(x["id"], x["role"]): x["result"] for x in report}
+    assert verdict == T.HOLD
+    assert by_id[("damit.pallas", "shape")] == "VERIFIED"
+    assert by_id[("damit.hygiea", "shape")] == "DIFFERS_FROM_REFERENCE"
+    assert by_id[("usgs.io", "texture")] == "DIFFERS_FROM_REFERENCE"  # R2 records the official Io hash
+    assert by_id[("sss.sun", "texture")] == "MISSING_INPUT"
+    assert not any(k[0] == "nh.pluto" for k in by_id) and len(report) == 19
 
 
-def test_compare_passes_only_when_all_17_have_hashes(doc):
+def test_compare_never_passes_on_made_up_hashes(doc):
+    # R1 passed this input (one made-up hash for all 17 candidates). That was the defect: R2 must not pass it.
     sums = {r["id"]: {"file": r["id"], "sha256": "2" * 64} for r in doc["rows"] if r["status"] == "CANDIDATE"}
-    assert T.compare(doc, sums)[1] is True
-    sums["nh.pluto"] = {"file": "x", "sha256": "2" * 64}
-    report, ok = T.compare(doc, sums)
-    assert ok is True  # a HOLD row is not compared
-    sums["bogus.row"] = {"file": "x", "sha256": "2" * 64}
-    assert T.compare(doc, sums)[1] is False
+    assert T.compare(doc, sums)[1] == T.HOLD  # flat R1 form: no roles, no provenance
+    rows = {r["id"]: {f["role"]: {"file": f["expected_file"] or "x.jpg", "sha256": "2" * 64, "bytes": 1,
+                                  "source_url": f["provenance_prefixes"][0], "retrieved": "2026-12-22"}
+                      for f in r["input_files"]} for r in doc["rows"] if r["status"] == "CANDIDATE"}
+    report, verdict = T.compare(doc, {"schema": T.INPUT_SCHEMA, "rows": rows})
+    assert verdict == T.HOLD and all(x["result"] != "VERIFIED" for x in report)
+    rows["nh.pluto"] = {"map": {"file": "x", "sha256": "3" * 64}}
+    report, verdict = T.compare(doc, {"schema": T.INPUT_SCHEMA, "rows": rows})
+    assert verdict == T.HOLD and any(x["result"] == "HOLD_ROW_INPUT" for x in report)  # never silently skipped

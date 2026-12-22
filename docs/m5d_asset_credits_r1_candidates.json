@@ -1,9 +1,9 @@
 {
-  "schema": "ets.asset_credits.candidates/1",
+  "schema": "ets.asset_credits.candidates/2",
   "assembly_id": "ETS-GFX-S10-41-ASSEMBLY-01",
-  "base_commit": "e0038df9bb9e59429c6c2e0b0654413ce92333c2",
+  "base_commit": "17d3b49a10877869e61b965e83f6558964b2b260",
   "retrieved": "2026-12-22",
-  "status_note": "Research candidates only. Nothing here confirms, approves or activates any license. The registry (assets/bodies/body_asset_ids.json) and assets/THIRD_PARTY_ASSETS.md are unchanged.",
+  "status_note": "Research candidates only. Nothing here confirms, approves or activates any license. The registry (assets/bodies/body_asset_ids.json) and assets/THIRD_PARTY_ASSETS.md are unchanged. A compare PASS only says every required input file matches a recorded reference hash with its provenance; it is not a rights approval.",
   "sources": {
     "SSS": {
       "name": "Solar System Scope texture library (INOVE)",
@@ -13,6 +13,11 @@
         "https://www.solarsystemscope.com/textures/"
       ],
       "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: the 10 Solar System Scope bodies are credited CC BY 4.0 with INOVE and NASA named and a change notice. Earth uses two files (day map + clouds, clouds composited with a screen blend at 83 %); Venus uses two files (surface + atmosphere). That accounts for the pack's 12 textures for 10 bodies."
+        },
         {
           "kind": "REPO_RECORD",
           "ref": "assets/THIRD_PARTY_ASSETS.md:46",
@@ -39,7 +44,8 @@
           "ref": "https://erikevenson.github.io/galaxy/services/web-client/public/textures/CREDITS.html",
           "note": "Third-party credits table lists CC BY 4.0 (Solar System Scope) for Sun, Moon, Mercury, Venus, Earth night, clouds, Mars, Jupiter, Saturn, Uranus, Neptune but a different source for Earth (day). Secondary only: it describes that project's files, not ours."
         }
-      ]
+      ],
+      "credit_candidate": "Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified"
     },
     "DAMIT": {
       "name": "DAMIT, Database of Asteroid Models from Inversion Techniques (Charles University)",
@@ -50,6 +56,11 @@
       ],
       "core_citation": "Ďurech, J., Sidorin, V., Kaasalainen, M. (2010). DAMIT: a database of asteroid models. Astronomy & Astrophysics 513, A46. doi:10.1051/0004-6361/200912693",
       "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: DAMIT models 1806 (Psyche), 4395 (Pallas), 4392 (Hygiea); every one needs the common Ďurech et al. (2010) A&A 513 A46 citation plus the model's own paper."
+        },
         {
           "kind": "REPO_RECORD",
           "ref": "assets/maps/surface_credits/MarsBelt.md:51",
@@ -87,13 +98,19 @@
       "evidence": [
         {
           "kind": "USER_BRIEF",
-          "ref": "task brief 2026-12-22",
-          "note": "User states: Io, Ganymede, Callisto, Triton official source products are public domain; Triton needs an author citation."
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: Io, Ganymede, Callisto and Triton products named exactly; Triton public domain with author citation LPI / NASA / JPL / Dr. Paul Schenk / USGS, PIA18668. The four fresh TIFF hashes were not run in that review."
+        },
+        {
+          "kind": "OFFICIAL_PAGE",
+          "ref": "https://astrogeology.usgs.gov/search/map/jupiter-voyager-and-galileo-global-mosaics",
+          "retrieved": "2026-12-22",
+          "note": "Collection page read in this session; it lists the exact Io, Ganymede and Callisto products used below."
         },
         {
           "kind": "NOT_REACHABLE",
-          "ref": "https://astrogeology.usgs.gov/search/map/*",
-          "note": "Product pages answered HTTP 403 to the fetch tool; www.usgs.gov copyright page not reachable (DNS). Access/Use Constraints fields not read verbatim in this session."
+          "ref": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+          "note": "USGS general copyright page not reachable from this session; the per-product Access/Use Constraints fields were read verbatim instead (row evidence)."
         }
       ]
     },
@@ -160,24 +177,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "태양 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "태양 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -191,24 +218,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "수성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "수성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -222,24 +259,44 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "금성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
-      "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
-      "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
+      "attribution_template": "금성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "modification_template": "Changes: surface and atmosphere textures as used by the model; {changes}  (take it from the pack's CHANGES file; do not write it from memory)",
+      "exact_source_version": "Solar System Scope Venus surface + Venus atmosphere (resolution not recorded)",
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "surface",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
+        },
+        {
+          "role": "atmosphere",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -253,25 +310,44 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "지구 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
-      "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
-      "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
+      "attribution_template": "지구 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "modification_template": "Changes: the clouds texture is composited over the day map with a screen blend at 83 %; {other changes}  (take the rest from the pack's CHANGES file; do not write it from memory)",
+      "exact_source_version": "Solar System Scope Earth day map + Earth clouds (resolution not recorded)",
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded.",
-        "A third-party credits table names a different source for the Earth day map; confirm the Earth day texture really is the Solar System Scope file."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "day",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
+        },
+        {
+          "role": "clouds",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -285,24 +361,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "달 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "달 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -316,24 +402,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "화성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "화성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -347,24 +443,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "목성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "목성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -378,24 +484,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "토성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "토성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -409,24 +525,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "천왕성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "천왕성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -440,24 +566,34 @@
       "official_source_urls": [
         "https://www.solarsystemscope.com/textures/"
       ],
-      "credit_candidate": "Texture: Solar System Scope (INOVE), CC BY 4.0",
+      "credit_candidate": "Texture: Solar System Scope (INOVE), based on NASA data, CC BY 4.0, modified",
       "required_citations": [],
-      "attribution_template": "해왕성 texture: Solar System Scope, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "해왕성 texture: Solar System Scope (INOVE), based on NASA data, https://www.solarsystemscope.com/textures/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take the list from the pack's CHANGES file; do not write it from memory)",
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the license line verbatim on the official textures page (host not reachable here).",
-        "Record the exact texture file name and resolution used for this body from the pack's SOURCES/CHANGES (the P pack says 12 textures for 10 bodies; which file belongs to which body is not recorded).",
-        "Fill input_sha256 with the SHA-256 of the exact texture file as downloaded."
+        "Record the exact file name and resolution of every input file (input_files[].expected_file).",
+        "No reference hash is recorded: compare stays UNVERIFIED for this row until a reference SHA-256 from a fresh official download is recorded with its evidence. A pack hash alone is not a reference."
       ],
       "evidence": [
         {
           "kind": "SOURCE_GROUP",
           "ref": "sources.SSS"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://www.solarsystemscope.com/textures/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -469,25 +605,24 @@
       "status": "CANDIDATE",
       "license_candidate": "CC-BY-4.0",
       "official_source_urls": [
-        "https://damit.cuni.cz/projects/damit/pages/about_damit"
+        "https://damit.cuni.cz/projects/damit/pages/about_damit",
+        "https://damit.cuni.cz/projects/damit/asteroid_models/view/1806"
       ],
       "credit_candidate": "{model paper} · DAMIT, © Astronomical Institute of Charles University, Josef Ďurech, Vojtěch Sidorin · Ďurech et al. (2010) A&A 513, A46",
       "required_citations": [
         "Ďurech, J., Sidorin, V., Kaasalainen, M. (2010). DAMIT: a database of asteroid models. Astronomy & Astrophysics 513, A46. doi:10.1051/0004-6361/200912693",
         "{model paper: open item}"
       ],
-      "attribution_template": "프시케 shape: DAMIT model {model_id} ({model_paper}), https://damit.cuni.cz/projects/damit/; Ďurech et al. (2010), A&A 513, A46; licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
+      "attribution_template": "프시케 shape: DAMIT model 1806 ({model_paper}), https://damit.cuni.cz/projects/damit/; Ďurech et al. (2010), A&A 513, A46; licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (e.g. scale, re-meshing, re-orientation; take it from the pack's CHANGES file)",
-      "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
+      "exact_source_version": "DAMIT model 1806",
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
-        "DAMIT model id, date and the model's own paper are not recorded anywhere in this repository: take them from the pack's SOURCES file and the DAMIT model page.",
+        "The model's own paper for DAMIT model 1806 is not recorded in this repository and the DAMIT page is not reachable here: copy it from the model page. Do not guess it.",
         "This repository's Psyche surface map uses a different product (NAIF DSK psyche_shepard2021_k003_v1.bds, Shepard et al. 2021, under NAIF rules). Do not reuse that record for the DAMIT model.",
         "Read the DAMIT about page verbatim (license 'except where otherwise stated' and the citation request).",
-        "Fill input_sha256 with the SHA-256 of the exact shape file used for the 1.0 model."
+        "No reference hash is recorded: compare stays UNVERIFIED until a reference SHA-256 of the model 1806 shape file from DAMIT is recorded with its evidence."
       ],
       "evidence": [
         {
@@ -495,9 +630,26 @@
           "ref": "sources.DAMIT"
         },
         {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review names DAMIT model 1806 for Psyche."
+        },
+        {
           "kind": "REPO_RECORD",
           "ref": "assets/maps/asteroids/psyche/surface_runtime_manifest.json source.version",
           "quote": "psyche_shepard2021_k003_v1.bds"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "shape",
+          "expected_file": null,
+          "provenance_prefixes": [
+            "https://damit.cuni.cz/projects/damit/"
+          ],
+          "reference_sha256": null,
+          "reference_bytes": null,
+          "reference_evidence": null
         }
       ]
     },
@@ -522,13 +674,11 @@
       "attribution_template": "팔라스 shape: DAMIT model {model_id} ({model_paper}), https://damit.cuni.cz/projects/damit/; Ďurech et al. (2010), A&A 513, A46; licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (e.g. scale, re-meshing, re-orientation; take it from the pack's CHANGES file)",
       "exact_source_version": "DAMIT model 4395, 2020-02-13, D = 513 ± 6 km",
-      "repo_recorded_source_sha256": "43a882fc1ced4d291b4fc566c4a8e17531f484dedf4d8e998f0ec1899122f3a6",
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the DAMIT about page verbatim (license 'except where otherwise stated' and the citation request).",
-        "Fill input_sha256 with the SHA-256 of the exact shape file used for the 1.0 model."
+        "Compare the exact shape file used for the 1.0 model against the recorded reference."
       ],
       "evidence": [
         {
@@ -540,6 +690,23 @@
           "ref": "assets/maps/provinces/pallas/surface_runtime_manifest.json source",
           "quote": "DAMIT model 4395, 2020-02-13, D = 513 ± 6 km · Marsset et al. (2020), 2020NatAs...4..569M",
           "note": "Province-map input record; the 1.0 model may or may not use the same file. Compare SHA, do not assume."
+        }
+      ],
+      "input_files": [
+        {
+          "role": "shape",
+          "expected_file": "shape.txt",
+          "provenance_prefixes": [
+            "https://damit.cuni.cz/projects/damit/"
+          ],
+          "reference_sha256": "43a882fc1ced4d291b4fc566c4a8e17531f484dedf4d8e998f0ec1899122f3a6",
+          "reference_bytes": null,
+          "reference_evidence": {
+            "kind": "REPO_RECORD",
+            "ref": "assets/maps/provinces/pallas/surface_runtime_manifest.json",
+            "url": "https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt",
+            "note": "SHA-256 this repository already records for the DAMIT shape file it credits (province map). A match shows the 1.0 input is that same file; a difference is a HOLD."
+          }
         }
       ]
     },
@@ -564,13 +731,11 @@
       "attribution_template": "히기에이아 shape: DAMIT model {model_id} ({model_paper}), https://damit.cuni.cz/projects/damit/; Ďurech et al. (2010), A&A 513, A46; licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (e.g. scale, re-meshing, re-orientation; take it from the pack's CHANGES file)",
       "exact_source_version": "DAMIT model 4392, 2020-02-11, D = 434 ± 14 km",
-      "repo_recorded_source_sha256": "783fd95c7e95e46957f1603eae6cc6829b08228146d956702ff0df72324c53f2",
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
         "Read the DAMIT about page verbatim (license 'except where otherwise stated' and the citation request).",
-        "Fill input_sha256 with the SHA-256 of the exact shape file used for the 1.0 model."
+        "Compare the exact shape file used for the 1.0 model against the recorded reference."
       ],
       "evidence": [
         {
@@ -582,6 +747,23 @@
           "ref": "assets/maps/provinces/hygiea/surface_runtime_manifest.json source",
           "quote": "DAMIT model 4392, 2020-02-11, D = 434 ± 14 km · Vernazza et al. (2020), 2020NatAs...4..136V",
           "note": "Province-map input record; the 1.0 model may or may not use the same file. Compare SHA, do not assume."
+        }
+      ],
+      "input_files": [
+        {
+          "role": "shape",
+          "expected_file": "shape.txt",
+          "provenance_prefixes": [
+            "https://damit.cuni.cz/projects/damit/"
+          ],
+          "reference_sha256": "783fd95c7e95e46957f1603eae6cc6829b08228146d956702ff0df72324c53f2",
+          "reference_bytes": null,
+          "reference_evidence": {
+            "kind": "REPO_RECORD",
+            "ref": "assets/maps/provinces/hygiea/surface_runtime_manifest.json",
+            "url": "https://damit.cuni.cz/projects/damit/stored_files/open/50790/shape.txt",
+            "note": "SHA-256 this repository already records for the DAMIT shape file it credits (province map). A match shows the 1.0 input is that same file; a difference is a HOLD."
+          }
         }
       ]
     },
@@ -598,8 +780,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "No document from the 1.0 pack has been seen that says who made this model and its texture. The repository only records that the province map used numeric dimensions (Ortiz et al. Nature 550 (2017); Dunham et al. (2019)); that does not cover the body GLB.",
       "open_items": [
@@ -616,7 +796,8 @@
           "ref": "assets/maps/provinces/haumea/surface_runtime_manifest.json source.use",
           "quote": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
         }
-      ]
+      ],
+      "input_files": []
     },
     {
       "set": "existing18",
@@ -631,8 +812,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "No document from the 1.0 pack has been seen that says who made this model and its texture. The repository only records that the province map used numeric dimensions (JPL Planetary Physical Parameters (mean radius 714 ±7 km)); that does not cover the body GLB.",
       "open_items": [
@@ -649,7 +828,8 @@
           "ref": "assets/maps/provinces/makemake/surface_runtime_manifest.json source.use",
           "quote": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
         }
-      ]
+      ],
+      "input_files": []
     },
     {
       "set": "existing18",
@@ -664,8 +844,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "No document from the 1.0 pack has been seen that says who made this model and its texture. The repository only records that the province map used numeric dimensions (Sicardy et al. Nature 478 (2011)); that does not cover the body GLB.",
       "open_items": [
@@ -682,7 +860,8 @@
           "ref": "assets/maps/provinces/eris/surface_runtime_manifest.json source.use",
           "quote": "Numerical dimensions only. No third-party graphics, text, terrain, meshes or tables reproduced."
         }
-      ]
+      ],
+      "input_files": []
     },
     {
       "set": "existing18",
@@ -697,8 +876,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "Rights depend on the exact OSIRIS-REx product and its owner; the product used by the 1.0 model is not recorded, and NASA's media/data terms could not be read in this session.",
       "open_items": [
@@ -716,7 +893,8 @@
           "ref": "assets/maps/asteroids/bennu/surface_runtime_manifest.json source.author_credit",
           "quote": "OSIRIS-REx AltWG, O. Barnouin (JHUAPL), M. Daly & J. Seabrook (York University), NASA / CSA. Daly et al. 2020."
         }
-      ]
+      ],
+      "input_files": []
     },
     {
       "set": "existing18",
@@ -731,8 +909,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "Rights depend on the exact Hayabusa2 product and its owner (JAXA or an instrument/shape team); the product used by the 1.0 model is not recorded, and JAXA/DARTS terms could not be read in this session.",
       "open_items": [
@@ -750,7 +926,8 @@
           "ref": "assets/maps/asteroids/ryugu/surface_runtime_manifest.json source.license_id",
           "quote": "CC-BY-4.0"
         }
-      ]
+      ],
+      "input_files": []
     },
     {
       "set": "new_usgs4",
@@ -760,22 +937,18 @@
       "status": "CANDIDATE",
       "license_candidate": "US-PUBLIC-DOMAIN-USGS",
       "official_source_urls": [
-        "https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km"
+        "https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km",
+        "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif"
       ],
-      "credit_candidate": "Io Voyager - Galileo SSI Global Mosaic 1km, USGS Astrogeology Science Center",
+      "credit_candidate": "Io Galileo SSI / Voyager Color Merged Global Mosaic 1km, USGS Astrogeology Science Center",
       "required_citations": [],
-      "attribution_template": "이오 texture: Io Voyager - Galileo SSI Global Mosaic 1km, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km (public domain). Changes: {changes}.",
+      "attribution_template": "이오 texture: Io Galileo SSI / Voyager Color Merged Global Mosaic 1km, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km (public domain). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take it from the pack's CHANGES file)",
-      "exact_source_version": "Io Voyager - Galileo SSI Global Mosaic 1km",
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
+      "exact_source_version": "Io Galileo SSI / Voyager Color Merged Global Mosaic 1km",
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
-        "Io has several 1 km products (grayscale, color merged, false color, Voyager-Galileo mosaic); confirm which one the 1.0 texture used.",
-        "Read the product page's Access/Use Constraints verbatim (pages answered 403 here).",
-        "Record the exact download file name and size.",
-        "Fill input_sha256 with the SHA-256 of the exact downloaded file."
+        "Record the exact file actually used by the 1.0 model and compare it with the reference hash (a resized or re-encoded copy will differ: then record the official original and the change)."
       ],
       "evidence": [
         {
@@ -783,9 +956,31 @@
           "ref": "sources.USGS"
         },
         {
-          "kind": "WEB_SEARCH_SUMMARY",
-          "ref": "https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km",
-          "note": "Search results list several Io 1 km products; one listing (false color) shows 'Access Constraints: Public domain'."
+          "kind": "OFFICIAL_PAGE",
+          "ref": "https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km",
+          "retrieved": "2026-12-22",
+          "page_sha256": "7e5369559172daaa82fa53e086561afcc15b2b40410ea8571db45d823dcd4840",
+          "quote": "Primary Authors: USGS Astrogeology Science Center; Originators: Planetary Data System; Publisher: USGS Astrogeology Science Center; Access Constraints: public domain; Use Constraints: None"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": "Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+          "provenance_prefixes": [
+            "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif"
+          ],
+          "reference_sha256": "135f88cb645bfdb4e045b380971ab2ba14e230590c96c9c86cfe7310fda881ac",
+          "reference_bytes": 196637696,
+          "reference_evidence": {
+            "kind": "OFFICIAL_DOWNLOAD",
+            "url": "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+            "retrieved": "2026-12-22",
+            "bytes": 196637696,
+            "last_modified": "Tue, 08 Nov 2022 18:55:45 GMT",
+            "etag": "\"40d595de3cf14e0aca90ea214b2c8207-24\"",
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
+          }
         }
       ]
     },
@@ -797,22 +992,18 @@
       "status": "CANDIDATE",
       "license_candidate": "US-PUBLIC-DOMAIN-USGS",
       "official_source_urls": [
-        "https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km"
+        "https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km",
+        "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif"
       ],
-      "credit_candidate": "Ganymede Voyager - Galileo SSI Global Mosaic 1km, USGS Astrogeology Science Center",
+      "credit_candidate": "Ganymede Voyager - Galileo SSI Color Global Mosaic 1.4km, USGS Astrogeology Science Center",
       "required_citations": [],
-      "attribution_template": "가니메데 texture: Ganymede Voyager - Galileo SSI Global Mosaic 1km, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km (public domain). Changes: {changes}.",
+      "attribution_template": "가니메데 texture: Ganymede Voyager - Galileo SSI Color Global Mosaic 1.4km, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km (public domain). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take it from the pack's CHANGES file)",
-      "exact_source_version": "Ganymede Voyager - Galileo SSI Global Mosaic 1km",
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
+      "exact_source_version": "Ganymede Voyager - Galileo SSI Color Global Mosaic 1.4km",
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
-        "The product page URL was not confirmed by search; a related 'Ganymede Voyager / Galileo Simple Cylindrical' page has a download link named 2km. Confirm the exact product and resolution used.",
-        "Read the product page's Access/Use Constraints verbatim (pages answered 403 here).",
-        "Record the exact download file name and size.",
-        "Fill input_sha256 with the SHA-256 of the exact downloaded file."
+        "Record the exact file actually used by the 1.0 model and compare it with the reference hash (a resized or re-encoded copy will differ: then record the official original and the change)."
       ],
       "evidence": [
         {
@@ -820,9 +1011,31 @@
           "ref": "sources.USGS"
         },
         {
-          "kind": "WEB_SEARCH_SUMMARY",
-          "ref": "https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km",
-          "note": "Search found the product name in a related-products list, but not its own page or constraint text."
+          "kind": "OFFICIAL_PAGE",
+          "ref": "https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km",
+          "retrieved": "2026-12-22",
+          "page_sha256": "0b21879a4d87020ce9d567f128aeffab592a727406cba05d3e34b2c4fce8a9e7",
+          "quote": "Primary Authors: USGS Astrogeology Science Center; Publisher: USGS Astrogeology Science Center; Access Constraints: Public domain; Use Constraints: None"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+          "provenance_prefixes": [
+            "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif"
+          ],
+          "reference_sha256": "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33",
+          "reference_bytes": 199204541,
+          "reference_evidence": {
+            "kind": "OFFICIAL_DOWNLOAD",
+            "url": "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+            "retrieved": "2026-12-22",
+            "bytes": 199204541,
+            "last_modified": "Tue, 08 Nov 2022 18:53:17 GMT",
+            "etag": "\"4891c5aef72977f09b3c6fe3750a8d7e-24\"",
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
+          }
         }
       ]
     },
@@ -834,21 +1047,18 @@
       "status": "CANDIDATE",
       "license_candidate": "US-PUBLIC-DOMAIN-USGS",
       "official_source_urls": [
-        "https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km"
+        "https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km",
+        "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif"
       ],
       "credit_candidate": "Callisto Galileo/Voyager Global Mosaic 1km, USGS Astrogeology Science Center",
       "required_citations": [],
       "attribution_template": "칼리스토 texture: Callisto Galileo/Voyager Global Mosaic 1km, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km (public domain). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take it from the pack's CHANGES file)",
       "exact_source_version": "Callisto Galileo/Voyager Global Mosaic 1km",
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
-        "Read the product page's Access/Use Constraints verbatim (pages answered 403 here).",
-        "Record the exact download file name and size.",
-        "Fill input_sha256 with the SHA-256 of the exact downloaded file."
+        "Record the exact file actually used by the 1.0 model and compare it with the reference hash (a resized or re-encoded copy will differ: then record the official original and the change)."
       ],
       "evidence": [
         {
@@ -856,9 +1066,31 @@
           "ref": "sources.USGS"
         },
         {
-          "kind": "WEB_SEARCH_SUMMARY",
+          "kind": "OFFICIAL_PAGE",
           "ref": "https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km",
-          "note": "Search summary: Galileo and Voyager SSI, TIFF about 110 MB, public domain."
+          "retrieved": "2026-12-22",
+          "page_sha256": "a94548c38874651a7c536dcedac03b62ab98df0339caac5ab2b379d413609d6b",
+          "quote": "Originators: USGS Astrogeology Science Center; Publisher: USGS Astrogeology Science Center; Access Constraints: public domain; Use Constraints: None"
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+          "provenance_prefixes": [
+            "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif"
+          ],
+          "reference_sha256": "e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3",
+          "reference_bytes": 114640717,
+          "reference_evidence": {
+            "kind": "OFFICIAL_DOWNLOAD",
+            "url": "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+            "retrieved": "2026-12-22",
+            "bytes": 114640717,
+            "last_modified": "Tue, 08 Nov 2022 18:41:42 GMT",
+            "etag": "\"3310e80c3b462b2190bc7998d87ba7bc-14\"",
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
+          }
         }
       ]
     },
@@ -870,26 +1102,22 @@
       "status": "CANDIDATE",
       "license_candidate": "US-PUBLIC-DOMAIN-USGS",
       "official_source_urls": [
-        "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m"
+        "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m",
+        "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif"
       ],
-      "credit_candidate": "Triton Voyager 2 Global Color Mosaic 600m, USGS Astrogeology Science Center (author: P. Schenk, LPI)",
+      "credit_candidate": "Triton Voyager 2 Global Color Mosaic 600m (PIA18668): Lunar and Planetary Institute; NASA / JPL / Dr. Paul Schenk; USGS Astrogeology Science Center",
       "required_citations": [
-        "Schenk, P. (Lunar and Planetary Institute), Triton Voyager 2 Global Color Mosaic 600m, 2014-08-21; USGS Astrogeology Science Center. {verbatim citation from the product page}"
+        "Lunar and Planetary Institute (primary author); NASA, Jet Propulsion Laboratory, Dr. Paul Schenk (originators); USGS Astrogeology Science Center (publisher). Triton Voyager 2 Global Color Mosaic 600m, 2014-08-21, PIA18668."
       ],
-      "attribution_template": "트리톤 texture: Triton Voyager 2 Global Color Mosaic 600m, USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m (public domain; author citation: {verbatim citation}). Changes: {changes}.",
+      "attribution_template": "트리톤 texture: Triton Voyager 2 Global Color Mosaic 600m (PIA18668), Lunar and Planetary Institute; NASA/JPL/Dr. Paul Schenk; USGS Astrogeology Science Center, https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m (public domain; please cite authors). Changes: {changes}.",
       "modification_template": "Changes: {changes}  (take it from the pack's CHANGES file)",
       "exact_source_version": "Triton Voyager 2 Global Color Mosaic 600m",
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": null,
       "open_items": [
-        "Author citation is required: the search summary lists the Lunar and Planetary Institute as primary author and Paul Schenk as originator (2014-08-21). Copy the page's citation verbatim.",
-        "Because the listed author is not USGS, confirm on the page that its Use/Access Constraints still say public domain.",
-        "Do not mix it up with the 1998 'Triton Voyager 2 Global Color Orthomosaic 600m' (credited to T. Becker).",
-        "Read the product page's Access/Use Constraints verbatim (pages answered 403 here).",
-        "Record the exact download file name and size.",
-        "Fill input_sha256 with the SHA-256 of the exact downloaded file."
+        "Record the exact file actually used by the 1.0 model and compare it with the reference hash (a resized or re-encoded copy will differ: then record the official original and the change).",
+        "Keep the author citation with every use (Use Constraints: Please cite authors).",
+        "Do not mix it up with the 1998 'Triton Voyager 2 Global Color Orthomosaic 600m' (credited to T. Becker)."
       ],
       "evidence": [
         {
@@ -897,9 +1125,31 @@
           "ref": "sources.USGS"
         },
         {
-          "kind": "WEB_SEARCH_SUMMARY",
+          "kind": "OFFICIAL_PAGE",
           "ref": "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m",
-          "note": "Search summary of the product record: LPI primary author, Paul Schenk originator, published 2014-08-21."
+          "retrieved": "2026-12-22",
+          "page_sha256": "78feb75b6d74d1718121084efa1201684a8c064da283b595043d61807ff44040",
+          "quote": "Primary Authors: Lunar and Planetary Institute; Originators: NASA, Jet Propulsion Laboratory, Dr. Paul Schenk; Publisher: USGS Astrogeology Science Center; Publication Date: 2014-08-21; Access Constraints: public domain; Use Constraints: Please cite authors; Edition Name: PIA18668; \"Originally released in the PDS Photojpurnal as file PIA18668 (NASA JPL, 2014).\""
+        }
+      ],
+      "input_files": [
+        {
+          "role": "texture",
+          "expected_file": "Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+          "provenance_prefixes": [
+            "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif"
+          ],
+          "reference_sha256": "f20ed332e85df469725629b81d3a73ad026897fe561ec59d6245d249a09507db",
+          "reference_bytes": 299994887,
+          "reference_evidence": {
+            "kind": "OFFICIAL_DOWNLOAD",
+            "url": "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+            "retrieved": "2026-12-22",
+            "bytes": 299994887,
+            "last_modified": "Thu, 10 Nov 2022 06:11:46 GMT",
+            "etag": "\"95745cea562927d8592440c9714a460b-36\"",
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
+          }
         }
       ]
     },
@@ -916,8 +1166,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "The credited DOI 10.26007/qc8b-6p65 identifies the geophysics collection (mosaics, topographic maps, bond albedo maps). The global colour maps are a different collection, DOI 10.26007/mc7j-ef52 (composition). Which product the model used is not known, and no rights statement was read.",
       "open_items": [
@@ -945,7 +1193,8 @@
         "other_doi_collection": "urn:nasa:pds:nh_derived:plutosystem_composition::1.0",
         "other_doi_kind": "composition",
         "result": "MISMATCH_UNRESOLVED"
-      }
+      },
+      "input_files": []
     },
     {
       "set": "unresolved",
@@ -960,8 +1209,6 @@
       "attribution_template": null,
       "modification_template": null,
       "exact_source_version": null,
-      "repo_recorded_source_sha256": null,
-      "input_sha256": null,
       "approval": "NOT_APPROVED",
       "hold_reason": "The credited DOI 10.26007/qc8b-6p65 identifies the geophysics collection (mosaics, topographic maps, bond albedo maps). The global colour maps are a different collection, DOI 10.26007/mc7j-ef52 (composition). Which product the model used is not known, and no rights statement was read.",
       "open_items": [
@@ -989,7 +1236,71 @@
         "other_doi_collection": "urn:nasa:pds:nh_derived:plutosystem_composition::1.0",
         "other_doi_kind": "composition",
         "result": "MISMATCH_UNRESOLVED"
-      }
+      },
+      "input_files": []
+    }
+  ],
+  "revision": "R2 (m5d/asset-credit-preflight-r2)",
+  "held_outside_record": [
+    {
+      "body_id": "miranda",
+      "status": "HOLD",
+      "reason": "Kept on HOLD from the registry R2 review; not a credit candidate in this record.",
+      "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: R2 Uranian five stay HOLD."
+        }
+      ]
+    },
+    {
+      "body_id": "ariel",
+      "status": "HOLD",
+      "reason": "Kept on HOLD from the registry R2 review; not a credit candidate in this record.",
+      "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: R2 Uranian five stay HOLD."
+        }
+      ]
+    },
+    {
+      "body_id": "umbriel",
+      "status": "HOLD",
+      "reason": "Kept on HOLD from the registry R2 review; not a credit candidate in this record.",
+      "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: R2 Uranian five stay HOLD."
+        }
+      ]
+    },
+    {
+      "body_id": "titania",
+      "status": "HOLD",
+      "reason": "Kept on HOLD from the registry R2 review; not a credit candidate in this record.",
+      "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: R2 Uranian five stay HOLD."
+        }
+      ]
+    },
+    {
+      "body_id": "oberon",
+      "status": "HOLD",
+      "reason": "Kept on HOLD from the registry R2 review; not a credit candidate in this record.",
+      "evidence": [
+        {
+          "kind": "USER_BRIEF",
+          "ref": "task brief 2026-12-22 (independent Windows/D review of 3e90b5da)",
+          "note": "Independent review: R2 Uranian five stay HOLD."
+        }
+      ]
     }
   ]
 }
