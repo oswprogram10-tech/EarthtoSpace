@@ -167,7 +167,8 @@ ns = mod.__dict__
 exec(compile(src, mod.__file__, "exec"), ns)
 t = time.perf_counter()
 value = int(ns["kernel"](1000))
-print(json.dumps({"value": value, "seconds": round(time.perf_counter() - t, 3)}))
+cache_path = str(getattr(getattr(ns["kernel"], "_cache", None), "_cache_path", ""))   # where Numba really keeps this kernel
+print(json.dumps({"value": value, "seconds": round(time.perf_counter() - t, 3), "cache_path": cache_path}))
 '''
 
 
@@ -191,8 +192,8 @@ def test_diagnosis_numbas_own_locators_ignore_the_chosen_folder_for_a_program_wi
     r = _run_program(tmp_path, "default", work, cache, home)
     assert r.returncode == 0, r.stderr[-600:]
     assert _nb(cache) == []                      # the folder that was chosen stays EMPTY (the observed 0 files)
-    elsewhere = _nb(home) + _nb(work)
-    assert elsewhere                             # ... while Numba wrote the cache somewhere else (user-wide folder or the working folder)
+    where = json.loads(r.stdout)["cache_path"]   # ... while Numba keeps the kernel somewhere else (the platform's user-wide folder)
+    assert where and not os.path.abspath(where).startswith(str(cache)), where
 
 
 def test_the_packaged_locator_puts_every_cache_file_in_the_chosen_folder_and_nowhere_else(tmp_path):
@@ -202,6 +203,7 @@ def test_the_packaged_locator_puts_every_cache_file_in_the_chosen_folder_and_now
     r = _run_program(tmp_path, "packaged", work, cache, home)
     assert r.returncode == 0, r.stderr[-600:]
     names = _nb(cache)
+    assert os.path.abspath(json.loads(r.stdout)["cache_path"]).startswith(str(cache))
     assert names and all(n.startswith("frozen_app_kernels/") for n in names)   # one folder per module name: no path of any machine
     assert _nb(home) == [] and _nb(work) == [] and not (work / "numba").exists() and not (home / ".cache" / "numba").exists()
 
