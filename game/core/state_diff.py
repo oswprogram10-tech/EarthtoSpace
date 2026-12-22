@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from game.core.buildings import construction_note, get_construction_spec
 from game.core.commands import SafetyMode
 from game.core.constants import (
     ESCROW_IN_TRANSIT,
@@ -178,6 +179,7 @@ class BuildingSummary:
     # player cannot switch it now ("" = can)
     pilot_pm: str = ""
     pilot_lock: str = ""
+    build_note: str = ""  # the player's own buildings: waiting expansion, why it stands still, or the era limit
 
 
 @dataclass(frozen=True, slots=True)
@@ -737,6 +739,10 @@ def build_state_diff(
     node_lens_scalars = np.zeros((n_r, 4), dtype=np.float32)
     node_flags = np.zeros(n_r, dtype=np.int32)
 
+    projects_of: dict[int, list[dict]] = {}  # building -> its waiting expansion orders, in queue order
+    for q in st.construction_queue:
+        projects_of.setdefault(int(q["building_id"]), []).append(q)
+
     # ETS-M45-R6-UI: each region's map provinces by permanent uid, in province index order
     prov_rid = np.asarray(st.province_region_id)
     prov_uid = np.asarray(st.province_uid)
@@ -782,6 +788,8 @@ def build_state_diff(
                     is_bankrupt=bool(st.bldg_is_bankrupt[b] != 0),
                     pilot_pm=pilot_pm,
                     pilot_lock=pilot_lock,
+                    build_note=(construction_note(projects_of.get(b, []), get_construction_spec(b_key), int(st.era))
+                                if oc == p_cid else ""),
                 )
             )
 

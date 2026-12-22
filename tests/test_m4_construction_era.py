@@ -138,3 +138,59 @@ def test_order_refusals_are_told_in_korean():
     codes = set(re.findall(r'_reject\(cmd, "([A-Z_]+)"\)', branch))
     assert codes == set(BUILD_REJECT_REASON_TEXT)
     assert all(re.search("[가-힣]", build_reject_text(c)) for c in codes)
+
+
+# ------------------------------------------------------------------------------------------- what the screen says
+def _summary(diff, bldg_id):
+    return next(b for r in diff.regions for b in r.buildings if b.bldg_id == bldg_id)
+
+
+def test_building_note_says_era_limit_progress_and_shortage(monkeypatch):
+    from game.core.state_diff import build_state_diff
+
+    core = SimulationCore.load_scenario(S1836, seed=42)
+    st = core.state
+    at4 = {st.bldg_idx_to_key[i]: i for i in range(st.bldg_id.shape[0]) if int(st.bldg_region_id[i]) == 4}
+    limit = build_reject_text(LOCK)
+    d = build_state_diff(core, player_country_id=0)
+    assert _summary(d, at4[FAB]).build_note == _summary(d, at4[POWER]).build_note == limit
+    assert _summary(d, at4[FARM]).build_note == ""
+    # another country's building carries no order note
+    other = next(i for i in range(st.bldg_id.shape[0])
+                 if int(st.region_owner_country_id[int(st.bldg_region_id[i])]) == 1 and st.bldg_idx_to_key[i] == FAB)
+    assert _summary(d, other).build_note == ""
+
+    _order(core, 4, FARM)
+    core.step_week()
+    note = _summary(build_state_diff(core, player_country_id=0), at4[FARM]).build_note
+    assert re.fullmatch(r"증설 공사 \d+%", note)
+
+    with monkeypatch.context() as m:  # an old game's waiting order
+        m.setitem(MATERIAL_UNLOCK_ERA, ALLOYS, 1)
+        _order(core, 4, FAB)
+        core.step_week()
+    note = _summary(build_state_diff(core, player_country_id=0), at4[FAB]).build_note
+    assert note == f"증설 공사 0% — 멈춤: '우주 합금' 재화 부족\n이 공사는 끝날 수 없습니다. {limit}"
+
+
+def test_region_panel_shows_the_note_of_the_selected_building():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    from game.core.state_diff import build_state_diff
+    from game.ui.panels.region_inspector import RegionInspectorPanel
+
+    app = QApplication.instance() or QApplication([])
+    core = SimulationCore.load_scenario(S1836, seed=42)
+    panel = RegionInspectorPanel()
+    diff = build_state_diff(core, player_country_id=0)
+    panel.update_state(diff)
+    panel.set_selected_region(4)
+    table, label = panel._bldg_table, panel._build_note_lbl
+    keys = [table.item(r, 0).data(256).key for r in range(table.rowCount())]
+    table.selectRow(keys.index(FAB))
+    assert not label.isHidden() and "Era 3부터" in label.text()
+    table.selectRow(keys.index(FARM))
+    assert label.isHidden() and label.text() == ""
+    panel.deleteLater()
+    app.processEvents()

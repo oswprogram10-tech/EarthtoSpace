@@ -255,6 +255,27 @@ def build_reject_text(reason: str) -> str:
     return BUILD_REJECT_REASON_TEXT.get(str(reason), str(reason))
 
 
+_STALL_TEXT = {"PAUSED": "건설 일시 중지", "INSUFFICIENT_ESCROW": "공사비 부족", "NO_MATERIALS": "자재 부족"}
+
+
+def construction_note(projects: list[dict], spec: BuildingConstructionSpec | None, era: int) -> str:
+    """What the player should know about one building's expansion ("" = nothing): the orders waiting in the queue,
+    their progress and the last recorded reason they stand still, and whether this era can supply it at all."""
+    lock = "" if spec is None else (material_era_reject(spec, era) or "")
+    lines = []
+    for q in projects:
+        why = str(q.get("stalled_reason", ""))
+        if why.startswith("MISSING_"):
+            code = why[len("MISSING_"):]
+            why = f"'{GOOD_DISPLAY_NAMES.get(code, code)}' 재화 부족"
+        why = _STALL_TEXT.get(why, why)
+        pct = 100.0 * float(q["points_done"]) / max(1e-9, float(q["required_points"]))
+        lines.append(f"증설 공사 {min(100.0, pct):.0f}%" + (f" — 멈춤: {why}" if why else ""))
+    if lock:
+        lines.append(("이 공사는 끝날 수 없습니다. " if projects else "") + build_reject_text(lock))
+    return "\n".join(lines)
+
+
 def material_era_reject(spec: BuildingConstructionSpec, era: int) -> str | None:
     lock = material_era_lock(spec, era)
     return None if lock is None else f"{MATERIAL_ERA_LOCKED}:{GOOD_CODE_BY_ID[lock[0]]}:{lock[1]}"
