@@ -127,8 +127,11 @@ class BodyAssetRegistry:
         """Exactly the receipt this registry would issue now (issuer, generation, fingerprint and every field)."""
         if type(model) is not BodyModel or not isinstance(model.body_id, str) or model.issuer != self._token:
             return False
-        level = model.level
-        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level < len(C.GLB_LODS):
+        # R4: exact ints in range, before anything is looked up. False == 0 == 0.0, so the comparison below would take
+        # them for the issued numbers, and Report.read would refuse the odd LOD at the cost of the real level.
+        level, lod, generation = model.level, model.lod, model.generation
+        if not (type(level) is type(lod) is type(generation) is int
+                and 0 <= level < len(C.GLB_LODS) and lod in C.GLB_LODS and generation >= 0):
             return False
         return model == self._issue(model.body_id, level)
 

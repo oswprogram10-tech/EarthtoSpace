@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import body_asset_fixtures as F
+import numpy as np
 import pytest
 
 from game.body_assets import contract as C
@@ -746,6 +747,43 @@ def test_level_and_lod_must_belong_together(env):
     assert (fine.lod, fine.level, coarse.lod, coarse.level) == (0, 2, 2, 0)
     assert reg.read(dataclasses.replace(fine, lod=coarse.lod)) is None  # LOD2 bytes for a "finest" receipt
     assert reg.read(dataclasses.replace(fine, level=coarse.level, lod=fine.lod)) is None
+
+
+# R4: False == 0 == 0.0 and True == 1 == 1.0, so an equal number of another type is not the issued one
+ODD = [False, True, 0.0, 1.0, 2.0, -1, 3, 10**30, -10**30, float("nan"), float("inf"), "0", None, np.int64(0), np.int64(1)]
+
+
+@pytest.mark.parametrize("generation", [0, 1])
+@pytest.mark.parametrize("name", ["lod", "level", "generation"])
+def test_a_number_of_another_type_or_out_of_range_reaches_no_file_and_drops_nothing(env, monkeypatch, name, generation):
+    reg = R.BodyAssetRegistry.from_env(env)
+    rep = reg._rep
+    assert reg.available("io") == YES
+    if generation:
+        rep.drop("io", 99)  # no level has this LOD: only the generation moves on
+    good = [reg.model("io", k) for k in range(3)]
+    assert [m.generation for m in good] == [generation] * 3 and len({m.lod for m in good}) == 3
+    before = (dict(rep.usable), dict(rep.epoch), list(rep.issues))
+    calls = []
+    with monkeypatch.context() as patch:
+        patch.setattr(rep, "read", lambda *a: calls.append(("read", a)))
+        patch.setattr(rep, "drop", lambda *a: calls.append(("drop", a)))
+        for m in good:
+            for odd in ODD:
+                assert reg.read(dataclasses.replace(m, **{name: odd})) is None, (m.level, odd)
+    assert calls == [] and before == (rep.usable, rep.epoch, rep.issues)
+    assert reg.available("io") == YES and [reg.model("io", k) for k in range(3)] == good
+    assert all(reg.read(m)[:4] == b"glTF" for m in good)  # the issued receipts are as good as before
+
+
+@pytest.mark.parametrize("change", [{"generation": False}, {"generation": 0.0}, {"lod": False}, {"lod": 0.0}])
+def test_the_windows_review_cases_of_r3(env, change):
+    reg = R.BodyAssetRegistry.from_env(env)
+    fine = reg.model("io", 2)
+    assert (fine.lod, fine.generation) == (0, 0)
+    assert dataclasses.replace(fine, **change) == fine  # equal, and still not the receipt
+    assert reg.read(dataclasses.replace(fine, **change)) is None
+    assert reg.available("io") == YES and reg.read(fine) is not None
 
 
 def test_a_hand_made_or_subclassed_receipt_is_refused(env):
