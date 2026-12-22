@@ -1,4 +1,4 @@
-"""Read-only checker for the 1.0 body-asset credit candidates (m5d/asset-credit-preflight-r3).
+"""Read-only checker for the 1.0 body-asset credit candidates (m5d/asset-credit-preflight-r4).
 
     python tools/asset_credit_candidates_check.py check   [--file docs/m5d_asset_credits_r1_candidates.json]
     python tools/asset_credit_candidates_check.py compare --inputs <inputs.json> [--file ...]
@@ -13,6 +13,14 @@ bound to its body and product and to the exact source URLs approved for that one
 evidence; no URL approved for two files). A recorded reference hash always comes with evidence: the exact JSON field of a
 repository record (``source.sha256``, never any other hash in that file, with the record's body and source URL checked
 too), or an official download with URL, calendar date and size, plus a same-hash download for every alias.
+
+The record is an editable file, so it is not trusted on its own (R4). ``ANCHORS`` below, in this tool's code, fixes for
+every candidate row its body, its source (issuer) and its exact set of file roles, and for the six files whose source is
+known (Pallas, Hygiea and the four USGS mosaics) the exact file name, source URLs (sanctioned aliases included), SHA-256,
+size and, for USGS, the product page. ``check`` reports any difference between the record and the anchors, and ``compare``
+judges every input against the anchors themselves, so changing a role, or swapping one body's file evidence for
+another's, in both the record and the input still fails. A file whose source is unknown has no anchor: it can never be
+VERIFIED, and nothing is invented for it. Adding a source means changing the record and ``ANCHORS`` together, in review.
 
 ``compare`` takes a JSON file the reviewer writes from the real input files:
 
@@ -45,6 +53,9 @@ import json
 import re
 import sys
 from pathlib import Path, PureWindowsPath
+from types import MappingProxyType
+from typing import NamedTuple
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = ROOT / "docs" / "m5d_asset_credits_r1_candidates.json"
@@ -75,6 +86,70 @@ REQUIRED_ROLES = {"sss.earth": ("day", "clouds"), "sss.venus": ("surface", "atmo
 URANIAN_FIVE = ("miranda", "ariel", "umbriel", "titania", "oberon")
 TRITON_AUTHORS = ("Lunar and Planetary Institute", "Paul Schenk", "PIA18668")
 
+# Who may issue a source file, by the row's source: the hosts its file URLs may point at (R4).
+ISSUER_FILE_HOSTS = MappingProxyType({
+    "SSS": ("www.solarsystemscope.com",),
+    "DAMIT": ("damit.cuni.cz",),
+    "USGS": ("planetarymaps.usgs.gov", "asc-pds-services.s3.us-west-2.amazonaws.com"),
+})
+SOURCE_ROLES = MappingProxyType({"SSS": frozenset({"texture", "day", "clouds", "surface", "atmosphere"}),
+                                 "DAMIT": frozenset({"shape"}), "USGS": frozenset({"texture"})})
+
+
+class FileAnchor(NamedTuple):
+    """The approved, immutable identity of one source file. urls[0] is the PRIMARY URL, the rest sanctioned aliases."""
+    file: str
+    urls: tuple
+    sha256: str
+    bytes: int | None  # None when no size is recorded independently (then compare says UNVERIFIED, never VERIFIED)
+    page: str | None = None
+
+
+class RowAnchor(NamedTuple):
+    body: str
+    source: str
+    roles: MappingProxyType  # role -> FileAnchor, or None when the source file is not known yet
+
+
+def _usgs(tif: str, sha: str, size: int, slug: str) -> FileAnchor:
+    return FileAnchor(tif, (f"https://planetarymaps.usgs.gov/mosaic/{tif}",
+                            f"https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/{tif}"),
+                      sha, size, f"https://astrogeology.usgs.gov/search/map/{slug}")
+
+
+def _row_anchor(body: str, source: str, **roles) -> RowAnchor:
+    return RowAnchor(body, source, MappingProxyType(roles))
+
+
+_SSS_BODIES = ("sun", "mercury", "venus", "earth", "moon", "mars", "jupiter", "saturn", "uranus", "neptune")
+_SSS_ROLES = {"earth": ("day", "clouds"), "venus": ("surface", "atmosphere")}
+ANCHORS = MappingProxyType({
+    **{f"sss.{b}": _row_anchor(b, "SSS", **dict.fromkeys(_SSS_ROLES.get(b, ("texture",)))) for b in _SSS_BODIES},
+    "damit.psyche": _row_anchor("psyche", "DAMIT", shape=None),
+    "damit.pallas": _row_anchor("pallas", "DAMIT", shape=FileAnchor(
+        "shape.txt", ("https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt",),
+        "43a882fc1ced4d291b4fc566c4a8e17531f484dedf4d8e998f0ec1899122f3a6", None)),
+    "damit.hygiea": _row_anchor("hygiea", "DAMIT", shape=FileAnchor(
+        "shape.txt", ("https://damit.cuni.cz/projects/damit/stored_files/open/50790/shape.txt",),
+        "783fd95c7e95e46957f1603eae6cc6829b08228146d956702ff0df72324c53f2", None)),
+    "usgs.io": _row_anchor("io", "USGS", texture=_usgs(
+        "Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+        "135f88cb645bfdb4e045b380971ab2ba14e230590c96c9c86cfe7310fda881ac", 196637696,
+        "io_galileo_ssi_voyager_color_merged_global_mosaic_1km")),
+    "usgs.ganymede": _row_anchor("ganymede", "USGS", texture=_usgs(
+        "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+        "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33", 199204541,
+        "ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km")),
+    "usgs.callisto": _row_anchor("callisto", "USGS", texture=_usgs(
+        "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+        "e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3", 114640717,
+        "callisto_galileo_voyager_global_mosaic_1km")),
+    "usgs.triton": _row_anchor("triton", "USGS", texture=_usgs(
+        "Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+        "f20ed332e85df469725629b81d3a73ad026897fe561ec59d6245d249a09507db", 299994887,
+        "triton_voyager_2_global_color_mosaic_600m")),
+})
+
 PASS, UNVERIFIED, HOLD = "PASS", "UNVERIFIED", "HOLD"
 _RANK = {PASS: 0, UNVERIFIED: 1, HOLD: 2}
 VERIFIED = "VERIFIED"
@@ -82,7 +157,7 @@ VERIFIED = "VERIFIED"
 RESULTS = {
     "VERIFIED": PASS,
     "MISSING_INPUT": UNVERIFIED, "MISSING_PROVENANCE": UNVERIFIED, "NO_REFERENCE": UNVERIFIED,
-    "NO_REFERENCE_SIZE": UNVERIFIED, "NO_APPROVED_SOURCE": UNVERIFIED,
+    "NO_REFERENCE_SIZE": UNVERIFIED, "NO_APPROVED_SOURCE": UNVERIFIED, "NOT_ANCHORED": UNVERIFIED,
     "BAD_ENTRY": HOLD, "BAD_HASH": HOLD, "DIFFERS_FROM_REFERENCE": HOLD, "SIZE_MISMATCH": HOLD,
     "NAME_MISMATCH": HOLD, "SOURCE_NOT_OFFICIAL": HOLD, "BAD_PROVENANCE": HOLD, "MULTIPLE_FILES_FOR_ROLE": HOLD,
     "UNKNOWN_ROLE": HOLD, "UNKNOWN_ROW": HOLD, "HOLD_ROW_INPUT": HOLD, "DUPLICATE_HASH": HOLD,
@@ -90,7 +165,7 @@ RESULTS = {
 }
 _ORDER = ["BAD_ENTRY", "MULTIPLE_FILES_FOR_ROLE", "BAD_HASH", "DIFFERS_FROM_REFERENCE", "SIZE_MISMATCH",
           "NAME_MISMATCH", "SOURCE_NOT_OFFICIAL", "BAD_PROVENANCE", "DUPLICATE_HASH", "MISSING_PROVENANCE",
-          "NO_REFERENCE", "NO_REFERENCE_SIZE", "NO_APPROVED_SOURCE", "VERIFIED"]
+          "NO_REFERENCE", "NOT_ANCHORED", "NO_REFERENCE_SIZE", "NO_APPROVED_SOURCE", "VERIFIED"]
 
 
 class DuplicateKey(ValueError):
@@ -277,10 +352,60 @@ def _check_files(r: dict, p: list[str], root: Path) -> None:
         _check_reference(rid, role, f, p, root)
 
 
-def check(doc: dict, known_bodies: set[str] | None = None, root: Path = ROOT) -> list[str]:
-    """Problems found; an empty list means the document is a well-formed research record."""
+def _host(url) -> str:
+    try:
+        return (urlsplit(url).hostname or "") if isinstance(url, str) else ""
+    except ValueError:
+        return ""
+
+
+def _check_anchors(doc: dict, anchors, p: list[str]) -> None:
+    """The editable record must agree with the anchors in this code: body, issuer, roles, and known file identities."""
+    rows = {r.get("id"): r for r in doc.get("rows") or [] if r.get("status") == "CANDIDATE"}
+    for rid in sorted(set(rows) - set(anchors), key=str):
+        p.append(f"{rid}: candidate row has no anchor in the tool (rows are fixed in ANCHORS)")
+    for rid, a in anchors.items():
+        r = rows.get(rid)
+        if r is None:
+            p.append(f"{rid}: anchored candidate row is missing or not a candidate")
+            continue
+        if r.get("body_id") != a.body or r.get("source") != a.source:
+            p.append(f"{rid}: body/source {r.get('body_id')!r}/{r.get('source')!r} is not the anchored "
+                     f"{a.body!r}/{a.source!r}")
+        slots = {f.get("role"): f for f in r.get("input_files") or [] if isinstance(f, dict)}
+        if set(slots) != set(a.roles):
+            p.append(f"{rid}: file roles {sorted(map(str, slots))} are not the anchored {sorted(a.roles)}")
+        hosts = ISSUER_FILE_HOSTS.get(a.source, ())
+        for role, f in slots.items():
+            if role not in SOURCE_ROLES.get(a.source, ()):
+                p.append(f"{rid}/{role}: role {role!r} is not a {a.source} file role")
+            if f.get("body_id") != a.body:
+                p.append(f"{rid}/{role}: file body {f.get('body_id')!r} is not the anchored {a.body!r}")
+            ev = f.get("reference_evidence") if isinstance(f.get("reference_evidence"), dict) else {}
+            for url in approved_urls(f) + ([ev["url"]] if ev.get("url") else []) + \
+                    [d.get("url") for d in ev.get("alias_downloads") or [] if isinstance(d, dict)]:
+                if _host(url) not in hosts:
+                    p.append(f"{rid}/{role}: {url} is not issued by {a.source} ({', '.join(hosts)})")
+            fa = a.roles.get(role)
+            if fa is None:
+                continue  # source unknown: nothing to compare with, and compare will not verify it
+            for key, got, want in (("expected_file", f.get("expected_file"), fa.file),
+                                   ("approved_source_urls", tuple(approved_urls(f)), fa.urls),
+                                   ("reference_sha256", f.get("reference_sha256"), fa.sha256),
+                                   ("reference_bytes", f.get("reference_bytes"), fa.bytes)):
+                if got != want:
+                    p.append(f"{rid}/{role}: {key} is not the anchored value for {a.body} {role}")
+            if fa.page and not any(e.get("kind") == "OFFICIAL_PAGE" and e.get("ref") == fa.page
+                                   for e in r.get("evidence") or []):
+                p.append(f"{rid}: no OFFICIAL_PAGE evidence from the anchored product page {fa.page}")
+
+
+def check(doc: dict, known_bodies: set[str] | None = None, root: Path = ROOT, anchors=None) -> list[str]:
+    """Problems found; an empty list means the document is a well-formed research record that agrees with ANCHORS."""
     known_bodies = body_ids() if known_bodies is None else known_bodies
+    anchors = ANCHORS if anchors is None else anchors
     p: list[str] = []
+    _check_anchors(doc, anchors, p)
     if doc.get("schema") != SCHEMA:
         p.append(f"schema is not {SCHEMA}")
     for s in _strings(doc):
@@ -460,13 +585,22 @@ def _judge_file(slot: dict, given) -> tuple[str, list[str]]:
     return worst, [reasons[k] for k in sorted(reasons, key=_ORDER.index)]
 
 
-def compare(doc: dict, inputs) -> tuple[list[dict], str]:
+def _anchored_slot(fa) -> dict:
+    """What compare judges an input against: the anchor, never the editable record."""
+    if fa is None:
+        return {"reference_sha256": None, "reference_bytes": None, "expected_file": None, "approved_source_urls": []}
+    return {"reference_sha256": fa.sha256, "reference_bytes": fa.bytes, "expected_file": fa.file,
+            "approved_source_urls": [{"url": u} for u in fa.urls]}
+
+
+def compare(doc: dict, inputs, anchors=None) -> tuple[list[dict], str]:
     """One item per required input file (plus one per stray input); the overall verdict is PASS, UNVERIFIED or HOLD.
 
-    Only PASS means every required file of every candidate row matched a recorded reference with official provenance.
+    Only PASS means every required file of every anchored row matched its anchored source file, and the record agrees.
     """
+    anchors = ANCHORS if anchors is None else anchors
     out: list[dict] = []
-    problems = check(doc)
+    problems = check(doc, anchors=anchors)
     if problems:
         out.append({"id": "(record)", "role": None, "file": None, "result": "RECORD_PROBLEM",
                     "reasons": problems})
@@ -480,33 +614,36 @@ def compare(doc: dict, inputs) -> tuple[list[dict], str]:
         given_rows = inputs["rows"]
     rows = {r.get("id"): r for r in doc.get("rows") or []}
     seen_hash: dict[str, list[int]] = {}
-    for rid, r in rows.items():
-        if r.get("status") != "CANDIDATE":
-            continue
+    for rid, a in anchors.items():
         g = given_rows.get(rid)
         if g is not None and not isinstance(g, dict):
             out.append({"id": rid, "role": None, "file": None, "result": "BAD_ENTRY",
                         "reasons": ["row entry must map roles to files"]})
             g = {}
         g = g or {}
-        slots = r.get("input_files") or []
-        for slot in slots:
-            role = slot.get("role")
+        record = {f.get("role"): f for f in (rows.get(rid) or {}).get("input_files") or [] if isinstance(f, dict)}
+        for role, fa in a.roles.items():
             given = g.get(role)
-            result, reasons = _judge_file(slot, given)
+            result, reasons = _judge_file(_anchored_slot(fa), given)
+            if fa is None and (record.get(role) or {}).get("reference_sha256") and given is not None:
+                reasons = reasons + ["the record names a reference, but this file has no anchor in the tool: "
+                                     "it is not verified"]
+                if RESULTS[result] == PASS:
+                    result = "NOT_ANCHORED"
             name = given.get("file") if isinstance(given, dict) else None
             out.append({"id": rid, "role": role, "file": _base(name) if isinstance(name, str) else None,
                         "result": result, "reasons": reasons})
             sha = given.get("sha256") if isinstance(given, dict) else None
             if isinstance(sha, str) and SHA.match(sha):
                 seen_hash.setdefault(sha, []).append(len(out) - 1)
-        for role in sorted(set(g) - {s.get("role") for s in slots}, key=str):
+        for role in sorted(set(g) - set(a.roles), key=str):
             out.append({"id": rid, "role": role, "file": None, "result": "UNKNOWN_ROLE",
-                        "reasons": [f"{rid} needs only {[s.get('role') for s in slots]}; this input is not compared"]})
-    for rid in sorted(set(given_rows) - set(rows), key=str):
+                        "reasons": [f"{rid} needs only {sorted(a.roles)}; this input is not compared"]})
+    held = {k for k, r in rows.items() if r.get("status") != "CANDIDATE"} - set(anchors)
+    for rid in sorted(set(given_rows) - set(anchors) - held, key=str):
         out.append({"id": rid, "role": None, "file": None, "result": "UNKNOWN_ROW",
                     "reasons": ["no such row; this input is not compared"]})
-    for rid in sorted(set(given_rows) & {k for k, r in rows.items() if r.get("status") != "CANDIDATE"}, key=str):
+    for rid in sorted(set(given_rows) & held, key=str):
         out.append({"id": rid, "role": None, "file": None, "result": "HOLD_ROW_INPUT",
                     "reasons": ["this row is on HOLD and is never compared; remove the input"]})
     for sha, idx in seen_hash.items():
@@ -515,7 +652,7 @@ def compare(doc: dict, inputs) -> tuple[list[dict], str]:
                 out[i]["result"] = "DUPLICATE_HASH" if RESULTS[out[i]["result"]] != HOLD else out[i]["result"]
                 out[i]["reasons"] = out[i]["reasons"] + [f"the same sha256 is given for {len(idx)} different files"]
     verdict = _worst(x["result"] for x in out)
-    if not any(r.get("status") == "CANDIDATE" for r in rows.values()):
+    if not anchors:
         verdict = max(verdict, UNVERIFIED, key=_RANK.__getitem__)
     return out, verdict
 

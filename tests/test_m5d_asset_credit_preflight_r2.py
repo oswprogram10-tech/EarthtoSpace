@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+import asset_credit_anchor_fixtures as AF
+
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "m5d_asset_credits_r1_candidates.json"
 _spec = importlib.util.spec_from_file_location("asset_credit_candidates_check_r2",
@@ -58,7 +60,7 @@ def _inputs_for(doc, *, fake_for_missing=True):
 
 
 @pytest.fixture()
-def full(doc):
+def full(doc, monkeypatch):
     """A copy of the record in which every file has an OFFICIAL_DOWNLOAD reference, and the inputs that match it."""
     d = copy.deepcopy(doc)
     for n, (r, f) in enumerate(_slots(d), start=1):
@@ -75,6 +77,9 @@ def full(doc):
             f["reference_bytes"] = 20_000 + n
             f["reference_evidence"] = {"kind": "OFFICIAL_DOWNLOAD", "url": T.approved_urls(f)[0],
                                        "retrieved": DAY, "bytes": 20_000 + n}
+    # R4: compare judges against anchors, not the editable record. The synthetic copy gets anchors fixed from itself,
+    # before any change a test makes; the real anchors only know six files.
+    monkeypatch.setattr(T, "ANCHORS", AF.anchors_from(T, d))
     assert T.check(d) == []
     return d, _inputs_for(d)
 
@@ -223,6 +228,8 @@ def test_no_reference_is_never_a_pass_even_with_full_provenance(full):
     d2 = copy.deepcopy(d)
     f = _row(d2, "sss.saturn")["input_files"][0]
     f["reference_sha256"] = f["reference_bytes"] = f["reference_evidence"] = None
+    f["approved_source_urls"] = []
+    T.ANCHORS = AF.anchors_from(T, d2)  # R4: Saturn's source is unknown again, so it has no anchor (monkeypatched)
     report, verdict = T.compare(d2, inputs)
     assert verdict == T.UNVERIFIED
     assert _by(report)[("sss.saturn", "texture")] == "NO_REFERENCE"

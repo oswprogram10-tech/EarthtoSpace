@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+import asset_credit_anchor_fixtures as AF
+
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "m5d_asset_credits_r1_candidates.json"
 _spec = importlib.util.spec_from_file_location("asset_credit_candidates_check_r3",
@@ -150,12 +152,13 @@ def test_swap_is_a_hold_even_when_everything_else_would_pass(doc):
         f["reference_bytes"] = size
         f["reference_evidence"] = {"kind": "OFFICIAL_DOWNLOAD", "url": T.approved_urls(f)[0], "retrieved": DAY,
                                    "bytes": size}
-    assert T.check(d) == []
+    anchors = AF.anchors_from(T, d)  # R4: sizes are synthetic, so the copy carries its own approved anchors
+    assert T.check(d, anchors=anchors) == []
     inputs = _actual_inputs(d)
-    report, _ = T.compare(d, inputs)
+    report, _ = T.compare(d, inputs, anchors=anchors)
     assert _by(report)[("damit.pallas", "shape")] == "VERIFIED"
     inputs["rows"]["damit.pallas"]["shape"]["source_url"] = HYGIEA_URL
-    report, verdict = T.compare(d, inputs)
+    report, verdict = T.compare(d, inputs, anchors=anchors)
     assert verdict == T.HOLD and _by(report)[("damit.pallas", "shape")] == "SOURCE_NOT_OFFICIAL"
 
 
