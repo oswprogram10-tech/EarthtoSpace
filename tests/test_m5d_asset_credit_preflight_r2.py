@@ -38,10 +38,8 @@ def _slots(doc):
 
 
 def _url(f):
-    ev = f.get("reference_evidence")
-    if ev:
-        return ev["url"]
-    return f["provenance_prefixes"][0] + "file.jpg"
+    urls = T.approved_urls(f)  # R3: exact approved URLs replace the R2 prefixes
+    return urls[0] if urls else "https://www.solarsystemscope.com/textures/file.jpg"
 
 
 def _inputs_for(doc, *, fake_for_missing=True):
@@ -65,11 +63,18 @@ def full(doc):
     d = copy.deepcopy(doc)
     for n, (r, f) in enumerate(_slots(d), start=1):
         if f["reference_sha256"] is None:
-            url = f["provenance_prefixes"][0] + f"{r['id']}_{f['role']}.jpg"
+            host = "https://damit.cuni.cz/projects/damit/" if r["source"] == "DAMIT" else \
+                "https://www.solarsystemscope.com/textures/"
+            url = host + f"{r['id']}_{f['role']}.jpg"
+            f["approved_source_urls"] = [{"url": url, "kind": "PRIMARY"}]
             f["reference_sha256"] = f"{0xA000 + n:064x}"
             f["reference_bytes"] = 10_000 + n
             f["reference_evidence"] = {"kind": "OFFICIAL_DOWNLOAD", "url": url, "retrieved": DAY,
                                        "bytes": 10_000 + n}
+        elif f["reference_bytes"] is None:  # R3: Pallas/Hygiea record no size; the synthetic copy gives one
+            f["reference_bytes"] = 20_000 + n
+            f["reference_evidence"] = {"kind": "OFFICIAL_DOWNLOAD", "url": T.approved_urls(f)[0],
+                                       "retrieved": DAY, "bytes": 20_000 + n}
     assert T.check(d) == []
     return d, _inputs_for(d)
 
@@ -87,7 +92,9 @@ def test_r1_defect_fake_hashes_with_two_matches_is_not_a_pass(doc):
     report, verdict = T.compare(doc, inputs)
     by = _by(report)
     assert verdict == T.UNVERIFIED
-    assert by[("damit.pallas", "shape")] == "VERIFIED" and by[("damit.hygiea", "shape")] == "VERIFIED"
+    # R3: the repository records no size for Pallas/Hygiea, so their size stays UNVERIFIED (was VERIFIED in R2)
+    assert by[("damit.pallas", "shape")] == "NO_REFERENCE_SIZE" and by[("damit.hygiea", "shape")] == "NO_REFERENCE_SIZE"
+    assert all(by[(f"usgs.{b}", "texture")] == "VERIFIED" for b in ("io", "ganymede", "callisto", "triton"))
     no_ref = [k for k, v in by.items() if v == "NO_REFERENCE"]
     assert len(no_ref) == 13  # 10 SSS rows = 12 files, plus Psyche
     assert {k[0] for k in no_ref} == {f"sss.{b}" for b in ("sun", "mercury", "venus", "earth", "moon", "mars",
@@ -355,17 +362,17 @@ def test_holds_unchanged_and_uranian_five_held(doc):
     (lambda d: _row(d, "nh.pluto").update(input_files=[{"role": "map"}]), "HOLD row lists input files"),
     (lambda d: _row(d, "sss.moon")["input_files"][0].update(reference_sha256="1" * 64), "without reference_evidence"),
     (lambda d: _row(d, "sss.moon")["input_files"][0].update(reference_sha256="1" * 64, reference_evidence={
-        "kind": "REPO_RECORD", "ref": "assets/bodies/body_asset_ids.json",
-        "url": "https://www.solarsystemscope.com/textures/m.jpg"}), "does not contain the reference hash"),
-    (lambda d: _row(d, "damit.pallas")["input_files"][0]["reference_evidence"].update(ref="../outside.json"),
+        "kind": "REPO_RECORD", "file": "assets/bodies/body_asset_ids.json", "sha256_path": "source.sha256",
+        "url_path": "source.url", "body_path": "body_id"}), "has no field source.sha256"),
+    (lambda d: _row(d, "damit.pallas")["input_files"][0]["reference_evidence"].update(file="../outside.json"),
      "names no file in this repository"),
     (lambda d: _row(d, "usgs.io")["input_files"][0]["reference_evidence"].update(bytes=1), "matching byte size"),
     (lambda d: _row(d, "usgs.io")["input_files"][0]["reference_evidence"].update(retrieved=None), "retrieved date"),
     (lambda d: _row(d, "usgs.io")["input_files"][0]["reference_evidence"].update(url="https://example.org/io.tif"),
-     "official prefixes"),
+     "not an approved source URL"),
     (lambda d: _row(d, "usgs.io")["input_files"][0].update(reference_sha256="XYZ"), "64-hex"),
     (lambda d: _row(d, "usgs.io")["input_files"][0].update(provenance_prefixes=["planetarymaps.usgs.gov"]),
-     "https://host/"),
+     "schema 2"),
     (lambda d: _row(d, "usgs.io")["input_files"][0].update(expected_file="mosaic/io.tif"), "bare file name"),
     (lambda d: _row(d, "sss.moon").update(input_sha256=None), "schema 1"),
     (lambda d: _row(d, "sss.sun").update(credit_candidate="Texture: Solar System Scope, CC BY 4.0"), "INOVE, NASA"),

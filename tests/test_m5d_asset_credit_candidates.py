@@ -81,7 +81,8 @@ def test_checker_catches_each_problem(doc, mutate, needle):
 
 def _entry(doc, rid, sha, name="shape.txt"):
     f = _row(doc, rid)["input_files"][0]
-    url = (f["reference_evidence"] or {}).get("url") or f["provenance_prefixes"][0] + name
+    urls = T.approved_urls(f)
+    url = urls[0] if urls else "https://www.solarsystemscope.com/textures/" + name
     return {f["role"]: {"file": f["expected_file"] or name, "sha256": sha, "bytes": f["reference_bytes"] or 100,
                         "source_url": url, "retrieved": "2026-12-22"}}
 
@@ -96,7 +97,7 @@ def test_compare_reports_match_missing_and_differs(doc):
     report, verdict = T.compare(doc, inputs)
     by_id = {(x["id"], x["role"]): x["result"] for x in report}
     assert verdict == T.HOLD
-    assert by_id[("damit.pallas", "shape")] == "VERIFIED"
+    assert by_id[("damit.pallas", "shape")] == "NO_REFERENCE_SIZE"  # R3: no recorded size, so not VERIFIED
     assert by_id[("damit.hygiea", "shape")] == "DIFFERS_FROM_REFERENCE"
     assert by_id[("usgs.io", "texture")] == "DIFFERS_FROM_REFERENCE"  # R2 records the official Io hash
     assert by_id[("sss.sun", "texture")] == "MISSING_INPUT"
@@ -108,7 +109,8 @@ def test_compare_never_passes_on_made_up_hashes(doc):
     sums = {r["id"]: {"file": r["id"], "sha256": "2" * 64} for r in doc["rows"] if r["status"] == "CANDIDATE"}
     assert T.compare(doc, sums)[1] == T.HOLD  # flat R1 form: no roles, no provenance
     rows = {r["id"]: {f["role"]: {"file": f["expected_file"] or "x.jpg", "sha256": "2" * 64, "bytes": 1,
-                                  "source_url": f["provenance_prefixes"][0], "retrieved": "2026-12-22"}
+                                  "source_url": (T.approved_urls(f) or ["https://example.org/x"])[0],
+                                  "retrieved": "2026-12-22"}
                       for f in r["input_files"]} for r in doc["rows"] if r["status"] == "CANDIDATE"}
     report, verdict = T.compare(doc, {"schema": T.INPUT_SCHEMA, "rows": rows})
     assert verdict == T.HOLD and all(x["result"] != "VERIFIED" for x in report)

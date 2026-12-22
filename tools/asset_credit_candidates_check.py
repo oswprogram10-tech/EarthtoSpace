@@ -1,16 +1,18 @@
-"""Read-only checker for the 1.0 body-asset credit candidates (m5d/asset-credit-preflight-r2).
+"""Read-only checker for the 1.0 body-asset credit candidates (m5d/asset-credit-preflight-r3).
 
     python tools/asset_credit_candidates_check.py check   [--file docs/m5d_asset_credits_r1_candidates.json]
     python tools/asset_credit_candidates_check.py compare --inputs <inputs.json> [--file ...]
 
-``check`` verifies that the candidate document stays a research record (schema 2): every row names a real body ID, a
+``check`` verifies that the candidate document stays a research record (schema 3): every row names a real body ID, a
 candidate carries license, credit, attribution and change wording plus an official link, a HOLD row says why, nothing is
 marked approved, no private Drive link or local path is present, every DAMIT row cites Ďurech et al. (2010) A&A 513 A46
 and the model's own paper (or an open item asking for it), Triton carries its author citation, the Pluto/Charon
 identifier mismatch stays unresolved, and the Uranian five stay on HOLD. It also checks the per-file evidence matrix:
-every candidate lists the input files it needs (Earth: day + clouds, Venus: surface + atmosphere, others one file), and a
-recorded reference hash always comes with evidence (a repository file that really contains that hash, or an official
-download with URL, date and size).
+every candidate lists the input files it needs (Earth: day + clouds, Venus: surface + atmosphere, others one file), each
+bound to its body and product and to the exact source URLs approved for that one file (an official alias only with
+evidence; no URL approved for two files). A recorded reference hash always comes with evidence: the exact JSON field of a
+repository record (``source.sha256``, never any other hash in that file, with the record's body and source URL checked
+too), or an official download with URL, calendar date and size, plus a same-hash download for every alias.
 
 ``compare`` takes a JSON file the reviewer writes from the real input files:
 
@@ -18,14 +20,17 @@ download with URL, date and size).
      "rows": {"<row id>": {"<role>": {"file": "<name>", "sha256": "<64 hex>", "bytes": <int>,
                                       "source_url": "<official URL>", "retrieved": "YYYY-MM-DD"}}}}
 
-It fails closed. A file is VERIFIED only when its hash equals the reference hash recorded in the document, and its name,
-size and official provenance agree. A hash with nothing to compare against is UNVERIFIED, never a pass: a well-formed
-SHA-256 proves nothing by itself. Every result line names one of three verdicts:
+It fails closed. A file is VERIFIED only when its hash equals the reference hash recorded in the document, its size
+equals an independently recorded size, its source URL is exactly one approved for that file, its date is a real calendar
+date and its name agrees. A hash with nothing to compare against is UNVERIFIED, never a pass: a well-formed SHA-256 proves
+nothing by itself. A size, or a source, that nothing records independently is UNVERIFIED too. Every result line names one of three verdicts:
 
     PASS        every required file of every candidate row is VERIFIED (inputs match recorded references; this is
                 still not a rights approval)
-    UNVERIFIED  nothing contradicts the record, but some file is missing, has no provenance or has no reference
-    HOLD        something contradicts the record or the input is malformed: wrong hash, size, name or source, an
+    UNVERIFIED  nothing contradicts the record, but some file is missing, has no provenance, or has no reference hash,
+                no recorded size or no approved source URL
+    HOLD        something contradicts the record or the input is malformed: wrong hash, size, name or source (any
+                URL not approved for that file, even another body's), a date that is not a calendar date, an
                 unknown row or role, input for a HOLD row, the same hash for two files, duplicate JSON keys
 
 Exit codes: 0 PASS, 1 HOLD (and any ``check`` problem), 3 UNVERIFIED. It never writes, downloads or approves anything,
@@ -35,6 +40,7 @@ and it prints file names only, never the folders they came from.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -44,7 +50,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = ROOT / "docs" / "m5d_asset_credits_r1_candidates.json"
 IDS_FILE = ROOT / "assets" / "bodies" / "body_asset_ids.json"
 
-SCHEMA = "ets.asset_credits.candidates/2"
+SCHEMA = "ets.asset_credits.candidates/3"
 INPUT_SCHEMA = "ets.asset_credits.inputs/1"
 STATUSES = {"CANDIDATE", "HOLD"}
 SETS = {"existing18", "new_usgs4", "unresolved"}
@@ -53,12 +59,16 @@ EXPECTED = {("existing18", "CANDIDATE"): 13, ("existing18", "HOLD"): 5, ("new_us
 PD_CC_LICENSES = {"CC-BY-4.0", "US-PUBLIC-DOMAIN-USGS"}
 EVIDENCE_KINDS = {"SOURCE_GROUP", "REPO_RECORD", "OFFICIAL_PAGE", "WEB_SEARCH_SUMMARY", "NOT_REACHABLE", "USER_BRIEF"}
 REFERENCE_KINDS = {"REPO_RECORD", "OFFICIAL_DOWNLOAD"}
+URL_KINDS = {"PRIMARY", "OFFICIAL_ALIAS"}
+# a repository record is read at these exact fields only: the source file it credits, never a derived output hash
+REPO_PATHS = {"sha256_path": "source.sha256", "url_path": "source.url", "body_path": "body_id"}
+INPUT_FIELDS = {"file", "sha256", "bytes", "source_url", "retrieved", "note"}
 PRIVATE_LINK = re.compile(r"drive\.google\.com|docs\.google\.com|googledrive://|drive\.usercontent\.google", re.I)
 LOCAL_PATH = re.compile(r"(?:^|[\s'\"(])(?:[A-Za-z]:[\\/]|\\\\[^\\]|/home/|/Users/|/mnt/[a-z]/|file://)")
 APPROVAL_WORDS = re.compile(r"^(CONFIRMED|APPROVED|ACTIVE|ON|VERIFIED|PASS)$", re.I)
 SHA = re.compile(r"^[0-9a-f]{64}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-PREFIX = re.compile(r"^https://[a-z0-9.-]+\.[a-z]{2,}/", re.I)
+EXACT_URL = re.compile(r"^https://[a-z0-9.-]+\.[a-z]{2,}/\S+$", re.I)
 DAMIT_CORE = ("Ďurech", "2010", "513", "A46")
 CANDIDATE_FIELDS = ("license_candidate", "credit_candidate", "attribution_template", "modification_template")
 REQUIRED_ROLES = {"sss.earth": ("day", "clouds"), "sss.venus": ("surface", "atmosphere")}
@@ -72,6 +82,7 @@ VERIFIED = "VERIFIED"
 RESULTS = {
     "VERIFIED": PASS,
     "MISSING_INPUT": UNVERIFIED, "MISSING_PROVENANCE": UNVERIFIED, "NO_REFERENCE": UNVERIFIED,
+    "NO_REFERENCE_SIZE": UNVERIFIED, "NO_APPROVED_SOURCE": UNVERIFIED,
     "BAD_ENTRY": HOLD, "BAD_HASH": HOLD, "DIFFERS_FROM_REFERENCE": HOLD, "SIZE_MISMATCH": HOLD,
     "NAME_MISMATCH": HOLD, "SOURCE_NOT_OFFICIAL": HOLD, "BAD_PROVENANCE": HOLD, "MULTIPLE_FILES_FOR_ROLE": HOLD,
     "UNKNOWN_ROLE": HOLD, "UNKNOWN_ROW": HOLD, "HOLD_ROW_INPUT": HOLD, "DUPLICATE_HASH": HOLD,
@@ -79,7 +90,7 @@ RESULTS = {
 }
 _ORDER = ["BAD_ENTRY", "MULTIPLE_FILES_FOR_ROLE", "BAD_HASH", "DIFFERS_FROM_REFERENCE", "SIZE_MISMATCH",
           "NAME_MISMATCH", "SOURCE_NOT_OFFICIAL", "BAD_PROVENANCE", "DUPLICATE_HASH", "MISSING_PROVENANCE",
-          "NO_REFERENCE", "VERIFIED"]
+          "NO_REFERENCE", "NO_REFERENCE_SIZE", "NO_APPROVED_SOURCE", "VERIFIED"]
 
 
 class DuplicateKey(ValueError):
@@ -116,15 +127,48 @@ def body_ids() -> set[str]:
     return {b["body_id"] for b in json.loads(IDS_FILE.read_text(encoding="utf-8"))["bodies"]}
 
 
+def valid_date(x) -> bool:
+    """YYYY-MM-DD that is a real calendar date (2026-02-30 and 2026-13-01 are not)."""
+    if not (isinstance(x, str) and DATE.match(x)):
+        return False
+    try:
+        datetime.date.fromisoformat(x)
+    except ValueError:
+        return False
+    return True
+
+
+def _positive_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool) and x > 0
+
+
+def _at(obj, path: str):
+    """Value at an exact dotted path of dict keys; KeyError if any step is missing. No search, no fallback."""
+    for key in path.split("."):
+        if not isinstance(obj, dict) or key not in obj:
+            raise KeyError(path)
+        obj = obj[key]
+    return obj
+
+
+def approved_urls(f: dict) -> list[str]:
+    return [u.get("url") for u in f.get("approved_source_urls") or [] if isinstance(u, dict)]
+
+
 def _check_reference(rid: str, role: str, f: dict, p: list[str], root: Path) -> None:
     ref = f.get("reference_sha256")
     ev = f.get("reference_evidence")
     size = f.get("reference_bytes")
-    if size is not None and not (isinstance(size, int) and not isinstance(size, bool) and size > 0):
+    approved = approved_urls(f)
+    aliases = [u.get("url") for u in f.get("approved_source_urls") or []
+               if isinstance(u, dict) and u.get("kind") == "OFFICIAL_ALIAS"]
+    if size is not None and not _positive_int(size):
         p.append(f"{rid}/{role}: reference_bytes must be a positive integer")
     if ref is None:
         if ev is not None or size is not None:
             p.append(f"{rid}/{role}: reference evidence or size without a reference_sha256")
+        if aliases:
+            p.append(f"{rid}/{role}: official alias without a reference hash to vet it against")
         return
     if not (isinstance(ref, str) and SHA.match(ref)):
         p.append(f"{rid}/{role}: reference_sha256 is not a 64-hex SHA-256")
@@ -132,20 +176,54 @@ def _check_reference(rid: str, role: str, f: dict, p: list[str], root: Path) -> 
     if not isinstance(ev, dict) or ev.get("kind") not in REFERENCE_KINDS:
         p.append(f"{rid}/{role}: reference_sha256 without reference_evidence of kind {sorted(REFERENCE_KINDS)}")
         return
-    url = ev.get("url")
-    if not (isinstance(url, str) and _official(url, f.get("provenance_prefixes"))):
-        p.append(f"{rid}/{role}: reference evidence URL is not one of the file's official prefixes")
     if ev["kind"] == "REPO_RECORD":
-        target = (root / str(ev.get("ref") or "")).resolve()
+        target = (root / str(ev.get("file") or "")).resolve()
         if root.resolve() not in target.parents or not target.is_file():
             p.append(f"{rid}/{role}: REPO_RECORD reference names no file in this repository")
-        elif ref not in target.read_text(encoding="utf-8", errors="replace"):
-            p.append(f"{rid}/{role}: REPO_RECORD file {ev.get('ref')} does not contain the reference hash")
+            return
+        try:
+            rec = load_json_strict(target)
+        except (OSError, ValueError) as exc:
+            p.append(f"{rid}/{role}: REPO_RECORD file {ev.get('file')} is not readable JSON ({type(exc).__name__})")
+            return
+        for key, fixed in REPO_PATHS.items():
+            if ev.get(key) != fixed:
+                p.append(f"{rid}/{role}: REPO_RECORD {key} must be exactly {fixed!r} (no derived output, no fallback)")
+        for key, want, what in (("sha256_path", ref, "the reference hash"),
+                                ("body_path", f.get("body_id"), "this file's body"),
+                                ("url_path", None, "an approved source URL")):
+            path = ev.get(key)
+            if not isinstance(path, str) or not path:
+                p.append(f"{rid}/{role}: REPO_RECORD without {key}")
+                continue
+            try:
+                got = _at(rec, path)
+            except KeyError:
+                p.append(f"{rid}/{role}: REPO_RECORD {ev.get('file')} has no field {path}")
+                continue
+            ok = got in approved if want is None else got == want
+            if not ok:
+                p.append(f"{rid}/{role}: REPO_RECORD field {path} is not {what}")
+        if key_size := ev.get("bytes_path"):
+            try:
+                if _at(rec, key_size) != size:
+                    p.append(f"{rid}/{role}: REPO_RECORD field {key_size} is not reference_bytes")
+            except KeyError:
+                p.append(f"{rid}/{role}: REPO_RECORD {ev.get('file')} has no field {key_size}")
+        elif size is not None:
+            p.append(f"{rid}/{role}: reference_bytes without the repository field that records it (bytes_path)")
     else:  # OFFICIAL_DOWNLOAD
-        if not (isinstance(ev.get("retrieved"), str) and DATE.match(ev["retrieved"])):
-            p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD reference without a retrieved date")
+        if ev.get("url") not in approved:
+            p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD URL is not an approved source URL of this file")
+        if not valid_date(ev.get("retrieved")):
+            p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD reference without a valid retrieved date")
         if size is None or ev.get("bytes") != size:
             p.append(f"{rid}/{role}: OFFICIAL_DOWNLOAD reference without a matching byte size")
+        vetted = {a.get("url") for a in ev.get("alias_downloads") or [] if isinstance(a, dict)
+                  and a.get("sha256") == ref and a.get("bytes") == size and valid_date(a.get("retrieved"))}
+        for alias in aliases:
+            if alias not in vetted:
+                p.append(f"{rid}/{role}: official alias {alias} has no same-hash, same-size download recorded")
 
 
 def _check_files(r: dict, p: list[str], root: Path) -> None:
@@ -172,9 +250,27 @@ def _check_files(r: dict, p: list[str], root: Path) -> None:
         if not isinstance(f, dict):
             continue
         role = f.get("role") or "?"
-        pre = f.get("provenance_prefixes")
-        if not isinstance(pre, list) or not pre or not all(isinstance(x, str) and PREFIX.match(x) for x in pre):
-            p.append(f"{rid}/{role}: provenance_prefixes must list https://host/... prefixes")
+        if "provenance_prefixes" in f:
+            p.append(f"{rid}/{role}: provenance_prefixes is schema 2 (broad prefixes); list exact approved_source_urls")
+        if f.get("body_id") != r.get("body_id"):
+            p.append(f"{rid}/{role}: input file body_id {f.get('body_id')!r} is not the row's body")
+        if not isinstance(f.get("product_id"), str) or not f["product_id"]:
+            p.append(f"{rid}/{role}: input file without product_id")
+        urls = f.get("approved_source_urls")
+        if not isinstance(urls, list):
+            p.append(f"{rid}/{role}: approved_source_urls must be a list (empty when no exact URL is known)")
+            urls = []
+        for u in urls:
+            if not isinstance(u, dict) or not (isinstance(u.get("url"), str) and EXACT_URL.match(u["url"])):
+                p.append(f"{rid}/{role}: approved source URL must be an exact https URL")
+            elif u.get("kind") not in URL_KINDS:
+                p.append(f"{rid}/{role}: approved source URL kind {u.get('kind')!r}")
+            elif u["kind"] == "OFFICIAL_ALIAS" and not u.get("evidence"):
+                p.append(f"{rid}/{role}: official alias {u['url']} without evidence")
+        if urls and sum(isinstance(u, dict) and u.get("kind") == "PRIMARY" for u in urls) != 1:
+            p.append(f"{rid}/{role}: approved source URLs need exactly one PRIMARY")
+        if len(set(approved_urls(f))) != len(approved_urls(f)):
+            p.append(f"{rid}/{role}: duplicate approved source URL")
         exp = f.get("expected_file")
         if exp is not None and (not isinstance(exp, str) or not exp or _base(exp) != exp):
             p.append(f"{rid}/{role}: expected_file must be a bare file name")
@@ -283,6 +379,16 @@ def check(doc: dict, known_bodies: set[str] | None = None, root: Path = ROOT) ->
     for r in rows:
         if r.get("body_id") in held and r.get("status") == "CANDIDATE":
             p.append(f"{r.get('id')}: {r.get('body_id')} is held outside the record but listed as a candidate")
+    owner: dict[str, str] = {}
+    for r in rows:
+        for f in r.get("input_files") or []:
+            if not isinstance(f, dict):
+                continue
+            for url in approved_urls(f):
+                here = f"{r.get('id')}/{f.get('role')}"
+                if url in owner and owner[url] != here:
+                    p.append(f"{here}: source URL {url} is already approved for {owner[url]} (one URL, one file)")
+                owner.setdefault(url, here)
     for key, n in EXPECTED.items():
         if counts.get(key, 0) != n:
             p.append(f"expected {n} rows {key}, found {counts.get(key, 0)}")
@@ -300,10 +406,6 @@ def _base(name: str) -> str:
     return PureWindowsPath(str(name)).name
 
 
-def _official(url: str, prefixes) -> bool:
-    return any(isinstance(x, str) and url.startswith(x) for x in prefixes or [])
-
-
 def _worst(results) -> str:
     return max((RESULTS[x] for x in results), key=_RANK.__getitem__, default=UNVERIFIED)
 
@@ -316,6 +418,9 @@ def _judge_file(slot: dict, given) -> tuple[str, list[str]]:
         return "MULTIPLE_FILES_FOR_ROLE", [f"{len(given)} files given for one role; give exactly one"]
     if not isinstance(given, dict):
         return "BAD_ENTRY", ["entry is not an object"]
+    extra = sorted(set(given) - INPUT_FIELDS, key=str)
+    if extra:  # e.g. an input cannot bring its own reference hash, size or approval
+        return "BAD_ENTRY", [f"unknown field(s) {extra}; an input carries only {sorted(INPUT_FIELDS)}"]
     reasons: dict[str, str] = {}
     sha = given.get("sha256")
     ref = slot.get("reference_sha256")
@@ -324,20 +429,25 @@ def _judge_file(slot: dict, given) -> tuple[str, list[str]]:
     elif ref is not None and sha != ref:
         reasons["DIFFERS_FROM_REFERENCE"] = "sha256 differs from the recorded reference"
     size = given.get("bytes")
-    if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size <= 0):
+    if size is not None and not _positive_int(size):
         reasons["BAD_PROVENANCE"] = "bytes is not a positive integer"
     elif size is not None and slot.get("reference_bytes") is not None and size != slot["reference_bytes"]:
         reasons["SIZE_MISMATCH"] = "byte size differs from the recorded reference"
+    elif size is not None and slot.get("reference_bytes") is None:
+        reasons["NO_REFERENCE_SIZE"] = "no independently recorded size for this file: the size cannot be checked"
     name = given.get("file")
     if isinstance(name, str) and name and slot.get("expected_file") and _base(name) != slot["expected_file"]:
         reasons["NAME_MISMATCH"] = f"file is not {slot['expected_file']}"
     url, when = given.get("source_url"), given.get("retrieved")
     missing = [k for k, v in (("file", name), ("source_url", url), ("retrieved", when), ("bytes", size))
                if v in (None, "")]
-    if url not in (None, "") and not (isinstance(url, str) and _official(url, slot.get("provenance_prefixes"))):
-        reasons["SOURCE_NOT_OFFICIAL"] = "source_url is not under an official prefix for this file"
-    if when not in (None, "") and not (isinstance(when, str) and DATE.match(when)):
-        reasons["BAD_PROVENANCE"] = "retrieved is not YYYY-MM-DD"
+    approved = approved_urls(slot)
+    if url not in (None, "") and not approved:
+        reasons["NO_APPROVED_SOURCE"] = "no exact source URL is approved for this file yet: the source cannot be checked"
+    elif url not in (None, "") and url not in approved:
+        reasons["SOURCE_NOT_OFFICIAL"] = "source_url is not one of the exact URLs approved for this file"
+    if when not in (None, "") and not valid_date(when):
+        reasons["BAD_PROVENANCE"] = "retrieved is not a calendar date YYYY-MM-DD"
     if name not in (None, "") and not isinstance(name, str):
         reasons["BAD_PROVENANCE"] = "file is not a string"
     if missing:

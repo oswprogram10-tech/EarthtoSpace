@@ -1,7 +1,7 @@
 {
-  "schema": "ets.asset_credits.candidates/2",
+  "schema": "ets.asset_credits.candidates/3",
   "assembly_id": "ETS-GFX-S10-41-ASSEMBLY-01",
-  "base_commit": "17d3b49a10877869e61b965e83f6558964b2b260",
+  "base_commit": "854da49bd2f555b919f673a1f884c9b56ac31015",
   "retrieved": "2026-12-22",
   "status_note": "Research candidates only. Nothing here confirms, approves or activates any license. The registry (assets/bodies/body_asset_ids.json) and assets/THIRD_PARTY_ASSETS.md are unchanged. A compare PASS only says every required input file matches a recorded reference hash with its provenance; it is not a rights approval.",
   "sources": {
@@ -199,12 +199,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "sun",
+          "product_id": "Solar System Scope sun texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -240,12 +240,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "mercury",
+          "product_id": "Solar System Scope mercury texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -281,22 +281,22 @@
         {
           "role": "surface",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "venus",
+          "product_id": "Solar System Scope venus surface (file and resolution not recorded)",
+          "approved_source_urls": []
         },
         {
           "role": "atmosphere",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "venus",
+          "product_id": "Solar System Scope venus atmosphere (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -332,22 +332,22 @@
         {
           "role": "day",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "earth",
+          "product_id": "Solar System Scope earth day map (file and resolution not recorded)",
+          "approved_source_urls": []
         },
         {
           "role": "clouds",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "earth",
+          "product_id": "Solar System Scope earth clouds (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -383,12 +383,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "moon",
+          "product_id": "Solar System Scope moon texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -424,12 +424,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "mars",
+          "product_id": "Solar System Scope mars texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -465,12 +465,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "jupiter",
+          "product_id": "Solar System Scope jupiter texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -506,12 +506,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "saturn",
+          "product_id": "Solar System Scope saturn texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -547,12 +547,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "uranus",
+          "product_id": "Solar System Scope uranus texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -588,12 +588,12 @@
         {
           "role": "texture",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://www.solarsystemscope.com/textures/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "neptune",
+          "product_id": "Solar System Scope neptune texture (file and resolution not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -644,12 +644,12 @@
         {
           "role": "shape",
           "expected_file": null,
-          "provenance_prefixes": [
-            "https://damit.cuni.cz/projects/damit/"
-          ],
           "reference_sha256": null,
           "reference_bytes": null,
-          "reference_evidence": null
+          "reference_evidence": null,
+          "body_id": "psyche",
+          "product_id": "DAMIT model 1806 shape (stored file not recorded)",
+          "approved_source_urls": []
         }
       ]
     },
@@ -696,17 +696,26 @@
         {
           "role": "shape",
           "expected_file": "shape.txt",
-          "provenance_prefixes": [
-            "https://damit.cuni.cz/projects/damit/"
-          ],
           "reference_sha256": "43a882fc1ced4d291b4fc566c4a8e17531f484dedf4d8e998f0ec1899122f3a6",
           "reference_bytes": null,
           "reference_evidence": {
             "kind": "REPO_RECORD",
-            "ref": "assets/maps/provinces/pallas/surface_runtime_manifest.json",
-            "url": "https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt",
-            "note": "SHA-256 this repository already records for the DAMIT shape file it credits (province map). A match shows the 1.0 input is that same file; a difference is a HOLD."
-          }
+            "file": "assets/maps/provinces/pallas/surface_runtime_manifest.json",
+            "sha256_path": "source.sha256",
+            "url_path": "source.url",
+            "body_path": "body_id",
+            "bytes_path": null,
+            "note": "Exact field source.sha256 of the record (the source file this repository credits); the record's other hashes are derived outputs and never count. The record keeps no size, so reference_bytes stays null and compare reports the size as UNVERIFIED."
+          },
+          "body_id": "pallas",
+          "product_id": "DAMIT model 4395 shape.txt",
+          "approved_source_urls": [
+            {
+              "url": "https://damit.cuni.cz/projects/damit/stored_files/open/51211/shape.txt",
+              "kind": "PRIMARY",
+              "evidence": "assets/maps/provinces/pallas/surface_runtime_manifest.json source.url"
+            }
+          ]
         }
       ]
     },
@@ -753,17 +762,26 @@
         {
           "role": "shape",
           "expected_file": "shape.txt",
-          "provenance_prefixes": [
-            "https://damit.cuni.cz/projects/damit/"
-          ],
           "reference_sha256": "783fd95c7e95e46957f1603eae6cc6829b08228146d956702ff0df72324c53f2",
           "reference_bytes": null,
           "reference_evidence": {
             "kind": "REPO_RECORD",
-            "ref": "assets/maps/provinces/hygiea/surface_runtime_manifest.json",
-            "url": "https://damit.cuni.cz/projects/damit/stored_files/open/50790/shape.txt",
-            "note": "SHA-256 this repository already records for the DAMIT shape file it credits (province map). A match shows the 1.0 input is that same file; a difference is a HOLD."
-          }
+            "file": "assets/maps/provinces/hygiea/surface_runtime_manifest.json",
+            "sha256_path": "source.sha256",
+            "url_path": "source.url",
+            "body_path": "body_id",
+            "bytes_path": null,
+            "note": "Exact field source.sha256 of the record (the source file this repository credits); the record's other hashes are derived outputs and never count. The record keeps no size, so reference_bytes stays null and compare reports the size as UNVERIFIED."
+          },
+          "body_id": "hygiea",
+          "product_id": "DAMIT model 4392 shape.txt",
+          "approved_source_urls": [
+            {
+              "url": "https://damit.cuni.cz/projects/damit/stored_files/open/50790/shape.txt",
+              "kind": "PRIMARY",
+              "evidence": "assets/maps/provinces/hygiea/surface_runtime_manifest.json source.url"
+            }
+          ]
         }
       ]
     },
@@ -967,9 +985,6 @@
         {
           "role": "texture",
           "expected_file": "Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
-          "provenance_prefixes": [
-            "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif"
-          ],
           "reference_sha256": "135f88cb645bfdb4e045b380971ab2ba14e230590c96c9c86cfe7310fda881ac",
           "reference_bytes": 196637696,
           "reference_evidence": {
@@ -979,8 +994,31 @@
             "bytes": 196637696,
             "last_modified": "Tue, 08 Nov 2022 18:55:45 GMT",
             "etag": "\"40d595de3cf14e0aca90ea214b2c8207-24\"",
-            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
-          }
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length.",
+            "alias_downloads": [
+              {
+                "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+                "sha256": "135f88cb645bfdb4e045b380971ab2ba14e230590c96c9c86cfe7310fda881ac",
+                "bytes": 196637696,
+                "retrieved": "2026-12-22",
+                "note": "Streamed directly from the alias in the cloud session and hashed; not stored, not committed."
+              }
+            ]
+          },
+          "body_id": "io",
+          "product_id": "Io Galileo SSI / Voyager Color Merged Global Mosaic 1km",
+          "approved_source_urls": [
+            {
+              "url": "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+              "kind": "PRIMARY",
+              "evidence": "Download link on the official product page (OFFICIAL_PAGE evidence)."
+            },
+            {
+              "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+              "kind": "OFFICIAL_ALIAS",
+              "evidence": "USGS Astrogeology (ASC) storage: the PRIMARY URL answers HTTP 302 with exactly this Location (2026-12-22); downloaded directly, same SHA-256 and size (alias_downloads)."
+            }
+          ]
         }
       ]
     },
@@ -1022,9 +1060,6 @@
         {
           "role": "texture",
           "expected_file": "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
-          "provenance_prefixes": [
-            "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif"
-          ],
           "reference_sha256": "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33",
           "reference_bytes": 199204541,
           "reference_evidence": {
@@ -1034,8 +1069,31 @@
             "bytes": 199204541,
             "last_modified": "Tue, 08 Nov 2022 18:53:17 GMT",
             "etag": "\"4891c5aef72977f09b3c6fe3750a8d7e-24\"",
-            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
-          }
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length.",
+            "alias_downloads": [
+              {
+                "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+                "sha256": "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33",
+                "bytes": 199204541,
+                "retrieved": "2026-12-22",
+                "note": "Streamed directly from the alias in the cloud session and hashed; not stored, not committed."
+              }
+            ]
+          },
+          "body_id": "ganymede",
+          "product_id": "Ganymede Voyager - Galileo SSI Color Global Mosaic 1.4km",
+          "approved_source_urls": [
+            {
+              "url": "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+              "kind": "PRIMARY",
+              "evidence": "Download link on the official product page (OFFICIAL_PAGE evidence)."
+            },
+            {
+              "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+              "kind": "OFFICIAL_ALIAS",
+              "evidence": "USGS Astrogeology (ASC) storage: the PRIMARY URL answers HTTP 302 with exactly this Location (2026-12-22); downloaded directly, same SHA-256 and size (alias_downloads)."
+            }
+          ]
         }
       ]
     },
@@ -1077,9 +1135,6 @@
         {
           "role": "texture",
           "expected_file": "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
-          "provenance_prefixes": [
-            "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif"
-          ],
           "reference_sha256": "e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3",
           "reference_bytes": 114640717,
           "reference_evidence": {
@@ -1089,8 +1144,31 @@
             "bytes": 114640717,
             "last_modified": "Tue, 08 Nov 2022 18:41:42 GMT",
             "etag": "\"3310e80c3b462b2190bc7998d87ba7bc-14\"",
-            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
-          }
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length.",
+            "alias_downloads": [
+              {
+                "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+                "sha256": "e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3",
+                "bytes": 114640717,
+                "retrieved": "2026-12-22",
+                "note": "Streamed directly from the alias in the cloud session and hashed; not stored, not committed."
+              }
+            ]
+          },
+          "body_id": "callisto",
+          "product_id": "Callisto Galileo/Voyager Global Mosaic 1km",
+          "approved_source_urls": [
+            {
+              "url": "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+              "kind": "PRIMARY",
+              "evidence": "Download link on the official product page (OFFICIAL_PAGE evidence)."
+            },
+            {
+              "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+              "kind": "OFFICIAL_ALIAS",
+              "evidence": "USGS Astrogeology (ASC) storage: the PRIMARY URL answers HTTP 302 with exactly this Location (2026-12-22); downloaded directly, same SHA-256 and size (alias_downloads)."
+            }
+          ]
         }
       ]
     },
@@ -1136,9 +1214,6 @@
         {
           "role": "texture",
           "expected_file": "Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
-          "provenance_prefixes": [
-            "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif"
-          ],
           "reference_sha256": "f20ed332e85df469725629b81d3a73ad026897fe561ec59d6245d249a09507db",
           "reference_bytes": 299994887,
           "reference_evidence": {
@@ -1148,8 +1223,31 @@
             "bytes": 299994887,
             "last_modified": "Thu, 10 Nov 2022 06:11:46 GMT",
             "etag": "\"95745cea562927d8592440c9714a460b-36\"",
-            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length."
-          }
+            "note": "Streamed once from the official URL in the cloud session and hashed; not stored, not committed. Byte count equals Content-Length.",
+            "alias_downloads": [
+              {
+                "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+                "sha256": "f20ed332e85df469725629b81d3a73ad026897fe561ec59d6245d249a09507db",
+                "bytes": 299994887,
+                "retrieved": "2026-12-22",
+                "note": "Streamed directly from the alias in the cloud session and hashed; not stored, not committed."
+              }
+            ]
+          },
+          "body_id": "triton",
+          "product_id": "Triton Voyager 2 Global Color Mosaic 600m",
+          "approved_source_urls": [
+            {
+              "url": "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+              "kind": "PRIMARY",
+              "evidence": "Download link on the official product page (OFFICIAL_PAGE evidence)."
+            },
+            {
+              "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+              "kind": "OFFICIAL_ALIAS",
+              "evidence": "USGS Astrogeology (ASC) storage: the PRIMARY URL answers HTTP 302 with exactly this Location (2026-12-22); downloaded directly, same SHA-256 and size (alias_downloads)."
+            }
+          ]
         }
       ]
     },
@@ -1240,7 +1338,7 @@
       "input_files": []
     }
   ],
-  "revision": "R2 (m5d/asset-credit-preflight-r2)",
+  "revision": "R3 (m5d/asset-credit-preflight-r3)",
   "held_outside_record": [
     {
       "body_id": "miranda",
