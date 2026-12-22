@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
     QGroupBox,
     QHeaderView,
@@ -105,6 +106,14 @@ class MarketLogisticsPanel(QWidget):
         # and the whole sentence is every cell's tooltip in that row
         self._cargo_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         self._cargo_table.horizontalHeaderItem(4).setToolTip("도착 예정 또는 창 대기. 줄에 마우스를 올리면 자세한 설명")
+        # The status column's width follows its text, so a new week can widen it. A table scrolled to its right end
+        # keeps showing the right end; any other position is left as the user put it. Scrolling by pixels, a wider
+        # column always widens the scroll range (scrolling by columns, the right end drifted with an unchanged value).
+        self._cargo_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._cargo_at_right = False
+        h_bar = self._cargo_table.horizontalScrollBar()
+        h_bar.valueChanged.connect(self._note_cargo_scroll)
+        h_bar.rangeChanged.connect(self._keep_cargo_right_end)
         w_l.addWidget(self._cargo_table)
 
         tabs.addTab(w_w, "발사 창 · 비축고 · 화물")
@@ -200,6 +209,15 @@ class MarketLogisticsPanel(QWidget):
                 item = QTableWidgetItem(text)
                 item.setToolTip(c_ent.status)
                 self._cargo_table.setItem(row, col, item)
+
+    def _note_cargo_scroll(self, value: int) -> None:
+        maximum = self._cargo_table.horizontalScrollBar().maximum()
+        if maximum > 0:  # nothing to scroll: keep what was known
+            self._cargo_at_right = value >= maximum
+
+    def _keep_cargo_right_end(self, _minimum: int, maximum: int) -> None:
+        if self._cargo_at_right and maximum > 0:
+            self._cargo_table.horizontalScrollBar().setValue(maximum)
 
     def _on_open_route(self) -> None:
         if self._diff is None:

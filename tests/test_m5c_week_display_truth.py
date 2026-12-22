@@ -373,3 +373,108 @@ def test_the_narrow_cargo_table_shows_the_short_status_whole_and_the_sentence_as
     assert t.horizontalHeaderItem(4).text() == "지금 상태" and "마우스" in t.horizontalHeaderItem(4).toolTip()
     host.close()
     host.deleteLater()
+
+
+# ---------------------------------------------------------------------- the right end stays in view when a week widens
+def _year_end_tables():
+    """The real 2035 tables of 2035 W51, W52, 2036 W01 and W02 (internal weeks 50..53), as the window gets them."""
+    core = _core(2035)
+    out = {}
+    while core.state.current_week < 53:
+        _step_with_ai(core)
+        if core.state.current_week >= 50:
+            out[int(core.state.current_week)] = build_state_diff(core, player_country_id=0)
+    return [out[w] for w in (50, 51, 52, 53)]
+
+
+def test_a_table_at_its_right_end_stays_there_when_a_new_week_widens_the_status():
+    """Windows 125 %: scrolled fully right in 2035 W51, the W52 status widened column 5 (171 -> 199 px) and its right
+    27 px were cut until the user scrolled again. Scrolled a column at a time, the right end was a column number: it
+    grew with the column while the value stayed, and when the number stayed the same the last column was not aligned
+    again (here 2036 W01 -> W02, 195 -> 204 px, 9 px cut). Font widths differ between machines, so the transition where
+    the column grows is measured and the viewport set between the two widths, as it was on Windows."""
+    import os
+
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QTabWidget, QVBoxLayout, QWidget
+
+    app = QApplication.instance() or QApplication([])
+    from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
+
+    tables = _year_end_tables()
+    assert [d.tick.date_str for d in tables] == ["2035년 W51", "2035년 W52", "2036년 W01", "2036년 W02"]
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    lay.setContentsMargins(4, 4, 4, 4)
+    lay.addWidget(panel := MarketLogisticsPanel())
+    tabs = panel.findChildren(QTabWidget)[0]
+    tabs.setCurrentIndex(tabs.count() - 1)
+    t, bar = panel._cargo_table, panel._cargo_table.horizontalScrollBar()
+    expect = os.environ.get("ETS_EXPECT_SCALE")
+    if expect:
+        assert host.devicePixelRatioF() == pytest.approx(float(expect))
+
+    def at(width: int) -> None:
+        host.setFixedWidth(width)
+        host.resize(width, 760)
+        for _ in range(5):
+            app.processEvents()
+
+    def show(d) -> None:
+        panel.update_state(d)
+        for _ in range(5):
+            app.processEvents()
+
+    def cut() -> int:
+        return max(0, t.columnViewportPosition(4) + t.columnWidth(4) - t.viewport().width())
+
+    host.show()
+    at(420)  # the window's side panel
+    widths = []
+    for d in tables:
+        show(d)
+        widths.append(t.columnWidth(4))
+        assert [t.item(r, 4).text() for r in range(t.rowCount())] == [e.status_short for e in d.markets.in_transit]
+        assert all(t.item(r, 4).toolTip() == e.status for r, e in enumerate(d.markets.in_transit))
+    grow = next(k for k in range(3) if widths[k + 1] > widths[k])  # on Windows: W51 -> W52
+    lo, hi = widths[grow], widths[grow + 1]
+    show(tables[0])
+    at(420 - t.viewport().width() + 100 + (lo + hi) // 2)  # columns 4+5 fit before the change, not after it
+    assert 100 + lo <= t.viewport().width() < 100 + hi
+
+    # scrolled to the right end: after every week (the widening one too) the right end is still in view
+    show(tables[0])
+    bar.setValue(bar.maximum())
+    crossed = False
+    for k in range(1, 4):
+        before = bar.maximum()
+        show(tables[k])
+        crossed |= k == grow + 1 and bar.maximum() > before  # the range grew: the old code kept the old value
+        assert bar.value() == bar.maximum() and cut() == 0, (k, bar.value(), bar.maximum(), cut())
+    assert crossed
+
+    # any other position is not moved: the left end and the middle
+    for start in (0, None):
+        show(tables[0])
+        start = bar.maximum() // 2 if start is None else start
+        bar.setValue(start)
+        for k in range(1, 4):
+            show(tables[k])
+            assert bar.value() == start
+    host.close()
+    host.deleteLater()
+
+
+def test_the_right_end_at_125_percent_in_its_own_process():
+    """QT_SCALE_FACTOR must be set before Qt starts: the same check in a fresh process at 125 %."""
+    import os
+    import subprocess
+    import sys
+
+    pytest.importorskip("PySide6")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_SCALE_FACTOR="1.25", ETS_EXPECT_SCALE="1.25")
+    test = "tests/test_m5c_week_display_truth.py::test_a_table_at_its_right_end_stays_there_when_a_new_week_widens_the_status"
+    res = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test], cwd=ROOT, env=env,
+                         capture_output=True, text=True, timeout=600)
+    assert res.returncode == 0 and "1 passed" in res.stdout, res.stdout[-3000:] + res.stderr[-2000:]
