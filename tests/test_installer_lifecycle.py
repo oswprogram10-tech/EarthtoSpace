@@ -1,0 +1,177 @@
+"""Installer foundation: the install / three starts / uninstall / reinstall probe logic, run here with a fake installer.
+
+The real Windows run is NOT done by these tests (Linux has no Inno Setup and no installed EXE). They prove the probe's own
+logic: what it runs, what it compares, and that it reports FAIL / NOT_RUN honestly. A real PASS needs the Windows CI job."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from build import installer_selftest as st
+from tools import ci_installer_probe as probe
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Fake:
+    """A pretend installer and installed EXE. The 'EXE' runs the real self-test in this process."""
+
+    def __init__(self, monkeypatch, tmp_path, *, bad_uninstall=False, install_code=0, hang_exe=False, tamper_start=None, no_manifest=False):
+        self.mp, self.tmp = monkeypatch, tmp_path
+        self.bad_uninstall, self.install_code, self.hang_exe, self.tamper_start, self.no_manifest = bad_uninstall, install_code, hang_exe, tamper_start, no_manifest
+        self.calls: list[list[str]] = []
+
+    def run(self, cmd, cwd, env, timeout):
+        self.calls.append(cmd)
+        if Path(cmd[0]).name == probe.UNINSTALLER:
+            install_dir = Path(cmd[0]).parent
+            shutil.rmtree(install_dir)
+            if self.bad_uninstall:  # a broken uninstaller that also deletes the player's folder
+                shutil.rmtree(Path(self.user_data), ignore_errors=True)
+            return 0
+        if self.install_code != 0:
+            return self.install_code
+        install_dir = Path(next(a for a in cmd if a.startswith("/DIR="))[5:])
+        install_dir.mkdir(parents=True, exist_ok=True)
+        (install_dir / probe.EXE_NAME).write_bytes(b"exe")
+        (install_dir / probe.UNINSTALLER).write_bytes(b"unins")
+        if not self.no_manifest:
+            (install_dir / "STAGE_MANIFEST.json").write_text("{}", encoding="utf-8")
+        return 0
+
+    def run_exe(self, exe, cwd, env, timeout):
+        if self.hang_exe:
+            return None
+        self.user_data = env["EARTHTOSPACE_USER_DATA"]
+        self.mp.chdir(cwd)
+        code = st.run_selftest(dict(env))
+        if self.tamper_start and env[st.ENV_FLAG] == self.tamper_start:  # the EXE 'passes' but wrecks a file from an earlier start
+            (Path(self.user_data) / "saves" / "sentinel.sgs").write_bytes(b"wrecked")
+        return code
+
+
+def _probe(fake, tmp_path, timeout=5.0):
+    p = probe.Probe(Path("EarthtoSpace_Setup_test.exe"), tmp_path / "work", fake.run, fake.run_exe, timeout)
+    fake.user_data = p.user_data
+    return p
+
+
+def _verdicts(results):
+    return {r["case"]: r["verdict"] for r in results}
+
+
+def test_full_lifecycle_passes_and_keeps_every_player_file(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path)
+    results = p.execute()
+    assert _verdicts(results) == {c: "PASS" for c in ("I1-install", "S1-start-1-foreign-cwd", "S2-start-2-exe-dir-cwd", "S3-start-3-odd-path-cwd",
+                                                      "U1-uninstall", "R1-reinstall", "S4-start-4-after-reinstall")}
+    assert probe.aggregate([r["verdict"] for r in results]) == "PASS"
+    ud = p.user_data
+    assert (ud / "saves" / "sentinel.sgs").is_file() and (ud / "saves" / "start_4.sgs").is_file()  # the save from before the uninstall still loads
+    assert (p.install_dir / probe.EXE_NAME).exists()  # reinstalled: the app is back
+    s1 = next(r for r in results if r["case"].startswith("S1")); s2 = next(r for r in results if r["case"].startswith("S2")); s3 = next(r for r in results if r["case"].startswith("S3"))
+    assert s1["cwd"].endswith("foreign cwd") and s2["cwd"] == str(p.install_dir) and "경로" in s3["cwd"]  # the three cwd cases
+
+
+def test_install_and_uninstall_commands_are_silent_per_user_and_isolated():
+    cmd = probe.install_command(Path("S.exe"), Path("C:/t/inst dir"), Path("C:/t/i.log"))
+    assert {"/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"} <= set(cmd) and any(a.startswith("/DIR=") for a in cmd)
+    assert not any("Program Files" in a for a in cmd)
+    un = probe.uninstall_command(Path("C:/t/inst"))
+    assert Path(un[0]).name == probe.UNINSTALLER and "/VERYSILENT" in un
+
+
+def test_an_uninstaller_that_removes_player_files_is_a_fail_and_stops_the_rest(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path, bad_uninstall=True)
+    v = _verdicts(_probe(fake, tmp_path).execute())
+    assert v["U1-uninstall"] == "FAIL" and v["R1-reinstall"] == "NOT_RUN" and v["S4-start-4-after-reinstall"] == "NOT_RUN"
+    assert v["S1-start-1-foreign-cwd"] == "PASS"
+
+
+def test_a_start_that_damages_earlier_user_data_is_a_fail(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path, tamper_start="2")
+    v = _verdicts(_probe(fake, tmp_path).execute())
+    assert v["S1-start-1-foreign-cwd"] == "PASS"
+    assert v["S2-start-2-exe-dir-cwd"] == "FAIL"  # its own self-test passed, but the probe sees the sentinel save changed during this start
+    assert v["S3-start-3-odd-path-cwd"] == "FAIL"  # and the next start's self-test finds the save damaged
+    assert v["U1-uninstall"] == "NOT_RUN" and v["R1-reinstall"] == "NOT_RUN"
+
+
+def test_failed_install_means_nothing_else_is_judged(monkeypatch, tmp_path):
+    v = _verdicts(_probe(Fake(monkeypatch, tmp_path, install_code=5), tmp_path).execute())
+    assert v["I1-install"] == "FAIL" and all(x == "NOT_RUN" for k, x in v.items() if k != "I1-install")
+
+
+def test_package_without_the_stage_manifest_is_not_accepted(monkeypatch, tmp_path):
+    v = _verdicts(_probe(Fake(monkeypatch, tmp_path, no_manifest=True), tmp_path).execute())
+    assert v["I1-install"] == "FAIL"
+
+
+def test_a_hung_exe_is_not_run_never_pass(monkeypatch, tmp_path):
+    results = _probe(Fake(monkeypatch, tmp_path, hang_exe=True), tmp_path).execute()
+    v = _verdicts(results)
+    assert v["S1-start-1-foreign-cwd"] == "NOT_RUN" and probe.aggregate(list(v.values())) == "NOT_RUN"
+
+
+def test_missing_report_is_a_fail_not_a_pass(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    fake.run_exe = lambda exe, cwd, env, timeout: 0  # exits 0 but writes no self-test report
+    v = _verdicts(_probe(fake, tmp_path).execute())
+    assert v["S1-start-1-foreign-cwd"] == "FAIL"
+
+
+def test_helpers(tmp_path):
+    a = tmp_path / "a"
+    a.mkdir()
+    (a / "x").write_bytes(b"1")
+    (a / "d").mkdir()
+    (a / "d" / "y").write_bytes(b"2")
+    before = probe.tree_hashes(a)
+    (a / "z").write_bytes(b"new files are allowed")
+    assert probe.compare_trees(before, probe.tree_hashes(a)) == []
+    (a / "x").write_bytes(b"changed")
+    (a / "d" / "y").unlink()
+    assert sorted(probe.compare_trees(before, probe.tree_hashes(a))) == ["changed: x", "deleted: d/y"]
+    assert probe.tree_hashes(tmp_path / "nowhere") == {}
+    assert probe.aggregate(["PASS", "NOT_RUN"]) == "NOT_RUN" and probe.aggregate(["PASS", "FAIL", "NOT_RUN"]) == "FAIL" and probe.aggregate(["PASS"]) == "PASS"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="checks the non-Windows answer")
+def test_on_other_systems_the_probe_reports_not_run(tmp_path, capsys):
+    out = tmp_path / "rep"
+    assert probe.main(["--setup", str(tmp_path / "S.exe"), "--out", str(out)]) == probe.EXIT_NOT_RUN
+    rep = json.loads((out / "installer-probe.json").read_text(encoding="utf-8"))
+    assert rep["overall"] == "NOT_RUN" and rep["results"][0]["verdict"] == "NOT_RUN" and "Windows only" in rep["results"][0]["reason"]
+    assert (out / "installer-probe-junit.xml").is_file()
+
+
+def test_portable_mode_runs_the_three_starts_without_any_installer(monkeypatch, tmp_path):
+    dist = tmp_path / "dist app"
+    dist.mkdir()
+    (dist / probe.EXE_NAME).write_bytes(b"exe")
+    fake = Fake(monkeypatch, tmp_path)
+    p = _probe(fake, tmp_path)
+    results = p.execute_portable(dist)
+    assert _verdicts(results) == {"P1-start-1-foreign-cwd": "PASS", "P2-start-2-exe-dir-cwd": "PASS", "P3-start-3-odd-path-cwd": "PASS"}
+    assert fake.calls == []  # no installer or uninstaller was run
+    assert results[1]["cwd"] == str(dist)
+
+
+def test_portable_mode_without_the_exe_is_a_fail(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    results = _probe(fake, tmp_path).execute_portable(tmp_path / "empty")
+    assert _verdicts(results) == {"P0-package": "FAIL"}
+
+
+def test_exactly_one_of_setup_or_dist_is_required(tmp_path):
+    with pytest.raises(SystemExit) as e1:
+        probe.main(["--out", str(tmp_path)])
+    with pytest.raises(SystemExit) as e2:
+        probe.main(["--setup", "a.exe", "--dist", "d", "--out", str(tmp_path)])
+    assert e1.value.code == 2 and e2.value.code == 2

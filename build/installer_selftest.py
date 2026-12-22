@@ -1,0 +1,217 @@
+"""Headless self-check of an installed or packaged build (installer foundation r1; never used in normal play).
+
+``build/m2_app.py`` runs it instead of opening a window when ``EARTHTOSPACE_SELFTEST`` is set. The installer probe
+(``tools/ci_installer_probe.py``) starts the installed EXE three times with it: the first start creates a sentinel save, a
+sentinel user theme and a settings file in an isolated user-data folder, the later starts (also after uninstall and
+reinstall) prove they are untouched and still load. It also proves, from a foreign working directory, that bundled data is
+found without the working directory, and (packaged build only) that the bundled data, assets and built-in theme are
+exactly the staged, approved set of ``STAGE_MANIFEST.json`` with no 3D model or kernel file anywhere.
+
+Safety: it refuses to run unless ``EARTHTOSPACE_USER_DATA`` points to an isolated folder (or
+``EARTHTOSPACE_SELFTEST_ALLOW_REAL=1``), so it can never touch a player's real saves, settings or themes.
+Result: JSON written to ``EARTHTOSPACE_SELFTEST_OUT`` (a windowed EXE has no console); exit code 0 = all checks passed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+
+ENV_FLAG = "EARTHTOSPACE_SELFTEST"
+ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
+ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
+STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
+FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
+STAGED_ROOTS = ("data", "assets", "game/themes/builtin")  # the roots tools/stage_release_assets.py fills
+SEED_THEME = {"theme_id": "user.selftest", "schema_version": 1, "game_version_compat": ">=0.1", "display_name": "selftest",
+              "author": "installer probe", "license": "CC0-1.0", "eras": [2]}
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class _Report:
+    def __init__(self) -> None:
+        self.checks: list[dict] = []
+
+    def add(self, name: str, ok: bool, detail: str = "") -> bool:
+        self.checks.append({"name": name, "ok": bool(ok), "detail": str(detail)})
+        return bool(ok)
+
+    @property
+    def passed(self) -> bool:
+        return bool(self.checks) and all(c["ok"] for c in self.checks)
+
+
+def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
+    """Problems found comparing a packaged app folder with its STAGE_MANIFEST.json (empty = exactly the staged set).
+
+    Checks every staged file by SHA-256, reports files in the staged roots that are not in the manifest, and reports any
+    3D model or kernel file anywhere under the app folder."""
+    problems: list[str] = []
+    m = json.loads(manifest_path.read_text(encoding="utf-8"))
+    listed = {f["path"]: f for f in m["files"]}
+    for rel, f in listed.items():
+        p = app_root / rel
+        if not p.is_file():
+            problems.append(f"missing: {rel}")
+        elif p.stat().st_size != f["bytes"] or _sha(p) != f["sha256"]:
+            problems.append(f"changed: {rel}")
+    for root in STAGED_ROOTS:
+        base = app_root / root
+        if base.is_dir():
+            for p in sorted(base.rglob("*")):
+                rel = p.relative_to(app_root).as_posix()
+                if p.is_file() and rel not in listed:
+                    problems.append(f"not staged: {rel}")
+    for p in sorted(app_root.rglob("*")):
+        if p.is_file() and p.suffix.lower() in FORBIDDEN_SUFFIXES:
+            problems.append(f"NOT_APPROVED file in the package: {p.relative_to(app_root).as_posix()}")
+    return problems
+
+
+def _step_paths(rep: _Report, env) -> dict:
+    from build.numba_cache import resolve_app_root
+    from game import user_paths
+
+    root = resolve_app_root().resolve()
+    ud = user_paths.user_data_root(env).resolve()
+    info = {"cwd": os.getcwd(), "frozen": bool(getattr(sys, "frozen", False)), "executable": sys.executable,
+            "app_root": str(root), "user_data_root": str(ud)}
+    rep.add("user data is outside the app folder", not ud.is_relative_to(root) and not root.is_relative_to(ud), f"{ud} vs {root}")
+    return info
+
+
+def _step_resources(rep: _Report) -> None:
+    from build.numba_cache import resolve_resource
+
+    cwd = Path.cwd().resolve()
+    for rel in ("data/m1_scenario.json", "data/scenario_2035.json"):
+        try:
+            p = resolve_resource(rel).resolve()
+            json.loads(p.read_text(encoding="utf-8"))
+            from build.numba_cache import resolve_app_root
+
+            rep.add(f"{rel} found and valid, not via the working directory", p.is_file() and (cwd == resolve_app_root().resolve() or not p.is_relative_to(cwd)), str(p))
+        except Exception as exc:  # noqa: BLE001
+            rep.add(f"{rel} found and valid, not via the working directory", False, f"{type(exc).__name__}: {exc}")
+
+
+def _step_bundle(rep: _Report) -> None:
+    from build.numba_cache import resolve_app_root
+
+    root = resolve_app_root()
+    if not getattr(sys, "frozen", False):
+        rep.add("packaged bundle matches the staged manifest", True, "skipped: not a packaged build")
+        return
+    candidates = [root / "STAGE_MANIFEST.json", Path(sys.executable).resolve().parent / "STAGE_MANIFEST.json"]
+    manifest = next((c for c in candidates if c.is_file()), None)
+    if manifest is None:
+        rep.add("packaged bundle matches the staged manifest", False, "STAGE_MANIFEST.json not found next to the app")
+        return
+    problems = verify_bundle(root, manifest)
+    rep.add("packaged bundle matches the staged manifest", not problems, "; ".join(problems[:10]) or f"{manifest}")
+
+
+def _step_themes(rep: _Report, env, first: bool) -> None:
+    from game import user_paths
+    from game.themes.loader import ThemeRegistry, default_user_theme_dir
+
+    tdir = user_paths.themes_dir(env)
+    seed = tdir / "selftest" / "theme.json"
+    payload = (json.dumps(SEED_THEME, sort_keys=True) + "\n").encode("utf-8")
+    if first:
+        seed.parent.mkdir(parents=True, exist_ok=True)
+        seed.write_bytes(payload)
+    rep.add("sentinel user theme is intact", seed.is_file() and seed.read_bytes() == payload, str(seed))
+    reg = ThemeRegistry(user_dir=tdir)
+    by_id = {m.theme_id: m.builtin for m in reg.available()}
+    rep.add("built-in theme ships and the user theme loads apart from it", by_id.get("builtin.antique") is True and by_id.get("user.selftest") is False, str(by_id))
+    if getattr(sys, "frozen", False) and os.environ.get(user_paths.ENV_USER_DATA):
+        rep.add("a packaged build looks for user themes in the user-data folder", default_user_theme_dir() == tdir, str(default_user_theme_dir()))
+
+
+def _step_settings(rep: _Report, env, first: bool) -> None:
+    from game import user_paths
+    from game.themes.settings import MapThemeSettings, load_settings, save_settings
+
+    sp = user_paths.settings_path(env)
+    base = {"version": 1, "map_theme": {"mode": "fixed", "theme_id": "builtin.antique"}, "future_key": {"keep": [1, 2, 3]}}
+    if first:
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(json.dumps(base, indent=1), encoding="utf-8")
+    before = sp.read_bytes() if sp.is_file() else b""
+    settings, warns = load_settings(sp)
+    rep.add("settings load without warnings and do not change the file", settings.mode == "fixed" and not warns and sp.read_bytes() == before, str(warns))
+    save_settings(sp, MapThemeSettings(mode="fixed", theme_id="builtin.antique"))  # atomic rewrite keeps unknown keys
+    kept = json.loads(sp.read_text(encoding="utf-8")).get("future_key") == {"keep": [1, 2, 3]}
+    rep.add("a settings save keeps keys it does not know", kept)
+
+
+def _step_saves(rep: _Report, env, start: str, first: bool) -> None:
+    from build.numba_cache import resolve_resource
+    from game import user_paths
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+
+    saves = user_paths.saves_dir(env)
+    state_path = user_paths.user_data_root(env) / STATE_FILE
+    sentinel = saves / "sentinel.sgs"
+    if first:
+        core = SimulationCore.load_scenario(str(resolve_resource("data/m1_scenario.json")), seed=42)
+        for _ in range(3):
+            core.step_week()
+        save_simulation(core, sentinel)
+        state_path.write_text(json.dumps({"hash": core.state.compute_state_hash(), "sha256": _sha(sentinel), "week": int(core.state.current_week)}), encoding="utf-8")
+    rec = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+    rep.add("sentinel save from the first start is byte-identical", sentinel.is_file() and bool(rec) and _sha(sentinel) == rec.get("sha256"), str(sentinel))
+    try:
+        back = load_simulation(sentinel)
+        rep.add("sentinel save loads and its state hash is the recorded one", back.state.compute_state_hash() == rec.get("hash"))
+        # save again from the loaded game to a new file and load that one too (this start's own save/load round trip)
+        out = save_simulation(back, saves / f"start_{start}.sgs")
+        again = load_simulation(out)
+        rep.add(f"start {start}: save and load round trip keeps the state hash", again.state.compute_state_hash() == rec.get("hash"), str(out))
+    except Exception as exc:  # noqa: BLE001
+        rep.add("sentinel save loads and its state hash is the recorded one", False, f"{type(exc).__name__}: {exc}")
+
+
+def run_selftest(environ=None) -> int:
+    """Run all checks; write the JSON report; return 0 (all passed), 1 (a check failed) or 2 (refused / unusable setup)."""
+    env = os.environ if environ is None else environ
+    start = str(env.get(ENV_FLAG, "1")).strip() or "1"
+    out = Path(env[ENV_OUT]) if env.get(ENV_OUT) else None
+    rep = _Report()
+    result: dict = {"selftest": "ets-installer-selftest/1", "start": start}
+    code = 1
+    try:
+        from game import user_paths
+
+        if not env.get(user_paths.ENV_USER_DATA) and env.get(ENV_ALLOW_REAL) != "1":
+            rep.add("isolated user-data folder is set", False, f"{user_paths.ENV_USER_DATA} is not set; refusing to touch real player data")
+            code = 2
+        else:
+            first = start == "1"
+            result["paths"] = _step_paths(rep, env)
+            _step_resources(rep)
+            _step_bundle(rep)
+            _step_themes(rep, env, first)
+            _step_settings(rep, env, first)
+            _step_saves(rep, env, start, first)
+            code = 0 if rep.passed else 1
+    except Exception as exc:  # noqa: BLE001 - the report must still be written
+        rep.add("self-test ran to the end", False, f"{type(exc).__name__}: {exc}\n{traceback.format_exc(limit=4)}")
+        code = 1
+    result.update({"passed": code == 0, "exit_code": code, "checks": rep.checks})
+    text = json.dumps(result, indent=1, ensure_ascii=False)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+    elif sys.stdout is not None:
+        print(text)
+    return code

@@ -94,6 +94,10 @@ def _report_missing_resource(exc: MissingResourceError) -> None:
 
 
 def main() -> int:
+    if os.environ.get("EARTHTOSPACE_SELFTEST"):  # headless packaging check for the installer probe; unset in normal play
+        from build.installer_selftest import run_selftest
+
+        return run_selftest()
     try:
         return launch_m2_app()
     except MissingResourceError as exc:
