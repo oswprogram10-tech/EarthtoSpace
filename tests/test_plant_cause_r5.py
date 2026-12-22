@@ -127,7 +127,8 @@ def test_a_real_zero_stays_zero(w197):
 def test_both_weeks_agree_around_one_percent(w197, store, text):
     first, s = _two_weeks(w197, store)
     assert f"이번 주 투입 {text} →" in first[0]
-    assert f"지난주 투입이 {text}{'이었' if '미만' in text else '였'}기 때문" in s.generation_line()
+    past = "1% 경계" if store == 0.045 else text  # R7: exactly 1 % and the number just below it are stored alike
+    assert f"지난주 투입이 {past}{'이었' if '미만' in past else '였'}기 때문" in s.generation_line()
 
 
 def test_almost_the_whole_order_is_not_as_ordered():

@@ -46,6 +46,7 @@ FULL = 0.95  # above this share of the week's inputs the plant counts as running
 RESERVE = 0.20  # the share of a store no export may touch (game.economy.market)
 EPS = 1e-6
 ONE = 0.01  # below this share the screen says "1% 미만"
+UNSURE = "(저장 정밀도로는 바로 아래와 구분 안 됨)"
 HALF_ULP = 2.0 ** -24  # an input ratio is stored as a float32: the engine's own figure was within this (relative) of it
 
 CASH, STORE, BOTH, UNKNOWN = "cash", "store", "both", "unknown"
@@ -105,9 +106,36 @@ def _pair(more: float, less: float) -> tuple[str, str]:
     return a, b
 
 
-def _of(order: float, got: float) -> str:
+def _side(x: Fraction, line: Fraction) -> int:
+    return (x > line) - (x < line)
+
+
+def _amount(got: float, text: str, wholes: tuple[float, ...]) -> str:
+    """``text`` for a received amount, unless rounding put it on or across the 1 % or 95 % line of one of ``wholes``
+    (0.044999982 of 4.5 reads 0.045, which is 1 %): then the amount itself, or the fewest decimals that keep its side."""
+    if not isfinite(got) or got <= 0.0 or "미만" in text or not all(isfinite(w) for w in wholes):
+        return text
+    real = Fraction(repr(float(got)))
+    lines = [Fraction(repr(limit)) * Fraction(repr(float(w))) for w in wholes if w > 0.0 for limit in (ONE, FULL)]
+
+    def true(shown: str) -> bool:
+        x = Fraction(shown.replace(",", ""))
+        return all(_side(x, line) == _side(real, line) for line in lines)
+
+    if true(text):
+        return text
+    for digits in (9, *range(1 if got >= 100.0 else 4, 18)):
+        shown = _digits(got, digits)
+        if "미만" not in shown and true(shown) and (digits != 9 or Fraction(shown.replace(",", "")) == real):
+            return shown
+    return repr(float(got))
+
+
+def _of(order: float, got: float, need: float = 0.0) -> str:
     """"주문 X 중 Y": two different amounts never look the same, however close; beyond 6 decimals it is said in words."""
     a, b = _pair(order, got)
+    if a != b:
+        b = _amount(got, b, (order, need))
     return f"주문 {a} 중 전량보다 0.000001 미만 모자라게" if a == b and got < order else f"주문 {a} 중 {b}"
 
 
@@ -152,7 +180,7 @@ def _reaches(st, b: int, slots: list[int], limit: float) -> bool | None:
 def _share_text(x: float, reaches_one: bool | None) -> str:
     """The share of a plant already known to be below ``FULL``: 94.98 % is "95% 미만", never plain "95%"."""
     if reaches_one is None:
-        return "1%"
+        return "1% 경계"
     text = "1% 미만" if x > 0.0 and not reaches_one else _pct(_ratio(x))
     return "95% 미만" if text == f"{FULL:.0%}" else text
 
@@ -194,11 +222,16 @@ def why_short(st, r: int, b: int, k: int) -> str:
     return UNKNOWN
 
 
-def _received(st, r: int, b: int, k: int) -> str:
+def _slot_text(st, b: int, k: int, need: dict[int, float] | None) -> str:
+    return (f"{_good(int(st.bldg_in_good_ids[b, k]))} "
+            f"{_of(float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]), (need or {}).get(k, 0.0))} 받음")
+
+
+def _received(st, r: int, b: int, k: int, need: dict[int, float] | None) -> str:
     gid = int(st.bldg_in_good_ids[b, k])
     left, why = _store(st, r, gid), why_short(st, r, b, k)
     price = float(st.market_current_price[int(st.region_market_id[r]), gid])
-    text = f"{_good(gid)} {_of(float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]))} 받음"
+    text = _slot_text(st, b, k, need)
     if why == CASH:
         text += f": 창고에는 있었지만 이번 주 구매용으로 잡아 둔 돈이 모자람(시장 값 ${price:,.0f})"
     elif why == STORE:
@@ -238,8 +271,7 @@ def _plant(st, b: int, r: int) -> str:
     one = _reaches(st, b, slots, ONE)
     if got <= 0.0 and all(float(st.bldg_alloc_in_qty[b, k]) > 0.0 for k in slots):
         got = EPS  # received, but too little for the stored ratio: not a zero
-    note = "(저장 정밀도로는 1% 바로 아래와 구분 안 됨)" if one is None else ""
-    head = f"이번 주 투입 {_share_text(got, one)}{note}{_effect(st, b)}"
+    head = f"이번 주 투입 {_share_text(got, one)}{UNSURE if one is None else ''}{_effect(st, b)}"
 
     def stores() -> str:
         gids = [int(st.bldg_in_good_ids[b, k]) for k in slots]
@@ -250,15 +282,15 @@ def _plant(st, b: int, r: int) -> str:
         if wages <= 0.0:  # no crew was counted when the week's orders were made (e.g. a plant finished this week)
             return f"{head} — 이번 주 주문 없음({stores()}; {money})"
         return f"{head} — 주문할 때 임금을 떼고 나면 살 돈이 없어 주문하지 못함({stores()}; {money})"
-    amounts = ", ".join(f"{_good(int(st.bldg_in_good_ids[b, k]))} {_of(ordered[k], float(st.bldg_alloc_in_qty[b, k]))} 받음"
-                        for k in slots)
+    need = _need(st, b, slots)
+    amounts = ", ".join(_slot_text(st, b, k, need) for k in slots)
     if runs is None:  # on the line itself: no side, and so no cause, can be named
-        return f"이번 주 투입이 95% 가동 기준의 경계(저장 정밀도로는 바로 아래와 구분 안 됨) — {amounts} ({money})"
+        return f"이번 주 투입이 95% 가동 기준의 경계{UNSURE} — {amounts} ({money})"
     less = _less_than_needed(st, b, slots, ordered)
     late = [k for k in slots if not _at_least(float(st.bldg_alloc_in_qty[b, k]), ordered[k], FULL)]
     if not late:  # at least 95 % of the order came and less than 95 % of the need: it ordered too little
         return f"{head} — 돈이 모자라 필요한 양보다 적게 주문({amounts}{less}; {stores()}; {money})"
-    return f"{head} — {'; '.join(_received(st, r, b, k) for k in late)}{less} ({money})"
+    return f"{head} — {'; '.join(_received(st, r, b, k, need) for k in late)}{less} ({money})"
 
 
 def _less_than_needed(st, b: int, slots: list[int], ordered: dict[int, float]) -> str:
@@ -372,9 +404,9 @@ def _power_line(st, r: int) -> str:
         one = _share_reaches(st, plants, share, ONE)
         text = _share_text(share, one)
         why.append(f"지난주 투입이 {'평균 ' if len(plants) > 1 else ''}{text}{'이었' if text.endswith('미만') else '였'}기 때문"
-                   + ("(저장 정밀도로는 1% 바로 아래와 구분 안 됨)" if one is None else "") + ". 발전은 지난주에 받은 물자로 돌아감")
+                   + (UNSURE if one is None else "") + ". 발전은 지난주에 받은 물자로 돌아감")
     if edge:
-        why.append("지난주 투입이 95% 가동 기준의 경계였음(저장 정밀도로는 바로 아래와 구분 안 됨)")
+        why.append("지난주 투입이 95% 가동 기준의 경계였음" + UNSURE)
     if heat is not None and heat < FULL:  # this week's own reason, kept apart from last week's fuel
         why.append(f"이번 주 방열이 발전소에 필요한 양의 {_pct(heat)}{'이었' if 0.0 < heat < 0.01 else '였'}음")
         if share is None:

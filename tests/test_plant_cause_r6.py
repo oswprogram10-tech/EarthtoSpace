@@ -35,7 +35,7 @@ from game.core.state_diff import build_state_diff  # noqa: E402
 
 ORDERED_LESS = "돈이 모자라 필요한 양보다 적게 주문"
 STORE = "창고 재고가 주문보다 적었음"
-EDGE_1 = "(저장 정밀도로는 1% 바로 아래와 구분 안 됨)"
+EDGE_1 = "(저장 정밀도로는 바로 아래와 구분 안 됨)"  # R7: the line says "1% 경계" first, as the 95 % one does
 EDGE_95_NOW = "이번 주 투입이 95% 가동 기준의 경계(저장 정밀도로는 바로 아래와 구분 안 됨)"
 EDGE_95_PAST = "지난주 투입이 95% 가동 기준의 경계였음(저장 정밀도로는 바로 아래와 구분 안 됨)"
 
@@ -64,8 +64,8 @@ BOUNDARIES = {
     "zero": (0.0, "이번 주 투입 0% →", "지난주 투입이 0%였기 때문."),
     "a trace": (0.000018, "이번 주 투입 1% 미만 →", "지난주 투입이 1% 미만이었기 때문."),
     "review, just below 1 %": (0.044999982, "이번 주 투입 1% 미만 →", "지난주 투입이 1% 미만이었기 때문."),
-    "last number below 1 %": (math.nextafter(0.045, 0.0), "이번 주 투입 1% 미만 →", "지난주 투입이 1%였기 때문" + EDGE_1),
-    "exactly 1 %": (0.045, "이번 주 투입 1% →", "지난주 투입이 1%였기 때문" + EDGE_1),
+    "last number below 1 %": (math.nextafter(0.045, 0.0), "이번 주 투입 1% 미만 →", "지난주 투입이 1% 경계였기 때문" + EDGE_1),
+    "exactly 1 %": (0.045, "이번 주 투입 1% →", "지난주 투입이 1% 경계였기 때문" + EDGE_1),
     "just above 1 %": (0.0450001, "이번 주 투입 1% →", "지난주 투입이 1%였기 때문."),
     "just below 95 %": (4.2749, "이번 주 투입 95% 미만 →", "지난주 투입이 95% 미만이었기 때문."),
     "last number below 95 %": (math.nextafter(4.275, 0.0), "이번 주 투입 95% 미만 →", EDGE_95_PAST),
@@ -154,7 +154,7 @@ def test_when_the_crew_moved_after_production_the_line_itself_stays_open(w197):
     assert not any(x in line for x in (ORDERED_LESS, STORE, "모자람", "줄어듦"))
     below = _set(s, order=4.5, got=math.nextafter(4.275, 0.0), crew_moved=True)  # below 95 % even of the order
     assert "이번 주 투입 95% 미만" in below and EDGE_95_NOW not in below and ORDERED_LESS not in below
-    assert "이번 주 투입 1%" + EDGE_1 in _set(s, order=4.5, got=0.045, crew_moved=True)
+    assert "이번 주 투입 1% 경계" + EDGE_1 in _set(s, order=4.5, got=0.045, crew_moved=True)
     assert "이번 주 투입 1% 미만 →" in _set(s, order=4.5, got=0.044999982, crew_moved=True)
     assert "이번 주 투입 87%" in _set(s, order=4.0, got=3.9, crew_moved=True)
 
@@ -250,7 +250,7 @@ def measure() -> list[dict]:
 
 
 SHOWN = {("below 1 %", 0): "이번 주 투입 1% 미만 →", ("below 1 %", 1): "지난주 투입이 1% 미만이었기 때문",
-         ("exactly 1 %", 0): "이번 주 투입 1% →", ("exactly 1 %", 1): "지난주 투입이 1%였기 때문" + EDGE_1,
+         ("exactly 1 %", 0): "이번 주 투입 1% →", ("exactly 1 %", 1): "지난주 투입이 1% 경계였기 때문" + EDGE_1,
          ("below 95 %", 0): "이번 주 투입 95% 미만 →", ("below 95 %", 1): EDGE_95_PAST, ("exactly 95 %", 1): EDGE_95_PAST}
 
 
