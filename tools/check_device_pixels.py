@@ -5,6 +5,12 @@ windows and compares the size each one draws with the size of the framebuffer Qt
 painted magenta before every draw, so an undrawn row or column shows (a view that first clears everything to its
 background hides it: there only the sizes tell). Exit code 1 when a view falls short or drew nothing.
 
+The end of the program is checked apart from the pixels (WINDOWS-CLOSEOUT-R2: 0xC0000409 on Windows after five good
+measurements). deleteLater() alone left all five windows alive, because no event loop runs here; they then outlived
+QApplication and Qt aborted ("QPixmap: Must construct a QGuiApplication before a QPixmap"). Every view now goes through
+measure -> release GPU objects -> delete the widget and its context, then the application is shut down with no window
+left. Each step says so on stderr before it starts, so a crash names its step; a step that did not happen is exit code 1.
+
 Linux:   QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1700x1200x24" .venv/bin/python tools/check_device_pixels.py --scale 1.25
 Windows: .venv\\Scripts\\python tools\\check_device_pixels.py             (the display's own scaling)
 """
@@ -100,12 +106,20 @@ def main() -> int:
         os.environ["QT_SCALE_FACTOR"] = args.scale
     os.chdir(ROOT)
     import numpy as np
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtGui import QImage, QOpenGLContext
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv[:1])
     rep: dict = {}
+
+    def step(text: str) -> None:
+        print(f"step: {text}", file=sys.stderr, flush=True)
+
     for name, make in views().items():
+        step(f"{name}: measure")
+        ended: list[int] = []  # one entry per GL context of this view that Qt destroyed
         w, drew, size_drawn = make()
         cls = type(w)
         paint = cls.paintGL
@@ -142,20 +156,39 @@ def main() -> int:
                     short.append({"size": size, "framebuffer": fb, "drawn": size_drawn(),
                                   "undrawn_row": bool(left[-1].mean() > 0.5 or left[0].mean() > 0.5),
                                   "undrawn_column": bool(left[:, -1].mean() > 0.5)})
+            w.context().aboutToBeDestroyed.connect(lambda: ended.append(1))
             rep[name] = {"drew": bool(drew()), "dpr": w.devicePixelRatioF(), "short": short, "ok": bool(drew()) and not short}
         finally:
             cls.paintGL = paint
+            step(f"{name}: release GPU objects")
+            gpu = "with the context"  # the viewport and the globe have no release of their own
             if hasattr(w, "release_gpu"):
                 w.release_gpu()
+                gpu = "released" if w.renderer is None and getattr(w, "gpu_releases", 1) == 1 else "NOT released"
             w.close()
+            step(f"{name}: delete widget and GL context")
             w.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # no event loop here to do it
             app.processEvents()
+        rep[name].update(widget_deleted=not shiboken6.isValid(w), context_destroyed=len(ended) == 1)
+        rep[name]["gpu_objects"] = gpu
+        del w, drew, size_drawn
+    left = [type(x).__name__ for x in QApplication.topLevelWidgets()]
     for name, r in rep.items():
         print("OK  " if r["ok"] else "FAIL", name, f"dpr={r['dpr']:g} drew={r['drew']} short {len(r['short'])}/{len(SIZES)}",
-              json.dumps(r["short"][:2]))
+              json.dumps(r["short"][:2]), flush=True)
+    for name, r in rep.items():
+        good = r["gpu_objects"] != "NOT released" and r["widget_deleted"] and r["context_destroyed"]
+        r["ended_ok"] = good
+        print("OK  " if good else "FAIL", f"{name} end: gpu_objects={r['gpu_objects']} widget_deleted={r['widget_deleted']} "
+              f"context_destroyed={r['context_destroyed']}", flush=True)
     if args.json:
         Path(args.json).write_text(json.dumps(rep), encoding="utf-8")
-    return 0 if all(r["ok"] for r in rep.values()) else 1
+    step("shut down QApplication")
+    app.shutdown()
+    print("OK  " if not left else "FAIL", f"application end: windows left {left}", flush=True)
+    step("leave the interpreter")
+    return 0 if not left and all(r["ok"] and r["ended_ok"] for r in rep.values()) else 1
 
 
 if __name__ == "__main__":

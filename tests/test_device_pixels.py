@@ -31,3 +31,9 @@ def test_no_view_leaves_the_last_row_or_column_undrawn(tmp_path, scale):
     assert set(rep) == {"viewport", "globe", "detail_map", "giants", "engine1"}
     for name, v in rep.items():
         assert v["dpr"] == scale and v["drew"] and v["short"] == [], (name, v)
+        # the end of each view: a window that outlives QApplication aborts the process on Windows (0xC0000409)
+        assert v["gpu_objects"] == ("with the context" if name in ("viewport", "globe") else "released")
+        assert v["widget_deleted"] and v["context_destroyed"], (name, v)
+    assert "OK   application end: windows left []" in r.stdout, r.stdout + r.stderr[-3000:]
+    assert r.returncode == 0, (r.returncode, r.stderr[-3000:])
+    assert "Traceback" not in r.stderr and "already deleted" not in r.stderr, r.stderr[-3000:]
