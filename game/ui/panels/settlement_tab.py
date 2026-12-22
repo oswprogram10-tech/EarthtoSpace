@@ -94,9 +94,10 @@ class SettlementTab(QWidget):
         hab_l.addWidget(self.hab_btn)
         lay.addWidget(hab_box)
 
-        gate_box = self.gate_box = QGroupBox("2. 섀클턴 지원 조건")
+        gate_box = self.gate_box = QGroupBox("2. 지원 조건")
         gate_l = QVBoxLayout(gate_box)
-        gate_l.addWidget(_label("주민 + 이동 중 인원 기준"))
+        self.gate_hint = _label("섀클턴: 주민 + 이동 중 인원 기준")  # the base name lives in wrapping text, never in the title
+        gate_l.addWidget(self.gate_hint)
         self.gate_lbls = {k: _label("", f"SettlementGate{k}") for k in ("HAB", "POWER", "LIFE", "FOOD", "FUNDS")}
         for w in self.gate_lbls.values():
             gate_l.addWidget(w)
@@ -198,7 +199,7 @@ class SettlementTab(QWidget):
             self._pending = None
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
         self.start_lbl.setText(view.start_text)
-        self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건")
+        self.gate_hint.setText(f"{view.site_ko}: 주민 + 이동 중 인원 기준")
         self.back_hint.setText(f"{view.site_ko} 주민 → 소유국 지구 지역")
         prof = ", ".join(f"{n} {c:,}" for n, c in view.residents_by_prof)
         self.status_lbl.setText(
@@ -216,6 +217,10 @@ class SettlementTab(QWidget):
         self.warn_lbl.setText("\n".join(view.warnings))
         self._sync_combo(self.origin_combo, view.origins)
         self._sync_combo(self.home_combo, view.origins)
+        keep = self._selected_uid()  # the movement selected now (None when nothing is): remembered by UID, never by row number
+        self.voy_table.blockSignals(True)
+        self.voy_table.clearSelection()
+        self.voy_table.setCurrentCell(-1, -1)
         self.voy_table.setRowCount(len(view.voyages))
         for i, v in enumerate(view.voyages):
             for j, val in enumerate((str(v.voyage_id), v.kind, v.profession, f"{v.n:,}", v.route_text, v.where_text)):
@@ -224,6 +229,11 @@ class SettlementTab(QWidget):
                     item.setData(256, int(v.voyage_id))
                     item.setData(257, bool(v.cancellable))
                 self.voy_table.setItem(i, j, item)
+        if keep is not None:  # the same UID, still listed and still eligible: select it again; otherwise nothing is selected
+            row = next((i for i, v in enumerate(view.voyages) if int(v.voyage_id) == keep and bool(v.cancellable)), -1)
+            if row >= 0:
+                self.voy_table.selectRow(row)
+        self.voy_table.blockSignals(False)
         self.rule_lbl.setText(view.rule_text)
         self._refresh_cancel()
         self._refresh_preview()
@@ -319,19 +329,22 @@ class SettlementTab(QWidget):
         when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
         return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
 
+    def _selected_uid(self) -> int | None:
+        """UID of the one movement that is selected right now, else None (a current cell without a selection is not one)."""
+        sm = self.voy_table.selectionModel()
+        rows = sorted({i.row() for i in sm.selectedRows()}) if sm else []
+        item = self.voy_table.item(rows[0], 0) if len(rows) == 1 else None
+        return int(item.data(256)) if item is not None and item.data(256) is not None else None
+
     def _selected_cancellable(self) -> int | None:
         """UID of the ONE movement that is selected now and that the current view says may be cancelled or turned round, else
         None. The button and the command both read this, so no selection (cleared, Ctrl+click off) can never cancel anything."""
         v = self._view
         if v is None or not v.is_owner or self._pending is not None:
             return None
-        rows = sorted({i.row() for i in self.voy_table.selectionModel().selectedRows()}) if self.voy_table.selectionModel() else []
-        if len(rows) != 1:
+        uid = self._selected_uid()
+        if uid is None:
             return None
-        item = self.voy_table.item(rows[0], 0)
-        if item is None or item.data(256) is None:
-            return None
-        uid = int(item.data(256))
         row = next((x for x in v.voyages if int(x.voyage_id) == uid), None)
         return uid if row is not None and bool(row.cancellable) else None
 

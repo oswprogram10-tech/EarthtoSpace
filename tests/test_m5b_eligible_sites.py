@@ -775,11 +775,16 @@ def test_the_cancel_button_is_on_only_for_a_movement_that_can_be_cancelled(roomy
 
 
 @pytest.mark.parametrize("scale", [1.25, 1.5, 1.75])
-def test_the_narrow_tab_reflows_instead_of_scrolling_sideways(scale):
+@pytest.mark.parametrize("key", ["tranq", "bennu", "luna"])
+def test_the_narrow_tab_reflows_instead_of_scrolling_sideways(scale, key):
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication, QGroupBox, QLabel, QScrollArea
 
-    core = _core("tranq")  # the longest warnings, and the group titles of the Mare Tranquillitatis game
+    if key == "luna":  # Shackleton's own game: the longest base name in the old titles
+        core = SimulationCore.load_scenario(SCEN, seed=1000, m5b_settlement=True)
+        core.set_player_country(0)
+    else:
+        core = _core(key)
     pnl, tab, _d = _tab_for(core)
     f = tab.font()
     f.setPointSizeF(f.pointSizeF() * scale)  # the enlarged-font case that scrolled by 24 px on Windows
@@ -792,8 +797,13 @@ def test_the_narrow_tab_reflows_instead_of_scrolling_sideways(scale):
     assert sa.horizontalScrollBar().maximum() == 0
     assert tab.minimumSizeHint().width() <= 358 and sa.widget().minimumSizeHint().width() <= 358
     assert max(g.minimumSizeHint().width() for g in tab.findChildren(QGroupBox)) <= 358 or all(g.minimumWidth() == 0 for g in tab.findChildren(QGroupBox))
-    assert any("1,538명" in lbl.text() for lbl in tab.findChildren(QLabel))  # the text is still all there (wrapped)
-    assert any("고요의 바다 주민 → 소유국 지구 지역" in lbl.text() for lbl in tab.findChildren(QLabel))  # the return group's base name, in text
+    if key == "tranq":  # the long warning of that game is still all there (wrapped, not dropped)
+        assert any("1,538명" in lbl.text() for lbl in tab.findChildren(QLabel))
+    assert tab.warn_lbl.text() == "\n".join(tab._view.warnings) and tab.gate_lbls["HAB"].text()
+    name = {"tranq": "고요의 바다", "bennu": "베누", "luna": "섀클턴"}[key]
+    texts = [lbl.text() for lbl in tab.findChildren(QLabel)]
+    assert f"{name} 주민 → 소유국 지구 지역" in texts and f"{name}: 주민 + 이동 중 인원 기준" in texts  # the base name, in wrapping text
+    assert name not in tab.gate_box.title() and name not in tab.back_box.title()  # ... and not in a title that cannot wrap
     for name in ("send_btn", "back_btn", "cancel_btn", "hab_btn"):
         assert getattr(tab, name).text()  # controls kept
     tab.close()
@@ -886,3 +896,80 @@ def test_the_start_state_employment_record_is_shown_as_what_it_is():
     core.step_week()
     assert emp() == 200 and not any("시작 기록의 고용" in t for t in S.view(st, me).warnings)
     assert not any("시작 기록의 고용" in t for t in S.view(_core("tranq").state, int(_core("tranq").player_country_id)).warnings)
+
+
+def _by_uid_table(core, key="tranq"):
+    pnl, tab, diff = _tab_for(core)
+    pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+    return pnl, tab, diff
+
+
+def _new_voyage_week(core, rid):
+    _order(core, "tranq", "withdraw", 2, PROF_LABORER, rid)
+    _week(core)
+
+
+def test_a_selected_movement_stays_selected_by_uid_when_new_rows_arrive_and_never_jumps_to_a_new_one():
+    """Windows W26/W38: select UID 2, order a return, next week UID 3 is listed FIRST: the selection must stay on UID 2 (or be
+    cleared), never move to the new first row, and a click may only ever send the exact selected UID."""
+    core, waiting, flying = _two_voyages_one_waiting()
+    pnl, tab, diff = _by_uid_table(core)
+    got = []
+    pnl.command_emitted.connect(got.append)
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    assert tab._selected_uid() == waiting["id"]
+    for k in range(3):  # new movements appear (the list shows the newest first)
+        _new_voyage_week(core, f"new{k}")
+        pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+        newest = max(v["id"] for v in core.state.m5b_settlement["voyages"])
+        assert tab.voy_table.item(0, 0).data(256) == newest  # the newest row is first, as on Windows
+        sel = tab._selected_uid()
+        assert sel in (waiting["id"], None) and sel != newest  # same UID or cleared: never the new first row
+        assert tab._selected_cancellable() in (waiting["id"], None)
+        assert tab.cancel_btn.isEnabled() == (tab._selected_cancellable() is not None)
+    if tab._selected_cancellable() is not None:
+        tab.cancel_btn.click()
+        assert [(c.action, c.voyage_id) for c in got] == [("cancel", waiting["id"])]
+    else:
+        tab._on_cancel()
+        assert got == []
+
+
+def test_selection_by_uid_survives_insert_sort_and_reload_and_is_dropped_on_delete_or_ineligibility():
+    core, waiting, flying = _two_voyages_one_waiting()
+    pnl, tab, diff = _by_uid_table(core)
+    got = []
+    pnl.command_emitted.connect(got.append)
+    me = int(core.player_country_id)
+    # reload of the same view (the weekly refresh): same UID, same selection, the button follows
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    pnl.update_state(diff(core, player_country_id=me))
+    assert tab._selected_uid() == waiting["id"] and tab.cancel_btn.isEnabled()
+    # sort: reverse the order of the rows in the view (the UID, not the row number, is what is kept)
+    v = tab._view
+    import dataclasses
+
+    flipped = dataclasses.replace(v, voyages=tuple(reversed(v.voyages)))
+    tab.update_view(flipped, me)
+    assert tab._selected_uid() == waiting["id"] and tab._selected_cancellable() == waiting["id"]
+    assert int(tab.voy_table.item(tab.voy_table.currentRow(), 0).data(256)) == waiting["id"]
+    # delete: the movement leaves the list: nothing is selected, no new row is selected, nothing can be cancelled
+    gone = dataclasses.replace(v, voyages=tuple(x for x in v.voyages if x.voyage_id != waiting["id"]))
+    tab.update_view(gone, me)
+    assert tab._selected_uid() is None and not tab.cancel_btn.isEnabled() and tab.voy_table.selectionModel().selectedRows() == []
+    tab.cancel_btn.click()
+    tab._on_cancel()
+    assert got == []
+    # ineligible: the same UID is still listed but can no longer be cancelled: it is not selected again
+    tab.update_view(v, me)
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    frozen = dataclasses.replace(v, voyages=tuple(dataclasses.replace(x, cancellable=False) if x.voyage_id == waiting["id"] else x for x in v.voyages))
+    tab.update_view(frozen, me)
+    assert tab._selected_uid() is None and not tab.cancel_btn.isEnabled()
+    tab._on_cancel()
+    assert got == []
+    # a valid cancel is kept: re-select, click, exactly that UID
+    tab.update_view(v, me)
+    tab.voy_table.selectRow(_row_of(tab, waiting["id"]))
+    tab.cancel_btn.click()
+    assert [(c.action, c.voyage_id) for c in got] == [("cancel", waiting["id"])]
