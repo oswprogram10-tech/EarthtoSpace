@@ -9,12 +9,21 @@ The only place in the game that imports ``game.sky``. Rules:
 * Kernels are never shipped or downloaded. Without them, without a start year or outside 1836..2100 the scene
   answers with the labelled presentation circles of assets/engine1/earthtospace_scene.json (all bodies at once,
   never a mixture), and ``status()`` says why.
+* Satellites (S32 runtime R1, default OFF): with ``EARTHTOSPACE_SKY_SATELLITES=1`` and the official NAIF satellite
+  kernels in ``EARTHTOSPACE_SKY_SATELLITE_DIR``, the 18 moons of Mars..Uranus and Triton are added to a dated scene
+  through ``game.sky.ext_provider.ExtendedSky`` (only those 19 bodies: no other external file is ever opened). A moon
+  is drawn at an instant only when that instant has its real position; otherwise it is not drawn, not clickable,
+  and the page lists it with the reason (missing, rejected, outside the file, no official data). There is no
+  presentation circle for these moons: they never appear at an invented place. Positions: moon wrt its system
+  barycentre from the satellite file + the barycentre from DE440 (the same anchor as the planets); the Uranus and
+  Neptune files were made with DE442, which every label says.
 """
 
 from __future__ import annotations
 
 import math
 from collections import OrderedDict
+import os
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -26,10 +35,72 @@ from game.sky.status import KernelStatus, file_lines, open_sky, reason
 from game.sky.timescale import (RANGE_END_ET, RANGE_START_ET, SECONDS_PER_WEEK, WEEKS_PER_GAME_YEAR, calendar_from_jd,
                                 et_from_tdb_calendar, instant_from_et, jd_from_calendar, last_week_on_or_before)
 
-from ..scene import BodySpec, Scene
+from ..scene import BodySpec, Orbit, Scene
 
 GUIDE_N = 192  # samples per orbital period of a dated path. TODO(balance): presentation
 _SNAPSHOTS = 8  # instants kept (a hop, its two cameras and the page text ask for the same few)
+
+
+# ------------------------------------------------------------------------------------------------ satellites (S32)
+SATELLITES = ("phobos", "deimos", "io", "europa", "ganymede", "callisto", "mimas", "enceladus", "tethys", "dione",
+              "rhea", "titan", "iapetus", "miranda", "ariel", "umbriel", "titania", "oberon", "triton")
+SATELLITE_FILES = ("mar099.bsp", "jup365.bsp", "sat441.bsp", "ura184_part-3.bsp", "nep098_part-1.bsp")
+ENV_SATELLITES = "EARTHTOSPACE_SKY_SATELLITES"  # "1" / "on": use the satellites; "0" / "off": do not
+ENV_SATELLITE_DIR = "EARTHTOSPACE_SKY_SATELLITE_DIR"  # folder with the official satellite kernels (never downloaded)
+SATELLITES_DEFAULT_ON = False  # S32 runtime R1: off unless switched on; a release candidate decides
+MOON_COLOR = (0.62, 0.6, 0.57)  # flat grey of a moon without a surface asset. TODO(balance): presentation
+# OFF: switched off; NO_BASE: no verified DE440 set; NO_DIR: no folder named; OPEN: files looked at (each moon then has
+# its own answer per instant); FAILED: the adapter refused to start (catalogue/manifest), no moon is drawn
+SAT_OFF, SAT_NO_BASE, SAT_NO_DIR, SAT_OPEN, SAT_FAILED = "OFF", "NO_BASE", "NO_DIR", "OPEN", "FAILED"
+SAT_STATE_KO = {SAT_OFF: "꺼짐(기본값) · 위성 19개는 그리지 않음",
+                SAT_NO_BASE: "켜짐 · 기본 천체력(DE440 등 4개 파일)이 없어 위성도 그리지 않음",
+                SAT_NO_DIR: "켜짐 · 위성 커널 폴더가 지정되지 않아 위성 19개는 그리지 않음",
+                SAT_OPEN: "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+                SAT_FAILED: "켜짐 · 위성 자료 목록을 확인하지 못해 위성 19개는 그리지 않음"}
+FILE_KO = {"ok": "정상(크기·MD5·머리 쌍·형식 확인)", "missing": "없음", "rejected": "검사 실패(손상되었거나 다른 파일)",
+           "hold": "보류", "unused": "사용 안 함"}
+REASON_KO = {"no_official_data": "그 날짜의 공식 자료가 없음", "file_missing": "위성 커널 파일 없음",
+             "file_rejected": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)", "file_on_hold": "보류된 파일",
+             "outside_file": "파일에 그 날짜가 없음", "no_rotation_model": "자전 모델 없음",
+             "paper_values_not_approved": "논문 값만 있어 승인되지 않음",
+             "rotation_not_decided": "자전 출처가 정해지지 않음", "meridian_unknown": "그 날짜의 본초자오선을 알 수 없음",
+             "unexpected": "자료를 읽는 중 예기치 않은 오류"}
+EVIDENCE_KO = {"observed": "관측", "fitted_unsplit": "관측에 맞춘 궤도 구간", "predicted": "예측(궤도 해 작성 이후)",
+               "approximate": "근사 모델", "none": "없음"}
+
+
+@dataclass(frozen=True)
+class SatelliteSource:
+    sky: object | None = None  # game.sky.ext_provider.ExtendedSky over SATELLITES only, open; None otherwise
+    state: str = SAT_OFF
+    detail: str = ""  # why FAILED (no folder path in it)
+
+    def reason(self) -> str:
+        return SAT_STATE_KO[self.state] + (f": {self.detail}" if self.detail else "")
+
+
+def satellites_switch() -> bool:
+    v = os.environ.get(ENV_SATELLITES)
+    if v is None or not v.strip():
+        return SATELLITES_DEFAULT_ON
+    return v.strip().lower() in ("1", "on", "true", "yes")
+
+
+def open_satellites(provider, on: bool | None = None, folder=None) -> SatelliteSource:
+    """Never raises, never downloads, never opens a file of another body than the 19 moons."""
+    if not (satellites_switch() if on is None else on):
+        return SatelliteSource()
+    if provider is None:
+        return SatelliteSource(state=SAT_NO_BASE)
+    folder = folder or os.environ.get(ENV_SATELLITE_DIR) or ""
+    if not str(folder).strip():
+        return SatelliteSource(state=SAT_NO_DIR)
+    try:
+        from game.sky.ext_provider import ExtendedSky
+
+        return SatelliteSource(ExtendedSky(folder, provider, bodies=SATELLITES), SAT_OPEN)
+    except Exception as exc:  # noqa: BLE001 - an optional display must never stop the game
+        return SatelliteSource(state=SAT_FAILED, detail=type(exc).__name__)
 
 
 # ------------------------------------------------------------------------------------------------ source
@@ -38,12 +109,44 @@ class SkySource:
     provider: object | None
     reason: str = ""  # Korean, shown on the page when provider is None
     status: KernelStatus | None = None  # what was found per file
+    satellites: SatelliteSource = field(default_factory=SatelliteSource)
 
 
-def load_source(kernel_dir=None) -> SkySource:
-    """The verified provider, or why there is none, with the state of each file. Never raises, never downloads."""
+def load_source(kernel_dir=None, satellites: bool | None = None, satellite_dir=None) -> SkySource:
+    """The verified provider, or why there is none, with the state of each file. Never raises, never downloads.
+    ``satellites``: None follows EARTHTOSPACE_SKY_SATELLITES (default off)."""
     provider, status = open_sky(kernel_dir)
-    return SkySource(provider, "" if provider is not None else reason(status), status)
+    return SkySource(provider, "" if provider is not None else reason(status), status,
+                     open_satellites(provider, satellites, satellite_dir))
+
+
+def release_source(source: SkySource | None) -> None:
+    """Close the satellite kernels (Windows can then move or replace them). Safe to call twice."""
+    sky = getattr(getattr(source, "satellites", None), "sky", None)
+    if sky is not None:
+        sky.close()
+
+
+def satellite_bodies(source: SkySource, parents) -> dict[str, BodySpec]:
+    """The moons to add to a scene: none unless the satellite kernels were looked at. Radii from the catalogue
+    (pck00011 for these 19); ``Orbit`` carries no radius (0: there is no presentation circle for them) and a period
+    of one turn of the published spin model, only used to sample a path (all 19 rotate synchronously)."""
+    sky = source.satellites.sky
+    if sky is None or source.provider is None:
+        return {}
+    from game.sky.ext_provider import size_of
+
+    out = {}
+    for k in SATELLITES:
+        b = sky.bodies[k]
+        if b["parent_id"] not in parents:
+            continue
+        a, _b, c = size_of(b)[0]
+        period_d = 360.0 / abs(float(b["rotation"]["prime_meridian"][1]))
+        out[k] = BodySpec(id=k, label=b["name_ko"], kind="satellite", radius_m=a * 1000.0, orbit_parent=b["parent_id"],
+                          orbit=Orbit(0.0, period_d * 86400.0), flattening=(a - c) / a, surface="flat",
+                          color=MOON_COLOR)
+    return out
 
 
 # Which sky a moment shows. Only DATED uses the files; every other state draws the presentation circles.
@@ -69,8 +172,9 @@ def hud_date(start_year: int, week: int) -> HudDate:
 @dataclass(frozen=True)
 class _Instant:
     snap: object  # game.sky SkySnapshot
-    pos: dict  # body -> float64 metres, engine axes, origin = solar-system barycentre
-    rot: dict  # body -> 3x3 body-fixed -> world, engine axes
+    pos: dict  # body -> float64 metres, engine axes, origin = solar-system barycentre (a moon only with its position)
+    rot: dict  # body -> 3x3 body-fixed -> world, engine axes (a moon only with its rotation)
+    ext: dict = field(default_factory=dict)  # moon -> ExtBodyState of the same instant (None: could not be read)
 
 
 @dataclass
@@ -122,25 +226,74 @@ class DatedScene(Scene):
             self.epoch_et + t_s, source=f"start {self.start_year} + {t_s / SECONDS_PER_WEEK:.6f} weeks (test reference)"))
         got = _Instant(snap, {k: engine_world_m(b.position_km) for k, b in snap.bodies.items()},
                        {k: engine_body_to_world(b.icrf_to_body) for k, b in snap.bodies.items()})
+        self._add_moons(got)
         self._cache[t_s] = got
         while len(self._cache) > _SNAPSHOTS:
             self._cache.popitem(last=False)
         return got
 
+    # -- moons (S32): only from their files, never a presentation circle
+    def moons(self) -> list[str]:
+        return [k for k in SATELLITES if k in self.bodies]
+
+    def _add_moons(self, got: _Instant) -> None:
+        sky = self.source.satellites.sky
+        for k in self.moons():
+            try:
+                st = sky.body_state(k, got.snap.et_tdb_s)
+            except Exception:  # noqa: BLE001 - an optional display must never stop the game
+                got.ext[k] = None
+                continue
+            got.ext[k] = st
+            if st.position_km is not None:
+                got.pos[k] = engine_world_m(st.position_km)
+                if st.icrf_to_body is not None:
+                    got.rot[k] = engine_body_to_world(st.icrf_to_body)
+
+    def moon_reason(self, body: str, t_s: float) -> str:
+        """Korean reason why a moon is not drawn at ``t_s``; empty when it is."""
+        s = self.sky(t_s)
+        if s is None:
+            return self.fallback_reason(t_s)
+        if body in s.pos:
+            return ""
+        st = s.ext.get(body)
+        return REASON_KO["unexpected"] if st is None else REASON_KO.get(st.position_reason, st.position_reason)
+
     # -- Scene interface
     def dated(self, t_s: float) -> bool:
         return self.sky(t_s) is not None
 
+    def drawn(self, body: str, t_s: float) -> bool:
+        if body not in SATELLITES:
+            return True
+        s = self.sky(t_s)
+        return s is not None and body in s.pos
+
+    def rotation_known(self, body: str, t_s: float) -> bool:
+        if body not in SATELLITES:
+            return True
+        s = self.sky(t_s)
+        return s is not None and body in s.rot
+
     def position(self, body: str, t_s: float) -> np.ndarray:
         s = self.sky(t_s)
-        return super().position(body, t_s) if s is None else s.pos[body].copy()
+        if s is None:
+            return super().position(body, t_s)
+        if body not in s.pos:  # a moon without its position: not drawn; kept at its planet so nothing is invented
+            return self.position(self.bodies[body].orbit_parent, t_s)
+        return s.pos[body].copy()
 
     def body_rotation(self, body: str, t_s: float) -> np.ndarray:
         s = self.sky(t_s)
-        return super().body_rotation(body, t_s) if s is None else s.rot[body].copy()
+        if s is None:
+            return super().body_rotation(body, t_s)
+        return s.rot[body].copy() if body in s.rot else np.eye(3)  # a moon without rotation: no facing side shown
 
     def spin_rate_deg_day(self, body: str) -> float:
         p = self.source.provider
+        if body in SATELLITES and p is not None:  # the published spin model's rate (pck00011 W1)
+            return float(self.source.satellites.sky.bodies[body]["rotation"]["prime_meridian"][1])
         return super().spin_rate_deg_day(body) if p is None else float(p.models[body].spin_rate_deg_per_day())
 
     def guide_orbit(self, body: str, t_s: float) -> np.ndarray:
@@ -149,6 +302,8 @@ class DatedScene(Scene):
         s = self.sky(t_s)
         if s is None:
             return super().guide_orbit(body, t_s)
+        if body in SATELLITES:
+            return self._moon_path(body, s)
         parent, et = self.bodies[body].orbit_parent, s.snap.et_tdb_s
         dt = self.bodies[body].orbit.period_s / GUIDE_N
         k0 = math.floor(et / dt) - GUIDE_N // 2
@@ -160,6 +315,35 @@ class DatedScene(Scene):
             km = self.source.provider.trajectory(body, parent, [k * dt for k in need])
             have = {**{k: have[k] for k in ks if k in have}, **{k: engine_world_m(p) for k, p in zip(need, km)}}
             self._paths[body] = have
+        here = s.pos[body] - s.pos[parent]
+        out = [have[k] for k in ks if k * dt < et] + [here] + [have[k] for k in ks if k * dt > et]
+        return np.asarray(out, np.float64)
+
+
+    def _moon_path(self, body: str, s: _Instant) -> np.ndarray:
+        """As ``guide_orbit`` from the satellite file; empty (no line) when a sample has no position: a gap is never
+        bridged."""
+        if body not in s.pos:
+            return np.zeros((0, 3))
+        sky, parent, et = self.source.satellites.sky, self.bodies[body].orbit_parent, s.snap.et_tdb_s
+        dt = self.bodies[body].orbit.period_s / GUIDE_N
+        k0 = math.floor(et / dt) - GUIDE_N // 2
+        k0 = max(math.ceil(RANGE_START_ET / dt), min(k0, math.ceil(RANGE_END_ET / dt) - 1 - GUIDE_N))
+        ks = range(k0, k0 + GUIDE_N + 1)
+        have = self._paths.get(body, {})
+        need = [k for k in ks if k not in have]
+        if need:
+            got = {}
+            for k in need:
+                try:
+                    off = sky.body_state(body, k * dt).offset_from_parent_km
+                except Exception:  # noqa: BLE001
+                    off = None
+                got[k] = None if off is None else engine_world_m(off)
+            have = {**{k: have[k] for k in ks if k in have}, **got}
+            self._paths[body] = have
+        if any(have[k] is None for k in ks):
+            return np.zeros((0, 3))
         here = s.pos[body] - s.pos[parent]
         out = [have[k] for k in ks if k * dt < et] + [here] + [have[k] for k in ks if k * dt > et]
         return np.asarray(out, np.float64)
@@ -178,8 +362,10 @@ STATE_KO = {DATED: "사용 중 (자료와 날짜 모두 정상)",
             OUT_OF_RANGE: "사용 안 함 · 자료는 정상이나 날짜가 지원 기간 밖 → 모식 궤도(원 궤도) 표시"}
 
 
-def status_lines(source: SkySource, state: str, start_year: int, labels: dict, undated: list[str]) -> list[str]:
-    """State, files, periods and bodies for the page and tools/sky_kernel_status.py."""
+def status_lines(source: SkySource, state: str, start_year: int, labels: dict, undated: list[str],
+                 moons: list[str] = ()) -> list[str]:
+    """State, files, periods and bodies for the page and tools/sky_kernel_status.py. ``moons``: labels of the moons
+    drawn now (satellite switch on)."""
     out = [f"실제 날짜 하늘: {STATE_KO[state]}"]
     if source.status is not None:
         out += file_lines(source.status)
@@ -188,7 +374,7 @@ def status_lines(source: SkySource, state: str, start_year: int, labels: dict, u
         last = last_week_on_or_before(start_year, 2100, 12, 31.0)
         out.append(f"이 게임({start_year}년 시작): 0주 ~ {last}주(HUD {hud_date(start_year, last).label}, "
                    f"실제 {hud_date(start_year, last).sky_date})까지 가능 · 시험 기준")
-    have = [labels.get(k, k) for k in BODIES]
+    have = [labels.get(k, k) for k in BODIES] + list(moons)
     return out + [f"실제 위치 지원 {len(have)}개: {', '.join(have)}",
                   f"실제 위치 미구현 {len(undated)}개: 자료가 있어도 그리지 않음(아래 이름 목록)"]
 
@@ -213,9 +399,43 @@ def moon_phase(inst: _Instant, moon: str = "moon", earth: str = "earth") -> dict
 
 
 def subsolar(inst: _Instant, body: str) -> tuple[float, float]:
-    """(longitude east, geodetic latitude) where the sun is overhead, degrees."""
+    """(longitude east, geodetic latitude) where the sun is overhead, degrees. A moon needs its rotation and position
+    (``moon_has_rotation``); the sun direction is geometric (no light time), as for the planets."""
+    if body in inst.ext:
+        st = inst.ext[body]
+        return sub_point_lon_lat(st.icrf_to_body, inst.snap.bodies["sun"].position_km - st.position_km)
     b = inst.snap.bodies[body]
     return sub_point_lon_lat(b.icrf_to_body, b.sun_direction)
+
+
+def moon_has_rotation(inst: _Instant, body: str) -> bool:
+    st = inst.ext.get(body)
+    return st is not None and st.position_km is not None and st.icrf_to_body is not None
+
+
+def moon_lines(inst: _Instant, body: str) -> list[str]:
+    """Where a drawn moon's position and rotation come from, in short Korean lines (one instant)."""
+    st = inst.ext[body]
+    out = [f"위치 출처: {st.relative_source} + {st.anchor_source} · {EVIDENCE_KO[st.position_evidence]}"]
+    if st.ephemerides_mixed:
+        out.append(f"상대 궤도는 {st.relative_ephemeris} 기준으로 만든 해, 기준점은 DE440(섞어 씀 · 행성 대비 위치는 같음)")
+    if st.icrf_to_body is not None:
+        out.append(f"자전 출처: {st.rotation_source} · {EVIDENCE_KO[st.rotation_evidence]}")
+    else:
+        out.append(f"자전: 표시 안 함 · {REASON_KO.get(st.rotation_reason, st.rotation_reason)}")
+    return out
+
+
+def satellite_file_lines(sat: SatelliteSource) -> list[str]:
+    """State of the switch and of the five satellite kernels, for the page and tools/sky_kernel_status.py."""
+    out = [f"위성 19개 실제 위치(시험): {sat.reason()}"]
+    if sat.sky is not None:
+        for name in SATELLITE_FILES:
+            f = sat.sky.files.get(name)
+            out.append(f"  {name} — {FILE_KO.get(f.status, f.status) if f is not None else '확인하지 않음'}")
+    elif sat.state == SAT_OFF:
+        out.append(f"  켜려면 {ENV_SATELLITES}=1, 공식 위성 커널 5개가 든 폴더를 {ENV_SATELLITE_DIR}로 지정(내려받지 않음)")
+    return out
 
 
 def local_solar_time_h(lon_deg: float, sub_lon_deg: float, spin_rate_deg_day: float) -> float:
@@ -231,6 +451,8 @@ def hhmm(hours: float) -> str:
 
 
 def center_note(inst: _Instant, body: str) -> str:
+    if body not in inst.snap.bodies:  # a moon: its labels are moon_lines
+        return ""
     b = inst.snap.bodies[body]
     if b.center_kind != CENTER_BARYCENTER:
         return ""

@@ -204,13 +204,14 @@ class Navigator:
         return orbit_camera(np.zeros(3), np.eye(3), st or self.orbit(view, t_s))
 
     # ------------------------------------------------------------------ what can be opened from here
-    def targets(self, view: View | None = None) -> list[View]:
+    def targets(self, view: View | None = None, t_s: float | None = None) -> list[View]:
+        """With ``t_s``: only bodies the scene places at that instant (``Scene.drawn``)."""
         v = view or self.current
         sc = self.scene
         if v.level == SYSTEM:
             return [View(BODY, b) for b in sc.children(sc.star)]
         if v.level == BODY:
-            out = [View(BODY, b) for b in sc.children(v.focus)]
+            out = [View(BODY, b) for b in sc.children(v.focus) if t_s is None or sc.drawn(b, t_s)]
             out += [View(SITE, s) for s in sorted(sc.sites) if sc.sites[s].body == v.focus]
             return out
         return []
@@ -237,7 +238,7 @@ class Navigator:
 
     def open(self, view: View, now: float, t_s: float) -> bool:
         self._advance(now, t_s)
-        if self.busy() or view not in self.targets():
+        if self.busy() or view not in self.targets(t_s=t_s):
             return False
         src_view, src_cam = self.current, self.camera(self.current, t_s)
         self.stack.append(view)

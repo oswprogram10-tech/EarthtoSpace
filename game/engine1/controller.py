@@ -187,6 +187,10 @@ class Engine1Controller(QObject):
 
     def dispose(self) -> None:
         self.close(quiet=True)
+        if self.source is not None:  # satellite kernels (switch on only) are closed so Windows can replace them
+            from .adapters.dated_sky import release_source
+
+            release_source(self.source)
         try:
             self.stack.currentChanged.disconnect(self._on_page_changed)
         except (RuntimeError, TypeError):

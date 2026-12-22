@@ -200,6 +200,8 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
         c, r = body_center(bid)
         if isinstance(space, SystemSpace) and b.kind == "satellite" and view.level == SYSTEM and not fr.dated:
             continue  # presentation circles: only the star and planets; dated: satellites too, in their real direction
+        if not sc.drawn(bid, t_s):
+            continue  # no place at this instant (the adapter has no data for it): never drawn somewhere invented
         d = float(np.linalg.norm(eye - c))
         gap = d - r * (1.0 + (b.rings.outer if b.rings is not None else 0.0) * 0.0)
         min_gap = gap if min_gap is None else min(min_gap, gap)
@@ -271,8 +273,10 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     elif view.level == BODY and fr.dated:
         c0 = space.point(sc.position(view.focus, t_s)) - eye
         for bid in sc.children(view.focus):
-            fr.guide_lines.append(GuideLine((sc.guide_orbit(bid, t_s) + c0).astype(np.float32), PATH_COLOR))
-    if show_spin and view.level == BODY and view.focus != sc.star:
+            path = sc.guide_orbit(bid, t_s) if sc.drawn(bid, t_s) else ()
+            if len(path) >= 2:  # a path with a missing sample is not drawn at all (never bridged)
+                fr.guide_lines.append(GuideLine((path + c0).astype(np.float32), PATH_COLOR))
+    if show_spin and view.level == BODY and view.focus != sc.star and sc.rotation_known(view.focus, t_s):
         b = sc.bodies[view.focus]
         rot = sc.body_rotation(view.focus, t_s)
         c0 = space.point(sc.position(view.focus, t_s)) - eye
@@ -282,7 +286,7 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     # markers: what can be opened from the current (logical) view
     if not nav.busy():
         cur = nav.current
-        for tv in nav.targets(cur):
+        for tv in nav.targets(cur, t_s):
             if tv.level == BODY:
                 c, r = body_center(tv.focus)
                 lbl = labels.get(tv.focus, sc.bodies[tv.focus].label)

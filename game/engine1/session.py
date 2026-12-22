@@ -27,6 +27,8 @@ class ExploreSession:
         self.source = source if source is not None else D.SkySource(None, "날짜별 하늘 자료를 연결하지 않음")
         self.scene = A.build_scene(self.spec, A.site_props(snapshot, self.spec), source=self.source,
                                    start_year=start_year or int(getattr(snapshot, "start_year", 0) or 0))
+        for k, b in self.scene.bodies.items():  # moons added by the satellite switch (default off) carry their names
+            self.labels.setdefault(k, b.label)
         self.nav = Navigator(self.scene)
         self.assets = A.make_assets(self.scene)
         self.lod = LodState()
@@ -47,6 +49,18 @@ class ExploreSession:
             props = A.site_props(snapshot, self.spec)
             for k, s in list(self.scene.sites.items()):
                 self.scene.sites[k] = dataclasses.replace(s, props=tuple(props.get(k, ())))
+        self.leave_hidden()
+
+    def leave_hidden(self) -> bool:
+        """When the path goes through a body the scene no longer places at ``t_s`` (a moon whose file or date is gone),
+        go back at once to the view before it; nothing is drawn at an invented place. True when it stepped back."""
+        t = self.t_s
+        for i, v in enumerate(self.nav.stack):
+            if v.level == BODY and not self.scene.drawn(v.focus, t):
+                self.nav.hop, self.nav._queue = None, []
+                del self.nav.stack[i:]
+                return True
+        return False
 
     def reset_path(self, views=()) -> None:
         """Start again from the overview (then open ``views`` at once); stored cameras are kept."""
@@ -87,6 +101,7 @@ class ExploreSession:
 
     def set_hour(self, hour: float) -> float:
         self.hour = self.clamp_hour(hour)
+        self.leave_hidden()
         return self.hour
 
     def date_line(self) -> str:
@@ -114,6 +129,14 @@ class ExploreSession:
             return [f"날짜 위치 없는 천체 {len(self.unsupported())}개는 그리지 않음(날짜 정보 참고)"]
         body = sc.sites[v.focus].body if v.level == SITE else v.focus
         rate = sc.spin_rate_deg_day(body)
+        if body in inst.ext:  # a moon (satellite switch on): its own sources; no facing side without its rotation
+            if not D.moon_has_rotation(inst, body):
+                return D.moon_lines(inst, body)
+            lon, lat = D.subsolar(inst, body)
+            return ([f"자전 {360.0 / abs(rate):,.3f}일 {'역방향' if rate < 0 else '정방향'}",
+                     f"태양 직하점 {abs(lat):.1f}°{'N' if lat >= 0 else 'S'} {abs(lon):.1f}°{'E' if lon >= 0 else 'W'}",
+                     f"경도 0° 현지 태양시 {D.hhmm(D.local_solar_time_h(0.0, lon, rate))}(기하학적, 광행 시간 보정 없음)"]
+                    + D.moon_lines(inst, body))
         lon, lat = D.subsolar(inst, body) if body != sc.star else (0.0, 0.0)
         out = []
         if v.level == SITE:
@@ -137,15 +160,24 @@ class ExploreSession:
         note = D.center_note(inst, body)
         return out + ([note] if note else [])
 
+    def drawn_moons(self) -> list[str]:
+        """Labels of the moons drawn at ``t_s`` (only with the satellite switch on)."""
+        sc = self.scene
+        return [sc.bodies[k].label for k in getattr(sc, "moons", list)() if sc.drawn(k, self.t_s)]
+
     def unsupported(self) -> list[str]:
-        return [n for k, v in self.spec.get("no_dated_position", {}).items() if not k.startswith("_") for n in v]
+        shown = set(self.drawn_moons())
+        return [n for k, v in self.spec.get("no_dated_position", {}).items() if not k.startswith("_") for n in v
+                if n not in shown]
 
     def sky_report(self) -> str:
         """The full list behind the "날짜 정보" button: source, approximations, what has no dated position."""
         why = self.scene.fallback_reason(self.t_s)
         state = self.scene.sky_state(self.t_s)
         lines = [self.date_line(), "",
-                 *D.status_lines(self.scene.source, state, self.start_year, self.labels, self.unsupported()), ""]
+                 *D.status_lines(self.scene.source, state, self.start_year, self.labels, self.unsupported(),
+                                 self.drawn_moons()), ""]
+        lines += [*D.satellite_file_lines(self.scene.source.satellites), *self._moon_report(), ""]
         if why:
             lines.append("지금은 기존 도식입니다. 행성 배치·자전·햇빛·달 위상은 실제 날짜와 관계없습니다.")
             if state == D.NO_DATA:
@@ -162,10 +194,27 @@ class ExploreSession:
                     lines.append(f"{self.labels.get(k, k)}: {n}")
             lines += ["", "그리지 않는 것: 일식·월식 그림자"]
         lines.append("날짜 위치가 없어 표시하지 않는 천체:")
-        lines += [f"  {k}: {', '.join(v)}" for k, v in self.spec.get("no_dated_position", {}).items() if not k.startswith("_")]
+        shown = set(self.drawn_moons())
+        lines += [f"  {k}: {', '.join(n for n in v if n not in shown)}"
+                  for k, v in self.spec.get("no_dated_position", {}).items()
+                  if not k.startswith("_") and any(n not in shown for n in v)]
         lines += ["", "태양계 개요의 거리와 크기는 보기 좋게 압축한 표시값입니다. 천체 화면은 실제 반지름과 거리를 씁니다.",
                   "이 화면은 표시 전용이며 경제·52주 달력·저장 파일을 바꾸지 않습니다."]
         return "\n".join(lines)
+
+    def _moon_report(self) -> list[str]:
+        """One line per moon of the scene: drawn with its source, or why not (only with the satellite switch on)."""
+        sc, t = self.scene, self.t_s
+        moons = getattr(sc, "moons", list)()
+        inst = sc.sky(t) if moons else None
+        out = []
+        for k in moons:
+            why = sc.moon_reason(k, t)
+            if why:
+                out.append(f"  {sc.bodies[k].label}: 그리지 않음 · {why}")
+            else:
+                out.append(f"  {sc.bodies[k].label}: " + " · ".join(D.moon_lines(inst, k)))
+        return out
 
     def face_parent(self) -> bool:
         """Turn the camera of a satellite view to look from its parent (the phase as seen from there)."""
