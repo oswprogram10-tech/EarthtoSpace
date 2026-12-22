@@ -25,6 +25,21 @@
 1. **앱이 죽을 수 있던 문제**: 화면을 그리는 도중(`paintGL`)에 버튼을 만들고 숨겼다. 이때 배치가 바뀌면 Qt가 이미 넘겨받은 GL 텍스처가 사라져 `QPlatformBackingStore::rhiFlush`에서 비정상 종료했다. 이 작업의 막대 변경 뒤 Linux에서 실행할 때마다(4회) 재현되었고 gdb 호출 기록으로 위치를 확인했다. 그리기가 끝난 뒤 바꾸도록 고쳤다. 기반 브랜치에서 직접 재현한 것은 아니지만 원인이 된 연결은 기반 브랜치에 있던 것이다.
 2. **창이 넓어지던 문제**: 탐색 화면을 열면 게임 창 최소 폭이 1295 → 1846이 됐다. 1920 모니터 125%(논리 폭 1536)에서는 창이 화면 밖으로 나간다. 막대를 경로·이동·시간·날짜 네 줄로 나눠 화면 최소 폭을 1032 → 462로 줄였고 창 폭은 1460 그대로다.
 
+### 1.1a 추가 요청: 기존 세 화면의 1픽셀 누락 (첫 후보 `9d40195` 이후)
+
+전략 뷰포트, 상세 지도, 거대행성 화면도 `int(폭×배율)`로 소수를 버려 마지막 행이나 열이 비었다. 이제 Qt가 만든 실제 버퍼 크기(`fbo.size`)를 읽는다. 지구본·화성·소행성·수성 화면이 이미 쓰던 방식이라 새 공용 코드는 없다. 100% 배율에서는 크기가 전과 같다.
+
+`tools/check_device_pixels.py`가 다섯 화면(지구본·엔진 1.0 포함)을 실제 창으로 띄워 8개 크기에서 잰다. 크기가 모자란 횟수:
+
+| 배율 | 고치기 전 (뷰포트 / 상세 지도 / 거대행성) | 고친 뒤 | 지구본·엔진 1.0 |
+|---|---|---|---|
+| 100% | 0 / 0 / 0 | 0 | 0 |
+| 125% | 6 / 6 / 6 | 0 | 0 |
+| 150% | 4 / 4 / 4 | 0 | 0 |
+| 175% | 6 / 6 / 6 | 0 | 0 |
+
+상세 지도는 실제 장면이 저장소에 없어 시험용 작은 장면으로 쟀다.
+
 ### 1.2 바뀐 파일 (병합 `4a99ec0` 이후)
 
 | 파일 | 내용 |
@@ -35,6 +50,8 @@
 | `tools/engine1_dated_capture.py` (새) | 실제 게임을 띄워 자동으로 조작하고 판정·캡처 |
 | `tests/test_engine1_dated.py`, `test_engine1_dated_kernels.py`, `test_engine1_dated_app.py`, `engine1_sky_stub.py` (새) | 아래 2절 |
 | `tests/test_sky_core.py` | **기대값 변경 1건**: "게임의 어떤 파일도 `game.sky`를 쓰지 않는다" → "`dated_sky.py` 하나만 쓴다". 화면 연결이 이 작업의 목적이라서다 |
+| `game/renderer/viewport.py`, `game/renderer/detail_map/view.py`, `game/giants_view/view.py` | 1.1a절, 각 한 곳 |
+| `tools/check_device_pixels.py`, `tests/test_device_pixels.py` (새) | 1.1a절 검사(125%·150%) |
 | `docs/` | 이 보고서, 캡처, HANDOFF |
 
 ## 2. 어떻게 확인했나
@@ -48,6 +65,8 @@
 | 전체 빠른 시험(`-m "not slow"`, 2,372개, 153파일) | 세 묶음으로 동시에 돌림. 최종 코드 기준으로 미해결 실패 0 (아래 설명) |
 
 전체 빠른 시험은 한 번에 깨끗하게 끝난 실행이 아니다. 세 묶음을 동시에 돌리다 두 묶음이 메모리 한도(15 GB)로 중단돼, 남은 파일을 파일마다 새 프로세스로 이어서 돌렸다. 동시 실행 중 실패한 5건은 따로 다시 돌려 모두 통과했다: 시간을 재는 `test_ai_tick_overhead`, `test_determinism_and_benchmark`, 예측 작업자 시험 `test_a_stale_answer_is_never_used`(부하 영향으로 보임), 그리고 실행 중에 내가 도구를 고치고 있던 `test_engine1_dated_app` 2건. 느린 장기 시험(`slow`)은 시뮬레이션 코드를 바꾸지 않아 돌리지 않았다.
+
+위 표와 설명은 첫 후보 `9d40195` 기준이다. 1.1a절 수정 뒤에는 전체 빠른 시험 154개 파일을 파일마다 새 프로세스로(동시에 3개) 다시 돌려 151개 파일 통과, 3개 파일에서 1건씩 실패했다. 모두 부하에 민감한 시험이고(틱 10ms 제한 2건, 예측 작업자 1건) 다른 부하 없이 파일 단위로 다시 돌리면 통과했다(3, 2, 51개). 뷰포트·지구본의 GL 시험은 xvfb에서 따로 돌려 8개, 15개 통과. 상세 지도·거대행성 시험은 offscreen에서 통과했고, xvfb에서는 X 오류로 중간에 끝나는데 수정 전 커밋에서도 똑같다.
 
 캡처: `docs/m5d_dated_r1/dated_views.jpg`, `coast_load_schematic.jpg`, 판정 원본 `engine1_dated_*.json`.
 
@@ -102,6 +121,12 @@ QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1700x1100x24" .venv/bin/python too
 .venv\Scripts\python tools\engine1_dated_capture.py --out C:\ets_dated\without --no-kernels
 ```
 
+   기존 화면까지 포함한 가장자리 검사. 다섯 줄이 모두 `OK`, `dpr=1.25`, `short 0/8`이어야 한다.
+
+```powershell
+.venv\Scripts\python tools\check_device_pixels.py
+```
+
 2. 자동 시험. Windows에서는 `*_app.py`와 EGL 픽셀 시험이 건너뛰어지므로 1번이 그 자리를 대신한다.
 
 ```powershell
@@ -130,21 +155,23 @@ $env:EARTHTOSPACE_ENGINE1="1"; $env:EARTHTOSPACE_SKY_KERNEL_DIR="C:\ets_kernels"
 
 ## 5. 연결 지점과 통합 순서
 
-main과 비교해 바뀐 공용 파일은 병합으로 들어온 셋뿐이고, 이번 작업은 그중 HANDOFF만 더 고쳤다.
+main과 비교해 바뀐 공용 파일은 아래와 같다.
 
 | 공용 파일 | 내용 | 겹칠 곳 |
 |---|---|---|
 | `build/m2_app.py` | 5줄, 스위치가 켜졌을 때만 `game.engine1.install(win)` | 병렬 M5·M4-6 브랜치와 겹치지 않음(2026-12-21 원격 브랜치 기준) |
 | `.gitignore` | 커널 제외 줄 | `m5d/detail-map-multi-state-*`, `m46/1836-*`도 수정 |
 | `docs/HANDOFF.md` | 표 1줄, 남은 문제 1줄 | 거의 모든 브랜치가 수정 |
+| `game/renderer/viewport.py`, `game/giants_view/view.py` | 각 한 곳(그리는 크기) | 병렬 브랜치와 겹치지 않음 |
+| `game/renderer/detail_map/view.py` | `paintGL` 한 곳 | `m5d/detail-map-multi-state-r4`. main과도 이미 2곳이 충돌하던 파일에 1곳이 더해짐. 이 브랜치의 `w, h = fbo.size`를 남기면 된다. 배치 r3와는 충돌 없음 |
 
 게임에서 읽기만 하는 접점: `win._view_stack`, `win.scenario_meta.start_year`, `win.current_diff.render_frame.week`, `win.worker.read_snapshot()`, `win.worker.load_finished`. 다른 작업이 이 이름을 바꾸면 여기도 고쳐야 한다. `game/ui/worker.py`를 고치는 `m46/resource-discovery-*`와는 `load_finished` 신호의 뜻만 유지되면 된다.
 
-모의 병합(`git merge-tree`, 2026-12-21 원격 브랜치 10개: 상세 지도 r4·배치 r3, 지구 지형, 거대행성 r3, M5-B 임금 r2, M4-6 자원 r3·1836 두 개·주 자료 r4·벨기에)에서 이 브랜치 때문에 **새로 생기는 충돌**은 아래뿐이고 코드 충돌은 없다. 나머지 충돌은 main만으로도 똑같이 난다.
+모의 병합(`git merge-tree`, 2026-12-21 원격 브랜치 10개: 상세 지도 r4·배치 r3, 지구 지형, 거대행성 r3, M5-B 임금 r2, M4-6 자원 r3·1836 두 개·주 자료 r4·벨기에)에서 이 브랜치 때문에 **새로 생기는 충돌**은 아래와 위 표의 `detail_map/view.py` 1곳뿐이다. 나머지 충돌은 main만으로도 똑같이 난다.
 - `.gitignore`: `m5d/detail-map-multi-state-r4`, `m46/1836-closeout-r2-23` — 양쪽 줄을 모두 남기면 된다.
 - `docs/HANDOFF.md`: `m46/1836-closeout-r2-23`. 이 보고서와 함께 HANDOFF에 2줄을 더했으므로 문서 충돌은 더 늘 수 있다.
 
-통합 순서 제안: (1) 이 브랜치가 `engine-foundation-r1`과 `dated-sky-r1`을 모두 담고 있으므로 그 둘을 따로 병합하지 않는다. (2) Windows 검수 통과 뒤 이 브랜치를 한 번에 병합. (3) M4-6·상세 지도 계열과는 코드가 겹치지 않아 어느 쪽이 먼저여도 되고, 나중 쪽이 문서와 `.gitignore`를 합친다.
+통합 순서 제안: (1) 이 브랜치가 `engine-foundation-r1`과 `dated-sky-r1`을 모두 담고 있으므로 그 둘을 따로 병합하지 않는다. (2) Windows 검수 통과 뒤 이 브랜치를 한 번에 병합. (3) M4-6 계열과는 코드가 겹치지 않고 상세 지도 계열과는 위의 1곳만 겹치므로 어느 쪽이 먼저여도 된다. 나중 쪽이 문서와 `.gitignore`를 합친다.
 
 ## 6. 남은 문제와 미검증
 
@@ -160,7 +187,6 @@ main과 비교해 바뀐 공용 파일은 병합으로 들어온 셋뿐이고, �
 - 태양은 점광원이고 빛이 오는 시간은 보정하지 않는다.
 - 처음 F9에서 커널 해시 검사가 화면을 잠깐 멈춘다(여기서 0.18초, 디스크가 느리면 더 길다).
 - 창 최소 폭이 상태줄 글 때문에 8 늘어난다(1295 → 1303, 거대행성 R2 보고서의 기존 문제와 같은 원인으로 보임).
-- 같은 `int(폭×배율)` 버림이 `game/renderer/viewport.py:227`, `game/renderer/detail_map/view.py:68`, `game/giants_view/view.py:210`에도 있다. 다른 작업의 파일이라 고치지 않았다.
 
 **사용자 결정이 필요한 것** (모두 지금은 시험 기준)
 1. 게임 주 → 실제 날짜 규칙. 지금은 1주 = 7일이라 HUD가 해마다 1~2일씩 앞서간다.
