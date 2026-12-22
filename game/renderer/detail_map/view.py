@@ -64,9 +64,8 @@ class DetailGL(QOpenGLWidget):
     def paintGL(self) -> None:  # noqa: N802 - Qt API
         if self.renderer is None or self.camera is None:
             return
-        dpr = self.devicePixelRatioF()
-        w, h = max(1, int(self.width() * dpr)), max(1, int(self.height() * dpr))
         fbo = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
+        w, h = fbo.size  # Qt's own size: it rounds width x scaling, int() lost a pixel at 125%
         self.last_stats = self.renderer.render(fbo, w, h, self.camera)
 
     def release_gpu(self) -> None:
