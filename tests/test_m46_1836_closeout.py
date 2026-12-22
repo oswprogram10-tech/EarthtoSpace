@@ -14,14 +14,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from m46_scope import git_diff, integration_base, is_stock_path
+from m46_scope import git_diff, integration_base, is_stock_path, untracked
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "ff7dbf9464f88dfce098ac5887a46d51f6eefcc0"
@@ -262,9 +261,7 @@ def test_defaults_1957_2035_belgium_and_engine_are_mains():
     assert git_diff(base, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
     changed = set(git_diff(base, ["game"]).split())
-    untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "game"], cwd=ROOT,
-                               capture_output=True, text=True).stdout.split()
-    assert changed | set(untracked) <= R2_23_GAME_FILES
+    assert changed | set(untracked(base, "game")) <= R2_23_GAME_FILES
 
 
 def test_review_parent_does_not_hide_stock_or_admit_review_data(tmp_path):
