@@ -126,7 +126,7 @@ def broken(change):
         begin_tdb="a", end_tdb="b")), "SHA-256"),
     (lambda f, m: f[DERIV].update(status="ready"), "status"),
     (lambda f, m: f[DERIV].update(hold_reason=""), "without a reason"),
-    (lambda f, m: f[DERIV]["header_pairs"].append([902, 9]), "not the parent's pairs"),
+    (lambda f, m: f[DERIV]["header_pairs"].insert(1, [902, 9]), "not the parent's pairs"),
     (lambda f, m: f[DERIV].update(derived_from="plu058.bsp"), "not a listed source"),
     (lambda f, m: f[DERIV]["recipe"].update(must_cover_tdb=["1900-01-01", "2101-01-01"]), "game window"),
     (lambda f, m: f[DERIV].update(data_type=3), "type 2"),
@@ -138,7 +138,33 @@ def broken(change):
     (lambda f, m: f["nep098_part-1.bsp"].update(relative_planetary_ephemeris="DE440"), "planetary ephemeris"),
     (lambda f, m: f.pop("mar099.bsp"), "differ from the catalogue's orbit files"),
     (lambda f, m: f["plu060.bsp"].update(full_file="whole file read"), "full_file"),
-    (lambda f, m: f["plu060.bsp"].update(md5="ABC"), "md5")])
+    (lambda f, m: f["plu060.bsp"].update(md5="ABC"), "md5"),
+    # R3 (independent Windows review, P2): each of these used to pass
+    (lambda f, m: m["anchor"].update(planetary_ephemeris="DE442"), "anchor must be"),
+    (lambda f, m: m["anchor"].update(file="nep098_part-1.bsp"), "anchor must be"),
+    (lambda f, m: f["plu060.bsp"].update(frame=True), "exact integers"),
+    (lambda f, m: f[DERIV].update(data_type=True), "exact integers"),
+    (lambda f, m: f["plu060.bsp"].update(data_type=2.0), "exact integers"),
+    (lambda f, m: f["nep098_part-1.bsp"]["used_pairs"].__setitem__(0, [801.5, 8]), "exact int"),
+    (lambda f, m: f["nep098_part-1.bsp"]["used_pairs"].__setitem__(0, [801.0, 8]), "exact int"),
+    (lambda f, m: f["plu060.bsp"]["header_pairs"].__setitem__(4, [True, 9]), "exact int"),
+    (lambda f, m: f[DERIV]["recipe"].update(bodies=[901.0, 999]), "recipe bodies must be exact integers"),
+    (lambda f, m: f[DERIV]["recipe"].update(bodies=[901.5, 999]), "recipe bodies must be exact integers"),
+    (lambda f, m: f[DERIV]["recipe"].update(bodies=[True, 999]), "recipe bodies must be exact integers"),
+    (lambda f, m: f["nep098_part-1.bsp"]["header_pairs"].insert(7, [804, 8]), "not the published header"),
+    (lambda f, m: f["plu060.bsp"]["header_pairs"].pop(5), "not the published header"),
+    (lambda f, m: f["mar099.bsp"]["header_pairs"].append([401, 4]), "without repeats"),
+    (lambda f, m: f["mar099.bsp"].update(header_coverage_tdb=["1600-01-01", "2600-01-03"]), "not the published"),
+    (lambda f, m: f["sat441.bsp"].update(covers_game_window=1), "covers_game_window"),
+    (lambda f, m: f["sat441.bsp"].update(bytes=float(f["sat441.bsp"]["bytes"])), "bytes"),
+    (lambda f, m: f["sat441.bsp"].update(sha256="0" * 64), "must stay null"),
+    (lambda f, m: f["sat441.bsp"].update(extra_field=1), "unknown keys"),
+    (lambda f, m: f["sat441.bsp"].pop("full_file"), "missing"),
+    (lambda f, m: f[DERIV]["recipe"].update(begin_tdb=1836), "recipe begin_tdb"),
+    (lambda f, m: m.update(redistribution="APPROVED"), "NOT_APPROVED"),
+    (lambda f, m: m.pop("anchor"), "anchor"),
+    (lambda f, m: m["catalogue"].update(sha256="bb05"), "full lowercase hex"),
+    (lambda f, m: f.update({"x.bsp": "not an object"}), "role None")])
 def test_a_manifest_that_does_not_describe_the_files_exactly_is_refused(tmp_path, change, word):
     man = broken(change)
     assert any(word in p for p in M.problems(man, SC.load())), M.problems(man, SC.load())
