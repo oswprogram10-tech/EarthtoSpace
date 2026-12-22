@@ -1499,19 +1499,12 @@ class SettlementView:
     send_block: str = ""  # the engine's own refusal code for ANY new group right now ("M5B_UNEXPLORED"), else "" (returns never)
 
 
-UNEXPLORED_TAG = " (미탐사)"  # the scenario file writes this into the name of a base that starts unexplored
+from game.core.display_names import UNEXPLORED_TAG, region_display_name as _display_name  # noqa: E402,F401
 
 
 def _region_name(state, r: int) -> str:
-    """Display name. The scenario's "(미탐사)" tag is a start-state label: it goes once the region is really explored
-    (the flag a completed exploration mission sets, saved with the game); an unexplored region keeps it."""
-    names = getattr(state, "region_display_names", None)
-    if isinstance(names, list) and 0 <= r < len(names) and names[r]:
-        name = str(names[r])
-        if name.endswith(UNEXPLORED_TAG) and int(state.region_explored[r]) != 0:
-            return name[: -len(UNEXPLORED_TAG)]
-        return name
-    return str(state.region_idx_to_code[r])
+    """Display name (the shared display-only rule: the scenario's "(미탐사)" start label goes once the region is explored)."""
+    return _display_name(state, r)
 
 
 def _route_text(state, hops_uid: list[int]) -> str:
@@ -1575,6 +1568,10 @@ def crewed_notices(state) -> tuple[str, ...]:
     if have >= lim:
         out.append(f"지금은 새로 보낼 수 없습니다: 산소·물·식품 {SUPPORT_COVER_WEEKS}주분 조건은 저장고를 가득 채워도 {lim:,}명까지만 "
                    f"통과하는데 주민과 오는 중인 사람이 이미 {have:,}명입니다. 귀환으로 {lim:,}명보다 줄어야 보낼 수 있습니다")
+    emp = int(np.asarray(state.bldg_employed_by_prof)[np.asarray(state.bldg_region_id) == r].sum())
+    if emp > residents(state, r):  # display only: the start file's own employment record (no allocation here)
+        out.append(f"시작 기록의 고용 {emp:,}명이 주민 {residents(state, r):,}명보다 많습니다. 시작 상태에 적힌 값이며 실제로 일할 수 있는 "
+                   "사람은 주민뿐입니다(이 시험은 배정을 바꾸지 않고, 첫 주 처리에서 주민 수에 맞춰지는 것을 확인했습니다)")
     idle = []
     for q in SETTLER_PROFESSIONS:
         n = -_job_excess(state, r, q)

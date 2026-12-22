@@ -11,11 +11,12 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QFormLayout,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -37,6 +38,20 @@ def _label(text: str = "", name: str = "") -> QLabel:
     if name:
         lbl.setObjectName(name)
     return lbl
+
+
+def _wrapping_form(parent=None) -> QFormLayout:
+    """Label + control rows that put the label above its control when the tab is narrow (no horizontal scrolling)."""
+    f = QFormLayout(parent) if parent is not None else QFormLayout()
+    f.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+    f.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+    return f
+
+
+def _shrinkable(combo: QComboBox) -> QComboBox:
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(10)
+    return combo
 
 
 class SettlementTab(QWidget):
@@ -64,8 +79,9 @@ class SettlementTab(QWidget):
         for w in (self.title_lbl, self.start_lbl, self.status_lbl, self.owner_lbl):
             lay.addWidget(w)
 
-        hab_box = QGroupBox("1. 거주 모듈 (기존 건설·화물 규칙)")
+        hab_box = QGroupBox("1. 거주 모듈")
         hab_l = QVBoxLayout(hab_box)
+        hab_l.addWidget(_label("기존 건설·화물 규칙을 따릅니다"))
         self.hab_lbl = _label("", "SettlementHab")
         self.hab_btn = QPushButton("거주 모듈 건설 주문")
         self.hab_btn.setObjectName("SettlementBuildHab")
@@ -78,8 +94,9 @@ class SettlementTab(QWidget):
         hab_l.addWidget(self.hab_btn)
         lay.addWidget(hab_box)
 
-        gate_box = self.gate_box = QGroupBox("2. 섀클턴 지원 조건 (주민 + 이동 중 인원 기준)")
+        gate_box = self.gate_box = QGroupBox("2. 섀클턴 지원 조건")
         gate_l = QVBoxLayout(gate_box)
+        gate_l.addWidget(_label("주민 + 이동 중 인원 기준"))
         self.gate_lbls = {k: _label("", f"SettlementGate{k}") for k in ("HAB", "POWER", "LIFE", "FOOD", "FUNDS")}
         for w in self.gate_lbls.values():
             gate_l.addWidget(w)
@@ -89,9 +106,10 @@ class SettlementTab(QWidget):
         gate_l.addWidget(self.warn_lbl)
         lay.addWidget(gate_box)
 
-        send_box = QGroupBox("3. 정착민 보내기 (실제 주민 · 실제 수송 경로)")
+        send_box = QGroupBox("3. 정착민 보내기")
         send_l = QVBoxLayout(send_box)
-        row = QHBoxLayout()
+        send_l.addWidget(_label("실제 주민 · 실제 수송 경로"))
+        row = _wrapping_form()
         self.origin_combo = QComboBox()
         self.prof_combo = QComboBox()
         for q, name in PROF_CHOICES:
@@ -99,12 +117,9 @@ class SettlementTab(QWidget):
         self.count_spin = QSpinBox()
         self.count_spin.setRange(1, 500)
         self.count_spin.setValue(200)
-        row.addWidget(QLabel("출발지"))
-        row.addWidget(self.origin_combo, 1)
-        row.addWidget(QLabel("직업"))
-        row.addWidget(self.prof_combo)
-        row.addWidget(QLabel("인원"))
-        row.addWidget(self.count_spin)
+        row.addRow("출발지", _shrinkable(self.origin_combo))
+        row.addRow("직업", _shrinkable(self.prof_combo))
+        row.addRow("인원", self.count_spin)
         send_l.addLayout(row)
         self.route_lbl = _label("", "SettlementRoute")
         self.preview_lbl = _label("", "SettlementPreview")
@@ -119,21 +134,28 @@ class SettlementTab(QWidget):
             w.currentIndexChanged.connect(self._refresh_preview)
         self.count_spin.valueChanged.connect(self._refresh_preview)
 
-        voy_box = QGroupBox("4. 이동 기록 (최근 20건)")
+        voy_box = QGroupBox("4. 이동 기록")
         voy_l = QVBoxLayout(voy_box)
+        voy_l.addWidget(_label("최근 20건"))
         self.voy_table = QTableWidget(0, 6)
         self.voy_table.setObjectName("SettlementVoyages")
         self.voy_table.setHorizontalHeaderLabels(["번호", "종류", "직업", "인원", "경로", "상태"])
+        self.voy_table.setMinimumWidth(0)  # a narrow tab scrolls the table itself, never the whole tab
+        self.voy_table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.voy_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.cancel_btn = QPushButton("선택 이동 취소 (출발 전) / 회항 (환승 대기 중)")
         self.cancel_btn.setObjectName("SettlementCancel")
+        self.cancel_btn.setToolTip(self.cancel_btn.text())
+        self.cancel_btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)  # long label: shrink, never widen the tab
         self.cancel_btn.clicked.connect(self._on_cancel)
+        self.voy_table.currentCellChanged.connect(lambda *_a: self._refresh_cancel())
         voy_l.addWidget(self.voy_table)
         voy_l.addWidget(self.cancel_btn)
         lay.addWidget(voy_box)
 
-        back_box = self.back_box = QGroupBox("5. 귀환 · 철수 (섀클턴 주민 → 소유국 지구 지역)")
-        back_l = QHBoxLayout(back_box)
+        back_box = self.back_box = QGroupBox("5. 귀환 · 철수 (섀클턴)")
+        back_l = _wrapping_form(back_box)
+        back_l.addRow(_label("주민 → 소유국 지구 지역"))
         self.home_combo = QComboBox()
         self.back_prof_combo = QComboBox()
         for q, name in PROF_CHOICES:
@@ -143,11 +165,10 @@ class SettlementTab(QWidget):
         self.back_btn = QPushButton("귀환시키기")
         self.back_btn.setObjectName("SettlementWithdraw")
         self.back_btn.clicked.connect(self._on_withdraw)
-        back_l.addWidget(QLabel("도착지"))
-        back_l.addWidget(self.home_combo, 1)
-        back_l.addWidget(self.back_prof_combo)
-        back_l.addWidget(self.back_spin)
-        back_l.addWidget(self.back_btn)
+        back_l.addRow("도착지", _shrinkable(self.home_combo))
+        back_l.addRow("직업", _shrinkable(self.back_prof_combo))
+        back_l.addRow("인원", self.back_spin)
+        back_l.addRow(self.back_btn)
         lay.addWidget(back_box)
         self.back_lbl = _label("", "SettlementWithdrawPreview")
         lay.addWidget(self.back_lbl)
@@ -172,8 +193,8 @@ class SettlementTab(QWidget):
             self._pending = None
         self.title_lbl.setText(f"{view.title} — {view.site_name}")
         self.start_lbl.setText(view.start_text)
-        self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건 (주민 + 이동 중 인원 기준)")
-        self.back_box.setTitle(f"5. 귀환 · 철수 ({view.site_ko} 주민 → 소유국 지구 지역)")
+        self.gate_box.setTitle(f"2. {view.site_ko} 지원 조건")
+        self.back_box.setTitle(f"5. 귀환 · 철수 ({view.site_ko})")
         prof = ", ".join(f"{n} {c:,}" for n, c in view.residents_by_prof)
         self.status_lbl.setText(
             f"주민 {view.residents:,}명 ({prof}) · 고용 {view.employed:,}명 · 오는 중(출발 대기 포함) {view.inbound:,}명 · "
@@ -199,7 +220,7 @@ class SettlementTab(QWidget):
                     item.setData(257, bool(v.cancellable))
                 self.voy_table.setItem(i, j, item)
         self.rule_lbl.setText(view.rule_text)
-        self.cancel_btn.setEnabled(bool(view.is_owner and self._pending is None))
+        self._refresh_cancel()
         self._refresh_preview()
 
     def _reset_form(self) -> None:
@@ -292,6 +313,13 @@ class SettlementTab(QWidget):
             return False, f"귀환시킬 수 없음 — {v.site_ko} {self.back_prof_combo.currentText()} 귀환 가능 {free:,}명"
         when = next((t for r, t in v.back_by_home if int(r) == int(home)), "")
         return True, f"귀환시킬 수 있음: {n:,}명" + (f" — {when}" if when else "")
+
+    def _refresh_cancel(self) -> None:
+        """On only when the selected movement can really be cancelled or turned round (the same flag the engine's rule gave)."""
+        v, row = self._view, self.voy_table.currentRow()
+        item = self.voy_table.item(row, 0) if row >= 0 else None
+        self.cancel_btn.setEnabled(bool(v is not None and v.is_owner and self._pending is None and item is not None
+                                        and bool(item.data(257))))
 
     def _refresh_preview(self) -> None:
         v = self._view

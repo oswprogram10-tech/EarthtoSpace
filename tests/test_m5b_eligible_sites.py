@@ -650,3 +650,163 @@ def test_tab_disables_only_the_new_send_for_an_unexplored_base_and_follows_the_e
     assert tab.send_btn.isEnabled() and tab.preview_lbl.text().startswith("보낼 수 있음")
     tab.send_btn.click()
     assert got and got[-1].action == "dispatch" and got[-1].count == 20
+
+
+# ------------------------------------------------------------------------------------------------ R3: shared display names, cancel selection, narrow tab, employment note
+def test_display_name_is_display_only_and_keeps_the_scenario_original(tmp_path):
+    from game.core.display_names import UNEXPLORED_TAG, display_name, region_display_name
+
+    assert display_name("A (미탐사)", True) == "A" and display_name("A (미탐사)", False) == "A (미탐사)"
+    assert display_name("A", True) == "A" and display_name("(미탐사)", True) == "(미탐사)"  # only a trailing " (미탐사)"
+    core = _core("bennu")
+    st = core.state
+    r = _base(st, "bennu")
+    original, h0 = list(st.region_display_names), core.get_state_hash()
+    assert region_display_name(st, r).endswith(UNEXPLORED_TAG)
+    _explore(core, "bennu")
+    assert region_display_name(st, r) == "근지구 소행성 베누" and st.region_display_names == original  # the name list is never edited
+    assert core.get_state_hash() != h0  # (the flag itself is a state change, the name list is not)
+    again = load_simulation(save_simulation(core, tmp_path / "n.sav"), experiment=context_of(core))
+    assert again.state.region_display_names == original and region_display_name(again.state, r) == "근지구 소행성 베누"
+
+
+def test_every_screen_summary_uses_the_shared_name_and_the_foreign_hiding_is_untouched():
+    from game.core.state_diff import build_state_diff
+
+    core = _core("bennu")
+    st, brz, usa = core.state, int(core.player_country_id), int(core.state.country_code_to_idx["USA"])
+    r = _base(st, "bennu")
+    for who in (brz, usa):
+        d = build_state_diff(core, player_country_id=who)
+        assert d.regions[r].name.endswith(" (미탐사)") and d.render_frame.node_names[r].endswith(" (미탐사)") and not d.regions[r].explored
+    assert build_state_diff(core, player_country_id=usa).regions[r].hidden is True  # #43: another country's unexplored site stays hidden
+    assert build_state_diff(core, player_country_id=brz).regions[r].hidden is False
+    _explore(core, "bennu")
+    for who in (brz, usa):
+        d = build_state_diff(core, player_country_id=who)
+        assert d.regions[r].name == "근지구 소행성 베누" and d.render_frame.node_names[r] == "근지구 소행성 베누"
+        assert d.regions[r].explored and d.regions[r].hidden is False
+    names = {x.region_id: x.name for x in build_state_diff(core, player_country_id=usa).regions}
+    assert names[_base(st, "tranq")] == st.region_display_names[_base(st, "tranq")]  # no other name changes
+
+
+def test_the_inspector_title_list_and_state_text_follow_the_explored_flag():
+    pytest.importorskip("PySide6")
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from game.core.state_diff import build_state_diff
+    from game.ui.panels.region_inspector import RegionInspectorPanel
+
+    core = _core("bennu")
+    st, brz = core.state, int(core.player_country_id)
+    r = _base(st, "bennu")
+    pnl = RegionInspectorPanel()
+    pnl.update_state(build_state_diff(core, player_country_id=brz))
+    pnl.set_selected_region(r)
+    listed = lambda: pnl._region_combo.itemText(r)  # noqa: E731
+    assert "(미탐사)" in listed() and "(미탐사)" in pnl.title_text() and "미탐사 (우주국" in pnl._overview_lbl.text()
+    _explore(core, "bennu")
+    pnl.update_state(build_state_diff(core, player_country_id=brz))
+    pnl.set_selected_region(r)
+    assert "(미탐사)" not in listed() and "(미탐사)" not in pnl.title_text() and "(미탐사)" not in pnl._overview_lbl.text()
+    assert "탐사 완료" in pnl._overview_lbl.text()
+    # another country keeps the #43 hiding for an unexplored site: the list text is the same "[미탐사] <name>" as on main
+    core2 = _core("bennu")
+    usa = int(core2.state.country_code_to_idx["USA"])
+    pnl2 = RegionInspectorPanel()
+    pnl2.update_state(build_state_diff(core2, player_country_id=usa))
+    assert pnl2._region_combo.itemText(r) == f"[미탐사] {core2.state.region_display_names[r]}"
+    _explore(core2, "bennu")
+    pnl2.update_state(build_state_diff(core2, player_country_id=usa))
+    assert "(미탐사)" not in pnl2._region_combo.itemText(r) and "BRZ" in pnl2._region_combo.itemText(r)
+
+
+def _tab_for(core):
+    pytest.importorskip("PySide6")
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from game.core.state_diff import build_state_diff
+    from game.ui.panels.space_agency_panel import SpaceAgencyPanel
+
+    pnl = SpaceAgencyPanel()
+    pnl.update_state(build_state_diff(core, player_country_id=int(core.player_country_id)))
+    return pnl, pnl.settlement_tab, build_state_diff
+
+
+def test_the_cancel_button_is_on_only_for_a_movement_that_can_be_cancelled(roomy_tranq):
+    core = _copy(roomy_tranq)
+    st = core.state
+    pnl, tab, diff = _tab_for(core)
+    assert not tab.cancel_btn.isEnabled()  # nothing selected
+    hops, edges = S.route(st, _home(st, "tranq"), _base(st, "tranq"), core.player_country_id)
+    while S._next_open(st, edges[1], int(st.current_week) + 1) == int(st.current_week) + 1:
+        _week(core)
+    _order(core, "tranq", "dispatch", 5, rid="late")
+    _order(core, "tranq", "withdraw", 3, PROF_LABORER, "back")
+    _week(core, 2)
+    pnl.update_state(diff(core, player_country_id=int(core.player_country_id)))
+    rows = {int(tab.voy_table.item(i, 0).data(256)): i for i in range(tab.voy_table.rowCount())}
+    by = {v["request_id"]: v for v in st.m5b_settlement["voyages"]}
+    waiting, flying = by["late"], by["back"]
+    assert waiting["status"] == S.WAITING and flying["status"] in (S.EN_ROUTE, S.ARRIVED)
+    tab.voy_table.selectRow(rows[waiting["id"]])
+    assert tab.cancel_btn.isEnabled()  # a group waiting in orbit may be turned round
+    tab.voy_table.selectRow(rows[flying["id"]])
+    assert not tab.cancel_btn.isEnabled()  # already moving or finished: no valid command
+    got = []
+    pnl.command_emitted.connect(got.append)
+    tab.cancel_btn.click()
+    assert got == []
+    tab.voy_table.selectRow(rows[waiting["id"]])
+    tab.cancel_btn.click()
+    assert got and got[-1].action == "cancel" and got[-1].voyage_id == waiting["id"]
+    assert not tab.cancel_btn.isEnabled()  # one click until the next week's result
+    core2 = _core("tranq")
+    pnl2, tab2, _d = _tab_for(core2)
+    assert tab2.back_btn.isEnabled() or tab2.back_lbl.text() != ""  # return stays available
+
+
+def test_the_narrow_tab_reflows_instead_of_scrolling_sideways():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QGroupBox, QLabel, QScrollArea
+
+    core = _core("tranq")  # the longest warnings
+    pnl, tab, _d = _tab_for(core)
+    f = tab.font()
+    f.setPointSizeF(f.pointSizeF() * 1.25)  # the 125 % case
+    tab.setFont(f)
+    tab.setParent(None)
+    tab.resize(358, 900)
+    tab.show()
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    sa = tab.findChildren(QScrollArea)[0]
+    assert sa.horizontalScrollBar().maximum() == 0
+    assert tab.minimumSizeHint().width() <= 358 and sa.widget().minimumSizeHint().width() <= 358
+    assert max(g.minimumSizeHint().width() for g in tab.findChildren(QGroupBox)) <= 358
+    assert any("1,538명" in lbl.text() for lbl in tab.findChildren(QLabel))  # the text is still all there (wrapped)
+    for name in ("send_btn", "back_btn", "cancel_btn", "hab_btn"):
+        assert getattr(tab, name).text()  # controls kept
+    tab.close()
+
+
+def test_the_start_state_employment_record_is_shown_as_what_it_is():
+    core = _core("bennu")
+    st, me = core.state, int(core.player_country_id)
+    emp = lambda: int(st.bldg_employed_by_prof[st.bldg_region_id == _base(st, "bennu")].sum())  # noqa: E731
+    assert emp() == 1400 and S.residents(st, _base(st, "bennu")) == 200
+    h0 = core.get_state_hash()
+    notes = S.view(st, me).warnings
+    assert any("시작 기록의 고용 1,400명이 주민 200명보다 많습니다" in t for t in notes) and core.get_state_hash() == h0  # shown, not changed
+    core.step_week()
+    assert emp() == 200 and not any("시작 기록의 고용" in t for t in S.view(st, me).warnings)
+    assert not any("시작 기록의 고용" in t for t in S.view(_core("tranq").state, int(_core("tranq").player_country_id)).warnings)
