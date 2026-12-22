@@ -46,6 +46,13 @@ same passenger rules (steps 4-7: gates, route, windows, capacity, boarding, land
 Mars base Arcadia. It is the normal 2035 start with nothing changed: residents, stocks, buildings and money are the
 official ones; only the block is added. What stays Shackleton only (``Site.uncrewed``): the emptied start and the weekly
 oxygen/water and habitation hiring priority. Its saves use their own envelope, and neither start opens the other's.
+
+ETS-M5B-ELIGIBLE-EXISTING-SITE-FLOW-R1: two more crewed starts of the same block, ``TRANQUILLITATIS`` (the Chinese lunar base
+Mare Tranquillitatis) and ``BENNU`` (the Brazilian asteroid base), run the same passenger rules with nothing new: the
+official 2035 start is kept (Bennu's 200 residents and its unexplored flag included), each has its own save envelope, and the
+combined power test (5204) stays Shackleton/Arcadia only. Bennu alone has one extra refusal, ``M5B_UNEXPLORED``: no new
+group is sent while the asteroid is still unexplored (returns and cancels are not new settlement and are not held back).
+Ceres and Psyche have no start here: every route passes another country's Mars base (see ``settlement_eligibility``).
 """
 
 from __future__ import annotations
@@ -105,6 +112,20 @@ ARCADIA_SAVE_FORMAT = 5203
 ARCADIA_TAG = "ets.experiment.m5b.arcadia_passengers"
 ARCADIA_CONTEXT_KIND = "m5b_arcadia_passengers"
 
+# ETS-M5B-ELIGIBLE-EXISTING-SITE-FLOW-R1: the Chinese lunar base and the Brazilian asteroid base (same block, own envelopes)
+TRANQUILLITATIS_CODE = "luna_tranquillitatis"
+TRANQUILLITATIS_VARIANT = "m5b_tranquillitatis_passengers"
+TRANQUILLITATIS_LABEL = "2035년 고요의 바다 여객 시험 (M5-B, 정상 시작)"
+TRANQUILLITATIS_SAVE_FORMAT = 5205
+TRANQUILLITATIS_TAG = "ets.experiment.m5b.tranquillitatis_passengers"
+TRANQUILLITATIS_CONTEXT_KIND = "m5b_tranquillitatis_passengers"
+BENNU_CODE = "neo_bennu"
+BENNU_VARIANT = "m5b_bennu_passengers"
+BENNU_LABEL = "2035년 베누 여객 시험 (M5-B, 정상 시작, 탐사 완료 후 파견)"
+BENNU_SAVE_FORMAT = 5206
+BENNU_TAG = "ets.experiment.m5b.bennu_passengers"
+BENNU_CONTEXT_KIND = "m5b_bennu_passengers"
+
 # ------------------------------------------------------------------------------------------------ balance
 # TODO(balance): transport capacity one passenger uses on a leg (same unit as cargo capacity).
 PASSENGER_CAPACITY_PER_PERSON = 1.0
@@ -158,6 +179,8 @@ class Site:
     kind: str         # experiment_save.ExperimentContext.kind
     start_keys: frozenset
     uncrewed: bool    # emptied at the start; its oxygen/water plant and habitation are staffed first every week
+    needs_explored: bool = False  # no NEW group is sent while the site is unexplored (returns and cancels are not held)
+    start_short: str = ""         # the start's name in the "open it from this start" message (crewed starts after Arcadia)
 
 
 SHACKLETON = Site(START_VARIANT, SITE_CODE, "섀클턴", "섀클턴 정착 시험", START_LABEL, "섀클턴 첫 정착 (시험)",
@@ -165,7 +188,14 @@ SHACKLETON = Site(START_VARIANT, SITE_CODE, "섀클턴", "섀클턴 정착 시�
 ARCADIA = Site(ARCADIA_VARIANT, ARCADIA_CODE, "아르카디아", "아르카디아 여객 시험", ARCADIA_LABEL,
                "아르카디아 여객 (시험)", "아르카디아 여객 (시험)", ARCADIA_SAVE_FORMAT, ARCADIA_TAG,
                ARCADIA_CONTEXT_KIND, _ARCADIA_START_KEYS, False)
-SITES = (SHACKLETON, ARCADIA)
+TRANQUILLITATIS = Site(TRANQUILLITATIS_VARIANT, TRANQUILLITATIS_CODE, "고요의 바다", "고요의 바다 여객 시험",
+                       TRANQUILLITATIS_LABEL, "고요의 바다 여객 (시험)", "고요의 바다 여객 (시험)",
+                       TRANQUILLITATIS_SAVE_FORMAT, TRANQUILLITATIS_TAG, TRANQUILLITATIS_CONTEXT_KIND,
+                       _ARCADIA_START_KEYS, False, False, "고요의 바다 여객 시험(정상 시작)")
+BENNU = Site(BENNU_VARIANT, BENNU_CODE, "베누", "베누 여객 시험", BENNU_LABEL, "베누 여객 (시험)", "베누 여객 (시험)",
+             BENNU_SAVE_FORMAT, BENNU_TAG, BENNU_CONTEXT_KIND, _ARCADIA_START_KEYS, False, True,
+             "베누 여객 시험(정상 시작, 탐사 완료 후 파견)")
+SITES = (SHACKLETON, ARCADIA, TRANQUILLITATIS, BENNU)
 
 OK = "OK"
 REASON_KO: dict[str, str] = {
@@ -195,18 +225,24 @@ WAIT_KO: dict[str, str] = {
 }
 
 
-_REASON_ARCADIA: dict[str, str] = {
-    "M5B_NOT_OWNER": "아르카디아 소유국만 사람을 보내거나 귀환시킬 수 있습니다",
-    "M5B_NO_ROUTE": "출발지와 아르카디아를 잇는 실제 수송 경로가 없습니다",
-    "M5B_SUPPORT": "아르카디아 지원 조건이 부족합니다",
-    "M5B_SITE_SHORT": "아르카디아에 그 직업의 주민이 부족합니다(이미 귀환 대기 중인 인원 포함)",
+_REASON_CREWED = {
+    "M5B_NOT_OWNER": "{n} 소유국만 사람을 보내거나 귀환시킬 수 있습니다",
+    "M5B_NO_ROUTE": "출발지와 {n}를 잇는 실제 수송 경로가 없습니다",
+    "M5B_SUPPORT": "{n} 지원 조건이 부족합니다",
+    "M5B_SITE_SHORT": "{n}에 그 직업의 주민이 부족합니다(이미 귀환 대기 중인 인원 포함)",
+    "M5B_UNEXPLORED": "{n}: 아직 탐사되지 않아 새 인원을 보낼 수 없습니다(탐사 임무가 끝난 뒤에 보낼 수 있습니다. 귀환·취소는 가능)",
 }
+_REASON_ARCADIA: dict[str, str] = {k: v.format(n=ARCADIA.name_ko) for k, v in _REASON_CREWED.items()
+                                   if k != "M5B_UNEXPLORED"}
+
+
+_CREWED_NAMES = frozenset(x.name_ko for x in SITES if not x.uncrewed)
 
 
 def reason_text(code: str, site_ko: str = SHACKLETON.name_ko) -> str:
     """The Korean text of a refusal for the named base."""
-    if site_ko == ARCADIA.name_ko and code in _REASON_ARCADIA:
-        return _REASON_ARCADIA[code]
+    if site_ko in _CREWED_NAMES and code in _REASON_CREWED:
+        return _REASON_CREWED[code].format(n=site_ko)
     return REASON_KO.get(code, code)
 
 
@@ -275,6 +311,11 @@ def _row_of_uid(arr, uid: int) -> int:
 def site_region(state) -> int:
     d = state.m5b_settlement
     return _row_of_uid(state.region_uid, int(d["site_uid"]))
+
+
+def site_explored(state) -> bool:
+    """The existing exploration flag of the base's region (set by a completed exploration mission; read only here)."""
+    return int(state.region_explored[site_region(state)]) != 0
 
 
 def _site_buildings(state, r: int) -> list[int]:
@@ -616,6 +657,8 @@ def dispatch_check(state, c: int, player: int, origin: int, prof: int, count: in
     code = _request_block(state, request_id)
     if code != OK:
         return code, []
+    if site_spec(state).needs_explored and not site_explored(state):
+        return "M5B_UNEXPLORED", []  # a NEW group only (withdraw_check never reads this)
     if not _int(count) or not (1 <= int(count) <= MAX_GROUP):
         return "M5B_BAD_COUNT", []
     if int(prof) not in SETTLER_PROFESSIONS:
@@ -1460,13 +1503,15 @@ class SettlementView:
     tab_title: str = "섀클턴 정착 (시험)"
     back_by_home: tuple[tuple[int, str], ...] = ()  # ARCADIA: when a group sent home now would leave and arrive
     timeline: int = 0  # the UI worker's load generation (game.ui.worker stamps it; the engine never reads it)
+    send_block: str = ""  # the engine's own refusal code for ANY new group right now ("M5B_UNEXPLORED"), else "" (returns never)
+
+
+from game.core.display_names import UNEXPLORED_TAG, region_display_name as _display_name  # noqa: E402,F401
 
 
 def _region_name(state, r: int) -> str:
-    names = getattr(state, "region_display_names", None)
-    if isinstance(names, list) and 0 <= r < len(names) and names[r]:
-        return str(names[r])
-    return str(state.region_idx_to_code[r])
+    """Display name (the shared display-only rule: the scenario's "(미탐사)" start label goes once the region is explored)."""
+    return _display_name(state, r)
 
 
 def _route_text(state, hops_uid: list[int]) -> str:
@@ -1524,9 +1569,16 @@ def crewed_notices(state) -> tuple[str, ...]:
     r = site_region(state)
     have, lim = residents(state, r) + inbound(state), full_store_limit(state)
     out = []
+    if site_spec(state).needs_explored and not site_explored(state):
+        out.append(f"{site_spec(state).name_ko}: 아직 탐사되지 않았습니다. 탐사 임무가 끝나기 전에는 새 인원을 보낼 수 없습니다"
+                   "(이미 있는 주민의 귀환과 취소는 가능, 시작 주민 수는 공식 시나리오 그대로)")
     if have >= lim:
         out.append(f"지금은 새로 보낼 수 없습니다: 산소·물·식품 {SUPPORT_COVER_WEEKS}주분 조건은 저장고를 가득 채워도 {lim:,}명까지만 "
                    f"통과하는데 주민과 오는 중인 사람이 이미 {have:,}명입니다. 귀환으로 {lim:,}명보다 줄어야 보낼 수 있습니다")
+    emp = int(np.asarray(state.bldg_employed_by_prof)[np.asarray(state.bldg_region_id) == r].sum())
+    if emp > residents(state, r):  # display only: the start file's own employment record (no allocation here)
+        out.append(f"시작 기록의 고용 {emp:,}명이 주민 {residents(state, r):,}명보다 많습니다. 시작 상태에 적힌 값이며 실제로 일할 수 있는 "
+                   "사람은 주민뿐입니다(이 시험은 배정을 바꾸지 않고, 첫 주 처리에서 주민 수에 맞춰지는 것을 확인했습니다)")
     idle = []
     for q in SETTLER_PROFESSIONS:
         n = -_job_excess(state, r, q)
@@ -1697,13 +1749,24 @@ def view(state, player: int) -> SettlementView | None:
                           headroom=headroom(state), next_id=int(d["next_id"]), week=int(state.current_week),
                           warnings=staffing_warnings(state) + (() if site.uncrewed else crewed_notices(state)),
                           site_ko=site.name_ko, tab_title=site.tab_title, back_by_home=tuple(back), routes=tuple(routes), route_by_origin=tuple(by_origin),
-                          site_people=tuple(site_people))
+                          site_people=tuple(site_people),
+                          send_block="M5B_UNEXPLORED" if site.needs_explored and not site_explored(state) else "")
 
 
 # ------------------------------------------------------------------------------------------ save envelope
 MSG_NEEDS_OPT_IN = ("M5-B 섀클턴 정착 시험 저장입니다. 시작 화면의 '섀클턴 첫 정착 시험(무인 시작)'으로 시작한 2035 게임에서만 "
                     "열 수 있습니다(현재 게임은 그대로)")
 MSG_PLAIN_BLOCK = "섀클턴 정착 시험 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
+def opt_in_message(site: Site) -> str:
+    """Refusal of a settlement save opened outside the session of its own start (the first two texts are unchanged)."""
+    if site is SHACKLETON:
+        return MSG_NEEDS_OPT_IN
+    if site is ARCADIA:
+        return MSG_NEEDS_OPT_IN_ARCADIA
+    return (f"M5-B {site.test_ko} 저장입니다. 시작 화면의 '{site.start_short}'으로 시작한 2035 게임에서만 열 수 있습니다"
+            "(현재 게임은 그대로)")
+
+
 MSG_NEEDS_OPT_IN_ARCADIA = ("M5-B 아르카디아 여객 시험 저장입니다. 시작 화면의 '아르카디아 여객 시험(정상 시작)'으로 시작한 2035 "
                             "게임에서만 열 수 있습니다(현재 게임은 그대로)")
 _MARKER_KEYS = ("__experiment__", "__save_format__")
@@ -1808,7 +1871,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     site = _site_of_marker("__experiment__", env.get("__experiment__")) \
         or _site_of_marker("__save_format__", env.get("__save_format__")) or SHACKLETON
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != site.kind:
-        raise SaveLoadError(MSG_NEEDS_OPT_IN if site is SHACKLETON else MSG_NEEDS_OPT_IN_ARCADIA)
+        raise SaveLoadError(opt_in_message(site))
     if env.get("__experiment__") != site.tag or not _int(env.get("__save_format__")) \
             or env.get("__save_format__") != site.save_format:
         raise SaveLoadError(f"알 수 없는 {site.test_ko} 저장 형식입니다")
