@@ -7,7 +7,12 @@ independently of ``game/sky/daf.py``. Horizons vectors use the same query as ``t
 
 Default: Triton (801) and Neptune (899) relative to the Neptune barycentre (8) from NAIF ``nep098_part-1.bsp`` and
 ``nep097.bsp``, against Horizons (which names its source ``nep098_merged``), plus the barycentre 8 itself from
-``nep098_part-1.bsp`` (DE442) and ``de440.bsp``. Prints one JSON document; observation only, nothing is written.
+``nep098_part-1.bsp`` (DE442) and ``de440.bsp``.
+
+R1.3: it also compares absolute positions, 801@0 and 899@0 as Horizons itself gives them, with both ways of anchoring
+the relative part (DE442's barycentre 8 from ``nep098_part-1.bsp``, or DE440's), and Horizons' own 8@0 with both. A
+match of the relative parts says nothing about the anchor. Prints one JSON document; observation only, nothing is
+written.
 
 Usage:  python tools/sky_spk_range_compare.py
 """
@@ -107,13 +112,32 @@ def _horizons(target: str, center: str, jds: list[float]) -> tuple[dict, list[st
             [line.strip() for line in text.splitlines() if "source:" in line or line.startswith("Ephemeris /")])
 
 
+def absolute_rows(inst, ets, spk, hz) -> list[dict]:
+    """Per instant, km: how far each chain ends from Horizons' own absolute vector, and the barycentre 8 that its
+    vectors for 801 and 899 stand on (X@0 - X@8), next to the one it gives when asked for 8@0."""
+    anchors = {"de442": spk["nep098_part-1"], "de440": spk["de440"]}
+    rows = []
+    for (label, jd), et in zip(inst, ets):
+        at = {p: hz[p][0][jd] for p in ("801@8", "899@8", "801@0", "899@0", "8@0")}
+        row = {"label": label, "jd_tdb": jd}
+        for name, k in anchors.items():
+            b = np.array(k.position(8, 0, et))
+            row[f"8@0 - {name}"] = float(np.linalg.norm(b - at["8@0"]))
+            for body in (801, 899):
+                x = b + np.array(spk["nep098_part-1"].position(body, 8, et))
+                row[f"{body}@0 - {name} anchor"] = float(np.linalg.norm(x - at[f"{body}@0"]))
+                row[f"anchor of {body}@0 - {name}"] = float(np.linalg.norm(at[f"{body}@0"] - at[f"{body}@8"] - b))
+        rows.append(row)
+    return rows
+
+
 def main() -> int:
     ref = json.loads((ROOT / "tests" / "data" / "sky" / "horizons_vectors.json").read_text(encoding="utf-8"))
     inst = [(i["label"], i["jd_tdb"]) for i in ref["instants"]]
     jds = [j for _, j in inst]
     ets = [(j - J2000_JD) * 86400.0 for j in jds]
     spk = {k: RemoteSpk(u) for k, u in KERNELS.items()}
-    hz = {p: _horizons(*p.split("@"), jds) for p in ("801@8", "899@8", "801@899")}
+    hz = {p: _horizons(*p.split("@"), jds) for p in ("801@8", "899@8", "801@899", "801@0", "899@0", "8@0")}
     out: dict = {"instants": inst, "horizons_headers": {p: h for p, (_, h) in hz.items()}, "kernels": KERNELS,
                  "segments": {k: sorted({(s["target"], s["center"], s["type"], s["frame"]) for s in v.segments})
                               for k, v in spk.items()},
@@ -136,6 +160,7 @@ def main() -> int:
         a, b = np.array(spk["nep098_part-1"].position(8, 0, et)), np.array(spk["de440"].position(8, 0, et))
         bary.append({"label": label, "jd_tdb": jd, "distance_km": float(np.linalg.norm(a - b))})
     out["compare"]["barycentre 8: nep098_part-1 (DE442) - de440"] = bary
+    out["compare"]["absolute positions wrt 0: distance to Horizons"] = absolute_rows(inst, ets, spk, hz)
     print(json.dumps(out, indent=1))
     return 0
 

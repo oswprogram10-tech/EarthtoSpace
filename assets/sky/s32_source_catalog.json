@@ -147,7 +147,19 @@
     "tool": "tools/sky_spk_range_compare.py",
     "checked_utc": "2026-12-22",
     "barycentre_8_de442_minus_de440_max_km": 2294.503,
-    "barycentre_note": "Horizons gives barycentre 8 from DE441, equal to de440.bsp at these instants (0.000 km), so 801 wrt 8 from this file plus DE440's barycentre 8 is the Horizons chain."
+    "barycentre_note": "R1.3: this check is about positions relative to barycentre 8 only. Asked for 8@0 itself, Horizons answers from DE441, which de440.bsp matches at these instants; its 801@0 and 899@0 stand on another barycentre 8, the DE442 one carried in this file (see absolute_check)."
+   },
+   "absolute_check": {
+    "against": "horizons",
+    "vectors": ["801@0", "899@0", "8@0"],
+    "instants": "the same 10 jd_tdb, in the same order",
+    "de442_anchor_max_distance_km": {"801@0": 1.0662e-06, "899@0": 1.0662e-06},
+    "de440_anchor_distance_km": [2294.14, 148.32, 516.542, 2294.503, 146.945, 527.932, 2204.947, 2222.162, 2222.049, 2222.012],
+    "de440_anchor_max_distance_km": {"801@0": 2294.503, "899@0": 2294.503},
+    "barycentre_8_alone_max_distance_km": {"de440": 9.8302e-07, "de442": 2294.503},
+    "meaning": "Anchor = the barycentre 8 wrt 0 added to 801 or 899 wrt 8 from this file. Horizons' absolute Triton and Neptune centre use the DE442 anchor. With the DE440 anchor both differ from Horizons by the one shift listed above (the same for 801 and 899), while their relative position is unchanged.",
+    "tool": "tools/sky_spk_range_compare.py",
+    "checked_utc": "2026-12-22"
    }
   },
   "spk_plu060": {
@@ -2440,7 +2452,7 @@
     "position_sigma_rtn_km": null,
     "gaps": [],
     "vectors_confirmed_tdb": ["1836-01-01", "2100-12-31"],
-    "chain": "Add the DE440 position of the system barycentre (segment 8 of de440.bsp), not the DE442 barycentre carried in the same file (up to 2294.5 km apart at the test instants); this is the chain Horizons uses."
+    "chain": "Add the DE440 position of the system barycentre (segment 8 of de440.bsp), not the DE442 barycentre carried in the same file. This keeps Triton consistent with the ten bodies the game already places by DE440; it is a choice, not the absolute position Horizons gives: Horizons' 801@0 stands on the DE442 barycentre, 146.945 to 2294.503 km away at the 10 test instants (absolute_check of spk_nep098_part1). Triton relative to Neptune is the same either way."
    },
    "rotation": {
     "kind": "full_model",
