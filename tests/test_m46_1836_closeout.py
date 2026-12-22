@@ -14,13 +14,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+from m46_scope import git_diff, integration_base, is_stock_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "ff7dbf9464f88dfce098ac5887a46d51f6eefcc0"
@@ -251,32 +252,28 @@ def test_nothing_the_game_or_packaging_reads_changes():
         assert "review" not in "".join(line for line in t.splitlines() if "add-data" in line)
 
 
-# BASE still pins the historical experiment. The integration guards use main after PR 29.
-INTEGRATION_MAIN = "d16833a640f0805ba192788cd2a063088c80b523"
-
-
-def _git_diff(base, paths):
-    if shutil.which("git") is None:
-        pytest.skip("git 없음")
-    if subprocess.run(["git", "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT, capture_output=True).returncode:
-        pytest.skip(f"{base[:7]} 커밋이 이 체크아웃에 없음")
-    res = subprocess.run(["git", "diff", "--name-only", base, "--", *paths], cwd=ROOT, capture_output=True, text=True)
-    assert res.returncode == 0
-    return res.stdout.strip()
-
-
 # ETS-M46-R2-23: the only game files allowed to differ from main are the three of fixes #1-#3 (resource tab sizing,
 # the save guidance text and the tab without evidence lines); everything else stays main's byte for byte.
 R2_23_GAME_FILES = {"game/history/resource_discovery.py", "game/ui/panels/region_inspector.py", "game/ui/wrap_fit.py"}
 
 
 def test_defaults_1957_2035_belgium_and_engine_are_mains():
-    assert _git_diff(INTEGRATION_MAIN, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
+    base = integration_base()
+    assert git_diff(base, ["build", "data", "assets", ".github", ".gitattributes", "pyproject.toml",
                             "tools/build_scenario_1836.py", "tools/run_headless.py"]) == ""
-    changed = set(_git_diff(INTEGRATION_MAIN, ["game"]).split())
+    changed = set(git_diff(base, ["game"]).split())
     untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "game"], cwd=ROOT,
                                capture_output=True, text=True).stdout.split()
     assert changed | set(untracked) <= R2_23_GAME_FILES
+
+
+def test_review_parent_does_not_hide_stock_or_admit_review_data(tmp_path):
+    root = tmp_path / "review" / "m46-review-check" / "repo"
+    stock = Path("data/scenario_1836.json")
+    assert is_stock_path(root / stock, root) and is_stock_path(stock, root)
+    assert not is_stock_path(root / "review" / stock, root)
+    assert not is_stock_path("data/../review/candidate.json", root)
+    assert not is_stock_path(root.parent / stock, root)
 
 
 def test_start_dialog_and_window_on_the_combined_candidate(monkeypatch):
@@ -289,7 +286,8 @@ def test_start_dialog_and_window_on_the_combined_candidate(monkeypatch):
     from game.ui.main_window import MainWindow
 
     stock_dlg = CountrySelectDialog(scenario_path=ROOT / co.STOCK_REL)
-    assert all("review" not in str(stock_dlg._scen_combo.itemData(i)) for i in range(stock_dlg._scen_combo.count()))
+    offered = [stock_dlg._scen_combo.itemData(i) for i in range(stock_dlg._scen_combo.count())]
+    assert offered and all(is_stock_path(p) for p in offered)
     for k, v in co._resource_env("combined").items():
         monkeypatch.setenv(k, v)
     scen, _ = co.variant_files("combined")
