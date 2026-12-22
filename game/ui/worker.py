@@ -22,6 +22,7 @@ from game.core.commands import (
     SplitRegionCommand,
 )
 from game.economy import farm_pilot as _farm
+from game.core.buildings import build_reject_text
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
@@ -336,6 +337,8 @@ class SimWorker(QThread):
                 from game.ui.panels.region_edit_dialog import reason_text
 
                 self.status_message.emit(f"주 편집 거부 — {reason_text(str(reason))}")
+            elif isinstance(cmd, BuildModuleCommand):
+                self.status_message.emit(f"증설 거부 — {build_reject_text(str(reason))}")
             else:
                 self.status_message.emit(f"명령 거부 — {type(cmd).__name__}: {reason}")
 

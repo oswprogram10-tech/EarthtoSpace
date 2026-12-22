@@ -18,6 +18,9 @@ from game.core.buildings import (
     candidate_building_keys,
     estimate_construction_deposit,
     get_construction_spec,
+    good_has_source,
+    material_reject_code,
+    material_without_source,
 )
 from game.core.commands import (
     country_order_ranks,
@@ -594,6 +597,12 @@ class SimulationCore:
                     _reject(cmd, "BUILDING_BANKRUPT")
                     continue
                 if _refused(cmd, building_action(st, cid, target_b, PERM_NEW_CONSTRUCTION)):
+                    continue
+                no_source = material_without_source(spec, lambda g: good_has_source(
+                    g, st.bldg_out_good_ids, st.region_stockpile,
+                    st.escrow_good_id[(st.escrow_status == ESCROW_IN_TRANSIT) & (st.escrow_qty > 0.0)].tolist()))
+                if no_source is not None:  # nothing to buy anywhere: refused before any deposit is taken
+                    _reject(cmd, material_reject_code(no_source))
                     continue
                 funds_perm = decide(st, cid, PERM_PRIVATE_INVESTMENT_FUNDS)
                 mkt_b = int(st.region_market_id[r])
