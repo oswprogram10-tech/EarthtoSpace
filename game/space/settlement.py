@@ -40,6 +40,12 @@ The existing periodic Earth -> space migration never moves people into the test 
 edge touching the base had spare room, which is not a passenger route): only these groups do.
 
 Mission completion (``mission.lunar_crewed_landing``) and cargo arrival add no residents (existing rules, unchanged).
+
+ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1: a second start of the same block, ``ARCADIA`` ("2035년 아르카디아 여객 시험"), runs the
+same passenger rules (steps 4-7: gates, route, windows, capacity, boarding, landing, withdrawal, cancel) for the crewed
+Mars base Arcadia. It is the normal 2035 start with nothing changed: residents, stocks, buildings and money are the
+official ones; only the block is added. What stays Shackleton only (``Site.uncrewed``): the emptied start and the weekly
+oxygen/water and habitation hiring priority. Its saves use their own envelope, and neither start opens the other's.
 """
 
 from __future__ import annotations
@@ -91,6 +97,14 @@ BASE_FORMAT = 6
 CONTEXT_KIND = "m5b_settlement"
 OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal")
 
+# ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1: the crewed Arcadia start of the same block
+ARCADIA_CODE = "mars_arcadia"
+ARCADIA_VARIANT = "m5b_arcadia_passengers"
+ARCADIA_LABEL = "2035년 아르카디아 여객 시험 (M5-B, 정상 시작)"
+ARCADIA_SAVE_FORMAT = 5203
+ARCADIA_TAG = "ets.experiment.m5b.arcadia_passengers"
+ARCADIA_CONTEXT_KIND = "m5b_arcadia_passengers"
+
 # ------------------------------------------------------------------------------------------------ balance
 # TODO(balance): transport capacity one passenger uses on a leg (same unit as cargo capacity).
 PASSENGER_CAPACITY_PER_PERSON = 1.0
@@ -125,6 +139,33 @@ _VOY_KEYS = frozenset({
 _BLOCK_KEYS = frozenset({"version", "scenario_id", "start_variant", "site_uid", "site_code", "start", "next_id",
                          "voyages", "totals"})
 _START_KEYS = frozenset({"removed_people", "removed_cash", "removed_modules", "hab_bldg_uid", "owner_uid"})
+_ARCADIA_START_KEYS = frozenset({"residents", "hab_bldg_uid", "owner_uid"})
+
+
+@dataclass(frozen=True, slots=True)
+class Site:
+    """One start of the settlement block: which base, how it is named, and its own save envelope."""
+
+    variant: str
+    code: str
+    name_ko: str      # the base
+    test_ko: str      # the test, in messages about its start and saves
+    label: str        # start dialog
+    title: str        # tab heading
+    tab_title: str
+    save_format: int
+    tag: str
+    kind: str         # experiment_save.ExperimentContext.kind
+    start_keys: frozenset
+    uncrewed: bool    # emptied at the start; its oxygen/water plant and habitation are staffed first every week
+
+
+SHACKLETON = Site(START_VARIANT, SITE_CODE, "섀클턴", "섀클턴 정착 시험", START_LABEL, "섀클턴 첫 정착 (시험)",
+                  "섀클턴 정착 (시험)", EXPERIMENT_SAVE_FORMAT, EXPERIMENT_TAG, CONTEXT_KIND, _START_KEYS, True)
+ARCADIA = Site(ARCADIA_VARIANT, ARCADIA_CODE, "아르카디아", "아르카디아 여객 시험", ARCADIA_LABEL,
+               "아르카디아 여객 (시험)", "아르카디아 여객 (시험)", ARCADIA_SAVE_FORMAT, ARCADIA_TAG,
+               ARCADIA_CONTEXT_KIND, _ARCADIA_START_KEYS, False)
+SITES = (SHACKLETON, ARCADIA)
 
 OK = "OK"
 REASON_KO: dict[str, str] = {
@@ -154,6 +195,27 @@ WAIT_KO: dict[str, str] = {
 }
 
 
+_REASON_ARCADIA: dict[str, str] = {
+    "M5B_NOT_OWNER": "아르카디아 소유국만 사람을 보내거나 귀환시킬 수 있습니다",
+    "M5B_NO_ROUTE": "출발지와 아르카디아를 잇는 실제 수송 경로가 없습니다",
+    "M5B_SUPPORT": "아르카디아 지원 조건이 부족합니다",
+    "M5B_SITE_SHORT": "아르카디아에 그 직업의 주민이 부족합니다(이미 귀환 대기 중인 인원 포함)",
+}
+
+
+def reason_text(code: str, site_ko: str = SHACKLETON.name_ko) -> str:
+    """The Korean text of a refusal for the named base."""
+    if site_ko == ARCADIA.name_ko and code in _REASON_ARCADIA:
+        return _REASON_ARCADIA[code]
+    return REASON_KO.get(code, code)
+
+
+def wait_text(code: str, site: Site) -> str:
+    if code == "SUPPORT":
+        return f"{site.name_ko} 지원 조건 부족"
+    return WAIT_KO.get(code, code)
+
+
 class SettlementError(ValueError):
     """The settlement test cannot be switched on here, or its saved block is damaged."""
 
@@ -171,20 +233,38 @@ def is_on(state) -> bool:
     return bool(getattr(state, "m5b_settlement", None))
 
 
+def site_of_variant(variant) -> Site | None:
+    return next((s for s in SITES if s.variant == variant), None)
+
+
+def site_spec(state) -> Site:
+    """The start this game runs (Shackleton's when OFF: only its texts are used then)."""
+    d = getattr(state, "m5b_settlement", None)
+    s = site_of_variant(d.get("start_variant")) if isinstance(d, dict) else None
+    return s if s is not None else SHACKLETON
+
+
 def env_offered() -> bool:
-    """The start dialog offers the test start only with ETS_M5B_SETTLEMENT=1 (it never switches anything on)."""
+    """The start dialog offers the test starts only with ETS_M5B_SETTLEMENT=1 (it never switches anything on)."""
     return os.environ.get(ENV_FLAG, "") == "1"
 
 
-def maybe_enable(state, requested: bool | None, scenario_id: str) -> None:
-    """Loader hook. Only an explicit ``True`` (the test start) switches it on; a wrong scenario is refused."""
+def maybe_enable(state, requested: bool | str | None, scenario_id: str) -> None:
+    """Loader hook. Only an explicit request switches it on: ``True`` or a start variant (``START_VARIANT``,
+    ``ARCADIA_VARIANT``); a wrong scenario or an unknown variant is refused."""
     if not requested:
         return
+    site = SHACKLETON if requested is True else site_of_variant(requested)
+    if site is None:
+        raise SettlementError(f"알 수 없는 시작 방식입니다: {requested!r}")
     if scenario_id != SCENARIO_2035:
-        raise SettlementError(f"섀클턴 정착 시험은 2035 시나리오에서만 켤 수 있습니다(현재 {scenario_id or '?'})")
+        raise SettlementError(f"{site.test_ko}은 2035 시나리오에서만 켤 수 있습니다(현재 {scenario_id or '?'})")
     if any(getattr(state, n, None) for n in OTHER_BLOCKS):
-        raise SettlementError("섀클턴 정착 시험은 다른 시험 설정과 함께 켤 수 없습니다")
-    enable(state)
+        raise SettlementError(f"{site.test_ko}은 다른 시험 설정과 함께 켤 수 없습니다")
+    if site.uncrewed:
+        enable(state)
+    else:
+        enable_crewed(state, site)
 
 
 def _row_of_uid(arr, uid: int) -> int:
@@ -233,6 +313,27 @@ def enable(state) -> None:
         "site_uid": int(state.region_uid[r]), "site_code": SITE_CODE,
         "start": {"removed_people": removed_people, "removed_cash": removed_cash, "removed_modules": removed_modules,
                   "hab_bldg_uid": int(state.bldg_uid[h]), "owner_uid": int(state.country_uid[owner])},
+        "next_id": 1, "voyages": [], "totals": {"arrived": 0, "returned": 0},
+    }
+
+
+def enable_crewed(state, site: Site) -> None:
+    """Switch the passenger test on for a crewed base. The normal 2035 start stays as it is: only the block is added."""
+    if int(state.start_year) != START_YEAR or int(state.current_week) != 0:
+        raise SettlementError(f"{site.test_ko}은 2035 시작 시점에서만 켤 수 있습니다")
+    if int(state.pop_model_version) != 1:
+        raise SettlementError(f"{site.test_ko}은 2035 인구 모델(1)에서만 동작합니다")
+    r = int(state.region_code_to_idx.get(site.code, -1)) if isinstance(state.region_code_to_idx, dict) else -1
+    if r < 0:
+        raise SettlementError(f"2035 상태에 {site.name_ko} 지역이 없습니다")
+    hab = [b for b in _site_buildings(state, r) if state.bldg_idx_to_key[b] == HAB_KEY]
+    if len(hab) != 1:
+        raise SettlementError(f"{site.name_ko} 거주 모듈을 하나로 찾을 수 없습니다")
+    state.m5b_settlement = {
+        "version": BLOCK_VERSION, "scenario_id": SCENARIO_2035, "start_variant": site.variant,
+        "site_uid": int(state.region_uid[r]), "site_code": site.code,
+        "start": {"residents": residents(state, r), "hab_bldg_uid": int(state.bldg_uid[hab[0]]),
+                  "owner_uid": int(state.country_uid[int(state.region_owner_country_id[r])])},
         "next_id": 1, "voyages": [], "totals": {"arrived": 0, "returned": 0},
     }
 
@@ -858,7 +959,7 @@ def life_support_plan(state) -> LifeSupportPlan | None:
     created (no people, stock, power or money). What stays short is returned with its reasons."""
     from game.core.indexes import SpatialIndex
 
-    if not is_on(state):
+    if not is_on(state) or not site_spec(state).uncrewed:
         return None
     st = state
     r = site_region(st)
@@ -1031,7 +1132,7 @@ def habitation_plan(state) -> HabitationPlan | None:
     returned with its reasons."""
     from game.core.indexes import SpatialIndex
 
-    if not is_on(state):
+    if not is_on(state) or not site_spec(state).uncrewed:
         return None
     st = state
     r = site_region(st)
@@ -1218,17 +1319,18 @@ def errors(state) -> list[str]:
     if not d:
         return []
     try:
-        if not isinstance(d, dict) or set(d) != _BLOCK_KEYS or not _int(d["version"]) \
+        site = site_of_variant(d["start_variant"]) if isinstance(d, dict) and "start_variant" in d else None
+        if site is None or set(d) != _BLOCK_KEYS or not _int(d["version"]) \
                 or d["version"] != BLOCK_VERSION or d["scenario_id"] != SCENARIO_2035 \
-                or d["start_variant"] != START_VARIANT or d["site_code"] != SITE_CODE:
+                or d["site_code"] != site.code:
             return ["정착 시험 블록의 판/시나리오/시작 표시가 맞지 않습니다"]
         if not _int(state.start_year) or int(state.start_year) != START_YEAR or int(state.pop_model_version) != 1:
             return ["정착 시험 블록이 든 게임 상태가 2035 시작(인구 모델 1)이 아닙니다"]
         if not _int(d["site_uid"]) or site_region(state) < 0 \
-                or state.region_idx_to_code[site_region(state)] != SITE_CODE:
-            return ["정착 시험 블록의 섀클턴 지역을 상태에서 찾을 수 없습니다"]
+                or state.region_idx_to_code[site_region(state)] != site.code:
+            return [f"정착 시험 블록의 {site.name_ko} 지역을 상태에서 찾을 수 없습니다"]
         st0 = d["start"]
-        if not isinstance(st0, dict) or set(st0) != _START_KEYS or not all(_num(st0[k]) for k in st0) \
+        if not isinstance(st0, dict) or set(st0) != site.start_keys or not all(_num(st0[k]) for k in st0) \
                 or _row_of_uid(state.bldg_uid, int(st0["hab_bldg_uid"])) < 0:
             return ["정착 시험 블록의 시작 기록이 손상되었습니다"]
         tot = d["totals"]
@@ -1347,6 +1449,9 @@ class SettlementView:
     routes: tuple[tuple[int, bool, bool], ...] = ()
     route_by_origin: tuple[tuple[int, str], ...] = ()
     site_people: tuple[tuple[int, int], ...] = ()
+    site_ko: str = "섀클턴"
+    tab_title: str = "섀클턴 정착 (시험)"
+    back_by_home: tuple[tuple[int, str], ...] = ()  # ARCADIA: when a group sent home now would leave and arrive
     timeline: int = 0  # the UI worker's load generation (game.ui.worker stamps it; the engine never reads it)
 
 
@@ -1361,11 +1466,74 @@ def _route_text(state, hops_uid: list[int]) -> str:
     return " → ".join(_region_name(state, _row_of_uid(state.region_uid, h)) for h in hops_uid)
 
 
+def _next_open(state, e: int, week: int) -> int:
+    """First week from ``week`` on whose launch window on leg ``e`` is open (the departure rule), or -1."""
+    for w in range(int(week), int(week) + max(1, int(state.edge_synodic_weeks[e])) + 1):
+        if _phase(w, int(state.edge_window_offset[e]), int(state.edge_synodic_weeks[e])) < WINDOW_THRESHOLD:
+            return w
+    return -1
+
+
+def trip_plan(state, edges) -> tuple[tuple[int, int], ...]:
+    """(departure week, arrival week) of each leg for a group ordered now, from the window calendar and the transit
+    weeks alone: waiting for capacity or for the support gates comes on top. Empty when a leg never opens."""
+    w, out = int(state.current_week), []
+    for e in edges:
+        go = _next_open(state, int(e), w)
+        if go < 0:
+            return ()
+        w = go + max(1, int(state.edge_transit_weeks[int(e)]))
+        out.append((go, w))
+    return tuple(out)
+
+
+def _trip_text(state, hops, edges) -> str:
+    plan = trip_plan(state, edges)
+    if not plan:
+        return "발사 창이 열리지 않는 구간이 있습니다"
+    legs, at = [], int(state.current_week)
+    for (go, land), a, b in zip(plan, hops, hops[1:]):
+        wait = f"(창 대기 {go - at}주)" if go > at else ""
+        legs.append(f"{_region_name(state, a)} {go}주차 출발{wait} → {_region_name(state, b)} {land}주차 도착")
+        at = land
+    return "지금 주문하면 빨라도 " + ", ".join(legs) + ". 남은 수송량이 부족하면 더 늦어집니다"
+
+
+def full_store_limit(state) -> int:
+    """People the oxygen/water and food gates allow when the base's stores are completely full."""
+    r = site_region(state)
+
+    def cap(g: int) -> float:  # the same goods ``_stock`` counts
+        i = g - STOCKPILE_OFFSET
+        return float(state.region_stockpile_max[r, i]) if 0 <= i < state.region_stockpile_max.shape[1] else 0.0
+
+    air = min(cap(GID_O2), cap(GID_H2O)) / (LS_PER_PERSON_WEEK * SUPPORT_COVER_WEEKS)
+    food = sum(cap(g) for g in FOOD_GOODS) / (FOOD_PER_PERSON_WEEK * SUPPORT_COVER_WEEKS)
+    return int(math.floor(min(air, food) + 1e-9))
+
+
+def crewed_notices(state) -> tuple[str, ...]:
+    """Read-only notices for a base that already has residents (ARCADIA)."""
+    r = site_region(state)
+    have, lim = residents(state, r) + inbound(state), full_store_limit(state)
+    out = []
+    if have >= lim:
+        out.append(f"지금은 새로 보낼 수 없습니다: 산소·물·식품 {SUPPORT_COVER_WEEKS}주분 조건은 저장고를 가득 채워도 {lim:,}명까지만 "
+                   f"통과하는데 주민과 오는 중인 사람이 이미 {have:,}명입니다. 귀환으로 {lim:,}명보다 줄어야 보낼 수 있습니다")
+    idle = []
+    for q in SETTLER_PROFESSIONS:
+        n = -_job_excess(state, r, q)
+        idle.append(f"{PROF_KO[q]} {max(0, n):,}")
+    out.append("일자리가 없는 주민: " + ", ".join(idle) + " — 이보다 많이 귀환시키면 시설 근무자가 줄어듭니다"
+               "(공장·농장부터, 산소·물 설비는 마지막)")
+    return tuple(out)
+
+
 def _where(state, v: dict) -> str:
     s = v["status"]
     k = int(v["leg"])
     if s == PLANNED:
-        why = WAIT_KO.get(v["wait"], v["wait"])
+        why = wait_text(v["wait"], site_spec(state))
         e = int(v["edges"][0])
         li = leg_info(state, e, 0, 0)
         tail = f" — 다음 발사 창 {li.next_window_weeks}주 후" if v["wait"] == "WINDOW" else ""
@@ -1375,7 +1543,10 @@ def _where(state, v: dict) -> str:
         return f"{dst}(으)로 이동 중 — {int(v['eta'])}주차 말 도착 예정, 현금 {float(v['cash']):,.0f} 동행"
     if s == WAITING:
         here = _region_name(state, _row_of_uid(state.region_uid, int(v["hops"][k])))
-        why = WAIT_KO.get(v["wait"], v["wait"])
+        site = site_spec(state)
+        why = wait_text(v["wait"], site)
+        if v["wait"] == "WINDOW" and not site.uncrewed:  # up to 68 weeks for Mars: say how long
+            why += f" — 다음 발사 창 {leg_info(state, int(v['edges'][k]), 0, 0).next_window_weeks}주 후"
         return f"{here} 환승 대기" + (f": {why}" if why else "")
     if s == ARRIVED:
         return f"{int(v['arrived_week'])}주차 말 도착 완료"
@@ -1434,6 +1605,7 @@ def view(state, player: int) -> SettlementView | None:
     if not is_on(state):
         return None
     d = state.m5b_settlement
+    site = site_spec(state)
     r = site_region(state)
     owner = _owner(state)
     p = int(player)
@@ -1454,11 +1626,15 @@ def view(state, player: int) -> SettlementView | None:
     lines = []
     routes = []
     by_origin = []
+    back = []
     for o, nm in origins:
         rt = route(state, o, r, owner)
-        routes.append((int(o), rt is not None, route(state, r, o, owner) is not None))
+        home = route(state, r, o, owner)
+        routes.append((int(o), rt is not None, home is not None))
+        if home is not None and not site.uncrewed:
+            back.append((int(o), _trip_text(state, *home)))
         if rt is None:
-            lines.append(f"{nm} → 섀클턴: 실제 수송 경로 없음")
+            lines.append(f"{nm} → {site.name_ko}: 실제 수송 경로 없음")
             by_origin.append((int(o), lines[-1]))
             continue
         hops, edges = rt
@@ -1468,7 +1644,7 @@ def view(state, player: int) -> SettlementView | None:
             win = "창 열림" if li.window_open else f"창 {li.next_window_weeks}주 후"
             parts.append(f"{_region_name(state, hops[i])}→{_region_name(state, hops[i + 1])} "
                          f"({li.transit_weeks}주, {win}, 지난주 남은 수송량 {li.capacity_left:,.0f})")
-        lines.append(" / ".join(parts))
+        lines.append(" / ".join(parts) + ("" if site.uncrewed else ". " + _trip_text(state, hops, edges)))
         by_origin.append((int(o), lines[-1]))
     site_people = []
     for q in SETTLER_PROFESSIONS:
@@ -1494,20 +1670,26 @@ def view(state, player: int) -> SettlementView | None:
     else:
         hab_text = "거주 모듈 미건설 — '거주 모듈 건설 주문'(기존 모듈 건설 명령)으로 주문하세요(자재는 실제 화물로 도착)"
     s0 = d["start"]
-    start_text = (f"시험용 무인 시작: 원래 주민 {int(s0['removed_people']):,}명(현금 {float(s0['removed_cash']):,.0f})과 "
-                  f"우주선 모듈 재고 {float(s0['removed_modules']):,.0f}을 비우고 거주 모듈을 미건설로 둔 2035 시작입니다"
-                  "(나머지 기지·지구·국가는 정상 시작과 같음)")
+    if site.uncrewed:
+        start_text = (f"시험용 무인 시작: 원래 주민 {int(s0['removed_people']):,}명(현금 {float(s0['removed_cash']):,.0f})과 "
+                      f"우주선 모듈 재고 {float(s0['removed_modules']):,.0f}을 비우고 거주 모듈을 미건설로 둔 2035 시작입니다"
+                      "(나머지 기지·지구·국가는 정상 시작과 같음)")
+    else:
+        start_text = (f"정상 2035 시작 그대로입니다(시작 주민 {int(s0['residents']):,}명, 비축·시설·현금 변경 없음). 이 시험에서는 "
+                      f"{site.name_ko} 주민이 실제 여객 이동과 출생·사망으로만 바뀝니다(경로를 따지지 않는 기존 자동 이주는 "
+                      "이 기지에만 멈춤). 화물 보급은 기존 자동 재주문이 그대로 맡습니다")
     rule_text = ("정착민은 소유국 지구 지역의 실제 주민이 실제 수송 경로의 각 구간을 발사 창이 열리고 그 주 시장이 쓰고 남은 "
                  f"수송량이 있을 때 출발합니다(1인당 {PASSENGER_CAPACITY_PER_PERSON:g}). 다른 수송로의 여유는 쓰지 않습니다. "
                  "유인 임무 완료와 화물 도착은 주민을 늘리지 않습니다. 고용과 임금은 기존 규칙(실제 인원만 고용)을 따릅니다. "
                  "운임·발사 비용 규칙은 없습니다(기획 결정 필요).")
-    return SettlementView("섀클턴 첫 정착 (시험)", _region_name(state, r), str(state.country_idx_to_code[owner]),
+    return SettlementView(site.title, _region_name(state, r), str(state.country_idx_to_code[owner]),
                           p == owner, residents(state, r), tuple(by_prof), employed, inbound(state),
                           people_in_transit(state), int(d["totals"]["arrived"]), int(d["totals"]["returned"]),
                           support_gates(state, 0), origins, tuple(free), tuple(lines), tuple(vv), hab_text,
                           start_text, rule_text, site_region=r, hab_orderable=bool(orderable),
                           headroom=headroom(state), next_id=int(d["next_id"]), week=int(state.current_week),
-                          warnings=staffing_warnings(state), routes=tuple(routes), route_by_origin=tuple(by_origin),
+                          warnings=staffing_warnings(state) + (() if site.uncrewed else crewed_notices(state)),
+                          site_ko=site.name_ko, tab_title=site.tab_title, back_by_home=tuple(back), routes=tuple(routes), route_by_origin=tuple(by_origin),
                           site_people=tuple(site_people))
 
 
@@ -1515,11 +1697,33 @@ def view(state, player: int) -> SettlementView | None:
 MSG_NEEDS_OPT_IN = ("M5-B 섀클턴 정착 시험 저장입니다. 시작 화면의 '섀클턴 첫 정착 시험(무인 시작)'으로 시작한 2035 게임에서만 "
                     "열 수 있습니다(현재 게임은 그대로)")
 MSG_PLAIN_BLOCK = "섀클턴 정착 시험 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
+MSG_NEEDS_OPT_IN_ARCADIA = ("M5-B 아르카디아 여객 시험 저장입니다. 시작 화면의 '아르카디아 여객 시험(정상 시작)'으로 시작한 2035 "
+                            "게임에서만 열 수 있습니다(현재 게임은 그대로)")
 _MARKER_KEYS = ("__experiment__", "__save_format__")
 
 
-def raw_marks_envelope(raw: bytes) -> bool:
-    """True if any top-level envelope marker in the raw save bytes carries this test's value (never raises)."""
+def block_name(block: Any) -> str:
+    """The test a saved block names itself after (Shackleton's when it names none)."""
+    s = site_of_variant(block.get("start_variant")) if isinstance(block, dict) else None
+    return (s or SHACKLETON).test_ko
+
+
+def plain_block_message(block: Any) -> str:
+    """Refusal of a settlement block found outside its own envelope."""
+    return MSG_PLAIN_BLOCK.replace(SHACKLETON.test_ko, block_name(block))
+
+
+def _site_of_marker(key: str, val: Any) -> Site | None:
+    """The start whose envelope carries this marker value, or None."""
+    for s in SITES:
+        if (key == "__experiment__" and val == s.tag) \
+                or (key == "__save_format__" and _int(val) and val == s.save_format):
+            return s
+    return None
+
+
+def _raw_site(raw: bytes) -> Site | None:
+    """The start any top-level envelope marker in the raw save bytes names, or None (never raises)."""
     import msgpack
 
     try:
@@ -1527,15 +1731,19 @@ def raw_marks_envelope(raw: bytes) -> bool:
         for _ in range(up.read_map_header()):
             key = up.unpack()
             if isinstance(key, str) and key in _MARKER_KEYS:
-                val = up.unpack()
-                if (key == "__experiment__" and val == EXPERIMENT_TAG) \
-                        or (key == "__save_format__" and _int(val) and val == EXPERIMENT_SAVE_FORMAT):
-                    return True
+                s = _site_of_marker(key, up.unpack())
+                if s is not None:
+                    return s
             else:
                 up.skip()
     except Exception:
-        return False
-    return False
+        return None
+    return None
+
+
+def raw_marks_envelope(raw: bytes) -> bool:
+    """True if any top-level envelope marker in the raw save bytes carries this test's value (never raises)."""
+    return _raw_site(raw) is not None
 
 
 class _RepeatedKey(Exception):
@@ -1555,18 +1763,19 @@ def strict_unpack(raw: bytes) -> dict:
     import msgpack
     from game.core.persistence import SaveLoadError
 
+    name = (_raw_site(raw) or SHACKLETON).test_ko
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
     except _RepeatedKey as exc:
-        raise SaveLoadError(f"섀클턴 정착 시험 저장에 같은 키({exc.args[0]!r})가 두 번 이상 있습니다(손상). "
+        raise SaveLoadError(f"{name} 저장에 같은 키({exc.args[0]!r})가 두 번 이상 있습니다(손상). "
                             "열지 않고 파일도 바꾸지 않습니다") from None
     except Exception as exc:
-        raise SaveLoadError("섀클턴 정착 시험 저장 데이터를 해독할 수 없습니다(손상)") from exc
+        raise SaveLoadError(f"{name} 저장 데이터를 해독할 수 없습니다(손상)") from exc
 
 
 def is_payload(payload: Any) -> bool:
-    return isinstance(payload, dict) and (payload.get("__experiment__") == EXPERIMENT_TAG
-                                          or payload.get("__save_format__") == EXPERIMENT_SAVE_FORMAT)
+    return isinstance(payload, dict) and any(payload.get("__experiment__") == s.tag
+                                             or payload.get("__save_format__") == s.save_format for s in SITES)
 
 
 def wrap(core, inner: dict) -> dict:
@@ -1575,10 +1784,11 @@ def wrap(core, inner: dict) -> dict:
     st = core.state
     if not is_on(st):
         raise SaveLoadError("섀클턴 정착 시험 저장은 시험을 켠 2035 실행에서만 쓸 수 있습니다")
+    site = site_spec(st)
     p = int(getattr(core, "player_country_id", -1))
     if not (0 <= p < int(st.country_id.shape[0])):
-        raise SaveLoadError("조작국이 정해지지 않아 섀클턴 정착 시험 저장을 쓸 수 없습니다")
-    return {"__save_format__": EXPERIMENT_SAVE_FORMAT, "__experiment__": EXPERIMENT_TAG,
+        raise SaveLoadError(f"조작국이 정해지지 않아 {site.test_ko} 저장을 쓸 수 없습니다")
+    return {"__save_format__": site.save_format, "__experiment__": site.tag,
             "__experiment_version__": EXPERIMENT_VERSION, "base_format": BASE_FORMAT,
             "scenario_id": SCENARIO_2035, "geo_map_id": str(st.geo_map_id),
             "player": {"uid": int(st.country_uid[p]), "code": str(st.country_idx_to_code[p])},
@@ -1588,25 +1798,30 @@ def wrap(core, inner: dict) -> dict:
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     from game.core.persistence import SaveLoadError
 
-    if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND:
-        raise SaveLoadError(MSG_NEEDS_OPT_IN)
-    if env.get("__experiment__") != EXPERIMENT_TAG or not _int(env.get("__save_format__")) \
-            or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
-        raise SaveLoadError("알 수 없는 섀클턴 정착 시험 저장 형식입니다")
+    site = _site_of_marker("__experiment__", env.get("__experiment__")) \
+        or _site_of_marker("__save_format__", env.get("__save_format__")) or SHACKLETON
+    if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != site.kind:
+        raise SaveLoadError(MSG_NEEDS_OPT_IN if site is SHACKLETON else MSG_NEEDS_OPT_IN_ARCADIA)
+    if env.get("__experiment__") != site.tag or not _int(env.get("__save_format__")) \
+            or env.get("__save_format__") != site.save_format:
+        raise SaveLoadError(f"알 수 없는 {site.test_ko} 저장 형식입니다")
     if not _int(env.get("__experiment_version__")) or env.get("__experiment_version__") != EXPERIMENT_VERSION \
             or not _int(env.get("base_format")) or env.get("base_format") != BASE_FORMAT:
-        raise SaveLoadError("지원하지 않는 섀클턴 정착 시험 저장 판입니다")
+        raise SaveLoadError(f"지원하지 않는 {site.test_ko} 저장 판입니다")
     if env.get("scenario_id") != SCENARIO_2035 or ctx.scenario_id != SCENARIO_2035:
-        raise SaveLoadError(f"다른 시나리오의 섀클턴 정착 시험 저장입니다({env.get('scenario_id')!r})")
+        raise SaveLoadError(f"다른 시나리오의 {site.test_ko} 저장입니다({env.get('scenario_id')!r})")
     if env.get("geo_map_id") != ctx.geo_map_id:
-        raise SaveLoadError("다른 지도의 섀클턴 정착 시험 저장입니다")
+        raise SaveLoadError(f"다른 지도의 {site.test_ko} 저장입니다")
     inner, player = env.get("state"), env.get("player")
     if not isinstance(inner, dict) or not _int(inner.get("__save_format__")) \
             or inner.get("__save_format__") != BASE_FORMAT or not inner.get("m5b_settlement") \
             or any(inner.get(n) for n in OTHER_BLOCKS):
-        raise SaveLoadError("섀클턴 정착 시험 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
+        raise SaveLoadError(f"{site.test_ko} 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
+    blk = inner["m5b_settlement"]
+    if not isinstance(blk, dict) or blk.get("start_variant") != site.variant:
+        raise SaveLoadError(f"{site.test_ko} 저장에 다른 시험의 블록이 들어 있습니다(손상)")
     if not isinstance(player, dict) or not _int(player.get("uid")) or not isinstance(player.get("code"), str):
-        raise SaveLoadError("섀클턴 정착 시험 저장의 조작국 기록이 없습니다(손상)")
+        raise SaveLoadError(f"{site.test_ko} 저장의 조작국 기록이 없습니다(손상)")
     return inner, player
 
 
@@ -1615,5 +1830,5 @@ def resolve_player(state, player: dict) -> int:
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:
-        raise SaveLoadError(f"섀클턴 정착 시험 저장의 조작국 UID {player['uid']}를 상태에서 찾을 수 없습니다")
+        raise SaveLoadError(f"{site_spec(state).test_ko} 저장의 조작국 UID {player['uid']}를 상태에서 찾을 수 없습니다")
     return int(rows[0])
