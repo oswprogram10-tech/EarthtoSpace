@@ -101,7 +101,7 @@ class Hand:
 
     def look(self, key: str) -> dict:
         from PySide6.QtCore import QPoint, QRect
-        from PySide6.QtWidgets import QLabel, QScrollArea
+        from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QTabWidget
 
         self.settle()
         w, p = self.w, self.panel
@@ -159,12 +159,20 @@ class Hand:
         w.switch_panel(1)  # the technology list of PR #53 in the same shell
         self.settle()
         a = w.space_agency_panel
-        got["sideways"] = []
+        got["sideways"], got["cut"] = [], []
         for i in range(4):
             w.switch_panel(i)
             self.settle()
             q = self.page()
             got["sideways"].append([q.horizontalScrollBar().maximum(), q.panel.width() - q.viewport().width()])
+            tabs = q.panel._tabs if hasattr(q.panel, "_tabs") else q.panel.findChild(QTabWidget)
+            was = tabs.currentIndex()
+            for k in range(tabs.count()):
+                tabs.setCurrentIndex(k)
+                self.settle()
+                got["cut"] += [[tabs.tabText(k), b.text()] for b in tabs.widget(k).findChildren(QPushButton)
+                               if b.isVisible() and b.width() < b.minimumSizeHint().width()]
+            tabs.setCurrentIndex(was)
         tech = [x for x in a.findChildren(type(t)) if x.columnCount() and any(
             x.horizontalHeaderItem(c) and x.horizontalHeaderItem(c).text() == "진척도" for c in range(x.columnCount()))]
         got["tech"] = [x.columnWidth(c) for x in tech for c in range(x.columnCount()) if x.horizontalHeaderItem(c).text() == "진척도"]
@@ -359,6 +367,7 @@ def test_one_note_whole_rows_and_the_same_shape_in_every_state(runs, screen, sce
     for state, x in states.items():
         assert x["boxes"] == [1, 1] and x["efficiency"] >= 100, (state, x)
         assert not x["note"] or x["rows"] >= 0, (state, x)  # beside a note the table keeps its three tallest rows whole
+        assert x["cut"] == [], (state, x["cut"])  # every button of every tab is as wide as its words need
         assert x["tech"] and min(x["tech"]) >= 160 and x["sideways"] == [[0, 0]] * 4, (state, x)
         assert x["strip"] is None if scene.startswith("1836") else (x["strip"][0] >= x["strip"][1] and x["strip"][2]), (state, x)
         assert x["note"] == states["normal"]["note"], state
