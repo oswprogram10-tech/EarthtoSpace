@@ -114,12 +114,21 @@ D1의 숫자:
   - native로 그린 줄에 한해 이 폴더의 새 파일만 따로 세어 보고(`driver_shader_cache_files`)하고, 다른 곳에 남은 것은 그대로 실패로 둔다.
 - 내 로컬 Linux 빌드 스크립트에 PyYAML 제외가 빠져 있어, 배포 감사가 `_yaml.so`를 찾아냈다. 공식 `build_windows.ps1`처럼 제외를 넣어 다시 빌드했다. 제품 문제는 아니고, 감사가 제 역할을 한 것이다.
 
-### 3-4. CI (정확한 SHA)
-CI_PENDING
+### 3-4. CI (정확한 SHA `687a9d0`, 코드는 이 보고서 판과 같음)
+- CI(run 51457785456): **8/8 성공**.
+- Installer foundation(run 51457788946): **성공**.
+  - Linux: 854 통과 / 12 건너뜀. 본 시험의 native 그리기 시험도 CI Linux(EGL)에서 통과했다.
+  - Windows: 840 통과 / 27 건너뜀. 패키지 파일 486개.
+    - 일반 패키지: **GLB 0, 커널 0, staged 205개**. 합성 복사본을 돌린 뒤에도 **원래 패키지는 그대로**(파일 해시 목록 동일).
+    - 실제 Windows EXE 검사표 19줄: **19 PASS**(그중 그리기 줄 8개는 "native NOT_RUN", 종료 3).
+      - GitHub Windows 실행기에는 OpenGL 3.3이 없다(`glCreateContextAttribsARB not found`). 그래서 그리기는 미검증이고, PASS로 세지 않는다.
+      - Windows에서만 되는 확인은 실제로 됐다: **junction 폴더(F-linked-folder)와 ADS(F-ads)가 정확한 이유로 거절**됐다. Windows pytest의 ADS 목록 시험·junction 시험도 통과했다.
+      - 격리 거절 G1~G7은 종료 2. M3·쌍둥이 L1·L2는 종료 1이고 아무것도 안 썼다. 배포 감사·GLB 허용 목록이 합성 GLB 3개만 거절했다(R1).
+    - Windows에서 건너뛴 본 시험: 대소문자 쌍·끝 점/공백(Windows 파일 시스템이 허용하지 않음), 파일 symlink(권한 필요, junction 줄이 대신 확인), GL 시험 3개(GL 3.3 없음).
 
 ## 4. 남은 문제
 - **Windows WGL 실제 그리기는 미검증이다.** GitHub Windows 실행기는 OpenGL 3.3이 없어서 CI는 `--allow-native-not-run`으로 돌리고, 그리기 줄을 NOT_RUN으로 기록한다(PASS로 세지 않음). D:의 실제 GPU에서는 이 옵션 없이 돌려야 한다.
-- junction·ADS는 Windows CI 줄(F-linked-folder, F-ads)과 Windows pytest에서만 확인된다. 결과는 위 CI 칸에 적는다.
+- junction·ADS 거절은 Windows CI에서 실제 EXE로 확인했다(위 3-4). 실제 GPU 위의 그리기와 함께 D:에서 한 번 더 확인하면 좋다.
 - 합성 manifest의 권리 기록은 등록기 규칙상 `status: CONFIRMED`를 가진다.
   - 뜻은 "이 저장소에서 만든 구 모양"뿐이다. 재배포는 `SYNTHETIC_TEST_ONLY`, 승인은 `NONE`이다.
   - 게임의 패키지 경로는 `APPROVED`만 받으므로 이 기록으로는 절대 그리지 않는다. 이 기록은 일회용 복사본에만 있다.
