@@ -616,6 +616,11 @@ def _has_zero_row(on) -> bool:
                for v in b["tracked_uids"].values())
 
 
+def _people_checkpoints(on) -> int:
+    u = lpm.tracked_row(on, lpm.first_cp(on))
+    return sum(1 for b in on["livelihood"].values() if (b["tracked_uids"].get(u) or {}).get("people"))
+
+
 def _mutated(case, off, on):
     """The case applied, or None when it needs evidence this pair does not have (checked, never assumed)."""
     try:
@@ -625,6 +630,8 @@ def _mutated(case, off, on):
             assert sum(1 for c in on["checkpoints"] if c > 0) < 2
         elif case.startswith("R10G_intersection"):  # needs the report of the week before the first checkpoint
             assert str(int(lpm.first_cp(on)) - 1) not in on["reports"]
+        elif case.endswith("_last_checkpoint"):  # needs a traced row with people at a checkpoint after the first
+            assert _people_checkpoints(on) < 2
         else:  # R9 0-person cases need a real traced row with 0 people at stage 3
             assert case.startswith("R9X") and not _has_zero_row(on)
         return None
@@ -903,7 +910,10 @@ def test_r9_valid_partial_basis_world_passes_and_says_what_it_cannot_prove(tmp_p
         a, b = lpm.coherent_partial_basis_pair(off, on)
         rc, probs = lpm.parity_of(a, b, tmp_path)
         assert rc == 0 and probs == [], probs[:3]
-        assert any("may be matched or not" in x for x in la.evidence_not_verified(b))
+        # R11: its country has no unmatched people, so c:q is its matched row (proven, no longer "may be matched or
+        # not"); why the cohort has no benchmark is still not in the file and stays listed
+        assert any("why they have none (e.g. size 0 at week 1) is not in the file" in x
+                   for x in la.evidence_not_verified(b))
 
 
 @pytest.fixture(scope="module")
@@ -1045,3 +1055,74 @@ def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
     assert rep["checks"] == []
     assert rep["empty_cohort_rows"] >= 1
     assert rep["ledger_income_to_empty_cohorts"]["dividend"] > 0.0
+
+
+# R11 (Windows R10 review): country x profession c:q is exactly its matched row when its country, or its profession,
+# has no unmatched people. That needs no report for the week before, so it also holds at long-run checkpoints.
+_EXACT_TEXT = "(= its matched row: "
+
+
+def _applied(f, on):
+    r = copy.deepcopy(on)
+    f(r)
+    return r
+
+
+@pytest.mark.parametrize("pair", ["52w_ai", "52w_noai", "53w_long", "260w_noai"])
+@pytest.mark.parametrize("side", lpm.EXACT_SIDES)
+@pytest.mark.parametrize("joint", [False, True])
+def test_r11_exact_row_is_a_bound_on_every_pair(tmp_path, real52, long_pair, real260, pair, side, joint):
+    """One person short in c:q (c and q fully matched, or only one of them: the other has unmatched people elsewhere)
+    is rejected by the c:q bound, on every pair with or without a report for the week before; at the boundary
+    (exactly enough people without a benchmark) the same file passes."""
+    off, on = _grid_pairs(real52, long_pair, real260)[pair]
+    short = _applied(lpm.exact_case(-1, side, joint), on)
+    probs = la.parity_problems(off, short)
+    assert probs and _EXACT_TEXT in probs[0], probs[:2]
+    proof = "by_country.GBR has no unmatched people" if side != "profession_zero_only" else \
+        "by_profession.FARMER has no unmatched people"
+    assert proof in probs[0]
+    edge = _applied(lpm.exact_case(0, side, joint), on)
+    assert la.parity_problems(off, edge) == []
+    assert lpm.parity_of(off, edge, tmp_path) == (0, [])
+
+
+@pytest.mark.parametrize("pair", ["53w_long", "260w_noai"])
+def test_r11_last_checkpoint_without_the_week_before(tmp_path, long_pair, real260, pair):
+    """The Windows R10 case (week 2600 of the long AI ON run: 7,830 people > 7,829): only the last checkpoint is
+    changed, and the long run has no report for the week before it; the exact c:q bound still applies there."""
+    off, on = {"53w_long": long_pair, "260w_noai": real260}[pair]
+    last = max((w for w in on["livelihood"] if (on["livelihood"][w]["tracked_uids"].get("3678") or {}).get("people")),
+               key=int)
+    assert str(int(last) - 1) not in on["reports"] or pair == "53w_long"
+    m = _applied(lpm.exact_case(-1, "both_zero", last_only=True), on)
+    probs = la.parity_problems(off, m)
+    assert probs and f"livelihood[{last}]" in probs[0] and _EXACT_TEXT in probs[0], probs[:2]
+    rc, cli = lpm.parity_of(off, m, tmp_path)
+    assert rc == 1 and cli
+
+
+@pytest.mark.parametrize("pair", ["53w_long", "260w_noai"])
+def test_r11_both_sides_unmatched_stays_not_verified(tmp_path, long_pair, real260, pair):
+    """Neither c nor q is fully matched, and no report for the week before (260w): c:q is not identified, so one person
+    short is not concluded but listed (no initial membership of a UID is guessed). Week 53 of the 53-week run has
+    report 52, so there the R10 intersection bound rejects it."""
+    off, on = {"53w_long": long_pair, "260w_noai": real260}[pair]
+    m = _applied(lpm.exact_case(-1, "neither"), on)
+    probs = la.parity_problems(off, m)
+    if pair == "53w_long":
+        assert probs and "livelihood[53]" in probs[0] and _LEVEL_TEXT["intersection"] in probs[0], probs[:2]
+    else:
+        assert probs == []
+        nv = la.evidence_not_verified(m)
+        assert any("not identified" in x and "has unmatched people in both its country and its profession" in x
+                   for x in nv)
+        assert not any(_EXACT_TEXT in x for x in nv)
+
+
+def test_r11_real_files_settle_every_traced_row(real52, real260):
+    """In the real files every person has an initial benchmark, so every traced c:q is exact (its country has no
+    unmatched people) and the unmodified files carry no 'not identified' note for traced rows."""
+    for off, on in (real52["ai"], real52["noai"], real260):
+        assert la.parity_problems(off, on) == []
+        assert not any("has unmatched people in both" in x for x in la.evidence_not_verified(on))

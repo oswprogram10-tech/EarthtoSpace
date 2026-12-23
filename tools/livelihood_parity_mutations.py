@@ -707,6 +707,86 @@ def _moved(extra: tuple = (), all_traces: bool = False):
     return g
 
 
+# R11 (Windows R10 review): country x profession c:q is exactly its matched row when its country, or its profession,
+# has no unmatched people (true at every checkpoint of the real files, with or without a report for the week before).
+def drop_basis_slice(r: dict, w: str, cq: str, people: int, like: dict) -> None:
+    """`people` matched people of row cq lose their week-1 benchmark (they stay matched), per person like row `like`;
+    taken out of every group that holds them, so the file stays consistent."""
+    b = r["livelihood"][w]
+    row = b["by_country_profession_matched"].get(cq)
+    if not row or row["staple_per1000"]["people_with_initial_benchmark"] < people or people <= 0:
+        raise NotApplicable(f"matched row {cq} has fewer than {people} people with a benchmark")
+    sl = like["staple_per1000"]
+    sv = {"people_with_initial_benchmark": people, "bench.target": sl["initial_fixed_benchmark"] * people / 1000.0,
+          "bench.delivered": sl["delivered_matched_initial"] / like["people"] * people
+          if like["people"] else 0.0}
+    sv["bench.delivered"] = min(sv["bench.delivered"], la._agg_values(row)["bench.delivered"])
+    c, q = cq.split(":")
+    farm = q == la.PROF_NAME_BY_ID[la.PROF_FARMER]
+    grp = la.GROUP_FARM if farm else la.GROUP_OTHER
+    for a in (row, b["matched_initial_uids"], b["farm_vs_other_matched"][grp], b["global"], b["by_country"][c],
+              b["by_profession"][q], b["farm_vs_other"][grp]):
+        _reduce(a, sv, full=False)
+    fs = b["farm_vs_other"]["FARMER"].get("staple_per1000", {})
+    r["weekly"][int(w) - 1][7] = la._r(fs.get("delivered_over_initial_benchmark"))
+
+
+def _basis_row(r: dict, w: str, v: dict, where: str, people: int) -> str:
+    b = r["livelihood"][w]
+    cpm = b["by_country_profession_matched"]
+    fn = la.PROF_NAME_BY_ID[la.PROF_FARMER]
+    c, q = v["country"], v["profession"]
+    if where == "country_outside":
+        cand = [k for k in cpm if k.split(":")[0] == c and (k.split(":")[1] == fn) != (q == fn)]
+    else:
+        cand = [k for k in cpm if k.split(":")[1] == q and k.split(":")[0] != c]
+    cand = sorted((k for k in cand if cpm[k]["staple_per1000"]["people_with_initial_benchmark"] > people),
+                  key=lambda k: (-cpm[k]["people"], k))
+    if not cand:
+        raise NotApplicable(f"no matched row '{where}' has {people} people with a benchmark")
+    return cand[0]
+
+
+def exact_case(delta: int, side: str, joint: bool = False, last_only: bool = False):
+    """At every checkpoint: matched people without a benchmark in the traced row's own row c:q (as many as needed +
+    `delta`), and as many in its country's other group and in its profession elsewhere (so the country, profession
+    and world levels have room); then the traced row (and, if joint, a copy) without its benchmark in the row.
+    side: 'both_zero' (c and q fully matched), 'country_zero_only' (q gets unmatched people elsewhere),
+    'profession_zero_only' (c gets unmatched people in its other group), 'neither' (both get some).
+    last_only: only the last checkpoint is changed (e.g. week 2600 of a long run, with no report for the week before)."""
+    def g(r):
+        w0 = first_cp(r)
+        u = tracked_row(r, w0)
+        if joint:
+            _copy_trace(r, w0, u)
+        weeks = sorted(r["livelihood"], key=int)
+        if last_only:
+            weeks = [w for w in weeks if (r["livelihood"][w]["tracked_uids"].get(u) or {}).get("people")][-1:]
+            if not weeks or weeks[0] == w0:
+                raise NotApplicable("the traced row has people at one checkpoint only")
+        for w in weeks:
+            v = r["livelihood"][w]["tracked_uids"].get(u)
+            if not v or not v.get("people"):
+                continue
+            n = v["people"]
+            need = n * (2 if joint else 1)
+            cq = f"{v['country']}:{v['profession']}"
+            for where in ("country_outside", "profession_outside"):
+                drop_basis_slice(r, w, _basis_row(r, w, v, where, need), need, v)
+            if side in ("country_zero_only", "neither"):  # unmatched people in the profession, outside the country
+                slice_unmatched(r, w, _capacity_row(r, w, v, "profession_outside", n), n, like=v)
+            if side in ("profession_zero_only", "neither"):  # unmatched people in the country, outside the profession
+                slice_unmatched(r, w, _capacity_row(r, w, v, "country_outside", n), n, like=v)
+            vv = r["livelihood"][w]["tracked_uids"][u]
+            drop_basis_slice(r, w, cq, need + delta, vv)
+            for k in ([u, "2758"] if joint else [u]):
+                _drop_basis(r["livelihood"][w]["tracked_uids"][k]["staple_per1000"])
+    return g
+
+
+EXACT_SIDES = ("both_zero", "country_zero_only", "profession_zero_only")
+
+
 # name: expected-to-pass transformation (genuine-shaped data the checks must not reject)
 VALID = {
     "V9_coherent_partial_basis": ("R9 valid", "ON", _on(coherent_partial_basis)),
@@ -714,6 +794,7 @@ VALID = {
     "V10_moved_single_with_capacity_elsewhere": ("R10 valid", "ON",
                                                  _on(_moved((("profession_outside", 1), ("country_outside", 1))))),
     "V10_moved_every_trace": ("R10 valid", "ON", _on(_moved(all_traces=True))),
+    **{f"V11_boundary_{side}": ("R11 valid", "ON", _on(exact_case(0, side))) for side in EXACT_SIDES + ("neither",)},
 }
 
 
@@ -781,6 +862,9 @@ CATALOG = {
     "R9X5_zero_row_other_country": ("R9 extra", "ON", _on(_zero_row_other_country)),
     "R9X6_zero_rows_beyond_empty_count": ("R9 extra", "ON", _on(_zero_rows_beyond_count)),
     **{f"R10G_{k}": ("R10 grid", "ON", _on(joint_case(*v))) for k, v in JOINT_GRID.items()},
+    **{f"R11E_short_{side}_{'joint' if j else 'single'}": ("R11 exact", "ON", _on(exact_case(-1, side, j)))
+       for side in EXACT_SIDES for j in (False, True)},
+    "R11E_short_both_zero_single_last_checkpoint": ("R11 exact", "ON", _on(exact_case(-1, "both_zero", last_only=True))),
 }
 
 

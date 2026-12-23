@@ -1651,6 +1651,25 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
         return x["staple_per1000"]["people_with_initial_benchmark"] if x.get("people") else 0
 
     nobase = [v for v in tr if v["staple_per1000"]["people_with_initial_benchmark"] == 0]
+
+    # R11: country x profession c:q exactly, from the same block. If country c has no unmatched people (its people =
+    # the people of its matched rows c:*), every row of c is a matched row, so the rows of c with profession q are
+    # exactly matched row c:q; likewise if profession q has no unmatched people. Either one is a proof; otherwise c:q
+    # is not identified (the matched row is only a part of it).
+    def unmatched_people(kind, name):
+        return b[kind][name]["people"] - sum(x["people"] for x in matched_of(kind, name))
+
+    exact = {}
+    for cq in sorted({f"{v['country']}:{v['profession']}" for v in tr}):
+        c, q = cq.split(":")
+        uc, uq = unmatched_people("by_country", c), unmatched_people("by_profession", q)
+        if uc == 0 or uq == 0:
+            exact[cq] = f"by_country.{c} has no unmatched people" if uc == 0 else \
+                f"by_profession.{q} has no unmatched people"
+
+    def settled(v):
+        return f"{v['country']}:{v['profession']}" in exact
+
     groups = [("global", "global", g, nobase)]
     groups += [("farm_vs_other", grp, b["farm_vs_other"][grp],
                 [v for v in nobase if (v["profession"] == fn) == (grp == GROUP_FARM)]) for grp in (GROUP_FARM, GROUP_OTHER)]
@@ -1672,17 +1691,33 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
         if sum(x["people"] for x in mrows) == pb_of(whole):  # every matched person has a benchmark: no benchmark = unmatched
             _cap_ev(ev, part, [whole], mrows, tp, f"traced cohorts without an initial benchmark (so unmatched: every "
                                                   f"matched person of {gname} has one) against {gname} minus its matched rows")
-        else:
+        elif not all(settled(v) for v in part):  # R11: a row whose c:q is exact is bounded there instead (below)
             ev.not_verified(f"{tp}: {gname} has matched people without an initial benchmark, so a traced cohort without "
                             "one may be matched or not; it is bounded by people without a benchmark and the whole group")
     # R10: the same bound for the country x {FARMER, OTHER} groups (people and cohorts at stage 3 from the report of the
     # week before, when identified): their matched rows fit in them, and traced rows without a benchmark fit in their
     # people without one (people - benchmark people of its matched rows; benchmark rows are matched rows only)
     split, why = _stage3_split(b, prev_report)
-    if split is None:
-        ev.not_verified(f"livelihood[{key}]: country x farmer/other groups at stage 3 not identified ({why}); traced "
-                        "rows are bounded by their country, profession and matched row only")
-    else:
+    for cq, proof in sorted(exact.items()):
+        row = cpm.get(cq)
+        part = [v for v in tr if f"{v['country']}:{v['profession']}" == cq]
+        _cap_ev(ev, part, [row] if row else [], [], tp, f"traced cohorts of {cq} against the whole of {cq}, which is "
+                                                        f"its matched row ({proof})")
+        nb = [v for v in part if v["staple_per1000"]["people_with_initial_benchmark"] == 0]
+        got, free = sum(v["people"] for v in nb), ((row["people"] - pb_of(row)) if row and row.get("people") else 0)
+        if nb and got > free:
+            ev.bad(tp, f"{len(nb)} traced cohort(s) without an initial benchmark hold {got} people, but {cq} (= its "
+                       f"matched row: {proof}) has only {free} people without one")
+        elif nb:
+            ev.not_verified(f"{tp}: {len(nb)} traced cohort(s) of {cq} without an initial benchmark fit in its matched "
+                            f"row ({proof}); why they have none (e.g. size 0 at week 1) is not in the file")
+    unsettled = [v for v in nobase if not settled(v)]
+    if split is None and unsettled:
+        ev.not_verified(f"livelihood[{key}]: country x farmer/other groups at stage 3 not identified ({why}), and "
+                        f"country x profession {sorted({v['country'] + ':' + v['profession'] for v in unsettled})} has "
+                        "unmatched people in both its country and its profession; traced rows without a benchmark there "
+                        "are bounded by their country, profession and matched row only")
+    if split is not None:
         for c in sorted(split):
             for grp in (GROUP_FARM, GROUP_OTHER):
                 gname = f"{c} x {grp} (stage 3, from report week {int(key) - 1})"
