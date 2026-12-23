@@ -378,6 +378,36 @@ def test_each_note_says_its_own_thing_once(runs, screen):
     assert "지난주 투입이 1% 미만이었기 때문" in second and loaded == second
 
 
+def test_the_two_texts_keep_to_their_own_buildings_and_a_lifted_pause_is_not_shown_as_one():
+    from game.core.state_diff import build_state_diff
+
+    core, _name, moon, key, player = next(_moon_1957(None))
+    st = core.state
+    sites = {int(st.region_code_to_idx[c]) for c in ("earth_leo_hub", "luna_shackleton", "mars_arcadia", "asteroid_ceres")}
+    farm = next(b for b, r in enumerate(st.bldg_region_id.tolist())  # any building of the player on the ground
+                if r not in sites and int(st.region_owner_country_id[r]) == player)
+    ground = st.bldg_idx_to_key[farm]
+    st.construction_queue.append(dict(st.construction_queue[0], queue_id=900, region_id=int(st.bldg_region_id[farm]), building_id=farm,
+                                      stalled_reason="PAUSED"))
+
+    def note(region, building, viewer=player):
+        d = build_state_diff(core, player_country_id=viewer)
+        found = [b.build_note for r in d.regions if r.region_id == region for b in r.buildings if b.key == building]
+        assert found or viewer != player  # another country's building may not be listed at all
+        return "".join(found)
+
+    home = int(st.bldg_region_id[farm])
+    assert note(home, ground).startswith("증설 공사") and "조달" not in note(home, ground)
+    assert note(moon, key).startswith("주문 2건 접수됨") and "증설 공사" not in note(moon, key)
+    assert note(moon, key, viewer=1) == note(home, ground, viewer=1) == ""  # another country's orders are never told
+    for q in st.construction_queue[:2]:
+        q["stalled_reason"] = "PAUSED"
+    st.country_construction_paused[player] = 1
+    assert note(moon, key).count("대기: 국가 건설 일시중지") == 2
+    st.country_construction_paused[player] = 0
+    assert "일시중지" not in note(moon, key) and note(moon, key).count("대기: 자재 부족") == 2
+
+
 @pytest.mark.parametrize("scene", SCENES)
 @pytest.mark.parametrize("screen", SCREENS)
 def test_the_button_sends_its_order_by_click_and_by_key(runs, screen, scene):
@@ -432,8 +462,10 @@ def low_page(wide: int, high: int) -> None:
         app.processEvents()
     box, btn = panel._build_note_box, panel._btn_upgrade
     assert panel._build_note_lbl.text().count("증설 공사") == 12
-    assert (page.width(), page.height()) == (wide, high) and page.verticalScrollBar().maximum() > 0
-    assert panel.height() >= panel.layout().totalMinimumHeightForWidth(panel.width())
+    # 380 x 400 needs 425 px with the Nanum font here and fits with the CI runner's: it scrolls by exactly what is missing
+    need = max(panel.layout().totalMinimumHeightForWidth(panel.width()), panel.minimumSizeHint().height())
+    assert (page.width(), page.height()) == (wide, high) and panel.height() == max(high, need)
+    assert page.verticalScrollBar().maximum() == max(0, need - high) and (high > 260 or need > high), (need, high)
     assert t.geometry().bottom() < box.geometry().top() and box.geometry().bottom() < btn.geometry().top()
     assert btn.geometry().bottom() < panel._tabs.widget(1).height()
     for x in (box, btn, panel._btn_pm):
