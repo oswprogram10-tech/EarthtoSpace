@@ -5,7 +5,8 @@ answered by the tool (2035, USA). Once the main window is up, the explore page i
 (F9), drawn for a moment, then the game ends the chosen way:
 
   --end close   the window is closed (the X button)
-  --end quit    the application quits (QApplication.quit)
+  --end quit    the application quits (QApplication.quit); Qt closes the shown window first
+  --end quit_hidden  the same with the window hidden: no window is closed, so there is no close event
   --end error   a slot raises and the error handler ends the program with code 3
 
 Recorded (engine1_exit.json, one line on stdout; exit code 1 when a check fails):
@@ -14,6 +15,7 @@ Recorded (engine1_exit.json, one line on stdout; exit code 1 when a check fails)
   files are renamed and renamed back after exec() returned (a mapped file cannot be renamed).
 * GL objects of the page released (exactly once), the controller's dispose (once, no errors)
 * the time to open the page with the kernels, memory now / peak (tools/proc_memory.py; an error is reported)
+* the game's simulation thread has ended when exec() returned (the tool never closes the window for the game)
 * the base DE440 files (EARTHTOSPACE_SKY_KERNEL_DIR) for information: R2 does not change them
 
 Linux:   QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1700x1100x24" .venv/bin/python tools/engine1_exit_check.py --kernels BASE --satellites SAT --out OUT
@@ -137,7 +139,9 @@ def run(a) -> dict:
         win, app = state["win"], QApplication.instance()
         if a.end == "close":
             win.close()
-        elif a.end == "quit":
+        elif a.end in ("quit", "quit_hidden"):
+            if a.end == "quit_hidden":
+                win.hide()
             app.quit()
         else:
             def fatal(kind, exc, tb):
@@ -155,12 +159,7 @@ def run(a) -> dict:
     rep["base_rename_after_return"] = rename_check(base, ("de440.bsp", "moon_pa_de440_200625.bpc"))
     rep["memory_end"] = measure()
     win = state["win"]
-    if win is not None and win.isVisible():
-        # QApplication.exit(code) ends exec() without closing the window, so the game's simulation thread still runs
-        # and Python aborts at exit ("QThread: Destroyed while thread is still running", also without engine 1.0:
-        # an existing behaviour of the main window, not of this page). Close it as the X button would.
-        rep["notes"].append("window still open after exec() returned: closed by the tool (stops the game thread)")
-        win.close()
+    check("simulation_thread_ended", win is not None and not win.worker.isRunning())
     ctl, page = state["ctl"], state["page"]
     rep["gpu_releases"] = page.gl._gpu.releases if page is not None else None
     rep["disposed"] = getattr(ctl, "disposed", None)
@@ -197,7 +196,7 @@ def main() -> int:
     ap.add_argument("--kernels", required=True, help="folder with the four DE440 files")
     ap.add_argument("--satellites", help="folder with the five official satellite kernels")
     ap.add_argument("--off", action="store_true", help="satellites switched off")
-    ap.add_argument("--end", choices=("close", "quit", "error"), default="close")
+    ap.add_argument("--end", choices=("close", "quit", "quit_hidden", "error"), default="close")
     ap.add_argument("--hold", type=float, default=2.0, help="seconds the page stays open")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
