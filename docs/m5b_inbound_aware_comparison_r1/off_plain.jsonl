@@ -1,0 +1,7 @@
+{"seed": 1000, "player": 1, "ai": true, "weeks": 3000, "hash": "090589366a3f2010dbdfabbff0962ae0aa6da089e2a29ddf70351e046dd54a00", "peak": 523, "full_weeks": 0}
+{"seed": 1000, "player": 4, "ai": false, "weeks": 3000, "hash": "100dc7fb2ce510622ae33c5bc310d737da648efac31df1f423c8c7f104bdd88e", "peak": 640, "full_weeks": 0}
+{"seed": 1000, "player": 5, "ai": true, "weeks": 3000, "hash": "40d8467aa750f2eb16a663446a27528eb1f3100c23323dd7bd1d70b1699d6180", "peak": 724, "full_weeks": 0}
+{"seed": 42, "player": 2, "ai": true, "weeks": 3000, "hash": "243b445c13c69bfc8fac0de2b10a320d746c0f4954a94a93032022ab3010e5c5", "peak": 704, "full_weeks": 0}
+{"seed": 42, "player": 4, "ai": true, "weeks": 3000, "hash": "86105ef4fe615489d14c12424c077543e59d36ae76951e15511724b9400f790a", "peak": 625, "full_weeks": 0}
+{"seed": 777, "player": 0, "ai": true, "weeks": 3000, "hash": "aa854bfd47e1e0e1a4fa9a480f11a5b3c3ebf7cf0e4b727219e8d73918123f69", "peak": 1024, "full_weeks": 325}
+{"seed": 777, "player": 3, "ai": true, "weeks": 3000, "hash": "94364ef708a4852678094d9d0a99d4e9a973ef121023e5517cb16de26d4fcd28", "peak": 1024, "full_weeks": 678}
