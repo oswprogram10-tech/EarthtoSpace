@@ -90,7 +90,8 @@ def test_product_policy_decides_nothing():
 @pytest.mark.parametrize("key,bad", [
     ("leg_capacity", 0.0), ("leg_capacity", float("nan")), ("uncrewed_operation", 1.5), ("survey_mission", "mission.none"),
     ("store_capacity", {"goods.steel": 1.0}), ("leg_model", {"kind": "magic", "weeks_factor": 1.0}),
-    ("leg_model", {"kind": "least_energy", "weeks_factor": 0.0}), ("operator_right", "sovereign"), ("crewed", {"venus": 1})])
+    ("leg_model", {"kind": "least_energy", "weeks_factor": 0.0}), ("operator_right", "sovereign"),
+    ("site_activation", "free_base"), ("crewed", {"venus": 1})])
 def test_bad_policy_values_are_refused(tmp_path, key, bad):
     p = json.loads(FIXTURE.read_text(encoding="utf-8"))
     p["values"][key] = bad
@@ -112,7 +113,7 @@ def test_product_policy_holds_every_world_by_name_of_the_open_question(product_c
     h0 = core.get_state_hash()
     assert _order(core, "survey", body) == "M5B_HOLD:survey_mission,leg_model"
     found = _order(core, "found", body)
-    want = "operator_right,leg_model,leg_capacity,store_capacity,radiation_index"
+    want = "operator_right,site_activation,leg_model,leg_capacity,store_capacity,radiation_index"
     assert found == "M5B_HOLD:" + want + (",gravity_g" if body == "apophis" else "")
     assert _order(core, "dispatch", body) == "M5B_HOLD:uncrewed_operation" + (",crewed" if body in DESIGN_UNCREWED else "")
     assert core.get_state_hash() == h0  # a refused order changes nothing

@@ -615,6 +615,10 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     """Serialize SimulationCore state via msgpack + zstandard compressed binary."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    if core.state.m5b_frontier:
+        from game.space.frontier import refuse_mixed_save
+
+        refuse_mixed_save(core.state)
     payload = _encode_state(core.state)
     from game.history import belgium_pilot as _bp
 

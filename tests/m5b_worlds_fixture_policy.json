@@ -6,6 +6,7 @@
  "values": {
   "survey_mission": "mission.neo_survey_probe",
   "operator_right": "operator_only",
+  "site_activation": "level0_plots_on_hub_leg",
   "leg_model": {
    "kind": "least_energy",
    "weeks_factor": 1.0

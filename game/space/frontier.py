@@ -8,6 +8,8 @@ cooling, and the passenger rules of ``game.space.settlement`` send crews out and
   survey    an existing mission flies to the world for as long as the trip really takes; it may fail
   found     a level-0 plot for each common support facility, empty stores, no people, no money, no goods, one route from
             the shared low-orbit hub. The founder operates the base; no sovereignty over the body is recorded.
+            No older rule of the game does any of this (only a scenario file and an independence write a region's owner, and
+            only a scenario file writes facility rows), so it is a decision of its own: ``site_activation``
   dispatch / withdraw / cancel   the passenger orders of ``game.space.settlement`` for that base, same gates
 
 Physical facts come from the adapter's catalog. Everything that is a decision (which mission, capacity, store sizes, the
@@ -63,8 +65,9 @@ CONTEXT_KIND = "m5b_frontier_worlds"
 OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal", "m5b_settlement", "m5b_power",
                 "m46_resources")
 
-VALUE_KEYS = ("survey_mission", "operator_right", "leg_model", "leg_capacity", "store_capacity", "radiation_index",
-              "uncrewed_operation", "gravity_g", "crewed")
+ACTIVATION = "level0_plots_on_hub_leg"  # the only activation this module can carry out
+VALUE_KEYS = ("survey_mission", "operator_right", "site_activation", "leg_model", "leg_capacity", "store_capacity",
+              "radiation_index", "uncrewed_operation", "gravity_g", "crewed")
 _BLOCK_KEYS = frozenset({"version", "scenario_id", "start_variant", "catalogs", "policy", "recipes", "base", "surveys",
                          "sites"})
 _SURVEY_KEYS = frozenset({"country_uid", "mission_id", "started_week", "ended_week", "status", "request_id"})
@@ -86,6 +89,7 @@ REASON_KO: dict[str, str] = {
     "M5B_ALREADY_FOUNDED": "이 천체에는 이미 거점이 있습니다",
     "M5B_NO_HOME": "조작국의 지구 지역이 없습니다",
     "M5B_NO_HUB": "공용 저궤도 허브가 없습니다",
+    "M5B_UID_TAKEN": "이 거점의 영구 번호를 다른 지역이 이미 쓰고 있습니다",
     "M5B_NO_SITE": "이 천체에 거점이 없습니다",
     "M5B_DESIGN_UNCREWED": "설계서가 무인 개발로 정한 천체입니다",
 }
@@ -146,6 +150,14 @@ def worlds() -> dict[str, World]:
     return out
 
 
+def site_uid(body: str) -> int:
+    """Permanent region id of a base: the game's own rule for a region code without a given one. It depends on the code
+    alone, so neither the order of founding nor another family of worlds in the same game can shift it."""
+    from game.geo.regions import derive_region_uids
+
+    return int(derive_region_uids([CODE_PREFIX + body])[0])
+
+
 @lru_cache(maxsize=1)
 def catalog_hashes() -> dict[str, str]:
     """Content hash per adapter (line endings do not count)."""
@@ -171,6 +183,8 @@ def _value_ok(key: str, v) -> bool:
         return isinstance(v, str) and v in ALL_MISSION_SPECS and not ALL_MISSION_SPECS[v].is_manned
     if key == "operator_right":
         return v == "operator_only"
+    if key == "site_activation":
+        return v == ACTIVATION
     if key == "leg_model":
         return isinstance(v, dict) and set(v) == {"kind", "weeks_factor"} and v["kind"] == "least_energy" \
             and _frac(v["weeks_factor"])
@@ -218,7 +232,7 @@ def _recipe_fields() -> tuple[str, ...]:
 
 
 _SAME_EVERYWHERE = tuple(f for f in _recipe_fields() if f not in ("bldg_def_id", "bldg_max_reserve"))
-_BASE_FIELDS = ("region_base_power_load", "region_base_heat_load", "region_max_battery_cap")
+_BASE_FIELDS = ("region_base_power_load", "region_base_heat_load")  # standing loads: a cost, the same at every space base
 
 
 def _space_regions(state) -> list[int]:
@@ -334,7 +348,7 @@ def holds(state, body: str, action: str) -> list[str]:
     if action == "survey":
         need = ("survey_mission", "leg_model")
     elif action == "found":
-        need = ("operator_right", "leg_model", "leg_capacity", "store_capacity", "radiation_index")
+        need = ("operator_right", "site_activation", "leg_model", "leg_capacity", "store_capacity", "radiation_index")
     elif action == "dispatch":
         need = ("uncrewed_operation",)
     else:
@@ -395,7 +409,9 @@ def check(state, c: int, player: int, cmd) -> tuple[str, list[str]]:
             return "M5B_ALREADY_FOUNDED", []
         if _home(state, int(c)) < 0:
             return "M5B_NO_HOME", []
-        return (OK if HUB_CODE in state.region_code_to_idx else "M5B_NO_HUB"), []
+        if HUB_CODE not in state.region_code_to_idx:
+            return "M5B_NO_HUB", []
+        return ("M5B_UID_TAKEN" if site_uid(body) in state.region_uid.tolist() else OK), []
     if body not in d["sites"]:
         return "M5B_NO_SITE", []
     if action == "dispatch" and w.row.get("design_uncrewed") and not d["policy"]["values"]["crewed"][body]:
@@ -452,12 +468,16 @@ def survey_ended(state, mission: dict, success: bool) -> None:
 # Every region_* and bldg_* array must be decided here, so a new array cannot slip in with a silent zero.
 _REGION_SET = frozenset({
     "region_id", "region_uid", "region_layer", "region_node_type", "region_owner_country_id", "region_market_id",
-    "region_gravity_g", "region_radiation", "region_solar_flux", "region_market_access", "region_explored",
+    "region_gravity_g", "region_radiation", "region_solar_flux", "region_explored",
     "region_orbit_radius", "region_orbit_angle_deg", "region_angular_speed_deg", "region_power_override",
-    "region_identity_c", "region_self_sufficiency_ema", "region_stockpile_max", "region_independence_cap",
+    "region_self_sufficiency_ema", "region_stockpile_max", "region_independence_cap",
     "region_independence_will", "region_independence_quadrant", *_BASE_FIELDS})
+# region_has_atmosphere is the engine's "open air, Earth rules" switch and not physics: it stays 0 on Venus and Titan too
+# (with 1 the modules are refused and life support is skipped). Batteries, schools, defence, identity and market access would be
+# gifts, so a new base has none.
 _REGION_ZERO = frozenset({
-    "region_latitude", "region_has_atmosphere", "region_turmoil", "region_emergency_power_reserve",
+    "region_max_battery_cap", "region_market_access", "region_identity_c", "region_latitude", "region_has_atmosphere",
+    "region_turmoil", "region_emergency_power_reserve",
     "region_prev_residual_power", "region_local_goods", "region_stockpile", "region_weekly_deaths",
     "region_edu_inst_lvl", "region_uni_levels", "region_visual_xy", "region_crisis_weeks", "region_local_defense",
     "region_crisis_stage", "region_prod_buf", "region_cons_buf", "region_lost_buf", "region_reorder_req",
@@ -499,12 +519,10 @@ def _orbit_picture(a_au: float, index: int) -> tuple[float, float, float]:
 
 def _found(state, c: int, body: str) -> dict:
     from game.geo.graph import add_edge
-    from game.geo.regions import next_free_uid
 
     d, w = state.m5b_frontier, worlds()[body]
     val, row = d["policy"]["values"], w.row
     region_fields, bldg_fields = _array_fields(state, "region_"), _array_fields(state, "bldg_")
-    # like every space base: the values new regions of the loader get (not read before people live there)
     radius, angle, speed = _orbit_picture(float(row["sun_distance_au"]), list(worlds()).index(body))
     cap = np.zeros(state.region_stockpile_max.shape[1])
     for g, x in val["store_capacity"].items():
@@ -512,13 +530,13 @@ def _found(state, c: int, body: str) -> dict:
     r = int(state.region_id.shape[0])
     peer = _space_regions(state)[0]
     reg = {
-        "region_id": int(state.region_id.max()) + 1, "region_uid": next_free_uid(state), "region_layer": LAYER_DEEP_SPACE,
+        "region_id": int(state.region_id.max()) + 1, "region_uid": site_uid(body), "region_layer": LAYER_DEEP_SPACE,
         "region_node_type": NODE_TYPE_SURFACE_OUTPOST, "region_owner_country_id": c,
         "region_market_id": int(state.region_market_id[_home(state, c)]),
         "region_gravity_g": float(row["gravity_g"] if row["gravity_g"] is not None else val["gravity_g"][body]),
         "region_radiation": float(val["radiation_index"]), "region_solar_flux": float(row["solar_flux"]),
-        "region_market_access": 1.0, "region_explored": 1, "region_orbit_radius": radius, "region_orbit_angle_deg": angle,
-        "region_angular_speed_deg": speed, "region_power_override": -1.0, "region_identity_c": 10.0,
+        "region_explored": 1, "region_orbit_radius": radius, "region_orbit_angle_deg": angle,
+        "region_angular_speed_deg": speed, "region_power_override": -1.0,
         "region_self_sufficiency_ema": -1.0, "region_stockpile_max": cap,
         "region_independence_cap": state.region_independence_cap[peer], "region_independence_will": 0.0,
         "region_independence_quadrant": 0, **d["base"]}
@@ -530,7 +548,7 @@ def _found(state, c: int, body: str) -> dict:
              "bldg_efficiency": 1.0, "bldg_min_input_ratio": 1.0, "bldg_throttle": 1.0, "bldg_pm_last_changed_week": -12,
              "bldg_anchor_uid": -1} for i, k in enumerate(plots)]
     _append(state, region_fields, _REGION_SET, _REGION_ZERO, [reg])
-    state.next_region_uid = int(reg["region_uid"]) + 1
+    state.next_region_uid = max(int(state.next_region_uid), int(reg["region_uid"]) + 1)
     code = CODE_PREFIX + body
     state.region_idx_to_code.append(code)
     state.region_code_to_idx[code] = r
@@ -643,6 +661,8 @@ def errors(state) -> list[str]:
         out = policy_errors(d["policy"])
         if out:
             return out
+        if any(getattr(state, n, None) for n in OTHER_BLOCKS):
+            return [MSG_TWO_BLOCKS]
         flying = {str(m["world_body"]) for m in state.active_missions if m.get("world_body")}
         for body, s in d["surveys"].items():
             if body not in worlds() or set(s) != _SURVEY_KEYS or s["status"] not in (FLYING, DONE, FAILED) \
@@ -658,6 +678,11 @@ def errors(state) -> list[str]:
                 continue
             with site_view(state, body):
                 out.extend(f"{body}: {e}" for e in _settle.errors(state))
+            rows = [r for r, code in enumerate(state.region_idx_to_code) if code == CODE_PREFIX + body]
+            if len(rows) != 1 or int(state.region_uid[rows[0]]) != site_uid(body):
+                out.append(f"{body}: 거점의 영구 번호가 맞지 않습니다")
+            elif int(state.region_has_atmosphere[rows[0]]) != 0:
+                out.append(f"{body}: 야외 생활 표시가 켜져 있습니다(지구 규칙이 적용됨)")
         coded = {c for c in state.region_idx_to_code if c.startswith(CODE_PREFIX)}
         if coded != {CODE_PREFIX + b for b in d["sites"]}:
             out.append("거점 지역과 거점 기록이 맞지 않습니다")
@@ -668,6 +693,7 @@ def errors(state) -> list[str]:
 
 # ------------------------------------------------------------------------------------------------ save envelope
 MSG_NEEDS_OPT_IN = "새 천체 개척 시험 저장입니다. 같은 천체 목록과 같은 정책으로 이 시험을 켠 2035 게임에서만 열 수 있습니다(현재 게임은 그대로)"
+MSG_TWO_BLOCKS = "새 천체 개척과 다른 시험의 기록이 한 게임에 함께 있어 저장하지 않습니다(이전 저장 파일은 그대로)"
 MSG_PLAIN_BLOCK = "새 천체 개척 블록이 다른 저장 형식에 들어 있습니다. 열지 않고 파일도 바꾸지 않습니다"
 
 
@@ -675,6 +701,15 @@ def session_context(state):
     from game.core.experiment_save import ExperimentContext
 
     return ExperimentContext(True, _settle.SCENARIO_2035, str(state.geo_map_id), CONTEXT_KIND, session_sha(state.m5b_frontier))
+
+
+def refuse_mixed_save(state) -> None:
+    """Before anything is written: a game that also carries another test's block (such as a station that uses the game's one
+    settlement block) would be saved in that test's envelope, which nothing can open again."""
+    from game.core.persistence import SaveLoadError
+
+    if any(getattr(state, n, None) for n in OTHER_BLOCKS):
+        raise SaveLoadError(MSG_TWO_BLOCKS)
 
 
 def is_payload(payload: Any) -> bool:
