@@ -360,7 +360,9 @@ class Engine1Controller(QObject):
             self._poll.stop()
             self.cancel_load(quiet=True)
             loads, self._ending = self._ending, []
-            left = [x.thread.name for x in loads if not x.join(max(0.0, deadline - time.monotonic()))]
+            # min: on a machine up for days (t + 0.05) - t can come out a rounding error above 0.05
+            left = [x.thread.name for x in loads
+                    if not x.join(min(JOIN_S, max(0.0, deadline - time.monotonic())))]
             if left:  # not killed: such a thread still owns its files and closes them itself when its read returns
                 raise RuntimeError(f"천체력 확인 작업 {len(loads)}개 중 {len(left)}개가 {JOIN_S:g}초 안에 끝나지 않음: "
                                    + ", ".join(left))

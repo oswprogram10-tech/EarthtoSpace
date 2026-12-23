@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import gc
+import math
 import os
 import threading
 import time
@@ -647,6 +648,84 @@ def test_two_checks_that_outlive_the_game_keep_their_files_to_themselves(game, m
     assert all(x.satellites.sky.closed for x in game.closed)
     assert ctl.page is None and ctl.counters["opened"] == 0 and game.win._lbl_status.text() == status
     assert len(ctl.dispose_errors) == 1
+
+
+def overshooting(limit: float) -> list[float]:
+    """Ten clock readings of a machine that has been up for days, for which (t + limit) - t is MORE than ``limit``: a
+    monotonic clock counts from the start of the machine, and so large a number has no room for every digit."""
+    out = []
+    for k in range(18, 28):  # 3 days and up; the sum passes 2**k, where the steps between two numbers double
+        t = 2.0 ** k - limit / 2
+        while (t + limit) - t <= limit:
+            t = math.nextafter(t, math.inf)
+        out.append(t)
+    return out
+
+
+@pytest.mark.parametrize("limit", [0.05, 10.0])
+@pytest.mark.parametrize("i", range(10))
+def test_no_wait_is_longer_than_the_limit_whatever_the_clock_says(game, monkeypatch, limit, i):
+    import game.engine1.controller as C
+    monkeypatch.setattr(C, "JOIN_S", limit)
+    clock = Clock()
+    clock.now = start_s = overshooting(limit)[i]
+    assert (start_s + limit) - start_s > limit
+    monkeypatch.setattr(C, "time", clock)
+    loads = [Slow(clock, n, e * limit) for n, e in zip("abc", (1.4, 0.7, 1.3))]
+    game.ctl._ending = list(loads)
+    game.ctl.dispose()
+    assert loads[0].waits == [limit]  # exactly the limit, not a rounding error more
+    assert loads[1].waits == loads[2].waits == [0.0]  # then nothing is left to wait for
+    assert len(game.ctl.dispose_errors) == 1
+    assert game.ctl.dispose_errors[0].endswith(": a, c") and "3개 중 2개" in game.ctl.dispose_errors[0]
+
+
+def test_nothing_is_waited_for_once_the_deadline_has_passed(game, monkeypatch):
+    import game.engine1.controller as C
+    clock = Clock()
+    clock.now = 600_000.0
+    monkeypatch.setattr(C, "time", clock)
+    loads = [Slow(clock, n, e) for n, e in zip("abc", (40.0, 20.0, 50.0))]
+    monkeypatch.setattr(game.ctl, "cancel_load", lambda quiet=False: setattr(clock, "now", clock.now + 30.0))
+    game.ctl._ending = list(loads)
+    game.ctl.dispose()
+    assert [x.waits for x in loads] == [[0.0]] * 3 and clock.now == 600_030.0  # looked at, never waited for
+    assert len(game.ctl.dispose_errors) == 1 and game.ctl.dispose_errors[0].endswith(": a, c")  # b had ended
+
+
+@pytest.mark.parametrize("origin", [2.0 ** 19 + 1e5 * i for i in range(10)])
+def test_three_real_checks_on_a_machine_that_has_been_up_for_days(game, monkeypatch, origin):
+    """The clock of the Windows report: about 6 to 17 days after the start of the machine, moving in 1/64 s steps."""
+    import game.engine1.controller as C
+    import game.engine1.sky_load as SL
+    t0 = time.monotonic()
+    clock = SimpleNamespace(perf_counter=time.perf_counter,
+                            monotonic=lambda: origin + math.floor((time.monotonic() - t0) * 64.0) / 64.0)
+    assert (origin + 0.05) - origin > 0.05
+    monkeypatch.setattr(C, "time", clock)
+    monkeypatch.setattr(C, "JOIN_S", 0.05)
+    waits: list = []
+    join = SL.SourceLoad.join
+    monkeypatch.setattr(SL.SourceLoad, "join", lambda self, t=None: (waits.append(t), join(self, t))[1])
+    gates = []
+    for i in range(3):
+        game.gate = Gate(obeys=False)
+        gates.append(game.gate)
+        start(game)
+        if i < 2:
+            game.ctl.cancel_load()
+    names = sorted(ours())
+    assert len(set(names)) == 3
+    waits.clear()
+    game.ctl.dispose()
+    assert len(waits) == 3 and 0.0 < waits[0] <= 0.05 and all(0.0 <= w < 0.05 for w in waits[1:])
+    assert len(game.ctl.dispose_errors) == 1 and all(n in game.ctl.dispose_errors[0] for n in names)
+    assert sorted(ours()) == names and game.closed == []  # left alone, still the owners of their files
+    for g in reversed(gates):
+        g.go.set()
+    game.pump(lambda: not ours())
+    assert sorted(map(id, game.closed)) == sorted(id(g.made[0]) for g in gates)
+    assert game.ctl.page is None and game.ctl.counters["opened"] == 0
 
 
 def test_an_unexpected_error_is_shown_and_can_be_tried_again(game):
