@@ -3,8 +3,8 @@ tools/m5b_supply_compare.py, watched week by week; the game is only read, never 
 
     trace   the state hash of every week and a digest of every field, into one .json.gz
     find    plays the same game again next to such a file and writes, value by value, into a second .json.gz: the first week in
-            which any field differs, the first with another state hash, and the week from which the hash stays another one; and
-            compares the launch-window cosine of every leg and week, bit by bit
+            which any field differs, the first with another state hash, and the week from which the hash stays another one. Prints
+            every week's hash there and here with the names of the fields that differ, and compares the launch-window cosine of every leg and week, bit by bit
     values  plays it a third time (on the first machine) up to there and prints both sides of every value that differs
 
     python tools/m5b_week_trace.py trace umbriel --design --weeks 9000 --mode P1 --file a.json.gz
@@ -139,6 +139,7 @@ def main() -> int:
             f = fields(core.state)
             mine, row = [core.get_state_hash()] + [digest(f[k]) for k in x["names"]], x["rows"][week]
             bad = [n for n, p, q in zip(["state hash"] + x["names"], mine, row) if p != q]
+            print("W", week, row[0][:16], mine[0][:16], *(bad[1:] if mine[0] != row[0] else bad))
             if bad and "first" not in kept:
                 kept["first"] = {"week": week, "bad": bad, "now": whole(core)}
             if mine[0] != row[0]:

@@ -1,5 +1,6 @@
-# ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R2: diagnosis only. The same Umbriel game on Linux and Windows, week by week, up to the first
-# week that differs (tools/m5b_week_trace.py). Runs when this file or the tool changes on the candidate branch; it builds and publishes nothing.
+# ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R2: diagnosis only. The same Umbriel game on Linux and Windows, week by week: where the two first
+# differ and whether they meet again (tools/m5b_week_trace.py), with the code the independent review looked at (r1 = 59a80b3) and with
+# this one (r2). Runs when this file or the tool changes on the candidate branch; it builds and publishes nothing.
 name: M5-B Linux-Windows week trace
 
 on:
@@ -20,15 +21,20 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { mode: [ control, P1, P1A, P1AB ] }
+      matrix: { mode: [ control, P1, P1A, P1AB ], code: [ r1, r2 ] }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.code == 'r1'
+        with: { ref: 59a80b39ec478a7d6eb2c49d5a101ba4a8f16a4a, path: r1 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
-      - run: python tools/m5b_week_trace.py trace umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file trace.json.gz
+      - run: python -c "import shutil; shutil.copy('tools/m5b_week_trace.py', 'r1/tools/m5b_week_trace.py')"
+        if: matrix.code == 'r1'
+      - run: python ${{ matrix.code == 'r1' && 'r1/' || '' }}tools/m5b_week_trace.py trace umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file trace.json.gz
       - uses: actions/upload-artifact@v4
-        with: { name: "linux-${{ matrix.mode }}", path: trace.json.gz }
+        with: { name: "linux-${{ matrix.code }}-${{ matrix.mode }}", path: trace.json.gz }
 
   windows:
     name: First different week on Windows
@@ -36,17 +42,22 @@ jobs:
     runs-on: windows-latest
     strategy:
       fail-fast: false
-      matrix: { mode: [ control, P1, P1A, P1AB ] }
+      matrix: { mode: [ control, P1, P1A, P1AB ], code: [ r1, r2 ] }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.code == 'r1'
+        with: { ref: 59a80b39ec478a7d6eb2c49d5a101ba4a8f16a4a, path: r1 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
+      - run: python -c "import shutil; shutil.copy('tools/m5b_week_trace.py', 'r1/tools/m5b_week_trace.py')"
+        if: matrix.code == 'r1'
       - uses: actions/download-artifact@v4
-        with: { name: "linux-${{ matrix.mode }}" }
-      - run: python tools/m5b_week_trace.py find umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file trace.json.gz --out first.json.gz
+        with: { name: "linux-${{ matrix.code }}-${{ matrix.mode }}" }
+      - run: python ${{ matrix.code == 'r1' && 'r1/' || '' }}tools/m5b_week_trace.py find umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file trace.json.gz --out first.json.gz
       - uses: actions/upload-artifact@v4
-        with: { name: "windows-${{ matrix.mode }}", path: first.json.gz }
+        with: { name: "windows-${{ matrix.code }}-${{ matrix.mode }}", path: first.json.gz }
 
   values:
     name: Both values of that week
@@ -54,12 +65,17 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { mode: [ control, P1, P1A, P1AB ] }
+      matrix: { mode: [ control, P1, P1A, P1AB ], code: [ r1, r2 ] }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.code == 'r1'
+        with: { ref: 59a80b39ec478a7d6eb2c49d5a101ba4a8f16a4a, path: r1 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
+      - run: python -c "import shutil; shutil.copy('tools/m5b_week_trace.py', 'r1/tools/m5b_week_trace.py')"
+        if: matrix.code == 'r1'
       - uses: actions/download-artifact@v4
-        with: { name: "windows-${{ matrix.mode }}" }
-      - run: python tools/m5b_week_trace.py values umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file first.json.gz
+        with: { name: "windows-${{ matrix.code }}-${{ matrix.mode }}" }
+      - run: python ${{ matrix.code == 'r1' && 'r1/' || '' }}tools/m5b_week_trace.py values umbriel --design --weeks 9000 --mode ${{ matrix.mode }} --file first.json.gz
