@@ -9,7 +9,7 @@ The default is the tests' fixture policy, which nobody approved: what it shows i
 are right. Trip times are the real least-energy ones.
 
 Checked every week: money changes only by recorded sources and sinks; the movement ledger and the saved block are sound;
-the base never holds more of a good than was delivered to it; no leg carries more than its capacity; no other region's
+the base never holds more of a good than its stores really took in (tools/m5b_cargo_receipts.py); no leg carries more than its capacity; no other region's
 owner or exploration flag changes because of the new base; people at the base = landed - left + births - deaths. One save is
 written while the crew flies and one while it lives there; both, reopened and played on, must end with the same hash.
 
@@ -39,7 +39,7 @@ import game.core.engine  # noqa: E402,F401
 from game.ai.controller import evaluate_all_ai_countries  # noqa: E402
 from game.core.commands import BuildModuleCommand, FrontierCommand  # noqa: E402
 from game.core.constants import (  # noqa: E402
-    ESCROW_IN_TRANSIT, GOOD_CODE_BY_ID, LOCAL_OXYGEN, LOCAL_WATER, PROF_ENGINEER, PROF_LABORER, PROF_MACHINIST,
+    GOOD_CODE_BY_ID, LOCAL_OXYGEN, LOCAL_WATER, PROF_ENGINEER, PROF_LABORER, PROF_MACHINIST,
     STOCKPILE_COUNT, STOCKPILE_OFFSET, TIER_POWER, TIER_RADIATOR,
 )
 from game.core.engine import SimulationCore  # noqa: E402
@@ -47,6 +47,7 @@ from game.core.experiment_save import context_of  # noqa: E402
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation  # noqa: E402
 from game.population import movement_ledger as moves  # noqa: E402
 from game.space import frontier as F, settlement as S  # noqa: E402
+from tools.m5b_cargo_receipts import Receipts  # noqa: E402
 
 SCENARIO = ROOT / "data" / "scenario_2035.json"
 FIXTURE = ROOT / "tests" / "m5b_worlds_fixture_policy.json"
@@ -126,7 +127,8 @@ class Watch:
 
     def __init__(self, core, body: str) -> None:
         st = core.state
-        self.body, self.errs, self.seen, self.cargo = body, [], {}, {}
+        self.body, self.errs, self.seen, self.got = body, [], {}, {}
+        self.receipts = Receipts(st)
         self.max_dry = self.died = self.born = 0.0
         self.n0 = int(st.region_id.shape[0])
         self.owner0, self.explored0 = st.region_owner_country_id.copy(), st.region_explored.copy()
@@ -141,9 +143,13 @@ class Watch:
     def before(self, st) -> None:
         self.money, r = float(st.total_system_money()), _site(st, self.body)
         self.people0 = S.residents(st, r) if r >= 0 else 0
+        self.receipts.open()
 
     def after(self, core, off_ai: bool) -> None:
+        self.receipts.close()
         st, body, week = core.state, self.body, int(core.state.current_week) - 1
+        self.errs += self.receipts.errors
+        self.receipts.errors = []
         dm = float(st.total_system_money()) - self.money - float(st.tick_money_minted) + float(st.tick_money_burned)
         if abs(dm) > 1e-9 * abs(self.money) + 1e-2:
             self.errs.append(f"W{week} 돈 장부 {dm}")
@@ -165,13 +171,9 @@ class Watch:
         if r < 0:
             return
         self.mark("founded", week)
-        live = np.flatnonzero((st.escrow_status == ESCROW_IN_TRANSIT) & (st.escrow_dest_region == r)).tolist()
-        for i in live:
-            self.cargo.setdefault(int(st.escrow_cargo_id[i]), [int(st.escrow_good_id[i]), 0.0, True])[1] = float(st.escrow_qty[i])
-        flying = {int(st.escrow_cargo_id[i]) for i in live}
-        for cid, row in self.cargo.items():
-            if row[2] and cid not in flying:
-                row[2] = False
+        for x in self.receipts.week:
+            if x.dest == r and x.accepted > 0.0:  # neither a lost cargo nor one the full store turned away is a delivery
+                self.got[x.good] = self.got.get(x.good, 0.0) + x.accepted
                 self.mark("first_delivery", week)
         got = self.delivered()
         for sp in SHIPPED:
@@ -214,11 +216,8 @@ class Watch:
             self.mark("going_home", week)
 
     def delivered(self) -> dict[int, float]:
-        out: dict[int, float] = {}
-        for g, q, flying in self.cargo.values():
-            if not flying:
-                out[g] = out.get(g, 0.0) + q
-        return out
+        """Good -> what the base's stores really took in so far."""
+        return dict(self.got)
 
 
 def play(core, body: str, stay: int, ai: str, limit: int, watch: Watch | None = None, saves: dict | None = None, tmp=None) -> None:

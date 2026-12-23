@@ -17,6 +17,7 @@ from game.core.experiment_save import context_of
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.space import frontier as F, settlement as S, supply_trial as T
 from tools import m5b_solid_worlds_flow as flow, m5b_supply_compare as cmp
+from tools.m5b_cargo_receipts import DELIVERED, Receipts
 
 BODY, FACTOR = "umbriel", 8 / 37
 ICE = GOOD_ID_BY_CODE["goods.water_ice"]
@@ -279,15 +280,14 @@ def test_the_landing_week_is_the_last_leg_not_the_current_one(founded):
     told = {x.slot: x for x in T.landings(st, int(st.current_week)) if x.dest == F.site_region(st, BODY)}
     ids = {int(st.escrow_cargo_id[i]): told[i] for i in mine}
     assert all(told[i].week > int(st.escrow_eta_week[i]) + 100 and told[i].latest >= told[i].week for i in mine)
-    seen = {}
+    seen, book = {}, Receipts(st)  # by its own id: the row may hold the next cargo by the end of the same week
     for _ in range(400):
-        week = int(st.current_week)
-        core.step_week()
-        flying = {int(st.escrow_cargo_id[i]) for i in _flying(st)}
-        for c in set(ids) - flying:
-            seen.setdefault(c, week)
+        with book:
+            core.step_week()
+        seen.update({x.id: x.week for x in book.week if x.id in ids and x.status == DELIVERED})
         if set(ids) <= set(seen):
             break
+    assert not book.errors and set(seen) == set(ids)
     # later cargo may push it to the next free week of the same window, never earlier than a missed window allows
     assert all(ids[c].week <= seen[c] <= ids[c].latest for c in ids), {c: (ids[c], seen[c]) for c in ids}
 
