@@ -17,7 +17,7 @@ trip-time rule, operator right, uncrewed operation, crew on worlds the design ca
 a field nobody approved is null there and the order that needs it is refused with ``M5B_HOLD:<field>``.
 
 Adapters: ``adapters()`` lists the modules with a ``WORLD_ADAPTER``; see docs/m5b_frontier_adapter_contract.md. A world whose
-adapter has no surface (``solid`` False) is refused by this module's surface rules.
+adapter has neither a surface (``solid``) nor a station in orbit (``orbit``) is refused here.
 """
 
 from __future__ import annotations
@@ -411,7 +411,14 @@ def check(state, c: int, player: int, cmd) -> tuple[str, list[str]]:
     if open_q:
         return "M5B_HOLD:" + ",".join(open_q), []
     if action == "survey":
-        return _survey_check(state, int(c), body, cmd.request_id), []
+        from game.space.missions import launch_check
+
+        code = _survey_check(state, int(c), body, cmd.request_id)
+        if code == OK:  # the launch rules themselves, so that OK here means the order flies
+            why = launch_check(state, _survey_launch(state, int(c), cmd)).code
+            if why != OK:
+                return "M5B_LAUNCH_REFUSED", [why]
+        return code, []
     if action == "found":
         s = d["surveys"].get(body)
         if s is None or s["status"] != DONE or int(s["country_uid"]) != int(state.country_uid[int(c)]):
@@ -452,17 +459,23 @@ def apply_command(state, c: int, player: int, cmd, host_credits=None) -> tuple[s
     return code, [dict(e, body_id=body) for e in evs]
 
 
-def _launch_survey(state, c: int, body: str, cmd, host_credits) -> tuple[str, list[dict]]:
+def _survey_launch(state, c: int, cmd):
+    """The launch order a survey order stands for."""
     from game.core.commands import LaunchMissionCommand
+
+    return LaunchMissionCommand(country_id=c, mission_id=str(state.m5b_frontier["policy"]["values"]["survey_mission"]),
+                                launch_site_id=int(cmd.region_id))
+
+
+def _launch_survey(state, c: int, body: str, cmd, host_credits) -> tuple[str, list[dict]]:
     from game.space.missions import start_mission
 
-    mission = str(state.m5b_frontier["policy"]["values"]["survey_mission"])
-    entry = start_mission(state, LaunchMissionCommand(country_id=c, mission_id=mission, launch_site_id=int(cmd.region_id)),
-                          host_credits, world_body=body, min_weeks=int(leg_of(state, body)["transit_weeks"]))
+    order = _survey_launch(state, c, cmd)
+    entry = start_mission(state, order, host_credits, world_body=body, min_weeks=int(leg_of(state, body)["transit_weeks"]))
     if entry is None:
         return "M5B_LAUNCH_REFUSED", []
     state.m5b_frontier["surveys"][body] = {
-        "country_uid": int(state.country_uid[c]), "mission_id": mission, "started_week": int(state.current_week),
+        "country_uid": int(state.country_uid[c]), "mission_id": order.mission_id, "started_week": int(state.current_week),
         "ended_week": -1, "status": FLYING, "request_id": str(cmd.request_id)}
     return OK, [{"type": "M5B_SURVEY_LAUNCHED", "body_id": body, "weeks": int(entry["total_weeks"])}]
 
