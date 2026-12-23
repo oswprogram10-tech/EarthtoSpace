@@ -1,6 +1,7 @@
 """ETS-COLONY-LONGRUN-COLLAPSE-R1: rules that keep Bennu and Ceres alive in long 2035 games.
 
 1. Settlers have the worker profession the base lacks most (only laborers went before).
+2. A space plant short of cash does not raise its wage (it ran out of money for fuel before).
 """
 
 from __future__ import annotations
@@ -15,8 +16,10 @@ from game.core.constants import (
     PROF_ENGINEER,
     PROF_LABORER,
     PROF_MACHINIST,
+    TIER_POWER,
 )
 from game.core.engine import SimulationCore
+from game.economy.accounting import LOW_CASH_BUFFER_SHARE, stage7_accounting_and_dividends
 from game.population.lifecycle import _stage8_apply_generations_and_migration_serial
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,3 +81,29 @@ def test_a_profession_earth_cannot_spare_is_not_waited_for(core):
     st.pop_size[earth & (st.pop_profession == PROF_MACHINIST)] = 1200  # below the 1,250 a source cohort needs
     came = _migrate(st, r)
     assert came.sum() > 0 and came[PROF_MACHINIST] == 0
+
+
+# ---- 2. wages ----
+
+def _wage_step(st, b, cash_share: float) -> float:
+    """Wage change of plant b over one profitable accounting step with open jobs, from this cash at the week's start."""
+    st.bldg_cash_reserve[b] = cash_share * st.bldg_max_reserve[b]
+    st.bldg_revenue[b], st.bldg_input_cost[b] = 1e5, 0.0
+    st.bldg_employment_ratio[b] = np.float32(0.5)
+    st.bldg_wage_rate[b], st.bldg_is_bankrupt[b] = 1.0, 0
+    stage7_accounting_and_dividends(st)
+    return float(st.bldg_wage_rate[b])
+
+
+def test_a_space_plant_short_of_cash_does_not_raise_its_wage(core):
+    st = core.state
+    b = _plant(st, st.region_code_to_idx["neo_bennu"], TIER_POWER)
+    assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE - 0.01) == 1.0
+    assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE + 0.01) == pytest.approx(1.02)
+
+
+def test_earth_plants_keep_the_old_wage_rule(core):
+    st = core.state
+    b = int(np.flatnonzero((st.region_has_atmosphere[st.bldg_region_id] == 1) & (st.bldg_level > 0) & (st.bldg_max_reserve > 0)
+                           & (st.bldg_employed_by_prof.sum(axis=1) > 0) & (st.bldg_throttle > 0))[0])
+    assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE - 0.01) == pytest.approx(1.02)

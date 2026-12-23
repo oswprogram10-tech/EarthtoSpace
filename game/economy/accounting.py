@@ -42,6 +42,10 @@ SAVINGS_LEVY_RATE = 0.05
 # Investment pool kept for construction deposits; the excess returns to the treasury at the same rate.
 INVESTMENT_POOL_KEEP = 250000.0
 
+# TODO(balance): a plant whose cash is below this share of its largest reserve is short of cash: wages are cut
+# sooner and faster, and a space plant does not raise them.
+LOW_CASH_BUFFER_SHARE = 0.25
+
 
 @njit(fastmath=False, nogil=True, cache=True)
 def space_upkeep_contract_value(
@@ -283,6 +287,7 @@ def stage7_public_spending(state: SimState) -> np.ndarray:
 def _stage7_compute_pnl_parallel(
     n_buildings: int,
     bldg_region_id: np.ndarray,
+    region_has_atmosphere: np.ndarray,
     region_owner_country_id: np.ndarray,
     country_tax_level: np.ndarray,
     bldg_cash_reserve: np.ndarray,
@@ -329,6 +334,15 @@ def _stage7_compute_pnl_parallel(
             bldg_dividend_out[b] = 0.0
             continue
 
+        # A space plant short of cash at the start of the week does not bid wages up: people cannot commute to a base,
+        # so a job nobody there can fill only drained the plant until it could not buy its fuel
+        # (docs/colony_longrun_collapse_r1_report.md). Earth plants keep the old rule.
+        hold_wage = (
+            region_has_atmosphere[bldg_region_id[b]] == 0
+            and bldg_max_reserve[b] > 0.0
+            and bldg_cash_reserve[b] < LOW_CASH_BUFFER_SHARE * bldg_max_reserve[b]
+        )
+
         # Credit revenue to building cash reserve
         bldg_cash_reserve[b] += bldg_revenue[b]
 
@@ -370,7 +384,7 @@ def _stage7_compute_pnl_parallel(
             avail_for_div = max(0.0, bldg_cash_reserve[b] - retained)
             dividend = min(net_profit - retained, avail_for_div)
             bldg_cash_reserve[b] -= dividend
-            if float(bldg_employment_ratio[b]) < 1.0:
+            if float(bldg_employment_ratio[b]) < 1.0 and not hold_wage:
                 bldg_wage_rate[b] *= 1.02
             bldg_is_bankrupt[b] = 0
         else:
@@ -380,7 +394,7 @@ def _stage7_compute_pnl_parallel(
                 # Cash-buffered temporary deficit: never trigger insolvency while solvent;
                 # trim wage rate once streak persists or reserve buffer falls low.
                 bldg_insolvent_streak[b] = 0
-                low_buf = bldg_max_reserve[b] > 0.0 and bldg_cash_reserve[b] < 0.25 * bldg_max_reserve[b]
+                low_buf = bldg_max_reserve[b] > 0.0 and bldg_cash_reserve[b] < LOW_CASH_BUFFER_SHARE * bldg_max_reserve[b]
                 if bldg_deficit_streak[b] >= 4 or (low_buf and bldg_deficit_streak[b] >= 2):
                     w_decay = 0.96 if low_buf else 0.98
                     bldg_wage_rate[b] = max(0.1, bldg_wage_rate[b] * w_decay)
@@ -522,6 +536,7 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
     _stage7_compute_pnl_parallel(
         n_buildings,
         state.bldg_region_id,
+        state.region_has_atmosphere,
         state.region_owner_country_id,
         state.country_tax_level,
         state.bldg_cash_reserve,
