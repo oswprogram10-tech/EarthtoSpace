@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-C 물류 단계 줄 줄바꿈 R3(2026-12-23, 별도 후보): **ETS-FREIGHT-R3-MEANINGFUL-WRAP — 단계 줄의 "(Era 6+)"가 "6+)"만 남기고 쪼개지던 것을 괄호 안 공백을 줄바꿈 불가 공백으로 그려 통째로 내려가게(`text()`·접근성 이름은 원문 그대로)**(브랜치 `m5c/civil-freight-ui-truth-r3-meaningful-wrap`, R2 `92880528`(main #59 포함) 위, PR·main 병합 없음, 보고서 `docs/m5c_civil_freight_ui_truth_r3_report.md`). 머리글 맞춤·사용자 열 조절·세로 높이·넘침 규칙은 R2 그대로, 게임 기술·운송·경제·데이터·저장·기본값 변경 없음. 새 시험 34개(라벨 폭 150~520 전부, 316/328, 3 배율, 실제 창 최소·1280×640)를 CI UI 목록에 추가. 남음: Windows 원본(실제 맑은 고딕, 125·150%).
+
 M5-C 물류 머리글 잘림 정정 R2(2026-12-23, 별도 후보): **ETS-M5C-FREIGHT-UI-R2-CROSS59 — 새 머리글 "대표 경로 예상 단가"·"추진 단계 참고 지수"를 실제 글꼴 폭으로 맞추고(`column_fit.keep_headers_fitted`, 사용자가 끌어 바꾼 열 유지, 좁으면 가로 스크롤) 폭 360에서 추진 기술 단계 줄을 줄바꿈·필요 높이 유지**(브랜치 `m5c/civil-freight-ui-truth-r2-cross59`, main `45dfc7ad`(#59) 위에 R1 cross58 `b0d22e44`를 합침, PR·main 병합 없음, 보고서 `docs/m5c_civil_freight_ui_truth_r2_report.md`). 경제·기술 계산·원장·저장·운송 동작 그대로, 화물 목록 24줄 한도는 별개로 둠. 새 시험 36개(수정 전 코드에서는 32개 실패)를 CI UI 목록에 추가. 남음: Windows 원본(실제 맑은 고딕, 125·150%).
 
 M5-C 민간 물류 운임 문구 정정(2026-12-23, 별도 후보): **ETS-M5-C-CIVIL-FREIGHT-UI-R1 — 물류 화면의 "실효 할증"을 "추진 단계 참고 지수", "활성 추진 기술"을 "추진 기술 단계 · 실제 운임 미반영", 활성 무역로의 "운송비"를 "대표 경로 예상 단가"로 바꾸고 머리글 설명에 추정과 실제를 구분(문구만)**(브랜치 `m5c/civil-freight-ui-truth-r1`, main `6ff0731f`(#57) 기준, main 병합·PR·릴리스 없음, 보고서 `docs/m5c_civil_freight_ui_truth_r1_report.md`). 네 기술 조건(없음/핵열/MPD 대용/D-T)에서 화물 원장 322줄·모든 배열·돈 합계가 같고 참고 지수만 3.945→0.284로 바뀜을 시험으로 고정. 계산·기술 효과·수송·엔진·저장·폭·스크롤·초점 그대로. 남음: Windows 실기(열 폭, 125·150%).

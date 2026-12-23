@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QEvent, QObject, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -41,6 +43,40 @@ ROUTE_UNIT_TIP = (
     "이 무역로의 대표 경로를 구간별로 더한 재화 1단위당 예상 운송 단가입니다. 실제 화물의 결제 운임·총액과는 다를 수 있고, "
     "실제 결제액은 운송 중 화물 원장(EscrowLedger)이 정합니다."
 )
+
+
+_PAREN = re.compile(r"\([^()]*\)")
+NBSP = "\u00a0"
+
+
+def keep_parentheticals_together(text: str) -> str:
+    """The text as DISPLAYED: the spaces inside every "(...)" are no-break spaces, so a wrapped line can only break before the
+    "(", never inside it ("(Era 6+)" moves down whole instead of leaving "6+)" alone on the last line). Same letters, same
+    meaning; only the break opportunities inside the parenthetical are removed."""
+    return _PAREN.sub(lambda m: m.group(0).replace(" ", NBSP), text)
+
+
+class _ContiguousParenLabel(QLabel):
+    """ETS-M5C-FREIGHT-UI-R3: a wrapped label that never splits a parenthetical across lines.
+
+    ``text()`` and the accessible name stay the plain text (normal spaces) that callers set and read; only what is drawn has no-break
+    spaces inside parentheses (the ElidedLabel pattern: the shown text may differ from the stored one). Display only."""
+
+    def __init__(self, text: str = "", parent=None) -> None:
+        super().__init__(parent)
+        self._plain = ""
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802 (Qt name)
+        self._plain = str(text)
+        QLabel.setText(self, keep_parentheticals_together(self._plain))
+        self.setAccessibleName(self._plain)
+
+    def text(self) -> str:  # noqa: D102 - the plain text, as set
+        return self._plain
+
+    def displayed_text(self) -> str:
+        return QLabel.text(self)
 
 
 class _WrappedLabelHeight(QObject):
@@ -138,7 +174,7 @@ class MarketLogisticsPanel(QWidget):
         # Tab 2 (M3): Synodic Transfer Windows, Stockpiles & In-Transit Escrows
         w_w = QWidget()
         w_l = QVBoxLayout(w_w)
-        self._prop_tier_lbl = QLabel(PROP_TIER_PREFIX + "화학 로켓 (Era 4)")
+        self._prop_tier_lbl = _ContiguousParenLabel(PROP_TIER_PREFIX + "화학 로켓 (Era 4)")
         self._prop_tier_lbl.setObjectName("TitleAccent")
         self._prop_tier_lbl.setToolTip(PROP_TIER_TIP)
         self._prop_tier_lbl.setWordWrap(True)  # R2: the stage line wraps instead of being cut at 360 px, and keeps its height
