@@ -114,6 +114,76 @@ def test_dividend_to_a_cohort_with_zero_people_is_shown():
     div = {k: v for k, v in out["ledger"].get("dividend", {}).items() if "-> pop0:" in k}
     assert div and sum(div.values()) > 0
     assert out["end"]["pop_rows_with_0_people"] > 0
+    # root R2: the first week is the week itself, not the start of the window it falls in
+    assert tr.div0["first_week"] == 1 and tr.div0["weeks_with_any"] == 2
+    assert tr.div0["total"] == pytest.approx(sum(div.values()), rel=1e-12)
+
+
+def test_no_dividend_to_rows_with_0_people_in_a_normal_short_game(on):
+    assert on["dividend_to_rows_with_0_people"] == {"first_week": None, "first_week_amount": 0.0,
+                                                   "weeks_with_any": 0, "total": 0.0}
+
+
+# ---- root R2 (Windows review P2): the richest 10 % of the living people --------------------------------------------
+_P = {n: cf.PROF_NAME_BY_ID.index(n) for n in ("ENGINEER", "ARISTOCRAT", "FARMER")}
+
+
+def _toy():
+    """Living people 1,000 (target 100). By cash per person: row 0 (10 people, 100 each), row 1 (50, 50 each),
+    row 2 (80, 20 each: only 40 of them fit), row 4 (860, 1 each). Row 3 has 0 people and much cash."""
+    sz = np.array([10, 50, 80, 0, 860], dtype=np.int64)
+    cash = np.array([1000.0, 2500.0, 1600.0, 9999.0, 860.0])
+    prof = np.array([_P["ENGINEER"], _P["ARISTOCRAT"], _P["ENGINEER"], _P["ARISTOCRAT"], _P["FARMER"]])
+    uid = np.array([11, 12, 13, 14, 15])
+    return sz, cash, prof, uid
+
+
+def test_top_decile_counts_the_boundary_cohort_in_part():
+    sz, cash, prof, uid = _toy()
+    t = cf.top_decile(sz, cash, prof, np.array([1, 3]), uid)
+    assert t["people"] == pytest.approx(100.0) and t["target_people"] == pytest.approx(100.0)
+    assert t["cash"] == pytest.approx(1000 + 2500 + 0.5 * 1600)
+    assert t["live_pop_cash"] == pytest.approx(5960.0) and t["live_pop_people"] == pytest.approx(1000.0)
+    assert t["share_of_live_pop_cash"] == pytest.approx(4300 / 5960)
+    assert t["boundary"] == {"row": 2, "uid": 13, "profession": "ENGINEER", "fraction": 0.5,
+                             "people_counted": 40.0, "people_in_cohort": 80.0, "cash_counted": 800.0,
+                             "cash_in_cohort": 1600.0}
+    assert t["by_profession"] == {
+        "ENGINEER": {"people": 50.0, "cash": 1800.0, "cohorts_touched": 2, "whole_cohorts": 1},
+        "ARISTOCRAT": {"people": 50.0, "cash": 2500.0, "cohorts_touched": 1, "whole_cohorts": 1}}
+    assert (t["whole_cohorts"], t["cohorts_touched"], t["facility_owner_cohorts_touched"]) == (2, 3, 1)
+    # the row with 0 people is in neither the group nor the denominator, and is shown apart
+    assert t["rows_with_0_people"] == 1 and t["rows_with_0_people_cash_not_in_denominator"] == 9999.0
+    # the root R1 rule (boundary cohort whole, all pop cash as denominator) is kept only to trace old numbers
+    assert t["r1_whole_cohorts"] == {"people": 140.0, "cash": 5100.0, "cohorts": 3,
+                                     "pop_cash_total_incl_rows_with_0_people": 15959.0, "share": 5100 / 15959}
+
+
+def test_top_decile_without_a_partial_cohort_and_with_equal_cash_per_person():
+    sz, cash, prof, uid = _toy()
+    sz2, cash2 = sz.copy(), cash.copy()
+    sz2[2], cash2[2] = 40, 800.0  # 10 + 50 + 40 = 100 exactly: no cohort is cut
+    sz2[4], cash2[4] = 900, 900.0
+    t = cf.top_decile(sz2, cash2, prof, np.array([], dtype=np.int64), uid)
+    assert t["boundary"] is None and t["whole_cohorts"] == t["cohorts_touched"] == 3
+    assert t["people"] == pytest.approx(100.0) and t["cash"] == pytest.approx(4300.0)
+    # everyone holds the same cash per person: the group holds exactly 10 % of the living cash, whatever the sizes
+    eq = np.array([7, 130, 2, 0, 861], dtype=np.int64)
+    t = cf.top_decile(eq, eq * 3.25, prof, np.array([], dtype=np.int64), uid)
+    assert t["share_of_live_pop_cash"] == pytest.approx(0.10, rel=1e-12)
+    assert t["people"] == pytest.approx(100.0, rel=1e-12)
+
+
+def test_top_decile_in_a_real_checkpoint(on):
+    for c in on["checkpoints"].values():
+        t, z = c["top_decile"], c["rows_with_0_people"]
+        assert t["people"] == pytest.approx(0.10 * t["live_pop_people"], rel=1e-12)
+        assert t["live_pop_cash"] == pytest.approx(z["cash_live"], rel=1e-12)
+        assert t["live_pop_cash"] + z["cash"] == pytest.approx(sum(
+            v for k, v in c["accounts"].items() if k.startswith("pop:") or k == "pop_rows_with_0_people"), rel=1e-12)
+        assert sum(v["people"] for v in t["by_profession"].values()) == pytest.approx(t["people"], rel=1e-12)
+        assert sum(v["cash"] for v in t["by_profession"].values()) == pytest.approx(t["cash"], rel=1e-12)
+        assert 0.0 < t["share_of_live_pop_cash"] <= 1.0
 
 
 def test_limits_and_isolation():

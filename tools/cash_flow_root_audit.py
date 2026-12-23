@@ -15,8 +15,11 @@ Follows every unit of money through one week, stage by stage, and adds the weeks
   exactly as the market splits it (local producers by their supplied quantity, arrivals to the market owner's
   treasury). The tariff goes to the treasury.
 * **Wages.** Per building type: jobs held when wages were paid, wage rate, wages due, wages paid.
-* **Checkpoints.** Balances by account, profession and country; top-decile cohorts; rows with 0 people that still
-  hold cash or own a facility.
+* **Checkpoints.** Balances by account, profession and country; the richest 10 % of living people (the boundary
+  cohort counts in part; rows with 0 people are outside the group and the denominator and shown apart); rows with 0
+  people that still hold cash or own a facility.
+* **Dividends to rows with 0 people.** The first week (and the number of weeks) in which a stage-7 dividend row
+  pays a pop row that has 0 people.
 
 The tool adds no simulation rule, sets no target and changes no state. The engine's stage functions are called
 unchanged. They are wrapped only while an audited game runs, and the wrappers only copy numbers. Hashes and save
@@ -202,6 +205,8 @@ class Tracer:
         self.pre4: dict | None = None
         self.pre7: dict | None = None
         self.weekly: list[list] = []
+        # first week a stage-7 dividend row pays a pop row with 0 people (classified as the ledger table does)
+        self.div0: dict = {"first_week": None, "first_week_amount": 0.0, "weeks_with_any": 0, "total": 0.0}
 
     # ---- stage boundaries ------------------------------------------------------------------------------------
     def _mark(self, label: str) -> None:
@@ -479,6 +484,16 @@ class Tracer:
         s = np.bincount(inv.reshape(-1), weights=amt, minlength=uk.shape[0])
         pc = self._class(uk[:, 1], uk[:, 2])
         ec = self._class(uk[:, 3], uk[:, 4])
+        szn = np.asarray(self.st.pop_size)
+        d0 = (kind == il.DIVIDEND) & (et == il.ENT_POP)
+        d0[d0] = szn[er[d0]] <= 0
+        if d0.any():
+            amt0 = float(amt[d0].sum())
+            if self.div0["first_week"] is None:
+                self.div0["first_week"] = int(self.st.current_week) + 1
+                self.div0["first_week_amount"] = amt0
+            self.div0["weeks_with_any"] += 1
+            self.div0["total"] += amt0
         for j in range(uk.shape[0]):
             _add(w.ledger, (KIND_NAME.get(int(uk[j, 0]), f"kind{int(uk[j, 0])}"), pc[j], ec[j]), float(s[j]))
         st = self.st
@@ -500,6 +515,62 @@ class Tracer:
             round(float(paid[fb].sum()), 3), round(float(jobs[fb].sum()), 1), round(float(paid.sum()), 3),
             round(float((gp[alive] * sz[alive]).sum() / max(1.0, sz[alive].sum())), 6),
             round(float(np.sum(st.country_treasury)), 3), round(float(np.asarray(st.pop_basket_spent).sum()), 3)])
+
+
+def top_decile(sz: np.ndarray, cash: np.ndarray, prof: np.ndarray, owner_rows: np.ndarray, uid: np.ndarray,
+               frac: float = 0.10) -> dict:
+    """The richest ``frac`` of the living people, by cash per person.
+
+    Cohorts are taken from the highest cash per person down. The cohort on the boundary counts only for the part of
+    its people that fills the group to exactly ``frac`` of the living people, with the same part of its cash. Rows
+    with 0 people are left out of both the group and the denominator (living pop cash); their cash is reported
+    beside it. ``r1_whole_cohorts`` keeps the root R1 method (boundary cohort taken whole, denominator = all pop
+    cash including rows with 0 people) so earlier reports can be traced; it is not the corrected value.
+    """
+    sz = np.asarray(sz, dtype=np.float64)
+    cash = np.asarray(cash, dtype=np.float64)
+    alive = sz > 0
+    idx = np.nonzero(alive)[0]
+    live_people, live_cash = float(sz[idx].sum()), float(cash[idx].sum())
+    zero_cash = float(cash[~alive].sum())
+    out = {"people": 0.0, "cash": 0.0, "share_of_live_pop_cash": None, "target_people": frac * live_people,
+           "live_pop_people": live_people, "live_pop_cash": live_cash,
+           "rows_with_0_people_cash_not_in_denominator": zero_cash, "rows_with_0_people": int((~alive).sum()),
+           "whole_cohorts": 0, "cohorts_touched": 0, "boundary": None, "by_profession": {},
+           "facility_owner_cohorts_touched": 0, "r1_whole_cohorts": None}
+    if idx.size == 0:
+        return out
+    o = idx[np.argsort(-(cash[idx] / sz[idx]), kind="stable")]
+    so = sz[o]
+    before = np.cumsum(so) - so
+    target = frac * live_people
+    w = np.clip((target - before) / so, 0.0, 1.0)  # part of each cohort that is in the group
+    touched = w > 0
+    people, top_cash = float((so * w).sum()), float((cash[o] * w).sum())
+    out.update(people=people, cash=top_cash, share_of_live_pop_cash=top_cash / live_cash if live_cash else None,
+               whole_cohorts=int((w >= 1.0).sum()), cohorts_touched=int(touched.sum()),
+               facility_owner_cohorts_touched=int(np.isin(o[touched], owner_rows).sum()))
+    part = np.nonzero(touched & (w < 1.0))[0]
+    if part.size:
+        j = int(part[0])
+        r = int(o[j])
+        out["boundary"] = {"row": r, "uid": int(uid[r]), "profession": PROF_NAME_BY_ID[int(prof[r])],
+                           "fraction": float(w[j]), "people_counted": float(so[j] * w[j]),
+                           "people_in_cohort": float(so[j]), "cash_counted": float(cash[r] * w[j]),
+                           "cash_in_cohort": float(cash[r])}
+    pq = np.asarray(prof)[o]
+    for q in range(PROFESSION_COUNT):
+        m = touched & (pq == q)
+        if m.any():
+            out["by_profession"][PROF_NAME_BY_ID[q]] = {
+                "people": float((so * w)[m].sum()), "cash": float((cash[o] * w)[m].sum()),
+                "cohorts_touched": int(m.sum()), "whole_cohorts": int((m & (w >= 1.0)).sum())}
+    k = int(np.searchsorted(np.cumsum(so), target)) + 1  # the R1 rule, kept only for tracing
+    t1 = o[:k]
+    out["r1_whole_cohorts"] = {"people": float(sz[t1].sum()), "cash": float(cash[t1].sum()), "cohorts": k,
+                               "pop_cash_total_incl_rows_with_0_people": float(cash.sum()),
+                               "share": float(cash[t1].sum() / cash.sum()) if cash.sum() else None}
+    return out
 
 
 def checkpoint(st, acc: Accounts) -> dict:
@@ -526,20 +597,7 @@ def checkpoint(st, acc: Accounts) -> dict:
             "cohorts": int((m & alive).sum()), "rows_with_0_people": int((m & ~alive).sum()),
             "cash_in_rows_with_0_people": float(cash[m & ~alive].sum()),
             "facility_owner_cohorts": int(np.isin(np.nonzero(m)[0], owner_rows).sum())}
-    # top decile of people by cash per person (alive cohorts)
-    idx = np.nonzero(alive)[0]
-    pc = cash[idx] / sz[idx]
-    o = idx[np.argsort(-pc, kind="stable")]
-    cum = np.cumsum(sz[o])
-    tot = float(sz[alive].sum())
-    k = int(np.searchsorted(cum, 0.10 * tot)) + 1
-    top = o[:k]
-    top_prof = {}
-    for q in range(PROFESSION_COUNT):
-        m = prof[top] == q
-        if m.any():
-            top_prof[PROF_NAME_BY_ID[q]] = {"people": int(sz[top][m].sum()), "cash": float(cash[top][m].sum()),
-                                            "cohorts": int(m.sum())}
+    top = top_decile(sz, cash, prof, owner_rows, np.asarray(st.pop_uid))
     by_country = {}
     codes = acc.codes
     for c in range(len(codes)):
@@ -552,10 +610,9 @@ def checkpoint(st, acc: Accounts) -> dict:
     return {"week": int(st.current_week), "accounts": dict(zip(acc.names, bal.tolist())),
             "total_system_money": float(st.total_system_money()), "accounts_sum": float(bal.sum()),
             "by_profession": by_prof, "by_country": by_country,
-            "top_decile": {"people": int(sz[top].sum()), "cash": float(cash[top].sum()),
-                           "pop_cash_total": float(cash.sum()), "cohorts": int(k), "by_profession": top_prof,
-                           "facility_owner_cohorts": int(np.isin(top, owner_rows).sum())},
+            "top_decile": top,
             "rows_with_0_people": {"rows": int((~alive).sum()), "cash": float(cash[~alive].sum()),
+                                   "people_live": float(sz[alive].sum()), "cash_live": float(cash[alive].sum()),
                                    "facility_owner_rows": len(zero_owner),
                                    "facilities_owned": int(np.isin(eidx[etype == OWNER_POP], zero_owner).sum())},
             "facility_owners": {"owner_cohorts": int(owner_rows.shape[0]),
@@ -640,6 +697,7 @@ def run(scenario: str, weeks: int, seed: int, all_ai: bool, audit: bool, save_to
     if tr is not None:
         res["windows"] = [_win_out(w, tr.acc) for w in tr.windows]
         res["weekly"] = tr.weekly
+        res["dividend_to_rows_with_0_people"] = dict(tr.div0)
         res["weekly_columns"] = ["week", "farmer_cash_end_s7", "pop_cash_end_s7", "engineer_cash_end_s7",
                                  "farm_wages_paid", "farm_jobs_at_pay", "all_wages_paid", "grain_price_popweighted",
                                  "treasury_total_end_s7", "household_spent_s4"]
