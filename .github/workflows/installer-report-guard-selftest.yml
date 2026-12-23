@@ -1,0 +1,89 @@
+name: Installer report guard selftest
+
+# Proves, on a real Actions runner and with HARMLESS decoy files only, that the Windows job's artifact guard and the upload condition
+# behave as intended: a clean report is uploaded (also after an earlier step failed: failure evidence is kept), a report with a
+# binary or an oversized file is NOT uploaded, and a cancelled run uploads nothing. The guard script and the upload condition below
+# are the same text as in installer-foundation.yml (tests/test_installer_ci_report_guard.py compares them). No sensitive data is ever
+# created, uploaded or printed here: the 'binary' is a text file named decoy.exe.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: "healthy | earlier-failure | decoy-binary | oversize | cancel"
+        required: true
+        default: healthy
+  push:
+    branches: [ build/installer-report-guard-r1 ]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  guard-selftest:
+    name: Guard selftest (${{ github.event.inputs.case || 'healthy' }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      CASE: ${{ github.event.inputs.case || 'healthy' }}
+    steps:
+      - name: Prepare reports for the case (harmless decoys only)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force reports | Out-Null
+          "ordinary report text" | Set-Content reports/report.txt
+          '{"ok": true}' | Set-Content reports/report.json
+          if ($env:CASE -eq 'decoy-binary') { "decoy: harmless text, not a program" | Set-Content reports/decoy.exe }
+          if ($env:CASE -eq 'oversize') { $fs = [IO.File]::Create("reports/big.txt"); $fs.SetLength(21MB); $fs.Close() }
+      - name: Earlier step that fails (only in the earlier-failure case)
+        id: earlier
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if ($env:CASE -eq 'earlier-failure') { "failure evidence" | Set-Content reports/failure-evidence.txt; throw "simulated earlier failure" }
+      - name: Wait to be cancelled (only in the cancel case)
+        shell: pwsh
+        run: |
+          if ($env:CASE -eq 'cancel') { Start-Sleep -Seconds 600 }
+      - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
+        id: report_guard
+        continue-on-error: true   # selftest only: so the job can go on and check that the upload was skipped; outcome stays 'failure'
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $big = Get-ChildItem reports -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd','.msi','.zip','.glb','.bsp' -or $_.Length -gt 20MB }
+          if ($big) { $big | ForEach-Object { Write-Host "NOT ALLOWED in a public artifact: $($_.FullName) ($($_.Length) bytes)" }; throw "the reports folder holds a binary or a very large file" }
+          Write-Host "reports/ holds $((Get-ChildItem reports -Recurse -File | Measure-Object).Count) small text/JSON/log files and no binary; only the Setup SHA-256 is published"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: ${{ !cancelled() && steps.report_guard.outcome == 'success' }}
+        with:
+          name: report-guard-selftest-${{ env.CASE }}
+          path: reports/
+          if-no-files-found: warn
+      - name: Verify what happened (also runs after a cancel)
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EARLIER: ${{ steps.earlier.outcome }}
+          GUARD: ${{ steps.report_guard.outcome }}
+          UPLOAD: ${{ steps.upload.outcome }}
+        run: |
+          Write-Host "case=$env:CASE earlier=$env:EARLIER guard=$env:GUARD upload=$env:UPLOAD"
+          Start-Sleep -Seconds 5
+          $names = (gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name') -join ','
+          Write-Host "artifacts of this run: [$names]"
+          $want = @{
+            'healthy'         = @('success','success','success');
+            'earlier-failure' = @('failure','success','success');
+            'decoy-binary'    = @('success','failure','skipped');
+            'oversize'        = @('success','failure','skipped');
+            'cancel'          = @('success','skipped','skipped')
+          }[$env:CASE]
+          $got = @($env:EARLIER, $env:GUARD, $env:UPLOAD)
+          if (($got -join '/') -ne ($want -join '/')) { throw "unexpected step outcomes (earlier/guard/upload): $($got -join '/'), wanted $($want -join '/')" }
+          $uploaded = [bool]($names -match "report-guard-selftest-$($env:CASE)")
+          $expectUpload = ($want[2] -eq 'success')
+          if ($uploaded -ne $expectUpload) { throw "artifact present = $uploaded, wanted $expectUpload" }
+          Write-Host "OK: outcomes and artifact presence are as intended for case $env:CASE"

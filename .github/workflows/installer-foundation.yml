@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -130,6 +130,12 @@ jobs:
           if ($bad) { throw "build-time Numba cache files are in the payload" }
           if (Test-Path dist\stable_app\numba_cache) { throw "numba_cache folder is in the payload" }
           Write-Host "no .nbc/.nbi file and no numba_cache folder in dist\stable_app"
+          # R3: developer-only packages (PyYAML came in with the [dev] extra in R2). The audit above already refuses them as files and as
+          # frozen modules; this independent look makes the evidence visible in the log.
+          $dev = Get-ChildItem dist\stable_app -Recurse -Force | Where-Object { $_.Name -match '^(_?yaml|_?pytest|pytest_benchmark|shapefile)(\.|$)' -or $_.Name -match '^(pyyaml|pytest|pytest_benchmark|pyshp)-.*\.dist-info$' }
+          if ($dev) { $dev | ForEach-Object { Write-Host "DEV-ONLY in payload: $($_.FullName)" }; throw "a developer-only Python package is in the payload" }
+          $frozen = (Get-Content reports\payload-audit.json -Raw | ConvertFrom-Json).frozen_modules
+          Write-Host "no developer-only package (yaml/_yaml/pytest/pyshp) file or folder in dist\stable_app; frozen modules audited: $($frozen.status) ($($frozen.modules))"
       - name: Hash the package
         shell: pwsh
         run: |
@@ -196,14 +202,17 @@ jobs:
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
       - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
-        if: always()
+        id: report_guard
+        if: ${{ !cancelled() }}   # runs after a failed earlier step too, so its verdict covers the failure evidence that would be uploaded; not after a cancel
         shell: pwsh
         run: |
           $big = Get-ChildItem reports -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd','.msi','.zip','.glb','.bsp' -or $_.Length -gt 20MB }
           if ($big) { $big | ForEach-Object { Write-Host "NOT ALLOWED in a public artifact: $($_.FullName) ($($_.Length) bytes)" }; throw "the reports folder holds a binary or a very large file" }
           Write-Host "reports/ holds $((Get-ChildItem reports -Recurse -File | Measure-Object).Count) small text/JSON/log files and no binary; only the Setup SHA-256 is published"
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Uploaded only when the guard above PASSED (a failed guard, a skipped guard or a cancelled run uploads nothing). Failure evidence of
+        # an earlier step is still uploaded, because the guard still runs and passes when the reports are clean.
+        if: ${{ !cancelled() && steps.report_guard.outcome == 'success' }}
         with:
           name: installer-foundation-windows
           path: reports/
