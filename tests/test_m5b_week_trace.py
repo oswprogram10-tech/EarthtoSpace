@@ -26,5 +26,6 @@ def test_the_first_different_week_and_both_values_are_found(monkeypatch, capsys,
         m.setattr(W.SimulationCore, "step_week", odd)
         out = _run(m, capsys, "find", *same, "--file", a, "--out", b)
     assert "launch-window values that differ: 0 of" in out and "FIRST DIFFERENT WEEK 7 ['state hash', 'country_treasury']" in out
+    assert "state hash different for good from week 7 " in out and "weeks with another state hash: 6 of 12" in out and out.count("OTHER") == 1
     lines = [x for x in _run(monkeypatch, capsys, "values", *same, "--file", b).splitlines() if x.startswith("VALUE")]
-    assert len(lines) == 1 and lines[0].startswith("VALUE country_treasury [2] ")
+    assert len(lines) == 6 and lines[0].startswith("VALUE country_treasury [2] ") and lines[1].startswith("VALUES country_treasury 1 differ")

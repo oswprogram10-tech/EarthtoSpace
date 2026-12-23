@@ -2,8 +2,9 @@
 tools/m5b_supply_compare.py, watched week by week; the game is only read, never changed.
 
     trace   the state hash of every week and a digest of every field, into one .json.gz
-    find    plays the same game again next to such a file, stops at the first week that differs, and writes that week, value by
-            value, into a second .json.gz; and compares the launch-window cosine of every leg and week, bit by bit
+    find    plays the same game again next to such a file and writes, value by value, into a second .json.gz: the first week in
+            which any field differs, the first with another state hash, and the week from which the hash stays another one; and
+            compares the launch-window cosine of every leg and week, bit by bit
     values  plays it a third time (on the first machine) up to there and prints both sides of every value that differs
 
     python tools/m5b_week_trace.py trace umbriel --design --weeks 9000 --mode P1 --file a.json.gz
@@ -133,19 +134,30 @@ def main() -> int:
         print("weeks", len(rows) - 1, "last hash", rows[-1][0])
         return 0
     if a.what == "find":
-        x, week = read(a.file), 0
+        x, week, kept, was, other = read(a.file), 0, {}, False, []
         for week, core in enumerate(game(a)):
             f = fields(core.state)
             mine, row = [core.get_state_hash()] + [digest(f[k]) for k in x["names"]], x["rows"][week]
-            if mine != row:
-                bad = [n for n, p, q in zip(["state hash"] + x["names"], mine, row) if p != q]
-                print("FIRST DIFFERENT WEEK", week, bad)
-                write(a.out, {"on": here, "week": week, "bad": bad, "now": whole(core)})
-                break
-            old = whole(core) if week % 1 == 0 else old
-        else:
-            print("NO DIFFERENCE in", week, "weeks; last hash", core.get_state_hash())
-            write(a.out, {"on": here, "week": -1})
+            bad = [n for n, p, q in zip(["state hash"] + x["names"], mine, row) if p != q]
+            if bad and "first" not in kept:
+                kept["first"] = {"week": week, "bad": bad, "now": whole(core)}
+            if mine[0] != row[0]:
+                other.append(week)
+                if not was:
+                    kept["for good"] = {"week": week, "bad": bad, "now": whole(core)}
+                    kept.setdefault("first hash", kept["for good"])
+            elif bad == [] and other and "together again" not in kept:
+                kept["together again"] = {"week": week, "bad": [], "now": {}}
+            was = mine[0] != row[0]
+        if not was:
+            kept.pop("for good", None)
+        if not kept:
+            print("NO DIFFERENCE in", week, "weeks")
+        for k, v in kept.items():
+            print({"first": "FIRST DIFFERENT WEEK", "first hash": "first week with another state hash", "for good": "state hash different for good from week",
+                   "together again": "every field the same again in week"}[k], v["week"], v["bad"])
+        print("weeks with another state hash:", len(other), "of", week, "; last hash", core.get_state_hash(), "there", x["rows"][-1][0], "SAME" if not was else "OTHER")
+        write(a.out, {"on": here, "kept": kept})
         # the legs both sides have by now (the new base brings its own); its launch windows are those of the whole game
         there, now = np.frombuffer(bytes.fromhex(x["phase"])).reshape(-1, a.weeks + 1), phases(core, a.weeks + 1)
         there = there[: now.shape[0]]
@@ -154,26 +166,32 @@ def main() -> int:
         for i, j in list(zip(e.tolist(), w.tolist()))[:4000]:
             print("PHASE", i, j, float(there[i, j]).hex(), float(now[i, j]).hex())
         return 0
-    x = read(a.file)
-    if x["week"] < 0:
-        print("nothing to compare")
-        return 0
+    x, last = read(a.file), -1
+    if x["kept"]:
+        last = max(v["week"] for v in x["kept"].values())
     for week, core in enumerate(game(a)):
-        if week == x["week"]:
-            mine = whole(core)
-            for k in x["now"]:
-                p, q = x["now"][k], mine[k]
-                if p == q:
-                    continue
-                if isinstance(p, str):
-                    print("VALUE", k, "text differs")
-                    continue
-                u, v = (np.frombuffer(bytes.fromhex(z[2]), dtype=z[0]) for z in (p, q))
-                for i in np.flatnonzero(u != v)[:40].tolist():
-                    at = [int(z) for z in np.unravel_index(i, p[1])]
-                    print("VALUE", k, at, x["on"].split()[0], repr(float(u[i])), here.split()[0], repr(float(v[i])))
-            return 0
+        for name, v in x["kept"].items():
+            if v["week"] == week and v["now"]:
+                show(name, week, v["now"], whole(core), x["on"].split()[0], here.split()[0])
+        if week >= last:
+            break
     return 0
+
+
+def show(name, week, there, mine, on, here) -> None:
+    print("WEEK", week, f"({name})")
+    for k, p in there.items():
+        q = mine[k]
+        if p == q:
+            continue
+        if isinstance(p, str):
+            print("VALUE", k, "text differs")
+            continue
+        u, v = (np.frombuffer(bytes.fromhex(z[2]), dtype=z[0]) for z in (p, q))
+        far = np.flatnonzero(u != v)
+        for i in far[:40].tolist():
+            print("VALUE", k, [int(z) for z in np.unravel_index(i, p[1])], on, repr(float(u[i])), here, repr(float(v[i])))
+        print("VALUES", k, far.size, "differ, by at most", float(np.abs(u[far] - v[far]).max()))
 
 
 if __name__ == "__main__":
