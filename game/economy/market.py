@@ -138,6 +138,70 @@ def _freight_path_surcharge(
 
 
 @njit(fastmath=False, nogil=True, cache=True)
+def _civil_route_can_dispatch(
+    tr: int,
+    exp_m: int,
+    imp_m: int,
+    n_regions: int,
+    route_hop_edges: np.ndarray,
+    route_edge_id: np.ndarray,
+    route_hop_count: np.ndarray,
+    route_origin_region: np.ndarray,
+    route_dest_region: np.ndarray,
+    region_market_id: np.ndarray,
+    mkt_orig_tbl: np.ndarray,
+    mkt_dest_tbl: np.ndarray,
+    edge_from_region: np.ndarray,
+    edge_to_region: np.ndarray,
+    reg_len_tbl: np.ndarray,
+    reg_hops_tbl: np.ndarray,
+    scratch: np.ndarray,
+) -> bool:
+    """ETS-M5B-CARGO-ALLOCATION-P2: can this civil route dispatch at all, by the endpoint rules of the dispatch itself?
+
+    The same resolution the dispatch applies (the route's own regions while they belong to its markets, else the market tables,
+    else the first edge; the R2 market-membership check; the R1 path walk with its region-path reroute). False means the
+    dispatch of this route is refused whatever the quantity, so its request must not count in the proportional share
+    denominator (it would shrink every valid route's share of the same export surplus). Quantity, capacity, phase window and
+    treasury limits are not looked at here: those routes keep counting exactly as before.
+    """
+    hlen = int(route_hop_count[tr])
+    if hlen <= 0:
+        hlen = 1
+    e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
+    if e0 < 0:
+        return False
+    orig_r = int(route_origin_region[tr])
+    dest_r = int(route_dest_region[tr])
+    if orig_r < 0 or region_market_id[orig_r] != exp_m:
+        orig_r = int(mkt_orig_tbl[exp_m, imp_m])
+    if dest_r < 0 or region_market_id[dest_r] != imp_m:
+        dest_r = int(mkt_dest_tbl[exp_m, imp_m])
+    if orig_r < 0:
+        orig_r = edge_from_region[e0] if region_market_id[edge_from_region[e0]] == exp_m else edge_to_region[e0]
+    if dest_r < 0:
+        dest_r = edge_to_region[e0] if orig_r == edge_from_region[e0] else edge_from_region[e0]
+    if orig_r < 0 or dest_r < 0 or orig_r >= n_regions or dest_r >= n_regions:
+        return False
+    if region_market_id[orig_r] != exp_m or region_market_id[dest_r] != imp_m:
+        return False
+    for hk in range(scratch.shape[0]):
+        if hk < hlen:
+            eh = int(route_hop_edges[tr, hk])
+            scratch[hk] = eh if eh >= 0 else e0
+        else:
+            scratch[hk] = -1
+    if _freight_path_walks(orig_r, dest_r, scratch, hlen, n_regions, edge_from_region, edge_to_region):
+        return True
+    hl2 = int(reg_len_tbl[orig_r, dest_r])
+    if hl2 <= 0 or hl2 > scratch.shape[0]:
+        return False
+    for hk in range(scratch.shape[0]):
+        scratch[hk] = int(reg_hops_tbl[orig_r, dest_r, hk]) if hk < hl2 else -1
+    return _freight_path_walks(orig_r, dest_r, scratch, hl2, n_regions, edge_from_region, edge_to_region)
+
+
+@njit(fastmath=False, nogil=True, cache=True)
 def compute_clearing_price(p_base: float, supply: float, demand: float) -> float:
     """Victoria 3 nonlinear clearing price clamped to [0.25 * P_base, 1.75 * P_base]."""
     denom = max(supply, demand)
@@ -1390,6 +1454,14 @@ def stage4_clear_markets_and_trade_kernel(
                         if e0 >= 0 and edge_capacity_max[e0] > 0.0:
                             pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
                             if pp0 < 0.35 or is_strat_g:
+                                # ETS-M5B-CARGO-ALLOCATION-P2: a civil route whose dispatch is refused for its endpoints (no endpoint of
+                                # its own market, no path) asks for nothing: it must not dilute the share of the valid routes.
+                                if not is_strat_g and not _civil_route_can_dispatch(
+                                    tr, exp_m, int(route_importer_market[tr]), n_regions, route_hop_edges, route_edge_id,
+                                    route_hop_count, route_origin_region, route_dest_region, region_market_id, mkt_orig_tbl,
+                                    mkt_dest_tbl, edge_from_region, edge_to_region, reg_len_tbl, reg_hops_tbl, path_buf,
+                                ):
+                                    continue
                                 req_sum += route_volume[tr]
                 if req_sum <= 0.0:
                     continue
