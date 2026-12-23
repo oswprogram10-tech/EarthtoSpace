@@ -186,7 +186,9 @@ def test_propulsion_tier_reaches_the_screen_but_not_the_weekly_settlement():
     paths = R.propulsion_paths()
     assert [x.split(":")[0] for x in paths["ui_display"]] == ["game/core/state_diff.py"]
     assert paths["path_helper"]["game_callers"] == []
-    assert len(paths["settlement"]) == 4 and not paths["settlement_reads_tech"]
+    # 5 call sites with the fixed numbers (was 4): cargo R1 (e62669b) added _freight_path_surcharge, the dispatch-time freight sum over a
+    # rerouted path, which calls compute_effective_surcharge with the same fixed 0.05 / 1.0. It reads no technology (checked below).
+    assert len(paths["settlement"]) == 5 and not paths["settlement_reads_tech"]
     assert {(c["base_mult"], c["swing_amp"]) for c in paths["settlement"]} == {("0.05", "1.0")}
     assert R.load_crosswalk()["effect_kind_paths"]["propulsion_tier"]["scope"] == "UI_DISPLAY"
 

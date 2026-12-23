@@ -76,6 +76,132 @@ def compute_effective_surcharge(
 
 
 @njit(fastmath=False, nogil=True, cache=True)
+def _freight_path_walks(
+    orig_r: int,
+    dest_r: int,
+    path: np.ndarray,
+    hlen: int,
+    n_regions: int,
+    edge_from_region: np.ndarray,
+    edge_to_region: np.ndarray,
+) -> bool:
+    """ETS-M5B-CIVIL-CARGO-ENDPOINT-SAVE-R1: one cargo's recorded endpoints and path must agree.
+
+    The same rule persistence.py applies to an in-transit cargo (_cargo_path_errors): the path is a walk over the
+    route graph that starts at the origin region, ends at the destination region, uses each edge once, and every
+    edge touches the region the walk has reached (edges are undirected). A cargo whose endpoints and path disagree
+    would make the whole save unloadable, so it is never dispatched.
+    """
+    if hlen < 1 or hlen > path.shape[0] or orig_r < 0 or dest_r < 0 or orig_r >= n_regions or dest_r >= n_regions or orig_r == dest_r:
+        return False
+    node = orig_r
+    for k in range(hlen):
+        e = int(path[k])
+        if e < 0 or e >= edge_from_region.shape[0]:
+            return False
+        for j in range(k):
+            if int(path[j]) == e:
+                return False
+        a = int(edge_from_region[e])
+        b = int(edge_to_region[e])
+        if node == a:
+            node = b
+        elif node == b:
+            node = a
+        else:
+            return False
+    return node == dest_r
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _freight_path_surcharge(
+    path: np.ndarray,
+    hlen: int,
+    current_week: int,
+    propellant_price: float,
+    edge_from_region: np.ndarray,
+    edge_delta_v: np.ndarray,
+    edge_synodic_weeks: np.ndarray,
+    edge_window_offset: np.ndarray,
+    region_latitude: np.ndarray,
+    region_has_atmosphere: np.ndarray,
+) -> float:
+    """Orbital surcharge per unit over a whole path: the same sum the route update and the bootstrap use."""
+    total = 0.0
+    for hk in range(hlen):
+        eh = int(path[hk])
+        pph = compute_phase_penalty(current_week, int(edge_window_offset[eh]), int(edge_synodic_weeks[eh]))
+        rf = edge_from_region[eh]
+        lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
+        total += compute_effective_surcharge(float(edge_delta_v[eh]), propellant_price, 0.05, 1.0, pph) * lat_m
+    return total
+
+
+@njit(fastmath=False, nogil=True, cache=True)
+def _civil_route_can_dispatch(
+    tr: int,
+    exp_m: int,
+    imp_m: int,
+    n_regions: int,
+    route_hop_edges: np.ndarray,
+    route_edge_id: np.ndarray,
+    route_hop_count: np.ndarray,
+    route_origin_region: np.ndarray,
+    route_dest_region: np.ndarray,
+    region_market_id: np.ndarray,
+    mkt_orig_tbl: np.ndarray,
+    mkt_dest_tbl: np.ndarray,
+    edge_from_region: np.ndarray,
+    edge_to_region: np.ndarray,
+    reg_len_tbl: np.ndarray,
+    reg_hops_tbl: np.ndarray,
+    scratch: np.ndarray,
+) -> bool:
+    """ETS-M5B-CARGO-ALLOCATION-P2: can this civil route dispatch at all, by the endpoint rules of the dispatch itself?
+
+    The same resolution the dispatch applies (the route's own regions while they belong to its markets, else the market tables,
+    else the first edge; the R2 market-membership check; the R1 path walk with its region-path reroute). False means the
+    dispatch of this route is refused whatever the quantity, so its request must not count in the proportional share
+    denominator (it would shrink every valid route's share of the same export surplus). Quantity, capacity, phase window and
+    treasury limits are not looked at here: those routes keep counting exactly as before.
+    """
+    hlen = int(route_hop_count[tr])
+    if hlen <= 0:
+        hlen = 1
+    e0 = int(route_hop_edges[tr, 0]) if route_hop_edges[tr, 0] >= 0 else int(route_edge_id[tr])
+    if e0 < 0:
+        return False
+    orig_r = int(route_origin_region[tr])
+    dest_r = int(route_dest_region[tr])
+    if orig_r < 0 or region_market_id[orig_r] != exp_m:
+        orig_r = int(mkt_orig_tbl[exp_m, imp_m])
+    if dest_r < 0 or region_market_id[dest_r] != imp_m:
+        dest_r = int(mkt_dest_tbl[exp_m, imp_m])
+    if orig_r < 0:
+        orig_r = edge_from_region[e0] if region_market_id[edge_from_region[e0]] == exp_m else edge_to_region[e0]
+    if dest_r < 0:
+        dest_r = edge_to_region[e0] if orig_r == edge_from_region[e0] else edge_from_region[e0]
+    if orig_r < 0 or dest_r < 0 or orig_r >= n_regions or dest_r >= n_regions:
+        return False
+    if region_market_id[orig_r] != exp_m or region_market_id[dest_r] != imp_m:
+        return False
+    for hk in range(scratch.shape[0]):
+        if hk < hlen:
+            eh = int(route_hop_edges[tr, hk])
+            scratch[hk] = eh if eh >= 0 else e0
+        else:
+            scratch[hk] = -1
+    if _freight_path_walks(orig_r, dest_r, scratch, hlen, n_regions, edge_from_region, edge_to_region):
+        return True
+    hl2 = int(reg_len_tbl[orig_r, dest_r])
+    if hl2 <= 0 or hl2 > scratch.shape[0]:
+        return False
+    for hk in range(scratch.shape[0]):
+        scratch[hk] = int(reg_hops_tbl[orig_r, dest_r, hk]) if hk < hl2 else -1
+    return _freight_path_walks(orig_r, dest_r, scratch, hl2, n_regions, edge_from_region, edge_to_region)
+
+
+@njit(fastmath=False, nogil=True, cache=True)
 def compute_clearing_price(p_base: float, supply: float, demand: float) -> float:
     """Victoria 3 nonlinear clearing price clamped to [0.25 * P_base, 1.75 * P_base]."""
     denom = max(supply, demand)
@@ -1328,6 +1454,14 @@ def stage4_clear_markets_and_trade_kernel(
                         if e0 >= 0 and edge_capacity_max[e0] > 0.0:
                             pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
                             if pp0 < 0.35 or is_strat_g:
+                                # ETS-M5B-CARGO-ALLOCATION-P2: a civil route whose dispatch is refused for its endpoints (no endpoint of
+                                # its own market, no path) asks for nothing: it must not dilute the share of the valid routes.
+                                if not is_strat_g and not _civil_route_can_dispatch(
+                                    tr, exp_m, int(route_importer_market[tr]), n_regions, route_hop_edges, route_edge_id,
+                                    route_hop_count, route_origin_region, route_dest_region, region_market_id, mkt_orig_tbl,
+                                    mkt_dest_tbl, edge_from_region, edge_to_region, reg_len_tbl, reg_hops_tbl, path_buf,
+                                ):
+                                    continue
                                 req_sum += route_volume[tr]
                 if req_sum <= 0.0:
                     continue
@@ -1438,6 +1572,52 @@ def stage4_clear_markets_and_trade_kernel(
                                 rf = edge_from_region[eh]
                                 lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                                 t_cost_unit += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p2, 0.05, 1.0, pph) * lat_m
+
+                    # ETS-M5B-CARGO-MARKET-ENDPOINT-R2: the origin and destination chosen above must really belong to the
+                    # exporter and importer MARKET of this route. The route's own regions and the market tables are taken
+                    # only while they do; but when neither exists (market pair with no replacement endpoint, e.g. after an
+                    # independence with the external edges closed) the endpoint was taken from the first edge of the stored
+                    # path WITHOUT looking at its market, so a seller dispatched stock of a region that belongs to another
+                    # market and was paid for it (a physically valid path let the strict save check pass). With no endpoint
+                    # of the right market, or no path for it, nothing is dispatched: no debit, no stock, no reservation.
+                    # Cargo already in transit is not revalidated and persisted routes are not migrated: this is the check
+                    # of a NEW dispatch only. Endpoints that do belong pass unchanged (valid trajectories are identical).
+                    if (
+                        orig_r < 0
+                        or dest_r < 0
+                        or orig_r >= n_regions
+                        or dest_r >= n_regions
+                        or region_market_id[orig_r] != exp_m
+                        or region_market_id[dest_r] != imp_m
+                    ):
+                        continue
+
+                    # ETS-M5B-CIVIL-CARGO-ENDPOINT-SAVE-R1: endpoints, path, freight cost and capacity of one cargo are
+                    # chosen together. The block above keeps a route's own regions only while they still belong to its
+                    # markets; when a region changed market (an independence, a transfer) the endpoint is taken from the
+                    # market tables but the route's older path was kept, so the cargo named regions its path did not
+                    # connect and no save of the game could be loaded again. Cargo whose endpoints and path agree is
+                    # dispatched exactly as before. If they disagree, a civil cargo goes by the existing region-to-region
+                    # path between the endpoints it already has (no new route, no new endpoint) with the freight cost of
+                    # THAT path; with no such path, or for a strategic cargo that found no region pair, nothing is shipped.
+                    if not _freight_path_walks(orig_r, dest_r, path_buf, hlen, n_regions, edge_from_region, edge_to_region):
+                        if is_strat_g:
+                            continue
+                        if orig_r < 0 or dest_r < 0 or orig_r >= n_regions or dest_r >= n_regions or orig_r == dest_r:
+                            continue
+                        hl2 = int(reg_len_tbl[orig_r, dest_r])
+                        if hl2 <= 0 or hl2 > MAX_ROUTE_HOPS:
+                            continue
+                        for hk in range(MAX_ROUTE_HOPS):
+                            path_buf[hk] = int(reg_hops_tbl[orig_r, dest_r, hk]) if hk < hl2 else -1
+                        hlen = hl2
+                        if not _freight_path_walks(orig_r, dest_r, path_buf, hlen, n_regions, edge_from_region, edge_to_region):
+                            continue
+                        e0 = int(path_buf[0])
+                        t_cost_unit = _freight_path_surcharge(
+                            path_buf, hlen, current_week, market_current_price[exp_m, 50], edge_from_region, edge_delta_v,
+                            edge_synodic_weeks, edge_window_offset, region_latitude, region_has_atmosphere,
+                        )
 
                     pp0 = compute_phase_penalty(current_week, int(edge_window_offset[e0]), int(edge_synodic_weeks[e0]))
                     if pp0 >= 0.35:

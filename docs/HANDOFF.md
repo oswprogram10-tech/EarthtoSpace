@@ -1,5 +1,9 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 민간 화물 배분 P2(2026-12-23, 별도 후보): **ETS-M5B-CARGO-ALLOCATION-P2 — 끝점·경로 때문에 발송이 거부되는 일반 민간 교역로는 같은 수출 시장·재화의 비례 배분 분모에서 제외**(브랜치 `m5b/civil-cargo-allocation-p2`, R2 `d13e05b` 위, `market.py` 판정 함수 1개+조건 1개, PR·병합 없음, 보고서 `docs/m5b_cargo_allocation_p2_report.md`). 6695주 재현: 화물 359077 수량 2.973028→2.973971. 나쁜 교역로를 끈 게임과 화물 목록 동일, 정상 640주 해시 R2와 동일. 남음: 전략 재화는 미변경, Windows 원본 재확인.
+
+M5-B 민간 화물 출발·도착 시장 소속 R2(2026-12-23, 별도 후보): **ETS-M5B-CARGO-MARKET-ENDPOINT-R2 — 새 발송의 출발·도착 지역이 그 교역로의 수출·수입 시장에 속하는지 확인하고 아니면 그 발송만 거부(차감·재고·예약 0)**(브랜치 `m5b/civil-cargo-market-endpoint-r2`, main `7276e87b`(#61) 위에 화물 R1 `46ec8bab`을 옮기고 `market.py` 19줄 추가, PR·main 병합 없음, 보고서 `docs/m5b_cargo_market_endpoint_r2_report.md`). 6695주 2035 EUR seed 1000 AI 끔, 간선 3·7 용량 0: 기준(R1)은 지역 11(시장 6)에서 재화 19 수량 14(에스크로 1889.793974)를 시장 3 판매자 이름으로 발송 → 수정판은 거부. 정상 6660→7300주 640개 주간 해시 기준과 동일, 운송 중 화물·저장된 교역로·저장 검사 불변, 공식 해시 불변. 남음: 도착 쪽 단독 결함은 재현 못 함(보고서 6절), Windows 원본 재확인.
+
 M5-D S32 첫 열기 R3 + 공용 종료 수정 통합(2026-12-23, 별도 후보): **ETS-S32-COLD-R3-CROSS61 — `6cf33356`(cross60) + main #61 `7276e87b` + 공용 종료 수정 `m5/close-lifecycle-r1`을 나눠서 일반 병합, 엔진 1.0 제품 코드는 `6cf33356`과 같음**(브랜치 `m5d/s32-cold-open-r3-cross61`, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r3_cross61_report.md`). 실제 게임 창에서 파일 검사 도중 X 닫기·숨은 종료·코드 종료 9가지 시험 추가(합성 검사). 남음: 독립 Windows 원본(공식 위성·실제 GPU) 미검증, 실제 앞쪽 창 NOT_RUN.
 
 게임 종료 공용 수정 R1(2026-12-23, 별도 후보): **ETS-S32-CLOSE-LIFECYCLE — 창이 숨은 채 `app.quit()`, `exit(코드)`, 3초 넘는 작업 중 X 닫기에서 시뮬레이션 스레드가 도는 채 창이 지워져 비정상 종료(Windows 0xC0000409, 엔진 1.0 켬·끔 같음)하던 것을, 프로그램 종료 신호에서 스레드가 실제로 끝난 뒤에만 지나가게 수정**(브랜치 `m5/close-lifecycle-r1`, main `7276e87b`(#61) 기준, PR·main 병합 없음, 보고서 `docs/m5_close_lifecycle_r1_report.md`). 강제 종료 없음, 못 끝나면 경고 기록, 상태·경제·저장·기본값 불변. 새 시험 21개(고치기 전 코드에서는 13개 실패)를 CI Linux UI·Windows 작업에 추가. 남음: 독립 Windows 원본 미검증, 실제 앞쪽 창 닫기 NOT_RUN.
