@@ -26,7 +26,7 @@ ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
 FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls", ".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
-FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")  # explicitly NOT_APPROVED in build/release_assets_policy.json
+FORBIDDEN_NAMES: tuple[str, ...] = ()  # celestial metadata R1: the two S32 metadata files are staged (release_assets_policy.json)
 ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
 LAYOUTS = ("separate", "inside", "contains")
 MOD_FILES = {"mods/dummy_mod/mod.json": (json.dumps({"id": "dummy_mod", "note": "installer probe sentinel; the game never reads it"}, sort_keys=True) + "\n").encode("utf-8"),
@@ -149,6 +149,75 @@ def _step_bundle(rep: _Report) -> None:
         return
     problems = verify_bundle(root, manifest)
     rep.add("packaged bundle matches the staged manifest", not problems, "; ".join(problems[:10]) or f"{manifest}")
+
+
+def _step_sky_metadata(rep: _Report) -> dict:
+    """The dated sky's own loaders find the S32 catalogue and external manifest in the application folder, and they agree
+    (the manifest's catalogue SHA-256, the strict schema of both). No kernel is needed or opened; nothing is downloaded."""
+    from build.numba_cache import resolve_app_root
+    from game.sky import ext_manifest as M
+    from game.sky import source_catalog as SC
+
+    root = resolve_app_root().resolve()
+    info: dict = {}
+    name = "S32 sky catalogue and external manifest found by the dated sky in the application folder and consistent"
+    try:
+        cat_path, man_path = Path(SC.CATALOG_PATH).resolve(), Path(M.MANIFEST_PATH).resolve()
+        raw = cat_path.read_bytes()
+        man = M.checked(M.load(), SC.loads(raw), raw)
+        info = {"catalogue_sha256": hashlib.sha256(raw).hexdigest(), "manifest_sha256": _sha(man_path),
+                "catalogue_bodies": len(SC.loads(raw)["bodies"]), "manifest_files": len(man["files"])}
+        inside = cat_path.is_relative_to(root) and man_path.is_relative_to(root)
+        rep.add(name, inside, f"{cat_path.relative_to(root) if inside else cat_path} / {man_path.relative_to(root) if inside else man_path}")
+    except Exception as exc:  # noqa: BLE001
+        rep.add(name, False, f"{type(exc).__name__}: {exc}"[:300])
+    return info
+
+
+SKY_DATES = ((1836, 1, 1.5), (1957, 10, 4.0), (2035, 1, 1.0), (2100, 12, 31.0))  # TDB calendar days inside [1836, 2101)
+
+
+def _step_sky_satellites(rep: _Report, env) -> dict:
+    """Optional: only when the person running the check has put the official kernels in two folders and named them
+    (EARTHTOSPACE_SKY_KERNEL_DIR: the DE440 set; EARTHTOSPACE_SKY_SATELLITE_DIR: the five NAIF satellite kernels). Then
+    the packaged dated sky opens the 19 moons with the shipped catalogue and manifest and gives their positions on four
+    dates. Without both folders it is NOT_RUN (no check is added, nothing fails). Never downloads; reports file names and
+    states only, never a folder path. The game's own switch (EARTHTOSPACE_SKY_SATELLITES, default off) is not changed."""
+    from game.engine1.adapters import dated_sky as D
+    from game.sky.provider import ENV_KERNEL_DIR
+    from game.sky.timescale import et_from_tdb_calendar
+
+    kdir, sdir = str(env.get(ENV_KERNEL_DIR, "")).strip(), str(env.get(D.ENV_SATELLITE_DIR, "")).strip()
+    if not (kdir and sdir):
+        return {"status": "NOT_RUN", "why": f"{ENV_KERNEL_DIR} and {D.ENV_SATELLITE_DIR} are not both set (the kernels are external)"}
+    name = "19 satellites: positions on 4 dates from the verified external kernels, with the catalogue's evidence words"
+    src = D.load_source(kdir, satellites=True, satellite_dir=sdir)
+    try:
+        sat = src.satellites
+        info: dict = {"status": "RUN", "satellite_state": sat.state, "files": {}, "dates": []}
+        if sat.sky is None:
+            rep.add(name, False, sat.reason() if src.provider is not None else src.reason)
+            return info
+        info["files"] = {k: f.status for k, f in sorted(sat.sky.files.items())}
+        h, ok = hashlib.sha256(), True
+        for d in SKY_DATES:
+            et = et_from_tdb_calendar(*d)
+            row = {"tdb": f"{d[0]:04d}-{d[1]:02d}-{int(d[2]):02d}", "positions": 0, "evidence": {}}
+            for b in D.SATELLITES:
+                st = sat.sky.body_state(b, et)
+                row["evidence"][st.position_evidence] = row["evidence"].get(st.position_evidence, 0) + 1
+                has = st.position_km is not None
+                ok &= has == (st.position_evidence != "none") and has == (st.position_reason == "")
+                if has:
+                    row["positions"] += 1
+                    h.update(f"{b} {row['tdb']} ".encode() + " ".join(f"{v:.3f}" for v in st.position_km).encode() + b"\n")
+            info["dates"].append(row)
+        info["positions_sha256"] = h.hexdigest()  # km rounded to 1 m: the same on any machine with the same files
+        ok &= all(r["positions"] == len(D.SATELLITES) for r in info["dates"])
+        rep.add(name, ok, "; ".join(f"{r['tdb']}: {r['positions']}/{len(D.SATELLITES)} {r['evidence']}" for r in info["dates"]))
+        return info
+    finally:
+        D.release_source(src)
 
 
 def _step_themes(rep: _Report, env, first: bool) -> None:
@@ -338,6 +407,8 @@ def run_selftest(environ=None) -> int:
             result["paths"] = _step_paths(rep, env)
             _step_resources(rep)
             _step_bundle(rep)
+            result["sky_metadata"] = _step_sky_metadata(rep)
+            result["sky_satellites"] = _step_sky_satellites(rep, env)
             cache_ctx = _step_cache_run(rep, env)
             _step_themes(rep, env, first)
             _step_settings(rep, env, first)
