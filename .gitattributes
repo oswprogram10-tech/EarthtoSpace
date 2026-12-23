@@ -15,3 +15,5 @@ tests/data/m4_2_1a/** -text
 # Earth source proof and binding manifests are byte-pinned.
 docs/sb05/*.tsv -text
 data/review/*.json -text
+# Celestial metadata R1: the GLB release manifest is compared byte for byte with what the generator writes: never convert.
+build/body_glb_release_manifest.json -text

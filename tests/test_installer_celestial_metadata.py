@@ -338,3 +338,10 @@ def test_the_installer_ci_checks_the_pinned_metadata_and_the_glb_allowlist_in_th
     assert f"'dist\\stable_app\\_internal\\assets\\sky\\s32_source_catalog.json' = '{CAT_SHA}'" in ci
     assert f"'dist\\stable_app\\_internal\\assets\\sky\\s32_ext_manifest.json' = '{MAN_SHA}'" in ci
     assert ci.count("tests/test_installer_celestial_metadata.py") == 2  # Linux and Windows test lists
+
+
+def test_the_glb_release_manifest_is_never_line_converted_on_checkout():
+    # A Windows checkout with core.autocrlf would otherwise hold CRLF bytes and fail the byte-for-byte comparison.
+    attrs = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    assert "build/body_glb_release_manifest.json -text" in attrs
+    assert b"\r" not in gl.MANIFEST_PATH.read_bytes()
