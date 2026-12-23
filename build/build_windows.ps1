@@ -107,6 +107,10 @@ if ($Tool -eq "nuitka") {
     }
 } elseif ($Target -eq "stable") {
     # Stable candidate: data, assets and the built-in theme come from the staged set, not from the working folders.
+    # PyYAML is a developer-only test dependency (pyproject [dev]); numba.core.config and numpy.__config__ import it only when it is
+    # installed, so a build from a developer environment bundled it (yaml + its C extension). The game never uses it, and a bundled
+    # copy would let Numba read a .numba_config.yaml from the working folder: it is excluded explicitly in both PyInstaller builds,
+    # and tools/audit_release_payload.py refuses it as a file or a frozen module (installer report guard R3).
     $PyWork = Join-Path $ProjectRoot "dist\_pyinstaller_work\$AppName"
     & $PythonExe -m PyInstaller `
         --noconfirm `
@@ -128,6 +132,8 @@ if ($Tool -eq "nuitka") {
         --hidden-import "glcontext" `
         --hidden-import "msgpack" `
         --hidden-import "zstandard" `
+        --exclude-module "yaml" `
+        --exclude-module "_yaml" `
         "$EntryScript"
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller build failed."
@@ -173,6 +179,8 @@ if ($Tool -eq "nuitka") {
         --hidden-import "glcontext" `
         --hidden-import "msgpack" `
         --hidden-import "zstandard" `
+        --exclude-module "yaml" `
+        --exclude-module "_yaml" `
         "$EntryScript"
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller build failed."
