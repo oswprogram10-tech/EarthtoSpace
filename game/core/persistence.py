@@ -137,6 +137,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _power_encode(state)
             continue
+        if f.name == "m5b_frontier":
+            if val:  # M5-B new worlds block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.space.frontier import encode as _frontier_encode
+
+                payload[f.name] = _frontier_encode(state)
+            continue
         if f.name == "m46_resources":
             if val:  # M4-6 resource discovery block; OFF writes nothing (OFF saves stay byte-identical)
                 from game.history.resource_discovery import encode as _resource_encode
@@ -183,7 +189,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m46_resources"):
+                                                  "m5b_settlement", "m5b_power", "m46_resources", "m5b_frontier"):
             continue
         raw = payload[f.name]
         try:
@@ -260,6 +266,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m5b_power = _power_decode(payload["m5b_power"], state)
         except (PowerRulesError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"[잘못된 저장] 전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m5b_frontier"):
+        from game.space.frontier import FrontierError, decode as _frontier_decode
+
+        try:
+            state.m5b_frontier = _frontier_decode(payload["m5b_frontier"], state)
+        except (FrontierError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"새 천체 개척 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m46_resources"):
         from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
 
@@ -655,6 +668,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.history.resource_discovery import wrap as _resource_wrap
 
         payload = _resource_wrap(core, payload)
+    elif core.state.m5b_frontier:
+        # ETS-M5B-SOLID-WORLD-EXPANSION-R1: its own envelope too (never a normal format-6 save)
+        from game.space.frontier import wrap as _frontier_wrap
+
+        payload = _frontier_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     from game.atomic_io import atomic_write_bytes  # installer foundation: same bytes, but a failed write keeps the old save
@@ -725,6 +743,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _rd.is_payload(payload) or _rd.raw_marks_envelope(raw_bytes):
         # ETS-M46 resource discovery: decoded again with the same repeated-key check (other saves: unchanged)
         payload = _rd.strict_unpack(raw_bytes)
+    from game.space import frontier as _frontier
+
+    if _frontier.is_payload(payload) or _frontier.raw_marks_envelope(raw_bytes):
+        # ETS-M5B new worlds: decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _frontier.strict_unpack(raw_bytes)
 
     from game.core import experiment_save as _xs
 
@@ -734,10 +757,13 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    resource_player = power_player = False
+    resource_player = power_player = frontier_player = False
     if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
+    elif _frontier.is_payload(payload):  # ETS-M5B new worlds envelope: only a session with the same worlds and policy
+        payload, player = _frontier.unwrap(payload, experiment)
+        frontier_player = True
     elif _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
         payload, player = _bp.unwrap(payload, experiment)
         pilot_player = True
@@ -775,6 +801,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
         # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
         raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
+    if not frontier_player and isinstance(payload, dict) and "m5b_frontier" in payload:
+        # a new-worlds block outside its own envelope is never opened
+        raise SaveLoadError(_frontier.MSG_PLAIN_BLOCK)
     if not resource_player and isinstance(payload, dict) and "m46_resources" in payload:
         # a resource discovery block outside its own envelope is never opened
         raise SaveLoadError(_rd.MSG_PLAIN_BLOCK)
@@ -814,6 +843,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         player_row = -1
     elif resource_player:
         player_row = _rd.resolve_player(state, player)
+    elif frontier_player:
+        player_row = _settle.resolve_player(state, player)
     elif pilot_player:
         player_row = _bp.resolve_player(state, player)
     elif journal_player:

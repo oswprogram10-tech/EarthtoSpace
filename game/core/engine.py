@@ -46,6 +46,7 @@ from game.core.commands import (
     ResolveIndependenceCommand,
     SelectTechCommand,
     SetTaxRateCommand,
+    FrontierCommand,
     SettlementCommand,
     StartLawCommand,
     TreatyActionCommand,
@@ -119,6 +120,7 @@ from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_
 from game.space.leases import advance_leases_week, cancel_lease_treaty, sign_lease_treaty
 from game.space.missions import advance_missions_week, start_mission
 from game.space import arcadia_flow as _arcadia
+from game.space import frontier as _frontier
 from game.space import settlement as _settle
 from game.space.tech import (
     advance_research_week,
@@ -456,6 +458,7 @@ class SimulationCore:
         m5b_combined: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
+        m5b_frontier: bool | str | Path | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -463,7 +466,8 @@ class SimulationCore:
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
-                                         resource_discovery=resource_discovery, resource_data=resource_data)
+                                         resource_discovery=resource_discovery, resource_data=resource_data,
+                                         m5b_frontier=m5b_frontier)
         return cls(state)
 
     @property
@@ -944,6 +948,15 @@ class SimulationCore:
                 self.last_week_events.extend(evs)
                 applied.append(cmd)
 
+            elif isinstance(cmd, FrontierCommand):
+                # ETS-M5B-SOLID-WORLD-EXPANSION-R1 (OFF: refused, nothing changes); one rule: game.space.frontier.check
+                code, evs = _frontier.apply_command(st, cid, self.player_country_id, cmd, host_credits)
+                if code != _frontier.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
             elif isinstance(cmd, SelectTechCommand):
                 # D01: the canonical research rule (prerequisites, era, ownership) from game/space/tech.py.
                 # A refused order leaves the current research and all progress untouched.
@@ -1369,6 +1382,7 @@ class SimulationCore:
                         gid_s = str(gid)
                         mats_buf[gid_s] = float(mats_buf.get(gid_s, 0.0)) + alloc
 
+        frontier_regions = _frontier.site_regions(st) if st.m5b_frontier else frozenset()
         remaining_queue: list[dict] = []
         for item in ordered_items:
             cid = int(item["country_id"])
@@ -1526,6 +1540,8 @@ class SimulationCore:
                 lunar_base = (int(st.start_year) == M5B_LUNAR_BASE_START_YEAR
                               and 0 <= b_region < len(st.region_idx_to_code)
                               and st.region_idx_to_code[b_region] in M5B_LUNAR_BASE_CODES)
+                if frontier_regions:  # ETS-M5B worlds founded in play: same rule (nobody appears in a new building)
+                    lunar_base = lunar_base or b_region in frontier_regions
                 idle_by_prof = (self._idle_workers_by_profession(b_region)
                                 if old_lvl > 0 or lunar_base else None)
                 for p in range(PROFESSION_COUNT):
@@ -1704,6 +1720,8 @@ class SimulationCore:
         if st.m45_relief:
             # ETS-M45: relief cargo is not part of the stricken region's normal inventory position (existing rule)
             self.last_week_events.extend(_relief.after_orders(st))
+        if st.m5b_frontier:
+            _frontier.hold_small_loads(st)  # ETS-M5B worlds founded in play: only real loads leave on their long legs
         marks.append(("s3_orders", _now()))
 
         # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
@@ -1787,6 +1805,9 @@ class SimulationCore:
             # R3: then the habitation modules, never at the cost of oxygen/water (test base only)
             self.last_week_events.extend(_settle.prioritize_habitation(st))
             self.last_week_events.extend(_settle.advance_week(st))
+        if st.m5b_frontier:
+            # ETS-M5B-SOLID-WORLD-EXPANSION-R1 (ON only): the same passenger step for each base founded in play
+            self.last_week_events.extend(_frontier.advance_week(st))
         marks.append(("s8_pops", _now()))
 
         if st.pol21:

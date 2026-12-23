@@ -270,7 +270,13 @@ def is_on(state) -> bool:
 
 
 def site_of_variant(variant) -> Site | None:
-    return next((s for s in SITES if s.variant == variant), None)
+    s = next((s for s in SITES if s.variant == variant), None)
+    if s is None and isinstance(variant, str) and variant.startswith("m5b_frontier_site:"):
+        # a base founded in play (game.space.frontier keeps its block and lends it to these rules; never a start)
+        from game.space.frontier import site_of_variant as _frontier_site
+
+        s = _frontier_site(variant)
+    return s
 
 
 def site_spec(state) -> Site:
@@ -290,7 +296,7 @@ def maybe_enable(state, requested: bool | str | None, scenario_id: str) -> None:
     ``ARCADIA_VARIANT``); a wrong scenario or an unknown variant is refused."""
     if not requested:
         return
-    site = SHACKLETON if requested is True else site_of_variant(requested)
+    site = SHACKLETON if requested is True else next((s for s in SITES if s.variant == requested), None)
     if site is None:
         raise SettlementError(f"알 수 없는 시작 방식입니다: {requested!r}")
     if scenario_id != SCENARIO_2035:

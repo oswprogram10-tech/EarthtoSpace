@@ -311,13 +311,17 @@ def _resolve_stockpile_launch_region(state: SimState, cid: int, eff_site_id: int
 
 
 def start_mission(
-    state: SimState, cmd: LaunchMissionCommand, host_credits: list[tuple[int, float]] | None = None
+    state: SimState, cmd: LaunchMissionCommand, host_credits: list[tuple[int, float]] | None = None,
+    *, world_body: str = "", min_weeks: int = 0,
 ) -> dict | None:
     """Validate slots, prerequisites, launchpad auth, propellants/modules & funds, then launch.
 
     host_credits: when given, the payment for a leased site's stock is queued here as (host, amount)
     and credited by the caller after all of the week's commands, so the host's own launch checks in the
     same week do not depend on which country's command runs first.
+
+    world_body (ETS-M5B new worlds only): the same mission, cost and reliability flown to a body that has no region; it
+    takes at least min_weeks (the real trip) and earns no prestige or milestone of the mission's own destination.
     """
     cid = int(cmd.country_id)
     if not (0 <= cid < state.country_id.shape[0]):
@@ -376,7 +380,7 @@ def start_mission(
     state.country_missions_launched[cid] += 1
 
     target_r_idx = int(cmd.target_region_id)
-    if target_r_idx < 0:
+    if target_r_idx < 0 and not world_body:
         spec = ALL_MISSION_SPECS.get(cmd.mission_id)
         if spec is not None and spec.default_target_code in state.region_code_to_idx:
             target_r_idx = state.region_code_to_idx[spec.default_target_code]
@@ -395,6 +399,10 @@ def start_mission(
         "prestige_reward": float(preview.prestige_reward),
         "started_week": int(state.current_week),
     }
+    if world_body:
+        weeks = max(int(min_weeks), int(preview.duration_weeks))
+        mission_entry.update({"world_body": world_body, "target_region_id": -1, "remaining_weeks": weeks,
+                              "total_weeks": weeks, "prestige_reward": 0.0})
     state.active_missions.append(mission_entry)
     return mission_entry
 
@@ -468,7 +476,15 @@ def advance_missions_week(state: SimState) -> list[dict]:
             milestone_awarded = ""
             crewed_failure = False
 
-            if success and 0 <= cid < state.country_id.shape[0]:
+            if m.get("world_body"):
+                # ETS-M5B: a survey of a world without a region marks that world only (no region, milestone or prestige)
+                from game.space.frontier import survey_ended
+
+                survey_ended(state, m, success)
+                if success and spec is not None and spec.exp_category != EXP_LAUNCH \
+                        and state.country_mission_exp.shape[0] > cid:
+                    state.country_mission_exp[cid, spec.exp_category] += 1
+            elif success and 0 <= cid < state.country_id.shape[0]:
                 state.country_prestige[cid] += float(m["prestige_reward"])
                 if spec is not None and spec.exp_category != EXP_LAUNCH and state.country_mission_exp.shape[0] > cid:
                     state.country_mission_exp[cid, spec.exp_category] += 1

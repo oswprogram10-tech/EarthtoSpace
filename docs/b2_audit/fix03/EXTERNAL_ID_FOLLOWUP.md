@@ -47,6 +47,7 @@
 | `core/snapshot.py` | 읽기 전용 사본 | AI는 길이만 읽음 |
 | `core/state.py` | 빈 상태를 만들 때 0..n-1 | 영향 없음 |
 | `geo/regions.py` | 지역 분할 번호 매기기(최댓값 + 1) | 번호 부여 |
+| `space/frontier.py` | 새 천체 거점 시설 번호 매기기(최댓값 + 1, 기본 꺼짐) | 번호 부여, 이 번호로 찾는 코드 없음 |
 | `population/lifecycle.py` | 추가 번호 매기기(행 수), 여유 버퍼 | 번호 부여(충돌의 원인) |
 | `ui/panels/region_inspector.py` | `facility_id = BuildingSummary.bldg_id` | 이 값은 `state_diff`의 행 번호이고, 시나리오 ID가 아님 |
 
