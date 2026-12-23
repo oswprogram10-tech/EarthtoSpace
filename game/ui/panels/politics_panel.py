@@ -287,7 +287,13 @@ class PoliticsPanel(QWidget):
         rel_box = QGroupBox("자치 정부 해방 (Release Subject)")
         rel_l = QVBoxLayout(rel_box)
         r1 = QHBoxLayout()
+        # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: the list is always the shown game's own regions. Only the first list of a
+        # new game starts on its first region; a chosen region that is gone (or belonged to the game before a load) leaves
+        # nothing chosen, never a neighbour.
         self._rel_region_combo = QComboBox()
+        self._rel_region_combo.setPlaceholderText("거점을 고르세요")
+        self._rel_first_list = True
+        self._rel_region_combo.currentIndexChanged.connect(self._on_release_choice)
         self._rel_type_combo = QComboBox()
         self._rel_type_combo.addItem("자치령 (DOMINION)", "DOMINION")
         self._rel_type_combo.addItem("괴뢰국 (PUPPET)", "PUPPET")
@@ -303,6 +309,8 @@ class PoliticsPanel(QWidget):
         rel_btn = QPushButton("해방 실행")
         rel_btn.setObjectName("PrimaryAction")
         rel_btn.clicked.connect(self._on_release_subject)
+        rel_btn.setEnabled(False)
+        self._rel_btn = rel_btn
         r2.addWidget(self._play_as_chk)
         r2.addStretch(1)
         r2.addWidget(rel_btn)
@@ -687,11 +695,7 @@ class PoliticsPanel(QWidget):
             self._colony_table.selectRow(again)
         self._on_colony_selection()
 
-        rels = diff.politics.releasable_regions
-        if self._rel_region_combo.count() != len(rels):
-            self._rel_region_combo.clear()
-            for rid, rname in rels:
-                self._rel_region_combo.addItem(rname, rid)
+        self._update_release_list(diff.politics.releasable_regions)
 
     def _on_apply_tax(self) -> None:
         if self._diff is None:
@@ -1237,10 +1241,47 @@ class PoliticsPanel(QWidget):
             )
         )
 
+    def _update_release_list(self, rels) -> None:
+        """Show exactly these (region_id, name) pairs; the player's choice stays only on the same region."""
+        combo = self._rel_region_combo
+        if [(combo.itemData(i), combo.itemText(i)) for i in range(combo.count())] != list(rels):
+            chosen = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            for rid, rname in rels:
+                combo.addItem(rname, rid)
+            if self._rel_first_list:
+                combo.setCurrentIndex(0)  # (Qt chooses nothing by itself in a list with a placeholder text)
+            else:
+                combo.setCurrentIndex(combo.findData(chosen) if chosen is not None else -1)
+            combo.blockSignals(False)
+        if rels:
+            self._rel_first_list = False
+        self._on_release_choice()
+
+    def forget_region_choices(self) -> None:
+        """Another save replaced the game: no region chosen in the old one (release list, crisis table) stays chosen, and
+        nothing can be ordered until the loaded game's own screen arrives and the player chooses there."""
+        self._rel_first_list = False
+        self._update_release_list(())
+        self._colony_table.clearSelection()
+        self._on_colony_selection()
+
+    def _release_target(self) -> int | None:
+        """The chosen region, only while the shown game lists it as one the player can release."""
+        rid = self._rel_region_combo.currentData()
+        if self._diff is None or rid is None:
+            return None
+        chosen = (int(rid), self._rel_region_combo.currentText())
+        return chosen[0] if chosen in self._diff.politics.releasable_regions else None
+
+    def _on_release_choice(self, *_a) -> None:
+        self._rel_btn.setEnabled(self._release_target() is not None)
+
     def _on_release_subject(self) -> None:
-        if self._diff is None or self._rel_region_combo.count() == 0:
+        rid = self._release_target()  # checked again at the click, not only through the button's enabled state
+        if rid is None or self._diff is None:
             return
-        rid = int(self._rel_region_combo.currentData())
         rtype = str(self._rel_type_combo.currentData() or "DOMINION")
         self.command_emitted.emit(
             ReleaseRegionCommand(
