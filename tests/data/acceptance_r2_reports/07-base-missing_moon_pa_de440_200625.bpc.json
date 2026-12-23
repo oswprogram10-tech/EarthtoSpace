@@ -1,0 +1,650 @@
+{
+ "selftest": "ets-installer-selftest/2",
+ "start": "1",
+ "nonce": "b7bfdfe0a7994d8a9f3f83047eee52cb",
+ "requested_sky_case": "base-missing:moon_pa_de440_200625.bpc",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "stage_manifest": {
+   "source_commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+   "source_tree": "565ec4d7e4ccc91d408fa421e199816dfd6c3376",
+   "tree_sha256": "26de7e5592ba16b481b114be841722d6e19754ecadd0cd680a8a468977b82134",
+   "files": 205
+  },
+  "stage_manifest_sha256": "3889dd4a4a0c572d0e54c69938f2e0e3ce379b16c2aa978315e642f3afe08ab8"
+ },
+ "paths": {
+  "cwd": "<tmp>",
+  "frozen": true,
+  "executable": "<work>/pyi/r2/inst/EarthtoSpace",
+  "app_root": "<work>/pyi/r2/inst/_internal",
+  "install_root": "<work>/pyi/r2/inst",
+  "user_data_root": "<tmp>"
+ },
+ "sky_metadata": {
+  "catalogue_sha256": "640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf",
+  "manifest_sha256": "300c8e1f809cb7177f20e63ba89d9c5fcfd9beeb7e26a94470db7c89ee2db61d",
+  "catalogue_bodies": 32,
+  "manifest_files": 8
+ },
+ "sky_case": {
+  "case": "base-missing:moon_pa_de440_200625.bpc",
+  "kernel_dir_set": true,
+  "satellite_dir_set": true,
+  "satellite_switch": true,
+  "kernel_status": {
+   "code": "FILE_MISSING",
+   "files": {
+    "de440.bsp": "OK",
+    "pck00011.tpc": "OK",
+    "moon_pa_de440_200625.bpc": "MISSING",
+    "moon_de440_250416.tf": "OK"
+   }
+  },
+  "base_reason": "천체력 자료(JPL 커널) 파일이 없음 1개: moon_pa_de440_200625.bpc",
+  "satellite_state": "NO_BASE",
+  "satellite_reason": "켜짐 · 기본 천체력(DE440 등 4개 파일)이 없어 위성도 그리지 않음",
+  "satellite_files": {},
+  "report_text_sha256": "a54a6423138f3dc4265f6e8848674bd89f6765db28eb2f3c5953cdf2506bbbf0",
+  "dates": [
+   {
+    "tdb": "1836-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "1957-10-04",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2035-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2100-12-31",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   }
+  ],
+  "families": {
+   "mar099.bsp": 2,
+   "jup365.bsp": 4,
+   "sat441.bsp": 7,
+   "ura184_part-3.bsp": 5,
+   "nep098_part-1.bsp": 1
+  },
+  "problems": []
+ },
+ "cache": {
+  "frozen": true,
+  "locators": [
+   "PackagedCacheLocator"
+  ],
+  "files_before": 4,
+  "files_after_first_use": 86,
+  "first_use_seconds": 48.51,
+  "files": [
+   {
+    "name": "game.core.indexes/indexes.build_csr-26.py312.1.nbc",
+    "bytes": 52983,
+    "mtime_ns": 1798019521647557353
+   },
+   {
+    "name": "game.core.indexes/indexes.build_csr-26.py312.2.nbc",
+    "bytes": 52796,
+    "mtime_ns": 1798019521982375742
+   },
+   {
+    "name": "game.core.indexes/indexes.build_csr-26.py312.nbi",
+    "bytes": 2815,
+    "mtime_ns": 1798019521981833728
+   },
+   {
+    "name": "game.core.indexes/indexes.build_edge_incidence-64.py312.1.nbc",
+    "bytes": 59648,
+    "mtime_ns": 1798019527189842413
+   },
+   {
+    "name": "game.core.indexes/indexes.build_edge_incidence-64.py312.nbi",
+    "bytes": 1603,
+    "mtime_ns": 1798019527189541017
+   },
+   {
+    "name": "game.core.indexes/indexes.build_market_good_csr-95.py312.1.nbc",
+    "bytes": 67366,
+    "mtime_ns": 1798019531974407320
+   },
+   {
+    "name": "game.core.indexes/indexes.build_market_good_csr-95.py312.nbi",
+    "bytes": 1665,
+    "mtime_ns": 1798019531974055148
+   },
+   {
+    "name": "game.core.indexes/indexes.lookup_keys-47.py312.1.nbc",
+    "bytes": 35068,
+    "mtime_ns": 1798019521815229496
+   },
+   {
+    "name": "game.core.indexes/indexes.lookup_keys-47.py312.nbi",
+    "bytes": 1554,
+    "mtime_ns": 1798019521815007121
+   },
+   {
+    "name": "game.core.rng/rng.rng_float64-28.py312.1.nbc",
+    "bytes": 14324,
+    "mtime_ns": 1798019519579670437
+   },
+   {
+    "name": "game.core.rng/rng.rng_float64-28.py312.nbi",
+    "bytes": 1728,
+    "mtime_ns": 1798019519579505736
+   },
+   {
+    "name": "game.core.rng/rng.splitmix64_next-17.py312.1.nbc",
+    "bytes": 10690,
+    "mtime_ns": 1798019519535295297
+   },
+   {
+    "name": "game.core.rng/rng.splitmix64_next-17.py312.nbi",
+    "bytes": 1601,
+    "mtime_ns": 1798019519535128686
+   },
+   {
+    "name": "game.core.snapshot/snapshot._pop_aggregates-15.py312.1.nbc",
+    "bytes": 41258,
+    "mtime_ns": 1798019569026612420
+   },
+   {
+    "name": "game.core.snapshot/snapshot._pop_aggregates-15.py312.nbi",
+    "bytes": 2034,
+    "mtime_ns": 1798019569026392046
+   },
+   {
+    "name": "game.economy.accounting/accounting._public_spending_serial-83.py312.1.nbc",
+    "bytes": 101379,
+    "mtime_ns": 1798019564581325767
+   },
+   {
+    "name": "game.economy.accounting/accounting._public_spending_serial-83.py312.nbi",
+    "bytes": 2162,
+    "mtime_ns": 1798019564581041572
+   },
+   {
+    "name": "game.economy.accounting/accounting._recirculate_savings_serial-172.py312.1.nbc",
+    "bytes": 44395,
+    "mtime_ns": 1798019564067387942
+   },
+   {
+    "name": "game.economy.accounting/accounting._recirculate_savings_serial-172.py312.nbi",
+    "bytes": 1836,
+    "mtime_ns": 1798019564067171571
+   },
+   {
+    "name": "game.economy.accounting/accounting._stage7_compute_pnl_parallel-282.py312.1.nbc",
+    "bytes": 95551,
+    "mtime_ns": 1798019563268423187
+   },
+   {
+    "name": "game.economy.accounting/accounting._stage7_compute_pnl_parallel-282.py312.nbi",
+    "bytes": 2168,
+    "mtime_ns": 1798019563268166710
+   },
+   {
+    "name": "game.economy.accounting/accounting._stage7_distribute_transfers_serial-421.py312.1.nbc",
+    "bytes": 88917,
+    "mtime_ns": 1798019563879213484
+   },
+   {
+    "name": "game.economy.accounting/accounting._stage7_distribute_transfers_serial-421.py312.nbi",
+    "bytes": 2082,
+    "mtime_ns": 1798019563878913508
+   },
+   {
+    "name": "game.economy.accounting/accounting.earth_grid_contract_value-77.py312.1.nbc",
+    "bytes": 18869,
+    "mtime_ns": 1798019542590591296
+   },
+   {
+    "name": "game.economy.accounting/accounting.earth_grid_contract_value-77.py312.nbi",
+    "bytes": 1721,
+    "mtime_ns": 1798019542590351298
+   },
+   {
+    "name": "game.economy.accounting/accounting.space_upkeep_contract_value-46.py312.1.nbc",
+    "bytes": 34291,
+    "mtime_ns": 1798019542479355956
+   },
+   {
+    "name": "game.economy.accounting/accounting.space_upkeep_contract_value-46.py312.2.nbc",
+    "bytes": 34262,
+    "mtime_ns": 1798019564241752674
+   },
+   {
+    "name": "game.economy.accounting/accounting.space_upkeep_contract_value-46.py312.nbi",
+    "bytes": 3226,
+    "mtime_ns": 1798019564241435551
+   },
+   {
+    "name": "game.economy.escrow/escrow._credit_owner_entity-31.py312.1.nbc",
+    "bytes": 29936,
+    "mtime_ns": 1798019521015293773
+   },
+   {
+    "name": "game.economy.escrow/escrow._credit_owner_entity-31.py312.nbi",
+    "bytes": 1618,
+    "mtime_ns": 1798019521015123674
+   },
+   {
+    "name": "game.economy.escrow/escrow._phase_penalty_escrow-24.py312.1.nbc",
+    "bytes": 13050,
+    "mtime_ns": 1798019520446786299
+   },
+   {
+    "name": "game.economy.escrow/escrow._phase_penalty_escrow-24.py312.nbi",
+    "bytes": 1489,
+    "mtime_ns": 1798019520446634949
+   },
+   {
+    "name": "game.economy.escrow/escrow._stage1_advance_multihop_and_mark-49.py312.1.nbc",
+    "bytes": 78794,
+    "mtime_ns": 1798019520793691889
+   },
+   {
+    "name": "game.economy.escrow/escrow._stage1_advance_multihop_and_mark-49.py312.nbi",
+    "bytes": 2094,
+    "mtime_ns": 1798019520793460355
+   },
+   {
+    "name": "game.economy.escrow/escrow._stage1_apply_escrows_serial-138.py312.1.nbc",
+    "bytes": 80691,
+    "mtime_ns": 1798019521287212626
+   },
+   {
+    "name": "game.economy.escrow/escrow._stage1_apply_escrows_serial-138.py312.nbi",
+    "bytes": 2065,
+    "mtime_ns": 1798019521286953470
+   },
+   {
+    "name": "game.economy.escrow/escrow.dispatch_escrow_cargo_numba-222.py312.1.nbc",
+    "bytes": 60823,
+    "mtime_ns": 1798019543822456616
+   },
+   {
+    "name": "game.economy.escrow/escrow.dispatch_escrow_cargo_numba-222.py312.nbi",
+    "bytes": 2072,
+    "mtime_ns": 1798019543822178656
+   },
+   {
+    "name": "game.economy.escrow/escrow.stage6_release_reserved_cash_kernel-291.py312.1.nbc",
+    "bytes": 17090,
+    "mtime_ns": 1798019561067205951
+   },
+   {
+    "name": "game.economy.escrow/escrow.stage6_release_reserved_cash_kernel-291.py312.nbi",
+    "bytes": 1570,
+    "mtime_ns": 1798019561066984871
+   },
+   {
+    "name": "game.economy.infrastructure/infrastructure._local_clearing_price-28.py312.1.nbc",
+    "bytes": 15542,
+    "mtime_ns": 1798019522443007587
+   },
+   {
+    "name": "game.economy.infrastructure/infrastructure._local_clearing_price-28.py312.nbi",
+    "bytes": 1449,
+    "mtime_ns": 1798019522442784909
+   },
+   {
+    "name": "game.economy.infrastructure/infrastructure.stage2_tiered_infrastructure_kernel-43.py312.1.nbc",
+    "bytes": 129481,
+    "mtime_ns": 1798019526757402677
+   },
+   {
+    "name": "game.economy.infrastructure/infrastructure.stage2_tiered_infrastructure_kernel-43.py312.nbi",
+    "bytes": 2260,
+    "mtime_ns": 1798019526757090256
+   },
+   {
+    "name": "game.economy.market/market._strategic_export_reserve_table-133.py312.1.nbc",
+    "bytes": 89539,
+    "mtime_ns": 1798019543014326400
+   },
+   {
+    "name": "game.economy.market/market._strategic_export_reserve_table-133.py312.nbi",
+    "bytes": 2091,
+    "mtime_ns": 1798019543012347890
+   },
+   {
+    "name": "game.economy.market/market._top_up_reserved_cash-94.py312.1.nbc",
+    "bytes": 25211,
+    "mtime_ns": 1798019542136982932
+   },
+   {
+    "name": "game.economy.market/market._top_up_reserved_cash-94.py312.nbi",
+    "bytes": 1621,
+    "mtime_ns": 1798019542136713059
+   },
+   {
+    "name": "game.economy.market/market._trade_law_tariffs-121.py312.1.nbc",
+    "bytes": 12039,
+    "mtime_ns": 1798019541871663888
+   },
+   {
+    "name": "game.economy.market/market._trade_law_tariffs-121.py312.nbi",
+    "bytes": 1445,
+    "mtime_ns": 1798019541871405541
+   },
+   {
+    "name": "game.economy.market/market.compute_clearing_price-78.py312.1.nbc",
+    "bytes": 15446,
+    "mtime_ns": 1798019541998543929
+   },
+   {
+    "name": "game.economy.market/market.compute_clearing_price-78.py312.nbi",
+    "bytes": 1442,
+    "mtime_ns": 1798019541998359330
+   },
+   {
+    "name": "game.economy.market/market.compute_effective_surcharge-66.py312.1.nbc",
+    "bytes": 10471,
+    "mtime_ns": 1798019543287884203
+   },
+   {
+    "name": "game.economy.market/market.compute_effective_surcharge-66.py312.nbi",
+    "bytes": 1489,
+    "mtime_ns": 1798019543287721485
+   },
+   {
+    "name": "game.economy.market/market.compute_latitude_multiplier-59.py312.1.nbc",
+    "bytes": 10344,
+    "mtime_ns": 1798019543246690572
+   },
+   {
+    "name": "game.economy.market/market.compute_latitude_multiplier-59.py312.nbi",
+    "bytes": 1443,
+    "mtime_ns": 1798019543246510042
+   },
+   {
+    "name": "game.economy.market/market.compute_phase_penalty-51.py312.1.nbc",
+    "bytes": 13115,
+    "mtime_ns": 1798019543191482549
+   },
+   {
+    "name": "game.economy.market/market.compute_phase_penalty-51.py312.nbi",
+    "bytes": 1489,
+    "mtime_ns": 1798019543191293340
+   },
+   {
+    "name": "game.economy.market/market.stage4_clear_markets_and_trade_kernel-196.py312.1.nbc",
+    "bytes": 1159391,
+    "mtime_ns": 1798019559044757570
+   },
+   {
+    "name": "game.economy.market/market.stage4_clear_markets_and_trade_kernel-196.py312.nbi",
+    "bytes": 2680,
+    "mtime_ns": 1798019559043256213
+   },
+   {
+    "name": "game.economy.orders/orders.space_reorder_levels-36.py312.1.nbc",
+    "bytes": 15095,
+    "mtime_ns": 1798019527586300924
+   },
+   {
+    "name": "game.economy.orders/orders.space_reorder_levels-36.py312.nbi",
+    "bytes": 1440,
+    "mtime_ns": 1798019527585862099
+   },
+   {
+    "name": "game.economy.orders/orders.stage3_aggregate_orders_kernel-48.py312.1.nbc",
+    "bytes": 186987,
+    "mtime_ns": 1798019528917836748
+   },
+   {
+    "name": "game.economy.orders/orders.stage3_aggregate_orders_kernel-48.py312.nbi",
+    "bytes": 2317,
+    "mtime_ns": 1798019528917348647
+   },
+   {
+    "name": "game.economy.production/production._stage5_commit_outputs_serial-84.py312.1.nbc",
+    "bytes": 47804,
+    "mtime_ns": 1798019560242805947
+   },
+   {
+    "name": "game.economy.production/production._stage5_commit_outputs_serial-84.py312.nbi",
+    "bytes": 1953,
+    "mtime_ns": 1798019560242441018
+   },
+   {
+    "name": "game.economy.production/production._stage5_compute_building_outputs_parallel-19.py312.1.nbc",
+    "bytes": 58490,
+    "mtime_ns": 1798019559962633556
+   },
+   {
+    "name": "game.economy.production/production._stage5_compute_building_outputs_parallel-19.py312.nbi",
+    "bytes": 2046,
+    "mtime_ns": 1798019559962216835
+   },
+   {
+    "name": "game.population.baskets/baskets._aggregate_pop_orders_to_markets_serial-181.py312.1.nbc",
+    "bytes": 29959,
+    "mtime_ns": 1798019531377977666
+   },
+   {
+    "name": "game.population.baskets/baskets._aggregate_pop_orders_to_markets_serial-181.py312.nbi",
+    "bytes": 1799,
+    "mtime_ns": 1798019531377561610
+   },
+   {
+    "name": "game.population.baskets/baskets._build_supply_presence_mask-205.py312.1.nbc",
+    "bytes": 52791,
+    "mtime_ns": 1798019529270935898
+   },
+   {
+    "name": "game.population.baskets/baskets._build_supply_presence_mask-205.py312.nbi",
+    "bytes": 1827,
+    "mtime_ns": 1798019529270570639
+   },
+   {
+    "name": "game.population.baskets/baskets._compute_pop_orders_parallel-71.py312.1.nbc",
+    "bytes": 72965,
+    "mtime_ns": 1798019531188555435
+   },
+   {
+    "name": "game.population.baskets/baskets._compute_pop_orders_parallel-71.py312.nbi",
+    "bytes": 2218,
+    "mtime_ns": 1798019531188070984
+   },
+   {
+    "name": "game.population.baskets/baskets.sol_tier_multiplier-58.py312.1.nbc",
+    "bytes": 17048,
+    "mtime_ns": 1798019529459989522
+   },
+   {
+    "name": "game.population.baskets/baskets.sol_tier_multiplier-58.py312.nbi",
+    "bytes": 1436,
+    "mtime_ns": 1798019529459737724
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage6_commit_ls_consumed_serial-87.py312.1.nbc",
+    "bytes": 18580,
+    "mtime_ns": 1798019560997237360
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage6_commit_ls_consumed_serial-87.py312.nbi",
+    "bytes": 1689,
+    "mtime_ns": 1798019560997045600
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage6_life_support_parallel-31.py312.1.nbc",
+    "bytes": 46991,
+    "mtime_ns": 1798019560922247775
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage6_life_support_parallel-31.py312.nbi",
+    "bytes": 1948,
+    "mtime_ns": 1798019560920348530
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage8_aggregate_regions_serial-206.py312.1.nbc",
+    "bytes": 40817,
+    "mtime_ns": 1798019566073242643
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage8_aggregate_regions_serial-206.py312.nbi",
+    "bytes": 1897,
+    "mtime_ns": 1798019566073016654
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage8_pops_parallel-103.py312.1.nbc",
+    "bytes": 65999,
+    "mtime_ns": 1798019565902358955
+   },
+   {
+    "name": "game.population.lifecycle/lifecycle._stage8_pops_parallel-103.py312.nbi",
+    "bytes": 1992,
+    "mtime_ns": 1798019565902107113
+   },
+   {
+    "name": "game.population.qualifications/qualifications.compute_weekly_qual_cap-19.py312.1.nbc",
+    "bytes": 20034,
+    "mtime_ns": 1798019566805434440
+   },
+   {
+    "name": "game.population.qualifications/qualifications.compute_weekly_qual_cap-19.py312.nbi",
+    "bytes": 1669,
+    "mtime_ns": 1798019566805264477
+   },
+   {
+    "name": "game.population.qualifications/qualifications.stage8_qualifications_and_hiring_kernel-34.py312.1.nbc",
+    "bytes": 280286,
+    "mtime_ns": 1798019568778522913
+   },
+   {
+    "name": "game.population.qualifications/qualifications.stage8_qualifications_and_hiring_kernel-34.py312.nbi",
+    "bytes": 2170,
+    "mtime_ns": 1798019568778142702
+   }
+  ],
+  "files_after": 88
+ },
+ "passed": true,
+ "exit_code": 0,
+ "checks": [
+  {
+   "name": "user data layout is 'separate' (user data vs install folder)",
+   "ok": true,
+   "detail": "actual 'separate': <tmp> vs <work>/pyi/r2/inst"
+  },
+  {
+   "name": "data/m1_scenario.json found in an application folder and valid",
+   "ok": true,
+   "detail": "<work>/pyi/r2/inst/_internal/data/m1_scenario.json (roots: ['<work>/pyi/r2/inst/_internal', '<work>/pyi/r2/inst'])"
+  },
+  {
+   "name": "data/scenario_2035.json found in an application folder and valid",
+   "ok": true,
+   "detail": "<work>/pyi/r2/inst/_internal/data/scenario_2035.json (roots: ['<work>/pyi/r2/inst/_internal', '<work>/pyi/r2/inst'])"
+  },
+  {
+   "name": "packaged bundle matches the staged manifest",
+   "ok": true,
+   "detail": "<work>/pyi/r2/inst/STAGE_MANIFEST.json"
+  },
+  {
+   "name": "S32 sky catalogue and external manifest found by the dated sky in the application folder and consistent",
+   "ok": true,
+   "detail": "assets/sky/s32_source_catalog.json / assets/sky/s32_ext_manifest.json"
+  },
+  {
+   "name": "sky acceptance case base-missing:moon_pa_de440_200625.bpc",
+   "ok": true,
+   "detail": "1836-01-01: 0 dated, moons 0; 1957-10-04: 0 dated, moons 0; 2035-01-01: 0 dated, moons 0; 2100-12-31: 0 dated, moons 0"
+  },
+  {
+   "name": "Numba cache folder is chosen and Numba itself uses it",
+   "ok": true,
+   "detail": "set by the program before its kernels were loaded"
+  },
+  {
+   "name": "Numba cache folder is outside the install folder",
+   "ok": true,
+   "detail": "cache folder is not inside the program folder"
+  },
+  {
+   "name": "the only Numba cache locator is the packaged-program one (no fallback folder exists)",
+   "ok": true,
+   "detail": "PackagedCacheLocator"
+  },
+  {
+   "name": "Numba wrote or reused cache files in that folder",
+   "ok": true,
+   "detail": "cache files before 4, after 86; first kernel use took 48.5s (warm start, new process)"
+  },
+  {
+   "name": "no Numba cache file in the install folder or in the working folder",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "name": "sentinel user theme is intact",
+   "ok": true,
+   "detail": "<tmp>"
+  },
+  {
+   "name": "built-in theme ships and the user theme loads apart from it",
+   "ok": true,
+   "detail": "{'builtin.antique': True, 'user.selftest': False}"
+  },
+  {
+   "name": "a packaged build looks for user themes in the user-data folder",
+   "ok": true,
+   "detail": "<tmp>"
+  },
+  {
+   "name": "settings load without warnings and do not change the file",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "a settings save keeps keys it does not know",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "dummy mod sentinel (mods/dummy_mod, 2 files) is intact",
+   "ok": true,
+   "detail": "<tmp>"
+  },
+  {
+   "name": "sentinel save from the first start is byte-identical",
+   "ok": true,
+   "detail": "<tmp>"
+  },
+  {
+   "name": "sentinel save loads and its state hash is the recorded one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "start 1: save and load round trip keeps the state hash",
+   "ok": true,
+   "detail": "<tmp>"
+  }
+ ]
+}

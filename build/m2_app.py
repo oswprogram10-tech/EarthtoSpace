@@ -115,7 +115,7 @@ def _report_cache_error(exc: CacheDirError) -> None:
     out = os.environ.get("EARTHTOSPACE_SELFTEST_OUT")
     if os.environ.get("EARTHTOSPACE_SELFTEST") and out:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_text('{"selftest": "ets-installer-selftest/1", "passed": false, "exit_code": 2, "checks": [{"name": "numba cache folder is usable", "ok": false, "detail": "%s"}]}' % str(exc).replace('"', "'"), encoding="utf-8")
+        Path(out).write_text('{"selftest": "ets-installer-selftest/2", "passed": false, "exit_code": 2, "checks": [{"name": "numba cache folder is usable", "ok": false, "detail": "%s"}]}' % str(exc).replace('"', "'"), encoding="utf-8")
 
 
 def main() -> int:
