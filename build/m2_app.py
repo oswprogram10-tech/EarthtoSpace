@@ -22,6 +22,15 @@ apply_forecast_pair_thread_budget()  # ETS-M45-R9-FORECAST-PAIR: only when reque
 # Numba reads its cache folder once, when it is first imported, and the game modules below import it. A packaged build (or the
 # installer self-test) must therefore choose the folder here, before those imports; otherwise Numba writes next to the program
 # files. A source run keeps configuring it in launch_m2_app() as before.
+# Acceptance R4: a packaged self-test checks the package layout (one canonical STAGE_MANIFEST.json next to the EXE) FIRST. A
+# refused layout writes its report and exits here: no Numba cache folder is chosen, no game module (and so no Numba kernel) is
+# imported, nothing is written to the working folder or to the player's data. A normal start is not affected.
+if getattr(sys, "frozen", False) and os.environ.get("EARTHTOSPACE_SELFTEST"):
+    from build.installer_selftest import early_layout_refusal
+
+    _LAYOUT_REFUSAL = early_layout_refusal()
+    if _LAYOUT_REFUSAL is not None:
+        raise SystemExit(_LAYOUT_REFUSAL)
 _CACHE_ERROR: CacheDirError | None = None
 if getattr(sys, "frozen", False) or os.environ.get("EARTHTOSPACE_SELFTEST"):
     try:
@@ -115,7 +124,7 @@ def _report_cache_error(exc: CacheDirError) -> None:
     out = os.environ.get("EARTHTOSPACE_SELFTEST_OUT")
     if os.environ.get("EARTHTOSPACE_SELFTEST") and out:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_text('{"selftest": "ets-installer-selftest/1", "passed": false, "exit_code": 2, "checks": [{"name": "numba cache folder is usable", "ok": false, "detail": "%s"}]}' % str(exc).replace('"', "'"), encoding="utf-8")
+        Path(out).write_text('{"selftest": "ets-installer-selftest/2", "passed": false, "exit_code": 2, "checks": [{"name": "numba cache folder is usable", "ok": false, "detail": "%s"}]}' % str(exc).replace('"', "'"), encoding="utf-8")
 
 
 def main() -> int:

@@ -24,9 +24,23 @@ from pathlib import Path
 ENV_FLAG = "EARTHTOSPACE_SELFTEST"
 ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
+ENV_NONCE = "EARTHTOSPACE_SELFTEST_NONCE"  # echoed into the report: the caller proves the report is the one this run wrote
+REPORT_SCHEMA = "ets-installer-selftest/2"  # /2 (acceptance R2): adds build, requested_sky_case and nonce
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
-FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls", ".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
-FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")  # explicitly NOT_APPROVED in build/release_assets_policy.json
+# The stage contract's never-rules (build/release_assets_policy.json: models and kernels). build/ is not in the package, so the
+# packaged self-test carries this copy; tests/test_installer_metadata_hardening.py keeps it equal to the policy and the audit.
+NEVER_PATTERNS = ("*.glb", "*.gltf", "*.blend", "*.fbx", "*.bsp", "*.bpc", "*.bds", "*.dsk", "*.tpc", "*.tls", "*.tf", "*.tsc",
+                  "*.bc", "*.ti", "*.tm", "*.cmt", "*/kernels/*")
+FORBIDDEN_SUFFIXES = tuple(p[1:] for p in NEVER_PATTERNS if p.startswith("*.")) + (".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
+
+
+def never_match(rel: str) -> str | None:
+    import fnmatch
+
+    low = rel.lower()
+    base = low.rsplit("/", 1)[-1]
+    return next((p for p in NEVER_PATTERNS if fnmatch.fnmatchcase(base, p) or fnmatch.fnmatchcase(low, p)), None)
+FORBIDDEN_NAMES: tuple[str, ...] = ()  # celestial metadata R1: the two S32 metadata files are staged (release_assets_policy.json)
 ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
 LAYOUTS = ("separate", "inside", "contains")
 MOD_FILES = {"mods/dummy_mod/mod.json": (json.dumps({"id": "dummy_mod", "note": "installer probe sentinel; the game never reads it"}, sort_keys=True) + "\n").encode("utf-8"),
@@ -53,14 +67,49 @@ class _Report:
         return bool(self.checks) and all(c["ok"] for c in self.checks)
 
 
-def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
+def manifest_tree_hash(files: list[dict]) -> str:
+    """tools/stage_release_assets.tree_hash (tools/ is not packaged; a test keeps the two equal)."""
+    h = hashlib.sha256()
+    for f in sorted(files, key=lambda x: x["path"]):
+        h.update(f"{f['sha256']}  {f['path']}\n".encode("utf-8"))
+    return h.hexdigest()
+
+
+def manifest_problems(m: dict) -> list[str]:
+    """A STAGE_MANIFEST.json that cannot be trusted as the list of expected files: a path listed twice (a later valid row must
+    never hide an earlier one), a non-canonical path, a count that is not the listed count, or a tree hash that does not match."""
+    out: list[str] = []
+    files = m.get("files")
+    if not isinstance(files, list) or not files:
+        return ["STAGE_MANIFEST.json lists no files"]
+    seen: dict[str, int] = {}
+    for f in files:
+        rel = f.get("path") if isinstance(f, dict) else None
+        if not isinstance(rel, str) or not rel or rel != rel.strip() or "\\" in rel or rel.startswith(("/", "./", "_internal/")) \
+                or any(part in ("", ".", "..") for part in rel.split("/")):
+            out.append(f"STAGE_MANIFEST.json: non-canonical path {rel!r}")
+            continue
+        key = rel.lower()  # Windows folders ignore case: two rows for one file are a duplicate too
+        seen[key] = seen.get(key, 0) + 1
+    out += [f"STAGE_MANIFEST.json: {k} is listed {n} times" for k, n in sorted(seen.items()) if n > 1]
+    total = (m.get("totals") or {}).get("files")
+    if total != len(files):
+        out.append(f"STAGE_MANIFEST.json: totals.files {total} is not the {len(files)} listed files")
+    if not out and manifest_tree_hash(files) != m.get("tree_sha256"):
+        out.append("STAGE_MANIFEST.json: tree_sha256 does not match the listed files")
+    return out
+
+
+def verify_bundle(app_root: Path, manifest_path: Path, install_dir: Path | None = None) -> list[str]:
     """Problems found comparing a packaged app folder with its STAGE_MANIFEST.json (empty = exactly the staged set).
 
-    Checks every staged file by SHA-256, reports files in the staged roots that are not in the manifest, and reports any
-    3D model or kernel file anywhere under the app folder."""
-    problems: list[str] = []
+    Checks the manifest itself (each path once, counts, tree hash), every staged file by SHA-256, reports files in the staged
+    roots that are not in the manifest, any 3D model or kernel file anywhere under the app folder, and - when the install folder
+    is not the app folder (PyInstaller onedir: the data sit in _internal) - any second copy of a staged file at the canonical
+    path's twin outside the app folder (a damaged twin must not be hidden by a valid copy)."""
     m = json.loads(manifest_path.read_text(encoding="utf-8"))
-    listed = {f["path"]: f for f in m["files"]}
+    problems: list[str] = manifest_problems(m)
+    listed = {f["path"]: f for f in m["files"] if isinstance(f, dict) and isinstance(f.get("path"), str)}
     for rel, f in listed.items():
         p = app_root / rel
         if not p.is_file():
@@ -74,8 +123,14 @@ def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
                 rel = p.relative_to(app_root).as_posix()
                 if p.is_file() and rel not in listed:
                     problems.append(f"not staged: {rel}")
+    if install_dir is not None and Path(install_dir).resolve() != Path(app_root).resolve():
+        for root in STAGED_ROOTS:
+            twin = Path(install_dir) / root
+            if twin.exists():
+                problems.append(f"second copy outside the application folder: {root}/ (staged files belong under {Path(app_root).name}/ only)")
     for p in sorted(app_root.rglob("*")):
-        if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES):
+        if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or never_match(p.relative_to(app_root).as_posix())
+                            or p.name in FORBIDDEN_NAMES):
             problems.append(f"NOT_APPROVED file in the package: {p.relative_to(app_root).as_posix()}")
     from build.dist_metadata import find_leaks
 
@@ -85,6 +140,46 @@ def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
     if registry.is_file() and b"pending_sources" in registry.read_bytes():
         problems.append("development-only 'pending_sources' is in the packaged detail registry")
     return problems
+
+
+STAGE_MANIFEST_NAME = "STAGE_MANIFEST.json"
+
+
+def _manifest_alias(name: str) -> bool:
+    """Any spelling of the stage manifest's name: another case, other separators or an added suffix (``stage-manifest.JSON``,
+    ``STAGE_MANIFEST.json.bak``)."""
+    return "stagemanifest" in "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def stage_manifest_choice(install_dir: Path) -> tuple[Path | None, list[str]]:
+    """The one STAGE_MANIFEST.json that counts, and the problems that refuse the folder (acceptance R3).
+
+    The build puts it next to the EXE (build/build_windows.ps1: ``$DistDir/STAGE_MANIFEST.json``; a staging folder has it at
+    its top). Only that exact name in that place counts. Any other copy or spelling anywhere under the folder - under
+    ``_internal``, in another case, with another separator or suffix - is refused even when its bytes are identical, so the
+    bundle check, the build identity and the raw pair proof can never read two different lists. Missing = refused."""
+    install_dir = Path(install_dir)
+    canonical: Path | None = None
+    problems: list[str] = []
+    try:
+        top = {p.name: p for p in install_dir.iterdir()}  # the names as stored: an exact-case match, also on Windows
+    except OSError as exc:
+        return None, [f"the folder cannot be listed ({type(exc).__name__})"]
+    c = top.get(STAGE_MANIFEST_NAME)
+    if c is not None and c.is_file() and not c.is_symlink():
+        canonical = c
+    others = []
+    for p in sorted(install_dir.rglob("*"), key=lambda q: q.relative_to(install_dir).as_posix()):
+        if p == c and canonical is not None:
+            continue
+        if _manifest_alias(p.name):
+            others.append(p.relative_to(install_dir).as_posix() + ("/" if p.is_dir() else ""))
+    problems += [f"second STAGE_MANIFEST copy or alias: {rel} (only {STAGE_MANIFEST_NAME} next to the EXE counts; refused even if "
+                 f"identical)" for rel in others]
+    if canonical is None:
+        problems.insert(0, f"{STAGE_MANIFEST_NAME} not found next to the EXE (exact name; a copy elsewhere or another spelling "
+                           f"does not count)")
+    return canonical, problems
 
 
 def install_root() -> Path:
@@ -135,20 +230,117 @@ def _step_resources(rep: _Report) -> None:
             rep.add(name, False, f"{type(exc).__name__}: {exc}")
 
 
-def _step_bundle(rep: _Report) -> None:
+PAIR_FILES = ("assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json")
+
+
+def _step_bundle(rep: _Report, altered_pair: bool = False) -> None:
+    """``altered_pair`` (acceptance case ``pair-mismatch`` on a disposable copy): the bundle must differ from the staged
+    manifest in the S32 pair and in nothing else."""
     from build.numba_cache import resolve_app_root
 
     root = resolve_app_root()
     if not getattr(sys, "frozen", False):
         rep.add("packaged bundle matches the staged manifest", True, "skipped: not a packaged build")
         return
-    candidates = [root / "STAGE_MANIFEST.json", Path(sys.executable).resolve().parent / "STAGE_MANIFEST.json"]
-    manifest = next((c for c in candidates if c.is_file()), None)
+    manifest, choice = stage_manifest_choice(install_root())  # the same choice as build_identity and the raw pair proof
     if manifest is None:
-        rep.add("packaged bundle matches the staged manifest", False, "STAGE_MANIFEST.json not found next to the app")
+        name = BUNDLE_ALTERED_CHECK if altered_pair else BUNDLE_CHECK
+        rep.add(name, False, "; ".join(choice[:10]))
         return
-    problems = verify_bundle(root, manifest)
+    problems = choice + verify_bundle(root, manifest, install_root())
+    if altered_pair:
+        allowed = {f"changed: {p}" for p in PAIR_FILES}
+        rep.add("packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)",
+                bool(problems) and set(problems) <= allowed, "; ".join(problems[:10]) or "no difference: the pair was not altered")
+        return
     rep.add("packaged bundle matches the staged manifest", not problems, "; ".join(problems[:10]) or f"{manifest}")
+
+
+def _step_sky_metadata(rep: _Report, expect_pair: bool = True) -> dict:
+    """The dated sky's own loaders find the S32 catalogue and external manifest in the application folder, and they agree
+    (the manifest's catalogue SHA-256, the strict schema of both). No kernel is needed or opened; nothing is downloaded.
+    ``expect_pair=False`` (acceptance case ``pair-mismatch``, run on a disposable copy whose pair was altered on purpose):
+    the check passes only when the loaders refuse the pair."""
+    from build.numba_cache import resolve_app_root
+    from game.sky import ext_manifest as M
+    from game.sky import source_catalog as SC
+
+    root = resolve_app_root().resolve()
+    info: dict = {}
+    name = "S32 sky catalogue and external manifest found by the dated sky in the application folder and consistent"
+    try:
+        cat_path, man_path = Path(SC.CATALOG_PATH).resolve(), Path(M.MANIFEST_PATH).resolve()
+        raw = cat_path.read_bytes()
+        man = M.checked(M.load(), SC.loads(raw), raw)
+        info = {"catalogue_sha256": hashlib.sha256(raw).hexdigest(), "manifest_sha256": _sha(man_path),
+                "catalogue_bodies": len(SC.loads(raw)["bodies"]), "manifest_files": len(man["files"])}
+        inside = cat_path.is_relative_to(root) and man_path.is_relative_to(root)
+        where = f"{cat_path.relative_to(root) if inside else cat_path} / {man_path.relative_to(root) if inside else man_path}"
+        if not expect_pair:
+            rep.add(MISMATCH_CHECK, False, f"the loaders accepted the pair: {where}")
+        else:
+            rep.add(name, inside, where)
+    except Exception as exc:  # noqa: BLE001
+        if not expect_pair:
+            # Only the refusal the alteration causes counts: the manifest's catalogue SHA-256 is not that of the bytes read.
+            # Any other error (a missing or unreadable file, an import error) is a failed check, not an expected refusal.
+            exact = isinstance(exc, M.ManifestError) and MISMATCH_REASON in str(exc)
+            info = {"refused": type(exc).__name__, "refusal_reason": MISMATCH_REASON if exact else f"other: {type(exc).__name__}"}
+            rep.add(MISMATCH_CHECK, exact, (f"refused as expected: {type(exc).__name__}: {exc}" if exact else
+                                            f"refused for another reason than the catalogue SHA-256: {type(exc).__name__}: {exc}")[:300])
+        else:
+            rep.add(name, False, f"{type(exc).__name__}: {exc}"[:300])
+    return info
+
+
+MISMATCH_CHECK = "an altered S32 catalogue/manifest pair is refused by the dated sky's loaders (disposable copy)"
+MISMATCH_REASON = "is not that of the catalogue read"  # game/sky/ext_manifest.problems: the catalogue SHA-256 binding
+
+
+SKY_DATES = ((1836, 1, 1.5), (1957, 10, 4.0), (2035, 1, 1.0), (2100, 12, 31.0))  # TDB calendar days inside [1836, 2101)
+
+
+def _step_sky_satellites(rep: _Report, env) -> dict:
+    """Optional: only when the person running the check has put the official kernels in two folders and named them
+    (EARTHTOSPACE_SKY_KERNEL_DIR: the DE440 set; EARTHTOSPACE_SKY_SATELLITE_DIR: the five NAIF satellite kernels). Then
+    the packaged dated sky opens the 19 moons with the shipped catalogue and manifest and gives their positions on four
+    dates. Without both folders it is NOT_RUN (no check is added, nothing fails). Never downloads; reports file names and
+    states only, never a folder path. The game's own switch (EARTHTOSPACE_SKY_SATELLITES, default off) is not changed."""
+    from game.engine1.adapters import dated_sky as D
+    from game.sky.provider import ENV_KERNEL_DIR
+    from game.sky.timescale import et_from_tdb_calendar
+
+    kdir, sdir = str(env.get(ENV_KERNEL_DIR, "")).strip(), str(env.get(D.ENV_SATELLITE_DIR, "")).strip()
+    if not (kdir and sdir):
+        return {"status": "NOT_RUN", "why": f"{ENV_KERNEL_DIR} and {D.ENV_SATELLITE_DIR} are not both set (the kernels are external)"}
+    name = "19 satellites: positions on 4 dates from the verified external kernels, with the catalogue's evidence words"
+    src = D.load_source(kdir, satellites=True, satellite_dir=sdir)
+    try:
+        sat = src.satellites
+        info: dict = {"status": "RUN", "satellite_state": sat.state, "files": {}, "dates": []}
+        if sat.sky is None:
+            rep.add(name, False, sat.reason() if src.provider is not None else src.reason)
+            return info
+        info["files"] = {k: f.status for k, f in sorted(sat.sky.files.items())}
+        h, ok = hashlib.sha256(), True
+        for d in SKY_DATES:
+            et = et_from_tdb_calendar(*d)
+            row = {"tdb": f"{d[0]:04d}-{d[1]:02d}-{int(d[2]):02d}", "positions": 0, "evidence": {}}
+            for b in D.SATELLITES:
+                st = sat.sky.body_state(b, et)
+                row["evidence"][st.position_evidence] = row["evidence"].get(st.position_evidence, 0) + 1
+                has = st.position_km is not None
+                ok &= has == (st.position_evidence != "none") and has == (st.position_reason == "")
+                if has:
+                    row["positions"] += 1
+                    h.update(f"{b} {row['tdb']} ".encode() + " ".join(f"{v:.3f}" for v in st.position_km).encode() + b"\n")
+            info["dates"].append(row)
+        info["positions_sha256"] = h.hexdigest()  # km rounded to 1 m: the same on any machine with the same files
+        ok &= all(r["positions"] == len(D.SATELLITES) for r in info["dates"])
+        rep.add(name, ok, "; ".join(f"{r['tdb']}: {r['positions']}/{len(D.SATELLITES)} {r['evidence']}" for r in info["dates"]))
+        return info
+    finally:
+        D.release_source(src)
 
 
 def _step_themes(rep: _Report, env, first: bool) -> None:
@@ -313,10 +505,277 @@ def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ acceptance matrix
+ENV_SKY_CASE = "EARTHTOSPACE_SELFTEST_SKY_CASE"  # one case of docs/installer_celestial_acceptance_matrix.md
+SKY_CASES = ("none", "base", "full", "sat-missing:<file>", "sat-rejected:<file>", "base-missing:<file>", "base-bad:<file>",
+             "pair-mismatch")
+BASE_BODIES = 10  # game.sky.provider.BODIES: Sun, 8 planets, Moon (DE440)
+SKY_DATE_LABELS = ("1836-01-01", "1957-10-04", "2035-01-01", "2100-12-31")
+# The evidence word each moon's position must carry on the four dates, from the committed S32 catalogue (its fitted arcs end at
+# each solution date; later days are predictions). Pinned here so that a run whose moons all say "predicted" (or anything else)
+# fails; tests/test_installer_acceptance_evidence_r2.py keeps this table equal to the catalogue.
+_F, _P = "fitted_unsplit", "predicted"
+SKY_EXPECTED_EVIDENCE: dict[str, tuple[str, str, str, str]] = {
+    "phobos": (_P, _F, _P, _P), "deimos": (_P, _F, _P, _P), "io": (_F, _F, _P, _P), "europa": (_F, _F, _P, _P),
+    "ganymede": (_F, _F, _P, _P), "callisto": (_F, _F, _P, _P), "mimas": (_F, _F, _P, _P), "enceladus": (_F, _F, _P, _P),
+    "tethys": (_F, _F, _P, _P), "dione": (_F, _F, _P, _P), "rhea": (_F, _F, _P, _P), "titan": (_F, _F, _P, _P),
+    "iapetus": (_F, _F, _P, _P), "miranda": (_P, _F, _P, _P), "ariel": (_P, _F, _P, _P), "umbriel": (_P, _F, _P, _P),
+    "titania": (_F, _F, _P, _P), "oberon": (_F, _F, _P, _P), "triton": (_P, _F, _P, _P)}
+
+
+def satellite_families() -> dict[str, tuple[str, ...]]:
+    """Satellite kernel file -> the moons it places, read from the shipped catalogue (NAIF ids) and the external
+    manifest (``used_pairs``). Nothing is hard-coded here."""
+    from game.engine1.adapters import dated_sky as D
+    from game.sky import ext_manifest as M
+    from game.sky import source_catalog as SC
+
+    raw = Path(SC.CATALOG_PATH).read_bytes()
+    naif = {b["body_id"]: b["naif_id"] for b in SC.loads(raw)["bodies"]}
+    files = M.load()["files"]
+    out: dict[str, tuple[str, ...]] = {}
+    for f in D.SATELLITE_FILES:
+        used = {int(p[0]) for p in files[f].get("used_pairs") or ()}
+        out[f] = tuple(b for b in D.SATELLITES if naif.get(b) in used)
+    return out
+
+
+def _sky_case_parse(case: str) -> tuple[str, str]:
+    kind, _, file = case.partition(":")
+    return kind.strip(), file.strip()
+
+
+def _step_sky_case(rep: _Report, env, case: str) -> dict:
+    """One row of the installed-EXE acceptance matrix, with the game's own entry (``load_source()`` follows the same
+    environment variables the game reads; nothing here sets or changes them). Counts the bodies with a real dated
+    position on four dates through the game's DatedScene, the satellite file states and the Korean reasons and setup
+    text the player sees. Never downloads, never names a folder."""
+    from game.engine1 import session as S
+    from game.engine1.adapters import dated_sky as D
+    from game.engine1.adapters import earthtospace as A
+    from game.sky import status as ST
+    from game.sky.provider import ENV_KERNEL_DIR, REQUIRED_FILES
+    from game.sky.timescale import et_from_tdb_calendar
+
+    kind, file = _sky_case_parse(case)
+    name = f"sky acceptance case {case}"
+    env = os.environ  # the game reads the process environment; so does this step
+    info: dict = {"case": case, "kernel_dir_set": bool(str(env.get(ENV_KERNEL_DIR, "")).strip()),
+                  "satellite_dir_set": bool(str(env.get(D.ENV_SATELLITE_DIR, "")).strip()),
+                  "satellite_switch": D.satellites_switch()}
+    known = {"none", "base", "full", "pair-mismatch"} | ({"sat-missing", "sat-rejected"} if file in D.SATELLITE_FILES else set()) \
+        | ({"base-missing", "base-bad"} if file in REQUIRED_FILES else set())
+    if kind not in known or (file and kind in ("none", "base", "full", "pair-mismatch")):
+        rep.add(name, False, f"unknown case; use one of {', '.join(SKY_CASES)}")
+        return info
+    src = D.load_source()  # exactly what the game does (game/engine1/controller.py)
+    try:
+        st = src.status
+        info["kernel_status"] = {"code": getattr(st, "code", None), "files": {f.name: f.state for f in getattr(st, "files", ())}}
+        info["base_reason"] = src.reason
+        info["satellite_state"] = src.satellites.state
+        info["satellite_reason"] = src.satellites.reason()
+        sky = src.satellites.sky
+        info["satellite_files"] = {k: f.status for k, f in sorted(sky.files.items())} if sky is not None else {}
+        problems: list[str] = []
+        rows = []
+        for d in SKY_DATES:
+            ses = S.ExploreSession(source=src, start_year=d[0])
+            sc = ses.scene
+            t = et_from_tdb_calendar(*d) - sc.epoch_et
+            inst = sc.sky(t)
+            moons_drawn = [b for b in sc.moons() if sc.drawn(b, t)]
+            row = {"tdb": f"{d[0]:04d}-{d[1]:02d}-{int(d[2]):02d}", "dated_bodies": 0 if inst is None else len(inst.pos),
+                   "moons_drawn": len(moons_drawn), "moon_reasons": {}, "evidence": {}, "body_evidence": {}}
+            for b in sc.moons():
+                if b not in moons_drawn:
+                    row["moon_reasons"][b] = sc.moon_reason(b, t)
+                elif inst is not None and inst.ext.get(b) is not None:
+                    e = inst.ext[b].position_evidence
+                    row["evidence"][e] = row["evidence"].get(e, 0) + 1
+                    row["body_evidence"][b] = e
+            rows.append(row)
+            if d is SKY_DATES[0]:
+                info["report_text_sha256"] = hashlib.sha256(ses.sky_report().encode("utf-8")).hexdigest()
+                report = ses.sky_report()
+        info["dates"] = rows
+        counts = {r["dated_bodies"] for r in rows}
+        if [r["tdb"] for r in rows] != list(SKY_DATE_LABELS):
+            problems.append(f"dates {[r['tdb'] for r in rows]}, expected exactly {list(SKY_DATE_LABELS)}")
+        n_sat = len(D.SATELLITES)
+        fam = satellite_families()
+        info["families"] = {k: len(v) for k, v in fam.items()}
+        if sorted(sum(fam.values(), ())) != sorted(D.SATELLITES):
+            problems.append("the satellite files do not place each of the 19 moons exactly once")
+        observed = sum(r["evidence"].get("observed", 0) for r in rows)
+        if observed:
+            problems.append(f"{observed} positions labelled observed")  # the catalogue never rates these files as observed
+
+        def expect_counts(n: int) -> None:
+            if counts != {n}:
+                problems.append(f"dated bodies per date {[r['dated_bodies'] for r in rows]}, expected {n} on each")
+
+        def expect_moons(gone: tuple[str, ...] | None) -> None:
+            """gone None: no moon may be drawn; else every other moon carries exactly its pinned evidence word on each date."""
+            for i, r in enumerate(rows):
+                if gone is None:
+                    want: dict[str, str] = {}
+                else:
+                    want = {b: SKY_EXPECTED_EVIDENCE[b][i] for b in D.SATELLITES if b not in gone}
+                if r["body_evidence"] != want or r["moons_drawn"] != len(want):
+                    wrong = sorted(b for b in set(want) | set(r["body_evidence"]) if want.get(b) != r["body_evidence"].get(b))
+                    problems.append(f"{r['tdb']}: {r['moons_drawn']} moons drawn, evidence differs for {wrong[:6]} "
+                                    f"(expected {len(want)} with the catalogue's phase)")
+
+        def expect_sat_reason(state: str) -> None:
+            if src.satellites.state != state or not info["satellite_reason"].startswith(D.SAT_STATE_KO[state]):
+                problems.append(f"satellite reason '{info['satellite_reason']}', expected state {state}: '{D.SAT_STATE_KO[state]}'")
+
+        def expect_setup_text() -> None:
+            for must in (ENV_KERNEL_DIR, "내려받지 않습니다"):
+                if must not in report:
+                    problems.append(f"the date report does not tell the player: {must}")
+
+        if kind == "none":
+            if info["kernel_dir_set"]:
+                problems.append(f"{ENV_KERNEL_DIR} is set: case none needs a clean environment")
+            if src.provider is not None or st.code != "DIR_NOT_SET":
+                problems.append(f"kernel status {st.code}, expected DIR_NOT_SET")
+            expect_counts(0)
+            expect_setup_text()
+            expect_moons(None)
+            if src.satellites.state not in (D.SAT_OFF, D.SAT_NO_BASE):
+                problems.append(f"satellites {src.satellites.state}")
+            else:
+                expect_sat_reason(src.satellites.state)
+        elif kind == "base":
+            if os.environ.get(D.ENV_SATELLITES, "").strip():
+                problems.append(f"{D.ENV_SATELLITES} is set: case base checks the default (off)")
+            if src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.satellites.state != D.SAT_OFF:
+                problems.append(f"satellites {src.satellites.state}, expected OFF by default")
+            expect_sat_reason(D.SAT_OFF)
+            expect_counts(BASE_BODIES)
+            expect_moons(None)
+        elif kind in ("full", "sat-missing", "sat-rejected"):
+            want = {f: "ok" for f in D.SATELLITE_FILES}
+            gone: tuple[str, ...] = ()
+            if kind != "full":
+                want[file] = "missing" if kind == "sat-missing" else "rejected"
+                gone = fam[file]
+            got = {f: info["satellite_files"].get(f) for f in D.SATELLITE_FILES}
+            if src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.satellites.state != D.SAT_OPEN:
+                problems.append(f"satellites {src.satellites.state} ({src.satellites.reason()}), expected OPEN")
+            if got != want:
+                problems.append(f"satellite files {got}, expected {want}")
+            expect_counts(BASE_BODIES + n_sat - len(gone))
+            expect_moons(gone)
+            expect_sat_reason(D.SAT_OPEN)
+            why = D.REASON_KO["file_missing" if kind == "sat-missing" else "file_rejected"] if gone else ""
+            for r in rows:
+                if set(r["moon_reasons"]) != set(gone) or any(v != why for v in r["moon_reasons"].values()):
+                    problems.append(f"{r['tdb']}: moons not drawn {r['moon_reasons']}, expected {list(gone)} with '{why}'")
+        elif kind in ("base-missing", "base-bad"):
+            states = info["kernel_status"]["files"]
+            bad_states = ("MISSING",) if kind == "base-missing" else ("SIZE", "HASH")
+            if src.provider is not None:
+                problems.append("the base set was accepted")
+            if states.get(file) not in bad_states or any(v != "OK" for k, v in states.items() if k != file):
+                problems.append(f"file states {states}, expected {file} {'/'.join(bad_states)} and the other three OK")
+            if file not in src.reason or any(k in src.reason for k in REQUIRED_FILES if k != file):
+                problems.append(f"the reason does not name exactly {file}: {src.reason}")
+            if src.satellites.state not in (D.SAT_OFF, D.SAT_NO_BASE):
+                problems.append(f"satellites {src.satellites.state}")
+            expect_counts(0)
+            expect_setup_text()
+            expect_moons(None)
+        elif kind == "pair-mismatch":
+            # With the base set and the switch on: the moons are refused (FAILED) and the 10 base bodies stay. Without
+            # kernels (CI): nothing is dated; the refusal itself is the metadata check above.
+            info["base_present"] = src.provider is not None
+            if not D.satellites_switch():
+                problems.append(f"{D.ENV_SATELLITES} is off: case pair-mismatch checks the switched-on path")
+            if info["kernel_dir_set"] and src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.provider is not None:
+                if src.satellites.state != D.SAT_FAILED:
+                    problems.append(f"satellites {src.satellites.state}, expected FAILED (no moon from an unverified pair)")
+                expect_sat_reason(D.SAT_FAILED)
+                expect_counts(BASE_BODIES)
+            else:
+                expect_counts(0)
+            expect_moons(None)
+        info["problems"] = problems
+        rep.add(name, not problems, "; ".join(problems)[:600] or
+                "; ".join(f"{r['tdb']}: {r['dated_bodies']} dated, moons {r['moons_drawn']}" for r in rows))
+        return info
+    finally:
+        D.release_source(src)
+
+
 def resolve_app_root_path() -> Path:
     from build.numba_cache import resolve_app_root
 
     return resolve_app_root()
+
+
+def build_identity() -> dict:
+    """What was run: the EXE's own SHA-256 (packaged builds) and the STAGE_MANIFEST identity next to it. Never a folder path."""
+    out: dict = {"frozen": bool(getattr(sys, "frozen", False)), "executable_name": Path(sys.executable).name}
+    try:
+        if out["frozen"]:
+            out["executable_sha256"] = _sha(Path(sys.executable).resolve())
+            c, _problems = stage_manifest_choice(install_root())  # the bundle check refuses the folder when _problems
+            if c is not None:
+                m = json.loads(c.read_text(encoding="utf-8"))
+                out["stage_manifest"] = {k: m.get(k) for k in ("source_commit", "source_tree", "tree_sha256")}
+                out["stage_manifest"]["files"] = len(m.get("files") or [])
+                out["stage_manifest_sha256"] = _sha(c)
+    except Exception as exc:  # noqa: BLE001 - the identity is reported, a failure to read it is visible in the report
+        out["error"] = f"{type(exc).__name__}"
+    return out
+
+
+EARLY_STOP_CHECK = ("the self-test stopped at the package layout, before Numba, the game modules and the player's data were "
+                    "touched")
+BUNDLE_CHECK = "packaged bundle matches the staged manifest"
+BUNDLE_ALTERED_CHECK = "packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)"
+
+
+def early_layout_refusal(environ=None) -> int | None:
+    """Acceptance R4: the package layout is checked FIRST, before build/m2_app.py chooses a Numba cache folder or imports a
+    game module (the game modules import Numba, and some kernels compile and cache as soon as they are imported).
+
+    A packaged self-test whose folder has no canonical STAGE_MANIFEST.json, or has a second copy or alias of it anywhere
+    (``stage_manifest_choice``), writes its refusal report here and the caller exits with the returned code (1) at once:
+    no Numba cache folder is chosen or created, no kernel compiles, no user-data, settings, save or theme file is written,
+    and nothing lands in the working folder. ``None``: the layout is the canonical one; the full self-test runs as before.
+    The report keeps schema ets-installer-selftest/2 with exactly two checks: the bundle check (failed, naming every
+    problem) and EARLY_STOP_CHECK, which says whether Numba or a game module had been loaded by then."""
+    env = os.environ if environ is None else environ
+    if not getattr(sys, "frozen", False):
+        return None
+    _manifest, problems = stage_manifest_choice(install_root())
+    if not problems:
+        return None
+    sky_case = str(env.get(ENV_SKY_CASE, "")).strip()
+    rep = _Report()
+    rep.add(BUNDLE_ALTERED_CHECK if sky_case == "pair-mismatch" else BUNDLE_CHECK, False, "; ".join(problems[:10]))
+    loaded = sorted(m for m in ("numba", "game.core", "game.sky", "game.engine1") if m in sys.modules)
+    rep.add(EARLY_STOP_CHECK, not loaded, "loaded before the refusal: " + (", ".join(loaded) if loaded else "nothing"))
+    result = {"selftest": REPORT_SCHEMA, "start": str(env.get(ENV_FLAG, "1")).strip() or "1", "nonce": str(env.get(ENV_NONCE, "")),
+              "requested_sky_case": sky_case, "build": build_identity(), "passed": False, "exit_code": 1, "checks": rep.checks}
+    text = json.dumps(result, indent=1, ensure_ascii=False)
+    out = Path(env[ENV_OUT]) if env.get(ENV_OUT) else None
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+    elif sys.stdout is not None:
+        print(text)
+    return 1
 
 
 def run_selftest(environ=None) -> int:
@@ -325,7 +784,8 @@ def run_selftest(environ=None) -> int:
     start = str(env.get(ENV_FLAG, "1")).strip() or "1"
     out = Path(env[ENV_OUT]) if env.get(ENV_OUT) else None
     rep = _Report()
-    result: dict = {"selftest": "ets-installer-selftest/1", "start": start}
+    result: dict = {"selftest": REPORT_SCHEMA, "start": start, "nonce": str(env.get(ENV_NONCE, "")),
+                    "requested_sky_case": str(env.get(ENV_SKY_CASE, "")).strip(), "build": build_identity()}
     code = 1
     try:
         from game import user_paths
@@ -337,7 +797,13 @@ def run_selftest(environ=None) -> int:
             first = start == "1"
             result["paths"] = _step_paths(rep, env)
             _step_resources(rep)
-            _step_bundle(rep)
+            sky_case = str(env.get(ENV_SKY_CASE, "")).strip()
+            _step_bundle(rep, altered_pair=sky_case == "pair-mismatch")
+            result["sky_metadata"] = _step_sky_metadata(rep, expect_pair=sky_case != "pair-mismatch")
+            if sky_case:  # acceptance matrix row (replaces the optional satellite step)
+                result["sky_case"] = _step_sky_case(rep, env, sky_case)
+            else:
+                result["sky_satellites"] = _step_sky_satellites(rep, env)
             cache_ctx = _step_cache_run(rep, env)
             _step_themes(rep, env, first)
             _step_settings(rep, env, first)

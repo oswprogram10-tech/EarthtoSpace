@@ -188,6 +188,19 @@ def plan(commit: str, policy: dict, cwd: Path = ROOT) -> dict:
             "missing_required": missing_required, "missing_optional": missing_optional}
 
 
+def check_pins(staged: list[tuple[str, str, str]], blobs: dict[str, bytes], policy: dict) -> None:
+    """A group with ``sha256`` names one exact file whose bytes are pinned: any other bytes stop staging (strict or not).
+    Used for metadata the game checks byte for byte (the S32 catalogue's hash is itself pinned in the external manifest)."""
+    by_id = {g["id"]: g for g in policy["groups"]}
+    for g in policy["groups"]:
+        if "sha256" in g and (g["prefix"].endswith("/") or not re.fullmatch(r"[0-9a-f]{64}", str(g["sha256"]))):
+            raise StageError(f"group {g['id']}: a pinned group needs an exact file prefix and a 64-hex sha256")
+    for path, sha, gid in staged:
+        want = by_id[gid].get("sha256")
+        if want is not None and hashlib.sha256(blobs[sha]).hexdigest() != want:
+            raise StageError(f"{path}: bytes differ from the sha256 pinned in the policy (group {gid}); nothing was staged")
+
+
 def tree_hash(files: list[dict]) -> str:
     h = hashlib.sha256()
     for f in sorted(files, key=lambda x: x["path"]):
@@ -207,6 +220,7 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
         raise StageError(f"{len(pl['unclassified'])} tracked file(s) under the staging roots are not approved by the policy "
                          f"(add a group, a never-rule or a skip-rule in {policy_path.name}):\n  {shown}")
     blobs = read_blobs([sha for _, sha, _ in pl["staged"]], cwd)
+    check_pins(pl["staged"], blobs, policy)
     prepared, gated = [], []
     for path, sha, gid in pl["staged"]:
         data, derived = project_json(path, blobs[sha], policy)

@@ -150,6 +150,57 @@ def read_selftest(path: Path) -> dict | None:
         return None
 
 
+# Checks a start must report (acceptance R4): a report without them has not proved the start, however its summary reads. The
+# names are build/installer_selftest.py's own (a test keeps them equal). FROZEN_CHECKS exist only in a packaged run.
+BASE_CHECKS = ("packaged bundle matches the staged manifest",
+               "Numba cache folder is chosen and Numba itself uses it",
+               "Numba wrote or reused cache files in that folder")
+FROZEN_CHECKS = ("Numba cache folder is outside the install folder",
+                 "the only Numba cache locator is the packaged-program one (no fallback folder exists)",
+                 "no Numba cache file in the install folder or in the working folder")
+
+
+def required_checks(start: str, layout: str, frozen: bool = True) -> tuple[str, ...]:
+    return BASE_CHECKS + (FROZEN_CHECKS if frozen else ()) + (
+        f"user data layout is '{layout}' (user data vs install folder)", f"start {start}: save and load round trip keeps the state hash")
+
+
+def report_problems(report: dict, code: int | None, start: str, layout: str, packaged: bool = True) -> list[str]:
+    """Why a self-test report does not prove a passed start (acceptance R4): the summary must agree with the details. ``passed``
+    exactly true and every check ``ok`` exactly true, ``exit_code`` the integer the EXE really returned (0), each check a
+    {name, ok, detail} record with a name used once, and every check in ``required_checks`` present. ``packaged`` (the real probe):
+    the report must also say it comes from a packaged EXE, and then the packaged-only checks are required too. A report whose top line
+    says passed while a detailed check failed - or whose checks were cut short - is not a PASS."""
+    p: list[str] = []
+    checks = report.get("checks")
+    if not isinstance(checks, list) or not checks:
+        return ["the report lists no checks"]
+    names: list[str] = []
+    for c in checks:
+        if not isinstance(c, dict) or set(c) != {"name", "ok", "detail"} or not isinstance(c.get("name"), str) \
+                or type(c.get("ok")) is not bool or not isinstance(c.get("detail"), str):
+            p.append(f"malformed check record {str(c)[:80]}")
+            continue
+        names.append(c["name"])
+    failed = [c.get("name") for c in checks if not isinstance(c, dict) or c.get("ok") is not True]
+    if report.get("passed") is not True:
+        p.append(f"report summary passed={report.get('passed')!r}")
+    if failed:
+        p.append(f"{len(failed)} of {len(checks)} checks failed although the summary says passed={report.get('passed')!r}: {failed[:4]}")
+    if type(report.get("exit_code")) is not int or report.get("exit_code") != code or code != 0:
+        p.append(f"report exit_code {report.get('exit_code')!r}, the EXE returned {code}")
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        p.append(f"check names used more than once: {dup[:3]}")
+    frozen = (report.get("build") or {}).get("frozen") is True or (report.get("cache") or {}).get("frozen") is True
+    if packaged and (report.get("build") or {}).get("frozen") is not True:
+        p.append("the report does not come from a packaged EXE (build.frozen is not true)")
+    missing = [n for n in required_checks(start, layout, frozen or packaged) if n not in names]
+    if missing:
+        p.append(f"{len(missing)} required checks are missing: {missing[:4]}")
+    return p
+
+
 def case(name: str, verdict: str, reason: str, **extra) -> dict:
     return {"case": name, "verdict": verdict, "reason": reason, **extra}
 
@@ -161,13 +212,14 @@ class Probe:
     def __init__(self, setup: Path, work: Path, run: Callable[[list[str], Path, dict, float], int | None],
                  run_exe: Callable[[Path, Path, dict, float], int | None], timeout: float = 900.0,
                  keep_logs: Path | None = None, uninstall_wait: float = 120.0, layout: str = "separate",
-                 payload_list: Path | None = None) -> None:
+                 payload_list: Path | None = None, packaged: bool = True) -> None:
         if layout not in LAYOUTS:
             raise ValueError(f"layout must be one of {LAYOUTS}")
         self.setup, self.work, self.run, self.run_exe, self.timeout = setup, work, run, run_exe, timeout
         self.keep_logs = keep_logs  # setup logs are copied here (the CI report folder) so a failure can be diagnosed
         self.uninstall_wait = uninstall_wait
         self.layout = layout
+        self.packaged = packaged  # False only for tests that drive the source self-test in this process (no packaged EXE)
         self.payload = parse_payload_list(payload_list.read_text(encoding="utf-8")) if payload_list is not None else None
         if layout == "inside":  # the player's folder lies inside the install folder
             self.install_dir = work / "install target 설치"
@@ -261,9 +313,9 @@ class Probe:
             self.results.append(case(name, "NOT_RUN", f"EXE still running after {self.timeout}s", cwd=str(cwd)))
         elif report is None:
             self.results.append(case(name, "FAIL", f"EXE exit code {code} and no self-test report was written", cwd=str(cwd), exit_code=code))
-        elif code != 0 or not report.get("passed"):
-            bad = [c["name"] + ": " + c["detail"] for c in report.get("checks", []) if not c["ok"]]
-            self.results.append(case(name, "FAIL", f"exit {code}; failed checks: {bad[:6]}", cwd=str(cwd), exit_code=code))
+        elif summary := report_problems(report, code, start, self.layout, self.packaged):
+            bad = [f"{c.get('name')}: {c.get('detail')}" for c in report.get("checks", []) if isinstance(c, dict) and c.get("ok") is not True]
+            self.results.append(case(name, "FAIL", f"exit {code}; {' | '.join(summary)}; failed checks: {bad[:6]}", cwd=str(cwd), exit_code=code))
         elif lost:
             self.results.append(case(name, "FAIL", f"the start damaged earlier user data: {lost[:6]}", cwd=str(cwd)))
         elif extra:
@@ -285,7 +337,8 @@ class Probe:
             if self.baseline is not None:
                 kept = (f"; all {len(self.baseline)} files that existed right after the uninstall are byte-identical now "
                         f"({sum(v[1] for v in self.baseline.values())} bytes); new: {sorted(set(after_info) - set(self.baseline))}")
-            self.results.append(case(name, "PASS", f"{len(report['checks'])} self-test checks passed; earlier user data untouched{note}{kept}", cwd=str(cwd), exit_code=code,
+            n_ok = sum(1 for c in report["checks"] if c["ok"] is True)
+            self.results.append(case(name, "PASS", f"{n_ok} of {len(report['checks'])} self-test checks passed (all required present); earlier user data untouched{note}{kept}", cwd=str(cwd), exit_code=code,
                                      user_files=self._bytes_of(after_info)))
 
     def _skip_rest(self, names: list[str], why: str) -> None:

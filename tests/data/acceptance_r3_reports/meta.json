@@ -1,0 +1,45 @@
+{
+ "_about": "Real self-test reports of a frozen Linux build (PyInstaller 6.22.3) of commit 66977f9 on this branch (acceptance R3), written by tools/ci_celestial_acceptance (rows M2/M3 of --dist, and the independent review's twin case in both directions: this commit's STAGE_MANIFEST.json next to the EXE and the 8215aa9 build's under _internal, and the reverse; \"full\" with official kernels). Folder paths are redacted; nothing else is edited.",
+ "M2-twin-stage-manifest": {
+  "case": "none",
+  "nonce": "54e2ca1f20e448d0b0c4bd88c8852477",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ },
+ "M3-stage-manifest-only-in-internal": {
+  "case": "none",
+  "nonce": "f95b76c55bb44c68904a825ba6985b2b",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ },
+ "twin-candidate-top-old-internal-none": {
+  "case": "none",
+  "nonce": "5a6884fd026e498cbe68c7e123b3aa08",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ },
+ "twin-old-top-candidate-internal-none": {
+  "case": "none",
+  "nonce": "b8bbbebfce1844289a8bfa91285636da",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ },
+ "twin-candidate-top-old-internal-full": {
+  "case": "full",
+  "nonce": "7117daa1069343a4b6c4ca96d57434a6",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ },
+ "twin-old-top-candidate-internal-full": {
+  "case": "full",
+  "nonce": "230ee5af7e8043f7a99d830a6133921f",
+  "exe_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea",
+  "commit": "66977f97cb5f899288bad60bebdb0c11fe64e797",
+  "exit": 1
+ }
+}
