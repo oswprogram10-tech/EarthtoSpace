@@ -1,0 +1,782 @@
+{
+ "schema": "ets.m5b.solid_worlds/1",
+ "epoch": "2035-01-01",
+ "note": "31 solid bodies that so far had only a surface map. Physical facts and the least-energy trip derived from them (tools/m5b_solid_catalog.py: sources, formula, simplifications). No game balance number, no owner, no resource, no facility.",
+ "bodies": [
+  {
+   "body_id": "mercury",
+   "name_ko": "수성",
+   "parent_id": "sun",
+   "body_class": "planet",
+   "design_era": 5,
+   "design_role_ko": "극지·태양광·금속",
+   "design_uncrewed": false,
+   "radius_km": 2439.7,
+   "gm_km3_s2": 22031.86855,
+   "gravity_g": 0.3774,
+   "sun_distance_au": 0.3871,
+   "solar_flux": 6.673,
+   "surface_map": {
+    "catalog": "assets/maps/surfaces.json",
+    "zones": 40115,
+    "sha256": "7ec133c5944495eb4ccb04d47257831561a483a2e57f982a43e7953cba155ac1"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 16.04,
+    "transit_weeks": 16,
+    "synodic_weeks": 17,
+    "window_offset": 9
+   }
+  },
+  {
+   "body_id": "venus",
+   "name_ko": "금성",
+   "parent_id": "sun",
+   "body_class": "planet",
+   "design_era": 5,
+   "design_role_ko": "상층대기 부유 시설, 후기 무인 표면 개발 후보",
+   "design_uncrewed": true,
+   "radius_km": 6051.8,
+   "gm_km3_s2": 324858.592,
+   "gravity_g": 0.9045,
+   "sun_distance_au": 0.7233,
+   "solar_flux": 1.911,
+   "surface_map": {
+    "catalog": "assets/maps/surfaces.json",
+    "zones": 246894,
+    "sha256": "3046f33b2bbc09d00624be21e68155636fa4f1ea0fd1b6ef3be4c8c08a81753b"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 14.17,
+    "transit_weeks": 21,
+    "synodic_weeks": 83,
+    "window_offset": 61
+   }
+  },
+  {
+   "body_id": "phobos",
+   "name_ko": "포보스",
+   "parent_id": "mars",
+   "body_class": "moon",
+   "design_era": 5,
+   "design_role_ko": "화성 근접 물류·정비",
+   "design_uncrewed": false,
+   "radius_km": 11.46,
+   "gm_km3_s2": 0.0007087,
+   "gravity_g": 0.0005502,
+   "sun_distance_au": 1.5238,
+   "solar_flux": 0.4307,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 1,
+    "sha256": "4c56410a48a3ffa72bd454cbc9ddee2f4d8f53d01d0f658d8789a211338fb5b2"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 5.45,
+    "transit_weeks": 37,
+    "synodic_weeks": 112,
+    "window_offset": 22
+   }
+  },
+  {
+   "body_id": "deimos",
+   "name_ko": "데이모스",
+   "parent_id": "mars",
+   "body_class": "moon",
+   "design_era": 5,
+   "design_role_ko": "화성권 외곽 중계·보급",
+   "design_uncrewed": false,
+   "radius_km": 6.424,
+   "gm_km3_s2": 9.62e-05,
+   "gravity_g": 0.0002377,
+   "sun_distance_au": 1.5238,
+   "solar_flux": 0.4307,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 1,
+    "sha256": "74c4a148e27aa0bc5ac8f38245ccc968a5c25d7df44199594bc40de21f0105c5"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 5.48,
+    "transit_weeks": 37,
+    "synodic_weeks": 112,
+    "window_offset": 22
+   }
+  },
+  {
+   "body_id": "vesta",
+   "name_ko": "베스타",
+   "parent_id": "sun",
+   "body_class": "asteroid",
+   "design_era": 5,
+   "design_role_ko": "규산염·중공업",
+   "design_uncrewed": false,
+   "radius_km": 261.459,
+   "gm_km3_s2": 17.28828,
+   "gravity_g": 0.02579,
+   "sun_distance_au": 2.3607,
+   "solar_flux": 0.1794,
+   "surface_map": {
+    "catalog": "assets/maps/surfaces.json",
+    "zones": 481,
+    "sha256": "e4c306393624c369e182fae8e9a79a0bcfbc033840a3db2c7a358b4487e2abb1"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 8.95,
+    "transit_weeks": 57,
+    "synodic_weeks": 72,
+    "window_offset": 59
+   }
+  },
+  {
+   "body_id": "pallas",
+   "name_ko": "팔라스",
+   "parent_id": "sun",
+   "body_class": "asteroid",
+   "design_era": 5,
+   "design_role_ko": "고경사 궤도·산업",
+   "design_uncrewed": false,
+   "radius_km": 259.045,
+   "gm_km3_s2": 13.63,
+   "gravity_g": 0.02071,
+   "sun_distance_au": 2.7686,
+   "solar_flux": 0.1305,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 452,
+    "sha256": "c94746ef528ac553672f3efe9fad18983a53c77eaf5597283e1c0ad42bd4003d"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 9.75,
+    "transit_weeks": 68,
+    "synodic_weeks": 67,
+    "window_offset": 27
+   }
+  },
+  {
+   "body_id": "hygiea",
+   "name_ko": "히기에이아",
+   "parent_id": "sun",
+   "body_class": "asteroid",
+   "design_era": 5,
+   "design_role_ko": "탄소질 자원 후보",
+   "design_uncrewed": false,
+   "radius_km": 217.313,
+   "gm_km3_s2": 7.0,
+   "gravity_g": 0.01511,
+   "sun_distance_au": 3.146,
+   "solar_flux": 0.101,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 318,
+    "sha256": "8d31a7dd2646a98780afb2545af06f4e38c50039c4070b302460239c380ac8ee"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 10.32,
+    "transit_weeks": 78,
+    "synodic_weeks": 64,
+    "window_offset": 24
+   }
+  },
+  {
+   "body_id": "ryugu",
+   "name_ko": "류구",
+   "parent_id": "sun",
+   "body_class": "near_earth",
+   "design_era": 5,
+   "design_role_ko": "근지구 자원 탐사·무인 채굴",
+   "design_uncrewed": true,
+   "radius_km": 0.449,
+   "gm_km3_s2": 3e-08,
+   "gravity_g": 1.517e-05,
+   "sun_distance_au": 1.1927,
+   "solar_flux": 0.703,
+   "surface_map": {
+    "catalog": "assets/maps/surfaces.json",
+    "zones": 1,
+    "sha256": "0ce6de41b03d70f9536bc2ac56dd8a0d1c44f6b8b6e3b51c3f4fc2d591d8441f"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 4.48,
+    "transit_weeks": 30,
+    "synodic_weeks": 225,
+    "window_offset": 159
+   }
+  },
+  {
+   "body_id": "apophis",
+   "name_ko": "아포피스",
+   "parent_id": "sun",
+   "body_class": "near_earth",
+   "design_era": 5,
+   "design_role_ko": "근지구 탐사·개발",
+   "design_uncrewed": false,
+   "radius_km": 0.168,
+   "gm_km3_s2": null,
+   "gravity_g": null,
+   "sun_distance_au": 1.103,
+   "solar_flux": 0.822,
+   "surface_map": {
+    "catalog": "assets/maps/surfaces.json",
+    "zones": 1,
+    "sha256": "5c80717d71cec32d41d4c78497683fadcb6a103292b38939de34a93004b0db10"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 3.9,
+    "transit_weeks": 29,
+    "synodic_weeks": 381,
+    "window_offset": 93
+   }
+  },
+  {
+   "body_id": "io",
+   "name_ko": "이오",
+   "parent_id": "jupiter",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "화산·지열",
+   "design_uncrewed": false,
+   "radius_km": 1821.498,
+   "gm_km3_s2": 5959.91547,
+   "gravity_g": 0.1832,
+   "sun_distance_au": 5.2024,
+   "solar_flux": 0.03695,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 22367,
+    "sha256": "addcba6e4d2657a2e9fa1d7d6cf55f5c9bbfdad2aef6e0383a08cbadc415dbda"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 14.52,
+    "transit_weeks": 143,
+    "synodic_weeks": 57,
+    "window_offset": 28
+   }
+  },
+  {
+   "body_id": "europa",
+   "name_ko": "유로파",
+   "parent_id": "jupiter",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "얼음·해양 연구 및 생태 보호",
+   "design_uncrewed": false,
+   "radius_km": 1560.8,
+   "gm_km3_s2": 3202.7121,
+   "gravity_g": 0.1341,
+   "sun_distance_au": 5.2024,
+   "solar_flux": 0.03695,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 16422,
+    "sha256": "d734348daaff59a2ef5a38e55c85ea8e69a07f86bcbd4058b6b51c5eb5e823b3"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 13.1,
+    "transit_weeks": 143,
+    "synodic_weeks": 57,
+    "window_offset": 28
+   }
+  },
+  {
+   "body_id": "ganymede",
+   "name_ko": "가니메데",
+   "parent_id": "jupiter",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "거주·행정",
+   "design_uncrewed": false,
+   "radius_km": 2631.2,
+   "gm_km3_s2": 9887.83275,
+   "gravity_g": 0.1456,
+   "sun_distance_au": 5.2024,
+   "solar_flux": 0.03695,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 46671,
+    "sha256": "2f2a8ec7ffbf62a42ecd5341641b8df70bb8b4728e823bd204098cdfe5795ced"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.45,
+    "transit_weeks": 143,
+    "synodic_weeks": 57,
+    "window_offset": 28
+   }
+  },
+  {
+   "body_id": "callisto",
+   "name_ko": "칼리스토",
+   "parent_id": "jupiter",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "전진 물류·조선",
+   "design_uncrewed": false,
+   "radius_km": 2410.3,
+   "gm_km3_s2": 7179.2834,
+   "gravity_g": 0.126,
+   "sun_distance_au": 5.2024,
+   "solar_flux": 0.03695,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 39164,
+    "sha256": "1da58aeebf95f4fa8a074ba7501c7049adf71323e5dc531793854bc51e29a2ec"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.59,
+    "transit_weeks": 143,
+    "synodic_weeks": 57,
+    "window_offset": 28
+   }
+  },
+  {
+   "body_id": "titan",
+   "name_ko": "타이탄",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "화학·거주",
+   "design_uncrewed": false,
+   "radius_km": 2574.8,
+   "gm_km3_s2": 8978.1371,
+   "gravity_g": 0.1381,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 44692,
+    "sha256": "45e3bd6a9d01e2a91d2a61161f294a9947b4ca8ad0cbe73550510efc985668b4"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.08,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "enceladus",
+   "name_ko": "엔셀라두스",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "얼음·플룸 채집",
+   "design_uncrewed": false,
+   "radius_km": 252.077,
+   "gm_km3_s2": 7.21037,
+   "gravity_g": 0.01157,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 428,
+    "sha256": "4823dddb6e933ae67caa303a37139cacc1b72cda10899ecd284f8c98255a497f"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 13.32,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "rhea",
+   "name_ko": "레아",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "정제·물류",
+   "design_uncrewed": false,
+   "radius_km": 763.499,
+   "gm_km3_s2": 153.94175,
+   "gravity_g": 0.02693,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 3930,
+    "sha256": "f40646902bce20d466f2d76046a17f111470d10bff398ac550916a188513f85e"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.01,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "iapetus",
+   "name_ko": "이아페투스",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "외곽 중계",
+   "design_uncrewed": false,
+   "radius_km": 734.327,
+   "gm_km3_s2": 120.51511,
+   "gravity_g": 0.02279,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 3637,
+    "sha256": "1a0519c386b42f6a4531d7b5ba9e8cff1bce8c7b9ae9bb37bcba0ce0cdae5365"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.2,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "mimas",
+   "name_ko": "미마스",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "소형 얼음 거점",
+   "design_uncrewed": false,
+   "radius_km": 198.24,
+   "gm_km3_s2": 2.50349,
+   "gravity_g": 0.006496,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 265,
+    "sha256": "c1684c57a4e03cba71061fde8144986082c6f79867c358f87ec0cc501827c66c"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 13.92,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "tethys",
+   "name_ko": "테티스",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "얼음 개발",
+   "design_uncrewed": false,
+   "radius_km": 530.974,
+   "gm_km3_s2": 41.21353,
+   "gravity_g": 0.01491,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 1901,
+    "sha256": "8a1dd9f2f17b8dd522b243452af71d8cbf704d52e21b90745ee0693bfb9fde66"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.89,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "dione",
+   "name_ko": "디오네",
+   "parent_id": "saturn",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "정제·보급",
+   "design_uncrewed": false,
+   "radius_km": 561.431,
+   "gm_km3_s2": 73.11607,
+   "gravity_g": 0.02365,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 2125,
+    "sha256": "df697094b7204b00458990e81b8f795a2176b314cc86a83f3fdd2d528a5a5a6b"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.47,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "miranda",
+   "name_ko": "미란다",
+   "parent_id": "uranus",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "저중력 채굴",
+   "design_uncrewed": false,
+   "radius_km": 235.829,
+   "gm_km3_s2": 4.3,
+   "gravity_g": 0.007884,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 375,
+    "sha256": "f9c3d41ed286854f8487c83db0b8267bfe7387b4017135d4e4a169eac27ecefe"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.84,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "ariel",
+   "name_ko": "아리엘",
+   "parent_id": "uranus",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "얼음 산업",
+   "design_uncrewed": false,
+   "radius_km": 578.9,
+   "gm_km3_s2": 83.5,
+   "gravity_g": 0.02541,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 2259,
+    "sha256": "c2597ffb7e19aadfdfde4911d171b48415875fa8c3311efbbe2e6af5312e6177"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.59,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "umbriel",
+   "name_ko": "움브리엘",
+   "parent_id": "uranus",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "무인 자원 개발",
+   "design_uncrewed": true,
+   "radius_km": 584.7,
+   "gm_km3_s2": 85.1,
+   "gravity_g": 0.02538,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 2305,
+    "sha256": "024a1ce8cbcf47e3d3f35d395324be05be5145f06ef9b273be7a116bac8f29b7"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.43,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "titania",
+   "name_ko": "티타니아",
+   "parent_id": "uranus",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "거주·행정",
+   "design_uncrewed": false,
+   "radius_km": 788.9,
+   "gm_km3_s2": 226.9,
+   "gravity_g": 0.03718,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 4196,
+    "sha256": "e1649a3770960f1e132e296cda4826effd4964004970f4ce782a30ca3099d808"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.37,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "oberon",
+   "name_ko": "오베론",
+   "parent_id": "uranus",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "외곽 물류·정비",
+   "design_uncrewed": false,
+   "radius_km": 761.4,
+   "gm_km3_s2": 205.3,
+   "gravity_g": 0.03611,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 3908,
+    "sha256": "a854106538ed07c5f565319c46b995c649bf7248d10035fdb25f3f45a2fee63e"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.36,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "triton",
+   "name_ko": "트리톤",
+   "parent_id": "neptune",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "극저온 연구·외곽 진출 관문",
+   "design_uncrewed": false,
+   "radius_km": 1352.6,
+   "gm_km3_s2": 1428.49546,
+   "gravity_g": 0.07962,
+   "sun_distance_au": 30.2674,
+   "solar_flux": 0.001092,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 12333,
+    "sha256": "87aacfc56d7795f9b163b2a903dbcb8298c3546561f3115a0a6d3d67c36932aa"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.61,
+    "transit_weeks": 1613,
+    "synodic_weeks": 52,
+    "window_offset": 24
+   }
+  },
+  {
+   "body_id": "pluto",
+   "name_ko": "명왕성",
+   "parent_id": "sun",
+   "body_class": "dwarf_planet",
+   "design_era": 6,
+   "design_role_ko": "외곽 거주·행정",
+   "design_uncrewed": false,
+   "radius_km": 1188.3,
+   "gm_km3_s2": 869.3,
+   "gravity_g": 0.06278,
+   "sun_distance_au": 39.5598,
+   "solar_flux": 0.000639,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 9519,
+    "sha256": "46b517de593f457022176d8362bb6f6a985ebd73a2e743544e815d5c6a59faa0"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.25,
+    "transit_weeks": 2383,
+    "synodic_weeks": 52,
+    "window_offset": 11
+   }
+  },
+  {
+   "body_id": "charon",
+   "name_ko": "카론",
+   "parent_id": "pluto",
+   "body_class": "moon",
+   "design_era": 6,
+   "design_role_ko": "물류·정비",
+   "design_uncrewed": false,
+   "radius_km": 606.0,
+   "gm_km3_s2": 106.1,
+   "gravity_g": 0.02946,
+   "sun_distance_au": 39.5598,
+   "solar_flux": 0.000639,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 2476,
+    "sha256": "fc57d822f467d567451ea10513c5053467847e38eb4842a2fa6c575c1550914b"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.9,
+    "transit_weeks": 2383,
+    "synodic_weeks": 52,
+    "window_offset": 11
+   }
+  },
+  {
+   "body_id": "haumea",
+   "name_ko": "하우메아",
+   "parent_id": "sun",
+   "body_class": "dwarf_planet",
+   "design_era": 6,
+   "design_role_ko": "자전·환경 제약을 고려한 무인 개발",
+   "design_uncrewed": true,
+   "radius_km": 797.621,
+   "gm_km3_s2": 267.372458,
+   "gravity_g": 0.04286,
+   "sun_distance_au": 42.9302,
+   "solar_flux": 0.0005426,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 4699,
+    "sha256": "183040b4db8d527021c895fa65b702e01e2e24d2b546b1a30b2ff503e1633cd1"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.07,
+    "transit_weeks": 2686,
+    "synodic_weeks": 52,
+    "window_offset": 3
+   }
+  },
+  {
+   "body_id": "makemake",
+   "name_ko": "마케마케",
+   "parent_id": "sun",
+   "body_class": "dwarf_planet",
+   "design_era": 6,
+   "design_role_ko": "극저온 연구·휘발성 물질 개발 후보",
+   "design_uncrewed": false,
+   "radius_km": 714.0,
+   "gm_km3_s2": 206.9033,
+   "gravity_g": 0.04139,
+   "sun_distance_au": 45.3213,
+   "solar_flux": 0.0004869,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 3437,
+    "sha256": "acf888d9895cdf999f20210be0b3975f9c2daa5072490624c75873ed9957e673"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 12.0,
+    "transit_weeks": 2909,
+    "synodic_weeks": 52,
+    "window_offset": 50
+   }
+  },
+  {
+   "body_id": "eris",
+   "name_ko": "에리스",
+   "parent_id": "sun",
+   "body_class": "dwarf_planet",
+   "design_era": 6,
+   "design_role_ko": "최외곽 자급·장거리 보급 실증",
+   "design_uncrewed": false,
+   "radius_km": 1163.0,
+   "gm_km3_s2": 1107.9338,
+   "gravity_g": 0.08353,
+   "sun_distance_au": 68.1188,
+   "solar_flux": 0.0002155,
+   "surface_map": {
+    "catalog": "assets/maps/provinces/catalog.json",
+    "zones": 9118,
+    "sha256": "f017b5b555ff4ffdda5d22803f2a523d24b5db463137e521505c0b0d3a52c2f5"
+   },
+   "leg_from_leo": {
+    "delta_v_km_s": 11.83,
+    "transit_weeks": 5301,
+    "synodic_weeks": 52,
+    "window_offset": 27
+   }
+  }
+ ]
+}
