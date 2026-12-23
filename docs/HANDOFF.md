@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-D S32 첫 열기 개선 R3(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R3 — R2 Windows HOLD 1건(오래 켜 둔 컴퓨터의 큰 시계 값에서 남은 시간이 0.05000000004656613으로 반올림돼 시험 실패) 수정: 종료 때의 기다림에 정확한 상한, 시험은 완화하지 않음, CI의 Linux UI·Windows 작업에 이 시험을 추가**(브랜치 `m5d/s32-cold-open-r3-cross58`, R2 `80e3e93` + main `c5110e6`(#58) 일반 병합, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r3_report.md`). R3의 독립 Windows 검수는 미검증.
+
 M5-D S32 첫 열기 개선 R2(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R2 — R1 Windows HOLD 1건(취소된 검사 작업마다 10초씩 기다려 7초·14초 작업에서 14초 뒤 오류 없이 끝남) 수정: 종료 한 번에 마감 10초 하나, 남은 시간만 기다리고 끝나지 않은 작업 이름을 기록**(브랜치 `m5d/s32-cold-open-r2-cross56`, R1 `412073a` + main `70b25a6`(#56) 일반 병합, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r2_report.md`). R2의 Windows 확인은 미검증.
 
 M5-D S32 첫 열기 개선 R1(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R1 — 탐색 화면을 처음 열 때 위성 천체력 파일 전체 검사를 창 밖에서, 최대 3개씩 함께 하고 그동안 "확인하는 중" 화면을 보임. 검사량·판정·위치는 그대로**(브랜치 `m5d/s32-cold-open-r1`, main `7b29d15`(#55) 기준, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r1_report.md`). Linux 합성 위성 파일(공식 크기) 기준 첫 화면 6.5초→2.6초, 검사 중 창 멈춤 최대 16ms(CPU 혼잡 포함), 취소 뒤 21ms 안에 스레드 종료. **미검증: Windows, 공식 위성 파일, 실제 GPU, 느린 디스크**(확인 명령은 보고서 7절).
