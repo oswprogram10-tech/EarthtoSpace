@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-C 건설 주문 옛 화면 입력 안전 R1(2026-12-23, 별도 후보): **ETS-M5C-CONSTRUCTION-VIEW-SAFETY-R1 — 불러온 직후 옛 지역 창에서 누른 증설(과 정착지 시험의 거주 모듈 건설 단추)이 불러온 게임의 공사가 되던 것**(브랜치 `m5c/construction-view-safety-r1`, 독립 협상 R3 위, PR·병합 없음, 보고서 `docs/m5c_construction_view_safety_r1_report.md`). R3의 공용 부품 재사용, 건설 규칙·비용 변경 없음. 새 시험 64개(R3에서 61개 실패)와 실제 Windows 입력 시험. 남음: 정착지 탭 승객 단추는 미확인, 독립 Windows 검수.
+
 M5-C 해방·독립 협상 명령 안전 R3(2026-12-23, 별도 후보): **ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R3 — R2 `07d46b7`(CI 6/8, 독립 Windows HOLD) 대체: 불러온 게임의 화면이 그려진 뒤 처리된 옛 클릭이 통과하던 것**(브랜치 `m5c/independence-command-safety-r3`, PR·병합 없음, 보고서 `docs/m5c_independence_command_safety_r3_report.md`). 공용 부품 `game/ui/stale_input.py`가 밀린 입력을 모두 비운 뒤에만 독립 탭을 연다. 새 시험 93개와 실제 Windows 입력 시험. 남음: 건설 주문의 같은 틈(별도 후보), 세금·법 등은 기존 계약대로, 독립 Windows 재검수.
 
 M5-C 해방·독립 협상 명령 안전 R2(2026-12-23, 별도 후보): **ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2 — R1 `81a3e62`의 독립 Windows HOLD(P1) 수정: 불러온 직후 새 화면이 오기 전에 옛 협상 표를 다시 골라 누르면 불러온 게임에서 실행되던 것**(브랜치 `m5c/independence-command-safety-r2`, R1 위, PR·병합 없음, 보고서 `docs/m5c_independence_command_safety_r2_report.md`). 옛 표를 비우고, 화면과 명령에 그 화면의 세대 번호를 붙이고, 새 표가 그려지기 전의 클릭은 버린다. 새 시험 56개(R1에서 21개 실패), 매주 해시 5,520개·긴 게임·저장 60쌍은 R1과 같음. 남음: **건설 주문에도 같은 틈이 있음(확인, 미수정)**, 세금·법 등은 기존 계약대로 불러온 게임에도 적용, 독립 Windows 재검수.
