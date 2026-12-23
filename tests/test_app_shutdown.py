@@ -23,6 +23,7 @@ import pytest
 pytest.importorskip("PySide6")
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tests" / "app_shutdown_probe.py"
+TIMEOUT_S = 400  # the first played week of a new checkout compiles (Numba): 78 s here, usually 3 s
 SLOW_S = 4.0  # longer than one stop() waits (3 s)
 CASES = {
     "close": ("close",), "quit": ("quit",), "quit_hidden": ("quit_hidden",), "exit3": ("exit3",),
@@ -43,7 +44,7 @@ def _run(name: str, folder: Path) -> dict:
     args = [*CASES[name], *([str(folder / f"{name}.sav")] if CASES[name][-1] == "--save" else [])]
     try:
         r = subprocess.run([sys.executable, str(PROBE), *args], cwd=ROOT, env=env, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=150)
+                           encoding="utf-8", errors="replace", timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return {"code": "the process did not end", "err": ""}
     line = next((x for x in r.stdout.splitlines() if x.startswith("REPORT")), "REPORT{}")
