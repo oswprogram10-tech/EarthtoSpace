@@ -150,3 +150,80 @@ def test_the_game_never_imports_the_audit():
     hits = [str(p.relative_to(ROOT)) for d in ("game", "build") for p in (ROOT / d).rglob("*.py")
             if "livelihood_account_audit" in p.read_text(encoding="utf-8", errors="ignore")]
     assert hits == []
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# R2: optional bounded long run, per-tick stage-3/4 capture, livelihood block, mass balance, file parity
+# ---------------------------------------------------------------------------------------------------------------
+def test_long_runs_need_the_explicit_flag_and_stop_at_2600():
+    with pytest.raises(ValueError):
+        la.run(SCEN, la.MAX_WEEKS + 1, 42, False, audit=False)
+    with pytest.raises(ValueError):
+        la.run(SCEN, la.LONG_MAX_WEEKS + 1, 42, False, audit=False, allow_long=True)
+    assert la.MAX_WEEKS == 52 and la.LONG_MAX_WEEKS == 2600
+
+
+def test_capture_restores_the_engine_functions():
+    import game.core.engine as eng
+
+    before = (eng.stage3_compute_pop_orders, eng.stage4_clear_markets_and_trade)
+    la.run(SCEN, 1, 42, False, audit=True)
+    assert (eng.stage3_compute_pop_orders, eng.stage4_clear_markets_and_trade) == before
+
+
+def test_livelihood_block_is_consistent_with_the_game_and_the_ledger(runs):
+    from game.population.baskets import sol_tier_multiplier
+
+    on = runs["on"]
+    blk = on["livelihood"][str(WEEKS)]
+    assert blk["problems"] == []  # includes: game order / cash scale == the staple target formula (1e-6)
+    g = blk["global"]
+    sp = g["staple_per1000"]
+    assert sp["premarket_cash_order_shortfall"] >= -1e-9
+    assert sp["postorder_supply_shortfall"] >= -1e-9
+    assert sp["delivered_physical"] <= sp["ordered_after_cash_cap"] + 1e-9 <= sp["target_now"] + 2e-9
+    assert sp["initial_fixed_benchmark"] == pytest.approx(10.0 * sol_tier_multiplier(10.0))  # every 1836 cohort starts at SoL 10
+    # stage 7 per 1000 x people == the ledger income of the same tick (R1 account; all pops have a row here)
+    rep = on["reports"][str(WEEKS)]
+    for k in ("wage", "dividend", "public_pay", "public_transfer"):
+        assert g["stage7_per1000"][k] * g["people"] / 1000.0 == pytest.approx(rep["global"]["ledger_income"][k], rel=1e-9, abs=1e-6)
+    # matched initial UIDs: the people of every cohort that existed at week 0
+    assert blk["matched_initial_uids"]["people"] <= g["people"]
+    tr = blk["tracked_uids"]["3678"]
+    assert tr is None or tr["cohorts"] == 1
+    assert len(on["weekly"]) == WEEKS and on["weekly"][-1][-1] == 0
+
+
+def test_engine_mass_and_money_identities_hold_every_audited_week(runs):
+    worst = runs["on"]["mass_balance_worst"]
+    assert worst["goods_max_rel_err"][0] < 1e-9
+    assert worst["money_rel_err"][0] < 1e-12
+
+
+def test_separate_process_parity_files(tmp_path):
+    off, on, par = tmp_path / "off.json", tmp_path / "on.json", tmp_path / "par.json"
+    assert la.main(["--weeks", "2", "--seed", "42", "--no-ai", "--no-audit", "--out", str(off)]) == 0
+    assert la.main(["--weeks", "2", "--seed", "42", "--no-ai", "--out", str(on)]) == 0
+    assert la.main(["--parity", str(off), str(on), "--out", str(par)]) == 0
+    res = json.loads(par.read_text(encoding="utf-8"))
+    assert res["hash_identical"] and res["save_identical"] and res["same_settings"]
+    other = tmp_path / "other.json"
+    assert la.main(["--weeks", "2", "--seed", "777", "--no-ai", "--no-audit", "--out", str(other)]) == 0
+    assert la.main(["--parity", str(other), str(on)]) == 1  # a different game is never reported as a match
+
+
+def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
+    """Found in the 2600-week AI-off run: a facility-owning cohort can reach 0 people and still be paid a dividend.
+    The account keeps that money in its own bucket so the reconciliation stays exact. Here a test-local copy of the
+    game sets one paid cohort to 0 people after the tick; the game itself is not involved."""
+    core = SimulationCore.load_scenario(SCEN, seed=42)
+    core.step_week()
+    st = core.state
+    rows = la._ledger_rows(st)
+    m = (rows["payee_type"] == il.ENT_POP) & (rows["kind"] == il.DIVIDEND) & (rows["payee_now"] >= 0)
+    p = int(rows["payee_now"][m][0])
+    st.pop_size[p] = 0
+    rep = la.measure(st)
+    assert rep["checks"] == []
+    assert rep["empty_cohort_rows"] >= 1
+    assert rep["ledger_income_to_empty_cohorts"]["dividend"] > 0.0
