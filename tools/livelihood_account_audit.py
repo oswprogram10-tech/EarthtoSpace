@@ -38,7 +38,8 @@ R2 (optional, bounded long run; the default limit stays 52 weeks):
   - each initial cohort's own week-1 target, held fixed as a benchmark;
   - the order after the cash cap;
   - the quantity actually delivered in stage 4;
-  - the pre-market cash/order shortfall (target - order) and the post-order supply shortfall (order - delivered).
+  - the pre-market cash/order shortfall (target - order) and the order quantity not delivered after the order
+    (order - delivered). Its cause is not split: it is not a measure of supply shortage or sufficiency.
 * **Stage 7 and stage 8.** The tool also shows the stage-7 ledger income of the same tick and the stage-8 nominal
   fulfilment (money).
 * **Groups.** All of this is population-weighted for global, farm/other, country, profession and country x
@@ -46,7 +47,10 @@ R2 (optional, bounded long run; the default limit stays 52 weeks):
   cohorts (default UID 3678).
 * **Mass balance.** The engine's money and goods identities are checked every week.
 * **Parity.** ``--no-audit`` and ``--parity`` compare a run with the audit and one without it, run in separate
-  processes: every weekly hash, the final save and the checkpoint saves.
+  processes: every weekly hash, the final save and the checkpoint saves. ``--parity`` passes only when the first
+  file is an audit-OFF run and the second an audit-ON run of the same scenario, seed, AI setting, weeks and
+  checkpoints, each with exactly weeks + 1 non-empty hashes, a final save SHA-256 and one checkpoint save SHA-256
+  per checkpoint (long runs; none in short runs), all identical.
 
 The tool adds no simulation rule, makes no policy decision and resets no baseline. It only reads.
 
@@ -537,7 +541,7 @@ def _agg(t: dict, m: np.ndarray) -> dict:
             "ordered_after_cash_cap": ordered * k,
             "delivered_physical": deliv * k,
             "premarket_cash_order_shortfall": (target - ordered) * k,
-            "postorder_supply_shortfall": (ordered - deliv) * k,
+            "postorder_undelivered_cause_unsplit": (ordered - deliv) * k,
             "initial_fixed_benchmark": (float((t["bench_per1000"][mb] * sz[mb]).sum()) / pb) if pb > 0 else None,
             "delivered_matched_initial": (float(t["staple_delivered"][mb].sum()) * 1000.0 / pb) if pb > 0 else None,
             "people_with_initial_benchmark": int(pb),
@@ -757,7 +761,10 @@ DEFINITIONS = {
     "ordered_after_cash_cap": "the game's stage-3 staple order after scaling to the cohort's cash",
     "delivered_physical": "staple quantity allocated to the cohort in stage 4 (pop_alloc_good_qty)",
     "premarket_cash_order_shortfall": "target_now - ordered (cut by cash before the market)",
-    "postorder_supply_shortfall": "ordered - delivered (the market did not fill the order)",
+    "postorder_undelivered_cause_unsplit": ("ordered - delivered: the stage-3 order quantity not delivered in stage 4. "
+                                            "The cause is NOT split (supply, the cohort's cash when the market clears, "
+                                            "the allocation, or anything else); not a supply shortage or sufficiency "
+                                            "measure"),
     "stage7": "ledger rows of the same tick paid to (wage, dividend, public pay, public transfer) or by (savings levy) the cohort",
     "stage8_nominal_fulfillment": "pop_basket_fulfillment after stage 8 (money spent / basket target cost, capped at 1), matched by UID",
     "matched_initial_uids": "cohorts whose UID existed at week 0",
@@ -801,6 +808,65 @@ def _parity(off: dict, on: dict, b_off: bytes | None = None, b_on: bytes | None 
     return out
 
 
+_SETTINGS = ("scenario", "seed", "all_ai", "weeks", "checkpoints", "reverse_countries")
+
+
+def _is_sha256(x) -> bool:
+    return isinstance(x, str) and len(x) == 64 and all(c in "0123456789abcdef" for c in x)
+
+
+def parity_problems(off: dict, on: dict) -> list[str]:
+    """Why two finished run files (``--parity OFF ON``) are not a valid audit-OFF / audit-ON match; empty if they are.
+
+    Nothing is assumed from a missing field: a key absent from both files is a problem, not a match."""
+    probs: list[str] = []
+    for name, rep, want in (("OFF", off, False), ("ON", on, True)):
+        if not isinstance(rep, dict):
+            return [f"{name}: not a run report"]
+        if rep.get("audit") is not want:
+            probs.append(f"{name}: 'audit' must be {want} (got {rep.get('audit')!r})")
+    for k in _SETTINGS:
+        if k not in off or k not in on:
+            probs.append(f"setting {k!r} missing (OFF {k in off}, ON {k in on})")
+        elif off[k] != on[k]:
+            probs.append(f"setting {k!r} differs: OFF {off[k]!r} ON {on[k]!r}")
+    weeks = off.get("weeks")
+    if not (isinstance(weeks, int) and not isinstance(weeks, bool) and 1 <= weeks <= LONG_MAX_WEEKS):
+        probs.append(f"weeks must be an integer 1..{LONG_MAX_WEEKS} (got {weeks!r})")
+        return probs
+    for name, rep in (("OFF", off), ("ON", on)):
+        h = rep.get("hash")
+        if not isinstance(h, list) or len(h) != weeks + 1:
+            probs.append(f"{name}: need exactly {weeks + 1} weekly hashes (got "
+                         f"{len(h) if isinstance(h, list) else type(h).__name__})")
+        elif not all(isinstance(x, str) and x for x in h):
+            probs.append(f"{name}: empty or non-text hash")
+        if not _is_sha256(rep.get("final_save_sha256")):
+            probs.append(f"{name}: no final save SHA-256")
+        cps = rep.get("checkpoints")
+        want = {str(c) for c in cps} if weeks > MAX_WEEKS and isinstance(cps, list) else set()
+        got = rep.get("checkpoint_save_sha256")
+        if not isinstance(got, dict) or set(got) != want:
+            probs.append(f"{name}: checkpoint saves must be exactly {sorted(want, key=int)} "
+                         f"(got {sorted(got, key=str) if isinstance(got, dict) else got!r})")
+        elif not all(_is_sha256(v) for v in got.values()):
+            probs.append(f"{name}: checkpoint save SHA-256 malformed")
+    if probs:
+        return probs
+    if off["hash"] != on["hash"]:
+        first = next(i for i, (a, b) in enumerate(zip(off["hash"], on["hash"])) if a != b)
+        probs.append(f"weekly hashes differ from week {first}")
+    if off["hash"][-1] != on["hash"][-1]:
+        probs.append("final hash differs")
+    if off["final_save_sha256"] != on["final_save_sha256"]:
+        probs.append("final save differs")
+    if off["checkpoint_save_sha256"] != on["checkpoint_save_sha256"]:
+        bad = sorted((k for k in off["checkpoint_save_sha256"]
+                      if off["checkpoint_save_sha256"][k] != on["checkpoint_save_sha256"][k]), key=int)
+        probs.append(f"checkpoint saves differ at weeks {bad}")
+    return probs
+
+
 def _write(rep: dict, out: str) -> None:
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(rep, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
@@ -823,13 +889,16 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.parity:
         off, on = (json.loads(Path(x).read_text(encoding="utf-8")) for x in a.parity)
-        res = _parity(off, on)
-        same_run = all(off.get(k) == on.get(k) for k in ("scenario", "seed", "all_ai", "weeks", "checkpoints"))
-        res["same_settings"] = same_run
+        probs = parity_problems(off, on)
+        res = {"pass": not probs, "problems": probs,
+               "weeks_compared": len(on["hash"]) if not probs else None,
+               "hash_final": on["hash"][-1] if not probs else None,
+               "final_save_sha256": on["final_save_sha256"] if not probs else None,
+               "checkpoint_save_sha256": on["checkpoint_save_sha256"] if not probs else None}
         print(json.dumps(res, indent=1, sort_keys=True))
         if a.out:
             _write(res, a.out)
-        return 0 if same_run and res["hash_identical"] and res["save_identical"] and res["checkpoint_saves_identical"] else 1
+        return 0 if not probs else 1
     if not a.out:
         ap.error("--out is required")
     cps = tuple(int(x) for x in a.checkpoints.split(",") if x.strip())

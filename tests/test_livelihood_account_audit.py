@@ -180,7 +180,7 @@ def test_livelihood_block_is_consistent_with_the_game_and_the_ledger(runs):
     g = blk["global"]
     sp = g["staple_per1000"]
     assert sp["premarket_cash_order_shortfall"] >= -1e-9
-    assert sp["postorder_supply_shortfall"] >= -1e-9
+    assert sp["postorder_undelivered_cause_unsplit"] >= -1e-9
     assert sp["delivered_physical"] <= sp["ordered_after_cash_cap"] + 1e-9 <= sp["target_now"] + 2e-9
     assert sp["initial_fixed_benchmark"] == pytest.approx(10.0 * sol_tier_multiplier(10.0))  # every 1836 cohort starts at SoL 10
     # stage 7 per 1000 x people == the ledger income of the same tick (R1 account; all pops have a row here)
@@ -206,10 +206,83 @@ def test_separate_process_parity_files(tmp_path):
     assert la.main(["--weeks", "2", "--seed", "42", "--no-ai", "--out", str(on)]) == 0
     assert la.main(["--parity", str(off), str(on), "--out", str(par)]) == 0
     res = json.loads(par.read_text(encoding="utf-8"))
-    assert res["hash_identical"] and res["save_identical"] and res["same_settings"]
+    assert res["pass"] and res["problems"] == [] and res["weeks_compared"] == 3
     other = tmp_path / "other.json"
     assert la.main(["--weeks", "2", "--seed", "777", "--no-ai", "--no-audit", "--out", str(other)]) == 0
     assert la.main(["--parity", str(other), str(on)]) == 1  # a different game is never reported as a match
+
+
+def _parity_of(tmp_path, off: dict, on: dict) -> tuple[int, list[str]]:
+    a, b, out = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "res.json"
+    a.write_text(json.dumps(off), encoding="utf-8")
+    b.write_text(json.dumps(on), encoding="utf-8")
+    rc = la.main(["--parity", str(a), str(b), "--out", str(out)])
+    return rc, json.loads(out.read_text(encoding="utf-8"))["problems"]
+
+
+@pytest.fixture(scope="module")
+def parity_pair(tmp_path_factory):
+    d = tmp_path_factory.mktemp("par")
+    off, on = d / "off.json", d / "on.json"
+    assert la.main(["--weeks", "2", "--seed", "42", "--no-ai", "--no-audit", "--out", str(off)]) == 0
+    assert la.main(["--weeks", "2", "--seed", "42", "--no-ai", "--out", str(on)]) == 0
+    return json.loads(off.read_text(encoding="utf-8")), json.loads(on.read_text(encoding="utf-8"))
+
+
+def _cut(rep: dict, **changes) -> dict:
+    rep = json.loads(json.dumps(rep))
+    for k, v in changes.items():
+        if v is _DROP:
+            rep.pop(k, None)
+        else:
+            rep[k] = v
+    return rep
+
+
+_DROP = object()
+
+
+@pytest.mark.parametrize("case", ["two_on", "two_off", "swapped", "no_final_save_both", "short_hashes_both",
+                                  "empty_hashes_both", "empty_hash_text", "no_seed_both", "no_audit_flag_both",
+                                  "extra_checkpoint_save_both", "different_weeks"])
+def test_parity_never_passes_a_report_it_cannot_verify(tmp_path, parity_pair, case):
+    """Windows R2 review P2: ``--parity`` passed two audit-ON files and two files without a final save SHA-256."""
+    off, on = parity_pair
+    pairs = {
+        "two_on": (on, on),
+        "two_off": (off, off),
+        "swapped": (on, off),
+        "no_final_save_both": (_cut(off, final_save_sha256=_DROP), _cut(on, final_save_sha256=_DROP)),
+        "short_hashes_both": (_cut(off, hash=off["hash"][:2]), _cut(on, hash=on["hash"][:2])),
+        "empty_hashes_both": (_cut(off, hash=[]), _cut(on, hash=[])),
+        "empty_hash_text": (_cut(off, hash=off["hash"][:2] + [""]), _cut(on, hash=on["hash"][:2] + [""])),
+        "no_seed_both": (_cut(off, seed=_DROP), _cut(on, seed=_DROP)),
+        "no_audit_flag_both": (_cut(off, audit=_DROP), _cut(on, audit=_DROP)),
+        "extra_checkpoint_save_both": (_cut(off, checkpoint_save_sha256={"2": "0" * 64}),
+                                       _cut(on, checkpoint_save_sha256={"2": "0" * 64})),
+        "different_weeks": (_cut(off, weeks=3), on),
+    }
+    rc, probs = _parity_of(tmp_path, *pairs[case])
+    assert rc == 1 and probs
+
+
+def test_parity_of_a_long_run_needs_every_checkpoint_save(tmp_path):
+    off, on = tmp_path / "off.json", tmp_path / "on.json"
+    common = ["--long", "--weeks", "53", "--seed", "42", "--no-ai", "--checkpoints", "0,52"]
+    assert la.main(common + ["--no-audit", "--out", str(off)]) == 0
+    assert la.main(common + ["--out", str(on)]) == 0
+    o, n = (json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
+    assert sorted(o["checkpoint_save_sha256"], key=int) == ["0", "52", "53"]
+    rc, probs = _parity_of(tmp_path, o, n)
+    assert rc == 0 and probs == []  # the normal pair still passes
+    less = {k: v for k, v in o["checkpoint_save_sha256"].items() if k != "52"}
+    rc, probs = _parity_of(tmp_path, _cut(o, checkpoint_save_sha256=less), _cut(n, checkpoint_save_sha256=less))
+    assert rc == 1 and probs
+    rc, probs = _parity_of(tmp_path, _cut(o, checkpoint_save_sha256={}), _cut(n, checkpoint_save_sha256={}))
+    assert rc == 1 and probs
+    bad = dict(n["checkpoint_save_sha256"], **{"52": "f" * 64})
+    rc, probs = _parity_of(tmp_path, o, _cut(n, checkpoint_save_sha256=bad))
+    assert rc == 1 and any("52" in p for p in probs)
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
