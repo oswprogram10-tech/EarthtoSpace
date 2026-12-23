@@ -133,6 +133,7 @@ def test_the_bundle_check_of_the_mismatch_case_allows_only_the_pair(monkeypatch,
     (tmp_path / "STAGE_MANIFEST.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr("build.numba_cache.resolve_app_root", lambda: tmp_path)
+    monkeypatch.setattr(st, "install_root", lambda: tmp_path)  # R3: the manifest counts only next to the EXE (the install folder)
     for problems, ok in ((["changed: assets/sky/s32_source_catalog.json"], True), ([], False),
                          (["changed: assets/sky/s32_source_catalog.json", "changed: data/scenario_2035.json"], False),
                          (["missing: assets/sky/s32_ext_manifest.json"], False)):

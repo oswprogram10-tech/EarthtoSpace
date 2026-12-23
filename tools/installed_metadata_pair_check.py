@@ -8,8 +8,9 @@ folder (assets/sky). For each of the two files it reads the raw bytes only, neve
   * size, SHA-256 and the git blob id (SHA-1 of "blob <size>\\0" + bytes) with the blob of the same path at --commit
     (default HEAD) in this repository, read with `git cat-file`; a CRLF or BOM copy therefore never matches;
   * SHA-256 with the pin in build/release_assets_policy.json at that commit;
-  * SHA-256 and size with STAGE_MANIFEST.json (default: next to the folder's EXE or in it), whose source_commit must be
-    the commit itself;
+  * SHA-256 and size with STAGE_MANIFEST.json (default: the one next to the folder's EXE, or at the top of a staging folder;
+    acceptance R3: the packaged self-test's own choice - any other copy or spelling of it anywhere in the folder is refused,
+    even when identical), whose source_commit must be the commit itself;
   * the manifest's catalogue.sha256 field (read, not rewritten) with the installed catalogue's SHA-256;
   * (acceptance R2) the STAGE_MANIFEST itself: each path listed once (a later valid row never hides an earlier invalid one),
     totals and tree hash consistent, source_tree = the commit's tree, and exactly the expected file set that staging the commit
@@ -77,11 +78,12 @@ def expected_stage_paths(commit_sha: str) -> list[str]:
     return sorted(out)
 
 
-def find_stage_manifest(folder: Path, pair_root: Path) -> Path | None:
-    for c in (folder / "STAGE_MANIFEST.json", pair_root / "STAGE_MANIFEST.json"):
-        if c.is_file():
-            return c
-    return None
+def find_stage_manifest(folder: Path, pair_root: Path | None = None) -> Path | None:
+    """The packaged self-test's own choice (build/installer_selftest.stage_manifest_choice): only STAGE_MANIFEST.json next to
+    the EXE (or at the top of a staging folder) counts; ``pair_root`` is no longer a place to look (acceptance R3)."""
+    from build.installer_selftest import stage_manifest_choice
+
+    return stage_manifest_choice(folder)[0]
 
 
 def check(folder: Path, commit: str = "HEAD", stage_manifest: Path | None = None) -> dict:
@@ -92,11 +94,14 @@ def check(folder: Path, commit: str = "HEAD", stage_manifest: Path | None = None
     sha = git("rev-parse", "--verify", f"{commit}^{{commit}}")
     policy = json.loads(git("cat-file", "blob", f"{sha}:build/release_assets_policy.json", binary=True))
     pins = {g["id"]: g.get("sha256") for g in policy["groups"]}
-    sm_path = stage_manifest or find_stage_manifest(folder, pair_root)
+    from build.installer_selftest import manifest_problems, stage_manifest_choice
+
+    chosen, choice_problems = stage_manifest_choice(folder)  # one canonical STAGE_MANIFEST.json; copies and aliases refused
+    sm_path = stage_manifest or chosen
     sm = json.loads(sm_path.read_bytes()) if sm_path else None
-    from build.installer_selftest import manifest_problems
 
     problems: list[str] = [f"second copy outside the canonical place: {t} (refused even if its bytes are valid)" for t in twin_copies(folder)]
+    problems += [p for p in choice_problems if not p.startswith("STAGE_MANIFEST.json not found")]  # reported once below
     rows = [f for f in (sm or {}).get("files", []) if isinstance(f, dict)]
     listed: dict[str, dict] = {}
     for f in rows:  # the FIRST row of a path is kept; any repeat is a problem below (never silently overwritten)

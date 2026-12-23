@@ -142,6 +142,46 @@ def verify_bundle(app_root: Path, manifest_path: Path, install_dir: Path | None 
     return problems
 
 
+STAGE_MANIFEST_NAME = "STAGE_MANIFEST.json"
+
+
+def _manifest_alias(name: str) -> bool:
+    """Any spelling of the stage manifest's name: another case, other separators or an added suffix (``stage-manifest.JSON``,
+    ``STAGE_MANIFEST.json.bak``)."""
+    return "stagemanifest" in "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def stage_manifest_choice(install_dir: Path) -> tuple[Path | None, list[str]]:
+    """The one STAGE_MANIFEST.json that counts, and the problems that refuse the folder (acceptance R3).
+
+    The build puts it next to the EXE (build/build_windows.ps1: ``$DistDir/STAGE_MANIFEST.json``; a staging folder has it at
+    its top). Only that exact name in that place counts. Any other copy or spelling anywhere under the folder - under
+    ``_internal``, in another case, with another separator or suffix - is refused even when its bytes are identical, so the
+    bundle check, the build identity and the raw pair proof can never read two different lists. Missing = refused."""
+    install_dir = Path(install_dir)
+    canonical: Path | None = None
+    problems: list[str] = []
+    try:
+        top = {p.name: p for p in install_dir.iterdir()}  # the names as stored: an exact-case match, also on Windows
+    except OSError as exc:
+        return None, [f"the folder cannot be listed ({type(exc).__name__})"]
+    c = top.get(STAGE_MANIFEST_NAME)
+    if c is not None and c.is_file() and not c.is_symlink():
+        canonical = c
+    others = []
+    for p in sorted(install_dir.rglob("*"), key=lambda q: q.relative_to(install_dir).as_posix()):
+        if p == c and canonical is not None:
+            continue
+        if _manifest_alias(p.name):
+            others.append(p.relative_to(install_dir).as_posix() + ("/" if p.is_dir() else ""))
+    problems += [f"second STAGE_MANIFEST copy or alias: {rel} (only {STAGE_MANIFEST_NAME} next to the EXE counts; refused even if "
+                 f"identical)" for rel in others]
+    if canonical is None:
+        problems.insert(0, f"{STAGE_MANIFEST_NAME} not found next to the EXE (exact name; a copy elsewhere or another spelling "
+                           f"does not count)")
+    return canonical, problems
+
+
 def install_root() -> Path:
     """The install folder: the folder of the EXE in a packaged build (the PyInstaller data folder lies inside it), else the source tree."""
     from build.numba_cache import resolve_app_root
@@ -202,12 +242,13 @@ def _step_bundle(rep: _Report, altered_pair: bool = False) -> None:
     if not getattr(sys, "frozen", False):
         rep.add("packaged bundle matches the staged manifest", True, "skipped: not a packaged build")
         return
-    candidates = [root / "STAGE_MANIFEST.json", Path(sys.executable).resolve().parent / "STAGE_MANIFEST.json"]
-    manifest = next((c for c in candidates if c.is_file()), None)
+    manifest, choice = stage_manifest_choice(install_root())  # the same choice as build_identity and the raw pair proof
     if manifest is None:
-        rep.add("packaged bundle matches the staged manifest", False, "STAGE_MANIFEST.json not found next to the app")
+        name = ("packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)" if altered_pair
+                else "packaged bundle matches the staged manifest")
+        rep.add(name, False, "; ".join(choice[:10]))
         return
-    problems = verify_bundle(root, manifest, install_root())
+    problems = choice + verify_bundle(root, manifest, install_root())
     if altered_pair:
         allowed = {f"changed: {p}" for p in PAIR_FILES}
         rep.add("packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)",
@@ -688,13 +729,12 @@ def build_identity() -> dict:
     try:
         if out["frozen"]:
             out["executable_sha256"] = _sha(Path(sys.executable).resolve())
-            for c in (install_root() / "STAGE_MANIFEST.json", resolve_app_root_path() / "STAGE_MANIFEST.json"):
-                if c.is_file():
-                    m = json.loads(c.read_text(encoding="utf-8"))
-                    out["stage_manifest"] = {k: m.get(k) for k in ("source_commit", "source_tree", "tree_sha256")}
-                    out["stage_manifest"]["files"] = len(m.get("files") or [])
-                    out["stage_manifest_sha256"] = _sha(c)
-                    break
+            c, _problems = stage_manifest_choice(install_root())  # the bundle check refuses the folder when _problems
+            if c is not None:
+                m = json.loads(c.read_text(encoding="utf-8"))
+                out["stage_manifest"] = {k: m.get(k) for k in ("source_commit", "source_tree", "tree_sha256")}
+                out["stage_manifest"]["files"] = len(m.get("files") or [])
+                out["stage_manifest_sha256"] = _sha(c)
     except Exception as exc:  # noqa: BLE001 - the identity is reported, a failure to read it is visible in the report
         out["error"] = f"{type(exc).__name__}"
     return out
