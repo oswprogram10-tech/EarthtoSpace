@@ -1,5 +1,7 @@
 # 해방·독립 협상 명령 안전 R2 (ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2)
 
+> **HOLD (2026-12-23):** 이 후보 `07d46b7`은 CI 6/8, 독립 Windows 검수 HOLD. 새 화면이 그려진 뒤 처리된 옛 클릭이 통과했다. R3 보고서 `docs/m5c_independence_command_safety_r3_report.md`가 대신한다.
+
 2026-12-23 · 브랜치 `m5c/independence-command-safety-r2` · 기준 R1 `81a3e62d2a0d3283456d82c6e23c74e3e9720833`(main #69 `c2a42bf` 위) · PR·main 병합 없음
 
 R1의 독립 Windows 검수 HOLD(P1 1건)를 고친 후보다. 정책·권한·밸런스·저장 형식은 바꾸지 않았다.
