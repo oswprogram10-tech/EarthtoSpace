@@ -151,6 +151,16 @@ def test_several_stores_together_make_a_load_and_each_part_is_an_ordinary_paid_c
     assert float(st.total_system_money()) - money == pytest.approx(float(st.tick_money_minted) - float(st.tick_money_burned), abs=1e-2)
 
 
+def test_a_foreign_store_is_no_source_however_full(founded):
+    core = copy.deepcopy(founded)
+    st, r, stores = _only_ice(core)
+    foreign = [o for o in range(st.region_id.shape[0]) if o != r and o not in stores and st.region_stockpile_max[o, SP] > 0.0]
+    assert foreign
+    st.region_stockpile[foreign, SP] = st.region_stockpile_max[foreign, SP]
+    line = _ice(T.order_ahead(st))
+    assert line["why"] == "NO_SOURCE" and line["from"] == () and float(st.region_reorder_req[r, SP]) == 0.0
+
+
 def test_a_store_that_somebody_served_earlier_empties_is_not_counted_twice(founded):
     core = copy.deepcopy(founded)
     st, r, stores = _only_ice(core)
@@ -238,6 +248,12 @@ def test_nothing_is_ordered_that_the_store_could_not_take(founded):
     _spare(st, stores[0], 5000.0)
     line = _ice(T.order_ahead(st))
     assert line["missing"] > 0.9 * cap and line["asked"] == pytest.approx(0.8 * cap)
+    # with ice there the start could be worked out and the room it makes counted; without parts for the modules it cannot
+    st.region_stockpile[:, S.GID_MODULES - STOCKPILE_OFFSET] = 0.0
+    st.region_stockpile[r, SP] = 0.97 * cap  # less room than the least part of a load
+    st.region_reorder_req[:] = 0.0
+    line = _ice(T.order_ahead(st))
+    assert line["why"] == "STORE_FULL" and line["asked"] == 0.0 and float(st.region_reorder_req[r, SP]) == 0.0
 
 
 def test_pre_stock_leaves_before_the_first_facility_runs_and_none_of_it_is_thrown_away(tmp_path):
