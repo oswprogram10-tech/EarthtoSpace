@@ -41,9 +41,12 @@ def anchored_week(rep: dict) -> int:
     return next(w for w in range(1, rep["weeks"] + 1) if str(w - 1) in rep["reports"] and w not in cps)
 
 
-def tracked_row(rep: dict, w: str) -> str | None:
+def tracked_row(rep: dict, w: str) -> str:
     tu = rep["livelihood"][w]["tracked_uids"]
-    return next((u for u in sorted(tu, key=int) if tu[u] is not None), None)
+    u = next((u for u in sorted(tu, key=int) if tu[u] is not None), None)
+    if u is None:
+        raise LookupError("no traced UID has a row at the first checkpoint")
+    return u
 
 
 def _aggs(b: dict):
@@ -143,10 +146,7 @@ def _breakdowns_emptied(r):
 
 def _tracked_profession_list(r):
     w = first_cp(r)
-    u = tracked_row(r, w)
-    if u is None:
-        raise LookupError("no traced UID has a row at the first checkpoint")
-    r["livelihood"][w]["tracked_uids"][u]["profession"] = []
+    r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["profession"] = []
 
 
 def _jointly_misdated(r):
@@ -250,6 +250,73 @@ def _ledger_absent_money_zeroed(r):
         rep["ledger_income_to_empty_cohorts"][k] = 0.0
 
 
+# R7 (Windows R6 review): coherent swaps and contradictions that keep every total unchanged
+def _cp_countries(b: dict, q: str) -> list[str]:
+    """Countries with a matched ``q`` row, largest first (ties by code)."""
+    cpm = b["by_country_profession_matched"]
+    return sorted((k.split(":")[0] for k in cpm if k.endswith(":" + q)), key=lambda c: (-cpm[f"{c}:{q}"]["people"], c))
+
+
+def _swap(d: dict, a: str, b: str) -> None:
+    d[a], d[b] = d[b], d[a]
+
+
+def _farmer_rows_swapped(r):
+    b = r["livelihood"][first_cp(r)]
+    cs = _cp_countries(b, "FARMER")
+    _swap(b["by_country_profession_matched"], f"{cs[0]}:FARMER", f"{cs[-1]}:FARMER")
+
+
+def _uid_country_changed(r):
+    w = first_cp(r)
+    v = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]
+    v["country"] = next(c for c in sorted(r["livelihood"][w]["by_country"], key=lambda c: (c != "USA", c))
+                        if c != v["country"])
+
+
+def _uid_region_unknown(r):
+    w = first_cp(r)
+    r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["region"] = "hist1836.NO_SUCH_REGION"
+
+
+def _uid_wage_above_whole(r):
+    w = first_cp(r)
+    b = r["livelihood"][w]
+    v = b["tracked_uids"][tracked_row(r, w)]
+    whole = b["global"]["stage7_per1000"]["wage"] * b["global"]["people"] / 1000.0
+    v["stage7_per1000"]["wage"] = 2.0 * whole * 1000.0 / v["people"]
+
+
+def _initial_uids_one(r):
+    r["initial_uids"] = 1
+
+
+def _farmer_academic_cross_swapped(r):
+    b = r["livelihood"][first_cp(r)]
+    f, a = _cp_countries(b, "FARMER")[0], _cp_countries(b, "ACADEMIC")[-1]
+    _swap(b["by_country_profession_matched"], f"{f}:FARMER", f"{a}:ACADEMIC")
+
+
+def _livelihood_countries_swapped(r):
+    b = r["livelihood"][first_cp(r)]
+    cs = sorted(b["by_country"], key=lambda c: (-b["by_country"][c]["people"], c))
+    _swap(b["by_country"], cs[0], cs[-1])
+
+
+def _report_countries_swapped(r):
+    bc = r["reports"][first_cp(r)]["by_country"]
+    cs = sorted(bc, key=lambda c: (-bc[c]["all"]["people"], c))
+    _swap(bc, cs[0], cs[-1])
+
+
+def _same_country_professions_swapped(r):
+    b = r["livelihood"][first_cp(r)]
+    c = _cp_countries(b, "FARMER")[0]
+    q = next(k.split(":")[1] for k in sorted(b["by_country_profession_matched"])
+             if k.startswith(c + ":") and not k.endswith(":FARMER"))
+    _swap(b["by_country_profession_matched"], f"{c}:FARMER", f"{c}:{q}")
+
+
 # name: (origin, role broken, function)
 CATALOG = {
     "R5W1_report_null": ("R5 Windows", "ON", _on(_report_null)),
@@ -283,6 +350,15 @@ CATALOG = {
     "R6X9_report_country_removed": ("R6 extra", "ON", _on(_report_country_removed)),
     "R6X10_need_zero_instead_of_null_at_week_0": ("R6 extra", "ON", _on(_need_zero_at_w0)),
     "R6X11_ledger_absent_and_money_zeroed": ("R6 extra", "ON", _on(_ledger_absent_money_zeroed)),
+    "R7W1_same_profession_farmer_rows_swapped": ("R7 Windows", "ON", _on(_farmer_rows_swapped)),
+    "R7W2_tracked_uid_country_changed": ("R7 Windows", "ON", _on(_uid_country_changed)),
+    "R7W3_tracked_uid_region_unknown": ("R7 Windows", "ON", _on(_uid_region_unknown)),
+    "R7W4_tracked_uid_wage_above_whole": ("R7 Windows", "ON", _on(_uid_wage_above_whole)),
+    "R7W5_initial_uid_count_1": ("R7 Windows", "ON", _on(_initial_uids_one)),
+    "R7W6_farmer_and_academic_rows_cross_swapped": ("R7 Windows", "ON", _on(_farmer_academic_cross_swapped)),
+    "R7X1_livelihood_whole_countries_swapped": ("R7 extra", "ON", _on(_livelihood_countries_swapped)),
+    "R7X2_report_whole_countries_swapped": ("R7 extra", "ON", _on(_report_countries_swapped)),
+    "R7X3_same_country_professions_swapped": ("R7 extra", "ON", _on(_same_country_professions_swapped)),
 }
 
 

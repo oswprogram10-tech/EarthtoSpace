@@ -681,6 +681,61 @@ def test_parity_keeps_a_ledger_free_week_0_and_an_absent_traced_uid(tmp_path_fac
     assert rc == 0 and probs == []
 
 
+# ---- R7 (Windows R6 review P2): joint tables, traced UIDs, initial UIDs; NOT_VERIFIED ---------------------------
+def test_r7_identities_hold_on_real_runs(real52, long_pair):
+    """Measured on real files: the initial UIDs are the week-0 pop rows; the farmer column of the country x
+    profession table is the matched farmer group; a traced row's region belongs to its country in the same week's
+    region table; every country's report rows are the rows of the regions it owns."""
+    for off, on in (*real52.values(), long_pair):
+        r0 = on["reports"]["0"]
+        assert on["initial_uids"] == r0["global"]["cohorts"] + r0["empty_cohort_rows"]
+        for w, b in on["livelihood"].items():
+            cpm = b["by_country_profession_matched"]
+            assert sum(v["people"] for k, v in cpm.items() if k.endswith(":FARMER")) == \
+                b["farm_vs_other_matched"]["FARMER"]["people"]
+            regions = on["reports"][w].get("by_region")
+            for v in b["tracked_uids"].values():
+                if v is not None and regions:
+                    assert regions[v["region"]]["country"] == v["country"]
+            assert b["matched_initial_uids"]["cohorts"] <= on["initial_uids"]
+
+
+@pytest.mark.parametrize("case", [c for c in sorted(lpm.CATALOG) if c.startswith("R7")])
+def test_r7_cases_are_rejected_with_the_contradiction_named(tmp_path, real52, case):
+    """Windows R6 review: farmer rows of GBR and BRZ swapped in the country x profession table (totals unchanged),
+    UID 3678 given to USA in Newfoundland, an unknown region, a traced wage above the whole wage, 1 initial UID
+    against 2238 matched cohorts, GBR farmer / BRZ academic swapped. Plus whole-country swaps in either table."""
+    off, on = real52["ai"]
+    a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    rc, probs = lpm.parity_of(a, b, tmp_path)
+    want = {"R7W1": "row total of", "R7W2": "gives region", "R7W3": "is not a region of report week",
+            "R7W4": "one traced cohort against", "R7W5": "pop rows", "R7W6": "farmer column",
+            "R7X1": "row total of", "R7X2": "regions owned by", "R7X3": "farmer column"}[case[:4]]
+    assert rc == 1 and any(want in p for p in probs), probs[:3]
+
+
+def test_parity_lists_what_it_could_not_verify(tmp_path_factory, tmp_path):
+    """A pass lists NOT_VERIFIED statements instead of inventing evidence: a checkpoint without a region table (the
+    traced row's region/country), a traced UID with no row, the initial UID set (only its count is checked)."""
+    d = tmp_path_factory.mktemp("nv")
+    common = ["--weeks", "3", "--seed", "42", "--no-ai", "--checkpoints", "2", "--track-uid", "3678",
+              "--track-uid", "999999999"]
+    a, b, r = d / "a.json", d / "b.json", d / "r.json"
+    assert la.main(common + ["--no-audit", "--out", str(a)]) == 0
+    assert la.main(common + ["--out", str(b)]) == 0
+    on = json.loads(b.read_text(encoding="utf-8"))
+    assert "by_region" not in on["reports"]["2"] and "by_region" in on["reports"]["3"]
+    assert la.main(["--parity", str(a), str(b), "--out", str(r)]) == 0
+    nv = json.loads(r.read_text(encoding="utf-8"))["not_verified"]
+    assert any(x.startswith("livelihood[2].tracked_uids: region/country") for x in nv)
+    assert not any(x.startswith("livelihood[3].tracked_uids: region/country") for x in nv)
+    assert any("999999999" in x and "null" in x for x in nv)
+    assert any(x.startswith("initial UID set") for x in nv)
+    bad = copy.deepcopy(on)
+    bad["initial_uids"] = 1
+    assert la.evidence_not_verified(bad) == [] and la.evidence_problems(bad, "ON")
+
+
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
     """Found in the 2600-week AI-off run: a facility-owning cohort can reach 0 people and still be paid a dividend.
     The account keeps that money in its own bucket so the reconciliation stays exact. Here a test-local copy of the

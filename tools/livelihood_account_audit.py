@@ -977,7 +977,11 @@ class _Ev:
     """Collects at most a few problems per file, each with the path of the value."""
 
     def __init__(self, role: str):
-        self.role, self.probs = role, []
+        self.role, self.probs, self.nv = role, [], []
+
+    def not_verified(self, what: str) -> None:
+        """A statement the file makes that nothing else in the file can confirm or contradict (R7)."""
+        self.nv.append(what)
 
     def bad(self, path: str, what: str) -> None:
         if len(self.probs) < 20:
@@ -1215,9 +1219,15 @@ def _week_report_ev(ev: _Ev, key: str, r) -> None:
         ev.bad(f"{path}.by_profession.{PROF_NAME_BY_ID[PROF_FARMER]}", "differs from farm_vs_other.FARMER")
     for c, v in sorted(r["by_country"].items()):
         _sum_ev(ev, [v[GROUP_FARM], v[GROUP_OTHER]], v["all"], f"{path}.by_country.{c}.all", "farm+other")
+    _sum_ev(ev, [v[GROUP_FARM] for v in r["by_country"].values()], fo[GROUP_FARM], f"{path}.farm_vs_other.FARMER",
+            "country farmer rows")
     if "by_region" in r:
         _sum_ev(ev, [v[x] for v in r["by_region"].values() for x in (GROUP_FARM, GROUP_OTHER)], g,
                 f"{path}.global", "regions")
+        for c, v in sorted(r["by_country"].items()):  # R7: a country's rows are the rows of the regions it owns
+            for x in (GROUP_FARM, GROUP_OTHER):
+                _sum_ev(ev, [rv[x] for rv in r["by_region"].values() if rv["country"] == c], v[x],
+                        f"{path}.by_country.{c}.{x}", f"regions owned by {c}")
     cap = r["capacity"]
     for ck, row, rk in (("jobs_filled_all", g, "jobs_filled"), ("job_slots_all", g, "job_slots"),
                         ("jobs_filled_farmer", fo[GROUP_FARM], "jobs_filled"),
@@ -1344,7 +1354,29 @@ def _agg_sum_ev(ev: _Ev, parts: list, whole: dict, path: str, name: str) -> None
         ev.close(sum(x.get(k, 0) for x in vals), v, f"{path}.{k}", f"sum over {name} differs", rel=1e-7)
 
 
-def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report) -> None:
+# additive totals that cannot be negative (sizes, staple quantities, need, spending, ledger payments); cash and SoL
+# are left out: nothing in the tool bounds them
+_NONNEG = ("people", "cohorts", "people_with_initial_benchmark", "people_order_cut", "staple.target_now",
+           "staple.ordered_after_cash_cap", "staple.delivered_physical", "staple.premarket_cash_order_shortfall",
+           "staple.undelivered", "nominal.need_before_cash_cap", "nominal.basket_spent",
+           *(f"stage7.{k}" for k in _LEDGER_KINDS))
+
+
+def _within_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
+    """A subset (or the sum of disjoint subsets) holds no more of any non-negative total than its whole group."""
+    w = _agg_values(whole) if isinstance(whole, dict) and whole.get("people") else {}
+    vals = [_agg_values(p) for p in parts if p.get("people")]
+    if not vals:
+        return
+    for k in _NONNEG:
+        got = sum(v[k] for v in vals)
+        cap = w.get(k, 0)
+        if (got > cap) if isinstance(got, int) and isinstance(cap, int) else got > cap + 1e-9 * max(1.0, abs(cap)):
+            ev.bad(path, f"{what}: {k} {got!r} exceeds {cap!r}")
+            return
+
+
+def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=None) -> None:
     path = f"livelihood[{key}]"
     need = {"global", "matched_initial_uids", "farm_vs_other", "farm_vs_other_matched", "by_country", "by_profession",
             "by_country_profession_matched", "tracked_uids", "stage7_to_cohorts_empty_at_stage3",
@@ -1428,11 +1460,46 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report) -> None:
             if g["staple_per1000"][f] != m["staple_per1000"][f]:
                 ev.bad(f"{path}.global.staple_per1000.{f}", "differs from matched_initial_uids (benchmarks belong to "
                                                             "initial cohorts only)")
+    # R7: the country x profession table (matched initial cohorts) against the independent groups of the same rows
+    cpm = b["by_country_profession_matched"]
+    _agg_sum_ev(ev, [v for k, v in cpm.items() if k.split(":")[1] == fn], b["farm_vs_other_matched"][GROUP_FARM],
+                f"{path}.farm_vs_other_matched.{GROUP_FARM}", "farmer column of country x profession")
+    for c, whole in sorted(b["by_country"].items()):
+        _within_ev(ev, [v for k, v in cpm.items() if k.split(":")[0] == c], whole,
+                   f"{path}.by_country_profession_matched[{c}:*]", f"row total of {c} against by_country.{c}")
+    for q, whole in sorted(b["by_profession"].items()):
+        _within_ev(ev, [v for k, v in cpm.items() if k.split(":")[1] == q], whole,
+                   f"{path}.by_country_profession_matched[*:{q}]", f"column total of {q} against by_profession.{q}")
+    for k, v in sorted(cpm.items()):
+        c, q = k.split(":")
+        if c not in b["by_country"] or q not in b["by_profession"]:
+            ev.bad(f"{path}.by_country_profession_matched.{k}", "its country and profession must be groups of this block")
+    _within_ev(ev, [m], g, f"{path}.matched_initial_uids", "matched initial cohorts against the whole")
+    for grp in (GROUP_FARM, GROUP_OTHER):
+        _within_ev(ev, [b["farm_vs_other_matched"][grp]], b["farm_vs_other"][grp],
+                   f"{path}.farm_vs_other_matched.{grp}", f"matched {grp} against all {grp}")
+    if _nonneg_int(initial_uids) and m["cohorts"] > initial_uids:
+        ev.bad(f"{path}.matched_initial_uids.cohorts", f"{m['cohorts']} matched cohorts but only {initial_uids} "
+                                                       "initial UIDs (one row per UID)")
+    regions = report.get("by_region") if isinstance(report, dict) else None
     for p, v in rows:
         c = b["by_country"].get(v["country"])
         q = b["by_profession"].get(v["profession"])
-        if not isinstance(c, dict) or not isinstance(q, dict) or v["people"] > min(c["people"], q["people"]):
+        if not isinstance(c, dict) or not isinstance(q, dict):
             ev.bad(p, "its country and profession must be groups of this block that contain it")
+            continue
+        for whole, name in ((g, "global"), (c, f"by_country.{v['country']}"), (q, f"by_profession.{v['profession']}")):
+            _within_ev(ev, [v], whole, p, f"one traced cohort against {name}")
+        if isinstance(regions, dict):  # the same end-of-tick ownership as the livelihood block uses
+            reg = regions.get(v["region"])
+            if not isinstance(reg, dict):
+                ev.bad(f"{p}.region", f"{v['region']!r} is not a region of report week {key}")
+            elif reg.get("country") != v["country"]:
+                ev.bad(f"{p}.country", f"{v['country']!r}, but report week {key} gives region {v['region']} to "
+                                       f"{reg.get('country')!r}")
+        else:
+            ev.not_verified(f"livelihood[{key}].tracked_uids: region/country of a traced row (report week {key} "
+                            "has no region table)")
 
 
 # -- the weekly rows ----------------------------------------------------------------------------------------------
@@ -1567,6 +1634,26 @@ def _cross_ev(ev: _Ev, rep: dict) -> None:
             ev.bad(f"mass_balance_worst.{small}", f"cannot exceed {big}")
 
 
+def _standing_not_verified(ev: _Ev, rep: dict) -> None:
+    """Statements of a well-formed ON file that no other evidence in it can establish (listed, never assumed)."""
+    ev.not_verified("initial UID set: the file lists no UIDs; only the count (week-0 pop rows) and the matched cohort "
+                    "counts are checked")
+    for w, b in sorted(rep["livelihood"].items(), key=lambda kv: int(kv[0])):
+        absent = sorted((u for u, v in b["tracked_uids"].items() if v is None), key=int)
+        if absent:
+            ev.not_verified(f"livelihood[{w}].tracked_uids {absent}: null (no row) is not cross-checked")
+    cps = set(rep["checkpoints"])
+    loose = [wk for wk in range(1, rep["weeks"] + 1) if str(wk - 1) not in rep["reports"] and wk not in cps]
+    if loose:
+        ev.not_verified(f"weekly rows of {len(loose)} weeks with no report before them and no livelihood block: "
+                        "plausibility only (people, target, order, delivery, nulls, worst errors)")
+    ev.not_verified("livelihood country/profession rows against the report's country rows: different moments of the "
+                    "tick (stage 3 vs end); only their own sums and bounds are checked")
+    ev.not_verified("cash and SoL per 1000 in livelihood groups: sums only, no bound")
+    ev.not_verified("a traced row's profession and size: bounded by its country, profession and global groups only "
+                    "(no other per-UID record)")
+
+
 def evidence_problems(rep: dict, role: str) -> list[str]:
     """The audit evidence of one run file (called by ``run_problems`` once the settings are well formed).
 
@@ -1577,16 +1664,27 @@ def evidence_problems(rep: dict, role: str) -> list[str]:
     summaries are the ones derived from the evidence. OFF: no audit evidence at all.
 
     Structural plausibility only: a file that passes is complete and consistent, not proven to come from a real run."""
+    return _evidence(rep, role).probs
+
+
+def evidence_not_verified(rep: dict) -> list[str]:
+    """What an audit-ON file states that nothing else in it can confirm or contradict (empty list if it has problems:
+    then it is rejected, not partly verified). R7."""
+    ev = _evidence(rep, "ON")
+    return [] if ev.probs else ev.nv
+
+
+def _evidence(rep: dict, role: str) -> _Ev:
     ev = _Ev(role)
     weeks, cps = rep["weeks"], rep["checkpoints"]
     nf = _nonfinite(rep)
     if nf:
         ev.bad(nf[0], f"is not a finite number ({len(nf)} such value(s) in the file)")
-        return ev.probs
+        return ev
     keys = _TOP_KEYS_ON if role == "ON" else _TOP_KEYS_OFF
     if set(rep) != keys:
         ev.bad("file", f"keys missing {sorted(keys - set(rep))} / unexpected {sorted(map(str, set(rep) - keys))[:6]}")
-        return ev.probs
+        return ev
     if rep["weekly_columns"] != WEEKLY_COLUMNS:
         ev.bad("weekly_columns", "differ from this tool's columns")
     if not (isinstance(rep["definitions"], dict) and rep["definitions"]
@@ -1599,9 +1697,18 @@ def evidence_problems(rep: dict, role: str) -> list[str]:
                 ev.bad(k, "an audit-OFF run carries no audit evidence")
         if rep["weekly_problem_weeks"] != 0 or not _is_int(rep["weekly_problem_weeks"]):
             ev.bad("weekly_problem_weeks", "an audit-OFF run carries no audit evidence (must be 0)")
-        return ev.probs
+        return ev
     if not (_nonneg_int(rep["initial_uids"]) and rep["initial_uids"] > 0):
         ev.bad("initial_uids", "must be a positive integer")
+    else:  # R7: the initial UIDs are every pop row at week 0 (rows with people + rows with none)
+        r0 = rep["reports"].get("0")
+        if isinstance(r0, dict) and isinstance(r0.get("global"), dict) and _nonneg_int(r0["global"].get("cohorts")) \
+                and _nonneg_int(r0.get("empty_cohort_rows")):
+            n0 = r0["global"]["cohorts"] + r0["empty_cohort_rows"]
+            if rep["initial_uids"] != n0:
+                ev.bad("initial_uids", f"{rep['initial_uids']}, but report week 0 has {n0} pop rows")
+        else:
+            ev.not_verified("initial_uids: no well-formed week-0 report to count the week-0 pop rows")
     mbw = rep["mass_balance_worst"]
     if not (isinstance(mbw, dict) and set(mbw) == set(_MB_KEYS)):
         ev.bad("mass_balance_worst", f"must hold exactly {list(_MB_KEYS)}")
@@ -1625,17 +1732,18 @@ def evidence_problems(rep: dict, role: str) -> list[str]:
     else:
         tracked: list = []
         for k in want_l:
-            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k))
+            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k), rep["initial_uids"])
         if any(t != tracked[0] for t in tracked):
             ev.bad("livelihood", "tracked UIDs differ between checkpoints")
     _weekly_ev(ev, rep["weekly"], weeks)
     if ev.probs:
-        return ev.probs
+        return ev
     for k in want_l:
         _weekly_vs_livelihood(ev, k, lv[k], rep["weekly"][int(k) - 1])
     _cross_ev(ev, rep)
     if ev.probs:
-        return ev.probs
+        return ev
+    _standing_not_verified(ev, rep)
     # the summaries written next to the evidence must be the ones derived from it
     derived = {w: r["checks"] for w, r in rep["reports"].items() if r["checks"]}
     if rep["checks_failed_weeks"] != derived:
@@ -1645,7 +1753,7 @@ def evidence_problems(rep: dict, role: str) -> list[str]:
         ev.bad("livelihood_problem_checkpoints", "differs from the problems in the livelihood blocks")
     if rep["weekly_problem_weeks"] != sum(1 for row in rep["weekly"] if row[-1]) or not _is_int(rep["weekly_problem_weeks"]):
         ev.bad("weekly_problem_weeks", "differs from the weekly rows")
-    return ev.probs
+    return ev
 
 
 def parity_problems(off, on) -> list[str]:
@@ -1717,7 +1825,9 @@ def main(argv: list[str] | None = None) -> int:
                "weeks_compared": len(on["hash"]) if not probs else None,
                "hash_final": on["hash"][-1] if not probs else None,
                "final_save_sha256": on["final_save_sha256"] if not probs else None,
-               "checkpoint_save_sha256": on["checkpoint_save_sha256"] if not probs else None}
+               "checkpoint_save_sha256": on["checkpoint_save_sha256"] if not probs else None,
+               # R7: what the pass does not cover (NOT_VERIFIED); a pass is consistency, not authenticity
+               "not_verified": evidence_not_verified(on) if not probs else None}
         print(json.dumps(res, indent=1, sort_keys=True))
         if a.out:
             _write(res, a.out)
