@@ -120,7 +120,7 @@ def play(a) -> int:
         rep["save_is_the_game"] = (load_simulation(a.save).state.compute_state_hash()
                                    == worker._core.state.compute_state_hash())
     rep["notes"] = notes
-    print("REPORT" + json.dumps(rep, ensure_ascii=False), flush=True)
+    print("REPORT" + json.dumps(rep), flush=True)  # plain ASCII: a Windows pipe may not know Korean
     return int(code)  # like launch_m2_app(): the window, and its thread object with it, is deleted here
 
 
