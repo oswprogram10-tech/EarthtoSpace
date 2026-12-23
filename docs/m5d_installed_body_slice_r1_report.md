@@ -91,7 +91,27 @@ ETS_M5D_BODY_SLICE_TEST=ETS-M5D-BODY-SLICE-SYNTH-01
   - `test_engine1_body_models`, `test_engine1_body_render_r2/r3`, `test_engine1_core`, `test_body_assets`, `test_installer_selftest*`.
   - 그중 `test_body_assets`의 사용 파일 목록은 위 표대로 갱신했다.
 
-### 실제 패키지 빌드 (Linux PyInstaller 6.22.3, 커밋 `4577f02`)
+### 빠른 시험과 CI (커밋 `3ed1bb1`)
+
+- 빠른 시험 전체(파일 254개를 하나씩): 4,904 통과 / 0 실패 / 124 건너뜀.
+- CI 8/8 성공(run 51313419378).
+- 설치 기초 CI 성공(run 51313423105).
+  - Linux 317 통과.
+    - 이 중 그림 시험 `test_draw_fallback_and_off_through_the_selftest`는 xvfb 아래에서 실제로 그려 통과했다.
+  - Windows 309 통과 / 8 건너뜀.
+    - Windows에서 생성기 바이트 = 고정 SHA를 확인했다.
+    - 건너뜀: 대소문자 둘째 파일(대소문자를 구분하지 않는 파일 시스템), GL 그림(EGL 없음).
+  - Windows 추가 단계:
+    - 시험 복사본을 만들었다.
+    - 감사가 거절했고, 금지 파일은 정확히 GLB 3개였다.
+    - `dist/stable_app` 484개 파일은 바이트 그대로였다.
+  - 배포 단계 tree `22e1b7e7…`: main과 같다.
+- 첫 설치 기초 CI(`44a436d`)는 실패했다. 원인과 처리:
+  - 화면이 있는 Linux(xvfb)에서 기본 GLX 문맥이 `BadAccess`로 프로세스를 끝냈다. 예외로 잡히지 않는 종료였다.
+  - 여기서 xvfb로 재현했다.
+  - `3ed1bb1`에서 Linux는 EGL을 먼저 쓰도록 고쳤다. Windows는 원래대로 WGL이다. 검사 내용은 바꾸지 않았다.
+
+### 실제 패키지 빌드 (Linux PyInstaller 6.22.3, 커밋 `4577f02`, 같은 경우를 `3ed1bb1`에서 다시 실행해 같은 결과)
 
 - 배포 단계(stage):
   - 203개, `tree_sha256 22e1b7e794d98673f9a6ebaa7e52922960ae2ddd5679acd8ebaadca04b96dd5e`.
