@@ -26,9 +26,36 @@ ledger's raw row lists, not its cached views, so it does not even fill the ledge
 this by running the same game with and without the audit and comparing the state hash every week and the save
 bytes at the end. The game, its saves, its rules and its data never import or call this module.
 
-Usage (repository root; at most 52 weeks):
+R2 (optional, bounded long run; the default limit stays 52 weeks):
+
+* ``--long`` allows up to 2600 weeks. The R1 account is then read only at the checkpoints (default 0/52/260/520/1040/
+  2600), and a compact weekly global series is kept. Definitions are written into every output (``definitions``).
+* **Per-tick capture.** While an audited game runs, the engine's own stage-3 and stage-4 functions are wrapped. They
+  are called unchanged, and the pop rows are only copied after them. The wrappers are removed afterwards.
+* **Staple chain, physical, per 1000 people.** The staple is the game's basket 1 (grain, packaged food, fish). For it
+  the tool shows:
+  - the target now, i.e. before the cash cap (base 10 x the SoL tier multiplier);
+  - each initial cohort's own week-1 target, held fixed as a benchmark;
+  - the order after the cash cap;
+  - the quantity actually delivered in stage 4;
+  - the pre-market cash/order shortfall (target - order) and the post-order supply shortfall (order - delivered).
+* **Stage 7 and stage 8.** The tool also shows the stage-7 ledger income of the same tick and the stage-8 nominal
+  fulfilment (money).
+* **Groups.** All of this is population-weighted for global, farm/other, country, profession and country x
+  profession, both for all cohorts and for the cohorts whose UID existed at week 0. ``--track-uid`` traces single
+  cohorts (default UID 3678).
+* **Mass balance.** The engine's money and goods identities are checked every week.
+* **Parity.** ``--no-audit`` and ``--parity`` compare a run with the audit and one without it, run in separate
+  processes: every weekly hash, the final save and the checkpoint saves.
+
+The tool adds no simulation rule, makes no policy decision and resets no baseline. It only reads.
+
+Usage (repository root; at most 52 weeks unless --long):
     python tools/livelihood_account_audit.py --weeks 52 --seed 42 --out <file.json>
     python tools/livelihood_account_audit.py --weeks 52 --seed 42 --no-ai --compare --out <file.json>
+    python tools/livelihood_account_audit.py --long --weeks 2600 --seed 42 --out on.json
+    python tools/livelihood_account_audit.py --long --weeks 2600 --seed 42 --no-audit --out off.json
+    python tools/livelihood_account_audit.py --parity off.json on.json
 """
 
 from __future__ import annotations
@@ -49,6 +76,7 @@ from game.core.constants import PROF_FARMER, PROF_NAME_BY_ID, PROFESSION_COUNT  
 from game.population import income_ledger as il  # noqa: E402
 
 MAX_WEEKS = 52
+LONG_MAX_WEEKS = 2600  # only with allow_long / --long (R2)
 STATUS_OUTSIDE_JOBS = "UNKNOWN_INACTIVE_OR_UNEMPLOYED"
 STATUS_NO_JOB_SLOTS = "NO_FACILITY_JOBS_FOR_PROFESSION"
 NEED_SOURCE = ("pop_basket_target_cost: game basket target at the current SoL tier, valued at the previous week's "
@@ -260,6 +288,9 @@ def measure(state, detail: bool = True) -> dict:
         "ledger_present": rows is not None,
         "need_source": NEED_SOURCE,
         "need_computed": need_ok,
+        # ledger money paid to cohort rows that have 0 people at the end of the tick (kept apart, never dropped)
+        "ledger_income_to_empty_cohorts": {k: float(flows[k][~alive].sum()) for k in (*INCOME_KINDS, *PAID_KINDS)},
+        "empty_cohort_rows": int((~alive).sum()),
         "capacity": capacity(state),
         "global": row(np.ones(n_p, dtype=bool), g_slots, g_filled, all_q),
         "farm_vs_other": {GROUP_FARM: row(farm_p, g_slots, g_filled, farm_q),
@@ -329,9 +360,10 @@ def checks(state, rep: dict, rows: dict[str, np.ndarray] | None) -> list[str]:
         m = (rows["payee_type"] == il.ENT_POP) & np.isin(kind, kinds)
         to_pops = float(amt[m].sum())
         no_row = float(amt[m & (rows["payee_now"] < 0)].sum())
-        if not _close(to_pops, g["ledger_income"][name] + no_row):
+        empty = rep["ledger_income_to_empty_cohorts"][name]
+        if not _close(to_pops, g["ledger_income"][name] + empty + no_row):
             bad.append(f"{name}: ledger rows to pops {to_pops!r} != current rows {g['ledger_income'][name]!r} "
-                       f"+ rows without a current pop {no_row!r}")
+                       f"+ cohorts with 0 people {empty!r} + rows without a current pop {no_row!r}")
     return bad
 
 
@@ -350,11 +382,266 @@ def _reversed_scenario(path: str, tmp: Path) -> str:
     return str(out)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# R2: per-tick capture (stages 3/4) and the livelihood block (long runs)
+# ---------------------------------------------------------------------------------------------------------------
+STAPLE_BASKET = 0  # the game's basket 1 "basic staple" (grain, packaged food, fish); these goods are in no other basket
+
+
+def staple_good_ids() -> np.ndarray:
+    from game.population.baskets import BASKET_GOOD_IDS
+
+    g = np.asarray(BASKET_GOOD_IDS[STAPLE_BASKET], dtype=np.int64)
+    return g[g >= 0]
+
+
+def staple_target_qty(size: np.ndarray, sol: np.ndarray) -> np.ndarray:
+    """The game's own staple quantity before the cash cap: base qty x size/1000 x SoL tier multiplier."""
+    from game.population.baskets import BASKET_BASE_QTY, BASKET_MIN_SOL, sol_tier_multiplier
+
+    mult = np.array([sol_tier_multiplier(float(x)) for x in sol.tolist()], dtype=np.float64)
+    q = float(BASKET_BASE_QTY[STAPLE_BASKET]) * size.astype(np.float64) / 1000.0 * mult
+    return np.where(sol.astype(np.float64) >= float(BASKET_MIN_SOL[STAPLE_BASKET]), q, 0.0)
+
+
+class TickCapture:
+    """Copies of the pop rows right after stage 3 (orders) and stage 4 (market) of every tick.
+
+    Installed only while an audited game runs: the engine's own stage-3 and stage-4 functions are called unchanged and
+    their results are only copied. Nothing is written to the state; --compare proves it (hashes and save bytes)."""
+
+    def __init__(self, state):
+        self.state = state
+        self.s3: dict[str, np.ndarray] | None = None
+        self.s4: dict[str, np.ndarray] | None = None
+        self._saved: tuple | None = None
+        self._staple = staple_good_ids()
+
+    def _after_s3(self) -> None:
+        st = self.state
+        self.s3 = {"uid": _copy(st.pop_uid).astype(np.int64), "size": _copy(st.pop_size).astype(np.int64),
+                   "sol": _copy(st.pop_sol).astype(np.float64), "cash": _copy(st.pop_cash).astype(np.float64),
+                   "region": _copy(st.pop_region_id).astype(np.int64),
+                   "prof": _copy(st.pop_profession).astype(np.int64),
+                   "target_cost": _copy(st.pop_basket_target_cost).astype(np.float64),
+                   "staple_order": _copy(st.pop_order_good_qty[:, self._staple]).sum(axis=1)}
+        self.s4 = None
+
+    def _after_s4(self) -> None:
+        st = self.state
+        self.s4 = {"uid": _copy(st.pop_uid).astype(np.int64),
+                   "staple_alloc": _copy(st.pop_alloc_good_qty[:, self._staple]).sum(axis=1),
+                   "spent": _copy(st.pop_basket_spent).astype(np.float64)}
+
+    def __enter__(self):
+        import game.core.engine as eng
+
+        o3, o4 = eng.stage3_compute_pop_orders, eng.stage4_clear_markets_and_trade
+
+        def s3(state, *a, **k):
+            r = o3(state, *a, **k)
+            if state is self.state:
+                self._after_s3()
+            return r
+
+        def s4(state, *a, **k):
+            r = o4(state, *a, **k)
+            if state is self.state:
+                self._after_s4()
+            return r
+
+        self._saved = (o3, o4)
+        eng.stage3_compute_pop_orders, eng.stage4_clear_markets_and_trade = s3, s4
+        return self
+
+    def __exit__(self, *exc):
+        import game.core.engine as eng
+
+        eng.stage3_compute_pop_orders, eng.stage4_clear_markets_and_trade = self._saved
+        return False
+
+
+def _tick_rows(state, cap: TickCapture, init_bench: dict[int, float]) -> dict[str, np.ndarray] | None:
+    """Per stage-3 row of the tick just played: the staple chain, stage-7 ledger income and stage-8 fulfilment."""
+    s3, s4 = cap.s3, cap.s4
+    if s3 is None or s4 is None:
+        return None
+    n = s3["uid"].shape[0]
+    bad: list[str] = []
+    if not np.array_equal(s4["uid"], s3["uid"]):
+        bad.append("pop rows moved between stage 3 and stage 4")
+    target = staple_target_qty(s3["size"], s3["sol"])
+    tc, cash = s3["target_cost"], s3["cash"]
+    scale = np.where((tc > cash) & (tc > 0.0), np.maximum(0.0, cash / np.where(tc > 0.0, tc, 1.0)), 1.0)
+    ordered = s3["staple_order"]
+    chk = (scale > 1e-9) & (target > 0.0)
+    if chk.any():  # the game's scaled order divided by its scale must give back the game's unscaled staple quantity
+        rel = np.abs(ordered[chk] / scale[chk] - target[chk]) / np.maximum(1e-12, target[chk])
+        if float(rel.max()) > 1e-6:
+            bad.append(f"staple target formula differs from the game's order by {float(rel.max()):.3e}")
+    delivered = s4["staple_alloc"]
+    # stage 7 (frame rows are the stage-3 rows of the same tick)
+    led = il.current(state)
+    inc = {k: np.zeros(n, dtype=np.float64) for k in (*INCOME_KINDS, *PAID_KINDS)}
+    if led is not None:
+        rows = _ledger_rows(state)
+        fu = np.asarray(led.frame_uid.get("pop", np.zeros(0)), dtype=np.int64)
+        if not np.array_equal(fu, s3["uid"]):
+            bad.append("stage-7 frame rows differ from the stage-3 rows")
+        for name, kinds in INCOME_KINDS.items():
+            m = (rows["payee_type"] == il.ENT_POP) & np.isin(rows["kind"], kinds)
+            inc[name] = np.bincount(rows["payee"][m], weights=rows["amount"][m], minlength=n)[:n]
+        for name, kinds in PAID_KINDS.items():
+            m = (rows["payer_type"] == il.ENT_POP) & np.isin(rows["kind"], kinds)
+            inc[name] = np.bincount(rows["payer"][m], weights=rows["amount"][m], minlength=n)[:n]
+    else:
+        bad.append("no stage-7 ledger")
+    # stage 8 (end of tick), matched by UID
+    now = il.rows_of_uids(_copy(state.pop_uid), s3["uid"])
+    has = now >= 0
+    ful = np.full(n, np.nan)
+    ful[has] = _copy(state.pop_basket_fulfillment)[now[has]]
+    cash_end = np.full(n, np.nan)
+    cash_end[has] = _copy(state.pop_cash)[now[has]]
+    sol_end = np.full(n, np.nan)
+    sol_end[has] = _copy(state.pop_sol)[now[has]].astype(np.float64)
+    bench = np.array([init_bench.get(int(u), np.nan) for u in s3["uid"].tolist()], dtype=np.float64)
+    return {"uid": s3["uid"], "size": s3["size"], "region": s3["region"], "prof": s3["prof"], "sol": s3["sol"],
+            "cash_premarket": cash, "target_cost": tc, "spent": s4["spent"], "cash_scale": scale,
+            "staple_target": target, "staple_ordered": ordered, "staple_delivered": delivered,
+            "bench_per1000": bench, "fulfillment_s8": ful, "cash_end": cash_end, "sol_end": sol_end,
+            "has_end_row": has, "inc": inc, "problems": bad}
+
+
+def _agg(t: dict, m: np.ndarray) -> dict:
+    """Population-weighted group of stage-3 rows ``m`` (per 1000 people per week)."""
+    sz = t["size"].astype(np.float64)
+    m = m & (t["size"] > 0)
+    ppl = float(sz[m].sum())
+    if ppl <= 0.0:
+        return {"people": 0, "cohorts": 0}
+    k = 1000.0 / ppl
+
+    def s(a):
+        return float(a[m].sum())
+
+    mb = m & np.isfinite(t["bench_per1000"])
+    pb = float(sz[mb].sum())
+    me = m & t["has_end_row"]
+    pe = float(sz[me].sum())
+    target, ordered, deliv = s(t["staple_target"]), s(t["staple_ordered"]), s(t["staple_delivered"])
+    out = {
+        "people": int(ppl), "cohorts": int(m.sum()),
+        "staple_per1000": {
+            "target_now": target * k,
+            "ordered_after_cash_cap": ordered * k,
+            "delivered_physical": deliv * k,
+            "premarket_cash_order_shortfall": (target - ordered) * k,
+            "postorder_supply_shortfall": (ordered - deliv) * k,
+            "initial_fixed_benchmark": (float((t["bench_per1000"][mb] * sz[mb]).sum()) / pb) if pb > 0 else None,
+            "delivered_matched_initial": (float(t["staple_delivered"][mb].sum()) * 1000.0 / pb) if pb > 0 else None,
+            "people_with_initial_benchmark": int(pb),
+        },
+        "nominal_per1000": {
+            "need_before_cash_cap": s(t["target_cost"]) * k,
+            "cash_premarket": s(t["cash_premarket"]) * k,
+            "basket_spent": s(t["spent"]) * k,
+            "cash_end_of_tick": (float(t["cash_end"][me].sum()) * 1000.0 / pe) if pe > 0 else None,
+        },
+        "stage7_per1000": {name: s(t["inc"][name]) * k for name in (*INCOME_KINDS, *PAID_KINDS)},
+        "stage8_nominal_fulfillment_popweighted": (float((t["fulfillment_s8"][me] * sz[me]).sum()) / pe) if pe > 0 else None,
+        "sol_premarket_popweighted": float((t["sol"][m] * sz[m]).sum()) / ppl,
+        "share_people_order_cut_by_cash": float(sz[m & (t["cash_scale"] < 1.0)].sum()) / ppl,
+    }
+    sp = out["staple_per1000"]
+    sp["delivered_over_target_now"] = sp["delivered_physical"] / sp["target_now"] if sp["target_now"] > 0 else None
+    b, dm = sp["initial_fixed_benchmark"], sp["delivered_matched_initial"]
+    sp["delivered_over_initial_benchmark"] = dm / b if b else None
+    return out
+
+
+def livelihood(state, t: dict, init_uids: np.ndarray, track: list[int]) -> dict:
+    """The livelihood block of one tick: global, farm/other, country, profession, country x profession, matched UIDs."""
+    own = _copy(state.region_owner_country_id).astype(np.int64)
+    codes = list(state.country_idx_to_code)
+    rcodes = list(state.region_idx_to_code) if len(state.region_idx_to_code) == int(own.shape[0]) else \
+        [f"R{int(r)}" for r in range(int(own.shape[0]))]
+    n = t["uid"].shape[0]
+    allm = np.ones(n, dtype=bool)
+    matched = np.isin(t["uid"], init_uids)
+    farm = t["prof"] == PROF_FARMER
+    pc = own[t["region"]]
+    out: dict = {"global": _agg(t, allm), "matched_initial_uids": _agg(t, matched),
+                 "farm_vs_other": {GROUP_FARM: _agg(t, farm), GROUP_OTHER: _agg(t, ~farm)},
+                 "farm_vs_other_matched": {GROUP_FARM: _agg(t, farm & matched), GROUP_OTHER: _agg(t, ~farm & matched)},
+                 "by_country": {}, "by_profession": {}, "by_country_profession_matched": {}, "tracked_uids": {},
+                 # stage-7 money to rows with 0 people at stage 3 (not in any per-1000 figure; shown, never dropped)
+                 "stage7_to_cohorts_empty_at_stage3": {k: float(t["inc"][k][t["size"] <= 0].sum())
+                                                       for k in (*INCOME_KINDS, *PAID_KINDS)},
+                 "cohorts_empty_at_stage3": int((t["size"] <= 0).sum()),
+                 "problems": list(t["problems"])}
+    for c in sorted(range(len(codes)), key=lambda i: codes[i]):
+        cm = pc == c
+        if not cm.any():
+            continue
+        out["by_country"][codes[c]] = _agg(t, cm)
+        for q in range(PROFESSION_COUNT):
+            mm = cm & (t["prof"] == q) & matched
+            if mm.any():
+                out["by_country_profession_matched"][f"{codes[c]}:{PROF_NAME_BY_ID[q]}"] = _agg(t, mm)
+    for q in range(PROFESSION_COUNT):
+        qm = t["prof"] == q
+        if qm.any():
+            out["by_profession"][PROF_NAME_BY_ID[q]] = _agg(t, qm)
+    for u in track:
+        i = np.nonzero(t["uid"] == int(u))[0]
+        if i.shape[0] == 0:
+            out["tracked_uids"][str(u)] = None
+            continue
+        i = int(i[0])
+        row = _agg(t, np.arange(n) == i)
+        row.update({"region": rcodes[int(t["region"][i])], "country": codes[int(own[t["region"][i]])],
+                    "profession": PROF_NAME_BY_ID[int(t["prof"][i])],
+                    "sol_end": float(t["sol_end"][i]) if np.isfinite(t["sol_end"][i]) else None})
+        out["tracked_uids"][str(u)] = row
+    return out
+
+
+def _mass_balance(state, goods_start: np.ndarray, money_start: float) -> dict:
+    """The engine's own conservation identities for one tick (read-only; not raised, recorded)."""
+    from game.core.constants import GOOD_CODE_BY_ID
+
+    end = state.snapshot_all_goods()
+    exp = goods_start + state.tick_goods_produced - state.tick_goods_consumed - state.tick_goods_lost
+    err = end - exp
+    g = int(np.argmax(np.abs(err)))
+    money_end = state.total_system_money()
+    m_exp = money_start + float(state.tick_money_minted) - float(state.tick_money_burned)
+    st_ids = staple_good_ids()
+    return {"goods_max_abs_err": float(np.abs(err).max()), "goods_worst": GOOD_CODE_BY_ID[g],
+            "goods_max_rel_err": float((np.abs(err) / np.maximum(1.0, np.abs(exp))).max()),
+            "staple_max_abs_err": float(np.abs(err[st_ids]).max()),
+            "money_abs_err": float(abs(money_end - m_exp)),
+            "money_rel_err": float(abs(money_end - m_exp) / max(1.0, abs(m_exp))),
+            "money_total": float(money_end)}
+
+
+DEFAULT_CHECKPOINTS = (0, 52, 260, 520, 1040, 2600)
+
+
 def run(scenario: str, weeks: int, seed: int, all_ai: bool, audit: bool, detail_weeks: set[int] | None = None,
-        save_to: str | None = None, reverse_countries: bool = False) -> dict:
-    """Play ``weeks`` weeks. With ``audit`` the account is read after every week (and at week 0)."""
-    if not 1 <= int(weeks) <= MAX_WEEKS:
-        raise ValueError(f"weeks must be 1..{MAX_WEEKS} (targeted diagnostic)")
+        save_to: str | None = None, reverse_countries: bool = False, allow_long: bool = False,
+        checkpoints: tuple[int, ...] | None = None, track_uids: list[int] | None = None,
+        save_checkpoints_dir: str | None = None) -> dict:
+    """Play ``weeks`` weeks (1..52; with ``allow_long`` 1..2600).
+
+    With ``audit``, the R1 account is read after every week of a short run, or at the checkpoints of a long run. The
+    per-tick stage-3/4 capture feeds the R2 livelihood block at the checkpoints and a small weekly global series.
+    The engine's money and goods identities are checked every week. ``save_checkpoints_dir`` also saves the game at
+    each checkpoint (audit or not), so the save bytes can be compared."""
+    limit = LONG_MAX_WEEKS if allow_long else MAX_WEEKS
+    if not 1 <= int(weeks) <= limit:
+        raise ValueError(f"weeks must be 1..{limit}" + ("" if allow_long else " (targeted diagnostic; --long allows more)"))
     from game.ai import evaluate_all_ai_countries
     from game.core.engine import SimulationCore
 
@@ -362,21 +649,70 @@ def run(scenario: str, weeks: int, seed: int, all_ai: bool, audit: bool, detail_
         path = _reversed_scenario(scenario, Path(td)) if reverse_countries else scenario
         core = SimulationCore.load_scenario(path, seed=seed)
     st = core.state
-    detail_weeks = set(detail_weeks or {0, 1, int(weeks)})
+    weeks = int(weeks)
+    cps = sorted({int(c) for c in (checkpoints or DEFAULT_CHECKPOINTS) if 0 <= int(c) <= weeks} | {weeks})
+    long_run = weeks > MAX_WEEKS
+    report_weeks = set(cps) if long_run else set(range(weeks + 1))
+    detail_weeks = set(detail_weeks or ({0, 1, weeks} | (set(cps) if long_run else set())))
+    track = [int(u) for u in (track_uids if track_uids is not None else [3678])]
     res: dict = {"scenario": Path(scenario).name, "seed": int(seed), "all_ai": bool(all_ai), "audit": bool(audit),
-                 "weeks": int(weeks), "reverse_countries": bool(reverse_countries),
-                 "hash": [st.compute_state_hash()], "reports": {}}
+                 "weeks": weeks, "reverse_countries": bool(reverse_countries), "checkpoints": cps,
+                 "hash": [st.compute_state_hash()], "reports": {}, "livelihood": {}, "weekly": [],
+                 "checkpoint_save_sha256": {}, "definitions": DEFINITIONS}
+    init_uids = _copy(st.pop_uid).astype(np.int64)
+    init_bench: dict[int, float] = {}
     if audit:
         res["reports"]["0"] = measure(st, detail=0 in detail_weeks)
+        res["initial_uids"] = int(init_uids.shape[0])
     n_c = int(st.country_id.shape[0])
-    for _w in range(int(weeks)):
-        if all_ai:
-            core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), list(range(n_c))))
-        core.step_week()
-        if audit:
+
+    def save_cp(wk: int) -> None:
+        if save_checkpoints_dir is None or wk not in cps:
+            return
+        import hashlib
+
+        from game.core.persistence import save_simulation
+
+        p = Path(save_checkpoints_dir) / f"w{wk:04d}.sgs"
+        save_simulation(core, p)
+        res["checkpoint_save_sha256"][str(wk)] = hashlib.sha256(p.read_bytes()).hexdigest()
+        p.unlink()
+
+    save_cp(0)
+    mb_worst: dict = {}
+    cap = TickCapture(st) if audit else None
+    ctx = cap if cap is not None else _Null()
+    with ctx:
+        for _w in range(weeks):
+            if all_ai:
+                core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), list(range(n_c))))
+            if audit:
+                goods0, money0 = st.snapshot_all_goods(), st.total_system_money()
+            core.step_week()
             wk = int(st.current_week)
-            res["reports"][str(wk)] = measure(st, detail=wk in detail_weeks)
-        res["hash"].append(st.compute_state_hash())
+            if audit:
+                mb = _mass_balance(st, goods0, money0)
+                for k in ("goods_max_abs_err", "goods_max_rel_err", "staple_max_abs_err", "money_abs_err", "money_rel_err"):
+                    if mb[k] > mb_worst.get(k, (-1.0, 0))[0]:
+                        mb_worst[k] = (mb[k], wk) if k != "goods_max_abs_err" else (mb[k], wk, mb["goods_worst"])
+                t = _tick_rows(st, cap, init_bench)
+                if t is not None:
+                    if wk == 1:  # initial fixed benchmark: each initial cohort's own staple target per 1000 at week 1
+                        ok = (t["size"] > 0) & np.isin(t["uid"], init_uids)
+                        per = np.where(ok, t["staple_target"] * 1000.0 / np.maximum(1, t["size"]), np.nan)
+                        init_bench.update({int(u): float(x) for u, x, o in zip(t["uid"].tolist(), per.tolist(), ok.tolist()) if o})
+                        t["bench_per1000"] = np.array([init_bench.get(int(u), np.nan) for u in t["uid"].tolist()])
+                    g = _agg(t, np.ones(t["uid"].shape[0], dtype=bool))
+                    fo = (_agg(t, t["prof"] == PROF_FARMER))
+                    res["weekly"].append(_weekly_row(wk, g, fo, mb, t))
+                    if wk in cps:
+                        res["livelihood"][str(wk)] = livelihood(st, t, init_uids, track)
+                if wk in report_weeks:
+                    res["reports"][str(wk)] = measure(st, detail=wk in detail_weeks)
+            res["hash"].append(st.compute_state_hash())
+            save_cp(wk)
+    if audit:
+        res["mass_balance_worst"] = {k: list(v) for k, v in mb_worst.items()}
     if save_to:
         from game.core.persistence import save_simulation
 
@@ -384,20 +720,90 @@ def run(scenario: str, weeks: int, seed: int, all_ai: bool, audit: bool, detail_
     return res
 
 
-def compare(scenario: str, weeks: int, seed: int, all_ai: bool) -> dict:
-    """Same game with and without the audit: hashes every week and the final save bytes must be identical."""
+class _Null:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _r(x):
+    return None if x is None else round(float(x), 6)
+
+
+def _weekly_row(wk: int, g: dict, fo: dict, mb: dict, t: dict) -> list:
+    """One compact weekly row (see WEEKLY_COLUMNS)."""
+    sp, fsp = g["staple_per1000"], fo.get("staple_per1000", {})
+    return [wk, g["people"], _r(sp["target_now"]), _r(sp["ordered_after_cash_cap"]), _r(sp["delivered_physical"]),
+            _r(fsp.get("target_now")), _r(fsp.get("delivered_physical")), _r(fsp.get("delivered_over_initial_benchmark")),
+            _r(g["stage8_nominal_fulfillment_popweighted"]), _r(g["stage7_per1000"]["wage"]),
+            _r(g["stage7_per1000"]["public_transfer"]), _r(fo.get("nominal_per1000", {}).get("cash_premarket")),
+            _r(g["share_people_order_cut_by_cash"]), _r(mb["goods_max_abs_err"]), _r(mb["money_abs_err"]),
+            len(t["problems"])]
+
+
+WEEKLY_COLUMNS = ["week", "people", "staple_target_per1000", "staple_ordered_per1000", "staple_delivered_per1000",
+                  "farmer_staple_target_per1000", "farmer_staple_delivered_per1000",
+                  "farmer_matched_delivered_over_initial_benchmark", "stage8_nominal_fulfillment",
+                  "stage7_wage_per1000", "stage7_public_transfer_per1000", "farmer_cash_premarket_per1000",
+                  "share_people_order_cut_by_cash", "goods_max_abs_err", "money_abs_err", "problems"]
+
+DEFINITIONS = {
+    "unit": "per 1000 people per week, population-weighted by the stage-3 cohort size of the same tick",
+    "staple": "the game's basket 1 (grain, packaged food, fish); these goods are ordered by no other basket",
+    "staple_target_now": "base 10 x size/1000 x the game's SoL tier multiplier at stage 3 (before the cash cap)",
+    "initial_fixed_benchmark": "each initial cohort's own staple target per 1000 at week 1, held fixed (UID-matched)",
+    "ordered_after_cash_cap": "the game's stage-3 staple order after scaling to the cohort's cash",
+    "delivered_physical": "staple quantity allocated to the cohort in stage 4 (pop_alloc_good_qty)",
+    "premarket_cash_order_shortfall": "target_now - ordered (cut by cash before the market)",
+    "postorder_supply_shortfall": "ordered - delivered (the market did not fill the order)",
+    "stage7": "ledger rows of the same tick paid to (wage, dividend, public pay, public transfer) or by (savings levy) the cohort",
+    "stage8_nominal_fulfillment": "pop_basket_fulfillment after stage 8 (money spent / basket target cost, capped at 1), matched by UID",
+    "matched_initial_uids": "cohorts whose UID existed at week 0",
+    "outside_filled_jobs": "UNKNOWN_INACTIVE_OR_UNEMPLOYED: never split, never assumed",
+    "mass_balance": "engine identities each tick: goods end = start + produced - consumed - lost; money end = start + minted - burned",
+}
+
+
+def compare(scenario: str, weeks: int, seed: int, all_ai: bool, allow_long: bool = False,
+            checkpoints: tuple[int, ...] | None = None, track_uids: list[int] | None = None) -> dict:
+    """Same game with and without the audit: hashes every week and the save bytes (final, and at each checkpoint of
+    a long run) must be identical."""
     with tempfile.TemporaryDirectory() as td:
         off_p, on_p = os.path.join(td, "off.sgs"), os.path.join(td, "on.sgs")
-        off = run(scenario, weeks, seed, all_ai, audit=False, save_to=off_p)
-        on = run(scenario, weeks, seed, all_ai, audit=True, save_to=on_p)
+        cd_off, cd_on = os.path.join(td, "cpoff"), os.path.join(td, "cpon")
+        os.makedirs(cd_off)
+        os.makedirs(cd_on)
+        kw = dict(allow_long=allow_long, checkpoints=checkpoints, track_uids=track_uids)
+        off = run(scenario, weeks, seed, all_ai, audit=False, save_to=off_p,
+                  save_checkpoints_dir=cd_off if weeks > MAX_WEEKS else None, **kw)
+        on = run(scenario, weeks, seed, all_ai, audit=True, save_to=on_p,
+                 save_checkpoints_dir=cd_on if weeks > MAX_WEEKS else None, **kw)
         b_off, b_on = Path(off_p).read_bytes(), Path(on_p).read_bytes()
+    return _parity(off, on, b_off, b_on) | {"audited": on}
+
+
+def _parity(off: dict, on: dict, b_off: bytes | None = None, b_on: bytes | None = None) -> dict:
     import hashlib
 
     diff = [i for i, (a, b) in enumerate(zip(off["hash"], on["hash"])) if a != b]
-    return {"weeks_compared": len(off["hash"]), "hash_first_diff_week": diff[0] if diff else None,
-            "hash_final": on["hash"][-1], "save_sha256_off": hashlib.sha256(b_off).hexdigest(),
-            "save_sha256_on": hashlib.sha256(b_on).hexdigest(), "save_identical": b_off == b_on,
-            "hash_identical": not diff and len(off["hash"]) == len(on["hash"]), "audited": on}
+    out = {"weeks_compared": len(off["hash"]), "hash_first_diff_week": diff[0] if diff else None,
+           "hash_final": on["hash"][-1], "hash_identical": not diff and len(off["hash"]) == len(on["hash"]),
+           "checkpoint_saves_identical": off.get("checkpoint_save_sha256", {}) == on.get("checkpoint_save_sha256", {}),
+           "checkpoint_save_sha256": on.get("checkpoint_save_sha256", {})}
+    if b_off is not None:
+        out.update({"save_sha256_off": hashlib.sha256(b_off).hexdigest(), "save_sha256_on": hashlib.sha256(b_on).hexdigest(),
+                    "save_identical": b_off == b_on})
+    else:
+        out.update({"save_sha256_off": off.get("final_save_sha256"), "save_sha256_on": on.get("final_save_sha256"),
+                    "save_identical": off.get("final_save_sha256") == on.get("final_save_sha256")})
+    return out
+
+
+def _write(rep: dict, out: str) -> None:
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(rep, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -406,23 +812,60 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--weeks", type=int, default=52)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--no-ai", action="store_true", help="no AI commands (every country idle)")
-    ap.add_argument("--compare", action="store_true", help="also run without the audit; compare hashes and save")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--long", action="store_true", help=f"allow up to {LONG_MAX_WEEKS} weeks (default limit {MAX_WEEKS})")
+    ap.add_argument("--checkpoints", default=",".join(str(c) for c in DEFAULT_CHECKPOINTS))
+    ap.add_argument("--track-uid", type=int, action="append", default=None, help="cohort UID to trace (default 3678)")
+    ap.add_argument("--compare", action="store_true", help="also run without the audit in this process; compare")
+    ap.add_argument("--no-audit", action="store_true",
+                    help="play without the audit and write only hashes and save SHA-256 (for a parallel parity run)")
+    ap.add_argument("--parity", nargs=2, metavar=("OFF_JSON", "ON_JSON"), help="compare two finished runs and exit")
+    ap.add_argument("--out", required=False)
     a = ap.parse_args(argv)
+    if a.parity:
+        off, on = (json.loads(Path(x).read_text(encoding="utf-8")) for x in a.parity)
+        res = _parity(off, on)
+        same_run = all(off.get(k) == on.get(k) for k in ("scenario", "seed", "all_ai", "weeks", "checkpoints"))
+        res["same_settings"] = same_run
+        print(json.dumps(res, indent=1, sort_keys=True))
+        if a.out:
+            _write(res, a.out)
+        return 0 if same_run and res["hash_identical"] and res["save_identical"] and res["checkpoint_saves_identical"] else 1
+    if not a.out:
+        ap.error("--out is required")
+    cps = tuple(int(x) for x in a.checkpoints.split(",") if x.strip())
+    kw = dict(allow_long=a.long, checkpoints=cps, track_uids=a.track_uid)
     if a.compare:
-        res = compare(a.scenario, a.weeks, a.seed, not a.no_ai)
+        res = compare(a.scenario, a.weeks, a.seed, not a.no_ai, **kw)
         rep = res.pop("audited")
         rep["compare"] = res
     else:
-        rep = run(a.scenario, a.weeks, a.seed, not a.no_ai, audit=True)
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as td:
+            fin = os.path.join(td, "final.sgs")
+            cpd = os.path.join(td, "cp")
+            os.makedirs(cpd)
+            rep = run(a.scenario, a.weeks, a.seed, not a.no_ai, audit=not a.no_audit, save_to=fin,
+                      save_checkpoints_dir=cpd if a.weeks > MAX_WEEKS else None, **kw)
+            rep["final_save_sha256"] = hashlib.sha256(Path(fin).read_bytes()).hexdigest()
     failed = {w: r["checks"] for w, r in rep["reports"].items() if r["checks"]}
     rep["checks_failed_weeks"] = failed
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(rep, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
+    probs = {w: b["problems"] for w, b in rep.get("livelihood", {}).items() if b["problems"]}
+    weekly_probs = sum(1 for row in rep.get("weekly", []) if row[-1])
+    rep["livelihood_problem_checkpoints"] = probs
+    rep["weekly_problem_weeks"] = weekly_probs
+    rep["weekly_columns"] = WEEKLY_COLUMNS
+    _write(rep, a.out)
     c = rep.get("compare", {})
-    print(f"weeks={a.weeks} seed={a.seed} ai={not a.no_ai} checks_failed_weeks={len(failed)}"
-          + (f" hash_identical={c['hash_identical']} save_identical={c['save_identical']}" if c else ""))
-    return 0 if not failed and (not c or (c["hash_identical"] and c["save_identical"])) else 1
+    mbw = rep.get("mass_balance_worst", {})
+    print(f"weeks={a.weeks} seed={a.seed} ai={not a.no_ai} audit={not a.no_audit} checks_failed_weeks={len(failed)} "
+          f"problem_weeks={weekly_probs}" + (f" mass_worst={mbw}" if mbw else "")
+          + (f" hash_identical={c['hash_identical']} save_identical={c['save_identical']}"
+             f" checkpoint_saves_identical={c['checkpoint_saves_identical']}" if c else ""))
+    ok = not failed and not probs and weekly_probs == 0
+    if c:
+        ok = ok and c["hash_identical"] and c["save_identical"] and c["checkpoint_saves_identical"]
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
