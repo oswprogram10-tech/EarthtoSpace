@@ -223,6 +223,7 @@ WAIT_KO: dict[str, str] = {
     "EDGE_GONE": "이 구간 수송로가 없어짐",
     "ORIGIN_SHORT": "출발지 인원 부족",
     "SUPPORT": "섀클턴 지원 조건 부족",
+    "COVERAGE": "실제 도착할 보급으로는 다음 화물까지 버틸 수 없음(시험)",
 }
 
 
@@ -836,6 +837,15 @@ def advance_week(state) -> list[dict]:
     return out
 
 
+def _coverage_block(state) -> bool:
+    """ETS-M5B-PAID-PRESTOCK-ARRIVAL-COVERAGE-R1 (experiment B, OFF by default): only on a base founded in play."""
+    if not getattr(state, "m5b_frontier", None):
+        return False
+    from game.space import supply_trial
+
+    return supply_trial.blocks_departure(state)
+
+
 def _try_depart(state, v: dict) -> dict | None:
     k = int(v["leg"])
     e = int(v["edges"][k])
@@ -851,6 +861,8 @@ def _try_depart(state, v: dict) -> dict | None:
         reason = "EDGE_GONE"
     elif last_settle and support_failures(support_gates(state, 0)):
         reason = "SUPPORT"
+    elif v["kind"] == SETTLE and _coverage_block(state):
+        reason = "COVERAGE"
     elif _phase(int(state.current_week), int(state.edge_window_offset[e]), int(state.edge_synodic_weeks[e])) \
             >= WINDOW_THRESHOLD:
         reason = "WINDOW"

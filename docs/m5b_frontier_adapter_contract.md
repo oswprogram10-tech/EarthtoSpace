@@ -68,3 +68,13 @@
 | **새 시설의 고용** | 플레이 중에 연 거점의 새 시설은 그 거점에 실제로 살고 일자리가 없는 주민만 고용한다. 주민이 없으면 고용 0, 급여 0 | 공용 규칙 `settlement.bases_founded_in_play()`. 정착 기록의 `site_code`가 시나리오의 네 정착 거점이 아니면 자동으로 적용된다. **어댑터가 따로 할 일은 없다** |
 
 `engine.M5B_LUNAR_BASE_CODES`에 새 거점 코드를 넣지 않는다. 보급 화면(`supply_readiness.py`)이 같은 목록으로 섀클턴을 찾기 때문에 다른 거점을 섀클턴으로 잘못 보게 된다. 거대 행성 쪽 `HOOKS`의 `STAFFING` 계획은 이 공용 규칙으로 대신한다.
+
+## 사전 비축·도착 검증 실험 (ETS-M5B-PAID-PRESTOCK-ARRIVAL-COVERAGE-R1, 기본 꺼짐)
+
+`game/space/supply_trial.py`에만 있는 비교 실험이며 채택된 규칙이 아니다. 켜는 곳은 `m5b_supply_trial="A" | "B" | "AB"`(또는 `ETS_M5B_SUPPLY_TRIAL`)이고, 새 천체 개척 시험 안에서만 켜진다.
+
+- 꺼져 있으면 `m5b_frontier`에 `supply_trial` 칸이 없고, 세션 지문·저장·해시·주간 진행이 예전과 같다.
+- 켜면 그 칸이 저장에 함께 들어가고, 같은 실험 설정으로 연 게임에서만 다시 열린다.
+- A는 3단계와 4단계 사이에서 거점의 자동 재주문 양(`region_reorder_req`)만 정한다. 판매·결제·적재·발송은 4단계 시장 규칙이 예전 순서 그대로 한다.
+- B는 파견 확인(`check`)과 정착 항해의 매 구간 출발 확인(`settlement._try_depart`)에 이유 하나(`M5B_COVERAGE`)를 더한다. 귀환에는 묻지 않는다.
+- 국적이 바뀐 거점은 A의 대상이 아니다(`NO_PERMIT`). 그런 거점은 예전 재주문과 최소 적재 조건을 그대로 쓴다.

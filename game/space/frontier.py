@@ -48,7 +48,7 @@ from game.core.constants import (
     TIER_RADIATOR,
 )
 from game.economy.orders import REORDER_MIN_BATCH_FRAC
-from game.space import settlement as _settle
+from game.space import settlement as _settle, supply_trial as _trial
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV_FLAG = "ETS_M5B_FRONTIER"
@@ -93,6 +93,7 @@ REASON_KO: dict[str, str] = {
     "M5B_UID_TAKEN": "이 거점의 영구 번호를 다른 지역이 이미 쓰고 있습니다",
     "M5B_NO_SITE": "이 천체에 거점이 없습니다",
     "M5B_DESIGN_UNCREWED": "설계서가 무인 개발로 정한 천체입니다",
+    "M5B_COVERAGE": "실제로 도착할 보급과 재고로는 다음 화물까지 버틸 수 없습니다(도착 검증 시험)",
 }
 
 
@@ -226,7 +227,8 @@ def load_policy(path: str | Path | None = None) -> dict:
 
 def session_sha(d: dict) -> str:
     """What two sessions must share to open each other's saves: the same worlds and the same policy."""
-    return hashlib.sha256(json.dumps([d["catalogs"], d["policy"]], sort_keys=True).encode("utf-8")).hexdigest()
+    trial = [d[_trial.KEY]] if _trial.KEY in d else []  # a save of the supply experiment opens only in the same experiment
+    return hashlib.sha256(json.dumps([d["catalogs"], d["policy"], *trial], sort_keys=True).encode("utf-8")).hexdigest()
 
 
 # ------------------------------------------------------------------------------------------------ switching on
@@ -266,19 +268,22 @@ def _common_recipes(state, keys) -> dict:
     return out
 
 
-def maybe_enable(state, requested: bool | str | Path | None, scenario_id: str) -> None:
+def maybe_enable(state, requested: bool | str | Path | None, scenario_id: str, supply_trial: str | dict | None = None) -> None:
     """Loader hook. ``True`` (or ``ETS_M5B_FRONTIER=1`` when nothing is said) uses the product policy file; a path names
-    another policy file (tests). Creates no region, route, person, good or money."""
+    another policy file (tests). Creates no region, route, person, good or money.
+    ``supply_trial``: game.space.supply_trial (OFF unless asked for)."""
     if requested is None:
         requested = os.environ.get(ENV_FLAG, "") == "1" and scenario_id == _settle.SCENARIO_2035
     if not requested:
+        if supply_trial and supply_trial != "off":
+            raise FrontierError("사전 비축·도착 검증 시험은 새 천체 개척 시험 안에서만 켤 수 있습니다")
         return
     if scenario_id != _settle.SCENARIO_2035 or int(state.start_year) != _settle.START_YEAR \
             or int(state.current_week) != 0 or int(state.pop_model_version) != 1:
         raise FrontierError("새 천체 개척 시험은 2035 시나리오 시작 시점에서만 켤 수 있습니다")
     if any(getattr(state, n, None) for n in OTHER_BLOCKS):
         raise FrontierError("새 천체 개척 시험은 다른 시험 설정과 함께 켤 수 없습니다")
-    policy = load_policy(None if requested is True else requested)
+    policy, trial = load_policy(None if requested is True else requested), _trial.setting(supply_trial)
     worlds()  # refuses a damaged catalog before anything is stored
     space = _space_regions(state)
     base = {}
@@ -293,6 +298,8 @@ def maybe_enable(state, requested: bool | str | Path | None, scenario_id: str) -
         "catalogs": dict(catalog_hashes()), "policy": policy, "recipes": _common_recipes(state, keys), "base": base,
         "surveys": {}, "sites": {},
     }
+    if trial is not None:
+        state.m5b_frontier[_trial.KEY] = trial
 
 
 # ------------------------------------------------------------------------------------------------ one base = one settlement
@@ -436,8 +443,13 @@ def check(state, c: int, player: int, cmd) -> tuple[str, list[str]]:
         return "M5B_DESIGN_UNCREWED", []
     with site_view(state, body):
         if action == "dispatch":
-            return _settle.dispatch_check(state, int(c), player, int(cmd.region_id), int(cmd.profession), int(cmd.count),
-                                          str(cmd.request_id))
+            code, lines = _settle.dispatch_check(state, int(c), player, int(cmd.region_id), int(cmd.profession), int(cmd.count),
+                                                 str(cmd.request_id))
+            if code == OK and _trial.covers(state):
+                seen = _trial.coverage(state, int(cmd.count), int(cmd.region_id))
+                if not seen.ok:
+                    return "M5B_COVERAGE", seen.text()
+            return code, lines
         if action == "withdraw":
             return _settle.withdraw_check(state, int(c), player, int(cmd.region_id), int(cmd.profession), int(cmd.count),
                                           str(cmd.request_id))
@@ -608,18 +620,25 @@ def _support_rows(state, r: int) -> list[int]:
             and (int(state.bldg_tier[b]) in (TIER_RADIATOR, TIER_POWER) or _settle._is_ls_plant(state, b))]
 
 
-def hold_small_loads(state) -> None:
+def hold_small_loads(state) -> list[dict] | None:
     """Between stage 3 and stage 4: a base's store reorder waits until one depot of the same owner or market can spare a
     real load, a quarter of the store (REORDER_MIN_BATCH_FRAC, the existing reorder batch) or all that is still missing.
 
     Without it a leg of hundreds of weeks is fed with whatever each week happens to leave over, down to fractions of a
     unit, and those loads fill the shared table of cargo in flight: no other region could then send anything at all.
-    The surplus is measured with the existing keep-back shares (20% on Earth, 50% in space); stage 4 decides and pays."""
+    The surplus is measured with the existing keep-back shares (20% on Earth, 50% in space); stage 4 decides and pays.
+    With experiment A on, ``supply_trial.order_ahead`` decides instead."""
+    if _trial.orders_ahead(state):
+        return _trial.order_ahead(state)
+    _hold(state, site_regions(state), site_regions(state))
+    return None
+
+
+def _hold(state, all_bases, bases) -> None:
     keep = np.where(state.region_has_atmosphere != 0, 0.20, 0.50)[:, None] * state.region_stockpile_max
     spare = np.maximum(0.0, state.region_stockpile - keep)
-    bases = sorted(site_regions(state))
-    spare[bases] = 0.0
-    for r in bases:
+    spare[sorted(all_bases)] = 0.0
+    for r in sorted(bases):
         near = ((state.region_market_id == state.region_market_id[r])
                 | (state.region_owner_country_id == state.region_owner_country_id[r]))
         best = np.max(spare[near], axis=0)
@@ -677,7 +696,9 @@ def errors(state) -> list[str]:
     if not d:
         return []
     try:
-        if set(d) != _BLOCK_KEYS or not _int(d["version"]) or d["version"] != BLOCK_VERSION \
+        if _trial.KEY in d and not _trial.valid(d[_trial.KEY]):
+            return ["사전 비축·도착 검증 시험 설정이 손상되었습니다"]
+        if set(d) - {_trial.KEY} != _BLOCK_KEYS or not _int(d["version"]) or d["version"] != BLOCK_VERSION \
                 or d["scenario_id"] != _settle.SCENARIO_2035 or d["start_variant"] != START_VARIANT \
                 or int(state.start_year) != _settle.START_YEAR or int(state.pop_model_version) != 1:
             return ["새 천체 개척 블록의 판/시나리오가 맞지 않습니다"]

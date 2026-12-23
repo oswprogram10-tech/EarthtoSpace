@@ -119,6 +119,7 @@ def load_scenario_into_state(
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
     m5b_frontier: bool | str | Path | None = None,
+    m5b_supply_trial: str | dict | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -612,7 +613,7 @@ def load_scenario_into_state(
     # ETS_M5B_FRONTIER=1); 2035 only, never together with another experimental setting above. Changes no start value.
     from game.space.frontier import maybe_enable as _frontier_maybe_enable
 
-    _frontier_maybe_enable(state, m5b_frontier, str(raw.get("scenario_id", "")))
+    _frontier_maybe_enable(state, m5b_frontier, str(raw.get("scenario_id", "")), m5b_supply_trial)
     return state
 
 

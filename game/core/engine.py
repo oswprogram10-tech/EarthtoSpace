@@ -459,6 +459,7 @@ class SimulationCore:
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
         m5b_frontier: bool | str | Path | None = None,
+        m5b_supply_trial: str | dict | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -467,7 +468,7 @@ class SimulationCore:
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          resource_discovery=resource_discovery, resource_data=resource_data,
-                                         m5b_frontier=m5b_frontier)
+                                         m5b_frontier=m5b_frontier, m5b_supply_trial=m5b_supply_trial)
         return cls(state)
 
     @property
@@ -1721,7 +1722,8 @@ class SimulationCore:
             # ETS-M45: relief cargo is not part of the stricken region's normal inventory position (existing rule)
             self.last_week_events.extend(_relief.after_orders(st))
         if st.m5b_frontier:
-            _frontier.hold_small_loads(st)  # ETS-M5B worlds founded in play: only real loads leave on their long legs
+            # ETS-M5B worlds founded in play: only real loads leave on their long legs (lines only in the supply experiment)
+            self.last_week_events.extend(_frontier.hold_small_loads(st) or ())
         marks.append(("s3_orders", _now()))
 
         # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
