@@ -199,6 +199,11 @@ class SettlementTab(QWidget):
         self.send_btn.pressed.connect(self._send_guard.on_pressed)
         self.back_btn.pressed.connect(self._back_guard.on_pressed)
         self._passenger_gate = ReplacedViewGate(self, (self.send_btn, self.back_btn), shown)
+        # ETS-M5C-VOYAGE-CANCEL-STALE-VIEW-R1: the same for choosing a movement and cancelling it (the table's clicks go to its
+        # viewport, its keys to itself)
+        self._cancel_guard = ConstructionPressGuard(self.cancel_btn, shown)
+        self.cancel_btn.pressed.connect(self._cancel_guard.on_pressed)
+        self._cancel_gate = ReplacedViewGate(self, (self.voy_table, self.voy_table.viewport(), self.cancel_btn), shown)
 
         self.rule_lbl = _label("", "SettlementRule")
         lay.addWidget(self.rule_lbl)
@@ -214,6 +219,7 @@ class SettlementTab(QWidget):
             self._reset_form()  # R2: another save was loaded: nothing filled or clicked on the old game carries over
             self._hab_gate.expect(int(view.timeline))
             self._passenger_gate.expect(int(view.timeline))
+            self._cancel_gate.expect(int(view.timeline))
         self._timeline = int(view.timeline)
         if self._pending is not None and self._pending != (int(view.week), int(view.next_id)):
             self._pending = None
@@ -259,13 +265,15 @@ class SettlementTab(QWidget):
         self._refresh_preview()
         self._hab_gate.arrived()
         self._passenger_gate.arrived()
+        self._cancel_gate.arrived()
 
     def _reset_form(self) -> None:
         """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values.
-        R5: a press of the build button (M5C: and of the two passenger buttons) still held from the old game is cancelled (its release clicks nothing).
+        R5: a press of the build button (M5C: and of the passenger and cancel buttons) still held from the old game is
+        cancelled (its release clicks nothing).
         R6: it stays cancelled until released, even if the mouse moves off and back onto the button."""
         self._pending = None
-        for guard in (self._hab_guard, self._send_guard, self._back_guard):
+        for guard in (self._hab_guard, self._send_guard, self._back_guard, self._cancel_guard):
             guard.cancel_held_press()
         self.voy_table.clearSelection()
         self.voy_table.setCurrentCell(-1, -1)
@@ -459,7 +467,7 @@ class SettlementTab(QWidget):
     def _on_cancel(self) -> None:
         v = self._view
         uid = self._selected_cancellable()  # re-checked at the click: nothing selected, nothing sent
-        if v is None or uid is None:
+        if self._pressed_on_another_game(self._cancel_guard) or v is None or uid is None:
             return
         self.command_emitted.emit(SettlementCommand(country_id=self._player, action="cancel",
                                                     voyage_id=uid, request_id=self._request_id(),
