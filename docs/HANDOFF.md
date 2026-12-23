@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5 공용 창 결합 R1(2026-12-23, 별도 후보): **ETS-UI-SHARED-WINDOW-R1-CROSS55 — 옛 대기열 문구 R4(`93695c4`), 1957 조달 안내 R3(`2edabef`), 정전 원인 문구 R7(`331c6b1`)을 #55 main(`7b29d15`) 위에 한 창으로 결합**(브랜치 `m5/ui-shared-window-r1-cross55`, 화면 표시만, PR·main 병합 없음, 보고서 `docs/m5_ui_shared_window_r1_cross55_report.md`). 높이는 `PanelPage` 하나(R7의 법률 탭 스크롤과 `_PanelStack`은 제거), 폭은 오른쪽 목록 260→220(지도 460 유지), 가로 스크롤 없음, 안내 칸 하나. 표에서 Tab이 빠져나오지 못하던 문제를 고쳤다. **남은 것: 실제 Windows 창 검수(보고서 4절 순서). 클라우드 결과는 Windows GO가 아니다.**
+
 M4 멈춘 공사 문구 + 1836 경제 R2 결합(2026-12-22): **ETS-OLD-SAVE-QUEUE-R4 — Windows GO를 받은 문구 후보 R3(`cedb7fe`)를 #54 main(`9c8e859`, 승인된 1836 경제 R2)에 결합**(브랜치 `m4/old-save-queue-r4-cross54`, 화면 표시만, PR·main 병합 없음, 보고서 `docs/m4_old_save_queue_r4_cross54_report.md`). #54와 다른 게임 파일은 `construction_status.py`와 `region_inspector.py` 둘이고, 경제·저장·기준 파일은 #54와 같다. 남음: 독립 Windows 검수(대기 중, GO 아님), 지역 패널만 따로 띄운 380×400의 26px 겹침(P2, 창 배치 작업 뒤로 보류).
 
 M4 멈춘 공사 문구 + UI-ACC 결합(2026-12-22): **ETS-M4-OLD-SAVE-QUEUE-R3-CROSS53 — Windows GO를 받은 문구 후보 R2(`669e7fb`, #52 포함)를 #53 main(`8ad8860`)에 결합. 건설 안내와 효율·기술 진척 표시를 모두 보존**(브랜치 `m4/old-save-queue-r3-cross53`, 화면 표시만, PR·main 병합 없음, 보고서 `docs/m4_old_save_queue_r3_cross53_report.md`). 결합하면서 고친 것 하나: 건물 표의 최소 3줄을 효율 칸이 세 줄일 때의 실제 줄 높이로 계산. 통합 R2(`8991b80`)와 25% 후보는 정책 승인 전 HOLD 그대로. 남음: Windows 화면 확인.
