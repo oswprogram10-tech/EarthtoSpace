@@ -126,6 +126,12 @@ def context_of(core) -> ExperimentContext:
             from game.economy.power_rules import CONTEXT_KIND as _POWER_KIND
 
             return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _POWER_KIND)
+        delivery = getattr(st, "m5c_delivery", None) if st is not None else None
+        if delivery:
+            # ETS-M5C-D04-SETTLEMENT-A: a running game with the setting opens its own saves of the same scenario and map
+            from game.economy.delivery_settlement import CONTEXT_KIND as _DELIVERY_KIND
+
+            return ExperimentContext(True, str(delivery.get("scenario_id", "")), str(st.geo_map_id), _DELIVERY_KIND)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

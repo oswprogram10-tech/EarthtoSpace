@@ -29,11 +29,13 @@ from PySide6.QtWidgets import (
 from game.ui.column_fit import keep_columns_fitted
 from game.core.commands import BuildModuleCommand, CancelReliefOrderCommand, ChangePMCommand, PlaceReliefOrderCommand
 from game.core.state_diff import BarTelemetry, RegionSummary, StateDiff
+from game.economy.delivery_settlement import panel_text as _delivery_text
 from game.economy.life_support_account import panel_text as _ls_text
 from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
 from game.ui.panels import arcadia_tab as _arcadia_tab
+from game.ui.panels.delivery_contract_dialog import DeliveryContractDialog
 from game.ui.panels.life_support_strip import LifeSupportStrip
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
 from game.ui.wrap_fit import WrappedLabelFit
@@ -232,6 +234,13 @@ class RegionInspectorPanel(QWidget):
         self._overview_lbl.setObjectName("OverviewText")
         self._overview_lbl.setWordWrap(True)
         ov_l.addWidget(self._overview_lbl)
+        # ETS-M5C-D04-SETTLEMENT-A: shown only while that opt-in setting is on and the player's own space base is selected
+        self._btn_delivery = QPushButton("공급 계약 (시험)")
+        self._btn_delivery.setObjectName("DeliveryContract")
+        self._btn_delivery.clicked.connect(self.open_delivery_dialog)
+        self._btn_delivery.setVisible(False)
+        self.delivery_dialog: DeliveryContractDialog | None = None
+        ov_l.addWidget(self._btn_delivery)
         ov_l.addStretch(1)
         ov_w = QScrollArea()
         ov_w.setObjectName("OverviewScroll")
@@ -574,6 +583,42 @@ class RegionInspectorPanel(QWidget):
         dlg.show()
         return dlg
 
+    def _delivery_view(self, r: RegionSummary | None):
+        views = getattr(self._diff, "delivery", None) if self._diff is not None else None
+        return views.get(r.region_id) if views and r is not None else None
+
+    def open_delivery_dialog(self) -> DeliveryContractDialog | None:
+        """ETS-M5C-D04-SETTLEMENT-A: sign or end a supply contract of the shown base; the engine checks everything again."""
+        r = self._get_selected()
+        v = self._delivery_view(r)
+        if v is None or self._readonly is not None:
+            return None
+        if self.delivery_dialog is not None:
+            self.delivery_dialog.close()
+        dlg = DeliveryContractDialog(int(self._diff.tick.player_country_id), r.name, v, self,
+                                     timeline=self._edit_timeline())
+        dlg.command_ready.connect(self.command_emitted)
+        dlg.finished.connect(lambda _res, d=dlg: self._on_delivery_dialog_finished(d))
+        self.delivery_dialog = dlg
+        dlg.show()
+        return dlg
+
+    def _on_delivery_dialog_finished(self, dlg) -> None:
+        if self.delivery_dialog is dlg:
+            self.delivery_dialog = None
+
+    def _refresh_delivery_dialog(self) -> None:
+        """Each new screen: give the open window its base's new facts, or close it when the base is gone or a save was loaded."""
+        dlg = self.delivery_dialog
+        if dlg is None:
+            return
+        views = getattr(self._diff, "delivery", None) or {}
+        v = next((v for v in views.values() if v.region_uid == dlg.region_uid), None)
+        if v is None or dlg._timeline != self._edit_timeline():
+            dlg.close()
+        else:
+            dlg.update_view(v)
+
     def _on_split_dialog_finished(self, _result: int) -> None:
         self.split_dialog = None
         self._edit_key = None
@@ -639,6 +684,7 @@ class RegionInspectorPanel(QWidget):
     def _render_readonly(self) -> None:
         self._map_note_lbl.setText("")
         self._map_note_lbl.setVisible(False)
+        self._btn_delivery.setVisible(False)
         state, country = self._readonly
         why = "읽기 전용 지역은 편집할 수 없습니다."
         self._edit_key = None
@@ -761,6 +807,7 @@ class RegionInspectorPanel(QWidget):
 
     def update_state(self, diff: StateDiff) -> None:
         self._diff = diff
+        self._refresh_delivery_dialog()
         if self._supply_tab_index >= 0:  # every week, whichever region is shown: the readings need consecutive weeks
             self._supply_tracker.ingest(getattr(diff, "supply", None))
         if self._region_combo.count() != len(diff.regions):
@@ -798,6 +845,8 @@ class RegionInspectorPanel(QWidget):
         note = self._map_note[1] if self._map_note is not None and r is not None and self._map_note[0] == r.region_id else ""
         self._map_note_lbl.setText(note)
         self._map_note_lbl.setVisible(bool(note))
+        delivery = self._delivery_view(r)
+        self._btn_delivery.setVisible(delivery is not None)
         if r is None or self._diff is None:
             self._title_lbl.setText("")
             self._owner_reason = ""
@@ -836,6 +885,7 @@ class RegionInspectorPanel(QWidget):
                 f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
                 f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%{causes}"
                 + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
+                + (f"<br><br>{_delivery_text(delivery)}" if delivery is not None else "")
             )
 
         # Buildings table

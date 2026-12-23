@@ -45,6 +45,7 @@ from game.economy.logistics import compute_next_window_weeks, get_country_propul
 from game.economy import farm_pilot as _farm_mod
 from game.economy import life_support_account as _ls_account
 from game.economy import procurement_check as _procurement
+from game.economy import delivery_settlement as _delivery
 from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
@@ -682,6 +683,7 @@ class StateDiff:
     power_rules: str = ""  # ETS-M5B-POWER-RULES-R1: the notice while the opt-in power rules are on ("" = OFF)
     # ETS-M5C-D04-LIFESUPPORT-R1: last week's oxygen/water need, delivery and payers by region id (read-only)
     life_support: Mapping[int, _ls_account.LifeSupportAccount] = field(default_factory=dict)
+    delivery: Mapping[int, _delivery.BaseView] | None = None  # ETS-M5C-D04-SETTLEMENT-A: own space bases (None = OFF)
 
 
 def _ro(arr) -> np.ndarray:
@@ -1685,4 +1687,5 @@ def build_state_diff(
         polity=_polity.safe_view(st, p_cid) if _polity.enabled() else None,  # ETS-M5C: read-only, opt-in
         power_rules=_power_rules.status_text(st),
         life_support=MappingProxyType(_ls_account.accounts(st, p_cid)),
+        delivery=_delivery.views(st, p_cid),
     )
