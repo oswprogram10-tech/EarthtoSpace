@@ -666,8 +666,13 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
         from game.space.settlement import migration_closed_region
 
         closed_r = migration_closed_region(state)
+    closed_worlds: frozenset = frozenset()
+    if state.m5b_frontier:
+        from game.space.frontier import site_regions
+
+        closed_worlds = site_regions(state)
     for r in range(n_r):
-        if atmo_py[r] == 1 or r == closed_r:
+        if atmo_py[r] == 1 or r == closed_r or r in closed_worlds:
             continue
         cur_pop = int(pop_sum_by_r[r])
         if cur_pop <= 0:

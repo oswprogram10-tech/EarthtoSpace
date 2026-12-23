@@ -382,6 +382,11 @@ class SimState:
     # only inside its own experimental envelope.
     m46_resources: dict = field(default_factory=dict)
 
+    # ETS-M5B-SOLID-WORLD-EXPANSION-R1: worlds surveyed and bases founded in play (game.space.frontier). Empty dict = OFF
+    # (the default): nothing computed, saved or hashed. ON only by an explicit choice (m5b_frontier=...,
+    # ETS_M5B_FRONTIER=1) on the 2035 scenario; saved only inside its own experimental envelope.
+    m5b_frontier: dict = field(default_factory=dict)
+
     @classmethod
     def allocate(
         cls,
@@ -683,6 +688,10 @@ class SimState:
             from game.space.settlement import cash_in_transit
 
             total += cash_in_transit(self)
+        if self.m5b_frontier:
+            from game.space.frontier import cash_in_transit as _frontier_cash
+
+            total += _frontier_cash(self)
         return total
 
     def compute_state_hash(self) -> str:
@@ -853,6 +862,11 @@ class SimState:
             from game.history.resource_discovery import hash_update as _resource_hash
 
             _resource_hash(h, self)
+        if self.m5b_frontier:
+            # M5-B new worlds; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.space.frontier import hash_update as _frontier_hash
+
+            _frontier_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

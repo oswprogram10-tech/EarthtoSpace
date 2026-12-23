@@ -1,0 +1,177 @@
+diff --git a/data/m5b/solid_worlds_policy.json b/data/m5b/solid_worlds_policy.json
+index 8a8d349..b652ea4 100644
+--- a/data/m5b/solid_worlds_policy.json
++++ b/data/m5b/solid_worlds_policy.json
+@@ -12,7 +12,8 @@
+   "radiation_index": null,
+   "uncrewed_operation": null,
+   "gravity_g": {},
+-  "crewed": {}
++  "crewed": {},
++  "conditions": {}
+  },
+  "questions_ko": {
+   "survey_mission": "어느 기존 임무(비용·성공률)를 이 천체들의 무인 탐사로 쓸지. 기존 임무는 모두 특정 목적지(베누 등) 전용으로 승인됨",
+@@ -23,6 +24,7 @@
+   "radiation_index": "천체별 방사선 표시값(현재 계산에는 쓰이지 않음)",
+   "uncrewed_operation": "사람이 없는 거점의 원자로·방열판·생명유지 설비가 실제 연료·투입재로 가동되는 비율(0~1). 없으면 첫 산소·물을 만들 방법이 없음",
+   "gravity_g": "JPL 질량값이 없는 천체(아포피스)의 중력 표시값",
+-  "crewed": "설계서 9.6이 무인 개발로 적은 천체에 사람을 보낼지(천체별 예/아니요)"
++  "crewed": "설계서 9.6이 무인 개발로 적은 천체에 사람을 보낼지(천체별 예/아니요)",
++  "conditions": "설계서가 먼저 요구한 조건 가운데 확정된 것(천체별 이름 목록). 거대 행성 궤도: 외곽 위성 선행 거점, 기술 조건, 정거장 궤도, 목성의 능동 자기장 차폐"
+  }
+ }
+diff --git a/game/space/frontier.py b/game/space/frontier.py
+index 63c357d..504e314 100644
+--- a/game/space/frontier.py
++++ b/game/space/frontier.py
+@@ -36,6 +36,7 @@ import numpy as np
+ from game.core.constants import (
+     GOOD_ID_BY_CODE,
+     LAYER_DEEP_SPACE,
++    NODE_TYPE_ORBITAL_STATION,
+     NODE_TYPE_SURFACE_OUTPOST,
+     OWNER_COUNTRY,
+     ROUTE_TYPE_ORBITAL_TRANSFER,
+@@ -64,7 +65,7 @@ OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
+                 "m46_resources")
+ 
+ VALUE_KEYS = ("survey_mission", "operator_right", "leg_model", "leg_capacity", "store_capacity", "radiation_index",
+-              "uncrewed_operation", "gravity_g", "crewed")
++              "uncrewed_operation", "gravity_g", "crewed", "conditions")
+ _BLOCK_KEYS = frozenset({"version", "scenario_id", "start_variant", "catalogs", "policy", "recipes", "base", "surveys",
+                          "sites"})
+ _SURVEY_KEYS = frozenset({"country_uid", "mission_id", "started_week", "ended_week", "status", "request_id"})
+@@ -97,12 +98,18 @@ class FrontierError(ValueError):
+ 
+ @dataclass(frozen=True)
+ class WorldAdapter:
+-    """What one family of worlds adds to this module. ``plots``: canonical building keys that get a level-0 plot."""
++    """What one family of worlds adds to this module. ``plots``: canonical building keys that get a level-0 plot.
++    ``orbit``: no surface, but a station in orbit may be founded (never together with ``solid``)."""
+ 
+     kind: str
+     catalog: Path
+     solid: bool
+     plots: tuple[str, ...] = ()
++    orbit: bool = False
++
++    @property
++    def founds(self) -> bool:
++        return self.solid != self.orbit
+ 
+ 
+ @dataclass(frozen=True)
+@@ -126,9 +133,9 @@ _int, _num = _settle._int, _settle._num
+ @lru_cache(maxsize=1)
+ def adapters() -> tuple[WorldAdapter, ...]:
+     # plain imports, so the packaged game contains them; another family of worlds adds its module here (one line)
+-    from game.space import solid_worlds
++    from game.space import giant_orbital, solid_worlds
+ 
+-    out = (solid_worlds.WORLD_ADAPTER,)
++    out = (solid_worlds.WORLD_ADAPTER, giant_orbital.world_adapter())
+     if len({a.kind for a in out}) != len(out):
+         raise FrontierError("두 어댑터의 이름이 같습니다")
+     return out
+@@ -163,6 +170,8 @@ def _per_body(v, ok) -> bool:
+ def _value_ok(key: str, v) -> bool:
+     if key in ("gravity_g", "crewed"):
+         return _per_body(v, _num if key == "gravity_g" else lambda x: isinstance(x, bool))
++    if key == "conditions":
++        return _per_body(v, lambda x: isinstance(x, list) and all(isinstance(k, str) for k in x))
+     if v is None:
+         return True
+     if key == "survey_mission":
+@@ -264,7 +273,7 @@ def maybe_enable(state, requested: bool | str | Path | None, scenario_id: str) -
+         if len(vals) != 1:
+             raise FrontierError(f"{f} 값이 거점마다 달라 공통 규격으로 쓸 수 없습니다")
+         base[f] = vals.pop()
+-    keys = sorted({k for a in adapters() if a.solid for k in a.plots})
++    keys = sorted({k for a in adapters() if a.founds for k in a.plots})
+     state.m5b_frontier = {
+         "version": BLOCK_VERSION, "scenario_id": scenario_id, "start_variant": START_VARIANT,
+         "catalogs": dict(catalog_hashes()), "policy": policy, "recipes": _common_recipes(state, keys), "base": base,
+@@ -342,6 +351,8 @@ def holds(state, body: str, action: str) -> list[str]:
+     out = [k for k in need if v[k] is None]
+     if action == "found" and row["gravity_g"] is None and body not in v["gravity_g"]:
+         out.append("gravity_g")
++    if action == "found":  # what the design asks of this world first, by name, until the policy says it is settled
++        out += [f"conditions.{k}" for k in row.get("design_conditions", ()) if k not in v["conditions"].get(body, ())]
+     if action == "dispatch" and row.get("design_uncrewed") and body not in v["crewed"]:
+         out.append("crewed")
+     return out
+@@ -379,7 +390,7 @@ def check(state, c: int, player: int, cmd) -> tuple[str, list[str]]:
+     w = worlds().get(body)
+     if w is None:
+         return "M5B_UNKNOWN_WORLD", []
+-    if not w.adapter.solid:
++    if not w.adapter.founds:
+         return "M5B_NO_SURFACE", []
+     d = state.m5b_frontier
+     open_q = holds(state, body, action)
+@@ -513,7 +524,8 @@ def _found(state, c: int, body: str) -> dict:
+     peer = _space_regions(state)[0]
+     reg = {
+         "region_id": int(state.region_id.max()) + 1, "region_uid": next_free_uid(state), "region_layer": LAYER_DEEP_SPACE,
+-        "region_node_type": NODE_TYPE_SURFACE_OUTPOST, "region_owner_country_id": c,
++        "region_node_type": NODE_TYPE_ORBITAL_STATION if w.adapter.orbit else NODE_TYPE_SURFACE_OUTPOST,
++        "region_owner_country_id": c,
+         "region_market_id": int(state.region_market_id[_home(state, c)]),
+         "region_gravity_g": float(row["gravity_g"] if row["gravity_g"] is not None else val["gravity_g"][body]),
+         "region_radiation": float(val["radiation_index"]), "region_solar_flux": float(row["solar_flux"]),
+@@ -774,11 +786,11 @@ class WorldStatus:
+ 
+ 
+ def status(state) -> tuple[WorldStatus, ...]:
+-    """Every registered solid world as it stands. Read only."""
++    """Every registered world a base can be founded at, as it stands. Read only."""
+     out = []
+     d = state.m5b_frontier
+     for body, w in worlds().items():
+-        if not w.adapter.solid:
++        if not w.adapter.founds:
+             continue
+         open_q = tuple(dict.fromkeys(q for a in ("survey", "found", "dispatch") for q in holds(state, body, a)))
+         r = people = moving = -1
+diff --git a/tests/m5b_worlds_fixture_policy.json b/tests/m5b_worlds_fixture_policy.json
+index 8eae978..f518892 100644
+--- a/tests/m5b_worlds_fixture_policy.json
++++ b/tests/m5b_worlds_fixture_policy.json
+@@ -31,6 +31,12 @@
+    "ryugu": true,
+    "umbriel": true,
+    "haumea": true
++  },
++  "conditions": {
++   "jupiter_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit", "active_magnetic_shielding"],
++   "saturn_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
++   "uranus_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
++   "neptune_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"]
+   }
+  }
+ }
+diff --git a/tests/test_m5b_solid_worlds.py b/tests/test_m5b_solid_worlds.py
+index 04a9bbd..57ae74d 100644
+--- a/tests/test_m5b_solid_worlds.py
++++ b/tests/test_m5b_solid_worlds.py
+@@ -76,8 +76,8 @@ def _surveyed(surveyed_save):
+ 
+ # ------------------------------------------------------------------------------------------------ catalog and policy
+ def test_catalog_is_exactly_the_31_map_only_solids_and_equals_its_formula():
+-    assert tuple(F.worlds()) == BODIES and len(BODIES) == 31
+-    assert all(w.adapter.solid for w in F.worlds().values())
++    assert tuple(b for b, w in F.worlds().items() if w.adapter.kind == "solid") == BODIES and len(BODIES) == 31
++    assert all(w.adapter.solid == (b in BODIES) for b, w in F.worlds().items())
+     assert {b for b, w in F.worlds().items() if w.row["design_uncrewed"]} == DESIGN_UNCREWED
+     assert catalog_tool.main(["--check"]) == 0
+ 
+@@ -386,7 +386,7 @@ def test_a_world_without_a_surface_is_refused_by_the_surface_rules(tmp_path, mon
+         assert "gas" in core.state.m5b_frontier["catalogs"]
+         for action in ("survey", "found", "dispatch"):
+             assert _order(core, action, "gasball") == "M5B_NO_SURFACE"
+-        assert len(F.status(core.state)) == 31
++        assert [s.body_id for s in F.status(core.state)] == [b for b in F.worlds() if b != "gasball"]
+     finally:
+         for f in (F.worlds, F.catalog_hashes):
+             f.cache_clear()

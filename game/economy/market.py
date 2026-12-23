@@ -44,6 +44,7 @@ from game.economy.logistics import (
     build_market_path_tables,
     build_region_path_tables,
     build_region_supply_lead_weeks,
+    reorder_only_regions,
 )
 from game.economy.orders import space_reorder_levels
 
@@ -362,6 +363,7 @@ def stage4_clear_markets_and_trade_kernel(
     bldg_expected_tax: np.ndarray,
     power_rules: int,
     fair_export_share: int,
+    region_reorder_only: np.ndarray,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_in_good_ids: np.ndarray,
     bldg_out_good_ids: np.ndarray,
@@ -1043,6 +1045,9 @@ def stage4_clear_markets_and_trade_kernel(
         bldg_region_id, bldg_level, bldg_employment_ratio, bldg_efficiency, bldg_is_bankrupt,
         bldg_in_good_ids, bldg_submitted_in_qty, bldg_out_good_ids, bldg_out_qty_per_lvl,
     )
+    for r in range(n_regions):
+        if region_reorder_only[r] != 0:
+            export_keep[r, :] = 1e18  # supplies flown there are never sold on to another region
 
     # 4) Strategic Stockpile Auto-Reorder Dispatch (direct + multi-hop within same market or owner)
     path_buf = np.full(MAX_ROUTE_HOPS, -1, dtype=np.int32)
@@ -1526,7 +1531,7 @@ def stage4_clear_markets_and_trade_kernel(
                             if avail_oa < 1e-6:
                                 continue
                             for db in range(n_regions):
-                                if region_market_id[db] != imp_m:
+                                if region_market_id[db] != imp_m or region_reorder_only[db] != 0:
                                     continue
                                 rcap_db = region_stockpile_max[db, sp_idx]
                                 room_db = max(0.0, rcap_db - region_stockpile[db, sp_idx]) if rcap_db > 0.0 else 1000.0
@@ -1867,6 +1872,7 @@ def stage4_clear_markets_and_trade(
         state.bldg_expected_tax,
         1 if state.m5b_power else 0,  # recorded in the game at its start, never read from the environment here
         1 if shares_exports_by_volume(state) else 0,  # likewise: the uncrewed Shackleton test only
+        reorder_only_regions(state),  # ETS-M5B worlds founded in play; all zeros in every other game
         state.bldg_prev_tick_actual_output,
         state.bldg_in_good_ids,
         state.bldg_out_good_ids,

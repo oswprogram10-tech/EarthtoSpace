@@ -127,6 +127,7 @@ REVIEWED_READERS = {
     "game/core/snapshot.py": "read-only copy for the snapshot (the AI reads only its length)",
     "game/core/state.py": "empty-state allocation: ids 0..n-1",
     "game/geo/regions.py": "region split numbers the new cohort max + 1",
+    "game/space/frontier.py": "a base founded in play numbers its facilities max + 1; nothing looks a facility up by it",
     "game/population/lifecycle.py": "append numbers the new cohort with the row count; growth buffers",
     "game/ui/panels/region_inspector.py": "facility_id = state_diff row index (BuildingSummary.bldg_id), not the external id",
 }

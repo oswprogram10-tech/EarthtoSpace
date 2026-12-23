@@ -1,0 +1,43 @@
+{
+ "schema": "ets.m5b.frontier_policy/1",
+ "policy_id": "TEST_FIXTURE_UNAPPROVED",
+ "approved": false,
+ "note": "Tests only, approved by nobody. Existing 2035 values are lent to the open questions so that every world can be played through the real commands: the Bennu survey mission and leg capacity, the store sizes Ceres, Psyche and Bennu share, their radiation display, and the real least-energy trip times (weeks_factor 1).",
+ "values": {
+  "survey_mission": "mission.neo_survey_probe",
+  "operator_right": "operator_only",
+  "site_activation": "level0_plots_on_hub_leg",
+  "leg_model": {
+   "kind": "least_energy",
+   "weeks_factor": 1.0
+  },
+  "leg_capacity": 1000.0,
+  "store_capacity": {
+   "local.oxygen": 40000.0,
+   "local.water": 40000.0,
+   "goods.water_ice": 2500.0,
+   "goods.propellants": 2000.0,
+   "goods.nuclear_fuel": 1200.0,
+   "goods.spacecraft_modules": 600.0,
+   "goods.packaged_food": 1500.0,
+   "goods.drones": 500.0
+  },
+  "radiation_index": 0.6,
+  "uncrewed_operation": 0.5,
+  "gravity_g": {
+   "apophis": 0.0
+  },
+  "crewed": {
+   "venus": true,
+   "ryugu": true,
+   "umbriel": true,
+   "haumea": true
+  },
+  "conditions": {
+   "jupiter_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit", "active_magnetic_shielding"],
+   "saturn_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
+   "uranus_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
+   "neptune_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"]
+  }
+ }
+}

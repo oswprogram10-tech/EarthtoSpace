@@ -310,40 +310,43 @@ def _resolve_stockpile_launch_region(state: SimState, cid: int, eff_site_id: int
     return -1
 
 
-def start_mission(
-    state: SimState, cmd: LaunchMissionCommand, host_credits: list[tuple[int, float]] | None = None
-) -> dict | None:
-    """Validate slots, prerequisites, launchpad auth, propellants/modules & funds, then launch.
+@dataclass(frozen=True, slots=True)
+class LaunchCheck:
+    """Answer of ``launch_check``: ``code`` OK or the first condition that is not met, and what a launch would take."""
 
-    host_credits: when given, the payment for a leased site's stock is queued here as (host, amount)
-    and credited by the caller after all of the week's commands, so the host's own launch checks in the
-    same week do not depend on which country's command runs first.
-    """
+    code: str
+    preview: LaunchPreview | None = None
+    stock_region: int = -1
+    host_country: int = -1
+    stock_payment: float = 0.0
+
+
+def launch_check(state: SimState, cmd: LaunchMissionCommand) -> LaunchCheck:
+    """Every condition of a launch, in the order it is judged. Reads only: ``start_mission`` launches exactly when this says
+    OK, so an answer given before the order and the order itself cannot differ on the same state."""
     cid = int(cmd.country_id)
     if not (0 <= cid < state.country_id.shape[0]):
-        return None
+        return LaunchCheck("INVALID_COUNTRY")
     if int(state.country_launchpad_free_slots[cid]) <= 0:
-        return None
+        return LaunchCheck("NO_LAUNCH_SLOT")
 
-    prereqs_ok, _ = can_country_launch_mission(state, cid, cmd.mission_id)
+    prereqs_ok, why = can_country_launch_mission(state, cid, cmd.mission_id)
     if not prereqs_ok:
-        return None
+        return LaunchCheck(why)
 
     preview = preview_launch(state, cid, cmd.mission_id, cmd.safety_mode, cmd.launch_site_id)
     if not preview.site_authorized:
-        return None
+        return LaunchCheck("SITE_NOT_AUTHORIZED", preview)
     if float(state.country_treasury[cid]) < preview.cash_cost:
-        return None
+        return LaunchCheck("NO_FUNDS", preview)
 
     prop_r = _resolve_stockpile_launch_region(state, cid, preview.launch_site_id)
-    prop_sp_idx = 50 - STOCKPILE_OFFSET
-    mod_sp_idx = 51 - STOCKPILE_OFFSET
     if prop_r < 0:
-        return None
-    if float(state.region_stockpile[prop_r, prop_sp_idx]) < preview.propellant_cost:
-        return None
-    if float(state.region_stockpile[prop_r, mod_sp_idx]) < preview.module_cost:
-        return None
+        return LaunchCheck("NO_STOCK_REGION", preview)
+    if float(state.region_stockpile[prop_r, 50 - STOCKPILE_OFFSET]) < preview.propellant_cost:
+        return LaunchCheck("NO_PROPELLANT", preview, prop_r)
+    if float(state.region_stockpile[prop_r, 51 - STOCKPILE_OFFSET]) < preview.module_cost:
+        return LaunchCheck("NO_MODULES", preview, prop_r)
     # Launching from a leased site uses the host's propellant and modules: the lessee buys them from
     # the host treasury at the site's market price (a transfer, so total money is unchanged). Without
     # this a poor host restocked every launch of a richer lessee out of its own treasury.
@@ -356,7 +359,30 @@ def start_mission(
             + preview.module_cost * float(state.market_current_price[m_host, 51])
         )
         if float(state.country_treasury[cid]) < preview.cash_cost + stock_payment:
-            return None
+            return LaunchCheck("NO_FUNDS", preview, prop_r, host_cid, stock_payment)
+    return LaunchCheck("OK", preview, prop_r, host_cid, stock_payment)
+
+
+def start_mission(
+    state: SimState, cmd: LaunchMissionCommand, host_credits: list[tuple[int, float]] | None = None,
+    *, world_body: str = "", min_weeks: int = 0,
+) -> dict | None:
+    """Validate slots, prerequisites, launchpad auth, propellants/modules & funds (``launch_check``), then launch.
+
+    host_credits: when given, the payment for a leased site's stock is queued here as (host, amount)
+    and credited by the caller after all of the week's commands, so the host's own launch checks in the
+    same week do not depend on which country's command runs first.
+
+    world_body (ETS-M5B new worlds only): the same mission, cost and reliability flown to a body that has no region; it
+    takes at least min_weeks (the real trip) and earns no prestige or milestone of the mission's own destination.
+    """
+    cid = int(cmd.country_id)
+    chk = launch_check(state, cmd)
+    if chk.code != "OK":
+        return None
+    preview, prop_r, host_cid, stock_payment = chk.preview, chk.stock_region, chk.host_country, chk.stock_payment
+    prop_sp_idx = 50 - STOCKPILE_OFFSET
+    mod_sp_idx = 51 - STOCKPILE_OFFSET
 
     # Physical resource deduction with exact conservation tracking + cash burn
     state.region_stockpile[prop_r, prop_sp_idx] -= preview.propellant_cost
@@ -376,7 +402,7 @@ def start_mission(
     state.country_missions_launched[cid] += 1
 
     target_r_idx = int(cmd.target_region_id)
-    if target_r_idx < 0:
+    if target_r_idx < 0 and not world_body:
         spec = ALL_MISSION_SPECS.get(cmd.mission_id)
         if spec is not None and spec.default_target_code in state.region_code_to_idx:
             target_r_idx = state.region_code_to_idx[spec.default_target_code]
@@ -395,6 +421,10 @@ def start_mission(
         "prestige_reward": float(preview.prestige_reward),
         "started_week": int(state.current_week),
     }
+    if world_body:
+        weeks = max(int(min_weeks), int(preview.duration_weeks))
+        mission_entry.update({"world_body": world_body, "target_region_id": -1, "remaining_weeks": weeks,
+                              "total_weeks": weeks, "prestige_reward": 0.0})
     state.active_missions.append(mission_entry)
     return mission_entry
 
@@ -468,7 +498,15 @@ def advance_missions_week(state: SimState) -> list[dict]:
             milestone_awarded = ""
             crewed_failure = False
 
-            if success and 0 <= cid < state.country_id.shape[0]:
+            if m.get("world_body"):
+                # ETS-M5B: a survey of a world without a region marks that world only (no region, milestone or prestige)
+                from game.space.frontier import survey_ended
+
+                survey_ended(state, m, success)
+                if success and spec is not None and spec.exp_category != EXP_LAUNCH \
+                        and state.country_mission_exp.shape[0] > cid:
+                    state.country_mission_exp[cid, spec.exp_category] += 1
+            elif success and 0 <= cid < state.country_id.shape[0]:
                 state.country_prestige[cid] += float(m["prestige_reward"])
                 if spec is not None and spec.exp_category != EXP_LAUNCH and state.country_mission_exp.shape[0] > cid:
                     state.country_mission_exp[cid, spec.exp_category] += 1

@@ -1,0 +1,96 @@
+{
+ "schema": "ets.m5b.giant_orbits/2",
+ "status": "CANDIDATE_OFF",
+ "note": "Orbits of the four giant planets, no surface. Same formula and planet elements as tools/m5b_solid_catalog.py of the solid worlds (least-energy trip, epoch 2035-01-01; the cycle of 57 weeks for Jupiter is design 9.5). delta_v matches the planet's speed without falling into its gravity well: the station's own orbit is open (condition station_orbit), so no capture burn is included. No owner, people, stock, facility, resource or approved number.",
+ "bodies": [
+  {
+   "body_id": "jupiter_orbit",
+   "name_ko": "목성 궤도",
+   "parent_id": "jupiter",
+   "body_class": "giant_orbit",
+   "design_era": 6,
+   "design_uncrewed": false,
+   "design_conditions": [
+    "outer_moon_hub",
+    "orbital_technology",
+    "station_orbit",
+    "active_magnetic_shielding"
+   ],
+   "gravity_g": 0.0,
+   "sun_distance_au": 5.2024,
+   "solar_flux": 0.03695,
+   "leg_from_leo": {
+    "delta_v_km_s": 11.94,
+    "transit_weeks": 143,
+    "synodic_weeks": 57,
+    "window_offset": 28
+   }
+  },
+  {
+   "body_id": "saturn_orbit",
+   "name_ko": "토성 궤도",
+   "parent_id": "saturn",
+   "body_class": "giant_orbit",
+   "design_era": 6,
+   "design_uncrewed": false,
+   "design_conditions": [
+    "outer_moon_hub",
+    "orbital_technology",
+    "station_orbit"
+   ],
+   "gravity_g": 0.0,
+   "sun_distance_au": 9.547,
+   "solar_flux": 0.01097,
+   "leg_from_leo": {
+    "delta_v_km_s": 12.72,
+    "transit_weeks": 316,
+    "synodic_weeks": 54,
+    "window_offset": 41
+   }
+  },
+  {
+   "body_id": "uranus_orbit",
+   "name_ko": "천왕성 궤도",
+   "parent_id": "uranus",
+   "body_class": "giant_orbit",
+   "design_era": 6,
+   "design_uncrewed": false,
+   "design_conditions": [
+    "outer_moon_hub",
+    "orbital_technology",
+    "station_orbit"
+   ],
+   "gravity_g": 0.0,
+   "sun_distance_au": 19.247,
+   "solar_flux": 0.002699,
+   "leg_from_leo": {
+    "delta_v_km_s": 12.64,
+    "transit_weeks": 841,
+    "synodic_weeks": 53,
+    "window_offset": 37
+   }
+  },
+  {
+   "body_id": "neptune_orbit",
+   "name_ko": "해왕성 궤도",
+   "parent_id": "neptune",
+   "body_class": "giant_orbit",
+   "design_era": 6,
+   "design_uncrewed": false,
+   "design_conditions": [
+    "outer_moon_hub",
+    "orbital_technology",
+    "station_orbit"
+   ],
+   "gravity_g": 0.0,
+   "sun_distance_au": 30.2674,
+   "solar_flux": 0.001092,
+   "leg_from_leo": {
+    "delta_v_km_s": 12.3,
+    "transit_weeks": 1613,
+    "synodic_weeks": 52,
+    "window_offset": 24
+   }
+  }
+ ]
+}

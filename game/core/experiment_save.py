@@ -132,6 +132,11 @@ def context_of(core) -> ExperimentContext:
 
             return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _RESOURCE_KIND,
                                      str(resources.get("data_sha256", "")))
+        if st is not None and getattr(st, "m5b_frontier", None):
+            # ETS-M5B: a running new-worlds game opens only saves of the same worlds and the same policy
+            from game.space.frontier import session_context as _frontier_context
+
+            return _frontier_context(st)
         if st is not None and "BEL" in st.country_code_to_idx:
             # ETS-M4-6: a running Belgium pilot game with ETS_M46_BELGIUM_PILOT=1 opens only pilot saves
             from game.history.belgium_pilot import session_context

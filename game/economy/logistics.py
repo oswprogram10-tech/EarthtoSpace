@@ -350,9 +350,25 @@ def build_region_supply_lead_weeks(state: SimState) -> np.ndarray:
     return lead.copy()
 
 
+def reorder_only_regions(state: SimState) -> np.ndarray:
+    """int8 [region], 1 = a base founded in play (ETS-M5B worlds): supplied by its own stores' reorder and by nothing else.
+
+    A trade route picks the emptiest store of the importing market and does not count what is already flying to it. On a
+    leg of hundreds of weeks it would send the same missing goods again every week. These bases therefore get cargo only by
+    their own stores' reorder, which does count it, from their market's other regions, where the imports arrive.
+    Nor do they send anything out: with nothing built yet they would count as a depot and their supplies would fly back."""
+    out = np.zeros(int(state.region_id.shape[0]), dtype=np.int8)
+    if state.m5b_frontier:
+        from game.space.frontier import site_regions  # lazy: game.space imports this package
+
+        out[sorted(site_regions(state))] = 1
+    return out
+
+
 def build_market_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return cached (mkt_orig[M,M], mkt_dest[M,M], mkt_hops[M,M,6], mkt_len[M,M]) tables."""
-    key = _topology_key(state)
+    closed = np.flatnonzero(reorder_only_regions(state)).tolist()
+    key = _topology_key(state) if not closed else (_topology_key(state), tuple(closed))
     cached = _MARKET_PATH_CACHE.get(key)
     if cached is not None:
         return cached
@@ -370,7 +386,7 @@ def build_market_path_tables(state: SimState) -> tuple[np.ndarray, np.ndarray, n
     regs_by_m: list[list[int]] = [[] for _ in range(n_m)]
     for r in range(n_r):
         rm = int(state.region_market_id[r])
-        if 0 <= rm < n_m:
+        if 0 <= rm < n_m and r not in closed:
             regs_by_m[rm].append(r)
 
     for exp_m in range(n_m):

@@ -394,7 +394,7 @@ class SimWorker(QThread):
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
-                    or new_core.state.m5b_power or new_core.state.m46_resources:
+                    or new_core.state.m5b_power or new_core.state.m46_resources or new_core.state.m5b_frontier:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

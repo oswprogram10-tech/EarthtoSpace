@@ -464,6 +464,28 @@ class SettlementCommand(Command):
                 f"{self.voyage_id}:{self.request_id}")
 
 
+@dataclass(frozen=True, slots=True)
+class FrontierCommand(Command):
+    """ETS-M5B-SOLID-WORLD-EXPANSION-R1 (2035, OFF by default): the player's orders for a world without a base:
+    "survey" (region_id = launch site, -1 = the usual one), "found", and for its base "dispatch" / "withdraw" / "cancel"
+    with the fields of SettlementCommand. Judged by game.space.frontier.check; a refusal changes nothing."""
+
+    country_id: int
+    action: str
+    body_id: str
+    region_id: int = -1
+    profession: int = -1
+    count: int = 0
+    voyage_id: int = -1
+    request_id: str = ""
+    priority: int = PRIORITY_L4
+    type_id: int = 52
+
+    def to_log_key(self) -> str:
+        return (f"M5BWORLD:{self.country_id}:{self.action}:{self.body_id}:{self.region_id}:{self.profession}:"
+                f"{self.count}:{self.voyage_id}:{self.request_id}")
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 
