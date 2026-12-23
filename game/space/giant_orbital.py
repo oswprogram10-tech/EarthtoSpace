@@ -5,7 +5,9 @@ giant-planet half of the M5-B settlement work, kept apart from the shared settle
 elsewhere. It adds no rule of its own where the game already has one:
 
   exploration   the real ``LaunchMissionCommand`` aimed at the site (its cost, propellant, modules, reliability, failure)
-  founding      the first real ``BuildModuleCommand`` (its deposit, its refusals) at an explored site nobody holds
+  founding      the first real ``BuildModuleCommand`` (its deposit, its refusals) at an explored site nobody holds.
+                The game has NO approved way to turn an ownerless site into somebody's base: which country becomes the
+                operator is a fixture rule here (``ACTIVATION_RULE``) and refused with GIANT_ACTIVATION_HOLD otherwise
   building      the engine's construction queue: modules and propellants must reach the site as cargo on the real route
   crew, return  the real ``SettlementCommand`` rules of ``game.space.settlement`` (support gates, windows, capacity, cash)
 
@@ -15,7 +17,7 @@ place each one goes. The adapter works on public module tables and ``SimState`` 
 Approved scope (docs/design/master_design_v4.1.md 4.3, 4.4, 4.5, 6.6, 9.5, 9.6): orbital stations made of the existing
 station modules. No ground colony, no province, no planet surface. Everything the design leaves open stays on HOLD and is
 refused with its reason instead of being filled with a number: the route (transit weeks, capacity, propellant, delta-v,
-windows), the exploration mission, the "hypothetical technology" condition of 9.6, Jupiter's active magnetic shielding, and
+windows), the exploration mission, the activation rule, the "hypothetical technology" condition of 9.6, Jupiter's active magnetic shielding, and
 every floating atmospheric facility. A caller who wants to run the chain must pass those values itself (``Inputs``), and
 only the contract tests do.
 """
@@ -36,6 +38,7 @@ from game.core import constants as K
 from game.core.buildings import get_construction_spec
 from game.core.commands import BuildModuleCommand, LaunchMissionCommand
 from game.core.state import SimState
+from game.geo.regions import derive_region_uids
 from game.space import settlement as S
 from game.space.missions import ALL_MISSION_SPECS
 from game.space.settlement_eligibility import SHARED_HUB_TYPES
@@ -58,6 +61,9 @@ _SAVE_FORMATS = (5231, 5232, 5233, 5234)
 WORLD_SAVE_FORMAT = 5230  # a candidate world before founding
 WORLD_TAG = "ets.experiment.m5b.giant_orbital_world"
 
+# The only activation this module can carry out. Not approved: the caller has to name it (hook ACTIVATE).
+ACTIVATION_RULE = "fixture.first_accepted_module_order"
+
 REASON_KO = {
     "GIANT_OFF": "거대행성 궤도 거점 후보가 꺼져 있습니다",
     "GIANT_UNKNOWN_SITE": "거대행성 궤도 거점 목록에 없는 곳입니다",
@@ -67,6 +73,7 @@ REASON_KO = {
     "GIANT_MISSION_HOLD": "이 거점을 탐사할 승인된 임무가 없어 보류 중입니다",
     "GIANT_TECH_HOLD": "궤도 개발의 기술 조건이 확정되지 않아 보류 중입니다",
     "GIANT_PREREQUISITE_HOLD": "이 행성에 필요한 선행 조건(목성: 능동 자기장 차폐)이 없어 보류 중입니다",
+    "GIANT_ACTIVATION_HOLD": "주인 없는 거점의 운영국을 정하는 승인된 규칙이 없어 보류 중입니다",
     "GIANT_TECH_LOCKED": "필요한 기술을 아직 보유하지 않았습니다",
     "GIANT_ALREADY_EXPLORED": "이미 탐사한 곳입니다",
     "GIANT_UNEXPLORED": "탐사 임무가 끝난 뒤에 건설할 수 있습니다",
@@ -154,6 +161,7 @@ class Inputs:
     exploration_mission: str | None = None                           # an existing mission id
     technology: tuple[str, ...] | None = None                        # tech ids; None = the condition is not decided
     prerequisites_met: frozenset[str] = frozenset()                  # design prerequisites the caller vouches for
+    activation: str | None = None                                    # ACTIVATION_RULE; None = no approved rule
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +172,18 @@ class Hook:
 
 
 HOOKS: tuple[Hook, ...] = (
+    Hook("ACTIVATE", "game/core/engine.py apply_pending_commands (BuildModuleCommand: owner and facility row checks)",
+         "user decision first: which country operates an explored ownerless site, and when. Today only loader.py and "
+         "independence.py write region_owner_country_id, so the engine answers UNAUTHORIZED_REGION for ever. Once decided, "
+         "one shared step for both lanes: set owner and market and add level-0 facility rows in the same refusal-safe "
+         "write as the accepted order (found_station shows it); no other caller may set the owner"),
+    Hook("ATMOSPHERE", "game/core/loader.py has_atmosphere, state.region_has_atmosphere",
+         "the flag means 'open air, Earth rules', not physics: False for every orbit, moon and planet site, also Titan and "
+         "Venus; with True the station modules are refused (SPACE_ONLY_MODULE) and life support is skipped"),
+    Hook("UID", "game/geo/regions.py derive_region_uids",
+         "sites of both lanes take the UID of their code (SITE_UIDS here), never the next free number, so the order in which "
+         "the lanes are switched on does not matter; check with registry_conflicts(); a pop model 2 world also needs its "
+         "region rows in rising UID order"),
     Hook("SITES", "game/space/settlement.py SITES",
          "append GIANT_SITES (or a registry call); _CREWED_NAMES and settlement_eligibility._VARIANT_BY_CODE follow it"),
     Hook("LATE_BIND", "game/space/settlement.py enable_crewed",
@@ -185,6 +205,9 @@ HOOKS: tuple[Hook, ...] = (
          "record which country explored a region; today region_explored is one flag for everybody"),
     Hook("ROUTES", "data/space/giant_orbital_sites.json route",
          "approved transit weeks, windows, capacity, propellant and delta-v for the four routes"),
+    Hook("SLOT_VALUES", "data/space/giant_orbital_sites.json (new approved fields)",
+         "store sizes and standing loads of a new station; here they are the LEO station's, as a fixture. 1957 shows the "
+         "game's own form of an empty slot: level-0 facility rows plus such values written in the scenario file"),
     Hook("MOON_HUB", "the 31 solid bodies lane",
          "Callisto / Titan ... hubs of design 9.5 (4) stage 1, if the user wants them to come before the orbit station"),
     Hook("PANELS", "game/ui (outliner, map, settlement panel)",
@@ -215,6 +238,18 @@ def session():
         yield
     finally:
         S.SITES = before
+
+
+# Permanent ids: the game's own rule for a region without a given uid (it depends on the code alone).
+SITE_UIDS: dict[str, int] = dict(zip(CODES, derive_region_uids(list(CODES)).tolist()))
+
+
+def registry_conflicts(codes) -> tuple[str, ...]:
+    """Codes of another lane that cannot stand next to the four sites: the same code, or another code with the same UID."""
+    codes = [str(c) for c in codes]
+    out = [c for c in codes if c in SITE_UIDS]
+    taken = set(SITE_UIDS.values())
+    return tuple(out + [c for c in codes if c not in SITE_UIDS and int(derive_region_uids([c])[0]) in taken])
 
 
 def _registered(code: str) -> bool:
@@ -278,17 +313,19 @@ def enable_state(state, inputs: Inputs | None = None) -> None:
         if e.code in inputs.routes:
             _check_route(state, e, inputs.routes[e.code])
 
-    from game.geo.regions import next_free_uid
-
+    known = state.region_uid.tolist()
+    uids = derive_region_uids(list(state.region_idx_to_code) + list(CODES), known + [None] * len(CODES))[len(known):]
+    if dict(zip(CODES, uids.tolist())) != SITE_UIDS:  # another region already holds one: a shifted id is not permanent
+        raise GiantOrbitalError("거대행성 궤도 거점의 영구 번호를 다른 지역이 이미 쓰고 있습니다")
     region_fields = _group(state, "region_", "region_id")
     edge_fields = _group(state, "edge_", "edge_id")
     n_r = int(state.region_id.shape[0])
     blank = SimState.allocate(1, 0, 1, len(entries), 0, 0, len(inputs.routes), max_routes=1, max_escrows=1)
     next_id = int(state.region_id.max()) + 1
-    first_uid = next_free_uid(state)
     for i, e in enumerate(entries):
         blank.region_id[i] = next_id + i
-        blank.region_uid[i] = first_uid + i
+        blank.region_uid[i] = SITE_UIDS[e.code]
+        blank.region_has_atmosphere[i] = 0  # the "open air" switch of the engine, not the planet's atmosphere
         blank.region_layer[i] = K.LAYER_DEEP_SPACE
         blank.region_node_type[i] = K.NODE_TYPE_ORBITAL_STATION
         blank.region_owner_country_id[i] = -1
@@ -317,7 +354,7 @@ def enable_state(state, inputs: Inputs | None = None) -> None:
                                                     np.zeros(len(entries), dtype=np.int32))
     for name, arr in new.items():
         setattr(state, name, arr)
-    state.next_region_uid = first_uid + len(entries)
+    state.next_region_uid = max(int(state.next_region_uid), max(SITE_UIDS.values()) + 1)
     for i, e in enumerate(entries):
         state.region_idx_to_code.append(e.code)
         state.region_code_to_idx[e.code] = n_r + i
@@ -349,6 +386,8 @@ def holds(state, inputs: Inputs | None, code: str) -> tuple[str, ...]:
         out.append("GIANT_PREREQUISITE_HOLD")
     if code not in inputs.routes:
         out.append("GIANT_ROUTE_HOLD")
+    if inputs.activation != ACTIVATION_RULE:
+        out.append("GIANT_ACTIVATION_HOLD")
     return tuple(out)
 
 
@@ -415,9 +454,9 @@ def found_check(state, inputs: Inputs | None, country: int, player: int, code: s
 
 
 # ------------------------------------------------------------------------------------------------ founding
-_REGION_FROM_TEMPLATE = ("region_stockpile_max", "region_base_power_load", "region_base_heat_load",
-                         "region_max_battery_cap", "region_market_access", "region_edu_inst_lvl", "region_local_defense",
-                         "region_identity_c")
+# The size of the (empty) store, without which no cargo can be received, and the standing loads, which are a cost. Not
+# copied, because it would be a gift: batteries, schools, defence, identity, market access (hook SLOT_VALUES).
+_REGION_FROM_TEMPLATE = ("region_stockpile_max", "region_base_power_load", "region_base_heat_load")
 _BLDG_FROM_TEMPLATE = ("bldg_def_id", "bldg_tier", "bldg_max_reserve", "bldg_wage_rate", "bldg_in_good_ids",
                        "bldg_in_qty_per_lvl", "bldg_out_good_ids", "bldg_out_qty_per_lvl", "bldg_power_req_per_lvl",
                        "bldg_heat_gen_per_lvl", "bldg_power_cap_per_lvl", "bldg_thermal_cap_per_lvl")
@@ -586,6 +625,29 @@ class SiteStatus:
     built: tuple[tuple[str, int], ...]
     unstaffed_jobs_filled: int  # jobs the engine filled beyond the people living there (hook STAFFING); 0 when none
     holds: tuple[str, ...]
+
+
+def contract_errors(state) -> list[str]:
+    """What is wrong with the four rows against the shared contract (empty = fine). Reads only; for any lane's world."""
+    if not is_on(state):
+        return ["GIANT_OFF"]
+    out = []
+    for e in _ENTRIES:
+        r = site_index(state, e.code)
+        owner = int(state.region_owner_country_id[r])
+        want = [("CODE", state.region_idx_to_code[r] == e.code), ("PARENT", state.region_parent_code[r] == e.planet),
+                ("UID", int(state.region_uid[r]) == SITE_UIDS[e.code]
+                 and int((state.region_uid == SITE_UIDS[e.code]).sum()) == 1),
+                ("NODE_TYPE", int(state.region_node_type[r]) == K.NODE_TYPE_ORBITAL_STATION),
+                ("LAYER", int(state.region_layer[r]) == K.LAYER_DEEP_SPACE),
+                ("ATMOSPHERE", int(state.region_has_atmosphere[r]) == 0),
+                ("PROVINCE", not (state.province_region_id == r).any())]
+        if owner < 0:
+            want += [("MARKET", int(state.region_market_id[r]) == -1), ("FACILITY", not (state.bldg_region_id == r).any()),
+                     ("PEOPLE", not (state.pop_region_id == r).any()),
+                     ("STOCK", float(state.region_stockpile[r].sum()) == 0.0)]
+        out += [f"{e.code}: {k}" for k, ok in want if not ok]
+    return out
 
 
 def status(state, inputs: Inputs | None, code: str) -> SiteStatus:

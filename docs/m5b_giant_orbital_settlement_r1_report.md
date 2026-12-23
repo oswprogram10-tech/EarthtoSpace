@@ -2,6 +2,8 @@
 
 2026-12-23 · 브랜치 `m5b/giant-orbital-settlement-r1` · 시작점 main `c5110e6`(#58) · PR, main 병합, 배포 없음 · **기본 꺼짐, 게임 어디에서도 켜지지 않음**
 
+> 뒤이은 점검: `docs/m5b_giant_shared_contract_check_report.md`. 운영국 지정은 승인된 규칙이 없어 `GIANT_ACTIVATION_HOLD`로 거절하도록 바뀌었고, UID 규칙과 시작 값도 고쳤다.
+
 ## 1. 무엇이 바뀌었나
 
 목성·토성·천왕성·해왕성 둘레의 **민간 궤도 정거장** 네 곳을 위한 독립 모듈을 만들었다. 공용 파일은 하나도 고치지 않았다. 새 파일만 있다.

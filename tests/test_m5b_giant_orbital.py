@@ -42,7 +42,7 @@ def _route(code, **kw) -> G.RouteInput:
 
 def _inputs(*codes, **kw) -> G.Inputs:
     d = dict(label="test fixture", routes={c: _route(c) for c in codes}, exploration_mission=FIXTURE_MISSION,
-             technology=FIXTURE_TECH, prerequisites_met=frozenset({"active_magnetic_shielding"}))
+             technology=FIXTURE_TECH, prerequisites_met=frozenset({"active_magnetic_shielding"}), activation=G.ACTIVATION_RULE)
     d.update(kw)
     return G.Inputs(**d)
 
@@ -78,13 +78,11 @@ def _step(core) -> None:
     assert core.get_total_system_money() - m0 == pytest.approx(st.tick_money_minted - st.tick_money_burned, abs=1e-3)
 
 
-def _same_prefix(a, b, skip=()) -> list[str]:
+def _same_prefix(a, b) -> list[str]:
     """Fields of ``a`` that ``b`` (which has more rows) does not repeat exactly."""
     out = []
     for f in dataclasses.fields(type(a)):
         x, y = getattr(a, f.name), getattr(b, f.name)
-        if f.name in skip:
-            continue
         if isinstance(x, np.ndarray):
             y = y[tuple(slice(0, s) for s in x.shape)]
             if x.dtype != y.dtype or x.tobytes() != np.ascontiguousarray(y).tobytes():
@@ -184,10 +182,10 @@ def test_sites_start_empty_and_the_existing_world_does_not_move(inputs):
         assert (s.stage, s.owner, s.residents, s.built) == ("UNEXPLORED", "", 0, ())
     assert a.get_total_system_money() == b.get_total_system_money()
     for _ in range(30):  # the six bases, Earth, prices, cargo, random numbers: every existing row, byte for byte
-        assert _same_prefix(a.state, st, skip=("next_region_uid",)) == []
+        assert _same_prefix(a.state, st) == []
         a.step_week()
         b.step_week()
-    assert _same_prefix(a.state, st, skip=("next_region_uid",)) == []
+    assert _same_prefix(a.state, st) == []
 
 
 def test_existing_world_does_not_move_with_ai():
@@ -202,7 +200,7 @@ def test_existing_world_does_not_move_with_ai():
             core.step_week()
             sent.append(cmds)
         assert sent[0] == sent[1]
-    assert _same_prefix(a.state, b.state, skip=("next_region_uid",)) == []
+    assert _same_prefix(a.state, b.state) == []
     for code in G.CODES:
         assert G.status(b.state, None, code).stage == "UNEXPLORED"
 
@@ -213,12 +211,13 @@ def test_without_approved_values_everything_is_on_hold(code):
     core = _core()
     st, p = core.state, core.player_country_id
     want = ["GIANT_MISSION_HOLD", "GIANT_TECH_HOLD"] + (["GIANT_PREREQUISITE_HOLD"] if code == G.CODES[0] else [])
-    assert G.holds(st, None, code) == (*want, "GIANT_ROUTE_HOLD")
+    assert G.holds(st, None, code) == (*want, "GIANT_ROUTE_HOLD", "GIANT_ACTIVATION_HOLD")
     h = core.get_state_hash()
     assert G.exploration_order(st, None, p, p, code) == ("GIANT_MISSION_HOLD", None)
     assert G.found_station(core, None, code) == ("GIANT_MISSION_HOLD", -1)
     full = _inputs(code)
-    for name, val, reason in (("technology", None, "GIANT_TECH_HOLD"), ("routes", {}, "GIANT_ROUTE_HOLD")):
+    for name, val, reason in (("technology", None, "GIANT_TECH_HOLD"), ("routes", {}, "GIANT_ROUTE_HOLD"),
+                              ("activation", None, "GIANT_ACTIVATION_HOLD"), ("activation", "other", "GIANT_ACTIVATION_HOLD")):
         part = dataclasses.replace(full, **{name: val})
         assert G.found_station(core, part, code) == (reason, -1)
         assert G.exploration_order(st, part, p, p, code)[0] == reason
