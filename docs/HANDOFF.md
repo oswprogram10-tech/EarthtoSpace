@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5 닫기 직전 저장 R3(2026-12-23, P1 2건·P2 1건): **ETS-QUEUED-SAVE-ON-CLOSE-R3 — 다시 저장은 게임을 재개하지 않고 실패한 쓰기만 반복, 보류 닫기 전 생명주기에서 추가 닫기 무시(오류 전달 틈 포함), 쓰는 중 같은 경로 요청은 한 번의 교체로 병합**(브랜치 `m5/queued-save-on-close-r3`, R2 `da1ff3d` + main #66 `8a3768a` 위, 보고서 `docs/queued_save_on_close_r3_report.md`). 남음: Windows 원본 재확인(미검증).
+
 M5 닫기 직전 저장 R2(2026-12-23, P1 3건): **ETS-QUEUED-SAVE-ON-CLOSE-R2 — 저장 결과가 나올 때까지 창을 보류(응답 유지, 동기 대기 없음), 오류는 창이 보일 때 전달하고 돌아가기/다시 저장 가능, 쓰는 중 들어온 중지도 놓치지 않음, 서로 다른 두 저장 경로는 둘 다 순서대로 기록**(브랜치 `m5/queued-save-on-close-r2`, R1+main #65 `4b8189a` 위, 보고서 `docs/queued_save_on_close_r2_report.md`). CI 목록에 `test_engine1_cold_open.py`·`test_queued_save_on_close.py` 둘 다 유지. 남음: Windows 원본 재확인(미검증).
 
 M5 닫기 직전 저장 R1(2026-12-23, P1 데이터 손실): **ETS-QUEUED-SAVE-ON-CLOSE-R1 — 닫기 직전에 수락한 수동 저장을 진행 중인 주가 끝난 뒤 정확히 한 번 쓰고 종료, 실패하면 닫기 전에 알리고 돌아가기 가능**(브랜치 `m5/queued-save-on-close-r1`, main `1e5a9e07`(#64) 위, `worker.py`·`main_window.py`, 보고서 `docs/queued_save_on_close_r1_report.md`). 저장 형식 불변. 남음: Windows 원본 확인 미검증, 실패 대화상자 문구는 새 UI.

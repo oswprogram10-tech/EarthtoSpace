@@ -1227,17 +1227,27 @@ class MainWindow(QMainWindow):
                     self._lbl_status.setText(reason)
 
     def closeEvent(self, event) -> None:
-        if getattr(self, "_close_confirmed", False) or not self._save_outstanding():
+        if getattr(self, "_close_confirmed", False):
             self.exit_detail_map()
             self.worker.stop()
             super().closeEvent(event)
             return
-        # ETS-QUEUED-SAVE-ON-CLOSE-R2: a save the player accepted is queued or being written. The window stays open and answers
-        # (no waiting here, however long the save takes) until the thread has finished it; then it closes, or shows the failure.
-        event.ignore()
+        # ETS-QUEUED-SAVE-ON-CLOSE-R3: the whole pending-close lifecycle (the wait, the gap between the worker's last write and the
+        # delivery of its result to this thread, the question about a failure, a retry) answers any further close with "not now":
+        # the window is only closed by the decision that ends that lifecycle.
         if getattr(self, "_close_pending", False):
-            return  # a second close or quit while waiting: the same wait goes on
+            event.ignore()
+            return
+        if not self._save_outstanding():
+            self.exit_detail_map()
+            self.worker.stop()
+            super().closeEvent(event)
+            return
+        # an accepted save is queued or being written: the window stays open and answers (no waiting here, however long the save
+        # takes) until the thread has finished it; then it closes, or shows the failure.
+        event.ignore()
         self._close_pending = True
+        self._close_settling = False
         self._on_status_message("저장을 마치는 중입니다 — 끝나면 창을 닫습니다")
         self.worker.finished.connect(self._on_close_save_settled)
         self.worker.request_stop()
@@ -1248,9 +1258,9 @@ class MainWindow(QMainWindow):
         return bool(getattr(self.worker, "save_outstanding", lambda: False)())
 
     def _on_close_save_settled(self) -> None:
-        if not getattr(self, "_close_pending", False):
+        if not getattr(self, "_close_pending", False) or getattr(self, "_close_settling", False):
             return
-        self._close_pending = False
+        self._close_settling = True  # one result is handled once; a duplicate announcement or close meanwhile does nothing
         try:
             self.worker.finished.disconnect(self._on_close_save_settled)
         except (RuntimeError, TypeError):
@@ -1258,18 +1268,24 @@ class MainWindow(QMainWindow):
         errors = self.worker.take_final_save_errors()
         if not errors:
             self._close_confirmed = True
+            self._close_pending = False
             self.close()
             return
         choice = self._ask_close_after_failed_save("\n".join(f"{p}: {r}" for p, r in errors))
         if choice == "close":
             self._close_confirmed = True
+            self._close_pending = False
             self.close()
-            return
-        self.worker.resume_after_refused_close()
-        if choice == "retry":
-            for path, _ in errors:
-                self.worker.request_save(path)
-            self.close()  # waits for the new attempt the same way
+        elif choice == "retry":
+            # only the failed writes are repeated, on the same game: the thread stays stopped for play (no week, no AI step)
+            # and ends again by itself when they are done; the pending close goes on
+            self._close_settling = False
+            self.worker.finished.connect(self._on_close_save_settled)
+            self.worker.retry_saves([p for p, _ in errors])
+        else:
+            self._close_pending = False
+            self._close_settling = False
+            self.worker.resume_after_refused_close()
 
     def _ask_close_after_failed_save(self, reason: str) -> str:
         """'close' (without saving), 'retry' (save again, then close) or 'back' (keep playing)."""

@@ -111,6 +111,9 @@ class SimWorker(QThread):
         self._stop_requested: bool = False
         self._pending_save_paths: list[str] = []  # accepted manual saves, in the order accepted, each written once
         self._saving: bool = False  # a taken save has not finished yet (written or failed)
+        # paths of the batch being written: no week runs while a batch is written, so a request for one of them asks for the very
+        # snapshot already being (or just) written and is coalesced; a request after the batch (a week may have run) is a new save
+        self._batch_paths: set[str] = set()
         self._pending_load_path: str | None = None
         # ETS-QUEUED-SAVE-ON-CLOSE-R1: a manual save accepted before the stop is written before the thread ends. A failure of
         # that save (nothing is replaced: the old file stays) is kept here for the window to show BEFORE it closes.
@@ -250,6 +253,8 @@ class SimWorker(QThread):
             if self._stop_requested:
                 return False
             p = str(path)
+            if p in self._batch_paths:
+                return True  # same snapshot, already written or being written: one replace, one completion
             if p not in self._pending_save_paths:
                 self._pending_save_paths.append(p)
             return True
@@ -275,6 +280,18 @@ class SimWorker(QThread):
         answers while a long save finishes; ``finished`` tells when the thread has ended)."""
         with self._control_lock:
             self._stop_requested = True
+
+    def retry_saves(self, paths: list[str]) -> None:
+        """Retry only the writes that failed at close: the stop stays asked, so the thread (started anew if it ended) takes them and
+        ends again without running a week, an AI step or a load. The game stays exactly as it was when they failed."""
+        with self._control_lock:
+            self._final_save_errors = []
+            for p in paths:
+                if p not in self._pending_save_paths:
+                    self._pending_save_paths.append(str(p))
+            self._stop_requested = True
+        if not self.isRunning():
+            self.start()
 
     def resume_after_refused_close(self) -> None:
         """The window refused to close after a failed final save: run again (start the thread anew if it has ended)."""
@@ -490,6 +507,7 @@ class SimWorker(QThread):
                 # accepted saves are consumed exactly once, also when the stop came first (they were queued before the stop)
                 save_ps, self._pending_save_paths = self._pending_save_paths, []
                 self._saving = bool(save_ps)
+                self._batch_paths = set(save_ps)
                 if stopping:
                     if self._pending_load_path is not None:
                         log.warning("종료 중이라 대기 중이던 불러오기 요청은 실행하지 않습니다")
@@ -515,6 +533,7 @@ class SimWorker(QThread):
                 with self._control_lock:
                     save_ps, self._pending_save_paths = self._pending_save_paths, []
                     self._saving = bool(save_ps)
+                    self._batch_paths = set(save_ps)
                     if self._stop_requested and not stopping:
                         stopping = True
                         self._pending_load_path = None

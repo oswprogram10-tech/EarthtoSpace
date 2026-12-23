@@ -340,3 +340,151 @@ def test_stop_during_the_write_gives_no_extra_week_or_load(app, tmp_path, monkey
     hold.set()
     assert w.wait(60000)
     assert int(w._core.state.current_week) == week, "no week after the stop that came during the write"
+
+
+# ---------------------------------------------------------------- R3: retry, duplicate close in the gap, same path in flight
+@pytest.mark.parametrize("gui_delay", [0.0, 0.05, 0.6])
+def test_retry_only_repeats_the_failed_write_on_the_same_game(app, tmp_path, monkeypatch, gui_delay):
+    """The player chooses "save again" after a failure; however late the GUI answers, no week runs: the file holds the state
+    that failed to save, byte for byte what an immediate save of that state writes."""
+    import time
+
+    win, bar = _window(app, speed=5)
+    target = tmp_path / "slot.sgs"
+    real = worker_mod.save_simulation
+    calls = []
+
+    def flaky(core, p):
+        calls.append(int(core.state.current_week))
+        if len(calls) == 1:
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", flaky)
+    weeks_at_ask = []
+
+    def ask(self, reason):
+        weeks_at_ask.append(int(self.worker._core.state.current_week))
+        time.sleep(gui_delay)  # the GUI is slow to answer: a running game would play on meanwhile
+        return "retry"
+
+    monkeypatch.setattr(type(win), "_ask_close_after_failed_save", ask)
+    real_resume = win.worker.resume_after_refused_close
+    monkeypatch.setattr(win.worker, "resume_after_refused_close", lambda: (real_resume(), time.sleep(gui_delay + 0.3))[0])
+    assert win.worker.request_save(target)
+    bar.release.set()
+    win.close()
+    assert _pump(app, lambda: not win.isVisible(), 120)
+    assert win.worker.wait(60000)
+    assert len(calls) == 2 and calls[0] == calls[1] == weeks_at_ask[0], "the retry saved the same week: no week ran in between"
+    assert int(win.worker._core.state.current_week) == calls[0]
+    assert load_simulation(target).state.compute_state_hash() == win.worker._core.state.compute_state_hash()
+
+
+@pytest.mark.parametrize("closes_in_the_gap", [1, 2, 3])
+def test_close_in_the_gap_before_the_failure_is_delivered_does_not_destroy_the_window(app, tmp_path, monkeypatch, closes_in_the_gap):
+    win, bar = _window(app)
+    real_calls = []
+
+    def failing(core, p):
+        real_calls.append(1)
+        raise OSError("replace failed (test)")
+
+    monkeypatch.setattr(worker_mod, "save_simulation", failing)
+    shown = []
+    monkeypatch.setattr(type(win), "_ask_close_after_failed_save", lambda self, r: (shown.append(self.isVisible()), "back")[1])
+    assert win.worker.request_save(tmp_path / "x.sgs")
+    bar.release.set()
+    win.close()
+    assert win.worker.wait(60000), "the worker has finished (and failed); its result is not yet delivered to the window"
+    for _ in range(closes_in_the_gap):
+        win.close()
+        assert win.isVisible(), "a close in the gap must not close the window"
+    assert _pump(app, lambda: shown, 60)
+    assert shown == [True], "the failure is shown once, with the window visible"
+    assert _pump(app, win.worker.isRunning, 30), "back: the game runs again"
+    assert win.isVisible()
+    # and the window can be closed normally afterwards
+    win.worker.request_stop()
+    assert win.close() is True
+    assert win.worker.wait(60000)
+
+
+def test_a_close_while_the_failure_question_is_open_is_ignored(app, tmp_path, monkeypatch):
+    win, bar = _window(app)
+    monkeypatch.setattr(worker_mod, "save_simulation", lambda c, p: (_ for _ in ()).throw(OSError("replace failed (test)")))
+    inner = []
+
+    def ask(self, reason):
+        inner.append(self.close())  # a close while the question is open
+        return "back"
+
+    monkeypatch.setattr(type(win), "_ask_close_after_failed_save", ask)
+    assert win.worker.request_save(tmp_path / "y.sgs")
+    bar.release.set()
+    win.close()
+    assert _pump(app, lambda: inner, 60)
+    assert inner == [False] and win.isVisible()
+    assert _pump(app, win.worker.isRunning, 30)
+    win.worker.request_stop()
+    win.close()
+    assert win.worker.wait(60000)
+
+
+def test_same_path_asked_while_it_is_being_written_is_one_write(app, tmp_path, monkeypatch):
+    w, bar = _held_in_a_week(app)
+    writing, hold = threading.Event(), threading.Event()
+    n = []
+    real = worker_mod.save_simulation
+
+    def counted(core, p):
+        n.append(str(p))
+        writing.set()
+        assert hold.wait(60)
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", counted)
+    a = tmp_path / "slot.sgs"
+    saved = []
+    from PySide6.QtCore import Qt as _Qt
+    w.save_finished.connect(saved.append, type=_Qt.ConnectionType.DirectConnection)
+    assert w.request_save(a)
+    bar.release.set()
+    assert writing.wait(60)
+    assert w.request_save(a) is True  # the same snapshot is being written
+    assert w.request_save(a) is True
+    hold.set()
+    w.request_stop()
+    assert w.wait(60000)
+    assert n == [str(a)] and len(saved) == 1, "one replace and one completion"
+
+
+def test_a_later_request_for_the_same_path_is_a_new_save(app, tmp_path, monkeypatch):
+    """Not coalesced once the batch is done: the game may have moved on, the second save is a different snapshot."""
+    w = SimWorker(SCENARIO, player_country_id=0)
+    saved = []
+    from PySide6.QtCore import Qt as _Qt
+    w.save_finished.connect(saved.append, type=_Qt.ConnectionType.DirectConnection)
+    w._paused = True
+    w.start()
+    a = tmp_path / "slot.sgs"
+    assert w.request_save(a)
+    for _ in range(600):
+        if len(saved) == 1:
+            break
+        w.msleep(50)
+    assert len(saved) == 1
+    w.request_step_once()
+    for _ in range(600):
+        if int(w._core.state.current_week) == 1:
+            break
+        w.msleep(50)
+    assert w.request_save(a)
+    for _ in range(600):
+        if len(saved) == 2:
+            break
+        w.msleep(50)
+    assert len(saved) == 2
+    assert int(load_simulation(a).state.current_week) == 1, "the later save holds the later snapshot"
+    w.stop()
+    w.wait(60000)
