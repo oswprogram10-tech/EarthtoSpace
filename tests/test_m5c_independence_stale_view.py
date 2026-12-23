@@ -9,16 +9,23 @@ and uid) in crisis. The clicks are made exactly in that moment: in a slot connec
 
 from __future__ import annotations
 
+import dataclasses
+import time
+from types import SimpleNamespace
+
 import pytest
 
 pytest.importorskip("PySide6")
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea  # noqa: E402
 
 from game.core.commands import ReleaseRegionCommand, ResolveIndependenceCommand, SetTaxRateCommand  # noqa: E402
 from game.core.persistence import save_simulation  # noqa: E402
+from game.core.state_diff import build_state_diff  # noqa: E402
+from game.ui.panels.politics_panel import PoliticsPanel  # noqa: E402
+from game.ui.stale_input import ReplacedViewGate  # noqa: E402
 
 from test_m5c_independence_command_safety import (  # noqa: E402,F401  (the R1 window, saves and helpers)
     LEO, LUNA, USA, _core, _items, _load, _open_crisis, _order_release, _owner, _release_button, _wait, _week, win)
@@ -44,13 +51,19 @@ def two(tmp_path_factory):
     return d
 
 
+def _settle() -> None:
+    """Three turns of the event loop: the drawing, what waited behind it, and what that sent."""
+    for _ in range(3):
+        QApplication.processEvents()
+
+
 def _show(w) -> None:
     p = w.politics_panel
     p._tabs.setCurrentIndex(1)
     p.setParent(None)  # (its own window: every control is on screen for real clicks)
     p.resize(900, 900)
     p.show()
-    QApplication.processEvents()
+    _settle()
 
 
 def _click(widget, pos, posted: bool) -> None:
@@ -173,10 +186,147 @@ def test_input_queued_on_the_old_screen_and_delivered_after_the_new_rows_orders_
         p._rel_region_combo.setCurrentIndex(p._rel_region_combo.findData(LUNA))  # (the click on the button is what waited)
     QApplication.sendPostedEvents()
     assert _queued(w) == [] and p._crisis_key is None
-    QApplication.processEvents()  # game B's tab is drawn
+    _settle()  # game B's tab is drawn
     clicks()
     QApplication.processEvents()
     assert len(_queued(w)) == 1 and _queued(w)[0].timeline == w.worker.timeline
+
+
+@pytest.mark.parametrize("act,arg", ACTS, ids=[a for _, a in ACTS])
+def test_input_queued_before_the_new_rows_were_drawn_and_delivered_after_orders_nothing(win, two, act, arg):
+    """The order CI caught (2 of 2 machines): new rows, drawing, and only then the clicks that had waited all along."""
+    w = win
+    assert _load(w, two / "a.sgs")
+    _show(w)
+    p, t = w.politics_panel, w.politics_panel._colony_table
+    player = Player(w)
+    b = p._crisis_buttons[ANSWERS.index(arg)] if act == "answer" else _release_button(w)
+    assert _load(w, two / "b.sgs")
+    if act == "release":
+        p._rel_region_combo.setCurrentIndex(p._rel_region_combo.findData(LUNA))
+
+    def clicks():
+        _click(t.viewport(), player.where, True)
+        _click(b, b.rect().center(), True)
+
+    clicks()
+    t.viewport().repaint()  # drawn now, ahead of the queue
+    QApplication.sendPostedEvents()
+    assert _queued(w) == [] and p._crisis_key is None
+    _settle()
+    clicks()
+    QApplication.processEvents()
+    assert len(_queued(w)) == 1 and _queued(w)[0].timeline == w.worker.timeline
+
+
+@pytest.mark.parametrize("wait", [0.0, 0.3], ids=["at once", "handled late"])
+@pytest.mark.parametrize("drawings", [0, 1, 2])
+@pytest.mark.parametrize("made", ["on the old screen", "in the gap", "as the new rows came", "all three"])
+def test_clicks_that_waited_order_nothing_in_any_order_of_arrival_and_drawing(win, two, made, drawings, wait):
+    """Every answer clicked, in Qt's own order (no forced delivery), however late the window gets to them."""
+    w = win
+    assert _load(w, two / "a.sgs")
+    _show(w)
+    p, t = w.politics_panel, w.politics_panel._colony_table
+    player = Player(w)
+
+    def clicks(*_):
+        for b in p._crisis_buttons:
+            _click(t.viewport(), player.where, True)
+            _click(b, b.rect().center(), True)
+
+    everything = made == "all three"
+    if everything or made == "in the gap":
+        w.worker.timeline_changed.connect(clicks)
+    if everything or made == "as the new rows came":
+        w.worker.state_diff_ready.connect(clicks)
+    if everything or made == "on the old screen":
+        clicks()
+    assert _load(w, two / "b.sgs")
+    for _ in range(drawings):
+        t.viewport().repaint()
+        time.sleep(wait)
+    time.sleep(wait)
+    _settle()
+    assert _queued(w) == [] and p._crisis_key is None
+    _click(t.viewport(), player.where, False)
+    _click(p._crisis_buttons[3], p._crisis_buttons[3].rect().center(), False)
+    assert [(c.choice, c.timeline) for c in _queued(w)] == [("CRACKDOWN", w.worker.timeline)]
+
+
+def test_a_drawing_of_the_previous_load_does_not_open_the_tab_of_the_next(win, two):
+    w = win
+    assert _load(w, two / "a.sgs")
+    _show(w)
+    p, t = w.politics_panel, w.politics_panel._colony_table
+    player = Player(w)
+    assert _load(w, two / "b.sgs")
+    t.viewport().repaint()
+    assert _load(w, two / "a.sgs")
+    gate = getattr(p, "_gate", p)
+    QApplication.sendPostedEvents(gate)  # the opening event of game B's drawing
+    assert getattr(gate, "closed", True)
+    _click(t.viewport(), player.where, False)
+    assert p._crisis_key is None
+
+
+@pytest.mark.parametrize("case", ["no colony in the loaded game", "the crisis table is scrolled out of sight"])
+def test_the_release_button_works_after_a_load_also_when_the_crisis_table_is_not_drawn(win, case):
+    """The other side of the barrier: it must open for the player's own click in the loaded game."""
+    core = _core(crisis=LUNA)
+    diff = build_state_diff(core, player_country_id=USA)
+    bare = case.startswith("no colony")
+    p, sent, area = PoliticsPanel(), [], QScrollArea()
+    p._tabs.setCurrentIndex(1)
+    p.resize(900, 900)
+    area.setWidget(p)
+    area.resize(940, 940 if bare else 200)
+    area.show()
+    try:
+        p.command_emitted.connect(sent.append)
+        p.expect_load_generation(1)
+        p.update_state(dataclasses.replace(diff, timeline=1))
+        _settle()
+        button = _release_button(SimpleNamespace(politics_panel=p))
+        if not bare:
+            area.ensureWidgetVisible(button)
+            _settle()
+            assert p._colony_table.viewport().visibleRegion().isEmpty()
+        p.expect_load_generation(2)
+        _settle()  # the emptied tab is drawn before the loaded game's screen arrives
+        politics = dataclasses.replace(diff.politics, colonies=()) if bare else diff.politics
+        p.update_state(dataclasses.replace(diff, politics=politics, timeline=2))
+        _settle()
+        assert not button.visibleRegion().isEmpty()
+        c = p._rel_region_combo
+        c.setCurrentIndex(c.findData(LUNA))
+        _click(button, button.rect().center(), False)
+        assert [(x.region_ids, x.timeline) for x in sent] == [((LUNA,), 2)]
+    finally:
+        area.close()
+        area.deleteLater()
+
+
+def test_the_barrier_opens_for_a_control_that_the_loaded_game_did_not_change(win):
+    """Nothing of the button changes with the new screen, so nothing but the barrier itself has it drawn again."""
+    shown = [1]
+    b, clicked = QPushButton("해방"), []
+    b.clicked.connect(lambda: clicked.append(1))
+    gate = ReplacedViewGate(b, (b,), lambda: shown[0])
+    b.show()
+    _settle()
+    gate.expect(2)
+    _settle()
+    _click(b, b.rect().center(), False)
+    assert clicked == [] and gate.closed
+    shown[0] = 2
+    gate.arrived()
+    _click(b, b.rect().center(), False)
+    assert clicked == []  # not drawn yet
+    _settle()
+    _click(b, b.rect().center(), False)
+    assert clicked == [1] and not gate.closed
+    b.close()
 
 
 class Gap(QObject):

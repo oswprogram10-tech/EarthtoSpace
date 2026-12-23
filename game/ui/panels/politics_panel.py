@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -40,6 +40,7 @@ from game.core.commands import (
 )
 from game.politics.independence import crisis_scope
 from game.core.state_diff import StateDiff
+from game.ui.stale_input import ReplacedViewGate
 from game.diplomacy import customs_union as _cu
 from game.diplomacy import treaties as _treaties
 from game.politics import civil_transition as _civil
@@ -158,10 +159,6 @@ class PoliticsPanel(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._diff: StateDiff | None = None
-        # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2: the load generation announced last (None: no load yet) and whether the
-        # loaded game's independence tab has still to be drawn once
-        self._game_timeline: int | None = None
-        self._unseen = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
@@ -320,8 +317,10 @@ class PoliticsPanel(QWidget):
         r2.addWidget(rel_btn)
         rel_l.addLayout(r2)
         ind_l.addWidget(rel_box)
-        for o in (self._colony_table, self._colony_table.viewport(), *self._crisis_buttons, self._rel_region_combo, rel_btn):
-            o.installEventFilter(self)  # R2: input made on the replaced game's screen
+        # R3: input made on the screen of a game that a load replaced
+        self._gate = ReplacedViewGate(
+            self, (self._colony_table.viewport(), self._colony_table, *self._crisis_buttons, self._rel_region_combo, rel_btn),
+            lambda: None if self._diff is None else int(self._diff.timeline))
         tabs.addTab(ind_w, "식민지 독립 2축 · 해방")
 
         # Tab 2 (ETS-M44-A, isolated test setting only): peacetime treaties in this same politics screen. Every
@@ -622,31 +621,14 @@ class PoliticsPanel(QWidget):
     def expect_load_generation(self, timeline: int) -> None:
         """R2: another save replaced the game. Its first screen comes a moment later; until then the independence tab holds
         no region of the old game (no row, id, choice or button), and a screen of any other game is refused."""
-        self._game_timeline = int(timeline)
-        self._unseen = True
+        self._gate.expect(timeline)
         self._rel_first_list = False
         self._update_release_list(())
         self._colony_table.setRowCount(0)
         self._on_colony_selection()
 
-    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt API
-        """R2: a click or key made before the loaded game's rows were drawn was meant for the old game's screen, also when
-        it was still queued as the new rows arrived (Qt handles waiting input before it paints)."""
-        if self._unseen:
-            kind = event.type()
-            if kind == QEvent.Type.Paint:
-                if obj is self._colony_table.viewport() and self._shows_the_running_game():
-                    self._unseen = False
-            elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress,
-                          QEvent.Type.Wheel):
-                return True
-        return super().eventFilter(obj, event)
-
-    def _shows_the_running_game(self) -> bool:
-        return self._diff is not None and self._game_timeline in (None, int(self._diff.timeline))
-
     def update_state(self, diff: StateDiff) -> None:
-        if self._game_timeline is not None and int(diff.timeline) != self._game_timeline:
+        if self._gate.refuses(diff.timeline):
             return  # R2: a screen of a game that a load has since replaced
         self._diff = diff
         if self._polity_tab is not None:
@@ -730,6 +712,7 @@ class PoliticsPanel(QWidget):
         self._on_colony_selection()
 
         self._update_release_list(diff.politics.releasable_regions)
+        self._gate.arrived()
 
     def _on_apply_tax(self) -> None:
         if self._diff is None:
@@ -1243,7 +1226,7 @@ class PoliticsPanel(QWidget):
         """The region a crisis answer may go to now, and the hint shown. Exactly one genuinely selected row, still the
         same region (uid), one of the player's own colonies in the shown state, with an active crisis."""
         key = self._selected_colony_key()
-        if not self._shows_the_running_game() or key is None or key != self._crisis_key:
+        if not self._gate.shows_the_running_game() or key is None or key != self._crisis_key:
             return None, _CRISIS_HINT_NONE
         col = next((c for c in self._diff.politics.colonies
                     if (c.region_id, int(getattr(c, "region_uid", 0))) == key), None)
@@ -1297,7 +1280,7 @@ class PoliticsPanel(QWidget):
     def _release_target(self) -> int | None:
         """The chosen region, only while the shown game lists it as one the player can release."""
         rid = self._rel_region_combo.currentData()
-        if not self._shows_the_running_game() or rid is None:
+        if not self._gate.shows_the_running_game() or rid is None:
             return None
         chosen = (int(rid), self._rel_region_combo.currentText())
         return chosen[0] if chosen in self._diff.politics.releasable_regions else None
