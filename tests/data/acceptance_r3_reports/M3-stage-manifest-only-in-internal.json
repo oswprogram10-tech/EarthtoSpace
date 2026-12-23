@@ -1,0 +1,201 @@
+{
+ "selftest": "ets-installer-selftest/2",
+ "start": "1",
+ "nonce": "f95b76c55bb44c68904a825ba6985b2b",
+ "requested_sky_case": "none",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "6d25c2d3467d4fcc5773f40aa6ec81cd56f015a656951c9be51e55fad13fe5ea"
+ },
+ "paths": {
+  "cwd": "<tmp>/cwd-selftest-acceptance-M3",
+  "frozen": true,
+  "executable": "<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/EarthtoSpace",
+  "app_root": "<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/_internal",
+  "install_root": "<tmp>/M3-stage-manifest-only-in-internal-refused 복사본",
+  "user_data_root": "<tmp>/ud-selftest-acceptance-M3"
+ },
+ "sky_metadata": {
+  "catalogue_sha256": "640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf",
+  "manifest_sha256": "300c8e1f809cb7177f20e63ba89d9c5fcfd9beeb7e26a94470db7c89ee2db61d",
+  "catalogue_bodies": 32,
+  "manifest_files": 8
+ },
+ "sky_case": {
+  "case": "none",
+  "kernel_dir_set": false,
+  "satellite_dir_set": false,
+  "satellite_switch": false,
+  "kernel_status": {
+   "code": "DIR_NOT_SET",
+   "files": {
+    "de440.bsp": "UNCHECKED",
+    "pck00011.tpc": "UNCHECKED",
+    "moon_pa_de440_200625.bpc": "UNCHECKED",
+    "moon_de440_250416.tf": "UNCHECKED"
+   }
+  },
+  "base_reason": "천체력 자료(JPL 커널) 폴더가 지정되지 않음",
+  "satellite_state": "OFF",
+  "satellite_reason": "꺼짐(기본값) · 위성 19개는 그리지 않음",
+  "satellite_files": {},
+  "report_text_sha256": "83a577a7bedb03fd0bac099652d32468d645d2c68469aab881ea3551f5c1f8cd",
+  "dates": [
+   {
+    "tdb": "1836-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "1957-10-04",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2035-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2100-12-31",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   }
+  ],
+  "families": {
+   "mar099.bsp": 2,
+   "jup365.bsp": 4,
+   "sat441.bsp": 7,
+   "ura184_part-3.bsp": 5,
+   "nep098_part-1.bsp": 1
+  },
+  "problems": []
+ },
+ "cache": {
+  "frozen": true,
+  "locators": [
+   "UserProvidedCacheLocator",
+   "InTreeCacheLocator",
+   "UserWideCacheLocator",
+   "IPythonCacheLocator",
+   "ZipCacheLocator"
+  ],
+  "files_before": 0,
+  "files_after_first_use": 0,
+  "first_use_seconds": 41.76,
+  "files": [],
+  "files_after": 0
+ },
+ "passed": false,
+ "exit_code": 1,
+ "checks": [
+  {
+   "name": "user data layout is 'separate' (user data vs install folder)",
+   "ok": true,
+   "detail": "actual 'separate': <tmp>/ud-selftest-acceptance-M3 vs <tmp>/M3-stage-manifest-only-in-internal-refused 복사본"
+  },
+  {
+   "name": "data/m1_scenario.json found in an application folder and valid",
+   "ok": true,
+   "detail": "<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/_internal/data/m1_scenario.json (roots: ['<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/_internal', '<tmp>/M3-stage-manifest-only-in-internal-refused 복사본'])"
+  },
+  {
+   "name": "data/scenario_2035.json found in an application folder and valid",
+   "ok": true,
+   "detail": "<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/_internal/data/scenario_2035.json (roots: ['<tmp>/M3-stage-manifest-only-in-internal-refused 복사본/_internal', '<tmp>/M3-stage-manifest-only-in-internal-refused 복사본'])"
+  },
+  {
+   "name": "packaged bundle matches the staged manifest",
+   "ok": false,
+   "detail": "STAGE_MANIFEST.json not found next to the EXE (exact name; a copy elsewhere or another spelling does not count); second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json (only STAGE_MANIFEST.json next to the EXE counts; refused even if identical)"
+  },
+  {
+   "name": "S32 sky catalogue and external manifest found by the dated sky in the application folder and consistent",
+   "ok": true,
+   "detail": "assets/sky/s32_source_catalog.json / assets/sky/s32_ext_manifest.json"
+  },
+  {
+   "name": "sky acceptance case none",
+   "ok": true,
+   "detail": "1836-01-01: 0 dated, moons 0; 1957-10-04: 0 dated, moons 0; 2035-01-01: 0 dated, moons 0; 2100-12-31: 0 dated, moons 0"
+  },
+  {
+   "name": "Numba cache folder is chosen and Numba itself uses it",
+   "ok": true,
+   "detail": "set by the program before its kernels were loaded"
+  },
+  {
+   "name": "Numba cache folder is outside the install folder",
+   "ok": true,
+   "detail": "cache folder is not inside the program folder"
+  },
+  {
+   "name": "Numba wrote or reused cache files in that folder",
+   "ok": false,
+   "detail": "cache files before 0, after 0; first kernel use took 41.8s (cold start, new process)"
+  },
+  {
+   "name": "no Numba cache file in the install folder or in the working folder",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "name": "sentinel user theme is intact",
+   "ok": true,
+   "detail": "<tmp>/ud-selftest-acceptance-M3/themes/selftest/theme.json"
+  },
+  {
+   "name": "built-in theme ships and the user theme loads apart from it",
+   "ok": true,
+   "detail": "{'builtin.antique': True, 'user.selftest': False}"
+  },
+  {
+   "name": "a packaged build looks for user themes in the user-data folder",
+   "ok": true,
+   "detail": "<tmp>/ud-selftest-acceptance-M3/themes"
+  },
+  {
+   "name": "settings load without warnings and do not change the file",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "a settings save keeps keys it does not know",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "dummy mod sentinel (mods/dummy_mod, 2 files) is intact",
+   "ok": true,
+   "detail": "<tmp>/ud-selftest-acceptance-M3/mods/dummy_mod"
+  },
+  {
+   "name": "sentinel save from the first start is byte-identical",
+   "ok": true,
+   "detail": "<tmp>/ud-selftest-acceptance-M3/saves/sentinel.sgs"
+  },
+  {
+   "name": "sentinel save loads and its state hash is the recorded one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "start 1: save and load round trip keeps the state hash",
+   "ok": true,
+   "detail": "<tmp>/ud-selftest-acceptance-M3/saves/start_1.sgs"
+  }
+ ]
+}

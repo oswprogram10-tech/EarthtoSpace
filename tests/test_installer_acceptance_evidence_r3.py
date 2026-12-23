@@ -222,6 +222,20 @@ def _folder(tmp_path: Path, top: bytes | None = b"x", extra: dict[str, bytes] | 
     return inst
 
 
+def _case_sensitive(folder: Path) -> bool:
+    """False on a case-insensitive file system (Windows, macOS by default): there ``stage_manifest.json`` IS the file
+    ``STAGE_MANIFEST.json``, so the two names cannot exist side by side and only the stored name can be checked."""
+    probe = folder / "case_probe_a"
+    probe.write_bytes(b"")
+    try:
+        return not (folder / "CASE_PROBE_A").exists()
+    finally:
+        probe.unlink()
+
+
+OTHER_CASE = ("stage_manifest.json", "Stage_Manifest.JSON")
+
+
 def test_the_normal_package_has_exactly_one_manifest_next_to_the_exe(tmp_path):
     inst = _folder(tmp_path)
     chosen, problems = st.stage_manifest_choice(inst)
@@ -240,6 +254,9 @@ def test_the_normal_package_has_exactly_one_manifest_next_to_the_exe(tmp_path):
 ])
 @pytest.mark.parametrize("same", [True, False], ids=["identical", "different"])
 def test_any_second_copy_or_alias_is_refused_even_when_identical(tmp_path, rel, same):
+    if rel in OTHER_CASE and not _case_sensitive(tmp_path):
+        pytest.skip("case-insensitive file system: another case next to the EXE is the same file (the only-other-case layout "
+                    "is checked by test_without_the_exact_name_next_to_the_exe_there_is_no_manifest)")
     inst = _folder(tmp_path, b"x", {rel: b"x" if same else b"y"})
     chosen, problems = st.stage_manifest_choice(inst)
     assert chosen == inst / SM
@@ -339,7 +356,7 @@ def test_the_pair_proof_accepts_the_exact_install_with_its_one_manifest(staged, 
 
 
 @pytest.mark.parametrize("direction", ["valid copy under _internal", "older copy under _internal", "valid copy only under _internal",
-                                       "lower-case copy next to the EXE"])
+                                       "renamed to lower case next to the EXE", "lower-case copy next to the EXE"])
 def test_the_pair_proof_makes_the_same_choice_as_the_self_test(staged, tmp_path, direction):
     inst = _copy(staged, tmp_path)
     top = inst / SM
@@ -351,14 +368,18 @@ def test_the_pair_proof_makes_the_same_choice_as_the_self_test(staged, tmp_path,
         (inst / "_internal" / SM).write_text(json.dumps(m), encoding="utf-8")
     elif direction == "valid copy only under _internal":
         top.replace(inst / "_internal" / SM)
+    elif direction == "renamed to lower case next to the EXE":
+        top.rename(inst / "stage_manifest.json")  # one file whose stored name is not the exact one (any file system)
     else:
+        if not _case_sensitive(inst):
+            pytest.skip("case-insensitive file system: a lower-case copy next to the EXE is the same file")
         shutil.copy2(top, inst / "stage_manifest.json")
     res = pc.check(inst)
     assert res["problems"], direction
     assert res["problems"] == pc.check(inst)["problems"]  # deterministic
     names = " ".join(res["problems"])
     assert "second STAGE_MANIFEST copy or alias" in names or "not found" in names
-    if direction == "valid copy only under _internal":
+    if direction in ("valid copy only under _internal", "renamed to lower case next to the EXE"):
         assert res["stage_manifest"] is None  # the pair proof no longer reads a manifest from the pair folder
 
 
@@ -401,3 +422,38 @@ def test_the_m2_m3_refusal_rows_need_exactly_the_planted_refusal():
     assert _refused(m3, claims=False, failed=(ca.BUNDLE_OK, ca.NUMBA_CACHE_WROTE)) == []
     assert _refused(m3, claims=False)  # M2 allows the bundle check alone
     assert _refused(_refusal(build={"frozen": True, "executable_sha256": "e"}), claims=False, failed=(ca.BUNDLE_OK, ca.NUMBA_CACHE_WROTE))
+
+
+# ================================================================== P2 replay: real reports of the frozen EXE (66977f9)
+R3_REPORTS = ROOT / "tests" / "data" / "acceptance_r3_reports"
+R3_META = json.loads((R3_REPORTS / "meta.json").read_text(encoding="utf-8"))
+TWIN = "second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json"
+
+
+def _r3(name: str) -> tuple[dict, dict]:
+    return json.loads((R3_REPORTS / f"{name}.json").read_text(encoding="utf-8")), R3_META[name]
+
+
+def test_the_real_m2_m3_reports_prove_the_refusal_of_the_real_exe():
+    rep, m = _r3("M2-twin-stage-manifest")
+    assert ca.evaluate_refusal(rep, "none", nonce=m["nonce"], exe_sha256=m["exe_sha256"], commit=m["commit"], code=m["exit"],
+                               failed_checks=(ca.BUNDLE_OK,), detail_has=(TWIN,), claims_commit=True) == []
+    rep, m = _r3("M3-stage-manifest-only-in-internal")
+    assert ca.evaluate_refusal(rep, "none", nonce=m["nonce"], exe_sha256=m["exe_sha256"], commit=m["commit"], code=m["exit"],
+                               failed_checks=(ca.BUNDLE_OK, ca.NUMBA_CACHE_WROTE),
+                               detail_has=(f"{SM} not found next to the EXE", TWIN), claims_commit=False) == []
+    assert "stage_manifest" not in rep["build"]
+
+
+@pytest.mark.parametrize("name", [n for n in R3_META if n.startswith("twin-")])
+def test_the_real_exe_refuses_the_reviewed_twin_layout_in_both_directions(name):
+    """The independent review's case on the real EXE: one manifest next to the EXE, another build's under _internal."""
+    rep, m = _r3(name)
+    failed = [c for c in rep["checks"] if not c["ok"]]
+    assert rep["exit_code"] == 1 and rep["passed"] is False
+    assert [c["name"] for c in failed] == [ca.BUNDLE_OK] and TWIN in failed[0]["detail"]
+    # the identity names the manifest next to the EXE - the same one the bundle check compared - in both directions
+    top_is_old = name.startswith("twin-old-top")
+    assert rep["build"]["stage_manifest"]["source_commit"].startswith("8215aa9" if top_is_old else m["commit"][:7])
+    problems, _ = ca.evaluate(rep, m["case"], nonce=m["nonce"], exe_sha256=m["exe_sha256"], commit=m["commit"], code=m["exit"])
+    assert any("failed checks" in p for p in problems)
