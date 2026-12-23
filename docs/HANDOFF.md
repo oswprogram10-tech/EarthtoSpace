@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-D S32 첫 열기 개선 R1(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R1 — 탐색 화면을 처음 열 때 위성 천체력 파일 전체 검사를 창 밖에서, 최대 3개씩 함께 하고 그동안 "확인하는 중" 화면을 보임. 검사량·판정·위치는 그대로**(브랜치 `m5d/s32-cold-open-r1`, main `7b29d15`(#55) 기준, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r1_report.md`). Linux 합성 위성 파일(공식 크기) 기준 첫 화면 6.5초→2.6초, 검사 중 창 멈춤 최대 16ms(CPU 혼잡 포함), 취소 뒤 21ms 안에 스레드 종료. **미검증: Windows, 공식 위성 파일, 실제 GPU, 느린 디스크**(확인 명령은 보고서 7절).
+
 UI-ACC-R3(2026-12-22, 별도 후보): **R2 Windows HOLD 6건 — Ceres 효율 열과 기술 진척도 열이 기본 화면에서 잘리던 것을 글꼴 지표로 잰 폭(바닥 100·160 논리 px, 고정 방식)으로, 작은 창은 표 가로 스크롤로**(브랜치 `m5/ui-content-accuracy-r3`, R2 `ac39e7a` + main #51 기준, 화면만, 경제·자료·정책·저장 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r3_report.md`). 남음: 독립 Windows 재검수.
 
 UI-ACC-R2(2026-12-22, 별도 후보): **R1 Windows HOLD 2건 — 2035 시작 부여 기술이 "당시 비용 2,500"으로 보이던 것을 "기록 없음"으로(시작 부여·기록 부재를 먼저 판정), Ceres 효율 칸의 핵심 두 수치가 잘리던 것을 세 줄·열 자동 폭으로**(브랜치 `m5/ui-content-accuracy-r2`, R1 `6e2d0b2` 기준, 화면 글자만, 정책·AI·기술 효과·저장·엔진 값 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r2_report.md`). 새 시험 10개(R1 코드에서 9개 실패)와 R1 15개, 집중 회귀 597개 통과, 참조 해시 빠른 4건 R1과 동일, 1957 실제 완료 기록 보존. 남음: 독립 Windows 재검수.
