@@ -42,6 +42,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -51,6 +52,7 @@ import numpy as np
 from . import ext_manifest as M
 from . import source_catalog as SC
 from .daf import DafError
+from .load_control import LoadControl, file_id, hash_file
 from .naif_text import TextKernelError, parse_text_kernel_checked
 from .orientation import IauModel
 from .provider import SkyDataUnavailable, SkyRangeError
@@ -161,32 +163,21 @@ def file_name(cat: dict, b: dict, key: str) -> str:
     return f"horizons_{b['naif_id_extended']}.bsp" if key == "horizons" else cat["sources"][key]["title"]
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 22), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _md5(path: Path) -> str:
-    h = hashlib.md5(usedforsecurity=False)  # the only hash NAIF publishes for these files; not a security claim
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 22), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 class ExtendedSky:
     def __init__(self, ext_dir: str | Path, base, catalog: bytes | None = None, manifest: dict | None = None,
-                 bodies=None):
+                 bodies=None, control: LoadControl | None = None, hash_workers: int = 1):
         """``base``: a loaded SkyProvider. A missing or bad external file only affects the bodies that need it.
 
         ``catalog``: the catalogue file's bytes; None reads the shipped file. They are read once, hashed and parsed
         from the same bytes, and the manifest must name their SHA-256: an already parsed dict cannot be bound to it.
 
         ``bodies``: body ids to serve (None: all 32). Only their files are looked at, checked and opened; any other
-        body is unknown to this instance (``body_state`` raises KeyError), even when its file sits in ``ext_dir``."""
+        body is unknown to this instance (``body_state`` raises KeyError), even when its file sits in ``ext_dir``.
+
+        ``control``: progress, timings and cancellation (LoadCancelled; nothing stays open) of this load.
+        ``hash_workers``: files hashed at the same time. Every file is still read and hashed whole, and accepted or
+        rejected in the same order by the same checks: this changes the time only."""
+        self._control = control = control or LoadControl()
         if catalog is None:
             try:
                 catalog = SC.CATALOG_PATH.read_bytes()
@@ -219,14 +210,26 @@ class ExtendedSky:
         self._spk: dict[str, SpkFile] = {}
         self._pck: dict[str, dict] = {}
         self._models: dict[str, IauModel] = {}
+        self._jobs: dict[str, Future] = {}  # file name -> its hash being computed; empty once constructed
+        pool = ThreadPoolExecutor(int(hash_workers), "sky-hash") if hash_workers > 1 else None
+        self._abort = False
         try:
+            if pool is not None:
+                self._hash_ahead(pool)
             for b in self.bodies.values():
+                control.check()
                 self._load_orbit(b)
                 if b["with_external_files"]["rotation"] == "full" and rotation_decided(b):
                     self._load_rotation(b)
+            control.check()
         except BaseException:
             self.close()  # nothing stays mapped when the constructor fails
             raise
+        finally:
+            self._abort = True  # only matters when leaving early: the workers stop at their next chunk
+            if pool is not None:
+                pool.shutdown(wait=True, cancel_futures=True)  # no worker outlives the constructor
+            self._jobs.clear()
 
     # -- lifetime --------------------------------------------------------------------------------------------
     def close(self) -> None:
@@ -255,6 +258,38 @@ class ExtendedSky:
         return spk
 
     # -- files ---------------------------------------------------------------------------------------------
+    def _hash_ahead(self, pool: ThreadPoolExecutor) -> None:
+        """Start the MD5 of every published file whose size is right, largest first; ``_open_source`` waits for it."""
+        todo = {}
+        for b in self.bodies.values():
+            key = b["orbit"]["source"]
+            if key != "horizons":
+                k = self.catalog["sources"][key]["kernel"]
+                path = self.dir / file_name(self.catalog, b, key)
+                ident = file_id(path)
+                if k["md5"] and ident is not None and ident[2] == k["bytes"]:
+                    todo[path.name] = (k["bytes"], path)
+        for name, (_, path) in sorted(todo.items(), key=lambda kv: (-kv[1][0], kv[0])):
+            self._jobs[name] = pool.submit(self._read_hash, path, "md5")
+
+    def _read_hash(self, path: Path, algorithm: str) -> tuple[str, tuple | None]:
+        """(digest, id of the file taken before its first byte was read)."""
+        ident = file_id(path)
+        return hash_file(path, algorithm, self._control, lambda: self._abort), ident
+
+    def _digest(self, path: Path, algorithm: str) -> tuple[str, tuple | None]:
+        job = self._jobs.pop(path.name, None)
+        try:
+            return self._read_hash(path, algorithm) if job is None else job.result()
+        finally:
+            del job  # an error in it points back to this frame: without the loop the files are let go at once
+
+    @staticmethod
+    def _same_file(path: Path, ident) -> None:
+        """The file mapped now is the one that was hashed: it was not replaced or written in between."""
+        if file_id(path) != ident:
+            raise DafError("the file changed while it was being checked")
+
     def _note(self, name: str, key: str, status: str, check: str, detail: str = "") -> None:
         self.files[name] = ExtFile(key, name, status, check, detail)
 
@@ -318,10 +353,16 @@ class ExtendedSky:
             size = path.stat().st_size
             if size != k["bytes"]:
                 raise DafError(f"size {size}, published {k['bytes']}")
-            if k["md5"] and _md5(path) != k["md5"]:
+            digest, ident = self._digest(path, "md5") if k["md5"] else (None, file_id(path))
+            if digest != k["md5"]:
                 raise DafError("MD5 differs from the published one")
             pairs = {tuple(p) for p in entry["header_pairs"]}
-            self._spk[name] = self._open_checked(path, lambda spk: self._check_layout(spk, pairs, exact=False))
+
+            def layout(spk: SpkFile) -> None:
+                self._same_file(path, ident)
+                self._check_layout(spk, pairs, exact=False)
+            with self._control.timed("parse", name):
+                self._spk[name] = self._open_checked(path, layout)
             self._note(name, key, "ok", check)
         except (OSError, DafError) as e:
             self._note(name, key, "rejected", check, str(e))
@@ -334,7 +375,8 @@ class ExtendedSky:
             size = path.stat().st_size
             if size != entry["bytes"]:
                 raise DafError(f"size {size}, pinned {entry['bytes']}")
-            if _sha256(path) != entry["sha256"]:
+            digest, ident = self._digest(path, "sha256")
+            if digest != entry["sha256"]:
                 raise DafError("SHA-256 differs from the pinned one")
             pairs = {tuple(p) for p in entry["header_pairs"]}
             b, e = M.recipe_days(entry)  # a pinned entry always has them (manifest check)
@@ -345,6 +387,7 @@ class ExtendedSky:
                 return any(a <= lo and last <= z for a, z in spk.coverage(t))
 
             def layout(spk: SpkFile) -> None:
+                self._same_file(path, ident)
                 self._check_layout(spk, pairs, exact=True)
                 for t in spk.targets():
                     if not holds(spk, t, *self._window):

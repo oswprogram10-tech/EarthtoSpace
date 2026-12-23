@@ -98,6 +98,7 @@ jobs:
             tests/test_m5c_civil_freight_ui_clip.py \
             tests/test_m5c_civil_freight_ui_wrap.py \
             tests/test_app_shutdown.py \
+            tests/test_engine1_cold_open.py \
             tests/test_queued_save_on_close.py
 
       - name: Upload UI test report
@@ -133,6 +134,9 @@ jobs:
 
       - name: The simulation thread has ended when the program ends (close, quit, exit code; Windows)
         run: pytest -v tests/test_app_shutdown.py tests/test_queued_save_on_close.py
+
+      - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
+        run: pytest -v tests/test_engine1_cold_open.py
 
       - name: Real Windows windows stay in the free area (native platform, 1920x1080)
         run: |
