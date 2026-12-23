@@ -1501,6 +1501,25 @@ def stage4_clear_markets_and_trade_kernel(
                                 lat_m = compute_latitude_multiplier(float(region_latitude[rf])) if region_has_atmosphere[rf] == 1 else 1.0
                                 t_cost_unit += compute_effective_surcharge(float(edge_delta_v[eh]), prop_p2, 0.05, 1.0, pph) * lat_m
 
+                    # ETS-M5B-CARGO-MARKET-ENDPOINT-R2: the origin and destination chosen above must really belong to the
+                    # exporter and importer MARKET of this route. The route's own regions and the market tables are taken
+                    # only while they do; but when neither exists (market pair with no replacement endpoint, e.g. after an
+                    # independence with the external edges closed) the endpoint was taken from the first edge of the stored
+                    # path WITHOUT looking at its market, so a seller dispatched stock of a region that belongs to another
+                    # market and was paid for it (a physically valid path let the strict save check pass). With no endpoint
+                    # of the right market, or no path for it, nothing is dispatched: no debit, no stock, no reservation.
+                    # Cargo already in transit is not revalidated and persisted routes are not migrated: this is the check
+                    # of a NEW dispatch only. Endpoints that do belong pass unchanged (valid trajectories are identical).
+                    if (
+                        orig_r < 0
+                        or dest_r < 0
+                        or orig_r >= n_regions
+                        or dest_r >= n_regions
+                        or region_market_id[orig_r] != exp_m
+                        or region_market_id[dest_r] != imp_m
+                    ):
+                        continue
+
                     # ETS-M5B-CIVIL-CARGO-ENDPOINT-SAVE-R1: endpoints, path, freight cost and capacity of one cargo are
                     # chosen together. The block above keeps a route's own regions only while they still belong to its
                     # markets; when a region changed market (an independence, a transfer) the endpoint is taken from the
