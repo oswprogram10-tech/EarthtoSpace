@@ -79,6 +79,7 @@ jobs:
             tests/test_m5b_procurement_guard_layout.py \
             tests/test_m5b_procurement_guard_window.py \
             tests/test_window_fit.py \
+            tests/test_window_keep_inside.py \
             tests/test_small_screen_window.py \
             tests/test_life_support_strip.py \
             tests/test_plant_cause.py \
@@ -121,6 +122,11 @@ jobs:
 
       - name: Whole game window at 100, 125 and 150 % with the Windows fonts
         run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py tests/test_ui_shared_window.py
+
+      - name: Real Windows windows stay in the free area (native platform, 1920x1080)
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution unchanged: $_" }
+          pytest -v -rA tests/test_window_keep_inside.py
 
   # C-PR-CI-01: build the M2 PyInstaller onedir exactly as build/build_windows.ps1 -Tool pyinstaller does
   # (without its full pytest and Inno Setup steps) and probe the real EXE without user input.
