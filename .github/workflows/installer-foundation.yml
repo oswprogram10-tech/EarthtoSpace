@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -155,6 +155,13 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "portable probe FAIL" }
           Write-Host "portable probe exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Celestial metadata acceptance on the package (raw pair = committed blobs; clean-environment fallback; disposable mismatched pair)
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/installed_metadata_pair_check.py dist/stable_app --json reports/metadata-pair-dist.json
+          if ($LASTEXITCODE -ne 0) { throw "the packaged S32 pair is not the committed blobs" }
+          .venv\Scripts\python tools/ci_celestial_acceptance.py --dist dist/stable_app --out reports
+          if ($LASTEXITCODE -ne 0) { throw "celestial acceptance rows on the package failed" }
       - name: Locate Inno Setup without installing anything
         id: iscc
         shell: pwsh
@@ -207,6 +214,12 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Celestial metadata acceptance with the real installer (installed raw pair; uninstall keeps external folders)
+        if: steps.iscc.outputs.found == 'true'
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/ci_celestial_acceptance.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports
+          if ($LASTEXITCODE -ne 0) { throw "celestial acceptance rows with the installer failed" }
       - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
         id: report_guard
         if: ${{ !cancelled() }}   # runs after a failed earlier step too, so its verdict covers the failure evidence that would be uploaded; not after a cancel

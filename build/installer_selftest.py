@@ -135,7 +135,12 @@ def _step_resources(rep: _Report) -> None:
             rep.add(name, False, f"{type(exc).__name__}: {exc}")
 
 
-def _step_bundle(rep: _Report) -> None:
+PAIR_FILES = ("assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json")
+
+
+def _step_bundle(rep: _Report, altered_pair: bool = False) -> None:
+    """``altered_pair`` (acceptance case ``pair-mismatch`` on a disposable copy): the bundle must differ from the staged
+    manifest in the S32 pair and in nothing else."""
     from build.numba_cache import resolve_app_root
 
     root = resolve_app_root()
@@ -148,12 +153,19 @@ def _step_bundle(rep: _Report) -> None:
         rep.add("packaged bundle matches the staged manifest", False, "STAGE_MANIFEST.json not found next to the app")
         return
     problems = verify_bundle(root, manifest)
+    if altered_pair:
+        allowed = {f"changed: {p}" for p in PAIR_FILES}
+        rep.add("packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)",
+                bool(problems) and set(problems) <= allowed, "; ".join(problems[:10]) or "no difference: the pair was not altered")
+        return
     rep.add("packaged bundle matches the staged manifest", not problems, "; ".join(problems[:10]) or f"{manifest}")
 
 
-def _step_sky_metadata(rep: _Report) -> dict:
+def _step_sky_metadata(rep: _Report, expect_pair: bool = True) -> dict:
     """The dated sky's own loaders find the S32 catalogue and external manifest in the application folder, and they agree
-    (the manifest's catalogue SHA-256, the strict schema of both). No kernel is needed or opened; nothing is downloaded."""
+    (the manifest's catalogue SHA-256, the strict schema of both). No kernel is needed or opened; nothing is downloaded.
+    ``expect_pair=False`` (acceptance case ``pair-mismatch``, run on a disposable copy whose pair was altered on purpose):
+    the check passes only when the loaders refuse the pair."""
     from build.numba_cache import resolve_app_root
     from game.sky import ext_manifest as M
     from game.sky import source_catalog as SC
@@ -168,10 +180,21 @@ def _step_sky_metadata(rep: _Report) -> dict:
         info = {"catalogue_sha256": hashlib.sha256(raw).hexdigest(), "manifest_sha256": _sha(man_path),
                 "catalogue_bodies": len(SC.loads(raw)["bodies"]), "manifest_files": len(man["files"])}
         inside = cat_path.is_relative_to(root) and man_path.is_relative_to(root)
-        rep.add(name, inside, f"{cat_path.relative_to(root) if inside else cat_path} / {man_path.relative_to(root) if inside else man_path}")
+        where = f"{cat_path.relative_to(root) if inside else cat_path} / {man_path.relative_to(root) if inside else man_path}"
+        if not expect_pair:
+            rep.add(MISMATCH_CHECK, False, f"the loaders accepted the pair: {where}")
+        else:
+            rep.add(name, inside, where)
     except Exception as exc:  # noqa: BLE001
-        rep.add(name, False, f"{type(exc).__name__}: {exc}"[:300])
+        if not expect_pair:
+            info = {"refused": type(exc).__name__}
+            rep.add(MISMATCH_CHECK, True, f"refused as expected: {type(exc).__name__}: {exc}"[:300])
+        else:
+            rep.add(name, False, f"{type(exc).__name__}: {exc}"[:300])
     return info
+
+
+MISMATCH_CHECK = "an altered S32 catalogue/manifest pair is refused by the dated sky's loaders (disposable copy)"
 
 
 SKY_DATES = ((1836, 1, 1.5), (1957, 10, 4.0), (2035, 1, 1.0), (2100, 12, 31.0))  # TDB calendar days inside [1836, 2101)
@@ -382,6 +405,177 @@ def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ acceptance matrix
+ENV_SKY_CASE = "EARTHTOSPACE_SELFTEST_SKY_CASE"  # one case of docs/installer_celestial_acceptance_matrix.md
+SKY_CASES = ("none", "base", "full", "sat-missing:<file>", "sat-rejected:<file>", "base-missing:<file>", "base-bad:<file>",
+             "pair-mismatch")
+BASE_BODIES = 10  # game.sky.provider.BODIES: Sun, 8 planets, Moon (DE440)
+
+
+def satellite_families() -> dict[str, tuple[str, ...]]:
+    """Satellite kernel file -> the moons it places, read from the shipped catalogue (NAIF ids) and the external
+    manifest (``used_pairs``). Nothing is hard-coded here."""
+    from game.engine1.adapters import dated_sky as D
+    from game.sky import ext_manifest as M
+    from game.sky import source_catalog as SC
+
+    raw = Path(SC.CATALOG_PATH).read_bytes()
+    naif = {b["body_id"]: b["naif_id"] for b in SC.loads(raw)["bodies"]}
+    files = M.load()["files"]
+    out: dict[str, tuple[str, ...]] = {}
+    for f in D.SATELLITE_FILES:
+        used = {int(p[0]) for p in files[f].get("used_pairs") or ()}
+        out[f] = tuple(b for b in D.SATELLITES if naif.get(b) in used)
+    return out
+
+
+def _sky_case_parse(case: str) -> tuple[str, str]:
+    kind, _, file = case.partition(":")
+    return kind.strip(), file.strip()
+
+
+def _step_sky_case(rep: _Report, env, case: str) -> dict:
+    """One row of the installed-EXE acceptance matrix, with the game's own entry (``load_source()`` follows the same
+    environment variables the game reads; nothing here sets or changes them). Counts the bodies with a real dated
+    position on four dates through the game's DatedScene, the satellite file states and the Korean reasons and setup
+    text the player sees. Never downloads, never names a folder."""
+    from game.engine1 import session as S
+    from game.engine1.adapters import dated_sky as D
+    from game.engine1.adapters import earthtospace as A
+    from game.sky import status as ST
+    from game.sky.provider import ENV_KERNEL_DIR, REQUIRED_FILES
+    from game.sky.timescale import et_from_tdb_calendar
+
+    kind, file = _sky_case_parse(case)
+    name = f"sky acceptance case {case}"
+    env = os.environ  # the game reads the process environment; so does this step
+    info: dict = {"case": case, "kernel_dir_set": bool(str(env.get(ENV_KERNEL_DIR, "")).strip()),
+                  "satellite_dir_set": bool(str(env.get(D.ENV_SATELLITE_DIR, "")).strip()),
+                  "satellite_switch": D.satellites_switch()}
+    known = {"none", "base", "full", "pair-mismatch"} | ({"sat-missing", "sat-rejected"} if file in D.SATELLITE_FILES else set()) \
+        | ({"base-missing", "base-bad"} if file in REQUIRED_FILES else set())
+    if kind not in known or (file and kind in ("none", "base", "full", "pair-mismatch")):
+        rep.add(name, False, f"unknown case; use one of {', '.join(SKY_CASES)}")
+        return info
+    src = D.load_source()  # exactly what the game does (game/engine1/controller.py)
+    try:
+        st = src.status
+        info["kernel_status"] = {"code": getattr(st, "code", None), "files": {f.name: f.state for f in getattr(st, "files", ())}}
+        info["base_reason"] = src.reason
+        info["satellite_state"] = src.satellites.state
+        info["satellite_reason"] = src.satellites.reason()
+        sky = src.satellites.sky
+        info["satellite_files"] = {k: f.status for k, f in sorted(sky.files.items())} if sky is not None else {}
+        problems: list[str] = []
+        rows = []
+        for d in SKY_DATES:
+            ses = S.ExploreSession(source=src, start_year=d[0])
+            sc = ses.scene
+            t = et_from_tdb_calendar(*d) - sc.epoch_et
+            inst = sc.sky(t)
+            moons_drawn = [b for b in sc.moons() if sc.drawn(b, t)]
+            row = {"tdb": f"{d[0]:04d}-{d[1]:02d}-{int(d[2]):02d}", "dated_bodies": 0 if inst is None else len(inst.pos),
+                   "moons_drawn": len(moons_drawn), "moon_reasons": {}, "evidence": {}}
+            for b in sc.moons():
+                if b not in moons_drawn:
+                    row["moon_reasons"][b] = sc.moon_reason(b, t)
+                elif inst is not None and inst.ext.get(b) is not None:
+                    e = inst.ext[b].position_evidence
+                    row["evidence"][e] = row["evidence"].get(e, 0) + 1
+            rows.append(row)
+            if d is SKY_DATES[0]:
+                info["report_text_sha256"] = hashlib.sha256(ses.sky_report().encode("utf-8")).hexdigest()
+                report = ses.sky_report()
+        info["dates"] = rows
+        counts = {r["dated_bodies"] for r in rows}
+        n_sat = len(D.SATELLITES)
+        fam = satellite_families()
+        info["families"] = {k: len(v) for k, v in fam.items()}
+        if sorted(sum(fam.values(), ())) != sorted(D.SATELLITES):
+            problems.append("the satellite files do not place each of the 19 moons exactly once")
+        observed = sum(r["evidence"].get("observed", 0) for r in rows)
+        if observed:
+            problems.append(f"{observed} positions labelled observed")  # the catalogue never rates these files as observed
+
+        def expect_counts(n: int) -> None:
+            if counts != {n}:
+                problems.append(f"dated bodies per date {[r['dated_bodies'] for r in rows]}, expected {n} on each")
+
+        def expect_setup_text() -> None:
+            for must in (ENV_KERNEL_DIR, "내려받지 않습니다"):
+                if must not in report:
+                    problems.append(f"the date report does not tell the player: {must}")
+
+        if kind == "none":
+            if info["kernel_dir_set"]:
+                problems.append(f"{ENV_KERNEL_DIR} is set: case none needs a clean environment")
+            if src.provider is not None or st.code != "DIR_NOT_SET":
+                problems.append(f"kernel status {st.code}, expected DIR_NOT_SET")
+            expect_counts(0)
+            expect_setup_text()
+            if src.satellites.state not in (D.SAT_OFF, D.SAT_NO_BASE):
+                problems.append(f"satellites {src.satellites.state}")
+        elif kind == "base":
+            if os.environ.get(D.ENV_SATELLITES, "").strip():
+                problems.append(f"{D.ENV_SATELLITES} is set: case base checks the default (off)")
+            if src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.satellites.state != D.SAT_OFF:
+                problems.append(f"satellites {src.satellites.state}, expected OFF by default")
+            expect_counts(BASE_BODIES)
+        elif kind in ("full", "sat-missing", "sat-rejected"):
+            want = {f: "ok" for f in D.SATELLITE_FILES}
+            gone: tuple[str, ...] = ()
+            if kind != "full":
+                want[file] = "missing" if kind == "sat-missing" else "rejected"
+                gone = fam[file]
+            got = {f: info["satellite_files"].get(f) for f in D.SATELLITE_FILES}
+            if src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.satellites.state != D.SAT_OPEN:
+                problems.append(f"satellites {src.satellites.state} ({src.satellites.reason()}), expected OPEN")
+            if got != want:
+                problems.append(f"satellite files {got}, expected {want}")
+            expect_counts(BASE_BODIES + n_sat - len(gone))
+            why = D.REASON_KO["file_missing" if kind == "sat-missing" else "file_rejected"] if gone else ""
+            for r in rows:
+                if set(r["moon_reasons"]) != set(gone) or any(v != why for v in r["moon_reasons"].values()):
+                    problems.append(f"{r['tdb']}: moons not drawn {r['moon_reasons']}, expected {list(gone)} with '{why}'")
+        elif kind in ("base-missing", "base-bad"):
+            states = info["kernel_status"]["files"]
+            bad_states = ("MISSING",) if kind == "base-missing" else ("SIZE", "HASH")
+            if src.provider is not None:
+                problems.append("the base set was accepted")
+            if states.get(file) not in bad_states or any(v != "OK" for k, v in states.items() if k != file):
+                problems.append(f"file states {states}, expected {file} {'/'.join(bad_states)} and the other three OK")
+            if file not in src.reason or any(k in src.reason for k in REQUIRED_FILES if k != file):
+                problems.append(f"the reason does not name exactly {file}: {src.reason}")
+            if src.satellites.state not in (D.SAT_OFF, D.SAT_NO_BASE):
+                problems.append(f"satellites {src.satellites.state}")
+            expect_counts(0)
+            expect_setup_text()
+        elif kind == "pair-mismatch":
+            # With the base set and the switch on: the moons are refused (FAILED) and the 10 base bodies stay. Without
+            # kernels (CI): nothing is dated; the refusal itself is the metadata check above.
+            info["base_present"] = src.provider is not None
+            if not D.satellites_switch():
+                problems.append(f"{D.ENV_SATELLITES} is off: case pair-mismatch checks the switched-on path")
+            if info["kernel_dir_set"] and src.provider is None:
+                problems.append(f"no verified base set: {src.reason}")
+            if src.provider is not None:
+                if src.satellites.state != D.SAT_FAILED:
+                    problems.append(f"satellites {src.satellites.state}, expected FAILED (no moon from an unverified pair)")
+                expect_counts(BASE_BODIES)
+            else:
+                expect_counts(0)
+        info["problems"] = problems
+        rep.add(name, not problems, "; ".join(problems)[:600] or
+                "; ".join(f"{r['tdb']}: {r['dated_bodies']} dated, moons {r['moons_drawn']}" for r in rows))
+        return info
+    finally:
+        D.release_source(src)
+
+
 def resolve_app_root_path() -> Path:
     from build.numba_cache import resolve_app_root
 
@@ -406,9 +600,13 @@ def run_selftest(environ=None) -> int:
             first = start == "1"
             result["paths"] = _step_paths(rep, env)
             _step_resources(rep)
-            _step_bundle(rep)
-            result["sky_metadata"] = _step_sky_metadata(rep)
-            result["sky_satellites"] = _step_sky_satellites(rep, env)
+            sky_case = str(env.get(ENV_SKY_CASE, "")).strip()
+            _step_bundle(rep, altered_pair=sky_case == "pair-mismatch")
+            result["sky_metadata"] = _step_sky_metadata(rep, expect_pair=sky_case != "pair-mismatch")
+            if sky_case:  # acceptance matrix row (replaces the optional satellite step)
+                result["sky_case"] = _step_sky_case(rep, env, sky_case)
+            else:
+                result["sky_satellites"] = _step_sky_satellites(rep, env)
             cache_ctx = _step_cache_run(rep, env)
             _step_themes(rep, env, first)
             _step_settings(rep, env, first)
