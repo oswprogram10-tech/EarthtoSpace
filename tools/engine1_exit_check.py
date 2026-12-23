@@ -18,6 +18,7 @@ Recorded (engine1_exit.json, one line on stdout; exit code 1 when a check fails)
 
 Linux:   QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1700x1100x24" .venv/bin/python tools/engine1_exit_check.py --kernels BASE --satellites SAT --out OUT
 Windows: .venv\\Scripts\\python tools\\engine1_exit_check.py --kernels D:\\ets_kernels\\base --satellites D:\\ets_kernels\\sat --out D:\\ets_tmp\\exit
+--during-check: the game ends while the files are still being checked (S32 cold open R1).
 --off: satellites switched off (the default game). Nothing is downloaded; --out must be outside the repository.
 """
 
@@ -82,6 +83,9 @@ def run(a) -> dict:
     from game.ui.country_select import CountrySelectDialog
     from game.ui.main_window import MainWindow
 
+    if a.synthetic:
+        from m5d_s32_cold_open import use_fixture
+        use_fixture(sat)
     scenario = ROOT / "data" / "scenario_2035.json"
     codes = [c["code"] for c in json.loads(scenario.read_text(encoding="utf-8"))["countries"]]
     checks: dict = {}
@@ -123,6 +127,18 @@ def run(a) -> dict:
         rep["memory_before_open"] = measure()
         t0 = time.monotonic()
         ctl.action.trigger()  # the menu entry, F9
+        rep["menu_call_s"] = round(time.monotonic() - t0, 3)
+        rep["checking_in_background"] = getattr(ctl, "load", None) is not None
+        if a.during_check:  # the files are still being checked: end the game now
+            QTimer.singleShot(300, finish)
+            return
+        opened(t0)
+
+    def opened(t0):  # S32 cold open R1: the page opens once the files have been checked in the background
+        ctl = state["ctl"]
+        if getattr(ctl, "load", None) is not None:
+            QTimer.singleShot(20, lambda: opened(t0))
+            return
         rep["open_s"] = round(time.monotonic() - t0, 3)
         state["page"] = ctl.page
         src = ctl.source
@@ -131,6 +147,7 @@ def run(a) -> dict:
 
     def finish():
         rep["maps_open"] = counts()
+        rep["still_checking"] = getattr(state["ctl"], "load", None) is not None
         rep["memory_open"] = measure()
         page = state["page"]
         rep["gpu_made_while_open"] = bool(page is not None and page.gl._gpu.renderer is not None)
@@ -169,8 +186,16 @@ def run(a) -> dict:
 
     linux = maps_of(ROOT) is not None
     want_open = 0 if sat is None else len(D.SATELLITE_FILES)
-    check("page_opened", ctl is not None and page is not None, satellites=rep.get("satellites_state"))
-    if sat is None:
+    if a.during_check:
+        import threading
+        left = [t.name for t in threading.enumerate() if t.name.startswith(("engine1-sky-load", "sky-hash"))]
+        check("ended_during_the_check", rep.get("still_checking") is True and page is None and ctl.source is None
+              and not left, still_checking=rep.get("still_checking"), threads=left)
+    else:
+        check("page_opened", ctl is not None and page is not None, satellites=rep.get("satellites_state"))
+    if a.during_check:
+        pass
+    elif sat is None:
         check("satellites_off", rep.get("satellites_state") == D.SAT_OFF, state=rep.get("satellites_state"))
     elif linux:
         check("satellites_mapped_while_open", (rep.get("maps_open") or {}).get("satellites") == want_open,
@@ -182,7 +207,8 @@ def run(a) -> dict:
           maps=rep["maps_after_return"], rename=rep["rename_after_return"])
     check("dispose_once_without_errors", rep["disposed"] is True and rep.get("disposed_at_quit") is True
           and rep["dispose_errors"] == [], errors=rep["dispose_errors"])
-    check("gpu_released_exactly_once", rep["gpu_releases"] == (1 if rep.get("gpu_made_while_open") else 0),
+    check("gpu_released_exactly_once", (page is None and a.during_check)
+          or rep["gpu_releases"] == (1 if rep.get("gpu_made_while_open") else 0),
           made=rep.get("gpu_made_while_open"), releases=rep["gpu_releases"])
     check("exit_code", rep["exit_code"] == (3 if a.end == "error" else 0), code=rep["exit_code"])
     check("memory_measured", all("error" not in rep.get(k, {"error": "missing"})
@@ -199,6 +225,10 @@ def main() -> int:
     ap.add_argument("--off", action="store_true", help="satellites switched off")
     ap.add_argument("--end", choices=("close", "quit", "error"), default="close")
     ap.add_argument("--hold", type=float, default=2.0, help="seconds the page stays open")
+    ap.add_argument("--during-check", action="store_true",
+                    help="end the game 0.3 s after F9, while the files are being checked")
+    ap.add_argument("--synthetic", action="store_true",
+                    help="--satellites is a fixture of tools/m5d_s32_cold_open.py make (no real positions)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     if not a.off and not a.satellites:

@@ -98,6 +98,9 @@ def run(args) -> dict:
         pump(app, 0.3)
         if ctl.page is None:  # the shortcut may not reach a hidden xvfb window: the menu action is the same entry
             act.trigger()
+        end = time.monotonic() + 300
+        while getattr(ctl, "load", None) is not None and time.monotonic() < end:  # kernel files are checked first
+            pump(app, 0.02)
         page = ctl.page
         gl = page.gl
         ses = ctl.session
