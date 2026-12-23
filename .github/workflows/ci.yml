@@ -36,7 +36,8 @@ jobs:
             tests/test_m35_regressions.py \
             tests/test_m36_regressions.py \
             tests/test_smoke_scenarios.py \
-            tests/test_build_m1_app.py
+            tests/test_build_m1_app.py \
+            tests/test_m5b_procurement_guard.py
 
       - name: Upload headless test report
         if: always()
@@ -59,7 +60,7 @@ jobs:
       - name: Install system OpenGL/Qt libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libdbus-1-3 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 xvfb
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon0 libdbus-1-3 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 xvfb fonts-nanum
 
       - name: Install dependencies
         run: |
@@ -74,7 +75,9 @@ jobs:
             tests/test_m3_ui.py \
             tests/test_m2_playable.py \
             tests/test_region_edit_ui.py \
-            tests/test_region_edit_ui_integration.py
+            tests/test_region_edit_ui_integration.py \
+            tests/test_m5b_procurement_guard_layout.py \
+            tests/test_m5b_procurement_guard_window.py
 
       - name: Upload UI test report
         if: always()

@@ -110,9 +110,13 @@ class _RegionTabs(QTabWidget):
         return False
 
 
+# ETS-M5B-1957-PROCUREMENT-GUARD-R2: a long note never gets less than this (logical px; a shorter one, what it needs)
+BUILD_NOTE_MIN_H = 64
+
+
 class _BuildNoteBox(QScrollArea):
-    """The selected building's waiting expansions, as tall as their lines need while there is room; in a lower window it
-    scrolls by itself, so that a long queue leaves the building table its rows."""
+    """The selected building's waiting expansions or procurement notice, as tall as the lines need while there is room;
+    in a lower window it scrolls by itself, so that a long queue leaves the building table its rows."""
 
     def __init__(self, label: QLabel) -> None:
         super().__init__()
@@ -133,7 +137,7 @@ class _BuildNoteBox(QScrollArea):
         # The room asked for is measured without a scroll bar: a bar coming or going never changes it.
         self._label.setMinimumHeight(0)
         need = max(0, self._label.heightForWidth(max(1, self.contentsRect().width())))
-        self.setMinimumHeight(min(need, 2 * self._label.fontMetrics().lineSpacing()))
+        self.setMinimumHeight(min(need, max(BUILD_NOTE_MIN_H, 2 * self._label.fontMetrics().lineSpacing())))
         self.setMaximumHeight(need)
         self._fit.fit()
 
@@ -252,10 +256,11 @@ class RegionInspectorPanel(QWidget):
         self._build_note_lbl = QLabel("")  # the selected building's waiting expansion and what stops it
         self._build_note_lbl.setObjectName("BuildNote")
         self._build_note_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._build_note_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._build_note_lbl.setWordWrap(True)
         self._build_note_box = _BuildNoteBox(self._build_note_lbl)
         self._build_note_box.setVisible(False)
-        self._build_note_of = -1  # the building the box shows
+        self._build_note, self._build_note_of = "", -1  # the note and the building the box shows
         b_l.addWidget(self._build_note_box, 2)
         self._bldg_table.verticalHeader().sectionResized.connect(self._keep_table_rows)
         self._bldg_table.horizontalHeader().geometriesChanged.connect(self._keep_table_rows)
@@ -1140,9 +1145,22 @@ class RegionInspectorPanel(QWidget):
         self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
                                                            order_id=open_o.order_id, timeline=int(v.timeline)))
 
+    def build_note_text(self) -> str:
+        """The note without the building's name that the box puts before it."""
+        return self._build_note
+
+    def build_note_shown(self) -> bool:
+        return not self._build_note_box.isHidden()
+
+    def build_note_scroll(self) -> QScrollArea:
+        return self._build_note_box
+
+    def build_note_fit(self) -> WrappedLabelFit:
+        return self._build_note_box._fit
+
     def _update_build_note(self) -> None:
         _r, b = self._selected_building()
-        text = b.build_note if b is not None else ""
+        text = self._build_note = b.build_note if b is not None else ""
         self._build_note_lbl.setText(f"{b.name}: {text}" if text else "")
         box = self._build_note_box
         box.setVisible(bool(text))
