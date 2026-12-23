@@ -317,6 +317,108 @@ def _same_country_professions_swapped(r):
     _swap(b["by_country_profession_matched"], f"{c}:FARMER", f"{c}:{q}")
 
 
+# R8 (Windows R7 review): traced cohorts against the joint (matched country x profession) rows, benchmarks, domains
+class NotApplicable(Exception):
+    """The case needs evidence this pair does not have (e.g. a second checkpoint); reported as n/a, not as a pass."""
+
+
+def _total(a: dict, kind: str) -> float:
+    return a["stage7_per1000"][kind] * a["people"] / 1000.0
+
+
+def _set_total(a: dict, kind: str, value: float) -> None:
+    a["stage7_per1000"][kind] = value * 1000.0 / a["people"]
+
+
+def _uid_wage_between_joint_and_groups(r):
+    """One traced cohort's wage above its matched country x profession row but below its country and profession."""
+    w = first_cp(r)
+    b = r["livelihood"][w]
+    v = b["tracked_uids"][tracked_row(r, w)]
+    joint = _total(b["by_country_profession_matched"][f"{v['country']}:{v['profession']}"], "wage")
+    single = min(_total(b["by_country"][v["country"]], "wage"), _total(b["by_profession"][v["profession"]], "wage"))
+    _set_total(v, "wage", 2_000_000.0 if joint < 2_000_000.0 < single else (joint + single) / 2.0)
+
+
+def _second_trace(r, u2: str = "2758"):
+    """A second traced UID key at every checkpoint, holding a copy of the first traced row."""
+    for b in r["livelihood"].values():
+        u = next(k for k in sorted(b["tracked_uids"], key=int))
+        b["tracked_uids"][u2] = copy.deepcopy(b["tracked_uids"][u])
+
+
+def _two_uids_each(value: float):
+    def g(r):
+        w = first_cp(r)
+        u = tracked_row(r, w)
+        _second_trace(r)
+        for k in (u, "2758"):
+            _set_total(r["livelihood"][w]["tracked_uids"][k], "wage", value)
+    return g
+
+
+def _two_uids_unproven_each(value: float):
+    """As above, but neither cohort shows an initial benchmark (so no country x profession bound applies)."""
+    def g(r):
+        _two_uids_each(value)(r)
+        w = first_cp(r)
+        for k in (tracked_row(r, w), "2758"):
+            sp = r["livelihood"][w]["tracked_uids"][k]["staple_per1000"]
+            sp["people_with_initial_benchmark"] = 0
+            sp["initial_fixed_benchmark"] = sp["delivered_matched_initial"] = None
+            sp["delivered_over_initial_benchmark"] = None
+    return g
+
+
+def _uid_benchmark_count_one(r):
+    w = first_cp(r)
+    r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["staple_per1000"]["people_with_initial_benchmark"] = 1
+
+
+def _matched_quantities_doubled(r):
+    """Every group's matched delivery and its ratio doubled together (all sums stay consistent)."""
+    for a in _aggs(r["livelihood"][first_cp(r)]):
+        sp = a.get("staple_per1000")
+        if sp and sp["delivered_matched_initial"] is not None:
+            sp["delivered_matched_initial"] *= 2.0
+            if sp["delivered_over_initial_benchmark"] is not None:
+                sp["delivered_over_initial_benchmark"] *= 2.0
+    w = first_cp(r)
+    fs = r["livelihood"][w]["farm_vs_other"]["FARMER"].get("staple_per1000", {})
+    r["weekly"][int(w) - 1][7] = la._r(fs.get("delivered_over_initial_benchmark"))
+
+
+def _uid_matched_doubled(r):
+    w = first_cp(r)
+    sp = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["staple_per1000"]
+    sp["delivered_matched_initial"] *= 2.0
+    sp["delivered_over_initial_benchmark"] *= 2.0
+
+
+def _uid_benchmark_moved_at_one_checkpoint(r):
+    """The traced cohort's fixed week-1 benchmark doubled at the first checkpoint only, its ratio adjusted."""
+    if sum(1 for c in r["checkpoints"] if c > 0) < 2:
+        raise NotApplicable("needs two checkpoints after week 0 (a fixed benchmark is compared over time)")
+    w = first_cp(r)
+    sp = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["staple_per1000"]
+    sp["initial_fixed_benchmark"] *= 2.0
+    sp["delivered_over_initial_benchmark"] = sp["delivered_matched_initial"] / sp["initial_fixed_benchmark"]
+
+
+def _uid_need_and_spent_negative(r):
+    w = first_cp(r)
+    nm = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["nominal_per1000"]
+    nm["need_before_cash_cap"] = nm["basket_spent"] = -1.0
+
+
+def _uid_target_above_game_range(r):
+    w = first_cp(r)
+    sp = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]["staple_per1000"]
+    sp["target_now"] += 100.0
+    sp["premarket_cash_order_shortfall"] += 100.0
+    sp["delivered_over_target_now"] = sp["delivered_physical"] / sp["target_now"]
+
+
 # name: (origin, role broken, function)
 CATALOG = {
     "R5W1_report_null": ("R5 Windows", "ON", _on(_report_null)),
@@ -359,6 +461,17 @@ CATALOG = {
     "R7X1_livelihood_whole_countries_swapped": ("R7 extra", "ON", _on(_livelihood_countries_swapped)),
     "R7X2_report_whole_countries_swapped": ("R7 extra", "ON", _on(_report_countries_swapped)),
     "R7X3_same_country_professions_swapped": ("R7 extra", "ON", _on(_same_country_professions_swapped)),
+    "R8W1_uid_wage_above_its_matched_country_profession_row": ("R8 Windows", "ON", _on(_uid_wage_between_joint_and_groups)),
+    "R8W2_two_uids_900k_each_above_joint_row": ("R8 Windows", "ON", _on(_two_uids_each(900_000.0))),
+    "R8W3_two_uids_1400k_each_above_world_farmer": ("R8 Windows", "ON", _on(_two_uids_each(1_400_000.0))),
+    "R8W4_uid_benchmark_people_count_1": ("R8 Windows", "ON", _on(_uid_benchmark_count_one)),
+    "R8W5_matched_quantities_and_ratios_doubled": ("R8 Windows", "ON", _on(_matched_quantities_doubled)),
+    "R8W6_uid_fixed_benchmark_moved_at_one_checkpoint": ("R8 Windows", "ON", _on(_uid_benchmark_moved_at_one_checkpoint)),
+    "R8W7_uid_need_and_spent_minus_1": ("R8 Windows", "ON", _on(_uid_need_and_spent_negative)),
+    "R8X1_two_unproven_uids_1400k_each_above_world_farmer": ("R8 extra", "ON",
+                                                              _on(_two_uids_unproven_each(1_400_000.0))),
+    "R8X2_uid_matched_delivery_and_ratio_doubled": ("R8 extra", "ON", _on(_uid_matched_doubled)),
+    "R8X3_uid_target_above_game_range": ("R8 extra", "ON", _on(_uid_target_above_game_range)),
 }
 
 
@@ -388,6 +501,10 @@ def run_cases(pairs: dict, names: list[str] | None = None) -> list[dict]:
                 origin, role, f = CATALOG[name]
                 try:
                     a, b = f(copy.deepcopy(off), copy.deepcopy(on))
+                except NotApplicable as e:  # stated, never counted as a rejection
+                    out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "n/a",
+                                "ok": True, "result": "n/a", "first_problem": [str(e)]})
+                    continue
                 except LookupError as e:
                     out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "rejected",
                                 "ok": False, "result": "not applicable", "first_problem": [str(e)]})
@@ -410,7 +527,8 @@ def main(argv: list[str] | None = None) -> int:
         fp = r["first_problem"][0][:110] if r["first_problem"] else ""
         print(f"{r['pair']:<12} {r['case']:<44} {r['role']:<3} {r['result']:<9} {'ok' if r['ok'] else 'WRONG'}  {fp}")
     bad = [r for r in res if not r["ok"]]
-    print(f"cases {len(res)}  ok {len(res) - len(bad)}  wrong {len(bad)}")
+    na = sum(1 for r in res if r["result"] == "n/a")
+    print(f"cases {len(res)}  ok {len(res) - len(bad)}  wrong {len(bad)}  n/a {na}")
     if a.out:
         Path(a.out).write_text(json.dumps({"results": res, "wrong": len(bad)}, indent=1), encoding="utf-8")
     return 0 if not bad else 1

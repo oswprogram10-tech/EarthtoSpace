@@ -1052,6 +1052,9 @@ def _group_row_ev(ev: _Ev, r, path: str, need_ok: bool, ledger: bool) -> None:
         ev.bad(f"{path}.outside_status", f"unknown status {r['outside_status']!r}")
     for k in ("ledger_received_total", "ledger_net", "basket_spent", "cash"):
         ev.num(r, k, path)
+    for k in ("basket_spent", "need_before_cash_cap"):  # R8: never negative (cash may be anything: not bounded)
+        if _num(r.get(k)) and r[k] < 0:
+            ev.bad(f"{path}.{k}", f"{r[k]!r}: a basket cost or spending is never negative")
     for k, kinds in (("ledger_income", INCOME_KINDS), ("ledger_paid", PAID_KINDS)):
         if ev.keys(r[k], f"{path}.{k}", set(kinds)):
             for kk in kinds:
@@ -1247,6 +1250,14 @@ _AGG_KEYS = {"people", "cohorts", "staple_per1000", "nominal_per1000", "stage7_p
 _TRACK_EXTRA = {"region", "country", "profession", "sol_end"}
 
 
+def _staple_per1000_max() -> float:
+    """The game's largest staple target per 1000 people: basket-1 base quantity x the top SoL tier multiplier (the
+    multiplier only rises with SoL). Both the current target and the fixed week-1 benchmark are such targets."""
+    from game.population.baskets import BASKET_BASE_QTY, sol_tier_multiplier
+
+    return float(BASKET_BASE_QTY[STAPLE_BASKET]) * max(sol_tier_multiplier(x) for x in (1.0, 9.99, 19.99, 40.0, 1e9))
+
+
 def _undelivered_key(sp: dict) -> str | None:
     have = [k for k in ("postorder_undelivered_cause_unsplit", _LEGACY_UNDELIVERED) if k in sp]
     return have[0] if len(have) == 1 else None
@@ -1258,7 +1269,7 @@ def _is_empty_agg(a, extra: set = frozenset()) -> bool:
 
 def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
     """A population-weighted group: either empty (exactly 0 people and 0 cohorts) or complete."""
-    if _is_empty_agg(a, extra) and not set(extra) & set(a):
+    if _is_empty_agg(a, extra) and (set(extra) & set(a)) in (set(), set(extra)):  # a traced row may be empty too
         if a["people"] != 0 or a["cohorts"] != 0 or not _is_int(a["people"]) or not _is_int(a["cohorts"]):
             ev.bad(path, "an empty group has exactly 0 people and 0 cohorts")
         return
@@ -1306,11 +1317,33 @@ def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
                          "delivered_over_initial_benchmark is not matched delivery / benchmark")
             if has_b and _nonneg_int(a["people"]) and sp["people_with_initial_benchmark"] > a["people"]:
                 ev.bad(f"{p}.people_with_initial_benchmark", "exceeds the group's people")
+            # R8: the game's own ranges, and what one cohort can show
+            top = _staple_per1000_max() * (1 + 1e-9)
+            if t > top:
+                ev.bad(f"{p}.target_now", f"{t!r} is above the game's largest staple target per 1000 ({top:.6g})")
+            if has_b:
+                if not 0.0 <= b <= top:
+                    ev.bad(f"{p}.initial_fixed_benchmark", f"{b!r} is outside the game's staple target range 0..{top:.6g}")
+                if sp["delivered_matched_initial"] < 0 or \
+                        sp["delivered_matched_initial"] * sp["people_with_initial_benchmark"] > d * a["people"] * (1 + 1e-9) + 1e-6:
+                    ev.bad(f"{p}.delivered_matched_initial", "the benchmark rows cannot receive more staple than the "
+                                                             "whole group (or less than 0)")
+            if a["cohorts"] == 1 and _nonneg_int(a["people"]):  # one cohort: all its people have the benchmark, or none
+                if sp["people_with_initial_benchmark"] not in (0, a["people"]):
+                    ev.bad(f"{p}.people_with_initial_benchmark", f"{sp['people_with_initial_benchmark']} of "
+                                                                 f"{a['people']}: one cohort has a benchmark for all its "
+                                                                 "people or for none")
+                elif has_b:
+                    ev.close(sp["delivered_matched_initial"], d, p, "one benchmarked cohort: matched delivery is its "
+                                                                   "delivery", rel=1e-9)
     nm, p = a["nominal_per1000"], f"{path}.nominal_per1000"
     if ev.keys(nm, p, {"need_before_cash_cap", "cash_premarket", "basket_spent", "cash_end_of_tick"}):
         for k in ("need_before_cash_cap", "cash_premarket", "basket_spent"):
             ev.num(nm, k, p)
         ev.num(nm, "cash_end_of_tick", p, nullable=True)  # null when no row of the group is left after the tick
+        for k in ("need_before_cash_cap", "basket_spent"):  # a basket cost and a spent amount are never negative
+            if _num(nm.get(k)) and nm[k] < 0:
+                ev.bad(f"{p}.{k}", f"{nm[k]!r}: a basket cost or spending is never negative")
     s7, p = a["stage7_per1000"], f"{path}.stage7_per1000"
     if ev.keys(s7, p, set(_LEDGER_KINDS)):
         for k in _LEDGER_KINDS:
@@ -1319,6 +1352,9 @@ def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
                 ev.bad(f"{p}.{k}", "a ledger payment is never negative")
     ev.num(a, "stage8_nominal_fulfillment_popweighted", path,
            nullable=nm.get("cash_end_of_tick") is None if isinstance(nm, dict) else True)
+    f8 = a.get("stage8_nominal_fulfillment_popweighted")
+    if _num(f8) and f8 < 0:
+        ev.bad(f"{path}.stage8_nominal_fulfillment_popweighted", "a fulfilment ratio is never negative")
     ev.num(a, "sol_premarket_popweighted", path)
     ev.num(a, "share_people_order_cut_by_cash", path)
     s = a.get("share_people_order_cut_by_cash")
@@ -1344,7 +1380,13 @@ def _agg_values(a: dict) -> dict:
         out[f"nominal.{f}"] = a["nominal_per1000"][f] * k
     for f in _LEDGER_KINDS:
         out[f"stage7.{f}"] = a["stage7_per1000"][f] * k
+    pb = sp["people_with_initial_benchmark"]  # R8: the benchmark rows' own totals (they add up like the others)
+    out["bench.target"] = (sp["initial_fixed_benchmark"] or 0.0) * pb / 1000.0
+    out["bench.delivered"] = (sp["delivered_matched_initial"] or 0.0) * pb / 1000.0
     return out
+
+
+_BENCH = ("people_with_initial_benchmark", "bench.target", "bench.delivered")
 
 
 def _agg_sum_ev(ev: _Ev, parts: list, whole: dict, path: str, name: str) -> None:
@@ -1359,7 +1401,7 @@ def _agg_sum_ev(ev: _Ev, parts: list, whole: dict, path: str, name: str) -> None
 _NONNEG = ("people", "cohorts", "people_with_initial_benchmark", "people_order_cut", "staple.target_now",
            "staple.ordered_after_cash_cap", "staple.delivered_physical", "staple.premarket_cash_order_shortfall",
            "staple.undelivered", "nominal.need_before_cash_cap", "nominal.basket_spent",
-           *(f"stage7.{k}" for k in _LEDGER_KINDS))
+           *(f"stage7.{k}" for k in _LEDGER_KINDS), "bench.target", "bench.delivered")
 
 
 def _within_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
@@ -1376,7 +1418,15 @@ def _within_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
             return
 
 
-def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=None) -> None:
+def _bench_eq_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
+    """Benchmark rows are initial cohorts only, so a group's benchmark totals are exactly those of its matched part."""
+    w = _agg_values(whole) if isinstance(whole, dict) and whole.get("people") else {}
+    vals = [_agg_values(x) for x in parts if x.get("people")]
+    for k in _BENCH:
+        ev.close(sum(v[k] for v in vals), w.get(k, 0), f"{path}.{k}", what, rel=1e-9)
+
+
+def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=None, traces=None) -> None:
     path = f"livelihood[{key}]"
     need = {"global", "matched_initial_uids", "farm_vs_other", "farm_vs_other_matched", "by_country", "by_profession",
             "by_country_profession_matched", "tracked_uids", "stage7_to_cohorts_empty_at_stage3",
@@ -1426,9 +1476,12 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
             if isinstance(v["profession"], str) and v["profession"] not in profs:
                 ev.bad(f"{p}.profession", "unknown profession")
             ev.num(v, "sol_end", p, nullable=True)  # null when the row is gone after the tick
-            if v.get("cohorts") != 1:
-                ev.bad(f"{p}.cohorts", "a traced UID is exactly one cohort")
-            rows.append((p, v))
+            if v.get("cohorts") != (1 if v.get("people") else 0):
+                ev.bad(f"{p}.cohorts", "a traced UID is one cohort (none when it has 0 people at stage 3)")
+            if v.get("people"):
+                rows.append((p, v))
+            if traces is not None:
+                traces.setdefault(u, []).append((key, v))
     s7, p = b["stage7_to_cohorts_empty_at_stage3"], f"{path}.stage7_to_cohorts_empty_at_stage3"
     if ev.keys(s7, p, set(_LEDGER_KINDS)):
         for k in _LEDGER_KINDS:
@@ -1481,15 +1534,56 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
     if _nonneg_int(initial_uids) and m["cohorts"] > initial_uids:
         ev.bad(f"{path}.matched_initial_uids.cohorts", f"{m['cohorts']} matched cohorts but only {initial_uids} "
                                                        "initial UIDs (one row per UID)")
+    # R8: the benchmark rows of every group are its matched initial rows (the same cohorts, counted in both tables)
+    for c, whole in sorted(b["by_country"].items()):
+        _bench_eq_ev(ev, [v for k, v in cpm.items() if k.split(":")[0] == c], whole, f"{path}.by_country.{c}",
+                     "benchmark totals differ from its matched country x profession rows")
+    for q, whole in sorted(b["by_profession"].items()):
+        _bench_eq_ev(ev, [v for k, v in cpm.items() if k.split(":")[1] == q], whole, f"{path}.by_profession.{q}",
+                     "benchmark totals differ from its matched country x profession rows")
+    for grp in (GROUP_FARM, GROUP_OTHER):
+        _bench_eq_ev(ev, [b["farm_vs_other_matched"][grp]], b["farm_vs_other"][grp], f"{path}.farm_vs_other.{grp}",
+                     "benchmark totals differ from the matched group")
+    # R8: traced cohorts are distinct rows (one per UID key), so together they fit inside every group that holds them;
+    # the country x profession row (matched initial cohorts) is used only for a cohort proven initial by its benchmark
     regions = report.get("by_region") if isinstance(report, dict) else None
+    ok_rows = [(p, v) for p, v in rows if isinstance(b["by_country"].get(v["country"]), dict)
+               and isinstance(b["by_profession"].get(v["profession"]), dict)]
     for p, v in rows:
-        c = b["by_country"].get(v["country"])
-        q = b["by_profession"].get(v["profession"])
-        if not isinstance(c, dict) or not isinstance(q, dict):
+        if (p, v) not in ok_rows:
             ev.bad(p, "its country and profession must be groups of this block that contain it")
-            continue
-        for whole, name in ((g, "global"), (c, f"by_country.{v['country']}"), (q, f"by_profession.{v['profession']}")):
-            _within_ev(ev, [v], whole, p, f"one traced cohort against {name}")
+    tr = [v for _, v in ok_rows]
+    tp = f"{path}.tracked_uids"
+
+    def within(part, whole, name):
+        if part:
+            lab = "one traced cohort" if len(part) == 1 else f"{len(part)} traced cohorts together"
+            _within_ev(ev, part, whole, tp, f"{lab} against {name}")
+
+    within(tr, g, "global")
+    for c in sorted({v["country"] for v in tr}):
+        within([v for v in tr if v["country"] == c], b["by_country"][c], f"by_country.{c}")
+    for q in sorted({v["profession"] for v in tr}):
+        within([v for v in tr if v["profession"] == q], b["by_profession"][q], f"by_profession.{q}")
+    for grp in (GROUP_FARM, GROUP_OTHER):
+        within([v for v in tr if (v["profession"] == fn) == (grp == GROUP_FARM)], b["farm_vs_other"][grp],
+               f"farm_vs_other.{grp}")
+    initial = [v for v in tr if v["staple_per1000"]["people_with_initial_benchmark"] > 0]
+    within(initial, m, "matched_initial_uids (initial: it has an initial benchmark)")
+    for grp in (GROUP_FARM, GROUP_OTHER):
+        within([v for v in initial if (v["profession"] == fn) == (grp == GROUP_FARM)], b["farm_vs_other_matched"][grp],
+               f"farm_vs_other_matched.{grp}")
+    for cq in sorted({f"{v['country']}:{v['profession']}" for v in initial}):
+        if cq not in cpm:
+            ev.bad(tp, f"a traced cohort with an initial benchmark is an initial cohort, but there is no matched row {cq}")
+        else:
+            within([v for v in initial if f"{v['country']}:{v['profession']}" == cq], cpm[cq],
+                   f"by_country_profession_matched.{cq} (its matched country x profession row)")
+    for p, v in ok_rows:
+        if v["staple_per1000"]["people_with_initial_benchmark"] == 0:
+            ev.not_verified(f"{p}: no initial benchmark, so whether it is an initial cohort is not proven; the country x "
+                            "profession bound is not applied")
+    for p, v in ok_rows:
         if isinstance(regions, dict):  # the same end-of-tick ownership as the livelihood block uses
             reg = regions.get(v["region"])
             if not isinstance(reg, dict):
@@ -1634,6 +1728,27 @@ def _cross_ev(ev: _Ev, rep: dict) -> None:
             ev.bad(f"mass_balance_worst.{small}", f"cannot exceed {big}")
 
 
+def _trace_over_time_ev(ev: _Ev, traces: dict) -> None:
+    """R8: a traced cohort's initial benchmark is fixed at week 1 for the life of the UID: the same at every checkpoint
+    where it has people (and present at all of them, or at none)."""
+    for u, seq in sorted(traces.items(), key=lambda kv: int(kv[0])):
+        live = [(w, v) for w, v in seq if v is not None and v.get("people")]
+        with_b = [(w, v) for w, v in live if v["staple_per1000"]["people_with_initial_benchmark"] > 0]
+        if with_b and len(with_b) != len(live):
+            ev.bad(f"tracked_uids.{u}", f"has an initial benchmark at weeks {[w for w, _ in with_b]} but not at "
+                                        f"{[w for w, v in live if (w, v) not in with_b]}: it is fixed for the UID's life")
+            continue
+        if len(with_b) >= 2:
+            w0, v0 = with_b[0]
+            for w, v in with_b[1:]:
+                ev.close(v["staple_per1000"]["initial_fixed_benchmark"], v0["staple_per1000"]["initial_fixed_benchmark"],
+                         f"livelihood[{w}].tracked_uids.{u}.staple_per1000.initial_fixed_benchmark",
+                         f"the fixed week-1 benchmark differs from week {w0}", rel=1e-9)
+        elif len(with_b) == 1:
+            ev.not_verified(f"tracked_uids.{u}: initial benchmark seen at one checkpoint only (week {with_b[0][0]}); "
+                            "not compared over time, only against the game's range and its groups")
+
+
 def _standing_not_verified(ev: _Ev, rep: dict) -> None:
     """Statements of a well-formed ON file that no other evidence in it can establish (listed, never assumed)."""
     ev.not_verified("initial UID set: the file lists no UIDs; only the count (week-0 pop rows) and the matched cohort "
@@ -1652,6 +1767,11 @@ def _standing_not_verified(ev: _Ev, rep: dict) -> None:
     ev.not_verified("cash and SoL per 1000 in livelihood groups: sums only, no bound")
     ev.not_verified("a traced row's profession and size: bounded by its country, profession and global groups only "
                     "(no other per-UID record)")
+    ev.not_verified("how a group's money and goods are split among its cohorts: only group totals and the joint bounds "
+                    "of the traced cohorts are checked; an individual cohort's wage is not identifiable when group "
+                    "totals are unchanged")
+    ev.not_verified("a group's initial benchmark per 1000: within the game's staple target range and equal to its "
+                    "matched rows; it is not fixed over time (cohorts leave), so it is not compared between weeks")
 
 
 def evidence_problems(rep: dict, role: str) -> list[str]:
@@ -1731,10 +1851,13 @@ def _evidence(rep: dict, role: str) -> _Ev:
         ev.bad("livelihood", f"needs exactly the checkpoints after week 0: {want_l}")
     else:
         tracked: list = []
+        traces: dict = {}
         for k in want_l:
-            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k), rep["initial_uids"])
+            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k), rep["initial_uids"], traces)
         if any(t != tracked[0] for t in tracked):
             ev.bad("livelihood", "tracked UIDs differ between checkpoints")
+        if not ev.probs:
+            _trace_over_time_ev(ev, traces)
     _weekly_ev(ev, rep["weekly"], weeks)
     if ev.probs:
         return ev

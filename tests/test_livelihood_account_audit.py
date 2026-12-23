@@ -604,7 +604,11 @@ def test_parity_rejects_every_case_on_real_52_week_runs(tmp_path, real52, ai, ca
     report with both week and ledger week moved, NaN in a worst-error entry and duplicate JSON keys all passed or
     crashed. Every case of the reproduction tool must be a structured rejection on real AI on and AI off runs."""
     off, on = real52[ai]
-    a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    try:
+        a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    except lpm.NotApplicable:  # R8: a case that needs a second checkpoint; see the NOT_VERIFIED test below
+        assert sum(1 for c in on["checkpoints"] if c > 0) < 2
+        return
     rc, probs = lpm.parity_of(a, b, tmp_path)
     assert rc == 1 and probs and all(p.startswith(("OFF:", "ON:")) for p in probs)
 
@@ -734,6 +738,82 @@ def test_parity_lists_what_it_could_not_verify(tmp_path_factory, tmp_path):
     bad = copy.deepcopy(on)
     bad["initial_uids"] = 1
     assert la.evidence_not_verified(bad) == [] and la.evidence_problems(bad, "ON")
+
+
+# ---- R8 (Windows R7 review P2): joint bounds of traced cohorts, benchmarks, domains ------------------------------
+@pytest.mark.parametrize("case", [c for c in sorted(lpm.CATALOG) if c.startswith("R8")])
+def test_r8_cases_are_rejected_with_the_contradiction_named(tmp_path, real52, long_pair, case):
+    """Windows R7 review, on real files: UID 3678's wage 2,000,000 above its matched GBR:FARMER row (1,551,659.12);
+    UIDs 3678 + 2758 at 900,000 each above the same row; at 1,400,000 each above all farmers (2,458,500.44); the
+    benchmark people of one cohort set to 1; matched quantities and ratios doubled; a fixed benchmark moved at one
+    checkpoint (long run: the 52-week run has one checkpoint); need and spending of -1."""
+    off, on = long_pair if case.startswith("R8W6") else real52["ai"]
+    a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    rc, probs = lpm.parity_of(a, b, tmp_path)
+    want = {"R8W1": "its matched country x profession row", "R8W2": "2 traced cohorts together against "
+            "by_country_profession_matched", "R8W3": "2 traced cohorts together", "R8W4": "one cohort has a benchmark for all its people",
+            "R8W5": "cannot receive more staple", "R8W6": "fixed week-1 benchmark differs",
+            "R8W7": "never negative", "R8X1": "2 traced cohorts together against by_profession.FARMER",
+            "R8X2": "cannot receive more staple", "R8X3": "largest staple target"}[case[:4]]
+    assert rc == 1 and probs and any(want in p for p in probs), probs[:3]
+
+
+def test_r8_proven_identities_hold_on_real_runs(real52, long_pair):
+    """The identities R8 relies on, measured: a group's benchmark totals are those of its matched country x
+    profession rows; one benchmarked cohort's matched delivery is its delivery; a traced benchmark is fixed."""
+    for off, on in (*real52.values(), long_pair):
+        seen = {}
+        for w, b in on["livelihood"].items():
+            cpm = b["by_country_profession_matched"]
+            for c, v in b["by_country"].items():
+                if v["people"]:
+                    tot = sum(la._agg_values(x)["bench.delivered"] for k, x in cpm.items()
+                              if k.split(":")[0] == c and x["people"])
+                    assert tot == pytest.approx(la._agg_values(v)["bench.delivered"], rel=1e-12, abs=1e-9)
+            v = b["tracked_uids"]["3678"]
+            sp = v["staple_per1000"]
+            assert sp["people_with_initial_benchmark"] == v["people"]
+            assert sp["delivered_matched_initial"] == pytest.approx(sp["delivered_physical"], rel=1e-12)
+            seen[w] = sp["initial_fixed_benchmark"]
+        assert len(set(seen.values())) == 1 and 0 < next(iter(seen.values())) <= la._staple_per1000_max() == 20.0
+
+
+def test_r8_real_two_uid_trace_passes_and_a_repeated_uid_is_one_cohort(tmp_path_factory, tmp_path):
+    d = tmp_path_factory.mktemp("two")
+    a, b = d / "off.json", d / "on.json"
+    base = ["--weeks", "3", "--seed", "42", "--no-ai", "--track-uid", "3678", "--track-uid", "2758"]
+    assert la.main(base + ["--no-audit", "--out", str(a)]) == 0
+    assert la.main(base + ["--track-uid", "3678", "--out", str(b)]) == 0  # 3678 asked twice: traced once
+    on = json.loads(b.read_text(encoding="utf-8"))
+    assert sorted(on["livelihood"]["3"]["tracked_uids"]) == ["2758", "3678"]
+    rc, probs = _parity_of(tmp_path, json.loads(a.read_text(encoding="utf-8")), on)
+    assert rc == 0 and probs == []
+
+
+def test_r8_unprovable_changes_are_listed_not_claimed(real52):
+    """What the file cannot prove stays NOT_VERIFIED: a traced benchmark seen at one checkpoint only (doubling it
+    there is not detectable), whether a cohort without a benchmark is initial, and a group benchmark's level within
+    the game's range (all groups doubled together from 10 to 20 is not detectable; above 20 is rejected)."""
+    off, on = real52["ai"]
+    nv = la.evidence_not_verified(on)
+    assert any("3678" in x and "one checkpoint only" in x for x in nv)
+    assert any("group's initial benchmark" in x for x in nv)
+    assert any("not identifiable" in x for x in nv)
+    up = copy.deepcopy(on)
+    sp = up["livelihood"]["52"]["tracked_uids"]["3678"]["staple_per1000"]
+    sp["people_with_initial_benchmark"], sp["initial_fixed_benchmark"] = 0, None
+    sp["delivered_matched_initial"] = sp["delivered_over_initial_benchmark"] = None
+    assert la.evidence_problems(up, "ON") == []  # 0 benchmark people is a legitimate value
+    assert any("initial cohort is not proven" in x for x in la.evidence_not_verified(up))
+
+
+def test_r8_an_empty_traced_row_and_the_domains():
+    ev = la._Ev("ON")  # a traced UID whose row has 0 people at stage 3 is written as an empty group with its codes
+    la._agg_ev(ev, {"people": 0, "cohorts": 0, "region": "R", "country": "C", "profession": "FARMER",
+                    "sol_end": None}, "t", la._TRACK_EXTRA)
+    assert ev.probs == []
+    la._agg_ev(ev, {"people": 0, "cohorts": 0, "region": "R"}, "t", la._TRACK_EXTRA)
+    assert ev.probs
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
