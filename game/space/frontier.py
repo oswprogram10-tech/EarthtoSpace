@@ -38,6 +38,7 @@ import numpy as np
 from game.core.constants import (
     GOOD_ID_BY_CODE,
     LAYER_DEEP_SPACE,
+    NODE_TYPE_ORBITAL_STATION,
     NODE_TYPE_SURFACE_OUTPOST,
     OWNER_COUNTRY,
     ROUTE_TYPE_ORBITAL_TRANSFER,
@@ -67,7 +68,7 @@ OTHER_BLOCKS = ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal", 
 
 ACTIVATION = "level0_plots_on_hub_leg"  # the only activation this module can carry out
 VALUE_KEYS = ("survey_mission", "operator_right", "site_activation", "leg_model", "leg_capacity", "store_capacity",
-              "radiation_index", "uncrewed_operation", "gravity_g", "crewed")
+              "radiation_index", "uncrewed_operation", "gravity_g", "crewed", "conditions")
 _BLOCK_KEYS = frozenset({"version", "scenario_id", "start_variant", "catalogs", "policy", "recipes", "base", "surveys",
                          "sites"})
 _SURVEY_KEYS = frozenset({"country_uid", "mission_id", "started_week", "ended_week", "status", "request_id"})
@@ -101,12 +102,18 @@ class FrontierError(ValueError):
 
 @dataclass(frozen=True)
 class WorldAdapter:
-    """What one family of worlds adds to this module. ``plots``: canonical building keys that get a level-0 plot."""
+    """What one family of worlds adds to this module. ``plots``: canonical building keys that get a level-0 plot.
+    ``orbit``: no surface, but a station in orbit may be founded (never together with ``solid``)."""
 
     kind: str
     catalog: Path
     solid: bool
     plots: tuple[str, ...] = ()
+    orbit: bool = False
+
+    @property
+    def founds(self) -> bool:
+        return self.solid != self.orbit
 
 
 @dataclass(frozen=True)
@@ -130,9 +137,9 @@ _int, _num = _settle._int, _settle._num
 @lru_cache(maxsize=1)
 def adapters() -> tuple[WorldAdapter, ...]:
     # plain imports, so the packaged game contains them; another family of worlds adds its module here (one line)
-    from game.space import solid_worlds
+    from game.space import giant_orbital, solid_worlds
 
-    out = (solid_worlds.WORLD_ADAPTER,)
+    out = (solid_worlds.WORLD_ADAPTER, giant_orbital.world_adapter())
     if len({a.kind for a in out}) != len(out):
         raise FrontierError("두 어댑터의 이름이 같습니다")
     return out
@@ -175,6 +182,8 @@ def _per_body(v, ok) -> bool:
 def _value_ok(key: str, v) -> bool:
     if key in ("gravity_g", "crewed"):
         return _per_body(v, _num if key == "gravity_g" else lambda x: isinstance(x, bool))
+    if key == "conditions":
+        return _per_body(v, lambda x: isinstance(x, list) and all(isinstance(k, str) for k in x))
     if v is None:
         return True
     if key == "survey_mission":
@@ -278,7 +287,7 @@ def maybe_enable(state, requested: bool | str | Path | None, scenario_id: str) -
         if len(vals) != 1:
             raise FrontierError(f"{f} 값이 거점마다 달라 공통 규격으로 쓸 수 없습니다")
         base[f] = vals.pop()
-    keys = sorted({k for a in adapters() if a.solid for k in a.plots})
+    keys = sorted({k for a in adapters() if a.founds for k in a.plots})
     state.m5b_frontier = {
         "version": BLOCK_VERSION, "scenario_id": scenario_id, "start_variant": START_VARIANT,
         "catalogs": dict(catalog_hashes()), "policy": policy, "recipes": _common_recipes(state, keys), "base": base,
@@ -356,6 +365,8 @@ def holds(state, body: str, action: str) -> list[str]:
     out = [k for k in need if v[k] is None]
     if action == "found" and row["gravity_g"] is None and body not in v["gravity_g"]:
         out.append("gravity_g")
+    if action == "found":  # what the design asks of this world first, by name, until the policy says it is settled
+        out += [f"conditions.{k}" for k in row.get("design_conditions", ()) if k not in v["conditions"].get(body, ())]
     if action == "dispatch" and row.get("design_uncrewed") and body not in v["crewed"]:
         out.append("crewed")
     return out
@@ -393,7 +404,7 @@ def check(state, c: int, player: int, cmd) -> tuple[str, list[str]]:
     w = worlds().get(body)
     if w is None:
         return "M5B_UNKNOWN_WORLD", []
-    if not w.adapter.solid:
+    if not w.adapter.founds:
         return "M5B_NO_SURFACE", []
     d = state.m5b_frontier
     open_q = holds(state, body, action)
@@ -531,7 +542,8 @@ def _found(state, c: int, body: str) -> dict:
     peer = _space_regions(state)[0]
     reg = {
         "region_id": int(state.region_id.max()) + 1, "region_uid": site_uid(body), "region_layer": LAYER_DEEP_SPACE,
-        "region_node_type": NODE_TYPE_SURFACE_OUTPOST, "region_owner_country_id": c,
+        "region_node_type": NODE_TYPE_ORBITAL_STATION if w.adapter.orbit else NODE_TYPE_SURFACE_OUTPOST,
+        "region_owner_country_id": c,
         "region_market_id": int(state.region_market_id[_home(state, c)]),
         "region_gravity_g": float(row["gravity_g"] if row["gravity_g"] is not None else val["gravity_g"][body]),
         "region_radiation": float(val["radiation_index"]), "region_solar_flux": float(row["solar_flux"]),
@@ -809,11 +821,11 @@ class WorldStatus:
 
 
 def status(state) -> tuple[WorldStatus, ...]:
-    """Every registered solid world as it stands. Read only."""
+    """Every registered world a base can be founded at, as it stands. Read only."""
     out = []
     d = state.m5b_frontier
     for body, w in worlds().items():
-        if not w.adapter.solid:
+        if not w.adapter.founds:
             continue
         open_q = tuple(dict.fromkeys(q for a in ("survey", "found", "dispatch") for q in holds(state, body, a)))
         r = people = moving = -1

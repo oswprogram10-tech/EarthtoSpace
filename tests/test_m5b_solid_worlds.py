@@ -76,8 +76,8 @@ def _surveyed(surveyed_save):
 
 # ------------------------------------------------------------------------------------------------ catalog and policy
 def test_catalog_is_exactly_the_31_map_only_solids_and_equals_its_formula():
-    assert tuple(F.worlds()) == BODIES and len(BODIES) == 31
-    assert all(w.adapter.solid for w in F.worlds().values())
+    assert tuple(b for b, w in F.worlds().items() if w.adapter.kind == "solid") == BODIES and len(BODIES) == 31
+    assert all(w.adapter.solid == (b in BODIES) for b, w in F.worlds().items())
     assert {b for b, w in F.worlds().items() if w.row["design_uncrewed"]} == DESIGN_UNCREWED
     assert catalog_tool.main(["--check"]) == 0
 
@@ -387,7 +387,7 @@ def test_a_world_without_a_surface_is_refused_by_the_surface_rules(tmp_path, mon
         assert "gas" in core.state.m5b_frontier["catalogs"]
         for action in ("survey", "found", "dispatch"):
             assert _order(core, action, "gasball") == "M5B_NO_SURFACE"
-        assert len(F.status(core.state)) == 31
+        assert [s.body_id for s in F.status(core.state)] == [b for b in F.worlds() if b != "gasball"]
     finally:
         for f in (F.worlds, F.catalog_hashes):
             f.cache_clear()

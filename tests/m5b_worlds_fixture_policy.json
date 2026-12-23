@@ -32,6 +32,12 @@
    "ryugu": true,
    "umbriel": true,
    "haumea": true
+  },
+  "conditions": {
+   "jupiter_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit", "active_magnetic_shielding"],
+   "saturn_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
+   "uranus_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"],
+   "neptune_orbit": ["outer_moon_hub", "orbital_technology", "station_orbit"]
   }
  }
 }

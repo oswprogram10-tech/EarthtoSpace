@@ -29,7 +29,7 @@ from game.space import frontier as F, settlement as S  # noqa: E402
 from tools import m5b_solid_worlds_flow as flow  # noqa: E402
 
 SHORT = 8 / 37  # the shortening of the existing Mars leg; an open question, used here only to keep the tests short
-FOUND_HOLDS = "operator_right,leg_model,leg_capacity,store_capacity,radiation_index"
+FOUND_HOLDS = "operator_right,site_activation,leg_model,leg_capacity,store_capacity,radiation_index"
 
 
 def _core(policy, owner="EUR", seed=1000):
