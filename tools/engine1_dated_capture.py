@@ -97,6 +97,7 @@ def run(args) -> dict:
         entry = win._view_stack.currentWidget()
         width0 = win.width(), win.minimumSizeHint().width()
         ctl.action.trigger()
+        until(lambda: getattr(ctl, "load", None) is None, 300)  # kernel files are checked in the background first
         pump(0.3)
         page, gl, ses = ctl.page, ctl.page.gl, ctl.session
         rep["dpr"], rep["dated"] = gl.devicePixelRatioF(), ses.dated
