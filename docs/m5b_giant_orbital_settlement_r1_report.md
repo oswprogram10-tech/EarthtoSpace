@@ -1,5 +1,7 @@
 # ETS-M5B-GIANT-ORBITAL-SETTLEMENT-R1 보고서
 
+> **R2에서 바뀜:** 이 보고서의 모듈·훅·저장 번호(5230~5234)·시험은 `066528f`까지의 것이다. 지금 구조는 `docs/m5b_giant_r2_accounting_boundary_report.md`.
+
 2026-12-23 · 브랜치 `m5b/giant-orbital-settlement-r1` · 시작점 main `c5110e6`(#58) · PR, main 병합, 배포 없음 · **기본 꺼짐, 게임 어디에서도 켜지지 않음**
 
 > 뒤이은 점검: `docs/m5b_giant_shared_contract_check_report.md`. 운영국 지정은 승인된 규칙이 없어 `GIANT_ACTIVATION_HOLD`로 거절하도록 바뀌었고, UID 규칙과 시작 값도 고쳤다.

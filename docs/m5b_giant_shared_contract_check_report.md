@@ -1,5 +1,7 @@
 # ETS-M5B-GIANT-SHARED-CONTRACT-CHECK 보고서
 
+> **R2에서 바뀜:** 이 보고서의 모듈·훅·저장 번호(5230~5234)·시험은 `066528f`까지의 것이다. 지금 구조는 `docs/m5b_giant_r2_accounting_boundary_report.md`.
+
 2026-12-23 · 브랜치 `m5b/giant-orbital-settlement-r1` · main `45dfc7a`(#59)를 일반 병합한 상태 · PR, main 병합, 기본 켜짐 없음 · 공용 코드 무수정
 
 ## 1. 결론
