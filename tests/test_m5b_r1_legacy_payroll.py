@@ -34,6 +34,7 @@ from game.core.engine import SimulationCore
 from game.core.experiment_save import context_of
 from game.core.persistence import load_simulation, save_simulation
 from game.core.state import SimState
+from game.politics import independence
 from game.space import settlement as S
 from game.space import settlement_r1_convert as C
 from test_m5b_first_settlement import _copy, _run_until, _send, _settled, _step, built  # noqa: F401
@@ -145,7 +146,10 @@ def test_the_normal_load_has_no_correction_hook():
     assert "leaver_jobs" not in inspect.getsource(S)  # no envelope marker: the save format is as before
 
 
-def test_windows_counterexample_loads_unchanged_and_pays_the_continuous_week(ctx, tmp_path):
+def test_windows_counterexample_loads_unchanged_and_pays_the_continuous_week(ctx, tmp_path, monkeypatch):
+    # the recorded next week is from before imported alloys/steel counted in the independence score (COLONY-R1): that rule is
+    # off here, and then the whole state is still the recorded one
+    monkeypatch.setattr(independence, "GENERAL_GOOD_END", 0)
     p = FIX / "r6_us42_death_then_return.sav"
     sha0 = _sha(p)
     core = load_simulation(p, experiment=ctx)

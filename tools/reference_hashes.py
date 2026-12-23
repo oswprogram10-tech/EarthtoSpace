@@ -53,12 +53,16 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
+#   COLONY-R1: 2035 only (2026-12-23): settlers by the profession a base lacks, no wage raise in a space plant short of
+#            cash, imported alloys/steel in the independence rule (docs/colony_longrun_rules_r2_report.md).
+#            Before it, cases 0 and 5 gave a0cffb8e300e and 50439d53a1f5 (M42-006/M42-012); cases 1 and 4 gave
+#            70b928fbc8ef and b56922822535, which no entry here explained (their recorded candidates were already stale).
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("a0cffb8e300e", "M42-006 + M42-012"),
-    1: ("953a3286fa8b", "M42-012"),
+    0: ("d4a840d0d0eb", "M42-006 + M42-012 + COLONY-R1"),
+    1: ("b0f383b998d9", "M42-012 + earlier unrecorded change + COLONY-R1"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
-    4: ("2a175310145f", "M42-006 + M42-012"),
-    5: ("50439d53a1f5", "M42-012"),
+    4: ("cc39be1302a5", "M42-006 + M42-012 + earlier unrecorded change + COLONY-R1"),
+    5: ("eb86debb14c3", "M42-012 + COLONY-R1"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 

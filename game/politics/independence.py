@@ -26,6 +26,8 @@ from game.core.constants import (
     LOCAL_THERMAL,
     LOCAL_WATER,
     OWNER_COUNTRY,
+    TIER_LIFE_SUPPORT,
+    TIER_RADIATOR,
     decode_owner_entity_id,
     encode_owner_entity_id,
 )
@@ -102,6 +104,7 @@ def _compute_local_self_sufficiency_pct(state: SimState, region_idx: int, total_
     ice_dem = 0.0
     prop_dem = 0.0
     nuc_dem = 0.0
+    general_dem: dict[tuple[int, int], float] = {}  # (tier, good) -> weekly need of radiator and habitat plants
 
     for b in range(n_b):
         if int(state.bldg_region_id[b]) != region_idx:
@@ -125,6 +128,9 @@ def _compute_local_self_sufficiency_pct(state: SimState, region_idx: int, total_
             for slot in range(4):
                 igid = int(state.bldg_in_good_ids[b, slot])
                 iq = float(state.bldg_in_qty_per_lvl[b, slot]) * lvl * th
+                if 0 <= igid < GENERAL_GOOD_END and iq > 1e-6:
+                    tier_good = (int(state.bldg_tier[b]), igid)
+                    general_dem[tier_good] = general_dem.get(tier_good, 0.0) + iq
                 if igid == _GOOD_WATER_ICE:
                     ice_dem += iq
                 elif igid == _GOOD_PROPELLANTS:
@@ -137,6 +143,10 @@ def _compute_local_self_sufficiency_pct(state: SimState, region_idx: int, total_
         if need <= 1e-6:
             return 1.0 if prod > 1e-6 else 0.0
         return min(1.0, max(0.0, prod / need))
+
+    def _general_input_ratio(tier: int) -> float:
+        """Local share of the scarcest non-storable input (alloys, steel) of the region's plants of one tier."""
+        return min((min(1.0, float(local_prod[g]) / need) for (t, g), need in general_dem.items() if t == tier), default=1.0)
 
     elec_need = float(state.region_local_goods[region_idx, LOCAL_ELECTRICITY, 1])
     therm_need = float(state.region_local_goods[region_idx, LOCAL_THERMAL, 1])
@@ -170,12 +180,16 @@ def _compute_local_self_sufficiency_pct(state: SimState, region_idx: int, total_
         hab_ratio = _util_ratio(LOCAL_HABITATION, total_pop)
         sh_raw = _util_ratio(LOCAL_SHIELDING, total_pop)
 
-        # Penalize facilities that depend on imported water_ice/propellants/nuclear_fuel
+        # Penalize facilities that depend on imported water_ice/propellants/nuclear_fuel or on imported alloys/steel
         o2_eff = o2_raw * (0.35 + 0.65 * ice_ratio)
         h2o_eff = h2o_raw * (0.35 + 0.65 * ice_ratio)
         elec_eff = elec_raw * (0.85 + 0.15 * nuc_ratio)
         sh_eff = sh_raw * (0.45 + 0.55 * prop_ratio)
-        util_avg = (elec_eff + therm_ratio + o2_eff + h2o_eff + hab_ratio + sh_eff) / 6.0
+        # Radiator alloys and habitat steel cannot be stored: a base that imports them loses heat rejection, then power
+        # and air, in the first week outside its old market (Ceres, docs/colony_longrun_collapse_r1_report.md)
+        therm_eff = therm_ratio * (0.35 + 0.65 * _general_input_ratio(TIER_RADIATOR))
+        hab_eff = hab_ratio * (0.35 + 0.65 * _general_input_ratio(TIER_LIFE_SUPPORT))
+        util_avg = (elec_eff + therm_eff + o2_eff + h2o_eff + hab_eff + sh_eff) / 6.0
         raw_s = 100.0 * (0.65 * util_avg + 0.30 * strategic_feed_ratio + 0.05 * food_ratio)
         crit_min = min(o2_raw, h2o_raw, elec_raw)
 

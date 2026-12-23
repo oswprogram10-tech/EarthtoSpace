@@ -23,6 +23,7 @@ import game.core  # noqa: F401
 import game.core.engine as engine_mod
 from game.ai import evaluate_all_ai_countries
 from game.core.constants import ESCROW_IN_TRANSIT, MAX_ROUTE_HOPS, STRATEGIC_MARKET_START
+from game.core.commands import ReleaseRegionCommand
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, escrow_errors, load_simulation, save_simulation
 from game.economy.accounting import verify_invariants
@@ -321,7 +322,8 @@ def test_freight_path_surcharge_is_the_sum_over_the_hops():
 # ---------------------------------------------------------------- the real timeline (slow)
 @pytest.mark.slow
 def test_normal_2035_eur_seed1000_through_the_reported_weeks_saves_and_reloads(tmp_path):
-    """The reported game: 2035, EUR, seed 1000, AI off, no commands. Ceres becomes independent at week ~6669; a save at week
+    """The reported game: 2035, EUR, seed 1000, AI off. Ceres became independent by itself at week 6669 until the capability
+    score counted imported alloys/steel (COLONY-R1); its owner now releases it in that week by command. A save at week
     6695 plus one tick used to produce the two invalid cargos (359079, 359091) and an unloadable save; week 7178 had
     five more. Every week from 6660 to 7180 must hold only valid cargo, and the saves at 6695, 6696 and 7178 must reload."""
     core = SimulationCore.load_scenario("data/scenario_2035.json", seed=1000)
@@ -330,8 +332,15 @@ def test_normal_2035_eur_seed1000_through_the_reported_weeks_saves_and_reloads(t
     n_r, n_e = _n(st)
     changed = False
     last_market = st.region_market_id.copy()
+    ceres = st.region_code_to_idx["asteroid_ceres"]
     while st.current_week < 7180:
+        if st.current_week == 6668:
+            assert not changed and _stale_sides(st) == (0, 0)
+            core.enqueue_commands([ReleaseRegionCommand(country_id=int(st.region_owner_country_id[ceres]), region_ids=(ceres,),
+                                                        release_type="INDEPENDENT", custom_name="", play_as=False)])
         core.step_week()
+        if st.current_week == 6669:
+            assert min(_stale_sides(st)) > 0, "routes laid while Ceres was in its old market are what the bug needed"
         w = int(st.current_week)
         if not np.array_equal(st.region_market_id, last_market):
             changed = True

@@ -17,6 +17,7 @@ from game.core.commands import (
     SafetyMode,
     StartLawCommand,
 )
+from game.core.constants import GOOD_ID_BY_CODE
 from game.core.engine import SimulationCore
 from game.core.persistence import load_simulation, save_simulation
 from game.core.state_diff import build_state_diff
@@ -161,6 +162,10 @@ def test_generational_identity_and_two_axis_independence_26w(tmp_path: Path):
         if int(st.pop_region_id[p]) == luna_rid:
             st.pop_generation[p] = 2  # NATIVE_3RD_GEN (base C=85)
             st.pop_residency_years[p] = np.float32(20.0)
+    # Luna makes its own radiator alloys and habitat steel (importing them keeps K below 65)
+    rad = st.bldg_code_to_idx[(luna_rid, "building.radiator_array")]
+    st.bldg_out_good_ids[rad, 2:4] = (GOOD_ID_BY_CODE["goods.alloys"], GOOD_ID_BY_CODE["goods.steel"])
+    st.bldg_out_qty_per_lvl[rad, 2:4] = 10.0
 
     # First tick computes S=100, W>=65, K>=65 -> QUAD_CRISIS
     core.step_week()

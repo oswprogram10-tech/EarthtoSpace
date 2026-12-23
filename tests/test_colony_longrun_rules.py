@@ -1,7 +1,8 @@
-"""ETS-COLONY-LONGRUN-COLLAPSE-R1: rules that keep Bennu and Ceres alive in long 2035 games.
+"""ETS-COLONY-LONGRUN-COLLAPSE-R1: the three rules that keep Bennu and Ceres alive in long 2035 games.
 
 1. Settlers have the worker profession the base lacks most (only laborers went before).
 2. A space plant short of cash does not raise its wage (it ran out of money for fuel before).
+3. The independence rule counts imported alloys and steel, which cannot be stored, as dependence.
 """
 
 from __future__ import annotations
@@ -17,9 +18,11 @@ from game.core.constants import (
     PROF_LABORER,
     PROF_MACHINIST,
     TIER_POWER,
+    TIER_RADIATOR,
 )
 from game.core.engine import SimulationCore
 from game.economy.accounting import LOW_CASH_BUFFER_SHARE, stage7_accounting_and_dividends
+from game.politics.independence import _compute_local_self_sufficiency_pct, compute_region_independence_metrics
 from game.population.lifecycle import _stage8_apply_generations_and_migration_serial
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,3 +110,44 @@ def test_earth_plants_keep_the_old_wage_rule(core):
     b = int(np.flatnonzero((st.region_has_atmosphere[st.bldg_region_id] == 1) & (st.bldg_level > 0) & (st.bldg_max_reserve > 0)
                            & (st.bldg_employed_by_prof.sum(axis=1) > 0) & (st.bldg_throttle > 0))[0])
     assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE - 0.01) == pytest.approx(1.02)
+
+
+# ---- 3. independence ----
+
+def test_imported_radiator_alloys_and_habitat_steel_lower_self_sufficiency(core):
+    st = core.state
+    r = st.region_code_to_idx["asteroid_ceres"]
+    people = float(st.pop_size[st.pop_region_id == r].sum())
+    importing = _compute_local_self_sufficiency_pct(st, r, people)
+    needs = np.isin(st.bldg_in_good_ids, (ALLOYS, STEEL)) & (st.bldg_region_id == r)[:, None]
+    assert needs.any()
+    # the same base when its own plant makes enough of both
+    b = _plant(st, r, TIER_RADIATOR)
+    st.bldg_out_good_ids[b, 2:4], st.bldg_out_qty_per_lvl[b, 2:4] = (ALLOYS, STEEL), 100.0
+    making = _compute_local_self_sufficiency_pct(st, r, people)
+    # two of the six life-support parts lose 65% of their value: 100 * 0.65 * 2 * 0.65 / 6
+    assert making - importing == pytest.approx(100.0 * 0.65 * 2 * 0.65 / 6.0, abs=0.2)
+
+
+def test_an_import_dependent_ceres_is_below_the_independence_line(core):
+    st = core.state
+    r = st.region_code_to_idx["asteroid_ceres"]
+    assert compute_region_independence_metrics(st, r).capability_k < 65.0
+
+
+# ---- the whole game ----
+
+@pytest.mark.slow  # 9,000 weeks, about 40 s
+def test_every_base_of_an_ai_off_game_lives_for_9000_weeks():
+    c = SimulationCore.load_scenario(S2035, seed=1000)
+    c.set_player_country(4)
+    st = c.state
+    bases = np.flatnonzero(st.region_has_atmosphere == 0)
+    count = lambda: np.bincount(st.pop_region_id, weights=st.pop_size, minlength=st.region_id.shape[0])[bases]  # noqa: E731
+    start, money = count(), c.get_total_system_money()
+    for week in range(1, 9001):
+        c.step_week()
+        if week >= 1000 and week % 20 == 0:
+            low = [st.region_idx_to_code[int(r)] for r, n, n0 in zip(bases, count(), start) if n < 1.5 * n0]
+            assert not low, f"week {week}: {low}"
+    assert c.get_total_system_money() == pytest.approx(money, abs=1.0)

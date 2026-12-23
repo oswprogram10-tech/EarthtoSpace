@@ -519,27 +519,46 @@ def _existing_envelope_saves(tmp_path) -> dict:
     return got
 
 
+def _without_the_import_rule(monkeypatch) -> None:
+    """COLONY-R1 rule 3 off: the capability score does not look at general goods (alloys, steel)."""
+    from game.politics import independence
+
+    monkeypatch.setattr(independence, "GENERAL_GOOD_END", 0)
+
+
 def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ice_rule_is_off(tmp_path, monkeypatch):
     """The OLD basis (kept, never overwritten): 5201 / 5202 / 5203 / 5204 at W0 and W3 as main 5f31c86 (PR #44) wrote them. The
-    newest main adds one approved rule since (PR #48, the LEO ice split for the uncrewed Shackleton start); with only that rule
-    switched off every one of the ten saves is byte for byte the old one."""
+    code adds two approved rules since (PR #48, the LEO ice split for the uncrewed Shackleton start; COLONY-R1, imported
+    alloys and steel in the independence score); with only those switched off every one of the ten saves is byte for byte the old one."""
     from tests.m5b_pinned_saves import PINNED_5F31C86
 
     monkeypatch.setattr(S, "shares_exports_by_volume", lambda state: False, raising=False)
+    _without_the_import_rule(monkeypatch)
     assert _existing_envelope_saves(tmp_path) == PINNED_5F31C86
 
 
-def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path):
-    """The NEW basis (main 1edbbd3, PR #48): ten saves. Exactly the two uncrewed Shackleton W3 entries differ from the old basis
+def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path, monkeypatch):
+    """The basis of main 1edbbd3 (PR #48; the later import rule is off here): ten saves. Exactly the two uncrewed Shackleton W3 entries differ from the old basis
     (that is the approved rule at work); the eight others, W0 of everything and every Arcadia/power-only save, do not."""
     from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_5F31C86
 
+    _without_the_import_rule(monkeypatch)
     got = _existing_envelope_saves(tmp_path)
     if not hasattr(S, "shares_exports_by_volume"):  # a code line from before PR #48: the old basis is the only one
         assert got == PINNED_5F31C86
         return
     assert got == PINNED_1EDBBD3
     assert {k for k in got if got[k] != PINNED_5F31C86[k]} == {"5201_shackleton_W3", "5204_shackleton_power_W3"}
+
+
+def test_the_existing_save_envelopes_after_the_import_rule(tmp_path):
+    """The NEWEST basis (COLONY-R1): every W0 save is still the one of main 1edbbd3; the W3 ones hold the new
+    independence scores and nothing else new."""
+    from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_COLONY_R1
+
+    got = _existing_envelope_saves(tmp_path)
+    assert got == PINNED_COLONY_R1
+    assert {k for k in got if got[k] != PINNED_1EDBBD3[k]} == {k for k in got if k.endswith("_W3")}
 
 
 # ------------------------------------------------------------------------------------------------ the combined test (5204) stays as it was

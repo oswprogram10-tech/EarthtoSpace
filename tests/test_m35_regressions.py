@@ -427,6 +427,10 @@ def test_p0_06_colony_self_sufficiency_crisis_escalation_and_validation():
     for b in range(st.bldg_id.shape[0]):
         if int(st.bldg_region_id[b]) == luna_r:
             st.bldg_throttle[b] = np.float32(1.0)
+    # The capability score counts imported alloys/steel as dependence: Luna now makes its own
+    rad = st.bldg_code_to_idx[(luna_r, "building.radiator_array")]
+    st.bldg_out_good_ids[rad, 2:4] = (GOOD_ID_BY_CODE["goods.alloys"], GOOD_ID_BY_CODE["goods.steel"])
+    st.bldg_out_qty_per_lvl[rad, 2:4] = 10.0
     st.country_laws[0, LAW_SLOT_COLONY] = 0
     st.country_tax_level[0] = 5
     st.country_laws[0, 1] = 0
