@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-D S32 첫 열기 개선 R2(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R2 — R1 Windows HOLD 1건(취소된 검사 작업마다 10초씩 기다려 7초·14초 작업에서 14초 뒤 오류 없이 끝남) 수정: 종료 한 번에 마감 10초 하나, 남은 시간만 기다리고 끝나지 않은 작업 이름을 기록**(브랜치 `m5d/s32-cold-open-r2-cross56`, R1 `412073a` + main `70b25a6`(#56) 일반 병합, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r2_report.md`). R2의 Windows 확인은 미검증.
+
 M5-D S32 첫 열기 개선 R1(2026-12-23, 별도 후보): **ETS-S32-COLD-OPEN-R1 — 탐색 화면을 처음 열 때 위성 천체력 파일 전체 검사를 창 밖에서, 최대 3개씩 함께 하고 그동안 "확인하는 중" 화면을 보임. 검사량·판정·위치는 그대로**(브랜치 `m5d/s32-cold-open-r1`, main `7b29d15`(#55) 기준, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r1_report.md`). Linux 합성 위성 파일(공식 크기) 기준 첫 화면 6.5초→2.6초, 검사 중 창 멈춤 최대 16ms(CPU 혼잡 포함), 취소 뒤 21ms 안에 스레드 종료. **미검증: Windows, 공식 위성 파일, 실제 GPU, 느린 디스크**(확인 명령은 보고서 7절).
 
 기술 효과 문구(2026-12-22, 별도 후보, main #53 `8ad8860`에서 새로 시작): **연구 화면의 기술 20종 효과 문구를 게임이 실제로 하는 일에 맞추고(설명 변경 20 = 기존 불일치 14 + 모호 4 + 되풀이 2), 발사 성공률 +4%p와 완료 때 로켓 신뢰도 +3%p·+5%p가 상한 99% 적용 전 보너스임을 밝힘**(브랜치 `m5c/tech-effect-description-r3-cross53`, 효과 칸 툴팁과 #53의 진척도 열·시작 부여 "기록 없음" 표시를 함께 유지, 문구와 시험만, 기술 효과·경제·계산·저장 변경 없음, main 병합·PR 없음, 보고서 `docs/m5c_tech_effect_description_r2_report.md`, `docs/m5c_approved_effect_coverage_r1_report.md`). 남음: 독립 Windows 재검수.
