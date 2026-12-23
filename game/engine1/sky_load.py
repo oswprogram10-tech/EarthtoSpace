@@ -15,15 +15,16 @@ from .adapters.dated_sky import LoadCancelled, LoadControl
 
 
 class SourceLoad:
-    def __init__(self, load, release) -> None:
-        """``load(control)`` returns a source; ``release(source)`` closes one nobody took."""
+    def __init__(self, load, release, name: str = "engine1-sky-load") -> None:
+        """``load(control)`` returns a source; ``release(source)`` closes one nobody took.
+        ``name``: of the thread, to tell one check from another in an error."""
         self.control = LoadControl()
         self._load, self._release = load, release
         self._lock = threading.Lock()
         self._source = None
         self._finished = False
         self.error = ""
-        self.thread = threading.Thread(target=self._run, name="engine1-sky-load", daemon=True)
+        self.thread = threading.Thread(target=self._run, name=name, daemon=True)
 
     def start(self) -> "SourceLoad":
         self.thread.start()

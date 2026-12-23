@@ -37,7 +37,7 @@ from game.renderer.picking import VIEW_LAYER_SOLAR
 from .nav import BODY, View
 
 POLL_MS = 30  # how often the window looks at a background check
-JOIN_S = 10.0  # longest wait for a cancelled check when the game ends (normally one file read)
+JOIN_S = 10.0  # longest wait for ALL cancelled checks together when the game ends (normally one file read)
 VIEW_LAYER_GLOBE = 100  # game.ui.main_window.VIEW_LAYER_GLOBE (not imported: the window module is heavy)
 
 
@@ -155,7 +155,8 @@ class Engine1Controller(QObject):
             from .pending import PendingPage
             from .sky_load import SourceLoad
 
-            load = SourceLoad(lambda control: D.load_source(control=control), D.release_source).start()
+            load = SourceLoad(lambda control: D.load_source(control=control), D.release_source,
+                              f"engine1-sky-load-{self.loads['started'] + 1}").start()
         except Exception as exc:  # noqa: BLE001 - stay where we are
             self._fail(f"{type(exc).__name__}: {exc}")
             return False
@@ -355,12 +356,14 @@ class Engine1Controller(QObject):
                 self.dispose_errors.append(f"{name}: {type(exc).__name__}: {exc}")
 
         def end_loads() -> None:
+            deadline = time.monotonic() + JOIN_S  # one for all of them: each wait gets only what is left of it
             self._poll.stop()
             self.cancel_load(quiet=True)
-            left = [x for x in self._ending if not x.join(JOIN_S)]
-            self._ending = []
-            if left:
-                raise RuntimeError("천체력 확인 작업이 끝나지 않음")
+            loads, self._ending = self._ending, []
+            left = [x.thread.name for x in loads if not x.join(max(0.0, deadline - time.monotonic()))]
+            if left:  # not killed: such a thread still owns its files and closes them itself when its read returns
+                raise RuntimeError(f"천체력 확인 작업 {len(loads)}개 중 {len(left)}개가 {JOIN_S:g}초 안에 끝나지 않음: "
+                                   + ", ".join(left))
 
         def release_kernels() -> None:
             if self.source is not None:  # satellite kernels (switch on only): Windows can then replace them

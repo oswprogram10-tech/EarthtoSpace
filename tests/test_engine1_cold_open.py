@@ -555,6 +555,100 @@ def test_a_check_that_does_not_end_is_reported_not_waited_for_ever(game, monkeyp
     assert game.closed == game.gate.made  # its thread still closes what it opened
 
 
+class Clock:
+    """Stands in for the controller's ``time``: it only moves when a check is waited for."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.perf_counter = time.perf_counter
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+class Slow:
+    """A called-off check whose thread ends ``ends`` seconds after the game began to end."""
+
+    def __init__(self, clock: Clock, name: str, ends: float) -> None:
+        self.clock, self.ends, self.waits = clock, clock.now + ends, []
+        self.thread = SimpleNamespace(name=name)
+
+    def join(self, timeout=None) -> bool:
+        assert timeout is not None and timeout >= 0.0  # never without a limit
+        self.waits.append(timeout)
+        self.clock.now = max(self.clock.now, min(self.ends, self.clock.now + timeout))
+        return self.clock.now >= self.ends
+
+
+@pytest.mark.parametrize("ends, total, unfinished", [
+    ((7.0, 14.0), 10.0, ["b"]),  # R1 waited 14 s and said nothing: 10 s for each
+    ((14.0, 7.0), 10.0, ["a"]),  # the second one ended in time: not blamed for the first one's wait
+    ((11.0, 12.0, 13.0), 10.0, ["a", "b", "c"]),
+    ((3.0, 5.0, 9.5), 9.5, []),
+    ((7.0,), 7.0, []),
+    ((14.0,), 10.0, ["a"]),
+    ((), 0.0, []),
+])
+def test_all_called_off_checks_share_one_deadline(game, monkeypatch, ends, total, unfinished):
+    import game.engine1.controller as C
+    assert C.JOIN_S == 10.0
+    clock = Clock()
+    monkeypatch.setattr(C, "time", clock)
+    loads = [Slow(clock, n, e) for n, e in zip("abc", ends)]
+    game.ctl._ending = list(loads)
+    game.ctl.dispose()
+    assert clock.now - 1000.0 == total
+    assert [len(x.waits) for x in loads] == [1] * len(loads)  # each one looked at, also after the deadline
+    spent = 0.0
+    for x, e in zip(loads, ends):
+        assert x.waits == [C.JOIN_S - spent]  # only what is left
+        spent = max(spent, min(e, C.JOIN_S))
+    errors = game.ctl.dispose_errors
+    assert len(errors) == bool(unfinished)
+    if unfinished:
+        assert errors[0].startswith("load:") and errors[0].endswith(": " + ", ".join(unfinished))
+        assert f"{len(ends)}개 중 {len(unfinished)}개" in errors[0]
+
+
+def test_two_checks_that_outlive_the_game_keep_their_files_to_themselves(game, monkeypatch):
+    """Real threads: one cancelled earlier, one running when the game ends, neither notices. The game goes on ending;
+    each thread later closes what it opened, once, and nothing of either reaches the window."""
+    import game.engine1.controller as C
+    import game.engine1.sky_load as SL
+    monkeypatch.setattr(C, "JOIN_S", 0.05)
+    waits: list = []
+    join = SL.SourceLoad.join
+    monkeypatch.setattr(SL.SourceLoad, "join", lambda self, t=None: (waits.append(t), join(self, t))[1])
+    ctl, first = game.ctl, game.gate
+    first.obeys = False
+    start(game)
+    ctl.cancel_load()
+    game.gate = second = Gate(obeys=False)
+    start(game)
+    names = [t.name for t in threading.enumerate() if t.name.startswith("engine1-sky-load")]
+    assert len(set(names)) == 2
+    status = game.win._lbl_status.text()
+    waits.clear()
+    released: list = []
+    ctl.source = object()  # a source of the controller's own: still released, after the wait gave up
+    monkeypatch.setattr(D, "release_source", released.append)
+    kept = ctl.source
+    ctl.dispose()
+    ctl.dispose()
+    assert len(waits) == 2 and 0.0 < waits[0] <= 0.05 and 0.0 <= waits[1] < 0.05  # not 0.05 twice
+    assert len(ctl.dispose_errors) == 1 and all(n in ctl.dispose_errors[0] for n in names)
+    assert sorted(ours()) == sorted(names)  # left alone, not killed
+    assert ctl.disposed and ctl.page is None and ctl.pending is None and released == [kept]
+    assert game.closed == []
+    second.go.set()
+    first.go.set()
+    game.pump(lambda: not ours())
+    assert sorted(map(id, game.closed)) == sorted(map(id, first.made + second.made)) and len(game.closed) == 2
+    assert all(x.satellites.sky.closed for x in game.closed)
+    assert ctl.page is None and ctl.counters["opened"] == 0 and game.win._lbl_status.text() == status
+    assert len(ctl.dispose_errors) == 1
+
+
 def test_an_unexpected_error_is_shown_and_can_be_tried_again(game):
     ctl = game.ctl
     game.gate.error = RuntimeError("disk gone")
