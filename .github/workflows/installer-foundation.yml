@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -130,6 +130,12 @@ jobs:
           if ($bad) { throw "build-time Numba cache files are in the payload" }
           if (Test-Path dist\stable_app\numba_cache) { throw "numba_cache folder is in the payload" }
           Write-Host "no .nbc/.nbi file and no numba_cache folder in dist\stable_app"
+          # celestial metadata R1: both S32 metadata files are in the payload with the pinned bytes; no GLB unless allowlisted (none today)
+          .venv\Scripts\python tools/body_glb_release_allowlist.py check-payload dist/stable_app
+          if ($LASTEXITCODE -ne 0) { throw "a GLB that is not on the release allowlist is in the payload" }
+          $sky = @{ 'dist\stable_app\_internal\assets\sky\s32_source_catalog.json' = '640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf'; 'dist\stable_app\_internal\assets\sky\s32_ext_manifest.json' = '300c8e1f809cb7177f20e63ba89d9c5fcfd9beeb7e26a94470db7c89ee2db61d' }
+          foreach ($k in $sky.Keys) { if (-not (Test-Path $k)) { throw "S32 metadata missing from the payload: $k" }; if ((Get-FileHash $k -Algorithm SHA256).Hash.ToLower() -ne $sky[$k]) { throw "S32 metadata bytes differ: $k" } }
+          Write-Host "S32 catalogue and external manifest are in the payload with the pinned SHA-256; no kernel and no GLB"
       - name: Hash the package
         shell: pwsh
         run: |
@@ -143,6 +149,13 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "portable probe FAIL" }
           Write-Host "portable probe exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Celestial metadata acceptance on the package (raw pair = committed blobs; clean-environment fallback; disposable mismatched pair)
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/installed_metadata_pair_check.py dist/stable_app --json reports/metadata-pair-dist.json
+          if ($LASTEXITCODE -ne 0) { throw "the packaged S32 pair is not the committed blobs" }
+          .venv\Scripts\python tools/ci_celestial_acceptance.py --dist dist/stable_app --out reports
+          if ($LASTEXITCODE -ne 0) { throw "celestial acceptance rows on the package failed" }
       - name: Locate Inno Setup without installing anything
         id: iscc
         shell: pwsh
@@ -195,6 +208,12 @@ jobs:
           $code = $LASTEXITCODE
           if ($code -eq 1) { throw "overlapping layout 'contains' FAIL" }
           Write-Host "layout contains exit code $code (0 = PASS, 5 = some NOT_RUN)"
+      - name: Celestial metadata acceptance with the real installer (installed raw pair; uninstall keeps external folders)
+        if: steps.iscc.outputs.found == 'true'
+        shell: pwsh
+        run: |
+          .venv\Scripts\python tools/ci_celestial_acceptance.py --setup dist/EarthtoSpace_Setup_1.0.0-candidate.0.exe --out reports
+          if ($LASTEXITCODE -ne 0) { throw "celestial acceptance rows with the installer failed" }
       - name: Public-artifact safety - the Setup binary and package files are NOT in the uploaded reports (public repository, rights sign-off not given)
         if: always()
         shell: pwsh
