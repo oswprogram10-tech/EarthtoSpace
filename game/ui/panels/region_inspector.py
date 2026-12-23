@@ -250,6 +250,9 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table = QTableWidget(0, 6)
         self._bldg_table.setHorizontalHeaderLabels(["건물", "티어", "레벨", "PM", "효율", "순이익"])
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        # Whole rows are chosen with the arrow keys; the Tab key goes on to the note and the buttons below. Qt's default moves
+        # it from cell to cell inside the table and never out of it.
+        self._bldg_table.setTabKeyNavigation(False)
         # "효율": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 100 logical px; narrow window: scroll
         self._bldg_fit = keep_columns_fitted(self._bldg_table, {4: EFFICIENCY_COL_FLOOR})
         b_l.addWidget(self._bldg_table, 3)
