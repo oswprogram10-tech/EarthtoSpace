@@ -241,6 +241,18 @@ def _start(exe: Path, work: Path, out: Path, env_extra: dict, timeout: float = 1
     return code, report, before, after, round(time.time() - t0, 1)
 
 
+DRIVER_CACHE = ("xdg/mesa_shader_cache/", "xdg/mesa_shader_cache_db/")  # the Mesa GL driver's own cache (Linux), never ours
+
+
+def split_driver_cache(left: list[str], drew: bool) -> tuple[list[str], list[str]]:
+    """(what the start left behind, the GL driver's own shader-cache files). Only a start that drew natively may leave the
+    driver's cache, and only files added in that one folder; everything else stays a finding."""
+    if not drew:
+        return left, []
+    driver = [x for x in left if x.startswith(DRIVER_CACHE) and x.endswith(" added")]
+    return [x for x in left if x not in driver], driver
+
+
 def matrix(dist: Path, work: Path, commit: str, allow_not_run: bool = False, damages=DAMAGES) -> list[dict]:
     from tools import ci_celestial_acceptance as CA
 
@@ -265,10 +277,11 @@ def matrix(dist: Path, work: Path, commit: str, allow_not_run: bool = False, dam
             problems.append(f"exit {code} (report {rep.get('exit_code')!r}), expected one of {codes}")
         if check is not None:
             problems += check(rep)
-        left = CA.left_behind(before, after, untouched)
+        native = (rep.get("native") or {}).get("status")
+        left, driver = split_driver_cache(CA.left_behind(before, after, untouched), native == "RUN")
         problems += [f"left behind: {x}" for x in left[:8]]
         row = {"row": name, "exit": code, "seconds": secs, "verdict": "PASS" if not problems else "FAIL", "problems": problems,
-               "native": (rep.get("native") or {}).get("status"), "report": str(out)}
+               "native": native, "driver_shader_cache_files": len(driver), "report": str(out)}
         if code == S.EXIT_NOT_RUN and not problems:
             row["verdict"] = "PASS (native NOT_RUN)"
         rows.append(row)

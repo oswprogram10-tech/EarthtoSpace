@@ -529,6 +529,19 @@ def test_draw_off_and_fallback_through_the_selftest(gl, copy, tmp_path):
     assert any("need a draw and an off" in x for x in T.compare([p1]))
 
 
+def test_a_copy_next_to_the_exe_is_a_fallback_with_the_release_files_intact(gl, copy, tmp_path):
+    expect = T.damage(copy, "twin-top")
+    code, res, _p = _run(copy, tmp_path, "fallback", "twin", **{S.ENV_EXPECT: expect})
+    assert code == 0, [c for c in res["checks"] if not c["ok"]]
+    assert any(f.startswith("second copy outside the application folder: assets/") for f in res["bundle_findings"])
+
+
+def test_only_the_gl_drivers_own_cache_may_be_left_by_a_native_draw():
+    left = ["xdg/mesa_shader_cache/09/0ac9 added", "xdg/other added", "cwd/x added", "xdg/mesa_shader_cache/1f/aa changed"]
+    assert T.split_driver_cache(left, True) == (left[1:], left[:1])
+    assert T.split_driver_cache(left, False) == (left, [])
+
+
 def test_a_refused_mode_reads_nothing_and_writes_no_user_data(copy, tmp_path):
     code, res, _p = _run(copy, tmp_path, "draw", "mixed", ETS_M5D_BODY_ASSETS="1")
     assert code == 2 and "mixed settings" in res["checks"][-1]["detail"]

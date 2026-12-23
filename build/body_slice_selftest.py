@@ -596,8 +596,10 @@ def run(env, rep, result: dict, *, install_dir: Path | None = None, app_root: Pa
         expect = str(env[ENV_EXPECT]).strip()
         rep.add("the damaged copy is refused with the expected reason (existing view)", any(expect in p for p in problems),
                 f"expected {expect!r}; problems {problems[:8]}")
-        rep.add("every bundle finding is under assets/bodies (the damage is the only change)",
-                bool(findings) and all("assets/bodies" in f for f in findings), "; ".join(findings)[:600])
+        twin = "second copy outside the application folder: assets/"
+        rep.add("the staged release files are intact; every bundle finding is the slice or its planted copy",
+                bool(findings) and not any(f.startswith(("missing: ", "changed: ", "STAGE_MANIFEST")) for f in findings)
+                and all("assets/bodies/" in f or f.startswith(twin) for f in findings), "; ".join(findings)[:600])
     else:
         rep.add("build = staged release set + exactly the synthetic files", set(findings) == want and len(findings) == len(want),
                 "; ".join(sorted(set(findings) ^ want))[:600] or f"exactly the {len(want)} slice findings")
