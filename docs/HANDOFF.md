@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-D S32 첫 열기 R3 + 공용 종료 수정 통합(2026-12-23, 별도 후보): **ETS-S32-COLD-R3-CROSS61 — `6cf33356`(cross60) + main #61 `7276e87b` + 공용 종료 수정 `m5/close-lifecycle-r1`을 나눠서 일반 병합, 엔진 1.0 제품 코드는 `6cf33356`과 같음**(브랜치 `m5d/s32-cold-open-r3-cross61`, PR·main 병합·RC·기본 ON 없음, 보고서 `docs/m5d_s32_cold_open_r3_cross61_report.md`). 실제 게임 창에서 파일 검사 도중 X 닫기·숨은 종료·코드 종료 9가지 시험 추가(합성 검사). 남음: 독립 Windows 원본(공식 위성·실제 GPU) 미검증, 실제 앞쪽 창 NOT_RUN.
+
 게임 종료 공용 수정 R1(2026-12-23, 별도 후보): **ETS-S32-CLOSE-LIFECYCLE — 창이 숨은 채 `app.quit()`, `exit(코드)`, 3초 넘는 작업 중 X 닫기에서 시뮬레이션 스레드가 도는 채 창이 지워져 비정상 종료(Windows 0xC0000409, 엔진 1.0 켬·끔 같음)하던 것을, 프로그램 종료 신호에서 스레드가 실제로 끝난 뒤에만 지나가게 수정**(브랜치 `m5/close-lifecycle-r1`, main `7276e87b`(#61) 기준, PR·main 병합 없음, 보고서 `docs/m5_close_lifecycle_r1_report.md`). 강제 종료 없음, 못 끝나면 경고 기록, 상태·경제·저장·기본값 불변. 새 시험 21개(고치기 전 코드에서는 13개 실패)를 CI Linux UI·Windows 작업에 추가. 남음: 독립 Windows 원본 미검증, 실제 앞쪽 창 닫기 NOT_RUN.
 
 M5-C 물류 단계 줄 줄바꿈 R3(2026-12-23, 별도 후보): **ETS-FREIGHT-R3-MEANINGFUL-WRAP — 단계 줄의 "(Era 6+)"가 "6+)"만 남기고 쪼개지던 것을 괄호 안 공백을 줄바꿈 불가 공백으로 그려 통째로 내려가게(`text()`·접근성 이름은 원문 그대로)**(브랜치 `m5c/civil-freight-ui-truth-r3-meaningful-wrap`, R2 `92880528`(main #59 포함) 위, PR·main 병합 없음, 보고서 `docs/m5c_civil_freight_ui_truth_r3_report.md`). 머리글 맞춤·사용자 열 조절·세로 높이·넘침 규칙은 R2 그대로, 게임 기술·운송·경제·데이터·저장·기본값 변경 없음. 새 시험 34개(라벨 폭 150~520 전부, 316/328, 3 배율, 실제 창 최소·1280×640)를 CI UI 목록에 추가. 남음: Windows 원본(실제 맑은 고딕, 125·150%).
