@@ -6,8 +6,8 @@ Nothing here knows a name: an adapter fills the specs. Frames:
 * site (ENU): origin on the body's reference sphere under the site, columns (east, up, north).
 A child body's orbit is around its ``orbit_parent`` body centre in the world frame. Orbits here are presentation
 circles from the adapter (not an ephemeris). An adapter that has an ephemeris subclasses Scene and overrides
-``position``, ``body_rotation``, ``guide_orbit``, ``spin_rate_deg_day`` and ``dated``: every reader goes through
-these, always with one ``t_s`` per frame.
+``position``, ``body_rotation``, ``guide_orbit``, ``spin_rate_deg_day``, ``dated``, ``drawn`` and ``rotation_known``:
+every reader goes through these, always with one ``t_s`` per frame.
 Latitudes are geodetic: on a flattened body a site stands on the ellipsoid, its up is the ellipsoid normal.
 """
 
@@ -154,6 +154,15 @@ class Scene:
     def dated(self, t_s: float) -> bool:
         """True when the bodies at ``t_s`` come from an ephemeris; False: the adapter's presentation circles."""
         return False
+
+    def drawn(self, body: str, t_s: float) -> bool:
+        """False when ``body`` has no place at ``t_s`` (an adapter may know a body only at some instants): it is then
+        neither drawn nor offered as a target."""
+        return True
+
+    def rotation_known(self, body: str, t_s: float) -> bool:
+        """False when the body is drawn without a known facing side (no spin guides on it)."""
+        return True
 
     def guide_orbit(self, body: str, t_s: float) -> np.ndarray:
         """(N, 3) float64 metres relative to the orbit parent: the line this body follows (here: a flat circle)."""

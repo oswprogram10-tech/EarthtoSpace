@@ -21,7 +21,7 @@ from game.ui.elided_label import ElidedLabel
 
 from .camera import OrbitState
 from .glcontext import GpuObjects
-from .nav import BODY, SITE, SYSTEM
+from .nav import BODY, SITE, SYSTEM, View
 from .session import HOUR_RANGE
 
 DRAG_PX = 4.0
@@ -499,7 +499,7 @@ class Engine1Page(QWidget):
             b.clicked.connect(lambda _=False, d=i: self.go_to(d))
             self.crumbs.addWidget(b)
         if not busy:
-            for v in nav.targets():
+            for v in nav.targets(t_s=ses.t_s):  # only bodies placed at this instant (a moon may have no data)
                 b = QPushButton(ses.label(v) + (" 상세" if v.level == SITE else ""))
                 b.setObjectName(f"Engine1Target_{v.focus}")
                 b.clicked.connect(lambda _=False, vv=v: self.open_view(vv))
@@ -535,7 +535,7 @@ class Engine1Page(QWidget):
         if self._released or fr is None:
             return
         busy = nav.busy()
-        key = (tuple(nav.stack), busy)
+        key = (tuple(nav.stack), busy, tuple(nav.targets(t_s=ses.t_s)))
         if key != self._settled:
             self._settled = key
             if not busy:
@@ -563,7 +563,10 @@ class Engine1Page(QWidget):
                 tech.append(f"햇빛 {b.sun_intensity * 1361.0:,.0f} W/m²")
         parts += ses.facts()
         v = view if not busy else None
-        self.btn_phase.setVisible(v is not None and v.level == BODY and ses.scene.bodies[v.focus].kind == "satellite")
+        moon = v is not None and v.level == BODY and ses.scene.bodies[v.focus].kind == "satellite"
+        if moon:  # the camera turns to look from the moon's own planet (Saturn for Titan, Earth for the Moon)
+            self.btn_phase.setText(f"{ses.label(View(BODY, ses.scene.bodies[v.focus].orbit_parent))}에서 본 방향")
+        self.btn_phase.setVisible(moon)
         self.btn_spin.setVisible(v is not None and v.level == BODY)
         if self.gl.cpu_ms:
             c = sorted(self.gl.cpu_ms[-60:])[len(self.gl.cpu_ms[-60:]) // 2]
