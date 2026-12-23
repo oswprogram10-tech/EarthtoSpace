@@ -18,9 +18,14 @@ HOUR_RANGE = 183 * 24  # preview slider: +-183 days around the game's week (a lu
 def _model_source(env=None):
     """body_models.ModelSource, or None (default: the switches are off). Never raises. With the hook's switch off
     (ETS_M5D_BODY_RENDER, see adapters/body_models.py) neither the hook nor the asset registry is imported."""
-    if (os.environ if env is None else env).get("ETS_M5D_BODY_RENDER", "") != "1":
+    env = os.environ if env is None else env
+    if env.get("ETS_M5D_BODY_RENDER", "") != "1":
         return None
     try:
+        if str(env.get("ETS_M5D_BODY_SLICE_TEST", "")).strip():  # TEST-ONLY bundled slice (adapters/body_slice.py):
+            from .adapters.body_slice import source  # its own fixed folder or the existing view, never the external one
+
+            return source(env)
         from .adapters.body_models import ModelSource
 
         return ModelSource.from_env(env)

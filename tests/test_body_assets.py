@@ -345,8 +345,10 @@ def test_unexpected_error_is_a_fallback(env, monkeypatch):
 # The render hook R1 (m5d/s10-body-render-hook-r1) is the registry's first and only user: the engine 1.0 files
 # below, behind their own default-OFF switch ETS_M5D_BODY_RENDER (tests/test_engine1_body_models.py checks that
 # nothing imports the registry while it is off). Anything else in the game must still not use it.
+# ETS-M5D-INSTALLED-BODY-SLICE adds its TEST-ONLY sibling body_slice.py, behind the same switch plus its own exact gate
+# (tests/test_m5d_body_slice.py); it reads only its pinned synthetic file set.
 REGISTRY_USERS = {"game/engine1/body_mesh.py", "game/engine1/adapters/body_models.py",
-                  "game/engine1/adapters/model_view.py"}
+                  "game/engine1/adapters/model_view.py", "game/engine1/adapters/body_slice.py"}
 
 
 def test_only_the_engine_render_hook_uses_it():

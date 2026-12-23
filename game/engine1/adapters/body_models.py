@@ -104,6 +104,13 @@ class ModelSource:
         m = rep.models.get(body_id) if rep is not None else None
         return rep.rights.get(m.rights_id, {}) if m is not None else {}
 
+    release_refusal = "배포 승인(redistribution APPROVED) 없음: 배포판에서는 쓰지 않음"
+
+    def release_ok(self, body_id: str) -> bool:
+        """A packaged game draws a pack's models only with redistribution APPROVED (no pack has that today).
+        adapters/body_slice.py replaces this for its one synthetic, test-only file set and nothing else."""
+        return self._pack_rights(body_id).get("redistribution") == "APPROVED"
+
     def allowed(self, body_id: str, force: bool = False) -> bool:
         """Rights still as checked (and, in a packaged game, redistribution approved). Throttled to RECHECK_S."""
         if body_id in self._blocked:
@@ -118,8 +125,8 @@ class ModelSource:
         try:
             if rep is None:
                 reason = self.why or "등록기가 꺼져 있음"
-            elif self.release and self._pack_rights(body_id).get("redistribution") != "APPROVED":
-                reason = "배포 승인(redistribution APPROVED) 없음: 배포판에서는 쓰지 않음"
+            elif self.release and not self.release_ok(body_id):
+                reason = self.release_refusal
             elif not rep.rights_live(body_id):
                 reason = "권리 재확인 실패"
         except Exception as exc:  # noqa: BLE001 - fail closed

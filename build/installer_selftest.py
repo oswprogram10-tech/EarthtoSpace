@@ -319,6 +319,163 @@ def resolve_app_root_path() -> Path:
     return resolve_app_root()
 
 
+# ---------------------------------------------------------------------------------------------- TEST-ONLY body slice
+ENV_BODY_SLICE = "EARTHTOSPACE_SELFTEST_BODY_SLICE"  # draw | fallback | off: a copy made by tools/stage_body_slice_test.py
+ENV_BODY_SLICE_EXPECT = "EARTHTOSPACE_SELFTEST_BODY_SLICE_EXPECT"  # fallback: text the refusal reason must contain
+BODY_SLICE_CASES = ("draw", "fallback", "off")
+BODY_SLICE_SCHEMA = "ets-body-slice-selftest/1"
+SLICE_PX = 128  # picture side of each level's draw
+
+
+def slice_bundle_lines(rel: str, names) -> set[str]:
+    """What verify_bundle says about a complete slice and nothing else (it is not a release)."""
+    out = {f"not staged: {rel}/{n}" for n in names}
+    return out | {f"NOT_APPROVED file in the package: {rel}/{n}" for n in names if n.lower().endswith((".glb", ".gltf"))}
+
+
+def _slice_bundle(rep: _Report, case: str) -> dict:
+    """The copy is the staged release set plus the slice folder only: every bundle finding names the slice (fallback
+    cases may damage the slice or put a copy elsewhere under assets/bodies, nothing else)."""
+    from build.numba_cache import resolve_app_root
+    from game.engine1.adapters import body_slice as S
+
+    name = "build = staged release set + only the TEST-ONLY slice"
+    if not getattr(sys, "frozen", False):
+        rep.add(name, True, "skipped: not a packaged build")
+        return {"frozen": False}
+    root = resolve_app_root()
+    manifest = next((c for c in (root / "STAGE_MANIFEST.json", Path(sys.executable).resolve().parent / "STAGE_MANIFEST.json")
+                     if c.is_file()), None)
+    if manifest is None:
+        rep.add(name, False, "STAGE_MANIFEST.json not found next to the app")
+        return {"frozen": True}
+    problems = verify_bundle(root, manifest)
+    want = slice_bundle_lines(S.SLICE_REL, S.FILES)
+    if case == "fallback":
+        ok = all("assets/bodies/" in p for p in problems)
+    else:
+        ok = set(problems) == want and len(problems) == len(want)
+    rep.add(name, ok, "; ".join(sorted(set(problems) ^ want))[:600] or f"exactly the {len(want)} slice findings")
+    return {"frozen": True, "bundle_findings": sorted(problems), "stage_manifest_sha256": _sha(manifest)}
+
+
+def _slice_game(rep: _Report, env, case: str) -> dict:
+    """A representative game and save (M1, seed 42, 3 weeks): the slice draws nothing into the simulation, so the state
+    hash and the save bytes must be the same in every case (the verifier compares the three reports)."""
+    from build.numba_cache import resolve_resource
+    from game import user_paths
+    from game.core.engine import SimulationCore
+    from game.core.persistence import load_simulation, save_simulation
+
+    core = SimulationCore.load_scenario(str(resolve_resource("data/m1_scenario.json")), seed=42)
+    for _ in range(3):
+        core.step_week()
+    path = save_simulation(core, user_paths.saves_dir(env) / f"body_slice_{case}.sgs")
+    h = core.state.compute_state_hash()
+    back = load_simulation(path).state.compute_state_hash()
+    rep.add("representative game: save and load keep the state hash", back == h, str(path))
+    return {"state_hash": h, "save_sha256": _sha(path), "week": int(core.state.current_week)}
+
+
+def _png(img, path: Path) -> str:
+    try:
+        from PIL import Image
+
+        Image.fromarray(img).save(path)
+        return path.name
+    except Exception as exc:  # noqa: BLE001 - pictures are evidence only
+        return f"not written ({type(exc).__name__})"
+
+
+def _slice_draw(rep: _Report, env, case: str, out: Path | None) -> dict:
+    """The real native draw at each engine level through the explore renderer (not just the loader): the slice's own
+    colour per file LOD in 'draw'; in 'fallback' and 'off' the very same pixels as the existing view."""
+    import numpy as np
+
+    from game.engine1.adapters import body_slice as S
+    from game.engine1.adapters import model_view as V
+    from game.engine1.session import _model_source
+
+    ms = _model_source(env)
+    info: dict = {"source": type(ms).__name__ if ms is not None else None, "why": getattr(ms, "why", None),
+                  "gate": {k: env.get(k, "") for k in ("ETS_M5D_BODY_RENDER", S.ENV_SLICE)}}
+    if case == "draw":
+        ok = isinstance(ms, S.SliceModelSource) and not ms.why and ms.release == bool(getattr(sys, "frozen", False))
+        rep.add("slice source is open (gate exact, file set exact, all three levels registered)", ok, str(info["why"]))
+        info["credits"] = ms.credits() if isinstance(ms, S.SliceModelSource) else {}
+        rep.add("runtime registry credit is the synthetic test credit", info["credits"] == {S.BODY: S.CREDIT}, str(info["credits"]))
+    elif case == "fallback":
+        expect = str(env.get(ENV_BODY_SLICE_EXPECT, "")).strip()
+        ok = isinstance(ms, S.SliceModelSource) and bool(ms.why) and bool(expect) and expect in ms.why
+        rep.add("slice refused with the expected reason (existing view)", ok, f"expected {expect!r}; why {info['why']!r}")
+        info["expected_reason"] = expect
+    else:
+        rep.add("slice OFF: no model source at all", ms is None and not any(info["gate"].values()), str(info["gate"]))
+    import moderngl
+
+    from game.engine1.render import EngineRenderer, render_offscreen
+
+    try:
+        try:
+            ctx = moderngl.create_standalone_context(require=330)
+        except Exception:  # noqa: BLE001 - Linux without a display
+            ctx = moderngl.create_standalone_context(require=330, backend="egl")
+    except Exception as exc:  # noqa: BLE001
+        rep.add("GL context for the native draw", False, f"{type(exc).__name__}: {exc}")
+        return info
+    info["gl"] = {k: ctx.info.get(k, "") for k in ("GL_VENDOR", "GL_RENDERER", "GL_VERSION")}
+    r = EngineRenderer(ctx, None)
+
+    def shot(models, k):
+        r.assets = None
+        img = render_offscreen(V.inspection_frame(models, S.BODY, k, V.SHOTS[0], SLICE_PX, SLICE_PX), None, {}, {}, ctx=ctx, renderer=r)
+        return (np.clip(img, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8), S.BODY in r.models_drawn
+
+    levels = []
+    try:
+        for k in range(S.LEVELS):
+            base, _ = shot(None, k)
+            img, drawn = shot(ms, k) if ms is not None else (base, False)
+            ref = ms.resolve(S.BODY, k) if ms is not None else None
+            disc = img.astype(int).sum(-1) > 30
+            mean = img[disc].mean(axis=0).round(1).tolist() if disc.any() else [0.0, 0.0, 0.0]
+            row = {"level": k, "lod": ref.lod if ref else None, "drawn": drawn, "cover": int(disc.sum()), "mean_rgb": mean,
+                   "image_sha256": hashlib.sha256(img.tobytes()).hexdigest(),
+                   "existing_view_sha256": hashlib.sha256(base.tobytes()).hexdigest()}
+            if out is not None:
+                row["picture"] = _png(img, out.with_name(f"{out.stem}_level{k}.png"))
+            if case == "draw":
+                lod = S.file_lod(k)
+                want = int(np.argmax(S.LOD_RGB[lod]))
+                ok = (drawn and ref is not None and ref.lod == lod and row["cover"] > 200 and int(np.argmax(mean)) == want
+                      and row["image_sha256"] != row["existing_view_sha256"])
+                rep.add(f"level {k}: the slice's LOD{lod} drawn natively in its own colour", ok, json.dumps(row))
+            else:
+                ok = not drawn and row["image_sha256"] == row["existing_view_sha256"]
+                rep.add(f"level {k}: the existing view, pixel for pixel", ok, json.dumps(row))
+            levels.append(row)
+    finally:
+        r.release()
+        ctx.release()
+    info["levels"] = levels
+    return info
+
+
+def run_body_slice(env, case: str, out: Path | None, rep: _Report, result: dict) -> int:
+    from game.engine1.adapters import body_slice as S
+
+    result.update({"selftest": BODY_SLICE_SCHEMA, "case": case, "slice_id": S.SLICE_ID, "body": S.BODY,
+                   "executable_sha256": _sha(Path(sys.executable)) if getattr(sys, "frozen", False) else None})
+    if case not in BODY_SLICE_CASES:
+        rep.add(f"body slice case is one of {BODY_SLICE_CASES}", False, case)
+        return 2
+    result["paths"] = _step_paths(rep, env)
+    result["bundle"] = _slice_bundle(rep, case)
+    result["game"] = _slice_game(rep, env, case)
+    result["body_slice"] = _slice_draw(rep, env, case, out)
+    return 0 if rep.passed else 1
+
+
 def run_selftest(environ=None) -> int:
     """Run all checks; write the JSON report; return 0 (all passed), 1 (a check failed) or 2 (refused / unusable setup)."""
     env = os.environ if environ is None else environ
@@ -333,6 +490,8 @@ def run_selftest(environ=None) -> int:
         if not env.get(user_paths.ENV_USER_DATA) and env.get(ENV_ALLOW_REAL) != "1":
             rep.add("isolated user-data folder is set", False, f"{user_paths.ENV_USER_DATA} is not set; refusing to touch real player data")
             code = 2
+        elif env.get(ENV_BODY_SLICE):
+            code = run_body_slice(env, str(env.get(ENV_BODY_SLICE)).strip(), out, rep, result)
         else:
             first = start == "1"
             result["paths"] = _step_paths(rep, env)
