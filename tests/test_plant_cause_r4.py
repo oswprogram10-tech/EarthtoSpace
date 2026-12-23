@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
-from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
+from test_m5b_power_rules import REVIEW_START, _core, _reactor, _week  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
 from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_RADIATOR  # noqa: E402
@@ -111,7 +111,7 @@ CURRENTS = {
 def last_weeks(request):
     """W198 finished in seven ways, each with the input ratio it really recorded."""
     core = _core(request.param, seed=1000)
-    for _ in range(197):
+    for _ in range(REVIEW_START[request.param]):
         _week(core)
     base, out = Site(core), {}
     for name, change in PRIORS.items():
@@ -139,9 +139,9 @@ def _shown_past(line: str) -> float | None:
 
 def test_the_seven_last_weeks_are_what_they_say(last_weeks):
     rules = bool(last_weeks["full"][0].st.m5b_power)
-    # rules off: the store holds 96 %, but the money set aside at the earlier price only buys 72.7 %
+    # rules off: the store holds 96 %, but the money set aside at the earlier price only buys 84.8 %
     assert {k: round(v, 3) for k, (_s, v) in last_weeks.items()} == {
-        "full": 1.0, "35 %": 0.35, "50 %": 0.5, "96 %": 0.96 if rules else 0.727, "nothing in store": 0.0, "no money": 0.0,
+        "full": 1.0, "35 %": 0.35, "50 %": 0.5, "96 %": 0.96 if rules else 0.848, "nothing in store": 0.0, "no money": 0.0,
         "radiators unstaffed": 1.0}
 
 

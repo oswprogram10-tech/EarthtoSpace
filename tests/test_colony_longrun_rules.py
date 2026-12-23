@@ -1,0 +1,80 @@
+"""ETS-COLONY-LONGRUN-COLLAPSE-R1: rules that keep Bennu and Ceres alive in long 2035 games.
+
+1. Settlers have the worker profession the base lacks most (only laborers went before).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from game.core.constants import (
+    GOOD_ID_BY_CODE,
+    PROF_ENGINEER,
+    PROF_LABORER,
+    PROF_MACHINIST,
+)
+from game.core.engine import SimulationCore
+from game.population.lifecycle import _stage8_apply_generations_and_migration_serial
+
+ROOT = Path(__file__).resolve().parents[1]
+S2035 = ROOT / "data" / "scenario_2035.json"
+ALLOYS, STEEL = int(GOOD_ID_BY_CODE["goods.alloys"]), int(GOOD_ID_BY_CODE["goods.steel"])
+
+
+@pytest.fixture()
+def core():
+    c = SimulationCore.load_scenario(S2035, seed=42)
+    for _ in range(4):
+        c.step_week()
+    return c
+
+
+def _residents(st, r) -> np.ndarray:
+    return np.bincount(st.pop_profession[st.pop_region_id == r], weights=st.pop_size[st.pop_region_id == r], minlength=13)
+
+
+def _plant(st, r, tier) -> int:
+    return int(np.flatnonzero((st.bldg_region_id == r) & (st.bldg_tier == tier) & (st.bldg_level > 0))[0])
+
+
+def _migrate(st, r) -> np.ndarray:
+    """New residents by profession after one migration step (no births this week)."""
+    st.pop_weekly_births[:] = 0
+    st.current_week = 4 * (int(st.current_week) // 4 + 1)
+    people, before = int(st.pop_size.sum()), _residents(st, r)
+    _stage8_apply_generations_and_migration_serial(st)
+    assert int(st.pop_size.sum()) == people
+    return _residents(st, r) - before
+
+
+# ---- 1. settlers ----
+
+def test_bennu_gets_the_machinists_it_has_no_one_for(core):
+    st = core.state
+    r = st.region_code_to_idx["neo_bennu"]
+    jobs = st.bldg_job_slots[st.bldg_region_id == r].sum(axis=0)
+    short = jobs - _residents(st, r)
+    assert max((PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER), key=lambda q: short[q]) == PROF_MACHINIST
+    came = _migrate(st, r)
+    assert came[PROF_MACHINIST] > 0 and came.sum() == came[PROF_MACHINIST]
+
+
+def test_a_base_with_no_open_worker_job_still_gets_the_largest_cohort(core):
+    st = core.state
+    r = st.region_code_to_idx["neo_bennu"]
+    st.bldg_job_slots[st.bldg_region_id == r] = 0
+    came = _migrate(st, r)
+    assert came[PROF_LABORER] > 0 and came.sum() == came[PROF_LABORER]
+
+
+def test_a_profession_earth_cannot_spare_is_not_waited_for(core):
+    st = core.state
+    r = st.region_code_to_idx["neo_bennu"]
+    earth = (st.region_has_atmosphere[st.pop_region_id] == 1) & (
+        st.region_owner_country_id[st.pop_region_id] == st.region_owner_country_id[r])
+    st.pop_size[earth & (st.pop_profession == PROF_MACHINIST)] = 1200  # below the 1,250 a source cohort needs
+    came = _migrate(st, r)
+    assert came.sum() > 0 and came[PROF_MACHINIST] == 0

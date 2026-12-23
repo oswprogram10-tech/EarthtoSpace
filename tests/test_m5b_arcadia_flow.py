@@ -101,7 +101,7 @@ def test_window_range_is_exactly_the_open_weeks(on):
 @pytest.mark.parametrize("case,want", [
     #            ordered hub  window capacity left landed
     ("on_time", (20, 21, 0, 0, 21, 29)),
-    ("window", (40, 41, 61, 0, 102, 110)),
+    ("window", (40, 41, 61, 2, 104, 112)),  # the leg is full of older waiting cargo for two weeks after the window opens
     ("capacity", (20, 21, 0, 1, 22, 30)),
 ])
 def test_same_cargo_on_time_window_closed_and_capacity_short(case, want):
@@ -307,20 +307,20 @@ def test_a_recorder_error_stops_the_recorder_not_the_game(monkeypatch):
 
 
 def test_a_starved_facility_is_named_and_the_power_gap_follows():
-    """Seed 1000, all AI: W198 the fuel price jumps fourfold; the reactor's set-aside money (1.5 x last week's price,
-    the existing rule) buys 37% of its need although the store is full, and W199 the base is short of power."""
+    """Seed 1000, all AI: W297 the fuel price jumps; the reactor's set-aside money (1.5 x last week's price, the
+    existing rule) buys 38% of its need although the store is full, and W298 the base is short of power."""
     core = tool.new_core(1000, True)
-    for w in range(199):
+    for w in range(297):
         tool.ai_week(core, "ai_all", w, 0)
         core.step_week()
     v = af.flow_view(core)
     reactor = v.facilities[0]
     fuel = next(g for g in v.goods if g.good_id == tool.FUEL)
     assert 0.3 < reactor.input_ratio < 0.45 and fuel.stock > 800 and v.row.systems[0][2] == 0.0
-    assert f"주의({reactor.name}): 지난주 필요한 재료의 37%만 받음" in af.panel_html(v)
-    tool.ai_week(core, "ai_all", 199, 0)
+    assert f"주의({reactor.name}): 지난주 필요한 재료의 38%만 받음" in af.panel_html(v)
+    tool.ai_week(core, "ai_all", 297, 0)
     core.step_week()
-    assert af.flow_view(core).row.systems[0][2] == pytest.approx(0.292, abs=0.001)
+    assert af.flow_view(core).row.systems[0][2] == pytest.approx(0.287, abs=0.001)
 
 
 def test_lost_cargo_is_refunded_and_listed_apart(on):

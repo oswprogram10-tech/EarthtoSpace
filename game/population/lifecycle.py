@@ -20,12 +20,16 @@ from game.core.constants import (
     PROF_ENGINEER,
     PROF_LABORER,
     PROF_MACHINIST,
+    PROFESSION_COUNT,
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
 from game.core.uids import issue_pop_uid
 from game.population import movement_ledger as _moves
 from game.population.qualifications import stage8_qualifications_and_hiring
+
+# TODO(balance): smallest Earth cohort that can spare a settler (it keeps 1,000 people and sends 1 per 250 above that)
+MIGRATION_MIN_SOURCE_POP = 1250
 
 
 @njit(fastmath=False, nogil=True, parallel=True, cache=True)
@@ -655,6 +659,11 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
             max_spare_edge_cap[rt] = spare
 
     pop_sum_by_r = np.bincount(state.pop_region_id, weights=state.pop_size, minlength=n_r) if n_p > 0 else np.zeros(n_r, dtype=np.float64)
+    # Jobs and residents per region and profession (residents of an airless region change only in its own turn below)
+    jobs_by_r = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int64)
+    np.add.at(jobs_by_r, state.bldg_region_id, state.bldg_job_slots)
+    people_by_r = np.zeros((n_r, PROFESSION_COUNT), dtype=np.int64)
+    np.add.at(people_by_r, (state.pop_region_id, state.pop_profession), state.pop_size)
     # Earth worker pops per owner country, ascending pop index (membership cannot change in this loop:
     # migrants only land in airless regions and new pops lie beyond n_p).
     src_cands: dict[int, list[int]] | None = None
@@ -696,9 +705,19 @@ def _stage8_apply_generations_and_migration_serial(state: SimState) -> None:
                 if prof not in (PROF_ENGINEER, PROF_MACHINIST, PROF_LABORER):
                     continue
                 src_cands.setdefault(owner_py[pr], []).append(p)
+        # Send the worker profession the base lacks most, if a source cohort can spare anyone (ties: lower id).
+        # The largest cohort alone is always laborers: Bennu got 1,700 of them for 80 jobs, its machinist and
+        # miner jobs stayed empty for good, and it died out (docs/colony_longrun_collapse_r1_report.md).
+        cands = src_cands.get(oc, ())
+        open_jobs = jobs_by_r[r] - people_by_r[r]
+        profs = {int(state.pop_profession[p]) for p in cands if int(state.pop_size[p]) >= MIGRATION_MIN_SOURCE_POP}
+        if profs:
+            wanted = min(profs, key=lambda q: (-open_jobs[q], q))
+            if open_jobs[wanted] > 0:
+                cands = [p for p in cands if int(state.pop_profession[p]) == wanted]
         src_p = -1
         best_sz = 0
-        for p in src_cands.get(oc, ()):
+        for p in cands:
             sz = int(state.pop_size[p])
             if sz > max(1000, best_sz):
                 best_sz = sz

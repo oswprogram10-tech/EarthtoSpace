@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
-from test_m5b_power_rules import _core, _week  # noqa: E402
+from test_m5b_power_rules import REVIEW_START, _core, _week  # noqa: E402
 from test_plant_cause_r4 import AS_ORDERED, Site  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
@@ -91,7 +91,7 @@ def test_a_partial_receipt_never_looks_like_a_full_one():
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def w197(request):
     core = _core(request.param, seed=1000)
-    for _ in range(197):
+    for _ in range(REVIEW_START[request.param]):
         _week(core)
     return Site(core)
 

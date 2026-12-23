@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
-from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
+from test_m5b_power_rules import REVIEW_START, _core, _reactor, _week  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
 from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_LIFE_SUPPORT, TIER_POWER  # noqa: E402
@@ -41,11 +41,11 @@ NEUTRAL = "기록만으로 알 수 없음"
 
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def w197(request):
-    """The review's own run: 197 AI weeks. Tests work on copies."""
+    """The review's own run up to its "W198" (REVIEW_START). Tests work on copies."""
     core = _core(request.param, seed=1000)
-    for _ in range(197):
+    for _ in range(REVIEW_START[request.param]):
         _week(core)
-    assert int(core.state.current_week) == 197
+    assert int(core.state.current_week) == REVIEW_START[request.param]
     return request.param, core
 
 
@@ -85,11 +85,11 @@ def test_p1_money_ran_out_beside_a_store_that_was_never_short(w197):
     k = _slot(st, b)
     order, got, left = float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]), float(st.region_stockpile[r, SP])
     assert order == pytest.approx(4.5) and got + left == pytest.approx(5.0) and got < order
-    if on:  # the review's figures
+    if on:  # the figures of this start (the review saw 1.405640, 3.594360 and 1153.159366 at its own W198)
         price = float(st.market_current_price[int(st.region_market_id[r]), FUEL])
-        assert (got, left, price) == pytest.approx((1.405640, 3.594360, 1153.159366), abs=1e-5)
+        assert (got, left, price) == pytest.approx((1.490350, 3.509650, 1087.614830), abs=1e-5)
         assert left < order  # what fooled R1: the store after the plant took its share
-        assert "주문 4.5 중 1.406 받음" in _line(st, r, b) and "주말 비축 3.594" in _line(st, r, b)
+        assert "주문 4.5 중 1.49 받음" in _line(st, r, b) and "주말 비축 3.51" in _line(st, r, b)
     line = _line(st, r, b)
     assert pc.why_short(st, r, b, k) == pc.CASH
     assert CASH in line and STORE not in line and "주말 시설 현금" in line and "다음 주 발전이 줄어듦" in line
@@ -139,7 +139,7 @@ def test_p2_the_dark_week_keeps_its_reason_after_the_next_order_succeeded(w197):
     assert float(el[0]) == pytest.approx(360.0) and float(st.bldg_submitted_in_qty[b].sum()) == 0.0
     lines = pc.base_lines(st, r)
     assert len(lines) == 1 and "살 돈이 없어 주문하지 못함" in lines[0] and "다음 주 발전이 줄어듦" in lines[0]
-    assert "주말 시설 현금 $5,329(구매할 때의 돈과 다름)" in lines[0]  # not the $1 it had when it ordered
+    assert "주말 시설 현금 $5,332(구매할 때의 돈과 다름)" in lines[0]  # not the $1 it had when it ordered
     _week(core)  # W199: dark
     el = st.region_local_goods[r, LOCAL_ELECTRICITY]
     assert float(el[0]) == 0.0 and float(el[1]) == pytest.approx(190.0)

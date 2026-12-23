@@ -36,6 +36,12 @@ FUEL = int(GOOD_ID_BY_CODE["goods.nuclear_fuel"])
 EUR = 2
 
 
+# Seed 1000, all AI: ticks already done when the reviews' two weeks ("W198/W199" in the tests below and in test_plant_cause_*)
+# begin. The fuel price jumps fourfold in the first of them with the power rules on and in the second with them off. It was
+# 197 for both until settlers came by the profession a base lacks (COLONY-R1), which moved every later cargo.
+REVIEW_START = {True: 230, False: 229}
+
+
 def _core(rules: bool | None = True, seed: int = 42, **kw) -> SimulationCore:
     core = SimulationCore.load_scenario(S2035, seed=seed, m5b_power=rules, **kw)
     core.set_player_country(0)
@@ -366,15 +372,16 @@ def test_a_price_jump_alone_does_not_starve_arcadia(tab):
     st = core.state
     r = af.base_region(st)
     m, jump = int(st.region_market_id[r]), False
-    for w in range(200):
+    start = 301  # another fourfold jump (228.9 -> 920.6), with a full store
+    for w in range(start + 3):
         old = float(st.market_current_price[m, FUEL])
         _week(core)
-        if w in (197, 198) and float(st.market_current_price[m, FUEL]) > 3 * old:
+        if w in (start, start + 1) and float(st.market_current_price[m, FUEL]) > 3 * old:
             v = af.flow_view(core)
             assert next(g for g in v.goods if g.good_id == FUEL).stock > 800
             assert v.facilities[0].input_ratio == pytest.approx(1.0)
             jump = True
-        if w in (198, 199):
+        if w in (start + 1, start + 2):
             assert af.flow_view(core).row.systems[0][2] == 0.0 and st.region_local_goods[r, LOCAL_ELECTRICITY, 3] == 0.0
     assert jump
 
