@@ -77,7 +77,16 @@ jobs:
             tests/test_region_edit_ui.py \
             tests/test_region_edit_ui_integration.py \
             tests/test_m5b_procurement_guard_layout.py \
-            tests/test_m5b_procurement_guard_window.py
+            tests/test_m5b_procurement_guard_window.py \
+            tests/test_window_fit.py \
+            tests/test_small_screen_window.py \
+            tests/test_life_support_strip.py \
+            tests/test_plant_cause.py \
+            tests/test_plant_cause_r2.py \
+            tests/test_plant_cause_r4.py \
+            tests/test_plant_cause_r5.py \
+            tests/test_plant_cause_r6.py \
+            tests/test_plant_cause_r7.py
 
       - name: Upload UI test report
         if: always()
@@ -106,6 +115,9 @@ jobs:
         run: |
           pytest -v tests/test_build_m1_app.py tests/test_m2_playable.py -k "packaging"
           python -m py_compile build/m1_app.py build/m2_app.py build/numba_cache.py
+
+      - name: Whole game window at 100, 125 and 150 % with the Windows fonts
+        run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py
 
   # C-PR-CI-01: build the M2 PyInstaller onedir exactly as build/build_windows.ps1 -Tool pyinstaller does
   # (without its full pytest and Inno Setup steps) and probe the real EXE without user input.

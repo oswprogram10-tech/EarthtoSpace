@@ -54,6 +54,9 @@ VIEW_LAYER_GLOBE = 100  # not a region layer (LAYER_* are 0..3)
 EARTH_GEO_DIR = Path(__file__).resolve().parents[2] / "assets" / "maps" / "earth"
 
 
+OUTLINER_NARROW = 220  # 260 wherever it fits; narrower only below about 1300 px (1920x1080 at 150 %: 1280)
+
+
 @dataclasses.dataclass(frozen=True)
 class MapDetail:
     """SB-05: a map-only detail shown read-only in the region panel (never simulated)."""
@@ -67,6 +70,27 @@ class MapDetail:
 # with the fixed rail (104), panel host (420) and outliner (260) made the window at least 1295 px wide: wider than the 1280 px a
 # 1920 px desktop leaves at 150 %. 400 px is below the lens bar's own minimum (429), so the lens bar now sets the width.
 VIEW_MIN_W, VIEW_MIN_H = 400, 340
+
+
+class _CenterBox(QWidget):
+    """The map column asks for no more than its smallest width, so on a narrow screen only the outliner gives way."""
+
+    def sizeHint(self):  # noqa: N802 (Qt API)
+        return self.minimumSizeHint()
+
+
+class _PanelStack(QStackedWidget):
+    """The smallest height counts the life-support strip of a space base while it is hidden as well: choosing another
+    region never changes the smallest window (tests/test_life_support_strip.py)."""
+
+    def minimumSizeHint(self):  # noqa: N802 (Qt API)
+        size = super().minimumSizeHint()
+        for page in self.findChildren(RegionInspectorPanel):
+            strip = page._space_strip
+            if strip.isHidden():
+                whole = page.minimumSizeHint().height() + strip.minimumSizeHint().height() + page.layout().spacing()
+                size.setHeight(max(size.height(), whole))
+        return size
 
 
 class MainWindow(QMainWindow):
@@ -119,7 +143,7 @@ class MainWindow(QMainWindow):
         self._panel_host.setFixedWidth(420)
         ph_layout = QVBoxLayout(self._panel_host)
         ph_layout.setContentsMargins(4, 4, 4, 4)
-        self._panel_stack = QStackedWidget()
+        self._panel_stack = _PanelStack()
         self.region_inspector = RegionInspectorPanel()
         self.space_agency_panel = SpaceAgencyPanel()
         self.market_panel = MarketLogisticsPanel()
@@ -132,7 +156,7 @@ class MainWindow(QMainWindow):
         body.addWidget(self._panel_host)
 
         # Center Viewport + bottom-right lens overlay bar
-        center_box = QWidget()
+        center_box = _CenterBox()
         c_layout = QVBoxLayout(center_box)
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(4)
@@ -364,7 +388,8 @@ class MainWindow(QMainWindow):
     def _build_right_outliner(self) -> QFrame:
         out = QFrame()
         out.setObjectName("RightOutliner")
-        out.setFixedWidth(260)
+        out.setMinimumWidth(OUTLINER_NARROW)
+        out.setMaximumWidth(260)
         lay = QVBoxLayout(out)
         lay.setContentsMargins(8, 8, 8, 8)
         lay.setSpacing(6)

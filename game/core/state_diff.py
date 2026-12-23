@@ -37,6 +37,7 @@ from game.core.constants import (
 )
 from game.core.display_names import region_display_name as _region_display_name
 from game.core.engine import SimulationCore
+from game.core.plant_cause import base_lines as _support_causes
 from game.core.state import SimState
 from game.core.week_label import week_date as _week_date
 from game.economy.cargo_eta import cargo_eta as _cargo_eta
@@ -265,6 +266,8 @@ class RegionSummary:
     # without reading the simulation state again (which waits for a running week).
     region_uid: int = -1
     province_uids: tuple[int, ...] = ()
+    # ETS-M4-POWER-OUTAGE-CAUSE-R1: why this space base's support plants ran short last week
+    support_causes: tuple[str, ...] = ()
     # ETS-M5C-POLICY-UI-TRUTH-R1: another country's unexplored space site (polity_foundation.site_shown). Only its name,
     # place and natural facts are filled in; owner, market, people, facilities and goods are left out of the screen data.
     hidden: bool = False
@@ -1053,6 +1056,7 @@ def build_state_diff(
                 local_goods=lg_entries,
                 region_uid=int(st.region_uid[r]),
                 province_uids=tuple(int(u) for u in prov_uid[prov_order[prov_lo[r]:prov_hi[r]]]),
+                support_causes=_support_causes(st, r) if is_space and r_pop_sum > 0 and not hidden else (),
                 hidden=hidden,
             )
         )

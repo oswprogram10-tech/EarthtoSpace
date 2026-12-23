@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections.abc import Callable
 
 import numpy as np
@@ -814,6 +815,8 @@ class RegionInspectorPanel(QWidget):
         explored_txt = "탐사 완료" if r.explored else "미탐사 (우주국 탐사선 필요)"
         # ETS-M5B-POWER-RULES-R1: one short line while the opt-in power rules are on; nothing at all when they are off
         rules = f"<b>{self._diff.power_rules}</b><br>" if self._diff.power_rules else ""
+        # ETS-M4-POWER-OUTAGE-CAUSE-R1: which support plant ran short last week and why; nothing when all of them ran
+        causes = "".join(f"<br>⚠ {html.escape(line)}" for line in r.support_causes)
         if r.hidden:  # nothing but the place itself is known
             # through the same helper as every other overview text, so the label is sized for this shorter text
             # (game/ui/wrap_fit.py); the full text below is never set for such a site, not even for a moment
@@ -828,7 +831,7 @@ class RegionInspectorPanel(QWidget):
                 f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
                 f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
                 f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
-                f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%"
+                f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%{causes}"
                 + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
             )
 
