@@ -236,3 +236,35 @@ def test_the_two_tools_tell_a_lost_first_cargo_from_a_first_delivery(tmp_path):
     assert any(x["lost"] for x in book.cargo.values()) and came
     assert watch.seen["first_delivery"] == min(x["landed"] for x in came if x["accepted"] > 0.0)
     assert book.errs == [] and [e for e in watch.errs if "수송량" not in e] == []
+
+
+def test_every_world_at_once_reopened_ends_the_same_cargo():
+    """35 bases in one game (short trips, no crew yet), saved while cargo is on its way and played on to the end twice."""
+    x = cmp.together("USA", 1000, "A", 420, False, 8 / 37, 60, 0.25, 0.2, save_at=300)
+    assert x["reopened"] is True and x["reopened_same_cargo"] is True and x["n_errors"] == 0, x["errors"]
+    c = x["base_cargo"]
+    assert c["positive"] > 100 and c["lost"] == 0 and c["landed"] == c["positive"] + c["landed_full_store"]
+    assert c["nominal"] == pytest.approx(c["accepted"] + c["overflow"], rel=1e-9)
+
+
+def test_the_slot_diagnosis_reads_only(tmp_path):
+    from tools import m5b_cargo_slots as slots
+
+    x = slots.play(1000, 4, 60, ai=False)
+    core = engine.SimulationCore.load_scenario(flow.SCENARIO, seed=1000)
+    core.set_player_country(4)
+    for _ in range(60):
+        core.step_week()
+    assert x["hash"] == core.get_state_hash() and x["errors"] == [] and x["accounted"] is True
+    # a longer table whose new rows count as used: week after week the very same game while the old rows are enough
+    longer = copy.deepcopy(core)
+    slots.longer(longer.state, 4096)
+    a, b, n = core.state, longer.state, int(core.state.escrow_status.shape[0])
+    for _ in range(80):
+        core.step_week()
+        longer.step_week()
+        assert np.count_nonzero(a.escrow_status == ESCROW_IN_TRANSIT) < n
+    for k, v in vars(a).items():
+        if isinstance(v, np.ndarray):
+            w = getattr(b, k)
+            assert np.array_equal(v, w[:n] if k in slots._columns(a) else w, equal_nan=v.dtype.kind == "f"), k
