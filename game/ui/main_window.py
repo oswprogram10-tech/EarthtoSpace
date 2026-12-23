@@ -1128,13 +1128,15 @@ class MainWindow(QMainWindow):
     def _on_timeline_changed(self, timeline: int) -> None:
         self._ui_timeline = int(timeline)
         self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
+        self.politics_panel.expect_load_generation(int(timeline))  # M5C: the old game's regions are not the loaded game's
 
     def _enqueue_ui_command(self, cmd) -> None:
-        """Every panel command goes to the worker; a construction order is stamped with the load generation of the game
-        on screen when it was clicked (ETS-M5B-LOAD-CONSTRUCTION-R4), unless its panel already did."""
-        from game.core.commands import BuildModuleCommand
+        """Every panel command goes to the worker; a construction order (ETS-M5B-LOAD-CONSTRUCTION-R4), a region release and
+        an independence crisis answer (ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1) are stamped with the load generation of the
+        game on screen when they were clicked, unless the panel already did."""
+        from game.core.commands import BuildModuleCommand, ReleaseRegionCommand, ResolveIndependenceCommand
 
-        if isinstance(cmd, BuildModuleCommand) and int(cmd.timeline) < 0:
+        if isinstance(cmd, (BuildModuleCommand, ReleaseRegionCommand, ResolveIndependenceCommand)) and int(cmd.timeline) < 0:
             cmd = dataclasses.replace(cmd, timeline=int(self._ui_timeline))
         self._clear_refusal_notice()
         self.worker.enqueue_command(cmd)
