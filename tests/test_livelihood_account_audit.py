@@ -623,6 +623,8 @@ def _mutated(case, off, on):
     except lpm.NotApplicable:
         if case.startswith("R8W6"):  # needs a second checkpoint after week 0
             assert sum(1 for c in on["checkpoints"] if c > 0) < 2
+        elif case.startswith("R10G_intersection"):  # needs the report of the week before the first checkpoint
+            assert str(int(lpm.first_cp(on)) - 1) not in on["reports"]
         else:  # R9 0-person cases need a real traced row with 0 people at stage 3
             assert case.startswith("R9X") and not _has_zero_row(on)
         return None
@@ -641,7 +643,8 @@ def test_mutation_tool_reports_every_case(tmp_path, long_pair):
     res = lpm.run_cases({"w53": long_pair})
     assert len(res) == 1 + len(lpm.CATALOG) + len(lpm.VALID) and all(r["ok"] for r in res)
     assert res[0]["case"] == "unchanged" and res[0]["result"] == "pass"
-    assert [r["result"] for r in res if r["case"] in lpm.VALID] == ["pass"] * len(lpm.VALID)
+    assert all(r["result"] == "pass" or (r["result"] == "n/a" and r["case"] == "V10_moved_every_trace")
+               for r in res if r["case"] in lpm.VALID)
 
 
 def test_a_malformed_value_is_a_structured_rejection_not_a_crash(long_pair):
@@ -870,7 +873,9 @@ def test_r9_real_zero_person_traced_row_passes_through_the_cli(tmp_path, real260
 @pytest.mark.parametrize("case", sorted(lpm.CATALOG))
 def test_r9_every_case_is_rejected_on_the_real_260_week_pair(tmp_path, real260, case):
     m = _mutated(case, *real260)
-    assert m is not None  # two checkpoints after week 0 and a real 0-person traced row: every case applies
+    # two checkpoints after week 0 and a real 0-person traced row: every case applies but the R10 intersection cases
+    # (a long run has no report for week 51; see test_r10_unknown_split_is_labelled_not_concluded)
+    assert m is not None or case.startswith("R10G_intersection")
     if m is None:
         return
     rc, probs = lpm.parity_of(*m, tmp_path)
@@ -901,14 +906,20 @@ def test_r9_valid_partial_basis_world_passes_and_says_what_it_cannot_prove(tmp_p
         assert any("may be matched or not" in x for x in la.evidence_not_verified(b))
 
 
-def test_r9_real_two_uid_run_without_benchmarks_is_rejected(tmp_path_factory, tmp_path):
-    """The real AI-on 52-week run tracing UID 3678 and 2758 (both GBR farmers): passes; both benchmarks removed and
-    900,000 wage each (sum 1,800,000 > GBR:FARMER 1,551,659.12) is rejected, as is the removal alone."""
+@pytest.fixture(scope="module")
+def real_two52(tmp_path_factory):
+    """The real AI-on 52-week pair tracing UID 3678 (4,294 people) and UID 2758 (15,350), both GBR farmers."""
     d = tmp_path_factory.mktemp("two52")
     base = ["--weeks", "52", "--seed", "42", "--track-uid", "3678", "--track-uid", "2758"]
     assert la.main(base + ["--no-audit", "--out", str(d / "off.json")]) == 0
     assert la.main(base + ["--out", str(d / "on.json")]) == 0
-    off, on = (json.loads((d / f).read_text(encoding="utf-8")) for f in ("off.json", "on.json"))
+    return tuple(json.loads((d / f).read_text(encoding="utf-8")) for f in ("off.json", "on.json"))
+
+
+def test_r9_real_two_uid_run_without_benchmarks_is_rejected(tmp_path, real_two52):
+    """The real AI-on 52-week run tracing UID 3678 and 2758 (both GBR farmers): passes; both benchmarks removed and
+    900,000 wage each (sum 1,800,000 > GBR:FARMER 1,551,659.12) is rejected, as is the removal alone."""
+    off, on = real_two52
     assert _parity_of(tmp_path, off, on) == (0, [])
     b = on["livelihood"]["52"]
     assert b["global"]["people"] == b["global"]["staple_per1000"]["people_with_initial_benchmark"] == 21781274
@@ -921,6 +932,102 @@ def test_r9_real_two_uid_run_without_benchmarks_is_rejected(tmp_path_factory, tm
                 lpm._set_total(v, "wage", wage)
         rc, probs = _parity_of(tmp_path, off, x)
         assert rc == 1 and any("without an initial benchmark hold 19644 people" in p for p in probs), probs[:2]
+
+
+# ---- R10 (Windows R9 review P2): the country x farmer/other groups, and a grid over where unmatched people are ----
+_LEVEL_TEXT = {"world": "but global has only", "country": "but by_country.", "profession": "but farm_vs_other.",
+               "intersection": "(stage 3, from report week"}
+
+
+def _grid_pairs(real52, long_pair, real260):
+    return {"52w_ai": real52["ai"], "52w_noai": real52["noai"], "53w_long": long_pair, "260w_noai": real260}
+
+
+@pytest.mark.parametrize("pair", ["52w_ai", "52w_noai", "53w_long", "260w_noai"])
+@pytest.mark.parametrize("case", sorted(lpm.JOINT_GRID))
+def test_r10_grid_is_rejected_at_the_short_level(tmp_path, real52, long_pair, real260, pair, case):
+    """Unmatched people placed so that exactly one level is short for traced rows without a benchmark (one row or
+    two; capacity zero or positive). Each case must be rejected by the people count of that level; a case that needs
+    the stage-3 country x farmer/other split is n/a only where the pair has no report for the week before."""
+    off, on = _grid_pairs(real52, long_pair, real260)[pair]
+    try:
+        a, b = lpm.CATALOG[f"R10G_{case}"][2](copy.deepcopy(off), copy.deepcopy(on))
+    except lpm.NotApplicable as e:
+        assert lpm.JOINT_GRID[case][2] and str(int(lpm.first_cp(on)) - 1) not in on["reports"], str(e)
+        return
+    rc, probs = lpm.parity_of(a, b, tmp_path)
+    level = case.split("_")[0]
+    assert rc == 1 and _LEVEL_TEXT[level] in probs[0] and "without an initial benchmark hold" in probs[0], probs[:2]
+
+
+@pytest.mark.parametrize("pair", ["52w_ai", "52w_noai", "53w_long", "260w_noai"])
+@pytest.mark.parametrize("case", [k for k in lpm.VALID if k.startswith("V10")])
+def test_r10_coherent_unmatched_rows_pass(tmp_path, real52, long_pair, real260, pair, case):
+    """A traced row that really is unmatched (taken out of the matched rows and of every benchmark, at every
+    checkpoint), alone or with unmatched people elsewhere, is valid data."""
+    off, on = _grid_pairs(real52, long_pair, real260)[pair]
+    try:
+        a, b = lpm.VALID[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    except lpm.NotApplicable:
+        assert case == "V10_moved_every_trace" and pair != "260w_noai"
+        return
+    assert lpm.parity_of(a, b, tmp_path) == (0, [])
+
+
+@pytest.mark.parametrize("pair", ["53w_long", "260w_noai"])
+@pytest.mark.parametrize("case", ["intersection_zero_single", "intersection_short_joint", "country_zero_single"])
+def test_r10_unknown_split_is_labelled_not_concluded(tmp_path, real52, long_pair, real260, pair, case):
+    """Without a report for the week before, the country x farmer/other split at stage 3 is not identified: an
+    intersection-only shortage applied at every checkpoint cannot be concluded and is listed, unless a later
+    checkpoint has that report (53-week run: week 53, report 52). A country shortage is still rejected."""
+    off, on = _grid_pairs(real52, long_pair, real260)[pair]
+    pl, joint, _ = lpm.JOINT_GRID[case]
+    b = copy.deepcopy(on)
+    lpm.joint_case(pl, joint, False, every=True)(b)
+    probs = la.parity_problems(off, b)
+    if case.startswith("country"):
+        assert probs and _LEVEL_TEXT["country"] in probs[0]
+    elif pair == "53w_long":  # week 53 has report 52: identified there
+        assert probs and "livelihood[53]" in probs[0] and _LEVEL_TEXT["intersection"] in probs[0], probs[:2]
+    else:
+        assert probs == []
+        assert any("livelihood[52]: country x farmer/other groups at stage 3 not identified" in x
+                   for x in la.evidence_not_verified(b))
+
+
+def test_r10_windows_joint_case_on_the_real_two_uid_run(tmp_path, real_two52):
+    """Windows R9 review: UID 2758 unmatched (so GBR x FARMER has 15,350 people without a benchmark), unmatched people
+    like UID 3678 placed in another country's farmers and in GBR's other professions (GBR and all farmers then have
+    19,644), and UID 3678's benchmark removed in its row: 19,644 > 15,350 must be rejected; each row alone fits."""
+    off, on = real_two52
+    b = copy.deepcopy(on)
+    lpm.move_unmatched(b, "2758")
+    v = b["livelihood"]["52"]["tracked_uids"]["3678"]
+    for where in ("profession_outside", "country_outside"):
+        lpm.slice_unmatched(b, "52", lpm._capacity_row(b, "52", v, where, 4294), 4294, like=v)
+    assert lpm.parity_of(off, b, tmp_path) == (0, [])  # coherent so far: 2758 is simply unmatched
+    lpm._drop_basis(v["staple_per1000"])
+    rc, probs = lpm.parity_of(off, b, tmp_path)
+    assert rc == 1 and "hold 19644 people, but GBR x FARMER (stage 3, from report week 51) has only 15350" in probs[0]
+    c = copy.deepcopy(on)  # both rows really unmatched: valid
+    lpm.move_unmatched(c, "2758")
+    lpm.move_unmatched(c, "3678")
+    assert lpm.parity_of(off, c, tmp_path) == (0, [])
+
+
+def test_r10_stage3_split_needs_the_same_countries_and_people(real52):
+    off, on = real52["ai"]
+    b, prev = on["livelihood"]["52"], on["reports"]["51"]
+    split, why = la._stage3_split(b, prev)
+    assert why == "" and split["GBR"]["FARMER"][0] == 8477377
+    assert la._stage3_split(b, None)[0] is None
+    moved = copy.deepcopy(prev)  # a region changing hands in the tick shows as other people per country
+    moved["by_country"]["GBR"]["all"]["people"] -= 1
+    assert la._stage3_split(b, moved) == (None, "country GBR has other people or cohorts than in the report of the "
+                                                "week before")
+    gone = copy.deepcopy(prev)
+    gone["by_country"]["GBR"]["all"]["people"] = 0
+    assert la._stage3_split(b, gone)[0] is None
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():

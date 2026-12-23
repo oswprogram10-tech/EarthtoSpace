@@ -1443,7 +1443,39 @@ def _bench_eq_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
         ev.close(sum(v[k] for v in vals), w.get(k, 0), f"{path}.{k}", what, rel=1e-9)
 
 
-def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=None, traces=None) -> None:
+def _stage3_split(b: dict, prev) -> tuple[dict | None, str]:
+    """R10: the people and cohorts of each country x {FARMER, OTHER} at stage 3 of a tick, from the report of the week
+    before. Stages 1-2 do not touch pop rows; only the week's commands (applied before stage 1, e.g. a region split)
+    and end-of-tick ownership (used by the livelihood block) can make the stage-3 rows differ from that report's rows.
+    The split is used only if every country has the same people and cohorts in both, and the farmer total too;
+    otherwise it is not identified. (A same-size exchange between countries cannot be excluded: see the report.)"""
+    if not isinstance(prev, dict) or not isinstance(prev.get("by_country"), dict):
+        return None, "no report for the week before (long runs report only checkpoints)"
+    pc = prev["by_country"]
+    live = {c for c, v in b["by_country"].items() if v.get("people")}
+    plive = {c for c, v in pc.items() if isinstance(v, dict) and isinstance(v.get("all"), dict) and v["all"].get("people")}
+    if live != plive:
+        return None, "its countries with people differ from the report of the week before (ownership changed)"
+    split = {}
+    for c in sorted(live):
+        v, r = b["by_country"][c], pc[c]
+        if (r["all"].get("people"), r["all"].get("cohorts")) != (v["people"], v["cohorts"]):
+            return None, f"country {c} has other people or cohorts than in the report of the week before"
+        split[c] = {}
+        for grp in (GROUP_FARM, GROUP_OTHER):
+            x = r.get(grp)
+            if not (isinstance(x, dict) and _nonneg_int(x.get("people")) and _nonneg_int(x.get("cohorts"))):
+                return None, f"the report of the week before has no {grp} row for {c}"
+            split[c][grp] = (x["people"], x["cohorts"])
+    farm = b["farm_vs_other"][GROUP_FARM]
+    if sum(split[c][GROUP_FARM][0] for c in split) != farm["people"] \
+            or sum(split[c][GROUP_FARM][1] for c in split) != farm["cohorts"]:
+        return None, "the farmer total differs from the report of the week before"
+    return split, ""
+
+
+def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=None, traces=None,
+                   prev_report=None) -> None:
     path = f"livelihood[{key}]"
     need = {"global", "matched_initial_uids", "farm_vs_other", "farm_vs_other_matched", "by_country", "by_profession",
             "by_country_profession_matched", "tracked_uids", "stage7_to_cohorts_empty_at_stage3",
@@ -1643,6 +1675,31 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
         else:
             ev.not_verified(f"{tp}: {gname} has matched people without an initial benchmark, so a traced cohort without "
                             "one may be matched or not; it is bounded by people without a benchmark and the whole group")
+    # R10: the same bound for the country x {FARMER, OTHER} groups (people and cohorts at stage 3 from the report of the
+    # week before, when identified): their matched rows fit in them, and traced rows without a benchmark fit in their
+    # people without one (people - benchmark people of its matched rows; benchmark rows are matched rows only)
+    split, why = _stage3_split(b, prev_report)
+    if split is None:
+        ev.not_verified(f"livelihood[{key}]: country x farmer/other groups at stage 3 not identified ({why}); traced "
+                        "rows are bounded by their country, profession and matched row only")
+    else:
+        for c in sorted(split):
+            for grp in (GROUP_FARM, GROUP_OTHER):
+                gname = f"{c} x {grp} (stage 3, from report week {int(key) - 1})"
+                ppl, coh = split[c][grp]
+                mrows = [x for k, x in sorted(cpm.items()) if k.split(":")[0] == c
+                         and (k.split(":")[1] == fn) == (grp == GROUP_FARM) and x.get("people")]
+                mp, mc, mb = (sum(x["people"] for x in mrows), sum(x["cohorts"] for x in mrows),
+                              sum(pb_of(x) for x in mrows))
+                if mp > ppl or mc > coh:
+                    ev.bad(f"{path}.by_country_profession_matched", f"matched rows of {gname} hold {mp} people in {mc} "
+                                                                    f"cohorts, more than the group ({ppl}, {coh})")
+                    continue
+                part = [v for v in nobase if v["country"] == c and (v["profession"] == fn) == (grp == GROUP_FARM)]
+                got = sum(v["people"] for v in part)
+                if part and got > ppl - mb:
+                    ev.bad(tp, f"{len(part)} traced cohort(s) without an initial benchmark hold {got} people, but "
+                               f"{gname} has only {ppl - mb} people without one ({ppl} - {mb})")
     # R9: every traced cohort of country c and profession q is in the matched row c:q or in the unmatched part of c
     # (and of q); this holds whether or not its benchmark is known
     for cq in sorted({f"{v['country']}:{v['profession']}" for v in tr}):
@@ -1926,7 +1983,8 @@ def _evidence(rep: dict, role: str) -> _Ev:
         tracked: list = []
         traces: dict = {}
         for k in want_l:
-            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k), rep["initial_uids"], traces)
+            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k), rep["initial_uids"], traces,
+                           rep["reports"].get(str(int(k) - 1)) if k.isdigit() and int(k) > 0 else None)
         if any(t != tracked[0] for t in tracked):
             ev.bad("livelihood", "tracked UIDs differ between checkpoints")
         if not ev.probs:

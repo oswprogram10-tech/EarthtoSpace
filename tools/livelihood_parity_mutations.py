@@ -535,12 +535,185 @@ def _live_row_emptied(r):
 
 
 def coherent_partial_basis_pair(off, on):
-    return _on(coherent_partial_basis)(off, on)
+    """The coherent partial-basis world on copies (the inputs are left unchanged)."""
+    return _on(coherent_partial_basis)(copy.deepcopy(off), copy.deepcopy(on))
+
+
+# R10 (Windows R9 review): unmatched capacity placed in chosen groups, coherently, and traced rows without a benchmark.
+# A "slice" is an anonymous unmatched part taken from a matched country x profession row (proportional values, one
+# cohort); a "move" makes a traced row itself unmatched (its values leave the matched groups, its benchmark every
+# group), at every checkpoint. Both keep every table consistent; they change only who is matched.
+def _reduce(a: dict, sv: dict, full: bool) -> None:
+    """Take the totals `sv` out of group `a`: everything (a matched group) or only the benchmark (a whole group)."""
+    sp, nm, s7 = a["staple_per1000"], a["nominal_per1000"], a["stage7_per1000"]
+    old = la._agg_values(a)
+    pb = sp["people_with_initial_benchmark"] - sv["people_with_initial_benchmark"]
+    if full:
+        ppl, coh = a["people"] - sv["people"], a["cohorts"] - sv["cohorts"]
+        if ppl <= 0 or coh <= 0:
+            raise NotApplicable("the matched group would be left empty")
+        k = 1000.0 / ppl
+        uk = la._undelivered_key(sp)
+        for f in ("target_now", "ordered_after_cash_cap", "delivered_physical", "premarket_cash_order_shortfall"):
+            sp[f] = (old[f"staple.{f}"] - sv[f"staple.{f}"]) * k
+        sp[uk] = (old["staple.undelivered"] - sv["staple.undelivered"]) * k
+        sp["delivered_over_target_now"] = sp["delivered_physical"] / sp["target_now"] if sp["target_now"] > 0 else None
+        for f in ("need_before_cash_cap", "cash_premarket", "basket_spent"):
+            nm[f] = (old[f"nominal.{f}"] - sv[f"nominal.{f}"]) * k
+        for f in la._LEDGER_KINDS:
+            s7[f] = max(0.0, (old[f"stage7.{f}"] - sv[f"stage7.{f}"]) * k)
+        a["sol_premarket_popweighted"] = (old["sol_premarket"] - sv["sol_premarket"]) / ppl
+        a["share_people_order_cut_by_cash"] = min(1.0, max(0.0, (old["people_order_cut"] - sv["people_order_cut"]) / ppl))
+        a["people"], a["cohorts"] = ppl, coh
+    if pb > 0:
+        bt, bd = old["bench.target"] - sv["bench.target"], old["bench.delivered"] - sv["bench.delivered"]
+        sp["people_with_initial_benchmark"] = pb
+        sp["initial_fixed_benchmark"], sp["delivered_matched_initial"] = bt * 1000.0 / pb, bd * 1000.0 / pb
+        sp["delivered_over_initial_benchmark"] = sp["delivered_matched_initial"] / sp["initial_fixed_benchmark"]
+    else:
+        _drop_basis(sp)
+
+
+def _unmatch(r: dict, w: str, c: str, q: str, sv: dict) -> None:
+    """Make the part `sv` of country c, profession q unmatched in block w (and keep the weekly farmer ratio)."""
+    b = r["livelihood"][w]
+    farm = q == la.PROF_NAME_BY_ID[la.PROF_FARMER]
+    grp = la.GROUP_FARM if farm else la.GROUP_OTHER
+    for a in (b["by_country_profession_matched"][f"{c}:{q}"], b["matched_initial_uids"], b["farm_vs_other_matched"][grp]):
+        _reduce(a, sv, full=True)
+    for a in (b["global"], b["by_country"][c], b["by_profession"][q], b["farm_vs_other"][grp]):
+        _reduce(a, sv, full=False)
+    fs = b["farm_vs_other"]["FARMER"].get("staple_per1000", {})
+    r["weekly"][int(w) - 1][7] = la._r(fs.get("delivered_over_initial_benchmark"))
+
+
+def _slice_values(row: dict, people: int, like: dict | None, cohorts: int) -> dict | None:
+    """Totals of an unmatched part of `people` people in `cohorts` cohorts of matched row `row`, per person like row
+    `like` (so only the people capacity can tell it from the traced row) or like `row`; None if `row` cannot hold it."""
+    if row["staple_per1000"]["people_with_initial_benchmark"] != row["people"] or row["cohorts"] <= cohorts \
+            or row["people"] <= people:
+        return None
+    src = like if like is not None else row
+    f = people / src["people"]
+    sv = {k: v * f for k, v in la._agg_values(src).items()}
+    sv.update({"people": people, "cohorts": cohorts, "people_with_initial_benchmark": people})
+    rv = la._agg_values(row)
+    return None if any(sv[k] > rv[k] + 1e-9 * max(1.0, abs(rv[k])) for k in sv) else sv
+
+
+def slice_unmatched(r: dict, w: str, cq: str, people: int, like: dict | None = None, cohorts: int = 1) -> None:
+    sv = _slice_values(r["livelihood"][w]["by_country_profession_matched"][cq], people, like, cohorts)
+    if sv is None:
+        raise NotApplicable(f"matched row {cq} cannot give an unmatched part of {people} people")
+    _unmatch(r, w, *cq.split(":"), sv)
+
+
+def move_unmatched(r: dict, u: str) -> None:
+    """The traced UID becomes an unmatched cohort at every checkpoint where it has people (coherent)."""
+    for w, b in r["livelihood"].items():
+        v = b["tracked_uids"].get(u)
+        if not v or not v.get("people"):
+            continue
+        sv = la._agg_values(v)
+        _unmatch(r, w, v["country"], v["profession"], sv)
+        _drop_basis(v["staple_per1000"])
+
+
+def _capacity_row(r: dict, w: str, v: dict, where: str, people: int, units: int = 1) -> str:
+    """A matched row to slice from: in the traced row's own row ('in_group'), in its country but the other farm/other
+    group ('country_outside'), or in its profession in another country ('profession_outside')."""
+    b = r["livelihood"][w]
+    fn = la.PROF_NAME_BY_ID[la.PROF_FARMER]
+    c, q = v["country"], v["profession"]
+    if where == "in_group":
+        cand = [f"{c}:{q}"]
+    elif where == "country_outside":
+        cand = [k for k in b["by_country_profession_matched"] if k.split(":")[0] == c and (k.split(":")[1] == fn) != (q == fn)]
+    else:
+        cand = [k for k in b["by_country_profession_matched"] if k.split(":")[1] == q and k.split(":")[0] != c]
+    cpm = b["by_country_profession_matched"]
+    cand = sorted((k for k in cand if _slice_values(cpm[k], people, v, units) is not None),
+                  key=lambda k: (-cpm[k]["people"], k))
+    if not cand:
+        raise NotApplicable(f"no matched row '{where}' can give an unmatched part like the traced row ({people} people)")
+    return cand[0]
+
+
+def _copy_trace(r: dict, w: str, u: str, u2: str = "2758") -> None:
+    """A second traced UID key at every checkpoint: a copy of traced row u (only for cases that must be rejected)."""
+    for b in r["livelihood"].values():
+        if u2 in b["tracked_uids"]:
+            raise NotApplicable(f"UID {u2} is already traced")
+        b["tracked_uids"][u2] = copy.deepcopy(b["tracked_uids"].get(u))
+
+
+def needs_stage3_split(r: dict, w: str) -> None:
+    if str(int(w) - 1) not in r["reports"]:
+        raise NotApplicable("the country x farmer/other split at stage 3 needs the report of the week before; this pair "
+                            "has none at the first checkpoint, so the intersection bound is NOT_VERIFIED there")
+
+
+def joint_case(placement: tuple, joint: bool, intersection_only: bool, every: bool = False):
+    """Grid case: unmatched capacity placed per `placement` (each (where, units of one traced row's people)), then
+    the traced row (and, if joint, a copy as a second UID) stripped of its benchmark in the row only; at the first
+    checkpoint, or (every=True) at every checkpoint where the row has people, so that no other week contradicts it."""
+    def g(r):
+        w0 = first_cp(r)
+        if intersection_only:
+            needs_stage3_split(r, w0)
+        u = tracked_row(r, w0)
+        if joint:
+            _copy_trace(r, w0, u)
+        for w in (sorted(r["livelihood"], key=int) if every else [w0]):
+            v = r["livelihood"][w]["tracked_uids"].get(u)
+            if not v or not v.get("people"):
+                continue
+            n = v["people"]
+            for where, units in placement:
+                slice_unmatched(r, w, _capacity_row(r, w, v, where, n * units, units), n * units, like=v, cohorts=units)
+            for k in ([u, "2758"] if joint else [u]):
+                _drop_basis(r["livelihood"][w]["tracked_uids"][k]["staple_per1000"])
+    return g
+
+
+# (level whose capacity is short, placement, joint, only the intersection is short)
+JOINT_GRID = {
+    "world_zero_single": ((), False, False),
+    "world_zero_joint": ((), True, False),
+    "country_zero_single": ((("profession_outside", 1),), False, False),
+    "profession_zero_single": ((("country_outside", 1),), False, False),
+    "intersection_zero_single": ((("profession_outside", 1), ("country_outside", 1)), False, True),
+    "intersection_zero_joint": ((("profession_outside", 2), ("country_outside", 2)), True, True),
+    "intersection_short_joint": ((("in_group", 1), ("profession_outside", 1), ("country_outside", 1)), True, True),
+    "country_short_joint": ((("in_group", 1), ("profession_outside", 1)), True, False),
+    "profession_short_joint": ((("in_group", 1), ("country_outside", 1)), True, False),
+}
+
+
+def _moved(extra: tuple = (), all_traces: bool = False):
+    def g(r):
+        w = first_cp(r)
+        u = tracked_row(r, w)
+        v = r["livelihood"][w]["tracked_uids"][u]
+        for where, units in extra:
+            n = v["people"] * units
+            slice_unmatched(r, w, _capacity_row(r, w, v, where, n, units), n, like=v, cohorts=units)
+        us = [k for k, x in sorted(r["livelihood"][w]["tracked_uids"].items()) if x and x.get("people")] if all_traces \
+            else [u]
+        if all_traces and len(us) < 2:
+            raise NotApplicable("needs two traced UIDs with people")
+        for k in us:
+            move_unmatched(r, k)
+    return g
 
 
 # name: expected-to-pass transformation (genuine-shaped data the checks must not reject)
 VALID = {
     "V9_coherent_partial_basis": ("R9 valid", "ON", _on(coherent_partial_basis)),
+    "V10_moved_single": ("R10 valid", "ON", _on(_moved())),
+    "V10_moved_single_with_capacity_elsewhere": ("R10 valid", "ON",
+                                                 _on(_moved((("profession_outside", 1), ("country_outside", 1))))),
+    "V10_moved_every_trace": ("R10 valid", "ON", _on(_moved(all_traces=True))),
 }
 
 
@@ -607,6 +780,7 @@ CATALOG = {
     "R9X4_zero_row_with_holdings": ("R9 extra", "ON", _on(_zero_row_with_holdings)),
     "R9X5_zero_row_other_country": ("R9 extra", "ON", _on(_zero_row_other_country)),
     "R9X6_zero_rows_beyond_empty_count": ("R9 extra", "ON", _on(_zero_rows_beyond_count)),
+    **{f"R10G_{k}": ("R10 grid", "ON", _on(joint_case(*v))) for k, v in JOINT_GRID.items()},
 }
 
 
@@ -650,7 +824,12 @@ def run_cases(pairs: dict, names: list[str] | None = None) -> list[dict]:
                             "first_problem": probs[:1]})
             if names is None:
                 for name, (origin, role, f) in VALID.items():
-                    a, b = f(copy.deepcopy(off), copy.deepcopy(on))
+                    try:
+                        a, b = f(copy.deepcopy(off), copy.deepcopy(on))
+                    except NotApplicable as e:
+                        out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "n/a",
+                                    "ok": True, "result": "n/a", "first_problem": [str(e)]})
+                        continue
                     rc, probs = parity_of(a, b, work)
                     out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "pass",
                                 "ok": rc == 0, "result": "pass" if rc == 0 else "rejected", "first_problem": probs[:1]})
