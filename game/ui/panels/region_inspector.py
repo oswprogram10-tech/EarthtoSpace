@@ -33,6 +33,7 @@ from game.economy.life_support_account import panel_text as _ls_text
 from game.geo import region_edit
 from game.space import supply_readiness as _supply
 from game.ui.construction_press import ConstructionPressGuard
+from game.ui.stale_input import ReplacedViewGate
 from game.ui.panels import arcadia_tab as _arcadia_tab
 from game.ui.panels.life_support_strip import LifeSupportStrip
 from game.ui.panels.region_edit_dialog import RenameRegionDialog, SplitRegionDialog, reason_text
@@ -287,6 +288,10 @@ class RegionInspectorPanel(QWidget):
         self._btn_farm_pilot.clicked.connect(self._on_farm_pilot_pm)
         self._btn_farm_pilot.setVisible(False)
         b_btns.addWidget(self._btn_farm_pilot)
+        # ETS-M5C-CONSTRUCTION-VIEW-SAFETY-R1: input made on the building screen of a game that a load replaced
+        self._gate = ReplacedViewGate(
+            self, (self._bldg_table.viewport(), self._bldg_table, btn_up, btn_pm, self._btn_farm_pilot),
+            lambda: None if self._diff is None else int(self._diff.timeline))
         self._bldg_table.itemSelectionChanged.connect(self._update_farm_pilot_btn)
         self._bldg_table.itemSelectionChanged.connect(self._update_build_note)
         b_l.addLayout(b_btns)
@@ -760,6 +765,8 @@ class RegionInspectorPanel(QWidget):
                 self._render_region()
 
     def update_state(self, diff: StateDiff) -> None:
+        if self._gate.refuses(diff.timeline):
+            return  # M5C: a screen of a game that a load has since replaced
         self._diff = diff
         if self._supply_tab_index >= 0:  # every week, whichever region is shown: the readings need consecutive weeks
             self._supply_tracker.ingest(getattr(diff, "supply", None))
@@ -778,6 +785,7 @@ class RegionInspectorPanel(QWidget):
                 if self._region_combo.itemText(i) != tag:
                     self._region_combo.setItemText(i, tag)
         self._render_region()
+        self._gate.arrived()
 
     def _get_selected(self) -> RegionSummary | None:
         if self._diff is None:
@@ -910,8 +918,9 @@ class RegionInspectorPanel(QWidget):
                 self._log_table.setItem(row, col, QTableWidgetItem(v))
 
     def _selected_building(self):
-        """The building the actions apply to, or None: never for a read-only state or an empty table."""
-        if self._readonly is not None or self._diff is None:
+        """The building the actions apply to, or None: never for a read-only state, an empty table or the screen of a game
+        that a load has since replaced (M5C)."""
+        if self._readonly is not None or not self._gate.shows_the_running_game():
             return None, None
         r = self._get_selected()
         if r is None:
@@ -926,7 +935,10 @@ class RegionInspectorPanel(QWidget):
     def set_load_generation(self, generation: int) -> None:
         """R5: a successful load replaced the game on screen: a press of the upgrade button still held from the old
         game is cancelled (its release clicks nothing), and the generation is checked again on click.
-        R6: it stays cancelled until released, even if the mouse moves off and back onto the button."""
+        R6: it stays cancelled until released, even if the mouse moves off and back onto the button.
+        M5C: until the loaded game's own screen arrives and is drawn, the building screen still shown orders nothing."""
+        if int(generation) != self._load_generation:
+            self._gate.expect(generation)
         self._load_generation = int(generation)
         self._upgrade_guard.cancel_held_press()
 

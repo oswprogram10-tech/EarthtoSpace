@@ -101,7 +101,8 @@ jobs:
             tests/test_engine1_cold_open.py \
             tests/test_queued_save_on_close.py \
             tests/test_m5c_independence_command_safety.py \
-            tests/test_m5c_independence_stale_view.py tests/test_m5c_independence_native_input.py
+            tests/test_m5c_independence_stale_view.py tests/test_m5c_independence_native_input.py \
+            tests/test_m5c_construction_stale_view.py tests/test_m5c_construction_native_input.py
 
       - name: Upload UI test report
         if: always()
@@ -139,6 +140,9 @@ jobs:
 
       - name: Region release and independence answers stay with the game they were ordered in (Windows)
         run: pytest -v -rA tests/test_m5c_independence_command_safety.py tests/test_m5c_independence_stale_view.py tests/test_m5c_independence_native_input.py
+
+      - name: Construction orders stay with the game they were ordered in (Windows)
+        run: pytest -v -rA tests/test_m5c_construction_stale_view.py tests/test_m5c_construction_native_input.py tests/test_construction_load_boundary.py
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py
