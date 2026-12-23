@@ -118,6 +118,24 @@ python tools/ci_celestial_acceptance.py --replay D:\ETS-accept\out\<경우>.json
   - 날짜별 천체 수 = 기본 10개(자료가 있을 때) + 그린 위성 수.
 - `sky_metadata`는 정확히 정책 고정값의 짝이어야 한다. `pair-mismatch`에서는 정확히 `ManifestError` 거절이어야 한다.
 
+**인수 검사 R4**: 칸의 모양만 보지 않고, 보고서 없이 따로 계산한 값과 정확히 같은지 본다.
+- 형식까지 같아야 한다. JSON `false`는 `0`이 아니고 `true`는 `1`이 아니다(R3까지는 Python 비교라 `false`가 0으로 통과했다).
+- 따로 계산하는 값(보고서에서 베끼지 않는다):
+  - 설치 폴더의 실제 EXE 이름·SHA-256, EXE 옆 `STAGE_MANIFEST.json`의 SHA-256·커밋·파일 수·tree 해시(파일 목록으로 다시 계산).
+  - 소스 트리: 저장소 git의 `<후보 SHA>^{tree}`. git에 그 커밋이 없으면 **NOT_VERIFIED**(통과로 치지 않음).
+  - 설치 폴더 파일을 검사 도구가 직접 `STAGE_MANIFEST.json`과 비교(EXE 자체 검사 결과를 믿지 않음).
+  - 하늘 경우 전체(보고서 글 SHA-256 포함): 같은 커밋의 소스 코드가 별도 프로세스에서, 같은 `EARTHTOSPACE_SKY_*` 변수로 다시 계산한다.
+- 그래서 `--replay`에는 설치 폴더(`--package`)나 그 폴더로 미리 만든 증거 파일(`--expected`)이 필요하다. 둘 다 없으면 결과는 PASS가 아니라 **NOT_VERIFIED, 종료 코드 3**이다.
+
+```powershell
+# EXE를 실행했던 것과 같은 창(같은 EARTHTOSPACE_SKY_* 변수)에서
+python tools/ci_celestial_acceptance.py --replay D:\ETS-accept\out\<경우>.json --case <경우> `
+  --commit <후보 SHA> --nonce $env:EARTHTOSPACE_SELFTEST_NONCE --package D:\ETS-accept\install
+# 기대: "REPLAY <경우>: PASS (official-kernels)". 0 = PASS, 1 = FAIL, 3 = NOT_VERIFIED
+# 증거 파일을 먼저 만들어 두려면: --make-expected D:\ETS-accept\out\<경우>.expected.json --case <경우> --commit <SHA> --package <설치 폴더>
+```
+- 저장소의 venv(EXE를 빌드한 것과 같은 판)로 실행한다. 다시 계산한 하늘 값이 다르면 FAIL이고, 다른 칸 이름이 그대로 나온다.
+
 ## 4. 검사표
 
 "날짜 있는 천체"는 1836-01-01, 1957-10-04, 2035-01-01, 2100-12-31 네 날짜 각각에서 실제 위치가 있는 천체 수다. 결과 JSON의 `sky_case.dates[].dated_bodies`를 본다.
@@ -184,6 +202,11 @@ git hash-object --no-filters D:\ETS-accept\install\_internal\assets\sky\s32_sour
    - 버릴 복사본에서 `pair-mismatch` 경우 통과.
    - (R3) M2: `_internal`에 같은 `STAGE_MANIFEST.json`을 하나 더 둔 복사본은 실제 EXE가 거절한다. 종료 코드 1이고, 묶음 검사만 실패하며, 둘째 사본의 이름이 나온다.
    - (R3) M3: `STAGE_MANIFEST.json`이 `_internal`에만 있는 복사본도 거절한다. 빌드 신원에 커밋이 없다.
+   - (R4) EXE 실행마다 새 빈 폴더 묶음(작업 폴더, 사용자 자료, LOCALAPPDATA, HOME, XDG 캐시, TEMP)을 쓴다. 실행 전후에 이 폴더들과 설치 폴더를 파일 단위로 비교한다.
+     - 통과하는 실행은 자기 사용자 자료와 캐시 폴더만 바뀌어야 한다(작업 폴더·HOME·XDG·TEMP·설치 폴더는 그대로).
+     - 거절되는 실행은 **아무것도** 바뀌면 안 된다.
+   - (R4) M2~M6: 같은 사본 둘, `_internal`에만, 다른 빌드의 사본을 `_internal`에(또는 EXE 옆에), 소문자 이름만. 모두 종료 코드 1이다. 보고서에는 정확히 묶음 검사(실패)와 "배치에서 멈춤" 검사 두 개만 있다. Numba와 게임 모듈은 불러오지 않았고, 빌드 신원은 폴더에서 따로 계산한 값과 같다.
+   - (R4) N1·M1·N2는 위의 따로 계산한 증거와도 같아야 PASS다.
 2. **설치 단계**: `tools/ci_celestial_acceptance.py --setup` (Inno Setup이 있을 때)
    - 실제 설치 폴더의 짝 = 커밋된 blob.
    - 설치본에서 `none` 경우 통과.

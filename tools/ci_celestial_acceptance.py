@@ -14,6 +14,9 @@ The real kernels are external and not on a CI runner, so CI proves the rows that
     M3  (acceptance R3) a disposable copy whose STAGE_MANIFEST.json sits only under _internal: exit 1, the bundle check ("not
         found next to the EXE", the copy named) and - the same file being the stable-package marker - the Numba cache check
         fail, nothing else; the build identity names no commit
+    M4-M6 (acceptance R4) another build's manifest under _internal / next to the EXE (candidate under _internal), and a
+        lower-case-only manifest: refused the same way. R4: every layout refusal stops at the layout - exactly the bundle
+        check (failed) and the early-stop check, Numba and the game never loaded, nothing written anywhere
   --setup <Setup.exe>       (Windows, Inno Setup)
     I1  silent per-user install into a temporary folder; the installed pair passes the same raw-byte check
     N2  the installed EXE, clean environment, case ``none`` -> exit 0
@@ -34,8 +37,14 @@ with game/sky/status.reason) / the satellite state and its exact text (recompute
 table / per-date totals recounted from the per-moon words - and sky_metadata is exactly the pinned pair (or exactly the
 refusal in pair-mismatch). One edited field in an otherwise valid report is refused.
 The same evaluation replays a report written elsewhere (for example on the Windows test machine with the official kernels):
-  python tools/ci_celestial_acceptance.py --replay <report.json> --case <case> --commit <sha> --exe-sha256 <sha> --nonce <n>
+  python tools/ci_celestial_acceptance.py --replay <report.json> --case <case> --commit <sha> --nonce <n> --package <folder>
 It says whether the report is ``official-kernels`` evidence (the 4 base files verified) or ``no-kernels`` evidence.
+Acceptance R4 (``judged_run``, ``expected_evidence``, ``verify_expected``): values are compared type-aware (false is not 0) and
+against evidence computed WITHOUT the report - the EXE and canonical manifest identity read from the package folder, the source
+tree from git, this checker's own bundle comparison, and the sky case recomputed by this checkout's source in a separate
+process with the same dated-sky variables. Each EXE start runs in a fresh sandbox (cwd, user data, LOCALAPPDATA, HOME, XDG
+cache, temp): a passing start may change only its user data and cache, a refused start nothing. A replay therefore needs
+``--package <folder of the EXE>`` or ``--expected <file from --make-expected>``; without it the verdict is NOT_VERIFIED (exit 3).
 """
 
 from __future__ import annotations
@@ -611,7 +620,7 @@ def recompute_sky_case(case: str, pkg: Path, sky_env: dict[str, str], work: Path
     cat, man = (pkg / APP_DIR / r for r in PAIR_RELS)
     try:
         r = subprocess.run([sys.executable, "-c", _RECOMPUTE, str(ROOT), case, str(cat), str(man)], cwd=str(work), env=env,
-                           capture_output=True, text=True, timeout=timeout)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, f"the recomputation did not finish within {timeout:.0f}s"
     line = next((ln for ln in r.stdout.splitlines() if ln.startswith("SKYCASE ")), None)
