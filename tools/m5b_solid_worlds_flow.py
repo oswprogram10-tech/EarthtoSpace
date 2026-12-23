@@ -51,6 +51,7 @@ from game.space import frontier as F, settlement as S  # noqa: E402
 SCENARIO = ROOT / "data" / "scenario_2035.json"
 FIXTURE = ROOT / "tests" / "m5b_worlds_fixture_policy.json"
 CREW = ((PROF_ENGINEER, 10), (PROF_MACHINIST, 10), (PROF_LABORER, 5))
+CREW_SIZE = sum(n for _q, n in CREW)
 SHIPPED = [sp for sp in range(STOCKPILE_COUNT) if GOOD_CODE_BY_ID[sp + STOCKPILE_OFFSET].startswith("goods.")]  # not the tanks
 OWNERS = ("USA", "CHI", "EUR", "INI", "BRZ", "IDN")
 
@@ -96,7 +97,7 @@ def orders(core, body: str, stay: int) -> list:
     with F.site_view(st, body):
         vs = S._voyages(st)
         if not vs:
-            if all(int(st.bldg_level[b]) > 0 for b in plots) and S.headroom(st) >= sum(n for _q, n in CREW):
+            if all(int(st.bldg_level[b]) > 0 for b in plots) and S.headroom(st) >= CREW_SIZE:
                 return [fc("dispatch", region_id=home, profession=q, count=n, request_id=f"out:{q}") for q, n in CREW]
             return []
         landed = [int(v["arrived_week"]) for v in vs if v["kind"] == S.SETTLE and v["status"] == S.ARRIVED]
@@ -129,7 +130,10 @@ class Watch:
         self.max_dry = self.died = self.born = 0.0
         self.n0 = int(st.region_id.shape[0])
         self.owner0, self.explored0 = st.region_owner_country_id.copy(), st.region_explored.copy()
-        self.least_people = None
+        # least_people also counts the weeks in which a part of the crew was still flying (groups may board different
+        # windows), so it says nothing about people lost; kept as recorded before. The stay is judged by least_full: the
+        # fewest from the week the whole crew had landed until the first left.
+        self.landed, self.least_people, self.least_full = 0, None, None
 
     def mark(self, name: str, week: int) -> None:
         self.seen.setdefault(name, week)
@@ -193,14 +197,19 @@ class Watch:
             self.errs.append(f"W{week} 주민 변화 {natural}가 출생 {born:.2f}·사망 {died:.2f}로 설명되지 않음")
         if any(v["status"] == S.EN_ROUTE and v["kind"] == S.SETTLE for v in st.m5b_frontier["sites"][body]["voyages"]):
             self.mark("crew_departed", week)
+        self.landed += landed
         if landed:
             self.mark("crew_landed", week)
+            if self.landed >= CREW_SIZE:
+                self.mark("all_landed", week)
         if any(e["type"] == "M5B_RETURN_ARRIVED" for e in evs):
             self.seen["crew_home"] = week
         if people > 0 and self.people0 > 0:
             self.max_dry = max(self.max_dry, float(st.region_local_goods[r, LOCAL_OXYGEN, 3]), float(st.region_local_goods[r, LOCAL_WATER, 3]))
             if not left and "going_home" not in self.seen:
                 self.least_people = people if self.least_people is None else min(self.least_people, people)
+        if "all_landed" in self.seen and not left and "going_home" not in self.seen:
+            self.least_full = people if self.least_full is None else min(self.least_full, people)
         if left:
             self.mark("going_home", week)
 
@@ -264,14 +273,14 @@ def run(body: str, owner: str = "", seed: int = 1000, ai: str = "off", stay: int
     errs = watch.errs + ([] if done else [f"{limit}주 안에 끝나지 않음"])
     if watch.max_dry > 0.05:
         errs.append(f"체류 중 산소·물 부족 {watch.max_dry:.1%}")
-    crew = sum(n for _q, n in CREW)
-    if done and (watch.least_people or 0) < crew * 0.9:
-        errs.append(f"체류 중 인원이 {crew}명에서 {watch.least_people}명으로 줄어듦")
+    if done and (watch.least_full or 0) < CREW_SIZE * 0.9:
+        errs.append(f"{CREW_SIZE}명이 모두 도착한 뒤 귀환 전 최저 인원이 {watch.least_full}명")
     d = st.m5b_frontier
     return {"body": body, "owner": owner, "seed": seed, "ai": ai, "hash": end, "weeks": int(st.current_week), "done": done,
             "marks": watch.seen, "transit_weeks": F.leg_of(st, body)["transit_weeks"],
             "delivered": {GOOD_CODE_BY_ID[g]: round(q, 1) for g, q in sorted(watch.delivered().items())},
             "totals": dict(d["sites"][body]["totals"]) if body in d["sites"] else {}, "least_people": watch.least_people,
+            "least_full_crew": watch.least_full,
             "births": round(watch.born, 2), "deaths": round(watch.died, 2), "max_shortage": round(watch.max_dry, 4),
             "resumed": resumed, "errors": errs[:20], "n_errors": len(errs), "seconds": round(time.time() - t0, 1),
             "ok": done and not errs and all(resumed.values()) and (not resume or len(resumed) == 2)}
@@ -293,9 +302,9 @@ def refusals(policy: Path = F.POLICY_FILE) -> dict[str, dict[str, str]]:
 def _line(r: dict) -> str:
     m = r["marks"]
     steps = " ".join(f"{k}=W{m[k]}" for k in ("surveyed", "founded", "first_delivery", "built", "crew_departed", "crew_landed",
-                                              "going_home", "crew_home") if k in m)
+                                              "all_landed", "going_home", "crew_home") if k in m)
     return (f"{'통과' if r['ok'] else '실패'} {r['body']:<10}{r['owner']} 편도 {r['transit_weeks']}주 {steps} "
-            f"이동 {r['totals']} 최저 {r['least_people']}명 재개 {r['resumed']} {r['seconds']}초 {r['errors'][:3]}")
+            f"이동 {r['totals']} 전원 도착 뒤 최저 {r['least_full_crew']}명 재개 {r['resumed']} {r['seconds']}초 {r['errors'][:3]}")
 
 
 def main() -> int:
