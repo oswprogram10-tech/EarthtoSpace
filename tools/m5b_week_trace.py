@@ -137,20 +137,22 @@ def main() -> int:
         for week, core in enumerate(game(a)):
             f = fields(core.state)
             mine, row = [core.get_state_hash()] + [digest(f[k]) for k in x["names"]], x["rows"][week]
-            if week == 0:
-                there, now = np.frombuffer(bytes.fromhex(x["phase"])).reshape(-1, a.weeks + 1), phases(core, a.weeks + 1)
-                e, w = np.nonzero(there != now)
-                print(f"launch-window values that differ: {e.size} of {now.size}, largest difference {np.abs(there - now).max():.3g}")
-                for i, j in list(zip(e.tolist(), w.tolist()))[:4000]:
-                    print("PHASE", i, j, float(there[i, j]).hex(), float(now[i, j]).hex())
             if mine != row:
                 bad = [n for n, p, q in zip(["state hash"] + x["names"], mine, row) if p != q]
                 print("FIRST DIFFERENT WEEK", week, bad)
                 write(a.out, {"on": here, "week": week, "bad": bad, "now": whole(core)})
-                return 0
+                break
             old = whole(core) if week % 1 == 0 else old
-        print("NO DIFFERENCE in", week, "weeks; last hash", core.get_state_hash())
-        write(a.out, {"on": here, "week": -1})
+        else:
+            print("NO DIFFERENCE in", week, "weeks; last hash", core.get_state_hash())
+            write(a.out, {"on": here, "week": -1})
+        # the legs both sides have by now (the new base brings its own); its launch windows are those of the whole game
+        there, now = np.frombuffer(bytes.fromhex(x["phase"])).reshape(-1, a.weeks + 1), phases(core, a.weeks + 1)
+        there = there[: now.shape[0]]
+        e, w = np.nonzero(there != now)
+        print(f"launch-window values that differ: {e.size} of {now.size}, largest difference {np.abs(there - now).max():.3g}")
+        for i, j in list(zip(e.tolist(), w.tolist()))[:4000]:
+            print("PHASE", i, j, float(there[i, j]).hex(), float(now[i, j]).hex())
         return 0
     x = read(a.file)
     if x["week"] < 0:

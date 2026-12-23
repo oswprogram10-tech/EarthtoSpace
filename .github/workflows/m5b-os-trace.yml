@@ -1,11 +1,11 @@
 # ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R2: diagnosis only. The same Umbriel game on Linux and Windows, week by week, up to the first
-# week that differs (tools/m5b_week_trace.py). Runs when this file changes on the candidate branch; it builds and publishes nothing.
+# week that differs (tools/m5b_week_trace.py). Runs when this file or the tool changes on the candidate branch; it builds and publishes nothing.
 name: M5-B Linux-Windows week trace
 
 on:
   push:
     branches: [ m5b/inbound-aware-comparison-r2 ]
-    paths: [ .github/workflows/m5b-os-trace.yml ]
+    paths: [ .github/workflows/m5b-os-trace.yml, tools/m5b_week_trace.py ]
 
 permissions:
   contents: read
