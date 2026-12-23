@@ -8,10 +8,25 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
 _INPUT = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.KeyPress, QEvent.Type.Wheel)
+
+
+_QS_PRESSES = 0x0001 | 0x0004 | 0x0400 | 0x0800 | 0x1000  # QS_KEY, _MOUSEBUTTON, _RAWINPUT, _TOUCH, _POINTER (no moves)
+
+
+def _on_windows() -> bool:
+    return QGuiApplication.platformName() == "windows"
+
+
+def _windows_holds_presses() -> bool:
+    """Keys or clicks wait in this thread's Windows queue: Qt has not seen them yet."""
+    import ctypes
+
+    return bool((ctypes.windll.user32.GetQueueStatus(_QS_PRESSES) >> 16) & _QS_PRESSES)
 
 
 class _Seen(QEvent):
@@ -30,7 +45,12 @@ class ReplacedViewGate(QObject):
 
     Drawing alone does not open it: input queued before the drawing can be delivered after it (CI and the Windows review of
     R2), so a low-priority event sent at the drawing opens the gate behind everything already waiting. Any of the widgets
-    will do (a table may be empty or scrolled out of sight), and ``arrived`` has them drawn even if nothing changed."""
+    will do (a table may be empty or scrolled out of sight), and ``arrived`` has them drawn even if nothing changed.
+
+    Real Windows input made while the window was busy is not in Qt's queue at all: Qt fetches it later, and hands what it
+    fetched to the widgets only after the posted events of that turn. So on Windows the event above first finds Windows'
+    own queue without presses, and the gate opens a turn of the event loop later. The timer only carries that order: while
+    presses wait, it starts over, however long that takes."""
 
     def __init__(self, owner: QWidget, widgets: Iterable[QWidget], shown: Callable[[], int | None]) -> None:
         super().__init__(owner)
@@ -38,6 +58,11 @@ class ReplacedViewGate(QObject):
         self._shown = shown  # the load generation of the game the owner shows now (None: nothing shown)
         self._timeline: int | None = None  # announced last (None: no load yet)
         self._closed = False
+        self._fetched = False  # Windows held no presses any more when the event came
+        self._next_turn = QTimer(self)
+        self._next_turn.setSingleShot(True)
+        self._next_turn.setInterval(1)  # (0 would be a posted event of the same turn)
+        self._next_turn.timeout.connect(self._on_next_turn)
         for w in self._widgets:
             w.installEventFilter(self)
 
@@ -48,6 +73,7 @@ class ReplacedViewGate(QObject):
     def expect(self, timeline: int) -> None:
         self._timeline = int(timeline)
         self._closed = True
+        self._next_turn.stop()
 
     def arrived(self) -> None:
         """The owner shows a screen (any week): the first one of the running game after a load is drawn for certain."""
@@ -68,11 +94,25 @@ class ReplacedViewGate(QObject):
             kind = event.type()
             if kind == QEvent.Type.Paint:
                 if self.shows_the_running_game():
-                    QCoreApplication.postEvent(self, _Seen(self._timeline), Qt.EventPriority.LowEventPriority.value)
+                    self._open_after_waiting_input()
             elif kind in _INPUT:
                 return True
         return False
 
+    def _open_after_waiting_input(self) -> None:
+        QCoreApplication.postEvent(self, _Seen(self._timeline), Qt.EventPriority.LowEventPriority.value)
+
     def customEvent(self, event) -> None:  # noqa: N802 - Qt API
-        if isinstance(event, _Seen) and event.timeline == self._timeline:
-            self._closed = False  # (after another load: its own view has still to be drawn)
+        if not self._closed or not isinstance(event, _Seen) or event.timeline != self._timeline:
+            return  # (after another load: its own view has still to be drawn)
+        if _on_windows():
+            self._fetched = not _windows_holds_presses()
+            self._next_turn.start()
+        else:
+            self._closed = False
+
+    def _on_next_turn(self) -> None:
+        if self._fetched:
+            self._closed = False
+        else:
+            self._open_after_waiting_input()

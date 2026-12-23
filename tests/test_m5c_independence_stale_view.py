@@ -55,6 +55,11 @@ def _settle() -> None:
     """Three turns of the event loop: the drawing, what waited behind it, and what that sent."""
     for _ in range(3):
         QApplication.processEvents()
+    if QApplication.platformName() == "windows":  # (real windows: the barrier takes some turns more)
+        end = time.monotonic() + 0.1
+        while time.monotonic() < end:
+            QApplication.processEvents()
+            time.sleep(0.002)
 
 
 def _show(w) -> None:
@@ -318,14 +323,47 @@ def test_the_barrier_opens_for_a_control_that_the_loaded_game_did_not_change(win
     gate.expect(2)
     _settle()
     _click(b, b.rect().center(), False)
+    _settle()
     assert clicked == [] and gate.closed
     shown[0] = 2
-    gate.arrived()
-    _click(b, b.rect().center(), False)
-    assert clicked == []  # not drawn yet
     _settle()
+    assert gate.closed  # nothing had it drawn
+    gate.arrived()
+    assert gate.closed  # not drawn yet
+    _settle()
+    assert not gate.closed
     _click(b, b.rect().center(), False)
-    assert clicked == [1] and not gate.closed
+    assert clicked == [1]
+    b.close()
+
+
+def test_on_windows_the_barrier_waits_for_the_presses_windows_still_holds(win, monkeypatch):
+    """The rule itself, with a stand-in for Windows' queue (the real one: test_m5c_independence_native_input)."""
+    from game.ui import stale_input
+
+    holds = [True]
+    monkeypatch.setattr(stale_input, "_on_windows", lambda: True)
+    monkeypatch.setattr(stale_input, "_windows_holds_presses", lambda: holds[0])
+    b = QPushButton("해방")
+    gate = ReplacedViewGate(b, (b,), lambda: 2)
+
+    def turns():
+        end = time.monotonic() + 0.1
+        while time.monotonic() < end:
+            QApplication.processEvents()
+            time.sleep(0.002)
+
+    b.show()
+    gate.expect(2)
+    gate.arrived()
+    turns()
+    assert gate.closed  # however long it takes
+    holds[0] = False
+    turns()
+    assert not gate.closed
+    gate.expect(3)  # another load: that screen was not drawn
+    turns()
+    assert gate.closed
     b.close()
 
 

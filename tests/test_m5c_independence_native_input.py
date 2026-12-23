@@ -16,14 +16,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("before the rows", "after the drawing", "after a long wait")
+CASES = [f"{when}, {loop}" for loop in ("single turns", "running loop") for when in ("before the rows", "after the drawing", "after a long wait")]
 
 
 def _child() -> None:
     import ctypes
     import dataclasses
 
-    from PySide6.QtCore import QEvent, QObject, Qt
+    from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer
     from PySide6.QtWidgets import QApplication
 
     sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
@@ -45,7 +45,12 @@ def _child() -> None:
     seen = Seen()
     app.installEventFilter(seen)
 
-    def pump(seconds: float) -> None:
+    def pump(seconds: float, running: bool = False) -> None:
+        if running:
+            loop = QEventLoop()
+            QTimer.singleShot(int(seconds * 1000), loop.quit)
+            loop.exec()
+            return
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             app.processEvents()
@@ -85,15 +90,16 @@ def _child() -> None:
         clicks()
         p.expect_load_generation(new)
         p.update_state(dataclasses.replace(view_b, timeline=new))
-        if case != CASES[0]:
+        running = case.endswith("running loop")
+        if not case.startswith("before"):
             t.viewport().repaint()
-        if case == CASES[2]:
+        if case.startswith("after a long wait"):
             time.sleep(1.0)
-        pump(1.0)
+        pump(1.0, running)
         got = {"old presses": list(presses), "old orders": [c.choice for c in sent], "old selection": p._crisis_key is not None}
         presses.clear()
         clicks()
-        pump(1.0)
+        pump(1.0, running)
         got |= {"new presses": list(presses), "new orders": [(c.choice, c.region_id == LUNA, c.timeline == new) for c in sent]}
         out[case] = got
         p.close()
