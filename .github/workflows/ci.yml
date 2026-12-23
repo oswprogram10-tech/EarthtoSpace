@@ -136,6 +136,7 @@ jobs:
             --add-data "$Root\data;data" --add-data "$Root\assets;assets" `
             --hidden-import numba --hidden-import llvmlite --hidden-import numpy --hidden-import PySide6 `
             --hidden-import moderngl --hidden-import glcontext --hidden-import msgpack --hidden-import zstandard `
+            --exclude-module yaml --exclude-module _yaml `
             "$Root\build\m2_app.py" 2>&1 | Tee-Object -FilePath reports\pyinstaller-m2.log
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed ($LASTEXITCODE)" }
           if (Test-Path .numba_cache) {

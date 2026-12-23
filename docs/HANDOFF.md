@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+설치 프로그램 보고서 가드 R3(2026-12-23, 별도 후보): **R2에서 개발용으로 넣은 PyYAML이 설치 프로그램 안(`_internal/yaml/_yaml.cp312-win_amd64.pyd`와 EXE 안 yaml 모듈 17개)에 들어가던 것을 막음**(브랜치 `build/installer-report-guard-r3-cross54`, main `9c8e859`(#54) + R2 `45eeb43` 보통 병합, main 병합·PR·RC·배포 없음, 게임 코드·자산 권리 변경 없음, 보고서 `docs/installer_report_guard_r3_report.md`). numba·numpy가 PyYAML이 설치돼 있으면 선택적으로 불러와서 PyInstaller가 묶은 것이고, 게임은 쓰지 않는다(개발 전용 확인). PyInstaller 빌드 세 곳에 `--exclude-module yaml/_yaml`을 넣고, 설치 전 감사(`tools/audit_release_payload.py`)가 개발 전용 패키지를 파일·EXE 안 모듈 둘 다에서 거절한다. 새 시험 22개(R2 코드에선 15개 실패), 깨끗한 새 venv에서 R2 가드 시험 14개 통과. 남음: **Windows 독립 검수 없음(Codex 사용량 종료) — Windows 독립 GO 아님**, Nuitka 경로 미변경·미검증, 패키지에 들어가는 이 프로젝트 egg-info는 기존대로.
+
 UI-ACC-R3(2026-12-22, 별도 후보): **R2 Windows HOLD 6건 — Ceres 효율 열과 기술 진척도 열이 기본 화면에서 잘리던 것을 글꼴 지표로 잰 폭(바닥 100·160 논리 px, 고정 방식)으로, 작은 창은 표 가로 스크롤로**(브랜치 `m5/ui-content-accuracy-r3`, R2 `ac39e7a` + main #51 기준, 화면만, 경제·자료·정책·저장 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r3_report.md`). 남음: 독립 Windows 재검수.
 
 UI-ACC-R2(2026-12-22, 별도 후보): **R1 Windows HOLD 2건 — 2035 시작 부여 기술이 "당시 비용 2,500"으로 보이던 것을 "기록 없음"으로(시작 부여·기록 부재를 먼저 판정), Ceres 효율 칸의 핵심 두 수치가 잘리던 것을 세 줄·열 자동 폭으로**(브랜치 `m5/ui-content-accuracy-r2`, R1 `6e2d0b2` 기준, 화면 글자만, 정책·AI·기술 효과·저장·엔진 값 변경 없음, main 병합·PR 없음, 보고서 `docs/m5_ui_content_accuracy_r2_report.md`). 새 시험 10개(R1 코드에서 9개 실패)와 R1 15개, 집중 회귀 597개 통과, 참조 해시 빠른 4건 R1과 동일, 1957 실제 완료 기록 보존. 남음: 독립 Windows 재검수.

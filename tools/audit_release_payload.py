@@ -6,6 +6,10 @@ it holds
   * a build-time Numba cache file (``*.nbc``, ``*.nbi``) or a ``numba_cache`` folder: they record the builder's absolute source
     paths and are never reused on another machine;
   * a 3D model, ephemeris kernel or the explicitly NOT_APPROVED source catalog (same list as the packaged self-test);
+  * a developer-only Python package (the pyproject [dev] extra: PyYAML, pytest, pyshp), as a file or folder of the package
+    (``_internal/yaml/``, ``_yaml.*.pyd``, ``PyYAML-*.dist-info``) or as a frozen module in the EXE (where PyInstaller is
+    importable). A library that imports one only optionally makes PyInstaller bundle it whenever it is installed in the build
+    environment (installer report guard R3: PyYAML through numba.core.config and numpy.__config__);
   * any of THIS BUILD MACHINE's own paths or names inside any file, compressed Python archives included where PyInstaller is
     importable: the project checkout, the user profile folder, ``Users\\<name>`` / ``home/<name>``, the Python installation and the
     virtual environment. They are searched as UTF-8 and UTF-16 text, with both slash styles, JSON-doubled backslashes and ignoring
@@ -31,6 +35,10 @@ from pathlib import Path
 FORBIDDEN_SUFFIXES = (".nbc", ".nbi", ".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
 FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")
 FORBIDDEN_DIRS = ("numba_cache",)
+# Top-level import names and distribution names of the developer-only packages (pyproject [project.optional-dependencies] dev).
+# The game never imports them; tests do. build/build_windows.ps1 excludes yaml/_yaml explicitly; this list refuses any of them.
+DEV_ONLY_MODULES = ("yaml", "_yaml", "pytest", "_pytest", "pytest_benchmark", "shapefile")
+DEV_ONLY_DISTS = ("pyyaml", "pytest", "pytest_benchmark", "pyshp")
 # Profile names of PUBLIC, disposable build services. A third-party wheel built on such a service records that service's profile
 # folder in its own build metadata (numpy's DELVEWHEEL file, for one); on that same service our own build has the same name, so a
 # hit is not a person's data. They are only tolerated inside third-party package metadata and third-party frozen modules; anywhere
@@ -150,6 +158,7 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
     hits: dict[str, int] = {}
     by_module: dict[str, dict[str, int]] = {}
     modules = 0
+    names: list[str] = []
     current = [""]
 
     def look(text: str) -> None:
@@ -185,6 +194,7 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
                 try:
                     z = ZlibArchiveReader(str(tmp), check_pymagic=False)
                     for modname in z.toc:
+                        names.append(str(modname))
                         try:
                             code = z.extract(modname)
                         except Exception:  # noqa: BLE001
@@ -196,8 +206,35 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
                 finally:
                     tmp.unlink(missing_ok=True)
     except Exception as exc:  # noqa: BLE001
-        return {"status": f"partly inspected ({type(exc).__name__}: {exc})"[:160], "modules": modules, "hits": hits, "by_module": by_module}
-    return {"status": "inspected", "modules": modules, "hits": hits, "by_module": by_module}
+        return {"status": f"partly inspected ({type(exc).__name__}: {exc})"[:160], "modules": modules, "hits": hits, "by_module": by_module,
+                "names": names}
+    return {"status": "inspected", "modules": modules, "hits": hits, "by_module": by_module, "names": names}
+
+
+def dev_only_file(rel: str) -> str | None:
+    """The developer-only package a payload path belongs to (top level of the package or of _internal), else None."""
+    parts = rel.split("/")
+    if parts and parts[0] == "_internal":
+        parts = parts[1:]
+    if not parts or not parts[0]:
+        return None
+    top = parts[0]
+    low = top.lower()
+    if low.endswith(".dist-info") or low.endswith(".egg-info"):
+        dist = re.sub(r"[-_.]+", "_", low.split("-", 1)[0])  # "<name>-<version>.dist-info"; the name itself never has a "-"
+        return dist if dist in {d.replace("-", "_") for d in DEV_ONLY_DISTS} else None
+    mod = top.split(".")[0] if len(parts) == 1 else top  # a module file (``_yaml.cp312-win_amd64.pyd``) or a package folder
+    return mod if mod in DEV_ONLY_MODULES else None
+
+
+def dev_only_modules(names: list[str]) -> dict[str, int]:
+    """Top-level developer-only packages among frozen module names, with how many modules each has."""
+    out: dict[str, int] = {}
+    for n in names:
+        top = n.split(".")[0]
+        if top in DEV_ONLY_MODULES:
+            out[top] = out.get(top, 0) + 1
+    return out
 
 
 def _public_ci_unexplained(text: str) -> bool:
@@ -227,6 +264,9 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
             continue
         if p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES:
             forbidden.append({"path": rel, "why": "not approved for the package" if p.suffix.lower() not in (".nbc", ".nbi") else "build-time Numba cache file"})
+        dev = dev_only_file(rel)
+        if dev:
+            forbidden.append({"path": rel, "why": f"developer-only Python package ({dev}): a test dependency, never part of the game"})
         hits, adv, sha, size = scan_file(p, needles)
         total += size
         files.append({"path": rel, "sha256": sha, "bytes": size})
@@ -238,6 +278,8 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
         if adv:
             advisory.append({"path": rel, "count": adv})
     pyz = inspect_pyz(payload, needles) if inspect else {"status": "skipped", "modules": 0, "hits": {}, "by_module": {}}
+    for top, n in sorted(dev_only_modules(pyz.get("names", [])).items()):
+        forbidden.append({"path": f"(frozen module) {top}", "why": f"developer-only Python package ({top}, {n} frozen module(s)) in the EXE"})
     for mod, kinds in sorted(pyz.get("by_module", {}).items()):
         for kind, n in sorted(kinds.items()):
             entry = {"path": f"(frozen module) {mod}", "kind": kind.replace("-explained", ""), "count": n}
