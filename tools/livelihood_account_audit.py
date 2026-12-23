@@ -809,48 +809,108 @@ def _parity(off: dict, on: dict, b_off: bytes | None = None, b_on: bytes | None 
 
 
 _SETTINGS = ("scenario", "seed", "all_ai", "weeks", "checkpoints", "reverse_countries")
+_HEX = frozenset("0123456789abcdef")
 
 
 def _is_sha256(x) -> bool:
-    return isinstance(x, str) and len(x) == 64 and all(c in "0123456789abcdef" for c in x)
+    """A SHA-256 hex digest exactly as this tool writes it: 64 lowercase hex characters."""
+    return isinstance(x, str) and len(x) == 64 and set(x) <= _HEX
 
 
-def parity_problems(off: dict, on: dict) -> list[str]:
+def _is_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def run_problems(rep, role: str) -> list[str]:
+    """Why one finished run file is not a well-formed run of this tool for ``role`` ("OFF" or "ON"); empty if it is.
+
+    Checked on each file alone, so two files carrying the same invalid data can never match each other:
+    * ``audit`` is exactly ``false`` for OFF and ``true`` for ON;
+    * settings have their own types: ``scenario`` a non-empty file name, ``seed`` and ``weeks`` integers (weeks
+      1..2600), ``all_ai`` and ``reverse_countries`` booleans;
+    * ``checkpoints`` is a non-empty, strictly increasing list of integer weeks within 0..weeks whose last entry is
+      the final week (the tool always adds it). Other entries, week 0 included, are whatever the run declared;
+    * ``hash`` holds exactly weeks + 1 state hashes, each a SHA-256 digest, all different (every state hash covers
+      its own week number, so a repeated hash is copied data);
+    * ``final_save_sha256`` is a SHA-256 digest;
+    * ``checkpoint_save_sha256``: a long run (more than 52 weeks) has exactly one digest per declared checkpoint, keyed
+      by the week written as a plain integer, all different, and the final week's digest equals the final save
+      (both are the same game state); a short run has none;
+    * ``reports``: ON has one per audited week (every week of a short run; week 0 and the checkpoints of a long run);
+      OFF has none.
+    """
+    if not isinstance(rep, dict):
+        return [f"{role}: not a run report (got {type(rep).__name__})"]
+    want_audit = role == "ON"
+    probs: list[str] = []
+    if rep.get("audit") is not want_audit:
+        probs.append(f"{role}: 'audit' must be {want_audit} (got {rep.get('audit')!r})")
+    sc = rep.get("scenario")
+    if not (isinstance(sc, str) and sc.strip() == sc and sc and "/" not in sc and "\\" not in sc):
+        probs.append(f"{role}: 'scenario' must be a non-empty file name (got {sc!r})")
+    if not _is_int(rep.get("seed")):
+        probs.append(f"{role}: 'seed' must be an integer (got {rep.get('seed')!r})")
+    for k in ("all_ai", "reverse_countries"):
+        if not isinstance(rep.get(k), bool):
+            probs.append(f"{role}: {k!r} must be true or false (got {rep.get(k)!r})")
+    weeks = rep.get("weeks")
+    if not (_is_int(weeks) and 1 <= weeks <= LONG_MAX_WEEKS):
+        return probs + [f"{role}: 'weeks' must be an integer 1..{LONG_MAX_WEEKS} (got {weeks!r})"]
+    cps = rep.get("checkpoints")
+    cps_ok = (isinstance(cps, list) and cps and all(_is_int(c) and 0 <= c <= weeks for c in cps)
+              and all(a < b for a, b in zip(cps, cps[1:])) and cps[-1] == weeks)
+    if not cps_ok:
+        probs.append(f"{role}: 'checkpoints' must be a non-empty increasing list of integer weeks 0..{weeks} "
+                     f"ending with the final week {weeks} (got {cps!r})")
+    h = rep.get("hash")
+    if not isinstance(h, list) or len(h) != weeks + 1:
+        probs.append(f"{role}: need exactly {weeks + 1} weekly state hashes "
+                     f"(got {len(h) if isinstance(h, list) else type(h).__name__})")
+    else:
+        bad = [i for i, x in enumerate(h) if not _is_sha256(x)]
+        if bad:
+            probs.append(f"{role}: malformed or blank state hash at weeks {bad[:10]}")
+        elif len(set(h)) != len(h):
+            dup = next(i for i, x in enumerate(h) if h.index(x) != i)
+            probs.append(f"{role}: state hash of week {dup} repeats an earlier week (copied data)")
+    fin = rep.get("final_save_sha256")
+    if not _is_sha256(fin):
+        probs.append(f"{role}: no well-formed final save SHA-256 (got {fin!r})")
+    got = rep.get("checkpoint_save_sha256")
+    if not isinstance(got, dict):
+        probs.append(f"{role}: 'checkpoint_save_sha256' must be a map (got {type(got).__name__})")
+    elif cps_ok:
+        want = [str(c) for c in cps] if weeks > MAX_WEEKS else []
+        if sorted(got) != sorted(want):
+            probs.append(f"{role}: checkpoint saves must be keyed exactly {want} (got {sorted(got)})")
+        elif not all(_is_sha256(v) for v in got.values()):
+            probs.append(f"{role}: malformed checkpoint save SHA-256")
+        elif len(set(got.values())) != len(got):
+            probs.append(f"{role}: two checkpoints carry the same save SHA-256 (copied data)")
+        elif want and got[str(weeks)] != fin:
+            probs.append(f"{role}: the final week's checkpoint save differs from the final save")
+    reps = rep.get("reports")
+    if not isinstance(reps, dict):
+        probs.append(f"{role}: 'reports' must be a map (got {type(reps).__name__})")
+    elif cps_ok:
+        want_r = (sorted({0, *cps} if weeks > MAX_WEEKS else range(weeks + 1)) if want_audit else [])
+        if sorted(reps) != sorted(str(w) for w in want_r):
+            probs.append(f"{role}: audited week reports must be exactly weeks {want_r[:8]}{'...' if len(want_r) > 8 else ''}"
+                         f" (got {len(reps)} keys)")
+    return probs
+
+
+def parity_problems(off, on) -> list[str]:
     """Why two finished run files (``--parity OFF ON``) are not a valid audit-OFF / audit-ON match; empty if they are.
 
-    Nothing is assumed from a missing field: a key absent from both files is a problem, not a match."""
-    probs: list[str] = []
-    for name, rep, want in (("OFF", off, False), ("ON", on, True)):
-        if not isinstance(rep, dict):
-            return [f"{name}: not a run report"]
-        if rep.get("audit") is not want:
-            probs.append(f"{name}: 'audit' must be {want} (got {rep.get('audit')!r})")
-    for k in _SETTINGS:
-        if k not in off or k not in on:
-            probs.append(f"setting {k!r} missing (OFF {k in off}, ON {k in on})")
-        elif off[k] != on[k]:
-            probs.append(f"setting {k!r} differs: OFF {off[k]!r} ON {on[k]!r}")
-    weeks = off.get("weeks")
-    if not (isinstance(weeks, int) and not isinstance(weeks, bool) and 1 <= weeks <= LONG_MAX_WEEKS):
-        probs.append(f"weeks must be an integer 1..{LONG_MAX_WEEKS} (got {weeks!r})")
+    Each file must first pass ``run_problems`` on its own; nothing is assumed from a missing or malformed field. Then
+    the settings must be equal and every weekly hash, the final save and each checkpoint save must be the same."""
+    probs = run_problems(off, "OFF") + run_problems(on, "ON")
+    if probs:
         return probs
-    for name, rep in (("OFF", off), ("ON", on)):
-        h = rep.get("hash")
-        if not isinstance(h, list) or len(h) != weeks + 1:
-            probs.append(f"{name}: need exactly {weeks + 1} weekly hashes (got "
-                         f"{len(h) if isinstance(h, list) else type(h).__name__})")
-        elif not all(isinstance(x, str) and x for x in h):
-            probs.append(f"{name}: empty or non-text hash")
-        if not _is_sha256(rep.get("final_save_sha256")):
-            probs.append(f"{name}: no final save SHA-256")
-        cps = rep.get("checkpoints")
-        want = {str(c) for c in cps} if weeks > MAX_WEEKS and isinstance(cps, list) else set()
-        got = rep.get("checkpoint_save_sha256")
-        if not isinstance(got, dict) or set(got) != want:
-            probs.append(f"{name}: checkpoint saves must be exactly {sorted(want, key=int)} "
-                         f"(got {sorted(got, key=str) if isinstance(got, dict) else got!r})")
-        elif not all(_is_sha256(v) for v in got.values()):
-            probs.append(f"{name}: checkpoint save SHA-256 malformed")
+    for k in _SETTINGS:
+        if off[k] != on[k]:
+            probs.append(f"setting {k!r} differs: OFF {off[k]!r} ON {on[k]!r}")
     if probs:
         return probs
     if off["hash"] != on["hash"]:
@@ -888,8 +948,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=False)
     a = ap.parse_args(argv)
     if a.parity:
-        off, on = (json.loads(Path(x).read_text(encoding="utf-8")) for x in a.parity)
-        probs = parity_problems(off, on)
+        files, probs = [], []
+        for role, x in zip(("OFF", "ON"), a.parity):
+            try:
+                files.append(json.loads(Path(x).read_text(encoding="utf-8")))
+            except (OSError, ValueError) as e:
+                files.append(None)
+                probs.append(f"{role}: cannot read a JSON run file ({type(e).__name__})")
+        off, on = files
+        probs = probs or parity_problems(off, on)
         res = {"pass": not probs, "problems": probs,
                "weeks_compared": len(on["hash"]) if not probs else None,
                "hash_final": on["hash"][-1] if not probs else None,

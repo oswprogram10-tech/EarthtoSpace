@@ -266,13 +266,24 @@ def test_parity_never_passes_a_report_it_cannot_verify(tmp_path, parity_pair, ca
     assert rc == 1 and probs
 
 
-def test_parity_of_a_long_run_needs_every_checkpoint_save(tmp_path):
-    off, on = tmp_path / "off.json", tmp_path / "on.json"
-    common = ["--long", "--weeks", "53", "--seed", "42", "--no-ai", "--checkpoints", "0,52"]
+def _long_pair(d, checkpoints: str):
+    off, on = d / f"off_{checkpoints}.json", d / f"on_{checkpoints}.json"
+    common = ["--long", "--weeks", "53", "--seed", "42", "--no-ai", "--checkpoints", checkpoints]
     assert la.main(common + ["--no-audit", "--out", str(off)]) == 0
     assert la.main(common + ["--out", str(on)]) == 0
-    o, n = (json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
-    assert sorted(o["checkpoint_save_sha256"], key=int) == ["0", "52", "53"]
+    return tuple(json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
+
+
+@pytest.fixture(scope="module")
+def long_pair(tmp_path_factory):
+    """A real 53-week audit-OFF / audit-ON pair with checkpoints 0, 52 and the final week 53."""
+    return _long_pair(tmp_path_factory.mktemp("long"), "0,52")
+
+
+def test_parity_of_a_long_run_needs_every_checkpoint_save(tmp_path, long_pair):
+    o, n = long_pair
+    assert o["checkpoints"] == [0, 52, 53] and sorted(o["checkpoint_save_sha256"], key=int) == ["0", "52", "53"]
+    assert la.run_problems(o, "OFF") == [] and la.run_problems(n, "ON") == []
     rc, probs = _parity_of(tmp_path, o, n)
     assert rc == 0 and probs == []  # the normal pair still passes
     less = {k: v for k, v in o["checkpoint_save_sha256"].items() if k != "52"}
@@ -283,6 +294,124 @@ def test_parity_of_a_long_run_needs_every_checkpoint_save(tmp_path):
     bad = dict(n["checkpoint_save_sha256"], **{"52": "f" * 64})
     rc, probs = _parity_of(tmp_path, o, _cut(n, checkpoint_save_sha256=bad))
     assert rc == 1 and any("52" in p for p in probs)
+
+
+def test_parity_keeps_a_user_checkpoint_list_without_week_0(tmp_path_factory, tmp_path):
+    """Checkpoints are whatever the run declared (here 10 and 52, no week 0) plus the final week the tool adds."""
+    o, n = _long_pair(tmp_path_factory.mktemp("custom"), "10,52")
+    assert o["checkpoints"] == [10, 52, 53] and sorted(n["checkpoint_save_sha256"], key=int) == ["10", "52", "53"]
+    assert sorted(n["reports"], key=int) == ["0", "10", "52", "53"]
+    rc, probs = _parity_of(tmp_path, o, n)
+    assert rc == 0 and probs == []
+
+
+def _both(off: dict, on: dict, change) -> tuple[dict, dict]:
+    a, b = json.loads(json.dumps(off)), json.loads(json.dumps(on))
+    change(a)
+    change(b)
+    return a, b
+
+
+def _empty_checkpoints(r):
+    r["checkpoints"], r["checkpoint_save_sha256"] = [], {}
+
+
+def _omit_final_week(r):
+    r["checkpoints"] = [c for c in r["checkpoints"] if c != r["weeks"]]
+    r["checkpoint_save_sha256"].pop(str(r["weeks"]))
+
+
+def _final_save_of_an_earlier_week(r):
+    r["checkpoint_save_sha256"][str(r["weeks"])] = r["checkpoint_save_sha256"]["52"]
+
+
+def _rekey(old: str, new: str):
+    def f(r):
+        m = r["checkpoint_save_sha256"]
+        m[new] = m.pop(old)
+    return f
+
+
+def _set(**kv):
+    def f(r):
+        r.update(kv)
+    return f
+
+
+def _hash_at(i: int, value):
+    def f(r):
+        r["hash"][i] = value if not callable(value) else value(r)
+    return f
+
+
+_SAME_INVALID_ON_BOTH = {
+    # the five cases of the Windows R3 review (each applied to both files alike)
+    "both_checkpoints_empty": _empty_checkpoints,
+    "both_omit_the_final_week": _omit_final_week,
+    "both_final_checkpoint_save_from_week_52": _final_save_of_an_earlier_week,
+    "both_seed_null": _set(seed=None),
+    "both_state_hash_blank": _hash_at(30, " "),
+    # malformed keys and types
+    "key_zero_padded": _rekey("52", "052"),
+    "key_with_space": _rekey("52", " 52"),
+    "key_as_float_text": _rekey("52", "52.0"),
+    "checkpoints_as_text": lambda r: r.update(checkpoints=[str(c) for c in r["checkpoints"]]),
+    "checkpoints_as_float": lambda r: r.update(checkpoints=[float(c) for c in r["checkpoints"]]),
+    "checkpoints_repeated": lambda r: r.update(checkpoints=[0, 52, 52, 53]),
+    "checkpoints_unsorted": lambda r: r.update(checkpoints=[52, 0, 53]),
+    "checkpoint_beyond_final_week": lambda r: r.update(checkpoints=[0, 52, 53, 54]),
+    "seed_as_text": _set(seed="42"),
+    "seed_as_bool": _set(seed=True),
+    "weeks_as_text": _set(weeks="53"),
+    "all_ai_as_int": _set(all_ai=0),
+    "reverse_countries_missing": lambda r: r.pop("reverse_countries"),
+    "scenario_blank": _set(scenario=""),
+    "scenario_with_a_path": _set(scenario="data/scenario_1836.json"),
+    "state_hash_upper_case": _hash_at(5, lambda r: r["hash"][5].upper()),
+    "state_hash_short": _hash_at(5, "abc"),
+    "state_hash_copied_from_the_week_before": _hash_at(6, lambda r: r["hash"][5]),
+    "final_save_blank": _set(final_save_sha256=" " * 64),
+    "checkpoint_saves_not_a_map": _set(checkpoint_save_sha256=[]),
+    "reports_missing": lambda r: r.pop("reports"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_SAME_INVALID_ON_BOTH))
+def test_parity_rejects_the_same_invalid_data_on_both_files(tmp_path, long_pair, case):
+    """Windows R3 review P2: identical invalid data on both files matched itself and passed."""
+    a, b = _both(*long_pair, _SAME_INVALID_ON_BOTH[case])
+    rc, probs = _parity_of(tmp_path, a, b)
+    assert rc == 1 and probs
+    assert any(p.startswith("OFF:") for p in probs) and any(p.startswith("ON:") for p in probs)
+
+
+def test_parity_audit_reports_belong_to_the_on_file_only(tmp_path, long_pair):
+    o, n = long_pair
+    rc, probs = _parity_of(tmp_path, _cut(o, reports=n["reports"]), n)  # an OFF file carrying audit data
+    assert rc == 1 and any(p.startswith("OFF:") for p in probs)
+    fewer = {k: v for k, v in n["reports"].items() if k != "52"}
+    rc, probs = _parity_of(tmp_path, o, _cut(n, reports=fewer))  # an ON file missing an audited week
+    assert rc == 1 and any(p.startswith("ON:") for p in probs)
+
+
+def test_parity_of_a_short_run_rejects_blank_hashes_and_empty_checkpoints(tmp_path, parity_pair):
+    off, on = parity_pair
+    assert off["checkpoints"][-1] == off["weeks"] == 2 and off["checkpoint_save_sha256"] == {}
+    for change in (_hash_at(1, " "), _set(seed=None), lambda r: r.update(checkpoints=[]),
+                   lambda r: r.update(checkpoints=[0]), lambda r: r.update(checkpoint_save_sha256={"2": "0" * 64})):
+        rc, probs = _parity_of(tmp_path, *_both(off, on, change))
+        assert rc == 1 and probs
+
+
+def test_parity_of_an_unreadable_file_is_a_problem_not_a_crash(tmp_path, parity_pair):
+    good, bad, out = tmp_path / "good.json", tmp_path / "bad.json", tmp_path / "res.json"
+    good.write_text(json.dumps(parity_pair[1]), encoding="utf-8")
+    bad.write_text("{not json", encoding="utf-8")
+    assert la.main(["--parity", str(bad), str(good), "--out", str(out)]) == 1
+    res = json.loads(out.read_text(encoding="utf-8"))
+    assert not res["pass"] and res["problems"][0].startswith("OFF: cannot read")
+    rc, probs = _parity_of(tmp_path, [], parity_pair[1])
+    assert rc == 1 and probs[0].startswith("OFF: not a run report")
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
