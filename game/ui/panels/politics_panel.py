@@ -146,6 +146,10 @@ def _civil_friction_text(fr: dict | None) -> str:
     return f" (마찰 {fr['friction']:.3f}, d {fr['d']:.2f} {src})"
 
 
+_UID_ROLE = 257  # Qt.UserRole + 1 on the colony table's first column: the region's permanent uid
+_CRISIS_HINT_NONE = "협상 위기 중인 거점을 표에서 하나 고르세요"
+
+
 class PoliticsPanel(QWidget):
     """Display 4/7 IGs, fiscal policy, 3/5 law categories, and M3 2-axis colony independence."""
 
@@ -253,11 +257,17 @@ class PoliticsPanel(QWidget):
         self._colony_table = QTableWidget(0, 6)
         self._colony_table.setHorizontalHeaderLabels(["거점", "의지(W)", "역량(K)", "정체성(C)", "사분면 상태", "위기(26주)"])
         self._colony_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        # ETS-M5C-NEGOTIATION-SELECTION-GUARD-R1: a crisis answer goes to exactly one region the player really selected.
+        # No fallback to the first or the "current" row: Ctrl-click deselection leaves a current row behind.
+        self._colony_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self._crisis_key: tuple[int, int] | None = None  # (region_id, region_uid) of the row the player selected
+        self._colony_table.itemSelectionChanged.connect(self._on_colony_selection)
         ind_l.addWidget(self._colony_table)
 
         crisis_box = QGroupBox("26주 독립 협상 위기 대응" + (
             " (자치·연방은 선택한 거점에만)" if crisis_scope() == "REGION" else ""))
         crisis_l = QGridLayout(crisis_box)  # two per row: four in one row were narrower than their words
+        self._crisis_buttons: list[QPushButton] = []
         for i, (text, choice) in enumerate((
             ("자치권 확대", "GRANT_AUTONOMY"),
             ("행성 연방 협정", "FEDERAL_COMPACT"),
@@ -266,7 +276,12 @@ class PoliticsPanel(QWidget):
         )):
             b = QPushButton(text)
             b.clicked.connect(lambda _c, ch=choice: self._on_resolve_crisis(ch))
+            b.setEnabled(False)
+            self._crisis_buttons.append(b)
             crisis_l.addWidget(b, i // 2, i % 2)
+        self._crisis_hint_lbl = QLabel(_CRISIS_HINT_NONE)
+        self._crisis_hint_lbl.setWordWrap(True)
+        crisis_l.addWidget(self._crisis_hint_lbl, 2, 0, 1, 2)
         ind_l.addWidget(crisis_box)
 
         rel_box = QGroupBox("자치 정부 해방 (Release Subject)")
@@ -649,12 +664,15 @@ class PoliticsPanel(QWidget):
         self._update_civil(diff)
         self._update_journal(diff)
 
-        # Colony 2-Axis Independence Table
+        # Colony 2-Axis Independence Table. The selection is dropped and put back only on the row of the same region
+        # (id and uid): rows can move or be replaced, and a kept row index could point at another region.
         cols = diff.politics.colonies
+        keep = self._crisis_key
         self._colony_table.setRowCount(len(cols))
         for row, col_ent in enumerate(cols):
             it0 = QTableWidgetItem(col_ent.region_name)
             it0.setData(256, col_ent.region_id)
+            it0.setData(_UID_ROLE, int(getattr(col_ent, "region_uid", 0)))
             self._colony_table.setItem(row, 0, it0)
             self._colony_table.setItem(row, 1, QTableWidgetItem(f"{col_ent.will_w:.0f} (A={col_ent.autonomy_a:.0f})"))
             self._colony_table.setItem(row, 2, QTableWidgetItem(f"{col_ent.capability_k:.0f} (S={col_ent.self_suff_s:.0f})"))
@@ -662,6 +680,12 @@ class PoliticsPanel(QWidget):
             self._colony_table.setItem(row, 4, QTableWidgetItem(col_ent.quadrant_name))
             cr_txt = f"{col_ent.crisis_weeks}/26주" + (" [협상!]" if col_ent.has_active_crisis else "")
             self._colony_table.setItem(row, 5, QTableWidgetItem(cr_txt))
+        again = next((i for i, c in enumerate(cols)
+                      if keep is not None and (c.region_id, int(getattr(c, "region_uid", 0))) == keep), None)
+        self._colony_table.clearSelection()  # again: Qt selects a neighbour row itself when the current row goes away
+        if again is not None:
+            self._colony_table.selectRow(again)
+        self._on_colony_selection()
 
         rels = diff.politics.releasable_regions
         if self._rel_region_combo.count() != len(rels):
@@ -1166,15 +1190,44 @@ class PoliticsPanel(QWidget):
         self.command_emitted.emit(TreatyActionCommand(country_id=self._diff.tick.player_country_id, treaty_id=tid,
                                                       action=action))
 
+    def _selected_colony_key(self) -> tuple[int, int] | None:
+        """(region_id, region_uid) of the one row the player selected, from the selection model; None otherwise."""
+        sm = self._colony_table.selectionModel()
+        rows = sm.selectedRows() if sm is not None else []
+        if len(rows) != 1:
+            return None
+        it = self._colony_table.item(rows[0].row(), 0)
+        if it is None or it.data(256) is None or not it.data(_UID_ROLE):
+            return None
+        return int(it.data(256)), int(it.data(_UID_ROLE))
+
+    def _crisis_target(self) -> tuple[int | None, str]:
+        """The region a crisis answer may go to now, and the hint shown. Exactly one genuinely selected row, still the
+        same region (uid), one of the player's own colonies in the shown state, with an active crisis."""
+        key = self._selected_colony_key()
+        if self._diff is None or key is None or key != self._crisis_key:
+            return None, _CRISIS_HINT_NONE
+        col = next((c for c in self._diff.politics.colonies
+                    if (c.region_id, int(getattr(c, "region_uid", 0))) == key), None)
+        if col is None:
+            return None, _CRISIS_HINT_NONE
+        if not col.has_active_crisis:
+            return None, f"{col.region_name}: 진행 중인 독립 협상 위기가 없습니다"
+        return col.region_id, f"{col.region_name}의 위기에 대응합니다"
+
+    def _on_colony_selection(self) -> None:
+        self._crisis_key = self._selected_colony_key()
+        rid, hint = self._crisis_target()
+        for b in self._crisis_buttons:
+            b.setEnabled(rid is not None)
+        self._crisis_hint_lbl.setText(hint)
+
     def _on_resolve_crisis(self, choice: str) -> None:
-        if self._diff is None:
+        # Checked again here (not only through the buttons' enabled state): no selection, a deselected or stale row,
+        # another region, or no active crisis sends nothing.
+        rid, _hint = self._crisis_target()
+        if rid is None or self._diff is None:
             return
-        row = self._colony_table.currentRow()
-        if row < 0 and self._colony_table.rowCount() > 0:
-            row = 0
-        if row < 0:
-            return
-        rid = int(self._colony_table.item(row, 0).data(256))
         self.command_emitted.emit(
             ResolveIndependenceCommand(
                 country_id=self._diff.tick.player_country_id,
