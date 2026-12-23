@@ -27,8 +27,11 @@ from tools import m5b_solid_worlds_flow as flow
 
 PLOTS = ("building.radiator_array", "building.space_reactor", "building.life_support_plant", "building.space_hab_module",
          "building.radiation_shield_dome")
-# codes and save formats of the giant planets' lane (branch m5b/giant-orbital-settlement-r1, 066528f)
-GIANT_CODES = ("jupiter_orbital_station", "saturn_orbital_station", "uranus_orbital_station", "neptune_orbital_station")
+# the 31 of this lane, also once another family of worlds is registered next to them
+SOLID = tuple(b for b, w in F.worlds().items() if w.adapter.kind == "solid")
+# codes and save formats of the giant planets' lane (branch m5b/giant-orbital-settlement-r1): 066528f, then 306960f
+GIANT_CODES = ("jupiter_orbital_station", "saturn_orbital_station", "uranus_orbital_station", "neptune_orbital_station",
+               "world_jupiter_orbit", "world_saturn_orbit", "world_uranus_orbit", "world_neptune_orbit")
 GIANT_FORMATS = {5230, 5231, 5232, 5233, 5234}
 CONTROLS = {"earth_usa_ksc": 1, "earth_eur_kourou": 1, "earth_leo_hub": 0, "mars_arcadia": 0}
 
@@ -182,10 +185,10 @@ def test_save_with_a_changed_switch_or_uid_is_refused(field, tmp_path):
 
 # ------------------------------------------------------------------------------------------------ all 31 and the other lane
 def test_uids_of_all_31_the_giants_and_every_scenario_region_are_different():
-    worlds = [F.CODE_PREFIX + b for b in F.worlds()]
+    worlds = [F.CODE_PREFIX + b for b in SOLID]
     assert len(worlds) == 31 and not set(worlds) & set(GIANT_CODES)
     new = {c: int(derive_region_uids([c])[0]) for c in (*worlds, *GIANT_CODES)}
-    assert len(set(new.values())) == 35 and all(new[F.CODE_PREFIX + b] == F.site_uid(b) for b in F.worlds())
+    assert len(set(new.values())) == 39 and all(new[F.CODE_PREFIX + b] == F.site_uid(b) for b in SOLID)
     for path in sorted(flow.SCENARIO.parent.glob("*scenario*.json")):
         regions = json.loads(path.read_text(encoding="utf-8"))["regions"]
         old = derive_region_uids([str(x.get("code", x.get("id"))) for x in regions], [x.get("uid") for x in regions]).tolist()
@@ -196,7 +199,7 @@ def test_uids_of_all_31_the_giants_and_every_scenario_region_are_different():
 def test_all_31_open_with_the_same_contract_in_any_order():
     a, b = _core(), _core()
     n_r, n_b, n_e = a.state.region_id.shape[0], a.state.bldg_id.shape[0], a.state.edge_id.shape[0]
-    for core, order in ((a, list(F.worlds())), (b, list(F.worlds())[::-1])):
+    for core, order in ((a, list(SOLID)), (b, list(SOLID)[::-1])):
         st = core.state
         for i, body in enumerate(order, 1):
             _survey_by_hand(core, body)

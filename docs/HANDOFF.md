@@ -1,6 +1,6 @@
 # 인계 문서 (Antigravity → Claude Code)
 
-M5-B 플레이 중 연 거점의 고용 상한(2026-12-23, 같은 후보, 기본 꺼짐): **주민이 없는 새 거점에서 완공 주에 50명을 채우고 급여(거대 행성 5개 시설 합계 260)를 국고로 보내던 결함 — 고체 31개에는 없음, 거대 행성 `066528f`에서 재현, 공용 규칙 `settlement.bases_founded_in_play()`로 수정**(브랜치 `m5b/solid-world-expansion-r1`, 보고서 `docs/m5b_local_workforce_contract_report.md`). 지구·기존 거점·일반 고용 규칙 불변. **거대 행성 브랜치는 이 브랜치와 합쳐야 고쳐짐(그쪽 수정 불필요).**
+M5-B 플레이 중 연 거점의 고용 상한(2026-12-23, 같은 후보, 기본 꺼짐): **주민이 없는 새 거점에서 완공 주에 50명을 채우고 급여(거대 행성 5개 시설 합계 260)를 국고로 보내던 결함 — 고체 31개에는 없음, 거대 행성 `066528f`에서 재현, 공용 규칙 `settlement.bases_founded_in_play()`로 수정**(브랜치 `m5b/solid-world-expansion-r1`, 보고서 `docs/m5b_local_workforce_contract_report.md`). 지구·기존 거점·일반 고용 규칙 불변. 거대 행성은 `306960f`(R2)부터 이쪽 공용 규칙의 어댑터이며 임시 결합에서 급여 0 확인. **남음: 그쪽 요청 패치 `docs/m5b_giant_orbit_shared_request.patch`를 공용 규칙에 넣을지 결정(옛 기준이라 두 곳 손으로 합쳐야 함).**
 
 M5-B 고체 천체 공용 계약 점검(2026-12-23, 같은 후보, 기본 꺼짐): **ETS-M5B-SHARED-CONTRACT-CHECK — 31개 모두 `region_has_atmosphere`=0(타이탄·금성 포함), 빈 천체 활성화는 기존 규칙에 없어 `site_activation` HOLD로 명시**(브랜치 `m5b/solid-world-expansion-r1`, main `45dfc7a`(#59) 병합, PR·main 병합 없음, 보고서 `docs/m5b_solid_shared_contract_check_report.md`). 고친 것: 거점 UID를 코드에서 만드는 영구 번호로, 공짜 배터리 등 제거, 저장 검사 강화. 금성·타이탄은 시험용 정책으로 실제 탐사·화물·건설·저장·반복 설립 거절 확인. 거대 행성 브랜치 `066528f`와 임시 결합: 번호·형식 겹침 0. **남은 통합 차단: 그쪽은 게임에 하나뿐인 정착 기록을 써서 한 게임에서 함께 저장할 수 없음(이제 저장 전에 거부).**
 
