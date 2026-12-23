@@ -97,7 +97,8 @@ jobs:
             tests/test_m5c_civil_freight_ui_truth.py \
             tests/test_m5c_civil_freight_ui_clip.py \
             tests/test_m5c_civil_freight_ui_wrap.py \
-            tests/test_app_shutdown.py
+            tests/test_app_shutdown.py \
+            tests/test_queued_save_on_close.py
 
       - name: Upload UI test report
         if: always()
@@ -131,7 +132,7 @@ jobs:
         run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py tests/test_ui_shared_window.py
 
       - name: The simulation thread has ended when the program ends (close, quit, exit code; Windows)
-        run: pytest -v tests/test_app_shutdown.py
+        run: pytest -v tests/test_app_shutdown.py tests/test_queued_save_on_close.py
 
       - name: Real Windows windows stay in the free area (native platform, 1920x1080)
         run: |

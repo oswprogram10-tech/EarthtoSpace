@@ -111,6 +111,9 @@ class SimWorker(QThread):
         self._stop_requested: bool = False
         self._pending_save_path: str | None = None
         self._pending_load_path: str | None = None
+        # ETS-QUEUED-SAVE-ON-CLOSE-R1: a manual save accepted before the stop is written before the thread ends. A failure of
+        # that save (nothing is replaced: the old file stays) is kept here for the window to show BEFORE it closes.
+        self.final_save_error: str | None = None
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
         # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
         # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
@@ -238,9 +241,22 @@ class SimWorker(QThread):
                                  " — 불러온 게임에서 창을 다시 여세요")
         return [c for c in cmds if not stale(c)]
 
-    def request_save(self, path: str | Path) -> None:
+    def request_save(self, path: str | Path) -> bool:
+        """Queue a manual save (written after the step in progress, once). False: the thread is already stopping, so the request
+        is refused openly instead of being dropped silently."""
         with self._control_lock:
+            if self._stop_requested:
+                return False
             self._pending_save_path = str(path)
+            return True
+
+    def resume_after_refused_close(self) -> None:
+        """The window refused to close after a failed final save: run again (the thread has ended; start it anew)."""
+        with self._control_lock:
+            self._stop_requested = False
+            self.final_save_error = None
+        if not self.isRunning():
+            self.start()
 
     def request_load(self, path: str | Path) -> None:
         with self._control_lock:
@@ -431,18 +447,26 @@ class SimWorker(QThread):
 
         while True:
             with self._control_lock:
-                if self._stop_requested:
-                    break
+                stopping = self._stop_requested
+                # an accepted save is consumed exactly once, also when the stop came first (it was queued before the stop)
                 save_p = self._pending_save_path
                 self._pending_save_path = None
-                load_p = self._pending_load_path
-                self._pending_load_path = None
-                paused = self._paused
-                speed = self._speed
-                p_cid = self._player_country_id
-                do_step = self._step_once_budget > 0
-                if do_step:
-                    self._step_once_budget -= 1
+                if stopping:
+                    if self._pending_load_path is not None:
+                        log.warning("종료 중이라 대기 중이던 불러오기 요청은 실행하지 않습니다")
+                    self._pending_load_path = None
+                    load_p = None
+                    paused, speed, p_cid, do_step = True, 0, self._player_country_id, False
+                else:
+                    load_p = self._pending_load_path
+                    self._pending_load_path = None
+                if not stopping:
+                    paused = self._paused
+                    speed = self._speed
+                    p_cid = self._player_country_id
+                    do_step = self._step_once_budget > 0
+                    if do_step:
+                        self._step_once_budget -= 1
 
             if save_p is not None:
                 try:
@@ -452,7 +476,13 @@ class SimWorker(QThread):
                     self.save_finished.emit(str(out))
                     self.status_message.emit(f"저장 완료: {out.name}")
                 except Exception as exc:
+                    if stopping:
+                        self.final_save_error = f"{exc}"
+                        log.error("종료 직전 저장 실패(기존 파일은 그대로): %s", exc)
                     self.status_message.emit(f"저장 실패: {exc}")
+
+            if stopping:
+                break
 
             if load_p is not None:
                 loaded_pcid = self._try_load(load_p, p_cid, speed)

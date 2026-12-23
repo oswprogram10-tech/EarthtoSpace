@@ -1229,7 +1229,26 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         self.exit_detail_map()
         self.worker.stop()
+        err = getattr(self.worker, "final_save_error", None)
+        if err:
+            # ETS-QUEUED-SAVE-ON-CLOSE-R1: the save accepted just before closing failed (the old file is untouched): say so now,
+            # before the window goes, and let the player stay instead of losing the game silently
+            if self._ask_close_after_failed_save(err):
+                super().closeEvent(event)
+            else:
+                self.worker.resume_after_refused_close()
+                event.ignore()
+            return
         super().closeEvent(event)
+
+    def _ask_close_after_failed_save(self, reason: str) -> bool:
+        box = QMessageBox(QMessageBox.Icon.Warning, "저장 실패",
+                          "닫기 직전에 요청한 저장을 하지 못했습니다. 기존 저장 파일은 그대로입니다.\n\n" + reason
+                          + "\n\n저장하지 않고 닫을까요?", QMessageBox.StandardButton.NoButton, self)
+        close_btn = box.addButton("저장하지 않고 닫기", QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("돌아가기", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        return box.clickedButton() is close_btn
 
     def _on_about_to_quit(self) -> None:
         """The last moment inside exec(): the simulation thread has ended when this returns. An application that quits
