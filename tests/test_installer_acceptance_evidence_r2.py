@@ -291,7 +291,10 @@ def _copy(staged: Path, tmp_path: Path) -> Path:
 
 def test_the_pair_proof_accepts_the_exact_staged_install_and_counts_the_expected_files(staged, tmp_path):
     res = pc.check(_copy(staged, tmp_path))
-    assert res["problems"] == [] and res["expected_files"] == len(pc.expected_stage_paths(pc.git("rev-parse", "HEAD"))) == 205
+    # 205 on main #72; this candidate carries three data files that main does not have yet
+    new = {"data/m5b/solid_worlds.json", "data/m5b/solid_worlds_policy.json", "data/space/giant_orbital_sites.json"}
+    paths = pc.expected_stage_paths(pc.git("rev-parse", "HEAD"))
+    assert res["problems"] == [] and new < set(paths) and res["expected_files"] == len(paths) == 205 + len(new)
 
 
 def _sm(inst: Path, fn):
