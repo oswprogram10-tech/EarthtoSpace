@@ -80,6 +80,8 @@ class ReplacedViewGate(QObject):
         if self._closed and self.shows_the_running_game():
             for w in self._widgets:
                 w.update()
+            if not any(w.isVisible() for w in self._widgets):
+                self._open_after_waiting_input()  # nothing of it is on screen: there is nothing to draw first
 
     def refuses(self, timeline: int) -> bool:
         """A screen of this generation is not the running game's."""
