@@ -414,6 +414,175 @@ def test_parity_of_an_unreadable_file_is_a_problem_not_a_crash(tmp_path, parity_
     assert rc == 1 and probs[0].startswith("OFF: not a run report")
 
 
+# ---- R5 (Windows R4 review P2): the evidence inside each file ----------------------------------------------------
+@pytest.fixture(scope="module")
+def real52(tmp_path_factory):
+    """Real 52-week audit-OFF / audit-ON pairs, with and without AI, written by the tool's own CLI."""
+    d = tmp_path_factory.mktemp("w52")
+    out = {}
+    for ai in ("ai", "noai"):
+        flag = [] if ai == "ai" else ["--no-ai"]
+        off, on = d / f"{ai}_off.json", d / f"{ai}_on.json"
+        assert la.main(["--weeks", "52", "--seed", "42", "--no-audit", "--out", str(off)] + flag) == 0
+        assert la.main(["--weeks", "52", "--seed", "42", "--out", str(on)] + flag) == 0
+        out[ai] = tuple(json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
+    return out
+
+
+@pytest.mark.parametrize("ai", ["ai", "noai"])
+def test_parity_passes_real_52_week_runs(tmp_path, real52, ai):
+    off, on = real52[ai]
+    assert la.evidence_problems(off, "OFF") == [] and la.evidence_problems(on, "ON") == []
+    assert len(on["reports"]) == 53 and sorted(on["livelihood"]) == ["52"] and len(on["weekly"]) == 52
+    rc, probs = _parity_of(tmp_path, off, on)
+    assert rc == 0 and probs == []
+
+
+def _on_only(change):
+    def f(off, on):
+        on = json.loads(json.dumps(on))
+        change(on)
+        return off, on
+    return f
+
+
+def _off_as_on(with_keys: bool, with_reports: bool):
+    def f(off, on):
+        fake = json.loads(json.dumps(off))
+        fake["audit"] = True
+        fake["reports"] = json.loads(json.dumps(on["reports"])) if with_reports else {k: None for k in on["reports"]}
+        if with_keys:
+            fake["initial_uids"], fake["mass_balance_worst"] = on["initial_uids"], on["mass_balance_worst"]
+        return off, fake
+    return f
+
+
+def _set_in(path: tuple, value):
+    def f(r):
+        obj = r
+        for k in path[:-1]:
+            obj = obj[k]
+        obj[path[-1]] = value(obj[path[-1]]) if callable(value) else value
+    return f
+
+
+def _copy_report(src: str, dst: str, relabel: bool = False):
+    def f(r):
+        r["reports"][dst] = json.loads(json.dumps(r["reports"][src]))
+        if relabel:
+            r["reports"][dst]["week"] = int(dst)
+    return f
+
+
+def _null_all_reports_and_weekly(r):
+    r["reports"] = {k: None for k in r["reports"]}
+    r["weekly"] = []
+
+
+def _both_staple_names(r):
+    sp = r["livelihood"]["52"]["global"]["staple_per1000"]
+    sp["postorder_supply_shortfall"] = sp["postorder_undelivered_cause_unsplit"]
+
+
+_FORGED_EVIDENCE = {
+    # the five cases of the Windows R4 review
+    "W52_report_null": _on_only(_set_in(("reports", "52"), None)),
+    "W53_report_copied_into_W52": _on_only(_copy_report("53", "52")),
+    "all_reports_null_and_weekly_rows_removed": _on_only(_null_all_reports_and_weekly),
+    "cash_NaN": _on_only(_set_in(("reports", "52", "global", "cash"), float("nan"))),
+    "OFF_file_as_ON_with_empty_reports": _off_as_on(False, False),
+    # stronger variants and other forgeries
+    "OFF_file_as_ON_with_ON_reports_and_keys": _off_as_on(True, True),
+    "copied_report_relabelled_to_W52": _on_only(_copy_report("53", "52", relabel=True)),
+    "W0_report_copied_into_W52_relabelled": _on_only(_copy_report("0", "52", relabel=True)),
+    "cash_infinite": _on_only(_set_in(("reports", "53", "farm_vs_other", "FARMER", "cash"), float("inf"))),
+    "cash_as_text": _on_only(_set_in(("reports", "53", "global", "cash"), lambda v: str(v))),
+    "people_as_float": _on_only(_set_in(("reports", "52", "global", "people"), lambda v: float(v))),
+    "need_null_after_week_0": _on_only(_set_in(("reports", "52", "global", "need_before_cash_cap"), None)),
+    "need_given_at_week_0": _on_only(_set_in(("reports", "0", "global", "need_before_cash_cap"), 1.0)),
+    "ratio_given_without_need": _on_only(_set_in(("reports", "0", "global", "received_over_need"), 0.0)),
+    "ledger_week_wrong": _on_only(_set_in(("reports", "52", "ledger_week"), 50)),
+    "global_cash_edited_alone": _on_only(_set_in(("reports", "52", "global", "cash"), lambda v: v * 1.01)),
+    "unexpected_key_in_report": _on_only(_set_in(("reports", "52", "note"), "x")),
+    "profession_row_missing": _on_only(lambda r: r["reports"]["52"]["by_profession"].pop("FARMER")),
+    "report_key_zero_padded": _on_only(lambda r: r["reports"].__setitem__("052", r["reports"].pop("52"))),
+    "checks_summary_forged": _on_only(_set_in(("checks_failed_weeks",), {"52": ["forged"]})),
+    "livelihood_W52_null": _on_only(_set_in(("livelihood", "52"), None)),
+    "livelihood_W53_copied_into_W52": _on_only(
+        lambda r: r["livelihood"].__setitem__("52", json.loads(json.dumps(r["livelihood"]["53"])))),
+    "livelihood_number_edited": _on_only(
+        _set_in(("livelihood", "52", "global", "staple_per1000", "delivered_physical"), lambda v: v + 0.5)),
+    "both_staple_names": _on_only(_both_staple_names),
+    "tracked_uids_removed": _on_only(_set_in(("livelihood", "52", "tracked_uids"), {})),
+    "tracked_uid_key_padded": _on_only(
+        lambda r: r["livelihood"]["52"]["tracked_uids"].__setitem__("03678",
+                                                                    r["livelihood"]["52"]["tracked_uids"].pop("3678"))),
+    "tracked_uids_differ_between_checkpoints": _on_only(
+        lambda r: r["livelihood"]["53"]["tracked_uids"].__setitem__("1", None)),
+    "weekly_row_duplicated": _on_only(lambda r: r["weekly"].__setitem__(10, list(r["weekly"][9]))),
+    "weekly_row_missing": _on_only(lambda r: r["weekly"].pop(20)),
+    "weekly_value_null": _on_only(_set_in(("weekly", 3, 2), None)),
+    "weekly_value_NaN": _on_only(_set_in(("weekly", 3, 4), float("nan"))),
+    "unexpected_top_level_key": _on_only(_set_in(("note",), "x")),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_FORGED_EVIDENCE))
+def test_parity_rejects_forged_or_broken_evidence(tmp_path, long_pair, case):
+    """Windows R4 review P2: a null or copied week report, removed weekly rows, NaN cash and an OFF file relabelled
+    ON all passed. The hashes and saves of these files are the real ones; only the evidence is wrong."""
+    rc, probs = _parity_of(tmp_path, *_FORGED_EVIDENCE[case](*long_pair))
+    assert rc == 1 and probs
+
+
+def test_parity_keeps_legitimate_nulls_and_zeros(tmp_path_factory, tmp_path):
+    """A traced UID that has no row is null (an absence, not a 0); the need is null at week 0; the R2 name of the
+    undelivered quantity is read as the same number."""
+    d = tmp_path_factory.mktemp("sparse")
+    off, on = d / "off.json", d / "on.json"
+    common = ["--weeks", "3", "--seed", "42", "--no-ai", "--track-uid", "3678", "--track-uid", "999999999"]
+    assert la.main(common + ["--no-audit", "--out", str(off)]) == 0
+    assert la.main(common + ["--out", str(on)]) == 0
+    o, n = (json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
+    tu = n["livelihood"]["3"]["tracked_uids"]
+    assert tu["999999999"] is None and tu["3678"] is not None
+    assert n["reports"]["0"]["global"]["need_before_cash_cap"] is None
+    rc, probs = _parity_of(tmp_path, o, n)
+    assert rc == 0 and probs == []
+    legacy = json.loads(json.dumps(n))
+    for b in legacy["livelihood"].values():  # how the R2 tool wrote the same block
+        for grp in [b["global"], b["matched_initial_uids"], *b["farm_vs_other"].values(),
+                    *b["farm_vs_other_matched"].values(), *b["by_country"].values(), *b["by_profession"].values(),
+                    *b["by_country_profession_matched"].values(), *(v for v in b["tracked_uids"].values() if v)]:
+            sp = grp.get("staple_per1000")
+            if sp is not None:
+                sp["postorder_supply_shortfall"] = sp.pop("postorder_undelivered_cause_unsplit")
+    rc, probs = _parity_of(tmp_path, o, legacy)
+    assert rc == 0 and probs == []
+
+
+def test_evidence_rules_for_zero_and_empty_groups():
+    ev = la._Ev("ON")
+    la._agg_ev(ev, {"people": 0, "cohorts": 0}, "g")  # an empty group is complete as it is
+    assert ev.probs == []
+    la._agg_ev(ev, {"people": 0, "cohorts": 3}, "g")
+    assert ev.probs
+    row = {"people": 10, "cohorts": 1, "job_slots": 0, "jobs_filled": 0, "people_outside_filled_jobs": 10,
+           "outside_status": la.STATUS_NO_JOB_SLOTS, "ledger_income": {k: 0.0 for k in la.INCOME_KINDS},
+           "ledger_paid": {k: 0.0 for k in la.PAID_KINDS}, "ledger_received_total": 0.0, "ledger_net": 0.0,
+           "need_before_cash_cap": 0.0, "basket_spent": 0.0, "cash": 0.0,
+           "per_person_week": {"ledger_received": 0.0, "need_before_cash_cap": 0.0, "basket_spent": 0.0},
+           "received_over_need": None, "spent_over_need": None}
+    ev = la._Ev("ON")
+    la._group_row_ev(ev, row, "r", need_ok=True)  # a need of 0 is a value; its ratios are null
+    assert ev.probs == []
+    la._group_row_ev(ev, dict(row, received_over_need=0.0), "r", need_ok=True)
+    assert ev.probs
+    ev = la._Ev("ON")
+    la._group_row_ev(ev, dict(row, need_before_cash_cap=None), "r", need_ok=True)
+    assert ev.probs
+
+
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():
     """Found in the 2600-week AI-off run: a facility-owning cohort can reach 0 people and still be paid a dividend.
     The account keeps that money in its own bucket so the reconciliation stays exact. Here a test-local copy of the
