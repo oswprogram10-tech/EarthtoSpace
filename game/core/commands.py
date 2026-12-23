@@ -154,6 +154,7 @@ class ReleaseRegionCommand(Command):
     province_ids: tuple[int, ...] = ()
     priority: int = PRIORITY_L3
     type_id: int = 9
+    timeline: int = -1  # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: as BuildModuleCommand.timeline (not read by the engine)
 
     def to_log_key(self) -> str:
         r_str = ",".join(str(r) for r in self.region_ids)
@@ -184,6 +185,7 @@ class ResolveIndependenceCommand(Command):
     # ETS-M5C-REGIONAL-COLONY-LAW-R1: whose D03 law an autonomy / federation answer changes. "NATIONAL" = the owner's
     # national law (M3 behaviour, default); "REGION" = this region only (design v4.4 R2D-APP-11). Others are refused.
     scope: str = "NATIONAL"
+    timeline: int = -1  # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: as BuildModuleCommand.timeline (not read by the engine)
 
     def to_log_key(self) -> str:
         tail = "" if self.scope == "NATIONAL" else f":{self.scope}"
