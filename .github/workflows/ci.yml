@@ -94,6 +94,7 @@ jobs:
             tests/test_m5c_civil_freight_ui_truth.py \
             tests/test_m5c_civil_freight_ui_clip.py \
             tests/test_m5c_civil_freight_ui_wrap.py \
+            tests/test_app_shutdown.py \
             tests/test_engine1_cold_open.py
 
       - name: Upload UI test report
@@ -126,6 +127,9 @@ jobs:
 
       - name: Whole game window at 100, 125 and 150 % with the Windows fonts
         run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py tests/test_ui_shared_window.py
+
+      - name: The simulation thread has ended when the program ends (close, quit, exit code; Windows)
+        run: pytest -v tests/test_app_shutdown.py
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py

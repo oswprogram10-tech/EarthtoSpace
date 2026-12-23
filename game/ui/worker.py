@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
@@ -57,6 +58,10 @@ SPEED_DELAY_MS: dict[int, float] = {
     3: 200.0,
     5: 40.0,
 }
+
+
+log = logging.getLogger(__name__)
+STOP_WAIT_MS = 3000  # longest wait of one stop(); normally one paused poll (40 ms) or one week
 
 
 class SimWorker(QThread):
@@ -241,10 +246,19 @@ class SimWorker(QThread):
         with self._control_lock:
             self._pending_load_path = str(path)
 
-    def stop(self) -> None:
+    def stop(self) -> bool:
+        """Ask the thread to end after its current step (a week, a save, a load) and wait up to STOP_WAIT_MS for it.
+
+        True: it has ended, or never ran. False: it is still busy with that step. It is never killed, so this object
+        must then be kept until ``wait()`` returns: Qt aborts the program when a running QThread is deleted. Safe to
+        call again."""
         with self._control_lock:
             self._stop_requested = True
-        self.wait(3000)
+        ended = bool(self.wait(STOP_WAIT_MS))
+        if not ended:
+            log.warning("시뮬레이션 스레드가 %.1f초 안에 끝나지 않았습니다 — 하던 일(주 계산·저장·불러오기)을 마치면 끝납니다",
+                        STOP_WAIT_MS / 1000)
+        return ended
 
     def _drain_commands(self) -> list[Command]:
         cmds: list[Command] = []

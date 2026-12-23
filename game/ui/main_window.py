@@ -11,7 +11,7 @@ import logging
 
 import numpy as np
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -241,6 +241,7 @@ class MainWindow(QMainWindow):
             self.switch_layer(VIEW_LAYER_ORBIT)
         self.switch_panel(0)
 
+        QCoreApplication.instance().aboutToQuit.connect(self._on_about_to_quit)
         if start_worker:
             self.worker.start()
 
@@ -1229,3 +1230,11 @@ class MainWindow(QMainWindow):
         self.exit_detail_map()
         self.worker.stop()
         super().closeEvent(event)
+
+    def _on_about_to_quit(self) -> None:
+        """The last moment inside exec(): the simulation thread has ended when this returns. An application that quits
+        with its window hidden, or by exit(code), sends no close event, and a close stops waiting after STOP_WAIT_MS;
+        yet once exec() has returned the window is deleted, and its thread object with it. A long save or load is
+        therefore waited for, never killed. After a normal close there is nothing left to do here."""
+        if not self.worker.stop():
+            self.worker.wait()
