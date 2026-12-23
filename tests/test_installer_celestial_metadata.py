@@ -330,3 +330,11 @@ def test_check_payload_refuses_any_glb_not_on_the_allowlist_and_accepts_only_exa
     f.write_bytes(data + b"x")
     assert gl.check_payload(pay, doc) == ["_internal/assets/bodies/glb/sun/lod0.glb: bytes differ from the allowlisted size/SHA-256"]
     assert au.audit(pay, tmp_path / "c", inspect=False)["ok"] is False  # the payload audit still refuses every GLB today
+
+
+def test_the_installer_ci_checks_the_pinned_metadata_and_the_glb_allowlist_in_the_real_payload():
+    ci = (ROOT / ".github/workflows/installer-foundation.yml").read_text(encoding="utf-8")
+    assert "tools/body_glb_release_allowlist.py check-payload dist/stable_app" in ci
+    assert f"'dist\\stable_app\\_internal\\assets\\sky\\s32_source_catalog.json' = '{CAT_SHA}'" in ci
+    assert f"'dist\\stable_app\\_internal\\assets\\sky\\s32_ext_manifest.json' = '{MAN_SHA}'" in ci
+    assert ci.count("tests/test_installer_celestial_metadata.py") == 2  # Linux and Windows test lists
