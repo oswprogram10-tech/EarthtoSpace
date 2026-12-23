@@ -14,7 +14,8 @@ one week too: what it sends and the game does not is exactly what the full table
 touched (``--check`` plays it a second time without any of this and compares the hash).
 
 ``--more-rows N`` is a thought experiment: from the first almost full week on the table has N rows, to see how many the same
-orders would need. ``--base BODY`` adds one uncrewed new base (``--mode`` control or A, game/space/supply_trial.py).
+orders would need. ``--base BODY`` adds one uncrewed new base (``--mode`` control, A, P1 or P1A, game/space/supply_trial.py;
+P1 also without a base).
 
     .venv\\Scripts\\python tools/m5b_cargo_slots.py --seed 777 --player 0 --weeks 3000 --json out.json
 """
@@ -133,8 +134,8 @@ def _top(c, st, n=8) -> list:
 
 def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mode: str = "control", more: int = 0) -> dict:
     kw = {}
-    if base:
-        kw = {"m5b_frontier": str(cmp.policy_file(True, 1.0, Path(tempfile.mkdtemp()))), "m5b_supply_trial": "A" if mode == "A" else "off"}
+    if base or mode != "control":
+        kw = {"m5b_frontier": str(cmp.policy_file(True, 1.0, Path(tempfile.mkdtemp()))), "m5b_supply_trial": "off" if mode == "control" else mode}
     core = SimulationCore.load_scenario(cmp.flow.SCENARIO, seed=seed, **kw)
     core.set_player_country(player)
     st, owner = core.state, cmp.Player(base, 60, True) if base else None
@@ -186,7 +187,7 @@ def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mo
             extra.subtract(Counter((sent[int(c)][1], sent[int(c)][2]) for c in st.escrow_cargo_id[new]))
             extra = +extra
             if not is_full and extra:  # rows were left: only experiment A's own rule (few free rows: no small loads) can do that
-                assert base and mode == "A", (week, extra)
+                assert base and mode in ("A", "P1A"), (week, extra)
                 held.update(extra)
                 extra = Counter()
             refused.update(extra)
@@ -235,7 +236,7 @@ def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mo
     joined = [s[4] for s in series if s[4]]
     end = [s for s in np.percentile(list(life.values()) or [0], [50, 90, 99, 100])]
     return {
-        "seed": seed, "player": player, "ai": ai, "base": base, "mode": mode if base else "", "weeks": weeks, "rows": int(st.escrow_status.shape[0]),
+        "seed": seed, "player": player, "ai": ai, "base": base, "mode": mode if base or mode != "control" else "", "weeks": weeks, "rows": int(st.escrow_status.shape[0]),
         "hash": core.get_state_hash() if not more else None, "errors": rec.errors[:5],
         "full_weeks": full, "near_full_weeks": near, "first_full_week": first, "peak": int(n.max()),
         "peaks_250": [int(n[i:i + 250].max()) for i in range(0, weeks, 250)],
@@ -271,7 +272,7 @@ def main() -> int:
     ap.add_argument("--player", type=int, default=4, help="index of the country the AI does not lead")
     ap.add_argument("--no-ai", action="store_true")
     ap.add_argument("--base", default="")
-    ap.add_argument("--mode", choices=("control", "A"), default="control")
+    ap.add_argument("--mode", choices=("control", "A", "P1", "P1A"), default="control")
     ap.add_argument("--more-rows", type=int, default=0)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--json", default="")
@@ -279,8 +280,8 @@ def main() -> int:
     x = play(a.seed, a.player, a.weeks, not a.no_ai, a.base, a.mode, a.more_rows)
     if a.check:
         kw = {}
-        if a.base:
-            kw = {"m5b_frontier": str(cmp.policy_file(True, 1.0, Path(tempfile.mkdtemp()))), "m5b_supply_trial": "A" if a.mode == "A" else "off"}
+        if a.base or a.mode != "control":
+            kw = {"m5b_frontier": str(cmp.policy_file(True, 1.0, Path(tempfile.mkdtemp()))), "m5b_supply_trial": "off" if a.mode == "control" else a.mode}
         core = SimulationCore.load_scenario(cmp.flow.SCENARIO, seed=a.seed, **kw)
         core.set_player_country(a.player)
         owner = cmp.Player(a.base, 60, True) if a.base else None

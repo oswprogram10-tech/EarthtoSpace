@@ -32,7 +32,7 @@ COLUMNS = ("week", "rows", "store", "on_the_way", "asked_by_reactor", "port_abov
 
 def trace(body: str, seed: int, owner: str, mode: str, weeks: int, more: int = 0, ai: bool = True) -> list[tuple]:
     policy = str(cmp.policy_file(False, 1.0, Path(tempfile.mkdtemp())))
-    core = SimulationCore.load_scenario(cmp.flow.SCENARIO, seed=seed, m5b_frontier=policy, m5b_supply_trial="A" if mode == "A" else "off")
+    core = SimulationCore.load_scenario(cmp.flow.SCENARIO, seed=seed, m5b_frontier=policy, m5b_supply_trial="off" if mode == "control" else mode)
     st = core.state
     me = int(st.country_code_to_idx[owner])
     core.set_player_country(me)
@@ -62,7 +62,7 @@ def main() -> int:
     ap.add_argument("body")
     ap.add_argument("--seed", type=int, default=777)
     ap.add_argument("--owner", default="BRZ")
-    ap.add_argument("--mode", choices=("control", "A"), default="A")
+    ap.add_argument("--mode", choices=("control", "A", "P1", "P1A"), default="A")
     ap.add_argument("--weeks", type=int, default=6600)
     ap.add_argument("--more-rows", type=int, default=0)
     ap.add_argument("--csv", default="")
