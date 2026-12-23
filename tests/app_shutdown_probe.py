@@ -15,6 +15,9 @@ exit code (0, or a Qt abort) is the answer the caller needs. EARTHTOSPACE_ENGINE
 --busy S: the simulation thread is inside one step that takes S more seconds (test-only stand-in for a slow step).
 --save FILE: a save was asked for and is being written when the end comes. --run: weeks are running at full speed.
 --twice: the window is closed and the application told to quit as well.
+--check pending|late|cancelled (EARTHTOSPACE_ENGINE1=1 and a named EARTHTOSPACE_SKY_KERNEL_DIR): the explore entry was
+opened and its background file check runs when the end comes: it obeys the end at once, its last read takes 0.8 s more,
+or the player had already called it off. The loader is a SYNTHETIC stand-in: no sky file is read.
 """
 
 from __future__ import annotations
@@ -31,6 +34,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 ENDS = ("close", "quit", "quit_hidden", "refused", "exit3")
+
+
+def synthetic_check(late_s: float):
+    """Put a loader that never finishes by itself in the place of the real file check. Returns what happened to it."""
+    from game.engine1.adapters import dated_sky as D
+
+    seen = {"started": threading.Event(), "opened": 0, "closed": 0}
+
+    def load_source(*_a, control=None, **_k):
+        seen["opened"] += 1
+        seen["started"].set()
+        for _ in range(4000):
+            if control is not None and control.cancelled:
+                time.sleep(late_s)  # the read it is in
+                seen["closed"] += 1
+                raise D.LoadCancelled()
+            time.sleep(0.005)
+        raise RuntimeError("nobody called the check off")
+    D.load_source = load_source
+    return seen
 
 
 def play(a) -> int:
@@ -52,6 +75,12 @@ def play(a) -> int:
         from game.engine1 import install
         install(win)
     win.show()
+    seen = synthetic_check(0.8 if a.check == "late" else 0.0) if a.check else None
+    if seen is not None:
+        win.engine1.action.trigger()
+        seen["started"].wait(30)
+        if a.check == "cancelled":
+            win.engine1.cancel_load()
     worker = win.worker
     inside, rep = threading.Event(), {"end": a.end, "close_events": 0}
     real_close = type(win).closeEvent
@@ -114,6 +143,9 @@ def play(a) -> int:
     rep["exec_returned_s"] = round(time.monotonic() - rep.pop("t0"), 3)
     rep["thread_running_after_exec"] = worker.isRunning()
     rep["engine1_disposed"] = getattr(getattr(win, "engine1", None), "disposed", None)
+    if seen is not None:
+        rep["check"] = {"opened": seen["opened"], "closed": seen["closed"], "errors": win.engine1.dispose_errors,
+                        "threads": [t.name for t in threading.enumerate() if t.name.startswith("engine1-sky-load")]}
     rep["week"] = int(worker._core.state.current_week)
     if a.save:  # what is on disk is the whole game that was running, not a part of it
         from game.core.persistence import load_simulation
@@ -131,4 +163,5 @@ if __name__ == "__main__":
     ap.add_argument("--save")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--twice", action="store_true")
+    ap.add_argument("--check", choices=("pending", "late", "cancelled"))
     raise SystemExit(play(ap.parse_args()))

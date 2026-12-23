@@ -7,11 +7,16 @@ from __future__ import annotations
 
 import dataclasses
 import gc
+import json
 import math
 import os
+import subprocess
+import sys
 import threading
 import time
 import weakref
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -795,3 +800,34 @@ def test_the_same_positions_from_both_ways_of_loading(files):
                 for f in dataclasses.fields(a[k]):
                     u, v = getattr(a[k], f.name), getattr(b[k], f.name)
                     assert (u.tobytes() == v.tobytes()) if isinstance(u, np.ndarray) else u == v, (k, f.name)
+
+
+# ------------------------------------------------------------------ the real window, with the common shutdown fix
+@pytest.fixture(scope="module")
+def ended_while_checking(tmp_path_factory):
+    """tests/app_shutdown_probe.py: the real MainWindow and exec(), one process per case, SYNTHETIC file check."""
+    folder = tmp_path_factory.mktemp("no_files_here")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("EARTHTOSPACE_")}
+    env |= {"QT_QPA_PLATFORM": "offscreen", "EARTHTOSPACE_ENGINE1": "1", "EARTHTOSPACE_SKY_KERNEL_DIR": str(folder)}
+
+    def run(case):
+        r = subprocess.run([sys.executable, str(ROOT / "tests" / "app_shutdown_probe.py"), case[0], "--check", case[1]],
+                           cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=400)
+        line = next((x for x in r.stdout.splitlines() if x.startswith("REPORT")), "REPORT{}")
+        return {"code": r.returncode, "err": r.stderr[-1500:], **json.loads(line[6:])}
+    with ThreadPoolExecutor(3) as pool:
+        return dict(zip(ENDS, pool.map(run, ENDS)))
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ENDS = [(end, check) for end in ("close", "quit_hidden", "exit3") for check in ("pending", "late", "cancelled")]
+
+
+@pytest.mark.parametrize("case", ENDS, ids="-".join)
+def test_the_real_game_ends_cleanly_while_the_files_are_checked(ended_while_checking, case):
+    got = ended_while_checking[case]
+    assert got["code"] == (3 if case[0] == "exit3" else 0) and "QThread" not in got["err"], got
+    assert got["thread_running_after_exec"] is False and got["engine1_disposed"] is True, got
+    assert got["check"] == {"opened": 1, "closed": 1, "errors": [], "threads": []}, got
+    assert got["close_events"] == (1 if case[0] == "close" else 0) and got["notes"] == [], got
