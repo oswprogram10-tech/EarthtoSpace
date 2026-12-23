@@ -23,6 +23,25 @@ from game.core.commands import CloseTradeRouteCommand, OpenTradeRouteCommand
 from game.core.state_diff import StateDiff
 
 
+# ETS-M5-C-CIVIL-FREIGHT-UI-R1: what these numbers are. The reference index and the propulsion stage are computed for the
+# screen only (state_diff); the freight that is actually paid is the cargo ledger's and does not use them. The technology
+# descriptions already say "실제 운송비 절감은 미구현". Wording only: no value, rule or layout rule changes.
+REF_INDEX_HEADER = "추진 단계 참고 지수"
+REF_INDEX_TIP = (
+    "화면용 참고 값입니다. 노선의 Δv, 추진제 가격, 현재 추진 기술 단계, 회합 위상으로 계산해 보여 줍니다. "
+    "실제로 결제되는 운임에는 쓰이지 않으며, 추진 기술을 얻어도 실제 운임은 줄지 않습니다(운임 절감은 미구현)."
+)
+PROP_TIER_PREFIX = "추진 기술 단계 · 실제 운임 미반영: "
+PROP_TIER_TIP = (
+    "보유한 추진 기술로 정한 단계 이름이며, 위의 참고 지수에만 쓰입니다. 실제 화물 운임·결제액은 바뀌지 않습니다."
+)
+ROUTE_UNIT_HEADER = "대표 경로 예상 단가"
+ROUTE_UNIT_TIP = (
+    "이 무역로의 대표 경로를 구간별로 더한 재화 1단위당 예상 운송 단가입니다. 실제 화물의 결제 운임·총액과는 다를 수 있고, "
+    "실제 결제액은 운송 중 화물 원장(EscrowLedger)이 정합니다."
+)
+
+
 class MarketLogisticsPanel(QWidget):
     """Market prices/orders, trade routes, synodic launch windows, stockpiles & in-transit cargos."""
 
@@ -67,7 +86,8 @@ class MarketLogisticsPanel(QWidget):
 
         l_l.addWidget(QLabel("활성 무역로"))
         self._route_table = QTableWidget(0, 5)
-        self._route_table.setHorizontalHeaderLabels(["품목", "수출국", "수입국", "물량", "운송비"])
+        self._route_table.setHorizontalHeaderLabels(["품목", "수출국", "수입국", "물량", ROUTE_UNIT_HEADER])
+        self._route_table.horizontalHeaderItem(4).setToolTip(ROUTE_UNIT_TIP)
         self._route_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         l_l.addWidget(self._route_table)
 
@@ -77,7 +97,8 @@ class MarketLogisticsPanel(QWidget):
 
         l_l.addWidget(QLabel("거점 시장 접근성 및 궤도 델타-V 할증"))
         self._edge_table = QTableWidget(0, 5)
-        self._edge_table.setHorizontalHeaderLabels(["노선", "Δv", "회합 위상", "실효 할증", "점유율"])
+        self._edge_table.setHorizontalHeaderLabels(["노선", "Δv", "회합 위상", REF_INDEX_HEADER, "점유율"])
+        self._edge_table.horizontalHeaderItem(3).setToolTip(REF_INDEX_TIP)
         l_l.addWidget(self._edge_table)
 
         tabs.addTab(l_w, "궤도 물류 · 무역로")
@@ -85,13 +106,15 @@ class MarketLogisticsPanel(QWidget):
         # Tab 2 (M3): Synodic Transfer Windows, Stockpiles & In-Transit Escrows
         w_w = QWidget()
         w_l = QVBoxLayout(w_w)
-        self._prop_tier_lbl = QLabel("추진 기술 단계: 화학 로켓 (Era 4)")
+        self._prop_tier_lbl = QLabel(PROP_TIER_PREFIX + "화학 로켓 (Era 4)")
         self._prop_tier_lbl.setObjectName("TitleAccent")
+        self._prop_tier_lbl.setToolTip(PROP_TIER_TIP)
         w_l.addWidget(self._prop_tier_lbl)
 
         w_l.addWidget(QLabel("회합 주기 발사 창 (Transfer Windows)"))
         self._win_table = QTableWidget(0, 5)
-        self._win_table.setHorizontalHeaderLabels(["노선", "회합(주)", "발사 창 상태", "다음 창(주)", "실효 할증"])
+        self._win_table.setHorizontalHeaderLabels(["노선", "회합(주)", "발사 창 상태", "다음 창(주)", REF_INDEX_HEADER])
+        self._win_table.horizontalHeaderItem(4).setToolTip(REF_INDEX_TIP)
         w_l.addWidget(self._win_table)
 
         w_l.addWidget(QLabel("실물 비축고 (50% 보충 / 20% 긴급 보호)"))
@@ -174,7 +197,7 @@ class MarketLogisticsPanel(QWidget):
             self._edge_table.setItem(row, 4, QTableWidgetItem(f"{e.utilization*100:.0f}%"))
 
         # M3 Tab 2 update
-        self._prop_tier_lbl.setText(f"활성 추진 기술: {diff.markets.propulsion_tier}")
+        self._prop_tier_lbl.setText(PROP_TIER_PREFIX + f"{diff.markets.propulsion_tier}")
         wins = diff.markets.windows
         self._win_table.setRowCount(len(wins))
         for row, w_ent in enumerate(wins):
