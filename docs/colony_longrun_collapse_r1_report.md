@@ -1,7 +1,9 @@
 # ETS-COLONY-LONGRUN-COLLAPSE-R1 — 2035 장기 게임에서 베누·세레스 인구가 0이 되는 원인 조사
 
 작성 2026-12-23. 브랜치 `claude/festive-heisenberg-jl5s52`, 기준 main `c2a42bf`.
-**게임 규칙과 수치는 바꾸지 않았다.** 추가한 것은 읽기 전용 기록 도구 `tools/colony_longrun_trace.py`와 이 보고서뿐이다. PR·main 병합 없음.
+**후속(같은 날): 사용자가 승인한 추천 규칙 3개(A1·A2·B1)를 적용했다. 결과와 새로 알게 된 부작용(2035 독립 위기가 사라짐)은 `docs/colony_longrun_rules_r2_report.md`에 있다. 아래는 적용 전의 조사 기록이다.**
+
+**이 조사에서 게임 규칙과 수치는 바꾸지 않았다.** 추가한 것은 읽기 전용 기록 도구 `tools/colony_longrun_trace.py`와 이 보고서뿐이다. PR·main 병합 없음.
 후보 규칙은 저장소 밖의 임시 복사본에서만 시험했다. 적용은 5절의 결정을 받은 뒤에 한다.
 
 ## 1. 결론
