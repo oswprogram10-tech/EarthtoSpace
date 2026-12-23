@@ -25,7 +25,19 @@ ENV_FLAG = "EARTHTOSPACE_SELFTEST"
 ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
-FORBIDDEN_SUFFIXES = (".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls", ".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
+# The stage contract's never-rules (build/release_assets_policy.json: models and kernels). build/ is not in the package, so the
+# packaged self-test carries this copy; tests/test_installer_metadata_hardening.py keeps it equal to the policy and the audit.
+NEVER_PATTERNS = ("*.glb", "*.gltf", "*.blend", "*.fbx", "*.bsp", "*.bpc", "*.bds", "*.dsk", "*.tpc", "*.tls", "*.tf", "*.tsc",
+                  "*.bc", "*.ti", "*.tm", "*.cmt", "*/kernels/*")
+FORBIDDEN_SUFFIXES = tuple(p[1:] for p in NEVER_PATTERNS if p.startswith("*.")) + (".nbc", ".nbi")  # .nbc/.nbi: build-time Numba cache
+
+
+def never_match(rel: str) -> str | None:
+    import fnmatch
+
+    low = rel.lower()
+    base = low.rsplit("/", 1)[-1]
+    return next((p for p in NEVER_PATTERNS if fnmatch.fnmatchcase(base, p) or fnmatch.fnmatchcase(low, p)), None)
 FORBIDDEN_NAMES: tuple[str, ...] = ()  # celestial metadata R1: the two S32 metadata files are staged (release_assets_policy.json)
 ENV_LAYOUT = "EARTHTOSPACE_SELFTEST_LAYOUT"  # expected position of the user-data folder: separate | inside | contains
 LAYOUTS = ("separate", "inside", "contains")
@@ -75,7 +87,8 @@ def verify_bundle(app_root: Path, manifest_path: Path) -> list[str]:
                 if p.is_file() and rel not in listed:
                     problems.append(f"not staged: {rel}")
     for p in sorted(app_root.rglob("*")):
-        if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES):
+        if p.is_file() and (p.suffix.lower() in FORBIDDEN_SUFFIXES or never_match(p.relative_to(app_root).as_posix())
+                            or p.name in FORBIDDEN_NAMES):
             problems.append(f"NOT_APPROVED file in the package: {p.relative_to(app_root).as_posix()}")
     from build.dist_metadata import find_leaks
 

@@ -8,8 +8,10 @@ same bytes may be reused in a release. Every entry starts as ``PENDING`` with no
 elsewhere (independently) and are never decided or assumed by this tool.
 
 An entry is RELEASABLE only when all of these hold:
-  rights_status == "APPROVED" and evidence is a non-empty text, sha256 is 64 hex digits, bytes is a positive integer,
-  reuse_confirmed is true, synthetic is false and the source is not a test fixture.
+  rights_status == "APPROVED"; evidence AND source are each a real text (a string with a letter in it, no leading or
+  trailing white space, not a stand-in such as "null", "n/a", "tbd" or "unknown"; null, numbers and white space never
+  pass); sha256 is exactly 64 lower-case hex digits and nothing else (no new line, no space); bytes is a positive integer;
+  reuse_confirmed is true; synthetic is false and the source is not a test fixture.
 The installer allowlist is the list of releasable entries (path, bytes, sha256). Today it is empty.
 
     python tools/body_glb_release_allowlist.py generate [--check]   # write (or compare) the manifest from the id table
@@ -38,7 +40,8 @@ RIGHTS = ("PENDING", "APPROVED", "REJECTED")
 ENTRY_KEYS = {"body_id", "lod", "payload_path", "bytes", "sha256", "rights_status", "evidence", "reuse_confirmed", "synthetic", "source"}
 TOP_KEYS = {"schema", "purpose", "ids_table", "lod_order", "rights_review", "entries"}
 PATH_RE = re.compile(r"^assets/bodies/glb/[a-z][a-z0-9_]*/lod[012]\.glb$")
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX64 = re.compile(r"[0-9a-f]{64}")  # always used with fullmatch: "$" would also accept a trailing new line
+STAND_INS = {"null", "none", "nil", "n/a", "na", "tbd", "todo", "unknown", "pending", "-", "--", "?", "x", "tba"}
 FIXTURE_HINTS = ("fixture", "synthetic", "tests/", "test_", "dummy", "placeholder")
 
 
@@ -80,13 +83,41 @@ def dumps(doc: dict) -> bytes:
     return (json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
 
 
+def is_sha256(v) -> bool:
+    return isinstance(v, str) and HEX64.fullmatch(v) is not None
+
+
+def real_text(v) -> bool:
+    """A recorded text: a string, no leading/trailing white space, at least one letter, not a stand-in word."""
+    return (isinstance(v, str) and v != "" and v == v.strip() and any(ch.isalpha() for ch in v)
+            and v.strip(" .").lower() not in STAND_INS)
+
+
+def approval_defects(e: dict) -> list[str]:
+    """Why an entry is not releasable (empty = releasable). Only meaningful for APPROVED entries."""
+    out = []
+    if e.get("rights_status") != "APPROVED":
+        out.append("rights_status is not APPROVED")
+    if not real_text(e.get("evidence")):
+        out.append("evidence must be a real text (not null, a number, white space or a stand-in)")
+    if not real_text(e.get("source")):
+        out.append("source must be a real text (not null, a number, white space or a stand-in)")
+    if not is_sha256(e.get("sha256")):
+        out.append("sha256 must be exactly 64 lower-case hex digits")
+    b = e.get("bytes")
+    if not (isinstance(b, int) and not isinstance(b, bool) and b > 0):
+        out.append("bytes must be a positive integer")
+    if e.get("reuse_confirmed") is not True:
+        out.append("reuse_confirmed must be true")
+    if e.get("synthetic") is not False:
+        out.append("synthetic must be false")
+    if any(h in str(e.get("source") or "").lower() for h in FIXTURE_HINTS):
+        out.append("the source is a test fixture or placeholder")
+    return out
+
+
 def releasable(e: dict) -> bool:
-    src = str(e.get("source") or "").lower()
-    return (e.get("rights_status") == "APPROVED" and isinstance(e.get("evidence"), str) and e["evidence"].strip() != ""
-            and isinstance(e.get("sha256"), str) and bool(HEX64.match(e["sha256"]))
-            and isinstance(e.get("bytes"), int) and not isinstance(e.get("bytes"), bool) and e["bytes"] > 0
-            and e.get("reuse_confirmed") is True and e.get("synthetic") is False
-            and not any(h in src for h in FIXTURE_HINTS))
+    return not approval_defects(e)
 
 
 def problems(doc: dict, ids_doc: dict) -> list[str]:
@@ -114,7 +145,7 @@ def problems(doc: dict, ids_doc: dict) -> list[str]:
             out.append(f"{tag}: payload_path must be {payload_path(e['body_id'], e['lod'])}")
         if e["rights_status"] not in RIGHTS:
             out.append(f"{tag}: rights_status must be one of {RIGHTS}")
-        if e["sha256"] is not None and not (isinstance(e["sha256"], str) and HEX64.match(e["sha256"])):
+        if e["sha256"] is not None and not is_sha256(e["sha256"]):
             out.append(f"{tag}: sha256 must be null or 64 lower-case hex digits")
         if e["bytes"] is not None and not (isinstance(e["bytes"], int) and not isinstance(e["bytes"], bool) and e["bytes"] > 0):
             out.append(f"{tag}: bytes must be null or a positive integer")
@@ -128,7 +159,10 @@ def problems(doc: dict, ids_doc: dict) -> list[str]:
         if e["rights_status"] == "APPROVED" and any(h in src for h in FIXTURE_HINTS):
             out.append(f"{tag}: a test or placeholder source can never be approved for release")
         if e["rights_status"] == "APPROVED" and not releasable(e):
-            out.append(f"{tag}: APPROVED needs evidence, bytes, sha256 and reuse_confirmed (and no synthetic/fixture source)")
+            out.append(f"{tag}: APPROVED is not releasable: {'; '.join(approval_defects(e))}")
+        for k in ("evidence", "source"):
+            if e[k] is not None and not isinstance(e[k], str):
+                out.append(f"{tag}: {k} must be null or a text")
     return out
 
 

@@ -5,7 +5,9 @@ Reads the real bytes of every file under the payload folder (the folder Inno Set
 it holds
   * a build-time Numba cache file (``*.nbc``, ``*.nbi``) or a ``numba_cache`` folder: they record the builder's absolute source
     paths and are never reused on another machine;
-  * a 3D model or ephemeris kernel (same list as the packaged self-test);
+  * a 3D model or ephemeris kernel: any path matching a ``never`` rule of build/release_assets_policy.json (the stage contract:
+    ``*.glb``, ``*.tf``, ``*.tm``, ``*/kernels/*`` ...), read from that file so the audit and the stager always refuse the same
+    names; the packaged self-test carries a copy that a test keeps equal;
   * S32 sky metadata that does not agree with itself: when ``assets/sky/s32_ext_manifest.json`` is in the payload, the
     catalogue ``s32_source_catalog.json`` must sit next to it with exactly the SHA-256 the manifest names (celestial
     metadata R1: both ship, the dated sky refuses a mismatch at run time, so a mismatch here is refused before packing);
@@ -35,7 +37,28 @@ import re
 import sys
 from pathlib import Path
 
-FORBIDDEN_SUFFIXES = (".nbc", ".nbi", ".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
+POLICY_PATH = Path(__file__).resolve().parents[1] / "build" / "release_assets_policy.json"
+BUILD_CACHE_SUFFIXES = (".nbc", ".nbi")
+
+
+def never_patterns(policy: dict | None = None) -> tuple[str, ...]:
+    """Every pattern of the stage contract's ``never`` rules (lower case, policy order): models and kernels."""
+    policy = policy if policy is not None else json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    return tuple(p.lower() for rule in policy["never"] for p in rule["patterns"])
+
+
+NEVER_PATTERNS = never_patterns()
+FORBIDDEN_SUFFIXES = BUILD_CACHE_SUFFIXES + tuple(p[1:] for p in NEVER_PATTERNS if p.startswith("*.") and "/" not in p)
+
+
+def never_match(rel: str, patterns: tuple[str, ...] = NEVER_PATTERNS) -> str | None:
+    """The first ``never`` pattern a payload path matches, with the stager's own rule (file name or whole path, any case)."""
+    low = rel.lower()
+    base = low.rsplit("/", 1)[-1]
+    for pat in patterns:
+        if fnmatch.fnmatchcase(base, pat) or fnmatch.fnmatchcase(low, pat):
+            return pat
+    return None
 FORBIDDEN_NAMES: tuple[str, ...] = ()  # celestial metadata R1: the S32 catalogue and external manifest ship (policy groups)
 SKY_MANIFEST = "assets/sky/s32_ext_manifest.json"
 SKY_CATALOG = "assets/sky/s32_source_catalog.json"
@@ -290,8 +313,10 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
             if p.name in FORBIDDEN_DIRS:
                 forbidden.append({"path": rel + "/", "why": "build-time cache folder"})
             continue
-        if p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES:
-            forbidden.append({"path": rel, "why": "not approved for the package" if p.suffix.lower() not in (".nbc", ".nbi") else "build-time Numba cache file"})
+        if p.suffix.lower() in BUILD_CACHE_SUFFIXES:
+            forbidden.append({"path": rel, "why": "build-time Numba cache file"})
+        elif never_match(rel) or p.name in FORBIDDEN_NAMES:
+            forbidden.append({"path": rel, "why": f"not approved for the package (stage contract never-rule {never_match(rel) or p.name})"})
         dev = dev_only_file(rel)
         if dev:
             forbidden.append({"path": rel, "why": f"developer-only Python package ({dev}): a test dependency, never part of the game"})
