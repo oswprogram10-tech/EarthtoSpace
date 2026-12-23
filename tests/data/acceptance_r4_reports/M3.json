@@ -1,0 +1,25 @@
+{
+ "selftest": "ets-installer-selftest/2",
+ "start": "1",
+ "nonce": "eb67d791ac064213845a6f7b69246d66",
+ "requested_sky_case": "none",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362"
+ },
+ "passed": false,
+ "exit_code": 1,
+ "checks": [
+  {
+   "name": "packaged bundle matches the staged manifest",
+   "ok": false,
+   "detail": "STAGE_MANIFEST.json not found next to the EXE (exact name; a copy elsewhere or another spelling does not count); second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json (only STAGE_MANIFEST.json next to the EXE counts; refused even if identical)"
+  },
+  {
+   "name": "the self-test stopped at the package layout, before Numba, the game modules and the player's data were touched",
+   "ok": true,
+   "detail": "loaded before the refusal: nothing"
+  }
+ ]
+}

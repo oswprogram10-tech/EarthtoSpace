@@ -1,0 +1,17 @@
+{
+ "schema": "ets-acceptance-expected/1",
+ "case": "none",
+ "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362"
+ },
+ "package_problems": [],
+ "bundle_problems": [
+  "STAGE_MANIFEST.json not found next to the EXE (exact name; a copy elsewhere or another spelling does not count)",
+  "second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json (only STAGE_MANIFEST.json next to the EXE counts; refused even if identical)"
+ ],
+ "sky_env": [],
+ "not_verified": []
+}

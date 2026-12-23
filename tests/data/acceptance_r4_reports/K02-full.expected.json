@@ -1,0 +1,183 @@
+{
+ "schema": "ets-acceptance-expected/1",
+ "case": "full",
+ "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "stage_manifest": {
+   "source_commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+   "source_tree": "eaf2ff75e587f4a19b12813f499fe1c2c680a81d",
+   "tree_sha256": "26de7e5592ba16b481b114be841722d6e19754ecadd0cd680a8a468977b82134",
+   "files": 205
+  },
+  "stage_manifest_sha256": "1d417ff5abdfa6deb3364e00089bb646b784e51ded40c48942cd7dd4ba54bad6"
+ },
+ "package_problems": [],
+ "bundle_problems": [],
+ "sky_env": [
+  "EARTHTOSPACE_SKY_KERNEL_DIR",
+  "EARTHTOSPACE_SKY_SATELLITES",
+  "EARTHTOSPACE_SKY_SATELLITE_DIR"
+ ],
+ "not_verified": [],
+ "sky_case": {
+  "case": "full",
+  "kernel_dir_set": true,
+  "satellite_dir_set": true,
+  "satellite_switch": true,
+  "kernel_status": {
+   "code": "READY",
+   "files": {
+    "de440.bsp": "OK",
+    "pck00011.tpc": "OK",
+    "moon_pa_de440_200625.bpc": "OK",
+    "moon_de440_250416.tf": "OK"
+   }
+  },
+  "base_reason": "",
+  "satellite_state": "OPEN",
+  "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+  "satellite_files": {
+   "jup365.bsp": "ok",
+   "mar099.bsp": "ok",
+   "nep098_part-1.bsp": "ok",
+   "pck00011.tpc": "ok",
+   "sat441.bsp": "ok",
+   "ura184_part-3.bsp": "ok"
+  },
+  "report_text_sha256": "580dcb781353ce1c16ebcf45d79c0695e1e8ed0f5cc0b8584399497bb53615b1",
+  "dates": [
+   {
+    "tdb": "1836-01-01",
+    "dated_bodies": 29,
+    "moons_drawn": 19,
+    "moon_reasons": {},
+    "evidence": {
+     "predicted": 6,
+     "fitted_unsplit": 13
+    },
+    "body_evidence": {
+     "phobos": "predicted",
+     "deimos": "predicted",
+     "io": "fitted_unsplit",
+     "europa": "fitted_unsplit",
+     "ganymede": "fitted_unsplit",
+     "callisto": "fitted_unsplit",
+     "mimas": "fitted_unsplit",
+     "enceladus": "fitted_unsplit",
+     "tethys": "fitted_unsplit",
+     "dione": "fitted_unsplit",
+     "rhea": "fitted_unsplit",
+     "titan": "fitted_unsplit",
+     "iapetus": "fitted_unsplit",
+     "miranda": "predicted",
+     "ariel": "predicted",
+     "umbriel": "predicted",
+     "titania": "fitted_unsplit",
+     "oberon": "fitted_unsplit",
+     "triton": "predicted"
+    }
+   },
+   {
+    "tdb": "1957-10-04",
+    "dated_bodies": 29,
+    "moons_drawn": 19,
+    "moon_reasons": {},
+    "evidence": {
+     "fitted_unsplit": 19
+    },
+    "body_evidence": {
+     "phobos": "fitted_unsplit",
+     "deimos": "fitted_unsplit",
+     "io": "fitted_unsplit",
+     "europa": "fitted_unsplit",
+     "ganymede": "fitted_unsplit",
+     "callisto": "fitted_unsplit",
+     "mimas": "fitted_unsplit",
+     "enceladus": "fitted_unsplit",
+     "tethys": "fitted_unsplit",
+     "dione": "fitted_unsplit",
+     "rhea": "fitted_unsplit",
+     "titan": "fitted_unsplit",
+     "iapetus": "fitted_unsplit",
+     "miranda": "fitted_unsplit",
+     "ariel": "fitted_unsplit",
+     "umbriel": "fitted_unsplit",
+     "titania": "fitted_unsplit",
+     "oberon": "fitted_unsplit",
+     "triton": "fitted_unsplit"
+    }
+   },
+   {
+    "tdb": "2035-01-01",
+    "dated_bodies": 29,
+    "moons_drawn": 19,
+    "moon_reasons": {},
+    "evidence": {
+     "predicted": 19
+    },
+    "body_evidence": {
+     "phobos": "predicted",
+     "deimos": "predicted",
+     "io": "predicted",
+     "europa": "predicted",
+     "ganymede": "predicted",
+     "callisto": "predicted",
+     "mimas": "predicted",
+     "enceladus": "predicted",
+     "tethys": "predicted",
+     "dione": "predicted",
+     "rhea": "predicted",
+     "titan": "predicted",
+     "iapetus": "predicted",
+     "miranda": "predicted",
+     "ariel": "predicted",
+     "umbriel": "predicted",
+     "titania": "predicted",
+     "oberon": "predicted",
+     "triton": "predicted"
+    }
+   },
+   {
+    "tdb": "2100-12-31",
+    "dated_bodies": 29,
+    "moons_drawn": 19,
+    "moon_reasons": {},
+    "evidence": {
+     "predicted": 19
+    },
+    "body_evidence": {
+     "phobos": "predicted",
+     "deimos": "predicted",
+     "io": "predicted",
+     "europa": "predicted",
+     "ganymede": "predicted",
+     "callisto": "predicted",
+     "mimas": "predicted",
+     "enceladus": "predicted",
+     "tethys": "predicted",
+     "dione": "predicted",
+     "rhea": "predicted",
+     "titan": "predicted",
+     "iapetus": "predicted",
+     "miranda": "predicted",
+     "ariel": "predicted",
+     "umbriel": "predicted",
+     "titania": "predicted",
+     "oberon": "predicted",
+     "triton": "predicted"
+    }
+   }
+  ],
+  "families": {
+   "mar099.bsp": 2,
+   "jup365.bsp": 4,
+   "sat441.bsp": 7,
+   "ura184_part-3.bsp": 5,
+   "nep098_part-1.bsp": 1
+  },
+  "problems": []
+ }
+}

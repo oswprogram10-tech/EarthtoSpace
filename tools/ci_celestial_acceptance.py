@@ -166,12 +166,13 @@ def differences(got, want, where: str = "", limit: int = 8) -> list[str]:
             return
         if isinstance(a, dict) and isinstance(b, dict):
             for k in sorted(set(a) | set(b), key=str):
+                here = f"{at}.{k}" if at else str(k)
                 if k not in a:
-                    out.append(f"{at}.{k}: missing (expected {str(b[k])[:60]})")
+                    out.append(f"{here}: missing (expected {str(b[k])[:60]})")
                 elif k not in b:
-                    out.append(f"{at}.{k}: unexpected field")
+                    out.append(f"{here}: unexpected field")
                 else:
-                    walk(a[k], b[k], f"{at}.{k}")
+                    walk(a[k], b[k], here)
             return
         if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
             for i, (x, y) in enumerate(zip(a, b)):
@@ -663,7 +664,7 @@ def verify_expected(rep: dict, exp: dict | None, case: str, *, refusal: bool = F
     if not isinstance(b, dict) or not set(b) <= BUILD_KEYS:
         p.append(f"build section fields {sorted(b) if isinstance(b, dict) else b!r}, allowed {sorted(BUILD_KEYS)}")
     elif not same(b, want_b):
-        p += ["build " + d for d in differences(b, want_b)]
+        p += ["build." + d for d in differences(b, want_b)]
     if not refusal:
         if "sky_case" not in exp:
             nv.append("no recomputed sky_case")
@@ -686,7 +687,7 @@ EARLY_CHECKS = (ST.BUNDLE_CHECK, ST.EARLY_STOP_CHECK)
 
 
 def judged_run(name: str, pkg: Path, case: str, commit: str, work: Path, out: Path, extra: dict | None = None,
-               refusal: dict | None = None) -> dict:
+               refusal: dict | None = None, keep: dict | None = None) -> dict:
     """Start the EXE in ``pkg`` for ``case`` in a fresh sandbox and judge it (acceptance R4) against
       * the report contract (``evaluate``; ``refusal``: ``evaluate_refusal`` with those keyword arguments),
       * the evidence computed here without the report (``expected_evidence``/``verify_expected``: EXE and manifest
@@ -722,6 +723,8 @@ def judged_run(name: str, pkg: Path, case: str, commit: str, work: Path, out: Pa
     detail += ("; PROBLEMS: " + " | ".join(problems) if problems else "") + ("; NOT VERIFIED: " + " | ".join(nv) if nv else "")
     r = row_v(name, verdict, detail)
     r.update({"evidence": evidence, "exit": code, "nonce": nonce})
+    if keep is not None:  # a caller that stores the run (local matrix): the report, the evidence and what was left behind
+        keep.update({"report": rep, "expected": exp, "residue": residue, "not_verified": nv, "problems": problems})
     return r
 
 
