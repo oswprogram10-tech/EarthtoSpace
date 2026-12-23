@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_m5d_body_slice.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_m5d_body_slice.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -136,6 +136,19 @@ jobs:
           .venv\Scripts\python -c "import hashlib,pathlib; d=pathlib.Path('dist/stable_app'); L=[hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(d).as_posix() for p in sorted(d.rglob('*')) if p.is_file()]; pathlib.Path('reports/stable-dist-SHA256SUMS.txt').write_text('\n'.join(L)+'\n'); print(len(L),'files hashed')"
           .venv\Scripts\python -c "import collections,pathlib; d=pathlib.Path('dist/stable_app'); F=[p for p in sorted(d.rglob('*')) if p.is_file()]; c=collections.Counter(p.relative_to(d).parts[0] if len(p.relative_to(d).parts)>1 else '(top level)' for p in F); print('files per top-level folder (evidence for file-count comparisons):'); [print('  %5d  %s'%(n,k)) for k,n in sorted(c.items())]; print('top-level files:'); [print('   ',p.name,p.stat().st_size) for p in F if p.parent==d]; print('bytes total',sum(p.stat().st_size for p in F))"
           Copy-Item dist\stable_app\STAGE_MANIFEST.json reports\STAGE_MANIFEST.json
+      - name: TEST-ONLY body slice copy (never released) - staged outside the package, refused by the audit, package unchanged
+        shell: pwsh
+        run: |
+          $slice = Join-Path $env:RUNNER_TEMP "ets-body-slice-app"
+          .venv\Scripts\python tools/stage_body_slice_test.py --dist dist/stable_app --out $slice *>&1 | Tee-Object -FilePath reports/body-slice-stage.txt
+          if ($LASTEXITCODE -ne 0) { throw "staging the TEST-ONLY slice copy failed" }
+          .venv\Scripts\python tools/audit_release_payload.py --payload $slice --root $PWD.Path --no-pyz --report reports/body-slice-audit.json *>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "the release audit accepted a copy with model files" }
+          .venv\Scripts\python -c "import json,sys; r=json.load(open('reports/body-slice-audit.json',encoding='utf-8')); f=sorted(x['path'] for x in r['forbidden']); print('audit refused the slice copy; forbidden:', f); sys.exit(0 if f==['_internal/assets/bodies/glb/ets-synthetic-slice/ceres-LOD%d.glb'%k for k in (0,1,2)] else 1)"
+          if ($LASTEXITCODE -ne 0) { throw "the audit did not name exactly the three slice files" }
+          .venv\Scripts\python -c "import hashlib,pathlib,sys; d=pathlib.Path('dist/stable_app'); L=[hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(d).as_posix() for p in sorted(d.rglob('*')) if p.is_file()]; same=pathlib.Path('reports/stable-dist-SHA256SUMS.txt').read_text()=='\n'.join(L)+'\n'; print('release package unchanged by the slice copy:', same); sys.exit(0 if same else 1)"
+          if ($LASTEXITCODE -ne 0) { throw "the release package changed" }
+          Remove-Item -Recurse -Force $slice
       - name: Portable EXE self-test (3 starts, save/load, working directory, bundle = staged set)
         shell: pwsh
         run: |

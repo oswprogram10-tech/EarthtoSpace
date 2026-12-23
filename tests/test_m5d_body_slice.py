@@ -427,3 +427,26 @@ def test_the_game_does_not_depend_on_the_gate(app, monkeypatch):
             core.step_week()
         hashes.append(core.state.compute_state_hash())
     assert hashes[0] == hashes[1]
+
+
+def test_compare_accepts_one_build_and_refuses_disagreement(egl, app, tmp_path):
+    _selftest(tmp_path, "draw", GATE)
+    _selftest(tmp_path, "off")
+    reports = sorted((tmp_path / "out").glob("*.json"))
+    assert STG.compare(reports) == []
+    assert STG.main(["--compare", *map(str, reports)]) == 0
+    draw = json.loads(reports[0].read_text(encoding="utf-8"))
+    for name, change, want in (
+        ("game", lambda r: r["game"].update(state_hash="0" * 64), "game differs"),
+        ("exe", lambda r: r.update(executable_sha256="f" * 64), "executable_sha256 differs"),
+        ("failed", lambda r: r.update(passed=False), "not a passed body-slice self-test"),
+        ("lod", lambda r: r["body_slice"]["levels"][0].update(lod=0), "not LOD 2, 1, 0"),
+        ("view", lambda r: r["body_slice"]["levels"][1].update(existing_view_sha256="0" * 64), "not the existing view"),
+    ):
+        bad = json.loads(json.dumps(draw))
+        change(bad)
+        p = tmp_path / f"bad_{name}.json"
+        p.write_text(json.dumps(bad), encoding="utf-8")
+        got = STG.compare([p, reports[1]])
+        assert any(want in g for g in got), (name, got)
+    assert any("need at least one" in g for g in STG.compare([reports[1]]))
