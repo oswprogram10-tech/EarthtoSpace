@@ -415,11 +415,19 @@ def _slice_draw(rep: _Report, env, case: str, out: Path | None) -> dict:
 
     from game.engine1.render import EngineRenderer, render_offscreen
 
+    # Windows: the default (WGL) context. Linux: EGL first; a GLX context on a virtual X server can end the process with
+    # an X error (BadAccess in glXMakeCurrent) instead of raising, so it is tried only when EGL is missing.
+    tries = [{"backend": "egl"}, {}] if sys.platform.startswith("linux") else [{}]
     try:
-        try:
-            ctx = moderngl.create_standalone_context(require=330)
-        except Exception:  # noqa: BLE001 - Linux without a display
-            ctx = moderngl.create_standalone_context(require=330, backend="egl")
+        ctx, last = None, None
+        for kw in tries:
+            try:
+                ctx = moderngl.create_standalone_context(require=330, **kw)
+                break
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+        if ctx is None:
+            raise last
     except Exception as exc:  # noqa: BLE001
         rep.add("GL context for the native draw", False, f"{type(exc).__name__}: {exc}")
         return info
