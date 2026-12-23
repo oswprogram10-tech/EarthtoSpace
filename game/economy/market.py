@@ -40,7 +40,7 @@ from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
-from game.economy.inbound import foresee, goes_first, landing_of, line_up, load_that_fits, look_ahead, put_in_order, room_when_landing, send_off
+from game.economy.inbound import foresee, goes_first, landing_of, line_up, look_ahead, put_in_order, room_when_landing, send_off, what_fits
 from game.economy.logistics import (
     build_market_path_tables,
     build_region_path_tables,
@@ -1743,9 +1743,11 @@ def stage4_clear_markets_and_trade_kernel(
                         continue
                     if inbound_aware != 0 and is_strat_g and region_stockpile_max[dest_r, sp_idx] > 0.0:
                         # P1: asked last, about the load that will really leave: a smaller one may land sooner
-                        qty = load_that_fits(
-                            qty, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
-                            edge_capacity_max, in_booked, gid, in_first[dest_r, sp_idx], in_after, in_land, escrow_qty,
+                        qty = what_fits(
+                            qty, dest_r, gid, current_week, path_buf, hlen, escrow_status, escrow_cargo_id, escrow_good_id,
+                            escrow_eta_week, escrow_edge_id, escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop,
+                            escrow_waiting_window, escrow_dest_region, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
+                            edge_capacity_max, in_booked, in_first, in_after, in_land,
                             region_stockpile[dest_r, sp_idx], region_stockpile_max[dest_r, sp_idx], in_util[dest_r, sp_idx],
                             in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
                         )

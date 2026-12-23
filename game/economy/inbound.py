@@ -9,8 +9,8 @@ costs, how long it takes, what a leg, a store or the cargo table holds, who goes
            (economy.escrow: windows, waiting, shared leg capacity) really lands it; cargo that rule loses is not counted;
            a load sent earlier in the same week, by the refill orders or another route, is counted at once, and so are the
            places it (civil goods too) will take on each leg; when somebody has to wait for room on a leg, the cargo rule is
-           run again over the whole table, because it lets food, water and fuel go first; the load asked about itself queues
-           behind all of these
+           run again over the whole table with the load in the row it will get, because that rule goes by rows and lets food,
+           water and fuel go first (``what_fits``)
   used     week by week in the order of the tick: what the facilities and residents there ordered this week (residents and
            industry stop at a fifth of the store, as in the market), what is made there with last week's inputs, what the
            building sites there still need, at the pace of their own plans
@@ -35,7 +35,7 @@ import numpy as np
 from numba import njit
 
 from game.core.constants import (
-    ESCROW_DELIVERED, ESCROW_IN_TRANSIT, STOCKPILE_COUNT, STOCKPILE_OFFSET, STRATEGIC_MARKET_END, STRATEGIC_MARKET_START, TIER_LIFE_SUPPORT,
+    ESCROW_DELIVERED, ESCROW_EMPTY, ESCROW_IN_TRANSIT, STOCKPILE_COUNT, STOCKPILE_OFFSET, STRATEGIC_MARKET_END, STRATEGIC_MARKET_START, TIER_LIFE_SUPPORT,
 )
 from game.economy.escrow import _phase_penalty_escrow, _stage1_advance_multihop_and_mark
 
@@ -67,12 +67,12 @@ def _board(load, gid, week, path, plen, transit, synodic, offset, cap_max, booke
                     break
                 crowded = 1
             t += 1
+        if t - week < booked.shape[1] and float(booked[0, t - week, e]) > 0.0 and cap - float(booked[0, t - week, e]) < load - 1e-9:
+            crowded = 1
         if book != 0:
             booked[0, t - week, e] += np.float32(load)
             if first != 0:
                 booked[1, t - week, e] += np.float32(load)
-            if float(booked[0, t - week, e]) > cap + 1e-9:
-                crowded = 1
         t += max(1, int(transit[e]))
     return t, crowded
 
@@ -287,6 +287,55 @@ def line_up(land, dest, good, first, after):
             r, sp = int(dest[i]), int(good[i]) - STOCKPILE_OFFSET
             after[i] = first[r, sp]
             first[r, sp] = i
+
+
+@njit(fastmath=False, cache=True)
+def what_fits(load, dest, gid, week, hops, plen, status, cargo_id, good, eta, edge, qty, path, path_len, hop, waiting, dests,
+              transit, synodic, offset, cap_max, booked, first, after, land, stock, cap, util, other, made, site, left):
+    """What the market asks before it sends ``load`` to store [dest, gid]. While everybody finds room on every leg the short way
+    (``load_that_fits``) is exact. When somebody has to wait, the cargo rule goes by the table's rows, and the new cargo takes the
+    first free one, perhaps before older cargo: then it is tried in a copy of the table, others it pushes back included, and cut
+    until what lands in that week fits. Whatever does not settle is not sent."""
+    sp = gid - STOCKPILE_OFFSET
+    load = load_that_fits(load, week, hops, plen, transit, synodic, offset, cap_max, booked, gid, first[dest, sp], after, land,
+                          qty, stock, cap, util, other, made, site, left)
+    if load <= 0.0 or _board(load, gid, week, hops, plen, transit, synodic, offset, cap_max, booked, 0)[1] == 0:
+        return load
+    row = -1
+    for i in range(status.shape[0]):  # as dispatch_escrow_cargo_numba (economy.escrow) picks it
+        if status[i] == ESCROW_EMPTY:
+            row = i
+            break
+    if row < 0:
+        for i in range(status.shape[0]):
+            if status[i] != ESCROW_IN_TRANSIT:
+                row = i
+                break
+    if row < 0:
+        return load  # no row, no cargo: refused by that function
+    status, cargo_id, good, eta, edge, qty = status.copy(), cargo_id.copy(), good.copy(), eta.copy(), edge.copy(), qty.copy()
+    path, path_len, hop, waiting = path.copy(), path_len.copy(), hop.copy(), waiting.copy()
+    cargo_id[row] = cargo_id.max() + 1
+    status[row], good[row], eta[row], edge[row] = ESCROW_IN_TRANSIT, gid, week + max(1, int(transit[int(hops[0])])), hops[0]
+    path_len[row], hop[row], waiting[row] = plen, 0, 0
+    for k in range(path.shape[1]):
+        path[row, k] = hops[k] if k < plen else -1
+    first, after = np.empty_like(first), np.empty_like(after)
+    for _ in range(landing_of(load, gid, week, hops, plen, transit, synodic, offset, cap_max, booked) - week + 1):
+        qty[row] = load
+        lands, _booked = foresee(week, status, cargo_id, good, eta, edge, qty, path, path_len, hop, waiting, transit, synodic, offset, cap_max)
+        at = int(lands[row])
+        if at < 0:
+            return 0.0
+        lands[row] = -1
+        line_up(lands, dests, good, first, after)
+        room = room_when_landing(at, week, first[dest, sp], after, lands, qty, stock, cap, util, other, made, site, left)
+        if room >= load:
+            return load
+        load = room
+        if load < 1e-6:
+            return 0.0
+    return 0.0
 
 
 @dataclass(slots=True)

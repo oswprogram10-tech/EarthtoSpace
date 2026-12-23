@@ -393,6 +393,42 @@ def test_a_series_of_loads_lands_when_the_cargo_rule_says_from_any_width():
     assert waited > 500 and grown > 300, (waited, grown)
 
 
+def test_a_load_that_will_get_a_row_before_older_cargo_is_asked_about_where_it_really_lands():
+    """The cargo rule goes by the rows of the table and a new cargo takes the first free one. Random tables with holes, crowded legs,
+    food and other goods: what is answered is put into the table, the rule itself lands everything, and nothing is thrown away."""
+    rng, crowd, sooner, cut, none = random.Random(4), 0, 0, 0, 0
+    for _ in range(1500):
+        legs = Legs([rng.randrange(1, 6) for _ in range(3)], [rng.choice((1, 1, 4, 13)) for _ in range(3)], [100.0] * 3, [rng.randrange(13) for _ in range(3)])
+        n, cap = 14, rng.choice((100.0, 400.0))
+        status = np.array([rng.choice((I.ESCROW_EMPTY, ESCROW_IN_TRANSIT, ESCROW_IN_TRANSIT)) for _ in range(n)], dtype=np.int8)
+        goods = [rng.choice((MODULES, MODULES, 49, 3)) for _ in range(n)]
+        good, dests = np.array(goods, dtype=np.int16), np.array([rng.choice((0, 0, 1)) for _ in range(n)], dtype=np.int32)
+        cargo_id, eta = np.arange(n, dtype=np.int64), np.array([rng.randrange(1, 9) for _ in range(n)], dtype=np.int32)
+        qty, path = np.array([rng.uniform(20.0, 100.0) for _ in range(n)]), np.array([_hops((0, 1, 2)) for _ in range(n)], dtype=np.int32)
+        plen, zero = np.full(n, 3, dtype=np.int8), np.zeros(n, dtype=np.int8)
+        table = (status, cargo_id, good, eta, path[:, 0].copy(), qty, path, plen, zero, zero.copy())
+        land, booked = I.foresee(0, *table, *legs.rule())
+        first, after = np.empty((2, I.STOCKPILE_COUNT), dtype=np.int64), np.empty(n, dtype=np.int64)
+        I.line_up(land, dests, good, first, after)
+        stock, use = rng.uniform(0.0, cap), (rng.uniform(0.0, 20.0), 0.0, 0.0, 0.0, 0.0)
+        load, copies = rng.uniform(30.0, 100.0), [z.copy() for z in (*table, dests, booked, first, after, land)]
+        got = I.what_fits(load, 0, MODULES, 0, _hops((0, 1, 2)), 3, *table, dests, *legs.rule(), booked, first, after, land, stock, cap, *use)
+        assert all((a == b).all() for a, b in zip(copies, (*table, dests, booked, first, after, land)))  # asked, nothing changed
+        assert 0.0 <= got <= load
+        none, cut = none + (got == 0.0), cut + (0.0 < got < load)
+        empty = np.flatnonzero(status == I.ESCROW_EMPTY)
+        if got == 0.0 or empty.size == 0:
+            continue
+        row = int(empty[0])
+        thought = _lands(got, legs, booked, (0, 1, 2))
+        status[row], good[row], dests[row], eta[row], qty[row] = ESCROW_IN_TRANSIT, MODULES, 0, max(1, int(legs.transit[0])), got
+        real, _booked = I.foresee(0, *table, *legs.rule())
+        crowd, sooner = crowd + int((real != land).sum() > 1), sooner + (int(real[row]) < thought)
+        cargo = [(int(real[i]), float(qty[i])) for i in range(n) if i != row and real[i] >= 0 and dests[i] == 0 and good[i] == MODULES]
+        assert _slow(int(real[row]), 0, cargo, stock, cap, *use, extra=got)[1] == pytest.approx(_slow(int(real[row]), 0, cargo, stock, cap, *use)[1], abs=1e-6)
+    assert crowd > 100 and sooner > 100 and cut > 100 and none > 100, (crowd, sooner, cut, none)
+
+
 # ------------------------------------------------------------------------------------------------ the game with it
 def test_several_sellers_over_many_weeks_share_one_room(before):
     """The store and the way to it are emptied in both copies; twenty weeks of trade, refill orders included, then the arithmetic."""
@@ -546,7 +582,7 @@ def _sent_in_one_week(core, monkeypatch, prepare):
 
 
 def test_a_load_cut_by_the_buyers_money_is_asked_about_again(before, monkeypatch):
-    """The Mars leg opens in W102 and has 100 places left then, none again until W140. A large load of modules therefore lands in W148,
+    """The Mars leg opens in W102 and has 70 places left then, none again until W140. A large load of modules therefore lands in W148,
     when the full store has used 150; the 60 the buyer can pay for land in W110, when it has used 42. R1 asked about the large one."""
     core = _mode(before, "P1")
     st = core.state
@@ -555,25 +591,30 @@ def test_a_load_cut_by_the_buyers_money_is_asked_about_again(before, monkeypatch
     def play(money):
         c = copy.deepcopy(core)
         s, home = c.state, int(st.region_market_id[r])
-        s.escrow_status[_to(s, r)] = I.ESCROW_DELIVERED  # in this copy only
+        s.escrow_status[:] = I.ESCROW_EMPTY  # in this copy only
         s.region_stockpile[r, SP] = 600.0
+        for row, week in enumerate(range(102, 140)):  # ice for another place, over the same leg: it goes first
+            s.escrow_status[row], s.escrow_good_id[row], s.escrow_cargo_id[row] = ESCROW_IN_TRANSIT, 49, int(s.escrow_next_cargo_id)
+            s.escrow_qty[row] = float(s.edge_capacity_max[leg]) - (70.0 if week == 102 else 0.0)
+            s.escrow_path_edges[row], s.escrow_path_len[row], s.escrow_edge_id[row] = _hops((0, leg)), 2, 0
+            s.escrow_eta_week[row], s.escrow_current_hop[row], s.escrow_waiting_window[row] = week, 0, 0
+            s.escrow_dest_region[row] = int(s.region_code_to_idx["earth_leo_hub"])
+            s.escrow_next_cargo_id += 1
 
         def prepare(s, x):
             here = np.flatnonzero(s.region_market_id == home)  # every other store of that market is full whatever it uses
             s.region_stockpile[here, SP] = s.region_stockpile_max[here, SP] * np.where(here == r, 1.0, 2.0)
             for z in (x.util, x.other, x.made, x.site, x.left):
                 z[here, SP] = 0.0
-            x.util[r, SP], x.first[here, SP] = 3.0, -1
-            week = int(s.current_week)
-            x.booked[:, :, leg] = 0.0
-            x.booked[:, 102 - week, leg], x.booked[:, 103 - week : 140 - week, leg] = s.edge_capacity_max[leg] - 70.0, s.edge_capacity_max[leg]
+            x.util[r, SP] = 3.0
             s.country_treasury[int(s.market_owner_country_id[home])] = money
             s.route_volume[(s.route_good_id == MODULES) & (s.route_importer_market == home)] = 120.0  # more than its usual 9 a week
         rows, _x, _judge = _sent_in_one_week(c, monkeypatch, prepare)
         return [float(s.escrow_qty[i]) for i in rows if s.escrow_dest_region[i] == r and s.escrow_good_id[i] == MODULES]
 
-    assert play(1e9) == [pytest.approx(108.0)]
-    assert play(188000.0) == [pytest.approx(42.0)]  # the money buys 55
+    assert play(1e9) == [pytest.approx(132.0)]
+    assert play(314000.0) == [pytest.approx(37.528, abs=1e-2)]  # all the money buys, and it fits
+    assert play(320000.0) == [pytest.approx(42.0)]              # the money buys 55
     assert play(100000.0) == []
 
 
