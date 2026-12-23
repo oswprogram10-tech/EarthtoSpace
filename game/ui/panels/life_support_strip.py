@@ -47,7 +47,11 @@ class LifeSupportStrip(QFrame):
         window = self.parentWidget()
         if window is None:
             return 1.0
-        lines = window.height() / max(1, self.bars[0][0].fontMetrics().height())
+        # In a page that scrolls (game/ui/panel_page.py) the region window may be higher than what is seen of it: the gaps
+        # follow the seen height, so a longer text below the strip (a building's note) never changes the strip.
+        seen = window.parentWidget()
+        height = window.height() if seen is None else min(window.height(), seen.height())
+        lines = height / max(1, self.bars[0][0].fontMetrics().height())
         return min(1.0, max(0.0, (lines - LOW_WINDOW_LINES) / (HIGH_WINDOW_LINES - LOW_WINDOW_LINES)))
 
     def _bar_height(self, line: int) -> int:
@@ -99,8 +103,10 @@ class LifeSupportStrip(QFrame):
         super().showEvent(event)
         for old in self._watched:
             old.removeEventFilter(self)
-        # the height of the region window decides the gaps, that of the game window the room inside the bars
-        self._watched = [x for x in {self.parentWidget(), self.window()} if x is not None and x is not self]
+        # the (seen) height of the region window decides the gaps, that of the game window the room inside the bars
+        parent = self.parentWidget()
+        seen = parent.parentWidget() if parent is not None else None
+        self._watched = [x for x in {parent, seen, self.window()} if x is not None and x is not self]
         for new in self._watched:
             new.installEventFilter(self)
         self.refit()

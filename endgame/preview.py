@@ -144,9 +144,36 @@ def _date(year: int, week: int) -> str:
     return f"{year}년 {week}주차"
 
 
-def _num(v: float) -> str:
-    """A prestige value as shown to the player: thousands separators, at most two decimals, no trailing zeros."""
-    return f"{v:,.2f}".rstrip("0").rstrip(".")
+def _num(v: float, decimals: int = 2) -> str:
+    """A prestige value as shown to the player: thousands separators, at most ``decimals`` decimals, no trailing
+    zeros."""
+    return f"{v:,.{decimals}f}".rstrip("0").rstrip(".")
+
+
+def prestige_labels(values) -> dict[float, str]:
+    """How each raw prestige value is shown, so that different stored values never look the same and equal ones
+    always do. Two decimals as before; only values whose text would be shared with a different value get more
+    decimals, one at a time, until they differ (310 and 310.001 are shown as "310" and "310.001"). Should no
+    decimal count up to 15 parts them, the shortest exact form of the stored number is used. Nothing is rounded into a tie and
+    no value is changed: this is the text only."""
+    distinct = sorted({float(v) for v in values})
+    labels = {v: _num(v) for v in distinct}
+
+    def clashing() -> list[float]:
+        seen: dict[str, list[float]] = {}
+        for v in distinct:
+            seen.setdefault(labels[v], []).append(v)
+        return [v for group in seen.values() if len(group) > 1 for v in group]
+
+    for decimals in range(3, 16):
+        clash = clashing()
+        if not clash:
+            return labels
+        for v in clash:
+            labels[v] = _num(v, decimals)
+    for v in clashing():
+        labels[v] = f"{v:,}"  # the shortest text that reads back as exactly this stored number
+    return labels
 
 
 def _when_lines(b) -> list[str]:
@@ -178,15 +205,14 @@ def format_preview_lines(pv: Preview) -> list[str]:
     prestige = {c.tag: float(dict((k.name, k.raw) for k in c.components)["prestige"]["prestige"]) for c in pv.countries}
     names = {c.tag: c.name for c in pv.countries}
     equal = {t: [u for u in prestige if u != t and prestige[u] == v] for t, v in prestige.items()}
+    label = prestige_labels(prestige.values())
     for c in pv.countries:
         raw = {k.name: k.raw for k in c.components}
         ms = raw["milestone"]
         p = prestige[c.tag]
-        shown = _num(p)
+        shown = label[p]
         if equal[c.tag]:
             shown += f" (동일 위신: {', '.join(names[u] for u in equal[c.tag])})"
-        if any(u != c.tag and prestige[u] != p and _num(prestige[u]) == _num(p) for u in prestige):
-            shown += " (표시는 같아 보이지만 실제 값은 다른 나라가 있음)"
         line = (f"- {c.name}: 위신 {shown}, 지난주 GDP {raw['gdp']['gdp_weekly_value_added']:,.0f}, "
                 f"우주 인구 {raw['space']['non_earth_pop']:,}명, 마일스톤 {len(ms['achieved'])}/11")
         if ms["record_mismatch"]:
@@ -196,7 +222,7 @@ def format_preview_lines(pv: Preview) -> list[str]:
     groups = sorted({tuple(sorted([t, *equal[t]], key=list(prestige).index)) for t in prestige if equal[t]},
                     key=lambda g: list(prestige).index(g[0]))
     for g in groups:
-        lines.append(f"동일 위신 {_num(prestige[g[0]])}: {', '.join(names[t] for t in g)}. "
+        lines.append(f"동일 위신 {label[prestige[g[0]]]}: {', '.join(names[t] for t in g)}. "
                      "위신이 같아도 합성 점수, 공동 순위, 승자는 아직 정하지 않습니다.")
     lines.append("마일스톤을 같은 주에 함께 달성한 나라들은 같은 보상을 받습니다. 저장된 순서는 순위가 아닙니다.")
     lines.append("아직 정해지지 않은 것: 결산 시점, 동점 처리, 결산에 넣을 나라.")

@@ -38,6 +38,7 @@ from game.renderer.viewport import (
     SpaceViewportWidget,
 )
 from game.ui.elided_label import ElidedLabel
+from game.ui.panel_page import PanelPage
 from game.ui.panels.market_logistics_panel import MarketLogisticsPanel
 from game.ui.panels.politics_panel import PoliticsPanel
 from game.ui.panels.region_inspector import RegionInspectorPanel
@@ -53,6 +54,9 @@ VIEW_LAYER_GLOBE = 100  # not a region layer (LAYER_* are 0..3)
 EARTH_GEO_DIR = Path(__file__).resolve().parents[2] / "assets" / "maps" / "earth"
 
 
+OUTLINER_NARROW = 220  # 260 wherever it fits; narrower only below about 1300 px (1920x1080 at 150 %: 1280)
+
+
 @dataclasses.dataclass(frozen=True)
 class MapDetail:
     """SB-05: a map-only detail shown read-only in the region panel (never simulated)."""
@@ -60,6 +64,13 @@ class MapDetail:
     kind: str  # "state", "area" or "water"
     title: str
     lines: tuple[str, ...]
+
+
+class _CenterBox(QWidget):
+    """The map column asks for no more than its smallest width, so on a narrow screen only the outliner gives way."""
+
+    def sizeHint(self):  # noqa: N802 (Qt API)
+        return self.minimumSizeHint()
 
 
 class MainWindow(QMainWindow):
@@ -118,15 +129,14 @@ class MainWindow(QMainWindow):
         self.market_panel = MarketLogisticsPanel()
         self.politics_panel = PoliticsPanel()
 
-        self._panel_stack.addWidget(self.region_inspector)
-        self._panel_stack.addWidget(self.space_agency_panel)
-        self._panel_stack.addWidget(self.market_panel)
-        self._panel_stack.addWidget(self.politics_panel)
+        # each panel sits in a scrolled page, so the window's smallest size no longer follows the largest panel
+        for _panel in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
+            self._panel_stack.addWidget(PanelPage(_panel))
         ph_layout.addWidget(self._panel_stack)
         body.addWidget(self._panel_host)
 
         # Center Viewport + bottom-right lens overlay bar
-        center_box = QWidget()
+        center_box = _CenterBox()
         c_layout = QVBoxLayout(center_box)
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(4)
@@ -350,14 +360,16 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _chk, l=lid: self.viewport.set_lens(l))
             lay.addWidget(b)
         lay.addStretch(1)
-        self._lbl_status = ElidedLabel("준비 완료", min_width=60)  # M42-011: long messages are cut, not widening
+        # M42-011: long messages are cut, not widening; it gives way first, so the lens buttons fit the map's 460 px
+        self._lbl_status = ElidedLabel("준비 완료", min_width=0)
         lay.addWidget(self._lbl_status)
         return bar
 
     def _build_right_outliner(self) -> QFrame:
         out = QFrame()
         out.setObjectName("RightOutliner")
-        out.setFixedWidth(260)
+        out.setMinimumWidth(OUTLINER_NARROW)
+        out.setMaximumWidth(260)
         lay = QVBoxLayout(out)
         lay.setContentsMargins(8, 8, 8, 8)
         lay.setSpacing(6)

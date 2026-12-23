@@ -16,11 +16,17 @@ def _stall_text(why: str) -> str:
     return _STALL_TEXT.get(why, why)
 
 
-def _real_stall(q: dict, for_sale) -> str:
+def _real_stall(q: dict, for_sale, paused: bool, capacity: float) -> str:
     """Why the project stands still. The queue records "missing" for every general good a project holds none of. When
     that good was sold in its market the same week, a project that had ordered it would hold some (sellers serve every
-    buyer in proportion), so it bought nothing for another reason: no deposit money, or no construction capacity."""
+    buyer in proportion), so it bought nothing for another reason: no deposit money, or no construction capacity.
+
+    A pause is recorded on every project it stops and, once lifted, replaced on each project whose turn comes. Where it
+    is still recorded with construction running, that week's capacity was used up by the projects ahead. With no
+    capacity at all there is no such turn to wait for: no reason is named."""
     why = str(q.get("stalled_reason", ""))
+    if why == "PAUSED" and not paused:
+        return "WAITING_CAPACITY" if capacity > 0.0 else ""
     if why.startswith("MISSING_") and for_sale(int(q["region_id"]), why[len("MISSING_"):]):
         return "INSUFFICIENT_ESCROW" if float(q.get("escrow_cash", 0.0)) <= 1e-9 else "WAITING_CAPACITY"
     return why
@@ -32,13 +38,15 @@ def construction_stall_texts(queue: list[dict], country_id: int, capacity: float
 
     Capacity is set aside in queue order for the points each project wishes for, also for one that stands still. The
     text of a waiting project names what those ahead of it stand still for, so that it does not read as if they used
-    the capacity up. (Where the engine records the wait itself, projects that stand still hold none.)"""
+    the capacity up. Not so behind a lifted pause (really used up), nor where the engine records the wait itself
+    (projects that stand still hold none there)."""
     left, texts, stopped = float(capacity), {}, []
     mine = [q for q in queue if int(q["country_id"]) == country_id]
     for q in sorted(mine, key=lambda x: (int(x.get("priority_slot", 1)), int(x.get("queue_id", 0)))):
-        why = _real_stall(q, for_sale)
+        recorded = str(q.get("stalled_reason", ""))
+        why = _real_stall(q, for_sale, paused, float(capacity))
         text = _stall_text(why)
-        if why == "WAITING_CAPACITY" and q.get("stalled_reason") != why and stopped:
+        if why == "WAITING_CAPACITY" and recorded.startswith("MISSING_") and stopped:
             text += f" (그중 멈춘 공사 {len(stopped)}건: {', '.join(dict.fromkeys(stopped))})"
         texts[int(q.get("queue_id", 0))] = text
         if paused and int(q.get("priority_slot", 1)) > 0:
