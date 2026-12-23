@@ -74,8 +74,33 @@ $env:EARTHTOSPACE_SELFTEST = "1"
 $env:EARTHTOSPACE_USER_DATA = "D:\ETS-accept\ud"
 $env:EARTHTOSPACE_SELFTEST_OUT = "D:\ETS-accept\out\<경우>.json"
 $env:EARTHTOSPACE_SELFTEST_SKY_CASE = "<경우>"
+$env:EARTHTOSPACE_SELFTEST_NONCE = [guid]::NewGuid().ToString("N")   # R2: 이번 실행의 표식(보고서에 그대로 적힘)
+Remove-Item -ErrorAction SilentlyContinue "D:\ETS-accept\out\<경우>.json"   # R2: 옛 보고서를 지우고 시작
 & "D:\ETS-accept\install\EarthtoSpace.exe"; $LASTEXITCODE   # 0 = 그 경우의 기대대로
 ```
+
+### 3-1. 보고서 판정 (인수 검사 R2: 종료 코드만 보지 않는다)
+
+종료 코드 0과 `passed: true`만으로는 통과가 아니다. 보고서가 그 경우를 실제로 증명하는지 저장소 도구로 다시 판정한다:
+
+```powershell
+$exe = (Get-FileHash D:\ETS-accept\install\EarthtoSpace.exe -Algorithm SHA256).Hash.ToLower()
+python tools/ci_celestial_acceptance.py --replay D:\ETS-accept\out\<경우>.json --case <경우> `
+  --commit <후보 SHA> --exe-sha256 $exe --nonce $env:EARTHTOSPACE_SELFTEST_NONCE
+# 기대: "REPLAY <경우>: PASS (official-kernels)"  (A1·D1의 커널 없는 실행은 no-kernels)
+```
+
+이 판정은 다음을 모두 확인한다.
+- 새 보고서인지(이번 실행의 표식), 보고서 형식 `ets-installer-selftest/2`.
+- 요청한 경우와 보고서의 경우가 같은지.
+- 실행한 EXE가 그 EXE인지(SHA-256), 빌드 커밋이 후보 SHA인지(`STAGE_MANIFEST`).
+- 모든 하위 검사 통과, 그 경우에 꼭 필요한 검사가 이름으로 있는지.
+- 네 날짜 모두, 날짜마다 기대 천체 수, 그린 위성 수, 위성마다의 근거 단어:
+  - 1836: `fitted_unsplit` 13, `predicted` 6
+  - 1957: `fitted_unsplit` 19
+  - 2035·2100: `predicted` 19
+- 위성 상태와 그 이유 글, 파일 상태, 거절이라면 정확한 거절 이유.
+- 보고서가 실제 공식 커널 증거(`official-kernels`)인지, 커널 없는 실행(`no-kernels`)인지도 알려 준다.
 
 ## 4. 검사표
 
@@ -114,6 +139,11 @@ JSON을 다시 쓰지 않고, 줄바꿈도 바꾸지 않은 원본 바이트로 
     - SHA-256 = 정책 고정값 = `STAGE_MANIFEST.json` 기록값
     - `STAGE_MANIFEST.json`의 `source_commit` = 그 커밋
   - CRLF나 BOM이 섞인 복사본, 내용은 같지만 다시 쓴 JSON은 모두 "DIFFERENT"가 나온다.
+  - R2부터는 다음도 "DIFFERENT"다:
+    - `STAGE_MANIFEST.json`에 같은 경로가 두 번 있음(앞의 틀린 줄을 뒤의 맞는 줄이 가리지 못함).
+    - `source_tree`가 그 커밋의 tree가 아님.
+    - 파일 목록이 그 커밋을 스테이징한 205개와 다름.
+    - 설치 폴더 맨 위(`assets\sky\…`)에 둘째 사본이 있음(맞는 사본이든 깨진 사본이든).
 - 도구 없이 PowerShell과 git만으로 확인할 때(저장소 사본 `D:\ETS-repo`):
 
 ```powershell

@@ -164,8 +164,10 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
         want_files = {f: "ok" for f in D.SATELLITE_FILES}
         if kind != "full":
             want_files[file] = "missing" if kind == "sat-missing" else "rejected"
-        if sc.get("satellite_files") != want_files:
-            p.append(f"satellite files {sc.get('satellite_files')}, expected {want_files}")
+        got_files = sc.get("satellite_files") if isinstance(sc.get("satellite_files"), dict) else {}
+        others = {f: v for f, v in got_files.items() if f not in want_files}  # e.g. pck00011.tpc, read with the satellites
+        if {f: got_files.get(f) for f in want_files} != want_files or any(v != "ok" for v in others.values()):
+            p.append(f"satellite files {got_files}, expected {want_files} (and any other file ok)")
     elif kind in ("base-missing", "base-bad"):
         dated, want_state = 0, {D.SAT_OFF, D.SAT_NO_BASE}
         bad_states = ("MISSING",) if kind == "base-missing" else ("SIZE", "HASH")

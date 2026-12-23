@@ -1,0 +1,80 @@
+{
+ "_about": "Real self-test reports of a frozen Linux build (PyInstaller 6.22.3) of commit 8215aa9 on this branch, written by tools/ci_celestial_acceptance.run_selftest with official kernels for the kernel cases (fixture folders: one satellite file removed / one byte changed, one base file removed / changed). Folder paths are redacted; nothing else is edited.",
+ "00-none": {
+  "case": "none",
+  "nonce": "e82fb4b8f99a4f668e5311e1db52ed3b",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "01-base": {
+  "case": "base",
+  "nonce": "6dc68e529b6a4efe8871405f0e714e85",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "02-full": {
+  "case": "full",
+  "nonce": "f4e48624dd4740a89938a3fd03551b4c",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "03-full": {
+  "case": "full",
+  "nonce": "922ae255c3e34010b5d0f208d49ed874",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "04-sat-missing_jup365.bsp": {
+  "case": "sat-missing:jup365.bsp",
+  "nonce": "d52b7e2829714f148ace95b21ca0af81",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "05-sat-rejected_ura184_part-3.bsp": {
+  "case": "sat-rejected:ura184_part-3.bsp",
+  "nonce": "515bbca4f9334d6bb91dde1e6793bffc",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "06-full": {
+  "case": "full",
+  "nonce": "24335aa2dbc544f1b3bf160871841c11",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "07-base-missing_moon_pa_de440_200625.bpc": {
+  "case": "base-missing:moon_pa_de440_200625.bpc",
+  "nonce": "b7bfdfe0a7994d8a9f3f83047eee52cb",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "08-base-bad_pck00011.tpc": {
+  "case": "base-bad:pck00011.tpc",
+  "nonce": "afdf0b28a7bb4bc98ba6c59f5eddbb53",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "09-pair-mismatch": {
+  "case": "pair-mismatch",
+  "nonce": "4113dfbfee4f44a986e770d300dd2be4",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ },
+ "10-pair-mismatch": {
+  "case": "pair-mismatch",
+  "nonce": "14994424e0b949febd69621438901314",
+  "exe_sha256": "ba61ee28331a2335dd9f7fb0f940155243fd447182fc7390020f2bf12a8132a4",
+  "commit": "8215aa98551d6b169b47f65486f2db6e59fb9759",
+  "exit": 0
+ }
+}
