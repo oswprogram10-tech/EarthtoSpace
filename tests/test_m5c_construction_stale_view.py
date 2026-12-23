@@ -243,3 +243,37 @@ def test_orders_still_work_when_the_building_table_is_empty_or_hidden_after_a_lo
     Old(p, "clicks")()
     _settle()
     assert len(_orders(w)) == 1
+
+
+@pytest.mark.parametrize("drawings", [0, 1, 2])
+@pytest.mark.parametrize("made", ["on the old screen", "in the gap", "as the new screen came"])
+def test_the_settlement_test_module_button_too(win, tmp_path, made, drawings):
+    """The opt-in settlement tab orders the same module with one click (its own screen names the old game by itself)."""
+    from test_m5b_construction_gesture_r5 import _Rig, _show_settlement
+
+    r = _Rig(tmp_path)
+    try:
+        btn = _show_settlement(r)
+        assert btn.isEnabled() and not btn.visibleRegion().isEmpty()
+
+        def old(*_):
+            Old._mouse(btn, btn.rect().center())
+
+        if made == "in the gap":
+            r.worker.timeline_changed.connect(old)
+        elif made == "as the new screen came":
+            r.worker.state_diff_ready.connect(old)
+        else:
+            old()
+        assert r.worker._try_load(str(r.b_path), 0, 1) is not None
+        if made == "as the new screen came":
+            r.worker.state_diff_ready.disconnect(old)
+        for _ in range(drawings):
+            btn.repaint()
+        _settle()
+        assert r.queued_builds() == [] and btn.isEnabled()
+        Old._mouse(btn, btn.rect().center())
+        _settle()
+        assert [(c.module_type_id, c.timeline) for c in r.queued_builds()] == [(MODULE, r.worker.timeline)]
+    finally:
+        r.close()
