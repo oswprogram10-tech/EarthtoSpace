@@ -1,0 +1,58 @@
+diff --git a/game/economy/market.py b/game/economy/market.py
+index 4101abc..b527e2b 100644
+--- a/game/economy/market.py
++++ b/game/economy/market.py
+@@ -1176,6 +1176,27 @@ def stage4_clear_markets_and_trade_kernel(
+                         req -= ship_qty
+                         region_reorder_req[dest_r, sp_idx] = req
+ 
++    # PROTOTYPE: inventory position limit per (region, strategic good) for routes: the same position the reorder counts
++    n_sp5 = region_stockpile_max.shape[1]
++    pos_fly = np.zeros((n_regions, n_sp5), dtype=np.float64)
++    for es in range(escrow_status.shape[0]):
++        if escrow_status[es] == ESCROW_IN_TRANSIT:
++            d5 = int(escrow_dest_region[es])
++            s5 = int(escrow_good_id[es]) - STOCKPILE_OFFSET
++            if 0 <= d5 < n_regions and 0 <= s5 < n_sp5:
++                pos_fly[d5, s5] += escrow_qty[es]
++    pos_lim = region_stockpile_max.copy()
++    cons5 = np.zeros((n_regions, n_sp5), dtype=np.float64)
++    for bb in range(n_buildings):
++        for sl in range(4):
++            ig5 = int(bldg_in_good_ids[bb, sl]) - STOCKPILE_OFFSET
++            if 0 <= ig5 < n_sp5:
++                cons5[bldg_region_id[bb], ig5] += bldg_submitted_in_qty[bb, sl]
++    for r5 in range(n_regions):
++        for s5 in range(n_sp5):
++            if region_has_atmosphere[r5] == 0 and cons5[r5, s5] > 0.0 and region_stockpile_max[r5, s5] > 0.0:
++                pos_lim[r5, s5] = max(pos_lim[r5, s5], space_reorder_levels(cons5[r5, s5], region_stockpile_max[r5, s5], region_supply_lead_weeks[r5])[1])
++
+     # 5) Inter-Market TradeRoutes (General 0..46 + Strategic 47..56, full multi-hop & tariff fix)
+     if n_markets >= 2 and n_edges > 0:
+         active_by_country = np.zeros(n_countries, dtype=np.int32)
+@@ -1529,7 +1550,7 @@ def stage4_clear_markets_and_trade_kernel(
+                                 if region_market_id[db] != imp_m:
+                                     continue
+                                 rcap_db = region_stockpile_max[db, sp_idx]
+-                                room_db = max(0.0, rcap_db - region_stockpile[db, sp_idx]) if rcap_db > 0.0 else 1000.0
++                                room_db = (max(0.0, pos_lim[db, sp_idx] - region_stockpile[db, sp_idx] - pos_fly[db, sp_idx]) if not (47 <= gid <= 50 or gid == 52) else max(0.0, rcap_db - region_stockpile[db, sp_idx])) if rcap_db > 0.0 else 1000.0
+                                 if room_db < 1e-6:
+                                     continue
+                                 cand_len = int(reg_len_tbl[oa, db])
+@@ -1644,7 +1665,7 @@ def stage4_clear_markets_and_trade_kernel(
+                     if is_strat_g:
+                         dest_cap = region_stockpile_max[dest_r, sp_idx]
+                         if dest_cap > 0.0:
+-                            room = max(0.0, dest_cap - region_stockpile[dest_r, sp_idx])
++                            room = max(0.0, pos_lim[dest_r, sp_idx] - region_stockpile[dest_r, sp_idx] - pos_fly[dest_r, sp_idx]) if not (47 <= gid <= 50 or gid == 52) else max(0.0, dest_cap - region_stockpile[dest_r, sp_idx])
+                             qty = min(qty, room)
+                             if qty < 1e-6:
+                                 continue
+@@ -1712,6 +1733,7 @@ def stage4_clear_markets_and_trade_kernel(
+                     if slot >= 0:
+                         if is_strat_g:
+                             region_stockpile[orig_r, sp_idx] -= qty
++                            pos_fly[dest_r, sp_idx] += qty
+                         else:
+                             # Unconsumed export cargo leaves local general pool into IN_TRANSIT escrow
+                             tick_goods_consumed[gid] -= qty
