@@ -109,8 +109,15 @@ class SimWorker(QThread):
         self._speed: int = 1
         self._step_once_budget: int = 0
         self._stop_requested: bool = False
-        self._pending_save_path: str | None = None
+        self._pending_save_paths: list[str] = []  # accepted manual saves, in the order accepted, each written once
+        self._saving: bool = False  # a taken save has not finished yet (written or failed)
+        # paths of the batch being written: no week runs while a batch is written, so a request for one of them asks for the very
+        # snapshot already being (or just) written and is coalesced; a request after the batch (a week may have run) is a new save
+        self._batch_paths: set[str] = set()
         self._pending_load_path: str | None = None
+        # ETS-QUEUED-SAVE-ON-CLOSE-R1: a manual save accepted before the stop is written before the thread ends. A failure of
+        # that save (nothing is replaced: the old file stays) is kept here for the window to show BEFORE it closes.
+        self._final_save_errors: list[tuple[str, str]] = []  # (path, reason) of saves that failed once a stop was asked
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
         # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
         # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
@@ -238,9 +245,63 @@ class SimWorker(QThread):
                                  " — 불러온 게임에서 창을 다시 여세요")
         return [c for c in cmds if not stale(c)]
 
-    def request_save(self, path: str | Path) -> None:
+    def request_save(self, path: str | Path) -> bool:
+        """Queue a manual save (written after the step in progress, once, in the order accepted). The same path asked again
+        before it is written stays one request; a different path is a second request and is also written. False: the thread
+        is already stopping, so the request is refused openly instead of being dropped silently."""
         with self._control_lock:
-            self._pending_save_path = str(path)
+            if self._stop_requested:
+                return False
+            p = str(path)
+            if p in self._batch_paths:
+                # queued in the batch, being written or successfully written (a failed path is removed from it at once): the very
+                # snapshot that has, or will have, its own terminal outcome - one replace, one completion
+                return True
+            if p not in self._pending_save_paths:
+                self._pending_save_paths.append(p)
+            return True
+
+    def save_outstanding(self) -> bool:
+        """An accepted save is queued or being written: closing must wait for its outcome."""
+        with self._control_lock:
+            return bool(self._pending_save_paths) or self._saving
+
+    def take_final_save_errors(self) -> list[tuple[str, str]]:
+        """(path, reason) of the saves that failed after a stop was asked; each is returned once."""
+        with self._control_lock:
+            out, self._final_save_errors = self._final_save_errors, []
+            return out
+
+    @property
+    def final_save_error(self) -> str | None:
+        with self._control_lock:
+            return self._final_save_errors[-1][1] if self._final_save_errors else None
+
+    def request_stop(self) -> None:
+        """Ask the thread to end after the step in progress and every accepted save, without waiting (the window stays alive and
+        answers while a long save finishes; ``finished`` tells when the thread has ended)."""
+        with self._control_lock:
+            self._stop_requested = True
+
+    def retry_saves(self, paths: list[str]) -> None:
+        """Retry only the writes that failed at close: the stop stays asked, so the thread (started anew if it ended) takes them and
+        ends again without running a week, an AI step or a load. The game stays exactly as it was when they failed."""
+        with self._control_lock:
+            self._final_save_errors = []
+            for p in paths:
+                if p not in self._pending_save_paths:
+                    self._pending_save_paths.append(str(p))
+            self._stop_requested = True
+        if not self.isRunning():
+            self.start()
+
+    def resume_after_refused_close(self) -> None:
+        """The window refused to close after a failed final save: run again (start the thread anew if it has ended)."""
+        with self._control_lock:
+            self._stop_requested = False
+            self._final_save_errors = []
+        if not self.isRunning():
+            self.start()
 
     def request_load(self, path: str | Path) -> None:
         with self._control_lock:
@@ -252,8 +313,7 @@ class SimWorker(QThread):
         True: it has ended, or never ran. False: it is still busy with that step. It is never killed, so this object
         must then be kept until ``wait()`` returns: Qt aborts the program when a running QThread is deleted. Safe to
         call again."""
-        with self._control_lock:
-            self._stop_requested = True
+        self.request_stop()
         ended = bool(self.wait(STOP_WAIT_MS))
         if not ended:
             log.warning("시뮬레이션 스레드가 %.1f초 안에 끝나지 않았습니다 — 하던 일(주 계산·저장·불러오기)을 마치면 끝납니다",
@@ -425,34 +485,68 @@ class SimWorker(QThread):
         self.status_message.emit(f"불러오기 완료: {Path(load_p).name}{note}")
         return new_pcid
 
+    def _write_save(self, save_p: str, p_cid: int) -> None:
+        try:
+            with self._core_lock:
+                self._core.set_player_country(p_cid)  # an experimental save records the player by UID
+                out = save_simulation(self._core, save_p)
+            self.save_finished.emit(str(out))
+            self.status_message.emit(f"저장 완료: {out.name}")
+        except Exception as exc:
+            with self._control_lock:
+                # a failed path has no write behind it: it leaves the batch BEFORE anything is announced, so a request for it from
+                # now on (also one made from a slot of the failure signal) is a new save, never "already covered"
+                self._batch_paths.discard(save_p)
+                if self._stop_requested:  # the window is waiting for this outcome (also when the stop came during the write)
+                    self._final_save_errors.append((save_p, f"{exc}"))
+            log.error("저장 실패(기존 파일은 그대로): %s", exc)
+            self.status_message.emit(f"저장 실패: {exc}")
+
     def run(self) -> None:
         # Emit immediate initial state so HUD populates on startup
         self.state_diff_ready.emit(self.request_initial_snapshot())
 
         while True:
             with self._control_lock:
-                if self._stop_requested:
-                    break
-                save_p = self._pending_save_path
-                self._pending_save_path = None
-                load_p = self._pending_load_path
-                self._pending_load_path = None
-                paused = self._paused
-                speed = self._speed
-                p_cid = self._player_country_id
-                do_step = self._step_once_budget > 0
-                if do_step:
-                    self._step_once_budget -= 1
+                stopping = self._stop_requested
+                # accepted saves are consumed exactly once, also when the stop came first (they were queued before the stop)
+                save_ps, self._pending_save_paths = self._pending_save_paths, []
+                self._saving = bool(save_ps)
+                self._batch_paths = set(save_ps)
+                if stopping:
+                    if self._pending_load_path is not None:
+                        log.warning("종료 중이라 대기 중이던 불러오기 요청은 실행하지 않습니다")
+                    self._pending_load_path = None
+                    load_p = None
+                    paused, speed, p_cid, do_step = True, 0, self._player_country_id, False
+                else:
+                    load_p = self._pending_load_path
+                    self._pending_load_path = None
+                if not stopping:
+                    paused = self._paused
+                    speed = self._speed
+                    p_cid = self._player_country_id
+                    do_step = self._step_once_budget > 0
+                    if do_step:
+                        self._step_once_budget -= 1
 
-            if save_p is not None:
-                try:
-                    with self._core_lock:
-                        self._core.set_player_country(p_cid)  # an experimental save records the player by UID
-                        out = save_simulation(self._core, save_p)
-                    self.save_finished.emit(str(out))
-                    self.status_message.emit(f"저장 완료: {out.name}")
-                except Exception as exc:
-                    self.status_message.emit(f"저장 실패: {exc}")
+            while save_ps:
+                for save_p in save_ps:
+                    self._write_save(save_p, p_cid)
+                # a stop that arrived while the saves were being written is seen NOW (not at the next loop top): saves accepted
+                # before it are still written, but no load and no further week follows
+                with self._control_lock:
+                    save_ps, self._pending_save_paths = self._pending_save_paths, []
+                    self._saving = bool(save_ps)
+                    self._batch_paths = set(save_ps)
+                    if self._stop_requested and not stopping:
+                        stopping = True
+                        self._pending_load_path = None
+                        load_p = None
+                        do_step = False
+
+            if stopping:
+                break
 
             if load_p is not None:
                 loaded_pcid = self._try_load(load_p, p_cid, speed)

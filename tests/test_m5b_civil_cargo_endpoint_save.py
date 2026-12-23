@@ -21,9 +21,11 @@ import pytest
 
 import game.core  # noqa: F401
 import game.core.engine as engine_mod
+from game.ai import evaluate_all_ai_countries
 from game.core.constants import ESCROW_IN_TRANSIT, MAX_ROUTE_HOPS, STRATEGIC_MARKET_START
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, escrow_errors, load_simulation, save_simulation
+from game.economy.accounting import verify_invariants
 from game.economy.logistics import build_region_path_tables
 from game.economy.market import (
     _freight_path_surcharge,
@@ -190,6 +192,26 @@ def test_game_with_the_market_change_saves_and_reloads(warm_save, tmp_path):
         core.step_week()
     back = load_simulation(save_simulation(core, tmp_path / "after.sav"))
     assert back.state.compute_state_hash() == core.state.compute_state_hash()
+
+
+@pytest.mark.parametrize("ai", [False, True], ids=["ai_off", "ai_on"])
+@pytest.mark.parametrize("moved_region,to_market", [(11, 4), (10, 3)])
+def test_goods_and_money_stay_closed_while_stale_routes_ship(warm_save, moved_region, to_market, ai):
+    """Every good (not only the money) balances each week: stock + cargo changes only by what was produced, consumed or lost."""
+    core = _fresh(warm_save)
+    st = core.state
+    st.region_market_id[moved_region] = to_market
+    assert _stale_sides(st)[0] > 0, "setup: a route's stored origin left its market"
+    first = int(st.escrow_next_cargo_id)
+    for _ in range(8):
+        if ai:
+            countries = [c for c in range(int(st.country_id.shape[0])) if c != EUR]
+            core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), countries))
+        goods0, money0 = st.snapshot_all_goods(), st.total_system_money()
+        core.step_week()
+        verify_invariants(st, goods0, money0)
+        assert escrow_errors(st, *_n(st)) == []
+    assert int(st.escrow_next_cargo_id) > first, "cargo was dispatched in these weeks"
 
 
 # ---------------------------------------------------------------- no eligible route: nothing ships, nothing is paid

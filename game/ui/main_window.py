@@ -11,7 +11,7 @@ import logging
 
 import numpy as np
 
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -1150,8 +1150,8 @@ class MainWindow(QMainWindow):
         from game.user_paths import default_save_path  # the default is the user's saves folder; a chosen path is used as is
 
         path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", default_save_path(self.scenario_meta.start_year), "Solaris Save (*.sgs)")
-        if path:
-            self.worker.request_save(path)
+        if path and self.worker.request_save(path) is False:
+            QMessageBox.warning(self, "저장하지 못했습니다", "게임을 닫는 중이라 이 저장 요청을 받지 못했습니다. 창이 닫히지 않으면 다시 시도하세요.")
 
     def _on_load_clicked(self) -> None:
         from game.user_paths import default_load_dir
@@ -1227,9 +1227,77 @@ class MainWindow(QMainWindow):
                     self._lbl_status.setText(reason)
 
     def closeEvent(self, event) -> None:
-        self.exit_detail_map()
-        self.worker.stop()
-        super().closeEvent(event)
+        if getattr(self, "_close_confirmed", False):
+            self.exit_detail_map()
+            self.worker.stop()
+            super().closeEvent(event)
+            return
+        # ETS-QUEUED-SAVE-ON-CLOSE-R3: the whole pending-close lifecycle (the wait, the gap between the worker's last write and the
+        # delivery of its result to this thread, the question about a failure, a retry) answers any further close with "not now":
+        # the window is only closed by the decision that ends that lifecycle.
+        if getattr(self, "_close_pending", False):
+            event.ignore()
+            return
+        if not self._save_outstanding():
+            self.exit_detail_map()
+            self.worker.stop()
+            super().closeEvent(event)
+            return
+        # an accepted save is queued or being written: the window stays open and answers (no waiting here, however long the save
+        # takes) until the thread has finished it; then it closes, or shows the failure.
+        event.ignore()
+        self._close_pending = True
+        self._close_settling = False
+        self._on_status_message("저장을 마치는 중입니다 — 끝나면 창을 닫습니다")
+        self.worker.finished.connect(self._on_close_save_settled)
+        self.worker.request_stop()
+        if not self.worker.isRunning():  # never started or already ended: nothing will announce it
+            QTimer.singleShot(0, self._on_close_save_settled)
+
+    def _save_outstanding(self) -> bool:
+        return bool(getattr(self.worker, "save_outstanding", lambda: False)())
+
+    def _on_close_save_settled(self) -> None:
+        if not getattr(self, "_close_pending", False) or getattr(self, "_close_settling", False):
+            return
+        self._close_settling = True  # one result is handled once; a duplicate announcement or close meanwhile does nothing
+        try:
+            self.worker.finished.disconnect(self._on_close_save_settled)
+        except (RuntimeError, TypeError):
+            pass
+        errors = self.worker.take_final_save_errors()
+        if not errors:
+            self._close_confirmed = True
+            self._close_pending = False
+            self.close()
+            return
+        choice = self._ask_close_after_failed_save("\n".join(f"{p}: {r}" for p, r in errors))
+        if choice == "close":
+            self._close_confirmed = True
+            self._close_pending = False
+            self.close()
+        elif choice == "retry":
+            # only the failed writes are repeated, on the same game: the thread stays stopped for play (no week, no AI step)
+            # and ends again by itself when they are done; the pending close goes on
+            self._close_settling = False
+            self.worker.finished.connect(self._on_close_save_settled)
+            self.worker.retry_saves([p for p, _ in errors])
+        else:
+            self._close_pending = False
+            self._close_settling = False
+            self.worker.resume_after_refused_close()
+
+    def _ask_close_after_failed_save(self, reason: str) -> str:
+        """'close' (without saving), 'retry' (save again, then close) or 'back' (keep playing)."""
+        box = QMessageBox(QMessageBox.Icon.Warning, "저장 실패",
+                          "닫기 전에 요청한 저장을 하지 못했습니다. 기존 저장 파일은 그대로입니다.\n\n" + reason
+                          + "\n\n어떻게 할까요?", QMessageBox.StandardButton.NoButton, self)
+        retry_btn = box.addButton("다시 저장", QMessageBox.ButtonRole.AcceptRole)
+        close_btn = box.addButton("저장하지 않고 닫기", QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("돌아가기", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        clicked = box.clickedButton()
+        return "retry" if clicked is retry_btn else ("close" if clicked is close_btn else "back")
 
     def _on_about_to_quit(self) -> None:
         """The last moment inside exec(): the simulation thread has ended when this returns. An application that quits
