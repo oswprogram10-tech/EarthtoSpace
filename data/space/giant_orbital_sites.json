@@ -1,0 +1,67 @@
+{
+  "schema": "ets.m5b.giant_orbital_sites",
+  "version": 1,
+  "status": "CANDIDATE_OFF",
+  "design_basis": "docs/design/master_design_v4.1.md 4.3, 4.4, 4.5, 6.6, 9.5, 9.6",
+  "note": "Orbital station sites around the four giant planets. Static catalogue only: nobody owns a site, nobody lives there, nothing is built or stored there, and no planet surface or province exists. The route, the exploration mission and the technology condition are not approved numbers yet, so none is given here (null = HOLD); see docs/m5b_giant_orbital_settlement_r1_report.md.",
+  "sites": [
+    {
+      "code": "jupiter_orbital_station",
+      "planet": "jupiter",
+      "planet_ko": "목성",
+      "name_ko": "목성 궤도 정거장 예정지",
+      "node_type": "ORBITAL_STATION",
+      "layer": "DEEP_SPACE",
+      "semi_major_axis_au": 5.203,
+      "synodic_weeks_design": 57,
+      "route": null,
+      "design_prerequisites": [
+        "active_magnetic_shielding"
+      ],
+      "exploration_mission": null,
+      "technology_condition": null
+    },
+    {
+      "code": "saturn_orbital_station",
+      "planet": "saturn",
+      "planet_ko": "토성",
+      "name_ko": "토성 궤도 정거장 예정지",
+      "node_type": "ORBITAL_STATION",
+      "layer": "DEEP_SPACE",
+      "semi_major_axis_au": 9.537,
+      "synodic_weeks_design": null,
+      "route": null,
+      "design_prerequisites": [],
+      "exploration_mission": null,
+      "technology_condition": null
+    },
+    {
+      "code": "uranus_orbital_station",
+      "planet": "uranus",
+      "planet_ko": "천왕성",
+      "name_ko": "천왕성 궤도 정거장 예정지",
+      "node_type": "ORBITAL_STATION",
+      "layer": "DEEP_SPACE",
+      "semi_major_axis_au": 19.19,
+      "synodic_weeks_design": null,
+      "route": null,
+      "design_prerequisites": [],
+      "exploration_mission": null,
+      "technology_condition": null
+    },
+    {
+      "code": "neptune_orbital_station",
+      "planet": "neptune",
+      "planet_ko": "해왕성",
+      "name_ko": "해왕성 궤도 정거장 예정지",
+      "node_type": "ORBITAL_STATION",
+      "layer": "DEEP_SPACE",
+      "semi_major_axis_au": 30.07,
+      "synodic_weeks_design": null,
+      "route": null,
+      "design_prerequisites": [],
+      "exploration_mission": null,
+      "technology_condition": null
+    }
+  ]
+}
