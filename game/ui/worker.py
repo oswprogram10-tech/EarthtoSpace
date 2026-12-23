@@ -36,9 +36,11 @@ def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
     """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
     ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load.
     ETS-M5B-FIRST-SETTLEMENT-R2: the same for the settlement view. ETS-M45-CIVIL-CLOSEOUT-R3: likewise into the
-    relief view; ETS-M45-R7-LOAD-BOUNDARY: into the region edit windows' facts (each OFF: diff unchanged)."""
+    relief view; ETS-M45-R7-LOAD-BOUNDARY: into the region edit windows' facts (each OFF: view unchanged).
+    ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2: always into the diff itself, so a screen knows which game it shows."""
     import dataclasses
 
+    diff = dataclasses.replace(diff, timeline=int(timeline))
     if getattr(diff, "supply", None) is not None:
         diff = dataclasses.replace(diff, supply=dataclasses.replace(diff.supply, timeline=int(timeline)))
     if getattr(diff, "journal", None) is not None:

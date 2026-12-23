@@ -1128,7 +1128,7 @@ class MainWindow(QMainWindow):
     def _on_timeline_changed(self, timeline: int) -> None:
         self._ui_timeline = int(timeline)
         self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
-        self.politics_panel.forget_region_choices()  # M5C: a region chosen in the old game is not one of the loaded game
+        self.politics_panel.expect_load_generation(int(timeline))  # M5C: the old game's regions are not the loaded game's
 
     def _enqueue_ui_command(self, cmd) -> None:
         """Every panel command goes to the worker; a construction order (ETS-M5B-LOAD-CONSTRUCTION-R4), a region release and
