@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+천체 자료 설치 검증 강화 R1(2026-12-23, 별도 후보, 천체 자료 후보의 최신판): **독립 검수가 찾은 결함 2개 수정** — GLB 승인 기록은 `evidence`·`source`가 진짜 글이고 SHA가 정확히 64자 16진수(fullmatch)여야 하며, 패키지 감사는 스테이징 계약의 `never` 규칙(`.tf/.tm`, `*/kernels/*` 등)을 그대로 쓴다(브랜치 `build/installer-celestial-metadata-hardening-r1`, 보고서 `docs/installer_celestial_metadata_hardening_r1_report.md`). R3 cross60(main #60) 병합 포함. 126개 PENDING / 출시 가능 0개 그대로, GLB·커널·권리 승인 없음. 빠른 시험 4973 통과 / 0 실패. 남음: Windows 실기 검사표 NOT_RUN(Codex), GLB 실제 바이트 NOT_RUN.
+
 천체 자료 설치본 인수 검사 준비 R1(2026-12-23, 별도 후보, 천체 자료 R1 cross59 위): **설치된 EXE 검사표 경우(none 0 / base 10 / full 29 / 위성·기본 파일 하나 없음·손상 / 짝 불일치), 원본 바이트 짝 증명 도구, 외부 파일 9개(4,367,286,448 B) 검사 도구, CI 인수 행, D: 전용 Windows 검사표**(브랜치 `build/installer-celestial-metadata-acceptance-r1`, 보고서 `docs/installer_celestial_acceptance_r1_report.md`, 검사표 `docs/installer_celestial_acceptance_matrix.md`). 리눅스 패키지 + 실제 공식 커널로 10경우 모두 기대대로, 틀린 기대 3경우는 실패. 연결 방법은 환경 변수뿐(설정 화면 없음), 내려받기·기본 켜짐 없음. 빠른 시험 4820 통과 / 1 실패(속도 기준, 부하 중; 단독 3회 통과). 남음: Windows 실기 검사표 NOT_RUN(Codex), CI에는 커널이 없어 base·full 등은 CI에서 NOT_RUN, GLB 실제 바이트 NOT_RUN.
 
 설치 프로그램 천체 자료 R1 cross59(2026-12-23, 별도 후보): **R1 `97d0690`을 R3만 담은 cross59 `189bc61`에 보통 병합**(브랜치 `build/installer-celestial-metadata-r1-cross59`, 보고서 `docs/installer_celestial_metadata_r1_cross59_report.md`). R1 경로 13개는 R1 blob, 나머지 1583개는 cross59 blob, 충돌 `.gitattributes`·HANDOFF(양쪽 보존). 집중 시험 852 통과, 실제 커널 시험 35 통과. GLB·커널·내려받기·기본 켜짐·권리 결정 없음.
