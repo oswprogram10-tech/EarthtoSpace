@@ -1,4 +1,4 @@
-"""ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R1: an experiment, OFF by default, adopted by nothing (switch: game/space/supply_trial.py,
+"""ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R2: an experiment, OFF by default, adopted by nothing (switch: game/space/supply_trial.py,
 modes "P1", "P1A", "P1B", "P1AB"). OFF: the market stage takes exactly its old path.
 
 Trade between two markets asks "how much room is in that store today?" and sends as much again every week until the first load
@@ -7,13 +7,16 @@ costs, how long it takes, what a leg, a store or the cargo table holds, who goes
 
   coming   every cargo in flight to that store, once per permanent cargo id, at the week the existing cargo rule
            (economy.escrow: windows, waiting, shared leg capacity) really lands it; cargo that rule loses is not counted;
-           a load sent earlier in the same week, by the refill orders or another route, is counted at once; the load asked about
-           itself queues behind all of these on every leg after its first
+           a load sent earlier in the same week, by the refill orders or another route, is counted at once, and so are the
+           places it (civil goods too) will take on each leg; when somebody has to wait for room on a leg, the cargo rule is
+           run again over the whole table, because it lets food, water and fuel go first; the load asked about itself queues
+           behind all of these
   used     week by week in the order of the tick: what the facilities and residents there ordered this week (residents and
            industry stop at a fifth of the store, as in the market), what is made there with last week's inputs, what the
            building sites there still need, at the pace of their own plans
   room     what fits every week from that landing on, so no cargo already on its way is pushed out either; if the store runs dry
-           before a later cargo, the load is used up in that gap and the later cargo does not take its room away
+           before a later cargo, the load is used up in that gap and the later cargo does not take its room away; asked about
+           the load that is really sent, after the seller's stock and the buyer's money have cut it
 
 A place without a store for that good (limit 0; the market takes "room for 1000" there) is served when today's rule picks it, never
 because the stores with a limit will be full: the first runs sent 1000 t of grain a week to an asteroid that way.
@@ -48,27 +51,52 @@ def goes_first(gid):
 
 
 @njit(fastmath=False, cache=True)
-def landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked, book):
-    """Week a ``load`` leaving now lands: after the first leg it waits for an open window and for room behind the cargo already
-    expected on that leg. ``booked[first][weeks from now][leg]``: what boards there, 0 all goods, 1 only those that go first.
-    ``book`` = 1: it was sent, so its places are taken for whoever asks next."""
-    first = goes_first(gid)
+def _board(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked, book):
+    """``landing_of``, and 1 if the load met others for whom, or for which, a leg has no room (0: everybody boards as if alone).
+    ``book`` = 1: its places are taken (``booked`` must reach that far, see ``send_off``)."""
+    first, crowded = goes_first(gid), 0
     t = week + max(1, int(transit[int(path[0])]))
     for k in range(1, plen):
         e = int(path[k])
         cap = float(cap_max[e])
-        last = week + booked.shape[1] + max(1, int(synodic[e]))  # nobody is expected any more after ``booked``
+        last = max(t, week + booked.shape[1]) + max(1, int(synodic[e]))  # by then the window has opened on a leg nobody has booked
         while t < last:
-            taken = booked[first, t - week, e] if t - week < booked.shape[1] else 0.0
-            if _phase_penalty_escrow(t, int(offset[e]), int(synodic[e])) < WINDOW_CLOSED and (taken <= 0.0 or taken + load <= cap):
-                break
+            if _phase_penalty_escrow(t, int(offset[e]), int(synodic[e])) < WINDOW_CLOSED:
+                taken = float(booked[first, t - week, e]) if t - week < booked.shape[1] else 0.0
+                if taken <= 0.0 or cap - taken >= load - 1e-9:
+                    break
+                crowded = 1
             t += 1
-        if book != 0 and t - week < booked.shape[1]:
-            booked[0, t - week, e] += load
+        if book != 0:
+            booked[0, t - week, e] += np.float32(load)
             if first != 0:
-                booked[1, t - week, e] += load
+                booked[1, t - week, e] += np.float32(load)
+            if float(booked[0, t - week, e]) > cap + 1e-9:
+                crowded = 1
         t += max(1, int(transit[e]))
-    return t
+    return t, crowded
+
+
+@njit(fastmath=False, cache=True)
+def landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked):
+    """Week a ``load`` leaving now lands: after the first leg it waits for an open window and for room behind the cargo already
+    expected on that leg. ``booked[first][weeks from now][leg]``: what boards there, 0 all goods, 1 only those that go first;
+    after its last week nothing is booked."""
+    return _board(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked, 0)[0]
+
+
+@njit(fastmath=False, cache=True)
+def send_off(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked):
+    """A load is sent: (the week it lands, ``booked`` with its places taken, 1 if somebody has to wait for room now: then
+    ``look_again``). ``booked`` first grows to that week if it ends before it, so the places are counted from the week of sending
+    on, whatever was on its way until then."""
+    lands = landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked)
+    if booked.shape[1] <= lands - week:
+        more = np.zeros((2, max(lands - week + 1, 2 * booked.shape[1]), booked.shape[2]), dtype=np.float32)
+        more[:, : booked.shape[1]] = booked
+        booked = more
+    _lands, crowded = _board(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked, 1)
+    return lands, booked, crowded
 
 
 @njit(fastmath=False, cache=True)
@@ -161,18 +189,21 @@ def room_when_landing(lands, week, row, after, land, qty, stock, cap, util, othe
 @njit(fastmath=False, cache=True)
 def load_that_fits(load, week, path, plen, transit, synodic, offset, cap_max, booked, gid, row, after, land,
                    qty, stock, cap, util, other, made, site, left):
-    """The part of ``load`` the store can take when that part lands (a smaller load may find a place on a crowded leg sooner)."""
-    lands = -1
-    for _ in range(3):
-        at = landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked, 0)
-        if at == lands:
-            return load
-        lands = at
+    """The part of ``load`` the store can take in the very week that part lands. A smaller load may find a place on a crowded leg
+    sooner, when there is less room; so every cut is asked about again until the week stays the same. The load only shrinks and a
+    smaller one never lands later, so each round but the last is at least a week earlier: there are no circles and no more rounds
+    than weeks until the first landing. An answer that would not settle by then is "nothing"."""
+    lands = landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked)
+    for _ in range(lands - week + 1):
         load = min(load, room_when_landing(lands, week, row, after, land, qty, stock, cap,
                                            util, other, made, site, left))
         if load < 1e-6:
             return 0.0
-    return load
+        at = landing_of(load, gid, week, path, plen, transit, synodic, offset, cap_max, booked)
+        if at == lands:
+            return load
+        lands = at
+    return 0.0
 
 
 @njit(fastmath=False, cache=True)
@@ -197,11 +228,65 @@ def _weeks_ahead(week, last, status, good, eta, edge, qty, path, plen, hop, wait
                 status[i] = ESCROW_DELIVERED  # done: the rule above looks at cargo in flight only
                 continue
             if eta[i] != was[i]:  # it has just boarded a leg
-                booked[0, t - week + 1, edge[i]] += qty[i]
+                booked[0, t - week + 1, edge[i]] += np.float32(qty[i])
                 if goes_first(good[i]) != 0:
-                    booked[1, t - week + 1, edge[i]] += qty[i]
+                    booked[1, t - week + 1, edge[i]] += np.float32(qty[i])
             nxt = min(nxt, t + 1 if waiting[i] == 1 else max(t + 1, int(eta[i])))
         t = nxt
+
+
+@njit(fastmath=False, cache=True)
+def foresee(week, status, cargo_id, good, eta, edge, qty, path, plen, hop, waiting, transit, synodic, offset, cap_max):
+    """Asked in the market stage of ``week`` or before it. Per cargo row the week the cargo lands, or -1 (no cargo, lost, or a second
+    row under an id already counted), and what boards each leg in each week from now (``Ahead.booked``). A load no leg can carry
+    stays on its way, at the end of the weeks looked at: it is not forgotten."""
+    out = np.full(status.shape[0], -1, dtype=np.int64)
+    at = np.flatnonzero(status == ESCROW_IN_TRANSIT)
+    by_id = at[np.argsort(cargo_id[at], kind="mergesort")]
+    again = np.zeros(status.shape[0], dtype=np.int8)
+    for k in range(1, by_id.size):
+        if cargo_id[by_id[k]] == cargo_id[by_id[k - 1]]:
+            again[by_id[k]] = 1
+    at = at[again[at] == 0]
+    if at.size == 0:
+        return out, np.zeros((2, 1, cap_max.shape[0]), dtype=np.float32)
+    weeks, stuck = 0, np.zeros(at.size, dtype=np.int8)
+    for k in range(at.size):
+        i, slow = at[k], 0
+        for h in range(path.shape[1]):
+            e = int(path[i, h])
+            if e < 0:
+                continue
+            slow += int(transit[e]) + 4 * int(synodic[e]) + 1
+            # a load larger than a leg still before it never boards it; everything else does once the queue ahead is gone
+            if h >= int(hop[i]) + (0 if waiting[i] == 1 else 1) and qty[i] - 1e-9 > cap_max[e]:
+                stuck[k] = 1
+        weeks = max(weeks, slow)
+    while True:
+        last = week + 1 + weeks
+        landed, booked = np.empty(at.size, dtype=np.int64), np.zeros((2, weeks + 2, cap_max.shape[0]), dtype=np.float32)
+        _weeks_ahead(week + 1, last, status[at], good[at], eta[at], edge[at], qty[at], path[at], plen[at], hop[at], waiting[at],
+                     transit, synodic, offset, cap_max, landed, booked)
+        if not ((landed > last) & (stuck == 0)).any():
+            break
+        weeks *= 2  # still queueing: look twice as far
+    for k in range(at.size):
+        out[at[k]] = landed[k]
+    return out, booked
+
+
+@njit(fastmath=False, cache=True)
+def line_up(land, dest, good, first, after):
+    """The lists of ``put_in_order`` for the whole table: per store the cargo to land there, by week, then by row."""
+    first[:] = -1
+    after[:] = -1
+    order = np.argsort(land, kind="mergesort")
+    for k in range(order.size - 1, -1, -1):  # from the last to land to the first
+        i = order[k]
+        if land[i] >= 0 and STRATEGIC_MARKET_START <= good[i] < STRATEGIC_MARKET_END:
+            r, sp = int(dest[i]), int(good[i]) - STOCKPILE_OFFSET
+            after[i] = first[r, sp]
+            first[r, sp] = i
 
 
 @dataclass(slots=True)
@@ -218,33 +303,17 @@ class Ahead:
     site: np.ndarray    # float64 [region, store] weekly need of the building sites there
     left: np.ndarray    # float64 [region, store] all they still need
     lead: np.ndarray    # int64 [goes first, region, region] scratch: landing of a small load by the ordinary path, 0 = not asked yet
-    booked: np.ndarray  # float64 [goes first, weeks from now, leg] what boards there
+    booked: np.ndarray  # float32 [goes first, weeks from now, leg] what boards there, added up as the cargo rule does; grows (send_off)
 
 
-_OFF = Ahead(0, np.zeros(1, np.int64), np.zeros((1, 1), np.int64), np.zeros(1, np.int64), *(np.zeros((1, 1)) for _ in range(5)), np.zeros((1, 1, 1), np.int64), np.zeros((1, 1, 1)))
+_OFF = Ahead(0, np.zeros(1, np.int64), np.zeros((1, 1), np.int64), np.zeros(1, np.int64), *(np.zeros((1, 1)) for _ in range(5)), np.zeros((1, 1, 1), np.int64), np.zeros((1, 1, 1), np.float32))
 
 
 def expected(state) -> tuple[np.ndarray, np.ndarray]:
-    """Per cargo row the week the cargo lands, or -1 (no cargo, lost, or a second row under an id already counted), and what boards
-    each leg in each week from now (``Ahead.booked``). Cargo still queueing for a leg at the end of the weeks looked at stays on
-    its way, at that end: it is not forgotten."""
-    out, n_e = np.full(state.escrow_status.shape[0], -1, dtype=np.int64), int(state.edge_transit_weeks.shape[0])
-    at = np.flatnonzero(state.escrow_status == ESCROW_IN_TRANSIT)
-    if at.size == 0:
-        return out, np.zeros((2, 1, n_e))
-    _ids, first = np.unique(state.escrow_cargo_id[at], return_index=True)
-    at = at[np.sort(first)]
-    path = state.escrow_path_edges[at].copy()
-    slow = state.edge_transit_weeks.astype(np.int64) + 4 * state.edge_synodic_weeks.astype(np.int64) + 1
-    first_week = int(state.current_week) + 1
-    last = first_week + int(np.where(path >= 0, slow[path], 0).sum(axis=1).max())
-    landed, booked = np.empty(at.size, dtype=np.int64), np.zeros((2, last - first_week + 2, n_e))
-    _weeks_ahead(first_week, last, state.escrow_status[at].copy(), state.escrow_good_id[at].copy(), state.escrow_eta_week[at].copy(),
-                 state.escrow_edge_id[at].copy(), state.escrow_qty[at].copy(), path, state.escrow_path_len[at].copy(),
-                 state.escrow_current_hop[at].copy(), state.escrow_waiting_window[at].copy(), state.edge_transit_weeks,
-                 state.edge_synodic_weeks, state.edge_window_offset, state.edge_capacity_max, landed, booked)
-    out[at] = landed
-    return out, booked
+    st = state
+    return foresee(int(st.current_week), st.escrow_status, st.escrow_cargo_id, st.escrow_good_id, st.escrow_eta_week, st.escrow_edge_id,
+                   st.escrow_qty, st.escrow_path_edges, st.escrow_path_len, st.escrow_current_hop, st.escrow_waiting_window,
+                   st.edge_transit_weeks, st.edge_synodic_weeks, st.edge_window_offset, st.edge_capacity_max)
 
 
 def landing_weeks(state) -> np.ndarray:
@@ -291,12 +360,8 @@ def look_ahead(state) -> Ahead:
     if not counts_inbound(state):
         return _OFF
     land, booked = expected(state)
-    store = (state.escrow_good_id >= STRATEGIC_MARKET_START) & (state.escrow_good_id < STRATEGIC_MARKET_END)
-    rows = np.flatnonzero((land >= 0) & store)
     n_r = int(state.region_id.shape[0])
-    first, after = np.full((n_r, STOCKPILE_COUNT), -1, dtype=np.int64), np.full(land.shape[0], -1, dtype=np.int64)
-    for i in rows[np.argsort(land[rows], kind="stable")[::-1]].tolist():  # from the last to land to the first
-        r, sp = int(state.escrow_dest_region[i]), int(state.escrow_good_id[i]) - STOCKPILE_OFFSET
-        after[i], first[r, sp] = first[r, sp], i
+    first, after = np.empty((n_r, STOCKPILE_COUNT), dtype=np.int64), np.empty(land.shape[0], dtype=np.int64)
+    line_up(land, state.escrow_dest_region, state.escrow_good_id, first, after)
     return Ahead(1, land, first, after, *weekly_use(state), np.zeros((2, n_r, n_r), dtype=np.int64), booked)
 

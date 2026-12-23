@@ -1,4 +1,4 @@
-"""ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R1 (game/economy/inbound.py): an experiment, OFF by default.
+"""ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R1 and R2 (game/economy/inbound.py): an experiment, OFF by default.
 
 The week looked at is a real one of the normal 2035 game (seed 777, India not led by the AI): Mars has 264.071 modules in a store of
 600 and 593.981 on the way, and today's rule sends another 8.017. Where a test changes a store or a cargo it does so in its own copy."""
@@ -230,6 +230,169 @@ def test_use_and_production_foreseen_are_those_of_the_real_week(before, monkeypa
     assert (seen["took"][47:57] <= want * (1 + 1e-9) + 1e-6).all() and seen["took"][47:57].sum() > 0.9 * want.sum()
 
 
+# ------------------------------------------------------------------------------------------------ R2: the week and the room agree
+class Legs:
+    """A small world of legs with the real cargo rule (economy.escrow) to try a forecast against."""
+
+    def __init__(self, transit, synodic, cap, offset=None):
+        self.transit, self.synodic = np.array(transit, dtype=np.int32), np.array(synodic, dtype=np.int32)
+        self.offset = np.array(offset if offset is not None else [0] * len(transit), dtype=np.int32)
+        self.cap, self.cargo = np.array(cap, dtype=np.float32), []
+
+    def rule(self):
+        return self.transit, self.synodic, self.offset, self.cap
+
+    def send(self, qty, week, path, good=MODULES):
+        self.cargo.append((qty, week, path, good))
+
+    def lands(self, until=4000):
+        """The weeks the cargo rule itself lands them, in table order."""
+        n, h = len(self.cargo), I._stage1_advance_multihop_and_mark
+        status, good = np.full(n, ESCROW_IN_TRANSIT, dtype=np.int8), np.array([g for *_x, g in self.cargo], dtype=np.int16)
+        eta = np.array([w + max(1, int(self.transit[p[0]])) for _q, w, p, _g in self.cargo], dtype=np.int32)
+        edge, qty = np.array([p[0] for _q, _w, p, _g in self.cargo], dtype=np.int32), np.array([q for q, *_x in self.cargo], dtype=np.float64)
+        path = np.full((n, 6), -1, dtype=np.int32)
+        for i, (_q, _w, p, _g) in enumerate(self.cargo):
+            path[i, : len(p)] = p
+        plen, hop, wait = np.array([len(p) for _q, _w, p, _g in self.cargo], dtype=np.int8), np.zeros(n, dtype=np.int8), np.zeros(n, dtype=np.int8)
+        out, flags = [-1] * n, np.zeros(n, dtype=np.int8)
+        for t in range(min(w for _q, w, _p, _g in self.cargo) + 1, until):
+            used = np.zeros_like(self.cap)
+            h(t, status, good, eta, edge, qty, path, plen, hop, wait, *self.rule(), used, flags)
+            for i in np.flatnonzero((flags == 1) & (status == ESCROW_IN_TRANSIT)).tolist():
+                out[i], status[i] = t, I.ESCROW_DELIVERED
+            if (status != ESCROW_IN_TRANSIT).all():
+                return out
+        raise AssertionError("cargo never landed")
+
+
+def _hops(path):
+    return np.array(list(path) + [-1] * (6 - len(path)), dtype=np.int32)
+
+
+def _nothing(legs):
+    return np.zeros((2, 1, legs), dtype=np.float32)
+
+
+def _fits(load, legs, booked, cargo, stock, cap, use, week=0, path=(0, 1), good=MODULES):
+    land, qty = np.array([w for w, _q in cargo] + [0], dtype=np.int64), np.array([q for _w, q in cargo] + [0.0])
+    first, after = np.full((1, 1), -1, dtype=np.int64), np.full(land.size, -1, dtype=np.int64)
+    for row in range(len(cargo)):
+        I.put_in_order(first, after, land, 0, 0, row)
+    return I.load_that_fits(load, week, _hops(path), len(path), *legs.rule(), booked, good, first[0, 0], after, land, qty, stock, cap, *use)
+
+
+def _taken(*weeks):
+    """Two legs of 10; what others board on the second one in W1, W2, ..."""
+    booked = np.zeros((2, len(weeks) + 1, 2), dtype=np.float32)
+    booked[0, 1:, 1] = weeks
+    return Legs([1, 1], [1, 1], [10.0, 10.0]), booked
+
+
+def _lands(load, legs, booked, path=(0, 1), week=0, good=MODULES):
+    return I.landing_of(load, good, week, _hops(path), len(path), *legs.rule(), booked)
+
+
+def test_the_load_is_cut_until_the_week_it_lands_and_the_room_in_that_week_agree():
+    """Found by the independent review of R1: 10 lands in W5 where 5 fit, 5 in W4 where 4 fit, 4 in W3 (3), 3 in W2 (2). R1 asked three
+    times and sent 3: 2 went into the store and 1 was thrown away."""
+    use = (1.0, 0.0, 0.0, 0.0, 0.0)  # a store of 10 with 9 in it, one used a week: W2 has room for 2, W5 for 5
+    legs, booked = _taken(6.5, 5.5, 4.5)
+    assert [_lands(q, legs, booked) for q in (10.0, 5.0, 4.0, 3.0, 2.0)] == [5, 4, 3, 2, 2]
+    assert [_ask(w, 0, [], 9.0, 10.0, use) for w in (5, 4, 3, 2)] == pytest.approx([5.0, 4.0, 3.0, 2.0])
+    assert _slow(2, 0, [], 9.0, 10.0, *use, extra=3.0)[1] == pytest.approx(1.0)  # what R1 did
+    got = _fits(10.0, legs, booked, [], 9.0, 10.0, use)
+    assert got == pytest.approx(2.0) and _slow(2, 0, [], 9.0, 10.0, *use, extra=got)[1] == pytest.approx(0.0, abs=1e-9)
+    # the same staircase with forty steps: as many rounds as it takes
+    n = 40
+    legs, booked = _taken(*[1000.0 - (w + 2.5) for w in range(1, n)])
+    legs.cap[:] = 1000.0
+    assert _lands(1000.0, legs, booked) == n + 1
+    assert _fits(1000.0, legs, booked, [], 999.0, 1000.0, use) == pytest.approx(2.0)
+
+
+def test_the_edges_of_that_question():
+    use, none = (1.0, 0.0, 0.0, 0.0, 0.0), (0.0,) * 5
+    legs, booked = _taken()
+    assert _fits(10.0, legs, booked, [], 0.0, 10.0, none) == pytest.approx(10.0)   # an empty store, nothing on the way: all of it
+    assert _fits(10.0, legs, booked, [], 10.0, 10.0, none) == 0.0                  # a full one that nobody uses: nothing
+    assert _fits(10.0, legs, booked, [], 10.0, 10.0, use) == pytest.approx(1.0)    # what is used until W2
+    assert _fits(10.0, legs, booked, [(1, 4.0)], 0.0, 10.0, none) == pytest.approx(6.0)
+    assert _fits(1e-7, legs, booked, [], 0.0, 10.0, none) == 0.0
+    # a leg that is exactly full, exactly filled up, and a little more than that
+    legs, booked = _taken(10.0, 6.0)
+    assert [_lands(q, legs, booked) for q in (4.0, 4.0 + 5e-10, 4.001, 10.0)] == [3, 3, 4, 4]
+    # the cut load finds a place in a week in which the store has no room at all: nothing is sent, not "what was asked last"
+    legs, booked = _taken(7.5)
+    assert [_lands(q, legs, booked) for q in (10.0, 2.0, 1.0)] == [3, 2, 2]
+    assert _fits(10.0, legs, booked, [(2, 1.0)], 9.0, 10.0, use) == pytest.approx(1.0)  # 10 -> 2 in W3 -> 1 in W2
+    assert _fits(10.0, legs, booked, [(2, 2.0)], 9.0, 10.0, use) == 0.0                 # 10 -> 1 in W3 -> nothing in W2
+
+
+def test_whatever_is_answered_fits_in_the_week_it_really_lands():
+    """Random queues, windows, stores and cargo: the answer is never too much, and all of the load when all of it fits."""
+    rng, cut, whole, late = random.Random(2), 0, 0, 0
+    for _ in range(4000):
+        n, cap = rng.randrange(0, 25), rng.choice((50.0, 600.0))
+        legs, booked = _taken(*[rng.choice((0.0, cap, rng.uniform(0.0, cap))) for _ in range(n)])
+        legs.cap[:], legs.synodic[1], legs.offset[1], legs.transit[1] = cap, rng.choice((1, 2, 13, 26)), rng.randrange(26), rng.randrange(1, 30)
+        cargo = [(rng.randrange(1, 70), rng.uniform(0.0, cap / 2)) for _ in range(rng.randrange(0, 6))]
+        stock = rng.choice((0.0, cap, rng.uniform(0.0, cap)))
+        use = [rng.choice((0.0, rng.uniform(0.0, cap / 10))) for _ in range(4)] + [rng.choice((0.0, rng.uniform(0.0, cap)))]
+        load = rng.uniform(1.0, cap)
+        got, at = _fits(load, legs, booked, cargo, stock, cap, use), _lands(load, legs, booked)
+        over = lambda q: _slow(_lands(q, legs, booked), 0, cargo, stock, cap, *use, extra=q)[1] - _slow(_lands(q, legs, booked), 0, cargo, stock, cap, *use)[1]
+        assert 0.0 <= got <= load
+        if got > 0.0:
+            assert over(got) == pytest.approx(0.0, abs=1e-6)
+            late += _lands(got, legs, booked) < at
+        if over(load) < 1e-9:
+            assert got == pytest.approx(load)
+            whole += 1
+        cut += 0.0 < got < load - 1e-6
+    assert cut > 500 and whole > 500 and late > 100, (cut, whole, late)
+
+
+def test_loads_of_one_week_queue_behind_each_other_even_when_nothing_was_on_its_way():
+    """Found by the independent review of R1: with no cargo in flight the list of places was one week wide, so the second load of 60 for
+    a leg of 100 was expected in the week of the first."""
+    legs, booked, path = Legs([1, 1], [1, 1], [200.0, 100.0]), _nothing(2), _hops((0, 1))
+    seen = []
+    for _ in range(3):
+        at, booked, _full = I.send_off(60.0, MODULES, 0, path, 2, *legs.rule(), booked)
+        legs.send(60.0, 0, (0, 1))
+        seen.append(at)
+    assert seen == [2, 3, 4] == legs.lands()
+    # 40 more find their place beside the first; and a window far beyond the weeks known so far is waited for
+    assert _lands(40.0, legs, booked) == 2 and _lands(40.001, legs, booked) == 5
+    far = Legs([70, 9], [1, 26], [100.0, 100.0], [0, 5])
+    far.send(60.0, 3, (0, 1))
+    far.send(60.0, 3, (0, 1))
+    one, booked, _full = I.send_off(60.0, MODULES, 3, path, 2, *far.rule(), _nothing(2))
+    two, booked, _full = I.send_off(60.0, MODULES, 3, path, 2, *far.rule(), booked)
+    assert [one, two] == far.lands() and one < two and booked.shape[1] > two - 3
+
+
+def test_a_series_of_loads_lands_when_the_cargo_rule_says_from_any_width():
+    """Up to three legs, windows, crowded capacity, dozens of loads in the first and later weeks; the rule itself is the judge."""
+    rng, waited, grown = random.Random(3), 0, 0
+    for _ in range(300):
+        n = rng.randrange(2, 5)
+        legs = Legs([rng.randrange(1, 40) for _ in range(n)], [rng.choice((1, 1, 2, 13, 26, 111)) for _ in range(n)],
+                    [rng.uniform(80.0, 200.0) for _ in range(n)], [rng.randrange(111) for _ in range(n)])
+        booked, said, food = _nothing(n), [], rng.random() < 0.3
+        for _ in range(rng.randrange(2, 30)):
+            path = rng.sample(range(n), rng.randrange(1, min(n, 3) + 1))
+            qty, good = rng.choice((60.0, rng.uniform(1.0, 80.0))), 47 if food else rng.choice((MODULES, 3))
+            before, width = _lands(qty, legs, _nothing(n), path, 7, good), booked.shape[1]
+            at, booked, _full = I.send_off(qty, good, 7, _hops(path), len(path), *legs.rule(), booked)
+            legs.send(qty, 7, path, good)
+            said.append(at)
+            waited, grown = waited + (at > before), grown + (booked.shape[1] > width)
+        assert said == legs.lands()
+    assert waited > 500 and grown > 300, (waited, grown)
+
+
 # ------------------------------------------------------------------------------------------------ the game with it
 def test_several_sellers_over_many_weeks_share_one_room(before):
     """The store and the way to it are emptied in both copies; twenty weeks of trade, refill orders included, then the arithmetic."""
@@ -356,6 +519,84 @@ def test_the_landing_foreseen_for_a_load_being_sent_is_the_one_the_cargo_rule_gi
     assert len(far) > 100 and all(d == 0 for n, d in diff if n == 1), (len(diff), len(far))
     # not always the same: a new cargo may stand in a row before older ones and board a crowded leg first (existing rule)
     assert sum(d == 0 for d in far) > 0.8 * len(far) and sum(d > 2 for d in far) < 0.02 * len(far), (len(far), sorted(set(far)))
+
+
+def _sent_in_one_week(core, monkeypatch, prepare):
+    """The strategic cargo the market stage sends this week, with the forecast it was sent on (as the stage left it); "judge": the cargo
+    rule run over the whole table as it is right after that stage."""
+    look, stage4, box, new = market.look_ahead, engine.stage4_clear_markets_and_trade, {}, []
+
+    def ahead(st):
+        box["x"] = look(st)
+        prepare(st, box["x"])
+        return box["x"]
+
+    def around(st, *a, **k):
+        last = int(st.escrow_next_cargo_id)
+        stage4(st, *a, **k)
+        new.extend(np.flatnonzero((st.escrow_status == ESCROW_IN_TRANSIT) & (st.escrow_cargo_id >= last)).tolist())
+        box["judge"] = I.landing_weeks(st)
+
+    monkeypatch.setattr(market, "look_ahead", ahead)
+    monkeypatch.setattr(engine, "stage4_clear_markets_and_trade", around)
+    _week(core)
+    monkeypatch.setattr(market, "look_ahead", look)
+    monkeypatch.setattr(engine, "stage4_clear_markets_and_trade", stage4)
+    return new, box["x"], box["judge"]
+
+
+def test_a_load_cut_by_the_buyers_money_is_asked_about_again(before, monkeypatch):
+    """The Mars leg opens in W102 and has 100 places left then, none again until W140. A large load of modules therefore lands in W148,
+    when the full store has used 150; the 60 the buyer can pay for land in W110, when it has used 42. R1 asked about the large one."""
+    core = _mode(before, "P1")
+    st = core.state
+    r, leg = st.region_code_to_idx["mars_arcadia"], int(st.escrow_path_edges[_to(st, st.region_code_to_idx["mars_arcadia"])[0], 1])
+
+    def play(money):
+        c = copy.deepcopy(core)
+        s, home = c.state, int(st.region_market_id[r])
+        s.escrow_status[_to(s, r)] = I.ESCROW_DELIVERED  # in this copy only
+        s.region_stockpile[r, SP] = 600.0
+
+        def prepare(s, x):
+            here = np.flatnonzero(s.region_market_id == home)  # every other store of that market is full whatever it uses
+            s.region_stockpile[here, SP] = s.region_stockpile_max[here, SP] * np.where(here == r, 1.0, 2.0)
+            for z in (x.util, x.other, x.made, x.site, x.left):
+                z[here, SP] = 0.0
+            x.util[r, SP], x.first[here, SP] = 3.0, -1
+            week = int(s.current_week)
+            x.booked[:, :, leg] = 0.0
+            x.booked[:, 102 - week, leg], x.booked[:, 103 - week : 140 - week, leg] = s.edge_capacity_max[leg] - 70.0, s.edge_capacity_max[leg]
+            s.country_treasury[int(s.market_owner_country_id[home])] = money
+            s.route_volume[(s.route_good_id == MODULES) & (s.route_importer_market == home)] = 120.0  # more than its usual 9 a week
+        rows, _x, _judge = _sent_in_one_week(c, monkeypatch, prepare)
+        return [float(s.escrow_qty[i]) for i in rows if s.escrow_dest_region[i] == r and s.escrow_good_id[i] == MODULES]
+
+    assert play(1e9) == [pytest.approx(108.0)]
+    assert play(188000.0) == [pytest.approx(42.0)]  # the money buys 55
+    assert play(100000.0) == []
+
+
+def test_everything_sent_in_the_first_week_of_an_empty_table_keeps_its_place(before, monkeypatch):
+    """Civil goods too: they have no store, but they board the same legs. The judge is the cargo rule run over the whole table."""
+    width, waited = [], 0
+    for size in (1.0, 0.02):  # the legs as they are, and so small that the loads of one week wait for each other
+        core = _mode(before, "P1")
+        st = core.state
+        st.escrow_status[:] = I.ESCROW_DELIVERED  # in this copy only
+        st.edge_capacity_max[:] *= np.float32(size)
+        rows, x, land = _sent_in_one_week(core, monkeypatch, lambda s, x: width.append(x.booked.shape[1]))
+        assert len(rows) > 20 and any(st.escrow_good_id[i] < STOCKPILE_OFFSET for i in rows)
+        # the existing rule lets food, water and fuel board before other goods sent earlier; the forecast knows it at once
+        assert [int(x.land[i]) for i in rows] == [int(land[i]) for i in rows]
+        waited += sum(int(land[i]) > _lands_alone(st, i) for i in rows)
+    assert width == [1, 1] and waited > 5, (width, waited)
+
+
+def _lands_alone(st, i):
+    path, n = st.escrow_path_edges[i], int(st.escrow_path_len[i])
+    return I.landing_of(float(st.escrow_qty[i]), int(st.escrow_good_id[i]), 96, path, n, st.edge_transit_weeks, st.edge_synodic_weeks,
+                        st.edge_window_offset, st.edge_capacity_max, np.zeros((2, 1, st.edge_transit_weeks.size), dtype=np.float32))
 
 
 def test_a_closed_leg_loses_the_cargo_pays_the_buyer_back_once_and_p1_sends_nothing_into_it(before):

@@ -40,7 +40,7 @@ from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
-from game.economy.inbound import goes_first, landing_of, load_that_fits, look_ahead, put_in_order, room_when_landing
+from game.economy.inbound import foresee, goes_first, landing_of, line_up, load_that_fits, look_ahead, put_in_order, room_when_landing, send_off
 from game.economy.logistics import (
     build_market_path_tables,
     build_region_path_tables,
@@ -1188,11 +1188,20 @@ def stage4_clear_markets_and_trade_kernel(
                     if slot >= 0:
                         region_stockpile[orig_r, sp_idx] -= ship_qty
                         if inbound_aware != 0:  # P1: counted at once by whatever asks later this week
-                            in_land[slot] = landing_of(
+                            in_land[slot], in_booked, in_crowded = send_off(
                                 ship_qty, gid, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks,
-                                edge_window_offset, edge_capacity_max, in_booked, 1,
+                                edge_window_offset, edge_capacity_max, in_booked,
                             )
-                            put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
+                            if in_crowded == 0:
+                                put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
+                            else:  # who boards first is the cargo rule's to say: ask it about the whole table
+                                in_new, in_booked = foresee(
+                                    current_week, escrow_status, escrow_cargo_id, escrow_good_id, escrow_eta_week, escrow_edge_id,
+                                    escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop, escrow_waiting_window,
+                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max,
+                                )
+                                in_land[:] = in_new
+                                line_up(in_land, escrow_dest_region, escrow_good_id, in_first, in_after)
                         country_treasury[dest_owner] -= total_money
                         edge_capacity_used[e0] += np.float32(ship_qty)
                         market_surplus_after_local[m_orig, gid] = max(0.0, market_surplus_after_local[m_orig, gid] - ship_qty)
@@ -1595,7 +1604,7 @@ def stage4_clear_markets_and_trade_kernel(
                                     if in_lead[in_cls, oa, db] == 0:
                                         in_lead[in_cls, oa, db] = landing_of(
                                             1.0, gid, current_week, reg_hops_tbl[oa, db], cand_len, edge_transit_weeks,
-                                            edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_booked, 0,
+                                            edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_booked,
                                         )
                                     room_db = room_when_landing(
                                         in_lead[in_cls, oa, db], current_week, in_first[db, sp_idx], in_after, in_land, escrow_qty,
@@ -1705,15 +1714,8 @@ def stage4_clear_markets_and_trade_kernel(
 
                     if is_strat_g:
                         dest_cap = region_stockpile_max[dest_r, sp_idx]
-                        if dest_cap > 0.0:
+                        if dest_cap > 0.0 and inbound_aware == 0:
                             room = max(0.0, dest_cap - region_stockpile[dest_r, sp_idx])
-                            if inbound_aware != 0:
-                                room = load_that_fits(
-                                    qty, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
-                                    edge_capacity_max, in_booked, gid, in_first[dest_r, sp_idx], in_after, in_land, escrow_qty,
-                                    region_stockpile[dest_r, sp_idx], dest_cap, in_util[dest_r, sp_idx], in_other[dest_r, sp_idx],
-                                    in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
-                                )
                             qty = min(qty, room)
                             if qty < 1e-6:
                                 continue
@@ -1739,6 +1741,16 @@ def stage4_clear_markets_and_trade_kernel(
                     qty = min(qty, max_aff)
                     if qty < 1e-6:
                         continue
+                    if inbound_aware != 0 and is_strat_g and region_stockpile_max[dest_r, sp_idx] > 0.0:
+                        # P1: asked last, about the load that will really leave: a smaller one may land sooner
+                        qty = load_that_fits(
+                            qty, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
+                            edge_capacity_max, in_booked, gid, in_first[dest_r, sp_idx], in_after, in_land, escrow_qty,
+                            region_stockpile[dest_r, sp_idx], region_stockpile_max[dest_r, sp_idx], in_util[dest_r, sp_idx],
+                            in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
+                        )
+                        if qty < 1e-6:
+                            continue
 
                     escrow_money = qty * (p_exp + t_cost_unit)
                     exp_tariff_total = qty * exp_t_unit
@@ -1779,14 +1791,23 @@ def stage4_clear_markets_and_trade_kernel(
                         hlen,
                     )
                     if slot >= 0:
+                        if inbound_aware != 0:  # P1: counted at once by whatever asks later this week, civil goods by their places
+                            in_land[slot], in_booked, in_crowded = send_off(
+                                qty, gid, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks,
+                                edge_window_offset, edge_capacity_max, in_booked,
+                            )
+                            if in_crowded != 0:
+                                in_new, in_booked = foresee(
+                                    current_week, escrow_status, escrow_cargo_id, escrow_good_id, escrow_eta_week, escrow_edge_id,
+                                    escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop, escrow_waiting_window,
+                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max,
+                                )
+                                in_land[:] = in_new
+                                line_up(in_land, escrow_dest_region, escrow_good_id, in_first, in_after)
+                            elif is_strat_g:
+                                put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
                         if is_strat_g:
                             region_stockpile[orig_r, sp_idx] -= qty
-                            if inbound_aware != 0:  # P1: counted at once by whatever asks later this week
-                                in_land[slot] = landing_of(
-                                    qty, gid, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks,
-                                    edge_window_offset, edge_capacity_max, in_booked, 1,
-                                )
-                                put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
                         else:
                             # Unconsumed export cargo leaves local general pool into IN_TRANSIT escrow
                             tick_goods_consumed[gid] -= qty
