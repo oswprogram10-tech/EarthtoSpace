@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QEvent, QObject, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from game.core.commands import CloseTradeRouteCommand, OpenTradeRouteCommand
 from game.core.state_diff import StateDiff
+from game.ui.column_fit import keep_headers_fitted
 
 
 # ETS-M5-C-CIVIL-FREIGHT-UI-R1: what these numbers are. The reference index and the propulsion stage are computed for the
@@ -40,6 +41,35 @@ ROUTE_UNIT_TIP = (
     "이 무역로의 대표 경로를 구간별로 더한 재화 1단위당 예상 운송 단가입니다. 실제 화물의 결제 운임·총액과는 다를 수 있고, "
     "실제 결제액은 운송 중 화물 원장(EscrowLedger)이 정합니다."
 )
+
+
+class _WrappedLabelHeight(QObject):
+    """ETS-M5C-FREIGHT-UI-R2: a word-wrapped label keeps the height its text needs at the width it is given.
+
+    Inside a tab page a wrapped QLabel can be laid out at one line while its text needs two (height-for-width is not passed up
+    through the tab widget). The label's minimum height is pinned to ``heightForWidth(width)`` on every resize and text change,
+    so the layout makes room (the tables below give way) and no line is cut. Display only."""
+
+    def __init__(self, label: QLabel) -> None:
+        super().__init__(label)
+        self._label, self._busy = label, False
+        label.installEventFilter(self)
+
+    def fit(self) -> None:
+        if self._busy:
+            return
+        self._busy = True
+        try:
+            lb = self._label
+            lb.setMinimumHeight(0)
+            lb.setMinimumHeight(max(0, lb.heightForWidth(max(1, lb.width()))) if lb.text() else 0)
+        finally:
+            self._busy = False
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 (Qt)
+        if obj is self._label and ev.type() in (QEvent.Type.Resize, QEvent.Type.FontChange, QEvent.Type.Show):
+            self.fit()
+        return False
 
 
 class MarketLogisticsPanel(QWidget):
@@ -88,6 +118,7 @@ class MarketLogisticsPanel(QWidget):
         self._route_table = QTableWidget(0, 5)
         self._route_table.setHorizontalHeaderLabels(["품목", "수출국", "수입국", "물량", ROUTE_UNIT_HEADER])
         self._route_table.horizontalHeaderItem(4).setToolTip(ROUTE_UNIT_TIP)
+        keep_headers_fitted(self._route_table, (4,))  # R2: the long heading is never cut (the user may still resize it)
         self._route_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         l_l.addWidget(self._route_table)
 
@@ -99,6 +130,7 @@ class MarketLogisticsPanel(QWidget):
         self._edge_table = QTableWidget(0, 5)
         self._edge_table.setHorizontalHeaderLabels(["노선", "Δv", "회합 위상", REF_INDEX_HEADER, "점유율"])
         self._edge_table.horizontalHeaderItem(3).setToolTip(REF_INDEX_TIP)
+        keep_headers_fitted(self._edge_table, (3,))
         l_l.addWidget(self._edge_table)
 
         tabs.addTab(l_w, "궤도 물류 · 무역로")
@@ -109,12 +141,15 @@ class MarketLogisticsPanel(QWidget):
         self._prop_tier_lbl = QLabel(PROP_TIER_PREFIX + "화학 로켓 (Era 4)")
         self._prop_tier_lbl.setObjectName("TitleAccent")
         self._prop_tier_lbl.setToolTip(PROP_TIER_TIP)
+        self._prop_tier_lbl.setWordWrap(True)  # R2: the stage line wraps instead of being cut at 360 px, and keeps its height
+        self._prop_tier_height = _WrappedLabelHeight(self._prop_tier_lbl)
         w_l.addWidget(self._prop_tier_lbl)
 
         w_l.addWidget(QLabel("회합 주기 발사 창 (Transfer Windows)"))
         self._win_table = QTableWidget(0, 5)
         self._win_table.setHorizontalHeaderLabels(["노선", "회합(주)", "발사 창 상태", "다음 창(주)", REF_INDEX_HEADER])
         self._win_table.horizontalHeaderItem(4).setToolTip(REF_INDEX_TIP)
+        keep_headers_fitted(self._win_table, (4,))
         w_l.addWidget(self._win_table)
 
         w_l.addWidget(QLabel("실물 비축고 (50% 보충 / 20% 긴급 보호)"))
@@ -198,6 +233,9 @@ class MarketLogisticsPanel(QWidget):
 
         # M3 Tab 2 update
         self._prop_tier_lbl.setText(PROP_TIER_PREFIX + f"{diff.markets.propulsion_tier}")
+        self._prop_tier_height.fit()
+        for _tbl in (self._route_table, self._edge_table, self._win_table):  # R2: headings keep their width (user drags are kept)
+            _tbl._header_fit.refit()
         wins = diff.markets.windows
         self._win_table.setRowCount(len(wins))
         for row, w_ent in enumerate(wins):
