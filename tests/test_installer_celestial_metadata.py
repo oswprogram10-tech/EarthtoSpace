@@ -196,7 +196,9 @@ def test_the_bundle_check_accepts_both_files_when_they_are_staged(tmp_path):
         (app / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, app / rel)
     manifest = tmp_path / "STAGE_MANIFEST.json"
-    manifest.write_text(json.dumps({"files": [{"path": r, "bytes": (ROOT / r).stat().st_size, "sha256": hashlib.sha256((ROOT / r).read_bytes()).hexdigest()} for r in (CAT, MAN)]}), encoding="utf-8")
+    files = [{"path": r, "bytes": (ROOT / r).stat().st_size, "sha256": hashlib.sha256((ROOT / r).read_bytes()).hexdigest()} for r in (CAT, MAN)]
+    # acceptance R2: a manifest must also carry its totals and tree hash (st.manifest_problems)
+    manifest.write_text(json.dumps({"files": files, "totals": {"files": 2}, "tree_sha256": st.manifest_tree_hash(files)}), encoding="utf-8")
     assert st.verify_bundle(app, manifest) == []
     (app / CAT).write_bytes((ROOT / CAT).read_bytes() + b"\n")
     assert st.verify_bundle(app, manifest) == [f"changed: {CAT}"]

@@ -43,6 +43,27 @@ PATH_RE = re.compile(r"^assets/bodies/glb/[a-z][a-z0-9_]*/lod[012]\.glb$")
 HEX64 = re.compile(r"[0-9a-f]{64}")  # always used with fullmatch: "$" would also accept a trailing new line
 STAND_INS = {"null", "none", "nil", "n/a", "na", "tbd", "todo", "unknown", "pending", "-", "--", "?", "x", "tba"}
 FIXTURE_HINTS = ("fixture", "synthetic", "tests/", "test_", "dummy", "placeholder")
+TEST_PARTS = {"test", "tests", "testing", "fixture", "fixtures", "testdata", "test_data", "mock", "mocks", "sample", "samples"}
+
+
+def _percent_decode(t: str) -> str:
+    """%2F -> "/" and so on (UTF-8), without any network library."""
+    return re.sub(r"(?:%[0-9A-Fa-f]{2})+", lambda m: bytes.fromhex(m.group(0).replace("%", "")).decode("utf-8", "replace"), t)
+
+
+def normalized_source(v) -> str:
+    """The source text as a path-like key: percent-escapes decoded, back slashes as forward slashes, lower case, repeated
+    slashes and "./" removed. ``tests\\pack\\body.glb``, ``TESTS/pack/body.glb`` and ``./tests//pack`` are all ``tests/pack``."""
+    t = _percent_decode(_percent_decode(str(v or ""))).replace("\\", "/").lower()
+    parts = [p for p in t.split("/") if p not in ("", ".")]
+    return "/".join(parts)
+
+
+def is_test_source(v) -> bool:
+    """A test, fixture or placeholder source in any spelling (a path component such as tests/fixtures, or a hint word)."""
+    n = normalized_source(v)
+    parts = [p.strip() for p in n.split("/")]
+    return any(h in n for h in FIXTURE_HINTS) or any(p in TEST_PARTS or p.startswith(("test_", "tests_")) for p in parts)
 
 
 class ReleaseManifestError(Exception):
@@ -111,7 +132,7 @@ def approval_defects(e: dict) -> list[str]:
         out.append("reuse_confirmed must be true")
     if e.get("synthetic") is not False:
         out.append("synthetic must be false")
-    if any(h in str(e.get("source") or "").lower() for h in FIXTURE_HINTS):
+    if is_test_source(e.get("source")):
         out.append("the source is a test fixture or placeholder")
     return out
 
@@ -155,8 +176,7 @@ def problems(doc: dict, ids_doc: dict) -> list[str]:
             out.append(f"{tag}: reuse_confirmed and synthetic are true/false")
         if e["synthetic"] and e["rights_status"] == "APPROVED":
             out.append(f"{tag}: a synthetic file can never be approved for release")
-        src = str(e["source"] or "").lower()
-        if e["rights_status"] == "APPROVED" and any(h in src for h in FIXTURE_HINTS):
+        if e["rights_status"] == "APPROVED" and is_test_source(e["source"]):
             out.append(f"{tag}: a test or placeholder source can never be approved for release")
         if e["rights_status"] == "APPROVED" and not releasable(e):
             out.append(f"{tag}: APPROVED is not releasable: {'; '.join(approval_defects(e))}")
@@ -178,21 +198,34 @@ def checked(doc: dict, ids_doc: dict) -> dict:
 
 
 def check_payload(payload: Path, doc: dict) -> list[str]:
-    """Refusals for a package folder: every .glb/.gltf in it (any depth) must be on the allowlist with the same bytes."""
+    """Refusals for a package folder.
+
+    Every .glb/.gltf in it (any depth) must be on the allowlist, at its ONE canonical place (``_internal/<payload_path>`` in a
+    PyInstaller onedir folder - one that has ``_internal/`` - else ``<payload_path>``) and with the allowlisted bytes. A copy at any
+    other place (for example a second copy at the top level next to ``_internal/``) is refused, never folded into the canonical
+    one. And every allowlisted entry must be present exactly once: an empty payload does not pass a non-empty allowlist."""
     allowed = {a["path"]: a for a in allowlist(doc)}
+    prefix = "_internal/" if (payload / "_internal").is_dir() else ""
     out: list[str] = []
+    found: dict[str, int] = {}
     for p in sorted(payload.rglob("*"), key=lambda q: q.as_posix()):
         if not p.is_file() or p.suffix.lower() not in (".glb", ".gltf"):
             continue
         rel = p.relative_to(payload).as_posix()
-        key = rel[len("_internal/"):] if rel.startswith("_internal/") else rel
-        a = allowed.get(key)
-        if a is None:
-            out.append(f"{rel}: not on the GLB release allowlist")
+        if not rel.startswith(prefix) or rel[len(prefix):] not in allowed:
+            stripped = rel[len("_internal/"):] if rel.startswith("_internal/") else rel
+            why = "not at its canonical place " + (prefix + stripped) if stripped in allowed else "not on the GLB release allowlist"
+            out.append(f"{rel}: {why}")
             continue
+        key = rel[len(prefix):]
+        found[key] = found.get(key, 0) + 1
+        a = allowed[key]
         data = p.read_bytes()
         if len(data) != a["bytes"] or hashlib.sha256(data).hexdigest() != a["sha256"]:
             out.append(f"{rel}: bytes differ from the allowlisted size/SHA-256")
+    for key in sorted(allowed):
+        if found.get(key, 0) != 1:
+            out.append(f"{prefix}{key}: allowlisted but found {found.get(key, 0)} times in the payload (exactly once required)")
     return out
 
 

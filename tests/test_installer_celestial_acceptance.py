@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -135,7 +136,7 @@ def test_the_bundle_check_of_the_mismatch_case_allows_only_the_pair(monkeypatch,
     for problems, ok in ((["changed: assets/sky/s32_source_catalog.json"], True), ([], False),
                          (["changed: assets/sky/s32_source_catalog.json", "changed: data/scenario_2035.json"], False),
                          (["missing: assets/sky/s32_ext_manifest.json"], False)):
-        monkeypatch.setattr(st, "verify_bundle", lambda root, man, p=problems: list(p))
+        monkeypatch.setattr(st, "verify_bundle", lambda root, man, install_dir=None, p=problems: list(p))  # R2: + install_dir
         rep = st._Report()
         st._step_bundle(rep, altered_pair=True)
         assert rep.passed is ok, problems
@@ -235,16 +236,16 @@ def _git(*a: str) -> str:
 
 
 def _fake_install(tmp_path: Path, commit: str = "HEAD") -> Path:
+    """An install-shaped folder built by the real stager from the commit (acceptance R2: the pair proof also checks the whole
+    STAGE_MANIFEST: totals, tree hash, source_tree and the exact expected file set)."""
+    from tools import stage_release_assets as sa
+
     sha = _git("rev-parse", commit)
     inst = tmp_path / "설치 install"
-    files = []
-    for rel in PAIR:
-        raw = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", f"{sha}:{rel}"], capture_output=True, check=True).stdout
-        p = inst / "_internal" / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(raw)
-        files.append({"path": rel, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
-    (inst / "STAGE_MANIFEST.json").write_text(json.dumps({"source_commit": sha, "files": files}), encoding="utf-8")
+    stage = tmp_path / "stage"
+    sa.stage(stage, sha, sa.POLICY_PATH, strict=True)
+    shutil.copytree(stage, inst / "_internal")
+    (inst / "_internal" / "STAGE_MANIFEST.json").replace(inst / "STAGE_MANIFEST.json")
     return inst
 
 

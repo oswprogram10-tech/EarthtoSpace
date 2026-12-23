@@ -10,7 +10,12 @@ folder (assets/sky). For each of the two files it reads the raw bytes only, neve
   * SHA-256 with the pin in build/release_assets_policy.json at that commit;
   * SHA-256 and size with STAGE_MANIFEST.json (default: next to the folder's EXE or in it), whose source_commit must be
     the commit itself;
-  * the manifest's catalogue.sha256 field (read, not rewritten) with the installed catalogue's SHA-256.
+  * the manifest's catalogue.sha256 field (read, not rewritten) with the installed catalogue's SHA-256;
+  * (acceptance R2) the STAGE_MANIFEST itself: each path listed once (a later valid row never hides an earlier invalid one),
+    totals and tree hash consistent, source_tree = the commit's tree, and exactly the expected file set that staging the commit
+    yields (same paths, same count);
+  * (acceptance R2) one canonical copy only: in an install/portable/dist folder (it has _internal/) the pair must be under
+    _internal/assets/sky and nowhere else - a second copy at the top level (valid or damaged) is refused, it is never skipped.
 Exit 0 = everything equal; 1 = a difference (each one listed); 2 = unusable input. No folder path is printed.
 """
 
@@ -24,6 +29,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 PAIR = ("assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json")
 GROUP = {"assets/sky/s32_source_catalog.json": "s32-source-catalog", "assets/sky/s32_ext_manifest.json": "s32-ext-manifest"}
 
@@ -37,11 +44,37 @@ def blob_id(raw: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()  # noqa: S324 - git's object id, compared only
 
 
+def canonical_base(folder: Path) -> Path:
+    """An install, portable or dist folder (PyInstaller onedir) keeps its data in _internal/; a staging folder is the base."""
+    return folder / "_internal" if (folder / "_internal").is_dir() else folder
+
+
 def find_pair_root(folder: Path) -> Path | None:
-    for base in (folder / "_internal", folder):
-        if all((base / p).is_file() for p in PAIR):
-            return base
-    return None
+    base = canonical_base(folder)
+    return base if all((base / p).is_file() for p in PAIR) else None
+
+
+def twin_copies(folder: Path) -> list[str]:
+    """Pair files (or their folder) outside the canonical base: refused, whatever their bytes."""
+    if canonical_base(folder) == folder:
+        return []
+    return [p for p in PAIR if (folder / p).exists()] + (["assets/sky/"] if (folder / "assets" / "sky").is_dir() and
+                                                          not any((folder / p).exists() for p in PAIR) else [])
+
+
+def expected_stage_paths(commit_sha: str) -> list[str]:
+    """The files staging this commit yields (tools/stage_release_assets.py: policy at the commit, content gate applied)."""
+    from tools import stage_release_assets as SA
+
+    policy = json.loads(git("cat-file", "blob", f"{commit_sha}:build/release_assets_policy.json", binary=True))
+    pl = SA.plan(commit_sha, policy, ROOT)
+    blobs = SA.read_blobs([sha for _, sha, _ in pl["staged"]], ROOT)
+    out = []
+    for path, sha, _gid in pl["staged"]:
+        data, _ = SA.project_json(path, blobs[sha], policy)
+        if not SA.content_gate(path, data, policy):
+            out.append(path)
+    return sorted(out)
 
 
 def find_stage_manifest(folder: Path, pair_root: Path) -> Path | None:
@@ -54,19 +87,37 @@ def find_stage_manifest(folder: Path, pair_root: Path) -> Path | None:
 def check(folder: Path, commit: str = "HEAD", stage_manifest: Path | None = None) -> dict:
     pair_root = find_pair_root(folder)
     if pair_root is None:
-        return {"usable": False, "problems": ["the S32 pair is not in this folder (looked in _internal/assets/sky and assets/sky)"]}
+        where = "_internal/assets/sky" if canonical_base(folder) != folder else "assets/sky"
+        return {"usable": False, "problems": [f"the S32 pair is not at its canonical place {where}"]}
     sha = git("rev-parse", "--verify", f"{commit}^{{commit}}")
     policy = json.loads(git("cat-file", "blob", f"{sha}:build/release_assets_policy.json", binary=True))
     pins = {g["id"]: g.get("sha256") for g in policy["groups"]}
     sm_path = stage_manifest or find_stage_manifest(folder, pair_root)
     sm = json.loads(sm_path.read_bytes()) if sm_path else None
-    listed = {f["path"]: f for f in sm["files"]} if sm else {}
-    problems: list[str] = []
+    from build.installer_selftest import manifest_problems
+
+    problems: list[str] = [f"second copy outside the canonical place: {t} (refused even if its bytes are valid)" for t in twin_copies(folder)]
+    rows = [f for f in (sm or {}).get("files", []) if isinstance(f, dict)]
+    listed: dict[str, dict] = {}
+    for f in rows:  # the FIRST row of a path is kept; any repeat is a problem below (never silently overwritten)
+        listed.setdefault(f.get("path"), f)
     files = {}
+    expected: list[str] = []
     if sm is None:
         problems.append("STAGE_MANIFEST.json not found")
-    elif sm.get("source_commit") != sha:
-        problems.append(f"STAGE_MANIFEST source_commit {sm.get('source_commit')} is not the commit {sha}")
+    else:
+        problems += manifest_problems(sm)
+        if sm.get("source_commit") != sha:
+            problems.append(f"STAGE_MANIFEST source_commit {sm.get('source_commit')} is not the commit {sha}")
+        tree = git("rev-parse", f"{sha}^{{tree}}")
+        if sm.get("source_tree") != tree:
+            problems.append(f"STAGE_MANIFEST source_tree {sm.get('source_tree')} is not the commit's tree {tree}")
+        expected = expected_stage_paths(sha)
+        got = sorted(str(f.get("path")) for f in rows)
+        if got != expected:
+            extra, missing = sorted(set(got) - set(expected)), sorted(set(expected) - set(got))
+            problems.append(f"STAGE_MANIFEST lists {len(got)} files, staging the commit yields {len(expected)} "
+                            f"(extra {extra[:3]}, missing {missing[:3]})")
     for rel in PAIR:
         raw = (pair_root / rel).read_bytes()
         committed = git("cat-file", "blob", f"{sha}:{rel}", binary=True)
@@ -90,7 +141,7 @@ def check(folder: Path, commit: str = "HEAD", stage_manifest: Path | None = None
         pinned = f"unreadable: {type(exc).__name__}"
     if pinned != files[PAIR[0]]["sha256"]:
         problems.append("the external manifest's catalogue.sha256 is not the installed catalogue's SHA-256")
-    return {"usable": True, "commit": sha, "pair_root": pair_root.relative_to(folder).as_posix() or ".",
+    return {"usable": True, "commit": sha, "pair_root": pair_root.relative_to(folder).as_posix() or ".", "expected_files": len(expected),
             "stage_manifest": sm_path.name if sm_path else None, "files": files, "manifest_pins_catalogue": pinned,
             "problems": problems}
 
