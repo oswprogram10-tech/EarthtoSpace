@@ -30,8 +30,9 @@ DESIGN_UNCREWED = {"venus", "ryugu", "umbriel", "haumea"}
 # one per class; all 31 run in tools/m5b_solid_worlds_flow.py
 END_TO_END = ("mercury", "apophis", "phobos", "vesta", "europa")
 END_TO_END_SLOW = ("titan", "miranda", "oberon", "triton")
-# The five worlds beyond Neptune: with the real 2400-5300 weeks one way the base runs dry before its first regular supplies come
-# (report, section 4), so nothing here claims that loop works. They pass with the trips shortened like the Mars leg (8/37).
+# The worlds beyond Neptune: with the real 2400-5300 weeks one way the base runs dry before its first regular supplies come and
+# facilities go bankrupt (haumea, eris; report, section 4), so nothing here claims that loop works. They pass with the trips
+# shortened like the Mars leg (8/37). Charon passes with the real trip as well (own test below).
 END_TO_END_SHORTER = ("pluto", "charon", "haumea", "makemake", "eris")
 SCENARIO, FIXTURE = flow.SCENARIO, flow.FIXTURE
 
@@ -273,6 +274,61 @@ def test_small_loads_wait_and_real_loads_go(surveyed_save):
         assert float(st.region_reorder_req[r, sp]) == want
 
 
+# ------------------------------------------------------------------------------------------------ preflight = order
+def _survey_cmd(core, body, site=-1):
+    return FrontierCommand(country_id=int(core.player_country_id), action="survey", body_id=body, region_id=site, request_id="t")
+
+
+def _ask_then_order(core, body, site=-1):
+    """The answer before the order, and what the engine then does with the very same order on the same state."""
+    h0 = core.get_state_hash()
+    said, why = F.check(core.state, int(core.player_country_id), int(core.player_country_id), _survey_cmd(core, body, site))
+    assert core.get_state_hash() == h0  # asking changes nothing
+    did = _order(core, "survey", body, region_id=site)
+    assert said == did and (did == "OK") == (body in core.state.m5b_frontier["surveys"])
+    if did != "OK":
+        assert core.get_state_hash() == h0  # neither does a refused order
+    return did, why
+
+
+@pytest.mark.parametrize("owner,slots", [("USA", 3), ("CHI", 3), ("EUR", 2), ("INI", 2), ("BRZ", 2), ("IDN", 2)])
+def test_the_answer_before_a_survey_is_what_the_order_gets_when_the_slots_run_out(owner, slots):
+    """79b91c8 answered OK to a fourth survey after three had taken every slot, and the engine then refused it."""
+    core = _core(owner=owner)
+    st, me = core.state, int(core.player_country_id)
+    assert int(st.country_launchpad_free_slots[me]) == slots
+    got = [_ask_then_order(core, b) for b in BODIES[:slots + 1]]
+    assert got == [("OK", [])] * slots + [("M5B_LAUNCH_REFUSED", ["NO_LAUNCH_SLOT"])]
+    assert int(st.country_launchpad_free_slots[me]) == 0 and len(st.active_missions) == slots
+    while int(st.country_launchpad_free_slots[me]) == 0:  # the first ship is there: the slot, and the answer, come back
+        core.step_week()
+        assert st.current_week < 200
+    assert _ask_then_order(core, BODIES[slots]) == ("OK", [])
+
+
+def _empty(good):
+    def harm(st, me):
+        st.region_stockpile[:, good - STOCKPILE_OFFSET] = 0.0
+    return harm
+
+
+@pytest.mark.parametrize("why,harm", [
+    ("NO_FUNDS", lambda st, me: st.country_treasury.__setitem__(me, 1.0)),
+    ("NO_PROPELLANT", _empty(50)), ("NO_MODULES", _empty(51)),
+    ("ERA_LOCKED", lambda st, me: setattr(st, "era", 1)),
+    ("SITE_NOT_AUTHORIZED", None)])
+def test_every_other_launch_condition_is_answered_before_the_order_too(why, harm):
+    core = _core(owner="EUR")
+    st, me = core.state, int(core.player_country_id)
+    site = -1
+    if harm is None:
+        site = int(np.flatnonzero(st.region_owner_country_id != me)[0])
+    else:
+        harm(st, me)
+    code, said = _ask_then_order(core, "vesta", site)
+    assert code == "M5B_LAUNCH_REFUSED" and said[0].split(":")[0] == why
+
+
 # ------------------------------------------------------------------------------------------------ the whole loop
 def _loop(body, tmp_path, **kw):
     r = flow.run(body, save_dir=tmp_path, **kw)
@@ -281,6 +337,7 @@ def _loop(body, tmp_path, **kw):
     t = r["transit_weeks"]
     assert m["surveyed"] >= t - 1 and m["first_delivery"] >= m["founded"] + t
     assert m["built"] > m["first_delivery"] and m["crew_landed"] >= m["crew_departed"] + t
+    assert m["all_landed"] >= m["crew_landed"] and r["least_full_crew"] >= 23
     assert m["going_home"] >= m["crew_landed"] + 60 and m["crew_home"] >= m["going_home"] + t
     assert r["totals"]["arrived"] == 25 and r["totals"]["returned"] > 0
     assert r["delivered"]["goods.spacecraft_modules"] > 0 and r["delivered"]["goods.nuclear_fuel"] > 0
@@ -302,6 +359,32 @@ def test_survey_to_return_end_to_end_far(body, tmp_path):
 @pytest.mark.parametrize("body", END_TO_END_SHORTER)
 def test_survey_to_return_with_shorter_trips(body, tmp_path):
     _loop(body, tmp_path, weeks_factor=8 / 37)
+
+
+@pytest.mark.slow
+def test_a_crew_that_lands_in_two_groups_is_not_counted_as_a_loss(tmp_path):
+    """Charon with the real trip: 15 land in W7272, the other 10 fly on and land in W7274. The old number (15, taken while
+    they were still flying) stays in the result; the stay is judged from the week all 25 were there."""
+    r = _loop("charon", tmp_path)
+    m = r["marks"]
+    assert (m["crew_landed"], m["all_landed"]) == (7272, 7274)
+    assert r["least_people"] == 15 and r["least_full_crew"] == 25 and r["totals"] == {"arrived": 25, "returned": 26}
+
+
+def test_people_really_lost_during_the_stay_still_fail_the_run(monkeypatch):
+    """The other side of the same measure: a third of the crew disappears after everybody had landed."""
+    class Harm(flow.Watch):
+        def after(self, core, off_ai):
+            super().after(core, off_ai)
+            if "all_landed" in self.seen and not getattr(self, "done", False):
+                self.done, st = True, core.state
+                at = np.flatnonzero(st.pop_region_id == F.site_region(st, self.body))
+                st.pop_size[at] = st.pop_size[at] * 2 // 3
+
+    monkeypatch.setattr(flow, "Watch", Harm)
+    r = flow.run("phobos", resume=False)
+    assert not r["ok"] and r["least_full_crew"] < 23
+    assert any("모두 도착한 뒤 귀환 전 최저 인원" in e for e in r["errors"]) or r["n_errors"] > len(r["errors"])
 
 
 def test_same_loop_with_the_other_countries_ai_and_another_seed(tmp_path):
