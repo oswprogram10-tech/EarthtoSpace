@@ -128,6 +128,7 @@ class SpaceAgencyPanel(QWidget):
 
         self._tech_table = QTableWidget(0, 5)
         self._tech_table.setHorizontalHeaderLabels(["기술명", "시대", "상태", "진척도", "효과"])
+        self._tech_table.horizontalHeader().setStretchLastSection(True)  # the effect column takes the width that is left
         self._tech_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._tech_table.itemSelectionChanged.connect(self._update_tech_button)
         # "진척도": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 160 logical px; narrow: scroll
@@ -260,7 +261,9 @@ class SpaceAgencyPanel(QWidget):
             prog = QTableWidgetItem(tech_cost_text(t))
             prog.setToolTip(tech_cost_tip(t))
             self._tech_table.setItem(row, 3, prog)
-            self._tech_table.setItem(row, 4, QTableWidgetItem(t.effect_summary))
+            it4 = QTableWidgetItem(t.effect_summary)
+            it4.setToolTip(t.effect_summary)  # the cell cuts a long text off
+            self._tech_table.setItem(row, 4, it4)
         self._tech_fit.refit()
         self._update_tech_button()
 
