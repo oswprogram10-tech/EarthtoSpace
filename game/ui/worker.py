@@ -254,7 +254,9 @@ class SimWorker(QThread):
                 return False
             p = str(path)
             if p in self._batch_paths:
-                return True  # same snapshot, already written or being written: one replace, one completion
+                # queued in the batch, being written or successfully written (a failed path is removed from it at once): the very
+                # snapshot that has, or will have, its own terminal outcome - one replace, one completion
+                return True
             if p not in self._pending_save_paths:
                 self._pending_save_paths.append(p)
             return True
@@ -492,6 +494,9 @@ class SimWorker(QThread):
             self.status_message.emit(f"저장 완료: {out.name}")
         except Exception as exc:
             with self._control_lock:
+                # a failed path has no write behind it: it leaves the batch BEFORE anything is announced, so a request for it from
+                # now on (also one made from a slot of the failure signal) is a new save, never "already covered"
+                self._batch_paths.discard(save_p)
                 if self._stop_requested:  # the window is waiting for this outcome (also when the stop came during the write)
                     self._final_save_errors.append((save_p, f"{exc}"))
             log.error("저장 실패(기존 파일은 그대로): %s", exc)

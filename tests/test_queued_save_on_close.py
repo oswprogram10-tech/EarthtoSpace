@@ -488,3 +488,203 @@ def test_a_later_request_for_the_same_path_is_a_new_save(app, tmp_path, monkeypa
     assert int(load_simulation(a).state.current_week) == 1, "the later save holds the later snapshot"
     w.stop()
     w.wait(60000)
+
+
+# ---------------------------------------------------------------- R4: a failed path is not "already covered"
+def _scenario(app, tmp_path, monkeypatch, paths, fail, hold_on, rerequest, reentrant, close_after):
+    """Accept `paths` in order inside a real week. `fail` = {name: failures}; the write of `hold_on` is held until the
+    re-requests of `rerequest` (names) are made, either from the test thread while it is held or from inside the failure
+    announcement (reentrant). Returns (worker, files, calls)."""
+    from PySide6.QtCore import Qt as _Qt
+
+    w, bar = _held_in_a_week(app)
+    files = {n: tmp_path / f"{n}.sgs" for n in set(paths) | set(rerequest)}
+    left = dict(fail)
+    calls = []
+    held, hold = threading.Event(), threading.Event()
+    real = worker_mod.save_simulation
+
+    def fake(core, p):
+        n = os.path.basename(str(p))[:-4]
+        calls.append(n)
+        if n == hold_on:
+            held.set()
+            assert hold.wait(60)
+        if left.get(n, 0) > 0:
+            left[n] -= 1
+            raise OSError(f"replace failed {n} (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", fake)
+    if reentrant:
+        fired = []
+
+        def on_status(msg):
+            if msg.startswith("저장 실패") and not fired:
+                fired.append(1)
+                for n in rerequest:
+                    assert w.request_save(files[n]) is True
+                hold.set()
+
+        w.status_message.connect(on_status, type=_Qt.ConnectionType.DirectConnection)
+    for n in paths:
+        assert w.request_save(files[n])
+    bar.release.set()
+    if not reentrant:
+        if hold_on:
+            assert held.wait(60)
+            for n in rerequest:
+                assert w.request_save(files[n]) is True
+        hold.set()
+    elif not hold_on:
+        hold.set()
+    if close_after and not reentrant:
+        w.request_stop()  # (from the failure slot the re-request must come first: after a stop it is refused, not queued)
+    else:
+        for _ in range(600):
+            if not w.save_outstanding() and calls:
+                break
+            w.msleep(50)
+        w.request_stop()
+    assert w.wait(60000)
+    return w, files, calls
+
+
+CASES_R4 = [
+    # id, paths, failures, thread held on, re-requests, reentrant
+    ("A_fails_B_pending_A_again_while_B_writes", ["A", "B"], {"A": 1}, "B", ["A"], False),
+    ("A_fails_B_pending_A_again_from_the_failure_slot", ["A", "B"], {"A": 1}, None, ["A"], True),
+    ("three_paths_B_fails", ["A", "B", "C"], {"B": 1}, "C", ["B"], False),
+    ("three_paths_B_fails_from_the_slot", ["A", "B", "C"], {"B": 1}, None, ["B"], True),
+]
+
+
+@pytest.mark.parametrize("close_after", [True, False], ids=["close", "running"])
+@pytest.mark.parametrize("case", CASES_R4, ids=[c[0] for c in CASES_R4])
+def test_a_failed_path_asked_again_is_written_after_the_failure(app, tmp_path, monkeypatch, case, close_after):
+    _, paths, fail, hold_on, rerequest, reentrant = case
+    w, files, calls = _scenario(app, tmp_path, monkeypatch, paths, fail, hold_on, rerequest, reentrant, close_after)
+    for n in paths:
+        assert files[n].exists(), f"{n}: the request was silently lost ({calls})"
+    hashes = {load_simulation(files[n]).state.compute_state_hash() for n in paths}
+    assert len(hashes) == 1, "every file holds the same accepted snapshot"
+    if close_after and not reentrant:
+        wk = int(w._core.state.current_week)
+        assert hashes == {w._core.state.compute_state_hash()}, "and it is the state at the stop: no extra week"
+        assert int(load_simulation(files[paths[0]]).state.current_week) == wk
+
+
+def test_the_reported_sequence_leaves_both_files_at_the_same_week(app, tmp_path, monkeypatch):
+    """A then B accepted; A's replace fails; A asked again before B's replace: both W02, A written twice (fail + success)."""
+    w, files, calls = _scenario(app, tmp_path, monkeypatch, ["A", "B"], {"A": 1}, "B", ["A"], False, True)
+    assert calls == ["A", "B", "A"], calls
+    for n in ("A", "B"):
+        assert load_simulation(files[n]).state.compute_state_hash() == w._core.state.compute_state_hash()
+
+
+def test_same_path_success_is_still_one_write(app, tmp_path, monkeypatch):
+    w, files, calls = _scenario(app, tmp_path, monkeypatch, ["A", "B"], {}, "B", ["A", "B", "A"], False, True)
+    assert calls == ["A", "B"], calls
+
+
+def test_a_failed_path_after_the_next_week_is_a_new_save_too(app, tmp_path, monkeypatch):
+    w = SimWorker(SCENARIO, player_country_id=0)
+    real = worker_mod.save_simulation
+    n_fail = [1]
+
+    def fake(core, p):
+        if n_fail[0]:
+            n_fail[0] -= 1
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", fake)
+    w._paused = True
+    w.start()
+    a = tmp_path / "A.sgs"
+    assert w.request_save(a)
+    for _ in range(300):
+        if not w.save_outstanding():
+            break
+        w.msleep(50)
+    assert not a.exists()
+    w.request_step_once()
+    for _ in range(600):
+        if int(w._core.state.current_week) == 1:
+            break
+        w.msleep(50)
+    assert w.request_save(a)
+    for _ in range(300):
+        if a.exists():
+            break
+        w.msleep(50)
+    assert int(load_simulation(a).state.current_week) == 1
+    w.stop()
+    w.wait(60000)
+
+
+def test_close_retry_after_a_failed_path_still_saves_the_same_state(app, tmp_path, monkeypatch):
+    w, bar = _held_in_a_week(app)
+    real = worker_mod.save_simulation
+    left = [1]
+
+    def fake(core, p):
+        if os.path.basename(str(p)) == "A.sgs" and left[0]:
+            left[0] -= 1
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", fake)
+    a, b = tmp_path / "A.sgs", tmp_path / "B.sgs"
+    assert w.request_save(a) and w.request_save(b)
+    w.request_stop()  # the close came while the week was running
+    bar.release.set()
+    assert w.wait(60000)
+    assert not a.exists() and b.exists()
+    errs = w.take_final_save_errors()
+    assert [os.path.basename(p) for p, _ in errs] == ["A.sgs"]
+    wk = int(w._core.state.current_week)
+    w.retry_saves([p for p, _ in errs])
+    assert w.wait(60000)
+    assert int(w._core.state.current_week) == wk
+    assert load_simulation(a).state.compute_state_hash() == load_simulation(b).state.compute_state_hash() == w._core.state.compute_state_hash()
+
+
+def test_a_second_failure_is_reported_and_another_request_is_accepted_and_written(app, tmp_path, monkeypatch):
+    """A fails, is asked again, fails again (reported, not lost), is asked a third time while the game runs: written."""
+    w, bar = _held_in_a_week(app)
+    real = worker_mod.save_simulation
+    left = [2]
+    msgs = []
+
+    def fake(core, p):
+        if left[0] > 0:
+            left[0] -= 1
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", fake)
+    from PySide6.QtCore import Qt as _Qt
+    w.status_message.connect(msgs.append, type=_Qt.ConnectionType.DirectConnection)
+    a = tmp_path / "A.sgs"
+    assert w.request_save(a)
+    bar.release.set()
+    for _ in range(300):
+        if sum(m.startswith("저장 실패") for m in msgs) == 1:
+            break
+        w.msleep(50)
+    assert w.request_save(a)  # asked again after the first failure: eligible, queued
+    for _ in range(300):
+        if sum(m.startswith("저장 실패") for m in msgs) == 2:
+            break
+        w.msleep(50)
+    assert sum(m.startswith("저장 실패") for m in msgs) == 2, "the second failure is announced, not lost"
+    assert not a.exists()
+    assert w.request_save(a)
+    for _ in range(300):
+        if a.exists():
+            break
+        w.msleep(50)
+    assert a.exists() and load_simulation(a).state.compute_state_hash()
+    w.stop()
+    w.wait(60000)
