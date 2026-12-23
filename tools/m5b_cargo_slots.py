@@ -142,7 +142,7 @@ def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mo
     rec, last, tail = Receipts(st), int(st.escrow_next_cargo_id), None
     sent, stood, flown, series, refused, refused_q, near, full = {}, defaultdict(Counter), Counter(), [], Counter(), Counter(), 0, 0
     first, at_first, freed_in_full, given_in_full, longest = None, None, 0, Counter(), Counter()
-    asked = Counter()
+    asked, held = Counter(), Counter()
     for week in range(weeks):
         core.enqueue_commands((cmp.others(core) if ai else []) + (owner.orders(core) if owner else []))
         why = waiting(st)
@@ -185,7 +185,10 @@ def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mo
                 extra[int(t.escrow_dest_region[i]), int(t.escrow_good_id[i])] += 1
             extra.subtract(Counter((sent[int(c)][1], sent[int(c)][2]) for c in st.escrow_cargo_id[new]))
             extra = +extra
-            assert is_full or not extra, (week, extra)
+            if not is_full and extra:  # rows were left: only experiment A's own rule (few free rows: no small loads) can do that
+                assert base and mode == "A", (week, extra)
+                held.update(extra)
+                extra = Counter()
             refused.update(extra)
             if is_full:
                 freed_in_full += len(rec.week)
@@ -244,7 +247,7 @@ def play(seed: int, player: int, weeks: int, ai: bool = True, base: str = "", mo
         "stood_longest": max((sum(c.values()) for c in stood.values()), default=0),
         "never_can_leave": sum(1 for k in left if stood[k].get("TOO_BIG")),
         "store_goods": kinds, "general_goods_sent": sum(1 for x in sent.values() if x[2] < STOCKPILE_OFFSET),
-        "refused_by_full_table": sum(refused.values()), "refused_to": _top(refused, st), "longest_refused_run": _top(longest, st, 5),
+        "refused_by_full_table": sum(refused.values()), "refused_to": _top(refused, st), "held_back_by_A": _top(held, st), "longest_refused_run": _top(longest, st, 5),
         "ended_in_full_weeks": freed_in_full,
         "in_full_weeks_sent_and_refused": {st.region_idx_to_code[r]: [given_in_full[r], sum(v for k, v in refused.items() if k[0] == r)]
                                            for r in range(int(st.region_id.shape[0])) if full},
