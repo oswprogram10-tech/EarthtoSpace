@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5 닫기 직전 저장 R2(2026-12-23, P1 3건): **ETS-QUEUED-SAVE-ON-CLOSE-R2 — 저장 결과가 나올 때까지 창을 보류(응답 유지, 동기 대기 없음), 오류는 창이 보일 때 전달하고 돌아가기/다시 저장 가능, 쓰는 중 들어온 중지도 놓치지 않음, 서로 다른 두 저장 경로는 둘 다 순서대로 기록**(브랜치 `m5/queued-save-on-close-r2`, R1+main #65 `4b8189a` 위, 보고서 `docs/queued_save_on_close_r2_report.md`). CI 목록에 `test_engine1_cold_open.py`·`test_queued_save_on_close.py` 둘 다 유지. 남음: Windows 원본 재확인(미검증).
+
 M5 닫기 직전 저장 R1(2026-12-23, P1 데이터 손실): **ETS-QUEUED-SAVE-ON-CLOSE-R1 — 닫기 직전에 수락한 수동 저장을 진행 중인 주가 끝난 뒤 정확히 한 번 쓰고 종료, 실패하면 닫기 전에 알리고 돌아가기 가능**(브랜치 `m5/queued-save-on-close-r1`, main `1e5a9e07`(#64) 위, `worker.py`·`main_window.py`, 보고서 `docs/queued_save_on_close_r1_report.md`). 저장 형식 불변. 남음: Windows 원본 확인 미검증, 실패 대화상자 문구는 새 UI.
 
 M5-B 민간 화물 배분 P2(2026-12-23, 별도 후보): **ETS-M5B-CARGO-ALLOCATION-P2 — 끝점·경로 때문에 발송이 거부되는 일반 민간 교역로는 같은 수출 시장·재화의 비례 배분 분모에서 제외**(브랜치 `m5b/civil-cargo-allocation-p2`, R2 `d13e05b` 위, `market.py` 판정 함수 1개+조건 1개, PR·병합 없음, 보고서 `docs/m5b_cargo_allocation_p2_report.md`). 6695주 재현: 화물 359077 수량 2.973028→2.973971. 나쁜 교역로를 끈 게임과 화물 목록 동일, 정상 640주 해시 R2와 동일. 남음: 전략 재화는 미변경, Windows 원본 재확인.

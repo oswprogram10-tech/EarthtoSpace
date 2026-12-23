@@ -109,11 +109,12 @@ class SimWorker(QThread):
         self._speed: int = 1
         self._step_once_budget: int = 0
         self._stop_requested: bool = False
-        self._pending_save_path: str | None = None
+        self._pending_save_paths: list[str] = []  # accepted manual saves, in the order accepted, each written once
+        self._saving: bool = False  # a taken save has not finished yet (written or failed)
         self._pending_load_path: str | None = None
         # ETS-QUEUED-SAVE-ON-CLOSE-R1: a manual save accepted before the stop is written before the thread ends. A failure of
         # that save (nothing is replaced: the old file stays) is kept here for the window to show BEFORE it closes.
-        self.final_save_error: str | None = None
+        self._final_save_errors: list[tuple[str, str]] = []  # (path, reason) of saves that failed once a stop was asked
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
         # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
         # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
@@ -242,19 +243,44 @@ class SimWorker(QThread):
         return [c for c in cmds if not stale(c)]
 
     def request_save(self, path: str | Path) -> bool:
-        """Queue a manual save (written after the step in progress, once). False: the thread is already stopping, so the request
-        is refused openly instead of being dropped silently."""
+        """Queue a manual save (written after the step in progress, once, in the order accepted). The same path asked again
+        before it is written stays one request; a different path is a second request and is also written. False: the thread
+        is already stopping, so the request is refused openly instead of being dropped silently."""
         with self._control_lock:
             if self._stop_requested:
                 return False
-            self._pending_save_path = str(path)
+            p = str(path)
+            if p not in self._pending_save_paths:
+                self._pending_save_paths.append(p)
             return True
 
+    def save_outstanding(self) -> bool:
+        """An accepted save is queued or being written: closing must wait for its outcome."""
+        with self._control_lock:
+            return bool(self._pending_save_paths) or self._saving
+
+    def take_final_save_errors(self) -> list[tuple[str, str]]:
+        """(path, reason) of the saves that failed after a stop was asked; each is returned once."""
+        with self._control_lock:
+            out, self._final_save_errors = self._final_save_errors, []
+            return out
+
+    @property
+    def final_save_error(self) -> str | None:
+        with self._control_lock:
+            return self._final_save_errors[-1][1] if self._final_save_errors else None
+
+    def request_stop(self) -> None:
+        """Ask the thread to end after the step in progress and every accepted save, without waiting (the window stays alive and
+        answers while a long save finishes; ``finished`` tells when the thread has ended)."""
+        with self._control_lock:
+            self._stop_requested = True
+
     def resume_after_refused_close(self) -> None:
-        """The window refused to close after a failed final save: run again (the thread has ended; start it anew)."""
+        """The window refused to close after a failed final save: run again (start the thread anew if it has ended)."""
         with self._control_lock:
             self._stop_requested = False
-            self.final_save_error = None
+            self._final_save_errors = []
         if not self.isRunning():
             self.start()
 
@@ -268,8 +294,7 @@ class SimWorker(QThread):
         True: it has ended, or never ran. False: it is still busy with that step. It is never killed, so this object
         must then be kept until ``wait()`` returns: Qt aborts the program when a running QThread is deleted. Safe to
         call again."""
-        with self._control_lock:
-            self._stop_requested = True
+        self.request_stop()
         ended = bool(self.wait(STOP_WAIT_MS))
         if not ended:
             log.warning("시뮬레이션 스레드가 %.1f초 안에 끝나지 않았습니다 — 하던 일(주 계산·저장·불러오기)을 마치면 끝납니다",
@@ -441,6 +466,20 @@ class SimWorker(QThread):
         self.status_message.emit(f"불러오기 완료: {Path(load_p).name}{note}")
         return new_pcid
 
+    def _write_save(self, save_p: str, p_cid: int) -> None:
+        try:
+            with self._core_lock:
+                self._core.set_player_country(p_cid)  # an experimental save records the player by UID
+                out = save_simulation(self._core, save_p)
+            self.save_finished.emit(str(out))
+            self.status_message.emit(f"저장 완료: {out.name}")
+        except Exception as exc:
+            with self._control_lock:
+                if self._stop_requested:  # the window is waiting for this outcome (also when the stop came during the write)
+                    self._final_save_errors.append((save_p, f"{exc}"))
+            log.error("저장 실패(기존 파일은 그대로): %s", exc)
+            self.status_message.emit(f"저장 실패: {exc}")
+
     def run(self) -> None:
         # Emit immediate initial state so HUD populates on startup
         self.state_diff_ready.emit(self.request_initial_snapshot())
@@ -448,9 +487,9 @@ class SimWorker(QThread):
         while True:
             with self._control_lock:
                 stopping = self._stop_requested
-                # an accepted save is consumed exactly once, also when the stop came first (it was queued before the stop)
-                save_p = self._pending_save_path
-                self._pending_save_path = None
+                # accepted saves are consumed exactly once, also when the stop came first (they were queued before the stop)
+                save_ps, self._pending_save_paths = self._pending_save_paths, []
+                self._saving = bool(save_ps)
                 if stopping:
                     if self._pending_load_path is not None:
                         log.warning("종료 중이라 대기 중이던 불러오기 요청은 실행하지 않습니다")
@@ -468,18 +507,19 @@ class SimWorker(QThread):
                     if do_step:
                         self._step_once_budget -= 1
 
-            if save_p is not None:
-                try:
-                    with self._core_lock:
-                        self._core.set_player_country(p_cid)  # an experimental save records the player by UID
-                        out = save_simulation(self._core, save_p)
-                    self.save_finished.emit(str(out))
-                    self.status_message.emit(f"저장 완료: {out.name}")
-                except Exception as exc:
-                    if stopping:
-                        self.final_save_error = f"{exc}"
-                        log.error("종료 직전 저장 실패(기존 파일은 그대로): %s", exc)
-                    self.status_message.emit(f"저장 실패: {exc}")
+            while save_ps:
+                for save_p in save_ps:
+                    self._write_save(save_p, p_cid)
+                # a stop that arrived while the saves were being written is seen NOW (not at the next loop top): saves accepted
+                # before it are still written, but no load and no further week follows
+                with self._control_lock:
+                    save_ps, self._pending_save_paths = self._pending_save_paths, []
+                    self._saving = bool(save_ps)
+                    if self._stop_requested and not stopping:
+                        stopping = True
+                        self._pending_load_path = None
+                        load_p = None
+                        do_step = False
 
             if stopping:
                 break

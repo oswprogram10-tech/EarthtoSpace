@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 import game.ui.worker as worker_mod  # noqa: E402
@@ -171,37 +172,171 @@ def test_invalid_path_is_an_explicit_failure(app, tmp_path):
     assert blocker.read_bytes() == b"user data", "the user's file is never touched"
 
 
-def test_window_close_waits_for_the_save_and_a_failure_can_refuse_the_close(app, tmp_path, monkeypatch):
+def _pump(app, cond, seconds=120):
+    import time
+
+    end = time.time() + seconds
+    while not cond() and time.time() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    return cond()
+
+
+def _window(app, speed=5):
     from game.ui.main_window import MainWindow
 
     win = MainWindow(SCENARIO, player_country_id=0, start_worker=True)
     win.show()
     bar = Barrier(win.worker)
     win.worker._paused = False
-    win.worker._speed = 5
+    win.worker._speed = speed
     assert bar.inside.wait(300)
+    return win, bar
+
+
+def _slow_save(monkeypatch, seconds, fail=False, writing=None, hold=None):
+    """A real save that takes `seconds` more (or fails at the very end, as the replace does)."""
+    import time
+
+    real = worker_mod.save_simulation
+
+    def slow(core, p):
+        if writing is not None:
+            writing.set()
+        if hold is not None:
+            assert hold.wait(60)
+        time.sleep(seconds)
+        if fail:
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", slow)
+
+
+def test_window_close_waits_for_the_save_and_closes_when_it_is_done(app, tmp_path):
+    win, bar = _window(app)
     target = tmp_path / "w.sgs"
     assert win.worker.request_save(target)
     threading.Timer(0.3, bar.release.set).start()
-    assert win.close() is True
+    win.close()
+    assert win.isVisible(), "the window is not closed before the save outcome"
+    assert _pump(app, lambda: not win.isVisible())
+    assert load_simulation(target).state.compute_state_hash() == win.worker._core.state.compute_state_hash()
+    assert win.worker.wait(60000)
+
+
+def test_a_long_successful_save_keeps_the_window_alive_and_responsive(app, tmp_path, monkeypatch):
+    win, bar = _window(app)
+    _slow_save(monkeypatch, 4.5)
+    target = tmp_path / "slow.sgs"
+    assert win.worker.request_save(target)
+    bar.release.set()
+    ticks = []
+    t = QTimer()
+    t.timeout.connect(lambda: ticks.append(1))
+    t.start(50)
+    win.close()
+    win.close()  # duplicate close while waiting: the same wait goes on
+    assert _pump(app, lambda: not win.isVisible(), 120)
+    assert len(ticks) > 40, "the GUI thread answered during the 4.5 s save (no synchronous wait)"
     assert load_simulation(target).state.compute_state_hash() == win.worker._core.state.compute_state_hash()
 
-    # failure: the window must not close silently; the player may stay and the game runs on
-    win2 = MainWindow(SCENARIO, player_country_id=0, start_worker=True)
-    win2.show()
-    bar2 = Barrier(win2.worker)
-    win2.worker._paused = False
-    win2.worker._speed = 5
-    assert bar2.inside.wait(300)
-    (tmp_path / "blocker2").write_bytes(b"x")
-    bad = tmp_path / "blocker2" / "w2.sgs"
-    asked = []
-    monkeypatch.setattr(type(win2), "_ask_close_after_failed_save", lambda self, reason: (asked.append(reason), False)[1])
-    assert win2.worker.request_save(bad)
-    threading.Timer(0.3, bar2.release.set).start()
-    assert win2.close() is False, "a failed final save refuses the close until the player decides"
-    assert asked and (tmp_path / 'blocker2').read_bytes() == b'x'
-    assert win2.worker.isRunning(), "the game goes on after the close was refused"
-    monkeypatch.setattr(type(win2), "_ask_close_after_failed_save", lambda self, reason: True)
-    assert win2.close() is True
-    win2.worker.wait(60000)
+
+def test_a_long_failing_save_shows_the_error_while_the_window_is_visible_then_back_and_retry(app, tmp_path, monkeypatch):
+    import time
+
+    win, bar = _window(app)
+    old = tmp_path / "slot.sgs"
+    save_simulation(SimWorker(SCENARIO, player_country_id=0)._core, old)
+    old_bytes = old.read_bytes()
+    real = worker_mod.save_simulation
+    calls = []
+
+    def flaky(core, p):  # 3.6 s each; the first two fail at the very end, the third works
+        calls.append(1)
+        time.sleep(3.6)
+        if len(calls) < 3:
+            raise OSError("replace failed (test)")
+        return real(core, p)
+
+    monkeypatch.setattr(worker_mod, "save_simulation", flaky)
+    seen = []
+    answers = iter(["back", "retry"])
+
+    def ask(self, reason):
+        seen.append((self.isVisible(), reason))
+        return next(answers)
+
+    monkeypatch.setattr(type(win), "_ask_close_after_failed_save", ask)
+    assert win.worker.request_save(old)
+    bar.release.set()
+    win.close()
+    assert _pump(app, lambda: len(seen) >= 1, 120)
+    assert seen[0][0] is True and "replace failed" in seen[0][1], "the error is shown while the window is still visible"
+    assert win.isVisible() and old.read_bytes() == old_bytes, "back: the game goes on, the old file is untouched"
+    assert _pump(app, win.worker.isRunning, 30)
+    # again: the player saves and closes; it fails again; this time "retry" saves once more (works) and the window closes
+    assert win.worker.request_save(old)
+    win.close()
+    assert _pump(app, lambda: not win.isVisible(), 120)
+    assert len(seen) == 2 and len(calls) == 3
+    assert load_simulation(old).state.compute_state_hash() == win.worker._core.state.compute_state_hash()
+
+
+def test_stop_during_the_write_before_the_replace_is_still_reported(app, tmp_path, monkeypatch):
+    win, bar = _window(app)
+    writing, hold = threading.Event(), threading.Event()
+    _slow_save(monkeypatch, 0.2, fail=True, writing=writing, hold=hold)
+    shown = []
+    monkeypatch.setattr(type(win), "_ask_close_after_failed_save", lambda self, r: (shown.append((self.isVisible(), r)), "close")[1])
+    old = tmp_path / "slot.sgs"
+    old.write_bytes(b"old save")
+    assert win.worker.request_save(old)
+    bar.release.set()
+    assert writing.wait(60), "the save is being written"
+    win.close()  # the stop arrives while the write is in flight
+    hold.set()
+    assert _pump(app, lambda: len(shown) == 1 or not win.isVisible(), 120)
+    assert shown and shown[0][0] is True, "the error is presented, not lost with the exit"
+    assert old.read_bytes() == b"old save"
+    assert _pump(app, lambda: not win.isVisible(), 120)
+
+
+def test_two_distinct_paths_are_both_written_in_order_and_same_path_once(app, tmp_path, monkeypatch):
+    w, bar = _held_in_a_week(app)
+    order = []
+    real = worker_mod.save_simulation
+    monkeypatch.setattr(worker_mod, "save_simulation", lambda core, p: (order.append(str(p)), real(core, p))[1])
+    a, b = tmp_path / "slot.sgs", tmp_path / "second.sgs"
+    assert w.request_save(a) and w.request_save(b) and w.request_save(a)
+    threading.Timer(0.3, bar.release.set).start()
+    w.stop()
+    w.wait(60000)
+    assert order == [str(a), str(b)], "each accepted request exactly once, in the order accepted"
+    h = w._core.state.compute_state_hash()
+    assert load_simulation(a).state.compute_state_hash() == h and load_simulation(b).state.compute_state_hash() == h
+
+
+def test_a_close_with_nothing_queued_is_immediate(app):
+    win, bar = _window(app)
+    bar.release.set()
+    assert win.close() is True
+    assert not win.isVisible()
+    assert win.worker.wait(60000)
+
+
+def test_stop_during_the_write_gives_no_extra_week_or_load(app, tmp_path, monkeypatch):
+    w, bar = _held_in_a_week(app)
+    writing, hold = threading.Event(), threading.Event()
+    _slow_save(monkeypatch, 0.1, writing=writing, hold=hold)
+    other = SimWorker(SCENARIO, player_country_id=0)
+    save_simulation(other._core, tmp_path / "other.sgs")
+    assert w.request_save(tmp_path / "s.sgs")
+    bar.release.set()
+    assert writing.wait(60)
+    week = int(w._core.state.current_week)
+    w.request_load(tmp_path / "other.sgs")
+    w.request_stop()
+    hold.set()
+    assert w.wait(60000)
+    assert int(w._core.state.current_week) == week, "no week after the stop that came during the write"

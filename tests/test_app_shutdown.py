@@ -63,7 +63,9 @@ def test_the_program_ends_cleanly_with_its_thread_ended(ended, name):
     got = ended[name]
     assert got["code"] == (3 if name.startswith("exit3") else 0), got
     assert got["thread_running_after_exec"] is False and "QThread" not in got["err"], got
-    want = 0 if name.startswith(("quit_hidden", "exit3")) else 2 if name == "refused" else 1
+    # ETS-QUEUED-SAVE-ON-CLOSE-R2: a close during an accepted save is first deferred (the window stays open until the save outcome),
+    # then the window closes itself: two close events, like a refused close; the exit and the file are still checked below
+    want = 0 if name.startswith(("quit_hidden", "exit3")) else 2 if name in ("refused", "close_saving") else 1
     assert got["close_events"] == want, got
     if name.endswith("_engine1"):
         assert got["engine1_disposed"] is True, got
