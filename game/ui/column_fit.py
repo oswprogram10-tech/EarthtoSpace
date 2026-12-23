@@ -11,6 +11,7 @@ Display only. It reads item texts and fonts; it changes no game value."""
 
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QHeaderView, QStyle, QTableWidget
@@ -81,3 +82,81 @@ def keep_columns_fitted(table: QTableWidget, cols: dict[int, int]) -> _Refit:
     r = _Refit(table, cols)
     table._column_fit = r  # kept alive with the table
     return r
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# ETS-M5C-FREIGHT-UI-R2: header text that is never cut, while the user keeps control of the column width.
+#
+# ``keep_columns_fitted`` above fixes a column (a drag cannot cut its text again). Some columns are only wider than the
+# style's default section because of their HEADER text (two freight headings of the logistics panel needed 122 px in the real
+# window font at 100 %; 108 of 108 measured cases were cut). ``keep_headers_fitted`` gives such a header the width its text
+# needs, measured with the header's own font and the style's header margins, and leaves everything else as it was: the mode
+# stays Interactive, a column the user has dragged is never changed again, a window too small for all columns scrolls the table
+# sideways as before. It runs when the table is shown and when its font or style changes (another DPI or font scale).
+# Display only: it reads fonts and header texts and changes no game value.
+# --------------------------------------------------------------------------------------------------------------------
+def header_width(table: QTableWidget, col: int) -> int:
+    """Logical px the header text of ``col`` needs in the header's real font, with the style's margins and indicator room."""
+    hdr = table.horizontalHeader()
+    item = table.horizontalHeaderItem(col)
+    if item is None:
+        return 0
+    style = hdr.style()
+    margin = 2 * style.pixelMetric(QStyle.PixelMetric.PM_HeaderMargin, None, hdr)
+    return QFontMetrics(hdr.font()).horizontalAdvance(item.text()) + margin + 16  # 16: sort indicator and a little air
+
+
+class _HeaderFit(QObject):
+    def __init__(self, table: QTableWidget, cols: tuple[int, ...]) -> None:
+        super().__init__(table)
+        self._table, self._cols = table, tuple(cols)
+        self._user: set[int] = set()  # columns the user dragged: never changed by this helper
+        self._dragging = False
+        self._busy = False
+        hdr = table.horizontalHeader()
+        self._hdr_viewport = hdr.viewport()
+        self._hdr_viewport.installEventFilter(self)
+        hdr.sectionResized.connect(self._on_section_resized)
+        table.installEventFilter(self)
+
+    def user_columns(self) -> set[int]:
+        return set(self._user)
+
+    def refit(self) -> None:
+        if self._busy:
+            return
+        self._busy = True
+        try:
+            hdr = self._table.horizontalHeader()
+            for col in self._cols:
+                if col in self._user or col >= self._table.columnCount():
+                    continue
+                need = header_width(self._table, col)
+                if hdr.sectionSize(col) < need:
+                    hdr.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+                    hdr.resizeSection(col, need)
+        finally:
+            self._busy = False
+
+    def _on_section_resized(self, col: int, _old: int, _new: int) -> None:
+        if self._dragging and not self._busy and col in self._cols:
+            self._user.add(col)
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 (Qt)
+        t = ev.type()
+        if obj is self._hdr_viewport:
+            if t == QEvent.Type.MouseButtonPress:
+                self._dragging = True
+            elif t == QEvent.Type.MouseButtonRelease:
+                self._dragging = False
+        elif t in (QEvent.Type.FontChange, QEvent.Type.StyleChange, QEvent.Type.Show, QEvent.Type.PolishRequest):
+            if shiboken6.isValid(self._table):  # a table being destroyed at exit is not refitted
+                self.refit()
+        return False
+
+
+def keep_headers_fitted(table: QTableWidget, cols: tuple[int, ...]) -> _HeaderFit:
+    """Header text of the given columns is never cut (see above). Call ``.refit()`` after the headers are set."""
+    h = _HeaderFit(table, cols)
+    table._header_fit = h  # kept alive with the table
+    return h
