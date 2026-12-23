@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -403,6 +404,11 @@ M5B_LUNAR_BASE_CODES: frozenset[str] = frozenset({"luna_shackleton"})
 STALL_WAITING_CAPACITY = "WAITING_CAPACITY"
 
 
+def endgame_settlement_requested() -> bool:
+    """ETS-M5C-ENDGAME-2100-A switch, read once when a game starts (default OFF)."""
+    return os.environ.get("EARTHTOSPACE_ENDGAME_SETTLEMENT", "").strip().lower() in ("1", "on", "true", "yes")
+
+
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
 
@@ -436,6 +442,9 @@ class SimulationCore:
         # ETS-M4-ERA-PROGRESSION-R1: the era follows the design's year table (OFF by default). A setting of the session,
         # not of the game: not hashed, not saved; the era it reaches is the ordinary saved field.
         self.era_calendar: bool = _eras.enabled_by_environment()
+        # ETS-M5C-ENDGAME-2100-A: the 2100 settlement record (endgame.settlement.EndgameLedger, immutable; None = OFF, the
+        # default). Not part of SimState: not hashed, no rule reads it; a save carries it around the ordinary bytes.
+        self.endgame = None
 
     @classmethod
     def load_scenario(
@@ -456,6 +465,7 @@ class SimulationCore:
         m5b_combined: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
+        endgame_settlement: bool | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -464,7 +474,14 @@ class SimulationCore:
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
-        return cls(state)
+        core = cls(state)
+        if endgame_settlement is None:
+            endgame_settlement = endgame_settlement_requested()
+        if endgame_settlement:
+            from endgame.settlement import attach as _endgame_attach
+
+            core.endgame = _endgame_attach(state)
+        return core
 
     @property
     def current_week(self) -> int:
@@ -501,7 +518,8 @@ class SimulationCore:
         rival_milestones: tuple[tuple[int, str, int], ...] = (),
     ) -> StateSnapshot:
         """Create a read-only CQRS StateSnapshot for AI evaluation."""
-        return StateSnapshot.from_state(self.state, rival_milestones=rival_milestones)
+        snap = StateSnapshot.from_state(self.state, rival_milestones=rival_milestones)
+        return snap if self.endgame is None else dataclasses.replace(snap, endgame=self.endgame)
 
     def enqueue_commands(self, commands: Iterable[Command]) -> None:
         """Queue CQRS commands to be deterministically sorted and applied at tick start."""
@@ -1869,6 +1887,11 @@ class SimulationCore:
             # ETS-M46 resource discovery: after the week counter moved, each eligible hidden deposit is checked once per
             # game year entered; reads no RNG stream and changes nothing but its own block (OFF: nothing runs)
             self.last_week_events.extend(_resources.advance_week(st))
+        if self.endgame is not None:
+            # ETS-M5C-ENDGAME-2100-A: reads the finished week; writes only the record (OFF: nothing runs)
+            from endgame.settlement import observe as _endgame_observe
+
+            self.endgame = _endgame_observe(self.endgame, st)
         t_end = _now()
         marks.append(("research_space_politics", t_end))
         self.last_tick_ms = (t_end - t0) * 1000.0

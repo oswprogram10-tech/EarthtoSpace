@@ -96,6 +96,11 @@ def launch_m2_app() -> int:
     if os.environ.get("EARTHTOSPACE_ENDGAME_PREVIEW"):
         from endgame.ui import install as install_endgame_preview
         install_endgame_preview(win)
+    # ETS-M5C-ENDGAME-2100-A 2100 settlement (default OFF): the same switch makes the game keep the record when it starts
+    # (game.core.engine); unset means the package is never imported. See endgame/settlement.py.
+    if os.environ.get("EARTHTOSPACE_ENDGAME_SETTLEMENT"):
+        from endgame.settlement_ui import install as install_endgame_settlement
+        install_endgame_settlement(win)
     fit_to_screen(win)  # 1460x900 does not fit 1920x1080 at 125% scaling
     win.show()
     return int(app.exec())

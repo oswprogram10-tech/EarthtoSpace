@@ -23,7 +23,7 @@ block (written by the first M4-2.1B/C candidate) is refused unchanged: it is not
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -57,6 +57,11 @@ KIND_KO = {KIND_POL21: "정치 실험", KIND_CIVIL: "정치 실험 + 정치운�
            KIND_TREATY: "정치 실험 + 조약 시험(이념 외교)",
            KIND_CIVIL_TREATY: "정치 실험 + 정치운동·헌정 + 조약 시험(이념 외교)"}
 
+# ETS-M5C-ENDGAME-2100-A: a game with the 2100 settlement record wraps the finished bytes of whatever save it would write
+# otherwise (endgame.save). Only the marks are known here; without the switch the endgame package is never imported.
+ENDGAME_SAVE_FORMAT = 5302
+ENDGAME_TAG = "ets.experiment.m5c.endgame_2100"
+
 MSG_NEEDS_OPT_IN = ("M4-2.1B/C 실험 정치 런타임 저장입니다. 이 실험을 명시적으로 켠 1836 격리 실행에서만 열 수 "
                     "있습니다(현재 게임은 그대로)")
 MSG_LEGACY_V6 = ("이전 M4-2.1B/C 후보가 일반 형식 6으로 쓴 실험 저장입니다. 구버전이 정치 블록을 버리고 다시 쓸 수 "
@@ -79,6 +84,7 @@ class ExperimentContext:
     # "m5a_journal" (1957) / ETS-M5B "m5b_settlement", "m5b_power", both "m5b_settlement_power:<start>" (2035): a pilot
     # opens only its own saves
     data_sha256: str = ""  # ETS-M46 resource discovery: the hash of the deposit data the running session loaded
+    endgame: bool = False  # ETS-M5C-ENDGAME-2100-A: the running session keeps the 2100 record (goes with any kind above)
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")
@@ -86,6 +92,16 @@ NO_CONTEXT = ExperimentContext(False, "", "")
 
 def context_of(core) -> ExperimentContext:
     """The running session's experimental context (OFF sessions get NO_CONTEXT)."""
+    ctx = _state_context_of(core)
+    return replace(ctx, endgame=True) if getattr(core, "endgame", None) is not None else ctx
+
+
+def is_endgame_payload(payload: Any) -> bool:
+    return isinstance(payload, dict) and (payload.get("__experiment__") == ENDGAME_TAG
+                                          or payload.get("__save_format__") == ENDGAME_SAVE_FORMAT)
+
+
+def _state_context_of(core) -> ExperimentContext:
     st = getattr(core, "state", None)
     d = getattr(st, "pol21", None) if st is not None else None
     if not d:

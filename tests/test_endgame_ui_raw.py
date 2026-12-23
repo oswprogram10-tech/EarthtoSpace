@@ -162,21 +162,23 @@ def test_phase_and_notice_tell_2100_from_the_sandbox_after_it(key):
 
 # ------------------------------------------------------------------------------------------------ product entry
 def test_only_the_app_entry_imports_it_and_only_behind_its_switch():
-    hits = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) endgame", "--", "game", "build"], cwd=ROOT,
+    """Since ETS-M5C-ENDGAME-2100-A there are two windows, each behind its own switch; the imports of the settlement
+    record inside game/ are checked in tests/test_endgame_settlement.py."""
+    hits = subprocess.run(["git", "grep", "-l", "-E", r"(from|import) endgame", "--", "build"], cwd=ROOT,
                           capture_output=True, text=True).stdout.split()
     assert hits == ["build/m2_app.py"]
     tree = ast.parse((ROOT / "build/m2_app.py").read_text(encoding="utf-8"))
     guarded = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.If) and "EARTHTOSPACE_ENDGAME_PREVIEW" in ast.unparse(node.test):
+        if isinstance(node, ast.If) and "EARTHTOSPACE_ENDGAME_" in ast.unparse(node.test):
             guarded += [n for n in ast.walk(node) if isinstance(n, ast.ImportFrom) and n.module.startswith("endgame")]
     every = [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
              and "endgame" in ast.unparse(n)]
-    assert len(guarded) == 1 and every == guarded and guarded[0].module == "endgame.ui"
+    assert every == guarded and [n.module for n in guarded] == ["endgame.ui", "endgame.settlement_ui"]
 
 
 def test_unset_the_app_never_imports_it():
-    env = {k: v for k, v in os.environ.items() if k != "EARTHTOSPACE_ENDGAME_PREVIEW"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("EARTHTOSPACE_ENDGAME_")}
     env["QT_QPA_PLATFORM"] = "offscreen"
     out = subprocess.run([sys.executable, "-c", "import sys, build.m2_app; print(sorted(m for m in sys.modules "
                           "if m == 'endgame' or m.startswith('endgame.')))"], cwd=ROOT, env=env, capture_output=True,
