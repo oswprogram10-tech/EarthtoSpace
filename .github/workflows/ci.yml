@@ -37,7 +37,9 @@ jobs:
             tests/test_m36_regressions.py \
             tests/test_smoke_scenarios.py \
             tests/test_build_m1_app.py \
-            tests/test_m5b_procurement_guard.py
+            tests/test_m5b_procurement_guard.py \
+            tests/test_m5b_civil_cargo_endpoint_save.py \
+            tests/test_m5b_cargo_market_endpoint.py
 
       - name: Upload headless test report
         if: always()
