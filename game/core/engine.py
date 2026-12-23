@@ -1382,7 +1382,7 @@ class SimulationCore:
                         gid_s = str(gid)
                         mats_buf[gid_s] = float(mats_buf.get(gid_s, 0.0)) + alloc
 
-        frontier_regions = _frontier.site_regions(st) if st.m5b_frontier else frozenset()
+        founded = _settle.bases_founded_in_play(st)  # empty in every game without a base opened in play
         remaining_queue: list[dict] = []
         for item in ordered_items:
             cid = int(item["country_id"])
@@ -1540,10 +1540,10 @@ class SimulationCore:
                 lunar_base = (int(st.start_year) == M5B_LUNAR_BASE_START_YEAR
                               and 0 <= b_region < len(st.region_idx_to_code)
                               and st.region_idx_to_code[b_region] in M5B_LUNAR_BASE_CODES)
-                if frontier_regions:  # ETS-M5B worlds founded in play: same rule (nobody appears in a new building)
-                    lunar_base = lunar_base or b_region in frontier_regions
+                # The same for every base opened in play, whichever adapter opened it (game.space.settlement)
+                local_hire = lunar_base or b_region in founded
                 idle_by_prof = (self._idle_workers_by_profession(b_region)
-                                if old_lvl > 0 or lunar_base else None)
+                                if old_lvl > 0 or local_hire else None)
                 for p in range(PROFESSION_COUNT):
                     s_val = int(st.bldg_job_slots[target_b, p])
                     if old_lvl > 0:
@@ -1551,7 +1551,7 @@ class SimulationCore:
                     else:
                         new_s = 20 if p in (4, 6) else (10 if p == 2 else 0)
                     st.bldg_job_slots[target_b, p] = new_s
-                    if old_lvl == 0 and lunar_base:
+                    if old_lvl == 0 and local_hire:
                         hire = min(new_s, int(idle_by_prof[p]))
                         st.bldg_employed_by_prof[target_b, p] = hire
                         idle_by_prof[p] -= hire

@@ -196,6 +196,7 @@ BENNU = Site(BENNU_VARIANT, BENNU_CODE, "베누", "베누 여객 시험", BENNU_
              BENNU_SAVE_FORMAT, BENNU_TAG, BENNU_CONTEXT_KIND, _ARCADIA_START_KEYS, False, True,
              "베누 여객 시험(정상 시작, 탐사 완료 후 파견)")
 SITES = (SHACKLETON, ARCADIA, TRANQUILLITATIS, BENNU)
+SCENARIO_SITE_CODES = frozenset(s.code for s in SITES)  # bases the scenario starts with, fixed here whoever adds to SITES
 
 OK = "OK"
 REASON_KO: dict[str, str] = {
@@ -317,6 +318,24 @@ def _row_of_uid(arr, uid: int) -> int:
 def site_region(state) -> int:
     d = state.m5b_settlement
     return _row_of_uid(state.region_uid, int(d["site_uid"]))
+
+
+def bases_founded_in_play(state) -> frozenset[int]:
+    """Regions whose settlement block is not one of the scenario's own bases: opened in play, by whichever adapter wrote the
+    block (the game's one block, or one per base in ``game.space.frontier``). Empty in every game without such a base.
+
+    The engine staffs a new facility there from the people who really live there and have no job, before that week's
+    payroll. Everywhere else a new building still opens with its template jobs filled, so on an empty base 50 people nobody
+    ever sent would be paid once and, with nobody to receive it, the wage would go to the treasury."""
+    out = set()
+    d = getattr(state, "m5b_settlement", None)
+    if d and d["site_code"] not in SCENARIO_SITE_CODES:
+        out.add(site_region(state))
+    if getattr(state, "m5b_frontier", None):
+        from game.space.frontier import site_regions
+
+        out |= site_regions(state)
+    return frozenset(r for r in out if r >= 0)
 
 
 def site_explored(state) -> bool:
