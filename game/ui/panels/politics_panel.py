@@ -257,16 +257,16 @@ class PoliticsPanel(QWidget):
 
         crisis_box = QGroupBox("26주 독립 협상 위기 대응" + (
             " (자치·연방은 선택한 거점에만)" if crisis_scope() == "REGION" else ""))
-        crisis_l = QHBoxLayout(crisis_box)
-        for text, choice in (
+        crisis_l = QGridLayout(crisis_box)  # two per row: four in one row were narrower than their words
+        for i, (text, choice) in enumerate((
             ("자치권 확대", "GRANT_AUTONOMY"),
             ("행성 연방 협정", "FEDERAL_COMPACT"),
             ("평화 독립 승인", "PEACEFUL_INDEPENDENCE"),
             ("무력 진압", "CRACKDOWN"),
-        ):
+        )):
             b = QPushButton(text)
             b.clicked.connect(lambda _c, ch=choice: self._on_resolve_crisis(ch))
-            crisis_l.addWidget(b)
+            crisis_l.addWidget(b, i // 2, i % 2)
         ind_l.addWidget(crisis_box)
 
         rel_box = QGroupBox("자치 정부 해방 (Release Subject)")

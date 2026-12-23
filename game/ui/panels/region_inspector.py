@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections.abc import Callable
 
 import numpy as np
@@ -110,6 +111,43 @@ class _RegionTabs(QTabWidget):
         return False
 
 
+# ETS-M5B-1957-PROCUREMENT-GUARD-R2: a long note never gets less than this (logical px; a shorter one, what it needs)
+BUILD_NOTE_MIN_H = 64
+
+
+class _BuildNoteBox(QScrollArea):
+    """The selected building's waiting expansions or procurement notice, as tall as the lines need while there is room;
+    in a lower window it scrolls by itself, so that a long queue leaves the building table its rows."""
+
+    def __init__(self, label: QLabel) -> None:
+        super().__init__()
+        self.setObjectName("BuildNoteScroll")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(label)
+        lay.addStretch(1)
+        self.setWidget(inner)
+        self._label = label
+        self._fit = WrappedLabelFit(self, label)
+
+    def fit(self) -> None:
+        # The room asked for is measured without a scroll bar: a bar coming or going never changes it.
+        self._label.setMinimumHeight(0)
+        need = max(0, self._label.heightForWidth(max(1, self.contentsRect().width())))
+        self.setMinimumHeight(min(need, max(BUILD_NOTE_MIN_H, 2 * self._label.fontMetrics().lineSpacing())))
+        self.setMaximumHeight(need)
+        self._fit.fit()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt API)
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.fit()
+
+
 class RegionInspectorPanel(QWidget):
     """Unified RegionNode Inspector sharing 5 tabs between Earth & Space nodes."""
 
@@ -212,16 +250,24 @@ class RegionInspectorPanel(QWidget):
         self._bldg_table = QTableWidget(0, 6)
         self._bldg_table.setHorizontalHeaderLabels(["건물", "티어", "레벨", "PM", "효율", "순이익"])
         self._bldg_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        # Whole rows are chosen with the arrow keys; the Tab key goes on to the note and the buttons below. Qt's default moves
+        # it from cell to cell inside the table and never out of it.
+        self._bldg_table.setTabKeyNavigation(False)
         # "효율": never cut (UI-ACC R3): width from the font metrics of its widest line, at least 100 logical px; narrow window: scroll
         self._bldg_fit = keep_columns_fitted(self._bldg_table, {4: EFFICIENCY_COL_FLOOR})
-        b_l.addWidget(self._bldg_table)
+        b_l.addWidget(self._bldg_table, 3)
 
         self._build_note_lbl = QLabel("")  # the selected building's waiting expansion and what stops it
         self._build_note_lbl.setObjectName("BuildNote")
         self._build_note_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._build_note_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._build_note_lbl.setWordWrap(True)
-        self._build_note_lbl.setVisible(False)
-        b_l.addWidget(self._build_note_lbl)
+        self._build_note_box = _BuildNoteBox(self._build_note_lbl)
+        self._build_note_box.setVisible(False)
+        self._build_note, self._build_note_of = "", -1  # the note and the building the box shows
+        b_l.addWidget(self._build_note_box, 2)
+        self._bldg_table.verticalHeader().sectionResized.connect(self._keep_table_rows)
+        self._bldg_table.horizontalHeader().geometriesChanged.connect(self._keep_table_rows)
 
         b_btns = QHBoxLayout()
         btn_up = QPushButton("증설 (+1 레벨)")
@@ -772,6 +818,8 @@ class RegionInspectorPanel(QWidget):
         explored_txt = "탐사 완료" if r.explored else "미탐사 (우주국 탐사선 필요)"
         # ETS-M5B-POWER-RULES-R1: one short line while the opt-in power rules are on; nothing at all when they are off
         rules = f"<b>{self._diff.power_rules}</b><br>" if self._diff.power_rules else ""
+        # ETS-M4-POWER-OUTAGE-CAUSE-R1: which support plant ran short last week and why; nothing when all of them ran
+        causes = "".join(f"<br>⚠ {html.escape(line)}" for line in r.support_causes)
         if r.hidden:  # nothing but the place itself is known
             # through the same helper as every other overview text, so the label is sized for this shorter text
             # (game/ui/wrap_fit.py); the full text below is never set for such a site, not even for a moment
@@ -786,7 +834,7 @@ class RegionInspectorPanel(QWidget):
                 f"소속: {r.owner_tag} | 상태: {explored_txt}<br>"
                 f"중력: {r.gravity_g:.2f} G | 방사선: {r.radiation:.2f} mSv/wk | 위도: {r.latitude_deg:+.1f}° (발사 배율 {r.launch_mult:.2f}x)<br>"
                 f"인구: {r.total_pop:,}명 | 평균 SoL: {r.avg_sol:.2f} | 주간 사망: {r.weekly_deaths}명<br>"
-                f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%"
+                f"시장 접근성(marketAccess): {r.market_access*100:.1f}% | 혼란도: {r.turmoil*100:.1f}%{causes}"
                 + (f"<br><br>{_ls_text(ls)}" if (ls := self._diff.life_support.get(r.region_id)) is not None else "")
             )
 
@@ -1103,11 +1151,43 @@ class RegionInspectorPanel(QWidget):
         self.command_emitted.emit(CancelReliefOrderCommand(country_id=self._diff.tick.player_country_id,
                                                            order_id=open_o.order_id, timeline=int(v.timeline)))
 
+    def build_note_text(self) -> str:
+        """The note without the building's name that the box puts before it."""
+        return self._build_note
+
+    def build_note_shown(self) -> bool:
+        return not self._build_note_box.isHidden()
+
+    def build_note_scroll(self) -> QScrollArea:
+        return self._build_note_box
+
+    def build_note_fit(self) -> WrappedLabelFit:
+        return self._build_note_box._fit
+
     def _update_build_note(self) -> None:
         _r, b = self._selected_building()
-        text = b.build_note if b is not None else ""
+        text = self._build_note = b.build_note if b is not None else ""
         self._build_note_lbl.setText(f"{b.name}: {text}" if text else "")
-        self._build_note_lbl.setVisible(bool(text))
+        box = self._build_note_box
+        box.setVisible(bool(text))
+        self._keep_table_rows()
+        box.fit()
+        shown = b.bldg_id if text else -1
+        if shown != self._build_note_of:  # another building starts at its first line; a weekly update stays where it is
+            self._build_note_of = shown
+            box.verticalScrollBar().setValue(0)
+
+    def _keep_table_rows(self, *_section) -> None:
+        """Beside the box the table keeps its header, three rows (its tallest: a cell may have three lines) and its
+        horizontal scroll bar. Again whenever the rows or the header change height (column_fit, font, style)."""
+        table = self._bldg_table
+        if self._build_note_box.isHidden():
+            table.setMinimumHeight(0)
+            return
+        rows = sorted((table.rowHeight(r) for r in range(table.rowCount())), reverse=True)[:3]
+        rows += [table.verticalHeader().defaultSectionSize()] * (3 - len(rows))
+        table.setMinimumHeight(sum(rows) + table.horizontalHeader().sizeHint().height()
+                               + table.horizontalScrollBar().sizeHint().height() + 2 * table.frameWidth())
 
     def _update_farm_pilot_btn(self) -> None:
         """ETS-M43-C: visible only in the pilot; the tooltip says what the click does or why it is refused."""
