@@ -40,6 +40,7 @@ from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
+from game.economy.inbound import goes_first, landing_of, load_that_fits, look_ahead, put_in_order, room_when_landing
 from game.economy.logistics import (
     build_market_path_tables,
     build_region_path_tables,
@@ -454,6 +455,17 @@ def stage4_clear_markets_and_trade_kernel(
     cu_dispatch_free_qty: np.ndarray,
     cu_cet_charged: np.ndarray,
     cu_waived_export: np.ndarray,
+    inbound_aware: int,
+    in_land: np.ndarray,
+    in_first: np.ndarray,
+    in_after: np.ndarray,
+    in_util: np.ndarray,
+    in_other: np.ndarray,
+    in_made: np.ndarray,
+    in_site: np.ndarray,
+    in_left: np.ndarray,
+    in_lead: np.ndarray,
+    in_booked: np.ndarray,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -1175,6 +1187,12 @@ def stage4_clear_markets_and_trade_kernel(
                     )
                     if slot >= 0:
                         region_stockpile[orig_r, sp_idx] -= ship_qty
+                        if inbound_aware != 0:  # P1: counted at once by whatever asks later this week
+                            in_land[slot] = landing_of(
+                                ship_qty, gid, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks,
+                                edge_window_offset, edge_capacity_max, in_booked, 1,
+                            )
+                            put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
                         country_treasury[dest_owner] -= total_money
                         edge_capacity_used[e0] += np.float32(ship_qty)
                         market_surplus_after_local[m_orig, gid] = max(0.0, market_surplus_after_local[m_orig, gid] - ship_qty)
@@ -1523,6 +1541,10 @@ def stage4_clear_markets_and_trade_kernel(
                         best_oa = -1
                         best_db = -1
                         best_hlen = 0
+                        in_today = -1e18  # P1: the best pair by today's rule, and whether its store has no limit at all
+                        in_today_open = 0
+                        in_open_oa = in_open_db = -1
+                        in_open_hlen = 0
                         for oa in range(n_regions):
                             if region_market_id[oa] != exp_m:
                                 continue
@@ -1535,7 +1557,7 @@ def stage4_clear_markets_and_trade_kernel(
                                     continue
                                 rcap_db = region_stockpile_max[db, sp_idx]
                                 room_db = max(0.0, rcap_db - region_stockpile[db, sp_idx]) if rcap_db > 0.0 else 1000.0
-                                if room_db < 1e-6:
+                                if room_db < 1e-6 and inbound_aware == 0:
                                     continue
                                 cand_len = int(reg_len_tbl[oa, db])
                                 if cand_len <= 0:
@@ -1556,12 +1578,47 @@ def stage4_clear_markets_and_trade_kernel(
                                 req_db = region_reorder_req[db, sp_idx]
                                 # Prioritize starving or below-target space colonies needing this strategic good
                                 fill_db = (region_stockpile[db, sp_idx] / rcap_db) if rcap_db > 0.0 else 1.0
+                                if inbound_aware != 0:  # P1 (game.economy.inbound): room in the week it lands
+                                    if room_db >= 1e-6:
+                                        sc_pair = (10000.0 if req_db > 0.0 else 0.0) + (1.0 - fill_db) * 500.0 + min(avail_oa, room_db) - 50.0 * float(cand_len)
+                                        if sc_pair > in_today:
+                                            in_today = sc_pair
+                                            in_today_open = 0
+                                            if rcap_db <= 0.0:
+                                                in_today_open = 1
+                                                in_open_oa = oa
+                                                in_open_db = db
+                                                in_open_hlen = cand_len
+                                    if rcap_db <= 0.0:
+                                        continue
+                                    in_cls = goes_first(gid)
+                                    if in_lead[in_cls, oa, db] == 0:
+                                        in_lead[in_cls, oa, db] = landing_of(
+                                            1.0, gid, current_week, reg_hops_tbl[oa, db], cand_len, edge_transit_weeks,
+                                            edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_booked, 0,
+                                        )
+                                    room_db = room_when_landing(
+                                        in_lead[in_cls, oa, db], current_week, in_first[db, sp_idx], in_after, in_land, escrow_qty,
+                                        region_stockpile[db, sp_idx], rcap_db, in_util[db, sp_idx], in_other[db, sp_idx],
+                                        in_made[db, sp_idx], in_site[db, sp_idx], in_left[db, sp_idx],
+                                    )
+                                    if room_db < 1e-6:
+                                        continue
                                 sc_pair = (10000.0 if req_db > 0.0 else 0.0) + (1.0 - fill_db) * 500.0 + min(avail_oa, room_db) - 50.0 * float(cand_len)
                                 if sc_pair > best_score:
                                     best_score = sc_pair
                                     best_oa = oa
                                     best_db = db
                                     best_hlen = cand_len
+                        if inbound_aware != 0:
+                            # P1 judges stores with a limit. One without (limit 0) is served when today's rule picks it, never
+                            # only because the others will be full; with nowhere left to send to, the route rests this week.
+                            if in_today_open != 0:
+                                best_oa = in_open_oa
+                                best_db = in_open_db
+                                best_hlen = in_open_hlen
+                            elif best_oa < 0 and in_today > -1e17:
+                                continue
                         if best_oa >= 0 and best_db >= 0:
                             orig_r = best_oa
                             dest_r = best_db
@@ -1650,6 +1707,13 @@ def stage4_clear_markets_and_trade_kernel(
                         dest_cap = region_stockpile_max[dest_r, sp_idx]
                         if dest_cap > 0.0:
                             room = max(0.0, dest_cap - region_stockpile[dest_r, sp_idx])
+                            if inbound_aware != 0:
+                                room = load_that_fits(
+                                    qty, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
+                                    edge_capacity_max, in_booked, gid, in_first[dest_r, sp_idx], in_after, in_land, escrow_qty,
+                                    region_stockpile[dest_r, sp_idx], dest_cap, in_util[dest_r, sp_idx], in_other[dest_r, sp_idx],
+                                    in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
+                                )
                             qty = min(qty, room)
                             if qty < 1e-6:
                                 continue
@@ -1717,6 +1781,12 @@ def stage4_clear_markets_and_trade_kernel(
                     if slot >= 0:
                         if is_strat_g:
                             region_stockpile[orig_r, sp_idx] -= qty
+                            if inbound_aware != 0:  # P1: counted at once by whatever asks later this week
+                                in_land[slot] = landing_of(
+                                    qty, gid, current_week, path_buf, hlen, edge_transit_weeks, edge_synodic_weeks,
+                                    edge_window_offset, edge_capacity_max, in_booked, 1,
+                                )
+                                put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
                         else:
                             # Unconsumed export cargo leaves local general pool into IN_TRANSIT escrow
                             tick_goods_consumed[gid] -= qty
@@ -1830,6 +1900,7 @@ def stage4_clear_markets_and_trade(
         n_cproj = int(cproj_market.shape[0])
         assert cproj_good_ids is not None and cproj_order_qty is not None and cproj_alloc_qty is not None and cproj_escrow_cash is not None
 
+    ahead = look_ahead(state)  # P1 comparison (OFF: zeros that are never read)
     next_id = stage4_clear_markets_and_trade_kernel(
         state.current_week,
         state.country_id.shape[0],
@@ -1963,5 +2034,16 @@ def stage4_clear_markets_and_trade(
         customs.dispatch_free_qty,
         customs.cet_charged,
         customs.waived_export,
+        ahead.on,
+        ahead.land,
+        ahead.first,
+        ahead.after,
+        ahead.util,
+        ahead.other,
+        ahead.made,
+        ahead.site,
+        ahead.left,
+        ahead.lead,
+        ahead.booked,
     )
     state.escrow_next_cargo_id = int(next_id)

@@ -7,6 +7,11 @@ nobody, adopted by nothing: ``m5b_supply_trial=None`` (or no ``ETS_M5B_SUPPLY_TR
                          flight, at the week it really lands there, lasts through every week until after the next delivery
   AB  both
 
+A third part is compared under names of its own, never mixed into the three above (ETS-M5B-P1-INBOUND-AWARE-COMPARISON-R1):
+
+  P1  trade between two markets asks how much room a store will have in the week the load lands, not today
+      (game.economy.inbound). P1A, P1B, P1AB: the same together with the part(s) above.
+
 What A may not do: it asks for goods and nothing else. The market stage sells, loads, charges and sends exactly as before (same
 owner or market, the seller's keep-back share, first-leg window and capacity, treasury without debt, a free cargo slot), in its
 own order of regions; a base gets no turn before anybody. So one cargo is one payment, one id and one settlement as always.
@@ -42,6 +47,7 @@ from game.space import settlement as _settle
 ENV_FLAG = "ETS_M5B_SUPPLY_TRIAL"
 KEY = "supply_trial"
 MODES = ("A", "B", "AB")
+P1_MODES = ("P1", "P1A", "P1B", "P1AB")
 PART_SHARE = 0.25       # TODO(balance) smallest load A sends, as a share of the smallest load without A (a quarter store)
 FREE_SLOT_SHARE = 0.2   # TODO(balance) A sends a load smaller than that only while this share of the cargo table is free (the Earth stores' keep-back share)
 _NUMBERS = {"part_share": PART_SHARE, "free_slot_share": FREE_SLOT_SHARE}
@@ -56,7 +62,7 @@ WHY = ("NO_PERMIT", "NO_SOURCE", "NO_ROUTE", "TAKEN", "WINDOW", "CAPACITY", "FUN
 
 # ------------------------------------------------------------------------------------------------ switch
 def setting(value: Any) -> dict | None:
-    """``value``: None (reads the environment), "" / "off", "A", "B", "AB", or a dict with "mode" and other numbers."""
+    """``value``: None (reads the environment), "" / "off", "A", "B", "AB", "P1"..., or a dict with "mode" and other numbers."""
     if value is None:
         value = os.environ.get(ENV_FLAG, "")
     if value in ("", "off", False):
@@ -68,7 +74,7 @@ def setting(value: Any) -> dict | None:
 
 
 def valid(d: Any) -> bool:
-    return isinstance(d, dict) and set(d) == {"mode", *_NUMBERS} and d["mode"] in MODES and all(
+    return isinstance(d, dict) and set(d) == {"mode", *_NUMBERS} and d["mode"] in MODES + P1_MODES and all(
         isinstance(d[k], float) and 0.0 < d[k] <= 1.0 for k in _NUMBERS)
 
 
@@ -78,6 +84,10 @@ def _trial(state) -> dict:
 
 def orders_ahead(state) -> bool:
     return "A" in _trial(state).get("mode", "")
+
+
+def counts_inbound(state) -> bool:
+    return _trial(state).get("mode", "").startswith("P1")
 
 
 def covers(state) -> bool:
