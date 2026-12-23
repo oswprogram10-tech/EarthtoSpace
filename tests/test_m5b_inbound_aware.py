@@ -356,3 +356,26 @@ def test_the_landing_foreseen_for_a_load_being_sent_is_the_one_the_cargo_rule_gi
     assert len(far) > 100 and all(d == 0 for n, d in diff if n == 1), (len(diff), len(far))
     # not always the same: a new cargo may stand in a row before older ones and board a crowded leg first (existing rule)
     assert sum(d == 0 for d in far) > 0.8 * len(far) and sum(d > 2 for d in far) < 0.02 * len(far), (len(far), sorted(set(far)))
+
+
+def test_a_closed_leg_loses_the_cargo_pays_the_buyer_back_once_and_p1_sends_nothing_into_it(before):
+    core = _mode(before, "P1")
+    st = core.state
+    mars, last = st.region_code_to_idx["mars_arcadia"], int(st.escrow_next_cargo_id)
+    way = _to(st, mars)
+    legs = np.unique([int(st.escrow_path_edges[i, st.escrow_path_len[i] - 1]) for i in way])
+    flying, capacity, resumed = set(st.escrow_cargo_id[way].tolist()), st.edge_capacity_max[legs].copy(), 0
+    with Receipts(st) as rec:
+        for week in range(160):
+            st.edge_capacity_max[legs] = 0.0 if week < 20 else capacity
+            money = float(st.total_system_money())
+            _week(core)
+            assert float(st.total_system_money()) - money - float(st.tick_money_minted) + float(st.tick_money_burned) == pytest.approx(0.0, abs=1e-2)
+            assert (st.region_stockpile >= -1e-9).all() and (st.country_treasury >= -1e-6).all()
+            # another seller may still fill the room over a leg that is open; over the closed one nobody sends
+            new = sum(int(st.escrow_cargo_id[i]) >= last and bool(np.isin(st.escrow_path_edges[i, :st.escrow_path_len[i]], legs).any()) for i in _to(st, mars))
+            assert week >= 20 or new == 0
+            resumed += new > 0
+    gone = {k: x for k, x in rec.ended.items() if x.lost > 0.0}
+    assert not rec.errors and set(gone) & flying and resumed > 0
+    assert all(x.accepted == 0.0 and x.refund > 0.0 and x.paid_out == 0.0 for x in gone.values())
