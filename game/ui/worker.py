@@ -17,7 +17,9 @@ from game.core.commands import (
     CancelReliefOrderCommand,
     Command,
     PlaceReliefOrderCommand,
+    ReleaseRegionCommand,
     RenameRegionCommand,
+    ResolveIndependenceCommand,
     SelectTechCommand,
     SettlementCommand,
     SplitRegionCommand,
@@ -34,9 +36,11 @@ def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
     """ETS-M5A-CIVIL-JOURNAL-R2: put the worker's load generation into the journal view (OFF: diff unchanged).
     ETS-M5B-SHACKLETON-SUPPLY-R1: the same into the supply view, so its weekly readings restart after a load.
     ETS-M5B-FIRST-SETTLEMENT-R2: the same for the settlement view. ETS-M45-CIVIL-CLOSEOUT-R3: likewise into the
-    relief view; ETS-M45-R7-LOAD-BOUNDARY: into the region edit windows' facts (each OFF: diff unchanged)."""
+    relief view; ETS-M45-R7-LOAD-BOUNDARY: into the region edit windows' facts (each OFF: view unchanged).
+    ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2: always into the diff itself, so a screen knows which game it shows."""
     import dataclasses
 
+    diff = dataclasses.replace(diff, timeline=int(timeline))
     if getattr(diff, "supply", None) is not None:
         diff = dataclasses.replace(diff, supply=dataclasses.replace(diff.supply, timeline=int(timeline)))
     if getattr(diff, "journal", None) is not None:
@@ -120,8 +124,8 @@ class SimWorker(QThread):
         self._final_save_errors: list[tuple[str, str]] = []  # (path, reason) of saves that failed once a stop was asked
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
         # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
-        # settlement orders (M5B R2) and construction orders from the window (M5B R4) carry it; other commands keep
-        # their existing queue semantics.
+        # settlement orders (M5B R2), construction orders from the window (M5B R4), region releases and independence
+        # crisis answers from the window (M5C) carry it; other commands keep their existing queue semantics.
         self._timeline = 0
         self.last_refusal = ""  # the last "... 거부 — ..." text sent through status_message
 
@@ -245,6 +249,24 @@ class SimWorker(QThread):
                                  " — 불러온 게임에서 창을 다시 여세요")
         return [c for c in cmds if not stale(c)]
 
+    def _drop_stale_independence_commands(self, cmds: list[Command]) -> list[Command]:
+        """ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: a region release or independence crisis answer ordered in a game that a
+        successful load has since replaced (its timeline is older) is dropped and reported, never applied to the loaded
+        game (where the same region number can be another region). A failed or cancelled load changes no timeline, so the
+        running game's orders are kept; commands without a timeline (-1: not from the window) and every other command
+        are kept as before."""
+
+        def stale(c: Command) -> bool:
+            return isinstance(c, (ReleaseRegionCommand, ResolveIndependenceCommand)) \
+                and int(c.timeline) >= 0 and int(c.timeline) != self._timeline
+
+        n = sum(1 for c in cmds if stale(c))
+        if not n:
+            return cmds
+        self.status_message.emit(f"불러오기 전 게임에서 낸 해방·독립 협상 명령 {n}건은 불러온 게임에 적용하지 않았습니다"
+                                 " — 필요하면 불러온 게임에서 다시 내리세요")
+        return [c for c in cmds if not stale(c)]
+
     def request_save(self, path: str | Path) -> bool:
         """Queue a manual save (written after the step in progress, once, in the order accepted). The same path asked again
         before it is written stays one request; a different path is a second request and is also written. False: the thread
@@ -339,6 +361,7 @@ class SimWorker(QThread):
         player_cmds = self._drop_stale_journal_acks(self._drain_commands())
         player_cmds = self._drop_stale_upgrades(player_cmds)
         player_cmds = self._drop_stale_edit_commands(self._drop_stale_relief_commands(player_cmds))
+        player_cmds = self._drop_stale_independence_commands(player_cmds)
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 

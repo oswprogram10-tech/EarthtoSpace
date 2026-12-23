@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from game.core.commands import BuildModuleCommand, SettlementCommand
 from game.space.settlement import reason_text
 from game.ui.construction_press import ConstructionPressGuard
+from game.ui.stale_input import ReplacedViewGate
 
 PROF_CHOICES = ((2, "노동자"), (3, "광부"), (4, "기계 기술자"), (6, "엔지니어"))
 HAB_KEY = "building.space_hab_module"
@@ -91,6 +92,9 @@ class SettlementTab(QWidget):
         # R5/R6: the load generation of the button's physical press, kept until release
         self._hab_guard = ConstructionPressGuard(
             self.hab_btn, lambda: None if self._view is None else int(self._view.timeline))
+        # ETS-M5C-CONSTRUCTION-VIEW-SAFETY-R1: a click that waited while a load replaced the game orders no module there
+        self._hab_gate = ReplacedViewGate(
+            self, (self.hab_btn,), lambda: None if self._view is None else int(self._view.timeline))
         self.hab_btn.pressed.connect(self._on_build_hab_pressed)
         self.hab_btn.clicked.connect(self._on_build_hab)
         hab_l.addWidget(self.hab_lbl)
@@ -197,6 +201,7 @@ class SettlementTab(QWidget):
             return
         if self._timeline is not None and int(view.timeline) != self._timeline:
             self._reset_form()  # R2: another save was loaded: nothing filled or clicked on the old game carries over
+            self._hab_gate.expect(int(view.timeline))
         self._timeline = int(view.timeline)
         if self._pending is not None and self._pending != (int(view.week), int(view.next_id)):
             self._pending = None
@@ -240,6 +245,7 @@ class SettlementTab(QWidget):
         self.rule_lbl.setText(view.rule_text)
         self._refresh_cancel()
         self._refresh_preview()
+        self._hab_gate.arrived()
 
     def _reset_form(self) -> None:
         """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values.

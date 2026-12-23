@@ -1,0 +1,88 @@
+{
+ "schema": "ets-acceptance-expected/1",
+ "case": "pair-mismatch",
+ "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "stage_manifest": {
+   "source_commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+   "source_tree": "eaf2ff75e587f4a19b12813f499fe1c2c680a81d",
+   "tree_sha256": "26de7e5592ba16b481b114be841722d6e19754ecadd0cd680a8a468977b82134",
+   "files": 205
+  },
+  "stage_manifest_sha256": "1d417ff5abdfa6deb3364e00089bb646b784e51ded40c48942cd7dd4ba54bad6"
+ },
+ "package_problems": [],
+ "bundle_problems": [
+  "changed: assets/sky/s32_source_catalog.json"
+ ],
+ "sky_env": [
+  "EARTHTOSPACE_SKY_SATELLITES"
+ ],
+ "not_verified": [],
+ "sky_case": {
+  "case": "pair-mismatch",
+  "kernel_dir_set": false,
+  "satellite_dir_set": false,
+  "satellite_switch": true,
+  "kernel_status": {
+   "code": "DIR_NOT_SET",
+   "files": {
+    "de440.bsp": "UNCHECKED",
+    "pck00011.tpc": "UNCHECKED",
+    "moon_pa_de440_200625.bpc": "UNCHECKED",
+    "moon_de440_250416.tf": "UNCHECKED"
+   }
+  },
+  "base_reason": "천체력 자료(JPL 커널) 폴더가 지정되지 않음",
+  "satellite_state": "NO_BASE",
+  "satellite_reason": "켜짐 · 기본 천체력(DE440 등 4개 파일)이 없어 위성도 그리지 않음",
+  "satellite_files": {},
+  "report_text_sha256": "32a064bb7275d4ef8559d16827289da935a320f2eabfc103ee4fdac589e6e7de",
+  "dates": [
+   {
+    "tdb": "1836-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "1957-10-04",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2035-01-01",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2100-12-31",
+    "dated_bodies": 0,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   }
+  ],
+  "families": {
+   "mar099.bsp": 2,
+   "jup365.bsp": 4,
+   "sat441.bsp": 7,
+   "ura184_part-3.bsp": 5,
+   "nep098_part-1.bsp": 1
+  },
+  "base_present": false,
+  "problems": []
+ }
+}

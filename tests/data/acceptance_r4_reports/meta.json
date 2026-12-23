@@ -1,0 +1,52 @@
+{
+ "_about": "Real self-test reports of a frozen Linux build (PyInstaller 6.22.3) of commit 1b38f89 on this branch (acceptance R4), written by tools/ci_celestial_acceptance.judged_run in a fresh sandbox each: none, base and full (official kernels), pair-mismatch with and without the base kernels, the layout refusal M3 (manifest only under _internal) and the independent review's twin (this build's STAGE_MANIFEST.json next to the EXE, the 8215aa9 build's under _internal). Each <name>.expected.json is the evidence this checker computed from the package folder, git and a source recomputation - never from the report. Folder paths are redacted; nothing else is edited.",
+ "K00-none": {
+  "case": "none",
+  "nonce": "d4461cefd3174a4aa14c8139dd6d5073",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "K01-base": {
+  "case": "base",
+  "nonce": "fa818c46faad4e47bfc53f5d7640ed64",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "K02-full": {
+  "case": "full",
+  "nonce": "5763992c0b834113b57d7923f8f5c044",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "K09-pair-mismatch": {
+  "case": "pair-mismatch",
+  "nonce": "d6763ae7ab514042a2dee90a4fa2d54d",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "K10-pair-mismatch": {
+  "case": "pair-mismatch",
+  "nonce": "2efbd7a3a60d4bd990b298623458a81a",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "TWIN-candidate-top-old-internal": {
+  "case": "none",
+  "nonce": "9e7ed4c2ad9e4ec3b80036385ab9df2c",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": "PASS"
+ },
+ "M3": {
+  "case": "none",
+  "nonce": "eb67d791ac064213845a6f7b69246d66",
+  "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+  "exe_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "verdict": null
+ }
+}

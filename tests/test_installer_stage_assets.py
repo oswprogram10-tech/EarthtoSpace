@@ -212,9 +212,9 @@ def test_policy_file_is_complete_and_conservative():
 def test_every_tracked_asset_of_this_commit_is_classified_and_nothing_forbidden_is_tracked():
     pl = sra.plan("HEAD", sra.load_policy(POLICY), ROOT)
     assert pl["unclassified"] == [] and pl["missing_required"] == []
-    # a tracked GLB, kernel or personal file would be listed here; the only entry is the explicitly NOT_APPROVED source catalog
-    assert pl["excluded"] == [{"path": "assets/sky/s32_ext_manifest.json", "reason": "NOT_APPROVED:s32-ext-manifest"},
-                              {"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"}]
+    # a tracked GLB, kernel or personal file would be listed here. Celestial metadata R1: the two S32 metadata files, the only
+    # entries before, are now staged with pinned bytes, so nothing tracked under the roots is excluded
+    assert pl["excluded"] == []
     tracked = set(subprocess.run(["git", "ls-files", "--", "assets", "data", "game/themes/builtin"], cwd=ROOT, capture_output=True, text=True,
                                  check=True).stdout.split("\n")) - {""}
     staged = {p for p, _, _ in pl["staged"]}
@@ -337,21 +337,29 @@ def test_body_id_table_is_allowed_by_exact_path_only(tmp_path):
         _stage(repo, tmp_path / "strict", strict=True)
 
 
-def test_source_catalog_is_refused_by_name_and_a_renamed_copy_is_not_approved_either(tmp_path):
-    repo = _repo(tmp_path, {**GOOD, "assets/sky/s32_source_catalog.json": b'{"redistribution":"NOT_APPROVED"}', "assets/sky/renamed_catalog.json": b"{}",
+def test_a_source_catalog_with_other_bytes_than_pinned_stops_staging_and_a_renamed_copy_is_not_approved(tmp_path):
+    # celestial metadata R1 (was: refused by name): only the exact pinned bytes may be staged; other bytes stop the whole run,
+    # strict or not, and nothing is written
+    repo = _repo(tmp_path, {**GOOD, "assets/sky/s32_source_catalog.json": b'{"redistribution":"NOT_APPROVED"}',
                             "assets/sky/kernel_manifest.json": b'{"redistribution":"NOT_APPROVED"}'})
-    m = _stage(repo, tmp_path / "out", strict=False)
-    assert {"path": "assets/sky/s32_source_catalog.json", "reason": "NOT_APPROVED:s32-source-catalog"} in m["excluded"]
+    with pytest.raises(sra.StageError, match="pinned in the policy"):
+        _stage(repo, tmp_path / "out", strict=False)
+    assert not (tmp_path / "out").exists()
+    (tmp_path / "b").mkdir()
+    repo2 = _repo(tmp_path / "b", {**GOOD, "assets/sky/renamed_catalog.json": (ROOT / "assets/sky/s32_source_catalog.json").read_bytes(),
+                                   "assets/sky/kernel_manifest.json": b'{"redistribution":"NOT_APPROVED"}'})
+    m = _stage(repo2, tmp_path / "out2", strict=False)
     staged = {f["path"] for f in m["files"]}
-    assert "assets/sky/s32_source_catalog.json" not in staged and "assets/sky/renamed_catalog.json" not in staged
+    assert "assets/sky/renamed_catalog.json" not in staged  # the same bytes under another name are not approved
     assert "assets/sky/kernel_manifest.json" in staged and m["unclassified"] == ["assets/sky/renamed_catalog.json"]
 
 
-def test_real_tree_stages_the_id_table_and_neither_the_source_catalog_nor_the_development_notes():
+def test_real_tree_stages_the_id_table_and_the_sky_metadata_and_not_the_development_notes():
     pl = sra.plan("HEAD", sra.load_policy(POLICY), ROOT)
     staged = {p for p, _, _ in pl["staged"]}
     assert "assets/bodies/body_asset_ids.json" in staged and "assets/manifest/detail_map_assets.json" in staged
-    assert "assets/sky/s32_source_catalog.json" not in staged and "assets/sky/kernel_manifest.json" in staged
+    # celestial metadata R1 (was: the source catalog NOT staged): both S32 metadata files are staged, next to the kernel list
+    assert {"assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json", "assets/sky/kernel_manifest.json"} <= staged
     assert pl["unclassified"] == []  # --strict passes on this commit
 
 
@@ -409,20 +417,21 @@ def test_a_crlf_checkout_of_the_policy_file_does_not_change_the_manifest(tmp_pat
     assert ma == mb  # only the policy's file name differs between the two runs
 
 
-def test_the_s32_external_kernel_list_is_excluded_by_exact_path_and_a_renamed_copy_is_unclassified(tmp_path):
+def test_the_s32_external_kernel_list_with_other_bytes_stops_staging_and_a_renamed_copy_is_unclassified(tmp_path):
+    # celestial metadata R1 (was: excluded by exact path): staged only with the exact pinned bytes
     ext = {"assets/sky/s32_ext_manifest.json": b'{"redistribution":"NOT_APPROVED","files":{}}'}
     repo = _repo(tmp_path, {**GOOD, **ext})
     out = tmp_path / "s"
-    m = sra.stage(out, "HEAD", POLICY, True, cwd=repo)
-    assert {"path": "assets/sky/s32_ext_manifest.json", "reason": "NOT_APPROVED:s32-ext-manifest"} in m["excluded"]
-    assert not (out / "assets" / "sky" / "s32_ext_manifest.json").exists()
+    with pytest.raises(sra.StageError, match="pinned in the policy"):
+        sra.stage(out, "HEAD", POLICY, True, cwd=repo)
+    assert not out.exists()
     (tmp_path / "b").mkdir()
     repo2 = _repo(tmp_path / "b", {**GOOD, "assets/sky/s32_ext_manifest_copy.json": ext["assets/sky/s32_ext_manifest.json"]})
     with pytest.raises(sra.StageError):
         sra.stage(tmp_path / "s2", "HEAD", POLICY, True, cwd=repo2)  # not listed, so strict staging refuses
 
 
-def test_real_tree_the_ext_manifest_is_tracked_here_and_never_staged():
+def test_real_tree_the_ext_manifest_is_tracked_here_and_still_says_its_kernels_are_not_redistributed():
     out = subprocess.run(["git", "ls-files", "assets/sky/s32_ext_manifest.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
     if not out:
         pytest.skip("this checkout does not track the S32 ext manifest")

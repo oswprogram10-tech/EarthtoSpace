@@ -5,7 +5,12 @@ Reads the real bytes of every file under the payload folder (the folder Inno Set
 it holds
   * a build-time Numba cache file (``*.nbc``, ``*.nbi``) or a ``numba_cache`` folder: they record the builder's absolute source
     paths and are never reused on another machine;
-  * a 3D model, ephemeris kernel or the explicitly NOT_APPROVED source catalog (same list as the packaged self-test);
+  * a 3D model or ephemeris kernel: any path matching a ``never`` rule of build/release_assets_policy.json (the stage contract:
+    ``*.glb``, ``*.tf``, ``*.tm``, ``*/kernels/*`` ...), read from that file so the audit and the stager always refuse the same
+    names; the packaged self-test carries a copy that a test keeps equal;
+  * S32 sky metadata that does not agree with itself: when ``assets/sky/s32_ext_manifest.json`` is in the payload, the
+    catalogue ``s32_source_catalog.json`` must sit next to it with exactly the SHA-256 the manifest names (celestial
+    metadata R1: both ship, the dated sky refuses a mismatch at run time, so a mismatch here is refused before packing);
   * a developer-only Python package (the pyproject [dev] extra: PyYAML, pytest, pyshp), as a file or folder of the package
     (``_internal/yaml/``, ``_yaml.*.pyd``, ``PyYAML-*.dist-info``) or as a frozen module in the EXE (where PyInstaller is
     importable). A library that imports one only optionally makes PyInstaller bundle it whenever it is installed in the build
@@ -32,8 +37,31 @@ import re
 import sys
 from pathlib import Path
 
-FORBIDDEN_SUFFIXES = (".nbc", ".nbi", ".glb", ".gltf", ".blend", ".bsp", ".bpc", ".bds", ".dsk", ".tpc", ".tls")
-FORBIDDEN_NAMES = ("s32_source_catalog.json", "s32_ext_manifest.json")
+POLICY_PATH = Path(__file__).resolve().parents[1] / "build" / "release_assets_policy.json"
+BUILD_CACHE_SUFFIXES = (".nbc", ".nbi")
+
+
+def never_patterns(policy: dict | None = None) -> tuple[str, ...]:
+    """Every pattern of the stage contract's ``never`` rules (lower case, policy order): models and kernels."""
+    policy = policy if policy is not None else json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    return tuple(p.lower() for rule in policy["never"] for p in rule["patterns"])
+
+
+NEVER_PATTERNS = never_patterns()
+FORBIDDEN_SUFFIXES = BUILD_CACHE_SUFFIXES + tuple(p[1:] for p in NEVER_PATTERNS if p.startswith("*.") and "/" not in p)
+
+
+def never_match(rel: str, patterns: tuple[str, ...] = NEVER_PATTERNS) -> str | None:
+    """The first ``never`` pattern a payload path matches, with the stager's own rule (file name or whole path, any case)."""
+    low = rel.lower()
+    base = low.rsplit("/", 1)[-1]
+    for pat in patterns:
+        if fnmatch.fnmatchcase(base, pat) or fnmatch.fnmatchcase(low, pat):
+            return pat
+    return None
+FORBIDDEN_NAMES: tuple[str, ...] = ()  # celestial metadata R1: the S32 catalogue and external manifest ship (policy groups)
+SKY_MANIFEST = "assets/sky/s32_ext_manifest.json"
+SKY_CATALOG = "assets/sky/s32_source_catalog.json"
 FORBIDDEN_DIRS = ("numba_cache",)
 # Top-level import names and distribution names of the developer-only packages (pyproject [project.optional-dependencies] dev).
 # The game never imports them; tests do. build/build_windows.ps1 excludes yaml/_yaml explicitly; this list refuses any of them.
@@ -211,6 +239,29 @@ def inspect_pyz(payload: Path, needles: list[tuple[str, bytes]]) -> dict:
     return {"status": "inspected", "modules": modules, "hits": hits, "by_module": by_module, "names": names}
 
 
+def sky_metadata_problems(payload: Path) -> list[dict]:
+    """The external manifest pins the catalogue's SHA-256; a payload holding one without the matching other is refused.
+    Looked for at the top of the payload and under _internal (PyInstaller's data folder)."""
+    out = []
+    for base in (payload, payload / "_internal"):
+        man, cat = base / SKY_MANIFEST, base / SKY_CATALOG
+        rel = "" if base == payload else "_internal/"
+        if not man.is_file():
+            if cat.is_file():
+                out.append({"path": rel + SKY_CATALOG, "why": "S32 catalogue without its external manifest (the dated sky needs both)"})
+            continue
+        try:
+            want = json.loads(man.read_text(encoding="utf-8"))["catalogue"]["sha256"]
+        except Exception as exc:  # noqa: BLE001
+            out.append({"path": rel + SKY_MANIFEST, "why": f"S32 external manifest unreadable ({type(exc).__name__})"})
+            continue
+        if not cat.is_file():
+            out.append({"path": rel + SKY_MANIFEST, "why": "S32 external manifest without the catalogue it pins"})
+        elif hashlib.sha256(cat.read_bytes()).hexdigest() != want:
+            out.append({"path": rel + SKY_CATALOG, "why": "S32 catalogue bytes differ from the SHA-256 its external manifest pins"})
+    return out
+
+
 def dev_only_file(rel: str) -> str | None:
     """The developer-only package a payload path belongs to (top level of the package or of _internal), else None."""
     parts = rel.split("/")
@@ -262,8 +313,10 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
             if p.name in FORBIDDEN_DIRS:
                 forbidden.append({"path": rel + "/", "why": "build-time cache folder"})
             continue
-        if p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name in FORBIDDEN_NAMES:
-            forbidden.append({"path": rel, "why": "not approved for the package" if p.suffix.lower() not in (".nbc", ".nbi") else "build-time Numba cache file"})
+        if p.suffix.lower() in BUILD_CACHE_SUFFIXES:
+            forbidden.append({"path": rel, "why": "build-time Numba cache file"})
+        elif never_match(rel) or p.name in FORBIDDEN_NAMES:
+            forbidden.append({"path": rel, "why": f"not approved for the package (stage contract never-rule {never_match(rel) or p.name})"})
         dev = dev_only_file(rel)
         if dev:
             forbidden.append({"path": rel, "why": f"developer-only Python package ({dev}): a test dependency, never part of the game"})
@@ -277,6 +330,7 @@ def audit(payload: Path, root: Path | None = None, extra: list[str] | None = Non
                 token_hits.append({"path": rel, "kind": kind, "count": n})
         if adv:
             advisory.append({"path": rel, "count": adv})
+    forbidden.extend(sky_metadata_problems(payload))
     pyz = inspect_pyz(payload, needles) if inspect else {"status": "skipped", "modules": 0, "hits": {}, "by_module": {}}
     for top, n in sorted(dev_only_modules(pyz.get("names", [])).items()):
         forbidden.append({"path": f"(frozen module) {top}", "why": f"developer-only Python package ({top}, {n} frozen module(s)) in the EXE"})

@@ -1,0 +1,90 @@
+{
+ "schema": "ets-acceptance-expected/1",
+ "case": "pair-mismatch",
+ "commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+ "build": {
+  "frozen": true,
+  "executable_name": "EarthtoSpace",
+  "executable_sha256": "c1e2057e7a8dbff0e8c53548276dc602295a6d34460694a2e924c8a8fd123362",
+  "stage_manifest": {
+   "source_commit": "1b38f89392078a36ee60b0c5fbf3c72caeaedd59",
+   "source_tree": "eaf2ff75e587f4a19b12813f499fe1c2c680a81d",
+   "tree_sha256": "26de7e5592ba16b481b114be841722d6e19754ecadd0cd680a8a468977b82134",
+   "files": 205
+  },
+  "stage_manifest_sha256": "1d417ff5abdfa6deb3364e00089bb646b784e51ded40c48942cd7dd4ba54bad6"
+ },
+ "package_problems": [],
+ "bundle_problems": [
+  "changed: assets/sky/s32_source_catalog.json"
+ ],
+ "sky_env": [
+  "EARTHTOSPACE_SKY_KERNEL_DIR",
+  "EARTHTOSPACE_SKY_SATELLITES",
+  "EARTHTOSPACE_SKY_SATELLITE_DIR"
+ ],
+ "not_verified": [],
+ "sky_case": {
+  "case": "pair-mismatch",
+  "kernel_dir_set": true,
+  "satellite_dir_set": true,
+  "satellite_switch": true,
+  "kernel_status": {
+   "code": "READY",
+   "files": {
+    "de440.bsp": "OK",
+    "pck00011.tpc": "OK",
+    "moon_pa_de440_200625.bpc": "OK",
+    "moon_de440_250416.tf": "OK"
+   }
+  },
+  "base_reason": "",
+  "satellite_state": "FAILED",
+  "satellite_reason": "켜짐 · 위성 자료 목록을 확인하지 못해 위성 19개는 그리지 않음: SkyDataUnavailable",
+  "satellite_files": {},
+  "report_text_sha256": "1c74fdb23e0a32e83a843f6c91b9326b934f3e3ad4ca0182c92e4f365837d215",
+  "dates": [
+   {
+    "tdb": "1836-01-01",
+    "dated_bodies": 10,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "1957-10-04",
+    "dated_bodies": 10,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2035-01-01",
+    "dated_bodies": 10,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   },
+   {
+    "tdb": "2100-12-31",
+    "dated_bodies": 10,
+    "moons_drawn": 0,
+    "moon_reasons": {},
+    "evidence": {},
+    "body_evidence": {}
+   }
+  ],
+  "families": {
+   "mar099.bsp": 2,
+   "jup365.bsp": 4,
+   "sat441.bsp": 7,
+   "ura184_part-3.bsp": 5,
+   "nep098_part-1.bsp": 1
+  },
+  "base_present": true,
+  "problems": []
+ }
+}
