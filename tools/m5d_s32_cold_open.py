@@ -10,8 +10,9 @@ entry inside the real event loop:
   warm    closed and opened again in the same process
   cancel  the player cancels after 0.3 s (after the change only: before it, no event is handled during the check)
 Recorded: the longest time the window did not answer (a 2 ms heartbeat), time to the first complete frame, time per
-file (exists, hash, parse), provider, session and page, peak memory, still open mappings, and a SHA-256 over every
-body's position and rotation at five dates, which must be the same before and after.
+file (exists, hash, parse), provider, session and page, the time to close the window and, apart from it, how long the
+process still lives after that, peak memory, still open mappings, and a SHA-256 over every body's position and
+rotation at five dates, which must be the same before and after.
 
 The base files must be the official DE440 set. FIXTURE holds SYNTHETIC satellite files (made-up circles, never real
 positions): official names, sizes and pair lists, own MD5s, with a catalogue and manifest copy that names them. They
@@ -282,6 +283,7 @@ def child(a: dict) -> dict:
     sys.path.insert(0, str(ROOT / "tools"))
     from proc_memory import measure
     rep["memory"] = measure()
+    rep["ended_at"] = time.time()  # the window is gone; sample() measures how long the process outlives it
     return rep
 
 
@@ -313,6 +315,7 @@ def sample(tree: Path, a: dict, drop: bool) -> dict:
     if not Path(rep["module"]).is_relative_to(tree):
         raise RuntimeError(f"measured {rep['module']}, not {tree}")
     rep["process_exit"] = p.returncode
+    rep["process_end_ms"] = (time.time() - rep["ended_at"]) * 1000.0
     return rep
 
 
@@ -343,6 +346,8 @@ def run(a) -> int:
         for step in ("exists", "hash", "parse", "provider"):
             for name in sorted({m[1] for m in r[0]["marks"] if m[0] == step}):
                 d[f"{step} {name}".strip()] = stat([sum(m[2] for m in x["marks"] if m[:2] == [step, name]) for x in r])
+        d["window_close_ms"] = stat([x["close_ms"] for x in r])
+        d["process_end_after_close_ms"] = stat([x["process_end_ms"] for x in r])
         d["memory_peak_mib"] = stat([x["memory"].get("peak_mib", 0.0) for x in r])
     rep["ms"]["after"]["cold.block_while_checking_ms"] = stat([x["cold"]["block_while_checking_ms"] for x in raw["after"]])
     for k in ("check_ms", "session_ms", "page_ms"):
