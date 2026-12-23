@@ -574,13 +574,111 @@ def test_evidence_rules_for_zero_and_empty_groups():
            "per_person_week": {"ledger_received": 0.0, "need_before_cash_cap": 0.0, "basket_spent": 0.0},
            "received_over_need": None, "spent_over_need": None}
     ev = la._Ev("ON")
-    la._group_row_ev(ev, row, "r", need_ok=True)  # a need of 0 is a value; its ratios are null
+    la._group_row_ev(ev, row, "r", need_ok=True, ledger=True)  # a need of 0 is a value; its ratios are null
     assert ev.probs == []
-    la._group_row_ev(ev, dict(row, received_over_need=0.0), "r", need_ok=True)
+    la._group_row_ev(ev, dict(row, received_over_need=0.0), "r", need_ok=True, ledger=True)
     assert ev.probs
     ev = la._Ev("ON")
-    la._group_row_ev(ev, dict(row, need_before_cash_cap=None), "r", need_ok=True)
+    la._group_row_ev(ev, dict(row, need_before_cash_cap=None), "r", need_ok=True, ledger=True)
     assert ev.probs
+    ev = la._Ev("ON")  # R6: with no ledger, ledger money must be 0 (0 is the value, not a missing one)
+    la._group_row_ev(ev, row, "r", need_ok=True, ledger=False)
+    assert ev.probs == []
+    paid = dict(row, ledger_income=dict(row["ledger_income"], wage=5.0), ledger_received_total=5.0, ledger_net=5.0,
+                per_person_week=dict(row["per_person_week"], ledger_received=0.5))
+    la._group_row_ev(ev, paid, "r", need_ok=True, ledger=True)
+    assert ev.probs == []
+    la._group_row_ev(ev, paid, "r", need_ok=True, ledger=False)
+    assert ev.probs
+
+
+# ---- R6 (Windows R5 review P2): cross-consistency of the evidence, strict reading ------------------------------
+import livelihood_parity_mutations as lpm  # noqa: E402
+
+
+@pytest.mark.parametrize("case", sorted(lpm.CATALOG))
+@pytest.mark.parametrize("ai", ["ai", "noai"])
+def test_parity_rejects_every_case_on_real_52_week_runs(tmp_path, real52, ai, case):
+    """Windows R5 review: a W52 report without ledger but with its income, zeroed non-checkpoint weekly rows, empty
+    country/profession breakdowns under a real population, a list as a traced UID's profession (a crash), a copied
+    report with both week and ledger week moved, NaN in a worst-error entry and duplicate JSON keys all passed or
+    crashed. Every case of the reproduction tool must be a structured rejection on real AI on and AI off runs."""
+    off, on = real52[ai]
+    a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    rc, probs = lpm.parity_of(a, b, tmp_path)
+    assert rc == 1 and probs and all(p.startswith(("OFF:", "ON:")) for p in probs)
+
+
+@pytest.mark.parametrize("case", sorted(lpm.CATALOG))
+def test_parity_rejects_every_case_on_a_real_long_run(tmp_path, long_pair, case):
+    a, b = lpm.CATALOG[case][2](copy.deepcopy(long_pair[0]), copy.deepcopy(long_pair[1]))
+    rc, probs = lpm.parity_of(a, b, tmp_path)
+    assert rc == 1 and probs
+
+
+def test_mutation_tool_reports_every_case(tmp_path, long_pair):
+    res = lpm.run_cases({"w53": long_pair})
+    assert len(res) == 1 + len(lpm.CATALOG) and all(r["ok"] for r in res)
+    assert res[0]["case"] == "unchanged" and res[0]["result"] == "pass"
+
+
+def test_a_malformed_value_is_a_structured_rejection_not_a_crash(long_pair):
+    """UID 3678's profession written as a list made the R5 check raise TypeError."""
+    off, on = copy.deepcopy(long_pair[0]), copy.deepcopy(long_pair[1])
+    on["livelihood"]["52"]["tracked_uids"]["3678"]["profession"] = []
+    probs = la.parity_problems(off, on)
+    assert probs and probs[0].startswith("ON: livelihood[52].tracked_uids.3678.profession")
+    on["livelihood"]["52"]["global"]["people"] = {"x": 1}  # any other type error: still a reported problem
+    assert la.parity_problems(off, on)
+
+
+def test_strict_reading_rejects_duplicate_keys_and_non_finite_numbers(tmp_path, long_pair):
+    with pytest.raises(ValueError, match="duplicate key"):
+        la.load_run_json('{"seed": 1, "seed": 2}')
+    for bad in ('{"x": NaN}', '{"x": Infinity}', '{"x": [1, -Infinity]}'):
+        with pytest.raises(ValueError, match="non-finite"):
+            la.load_run_json(bad)
+    assert la.load_run_json('{"x": 0, "y": null, "z": 0.0}') == {"x": 0, "y": None, "z": 0.0}
+    off, on = long_pair
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text(json.dumps(off), encoding="utf-8")
+    b.write_text('{"seed": -1, ' + json.dumps(on)[1:], encoding="utf-8")  # last-wins would keep the real seed
+    assert la.main(["--parity", str(a), str(b), "--out", str(tmp_path / "r.json")]) == 1
+    assert "duplicate key 'seed'" in json.loads((tmp_path / "r.json").read_text())["problems"][0]
+
+
+def test_evidence_identities_hold_on_real_runs(real52, long_pair):
+    """The identities the check relies on, measured on real files (not assumed)."""
+    for off, on in (*real52.values(), long_pair):
+        R, L, W = on["reports"], on["livelihood"], on["weekly"]
+        for wk in range(1, on["weeks"] + 1):
+            if str(wk - 1) in R:  # the weekly row of week w is the rows the tick started from
+                assert W[wk - 1][1] == R[str(wk - 1)]["global"]["people"]
+        for w, b in L.items():  # the same ledger of the same tick, seen at stage 3 and at the end of the tick
+            for k in la._LEDGER_KINDS:
+                mine = b["global"]["stage7_per1000"][k] * b["global"]["people"] / 1000 \
+                    + b["stage7_to_cohorts_empty_at_stage3"][k]
+                assert mine == pytest.approx(la._ledger_total(R[w], k), rel=1e-12, abs=1e-9)
+        assert la.evidence_problems(on, "ON") == [] and la.evidence_problems(off, "OFF") == []
+
+
+def test_parity_keeps_a_ledger_free_week_0_and_an_absent_traced_uid(tmp_path_factory, tmp_path):
+    """Legitimate sparse data still passes: week 0 has no ledger (all its ledger money is 0, not missing), the need is
+    null at week 0, a traced UID with no row is null, and a long run with a user checkpoint list passes."""
+    d = tmp_path_factory.mktemp("sparse6")
+    off, on = _long_pair(d, "10,52")
+    assert on["reports"]["0"]["ledger_present"] is False
+    assert on["reports"]["0"]["global"]["ledger_received_total"] == 0.0
+    rc, probs = _parity_of(tmp_path, off, on)
+    assert rc == 0 and probs == []
+    common = ["--weeks", "2", "--seed", "42", "--no-ai", "--track-uid", "999999999"]
+    a, b = d / "a.json", d / "b.json"
+    assert la.main(common + ["--no-audit", "--out", str(a)]) == 0
+    assert la.main(common + ["--out", str(b)]) == 0
+    o, n = (json.loads(p.read_text(encoding="utf-8")) for p in (a, b))
+    assert n["livelihood"]["2"]["tracked_uids"] == {"999999999": None}
+    rc, probs = _parity_of(tmp_path, o, n)
+    assert rc == 0 and probs == []
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():

@@ -906,10 +906,12 @@ def run_problems(rep, role: str) -> list[str]:
     return probs
 
 
-# ---- R5: the evidence objects of a run file --------------------------------------------------------------------
-# A run file is checked against what this tool writes. That shows a file is well formed and agrees with itself; it
-# cannot prove that a file was made by a real run (a careful forger can write a consistent file). No cryptographic
-# authenticity is claimed.
+# ---- R5/R6: the evidence objects of a run file ----------------------------------------------------------------
+# A run file is checked against what this tool writes and against the identities that tie its own objects together
+# (a week's report, the next week's weekly row, the checkpoint's livelihood block, the worst errors). That shows a file
+# is well formed, complete and agrees with itself - structural plausibility. It cannot prove that a real run made the
+# file: a careful forger who recomputes every dependent number can write a consistent file. No cryptographic
+# authenticity is claimed; only the hashes and save SHA-256 that both files share are compared as run identity.
 
 _TOP_KEYS_OFF = frozenset({"all_ai", "audit", "checkpoint_save_sha256", "checkpoints", "checks_failed_weeks",
                            "definitions", "final_save_sha256", "hash", "livelihood", "livelihood_problem_checkpoints",
@@ -919,6 +921,30 @@ _TOP_KEYS_ON = _TOP_KEYS_OFF | {"initial_uids", "mass_balance_worst"}
 _LEDGER_KINDS = (*INCOME_KINDS, *PAID_KINDS)
 # the R2 tool wrote ``postorder_undelivered_cause_unsplit`` under its earlier name (renamed in R3, same number)
 _LEGACY_UNDELIVERED = "postorder_supply_shortfall"
+_MB_KEYS = ("goods_max_abs_err", "goods_max_rel_err", "staple_max_abs_err", "money_abs_err", "money_rel_err")
+_ROUND = 5.1e-7  # a weekly value is rounded to 6 decimals: at most half a unit of 1e-6 (plus float noise)
+
+
+class _StrictJSONError(ValueError):
+    pass
+
+
+def _no_dupes(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise _StrictJSONError(f"duplicate key {k!r}")
+        out[k] = v
+    return out
+
+
+def _no_constant(name):
+    raise _StrictJSONError(f"non-finite number {name}")
+
+
+def load_run_json(text: str):
+    """Strict reading of a run file: a repeated key in one object, or NaN / Infinity, is an error (not last-wins)."""
+    return json.loads(text, object_pairs_hook=_no_dupes, parse_constant=_no_constant)
 
 
 def _num(x) -> bool:
@@ -931,6 +957,20 @@ def _nonneg_int(x) -> bool:
 
 def _canon_week(k, weeks: int) -> bool:
     return isinstance(k, str) and k.isdigit() and str(int(k)) == k and 0 <= int(k) <= weeks
+
+
+def _nonfinite(obj, path: str = "file", out: list | None = None) -> list:
+    """Paths of NaN / Infinity anywhere in the file (a file read in memory, not through ``load_run_json``)."""
+    out = [] if out is None else out
+    if isinstance(obj, float) and not math.isfinite(obj):
+        out.append(path)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _nonfinite(v, f"{path}.{k}", out)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            _nonfinite(v, f"{path}[{i}]", out)
+    return out
 
 
 class _Ev:
@@ -969,35 +1009,51 @@ class _Ev:
         if not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
             self.bad(f"{path}.{key}", "must be a list of texts")
 
-    def close(self, a, b, path: str, what: str) -> None:
-        if _num(a) and _num(b) and not _close(float(a), float(b)):
+    def close(self, a, b, path: str, what: str, rel: float = 1e-6) -> None:
+        if not (_num(a) and _num(b)):
+            self.bad(path, f"{what}: {a!r} / {b!r} are not both numbers")
+        elif abs(a - b) > rel * max(1.0, abs(a), abs(b)):
             self.bad(path, f"{what}: {a!r} != {b!r}")
 
 
-def _group_row_ev(ev: _Ev, r, path: str, need_ok: bool) -> None:
+# -- the week report (measure) -----------------------------------------------------------------------------------
+_ROW_SUMS = ("people", "cohorts", "job_slots", "jobs_filled", "cash", "basket_spent", "ledger_received_total",
+             "ledger_net", "need_before_cash_cap")
+
+
+def _row_values(r: dict) -> dict:
+    """The additive figures of a group row (ledger kinds by name)."""
+    out = {k: r[k] for k in _ROW_SUMS if r[k] is not None}
+    out.update({f"ledger_income.{k}": v for k, v in r["ledger_income"].items()})
+    out.update({f"ledger_paid.{k}": v for k, v in r["ledger_paid"].items()})
+    return out
+
+
+def _sum_ev(ev: _Ev, parts: list, whole: dict, path: str, name: str) -> None:
+    w = _row_values(whole)
+    for k, v in w.items():
+        ev.close(sum(_row_values(p)[k] for p in parts), v, f"{path}.{k}", f"sum over {name} differs")
+
+
+def _group_row_ev(ev: _Ev, r, path: str, need_ok: bool, ledger: bool) -> None:
     need = {"people", "cohorts", "job_slots", "jobs_filled", "people_outside_filled_jobs", "outside_status",
             "ledger_income", "ledger_paid", "ledger_received_total", "ledger_net", "need_before_cash_cap",
             "basket_spent", "cash", "per_person_week", "received_over_need", "spent_over_need"}
     if not ev.keys(r, path, need, {"warning"}):
         return
+    n0 = len(ev.probs)
     for k in ("people", "cohorts", "job_slots", "jobs_filled", "people_outside_filled_jobs"):
         ev.nnint(r, k, path)
     if r["outside_status"] not in (STATUS_OUTSIDE_JOBS, STATUS_NO_JOB_SLOTS):
         ev.bad(f"{path}.outside_status", f"unknown status {r['outside_status']!r}")
     for k in ("ledger_received_total", "ledger_net", "basket_spent", "cash"):
         ev.num(r, k, path)
-    if ev.keys(r["ledger_income"], f"{path}.ledger_income", set(INCOME_KINDS)):
-        for k in INCOME_KINDS:
-            ev.num(r["ledger_income"], k, f"{path}.ledger_income")
-        ev.close(sum(v for v in r["ledger_income"].values() if _num(v)), r["ledger_received_total"], path,
-                 "ledger_received_total is not the sum of ledger_income")
-    if ev.keys(r["ledger_paid"], f"{path}.ledger_paid", set(PAID_KINDS)):
-        for k in PAID_KINDS:
-            ev.num(r["ledger_paid"], k, f"{path}.ledger_paid")
-        if _num(r["ledger_received_total"]):
-            ev.close(r["ledger_received_total"] - sum(v for v in r["ledger_paid"].values() if _num(v)),
-                     r["ledger_net"], path, "ledger_net is not received minus paid")
-    # the need exists from week 1 on (stage 3 has not run before it); a need of 0 is a value, not a missing one
+    for k, kinds in (("ledger_income", INCOME_KINDS), ("ledger_paid", PAID_KINDS)):
+        if ev.keys(r[k], f"{path}.{k}", set(kinds)):
+            for kk in kinds:
+                ev.num(r[k], kk, f"{path}.{k}")
+                if _num(r[k][kk]) and r[k][kk] < 0:
+                    ev.bad(f"{path}.{k}.{kk}", "a ledger payment is never negative")
     nd = r["need_before_cash_cap"]
     if need_ok:
         ev.num(r, "need_before_cash_cap", path)
@@ -1016,27 +1072,54 @@ def _group_row_ev(ev: _Ev, r, path: str, need_ok: bool) -> None:
             ev.num(pp, "need_before_cash_cap", f"{path}.per_person_week")
         elif pp["need_before_cash_cap"] is not None:
             ev.bad(f"{path}.per_person_week.need_before_cash_cap", "must be null before week 1")
-    if _nonneg_int(r["people"]) and _nonneg_int(r["jobs_filled"]):
-        if r["people_outside_filled_jobs"] != max(r["people"] - r["jobs_filled"], 0):
-            ev.bad(f"{path}.people_outside_filled_jobs", "is not people minus jobs filled")
-        if ("warning" in r) != (r["people"] < r["jobs_filled"]):
-            ev.bad(f"{path}.warning", "present exactly when jobs filled exceed people")
+    if len(ev.probs) > n0:
+        return
+    # identities of one row (the tool computes each of these from the same sums)
+    ev.close(sum(r["ledger_income"].values()), r["ledger_received_total"], path,
+             "ledger_received_total is not the sum of ledger_income")
+    ev.close(r["ledger_received_total"] - sum(r["ledger_paid"].values()), r["ledger_net"], path,
+             "ledger_net is not received minus paid")
+    ppl = r["people"]
+    for k, src in (("ledger_received", "ledger_received_total"), ("basket_spent", "basket_spent"),
+                   ("need_before_cash_cap", "need_before_cash_cap")):
+        if r[src] is not None:
+            ev.close(pp[k], r[src] / ppl if ppl else 0.0, f"{path}.per_person_week.{k}", "is not the total per person")
+    if need_ok and nd > 0:
+        ev.close(r["received_over_need"], r["ledger_received_total"] / nd, f"{path}.received_over_need", "ratio")
+        ev.close(r["spent_over_need"], r["basket_spent"] / nd, f"{path}.spent_over_need", "ratio")
+    if r["people_outside_filled_jobs"] != max(ppl - r["jobs_filled"], 0):
+        ev.bad(f"{path}.people_outside_filled_jobs", "is not people minus jobs filled")
+    if ("warning" in r) != (ppl < r["jobs_filled"]):
+        ev.bad(f"{path}.warning", "present exactly when jobs filled exceed people")
+    if r["cohorts"] == 0 and (ppl or r["cash"] or r["basket_spent"] or (nd or 0.0)):
+        ev.bad(path, "a group with no cohort holds no people, cash, need or spending")
+    if not ledger and (r["ledger_received_total"] or r["ledger_net"] or any(r["ledger_income"].values())
+                       or any(r["ledger_paid"].values())):
+        ev.bad(path, "holds ledger money although the report says no ledger is present")
 
 
-def _concentration_ev(ev: _Ev, c, path: str, need_ok: bool) -> None:
+def _concentration_ev(ev: _Ev, c, path: str, need_ok: bool, group: dict | None) -> None:
     if not ev.keys(c, path, {"people", "cash", "top10pct_people_cash_share", "top1pct_people_cash_share",
                              "people_share_cash_below_need_before_cap"}):
         return
     ev.nnint(c, "people", path)
     ev.num(c, "cash", path)
-    for k in ("top10pct_people_cash_share", "top1pct_people_cash_share"):
+    shares = ["top10pct_people_cash_share", "top1pct_people_cash_share"]
+    if need_ok:
+        shares.append("people_share_cash_below_need_before_cap")
+    elif c["people_share_cash_below_need_before_cap"] is not None:
+        ev.bad(f"{path}.people_share_cash_below_need_before_cap", "must be null before week 1")
+    for k in shares:
         ev.num(c, k, path)
         if _num(c[k]) and not 0.0 <= c[k] <= 1.0 + 1e-9:
             ev.bad(f"{path}.{k}", "must be a share within 0..1")
-    if need_ok:
-        ev.num(c, "people_share_cash_below_need_before_cap", path)
-    elif c["people_share_cash_below_need_before_cap"] is not None:
-        ev.bad(f"{path}.people_share_cash_below_need_before_cap", "must be null before week 1")
+    if _num(c["top10pct_people_cash_share"]) and _num(c["top1pct_people_cash_share"]) \
+            and c["top1pct_people_cash_share"] > c["top10pct_people_cash_share"] + 1e-12:
+        ev.bad(path, "the richest 1 % cannot hold more than the richest 10 %")
+    if isinstance(group, dict) and _nonneg_int(group.get("people")) and _num(group.get("cash")):
+        if c["people"] != group["people"]:
+            ev.bad(f"{path}.people", "differs from the people of its group row")
+        ev.close(c["cash"], group["cash"], f"{path}.cash", "differs from the cash of its group row")
 
 
 def _week_report_ev(ev: _Ev, key: str, r) -> None:
@@ -1053,18 +1136,23 @@ def _week_report_ev(ev: _Ev, key: str, r) -> None:
     need_ok = wk > 0
     if r["need_computed"] is not need_ok:
         ev.bad(f"{path}.need_computed", f"must be {need_ok} at week {wk}")
-    if not isinstance(r["ledger_present"], bool):
+    ledger = r["ledger_present"]
+    if not isinstance(ledger, bool):
         ev.bad(f"{path}.ledger_present", "must be true or false")
-    elif r["ledger_present"]:
+        return
+    if ledger:
         if r["ledger_week"] != wk - 1 or not _is_int(r["ledger_week"]):  # the ledger of the tick that ended at wk
             ev.bad(f"{path}.ledger_week", f"must be {wk - 1} (got {r['ledger_week']!r})")
     elif r["ledger_week"] is not None:
         ev.bad(f"{path}.ledger_week", "must be null when no ledger is present")
     if r["need_source"] != NEED_SOURCE:
         ev.bad(f"{path}.need_source", "differs from this tool's text")
-    if ev.keys(r["ledger_income_to_empty_cohorts"], f"{path}.ledger_income_to_empty_cohorts", set(_LEDGER_KINDS)):
+    emp, p = r["ledger_income_to_empty_cohorts"], f"{path}.ledger_income_to_empty_cohorts"
+    if ev.keys(emp, p, set(_LEDGER_KINDS)):
         for k in _LEDGER_KINDS:
-            ev.num(r["ledger_income_to_empty_cohorts"], k, f"{path}.ledger_income_to_empty_cohorts")
+            ev.num(emp, k, p)
+            if _num(emp[k]) and (emp[k] < 0 or (not ledger and emp[k] != 0)):
+                ev.bad(f"{p}.{k}", "must be 0 or more, and 0 without a ledger")
     ev.nnint(r, "empty_cohort_rows", path)
     cap = r["capacity"]
     cap_ints = {"job_slots_all", "job_slots_farmer", "jobs_filled_all", "jobs_filled_farmer",
@@ -1076,13 +1164,17 @@ def _week_report_ev(ev: _Ev, key: str, r) -> None:
             ev.nnint(cap, k, f"{path}.capacity")
         for k in sorted(cap_nums):
             ev.num(cap, k, f"{path}.capacity")
-    _group_row_ev(ev, r["global"], f"{path}.global", need_ok)
+
+    def grp(v, p):
+        _group_row_ev(ev, v, p, need_ok, ledger)
+
+    grp(r["global"], f"{path}.global")
     if ev.keys(r["farm_vs_other"], f"{path}.farm_vs_other", {GROUP_FARM, GROUP_OTHER}):
         for g in (GROUP_FARM, GROUP_OTHER):
-            _group_row_ev(ev, r["farm_vs_other"][g], f"{path}.farm_vs_other.{g}", need_ok)
+            grp(r["farm_vs_other"][g], f"{path}.farm_vs_other.{g}")
     if ev.keys(r["by_profession"], f"{path}.by_profession", set(PROF_NAME_BY_ID[:PROFESSION_COUNT])):
         for q, v in sorted(r["by_profession"].items()):
-            _group_row_ev(ev, v, f"{path}.by_profession.{q}", need_ok)
+            grp(v, f"{path}.by_profession.{q}")
     if not isinstance(r["by_country"], dict) or not r["by_country"]:
         ev.bad(f"{path}.by_country", "must be a non-empty object")
     else:
@@ -1090,11 +1182,12 @@ def _week_report_ev(ev: _Ev, key: str, r) -> None:
             p = f"{path}.by_country.{c}"
             if ev.keys(v, p, {"all", GROUP_FARM, GROUP_OTHER, "concentration"}):
                 for g in ("all", GROUP_FARM, GROUP_OTHER):
-                    _group_row_ev(ev, v[g], f"{p}.{g}", need_ok)
-                _concentration_ev(ev, v["concentration"], f"{p}.concentration", need_ok)
+                    grp(v[g], f"{p}.{g}")
+                _concentration_ev(ev, v["concentration"], f"{p}.concentration", need_ok, v["all"])
     if ev.keys(r["concentration"], f"{path}.concentration", {"global", GROUP_FARM, GROUP_OTHER}):
-        for g in ("global", GROUP_FARM, GROUP_OTHER):
-            _concentration_ev(ev, r["concentration"][g], f"{path}.concentration.{g}", need_ok)
+        fo = r["farm_vs_other"] if isinstance(r["farm_vs_other"], dict) else {}
+        for g, row in (("global", r["global"]), (GROUP_FARM, fo.get(GROUP_FARM)), (GROUP_OTHER, fo.get(GROUP_OTHER))):
+            _concentration_ev(ev, r["concentration"][g], f"{path}.concentration.{g}", need_ok, row)
     if "by_region" in r:
         if not isinstance(r["by_region"], dict) or not r["by_region"]:
             ev.bad(f"{path}.by_region", "must be a non-empty object when present")
@@ -1102,28 +1195,40 @@ def _week_report_ev(ev: _Ev, key: str, r) -> None:
             for reg, v in sorted(r["by_region"].items()):
                 p = f"{path}.by_region.{reg}"
                 if ev.keys(v, p, {"country", GROUP_FARM, GROUP_OTHER}):
-                    if v["country"] is not None and not isinstance(v["country"], str):
-                        ev.bad(f"{p}.country", "must be a country code or null (unowned region)")
+                    if v["country"] is not None and not (isinstance(v["country"], str)
+                                                         and isinstance(r["by_country"], dict)
+                                                         and v["country"] in r["by_country"]):
+                        ev.bad(f"{p}.country", "must be a country of this report or null (unowned region)")
                     for g in (GROUP_FARM, GROUP_OTHER):
-                        _group_row_ev(ev, v[g], f"{p}.{g}", need_ok)
+                        grp(v[g], f"{p}.{g}")
     ev.strlist(r, "checks", path)
     if ev.probs:
         return
-    # the tool's own reconciliation, recomputed from the numbers in the file
-    g = r["global"]
-    for k in ("people", "cash", "need_before_cash_cap", "basket_spent", "ledger_received_total", "jobs_filled"):
-        if g[k] is None:
-            continue
-        for name, val in (("countries", sum(v["all"][k] for v in r["by_country"].values())),
-                          ("professions", sum(v[k] for v in r["by_profession"].values())),
-                          ("farm+other", r["farm_vs_other"][GROUP_FARM][k] + r["farm_vs_other"][GROUP_OTHER][k])):
-            ev.close(val, g[k], f"{path}.global.{k}", f"sum over {name} differs")
-    if r["capacity"]["jobs_filled_all"] != g["jobs_filled"]:
-        ev.bad(f"{path}.capacity.jobs_filled_all", "differs from global jobs_filled")
-    if r["concentration"]["global"]["people"] != g["people"]:
-        ev.bad(f"{path}.concentration.global.people", "differs from global people")
+    # the tool's own reconciliation, and more identities of the same report, recomputed from the file's numbers
+    g, fo, bq = r["global"], r["farm_vs_other"], r["by_profession"]
+    _sum_ev(ev, [v["all"] for v in r["by_country"].values()], g, f"{path}.global", "countries")
+    _sum_ev(ev, list(bq.values()), g, f"{path}.global", "professions")
+    _sum_ev(ev, [fo[GROUP_FARM], fo[GROUP_OTHER]], g, f"{path}.global", "farm+other")
+    _sum_ev(ev, [v for q, v in bq.items() if q != PROF_NAME_BY_ID[PROF_FARMER]], fo[GROUP_OTHER],
+            f"{path}.farm_vs_other.OTHER", "non-farmer professions")
+    if bq[PROF_NAME_BY_ID[PROF_FARMER]] != fo[GROUP_FARM]:
+        ev.bad(f"{path}.by_profession.{PROF_NAME_BY_ID[PROF_FARMER]}", "differs from farm_vs_other.FARMER")
+    for c, v in sorted(r["by_country"].items()):
+        _sum_ev(ev, [v[GROUP_FARM], v[GROUP_OTHER]], v["all"], f"{path}.by_country.{c}.all", "farm+other")
+    if "by_region" in r:
+        _sum_ev(ev, [v[x] for v in r["by_region"].values() for x in (GROUP_FARM, GROUP_OTHER)], g,
+                f"{path}.global", "regions")
+    cap = r["capacity"]
+    for ck, row, rk in (("jobs_filled_all", g, "jobs_filled"), ("job_slots_all", g, "job_slots"),
+                        ("jobs_filled_farmer", fo[GROUP_FARM], "jobs_filled"),
+                        ("job_slots_farmer", fo[GROUP_FARM], "job_slots")):
+        if cap[ck] != row[rk]:
+            ev.bad(f"{path}.capacity.{ck}", f"differs from the group row's {rk}")
+    if g["cohorts"] == 0 or g["people"] == 0:
+        ev.bad(f"{path}.global", "a report of a live game has people")
 
 
+# -- the livelihood block (stage-3 rows of one tick) -------------------------------------------------------------
 _AGG_STAPLE = ("target_now", "ordered_after_cash_cap", "delivered_physical", "premarket_cash_order_shortfall",
                "initial_fixed_benchmark", "delivered_matched_initial", "people_with_initial_benchmark",
                "delivered_over_target_now", "delivered_over_initial_benchmark")
@@ -1137,14 +1242,19 @@ def _undelivered_key(sp: dict) -> str | None:
     return have[0] if len(have) == 1 else None
 
 
+def _is_empty_agg(a, extra: set = frozenset()) -> bool:
+    return isinstance(a, dict) and set(a) - set(extra) == {"people", "cohorts"}
+
+
 def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
     """A population-weighted group: either empty (exactly 0 people and 0 cohorts) or complete."""
-    if isinstance(a, dict) and a.get("people") == 0 and set(a) - extra == {"people", "cohorts"}:
-        if a["cohorts"] != 0 or not _is_int(a["people"]):
-            ev.bad(path, "an empty group has 0 people and 0 cohorts")
+    if _is_empty_agg(a, extra) and not set(extra) & set(a):
+        if a["people"] != 0 or a["cohorts"] != 0 or not _is_int(a["people"]) or not _is_int(a["cohorts"]):
+            ev.bad(path, "an empty group has exactly 0 people and 0 cohorts")
         return
     if not ev.keys(a, path, _AGG_KEYS | set(extra)):
         return
+    n0 = len(ev.probs)
     ev.nnint(a, "people", path)
     ev.nnint(a, "cohorts", path)
     if not (_nonneg_int(a["people"]) and a["people"] > 0 and _nonneg_int(a["cohorts"]) and a["cohorts"] > 0):
@@ -1172,13 +1282,20 @@ def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
             ev.num(sp, "delivered_over_initial_benchmark", p)
         elif sp["delivered_over_initial_benchmark"] is not None:
             ev.bad(f"{p}.delivered_over_initial_benchmark", "must be null without a benchmark")
-        if _num(sp["target_now"]) and _num(sp["ordered_after_cash_cap"]) and _num(sp["delivered_physical"]):
-            ev.close(sp["target_now"] - sp["ordered_after_cash_cap"], sp["premarket_cash_order_shortfall"], p,
-                     "premarket_cash_order_shortfall is not target minus order")
-            ev.close(sp["ordered_after_cash_cap"] - sp["delivered_physical"], sp[uk], p,
-                     f"{uk} is not order minus delivery")
-        if has_b and _nonneg_int(a["people"]) and sp["people_with_initial_benchmark"] > a["people"]:
-            ev.bad(f"{p}.people_with_initial_benchmark", "exceeds the group's people")
+        if len(ev.probs) == n0:
+            t, o, d = sp["target_now"], sp["ordered_after_cash_cap"], sp["delivered_physical"]
+            ev.close(t - o, sp["premarket_cash_order_shortfall"], p, "premarket_cash_order_shortfall is not target minus order")
+            ev.close(o - d, sp[uk], p, f"{uk} is not order minus delivery")
+            if not (0.0 <= d <= o * (1 + 1e-9) + 1e-9 and o <= t * (1 + 1e-9) + 1e-9):
+                ev.bad(p, "needs 0 <= delivered <= ordered <= target (the cash cap only lowers an order; the market "
+                          "fills at most the order)")
+            if t > 0:
+                ev.close(sp["delivered_over_target_now"], d / t, p, "delivered_over_target_now is not delivered / target")
+            if has_b and b:
+                ev.close(sp["delivered_over_initial_benchmark"], sp["delivered_matched_initial"] / b, p,
+                         "delivered_over_initial_benchmark is not matched delivery / benchmark")
+            if has_b and _nonneg_int(a["people"]) and sp["people_with_initial_benchmark"] > a["people"]:
+                ev.bad(f"{p}.people_with_initial_benchmark", "exceeds the group's people")
     nm, p = a["nominal_per1000"], f"{path}.nominal_per1000"
     if ev.keys(nm, p, {"need_before_cash_cap", "cash_premarket", "basket_spent", "cash_end_of_tick"}):
         for k in ("need_before_cash_cap", "cash_premarket", "basket_spent"):
@@ -1188,8 +1305,10 @@ def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
     if ev.keys(s7, p, set(_LEDGER_KINDS)):
         for k in _LEDGER_KINDS:
             ev.num(s7, k, p)
-    ev.num(a, "stage8_nominal_fulfillment_popweighted", path, nullable=nm.get("cash_end_of_tick") is None
-           if isinstance(nm, dict) else True)
+            if _num(s7[k]) and s7[k] < 0:
+                ev.bad(f"{p}.{k}", "a ledger payment is never negative")
+    ev.num(a, "stage8_nominal_fulfillment_popweighted", path,
+           nullable=nm.get("cash_end_of_tick") is None if isinstance(nm, dict) else True)
     ev.num(a, "sol_premarket_popweighted", path)
     ev.num(a, "share_people_order_cut_by_cash", path)
     s = a.get("share_people_order_cut_by_cash")
@@ -1197,13 +1316,42 @@ def _agg_ev(ev: _Ev, a, path: str, extra: set = frozenset()) -> None:
         ev.bad(f"{path}.share_people_order_cut_by_cash", "must be a share within 0..1")
 
 
-def _livelihood_ev(ev: _Ev, key: str, b, tracked: list) -> None:
+def _agg_values(a: dict) -> dict:
+    """The additive (people-weighted) totals of a complete group: per-1000 figure x people / 1000."""
+    if a["people"] == 0:
+        return {}
+    k = a["people"] / 1000.0
+    sp = a["staple_per1000"]
+    uk = _undelivered_key(sp)
+    out = {"people": a["people"], "cohorts": a["cohorts"],
+           "people_with_initial_benchmark": sp["people_with_initial_benchmark"],
+           "sol_premarket": a["sol_premarket_popweighted"] * a["people"],
+           "people_order_cut": a["share_people_order_cut_by_cash"] * a["people"]}
+    for f in ("target_now", "ordered_after_cash_cap", "delivered_physical", "premarket_cash_order_shortfall"):
+        out[f"staple.{f}"] = sp[f] * k
+    out["staple.undelivered"] = sp[uk] * k
+    for f in ("need_before_cash_cap", "cash_premarket", "basket_spent"):
+        out[f"nominal.{f}"] = a["nominal_per1000"][f] * k
+    for f in _LEDGER_KINDS:
+        out[f"stage7.{f}"] = a["stage7_per1000"][f] * k
+    return out
+
+
+def _agg_sum_ev(ev: _Ev, parts: list, whole: dict, path: str, name: str) -> None:
+    w = _agg_values(whole)
+    vals = [_agg_values(p) for p in parts]
+    for k, v in w.items():
+        ev.close(sum(x.get(k, 0) for x in vals), v, f"{path}.{k}", f"sum over {name} differs", rel=1e-7)
+
+
+def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report) -> None:
     path = f"livelihood[{key}]"
     need = {"global", "matched_initial_uids", "farm_vs_other", "farm_vs_other_matched", "by_country", "by_profession",
             "by_country_profession_matched", "tracked_uids", "stage7_to_cohorts_empty_at_stage3",
             "cohorts_empty_at_stage3", "problems"}
     if not ev.keys(b, path, need):
         return
+    n0 = len(ev.probs)
     _agg_ev(ev, b["global"], f"{path}.global")
     _agg_ev(ev, b["matched_initial_uids"], f"{path}.matched_initial_uids")
     for k in ("farm_vs_other", "farm_vs_other_matched"):
@@ -1211,6 +1359,8 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list) -> None:
             for g in (GROUP_FARM, GROUP_OTHER):
                 _agg_ev(ev, b[k][g], f"{path}.{k}.{g}")
     profs = set(PROF_NAME_BY_ID[:PROFESSION_COUNT])
+    countries = set(report["by_country"]) if isinstance(report, dict) and isinstance(report.get("by_country"), dict) \
+        else set()
     for k in ("by_country", "by_profession", "by_country_profession_matched"):
         if not isinstance(b[k], dict):
             ev.bad(f"{path}.{k}", "must be an object")
@@ -1218,10 +1368,14 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list) -> None:
         for name, v in sorted(b[k].items()):
             if k == "by_profession" and name not in profs:
                 ev.bad(f"{path}.{k}.{name}", "unknown profession")
-            if k == "by_country_profession_matched" and (name.count(":") != 1 or name.split(":")[1] not in profs):
-                ev.bad(f"{path}.{k}.{name}", "key must be COUNTRY:PROFESSION")
+            if k == "by_country" and name not in countries:
+                ev.bad(f"{path}.{k}.{name}", "is not a country of the same week's report")
+            if k == "by_country_profession_matched" and (name.count(":") != 1 or name.split(":")[1] not in profs
+                                                         or name.split(":")[0] not in countries):
+                ev.bad(f"{path}.{k}.{name}", "key must be COUNTRY:PROFESSION of this week")
             _agg_ev(ev, v, f"{path}.{k}.{name}")
     tu = b["tracked_uids"]
+    rows = []
     if not isinstance(tu, dict) or not tu or not all(isinstance(u, str) and u.isdigit() and str(int(u)) == u
                                                      for u in tu):
         ev.bad(f"{path}.tracked_uids", "must map at least one UID (written as a plain integer) to its row or null")
@@ -1231,21 +1385,57 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list) -> None:
             if v is None:
                 continue  # the UID has no stage-3 row in that tick: a real absence, not a zero
             p = f"{path}.tracked_uids.{u}"
+            if not ev.keys(v, p, _AGG_KEYS | _TRACK_EXTRA):
+                continue
             _agg_ev(ev, v, p, _TRACK_EXTRA)
-            if isinstance(v, dict) and set(v) >= _TRACK_EXTRA:
-                if not all(isinstance(v[k], str) and v[k] for k in ("region", "country")):
-                    ev.bad(p, "region and country must be codes")
-                if v["profession"] not in profs:
-                    ev.bad(f"{p}.profession", "unknown profession")
-                ev.num(v, "sol_end", p, nullable=True)  # null when the row is gone after the tick
+            for k in ("region", "country", "profession"):
+                if not (isinstance(v[k], str) and v[k]):
+                    ev.bad(f"{p}.{k}", f"must be a code (got {v[k]!r})")
+            if isinstance(v["profession"], str) and v["profession"] not in profs:
+                ev.bad(f"{p}.profession", "unknown profession")
+            ev.num(v, "sol_end", p, nullable=True)  # null when the row is gone after the tick
+            if v.get("cohorts") != 1:
+                ev.bad(f"{p}.cohorts", "a traced UID is exactly one cohort")
+            rows.append((p, v))
     s7, p = b["stage7_to_cohorts_empty_at_stage3"], f"{path}.stage7_to_cohorts_empty_at_stage3"
     if ev.keys(s7, p, set(_LEDGER_KINDS)):
         for k in _LEDGER_KINDS:
             ev.num(s7, k, p)
+            if _num(s7[k]) and s7[k] < 0:
+                ev.bad(f"{p}.{k}", "a ledger payment is never negative")
     ev.nnint(b, "cohorts_empty_at_stage3", path)
     ev.strlist(b, "problems", path)
+    if len(ev.probs) > n0:
+        return
+    # identities of the block: every breakdown adds up to its whole (an empty breakdown cannot carry a population)
+    g, m = b["global"], b["matched_initial_uids"]
+    if g["people"] == 0:
+        ev.bad(f"{path}.global", "a tick of a live game has people")
+        return
+    _agg_sum_ev(ev, list(b["by_country"].values()), g, f"{path}.global", "countries")
+    _agg_sum_ev(ev, list(b["by_profession"].values()), g, f"{path}.global", "professions")
+    _agg_sum_ev(ev, list(b["farm_vs_other"].values()), g, f"{path}.global", "farm+other")
+    _agg_sum_ev(ev, list(b["farm_vs_other_matched"].values()), m, f"{path}.matched_initial_uids", "farm+other")
+    _agg_sum_ev(ev, list(b["by_country_profession_matched"].values()), m, f"{path}.matched_initial_uids",
+                "country x profession")
+    fn = PROF_NAME_BY_ID[PROF_FARMER]
+    if b["by_profession"].get(fn, {"people": 0, "cohorts": 0}) != b["farm_vs_other"][GROUP_FARM]:
+        ev.bad(f"{path}.by_profession.{fn}", "differs from farm_vs_other.FARMER")
+    if m["people"] > g["people"]:
+        ev.bad(f"{path}.matched_initial_uids", "has more people than the whole")
+    if m["people"]:  # the initial benchmark exists only for initial cohorts: the same figures in both
+        for f in ("people_with_initial_benchmark", "initial_fixed_benchmark", "delivered_matched_initial"):
+            if g["staple_per1000"][f] != m["staple_per1000"][f]:
+                ev.bad(f"{path}.global.staple_per1000.{f}", "differs from matched_initial_uids (benchmarks belong to "
+                                                            "initial cohorts only)")
+    for p, v in rows:
+        c = b["by_country"].get(v["country"])
+        q = b["by_profession"].get(v["profession"])
+        if not isinstance(c, dict) or not isinstance(q, dict) or v["people"] > min(c["people"], q["people"]):
+            ev.bad(p, "its country and profession must be groups of this block that contain it")
 
 
+# -- the weekly rows ----------------------------------------------------------------------------------------------
 _WEEKLY_NULLABLE = frozenset({5, 6, 7, 8, 11})  # farmer columns (no farmer row) and stage-8 fulfilment (no end row)
 
 
@@ -1262,11 +1452,36 @@ def _weekly_ev(ev: _Ev, rows, weeks: int) -> None:
             continue
         if row[0] != i + 1 or not _is_int(row[0]):
             ev.bad(f"{p}.week", f"must be week {i + 1} (got {row[0]!r}; rows are one per week, in order)")
-        if not _nonneg_int(row[1]) or not _nonneg_int(row[n - 1]):
-            ev.bad(p, "people and problems must be non-negative integers")
-        for j in range(2, n - 1):
-            if not (_num(row[j]) or (row[j] is None and j in _WEEKLY_NULLABLE)):
-                ev.bad(f"{p}.{WEEKLY_COLUMNS[j]}", f"must be a finite number (got {row[j]!r})")
+        if not _nonneg_int(row[n - 1]):
+            ev.bad(f"{p}.problems", "must be a non-negative integer")
+        if not (_nonneg_int(row[1]) and row[1] > 0):
+            ev.bad(f"{p}.people", f"a live game has people (got {row[1]!r})")
+        bad = [WEEKLY_COLUMNS[j] for j in range(2, n - 1)
+               if not (_num(row[j]) or (row[j] is None and j in _WEEKLY_NULLABLE))]
+        if bad:
+            ev.bad(p, f"must hold finite numbers in {bad[:5]}")
+            continue
+        farm = [row[5], row[6], row[11]]
+        if any(x is None for x in farm) and not all(x is None for x in farm):
+            ev.bad(p, "farmer columns are all null (no farmer row) or all numbers")
+        if row[5] is None and row[7] is not None:
+            ev.bad(p, "farmer benchmark ratio without farmers")
+        neg = [WEEKLY_COLUMNS[j] for j in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14) if row[j] is not None and row[j] < 0]
+        if neg:
+            ev.bad(p, f"cannot be negative: {neg[:5]}")
+            continue
+        t, o, d, s = row[2], row[3], row[4], row[12]
+        if t <= 0:
+            ev.bad(p, "the staple target of a live population is positive")
+        if not (d <= o + 2e-6 and o <= t + 2e-6):
+            ev.bad(p, "needs delivered <= ordered <= target (the cash cap only lowers an order; the market fills at "
+                      "most the order)")
+        if s > 1.0 + 1e-9:
+            ev.bad(p, "share of people cut by cash is above 1")
+        if s == 0 and abs(t - o) > 2e-6:  # nobody's order was cut: the order is the target
+            ev.bad(p, "order below target although no order was cut by cash")
+        if row[5] is not None and row[6] > row[5] + 2e-6:
+            ev.bad(p, "farmer delivery above the farmer target")
 
 
 def _weekly_vs_livelihood(ev: _Ev, key: str, b: dict, row: list) -> None:
@@ -1285,15 +1500,89 @@ def _weekly_vs_livelihood(ev: _Ev, key: str, b: dict, row: list) -> None:
         ev.bad(f"livelihood[{key}]", f"disagrees with weekly row {key} in {bad[:5]}")
 
 
+def _ledger_total(r: dict, k: str) -> float:
+    g = r["global"]
+    return (g["ledger_income"] if k in INCOME_KINDS else g["ledger_paid"])[k] + r["ledger_income_to_empty_cohorts"][k]
+
+
+def _cross_ev(ev: _Ev, rep: dict) -> None:
+    """Identities between objects that the tool computes separately from the same tick.
+
+    * weekly row of week w (stage-3 rows of tick w) has the people of the report of week w-1 (the rows the tick
+      started from), and farmer columns exactly when that report has farmers;
+    * at a checkpoint w, the livelihood block's stage-7 money (rows with people + rows empty at stage 3) is the report's
+      ledger money (rows with people + rows empty at the end) - the same ledger of the same tick; its need and
+      spending are the report's when no row became empty during the tick;
+    * a report week's ledger money is at least what the weekly row shows for the rows with people (wage, transfer);
+    * a report without a ledger after week 0 means the tick recorded 'no stage-7 ledger';
+    * the worst errors are the largest weekly errors, at their week."""
+    R, L, W = rep["reports"], rep["livelihood"], rep["weekly"]
+    for wk in range(1, rep["weeks"] + 1):
+        row, prev, cur = W[wk - 1], R.get(str(wk - 1)), R.get(str(wk))
+        if prev is not None:
+            if row[1] != prev["global"]["people"]:
+                ev.bad(f"weekly[{wk - 1}].people", f"is not the people of report week {wk - 1} "
+                                                   f"({prev['global']['people']})")
+            if (row[5] is None) != (prev["farm_vs_other"][GROUP_FARM]["people"] == 0):
+                ev.bad(f"weekly[{wk - 1}]", f"farmer columns must be null exactly when report week {wk - 1} has no "
+                                            "farmers (0 is a value, null is no farmer row)")
+        if cur is not None:
+            if not cur["ledger_present"] and row[-1] == 0:
+                ev.bad(f"reports[{wk}].ledger_present", "false, but the tick recorded no problem (no stage-7 ledger)")
+            for j, k in ((9, "wage"), (10, "public_transfer")):
+                tot = _ledger_total(cur, k)
+                if row[j] * row[1] / 1000.0 > tot + _ROUND * row[1] / 1000.0 + 1e-9 * max(1.0, tot):
+                    ev.bad(f"reports[{wk}].global.ledger_income.{k}",
+                           f"{tot!r} is below what weekly row {wk} shows for rows with people")
+        b = L.get(str(wk))
+        if b is None or cur is None:
+            continue
+        p = f"livelihood[{wk}]"
+        gl = b["global"]
+        if cur["ledger_present"] is False and "no stage-7 ledger" not in b["problems"]:
+            ev.bad(p, "the report has no ledger but the tick's problems do not say so")
+        for k in _LEDGER_KINDS:
+            mine = gl["stage7_per1000"][k] * gl["people"] / 1000.0 + b["stage7_to_cohorts_empty_at_stage3"][k]
+            ev.close(mine, _ledger_total(cur, k), f"{p}.stage7.{k}",
+                     f"differs from the ledger money in report week {wk}", rel=1e-9)
+        same_rows = cur["empty_cohort_rows"] == b["cohorts_empty_at_stage3"]
+        for f, rk in (("need_before_cash_cap", "need_before_cash_cap"), ("basket_spent", "basket_spent")):
+            mine, theirs = gl["nominal_per1000"][f] * gl["people"] / 1000.0, cur["global"][rk]
+            tol = 1e-9 * max(1.0, abs(mine), abs(theirs))
+            if theirs > mine + tol or (same_rows and theirs < mine - tol):
+                ev.bad(f"{p}.nominal.{f}", f"{mine!r} differs from report week {wk} ({theirs!r})")
+        if prev is not None:
+            if gl["people"] != prev["global"]["people"] \
+                    or b["farm_vs_other"][GROUP_FARM]["people"] != prev["farm_vs_other"][GROUP_FARM]["people"]:
+                ev.bad(f"{p}.global.people", f"is not the people of report week {wk - 1}")
+    mbw = rep["mass_balance_worst"]
+    for k, j in (("goods_max_abs_err", 13), ("money_abs_err", 14)):
+        v, w = mbw[k][0], mbw[k][1]
+        col = [r[j] for r in W]
+        if _r(v) != max(col) or W[w - 1][j] != _r(v):
+            ev.bad(f"mass_balance_worst.{k}", f"is not the largest weekly {k} at its week")
+    for small, big in (("goods_max_rel_err", "goods_max_abs_err"), ("staple_max_abs_err", "goods_max_abs_err"),
+                       ("money_rel_err", "money_abs_err")):
+        if mbw[small][0] > mbw[big][0] * (1 + 1e-12):
+            ev.bad(f"mass_balance_worst.{small}", f"cannot exceed {big}")
+
+
 def evidence_problems(rep: dict, role: str) -> list[str]:
     """The audit evidence of one run file (called by ``run_problems`` once the settings are well formed).
 
     ON: a report object for every audited week whose own ``week`` is its key; a livelihood block for every
     checkpoint after week 0; one weekly row per played week, in order; finite numbers; nulls only where this tool
-    writes them (the need before week 1, empty groups, a tracked UID with no row, farmer columns without farmers);
-    the file's own sums and summaries agree with its objects. OFF: no audit evidence at all."""
+    writes them (the need before week 1, empty groups, a traced UID with no row, farmer columns without farmers);
+    every breakdown adds up to its whole; the report, weekly row and livelihood block of the same tick agree; the
+    summaries are the ones derived from the evidence. OFF: no audit evidence at all.
+
+    Structural plausibility only: a file that passes is complete and consistent, not proven to come from a real run."""
     ev = _Ev(role)
     weeks, cps = rep["weeks"], rep["checkpoints"]
+    nf = _nonfinite(rep)
+    if nf:
+        ev.bad(nf[0], f"is not a finite number ({len(nf)} such value(s) in the file)")
+        return ev.probs
     keys = _TOP_KEYS_ON if role == "ON" else _TOP_KEYS_OFF
     if set(rep) != keys:
         ev.bad("file", f"keys missing {sorted(keys - set(rep))} / unexpected {sorted(map(str, set(rep) - keys))[:6]}")
@@ -1304,37 +1593,47 @@ def evidence_problems(rep: dict, role: str) -> list[str]:
             and all(isinstance(k, str) and isinstance(v, str) for k, v in rep["definitions"].items())):
         ev.bad("definitions", "must be an object of texts")
     if role == "OFF":
-        for k, empty in (("reports", {}), ("livelihood", {}), ("weekly", [])):
+        for k, empty in (("reports", {}), ("livelihood", {}), ("weekly", []), ("checks_failed_weeks", {}),
+                         ("livelihood_problem_checkpoints", {})):
             if rep[k] != empty:
                 ev.bad(k, "an audit-OFF run carries no audit evidence")
+        if rep["weekly_problem_weeks"] != 0 or not _is_int(rep["weekly_problem_weeks"]):
+            ev.bad("weekly_problem_weeks", "an audit-OFF run carries no audit evidence (must be 0)")
+        return ev.probs
+    if not (_nonneg_int(rep["initial_uids"]) and rep["initial_uids"] > 0):
+        ev.bad("initial_uids", "must be a positive integer")
+    mbw = rep["mass_balance_worst"]
+    if not (isinstance(mbw, dict) and set(mbw) == set(_MB_KEYS)):
+        ev.bad("mass_balance_worst", f"must hold exactly {list(_MB_KEYS)}")
     else:
-        if not (_nonneg_int(rep["initial_uids"]) and rep["initial_uids"] > 0):
-            ev.bad("initial_uids", "must be a positive integer")
-        mbw = rep["mass_balance_worst"]
-        if not (isinstance(mbw, dict) and set(mbw) == {"goods_max_abs_err", "goods_max_rel_err", "staple_max_abs_err",
-                                                        "money_abs_err", "money_rel_err"}
-                and all(isinstance(v, list) and len(v) >= 2 and _num(v[0]) and v[0] >= 0 and _is_int(v[1])
-                        and 1 <= v[1] <= weeks for v in mbw.values())):
-            ev.bad("mass_balance_worst", "must hold each worst error with the week it happened")
-        for k, v in sorted(rep["reports"].items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else -1):
-            if not _canon_week(k, weeks):
-                ev.bad(f"reports[{k!r}]", "key must be a played week written as a plain integer")
-            else:
-                _week_report_ev(ev, k, v)
-        want_l = [str(c) for c in cps if c > 0]
-        lv = rep["livelihood"]
-        if not isinstance(lv, dict) or sorted(lv, key=str) != sorted(want_l):
-            ev.bad("livelihood", f"needs exactly the checkpoints after week 0: {want_l}")
+        for k in _MB_KEYS:
+            v = mbw[k]
+            n = 3 if k == "goods_max_abs_err" else 2
+            if not (isinstance(v, list) and len(v) == n and _num(v[0]) and v[0] >= 0 and _is_int(v[1])
+                    and 1 <= v[1] <= weeks and (n == 2 or (isinstance(v[2], str) and v[2].startswith("goods.")))):
+                ev.bad(f"mass_balance_worst.{k}", "must be [worst error >= 0, week 1..weeks"
+                                                  + (", good code]" if n == 3 else "]"))
+    for k, v in sorted(rep["reports"].items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else -1):
+        if not _canon_week(k, weeks):
+            ev.bad(f"reports[{k!r}]", "key must be a played week written as a plain integer")
         else:
-            tracked: list = []
-            for k in want_l:
-                _livelihood_ev(ev, k, lv[k], tracked)
-            if any(t != tracked[0] for t in tracked):
-                ev.bad("livelihood", "tracked UIDs differ between checkpoints")
-        _weekly_ev(ev, rep["weekly"], weeks)
-        if not ev.probs:
-            for k in want_l:
-                _weekly_vs_livelihood(ev, k, lv[k], rep["weekly"][int(k) - 1])
+            _week_report_ev(ev, k, v)
+    want_l = [str(c) for c in cps if c > 0]
+    lv = rep["livelihood"]
+    if not isinstance(lv, dict) or sorted(lv, key=str) != sorted(want_l):
+        ev.bad("livelihood", f"needs exactly the checkpoints after week 0: {want_l}")
+    else:
+        tracked: list = []
+        for k in want_l:
+            _livelihood_ev(ev, k, lv[k], tracked, rep["reports"].get(k))
+        if any(t != tracked[0] for t in tracked):
+            ev.bad("livelihood", "tracked UIDs differ between checkpoints")
+    _weekly_ev(ev, rep["weekly"], weeks)
+    if ev.probs:
+        return ev.probs
+    for k in want_l:
+        _weekly_vs_livelihood(ev, k, lv[k], rep["weekly"][int(k) - 1])
+    _cross_ev(ev, rep)
     if ev.probs:
         return ev.probs
     # the summaries written next to the evidence must be the ones derived from it
@@ -1354,7 +1653,12 @@ def parity_problems(off, on) -> list[str]:
 
     Each file must first pass ``run_problems`` on its own; nothing is assumed from a missing or malformed field. Then
     the settings must be equal and every weekly hash, the final save and each checkpoint save must be the same."""
-    probs = run_problems(off, "OFF") + run_problems(on, "ON")
+    probs = []
+    for rep, role in ((off, "OFF"), (on, "ON")):
+        try:
+            probs += run_problems(rep, role)
+        except Exception as e:  # R6: a value of an unexpected type is a malformed file, reported, not a crash
+            probs.append(f"{role}: malformed run file ({type(e).__name__}: {str(e)[:80]})")
     if probs:
         return probs
     for k in _SETTINGS:
@@ -1400,7 +1704,10 @@ def main(argv: list[str] | None = None) -> int:
         files, probs = [], []
         for role, x in zip(("OFF", "ON"), a.parity):
             try:
-                files.append(json.loads(Path(x).read_text(encoding="utf-8")))
+                files.append(load_run_json(Path(x).read_text(encoding="utf-8")))
+            except _StrictJSONError as e:
+                files.append(None)
+                probs.append(f"{role}: not strict JSON ({e})")
             except (OSError, ValueError) as e:
                 files.append(None)
                 probs.append(f"{role}: cannot read a JSON run file ({type(e).__name__})")
