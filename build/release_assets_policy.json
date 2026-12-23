@@ -141,6 +141,22 @@
    "required": false,
    "status": "STAGED_APPROVED_TRACKED",
    "evidence": "metadata only; the kernels it lists are NOT_APPROVED (see never.kernels)"
+  },
+  {
+   "id": "s32-source-catalog",
+   "prefix": "assets/sky/s32_source_catalog.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "sha256": "640ad727568d716d6a3af7ed80bde1d04c95b33b09b971db8bd4f1d72ff37fdf",
+   "evidence": "exact file and exact bytes (107753 B, sha256 pinned here; the external manifest pins the same hash): metadata the dated sky reads when the 19-satellite switch is on (game/sky/ext_provider.py, default OFF since S32 runtime #55). Written in this repository (tools and reviews of the M5-D S32 work), public in this repository already: body ids, NAIF ids, coverage dates, published sizes/MD5/SHA-256, 53 links to public NAIF/JPL/DOI/arXiv pages and citations; no kernel, paper text, path, address or account. Its own 'redistribution: NOT_APPROVED' is about the external kernels and papers it lists (same meaning as kernel_manifest.json, which ships); the game validator requires it to stay so. Installer celestial metadata R1"
+  },
+  {
+   "id": "s32-ext-manifest",
+   "prefix": "assets/sky/s32_ext_manifest.json",
+   "required": false,
+   "status": "STAGED_APPROVED_TRACKED",
+   "sha256": "300c8e1f809cb7177f20e63ba89d9c5fcfd9beeb7e26a94470db7c89ee2db61d",
+   "evidence": "exact file and exact bytes (12486 B, sha256 pinned here): the strict list of external SPK files the dated sky may open (names, published sizes/MD5, header pairs, source links) and the SHA-256 of the catalogue it must agree with; without it the satellite adapter refuses to start. Written in this repository, public in it already; no kernel bytes, path, address or account. Its 'redistribution: NOT_APPROVED' is about the listed kernels, which stay external (never.kernels). Installer celestial metadata R1"
   }
  ],
  "never": [
@@ -173,22 +189,6 @@
     "*.tm",
     "*.cmt",
     "*/kernels/*"
-   ]
-  },
-  {
-   "id": "s32-source-catalog",
-   "status": "NOT_APPROVED",
-   "reason": "external-source list (53 URLs of NAIF/JPL/arXiv/DOI pages) that declares redistribution NOT_APPROVED and that the running game does not read (game/sky/source_catalog.py is used by tools and tests only)",
-   "patterns": [
-    "assets/sky/s32_source_catalog.json"
-   ]
-  },
-  {
-   "id": "s32-ext-manifest",
-   "status": "NOT_APPROVED",
-   "reason": "list of the external ephemeris (SPK) files the S32 adapter may open, with their source URLs; it declares redistribution NOT_APPROVED, points at the NOT_APPROVED source catalog and nothing in the running game imports it (game/sky/ext_manifest.py is a technical base used by tools and tests only)",
-   "patterns": [
-    "assets/sky/s32_ext_manifest.json"
    ]
   }
  ],

@@ -220,7 +220,7 @@ def test_dummy_mod_sentinel_is_created_once_and_must_stay_byte_identical(env, tm
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
-def test_bundle_check_refuses_the_source_catalog_and_the_development_section(tmp_path):
+def test_bundle_check_refuses_an_unstaged_source_catalog_and_the_development_section(tmp_path):
     app, manifest = _bundle(tmp_path)
     assert st.verify_bundle(app, manifest) == []
     (app / "assets" / "sky").mkdir(parents=True)
@@ -228,7 +228,9 @@ def test_bundle_check_refuses_the_source_catalog_and_the_development_section(tmp
     (app / "assets" / "manifest").mkdir(parents=True)
     (app / "assets" / "manifest" / "detail_map_assets.json").write_text('{"pending_sources": []}', encoding="utf-8")
     problems = st.verify_bundle(app, manifest)
-    assert any(p.startswith("NOT_APPROVED") and p.endswith("s32_source_catalog.json") for p in problems)
+    # celestial metadata R1 (was: refused by name as NOT_APPROVED): a catalogue that the stage manifest does not list is
+    # still refused, now as a file that was not staged
+    assert "not staged: assets/sky/s32_source_catalog.json" in problems
     assert any("pending_sources" in p for p in problems)
 
 

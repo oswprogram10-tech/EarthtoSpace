@@ -42,8 +42,8 @@ def test_a_clean_payload_passes_and_lists_every_file(box):
     assert rep["list_sha256"] == _audit(payload, root)["list_sha256"]  # deterministic
 
 
-@pytest.mark.parametrize("name", ["_internal/numba_cache/a.nbc", "x/b.nbi", "c.NBI", "m.glb", "k.bsp", "x.tls", "assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json"])
-def test_build_cache_models_kernels_and_the_unapproved_catalog_are_refused(box, name):
+@pytest.mark.parametrize("name", ["_internal/numba_cache/a.nbc", "x/b.nbi", "c.NBI", "m.glb", "k.bsp", "x.tls"])
+def test_build_cache_models_and_kernels_are_refused(box, name):
     payload, root, _ = box
     f = payload / name
     f.parent.mkdir(parents=True, exist_ok=True)
