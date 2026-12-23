@@ -604,26 +604,44 @@ def test_parity_rejects_every_case_on_real_52_week_runs(tmp_path, real52, ai, ca
     report with both week and ledger week moved, NaN in a worst-error entry and duplicate JSON keys all passed or
     crashed. Every case of the reproduction tool must be a structured rejection on real AI on and AI off runs."""
     off, on = real52[ai]
-    try:
-        a, b = lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
-    except lpm.NotApplicable:  # R8: a case that needs a second checkpoint; see the NOT_VERIFIED test below
-        assert sum(1 for c in on["checkpoints"] if c > 0) < 2
+    m = _mutated(case, off, on)
+    if m is None:
         return
-    rc, probs = lpm.parity_of(a, b, tmp_path)
+    rc, probs = lpm.parity_of(*m, tmp_path)
     assert rc == 1 and probs and all(p.startswith(("OFF:", "ON:")) for p in probs)
+
+
+def _has_zero_row(on) -> bool:
+    return any(v is not None and v.get("people") == 0 for b in on["livelihood"].values()
+               for v in b["tracked_uids"].values())
+
+
+def _mutated(case, off, on):
+    """The case applied, or None when it needs evidence this pair does not have (checked, never assumed)."""
+    try:
+        return lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on))
+    except lpm.NotApplicable:
+        if case.startswith("R8W6"):  # needs a second checkpoint after week 0
+            assert sum(1 for c in on["checkpoints"] if c > 0) < 2
+        else:  # R9 0-person cases need a real traced row with 0 people at stage 3
+            assert case.startswith("R9X") and not _has_zero_row(on)
+        return None
 
 
 @pytest.mark.parametrize("case", sorted(lpm.CATALOG))
 def test_parity_rejects_every_case_on_a_real_long_run(tmp_path, long_pair, case):
-    a, b = lpm.CATALOG[case][2](copy.deepcopy(long_pair[0]), copy.deepcopy(long_pair[1]))
-    rc, probs = lpm.parity_of(a, b, tmp_path)
+    m = _mutated(case, *long_pair)
+    if m is None:
+        return
+    rc, probs = lpm.parity_of(*m, tmp_path)
     assert rc == 1 and probs
 
 
 def test_mutation_tool_reports_every_case(tmp_path, long_pair):
     res = lpm.run_cases({"w53": long_pair})
-    assert len(res) == 1 + len(lpm.CATALOG) and all(r["ok"] for r in res)
+    assert len(res) == 1 + len(lpm.CATALOG) + len(lpm.VALID) and all(r["ok"] for r in res)
     assert res[0]["case"] == "unchanged" and res[0]["result"] == "pass"
+    assert [r["result"] for r in res if r["case"] in lpm.VALID] == ["pass"] * len(lpm.VALID)
 
 
 def test_a_malformed_value_is_a_structured_rejection_not_a_crash(long_pair):
@@ -803,8 +821,10 @@ def test_r8_unprovable_changes_are_listed_not_claimed(real52):
     sp = up["livelihood"]["52"]["tracked_uids"]["3678"]["staple_per1000"]
     sp["people_with_initial_benchmark"], sp["initial_fixed_benchmark"] = 0, None
     sp["delivered_matched_initial"] = sp["delivered_over_initial_benchmark"] = None
-    assert la.evidence_problems(up, "ON") == []  # 0 benchmark people is a legitimate value
-    assert any("initial cohort is not proven" in x for x in la.evidence_not_verified(up))
+    # R9 (Windows R8 review): removed from the traced row alone, this was a false pass. Every group of this real file
+    # has a benchmark for all its people, so a row without one has nowhere to be; 0 benchmark people is legitimate
+    # only when the groups agree (see test_r9_valid_partial_basis_world_passes_and_says_what_it_cannot_prove).
+    assert any("without an initial benchmark hold 4294 people" in p for p in la.evidence_problems(up, "ON"))
 
 
 def test_r8_an_empty_traced_row_and_the_domains():
@@ -814,6 +834,93 @@ def test_r8_an_empty_traced_row_and_the_domains():
     assert ev.probs == []
     la._agg_ev(ev, {"people": 0, "cohorts": 0, "region": "R"}, "t", la._TRACK_EXTRA)
     assert ev.probs
+
+
+# ---- R9 (Windows R8 review P2): 0-person traced rows, traced rows without an initial benchmark -------------------
+@pytest.fixture(scope="module")
+def real260(tmp_path_factory):
+    """Real 260-week AI-off pair (seed 42) tracing UID 3678 and UID 2682; at week 260 UID 2682 (FRA, Saint-Pierre,
+    bureaucrat) has 0 people at stage 3. About 20 s per file."""
+    d = tmp_path_factory.mktemp("w260")
+    base = ["--weeks", "260", "--long", "--seed", "42", "--no-ai", "--track-uid", "3678", "--track-uid", "2682"]
+    off, on = d / "off.json", d / "on.json"
+    assert la.main(base + ["--no-audit", "--out", str(off)]) == 0
+    assert la.main(base + ["--out", str(on)]) == 0
+    return tuple(json.loads(p.read_text(encoding="utf-8")) for p in (off, on))
+
+
+def test_r9_real_zero_person_traced_row_passes_through_the_cli(tmp_path, real260):
+    """R8 rejected this unmodified real file: it demanded the six per-1000 figures of a row with 0 people."""
+    off, on = real260
+    z = on["livelihood"]["260"]["tracked_uids"]["2682"]
+    assert z == {"people": 0, "cohorts": 0, "region": "hist1836.FRA_SAINT_PIERRE", "country": "FRA",
+                 "profession": "BUREAUCRAT", "sol_end": z["sol_end"]} and z["sol_end"] is not None
+    assert on["livelihood"]["260"]["cohorts_empty_at_stage3"] >= 1
+    assert on["livelihood"]["52"]["tracked_uids"]["2682"]["people"] == 1  # alive at week 52, gone by week 260
+    assert off["hash"] == on["hash"] and len(on["hash"]) == 261
+    out = tmp_path / "p.json"
+    (tmp_path / "off.json").write_text(json.dumps(off), encoding="utf-8")
+    (tmp_path / "on.json").write_text(json.dumps(on), encoding="utf-8")
+    assert la.main(["--parity", str(tmp_path / "off.json"), str(tmp_path / "on.json"), "--out", str(out)]) == 0
+    res = json.loads(out.read_text(encoding="utf-8"))
+    assert res["pass"] is True and res["problems"] == []
+    assert any("tracked_uids.2682: 0 people at stage 3" in x for x in res["not_verified"])
+
+
+@pytest.mark.parametrize("case", sorted(lpm.CATALOG))
+def test_r9_every_case_is_rejected_on_the_real_260_week_pair(tmp_path, real260, case):
+    m = _mutated(case, *real260)
+    assert m is not None  # two checkpoints after week 0 and a real 0-person traced row: every case applies
+    if m is None:
+        return
+    rc, probs = lpm.parity_of(*m, tmp_path)
+    assert rc == 1 and probs
+
+
+@pytest.mark.parametrize("case", [c for c in sorted(lpm.CATALOG) if c.startswith("R9")])
+def test_r9_cases_are_rejected_with_the_contradiction_named(tmp_path, real52, real260, case):
+    """Windows R8 review: UID 3678's benchmark removed (4,294 -> 0, fields null) passed on the real AI-on week 52, also
+    with a wage of 2,000,000, and for two UIDs at 900,000 each; there every group's people all have a benchmark."""
+    zero = case[:4] in ("R9X3", "R9X4", "R9X5", "R9X6")
+    off, on = real260 if zero else real52["ai"]
+    rc, probs = lpm.parity_of(*lpm.CATALOG[case][2](copy.deepcopy(off), copy.deepcopy(on)), tmp_path)
+    want = {"R9W1": "without an initial benchmark hold 4294 people", "R9W2": "without an initial benchmark hold",
+            "R9W3": "2 traced cohort(s) without an initial benchmark hold 8588 people", "R9W4": "keys missing",
+            "R9X1": "plus the unmatched part of", "R9X2": "traced rows have 0 people at stage 3",
+            "R9X3": "exactly 0 people and 0 cohorts", "R9X4": "unexpected", "R9X5": "gives region",
+            "R9X6": "traced rows have 0 people at stage 3"}[case[:4]]
+    assert rc == 1 and any(want in p for p in probs), probs[:3]
+
+
+def test_r9_valid_partial_basis_world_passes_and_says_what_it_cannot_prove(tmp_path, real52, long_pair, real260):
+    """A traced initial cohort without a week-1 benchmark, coherently out of every group: allowed, and listed."""
+    for off, on in (real52["ai"], real52["noai"], long_pair, real260):
+        a, b = lpm.coherent_partial_basis_pair(off, on)
+        rc, probs = lpm.parity_of(a, b, tmp_path)
+        assert rc == 0 and probs == [], probs[:3]
+        assert any("may be matched or not" in x for x in la.evidence_not_verified(b))
+
+
+def test_r9_real_two_uid_run_without_benchmarks_is_rejected(tmp_path_factory, tmp_path):
+    """The real AI-on 52-week run tracing UID 3678 and 2758 (both GBR farmers): passes; both benchmarks removed and
+    900,000 wage each (sum 1,800,000 > GBR:FARMER 1,551,659.12) is rejected, as is the removal alone."""
+    d = tmp_path_factory.mktemp("two52")
+    base = ["--weeks", "52", "--seed", "42", "--track-uid", "3678", "--track-uid", "2758"]
+    assert la.main(base + ["--no-audit", "--out", str(d / "off.json")]) == 0
+    assert la.main(base + ["--out", str(d / "on.json")]) == 0
+    off, on = (json.loads((d / f).read_text(encoding="utf-8")) for f in ("off.json", "on.json"))
+    assert _parity_of(tmp_path, off, on) == (0, [])
+    b = on["livelihood"]["52"]
+    assert b["global"]["people"] == b["global"]["staple_per1000"]["people_with_initial_benchmark"] == 21781274
+    for wage in (None, 900_000.0):
+        x = copy.deepcopy(on)
+        for u in ("3678", "2758"):
+            v = x["livelihood"]["52"]["tracked_uids"][u]
+            lpm._drop_basis(v["staple_per1000"])
+            if wage:
+                lpm._set_total(v, "wage", wage)
+        rc, probs = _parity_of(tmp_path, off, x)
+        assert rc == 1 and any("without an initial benchmark hold 19644 people" in p for p in probs), probs[:2]
 
 
 def test_ledger_money_to_a_cohort_with_zero_people_is_shown_not_dropped():

@@ -1418,6 +1418,23 @@ def _within_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
             return
 
 
+def _cap_ev(ev: _Ev, parts: list, plus: list, minus: list, path: str, what: str) -> None:
+    """R9: disjoint traced rows hold no more of a non-negative total than (sum of `plus` groups - sum of `minus` groups),
+    where `minus` are known parts of the `plus` groups. Integers exactly; floats within rounding of the `plus` sizes."""
+    vals = [_agg_values(x) for x in parts if x.get("people")]
+    if not vals:
+        return
+    pv = [_agg_values(x) for x in plus if isinstance(x, dict) and x.get("people")]
+    mv = [_agg_values(x) for x in minus if isinstance(x, dict) and x.get("people")]
+    for k in _NONNEG:
+        got = sum(v[k] for v in vals)
+        cap = sum(v[k] for v in pv) - sum(v[k] for v in mv)
+        scale = sum(abs(v[k]) for v in pv)
+        if (got > cap) if isinstance(got, int) and isinstance(cap, int) else got > cap + 1e-9 * max(1.0, scale):
+            ev.bad(path, f"{what}: {k} {got!r} exceeds {cap!r}")
+            return
+
+
 def _bench_eq_ev(ev: _Ev, parts: list, whole, path: str, what: str) -> None:
     """Benchmark rows are initial cohorts only, so a group's benchmark totals are exactly those of its matched part."""
     w = _agg_values(whole) if isinstance(whole, dict) and whole.get("people") else {}
@@ -1457,7 +1474,7 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
                 ev.bad(f"{path}.{k}.{name}", "key must be COUNTRY:PROFESSION of this week")
             _agg_ev(ev, v, f"{path}.{k}.{name}")
     tu = b["tracked_uids"]
-    rows = []
+    rows, zrows = [], []
     if not isinstance(tu, dict) or not tu or not all(isinstance(u, str) and u.isdigit() and str(int(u)) == u
                                                      for u in tu):
         ev.bad(f"{path}.tracked_uids", "must map at least one UID (written as a plain integer) to its row or null")
@@ -1467,7 +1484,10 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
             if v is None:
                 continue  # the UID has no stage-3 row in that tick: a real absence, not a zero
             p = f"{path}.tracked_uids.{u}"
-            if not ev.keys(v, p, _AGG_KEYS | _TRACK_EXTRA):
+            zero = isinstance(v, dict) and _is_int(v.get("people")) and v.get("people") == 0
+            # R9: a row with 0 people at stage 3 is written as {people: 0, cohorts: 0} plus its codes and nothing else
+            # (no per-1000 figure exists for 0 people; its stage-7 money is in stage7_to_cohorts_empty_at_stage3)
+            if not ev.keys(v, p, ({"people", "cohorts"} | _TRACK_EXTRA) if zero else (_AGG_KEYS | _TRACK_EXTRA)):
                 continue
             _agg_ev(ev, v, p, _TRACK_EXTRA)
             for k in ("region", "country", "profession"):
@@ -1480,6 +1500,8 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
                 ev.bad(f"{p}.cohorts", "a traced UID is one cohort (none when it has 0 people at stage 3)")
             if v.get("people"):
                 rows.append((p, v))
+            else:
+                zrows.append((p, v))
             if traces is not None:
                 traces.setdefault(u, []).append((key, v))
     s7, p = b["stage7_to_cohorts_empty_at_stage3"], f"{path}.stage7_to_cohorts_empty_at_stage3"
@@ -1489,6 +1511,9 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
             if _num(s7[k]) and s7[k] < 0:
                 ev.bad(f"{p}.{k}", "a ledger payment is never negative")
     ev.nnint(b, "cohorts_empty_at_stage3", path)
+    if _nonneg_int(b.get("cohorts_empty_at_stage3")) and len(zrows) > b["cohorts_empty_at_stage3"]:
+        ev.bad(f"{path}.tracked_uids", f"{len(zrows)} traced rows have 0 people at stage 3, but the block counts "
+                                       f"{b['cohorts_empty_at_stage3']} such rows")
     ev.strlist(b, "problems", path)
     if len(ev.probs) > n0:
         return
@@ -1579,11 +1604,59 @@ def _livelihood_ev(ev: _Ev, key: str, b, tracked: list, report, initial_uids=Non
         else:
             within([v for v in initial if f"{v['country']}:{v['profession']}" == cq], cpm[cq],
                    f"by_country_profession_matched.{cq} (its matched country x profession row)")
-    for p, v in ok_rows:
-        if v["staple_per1000"]["people_with_initial_benchmark"] == 0:
-            ev.not_verified(f"{p}: no initial benchmark, so whether it is an initial cohort is not proven; the country x "
-                            "profession bound is not applied")
-    for p, v in ok_rows:
+    # R9: traced cohorts without a benchmark. A row without a benchmark is either an unmatched row or a matched row
+    # whose week-1 size was 0; so in a group G it lies in G's people without a benchmark (people - benchmark people),
+    # and if every matched person of G has a benchmark, in G's unmatched part (G minus its matched rows) exactly.
+    def matched_of(kind, name):
+        if kind == "global":
+            return [m]
+        if kind == "farm_vs_other":
+            return [b["farm_vs_other_matched"][name]]
+        j = 0 if kind == "by_country" else 1
+        return [x for k, x in sorted(cpm.items()) if k.split(":")[j] == name]
+
+    def pb_of(x):
+        return x["staple_per1000"]["people_with_initial_benchmark"] if x.get("people") else 0
+
+    nobase = [v for v in tr if v["staple_per1000"]["people_with_initial_benchmark"] == 0]
+    groups = [("global", "global", g, nobase)]
+    groups += [("farm_vs_other", grp, b["farm_vs_other"][grp],
+                [v for v in nobase if (v["profession"] == fn) == (grp == GROUP_FARM)]) for grp in (GROUP_FARM, GROUP_OTHER)]
+    groups += [("by_country", c, b["by_country"][c], [v for v in nobase if v["country"] == c])
+               for c in sorted({v["country"] for v in nobase})]
+    groups += [("by_profession", q, b["by_profession"][q], [v for v in nobase if v["profession"] == q])
+               for q in sorted({v["profession"] for v in nobase})]
+    for kind, name, whole, part in groups:
+        if not part:
+            continue
+        gname = "global" if kind == "global" else f"{kind}.{name}"
+        free = whole["people"] - pb_of(whole)
+        got = sum(v["people"] for v in part)
+        if got > free:
+            ev.bad(tp, f"{len(part)} traced cohort(s) without an initial benchmark hold {got} people, but {gname} has "
+                       f"only {free} people without one ({whole['people']} - {pb_of(whole)})")
+            continue
+        mrows = matched_of(kind, name)
+        if sum(x["people"] for x in mrows) == pb_of(whole):  # every matched person has a benchmark: no benchmark = unmatched
+            _cap_ev(ev, part, [whole], mrows, tp, f"traced cohorts without an initial benchmark (so unmatched: every "
+                                                  f"matched person of {gname} has one) against {gname} minus its matched rows")
+        else:
+            ev.not_verified(f"{tp}: {gname} has matched people without an initial benchmark, so a traced cohort without "
+                            "one may be matched or not; it is bounded by people without a benchmark and the whole group")
+    # R9: every traced cohort of country c and profession q is in the matched row c:q or in the unmatched part of c
+    # (and of q); this holds whether or not its benchmark is known
+    for cq in sorted({f"{v['country']}:{v['profession']}" for v in tr}):
+        c, q = cq.split(":")
+        part = [v for v in tr if v["country"] == c and v["profession"] == q]
+        row = [cpm[cq]] if cq in cpm else []
+        _cap_ev(ev, part, row + [b["by_country"][c]], matched_of("by_country", c), tp,
+                f"traced cohorts of {cq} against matched row {cq} plus the unmatched part of by_country.{c}")
+        _cap_ev(ev, part, row + [b["by_profession"][q]], matched_of("by_profession", q), tp,
+                f"traced cohorts of {cq} against matched row {cq} plus the unmatched part of by_profession.{q}")
+    for p, v in zrows:
+        ev.not_verified(f"{p}: 0 people at stage 3; whether it is an initial cohort and what it received are not in "
+                        "the row (stage-7 money of such rows is only in stage7_to_cohorts_empty_at_stage3)")
+    for p, v in ok_rows + [(p, v) for p, v in zrows if isinstance(v.get("region"), str)]:
         if isinstance(regions, dict):  # the same end-of-tick ownership as the livelihood block uses
             reg = regions.get(v["region"])
             if not isinstance(reg, dict):

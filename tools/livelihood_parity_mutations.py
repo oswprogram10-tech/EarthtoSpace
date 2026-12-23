@@ -43,7 +43,12 @@ def anchored_week(rep: dict) -> int:
 
 def tracked_row(rep: dict, w: str) -> str:
     tu = rep["livelihood"][w]["tracked_uids"]
-    u = next((u for u in sorted(tu, key=int) if tu[u] is not None), None)
+    live = [u for u in sorted(tu, key=int) if tu[u] is not None and tu[u].get("people")]
+
+    def seen(u):  # prefer the UID with people at the most checkpoints, then the largest (a case needs a real row)
+        return (sum(1 for b in rep["livelihood"].values() if (b["tracked_uids"].get(u) or {}).get("people")),
+                tu[u]["people"])
+    u = max(live, key=seen) if live else None
     if u is None:
         raise LookupError("no traced UID has a row at the first checkpoint")
     return u
@@ -419,6 +424,126 @@ def _uid_target_above_game_range(r):
     sp["delivered_over_target_now"] = sp["delivered_physical"] / sp["target_now"]
 
 
+# R9 (Windows R8 review): traced rows without an initial benchmark, and rows with 0 people at stage 3
+def _drop_basis(sp: dict) -> None:
+    sp["people_with_initial_benchmark"] = 0
+    sp["initial_fixed_benchmark"] = sp["delivered_matched_initial"] = sp["delivered_over_initial_benchmark"] = None
+
+
+def _uid_basis_removed(wage: float | None = None, second: bool = False):
+    """The traced cohort's benchmark removed (count 0, fields null) and nothing else; optionally a wage and a second UID."""
+    def g(r):
+        w = first_cp(r)
+        u = tracked_row(r, w)
+        if second:
+            _second_trace(r)
+        for k in ([u, "2758"] if second else [u]):
+            v = r["livelihood"][w]["tracked_uids"][k]
+            _drop_basis(v["staple_per1000"])
+            if wage is not None:
+                _set_total(v, "wage", wage)
+    return g
+
+
+def _containing_groups(b: dict, v: dict):
+    farm = v["profession"] == la.PROF_NAME_BY_ID[la.PROF_FARMER]
+    grp = la.GROUP_FARM if farm else la.GROUP_OTHER
+    return [b["global"], b["matched_initial_uids"], b["farm_vs_other"][grp], b["farm_vs_other_matched"][grp],
+            b["by_country"][v["country"]], b["by_profession"][v["profession"]],
+            b["by_country_profession_matched"][f"{v['country']}:{v['profession']}"]]
+
+
+def coherent_partial_basis(r, wage: float | None = None):
+    """A coherent world where the traced initial cohort had no week-1 benchmark (e.g. size 0 at week 1): its benchmark
+    is taken out of the row and, consistently, out of every group that holds it, at every checkpoint, together with the
+    weekly farmer benchmark ratio. Valid data (expected to pass) unless a wage is also set."""
+    w0 = first_cp(r)
+    u = tracked_row(r, w0)
+    for w, b in r["livelihood"].items():
+        v = b["tracked_uids"].get(u)
+        if not v or not v.get("people"):
+            continue
+        su = v["staple_per1000"]
+        pu, bu, du = su["people_with_initial_benchmark"], su["initial_fixed_benchmark"], su["delivered_matched_initial"]
+        for a in _containing_groups(b, v):
+            sp = a["staple_per1000"]
+            pb = sp["people_with_initial_benchmark"] - pu
+            if pb > 0:
+                bt = sp["initial_fixed_benchmark"] * sp["people_with_initial_benchmark"] - bu * pu
+                dt = sp["delivered_matched_initial"] * sp["people_with_initial_benchmark"] - du * pu
+                sp["people_with_initial_benchmark"] = pb
+                sp["initial_fixed_benchmark"], sp["delivered_matched_initial"] = bt / pb, dt / pb
+                sp["delivered_over_initial_benchmark"] = sp["delivered_matched_initial"] / sp["initial_fixed_benchmark"]
+            else:
+                _drop_basis(sp)
+        _drop_basis(su)
+        fs = b["farm_vs_other"]["FARMER"].get("staple_per1000", {})
+        r["weekly"][int(w) - 1][7] = la._r(fs.get("delivered_over_initial_benchmark"))
+    if wage is not None:
+        _set_total(r["livelihood"][w0]["tracked_uids"][u], "wage", wage)
+
+
+def _zero_row(r):
+    """(week, UID) of a genuine traced row with 0 people at stage 3, or NotApplicable."""
+    for w in sorted(r["livelihood"], key=int):
+        for u, v in sorted(r["livelihood"][w]["tracked_uids"].items(), key=lambda kv: int(kv[0])):
+            if v is not None and v.get("people") == 0:
+                return w, u
+    raise NotApplicable("needs a traced UID with 0 people at stage 3 (a real one: the 260-week AI-off run, UID 2682)")
+
+
+def _zero_row_one_cohort(r):
+    w, u = _zero_row(r)
+    r["livelihood"][w]["tracked_uids"][u]["cohorts"] = 1
+
+
+def _zero_row_with_holdings(r):
+    """The 0-person row given the per-1000 figures of another traced row (holdings with no people)."""
+    w, u = _zero_row(r)
+    src = next(v for v in r["livelihood"][w]["tracked_uids"].values() if v and v.get("people"))
+    v = r["livelihood"][w]["tracked_uids"][u]
+    for k in la._AGG_KEYS - {"people", "cohorts"}:
+        v[k] = copy.deepcopy(src[k])
+
+
+def _zero_row_other_country(r):
+    w, u = _zero_row(r)
+    v = r["livelihood"][w]["tracked_uids"][u]
+    v["country"] = next(c for c in sorted(r["livelihood"][w]["by_country"]) if c != v["country"])
+
+
+def _zero_rows_beyond_count(r):
+    w, u = _zero_row(r)
+    r["livelihood"][w]["cohorts_empty_at_stage3"] = 0
+
+
+def _live_row_as_zero_row(r):
+    """A traced row with people kept but only the 0-person keys (the six figures missing)."""
+    w = first_cp(r)
+    v = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]
+    for k in la._AGG_KEYS - {"people", "cohorts"}:
+        del v[k]
+
+
+def _live_row_emptied(r):
+    """A live traced row rewritten as a 0-person row (the groups still hold its people)."""
+    w = first_cp(r)
+    v = r["livelihood"][w]["tracked_uids"][tracked_row(r, w)]
+    for k in la._AGG_KEYS - {"people", "cohorts"}:
+        del v[k]
+    v["people"] = v["cohorts"] = 0
+
+
+def coherent_partial_basis_pair(off, on):
+    return _on(coherent_partial_basis)(off, on)
+
+
+# name: expected-to-pass transformation (genuine-shaped data the checks must not reject)
+VALID = {
+    "V9_coherent_partial_basis": ("R9 valid", "ON", _on(coherent_partial_basis)),
+}
+
+
 # name: (origin, role broken, function)
 CATALOG = {
     "R5W1_report_null": ("R5 Windows", "ON", _on(_report_null)),
@@ -472,6 +597,16 @@ CATALOG = {
                                                               _on(_two_uids_unproven_each(1_400_000.0))),
     "R8X2_uid_matched_delivery_and_ratio_doubled": ("R8 extra", "ON", _on(_uid_matched_doubled)),
     "R8X3_uid_target_above_game_range": ("R8 extra", "ON", _on(_uid_target_above_game_range)),
+    "R9W1_uid_basis_removed": ("R9 Windows", "ON", _on(_uid_basis_removed())),
+    "R9W2_uid_basis_removed_wage_2m": ("R9 Windows", "ON", _on(_uid_basis_removed(2_000_000.0))),
+    "R9W3_two_uids_basis_removed_900k_each": ("R9 Windows", "ON", _on(_uid_basis_removed(900_000.0, second=True))),
+    "R9W4_live_row_missing_its_six_figures": ("R9 Windows", "ON", _on(_live_row_as_zero_row)),
+    "R9X1_partial_basis_world_wage_2m": ("R9 extra", "ON", _on(lambda r: coherent_partial_basis(r, 2_000_000.0))),
+    "R9X2_live_row_emptied": ("R9 extra", "ON", _on(_live_row_emptied)),
+    "R9X3_zero_row_one_cohort": ("R9 extra", "ON", _on(_zero_row_one_cohort)),
+    "R9X4_zero_row_with_holdings": ("R9 extra", "ON", _on(_zero_row_with_holdings)),
+    "R9X5_zero_row_other_country": ("R9 extra", "ON", _on(_zero_row_other_country)),
+    "R9X6_zero_rows_beyond_empty_count": ("R9 extra", "ON", _on(_zero_rows_beyond_count)),
 }
 
 
@@ -513,6 +648,12 @@ def run_cases(pairs: dict, names: list[str] | None = None) -> list[dict]:
                 out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "rejected",
                             "ok": rc != 0 and bool(probs), "result": "pass" if rc == 0 else "rejected",
                             "first_problem": probs[:1]})
+            if names is None:
+                for name, (origin, role, f) in VALID.items():
+                    a, b = f(copy.deepcopy(off), copy.deepcopy(on))
+                    rc, probs = parity_of(a, b, work)
+                    out.append({"pair": pn, "case": name, "origin": origin, "role": role, "expect": "pass",
+                                "ok": rc == 0, "result": "pass" if rc == 0 else "rejected", "first_problem": probs[:1]})
     return out
 
 
