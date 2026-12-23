@@ -6,6 +6,13 @@ win.worker.read_snapshot() (labels and built structures of site regions), win.wo
 loaded: read all of it again) and win._lbl_status. It never sends a Command and never writes the
 simulation, a save or a setting.
 
+First opening (S32 cold open R1): the menu entry checks the kernel files (gigabytes with the satellites) in one
+background thread (sky_load.SourceLoad) behind a page that draws no sky at all (pending.PendingPage). The window
+only polls it; when the check is over, the explore page is made in the window's thread from the game's week, start
+year and view of that moment. Cancel, another view, or the end of the game calls the check off: nothing of it
+arrives later. A file that differs from the one checked (its id: size, time, file number) makes the next opening
+check everything again.
+
 Lifetime: ``dispose()`` runs once, before the Qt event loop returns, whichever way the game ends: the application's
 aboutToQuit (emitted inside exec() before it returns: window closed, menu quit, QApplication.exit(code) after an
 error) and the window's own accepted close (its Close event followed by its hide). It closes the page (the GPU
@@ -21,12 +28,16 @@ the solar view, where the giant-planet observation is entered).
 
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer
 
 from game.renderer.picking import VIEW_LAYER_SOLAR
 
 from .nav import BODY, View
 
+POLL_MS = 30  # how often the window looks at a background check
+JOIN_S = 10.0  # longest wait for a cancelled check when the game ends (normally one file read)
 VIEW_LAYER_GLOBE = 100  # game.ui.main_window.VIEW_LAYER_GLOBE (not imported: the window module is heavy)
 
 
@@ -47,10 +58,19 @@ class Engine1Controller(QObject):
         act.setObjectName("engine1_explore")
         act.setShortcut("F9")
         act.setToolTip("태양계 → 지구 → 달 → 섀클턴 상세 (표시 전용) · F9")
-        act.triggered.connect(self.open)
+        act.triggered.connect(self.request_open)
         self.action = act
         self.stack.currentChanged.connect(self._on_page_changed)
-        self.source = None  # dated sky, verified once at the first opening
+        self.source = None  # dated sky, verified at the first opening and again when a file has changed
+        self.pending = None  # PendingPage while the files are checked in the background
+        self.load = None  # the SourceLoad behind it
+        self._ending: list = []  # cancelled loads whose thread has not ended yet
+        self._load_t0 = 0.0
+        self.loads = {"started": 0, "finished": 0, "cancelled": 0}
+        self.open_report: dict = {}  # times of the last opening, ms (tools and reports only)
+        self._poll = QTimer(self)
+        self._poll.setInterval(POLL_MS)
+        self._poll.timeout.connect(self._poll_load)
         self._loads = getattr(getattr(win, "worker", None), "load_finished", None)
         if self._loads is not None:
             self._loads.connect(self._on_game_loaded)
@@ -115,10 +135,117 @@ class Engine1Controller(QObject):
         except Exception:  # noqa: BLE001
             return True
 
-    # ------------------------------------------------------------------ page
-    def open(self) -> bool:
+    # ------------------------------------------------------------------ checking the files in the background
+    def request_open(self) -> bool:
+        """The menu entry (F9). When kernel files have to be checked first, that runs in a thread behind a "checking"
+        page and the explore page opens once it is over; in every other case this is ``open()``."""
         if self.disposed:
             return False
+        if self.load is not None:
+            self.stack.setCurrentWidget(self.pending)
+            return True
+        if self.page is not None or getattr(self.win, "_detail_view", None) is not None:
+            return self.open()
+        try:
+            from .adapters import dated_sky as D
+
+            self._drop_changed_source()
+            if self.source is not None or not D.kernels_named():
+                return self.open()
+            from .pending import PendingPage
+            from .sky_load import SourceLoad
+
+            load = SourceLoad(lambda control: D.load_source(control=control), D.release_source).start()
+        except Exception as exc:  # noqa: BLE001 - stay where we are
+            self._fail(f"{type(exc).__name__}: {exc}")
+            return False
+        self.load, self._load_t0 = load, time.monotonic()
+        self.loads["started"] += 1
+        self.came_from = self.stack.currentWidget()
+        self.pending = page = PendingPage()
+        page.cancel_requested.connect(self.cancel_load)
+        self.stack.addWidget(page)
+        self.stack.setCurrentWidget(page)
+        page.setFocus(Qt.FocusReason.OtherFocusReason)
+        self._status("엔진 1.0 탐색(시험) — 천체력 파일을 확인하는 중 · Esc 취소")
+        self._poll.start()
+        return True
+
+    def _poll_load(self) -> None:
+        self._ending = [x for x in self._ending if not x.join(0)]
+        load = self.load
+        if load is None:
+            if not self._ending:
+                self._poll.stop()
+            return
+        if not load.finished:
+            self.pending.show_progress(*load.control.progress(), time.monotonic() - self._load_t0)
+            return
+        source, error = load.take(), load.error
+        self.load = None
+        self._ending.append(load)
+        self.loads["finished"] += 1
+        report = {"check_ms": (time.monotonic() - self._load_t0) * 1000.0, "files": list(load.control.timings)}
+        self.open_report = {}
+        self._leave_pending()  # back to where the player came from: _show() starts from there, in this same call
+        if source is None:
+            self._fail(error or "천체력 자료를 확인하지 못했습니다")
+            return
+        self.source = source
+        self._show()
+        self.open_report = {**report, **self.open_report}
+
+    def cancel_load(self, quiet: bool = False) -> None:
+        """Call the check off: its files are closed by its own thread, and nothing of it reaches the window later."""
+        load, self.load = self.load, None
+        if load is None:
+            return
+        load.cancel()
+        self._ending.append(load)
+        self.loads["cancelled"] += 1
+        self._leave_pending()
+        if not quiet:
+            self._status("천체력 확인을 취소하고 이전 화면으로 돌아왔습니다 · 다시 열면 처음부터 확인합니다")
+
+    def _leave_pending(self) -> None:
+        page, self.pending = self.pending, None
+        if page is None:
+            return
+        self._leave(page)
+
+    def _drop_changed_source(self) -> None:
+        """A checked file was changed, replaced or removed (or a missing one appeared): nothing read from it is used
+        again. The next opening checks every file from its first byte."""
+        if self.page is None and self.source is not None:
+            from .adapters.dated_sky import release_source, source_unchanged
+
+            if not source_unchanged(self.source):
+                old, self.source, self.session = self.source, None, None
+                release_source(old)
+
+    def _leave(self, page) -> None:
+        """Take ``page`` out of the window; when it is the one shown, go back to where it was opened from."""
+        if self.stack.currentWidget() is page:
+            back = self.came_from if (self.came_from is not None and self.stack.indexOf(self.came_from) >= 0) else None
+            if back is not None:
+                self.stack.setCurrentWidget(back)
+            elif self.stack.count() > 1:
+                self.stack.setCurrentIndex(0)
+        self.stack.removeWidget(page)
+        page.deleteLater()
+
+    # ------------------------------------------------------------------ page
+    def open(self) -> bool:
+        """Open the page in this call. Files not checked yet are checked here, and the window waits for it: the menu
+        entry goes through ``request_open`` instead."""
+        if self.disposed:
+            return False
+        if self.load is not None:
+            return self.request_open()
+        self._drop_changed_source()
+        return self._show()
+
+    def _show(self) -> bool:
         if self.page is not None:
             self.stack.setCurrentWidget(self.page)
             return True
@@ -126,6 +253,7 @@ class Engine1Controller(QObject):
             self._status("엔진 1.0 탐색은 상세 지도를 닫은 뒤 열 수 있습니다")
             return False
         try:
+            t0 = time.perf_counter()
             from .session import ExploreSession
             from .widget import Engine1Page
 
@@ -137,6 +265,7 @@ class Engine1Controller(QObject):
                                               start_year=self._start_year())
             else:  # cameras and loaded assets stay; game labels/structures and week are read again
                 self.session.refresh(self._snapshot(), self._week(), self._start_year())
+            t1 = time.perf_counter()
             self.came_from = self.stack.currentWidget()
             from_globe = self.came_from is not None and self.came_from is getattr(self.win, "globe", None)
             solar = self.solar_unlocked()
@@ -155,6 +284,7 @@ class Engine1Controller(QObject):
         self.stack.setCurrentWidget(page)
         page.setFocus(Qt.FocusReason.OtherFocusReason)
         self.counters["opened"] += 1
+        self.open_report = {"session_ms": (t1 - t0) * 1000.0, "page_ms": (time.perf_counter() - t1) * 1000.0}
         self._status("엔진 1.0 탐색(시험) — 표시 전용, 게임 데이터 변화 없음 · 눌러서 이동, Esc 뒤로")
         return True
 
@@ -164,14 +294,7 @@ class Engine1Controller(QObject):
             return
         self.page = None
         page.release()
-        if self.stack.currentWidget() is page:
-            back = self.came_from if (self.came_from is not None and self.stack.indexOf(self.came_from) >= 0) else None
-            if back is not None:
-                self.stack.setCurrentWidget(back)
-            elif self.stack.count() > 1:
-                self.stack.setCurrentIndex(0)
-        self.stack.removeWidget(page)
-        page.deleteLater()
+        self._leave(page)
         self.counters["closed"] += 1
         if not quiet:
             self._status("엔진 1.0 탐색을 닫고 이전 화면으로 돌아왔습니다")
@@ -179,6 +302,8 @@ class Engine1Controller(QObject):
     def _on_page_changed(self, _index: int) -> None:
         if self.page is not None and self.stack.currentWidget() is not self.page:
             self.close(quiet=True)
+        if self.load is not None and self.stack.currentWidget() is not self.pending:
+            self.cancel_load(quiet=True)  # another view was opened: its own status text stays
 
     def _fail(self, message: str) -> None:
         self.counters["failed"] += 1
@@ -229,6 +354,14 @@ class Engine1Controller(QObject):
             except Exception as exc:  # noqa: BLE001 - quitting goes on; the next steps (the kernels) still run
                 self.dispose_errors.append(f"{name}: {type(exc).__name__}: {exc}")
 
+        def end_loads() -> None:
+            self._poll.stop()
+            self.cancel_load(quiet=True)
+            left = [x for x in self._ending if not x.join(JOIN_S)]
+            self._ending = []
+            if left:
+                raise RuntimeError("천체력 확인 작업이 끝나지 않음")
+
         def release_kernels() -> None:
             if self.source is not None:  # satellite kernels (switch on only): Windows can then replace them
                 from .adapters.dated_sky import release_source
@@ -240,6 +373,7 @@ class Engine1Controller(QObject):
             if page is not None:
                 page.release()
 
+        step("load", end_loads)
         step("page", lambda: self.close(quiet=True))
         step("page", drop_page)
         step("kernels", release_kernels)
