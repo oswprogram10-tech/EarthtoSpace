@@ -91,6 +91,9 @@ jobs:
             tests/test_ui_shared_window.py \
             tests/test_m4_build_status_note.py \
             tests/test_m4_build_note_with_ui_accuracy.py \
+            tests/test_m5c_civil_freight_ui_truth.py \
+            tests/test_m5c_civil_freight_ui_clip.py \
+            tests/test_m5c_civil_freight_ui_wrap.py \
             tests/test_engine1_cold_open.py
 
       - name: Upload UI test report
