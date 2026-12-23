@@ -66,31 +66,11 @@ class MapDetail:
     lines: tuple[str, ...]
 
 
-# ETS-M5B-1957-PROCUREMENT-GUARD-R3: the map's smallest size. It was 460 x 340 (set by the viewport and globe widgets), which
-# with the fixed rail (104), panel host (420) and outliner (260) made the window at least 1295 px wide: wider than the 1280 px a
-# 1920 px desktop leaves at 150 %. 400 px is below the lens bar's own minimum (429), so the lens bar now sets the width.
-VIEW_MIN_W, VIEW_MIN_H = 400, 340
-
-
 class _CenterBox(QWidget):
     """The map column asks for no more than its smallest width, so on a narrow screen only the outliner gives way."""
 
     def sizeHint(self):  # noqa: N802 (Qt API)
         return self.minimumSizeHint()
-
-
-class _PanelStack(QStackedWidget):
-    """The smallest height counts the life-support strip of a space base while it is hidden as well: choosing another
-    region never changes the smallest window (tests/test_life_support_strip.py)."""
-
-    def minimumSizeHint(self):  # noqa: N802 (Qt API)
-        size = super().minimumSizeHint()
-        for page in self.findChildren(RegionInspectorPanel):
-            strip = page._space_strip
-            if strip.isHidden():
-                whole = page.minimumSizeHint().height() + strip.minimumSizeHint().height() + page.layout().spacing()
-                size.setHeight(max(size.height(), whole))
-        return size
 
 
 class MainWindow(QMainWindow):
@@ -143,13 +123,13 @@ class MainWindow(QMainWindow):
         self._panel_host.setFixedWidth(420)
         ph_layout = QVBoxLayout(self._panel_host)
         ph_layout.setContentsMargins(4, 4, 4, 4)
-        self._panel_stack = _PanelStack()
+        self._panel_stack = QStackedWidget()
         self.region_inspector = RegionInspectorPanel()
         self.space_agency_panel = SpaceAgencyPanel()
         self.market_panel = MarketLogisticsPanel()
         self.politics_panel = PoliticsPanel()
 
-        # R3: each panel sits in a scrolled page, so the window's smallest size no longer follows the largest panel
+        # each panel sits in a scrolled page, so the window's smallest size no longer follows the largest panel
         for _panel in (self.region_inspector, self.space_agency_panel, self.market_panel, self.politics_panel):
             self._panel_stack.addWidget(PanelPage(_panel))
         ph_layout.addWidget(self._panel_stack)
@@ -161,7 +141,6 @@ class MainWindow(QMainWindow):
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(4)
         self.viewport = SpaceViewportWidget()
-        self.viewport.setMinimumSize(VIEW_MIN_W, VIEW_MIN_H)  # R3: see VIEW_MIN_W
         # The globe is created on first use (it loads a 4096x2048 map).
         self.globe = None
         self.globe_error = ""
@@ -381,7 +360,8 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _chk, l=lid: self.viewport.set_lens(l))
             lay.addWidget(b)
         lay.addStretch(1)
-        self._lbl_status = ElidedLabel("준비 완료", min_width=0)  # M42-011: long messages are cut, not widening; R3: it gives way first, so the centre (and the window) can be 64 px narrower
+        # M42-011: long messages are cut, not widening; it gives way first, so the lens buttons fit the map's 460 px
+        self._lbl_status = ElidedLabel("준비 완료", min_width=0)
         lay.addWidget(self._lbl_status)
         return bar
 
@@ -660,7 +640,6 @@ class MainWindow(QMainWindow):
             g.readonly_state_selected.connect(self._on_readonly_state_selected)
             if self.current_diff is not None:
                 g.set_frame_data(self.current_diff.render_frame)
-            g.setMinimumSize(VIEW_MIN_W, VIEW_MIN_H)  # R3: see VIEW_MIN_W
             self._view_stack.addWidget(g)
             self.globe = g
             self._btn_review_1836.raise_()

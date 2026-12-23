@@ -1,15 +1,17 @@
-"""ETS-M5B-1957-PROCUREMENT-GUARD-R3: one side panel of the main window inside a scrolled page.
+"""One side panel of the main window inside a page that scrolls up and down: the ONE place where a panel that is higher
+than its room gives way (ETS-UI-SHARED-WINDOW-R1).
 
-The window's smallest size used to be the largest minimum of ANY panel in the stack (the politics panel asks for 672 px
-once its lists are filled, the region window for 512), so a saved game opened on a 150 % desktop (1280 x 680 free) made
-the window 1305 x 781: its bottom, with the order button, lay below the screen and the window could not be made
-smaller. A panel in a ``PanelPage`` keeps its own minimum size, but the window no longer takes it over: where the free
-height or width is smaller than that minimum the page scrolls (wheel, scroll bar, Tab key, which scrolls the focused
-control into view), where it is larger the panel fills the page exactly as before. Nothing is cut and no font changes.
+The window's smallest height used to be the largest minimum of ANY panel in the stack (the politics panel asks for
+676 px once its lists are filled), so on a 150 % desktop (1280 x 680 free) the window's bottom, with the order button, lay
+below the screen. A panel in a ``PanelPage`` keeps its minimum height; where the page is lower it scrolls (wheel, scroll
+bar, Tab key, which brings the focused control into view), where it is higher the panel fills it as before.
 
-The panel is sized by this page, not by ``QScrollArea.setWidgetResizable``: that gives a panel with word-wrapped text its
+The width is always the page's: a panel's minimum width comes from its longest drop-down entry (up to 569 px in the
+420 px panel column). The game has always given it the column's width, where the drop-down gives way; scrolling
+sideways instead put "적용", "법률 제정 착수" and the launch button partly out of sight in every window size.
+
+The panel is sized here, not by ``QScrollArea.setWidgetResizable``: that gives a panel with word-wrapped text its
 PREFERRED height for the width (the region window: 693 px) even where its minimum (512) fits, and so scrolls for nothing.
-Here the panel gets the page's height, or its minimum for that width if the page is smaller. Display only.
 """
 
 from __future__ import annotations
@@ -20,14 +22,14 @@ from PySide6.QtWidgets import QApplication, QFrame, QScrollArea, QWidget
 
 
 class PanelPage(QScrollArea):
-    MIN_W, MIN_H = 160, 120  # what the window must give a panel page; the panel scrolls inside when it needs more
+    MIN_W, MIN_H = 160, 120  # what the window must give a panel page
 
     def __init__(self, panel: QWidget, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("PanelPage")
         self.setWidgetResizable(False)
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setStyleSheet("QScrollArea#PanelPage { background: transparent; }")
         self.viewport().setAutoFillBackground(False)
@@ -54,20 +56,18 @@ class PanelPage(QScrollArea):
         return QSize(max(self.MIN_W, h.width()), max(self.MIN_H, h.height()))
 
     def fit(self) -> None:
-        """Size the panel: the page's size, or its own minimum (for that width) where the page is smaller."""
+        """Size the panel: the page's width, and its height or the panel's minimum for that width where the page is lower."""
         if self._busy or not shiboken6.isValid(self._panel):
             return
         self._busy = True
         try:
             for _ in range(3):  # a scroll bar that appears or goes away changes the width: measure again (3rd: loop guard)
                 vw, vh = self.viewport().width(), self.viewport().height()
-                m = self._panel.minimumSizeHint()
-                w = max(vw, m.width())
-                h = max(vh, m.height())
+                h = max(vh, self._panel.minimumSizeHint().height())
                 lay = self._panel.layout()
                 if lay is not None and lay.hasHeightForWidth():
-                    h = max(h, lay.minimumHeightForWidth(w))
-                self._panel.resize(w, h)
+                    h = max(h, lay.minimumHeightForWidth(vw))
+                self._panel.resize(vw, h)
                 if self.viewport().width() == vw and self.viewport().height() == vh:
                     break
         finally:
