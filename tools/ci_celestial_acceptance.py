@@ -11,8 +11,9 @@ The real kernels are external and not on a CI runner, so CI proves the rows that
         case ``pair-mismatch`` -> exit 0 (the loaders refuse the pair; the bundle differs in that file only)
     M2  (acceptance R3) a disposable copy with an identical second STAGE_MANIFEST.json under _internal: case ``none`` ->
         exit 1, the bundle check the only failed check, naming the second copy (one canonical manifest, next to the EXE)
-    M3  (acceptance R3) a disposable copy whose STAGE_MANIFEST.json sits only under _internal: exit 1, same check, "not
-        found next to the EXE" and the copy named; the build identity names no commit
+    M3  (acceptance R3) a disposable copy whose STAGE_MANIFEST.json sits only under _internal: exit 1, the bundle check ("not
+        found next to the EXE", the copy named) and - the same file being the stable-package marker - the Numba cache check
+        fail, nothing else; the build identity names no commit
   --setup <Setup.exe>       (Windows, Inno Setup)
     I1  silent per-user install into a temporary folder; the installed pair passes the same raw-byte check
     N2  the installed EXE, clean environment, case ``none`` -> exit 0
@@ -375,12 +376,15 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
     return p, evidence
 
 
-def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, code: int | None, failed_check: str,
-                     detail_has: tuple[str, ...], claims_commit: bool) -> list[str]:
+NUMBA_CACHE_WROTE = "Numba wrote or reused cache files in that folder"
+
+
+def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, code: int | None,
+                     failed_checks: tuple[str, ...], detail_has: tuple[str, ...], claims_commit: bool) -> list[str]:
     """Problems (empty = the report proves the EXE refused this folder for exactly the planted reason, acceptance R3): a fresh
-    report of this EXE for ``case`` with exit 1, ``failed_check`` the ONLY failed check and its detail naming each of
-    ``detail_has``. ``claims_commit``: the build identity names ``commit`` (the canonical manifest is there) - else it names
-    no stage manifest at all (none counts)."""
+    report of this EXE for ``case`` with exit 1, exactly ``failed_checks`` failed (report order, nothing else) and their
+    details naming each of ``detail_has``. ``claims_commit``: the build identity names ``commit`` (the canonical manifest is
+    there) - else it names no stage manifest at all (none counts)."""
     p: list[str] = []
     if not isinstance(rep, dict) or not rep:
         return ["no report (missing or unreadable)"]
@@ -402,8 +406,8 @@ def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commi
         p.append(f"the build identity names a stage manifest ({(sm or {}).get('source_commit')}) although none counts")
     checks = rep.get("checks") if isinstance(rep.get("checks"), list) else []
     failed = [c for c in checks if c.get("ok") is not True]
-    if [c.get("name") for c in failed] != [failed_check]:
-        p.append(f"failed checks {[c.get('name') for c in failed]}, expected only {failed_check!r}")
+    if [c.get("name") for c in failed] != list(failed_checks):
+        p.append(f"failed checks {[c.get('name') for c in failed]}, expected exactly {list(failed_checks)}")
     detail = " ".join(str(c.get("detail")) for c in failed)
     p += [f"the refusal does not say: {d}" for d in detail_has if d not in detail]
     return p
@@ -455,11 +459,13 @@ def dist_rows(dist: Path, work: Path, out: Path) -> list[dict]:
     shutil.rmtree(bad, ignore_errors=True)
     # Acceptance R3: one canonical STAGE_MANIFEST.json (next to the EXE). A second copy - identical bytes - and a manifest only
     # under _internal must both be refused by the EXE itself (the bundle check), whatever the identity says.
+    # M3: with no STAGE_MANIFEST.json next to the EXE the package is not a stable candidate for build/numba_cache.is_stable_package
+    # either (the same file is its marker), so the game keeps no Numba cache: that check fails too, and only those two.
     twin_msg = "second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json"
-    for name, move, has, claims in (
-            ("M2-twin-stage-manifest-refused", False, (twin_msg,), True),
+    for name, move, has, claims, failed in (
+            ("M2-twin-stage-manifest-refused", False, (twin_msg,), True, (BUNDLE_OK,)),
             ("M3-stage-manifest-only-in-internal-refused", True,
-             ("STAGE_MANIFEST.json not found next to the EXE", twin_msg), False)):
+             ("STAGE_MANIFEST.json not found next to the EXE", twin_msg), False, (BUNDLE_OK, NUMBA_CACHE_WROTE))):
         twin = work / f"{name} 복사본"
         shutil.copytree(dist, twin)
         top = twin / "STAGE_MANIFEST.json"
@@ -469,7 +475,7 @@ def dist_rows(dist: Path, work: Path, out: Path) -> list[dict]:
         nonce = uuid.uuid4().hex
         code, rep = run_selftest(twin / exe_name(), work, out / f"selftest-acceptance-{name.split('-')[0]}.json", "none", nonce=nonce)
         problems = evaluate_refusal(rep, "none", nonce=nonce, exe_sha256=sha256_file(twin / exe_name()), commit=commit, code=code,
-                                    failed_check=BUNDLE_OK, detail_has=has, claims_commit=claims)
+                                    failed_checks=failed, detail_has=has, claims_commit=claims)
         rows.append(row(name, not problems, f"exit {code}; refused: {' | '.join(has)}" + ("; PROBLEMS: " + " | ".join(problems)
                                                                                            if problems else "")))
         shutil.rmtree(twin, ignore_errors=True)

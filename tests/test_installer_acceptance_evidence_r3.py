@@ -380,8 +380,8 @@ def _refusal(**over):
     return rep
 
 
-def _refused(rep, code=1, claims=True):
-    return ca.evaluate_refusal(rep, "none", nonce="n", exe_sha256="e", commit="c", code=code, failed_check=ca.BUNDLE_OK,
+def _refused(rep, code=1, claims=True, failed=(ca.BUNDLE_OK,)):
+    return ca.evaluate_refusal(rep, "none", nonce="n", exe_sha256="e", commit="c", code=code, failed_checks=failed,
                                detail_has=("second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json",), claims_commit=claims)
 
 
@@ -395,3 +395,9 @@ def test_the_m2_m3_refusal_rows_need_exactly_the_planted_refusal():
     assert _refused(_refusal(build={"frozen": True, "executable_sha256": "e", "stage_manifest": {"source_commit": "old"}}))
     assert _refused(_refusal(), claims=False)  # M3: the identity must name no manifest at all
     assert _refused(_refusal(build={"frozen": True, "executable_sha256": "e"}), claims=False) == []
+    # M3: the bundle check and the Numba cache check (the same file is the stable-package marker), exactly those two
+    m3 = _refusal(build={"frozen": True, "executable_sha256": "e"},
+                  checks=_refusal()["checks"] + [{"name": ca.NUMBA_CACHE_WROTE, "ok": False, "detail": "cache files before 0, after 0"}])
+    assert _refused(m3, claims=False, failed=(ca.BUNDLE_OK, ca.NUMBA_CACHE_WROTE)) == []
+    assert _refused(m3, claims=False)  # M2 allows the bundle check alone
+    assert _refused(_refusal(build={"frozen": True, "executable_sha256": "e"}), claims=False, failed=(ca.BUNDLE_OK, ca.NUMBA_CACHE_WROTE))

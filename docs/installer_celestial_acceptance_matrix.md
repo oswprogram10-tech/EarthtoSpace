@@ -102,6 +102,22 @@ python tools/ci_celestial_acceptance.py --replay D:\ETS-accept\out\<경우>.json
 - 위성 상태와 그 이유 글, 파일 상태, 거절이라면 정확한 거절 이유.
 - 보고서가 실제 공식 커널 증거(`official-kernels`)인지, 커널 없는 실행(`no-kernels`)인지도 알려 준다.
 
+**인수 검사 R3**: 보고서의 칸들이 서로 맞는지도 본다. 실제로 맞는 보고서에서 칸 하나만 고쳐도 FAIL이고, `--replay`는 종료 코드 1이다.
+- 하늘 경우 칸이 정확히 다 있어야 한다. 빠진 칸도, 모르는 칸도 안 된다. 칸마다 형식(참/거짓, 글, 표)도 맞아야 한다.
+- 경우마다 정해진 값:
+  - 커널 폴더 지정, 위성 폴더 지정, 위성 스위치.
+  - 커널 상태 코드: `none`=`DIR_NOT_SET`, `base`·`full`·위성 경우=`READY`, `base-missing`=`FILE_MISSING`, `base-bad`=`SIZE`/`HASH`.
+- 상태 코드와 기본 파일 4개의 상태가 같은 이야기를 해야 한다. 예: `READY`이면 4개 모두 `OK`.
+- 다시 계산해서 같아야 하는 값:
+  - 기본 천체력 이유 글: 게임의 `game/sky/status.reason`으로 다시 만든다.
+  - 위성 상태와 그 글: 스위치 → 기본 자료 → 위성 폴더 순서의 게임 규칙으로 다시 정한다.
+- 위성 파일 표: OPEN이면 위성 커널 5개와 `pck00011.tpc`가 정확히 있어야 한다. OPEN이 아니면 비어 있어야 한다.
+- 날짜마다:
+  - 근거 합계(`evidence`)는 위성마다의 단어를 다시 센 값이어야 한다. `observed`는 나올 수 없다.
+  - 그린 위성 + 거절된 위성 = 19개.
+  - 날짜별 천체 수 = 기본 10개(자료가 있을 때) + 그린 위성 수.
+- `sky_metadata`는 정확히 정책 고정값의 짝이어야 한다. `pair-mismatch`에서는 정확히 `ManifestError` 거절이어야 한다.
+
 ## 4. 검사표
 
 "날짜 있는 천체"는 1836-01-01, 1957-10-04, 2035-01-01, 2100-12-31 네 날짜 각각에서 실제 위치가 있는 천체 수다. 결과 JSON의 `sky_case.dates[].dated_bodies`를 본다.
@@ -144,6 +160,10 @@ JSON을 다시 쓰지 않고, 줄바꿈도 바꾸지 않은 원본 바이트로 
     - `source_tree`가 그 커밋의 tree가 아님.
     - 파일 목록이 그 커밋을 스테이징한 205개와 다름.
     - 설치 폴더 맨 위(`assets\sky\…`)에 둘째 사본이 있음(맞는 사본이든 깨진 사본이든).
+  - R3부터 `STAGE_MANIFEST.json`은 **EXE 옆의 정확한 이름 하나만** 인정한다. 자가 시험의 묶음 검사, 빌드 신원, 이 도구가 모두 같은 규칙을 쓴다. 다음은 모두 "DIFFERENT"이고, 설치본 자가 시험도 묶음 검사에서 실패한다:
+    - `_internal\STAGE_MANIFEST.json` 같은 둘째 사본(바이트가 같아도).
+    - 다른 대소문자(`stage_manifest.json`), 다른 구분자(`STAGE-MANIFEST.json`), 덧붙은 이름(`STAGE_MANIFEST.json.bak`), 같은 이름의 폴더.
+    - EXE 옆에 없음(다른 곳에만 있음).
 - 도구 없이 PowerShell과 git만으로 확인할 때(저장소 사본 `D:\ETS-repo`):
 
 ```powershell
@@ -162,6 +182,8 @@ git hash-object --no-filters D:\ETS-accept\install\_internal\assets\sky\s32_sour
    - 원본 복사본의 짝 = 커밋된 blob.
    - 깨끗한 환경의 `none` 경우 통과.
    - 버릴 복사본에서 `pair-mismatch` 경우 통과.
+   - (R3) M2: `_internal`에 같은 `STAGE_MANIFEST.json`을 하나 더 둔 복사본은 실제 EXE가 거절한다. 종료 코드 1이고, 묶음 검사만 실패하며, 둘째 사본의 이름이 나온다.
+   - (R3) M3: `STAGE_MANIFEST.json`이 `_internal`에만 있는 복사본도 거절한다. 빌드 신원에 커밋이 없다.
 2. **설치 단계**: `tools/ci_celestial_acceptance.py --setup` (Inno Setup이 있을 때)
    - 실제 설치 폴더의 짝 = 커밋된 blob.
    - 설치본에서 `none` 경우 통과.
