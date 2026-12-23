@@ -68,7 +68,9 @@ def test_the_replay_cli_passes_a_real_report_and_fails_a_changed_one(tmp_path):
     name = next(n for n in REAL if META[n]["case"] == "full")
     m = META[name]
     args = ["--case", m["case"], "--commit", m["commit"], "--exe-sha256", m["exe_sha256"], "--nonce", m["nonce"]]
-    assert ca.main(["--replay", str(REPORTS / f"{name}.json"), *args]) == 0
+    # acceptance R4: without the package folder (or an evidence file made from it) nothing independent is there to compare
+    # with, so a real report is NOT_VERIFIED (exit 3) - never PASS on its own word. An edited one still FAILS (exit 1).
+    assert ca.main(["--replay", str(REPORTS / f"{name}.json"), *args]) == ca.EXIT_NOT_VERIFIED == 3
     rep = _load(name)
     rep["sky_case"]["dates"][1]["body_evidence"]["io"] = "predicted"
     bad = tmp_path / "bad.json"
@@ -427,7 +429,11 @@ def test_both_installer_ci_jobs_run_these_tests():
 def test_the_driver_judges_every_row_with_evaluate():
     src = (ROOT / "tools" / "ci_celestial_acceptance.py").read_text(encoding="utf-8")
     assert 'rep.get("passed") is True' not in src  # the old "passed true" shortcut is gone
-    assert src.count("evaluated_row(") >= 4 and "out.unlink()" in src and "uuid.uuid4()" in src
+    # acceptance R4: every EXE row goes through judged_run, which calls evaluate (or evaluate_refusal) AND the independent
+    # evidence (verify_expected) AND the left-behind comparison
+    run = src[src.index("def judged_run("):src.index("def evaluated_row(")]
+    assert "evaluate(rep, case" in run and "verify_expected(rep, exp" in run and "left_behind(before, after" in run
+    assert src.count("judged_run(") >= 5 and "out.unlink()" in src and "uuid.uuid4()" in src
 
 
 if sys.platform == "win32":  # the same strictness must hold where the matrix is actually run

@@ -188,7 +188,7 @@ def test_the_replay_cli_exits_1_on_each_edit_of_the_review(tmp_path, what):
     name = _named("full")
     m = META[name]
     args = ["--case", m["case"], "--commit", m["commit"], "--exe-sha256", m["exe_sha256"], "--nonce", m["nonce"]]
-    assert ca.main(["--replay", str(REPORTS / f"{name}.json"), *args]) == 0
+    assert ca.main(["--replay", str(REPORTS / f"{name}.json"), *args]) == ca.EXIT_NOT_VERIFIED  # R4: no package, no PASS
     rep = _load(name)
     FULL_EDITS[what](rep)
     bad = tmp_path / "edited.json"

@@ -244,8 +244,7 @@ def _step_bundle(rep: _Report, altered_pair: bool = False) -> None:
         return
     manifest, choice = stage_manifest_choice(install_root())  # the same choice as build_identity and the raw pair proof
     if manifest is None:
-        name = ("packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)" if altered_pair
-                else "packaged bundle matches the staged manifest")
+        name = BUNDLE_ALTERED_CHECK if altered_pair else BUNDLE_CHECK
         rep.add(name, False, "; ".join(choice[:10]))
         return
     problems = choice + verify_bundle(root, manifest, install_root())
@@ -738,6 +737,45 @@ def build_identity() -> dict:
     except Exception as exc:  # noqa: BLE001 - the identity is reported, a failure to read it is visible in the report
         out["error"] = f"{type(exc).__name__}"
     return out
+
+
+EARLY_STOP_CHECK = ("the self-test stopped at the package layout, before Numba, the game modules and the player's data were "
+                    "touched")
+BUNDLE_CHECK = "packaged bundle matches the staged manifest"
+BUNDLE_ALTERED_CHECK = "packaged bundle differs from the staged manifest only in the altered S32 pair (disposable copy)"
+
+
+def early_layout_refusal(environ=None) -> int | None:
+    """Acceptance R4: the package layout is checked FIRST, before build/m2_app.py chooses a Numba cache folder or imports a
+    game module (the game modules import Numba, and some kernels compile and cache as soon as they are imported).
+
+    A packaged self-test whose folder has no canonical STAGE_MANIFEST.json, or has a second copy or alias of it anywhere
+    (``stage_manifest_choice``), writes its refusal report here and the caller exits with the returned code (1) at once:
+    no Numba cache folder is chosen or created, no kernel compiles, no user-data, settings, save or theme file is written,
+    and nothing lands in the working folder. ``None``: the layout is the canonical one; the full self-test runs as before.
+    The report keeps schema ets-installer-selftest/2 with exactly two checks: the bundle check (failed, naming every
+    problem) and EARLY_STOP_CHECK, which says whether Numba or a game module had been loaded by then."""
+    env = os.environ if environ is None else environ
+    if not getattr(sys, "frozen", False):
+        return None
+    _manifest, problems = stage_manifest_choice(install_root())
+    if not problems:
+        return None
+    sky_case = str(env.get(ENV_SKY_CASE, "")).strip()
+    rep = _Report()
+    rep.add(BUNDLE_ALTERED_CHECK if sky_case == "pair-mismatch" else BUNDLE_CHECK, False, "; ".join(problems[:10]))
+    loaded = sorted(m for m in ("numba", "game.core", "game.sky", "game.engine1") if m in sys.modules)
+    rep.add(EARLY_STOP_CHECK, not loaded, "loaded before the refusal: " + (", ".join(loaded) if loaded else "nothing"))
+    result = {"selftest": REPORT_SCHEMA, "start": str(env.get(ENV_FLAG, "1")).strip() or "1", "nonce": str(env.get(ENV_NONCE, "")),
+              "requested_sky_case": sky_case, "build": build_identity(), "passed": False, "exit_code": 1, "checks": rep.checks}
+    text = json.dumps(result, indent=1, ensure_ascii=False)
+    out = Path(env[ENV_OUT]) if env.get(ENV_OUT) else None
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+    elif sys.stdout is not None:
+        print(text)
+    return 1
 
 
 def run_selftest(environ=None) -> int:

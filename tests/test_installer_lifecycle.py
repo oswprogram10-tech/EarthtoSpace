@@ -76,7 +76,8 @@ class Fake:
 
 
 def _probe(fake, tmp_path, timeout=5.0, **kw):
-    p = probe.Probe(Path("EarthtoSpace_Setup_test.exe"), tmp_path / "work", fake.run, fake.run_exe, timeout, **kw)
+    # packaged=False: the fake EXE runs the source self-test in this process, so its report is not a packaged one (acceptance R4)
+    p = probe.Probe(Path("EarthtoSpace_Setup_test.exe"), tmp_path / "work", fake.run, fake.run_exe, timeout, packaged=False, **kw)
     fake.user_data = p.user_data
     return p
 
@@ -394,7 +395,9 @@ class ReportingExe:
     def run_exe(self, exe, cwd, env, timeout):
         c = self.caches[min(self.n, len(self.caches) - 1)]
         self.n += 1
-        Path(env["EARTHTOSPACE_SELFTEST_OUT"]).write_text(json.dumps({"passed": True, "exit_code": 0, "checks": [{"name": "x", "ok": True, "detail": ""}], "cache": c}), encoding="utf-8")
+        # acceptance R4: a canned passing report lists the checks a start must report (the probe refuses one without them)
+        checks = [{"name": n, "ok": True, "detail": ""} for n in probe.required_checks(env["EARTHTOSPACE_SELFTEST"], env["EARTHTOSPACE_SELFTEST_LAYOUT"], bool(c.get("frozen")))]
+        Path(env["EARTHTOSPACE_SELFTEST_OUT"]).write_text(json.dumps({"passed": True, "exit_code": 0, "checks": checks, "cache": c}), encoding="utf-8")
         if self.write_into_cwd:
             (Path(cwd) / "numba").mkdir(exist_ok=True)
             (Path(cwd) / "numba" / "k.nbi").write_bytes(b"i")
@@ -405,7 +408,7 @@ def _portable(tmp_path, exe, **kw):
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / probe.EXE_NAME).write_bytes(b"exe")
-    p = probe.Probe(Path("none"), tmp_path / "work", lambda *a: 0, exe.run_exe, 5.0, keep_logs=tmp_path / "keep", **kw)
+    p = probe.Probe(Path("none"), tmp_path / "work", lambda *a: 0, exe.run_exe, 5.0, keep_logs=tmp_path / "keep", packaged=False, **kw)
     return p, dist
 
 

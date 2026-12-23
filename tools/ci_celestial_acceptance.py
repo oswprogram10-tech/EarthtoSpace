@@ -76,19 +76,53 @@ def clean_env(extra: dict) -> dict:
     return env
 
 
+SANDBOX = ("cwd", "ud", "lad", "home", "xdg", "tmp")  # working folder, user data, LOCALAPPDATA, HOME, XDG cache, temp
+
+
+def sandbox(work: Path, stem: str) -> dict[str, Path]:
+    """Fresh folders for one start of the EXE (acceptance R4): every place a start may write to is one of these, so a
+    before/after comparison shows exactly what the start left behind. The user-data folder is created by the self-test."""
+    box = {k: work / f"{k}-{stem}" for k in SANDBOX}
+    for k, d in box.items():
+        if k != "ud":
+            d.mkdir(parents=True, exist_ok=True)
+    return box
+
+
+def snapshot(box: dict[str, Path], pkg: Path) -> dict[str, dict[str, str] | None]:
+    """Every file (SHA-256) of the sandbox folders and of the package folder; None for a folder that does not exist."""
+    return {k: (tree(d) if d.is_dir() else None) for k, d in {**box, "package": pkg}.items()}
+
+
+def left_behind(before: dict, after: dict, keys: tuple[str, ...]) -> list[str]:
+    """Files added, changed or removed in ``keys`` between two snapshots (folder/relative path)."""
+    out: list[str] = []
+    for k in keys:
+        b, a = before.get(k), after.get(k)
+        if b is None and a is None:
+            continue
+        if b is None or a is None:
+            out.append(f"{k}/ {'created' if b is None else 'removed'} ({len(a or b or {})} files)")
+            continue
+        out += [f"{k}/{r} {'added' if r not in b else ('removed' if r not in a else 'changed')}"
+                for r in sorted(set(a) | set(b)) if a.get(r) != b.get(r)]
+    return out
+
+
 def run_selftest(exe: Path, work: Path, out: Path, case: str, extra: dict | None = None, timeout: float = 1500.0,
-                 nonce: str | None = None) -> tuple[int | None, dict]:
-    """Start the EXE once for ``case``. The report file is deleted first, so an old report can never be read back."""
-    cwd = work / f"cwd-{out.stem}"
-    cwd.mkdir(parents=True, exist_ok=True)
+                 nonce: str | None = None, box: dict[str, Path] | None = None) -> tuple[int | None, dict]:
+    """Start the EXE once for ``case`` in the sandbox ``box`` (made fresh when not given). The report file is deleted first, so
+    an old report can never be read back."""
+    box = box or sandbox(work, out.stem)
     if out.exists():
         out.unlink()
     env = clean_env({"EARTHTOSPACE_SELFTEST": "1", "EARTHTOSPACE_SELFTEST_OUT": str(out), "SOLARIS_NO_ERROR_DIALOG": "1",
-                     "EARTHTOSPACE_USER_DATA": str(work / f"ud-{out.stem}"), "LOCALAPPDATA": str(work / f"lad-{out.stem}"),
-                     "HOME": str(work / f"home-{out.stem}"), "EARTHTOSPACE_SELFTEST_SKY_CASE": case,
-                     ST.ENV_NONCE: nonce or "", **(extra or {})})
+                     "EARTHTOSPACE_USER_DATA": str(box["ud"]), "LOCALAPPDATA": str(box["lad"]), "HOME": str(box["home"]),
+                     "XDG_CACHE_HOME": str(box["xdg"]), "TMP": str(box["tmp"]), "TEMP": str(box["tmp"]),
+                     "TMPDIR": str(box["tmp"]), "EARTHTOSPACE_SELFTEST_SKY_CASE": case, ST.ENV_NONCE: nonce or "",
+                     **(extra or {})})
     try:
-        code = subprocess.run([str(exe)], cwd=str(cwd), env=env, timeout=timeout).returncode
+        code = subprocess.run([str(exe)], cwd=str(box["cwd"]), env=env, timeout=timeout).returncode
     except subprocess.TimeoutExpired:
         code = None
     try:
@@ -100,6 +134,54 @@ def run_selftest(exe: Path, work: Path, out: Path, case: str, extra: dict | None
 
 def sha256_file(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def same(a, b) -> bool:
+    """JSON equality that also compares types (acceptance R4): ``false`` is not ``0``, ``true`` is not ``1``, ``1.0`` is not
+    ``1``; dict keys and list order must match exactly. Python's ``==`` treats ``False == 0`` and would accept an edited
+    report."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def is_int(x) -> bool:
+    return type(x) is int  # bool is a subclass of int in Python; JSON false/true must not count as 0/1
+
+
+def is_sha256(x) -> bool:
+    return isinstance(x, str) and len(x) == 64 and all(ch in "0123456789abcdef" for ch in x)
+
+
+def differences(got, want, where: str = "", limit: int = 8) -> list[str]:
+    """Where two JSON values differ (type-aware, as ``same``): at most ``limit`` short paths."""
+    out: list[str] = []
+
+    def walk(a, b, at: str) -> None:
+        if len(out) >= limit or same(a, b):
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for k in sorted(set(a) | set(b), key=str):
+                if k not in a:
+                    out.append(f"{at}.{k}: missing (expected {str(b[k])[:60]})")
+                elif k not in b:
+                    out.append(f"{at}.{k}: unexpected field")
+                else:
+                    walk(a[k], b[k], f"{at}.{k}")
+            return
+        if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for i, (x, y) in enumerate(zip(a, b)):
+                walk(x, y, f"{at}[{i}]")
+            return
+        out.append(f"{at}: {json.dumps(a, ensure_ascii=False)[:70]} ({type(a).__name__}), expected "
+                   f"{json.dumps(b, ensure_ascii=False)[:70]} ({type(b).__name__})")
+
+    walk(got, want, where)
+    return out
 
 
 BUNDLE_OK = "packaged bundle matches the staged manifest"
@@ -171,10 +253,10 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
     if sc.get("problems") != []:
         p.append(f"sky_case problems is {sc.get('problems')!r}, expected an empty list")
     rt = sc.get("report_text_sha256")
-    if not (isinstance(rt, str) and len(rt) == 64 and all(ch in "0123456789abcdef" for ch in rt)):
+    if not is_sha256(rt) or rt == "0" * 64:
         p.append("sky_case report_text_sha256 is not a SHA-256")
     fam = {f: len(v) for f, v in _families().items()}
-    if sc.get("families") != fam:
+    if not same(sc.get("families"), fam):
         p.append(f"satellite families {sc.get('families')}, expected {fam} (19 moons, each once)")
     ks = sc.get("kernel_status")
     if not isinstance(ks, dict) or set(ks) != {"code", "files"} or not isinstance(ks.get("files"), dict):
@@ -249,8 +331,10 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
         counted: dict[str, int] = {}
         for w in be.values():
             counted[w] = counted.get(w, 0) + 1
-        if ev != counted:
+        if not same(ev, counted):
             p.append(f"{tdb}: evidence totals {ev} are not the per-moon words counted {counted}")
+        if not all(isinstance(v, str) for v in list(be.values()) + list(mr.values())) or not isinstance(tdb, str):
+            p.append(f"{tdb}: a per-moon evidence word or reason is not text")
         if set(ev) - EVIDENCE_WORDS or set(be.values()) - EVIDENCE_WORDS:
             p.append(f"{tdb}: evidence words {sorted(set(ev) | set(be.values()))}, only {sorted(EVIDENCE_WORDS)} are possible")
         if set(be) & set(mr) or not set(be) | set(mr) <= set(D.SATELLITES):
@@ -259,11 +343,28 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
             p.append(f"{tdb}: drawn {len(be)} + refused {len(mr)} moons, expected all 19 accounted for")
         if want_state != D.SAT_OPEN and (be or mr):
             p.append(f"{tdb}: moons listed while satellites are {want_state}")
-        if d.get("moons_drawn") != len(be):
+        if not is_int(d.get("moons_drawn")) or d.get("moons_drawn") != len(be):
             p.append(f"{tdb}: moons_drawn {d.get('moons_drawn')} is not the {len(be)} moons with evidence")
-        if d.get("dated_bodies") != (ST.BASE_BODIES if ready else 0) + len(be):
+        if not is_int(d.get("dated_bodies")) or d.get("dated_bodies") != (ST.BASE_BODIES if ready else 0) + len(be):
             p.append(f"{tdb}: {d.get('dated_bodies')} dated bodies, the base set and drawn moons give "
                      f"{(ST.BASE_BODIES if ready else 0) + len(be)}")
+    return p
+
+
+def check_list_problems(checks: list) -> list[str]:
+    """The report's details must be well formed and agree with its summary: each check a {name, ok, detail} record with a
+    text name used once, ``ok`` exactly true or false and a text detail (acceptance R4)."""
+    p: list[str] = []
+    names = []
+    for c in checks:
+        if not isinstance(c, dict) or set(c) != {"name", "ok", "detail"} or not isinstance(c.get("name"), str) \
+                or type(c.get("ok")) is not bool or not isinstance(c.get("detail"), str):
+            p.append(f"malformed check record {str(c)[:80]}")
+            continue
+        names.append(c["name"])
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        p.append(f"check names used more than once: {dup[:3]}")
     return p
 
 
@@ -274,7 +375,7 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
     p: list[str] = []
     if not isinstance(rep, dict) or not rep:
         return ["no report (missing or unreadable)"], "none"
-    if code != 0 or rep.get("exit_code") != 0 or rep.get("passed") is not True:
+    if code != 0 or not is_int(rep.get("exit_code")) or rep.get("exit_code") != 0 or rep.get("passed") is not True:
         p.append(f"exit {code} / report exit {rep.get('exit_code')} / passed {rep.get('passed')}")
     if rep.get("selftest") != ST.REPORT_SCHEMA:
         p.append(f"report schema {rep.get('selftest')!r}, expected {ST.REPORT_SCHEMA} (an older self-test cannot prove a case)")
@@ -292,7 +393,8 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
     if not isinstance(checks, list) or not checks:
         p.append("no checks in the report")
         checks = []
-    bad = [c.get("name") for c in checks if c.get("ok") is not True]
+    p += check_list_problems(checks)
+    bad = [c.get("name") for c in checks if not isinstance(c, dict) or c.get("ok") is not True]
     if bad:
         p.append(f"failed checks {bad[:5]}")
     kind, _, file = case.partition(":")
@@ -302,7 +404,7 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
     meta = rep.get("sky_metadata")
     want_meta = ({"refused": "ManifestError", "refusal_reason": ST.MISMATCH_REASON} if kind == "pair-mismatch"
                  else expected_sky_metadata())
-    if meta != want_meta:
+    if not same(meta, want_meta):
         p.append(f"sky_metadata {meta}, expected exactly {want_meta}")
     sc = rep.get("sky_case")
     if not isinstance(sc, dict) or sc.get("case") != case:
@@ -364,9 +466,9 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
     why = "" if not gone else D.REASON_KO["file_missing" if kind == "sat-missing" else "file_rejected"]
     for i, d in enumerate(dates):
         want = {} if gone is None else {m: ST.SKY_EXPECTED_EVIDENCE[m][i] for m in D.SATELLITES if m not in gone}
-        if d.get("dated_bodies") != dated:
+        if not is_int(d.get("dated_bodies")) or d.get("dated_bodies") != dated:
             p.append(f"{d['tdb']}: {d.get('dated_bodies')} dated bodies, expected {dated}")
-        if d.get("moons_drawn") != len(want) or d.get("body_evidence") != want:
+        if not is_int(d.get("moons_drawn")) or d.get("moons_drawn") != len(want) or not same(d.get("body_evidence"), want):
             p.append(f"{d['tdb']}: {d.get('moons_drawn')} moons / evidence {d.get('evidence')}, expected {len(want)} with the pinned phases")
         reasons = d.get("moon_reasons") or {}
         if gone and (set(reasons) != set(gone) or any(v != why for v in reasons.values())):
@@ -380,7 +482,8 @@ NUMBA_CACHE_WROTE = "Numba wrote or reused cache files in that folder"
 
 
 def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, code: int | None,
-                     failed_checks: tuple[str, ...], detail_has: tuple[str, ...], claims_commit: bool) -> list[str]:
+                     failed_checks: tuple[str, ...], detail_has: tuple[str, ...], claims_commit: bool,
+                     all_checks: tuple[str, ...] | None = None) -> list[str]:
     """Problems (empty = the report proves the EXE refused this folder for exactly the planted reason, acceptance R3): a fresh
     report of this EXE for ``case`` with exit 1, exactly ``failed_checks`` failed (report order, nothing else) and their
     details naming each of ``detail_has``. ``claims_commit``: the build identity names ``commit`` (the canonical manifest is
@@ -388,7 +491,7 @@ def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commi
     p: list[str] = []
     if not isinstance(rep, dict) or not rep:
         return ["no report (missing or unreadable)"]
-    if code != 1 or rep.get("exit_code") != 1 or rep.get("passed") is not False:
+    if code != 1 or not is_int(rep.get("exit_code")) or rep.get("exit_code") != 1 or rep.get("passed") is not False:
         p.append(f"exit {code} / report exit {rep.get('exit_code')} / passed {rep.get('passed')}, expected a refusal (exit 1)")
     if rep.get("selftest") != ST.REPORT_SCHEMA:
         p.append(f"report schema {rep.get('selftest')!r}, expected {ST.REPORT_SCHEMA}")
@@ -402,15 +505,224 @@ def evaluate_refusal(rep: dict, case: str, *, nonce: str, exe_sha256: str, commi
     sm = b.get("stage_manifest")
     if claims_commit and (not isinstance(sm, dict) or sm.get("source_commit") != commit):
         p.append(f"build commit {(sm or {}).get('source_commit') if isinstance(sm, dict) else None}, expected {commit}")
-    if not claims_commit and "stage_manifest" in b:
+    if claims_commit is None and not isinstance(sm, dict):
+        p.append("the build identity names no stage manifest, although one lies next to the EXE")
+    if claims_commit is False and "stage_manifest" in b:
         p.append(f"the build identity names a stage manifest ({(sm or {}).get('source_commit')}) although none counts")
     checks = rep.get("checks") if isinstance(rep.get("checks"), list) else []
+    p += check_list_problems(checks)
+    checks = [c for c in checks if isinstance(c, dict)]
+    if all_checks is not None and [c.get("name") for c in checks] != list(all_checks):
+        p.append(f"checks {[c.get('name') for c in checks][:6]}, expected exactly {list(all_checks)} (acceptance R4: the "
+                 f"self-test stops at the layout, before Numba and the player's data)")
     failed = [c for c in checks if c.get("ok") is not True]
     if [c.get("name") for c in failed] != list(failed_checks):
         p.append(f"failed checks {[c.get('name') for c in failed]}, expected exactly {list(failed_checks)}")
     detail = " ".join(str(c.get("detail")) for c in failed)
     p += [f"the refusal does not say: {d}" for d in detail_has if d not in detail]
     return p
+
+
+# ------------------------------------------------------------------------------------------- independent evidence (R4)
+EXPECTED_SCHEMA = "ets-acceptance-expected/1"
+APP_DIR = "_internal"  # PyInstaller onedir: the staged files sit under it
+PAIR_RELS = ("assets/sky/s32_source_catalog.json", "assets/sky/s32_ext_manifest.json")
+BUILD_KEYS = frozenset({"frozen", "executable_name", "executable_sha256", "stage_manifest", "stage_manifest_sha256"})
+
+
+def git_tree(commit: str) -> str | None:
+    """The git tree of ``commit`` in this checkout (None: git or the commit is not available here)."""
+    try:
+        return PC.git("rev-parse", f"{commit}^{{tree}}") or None
+    except Exception:  # noqa: BLE001 - reported as NOT_VERIFIED by the caller
+        return None
+
+
+def package_identity(pkg: Path, commit: str) -> tuple[dict, list[str], list[str]]:
+    """The build section a report of the EXE in ``pkg`` must carry, computed here from the package folder itself (never from a
+    report), and what this checkout proves about it: ``(identity, problems, not_verified)``.
+
+    identity: the EXE's name and SHA-256 and - through the same canonical choice the EXE uses - the STAGE_MANIFEST.json next
+    to it: its SHA-256, commit, source tree, tree hash and file count. problems: the manifest names another commit than
+    ``commit``, its source tree is not the git tree of ``commit``, its tree hash does not match its own file list.
+    not_verified: what could not be checked here (no git tree for the commit)."""
+    exe = pkg / exe_name()
+    ident: dict = {"frozen": True, "executable_name": exe.name}
+    problems: list[str] = []
+    nv: list[str] = []
+    if not exe.is_file():
+        return ident, [f"no {exe.name} in the package folder"], nv
+    ident["executable_sha256"] = sha256_file(exe)
+    manifest, _choice = ST.stage_manifest_choice(pkg)
+    if manifest is None:
+        return ident, problems, nv
+    try:
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return ident, [f"the package's STAGE_MANIFEST.json is unreadable ({type(exc).__name__})"], nv
+    files = m.get("files") if isinstance(m.get("files"), list) else []
+    ident["stage_manifest"] = {"source_commit": m.get("source_commit"), "source_tree": m.get("source_tree"),
+                               "tree_sha256": m.get("tree_sha256"), "files": len(files)}
+    ident["stage_manifest_sha256"] = sha256_file(manifest)
+    if m.get("source_commit") != commit:
+        problems.append(f"the package's STAGE_MANIFEST.json names commit {m.get('source_commit')}, expected {commit}")
+    tree_sha = git_tree(commit)
+    if tree_sha is None:
+        nv.append(f"the git tree of {commit[:12]} is not available in this checkout (source_tree not verified)")
+    elif m.get("source_tree") != tree_sha:
+        problems.append(f"the package's STAGE_MANIFEST.json names source tree {m.get('source_tree')}, git says {tree_sha}")
+    if ST.manifest_tree_hash(files) != m.get("tree_sha256"):
+        problems.append("the package's STAGE_MANIFEST.json tree_sha256 does not match its own file list")
+    if not files:
+        problems.append("the package's STAGE_MANIFEST.json lists no file")
+    return ident, problems, nv
+
+
+def bundle_problems(pkg: Path) -> list[str]:
+    """This checker's own comparison of the package folder with its canonical STAGE_MANIFEST.json (build/installer_selftest.
+    verify_bundle run here on the real files; the EXE's own bundle check is not trusted)."""
+    manifest, choice = ST.stage_manifest_choice(pkg)
+    if manifest is None:
+        return choice
+    return choice + ST.verify_bundle(pkg / APP_DIR, manifest, pkg)
+
+
+_RECOMPUTE = r"""
+import json, os, sys
+root, case, cat, man = sys.argv[1:5]
+sys.path.insert(0, root)
+from game.sky import ext_manifest as M, source_catalog as SC
+from pathlib import Path
+SC.CATALOG_PATH, M.MANIFEST_PATH = Path(cat), Path(man)
+from build import installer_selftest as ST
+print("SKYCASE " + json.dumps(ST._step_sky_case(ST._Report(), os.environ, case), ensure_ascii=True))
+"""
+
+
+def recompute_sky_case(case: str, pkg: Path, sky_env: dict[str, str], work: Path, timeout: float = 1500.0) -> tuple[dict | None, str]:
+    """The sky_case section computed again by THIS checkout's source code in a separate Python process, with the dated-sky
+    variables ``sky_env`` (the ones the EXE was started with) and the package's own S32 pair files. Nothing is read from the
+    report. ``(section, "")`` or ``(None, why it could not be computed)``."""
+    work.mkdir(parents=True, exist_ok=True)
+    env = clean_env({**sky_env, "NUMBA_CACHE_DIR": str(work / "numba-cache"), "PYTHONDONTWRITEBYTECODE": "1",
+                     "QT_QPA_PLATFORM": "offscreen"})
+    env.pop("EARTHTOSPACE_SELFTEST", None)
+    cat, man = (pkg / APP_DIR / r for r in PAIR_RELS)
+    try:
+        r = subprocess.run([sys.executable, "-c", _RECOMPUTE, str(ROOT), case, str(cat), str(man)], cwd=str(work), env=env,
+                           capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return None, f"the recomputation did not finish within {timeout:.0f}s"
+    line = next((ln for ln in r.stdout.splitlines() if ln.startswith("SKYCASE ")), None)
+    if r.returncode != 0 or line is None:
+        return None, f"the recomputation failed (exit {r.returncode}): {r.stderr.strip()[-300:]}"
+    return json.loads(line[len("SKYCASE "):]), ""
+
+
+def sky_env_of(extra: dict | None) -> dict[str, str]:
+    return {k: v for k, v in (extra or {}).items() if k.startswith(SKY_ENV_PREFIX)}
+
+
+def expected_evidence(pkg: Path, case: str, commit: str, sky_env: dict[str, str], work: Path, *, recompute: bool = True) -> dict:
+    """Everything a report for ``case`` from the EXE in ``pkg`` must equal, computed without the report (acceptance R4)."""
+    ident, problems, nv = package_identity(pkg, commit)
+    exp = {"schema": EXPECTED_SCHEMA, "case": case, "commit": commit, "build": ident, "package_problems": problems,
+           "bundle_problems": bundle_problems(pkg), "sky_env": sorted(sky_env), "not_verified": nv}
+    if recompute:
+        sc, why = recompute_sky_case(case, pkg, sky_env, work)
+        if sc is None:
+            exp["not_verified"].append(f"sky_case not recomputed: {why}")
+        else:
+            exp["sky_case"] = sc
+    return exp
+
+
+def verify_expected(rep: dict, exp: dict | None, case: str, *, refusal: bool = False) -> tuple[list[str], list[str]]:
+    """``(problems, not_verified)``: the report against the independently computed evidence ``exp``. A report is proved only
+    when both lists are empty; ``exp`` None, or evidence that could not be computed, gives NOT_VERIFIED - never PASS."""
+    if not isinstance(exp, dict):
+        return [], ["no independent evidence (give the package folder with --package, or --expected)"]
+    p: list[str] = []
+    nv = list(exp.get("not_verified") or [])
+    if exp.get("schema") != EXPECTED_SCHEMA or exp.get("case") != case:
+        return [f"the evidence is for {exp.get('schema')} / case {exp.get('case')!r}, not {EXPECTED_SCHEMA} / {case!r}"], nv
+    if not refusal:  # a planted layout may name another build on purpose; the refusal itself is what is judged then
+        p += [f"package: {x}" for x in exp.get("package_problems") or []]
+    bp = exp.get("bundle_problems") or []
+    kind = case.partition(":")[0]
+    if refusal:
+        pass  # the planted layout is what the EXE must refuse; the evaluator checks the refusal itself
+    elif kind == "pair-mismatch":
+        allowed = {f"changed: {r}" for r in PAIR_RELS}
+        if not bp or not set(bp) <= allowed:
+            p.append(f"the package differs from its STAGE_MANIFEST.json in {bp[:4]}, expected only the altered S32 pair")
+    elif bp:
+        p.append(f"the package differs from its STAGE_MANIFEST.json: {bp[:4]}")
+    b = rep.get("build") if isinstance(rep, dict) else None
+    want_b = exp.get("build") or {}
+    if not isinstance(b, dict) or not set(b) <= BUILD_KEYS:
+        p.append(f"build section fields {sorted(b) if isinstance(b, dict) else b!r}, allowed {sorted(BUILD_KEYS)}")
+    elif not same(b, want_b):
+        p += ["build " + d for d in differences(b, want_b)]
+    if not refusal:
+        if "sky_case" not in exp:
+            nv.append("no recomputed sky_case")
+        elif not same(rep.get("sky_case"), exp["sky_case"]):
+            p += ["recomputed " + d for d in differences(rep.get("sky_case"), exp["sky_case"], "sky_case")]
+    return p, nv
+
+
+def verdict_of(problems: list[str], not_verified: list[str]) -> str:
+    return "FAIL" if problems else ("NOT_VERIFIED" if not_verified else "PASS")
+
+
+def row_v(name: str, verdict: str, detail: str) -> dict:
+    print(f"{name}: {verdict} - {detail}")
+    return {"case": name, "verdict": verdict, "detail": detail}
+
+
+NORMAL_UNTOUCHED = ("cwd", "home", "xdg", "tmp", "package")  # a passing start writes only its user data and its cache
+EARLY_CHECKS = (ST.BUNDLE_CHECK, ST.EARLY_STOP_CHECK)
+
+
+def judged_run(name: str, pkg: Path, case: str, commit: str, work: Path, out: Path, extra: dict | None = None,
+               refusal: dict | None = None) -> dict:
+    """Start the EXE in ``pkg`` for ``case`` in a fresh sandbox and judge it (acceptance R4) against
+      * the report contract (``evaluate``; ``refusal``: ``evaluate_refusal`` with those keyword arguments),
+      * the evidence computed here without the report (``expected_evidence``/``verify_expected``: EXE and manifest
+        identity from the package folder and git, this checker's own bundle comparison, the sky case recomputed by this
+        checkout's source code with the same dated-sky variables), and
+      * what the start left behind: a passing start may write only into its own user-data and cache folders; a refused
+        start may write nothing at all (only its report, which lies outside the sandbox)."""
+    stem = name.split(" ")[0]
+    box = sandbox(work, stem)
+    before = snapshot(box, pkg)
+    nonce = uuid.uuid4().hex
+    code, rep = run_selftest(pkg / exe_name(), work, out / f"selftest-acceptance-{stem}.json", case, extra, nonce=nonce, box=box)
+    after = snapshot(box, pkg)
+    exp = expected_evidence(pkg, case, commit, sky_env_of(extra), work / f"recompute-{stem}", recompute=refusal is None)
+    exe_sha = exp["build"].get("executable_sha256", "")
+    if refusal is None:
+        problems, evidence = evaluate(rep, case, nonce=nonce, exe_sha256=exe_sha, commit=commit, code=code)
+        residue = left_behind(before, after, NORMAL_UNTOUCHED)
+    else:
+        problems, evidence = evaluate_refusal(rep, case, nonce=nonce, exe_sha256=exe_sha, commit=commit, code=code, **refusal), "refusal"
+        residue = left_behind(before, after, SANDBOX + ("package",))
+    p2, nv = verify_expected(rep, exp, case, refusal=refusal is not None)
+    problems = problems + p2 + ([f"left behind {len(residue)} file change(s): {residue[:6]}"] if residue else [])
+    verdict = verdict_of(problems, nv)
+    sc = rep.get("sky_case") if isinstance(rep.get("sky_case"), dict) else {}
+    if refusal is None:
+        detail = (f"case {case}; {evidence}; dates {[d.get('dated_bodies') for d in sc.get('dates', []) if isinstance(d, dict)]}; "
+                  f"satellites {sc.get('satellite_state')}; independent evidence and recomputed sky case equal; nothing left in "
+                  f"{'/'.join(NORMAL_UNTOUCHED)}")
+    else:
+        failed = [c.get("detail", "")[:150] for c in rep.get("checks", []) if isinstance(c, dict) and c.get("ok") is not True]
+        detail = f"exit {code}; refused: {' | '.join(failed)}; nothing written anywhere ({'/'.join(SANDBOX)}/package unchanged)"
+    detail += ("; PROBLEMS: " + " | ".join(problems) if problems else "") + ("; NOT VERIFIED: " + " | ".join(nv) if nv else "")
+    r = row_v(name, verdict, detail)
+    r.update({"evidence": evidence, "exit": code, "nonce": nonce})
+    return r
 
 
 def evaluated_row(name: str, rep: dict, case: str, *, nonce: str, exe: Path, commit: str, code: int | None, extra: str = "") -> dict:
@@ -436,6 +748,61 @@ def failed_checks(rep: dict) -> list[str]:
     return [c["name"] for c in rep.get("checks", []) if not c.get("ok")]
 
 
+TWIN_MSG = "second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json"
+NOT_NEXT = "STAGE_MANIFEST.json not found next to the EXE"
+
+
+def _other_manifest(raw: bytes) -> bytes:
+    """Another build's manifest for a twin: the same file list with another commit (different bytes, valid JSON)."""
+    m = json.loads(raw)
+    m["source_commit"] = "0" * 40
+    return (json.dumps(m, indent=1) + "\n").encode()
+
+
+def _plant(kind: str, pkg: Path) -> None:
+    top, internal = pkg / ST.STAGE_MANIFEST_NAME, pkg / APP_DIR / ST.STAGE_MANIFEST_NAME
+    raw = top.read_bytes()
+    if kind == "twin-identical":
+        internal.write_bytes(raw)
+    elif kind == "only-internal":
+        internal.write_bytes(raw)
+        top.unlink()
+    elif kind == "twin-candidate-top-other-internal":
+        internal.write_bytes(_other_manifest(raw))
+    elif kind == "twin-other-top-candidate-internal":
+        internal.write_bytes(raw)
+        top.write_bytes(_other_manifest(raw))
+    elif kind == "lowercase-only":
+        top.rename(pkg / "stage_manifest.json")
+    else:
+        raise ValueError(kind)
+
+
+# (row, planted layout, words the refusal must contain, identity names the commit: True / names none: False / names the top
+# manifest whatever it says: None). Every row: exit 1, exactly the bundle check failed and the early stop recorded, nothing
+# written anywhere, and the build identity equal to the one computed here from the planted folder.
+LAYOUT_ROWS = (
+    ("M2-twin-stage-manifest-refused", "twin-identical", (TWIN_MSG,), True),
+    ("M3-stage-manifest-only-in-internal-refused", "only-internal", (NOT_NEXT, TWIN_MSG), False),
+    ("M4-twin-other-build-in-internal-refused", "twin-candidate-top-other-internal", (TWIN_MSG,), True),
+    ("M5-twin-other-build-on-top-refused", "twin-other-top-candidate-internal", (TWIN_MSG,), None),
+    ("M6-lowercase-stage-manifest-refused", "lowercase-only", (NOT_NEXT, "second STAGE_MANIFEST copy or alias: stage_manifest.json"), False),
+)
+
+
+def layout_rows(dist: Path, work: Path, out: Path, commit: str) -> list[dict]:
+    rows = []
+    for name, kind, has, claims in LAYOUT_ROWS:
+        twin = work / f"{name} 복사본"
+        shutil.copytree(dist, twin)
+        _plant(kind, twin)
+        rows.append(judged_run(name, twin, "none", commit, work, out,
+                               refusal={"failed_checks": (BUNDLE_OK,), "all_checks": EARLY_CHECKS, "detail_has": has,
+                                        "claims_commit": claims}))
+        shutil.rmtree(twin, ignore_errors=True)
+    return rows
+
+
 def dist_rows(dist: Path, work: Path, out: Path) -> list[dict]:
     rows = []
     copy = work / "copy 복사본"
@@ -444,41 +811,16 @@ def dist_rows(dist: Path, work: Path, out: Path) -> list[dict]:
     rows.append(row("P1-raw-pair-in-copy", res["usable"] and not res["problems"],
                     "; ".join(res["problems"]) or f"pair = committed blobs of {res.get('commit')}"))
     commit = PC.git("rev-parse", "HEAD")
-    nonce = uuid.uuid4().hex
-    code, rep = run_selftest(copy / exe_name(), work, out / "selftest-acceptance-N1-none.json", "none", nonce=nonce)
-    rows.append(evaluated_row("N1-copy-case-none", rep, "none", nonce=nonce, exe=copy / exe_name(), commit=commit, code=code))
+    rows.append(judged_run("N1-copy-case-none", copy, "none", commit, work, out))
     bad = work / "mismatch 불일치"
     shutil.copytree(dist, bad)
     cat = bad / CATALOGUE
     cat.write_bytes(cat.read_bytes() + b"\n")  # still valid JSON; another SHA-256 than the manifest pins
-    nonce = uuid.uuid4().hex
-    code, rep = run_selftest(bad / exe_name(), work, out / "selftest-acceptance-M1-pair-mismatch.json", "pair-mismatch",
-                             {"EARTHTOSPACE_SKY_SATELLITES": "1"}, nonce=nonce)
-    rows.append(evaluated_row("M1-disposable-pair-mismatch", rep, "pair-mismatch", nonce=nonce, exe=bad / exe_name(), commit=commit,
-                              code=code, extra=f"refused {rep.get('sky_metadata', {}).get('refused')}"))
+    rows.append(judged_run("M1-disposable-pair-mismatch", bad, "pair-mismatch", commit, work, out, {"EARTHTOSPACE_SKY_SATELLITES": "1"}))
     shutil.rmtree(bad, ignore_errors=True)
-    # Acceptance R3: one canonical STAGE_MANIFEST.json (next to the EXE). A second copy - identical bytes - and a manifest only
-    # under _internal must both be refused by the EXE itself (the bundle check), whatever the identity says.
-    # M3: with no STAGE_MANIFEST.json next to the EXE the package is not a stable candidate for build/numba_cache.is_stable_package
-    # either (the same file is its marker), so the game keeps no Numba cache: that check fails too, and only those two.
-    twin_msg = "second STAGE_MANIFEST copy or alias: _internal/STAGE_MANIFEST.json"
-    for name, move, has, claims, failed in (
-            ("M2-twin-stage-manifest-refused", False, (twin_msg,), True, (BUNDLE_OK,)),
-            ("M3-stage-manifest-only-in-internal-refused", True,
-             ("STAGE_MANIFEST.json not found next to the EXE", twin_msg), False, (BUNDLE_OK, NUMBA_CACHE_WROTE))):
-        twin = work / f"{name} 복사본"
-        shutil.copytree(dist, twin)
-        top = twin / "STAGE_MANIFEST.json"
-        shutil.copy2(top, twin / "_internal" / "STAGE_MANIFEST.json")
-        if move:
-            top.unlink()
-        nonce = uuid.uuid4().hex
-        code, rep = run_selftest(twin / exe_name(), work, out / f"selftest-acceptance-{name.split('-')[0]}.json", "none", nonce=nonce)
-        problems = evaluate_refusal(rep, "none", nonce=nonce, exe_sha256=sha256_file(twin / exe_name()), commit=commit, code=code,
-                                    failed_checks=failed, detail_has=has, claims_commit=claims)
-        rows.append(row(name, not problems, f"exit {code}; refused: {' | '.join(has)}" + ("; PROBLEMS: " + " | ".join(problems)
-                                                                                           if problems else "")))
-        shutil.rmtree(twin, ignore_errors=True)
+    # Acceptance R3/R4: one canonical STAGE_MANIFEST.json, next to the EXE. Every other layout is refused by the EXE before
+    # it chooses a Numba cache folder or touches the player's data (build/installer_selftest.early_layout_refusal).
+    rows += layout_rows(dist, work, out, commit)
     return rows
 
 
@@ -492,10 +834,7 @@ def setup_rows(setup: Path, work: Path, out: Path, timeout: float = 900.0) -> li
     res = PC.check(inst)
     rows.append(row("I1-install-raw-pair", res["usable"] and not res["problems"],
                     "; ".join(res["problems"]) or f"installed pair = committed blobs of {res.get('commit')}"))
-    nonce = uuid.uuid4().hex
-    code, rep = run_selftest(inst / exe_name(), work, out / "selftest-acceptance-N2-installed-none.json", "none", nonce=nonce)
-    rows.append(evaluated_row("N2-installed-case-none", rep, "none", nonce=nonce, exe=inst / exe_name(), commit=PC.git("rev-parse", "HEAD"),
-                              code=code))
+    rows.append(judged_run("N2-installed-case-none", inst, "none", PC.git("rev-parse", "HEAD"), work, out))
     outside, nested = work / "my kernels 외부", inst / "my kernels nested"
     for folder in (outside, nested):
         folder.mkdir(parents=True, exist_ok=True)
@@ -515,32 +854,76 @@ def setup_rows(setup: Path, work: Path, out: Path, timeout: float = 900.0) -> li
     return rows
 
 
+def replay(a) -> int:
+    """--replay: judge a report written elsewhere. PASS needs the independent evidence: the package folder the report's EXE
+    ran from (--package; its dated-sky variables are this shell's EARTHTOSPACE_SKY_* - the same as for the run) or an evidence
+    file made from it earlier (--expected, see --make-expected). Without it the verdict is NOT_VERIFIED (exit 3)."""
+    try:
+        rep = json.loads(a.replay.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"unreadable report: {type(exc).__name__}")
+        return 2
+    exp = None
+    if a.expected:
+        try:
+            exp = json.loads(a.expected.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"unreadable evidence file: {type(exc).__name__}")
+            return 2
+    elif a.package:
+        sky = {k: v for k, v in os.environ.items() if k.startswith(SKY_ENV_PREFIX)}
+        print(f"evidence from {a.package.name}; dated-sky variables set here: {sorted(sky) or 'none'}")
+        exp = expected_evidence(a.package.resolve(), a.case, a.commit, sky, Path(tempfile.mkdtemp(prefix="ets-acceptance-recompute-")))
+    exe_sha = (a.exe_sha256 or "").lower() or ((exp or {}).get("build") or {}).get("executable_sha256", "")
+    problems, evidence = evaluate(rep, a.case, nonce=a.nonce, exe_sha256=exe_sha, commit=a.commit)
+    if a.exe_sha256 and exp is not None and a.exe_sha256.lower() != ((exp.get("build") or {}).get("executable_sha256")):
+        problems.append("--exe-sha256 is not the SHA-256 of the package's EXE")
+    if exp is not None and exp.get("commit") != a.commit:
+        problems.append(f"the evidence was made for commit {exp.get('commit')}, not {a.commit}")
+    p2, nv = verify_expected(rep, exp, a.case)
+    problems += p2
+    for x in problems:
+        print("  PROBLEM:", x)
+    for x in nv:
+        print("  NOT VERIFIED:", x)
+    v = verdict_of(problems, nv)
+    print(f"REPLAY {a.case}: {v} ({evidence})")
+    return {"PASS": 0, "FAIL": 1}.get(v, EXIT_NOT_VERIFIED)
+
+
+EXIT_NOT_VERIFIED = 3
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dist", type=Path)
     g.add_argument("--setup", type=Path)
-    g.add_argument("--replay", type=Path, help="evaluate a report written elsewhere (needs --case --commit --exe-sha256 --nonce)")
+    g.add_argument("--replay", type=Path, help="judge a report written elsewhere (needs --case --commit --nonce, and --package "
+                                                "or --expected for a PASS)")
+    g.add_argument("--make-expected", type=Path, help="write the independent evidence for --case of the EXE in --package")
     ap.add_argument("--case")
     ap.add_argument("--commit")
     ap.add_argument("--exe-sha256")
     ap.add_argument("--nonce")
+    ap.add_argument("--package", type=Path, help="the folder of the EXE that wrote the report (its STAGE_MANIFEST.json next to it)")
+    ap.add_argument("--expected", type=Path, help="an evidence file written by --make-expected")
     ap.add_argument("--out", type=Path, default=Path("reports"))
     a = ap.parse_args(argv)
+    if a.make_expected:
+        if not (a.case and a.commit and a.package):
+            print("--make-expected needs --case, --commit and --package")
+            return 2
+        sky = {k: v for k, v in os.environ.items() if k.startswith(SKY_ENV_PREFIX)}
+        exp = expected_evidence(a.package.resolve(), a.case, a.commit, sky, Path(tempfile.mkdtemp(prefix="ets-acceptance-recompute-")))
+        a.make_expected.write_text(json.dumps(exp, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"evidence for {a.case} written; not verified: {exp['not_verified'] or 'nothing'}")
+        return 0
     if a.replay:
-        if not (a.case and a.commit and a.exe_sha256 and a.nonce):
-            print("--replay needs --case, --commit, --exe-sha256 and --nonce")
+        if not (a.case and a.commit and a.nonce and (a.exe_sha256 or a.package or a.expected)):
+            print("--replay needs --case, --commit, --nonce and --package or --expected (or at least --exe-sha256)")
             return 2
-        try:
-            rep = json.loads(a.replay.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            print(f"unreadable report: {type(exc).__name__}")
-            return 2
-        problems, evidence = evaluate(rep, a.case, nonce=a.nonce, exe_sha256=a.exe_sha256.lower(), commit=a.commit)
-        for x in problems:
-            print("  PROBLEM:", x)
-        print(f"REPLAY {a.case}: {'PASS' if not problems else 'FAIL'} ({evidence})")
-        return 0 if not problems else 1
+        return replay(a)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     a.out.mkdir(parents=True, exist_ok=True)

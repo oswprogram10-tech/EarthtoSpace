@@ -64,8 +64,28 @@ class CacheDirError(RuntimeError):
 
 
 def is_stable_package() -> bool:
-    """True for a packaged stable-candidate build (its EXE folder holds STAGE_MANIFEST.json)."""
-    return bool(getattr(sys, "frozen", False)) and (Path(sys.executable).resolve().parent / STABLE_MARKER).is_file()
+    """True for a packaged stable-candidate build: its EXE folder holds STAGE_MANIFEST.json, or - acceptance R4 - any copy or
+    spelling of it anywhere in the package (for example only under _internal, or in another case).
+
+    This decides only where the Numba cache goes, never which manifest counts (that is build/installer_selftest.
+    stage_manifest_choice, which refuses such a folder). A damaged stable layout therefore still gets the per-user cache folder
+    and the packaged-program locator, so Numba never falls back to its own folder choice, which can be the working folder.
+    The legacy M2 package has no STAGE_MANIFEST at all and keeps its old behaviour."""
+    if not getattr(sys, "frozen", False):
+        return False
+    install = Path(sys.executable).resolve().parent
+    if (install / STABLE_MARKER).is_file():
+        return True
+    try:
+        return any(_manifest_like(q.name) for q in install.rglob("*"))
+    except OSError:
+        return False
+
+
+def _manifest_like(name: str) -> bool:
+    """build/installer_selftest._manifest_alias (kept equal by a test): the name, lower-cased with letters and digits only,
+    contains "stagemanifest"."""
+    return "stagemanifest" in "".join(ch for ch in name.lower() if ch.isalnum())
 
 
 def runtime_cache_root(environ=None, home: Path | None = None) -> Path:
