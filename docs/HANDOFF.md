@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+설치 프로그램 보고서 가드 R3 교차본 cross60(2026-12-23, 별도 후보, R3만): **독립 Windows GO를 받은 R3만 담은 `189bc61`을 최신 main `4337cd4`(#60)에 보통 병합**(브랜치 `build/installer-report-guard-r3-cross60`, 보고서 `docs/installer_report_guard_r3_cross60_report.md`). HANDOFF 밖의 파일은 `189bc61`과 같은 blob 1590개 + #60이 바꾼 4개뿐이고 다른 차이 0개. 충돌은 HANDOFF 한 곳(양쪽 유지). 새 제품 변경 없음. 빠른 시험 4796 통과 / 1 실패(속도 기준, 부하 중; 단독 3회 통과). 남음: 이 브랜치 자체의 Windows 독립 검수는 아직 없음(Codex).
+
 설치 프로그램 보고서 가드 R3 교차본 cross59(2026-12-23, 별도 후보, R3만): **독립 Windows GO를 받은 R3 `f728234`를 최신 main `45dfc7a`(#59)에 보통 병합**(브랜치 `build/installer-report-guard-r3-cross59`, main 병합·PR 없음, 보고서 `docs/installer_report_guard_r3_cross59_report.md`). HANDOFF 밖의 파일은 모두 GO 합성 트리 `b63cf033`와 같은 blob(1577개)이거나 #59가 바꾼 blob(14개)이고, 그 밖의 차이는 0. 충돌은 HANDOFF 한 곳(양쪽 보존). 천체 자료 변경 없음. 새 venv 빠른 시험 4769 통과 / 1 실패(속도 기준, 부하 중; 단독 재실행 2회 통과) / 124 건너뜀. 남음: 이 브랜치 자체의 Windows 독립 GO는 아님(Codex).
 
 설치 프로그램 보고서 가드 R3 교차본 cross57(2026-12-23, 별도 후보): **R3 `24639af`를 최신 main `6ff0731`(#57)에 보통 병합**(브랜치 `build/installer-report-guard-r3-cross57`, main 병합·PR 없음, 보고서 `docs/installer_report_guard_r3_cross57_report.md`). R3 제품·시험·CI 파일 8개가 R3와 바이트까지 같고, 충돌은 HANDOFF 한 곳(양쪽 보존). 새 venv 빠른 시험 4157 통과 / 1 실패(속도 기준, 부하 중; 단독 재실행 2회 통과) / 116 건너뜀. 새 천체 자료 작업은 이 브랜치에서 분기한 `build/installer-celestial-metadata-r1`에 따로 있다. 남음: Windows 독립 검수(Codex), Windows 독립 GO 아님.
