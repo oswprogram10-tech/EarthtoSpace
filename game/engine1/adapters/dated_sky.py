@@ -25,12 +25,14 @@ import math
 from collections import OrderedDict
 import os
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import numpy as np
 
 from game.sky.contract import CENTER_BARYCENTER, engine_body_to_world, engine_world_m
+from game.sky.load_control import LoadCancelled, LoadControl, file_id  # noqa: F401 - the first two for sky_load
 from game.sky.orientation import sub_point_lon_lat
-from game.sky.provider import BODIES
+from game.sky.provider import BODIES, ENV_KERNEL_DIR, REQUIRED_FILES
 from game.sky.status import KernelStatus, file_lines, open_sky, reason
 from game.sky.timescale import (RANGE_END_ET, RANGE_START_ET, SECONDS_PER_WEEK, WEEKS_PER_GAME_YEAR, calendar_from_jd,
                                 et_from_tdb_calendar, instant_from_et, jd_from_calendar, last_week_on_or_before)
@@ -38,6 +40,7 @@ from game.sky.timescale import (RANGE_END_ET, RANGE_START_ET, SECONDS_PER_WEEK, 
 from ..scene import BodySpec, Orbit, Scene
 
 GUIDE_N = 192  # samples per orbital period of a dated path. TODO(balance): presentation
+HASH_WORKERS = min(3, max(1, (os.cpu_count() or 2) - 1))  # satellite files hashed at once. TODO(balance)
 _SNAPSHOTS = 8  # instants kept (a hop, its two cameras and the page text ask for the same few)
 
 
@@ -86,8 +89,9 @@ def satellites_switch() -> bool:
     return v.strip().lower() in ("1", "on", "true", "yes")
 
 
-def open_satellites(provider, on: bool | None = None, folder=None) -> SatelliteSource:
-    """Never raises, never downloads, never opens a file of another body than the 19 moons."""
+def open_satellites(provider, on: bool | None = None, folder=None, control=None) -> SatelliteSource:
+    """Never raises (but LoadCancelled when ``control`` is cancelled), never downloads, never opens a file of another
+    body than the 19 moons."""
     if not (satellites_switch() if on is None else on):
         return SatelliteSource()
     if provider is None:
@@ -98,7 +102,8 @@ def open_satellites(provider, on: bool | None = None, folder=None) -> SatelliteS
     try:
         from game.sky.ext_provider import ExtendedSky
 
-        return SatelliteSource(ExtendedSky(folder, provider, bodies=SATELLITES), SAT_OPEN)
+        return SatelliteSource(ExtendedSky(folder, provider, control=control, hash_workers=HASH_WORKERS,
+                                           bodies=SATELLITES), SAT_OPEN)
     except Exception as exc:  # noqa: BLE001 - an optional display must never stop the game
         return SatelliteSource(state=SAT_FAILED, detail=type(exc).__name__)
 
@@ -110,14 +115,50 @@ class SkySource:
     reason: str = ""  # Korean, shown on the page when provider is None
     status: KernelStatus | None = None  # what was found per file
     satellites: SatelliteSource = field(default_factory=SatelliteSource)
+    files: tuple = ()  # (path, file_id before the check) of every file looked for; never shown
 
 
-def load_source(kernel_dir=None, satellites: bool | None = None, satellite_dir=None) -> SkySource:
+def _looked_for(kernel_dir, satellites: bool | None, satellite_dir) -> tuple:
+    base = kernel_dir if kernel_dir is not None else os.environ.get(ENV_KERNEL_DIR)
+    sat = (satellite_dir or os.environ.get(ENV_SATELLITE_DIR) or "") if (
+        satellites_switch() if satellites is None else satellites) else ""
+    paths = [Path(base) / n for n in REQUIRED_FILES] if base else []
+    if base and str(sat).strip():
+        paths += [Path(sat) / n for n in SATELLITE_FILES]
+    return tuple((p, file_id(p)) for p in paths)
+
+
+def load_source(kernel_dir=None, satellites: bool | None = None, satellite_dir=None, control=None) -> SkySource:
     """The verified provider, or why there is none, with the state of each file. Never raises, never downloads.
-    ``satellites``: None follows EARTHTOSPACE_SKY_SATELLITES (default off)."""
-    provider, status = open_sky(kernel_dir)
-    return SkySource(provider, "" if provider is not None else reason(status), status,
-                     open_satellites(provider, satellites, satellite_dir))
+    ``satellites``: None follows EARTHTOSPACE_SKY_SATELLITES (default off). ``control``: a game.sky LoadControl for
+    progress and timings; once it is cancelled this raises LoadCancelled and leaves nothing open. A file that was
+    accepted and then changed before the end is not used, and the source says so."""
+    files = _looked_for(kernel_dir, satellites, satellite_dir)
+    if control is not None:
+        control.plan(sum(i[2] for _p, i in files if i is not None))
+    provider, status = open_sky(kernel_dir, control)
+    sat = open_satellites(provider, satellites, satellite_dir, control)
+    changed = {p.name for p, ident in files if file_id(p) != ident}
+    if provider is not None and changed & set(REQUIRED_FILES):
+        release_source(SkySource(None, satellites=sat))
+        provider, sat = None, SatelliteSource(state=SAT_NO_BASE)
+        status = KernelStatus("CHANGED", tuple(replace(f, state="CHANGED") if f.name in changed else f
+                                               for f in status.files))
+    elif sat.sky is not None and any(sat.sky.files[n].status == "ok" for n in changed & set(sat.sky.files)):
+        sat.sky.close()
+        sat = SatelliteSource(state=SAT_FAILED, detail="확인하는 동안 파일이 바뀜 · 다시 열면 처음부터 확인")
+    return SkySource(provider, "" if provider is not None else reason(status), status, sat, files)
+
+
+def kernels_named() -> bool:
+    """A kernel folder is set, so ``load_source()`` may read gigabytes. Without one it reads no file at all."""
+    return bool(os.environ.get(ENV_KERNEL_DIR))
+
+
+def source_unchanged(source: SkySource) -> bool:
+    """False when a file was added, removed, replaced or written since it was checked: check all of them again. (True
+    proves nothing about bytes; it only keeps the source this program verified itself and still has open.)"""
+    return all(file_id(p) == ident for p, ident in source.files)
 
 
 def release_source(source: SkySource | None) -> None:

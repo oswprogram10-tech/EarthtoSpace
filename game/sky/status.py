@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import provider as P
+from .load_control import LoadControl
 from .timescale import JD_J2000, SECONDS_PER_DAY, calendar_from_jd
 
 ROLE_KO = {"de440.bsp": "태양·행성·달 위치", "pck00011.tpc": "자전 모델·반지름",
@@ -49,17 +50,18 @@ class KernelStatus:
         return [f.name for f in self.files if f.state in states]
 
 
-def open_sky(kernel_dir=None) -> tuple[P.SkyProvider | None, KernelStatus]:
-    """Never raises, never downloads. With a provider the status is READY; without one it says why."""
+def open_sky(kernel_dir=None, control: LoadControl | None = None) -> tuple[P.SkyProvider | None, KernelStatus]:
+    """Never raises (but LoadCancelled when ``control`` is cancelled), never downloads. With a provider the status is
+    READY; without one it says why."""
     try:
-        provider = P.SkyProvider(kernel_dir)
+        provider = P.SkyProvider(kernel_dir, control=control)
         return provider, _ready(provider)
     except P.SkyDataUnavailable as exc:
         code, file = exc.code, exc.file
     except Exception:  # noqa: BLE001 - an optional display must never stop the game
         code, file = "UNEXPECTED", None
     try:
-        return None, KernelStatus(code, _look(kernel_dir, code, file))
+        return None, KernelStatus(code, _look(kernel_dir, code, file, control))
     except Exception:  # noqa: BLE001
         return None, KernelStatus(code, ())
 
@@ -76,7 +78,7 @@ def _ready(provider: P.SkyProvider) -> KernelStatus:
                         (_date(lo), _date(hi)))
 
 
-def _look(kernel_dir, code: str, bad_file: str | None) -> tuple[FileStatus, ...]:
+def _look(kernel_dir, code: str, bad_file: str | None, control=None) -> tuple[FileStatus, ...]:
     try:
         want = P._load_manifest()
     except P.SkyDataUnavailable:
@@ -85,7 +87,7 @@ def _look(kernel_dir, code: str, bad_file: str | None) -> tuple[FileStatus, ...]
     out = []
     for name in P.REQUIRED_FILES:
         e = want.get(name)
-        state, found = ("UNCHECKED", None) if not raw else _file(Path(raw) / name, e)
+        state, found = ("UNCHECKED", None) if not raw else _file(Path(raw) / name, e, control)
         if state == "OK" and name == bad_file:
             state = code  # right bytes for the list, yet the provider refused the content
         elif state == "OK" and code in ("FORMAT", "UNEXPECTED") and bad_file is None:
@@ -94,7 +96,7 @@ def _look(kernel_dir, code: str, bad_file: str | None) -> tuple[FileStatus, ...]
     return tuple(out)
 
 
-def _file(path: Path, entry: dict | None) -> tuple[str, int | None]:
+def _file(path: Path, entry: dict | None, control=None) -> tuple[str, int | None]:
     try:
         if not path.is_file():
             return "MISSING", None
@@ -103,7 +105,7 @@ def _file(path: Path, entry: dict | None) -> tuple[str, int | None]:
             return "UNCHECKED", size
         if size != entry["bytes"]:
             return "SIZE", size
-        return ("OK" if P._sha256(path) == entry["sha256"] else "HASH"), size
+        return ("OK" if P._sha256(path, control) == entry["sha256"] else "HASH"), size
     except OSError:
         return "UNREADABLE", None
 

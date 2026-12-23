@@ -24,6 +24,7 @@ import numpy as np
 
 from . import contract as C
 from .daf import BinaryPck, DafError, SpkKernel
+from .load_control import LoadControl, hash_file
 from .naif_text import TextKernelError, parse_text_kernel_checked
 from .orientation import ARCSEC, EarthSpinPolicy, IauModel, earth_gmst_matrix, euler_313_matrix, sub_point_lon_lat, tk_matrix
 from .timescale import RANGE_END_ET, RANGE_START_ET, SkyInstant, TimeRangeError, instant_from_et
@@ -112,12 +113,8 @@ def _load_manifest() -> dict[str, dict]:
         raise SkyDataUnavailable(f"kernel manifest {MANIFEST_PATH.name} unusable: {e}", "MANIFEST") from e
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def _sha256(path: Path, control: LoadControl | None = None) -> str:
+    return hash_file(path, "sha256", control)
 
 
 def _stamp(path: Path) -> tuple[int, int]:
@@ -132,10 +129,13 @@ REQUIRED_SPK_PAIRS = ((1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8
 
 class SkyProvider:
     def __init__(self, kernel_dir: str | os.PathLike | None = None, *,
-                 earth_policy: EarthSpinPolicy = EarthSpinPolicy.GMST_UT):
+                 earth_policy: EarthSpinPolicy = EarthSpinPolicy.GMST_UT, control: LoadControl | None = None):
         """Loads only kernels whose size and SHA-256 match assets/sky/kernel_manifest.json (always checked; there
-        is no cheaper mode). Any missing, altered or malformed file raises ``SkyDataUnavailable``."""
-        self.kernel_dir = resolve_kernel_dir(kernel_dir)
+        is no cheaper mode). Any missing, altered or malformed file raises ``SkyDataUnavailable``.
+        ``control``: progress, timings and cancellation (LoadCancelled) of this load."""
+        control = control or LoadControl()
+        with control.timed("exists", "base"):
+            self.kernel_dir = resolve_kernel_dir(kernel_dir)
         self.earth_policy = EarthSpinPolicy(earth_policy)
         manifest = _load_manifest()
         stamps = {}
@@ -152,10 +152,14 @@ class SkyProvider:
                     if hashlib.sha256(raw).hexdigest() != manifest[name]["sha256"]:
                         raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest", "HASH", name)
                     text[name] = raw.decode("latin-1")
-                elif _sha256(path) != manifest[name]["sha256"]:
+                elif _sha256(path, control) != manifest[name]["sha256"]:
                     raise SkyDataUnavailable(f"{name}: SHA-256 does not match the manifest", "HASH", name)
-            self.spk = SpkKernel(self.kernel_dir / "de440.bsp")
-            self.moon_pck = BinaryPck(self.kernel_dir / "moon_pa_de440_200625.bpc")
+            control.check()
+            with control.timed("parse", "de440.bsp"):
+                self.spk = SpkKernel(self.kernel_dir / "de440.bsp")
+            with control.timed("parse", "moon_pa_de440_200625.bpc"):
+                self.moon_pck = BinaryPck(self.kernel_dir / "moon_pa_de440_200625.bpc")
+            control.check()
             for big in ("de440.bsp", "moon_pa_de440_200625.bpc"):  # unchanged between hashing and mapping
                 if _stamp(self.kernel_dir / big) != stamps[big]:
                     raise SkyDataUnavailable(f"{big} changed while it was being loaded", "CHANGED", big)
