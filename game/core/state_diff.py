@@ -577,6 +577,9 @@ class ColonyIndependenceEntry:
     quadrant_name: str
     crisis_weeks: int
     has_active_crisis: bool
+    # ETS-M5C-NEGOTIATION-SELECTION-GUARD-R1: the region's permanent uid, so the politics screen can check that the row
+    # the player selected is still the same region when a crisis button is pressed (0 = unknown: never actionable).
+    region_uid: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1579,6 +1582,7 @@ def build_state_diff(
                     quadrant_name=QUADRANT_NAMES[m_ind.quadrant],
                     crisis_weeks=int(st.region_crisis_weeks[r]),
                     has_active_crisis=(r in active_crisis_rids),
+                    region_uid=int(st.region_uid[r]) if r < st.region_uid.shape[0] else 0,
                 )
             )
             releasable_out.append((r, r_n))
