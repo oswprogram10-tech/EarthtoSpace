@@ -102,6 +102,7 @@ jobs:
             tests/test_m5c_civil_freight_ui_wrap.py \
             tests/test_app_shutdown.py \
             tests/test_engine1_cold_open.py \
+            tests/test_engine1_spin_reopen.py \
             tests/test_queued_save_on_close.py \
             tests/test_m5c_independence_command_safety.py \
             tests/test_m5c_independence_stale_view.py tests/test_m5c_independence_native_input.py \
@@ -167,6 +168,9 @@ jobs:
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py
+
+      - name: Engine 1.0 reopen with the spin guides on (Windows)
+        run: pytest -v tests/test_engine1_spin_reopen.py
 
       - name: 2100 settlement window and saves with the Windows fonts (default OFF candidate)
         run: pytest -v tests/test_endgame_settlement_ui.py
