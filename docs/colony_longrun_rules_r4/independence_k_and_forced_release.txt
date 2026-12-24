@@ -1,0 +1,37 @@
+# R4 코드, Linux. K: 26주마다 잰 독립 능력의 최고값(괄호 안은 값과 주). REL: W3000에 거점 하나를 명령으로 독립시킨 뒤 25·50·150·600주의 인구
+K 1000 ai 0 highest K in 9000 weeks {'earth_leo_hub': (24.0, 6214), 'earth_geo_station': (27.0, 6292), 'luna_shackleton': (55.0, 936), 'luna_tranquillitatis': (55.0, 8970), 'mars_arcadia': (37.0, 8112), 'asteroid_ceres': (56.0, 1274), 'asteroid_psyche': (32.0, 1066), 'neo_bennu': (57.0, 7566)} countries 6 -> 6
+K 1000 ai 1 highest K in 9000 weeks {'earth_leo_hub': (24.0, 26), 'earth_geo_station': (27.0, 1924), 'luna_shackleton': (55.0, 4758), 'luna_tranquillitatis': (56.0, 4056), 'mars_arcadia': (41.0, 1326), 'asteroid_ceres': (57.0, 6994), 'asteroid_psyche': (31.0, 2808), 'neo_bennu': (57.0, 8970)} countries 6 -> 6
+K 42 ai 1 highest K in 9000 weeks {'earth_leo_hub': (24.0, 26), 'earth_geo_station': (27.0, 1742), 'luna_shackleton': (56.0, 8398), 'luna_tranquillitatis': (56.0, 4134), 'mars_arcadia': (41.0, 1300), 'asteroid_ceres': (57.0, 8138), 'asteroid_psyche': (31.0, 4810), 'neo_bennu': (57.0, 8996)} countries 6 -> 6
+K 777 ai 1 highest K in 9000 weeks {'earth_leo_hub': (23.0, 5512), 'earth_geo_station': (27.0, 1586), 'luna_shackleton': (55.0, 5512), 'luna_tranquillitatis': (56.0, 5200), 'mars_arcadia': (41.0, 1300), 'asteroid_ceres': (57.0, 5018), 'asteroid_psyche': (31.0, 5616), 'neo_bennu': (57.0, 7774)} countries 6 -> 6
+REL 1000 1 3000 asteroid_psyche already empty 0
+REL 1000 ai 0 W 3000 asteroid_ceres 5886 -> [30, 0, 0, 0] first empty week + 24
+REL 1000 ai 0 W 3000 asteroid_psyche 5754 -> [41, 0, 0, 0] first empty week + 25
+REL 1000 ai 0 W 3000 earth_geo_station 5509 -> [1493, 1496, 1498, 1662] first empty week + None
+REL 1000 ai 0 W 3000 earth_leo_hub 5927 -> [134, 132, 129, 0] first empty week + 230
+REL 1000 ai 0 W 3000 luna_shackleton 6039 -> [100, 0, 0, 0] first empty week + 34
+REL 1000 ai 0 W 3000 luna_tranquillitatis 5745 -> [30, 0, 0, 0] first empty week + 23
+REL 1000 ai 0 W 3000 mars_arcadia 5548 -> [162, 0, 0, 0] first empty week + 32
+REL 1000 ai 0 W 3000 neo_bennu 5398 -> [208, 0, 0, 0] first empty week + 32
+REL 1000 ai 1 W 3000 asteroid_ceres 473 -> [472, 467, 453, 0] first empty week + 167
+REL 1000 ai 1 W 3000 earth_geo_station 13520 -> [8994, 7131, 2958, 0] first empty week + 202
+REL 1000 ai 1 W 3000 earth_leo_hub 11927 -> [6479, 4141, 0, 0] first empty week + 82
+REL 1000 ai 1 W 3000 luna_shackleton 12315 -> [179, 0, 0, 0] first empty week + 31
+REL 1000 ai 1 W 3000 luna_tranquillitatis 13656 -> [4485, 4462, 9, 0] first empty week + 144
+REL 1000 ai 1 W 3000 mars_arcadia 12530 -> [110, 90, 0, 0] first empty week + 104
+REL 1000 ai 1 W 3000 neo_bennu 6015 -> [2994, 7, 0, 0] first empty week + 43
+REL 42 ai 1 W 3000 asteroid_ceres 679 -> [678, 673, 0, 0] first empty week + 71
+REL 42 ai 1 W 3000 asteroid_psyche 5775 -> [5805, 5837, 0, 0] first empty week + 77
+REL 42 ai 1 W 3000 earth_geo_station 9003 -> [2913, 66, 69, 0] first empty week + 393
+REL 42 ai 1 W 3000 earth_leo_hub 13953 -> [6804, 6790, 0, 0] first empty week + 94
+REL 42 ai 1 W 3000 luna_shackleton 13220 -> [943, 750, 0, 0] first empty week + 113
+REL 42 ai 1 W 3000 luna_tranquillitatis 12725 -> [1014, 2, 0, 0] first empty week + 42
+REL 42 ai 1 W 3000 mars_arcadia 9449 -> [85, 0, 0, 0] first empty week + 27
+REL 42 ai 1 W 3000 neo_bennu 5417 -> [2864, 7, 0, 0] first empty week + 45
+REL 777 ai 1 W 3000 asteroid_ceres 11309 -> [85, 0, 0, 0] first empty week + 27
+REL 777 ai 1 W 3000 asteroid_psyche 526 -> [522, 521, 13, 0] first empty week + 146
+REL 777 ai 1 W 3000 earth_geo_station 13882 -> [7196, 4696, 428, 0] first empty week + 476
+REL 777 ai 1 W 3000 earth_leo_hub 14004 -> [5152, 4622, 240, 0] first empty week + 191
+REL 777 ai 1 W 3000 luna_shackleton 10187 -> [87, 0, 0, 0] first empty week + 28
+REL 777 ai 1 W 3000 luna_tranquillitatis 10217 -> [3741, 3723, 309, 267] first empty week + None
+REL 777 ai 1 W 3000 mars_arcadia 10801 -> [94, 0, 0, 0] first empty week + 30
+REL 777 ai 1 W 3000 neo_bennu 5399 -> [5108, 13, 0, 0] first empty week + 46

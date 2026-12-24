@@ -1,0 +1,191 @@
+# 실제 GitHub CI 실행 51488346467의 출력. 'all-weeks'는 W0~W9000 주별 해시 전체의 요약값
+PLAYED Windows base seed 1000 ai 0 last f74e8b8a3a4b all-weeks a45865269aa2 space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0] 13s
+PLAYED Linux base seed 1000 ai 0 last f74e8b8a3a4b all-weeks d9f353d8aa5f space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0]
+PLAYED Windows base seed 1000 ai 1 last b455d785df6c all-weeks 4d3f3174380e space 67837 [8104, 19499, 19373, 13250, 0, 7611, 0, 0] 36s
+PLAYED Linux base seed 1000 ai 1 last b455d785df6c all-weeks 9c6e77c64344 space 67837 [8104, 19499, 19373, 13250, 0, 7611, 0, 0]
+PLAYED Windows base seed 42 ai 0 last 2993974df68f all-weeks 41f3b4807066 space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0] 13s
+PLAYED Linux base seed 42 ai 0 last 2993974df68f all-weeks bb71e4839248 space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0]
+PLAYED Windows base seed 42 ai 1 last 5939e174dac2 all-weeks ac83140a7ad2 space 0 [0, 0, 0, 0, 0, 0, 0, 0] 78s
+PLAYED Linux base seed 42 ai 1 last 5939e174dac2 all-weeks f8660cafece2 space 0 [0, 0, 0, 0, 0, 0, 0, 0]
+PLAYED Linux base seed 777 ai 0 last 00e5ca72133c all-weeks 86da7f377a63 space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0]
+PLAYED Windows base seed 777 ai 0 last 00e5ca72133c all-weeks f9d28499a1d2 space 31102 [4992, 5838, 5026, 5184, 4760, 0, 5302, 0] 14s
+PLAYED Linux base seed 777 ai 0 player -1 weeks 120 last 70b928fbc8ef all-weeks 0ffeb8baa11a space 16627 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 501]
+PLAYED Windows base seed 777 ai 0 player -1 weeks 120 last 953a3286fa8b all-weeks be32879783ba space 16627 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 501] 34s
+PLAYED Windows base seed 777 ai 1 last fb852aa4d2e5 all-weeks 91c5b3f97c8a space 35739 [0, 0, 18304, 17435, 0, 0, 0, 0] 34s
+PLAYED Linux base seed 777 ai 1 last fb852aa4d2e5 all-weeks b6c116575802 space 35739 [0, 0, 18304, 17435, 0, 0, 0, 0]
+PLAYED Windows r2 seed 1000 ai 0 last e061f683c6c1 all-weeks 1c9172371bea space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 28s
+PLAYED Linux r2 seed 1000 ai 0 last e061f683c6c1 all-weeks 88cbe3c5bb9b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r2 seed 1000 ai 1 last 3129c0175d91 all-weeks b907dca69c01 space 33303 [0, 0, 13612, 14611, 0, 0, 0, 5080]
+PLAYED Windows r2 seed 1000 ai 1 last c95179342e55 all-weeks 4e517e5082e0 space 33414 [0, 0, 13893, 13750, 0, 0, 0, 5771] 29s
+PLAYED Linux r2 seed 42 ai 0 last cd6c934311c9 all-weeks a1e775be977b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Windows r2 seed 42 ai 0 last cd6c934311c9 all-weeks c68a661b933e space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 28s
+PLAYED Windows r2 seed 42 ai 1 last 0b8ac5fec424 all-weeks 11fd47dbb31d space 59122 [13790, 498, 24302, 14640, 0, 0, 0, 5892] 69s
+PLAYED Linux r2 seed 42 ai 1 last 0b8ac5fec424 all-weeks d4dfd7afd90d space 59122 [13790, 498, 24302, 14640, 0, 0, 0, 5892]
+PLAYED Windows r2 seed 777 ai 0 last b54ccc5f517e all-weeks 52dc011be9cd space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 28s
+PLAYED Linux r2 seed 777 ai 0 last b54ccc5f517e all-weeks fded8c7af1ad space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r2 seed 777 ai 0 player -1 weeks 120 last b0f383b998d9 all-weeks ecfb5f3eaa94 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491]
+PLAYED Windows r2 seed 777 ai 0 player -1 weeks 120 last b51f01d73136 all-weeks 9f58b6721514 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491] 57s
+PLAYED Windows r2 seed 777 ai 1 last 196cb67d71e2 all-weeks 6dde89b85851 space 44777 [0, 7249, 11427, 20472, 0, 0, 0, 5629] 33s
+PLAYED Linux r2 seed 777 ai 1 last 196cb67d71e2 all-weeks 7b1ee84e5e59 space 44777 [0, 7249, 11427, 20472, 0, 0, 0, 5629]
+PLAYED Windows r3 model 2 seed 1000 ai 0 last 421a84f64948 all-weeks 09ef1b17573b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 23s
+PLAYED Linux r3 model 2 seed 1000 ai 0 last 421a84f64948 all-weeks 40f04e6264f4 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Linux r3 model 2 seed 1000 ai 1 last 6b57b22204b8 all-weeks 4aee61de798c space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962]
+PLAYED Windows r3 model 2 seed 1000 ai 1 last 6b57b22204b8 all-weeks e3d9c8911acb space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962] 31s
+PLAYED Windows r3 model 2 seed 42 ai 0 last 40fd2b8e2f3c all-weeks 12b6e6e8b2ea space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 25s
+PLAYED Linux r3 model 2 seed 42 ai 0 last 40fd2b8e2f3c all-weeks c6f584cecd2b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r3 model 2 seed 42 ai 1 last d536dadd0073 all-weeks dbee41669f6d space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0] 29s
+PLAYED Linux r3 model 2 seed 42 ai 1 last e212d24a68fe all-weeks 2ba080178a17 space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0]
+PLAYED Windows r3 model 2 seed 777 ai 0 last f2f5ec9d3135 all-weeks 8393a87c330a space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 23s
+PLAYED Linux r3 model 2 seed 777 ai 0 last f2f5ec9d3135 all-weeks d8956f924950 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r3 model 2 seed 777 ai 1 last f3a72c7f33f7 all-weeks 12032ba930d5 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0] 28s
+PLAYED Linux r3 model 2 seed 777 ai 1 last f3a72c7f33f7 all-weeks 920765f5e7f4 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0]
+PLAYED Linux r3 model 2 shuffled seed 1000 ai 0 last b827765d5bdd all-weeks 432fb61706cd space 44723 [5813, 4526, 5786, 5442, 5707, 5704, 5846, 5899]
+PLAYED Windows r3 model 2 shuffled seed 1000 ai 0 last b827765d5bdd all-weeks 793ca16a0ff7 space 44723 [5813, 4526, 5786, 5442, 5707, 5704, 5846, 5899] 39s
+PLAYED Linux r3 model 2 shuffled seed 1000 ai 1 last 07e945c3a8a4 all-weeks 9d8ce9b2f128 space 63394 [0, 5007, 13695, 17995, 5211, 7212, 13449, 825]
+PLAYED Windows r3 model 2 shuffled seed 1000 ai 1 last 68a02a3c18df all-weeks 5c9baeefaf83 space 63394 [0, 5007, 13695, 17995, 5211, 7212, 13449, 825] 42s
+PLAYED Windows r3 model 2 shuffled seed 42 ai 0 last 5560eead1c4e all-weeks 084eca49647e space 44901 [5604, 5330, 6006, 5586, 5792, 5054, 5722, 5807] 39s
+PLAYED Linux r3 model 2 shuffled seed 42 ai 0 last 72c3aaa452f0 all-weeks a956cb49804a space 44901 [5604, 5330, 6006, 5586, 5792, 5054, 5722, 5807]
+PLAYED Windows r3 model 2 shuffled seed 42 ai 1 last e835eb290a6e all-weeks 8cb9ee1fcb16 space 17282 [1265, 5266, 0, 0, 0, 10751, 0, 0] 39s
+PLAYED Linux r3 model 2 shuffled seed 42 ai 1 last e835eb290a6e all-weeks 9940e8b5813f space 17282 [1265, 5266, 0, 0, 0, 10751, 0, 0]
+PLAYED Windows r3 model 2 shuffled seed 777 ai 0 last 408efe49b606 all-weeks 1f4fd40198bb space 45613 [5998, 5919, 6012, 5728, 5148, 5377, 5425, 6006] 39s
+PLAYED Linux r3 model 2 shuffled seed 777 ai 0 last 408efe49b606 all-weeks 6c0694cd3eec space 45613 [5998, 5919, 6012, 5728, 5148, 5377, 5425, 6006]
+PLAYED Linux r3 model 2 shuffled seed 777 ai 1 last 9c671cb6f2ca all-weeks 4fcd092df4b1 space 41366 [0, 5116, 782, 0, 0, 13502, 21966, 0]
+PLAYED Windows r3 model 2 shuffled seed 777 ai 1 last 9c671cb6f2ca all-weeks af4fddd3c19c space 41366 [0, 5116, 782, 0, 0, 13502, 21966, 0] 41s
+PLAYED Windows r3 seed 1000 ai 0 last e061f683c6c1 all-weeks 1c9172371bea space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 20s
+PLAYED Linux r3 seed 1000 ai 0 last e061f683c6c1 all-weeks 88cbe3c5bb9b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r3 seed 1000 ai 1 last 6ce5ebb7c248 all-weeks 2a497e264b35 space 33431 [0, 727, 13502, 14152, 0, 0, 0, 5050]
+PLAYED Windows r3 seed 1000 ai 1 last 811ccd719cd5 all-weeks 1ba29d8ea8d6 space 33431 [0, 727, 13502, 14152, 0, 0, 0, 5050] 26s
+PLAYED Linux r3 seed 42 ai 0 last cd6c934311c9 all-weeks a1e775be977b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Windows r3 seed 42 ai 0 last cd6c934311c9 all-weeks c68a661b933e space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 21s
+PLAYED Windows r3 seed 42 ai 1 last 08580189f340 all-weeks a861cbd8bab7 space 60425 [14102, 0, 24299, 14229, 0, 2677, 0, 5118] 61s
+PLAYED Linux r3 seed 42 ai 1 last 08580189f340 all-weeks f0c4e043d514 space 60425 [14102, 0, 24299, 14229, 0, 2677, 0, 5118]
+PLAYED Windows r3 seed 777 ai 0 last b54ccc5f517e all-weeks 52dc011be9cd space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 20s
+PLAYED Linux r3 seed 777 ai 0 last b54ccc5f517e all-weeks fded8c7af1ad space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r3 seed 777 ai 0 player -1 weeks 120 last b0f383b998d9 all-weeks ecfb5f3eaa94 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491]
+PLAYED Windows r3 seed 777 ai 0 player -1 weeks 120 last b51f01d73136 all-weeks 9f58b6721514 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491] 44s
+PLAYED Linux r3 seed 777 ai 1 last 286295c7d196 all-weeks 0ee84e1ab9f5 space 19680 [0, 0, 0, 12541, 0, 1387, 0, 5752]
+PLAYED Windows r3 seed 777 ai 1 last 286295c7d196 all-weeks d4d0f8e4d008 space 19680 [0, 0, 0, 12541, 0, 1387, 0, 5752] 28s
+PLAYED Windows r4 model 2 seed 1000 ai 0 last 421a84f64948 all-weeks 09ef1b17573b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 28s
+PLAYED Linux r4 model 2 seed 1000 ai 0 last 421a84f64948 all-weeks 40f04e6264f4 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Linux r4 model 2 seed 1000 ai 1 last 6b57b22204b8 all-weeks 4aee61de798c space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962]
+PLAYED Windows r4 model 2 seed 1000 ai 1 last 6b57b22204b8 all-weeks e3d9c8911acb space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962] 62s
+PLAYED Windows r4 model 2 seed 42 ai 0 last 40fd2b8e2f3c all-weeks 12b6e6e8b2ea space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 29s
+PLAYED Linux r4 model 2 seed 42 ai 0 last 40fd2b8e2f3c all-weeks c6f584cecd2b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r4 model 2 seed 42 ai 1 last d536dadd0073 all-weeks dbee41669f6d space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0] 57s
+PLAYED Linux r4 model 2 seed 42 ai 1 last e212d24a68fe all-weeks 2ba080178a17 space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0]
+PLAYED Windows r4 model 2 seed 777 ai 0 last f2f5ec9d3135 all-weeks 8393a87c330a space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 27s
+PLAYED Linux r4 model 2 seed 777 ai 0 last f2f5ec9d3135 all-weeks d8956f924950 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r4 model 2 seed 777 ai 1 last f3a72c7f33f7 all-weeks 12032ba930d5 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0] 55s
+PLAYED Linux r4 model 2 seed 777 ai 1 last f3a72c7f33f7 all-weeks 920765f5e7f4 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0]
+PLAYED Windows r4 model 2 shuffled seed 1000 ai 0 last 421a84f64948 all-weeks 09ef1b17573b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 47s
+PLAYED Linux r4 model 2 shuffled seed 1000 ai 0 last 421a84f64948 all-weeks 40f04e6264f4 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Linux r4 model 2 shuffled seed 1000 ai 1 last 6b57b22204b8 all-weeks 4aee61de798c space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962]
+PLAYED Windows r4 model 2 shuffled seed 1000 ai 1 last 6b57b22204b8 all-weeks e3d9c8911acb space 56232 [9003, 5337, 1912, 7600, 9003, 9003, 12412, 1962] 84s
+PLAYED Windows r4 model 2 shuffled seed 42 ai 0 last 40fd2b8e2f3c all-weeks 12b6e6e8b2ea space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 46s
+PLAYED Linux r4 model 2 shuffled seed 42 ai 0 last 40fd2b8e2f3c all-weeks c6f584cecd2b space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r4 model 2 shuffled seed 42 ai 1 last d536dadd0073 all-weeks dbee41669f6d space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0] 82s
+PLAYED Linux r4 model 2 shuffled seed 42 ai 1 last e212d24a68fe all-weeks 2ba080178a17 space 34129 [0, 5821, 0, 0, 0, 14829, 13479, 0]
+PLAYED Windows r4 model 2 shuffled seed 777 ai 0 last f2f5ec9d3135 all-weeks 8393a87c330a space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896] 45s
+PLAYED Linux r4 model 2 shuffled seed 777 ai 0 last f2f5ec9d3135 all-weeks d8956f924950 space 46046 [5991, 5997, 5664, 5454, 5690, 5660, 5694, 5896]
+PLAYED Windows r4 model 2 shuffled seed 777 ai 1 last f3a72c7f33f7 all-weeks 12032ba930d5 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0] 84s
+PLAYED Linux r4 model 2 shuffled seed 777 ai 1 last f3a72c7f33f7 all-weeks 920765f5e7f4 space 49574 [0, 5778, 13456, 0, 0, 13413, 16927, 0]
+PLAYED Windows r4 seed 1000 ai 0 last e061f683c6c1 all-weeks 1c9172371bea space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 24s
+PLAYED Linux r4 seed 1000 ai 0 last e061f683c6c1 all-weeks 88cbe3c5bb9b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r4 seed 1000 ai 1 last 6ce5ebb7c248 all-weeks 2a497e264b35 space 33431 [0, 727, 13502, 14152, 0, 0, 0, 5050]
+PLAYED Windows r4 seed 1000 ai 1 last 811ccd719cd5 all-weeks 1ba29d8ea8d6 space 33431 [0, 727, 13502, 14152, 0, 0, 0, 5050] 50s
+PLAYED Linux r4 seed 42 ai 0 last cd6c934311c9 all-weeks a1e775be977b space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Windows r4 seed 42 ai 0 last cd6c934311c9 all-weeks c68a661b933e space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 24s
+PLAYED Windows r4 seed 42 ai 1 last 08580189f340 all-weeks a861cbd8bab7 space 60425 [14102, 0, 24299, 14229, 0, 2677, 0, 5118] 113s
+PLAYED Linux r4 seed 42 ai 1 last 08580189f340 all-weeks f0c4e043d514 space 60425 [14102, 0, 24299, 14229, 0, 2677, 0, 5118]
+PLAYED Windows r4 seed 777 ai 0 last b54ccc5f517e all-weeks 52dc011be9cd space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935] 24s
+PLAYED Linux r4 seed 777 ai 0 last b54ccc5f517e all-weeks fded8c7af1ad space 46066 [5721, 5929, 5912, 5331, 5621, 5684, 5933, 5935]
+PLAYED Linux r4 seed 777 ai 0 player -1 weeks 120 last b0f383b998d9 all-weeks ecfb5f3eaa94 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491]
+PLAYED Windows r4 seed 777 ai 0 player -1 weeks 120 last b51f01d73136 all-weeks 9f58b6721514 space 16617 [2305, 2298, 2301, 2307, 2310, 2307, 2298, 491] 54s
+PLAYED Linux r4 seed 777 ai 1 last 286295c7d196 all-weeks 0ee84e1ab9f5 space 19680 [0, 0, 0, 12541, 0, 1387, 0, 5752]
+PLAYED Windows r4 seed 777 ai 1 last 286295c7d196 all-weeks d4d0f8e4d008 space 19680 [0, 0, 0, 12541, 0, 1387, 0, 5752] 55s
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(ubuntu-latest,_r3,_ai_)
+COMPARE r3 model 2 seed 42 ai 0 first week with another hash 32 | weeks apart 8969 of 9000 | first week with other populations 1453 | last hash OTHER
+COMPARE r3 model 2 seed 777 ai 0 first week with another hash 40 | weeks apart 8961 of 9000 | first week with other populations 1453 | last hash OTHER
+COMPARE r3 model 2 seed 1000 ai 0 first week with another hash 29 | weeks apart 8972 of 9000 | first week with other populations 1494 | last hash OTHER
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(ubuntu-latest,_r3,_ai_--ai)
+COMPARE r3 model 2 seed 42 ai 1 first week with another hash 32 | weeks apart 8969 of 9000 | first week with other populations 1133 | last hash OTHER
+COMPARE r3 model 2 seed 777 ai 1 first week with another hash 40 | weeks apart 8961 of 9000 | first week with other populations 1257 | last hash OTHER
+COMPARE r3 model 2 seed 1000 ai 1 first week with another hash 29 | weeks apart 8972 of 9000 | first week with other populations 1017 | last hash OTHER
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(ubuntu-latest,_r4,_ai_)
+COMPARE r4 model 2 seed 42 ai 0 SAME in every week 9000
+COMPARE r4 model 2 seed 777 ai 0 SAME in every week 9000
+COMPARE r4 model 2 seed 1000 ai 0 SAME in every week 9000
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(ubuntu-latest,_r4,_ai_--ai)
+COMPARE r4 model 2 seed 42 ai 1 SAME in every week 9000
+COMPARE r4 model 2 seed 777 ai 1 SAME in every week 9000
+COMPARE r4 model 2 seed 1000 ai 1 SAME in every week 9000
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(windows-latest,_r3,_ai_)
+COMPARE r3 model 2 seed 42 ai 0 first week with another hash 32 | weeks apart 8969 of 9000 | first week with other populations 1453 | last hash OTHER
+COMPARE r3 model 2 seed 777 ai 0 first week with another hash 40 | weeks apart 8961 of 9000 | first week with other populations 1453 | last hash OTHER
+COMPARE r3 model 2 seed 1000 ai 0 first week with another hash 29 | weeks apart 8972 of 9000 | first week with other populations 1494 | last hash OTHER
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(windows-latest,_r3,_ai_--ai)
+COMPARE r3 model 2 seed 42 ai 1 first week with another hash 32 | weeks apart 8969 of 9000 | first week with other populations 1133 | last hash OTHER
+COMPARE r3 model 2 seed 777 ai 1 first week with another hash 40 | weeks apart 8961 of 9000 | first week with other populations 1257 | last hash OTHER
+COMPARE r3 model 2 seed 1000 ai 1 first week with another hash 29 | weeks apart 8972 of 9000 | first week with other populations 1017 | last hash OTHER
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(windows-latest,_r4,_ai_)
+COMPARE r4 model 2 seed 42 ai 0 SAME in every week 9000
+COMPARE r4 model 2 seed 777 ai 0 SAME in every week 9000
+COMPARE r4 model 2 seed 1000 ai 0 SAME in every week 9000
+# 같은 운영체제에서 보통 순서와 섞은 순서: Play_(windows-latest,_r4,_ai_--ai)
+COMPARE r4 model 2 seed 42 ai 1 SAME in every week 9000
+COMPARE r4 model 2 seed 777 ai 1 SAME in every week 9000
+COMPARE r4 model 2 seed 1000 ai 1 SAME in every week 9000
+# Linux와 Windows
+COMPARE base seed 1000 ai 0 first week with another hash 103 | weeks apart 1236 of 9000 | first week with other populations None | last hash SAME
+COMPARE base seed 1000 ai 1 first week with another hash 371 | weeks apart 2161 of 9000 | first week with other populations None | last hash SAME
+COMPARE base seed 42 ai 0 first week with another hash 103 | weeks apart 1236 of 9000 | first week with other populations None | last hash SAME
+COMPARE base seed 42 ai 1 first week with another hash 525 | weeks apart 1868 of 9000 | first week with other populations None | last hash SAME
+COMPARE base seed 777 ai 0 first week with another hash 103 | weeks apart 1236 of 9000 | first week with other populations None | last hash SAME
+COMPARE base seed 777 ai 0 first week with another hash 103 | weeks apart 18 of 120 | first week with other populations None | last hash OTHER
+COMPARE base seed 777 ai 1 first week with another hash 131 | weeks apart 1751 of 9000 | first week with other populations None | last hash SAME
+COMPARE r2 seed 1000 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r2 seed 1000 ai 1 first week with another hash 86 | weeks apart 7861 of 9000 | first week with other populations 7813 | last hash OTHER
+COMPARE r2 seed 42 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r2 seed 42 ai 1 first week with another hash 86 | weeks apart 3244 of 9000 | first week with other populations None | last hash SAME
+COMPARE r2 seed 777 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r2 seed 777 ai 0 first week with another hash 86 | weeks apart 35 of 120 | first week with other populations None | last hash OTHER
+COMPARE r2 seed 777 ai 1 first week with another hash 156 | weeks apart 1641 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 seed 1000 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 seed 1000 ai 1 first week with another hash 371 | weeks apart 1903 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 seed 42 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 seed 42 ai 1 first week with another hash 131 | weeks apart 5042 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r3 model 2 seed 777 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 seed 777 ai 1 first week with another hash 131 | weeks apart 2280 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 shuffled seed 1000 ai 0 first week with another hash 86 | weeks apart 1754 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 shuffled seed 1000 ai 1 first week with another hash 371 | weeks apart 5819 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r3 model 2 shuffled seed 42 ai 0 first week with another hash 86 | weeks apart 2447 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r3 model 2 shuffled seed 42 ai 1 first week with another hash 131 | weeks apart 3607 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 shuffled seed 777 ai 0 first week with another hash 86 | weeks apart 1884 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 model 2 shuffled seed 777 ai 1 first week with another hash 131 | weeks apart 2552 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 seed 1000 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 seed 1000 ai 1 first week with another hash 86 | weeks apart 7861 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r3 seed 42 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 seed 42 ai 1 first week with another hash 86 | weeks apart 3027 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 seed 777 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r3 seed 777 ai 0 first week with another hash 86 | weeks apart 35 of 120 | first week with other populations None | last hash OTHER
+COMPARE r3 seed 777 ai 1 first week with another hash 156 | weeks apart 1952 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 seed 1000 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 seed 1000 ai 1 first week with another hash 371 | weeks apart 1903 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 seed 42 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 seed 42 ai 1 first week with another hash 131 | weeks apart 5042 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r4 model 2 seed 777 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 seed 777 ai 1 first week with another hash 131 | weeks apart 2280 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 shuffled seed 1000 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 shuffled seed 1000 ai 1 first week with another hash 371 | weeks apart 1903 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 shuffled seed 42 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 shuffled seed 42 ai 1 first week with another hash 131 | weeks apart 5042 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r4 model 2 shuffled seed 777 ai 0 first week with another hash 86 | weeks apart 1670 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 model 2 shuffled seed 777 ai 1 first week with another hash 131 | weeks apart 2280 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 seed 1000 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 seed 1000 ai 1 first week with another hash 86 | weeks apart 7861 of 9000 | first week with other populations None | last hash OTHER
+COMPARE r4 seed 42 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 seed 42 ai 1 first week with another hash 86 | weeks apart 3027 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 seed 777 ai 0 first week with another hash 86 | weeks apart 2299 of 9000 | first week with other populations None | last hash SAME
+COMPARE r4 seed 777 ai 0 first week with another hash 86 | weeks apart 35 of 120 | first week with other populations None | last hash OTHER
+COMPARE r4 seed 777 ai 1 first week with another hash 156 | weeks apart 1952 of 9000 | first week with other populations None | last hash SAME
+LAUNCH WINDOWS that differ: 718 of 162018
