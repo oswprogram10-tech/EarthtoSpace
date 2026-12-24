@@ -224,6 +224,8 @@ class MainWindow(QMainWindow):
         self.worker.status_message.connect(self._on_status_message)
         self.worker.refusal_over.connect(self._clear_refusal_notice)
         self.worker.load_failed.connect(self._on_load_failed)
+        self.worker.load_explained.connect(self._on_load_explained)
+        self.worker.save_refused.connect(self._on_save_refused)
         self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
         self.worker.pilot_player_restored.connect(self._on_pilot_player_restored)
 
@@ -1127,6 +1129,7 @@ class MainWindow(QMainWindow):
 
     def _on_timeline_changed(self, timeline: int) -> None:
         self._ui_timeline = int(timeline)
+        self._close_load_note()  # it was about the game before
         self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
         self.politics_panel.expect_load_generation(int(timeline))  # M5C: the old game's regions are not the loaded game's
 
@@ -1148,11 +1151,77 @@ class MainWindow(QMainWindow):
             "저장 파일을 불러오지 못했습니다.\n\n" + reason + "\n\n현재 게임은 그대로 유지됩니다.",
         )
 
-    def _on_save_clicked(self) -> None:
+    def _on_load_explained(self, text: str) -> None:
+        """ETS-M5C-POST76: which setting is off, or newly on, in the loaded game. Not modal: the game goes on."""
+        self._close_load_note()
+        box = QMessageBox(QMessageBox.Icon.Information, "불러온 저장의 설정", text, QMessageBox.StandardButton.Ok, self)
+        box.setModal(False)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.destroyed.connect(self._forget_load_note)
+        self._load_note = box
+        box.show()
+
+    def _forget_load_note(self) -> None:
+        self._load_note = None
+
+    def _close_load_note(self) -> None:
+        box, self._load_note = getattr(self, "_load_note", None), None
+        if box is not None:
+            box.destroyed.disconnect(self._forget_load_note)
+            box.close()
+
+    def _ask_new_save_name(self, reason: str, new_name: str) -> str:
+        """ETS-M5C-POST76: the game was not written to the chosen name. "new": write it to ``new_name``, "pick": choose a name in the
+        file dialog, "" : do not save."""
+        box = QMessageBox(QMessageBox.Icon.Warning, "저장하지 않았습니다", reason + f"\n\n새 파일: {new_name}",
+                          QMessageBox.StandardButton.NoButton, self)
+        new_btn = box.addButton("새 파일로 저장", QMessageBox.ButtonRole.AcceptRole)
+        pick_btn = box.addButton("다른 이름 고르기", QMessageBox.ButtonRole.ActionRole)
+        box.addButton("취소", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        clicked = box.clickedButton()
+        return "new" if clicked is new_btn else ("pick" if clicked is pick_btn else "")
+
+    def _pick_save_path(self) -> str:
         from game.user_paths import default_save_path  # the default is the user's saves folder; a chosen path is used as is
 
-        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", default_save_path(self.scenario_meta.start_year), "Solaris Save (*.sgs)")
-        if path and self.worker.request_save(path) is False:
+        start, title, kind = default_save_path(self.scenario_meta.start_year), "세이브 파일 저장", self.worker.game_save_kind()
+        if kind is not None and kind.flags:  # its own name, so a normal save of the same start is not in the way
+            start = str(Path(start).with_name(Path(start).stem + kind.file_suffix + Path(start).suffix))
+            title += f" — {kind.name_ko} 형식"
+        return QFileDialog.getSaveFileName(self, title, start, "Solaris Save (*.sgs)")[0]
+
+    def _on_save_clicked(self) -> None:
+        self._save_to(self._pick_save_path())
+
+    def _on_save_refused(self, path: str, reason: str) -> None:
+        """R2: between the choice and the write another save took the name (or the file there cannot be judged any more). A window
+        that is closing leaves it to its own question (_on_close_save_settled)."""
+        if getattr(self, "_close_pending", False):
+            return
+        for p, why in self.worker.take_refused_saves():
+            self._save_to(p, why)
+
+    def _save_to(self, path: str, reason: str = "") -> None:
+        """Ask the worker to write the game to ``path``, with what the player saw there: no file (it may only be created) or a file
+        of the same kind. Anything else, and every ``reason`` the worker already gave, is a question first."""
+        from game.core import save_kind
+
+        while path:
+            kind, found = self.worker.game_save_kind(), None  # asked now: a file dialog or a box can stay open for a long time
+            if not reason:
+                found = save_kind.look_marks(path)  # quick; the worker has the loader judge the file before it is replaced
+                reason = save_kind.refusal_of(found, kind)
+            if not reason:
+                new_only = found.absent
+                break
+            new = save_kind.free_name(path, kind)
+            choice, reason = self._ask_new_save_name(reason, new.name), ""
+            if choice == "new":  # free when it was offered: if a file is there by the time of the write, this comes back
+                path, new_only = str(new), True
+                break
+            path = self._pick_save_path() if choice == "pick" else ""
+        if path and self.worker.request_save(path, new_only=new_only) is False:
             QMessageBox.warning(self, "저장하지 못했습니다", "게임을 닫는 중이라 이 저장 요청을 받지 못했습니다. 창이 닫히지 않으면 다시 시도하세요.")
 
     def _on_load_clicked(self) -> None:
@@ -1268,12 +1337,20 @@ class MainWindow(QMainWindow):
         except (RuntimeError, TypeError):
             pass
         errors = self.worker.take_final_save_errors()
+        refused = self.worker.take_refused_saves()  # R2: these need another name; the same one would only fail again
+        errors += [x for x in refused if x not in errors]  # refused just before the stop was asked: not asked about yet
         if not errors:
             self._close_confirmed = True
             self._close_pending = False
             self.close()
             return
-        choice = self._ask_close_after_failed_save("\n".join(f"{p}: {r}" for p, r in errors))
+        from game.core import save_kind
+
+        new = {p: str(save_kind.free_name(p, self.worker.game_save_kind())) for p, _ in refused}
+        text = "\n".join(f"{p}: {r}" for p, r in errors)
+        if new:
+            text += "\n\n'다시 저장'을 누르면 새 파일로 저장합니다: " + ", ".join(Path(n).name for n in new.values())
+        choice = self._ask_close_after_failed_save(text)
         if choice == "close":
             self._close_confirmed = True
             self._close_pending = False
@@ -1283,7 +1360,7 @@ class MainWindow(QMainWindow):
             # and ends again by itself when they are done; the pending close goes on
             self._close_settling = False
             self.worker.finished.connect(self._on_close_save_settled)
-            self.worker.retry_saves([p for p, _ in errors])
+            self.worker.retry_saves([new.get(p, p) for p, _ in errors], tuple(new.values()))
         else:
             self._close_pending = False
             self._close_settling = False
