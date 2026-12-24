@@ -165,6 +165,11 @@ def _state_context_of(core) -> ExperimentContext:
             from game.economy.delivery_settlement import CONTEXT_KIND as _DELIVERY_KIND
 
             return ExperimentContext(True, str(delivery.get("scenario_id", "")), str(st.geo_map_id), _DELIVERY_KIND)
+        if getattr(st, "m5b_circulation", None):
+            # ETS-M5B-CIRCULATION: opens only saves of the same options
+            from game.economy.circulation_trial import context as _circulation_context
+
+            return _circulation_context(st)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

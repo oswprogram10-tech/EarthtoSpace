@@ -119,6 +119,7 @@ def load_scenario_into_state(
     m5c_delivery: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
+    circulation_trial: dict | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -613,6 +614,11 @@ def load_scenario_into_state(
     from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
 
     _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
+    # ETS-M5B-CIRCULATION-COMPARISON-R1 (OFF unless options are handed over; no environment flag, no screen); last,
+    # because it is never combined with any setting above
+    from game.economy.circulation_trial import maybe_enable as _circulation_maybe_enable
+
+    _circulation_maybe_enable(state, circulation_trial, str(raw.get("scenario_id", "")))
     return state
 
 

@@ -52,10 +52,13 @@ BIRTH, DEATH, HIRE, MIGRATION, REGION_SPLIT, REGION_MOVE, HOLD = 1, 2, 3, 4, 5, 
 # ETS-M5B settlement test (game.space.settlement, ON only): people leave a cohort to travel (DEPART, src row -> -1, cash
 # travels with them) and join a cohort when they land weeks later (ARRIVE, -1 -> dst row).
 DEPART, ARRIVE = 8, 9
+# ETS-M5B circulation trial (game.economy.circulation_trial, ON only): a person without a job goes over to another trade of
+# the same region (src row -> dst row, cash moves along).
+RETRAIN = 10
 KIND_NAMES = {BIRTH: "BIRTH", DEATH: "DEATH", HIRE: "HIRE", MIGRATION: "MIGRATION",
               REGION_SPLIT: "REGION_SPLIT", REGION_MOVE: "REGION_MOVE", HOLD: "HOLD", DEPART: "DEPART",
-              ARRIVE: "ARRIVE"}
-_CHANGES_SIZE = (BIRTH, DEATH, HIRE, MIGRATION, REGION_SPLIT, DEPART, ARRIVE)
+              ARRIVE: "ARRIVE", RETRAIN: "RETRAIN"}
+_CHANGES_SIZE = (BIRTH, DEATH, HIRE, MIGRATION, REGION_SPLIT, DEPART, ARRIVE, RETRAIN)
 
 
 _COLS = ("kind", "src", "dst", "n", "cash", "merged_incompatible", "src_uid", "dst_uid", "src_key", "dst_key")

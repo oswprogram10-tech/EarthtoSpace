@@ -89,6 +89,7 @@ from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.economy import delivery_settlement as _delivery
+from game.economy import circulation_trial as _circulation
 from game.economy import farm_pilot as _farm
 from game.economy import relief_pilot as _relief
 from game.history import civil_journal as _journal
@@ -470,6 +471,7 @@ class SimulationCore:
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
         endgame_settlement: bool | None = None,
+        circulation_trial: dict | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -478,7 +480,8 @@ class SimulationCore:
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          m5c_delivery=m5c_delivery,
-                                         resource_discovery=resource_discovery, resource_data=resource_data)
+                                         resource_discovery=resource_discovery, resource_data=resource_data,
+                                         circulation_trial=circulation_trial)
         core = cls(state)
         if endgame_settlement is None:
             endgame_settlement = endgame_settlement_requested()
@@ -1722,6 +1725,8 @@ class SimulationCore:
 
         # Stage 2: 4-tier infrastructure & thermal allocation
         stage2_tiered_infrastructure(st)
+        if st.m5b_circulation:
+            _circulation.plan_production(st)  # ETS-M5B-CIRCULATION trial (OFF: nothing runs, here and below)
         if flow is not None:
             flow.after_infrastructure(st)
         marks.append(("s2_infrastructure", _now()))
@@ -1770,6 +1775,8 @@ class SimulationCore:
             flow.after_market(st)
         marks.append(("s4_market_trade", _now()))
 
+        if st.m5b_circulation:
+            _circulation.observe_market(st)
         # Stage 5: Actual-input-constrained production finalization
         if st.m5c_delivery:
             _delivery.before_production(st)
@@ -1806,6 +1813,8 @@ class SimulationCore:
         if pop_v2:
             _income.begin(st, int(st.current_week))  # B2 income ledger (pop model 2 only)
         stage7_accounting_and_dividends(st)
+        if st.m5b_circulation:
+            _circulation.after_wages(st)
         if pop_v2:
             # Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury
             stage7_public_payroll(st)
@@ -1821,7 +1830,13 @@ class SimulationCore:
         marks.append(("s7_accounting", _now()))
 
         # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
-        stage8_pops_lifecycle(st)
+        if st.m5b_circulation:
+            job_slots = _circulation.before_hiring(st)
+            stage8_pops_lifecycle(st)
+            _circulation.after_hiring(st, job_slots)
+            _circulation.change_trades(st)
+        else:
+            stage8_pops_lifecycle(st)
         if st.m5b_settlement:
             # ETS-M5B settlement test (ON only): passenger groups land, then take their next leg over capacity this
             # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)
