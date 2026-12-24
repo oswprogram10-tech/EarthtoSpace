@@ -161,6 +161,25 @@ def test_a_failed_load_changes_nothing(monkeypatch, tmp_path):
         w.close()
 
 
+def test_a_save_with_a_foreign_record_fails_in_the_game_as_any_failed_save(monkeypatch, tmp_path):
+    app, w, ctl, _ = _win("2035", monkeypatch)
+    said = []
+    w.worker.status_message.connect(said.append)
+    try:
+        p = tmp_path / "game.sgs"
+        w.worker._write_save(str(p), 0)
+        data = p.read_bytes()
+        own, w.worker._core.endgame = w.worker._core.endgame, _near(week=3380 + 99).endgame
+        w.worker._write_save(str(p), 0)
+        assert said[0].startswith("저장 완료") and "저장 실패" in said[1] and "기존 파일은 그대로" in said[1]
+        assert p.read_bytes() == data and [f.name for f in tmp_path.iterdir()] == ["game.sgs"]
+        w.worker._core.endgame = own
+        w.worker._write_save(str(p), 0)
+        assert said[2].startswith("저장 완료") and p.read_bytes() == data
+    finally:
+        w.close()
+
+
 def _states():
     """(name, ledger, week) of the texts worth fitting: before, recording, confirmed, shared first, HOLD, past 2100."""
     a = _near()

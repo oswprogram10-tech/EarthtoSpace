@@ -660,7 +660,7 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         # ETS-M5C-ENDGAME-2100-A: the 2100 record goes around the finished bytes, whatever kind of save they are
         from endgame.save import wrap as _endgame_wrap
 
-        raw_bytes = _endgame_wrap(core.endgame, raw_bytes)
+        raw_bytes = _endgame_wrap(core.endgame, raw_bytes, core.state)  # refuses a record of another game
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     from game.atomic_io import atomic_write_bytes  # installer foundation: same bytes, but a failed write keeps the old save
 

@@ -138,11 +138,83 @@ def attach(st) -> EndgameLedger | None:
     if int(st.start_year) > SETTLEMENT_YEAR:
         return None
     led = EndgameLedger(int(st.start_year), int(st.current_week), int(st.next_country_uid))
-    return replace(led, settlement=_settle(led, st)) if int(st.current_week) >= led.first_week + WEEKS_PER_YEAR else led
+    if int(st.current_week) >= led.first_week + WEEKS_PER_YEAR:
+        led = replace(led, settlement=_settle(led, st))
+    return pair_with(led, st)
 
 
 def observe(led: EndgameLedger, st) -> EndgameLedger:
-    """Called by the engine after every weekly tick. Reads the state, never writes to it."""
+    """Called by the engine after every weekly tick. Reads the state and changes none of its values (see ``pair_with``)."""
+    new = _observe(led, st)
+    if new is not led:
+        # the longer record belongs to this game only if the shorter one did: a foreign record never becomes its own
+        mine = is_pair(led, st)
+        pair_with(new, st)
+        if not mine:
+            setattr(st, _PAIR, "")
+    return new
+
+
+# ---------------------------------------------------------------------------------- the game and its record are one pair
+# SHA-256 of the record made from this very game, kept as a plain attribute of the state object. It is no SimState field:
+# not hashed, not in any save, read by no rule. A deep copy of the state is the same game and carries it along.
+_PAIR = "_endgame_record_sha256"
+
+
+def pair_with(led: EndgameLedger, st) -> EndgameLedger:
+    """Note on the running game which record is its own (made from it, or restored beside it and checked)."""
+    setattr(st, _PAIR, digest(led))
+    return led
+
+
+def is_pair(led: EndgameLedger, st) -> bool:
+    return getattr(st, _PAIR, None) == digest(led)
+
+
+def evidence_error(led: EndgameLedger, st) -> str | None:
+    """What of the record contradicts the game ``st``; None if nothing does. Only facts the state still holds are used:
+    - always: the weeks recorded are exactly those from the switching-on to this week, and the settlement has its week;
+    - from the first recorded week to the end of 2100: the last recorded GDP is the state's last week, country by country;
+    - at the moment of the settlement: prestige, places, residents, self-sufficiency, milestones and participants;
+    - in the sandbox after it: every settled country is still there and still has the milestones it was settled with.
+    The sandbox's own numbers are never compared with, or written over, the settled ones."""
+    now, first = int(st.current_week), led.first_week
+    end = first + WEEKS_PER_YEAR
+    if led.start_year != int(st.start_year):
+        return "시작 연도가 게임과 다름"
+    if not 0 <= led.attached_week <= now:
+        return "기록을 켠 주가 게임의 주와 맞지 않음"
+    if led.weeks != tuple(range(max(first, led.attached_week), min(now, end))):
+        return "기록한 주가 게임의 주와 맞지 않음"
+    if (led.settlement is None) != (now < end) or \
+            (led.settlement is not None and led.settlement.week != max(end, led.attached_week)):
+        return "결산 시점이 게임의 주와 맞지 않음"
+    uids = [int(u) for u in st.country_uid.tolist()]
+    if led.weeks and now <= end:
+        gdp = {u: (float(g) if math.isfinite(g) else None) for u, g in zip(uids, gdp_by_country(st))}
+        if led.next_country_uid != int(st.next_country_uid) or {s.uid: s.gdp[-1] for s in led.series} != gdp:
+            return "마지막으로 기록한 주의 GDP가 게임과 다름"
+    s = led.settlement
+    if s is None:
+        return None
+    if now == end:
+        if _facts(_settle(led, st)) != _facts(s):
+            return "결산 근거가 게임과 다름"
+        return None
+    own = {u: set(map(str, st.country_milestones.get(tag, ()))) for u, tag in zip(uids, st.country_idx_to_code)}
+    if any(r.uid not in own or not set(r.milestones) <= own[r.uid] for r in s.rows) or \
+            any(x.uid not in own for x in led.series):
+        return "결산한 국가나 마일스톤이 게임에 없음"
+    return None
+
+
+def _facts(s: Settlement) -> tuple:
+    """The numbers a settlement took from the state (names and texts left out: a later version may word them anew)."""
+    return ([(r.uid, r.prestige, [(p.region_uid, p.pop, p.self_sufficiency) for p in r.sites], r.milestones) for r in s.rows],
+            [x[0] for x in s.excluded], [(x[0], x[2]) for x in s.unattributed])
+
+
+def _observe(led: EndgameLedger, st) -> EndgameLedger:
     if led.settlement is not None:
         return led
     first, done = led.first_week, int(st.current_week) - 1  # ``done`` = the week whose tick has just ended
@@ -357,6 +429,9 @@ def _check_settlement(led: EndgameLedger, s: Settlement, now: int) -> None:
     _need(uids == sorted(set(uids)), "결산 국가가 겹침")
     series = {x.uid: x for x in led.series}
     for r in s.rows:
+        _need(all(_int(v) for v in (r.uid, r.subject_type, r.subject_of_uid, r.gdp_weeks_before_creation))
+              and (r.prestige is None or _num(r.prestige)) and all(_int(p.region_uid) for p in r.sites)
+              and all(p.self_sufficiency is None or _num(p.self_sufficiency) for p in r.sites), "결산 값의 종류")
         x = series.get(r.uid)
         want = () if x is None else (*([0.0 if x.proven_new else None] * x.start), *x.gdp)
         _need(r.gdp_weeks == want and r.gdp_weeks_before_creation == (x.start if x and x.proven_new else 0), "GDP 근거")
@@ -367,3 +442,11 @@ def _check_settlement(led: EndgameLedger, s: Settlement, now: int) -> None:
     first_reasons = tuple(x for x in s.reasons if x[0] in ("weeks_missing", "population_duplicate"))
     again = evaluate(s.rows, first_reasons, {x.uid for x in led.series if x.start and not x.proven_new})
     _need(again == (s.rows, s.status, s.reasons), "점수가 근거와 다름")
+    # == alone would let True pass for rank 1 and 850 for 850.0: the kinds of the values must be the written ones too
+    _need(_kinds([(r.points, r.total, r.rank) for r in s.rows]) == _kinds([(r.points, r.total, r.rank) for r in again[0]]),
+          "결산 값의 종류")
+    _need(all(type(g) in (float, type(None)) for r in s.rows for g in r.gdp_weeks), "결산 값의 종류")
+
+
+def _kinds(v):
+    return [_kinds(x) for x in v] if isinstance(v, (tuple, list)) else type(v)

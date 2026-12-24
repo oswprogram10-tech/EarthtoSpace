@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import hashlib
 import importlib.util
 import os
 import subprocess
@@ -23,6 +24,7 @@ import zstandard
 
 from endgame import settlement as S
 from endgame.raw_metrics import MILESTONE_IDS, collect_raw_metrics, gdp_by_country
+from endgame.save import VERSION, pair_sha256
 from endgame.score import COMPONENTS, NormalizedInput, weighted_total
 from endgame.score_a import distinct_labels, exact_total, milestone_points, relative_to_largest, shared_ranks
 from endgame.settlement_text import LANGS, NAMES_EN, T, build_view, view_html
@@ -144,7 +146,7 @@ def test_the_game_is_the_same_game_and_an_independent_count_agrees(key, ai):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     res = mod.run(str(ROOT / SCENARIOS[key]), 42, ai, extra_weeks=4, start_week=W01[key] - 3)
-    assert res["status"] == S.CONFIRMED and [k for k, ok in res["checks"].items() if not ok] == [] and len(res["checks"]) == 11
+    assert res["status"] == S.CONFIRMED and [k for k, ok in res["checks"].items() if not ok] == [] and len(res["checks"]) == 12
 
 
 # ------------------------------------------------------------------------------------------------ who takes part
@@ -360,10 +362,9 @@ def test_the_file_is_refused_without_the_switch_and_when_it_is_damaged(settled, 
     for off in (None, NO_CONTEXT):
         with pytest.raises(SaveLoadError, match="EARTHTOSPACE_ENDGAME_SETTLEMENT"):
             load_simulation(p, experiment=off)
-    import hashlib
 
     def signed(record):
-        return {**env, "record": record, "record_sha256": hashlib.sha256(msgpack.packb(record, use_bin_type=True)).hexdigest()}
+        return _signed(env, record=record)  # every fingerprint is right, so the checks behind them are reached
 
     def edit(*path_and_value):
         record = msgpack.unpackb(msgpack.packb(env["record"]))
@@ -381,7 +382,7 @@ def test_the_file_is_refused_without_the_switch_and_when_it_is_damaged(settled, 
     other = _near("1957")
     bad = [
         {**env, "record_sha256": "0" * 64}, {**env, "inner": env["inner"] + b"\0"}, {**env, "extra": 1},
-        {**env, "__experiment_version__": 2}, {k: v for k, v in env.items() if k != "record"},
+        {k: v for k, v in env.items() if k != "record"},
         edit(sett, rows, 0, col("rank"), 9), edit(sett, rows, 0, col("total"), 999.0),
         edit(sett, rows, 0, col("prestige"), 5000.0), edit(sett, rows, 0, col("milestones"), ["milestone.alias"]),
         edit(sett, None), edit(fields.index("start_year"), 1957), edit(sett, 1, "HOLD"), signed(S.to_payload(other.endgame)),
@@ -397,6 +398,162 @@ def test_the_file_is_refused_without_the_switch_and_when_it_is_damaged(settled, 
         else:
             pytest.fail(f"damaged file {i} was opened")
     assert load_simulation(_write(tmp_path / "same.sgs", env), experiment=ctx).endgame == settled.endgame
+
+
+def _signed(env, **change):
+    """The envelope with changed parts and every fingerprint computed anew, as only somebody editing on purpose would."""
+    e = {**env, **change}
+    e["inner_sha256"] = hashlib.sha256(e["inner"]).hexdigest()
+    e["record_sha256"] = hashlib.sha256(msgpack.packb(e["record"], use_bin_type=True)).hexdigest()
+    e["pair_sha256"] = pair_sha256(e["inner_sha256"], e["record_sha256"])
+    return e
+
+
+def _refused(path, ctx, match) -> None:
+    data = path.read_bytes()
+    with pytest.raises(SaveLoadError, match=match):
+        load_simulation(path, experiment=ctx)
+    assert path.read_bytes() == data
+
+
+def test_the_numbers_of_the_format_and_the_version_must_be_that_very_integer(settled, tmp_path):
+    env, ctx = _open(save_simulation(settled, tmp_path / "on.sgs")), context_of(settled)
+    assert type(env["__experiment_version__"]) is int and env["__experiment_version__"] == VERSION == 2
+    for i, v in enumerate((True, False, 1.0, 2.0, "2", None, 0, -2, 3, [2])):
+        _refused(_write(tmp_path / f"v{i}.sgs", {**env, "__experiment_version__": v}), ctx, "지원하지 않는 2100 결산 기록 판")
+    for i, v in enumerate((float(ENDGAME_SAVE_FORMAT), True, "5302", None, SAVE_FORMAT_VERSION)):
+        _refused(_write(tmp_path / f"f{i}.sgs", {**env, "__save_format__": v}), ctx, "봉투 항목")
+    # the R1 candidate's file (version 1, no pair proof) is named as such; with a pair added it is still version 1
+    r1 = {k: v for k, v in env.items() if k != "pair_sha256"} | {"__experiment_version__": 1}
+    _refused(_write(tmp_path / "r1.sgs", r1), ctx, "R1 검수 후보")
+    _refused(_write(tmp_path / "r1p.sgs", {**env, "__experiment_version__": 1}), ctx, "R1 검수 후보")
+    _refused(_write(tmp_path / "nopair.sgs", {**r1, "__experiment_version__": VERSION}), ctx, "봉투 항목")
+    # the same for the numbers inside the record: True is not rank 1, 850 is not 850.0
+    at = [list(c.__dataclass_fields__).index for c in (S.EndgameLedger, S.Settlement, S.CountryResult)]
+    first = next(i for i, r in enumerate(settled.endgame.settlement.rows) if r.rank == 1)
+    for i, (field, change) in enumerate((("rank", bool), ("total", int), ("subject_of_uid", float), ("prestige", int))):
+        record = msgpack.unpackb(msgpack.packb(env["record"]))
+        row = record[at[0]("settlement")][at[1]("rows")][first]
+        row[at[2](field)], old = change(row[at[2](field)]), row[at[2](field)]
+        assert row[at[2](field)] == old and type(row[at[2](field)]) is not type(old)
+        _refused(_write(tmp_path / f"k{i}.sgs", _signed(env, record=record)), ctx, "종류")
+
+
+def _played(seed: int, extra: int) -> SimulationCore:
+    """A normal game of its own: this seed, every country run by the AI every week."""
+    from game.ai import evaluate_all_ai_countries
+
+    core = SimulationCore.load_scenario(ROOT / SCENARIOS["2035"], seed=seed, endgame_settlement=True)
+
+    def week():
+        core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), list(range(6))))
+        core.step_week()
+
+    for _ in range(12):
+        week()
+    core.state.current_week = W01["2035"] - 1  # test fixture: this copy only
+    core.endgame = S.attach(core.state)
+    while core.current_week < W01["2035"] + 52 + extra:
+        week()
+    return core
+
+
+# weeks after 2101 W01: in the middle of 2100, one week before the settlement, right after it, in the sandbox
+@pytest.fixture(scope="module", params=[-26, -1, 0, 6], ids=["mid_2100", "last_week", "settled", "sandbox"])
+def two_games(request):
+    return request.param, _played(42, request.param), _played(777, request.param)
+
+
+def test_two_normal_games_keep_their_own_records(two_games, tmp_path):
+    extra, a, b = two_games
+    assert a.get_state_hash() != b.get_state_hash() and a.endgame != b.endgame
+    files = [save_simulation(c, tmp_path / f"{n}.sgs") for n, c in (("a", a), ("b", b))]
+    for core, p in zip((a, b), files):
+        again = load_simulation(p, experiment=context_of(core))
+        assert again.endgame == core.endgame and again.get_state_hash() == core.get_state_hash()
+        assert save_simulation(again, tmp_path / "again.sgs").read_bytes() == p.read_bytes()
+        led = again.endgame
+        again.step_week()
+        assert (again.endgame is led) is (extra >= 0)  # the sandbox adds and changes nothing
+        assert load_simulation(save_simulation(again, tmp_path / "on.sgs"), experiment=context_of(core)).endgame == again.endgame
+
+
+def test_a_record_of_another_game_is_not_opened(two_games, tmp_path):
+    extra, a, b = two_games
+    ctx = context_of(a)
+    ea, eb = _open(save_simulation(a, tmp_path / "a.sgs")), _open(save_simulation(b, tmp_path / "b.sgs"))
+    record = {k: eb[k] for k in ("record", "record_sha256")}
+    inner = {k: eb[k] for k in ("inner", "inner_sha256")}
+    for i, mixed in enumerate(({**ea, **record}, {**ea, **inner}, {**ea, "pair_sha256": eb["pair_sha256"]},
+                               {**ea, "pair_sha256": True})):
+        _refused(_write(tmp_path / f"m{i}.sgs", mixed), ctx, "한 쌍")
+    if extra <= 0:  # even with all fingerprints computed anew, as long as the state still holds the evidence
+        _refused(_write(tmp_path / "f.sgs", _signed(ea, record=eb["record"])), ctx, "GDP가 게임과 다름")
+
+
+def test_a_foreign_record_in_memory_is_not_written(two_games, tmp_path):
+    import copy
+
+    _extra, a, b = two_games
+    p = save_simulation(a, tmp_path / "a.sgs")
+    data = p.read_bytes()
+    mixed = SimulationCore(copy.deepcopy(a.state))
+    mixed.endgame = a.endgame  # a copy of the same game with its own record is the same pair
+    assert save_simulation(mixed, tmp_path / "copy.sgs").read_bytes() == data
+    mixed.endgame = b.endgame
+    for _ in range(2):  # at once, and after a tick: recording on does not make the foreign record its own
+        with pytest.raises(SaveLoadError, match="저장하지 않았습니다"):
+            save_simulation(mixed, p)
+        assert p.read_bytes() == data and [f.name for f in tmp_path.iterdir() if "tmp" in f.name] == []
+        mixed.step_week()
+    a_led = dataclasses.replace(a.endgame, attached_week=a.endgame.attached_week - 1)  # its own record, edited
+    mixed = SimulationCore(copy.deepcopy(a.state))
+    mixed.endgame = a_led
+    with pytest.raises(SaveLoadError, match="저장하지 않았습니다"):
+        save_simulation(mixed, p)
+
+
+def test_records_of_other_moments_of_the_same_game_do_not_fit(tmp_path):
+    core = _near()
+    ctx, envs = context_of(core), {}
+    for week in (-1, 0, 1, 30, 51, 52, 53, 60):
+        envs[week] = _open(save_simulation(_to(core, W01["2035"] + week), tmp_path / f"{week}.sgs"))
+    records = [msgpack.packb(e["record"]) for e in envs.values()]
+    assert records[0] == records[1] and records[5] == records[6] == records[7]  # empty before week 1, final after week 52
+    n = 0
+    for game, e in envs.items():
+        for other, o in envs.items():
+            if msgpack.packb(o["record"]) == msgpack.packb(e["record"]):
+                continue  # the very same record: nothing is mixed up
+            n += 1
+            _refused(_write(tmp_path / "x.sgs", _signed(e, record=o["record"])), ctx, "기록한 주|결산 시점|결산이 없음")
+    assert n == 48
+
+
+def test_the_settled_numbers_stay_while_the_sandbox_moves_on(tmp_path):
+    core = _to(_near(), W01["2035"] + 52)
+    ctx, led, record = context_of(core), core.endgame, _open(save_simulation(core, tmp_path / "0.sgs"))["record"]
+    prestige = core.state.country_prestige.copy()
+    core.state.country_prestige[0] += 500.0  # what a sandbox does in time, at once
+    core.state.pop_size[core.state.region_layer[core.state.pop_region_id] != 0] = 1
+    for n in (1, 20):
+        for _ in range(n):
+            core.step_week()
+        p = save_simulation(core, tmp_path / f"{n}.sgs")
+        assert core.endgame is led and _open(p)["record"] == record
+        core = load_simulation(p, experiment=ctx)
+        assert core.endgame == led and core.endgame.settlement.rows[0].prestige == prestige[0] != core.state.country_prestige[0]
+        led = core.endgame
+
+
+def test_the_pair_mark_is_no_part_of_the_game(tmp_path):
+    on, off = _to(_near(), W01["2035"] + 3), _to(_near(on=False), W01["2035"] + 3)
+    names = {f.name for f in dataclasses.fields(on.state)}
+    assert S.is_pair(on.endgame, on.state) and S._PAIR not in names and not hasattr(off.state, S._PAIR)
+    assert on.get_state_hash() == off.get_state_hash()
+    inner = _open(save_simulation(on, tmp_path / "on.sgs"))["inner"]
+    assert inner == zstandard.ZstdDecompressor().decompress(save_simulation(off, tmp_path / "off.sgs").read_bytes())
+    assert S._PAIR.encode() not in inner
 
 
 def test_a_save_without_a_record_starts_one_in_a_session_that_keeps_it(tmp_path):
