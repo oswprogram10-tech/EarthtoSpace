@@ -396,7 +396,7 @@ def apply_command(st, cid: int, cmd) -> tuple[str, list[dict]]:
         return OK, [{"type": "M5C_DELIVERY_SIGNED", "country_id": cid, "contract_id": c["id"]}]
     if cmd.action == "end":
         c = next((c for c in d["contracts"] if c["id"] == cmd.contract_id), None)
-        if c is None or c["payer_uid"] != payer or week >= c["end"]:
+        if c is None or c["payer_uid"] != payer or week >= c["end"] or cmd.region_uid not in (-1, c["region_uid"]):
             return R_CONTRACT, []
         c["end"] = week  # nothing made or delivered from this week on is settled; paid weeks stay as they are
         return OK, [{"type": "M5C_DELIVERY_ENDED", "country_id": cid, "contract_id": c["id"]}]
@@ -492,6 +492,68 @@ def panel_text(v: BaseView) -> str:
 _CONTRACT_INT = ("id", "payer_uid", "region_uid", "plant_uid", "good", "start", "end", "settled_week")
 _CONTRACT_NUM = ("unit_price", "qty_limit", "budget", "reserved", "accepted", "claim", "prepaid", "paid", "unpaid")
 _LAST_NUM = ("reserved", "delivered", "accepted", "held", "claim", "prepaid", "paid", "unpaid")
+_TOTALS = ("accepted", "claim", "prepaid", "paid", "unpaid")
+_WEEK_CODES = (OK, H_LAW, H_AUTHORITY, H_SUPPLIER, H_NO_UNITS, H_LIMIT, H_BUDGET, H_TREASURY, H_PREPAID)
+
+
+def _priced(x: dict, price: float) -> bool:
+    """Accepted units x price is all claimed or already paid by the running contract (float rounding apart)."""
+    worth, split = x["accepted"] * price, x["claim"] + x["prepaid"]
+    return abs(worth - split) <= 1e-9 * max(worth, split) + 1e-300
+
+
+def _last_problem(c: dict, x: dict) -> bool:
+    """The last week's record is not one that ``settle`` writes. Only what ``settle`` itself guarantees is asked."""
+    if x["held"] != max(0.0, x["delivered"] - x["accepted"]) or x["accepted"] > x["delivered"] * (1 + 1e-9) + EPS \
+            or x["unpaid"] != max(0.0, x["claim"] - x["paid"]) or x["paid"] > min(x["claim"], x["reserved"]) \
+            or not _priced(x, c["unit_price"]):
+        return True
+    if x["code"] in (H_LAW, H_AUTHORITY, H_SUPPLIER):
+        return any(x[k] != 0.0 for k in _TOTALS)
+    if x["claim"] - x["paid"] > EPS * max(1.0, x["claim"]):
+        return x["code"] not in (H_BUDGET, H_TREASURY)
+    if x["accepted"] <= 0.0:
+        return x["code"] != (H_NO_UNITS if c["qty_limit"] - c["accepted"] > 0.0 else H_LIMIT)
+    return x["code"] != (H_PREPAID if x["claim"] <= 0.0 else OK)
+
+
+def _record_problem(state, contracts: list, next_id: int) -> str:
+    """What the contracts say together and about this game's rows. Contracts, countries, regions and plants are never
+    removed from a game (one that lost its base, its plant or its independence war stays and is held), so a record that
+    names what never was, or a gap in the numbers, is damage and not history."""
+    if next_id != len(contracts) + 1 or any(c["id"] != i for i, c in enumerate(contracts, 1)):
+        return "계약 번호가 이어지지 않습니다"
+    bases, week = {int(state.region_uid[r]): r for r in _bases(state)}, int(state.current_week)
+    ends, used, begun = {}, {}, 0
+    for c in contracts:
+        if _row(state.country_uid, c["payer_uid"]) < 0:
+            return f"계약 {c['id']}의 지급자(UID {c['payer_uid']})가 이 게임에 없는 나라입니다"
+        if c["region_uid"] not in bases or not 0 < c["plant_uid"] < int(state.next_bldg_uid):
+            return f"계약 {c['id']}의 거점이나 설비가 이 게임에 없던 것입니다"
+        key = (c["payer_uid"], c["plant_uid"], c["good"])
+        if c["start"] < max(begun, ends.get(key, 0)):
+            return f"계약 {c['id']}의 기간이 앞선 계약과 겹치거나 순서가 맞지 않습니다"
+        begun, ends[key] = c["start"], c["end"]
+        x = c["last"]
+        if x and x["week"] == week - 1:  # what the residents received that week is still in the game's own books
+            got = float(state.region_local_goods[bases[c["region_uid"]], c["good"] - LOCAL_GOOD_OFFSET, 0])
+            at = (c["region_uid"], c["good"])
+            left = got - used.get(at, 0.0)  # a contract sees what the ones before it have not accepted
+            used[at] = used.get(at, 0.0) + x["accepted"]
+            if abs(x["delivered"] - left) > EPS * max(1.0, got):
+                return f"계약 {c['id']}의 마지막 인도량이 주민이 실제로 받은 양과 다릅니다"
+    return ""
+
+
+def _lots_problem(lots: Any, week: int, next_plant: int) -> bool:
+    """Not a list of what the tank rules write: a unit is wholly of unknown origin, or has its week and a plant."""
+    if not isinstance(lots, list) or not all(isinstance(x, list) and len(x) == 4 and _int(x[0]) and _int(x[1])
+                                             and _num(x[2]) and _num(x[3]) and x[2] >= 0.0 for x in lots):
+        return True
+    known = [x for x in lots if x[1] != UNKNOWN_UID]
+    return any((x[0], x[3]) != (UNKNOWN_WEEK, UNKNOWN_CREDIT) for x in lots if x[1] == UNKNOWN_UID) \
+        or any(not 0 <= x[0] < week or not 0 < x[1] < next_plant or (x[3] < 0.0 and x[3] != UNKNOWN_CREDIT)
+               for x in known) or any(a[0] > b[0] for a, b in zip(known, known[1:]))
 
 
 def _contract_problem(c: Any, next_id: int, week: int) -> str:
@@ -507,11 +569,20 @@ def _contract_problem(c: Any, next_id: int, week: int) -> str:
             or abs(c["claim"] - c["paid"] - c["unpaid"]) > EPS * max(1.0, c["claim"]):
         return f"계약 {c['id']}의 지급 합계가 한도나 청구액과 맞지 않습니다"
     x = c["last"]
+    if not _priced(c, c["unit_price"]):
+        return f"계약 {c['id']}의 인정 수량이 청구액과 맞지 않습니다"
     if x == {}:
-        return "" if c["settled_week"] == c["start"] - 1 else f"계약 {c['id']}의 마지막 정산 기록이 없습니다"
+        if c["settled_week"] != c["start"] - 1:
+            return f"계약 {c['id']}의 마지막 정산 기록이 없습니다"
+        return f"계약 {c['id']}은 정산한 적이 없는데 누계가 있습니다" if any(c[k] != 0.0 for k in _TOTALS) else ""
     if not isinstance(x, dict) or set(x) != {*_LAST_NUM, "week", "code"} or x["week"] != c["settled_week"] \
-            or not _int(x["week"]) or x["code"] not in REASON_KO or not all(_num(x[k]) and x[k] >= 0.0 for k in _LAST_NUM):
+            or not _int(x["week"]) or x["code"] not in _WEEK_CODES or not all(_num(x[k]) and x[k] >= 0.0 for k in _LAST_NUM) \
+            or _last_problem(c, x):
         return f"계약 {c['id']}의 마지막 정산 기록이 맞지 않습니다"
+    # the totals are sums that end with the last week's values
+    first = c["settled_week"] == c["start"]
+    if any(c[k] < x[k] or (first and c[k] != x[k]) for k in _TOTALS):
+        return f"계약 {c['id']}의 누계가 마지막 정산보다 작거나 다릅니다"
     return ""
 
 
@@ -532,17 +603,18 @@ def errors(state) -> list[str]:
         why = _contract_problem(c, d["next_id"], week)
         if why:
             return [f"{NAME}: {why}"]
-    if len({c["id"] for c in d["contracts"]}) != len(d["contracts"]):
-        return [f"{NAME}: 계약 번호가 겹칩니다"]
+    why = _record_problem(state, d["contracts"], d["next_id"])
+    if why:
+        return [f"{NAME}: {why}"]
+    # every base keeps a record of both goods from the start on (stock of unknown origin is written down as such)
+    if set(d["tanks"]) != {str(int(state.region_uid[r])) for r in _bases(state)}:
+        return [f"{NAME}: 탱크 출처 기록이 빠졌거나 이 게임의 거점과 맞지 않습니다"]
     for uid, goods in d["tanks"].items():
         r = _row(state.region_uid, int(uid)) if isinstance(uid, str) and uid.isdigit() else -1
-        if r < 0 or not isinstance(goods, dict) or not set(goods) <= {str(g) for g in GOODS}:
-            return [f"{NAME}: 탱크 기록 {uid!r}이 이 게임의 거점과 맞지 않습니다"]
+        if r < 0 or not isinstance(goods, dict) or set(goods) != {str(g) for g in GOODS}:
+            return [f"{NAME}: 탱크 기록 {uid!r}이 이 게임의 거점과 맞지 않거나 재화가 빠졌습니다"]
         for gid, lots in goods.items():
-            if not isinstance(lots, list) or not all(
-                    isinstance(x, list) and len(x) == 4 and _int(x[0]) and _int(x[1]) and _num(x[2]) and _num(x[3])
-                    and UNKNOWN_WEEK <= x[0] < max(1, week) and x[1] >= 0 and x[2] >= 0.0
-                    and (x[3] >= 0.0 or x[3] == UNKNOWN_CREDIT) for x in lots):
+            if _lots_problem(lots, week, int(state.next_bldg_uid)):
                 return [f"{NAME}: 탱크 기록의 값이 맞지 않습니다"]
             tank = _tank(state, r, int(gid))
             if abs(math.fsum(x[2] for x in lots) - tank) > 10 * EPS * max(1.0, tank):
