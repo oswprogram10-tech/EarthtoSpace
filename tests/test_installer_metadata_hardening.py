@@ -10,6 +10,7 @@ Nothing here approves any right, bundles a model or a kernel, or changes the com
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -28,9 +29,22 @@ def _ids():
     return json.loads((ROOT / "assets/bodies/body_asset_ids.json").read_text(encoding="utf-8"))
 
 
+# P0 (schema /2): an approved record must also link its required notice(s); one synthetic notice, made here, never shipped
+NOTICE_BYTES = b"Synthetic test notice (P0): not a real licence; approves nothing.\n"
+NOTICE = {"notice_id": "pack-t/license", "role": "license", "file_name": "LICENSE.txt",
+          "path": "assets/bodies/glb/notices/pack-t/LICENSE.txt", "bytes": len(NOTICE_BYTES),
+          "sha256": hashlib.sha256(NOTICE_BYTES).hexdigest()}
+
+
+def _with_notice(base):
+    f = base / NOTICE["path"]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(NOTICE_BYTES)
+
+
 def _approved(e, **kw):
     return {**e, "rights_status": "APPROVED", "evidence": "decision record X", "bytes": 10, "sha256": "a" * 64, "reuse_confirmed": True,
-            "source": "private pack v1", **kw}
+            "source": "private pack v1", "notices": [dict(NOTICE)], **kw}
 
 
 # ---------------------------------------------------------------- 1. GLB release records

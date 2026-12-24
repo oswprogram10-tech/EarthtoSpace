@@ -14,6 +14,10 @@ What goes into the package is decided here and nowhere else:
     the SHA-256 of the original blob next to the staged one.
   * Content gate: every staged text file is scanned for private data (absolute local paths, e-mail addresses, secret keywords,
     local addresses). A file that matches is not staged (an error with ``--strict``), whatever group approved it.
+  * GLB release allowlist (P0): the files to be staged are checked against build/body_glb_release_manifest.json of the same
+    commit (tools/body_glb_release_allowlist.py check_files): a model or notice that no approved entry allows is refused, and
+    every allowlisted model and each of its required notices must be among them with the recorded bytes. Today nothing is
+    approved, so this refuses any model or anything under assets/bodies/glb/notices/. A malformed release manifest stops it.
   * Same commit + same policy => byte-identical STAGE_MANIFEST.json and the same ``tree_sha256``; staged files get a fixed
     modification time. The manifest holds no dates, host names or absolute paths.
 
@@ -42,6 +46,8 @@ POLICY_PATH = ROOT / "build" / "release_assets_policy.json"
 MANIFEST_NAME = "STAGE_MANIFEST.json"
 SCHEMA = "ets-stage-manifest/1"
 FIXED_MTIME = 315532800  # 1980-01-01T00:00:00Z, the earliest time a zip can hold
+GLB_RELEASE_MANIFEST = "build/body_glb_release_manifest.json"
+GLB_IDS_TABLE = "assets/bodies/body_asset_ids.json"
 
 
 class StageError(Exception):
@@ -201,6 +207,33 @@ def check_pins(staged: list[tuple[str, str, str]], blobs: dict[str, bytes], poli
             raise StageError(f"{path}: bytes differ from the sha256 pinned in the policy (group {gid}); nothing was staged")
 
 
+def _allowlist_module():
+    try:
+        from tools import body_glb_release_allowlist as AL
+    except ImportError:  # run as a script: tools/ itself is on the path
+        import body_glb_release_allowlist as AL
+    return AL
+
+
+def glb_release_refusals(commit: str, prepared: list[tuple[str, bytes]], cwd: Path = ROOT) -> list[str]:
+    """The release allowlist of ``commit`` applied to the files about to be staged (path, bytes). No release manifest at that
+    commit = an empty allowlist. A release manifest that does not validate is itself a refusal."""
+    AL = _allowlist_module()
+    have = set(_git("ls-tree", "-r", "--name-only", "--full-tree", commit, "--", GLB_RELEASE_MANIFEST, GLB_IDS_TABLE, cwd=cwd).split())
+    doc = None
+    if GLB_RELEASE_MANIFEST in have:
+        if GLB_IDS_TABLE not in have:
+            return [f"{GLB_RELEASE_MANIFEST} is at {commit[:12]} but {GLB_IDS_TABLE} is not"]
+        doc = json.loads(_git("show", f"{commit}:{GLB_RELEASE_MANIFEST}", cwd=cwd))
+        try:
+            bad = AL.problems(doc, json.loads(_git("show", f"{commit}:{GLB_IDS_TABLE}", cwd=cwd)))
+        except AL.ReleaseManifestError as exc:
+            bad = [str(exc)]
+        if bad:
+            return [f"{GLB_RELEASE_MANIFEST}: {b}" for b in bad[:20]]
+    return AL.check_files([(path, (lambda d=data: d)) for path, data in sorted(prepared)], doc)
+
+
 def tree_hash(files: list[dict]) -> str:
     h = hashlib.sha256()
     for f in sorted(files, key=lambda x: x["path"]):
@@ -236,6 +269,9 @@ def stage(out: Path, commit: str, policy_path: Path, strict: bool, cwd: Path = R
     lost = [g["id"] for g in policy["groups"] if g.get("required") and g["id"] not in present]
     if lost:
         raise StageError("required asset groups have no stageable files after the content gate: " + ", ".join(lost))
+    refused = glb_release_refusals(commit_sha, [(path, data) for path, data, _, _ in prepared], cwd)
+    if refused:
+        raise StageError("GLB release allowlist refused the stage (nothing was staged): " + "; ".join(refused[:10]))
     if out.exists():
         if not (out / MANIFEST_NAME).is_file():
             raise StageError(f"{out} exists and is not a previous stage (no {MANIFEST_NAME}); refusing to delete it")
@@ -338,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         m = stage(args.out, args.commit, args.policy, args.strict, args.repo)
     except StageError as exc:
         print(f"stage_release_assets: {exc}", file=sys.stderr)
-        return 1 if "not approved" in str(exc) or "required asset groups" in str(exc) else 2
+        return 1 if any(k in str(exc) for k in ("not approved", "required asset groups", "allowlist refused")) else 2
     print(f"staged {m['totals']['files']} files, {m['totals']['bytes']:,} bytes from {m['source_commit'][:12]} -> {args.out}")
     note = worktree_note(args.commit, load_policy(args.policy)["roots"], args.repo)
     if note:
