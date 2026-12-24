@@ -149,10 +149,14 @@ def main() -> int:
     ap.add_argument("--load", type=Path)
     ap.add_argument("--grow", type=int, default=0)
     ap.add_argument("--no-ai", action="store_true", help="no country is led by the AI")
+    ap.add_argument("--jitter", type=int, default=0, help="move every treasury by up to 0.01%% at the start, by this number: "
+                    "different --seed values alone often play the very same game, so they are no independent sample")
     a = ap.parse_args()
     core = load_simulation(a.load) if a.load else E.SimulationCore.load_scenario(ROOT / "data" / "scenario_2035.json", seed=a.seed)
     core.set_player_country(a.player)
     st = core.state
+    if a.jitter:
+        st.country_treasury *= 1.0 + 1e-4 * np.random.default_rng(a.jitter).uniform(-1.0, 1.0, st.country_treasury.shape)
     if a.grow:
         grow(st, a.grow)
     probe, begin = Probe(st), int(st.current_week)

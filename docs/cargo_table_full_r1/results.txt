@@ -261,3 +261,19 @@
    collapses (base, week, ice gone, full weeks of the 60 before): [('neo_bennu', 1843, False, 0)]
 == main_no_ai_2024: weeks with 1024+ rows 0, peak 640, mean 285 | Mars+Ceres+Psyche: thrown away on arrival ice 27% modules 72%, not received ice 1.0% modules 0.1% | people in space at the end 40147
    collapses (base, week, ice gone, full weeks of the 60 before): [('neo_bennu', 1843, False, 0)]
+
+== 48 independent-ish runs per version (tools/cargo_table_probe.py --jitter 1..8, player 0..5, seed 777/1000/42 by jitter, 3,000 weeks)
+   before = aa3920c, e_A = rule A only, e_C = 4,096 rows only, e_AC = both (implemented), e_A0 = both, and food/ice/fuel counted too
+   deep = Mars, Ceres, Psyche; near = LEO, GEO, Moon; full weeks = weeks with 1,024+ rows; paired differences are per run, +- standard error
+complete sets 48
+before  deep 32 runs 21 | near 15 runs 11 | bennu 17 | full weeks 2772 runs 9 peak 1024 | waste ice/mod [48.4 75.9] short ice/mod [ 2.07 10.97] people 63950 +- 2049 base means [ 8353  9223 10381 10366  9821  8648  5635  1519]
+e_A     deep 27 runs 22 | near 10 runs 9 | bennu 19 | full weeks 0 runs 0 peak 759 | waste ice/mod [49.1 47.9] short ice/mod [ 2.06 11.91] people 67101 +- 1808 base means [ 9529  9365 10685 11360  9537  9350  5920  1352]
+e_C     deep 26 runs 19 | near 24 runs 14 | bennu 16 | full weeks 5705 runs 12 peak 1903 | waste ice/mod [49.  76.3] short ice/mod [ 1.94 12.02] people 62324 +- 2117 base means [ 7926  8296  9655 10385  9076  9407  6009  1566]
+e_AC    deep 32 runs 18 | near 14 runs 12 | bennu 12 | full weeks 0 runs 0 peak 880 | waste ice/mod [48.8 47.9] short ice/mod [ 2.28 10.85] people 64325 +- 2436 base means [ 9316  9737 10486  9489  9704  8003  5968  1618]
+e_A0    deep 34 runs 24 | near 9 runs 8 | bennu 9 | full weeks 0 runs 0 peak 739 | waste ice/mod [42.1 48.9] short ice/mod [1.66 7.99] people 67589 +- 1817 base means [ 8799 10772 10121 11147 10543  9595  4827  1781]
+e_AC - before deep collapses/run 0.0 +- 0.13
+e_AC - before near collapses/run -0.02 +- 0.12
+e_AC - before people 374.79 +- 2599.02
+e_A0 - before deep collapses/run 0.04 +- 0.16
+e_A0 - before near collapses/run -0.12 +- 0.12
+e_A0 - before people 3638.54 +- 2349.1
