@@ -5,6 +5,9 @@ launch_m2_app() runs unchanged. Timers act like the player, one week at a time t
   --mode on   (ETS_M5C_DELIVERY_SETTLEMENT=1 set here): 2035, [EUR] -> a mouse click on Arcadia in the solar system view ->
               "공급 계약 (시험)" -> typed values (test input, not approved numbers) -> "계약 맺기" -> weeks until paid -> save with
               the window's 저장 and open it again with 불러오기 -> one more week pays once -> "계약 끝내기" -> no more payment.
+  --mode expiry (flag set here; R2): oxygen contract 1 for 3 weeks and water contract 2 for 51; "계약 끝내기" of contract 1 is
+              pressed, the week in which it expires passes, the button is released: no order. Contract 2 goes on and is paid
+              for until it is chosen and ended (mouse, then nothing more). A contract held over a load is not ended either.
   --mode off  (flag removed here): the same base, no button, no text, the state holds nothing.
 
 Writes <out>/m5c_delivery_app_<mode>.json and screenshots; exit code 0 = every check passed.
@@ -31,10 +34,10 @@ PRICE, QTY, BUDGET, WEEKS = 11.0, 1_000_000.0, 60_000.0, 40
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--mode", choices=("on", "off"), default="on")
+    ap.add_argument("--mode", choices=("on", "expiry", "off"), default="on")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    if a.mode == "on":
+    if a.mode != "off":
         os.environ["ETS_M5C_DELIVERY_SETTLEMENT"] = "1"
     else:
         os.environ.pop("ETS_M5C_DELIVERY_SETTLEMENT", None)
@@ -112,6 +115,55 @@ def main() -> int:
         w.worker.request_step_once()
         return lambda: int(w.worker._core.current_week) == n + 1 and int(w.current_diff.tick.week) == n + 1
 
+    def expiry(w, insp, r):
+        def contracts():
+            return w.worker._core.state.m5c_delivery["contracts"]
+
+        sent = []
+        insp.command_emitted.connect(sent.append)
+        click(insp._btn_delivery)
+        dlg = insp.delivery_dialog
+        yield lambda: dlg.isVisible()
+        for i, (good, weeks) in enumerate(((D.GOODS[0], 3), (D.GOODS[1], 51))):
+            dlg.plant.setCurrentIndex(next(k for k in range(dlg.plant.count()) if dlg.plant.itemData(k)[1] == good))
+            for box, v in ((dlg.price, "11"), (dlg.qty, "1000000"), (dlg.budget, "60000"), (dlg.weeks, str(weeks))):
+                box.clear()
+                QTest.keyClicks(box, v)
+            click(dlg.sign_button)
+        yield step(w)
+        check("산소 3주·정제수 51주 계약", [(c["good"], c["end"]) for c in contracts()] == [(D.GOODS[0], 3), (D.GOODS[1], 51)])
+        yield step(w)
+        check("W2: 계약 1이 골라져 있음", dlg.contract.currentData() == 1 and int(w.worker._core.current_week) == 2)
+        sent.clear()
+        QTest.mousePress(dlg.end_button, Qt.MouseButton.LeftButton)
+        yield step(w)
+        dlg.grab().save(str(a.out / "m5c_delivery_expired.png"))
+        QTest.mouseRelease(dlg.end_button, Qt.MouseButton.LeftButton)
+        check("누르는 동안 계약 1 만료: 종료 명령 없음, 다른 계약을 고르지 않음, 이유 표시", sent == []
+              and dlg.contract.currentIndex() == -1 and not dlg.end_button.isEnabled() and "계약 1" in dlg.message.text(),
+              [dlg.message.text(), [c.contract_id for c in sent]])
+        yield step(w)
+        check("정제수 계약 2는 계속됨", contracts()[1]["end"] == 51 and contracts()[1]["settled_week"] == 3, contracts()[1])
+        w._on_save_clicked()
+        yield lambda: save.exists() and save.stat().st_size > 0
+        dlg.contract.setCurrentIndex(dlg.contract.findData(2))
+        QTest.mousePress(dlg.end_button, Qt.MouseButton.LeftButton)
+        w._on_load_clicked()
+        yield lambda: w.worker._timeline >= 1 and w.current_diff is not None and insp.delivery_dialog is None
+        QTest.mouseRelease(dlg.end_button, Qt.MouseButton.LeftButton)
+        yield step(w)
+        check("누른 채 불러오기: 명령 없음, 불러온 게임의 계약 2 계속", sent == [] and contracts()[1]["end"] == 51)
+        insp.set_selected_region(r)
+        app.processEvents()
+        click(insp._btn_delivery)
+        dlg = insp.delivery_dialog
+        yield lambda: dlg.isVisible()
+        dlg.contract.setCurrentIndex(dlg.contract.findData(2))
+        click(dlg.end_button)
+        yield step(w)
+        check("다시 골라 누르면 계약 2가 끝남", [c.contract_id for c in sent] == [2] and contracts()[1]["end"] == 5
+              and not D.errors(w.worker._core.state), contracts()[1])
+
     def flow(w):
         def st():
             return w.worker._core.state
@@ -129,6 +181,9 @@ def main() -> int:
             check("설정이 없으면 단추·문구·상태 모두 없음", insp._btn_delivery.isHidden() and "실인도 정산" not in text
                   and st().m5c_delivery == {} and w.current_diff.delivery is None)
             w.grab().save(str(a.out / "m5c_delivery_app_off.png"))
+            return
+        if a.mode == "expiry":
+            yield from expiry(w, insp, r)
             return
         check("거점 창에 계약 단추와 실인도 정산 설명", insp._btn_delivery.isVisible() and "실인도 정산" in text)
         click(insp._btn_delivery)

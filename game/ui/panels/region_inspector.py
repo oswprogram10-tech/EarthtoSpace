@@ -615,7 +615,7 @@ class RegionInspectorPanel(QWidget):
         views = getattr(self._diff, "delivery", None) or {}
         v = next((v for v in views.values() if v.region_uid == dlg.region_uid), None)
         if v is None or dlg._timeline != self._edit_timeline():
-            dlg.close()
+            dlg.cancel_for_load()
         else:
             dlg.update_view(v)
 
@@ -979,6 +979,8 @@ class RegionInspectorPanel(QWidget):
         R6: it stays cancelled until released, even if the mouse moves off and back onto the button."""
         self._load_generation = int(generation)
         self._upgrade_guard.cancel_held_press()
+        if self.delivery_dialog is not None and self.delivery_dialog._timeline != int(generation):
+            self.delivery_dialog.cancel_for_load()  # the contract window of the replaced game, before the new screen comes
 
     def _on_upgrade_pressed(self) -> None:
         # Space key or click(): the generation shown now. A mouse press keeps its press event's generation (R6)

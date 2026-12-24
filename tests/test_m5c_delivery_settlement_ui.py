@@ -103,7 +103,7 @@ def test_the_worker_drops_a_click_from_before_a_load_and_explains_a_refusal(app,
     p.command_emitted.connect(sent.append)
     dlg = p.open_delivery_dialog()
     _fill(dlg)
-    dlg._on_sign()
+    dlg.sign_button.click()
     said = []
     w.status_message.connect(said.append)
     path = save_simulation(core, tmp_path / "a.sgs")
