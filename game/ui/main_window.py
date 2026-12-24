@@ -1210,7 +1210,7 @@ class MainWindow(QMainWindow):
         while path:
             kind, found = self.worker.game_save_kind(), None  # asked now: a file dialog or a box can stay open for a long time
             if not reason:
-                found = save_kind.look(path)
+                found = save_kind.look_marks(path)  # quick; the worker has the loader judge the file before it is replaced
                 reason = save_kind.refusal_of(found, kind)
             if not reason:
                 new_only = found.absent

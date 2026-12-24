@@ -273,6 +273,19 @@ def main() -> int:
             yield lambda: len(rep["messages"]) == n + 1
         finally:
             Path.read_bytes = real
+        # ------------------------------------------------ R3: the right marks, but the loader refuses the file
+        import msgpack
+        import zstandard as zstd
+
+        env = msgpack.unpackb(zstd.ZstdDecompressor().decompress(second[0].read_bytes()), raw=False)
+        bad = folder / "bad.sgs"
+        bad.write_bytes(zstd.compress(msgpack.packb(env | {"record_sha256": "0" * 64}, use_bin_type=True)))
+        digest, state["answer"], pick["path"], m = sha(bad), "취소", bad, len(rep["messages"])
+        click(buttons["저장"])
+        yield lambda: len(rep["messages"]) == m + 1
+        check("같은 형식이지만 불러오기가 거절하는 파일 위에 저장: 쓰지 않고 새 이름을 물음", sha(bad) == digest
+              and "읽을 수 없습니다" in rep["messages"][-1][1] and "새 파일: " in rep["messages"][-1][1], rep["messages"][-1][1])
+        rep["messages"].pop()
         check("읽을 수 없는 파일 위에 저장: 이유를 말하고 쓰지 않음", "지금 읽을 수 없어" in rep["messages"][-1][1]
               and sha(files["d04"]) == hashes["d04"] and save_kind.look(files["d04"]).state == save_kind.SAVE)
         state["answer"] = "OK"

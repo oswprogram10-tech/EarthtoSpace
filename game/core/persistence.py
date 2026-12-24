@@ -710,6 +710,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         compressed = p.read_bytes()
     except OSError as exc:
         raise SaveLoadError(f"파일을 읽을 수 없습니다 ({exc.strerror or exc})") from exc
+    return load_save_bytes(compressed, experiment)
+
+
+def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
+    """``load_simulation`` for the bytes of a save file that were already read (every check is here)."""
     if not compressed:
         raise SaveLoadError("빈 파일입니다")
     try:

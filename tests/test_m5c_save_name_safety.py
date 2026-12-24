@@ -234,7 +234,7 @@ def test_what_is_there_is_told_apart(app, saves, tmp_path):  # noqa: F811
         p.write_bytes(data)
         found = K.look(p)
         assert found.state == state, data[:40]
-        assert bool(K.refusal_of(found, v6)) == (state == K.DAMAGED) and K.refusal_of(found, None) == ""
+        assert bool(K.refusal_of(found, v6)) == (state != K.SAVE) and K.refusal_of(found, None) == ""
     p.write_bytes(pack({"__save_format__": 5302, "__experiment__": K.ENDGAME_TAG, "inner": msgpack.packb(power)}))
     assert K.look(p).endgame and "2100 결산이 든" in K.refusal_of(K.look(p), v6)
     folder = tmp_path / "folder.sgs"

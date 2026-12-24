@@ -7,34 +7,42 @@ Two opt-in settings (both OFF by default) change what a game is saved as:
     5302(6)      2100 settlement record                          EARTHTOSPACE_ENDGAME_SETTLEMENT=1
     5302(5301(6)) both                                           both
 
-This module only reads the marks of a file to explain it. It never decides whether a save may be opened: that stays with
-``persistence.load_simulation`` and the rules of each envelope. Every other experiment's save is "not one of these" (None)
-and is treated exactly as before. Nothing here writes a contract, a payment or a record.
+To explain a file, only its marks are read (``look_marks``). Whether a save may be opened stays with
+``persistence.load_simulation`` and the rules of each envelope; nothing here repeats those rules, and nothing here writes a
+contract, a payment or a record.
 
 R2: "no file", "a file that cannot be read now" and "a file that is no whole save" are three different answers (``look``). Only
 the first lets a name count as free; the other two are never written over. ``placement`` is the last word at the moment a
 finished save takes its name: a name that was free when it was chosen is only ever created, never replaced.
+
+R3: right marks do not make a sound save. Before a file is replaced, ``look`` lets the loader itself open the very bytes that
+were read, as a window with this file's own settings would (a game beside the running one, thrown away; the file is not touched).
+What the loader refuses is DAMAGED and kept, and so is what the running game's window could not open: another or an unknown
+experiment's save, or a contract save of another start.
 """
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import msgpack
 import zstandard as zstd
 
 from game import atomic_io
-from game.core.experiment_save import ENDGAME_SAVE_FORMAT, ENDGAME_TAG, context_of
-from game.core.persistence import SaveLoadError
+from game.core.experiment_save import ENDGAME_SAVE_FORMAT, ENDGAME_TAG, NO_CONTEXT, ExperimentContext, context_of
+from game.core.persistence import SaveLoadError, load_save_bytes
 from game.economy import delivery_settlement as _delivery
+
+log = logging.getLogger(__name__)
 
 ENDGAME_FLAG = "EARTHTOSPACE_ENDGAME_SETTLEMENT"
 NORMAL_FORMATS = range(0, 7)  # 0: the oldest saves carry no number
-_HEAD = ("__save_format__", "__experiment__", "scenario_id", "start_year", "current_week")
+_HEAD = ("__save_format__", "__experiment__", "scenario_id", "geo_map_id", "start_year", "current_week")
 
 ABSENT, SAVE, OTHER, UNREADABLE, DAMAGED = "absent", "save", "other", "unreadable", "damaged"
 MSG_TAKEN = ("그 이름의 저장이 방금 다른 곳에서 만들어졌습니다. 그 파일은 그대로 두었고 지금 게임은 아직 저장되지 않았습니다. "
@@ -50,6 +58,7 @@ class SaveKind:
     delivery: bool = False
     endgame: bool = False
     start_year: int = 0  # 0 = the file does not say
+    geo_map_id: str = field(default="", compare=False)  # of a contract save: it opens only on this map
 
     @property
     def settings(self) -> tuple[bool, bool]:
@@ -76,7 +85,7 @@ class Found:
     state: str
     kind: SaveKind | None = None  # only for SAVE
     endgame: bool = False  # OTHER: another experiment's save with a 2100 record around it
-    why: str = ""  # UNREADABLE: the reason the system gave
+    why: str = ""  # UNREADABLE: the reason the system gave; DAMAGED: the loader's, if it was asked
 
     @property
     def absent(self) -> bool:
@@ -113,12 +122,44 @@ def _classify(raw: bytes) -> Found:
             or fmt in NORMAL_FORMATS or fmt == ENDGAME_SAVE_FORMAT or tag == ENDGAME_TAG or not isinstance(tag, str):
         return Found(DAMAGED)  # the mark and the number do not belong together
     if tag == _delivery.EXPERIMENT_TAG:
-        return Found(SAVE, SaveKind(True, endgame, _delivery.SCENARIOS.get(head.get("scenario_id"), 0)))
+        sid, geo = (v if isinstance(v, str) else "" for v in (head.get("scenario_id"), head.get("geo_map_id")))
+        return Found(SAVE, SaveKind(True, endgame, _delivery.SCENARIOS.get(sid, 0), geo))
     return Found(OTHER, endgame=endgame)
 
 
+def _loader_says(data: bytes, kind: SaveKind) -> Found:
+    """The loader's own verdict on the bytes of a file marked ``kind``: opened as a window with the file's settings, start and map
+    would open it. The game it makes must be exactly such a window's game; it is only looked at and dropped."""
+    ctx = NO_CONTEXT
+    if kind.delivery:
+        sid = next((s for s, year in _delivery.SCENARIOS.items() if year == kind.start_year), "")
+        ctx = ExperimentContext(True, sid, kind.geo_map_id, _delivery.CONTEXT_KIND)
+    ctx = replace(ctx, endgame=kind.endgame)
+    try:
+        core = load_save_bytes(data, ctx)
+    except Exception as exc:  # noqa: BLE001 - whatever stopped the loader, this file is not known to be sound
+        cause: BaseException | None = exc
+        while cause is not None:
+            if isinstance(cause, MemoryError):
+                return Found(UNREADABLE, why="MemoryError")
+            cause = cause.__cause__
+        return Found(DAMAGED, why=str(exc))
+    return Found(SAVE, kind_of(core)) if context_of(core) == ctx else Found(DAMAGED, why="다른 지도나 설정의 게임이 들어 있음")
+
+
 def look(path: str | Path) -> Found:
-    """What is at ``path``. Only "there is no such file" is ABSENT; every other failure says that something may be there."""
+    """What is at ``path``, judged by the loader: the only answer that may let a file be replaced. It runs a trial week as every
+    load does, so it belongs to the thread that runs the game."""
+    return _look(path, whole=True)
+
+
+def look_marks(path: str | Path) -> Found:
+    """The same by the marks alone, for the window: fast, but SAVE only means that the file says so."""
+    return _look(path, whole=False)
+
+
+def _look(path: str | Path, whole: bool) -> Found:
+    """Only "there is no such file" is ABSENT; every other failure says that something may be there."""
     try:
         data = Path(path).read_bytes()
     except FileNotFoundError:
@@ -126,16 +167,22 @@ def look(path: str | Path) -> Found:
     except (OSError, MemoryError) as exc:
         return Found(UNREADABLE, why=str(getattr(exc, "strerror", None) or type(exc).__name__))
     try:
-        return _classify(zstd.ZstdDecompressor().decompress(data))
+        found = _classify(zstd.ZstdDecompressor().decompress(data))
     except MemoryError as exc:
         return Found(UNREADABLE, why=type(exc).__name__)
     except Exception:  # noqa: BLE001 - whatever the bytes are, they are no whole save
         return Found(DAMAGED)
+    if not whole or found.state != SAVE:
+        return found
+    found = _loader_says(data, found.kind)
+    if found.why:
+        log.warning("기존 파일 %s: 불러오기 검사가 거절함(파일은 그대로): %s", Path(path).name, found.why)
+    return found
 
 
 def read_kind(path: str | Path) -> SaveKind | None:
     """The kind a file says it is, to explain it; None if there is none to tell. Never a reason to write: that is ``look``."""
-    return look(path).kind
+    return look_marks(path).kind
 
 
 def kind_of(core) -> SaveKind | None:
@@ -143,7 +190,8 @@ def kind_of(core) -> SaveKind | None:
     ctx = context_of(core)
     if ctx.opt_in and ctx.kind != _delivery.CONTEXT_KIND:
         return None
-    return SaveKind(_delivery.is_on(core.state), core.endgame is not None, int(core.state.start_year))
+    on = _delivery.is_on(core.state)
+    return SaveKind(on, core.endgame is not None, int(core.state.start_year), str(core.state.geo_map_id) if on else "")
 
 
 def session_kind(ctx) -> SaveKind | None:
@@ -201,11 +249,14 @@ def refusal_of(found: Found, game: SaveKind | None) -> str:
         return ("그 이름의 파일은 게임 저장으로 읽을 수 없습니다(손상되었거나, 더 새로운 판이거나, 다른 종류의 파일). "
                 "덮어쓰지 않았고 기존 파일은 그대로입니다. 다른 이름으로 저장하세요")
     if found.state == OTHER:
-        if not found.endgame:
-            return ""  # another experiment's save: as before
-        name = "2100 결산이 든 다른 시험"
+        name = "2100 결산이 든 다른 시험" if found.endgame else "다른 시험"
     elif found.kind.settings == game.settings:
-        return ""
+        a, b = found.kind, game
+        other = any(x and y and x != y for x, y in ((a.start_year, b.start_year), (a.geo_map_id, b.geo_map_id)))
+        if not (a.delivery and other):
+            return ""
+        return (f"그 이름의 파일은 다른 시작이나 지도의 {a.name_ko} 저장입니다(파일 {a.start_year}년 시작, 지금 게임 {b.start_year}년 시작). "
+                "이 창에서 열 수 없는 저장이라 덮어쓰지 않았습니다(기존 파일은 그대로). 다른 이름으로 저장하세요")
     else:
         name = found.kind.name_ko
     return (f"그 이름의 파일은 {name} 저장이고 지금 게임은 {game.name_ko} 형식으로 저장됩니다. "
