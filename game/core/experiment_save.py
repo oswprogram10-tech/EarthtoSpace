@@ -96,15 +96,19 @@ def context_of(core) -> ExperimentContext:
     return replace(ctx, endgame=True) if getattr(core, "endgame", None) is not None else ctx
 
 
+_WINDOW_KINDS = ("m5c_delivery", "m5b_power")  # = delivery_settlement.CONTEXT_KIND, power_rules.CONTEXT_KIND (checked by the tests)
+
+
 def session_context(started: ExperimentContext, core) -> ExperimentContext:
     """ETS-M5C-POST76-SAVE-REENTRY: the context of a window that was started with the D04 setting and now runs ``core``.
 
     ``context_of`` asks the running game alone. After a normal save (D04 off in it) was opened in such a window, the window's
     own D04 saves were refused although nothing about the window had changed. Only this goes back to what the window was
     started with, and only while the running game is no experiment itself: the same setting, start and map as at the start.
-    It switches nothing on in any game; what a loaded game holds comes from its file. Other experiments are as before."""
+    It switches nothing on in any game; what a loaded game holds comes from its file. Other experiments are as before.
+    ETS-M5B-POWER-SAVE-REOPEN-R1: the same for a window that was started with the power rules (2035)."""
     now = context_of(core)
-    if now.opt_in or not started.opt_in or started.kind != "m5c_delivery":  # = delivery_settlement.CONTEXT_KIND (tests)
+    if now.opt_in or not started.opt_in or started.kind not in _WINDOW_KINDS:
         return now
     return replace(started, endgame=now.endgame)
 
