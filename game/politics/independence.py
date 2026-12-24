@@ -401,6 +401,24 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
     if not any(int(c["region_id"]) == rid for c in state.independence_crises):
         return None
 
+    if choice == "PEACEFUL_INDEPENDENCE":
+        # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: the release can still be refused (the owner's last region). It decides
+        # first and a refusal changes nothing; only a release that happened ends the crisis.
+        evt = release_region_as_subject(
+            state,
+            ReleaseRegionCommand(
+                country_id=cid,
+                region_ids=(rid,),
+                release_type="INDEPENDENT",
+                custom_name="",
+                play_as=False,
+            ),
+        )
+        if evt is not None:  # (the release itself removed the crisis and its weeks)
+            if state.region_crisis_stage.shape[0] > rid:
+                state.region_crisis_stage[rid] = np.int8(0)
+        return evt
+
     state.independence_crises = [c for c in state.independence_crises if int(c["region_id"]) != rid]
 
     if choice == "GRANT_AUTONOMY":
@@ -421,21 +439,6 @@ def resolve_independence_crisis(state: SimState, cmd: ResolveIndependenceCommand
                 state.pop_loyalist_ratio[p] = np.float32(min(1.0, float(state.pop_loyalist_ratio[p]) + 0.10))
                 state.pop_radical_ratio[p] = np.float32(max(0.0, float(state.pop_radical_ratio[p]) - 0.10))
         return {"type": "INDEPENDENCE_RESOLVED", "choice": choice, "region_id": rid}
-
-    if choice == "PEACEFUL_INDEPENDENCE":
-        state.region_crisis_weeks[rid] = 0
-        if state.region_crisis_stage.shape[0] > rid:
-            state.region_crisis_stage[rid] = np.int8(0)
-        return release_region_as_subject(
-            state,
-            ReleaseRegionCommand(
-                country_id=cid,
-                region_ids=(rid,),
-                release_type="INDEPENDENT",
-                custom_name="",
-                play_as=False,
-            ),
-        )
 
     if choice == "CRACKDOWN":
         state.region_crisis_weeks[rid] = np.int16(10)

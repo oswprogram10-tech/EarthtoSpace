@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from game.core.commands import BuildModuleCommand, SettlementCommand
 from game.space.settlement import reason_text
 from game.ui.construction_press import ConstructionPressGuard
+from game.ui.stale_input import ReplacedViewGate
 
 PROF_CHOICES = ((2, "노동자"), (3, "광부"), (4, "기계 기술자"), (6, "엔지니어"))
 HAB_KEY = "building.space_hab_module"
@@ -91,6 +92,9 @@ class SettlementTab(QWidget):
         # R5/R6: the load generation of the button's physical press, kept until release
         self._hab_guard = ConstructionPressGuard(
             self.hab_btn, lambda: None if self._view is None else int(self._view.timeline))
+        # ETS-M5C-CONSTRUCTION-VIEW-SAFETY-R1: a click that waited while a load replaced the game orders no module there
+        self._hab_gate = ReplacedViewGate(
+            self, (self.hab_btn,), lambda: None if self._view is None else int(self._view.timeline))
         self.hab_btn.pressed.connect(self._on_build_hab_pressed)
         self.hab_btn.clicked.connect(self._on_build_hab)
         hab_l.addWidget(self.hab_lbl)
@@ -185,6 +189,22 @@ class SettlementTab(QWidget):
             w.currentIndexChanged.connect(self._refresh_preview)
         self.back_spin.valueChanged.connect(self._refresh_preview)
 
+        # ETS-M5C-PASSENGER-STALE-VIEW-R1: both passenger buttons as the build button: a press keeps the load generation it
+        # began on until its release, and input that waited while a load replaced the game is dropped
+        def shown() -> int | None:
+            return None if self._view is None else int(self._view.timeline)
+
+        self._send_guard = ConstructionPressGuard(self.send_btn, shown)
+        self._back_guard = ConstructionPressGuard(self.back_btn, shown)
+        self.send_btn.pressed.connect(self._send_guard.on_pressed)
+        self.back_btn.pressed.connect(self._back_guard.on_pressed)
+        self._passenger_gate = ReplacedViewGate(self, (self.send_btn, self.back_btn), shown)
+        # ETS-M5C-VOYAGE-CANCEL-STALE-VIEW-R1: the same for choosing a movement and cancelling it (the table's clicks go to its
+        # viewport, its keys to itself)
+        self._cancel_guard = ConstructionPressGuard(self.cancel_btn, shown)
+        self.cancel_btn.pressed.connect(self._cancel_guard.on_pressed)
+        self._cancel_gate = ReplacedViewGate(self, (self.voy_table, self.voy_table.viewport(), self.cancel_btn), shown)
+
         self.rule_lbl = _label("", "SettlementRule")
         lay.addWidget(self.rule_lbl)
         lay.addStretch(1)
@@ -197,6 +217,9 @@ class SettlementTab(QWidget):
             return
         if self._timeline is not None and int(view.timeline) != self._timeline:
             self._reset_form()  # R2: another save was loaded: nothing filled or clicked on the old game carries over
+            self._hab_gate.expect(int(view.timeline))
+            self._passenger_gate.expect(int(view.timeline))
+            self._cancel_gate.expect(int(view.timeline))
         self._timeline = int(view.timeline)
         if self._pending is not None and self._pending != (int(view.week), int(view.next_id)):
             self._pending = None
@@ -240,13 +263,18 @@ class SettlementTab(QWidget):
         self.rule_lbl.setText(view.rule_text)
         self._refresh_cancel()
         self._refresh_preview()
+        self._hab_gate.arrived()
+        self._passenger_gate.arrived()
+        self._cancel_gate.arrived()
 
     def _reset_form(self) -> None:
         """R2: a successful load replaced the game: forget the waiting click, the chosen voyage and the typed values.
-        R5: a press of the build button still held from the old game is cancelled (its release clicks nothing).
+        R5: a press of the build button (M5C: and of the passenger and cancel buttons) still held from the old game is
+        cancelled (its release clicks nothing).
         R6: it stays cancelled until released, even if the mouse moves off and back onto the button."""
         self._pending = None
-        self._hab_guard.cancel_held_press()
+        for guard in (self._hab_guard, self._send_guard, self._back_guard, self._cancel_guard):
+            guard.cancel_held_press()
         self.voy_table.clearSelection()
         self.voy_table.setCurrentCell(-1, -1)
         self.voy_table.setRowCount(0)
@@ -411,9 +439,14 @@ class SettlementTab(QWidget):
                                                      module_type_id=HAB_KEY, timeline=int(v.timeline)))
         self._mark_pending()
 
+    def _pressed_on_another_game(self, guard: ConstructionPressGuard) -> bool:
+        """M5C: the press this click ends began on a game that a successful load has since replaced."""
+        press = guard.take()
+        return press is not None and (self._view is None or press != int(self._view.timeline))
+
     def _on_dispatch(self) -> None:
         ok, _ = self.preview_text()
-        if not ok:
+        if self._pressed_on_another_game(self._send_guard) or not ok:
             return
         self.command_emitted.emit(SettlementCommand(
             country_id=self._player, action="dispatch", region_id=int(self.origin_combo.currentData()),
@@ -423,7 +456,7 @@ class SettlementTab(QWidget):
 
     def _on_withdraw(self) -> None:
         ok, _ = self.withdraw_text()
-        if not ok:
+        if self._pressed_on_another_game(self._back_guard) or not ok:
             return
         self.command_emitted.emit(SettlementCommand(
             country_id=self._player, action="withdraw", region_id=int(self.home_combo.currentData()),
@@ -434,7 +467,7 @@ class SettlementTab(QWidget):
     def _on_cancel(self) -> None:
         v = self._view
         uid = self._selected_cancellable()  # re-checked at the click: nothing selected, nothing sent
-        if v is None or uid is None:
+        if self._pressed_on_another_game(self._cancel_guard) or v is None or uid is None:
             return
         self.command_emitted.emit(SettlementCommand(country_id=self._player, action="cancel",
                                                     voyage_id=uid, request_id=self._request_id(),

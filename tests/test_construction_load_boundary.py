@@ -37,6 +37,7 @@ def window(tmp_path, monkeypatch):
 
 def load(w, path):
     assert w.worker._try_load(str(path), 0, 1) == 0
+    QApplication.processEvents()  # M5C: the program's event loop turns before the player's next input
 
 
 def step(w):

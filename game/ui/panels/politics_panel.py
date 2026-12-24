@@ -40,6 +40,7 @@ from game.core.commands import (
 )
 from game.politics.independence import crisis_scope
 from game.core.state_diff import StateDiff
+from game.ui.stale_input import ReplacedViewGate
 from game.diplomacy import customs_union as _cu
 from game.diplomacy import treaties as _treaties
 from game.politics import civil_transition as _civil
@@ -287,7 +288,13 @@ class PoliticsPanel(QWidget):
         rel_box = QGroupBox("자치 정부 해방 (Release Subject)")
         rel_l = QVBoxLayout(rel_box)
         r1 = QHBoxLayout()
+        # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1: the list is always the shown game's own regions. Only the first list of a
+        # new game starts on its first region; a chosen region that is gone (or belonged to the game before a load) leaves
+        # nothing chosen, never a neighbour.
         self._rel_region_combo = QComboBox()
+        self._rel_region_combo.setPlaceholderText("거점을 고르세요")
+        self._rel_first_list = True
+        self._rel_region_combo.currentIndexChanged.connect(self._on_release_choice)
         self._rel_type_combo = QComboBox()
         self._rel_type_combo.addItem("자치령 (DOMINION)", "DOMINION")
         self._rel_type_combo.addItem("괴뢰국 (PUPPET)", "PUPPET")
@@ -303,11 +310,17 @@ class PoliticsPanel(QWidget):
         rel_btn = QPushButton("해방 실행")
         rel_btn.setObjectName("PrimaryAction")
         rel_btn.clicked.connect(self._on_release_subject)
+        rel_btn.setEnabled(False)
+        self._rel_btn = rel_btn
         r2.addWidget(self._play_as_chk)
         r2.addStretch(1)
         r2.addWidget(rel_btn)
         rel_l.addLayout(r2)
         ind_l.addWidget(rel_box)
+        # R3: input made on the screen of a game that a load replaced
+        self._gate = ReplacedViewGate(
+            self, (self._colony_table.viewport(), self._colony_table, *self._crisis_buttons, self._rel_region_combo, rel_btn),
+            lambda: None if self._diff is None else int(self._diff.timeline))
         tabs.addTab(ind_w, "식민지 독립 2축 · 해방")
 
         # Tab 2 (ETS-M44-A, isolated test setting only): peacetime treaties in this same politics screen. Every
@@ -605,7 +618,18 @@ class PoliticsPanel(QWidget):
         self._cu_view = None
         return box
 
+    def expect_load_generation(self, timeline: int) -> None:
+        """R2: another save replaced the game. Its first screen comes a moment later; until then the independence tab holds
+        no region of the old game (no row, id, choice or button), and a screen of any other game is refused."""
+        self._gate.expect(timeline)
+        self._rel_first_list = False
+        self._update_release_list(())
+        self._colony_table.setRowCount(0)
+        self._on_colony_selection()
+
     def update_state(self, diff: StateDiff) -> None:
+        if self._gate.refuses(diff.timeline):
+            return  # R2: a screen of a game that a load has since replaced
         self._diff = diff
         if self._polity_tab is not None:
             self._polity_tab.update_view(diff.polity)
@@ -687,11 +711,8 @@ class PoliticsPanel(QWidget):
             self._colony_table.selectRow(again)
         self._on_colony_selection()
 
-        rels = diff.politics.releasable_regions
-        if self._rel_region_combo.count() != len(rels):
-            self._rel_region_combo.clear()
-            for rid, rname in rels:
-                self._rel_region_combo.addItem(rname, rid)
+        self._update_release_list(diff.politics.releasable_regions)
+        self._gate.arrived()
 
     def _on_apply_tax(self) -> None:
         if self._diff is None:
@@ -1205,7 +1226,7 @@ class PoliticsPanel(QWidget):
         """The region a crisis answer may go to now, and the hint shown. Exactly one genuinely selected row, still the
         same region (uid), one of the player's own colonies in the shown state, with an active crisis."""
         key = self._selected_colony_key()
-        if self._diff is None or key is None or key != self._crisis_key:
+        if not self._gate.shows_the_running_game() or key is None or key != self._crisis_key:
             return None, _CRISIS_HINT_NONE
         col = next((c for c in self._diff.politics.colonies
                     if (c.region_id, int(getattr(c, "region_uid", 0))) == key), None)
@@ -1234,13 +1255,43 @@ class PoliticsPanel(QWidget):
                 region_id=rid,
                 choice=choice,
                 scope=crisis_scope(),
+                timeline=int(self._diff.timeline),  # R2: of the screen the answer was given on
             )
         )
 
+    def _update_release_list(self, rels) -> None:
+        """Show exactly these (region_id, name) pairs; the player's choice stays only on the same region."""
+        combo = self._rel_region_combo
+        if [(combo.itemData(i), combo.itemText(i)) for i in range(combo.count())] != list(rels):
+            chosen = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            for rid, rname in rels:
+                combo.addItem(rname, rid)
+            if self._rel_first_list:
+                combo.setCurrentIndex(0)  # (Qt chooses nothing by itself in a list with a placeholder text)
+            else:
+                combo.setCurrentIndex(combo.findData(chosen) if chosen is not None else -1)
+            combo.blockSignals(False)
+        if rels:
+            self._rel_first_list = False
+        self._on_release_choice()
+
+    def _release_target(self) -> int | None:
+        """The chosen region, only while the shown game lists it as one the player can release."""
+        rid = self._rel_region_combo.currentData()
+        if not self._gate.shows_the_running_game() or rid is None:
+            return None
+        chosen = (int(rid), self._rel_region_combo.currentText())
+        return chosen[0] if chosen in self._diff.politics.releasable_regions else None
+
+    def _on_release_choice(self, *_a) -> None:
+        self._rel_btn.setEnabled(self._release_target() is not None)
+
     def _on_release_subject(self) -> None:
-        if self._diff is None or self._rel_region_combo.count() == 0:
+        rid = self._release_target()  # checked again at the click, not only through the button's enabled state
+        if rid is None or self._diff is None:
             return
-        rid = int(self._rel_region_combo.currentData())
         rtype = str(self._rel_type_combo.currentData() or "DOMINION")
         self.command_emitted.emit(
             ReleaseRegionCommand(
@@ -1249,5 +1300,6 @@ class PoliticsPanel(QWidget):
                 release_type=rtype,
                 custom_name="",
                 play_as=bool(self._play_as_chk.isChecked()),
+                timeline=int(self._diff.timeline),  # R2: of the screen the order was given on
             )
         )
