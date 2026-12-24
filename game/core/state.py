@@ -385,6 +385,9 @@ class SimState:
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
     # only inside its own experimental envelope.
     m46_resources: dict = field(default_factory=dict)
+    # ETS-M5B-B05-C08-R1 tax / social security comparison trial (game.economy.fiscal_trial). Empty dict = OFF (the
+    # default): nothing computed, saved or hashed. ON only by a fixture given to the loader (fiscal_trial={...}).
+    m5b_fiscal: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -687,6 +690,11 @@ class SimState:
             from game.space.settlement import cash_in_transit
 
             total += cash_in_transit(self)
+        if self.m5b_fiscal:
+            # B05/C08 comparison trial (ON only): the insurance funds
+            from game.economy.fiscal_trial import fund_money
+
+            total += fund_money(self)
         return total
 
     def compute_state_hash(self) -> str:
@@ -862,6 +870,11 @@ class SimState:
             from game.history.resource_discovery import hash_update as _resource_hash
 
             _resource_hash(h, self)
+        if self.m5b_fiscal:
+            # B05/C08 comparison trial; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.economy.fiscal_trial import hash_update as _fiscal_hash
+
+            _fiscal_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

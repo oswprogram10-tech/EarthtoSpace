@@ -90,6 +90,7 @@ from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.economy import delivery_settlement as _delivery
 from game.economy import farm_pilot as _farm
+from game.economy import fiscal_trial as _fiscal
 from game.economy import relief_pilot as _relief
 from game.history import civil_journal as _journal
 from game.history import resource_discovery as _resources
@@ -470,6 +471,7 @@ class SimulationCore:
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
         endgame_settlement: bool | None = None,
+        fiscal_trial: dict | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -478,7 +480,8 @@ class SimulationCore:
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          m5c_delivery=m5c_delivery,
-                                         resource_discovery=resource_discovery, resource_data=resource_data)
+                                         resource_discovery=resource_discovery, resource_data=resource_data,
+                                         fiscal_trial=fiscal_trial)
         core = cls(state)
         if endgame_settlement is None:
             endgame_settlement = endgame_settlement_requested()
@@ -1805,15 +1808,21 @@ class SimulationCore:
         pop_v2 = int(st.pop_model_version) == 2
         if pop_v2:
             _income.begin(st, int(st.current_week))  # B2 income ledger (pop model 2 only)
+        fiscal_before = _fiscal.before_income(st) if st.m5b_fiscal else None
         stage7_accounting_and_dividends(st)
         if pop_v2:
             # Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury
             stage7_public_payroll(st)
+        if fiscal_before is not None:
+            _fiscal.collect(st, fiscal_before)  # ETS-M5B-B05-C08-R1 trial (OFF: nothing runs): premiums and the personal tax
         # Stage 7a: idle pop savings and investment-pool overflow return to the treasury (HANDOFF §2 #17)
         stage7_recirculate_savings(st)
         self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
         # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
-        stage7_public_spending(st)
+        if fiscal_before is None:
+            stage7_public_spending(st)
+        else:
+            stage7_public_spending(st, _fiscal.pay(st))
         if pop_v2:
             # B2-FIX-03: the income ledger audits stage 7 only; its end balances are taken here, before stage 8
             # moves people, cash and rows (that span is the movement ledger's)

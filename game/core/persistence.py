@@ -149,6 +149,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _resource_encode(state)
             continue
+        if f.name == "m5b_fiscal":
+            if val:  # B05/C08 comparison trial block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.economy.fiscal_trial import encode as _fiscal_encode
+
+                payload[f.name] = _fiscal_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -189,7 +195,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources"):
+                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources",
+                                                  "m5b_fiscal"):
             continue
         raw = payload[f.name]
         try:
@@ -266,6 +273,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m5b_power = _power_decode(payload["m5b_power"], state)
         except (PowerRulesError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"[잘못된 저장] 전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m5b_fiscal"):
+        from game.economy.fiscal_trial import decode as _fiscal_decode
+
+        try:
+            state.m5b_fiscal = _fiscal_decode(payload["m5b_fiscal"], state)
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:  # FiscalTrialError is a ValueError
+            raise SaveLoadError(f"조세·사회보장 비교 실험 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m5c_delivery"):
         from game.economy.delivery_settlement import DeliveryError, decode as _delivery_decode
 
@@ -676,6 +690,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.history.resource_discovery import wrap as _resource_wrap
 
         payload = _resource_wrap(core, payload)
+    if core.state.m5b_fiscal:
+        # ETS-M5B-B05-C08-R1: its own envelope (never a normal format-6 save, never with another test setting)
+        from game.economy.fiscal_trial import wrap as _fiscal_wrap
+
+        payload = _fiscal_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     if core.endgame is not None:
         # ETS-M5C-ENDGAME-2100-A: the 2100 record goes around the finished bytes, whatever kind of save they are
@@ -782,10 +801,16 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
     from game.diplomacy import treaties as _treaty
     from game.economy import relief_pilot as _relief
 
+    from game.economy import fiscal_trial as _fiscal
+
     player = None
+    fiscal_player = False
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
     resource_player = power_player = delivery_player = False
-    if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
+    if _fiscal.is_payload(payload):  # B05/C08 comparison trial: only a session started with the same fixture
+        payload, player = _fiscal.unwrap(payload, experiment)
+        fiscal_player = True
+    elif _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
     elif _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
@@ -825,6 +850,8 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         raise SaveLoadError(_farm.MSG_PLAIN_BLOCK)
     elif isinstance(payload, dict) and "m44_treaty" in payload:
         raise SaveLoadError(_treaty.MSG_PLAIN_BLOCK)
+    if not fiscal_player and isinstance(payload, dict) and "m5b_fiscal" in payload:
+        raise SaveLoadError(_fiscal.MSG_PLAIN)
     if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
         # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
         raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
@@ -868,6 +895,8 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
 
     if player is None:
         player_row = -1
+    elif fiscal_player:
+        player_row = _fiscal.resolve_player(state, player)
     elif resource_player:
         player_row = _rd.resolve_player(state, player)
     elif pilot_player:

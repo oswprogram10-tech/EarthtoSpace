@@ -242,17 +242,21 @@ def stage7_recirculate_savings(state: SimState) -> np.ndarray:
     return levied
 
 
-def stage7_public_spending(state: SimState) -> np.ndarray:
-    """Stage 7b: government transfers to pops; returns this week's spending per country."""
+def stage7_public_spending(state: SimState, replaced: np.ndarray | None = None) -> np.ndarray:
+    """Stage 7b: government transfers to pops; returns this week's spending per country.
+    ``replaced`` (B05/C08 comparison trial only): countries whose social security scheme pays instead."""
     n_countries = int(state.country_treasury.shape[0])
     spent = np.zeros(n_countries, dtype=np.float64)
     paid_pop = np.zeros(int(state.pop_id.shape[0]), dtype=np.float64)
+    region_payer = state.region_owner_country_id
+    if replaced is not None:
+        region_payer = np.where((region_payer >= 0) & replaced[region_payer], -1, region_payer).astype(region_payer.dtype)
     _public_spending_serial(
         int(state.region_id.shape[0]),
         int(state.bldg_id.shape[0]),
         int(state.pop_id.shape[0]),
         n_countries,
-        state.region_owner_country_id,
+        region_payer,
         state.region_has_atmosphere,
         state.region_local_goods,
         state.bldg_region_id,

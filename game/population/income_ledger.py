@@ -58,6 +58,9 @@ ENT_COUNTRY, ENT_POP, ENT_CORP, ENT_BUILDING, ENT_INVEST_POOL = OWNER_COUNTRY, O
 WAGE, WAGE_UNPLACED, DIVIDEND, DIVIDEND_WITHHOLD, DIVIDEND_RETAINED, TAX = 1, 2, 3, 4, 5, 6
 ADMIN_SALARY, MILITARY_PAY, EDUCATION_PAY, RELIGION_PUBLIC = 7, 8, 9, 10
 PUBLIC_TRANSFER, SAVINGS_LEVY, POOL_RETURN = 11, 12, 13
+# only in the B05/C08 comparison trial (game.economy.fiscal_trial, OFF by default)
+ENT_INSURANCE = 6  # a country's insurance fund
+PERSONAL_TAX, INSURANCE_PREMIUM, SOCIAL_BENEFIT = 14, 15, 16
 KINDS: dict[int, tuple[str, str, str]] = {
     WAGE: ("WAGE", "시설 현금(임금)", "s7 시설→같은 지역 같은 직업 POP"),
     WAGE_UNPLACED: ("WAGE_UNPLACED", "시설 현금(임금)", "s7 받을 POP이 없어 지역 소유국 국고로"),
@@ -72,6 +75,9 @@ KINDS: dict[int, tuple[str, str, str]] = {
     PUBLIC_TRANSFER: ("PUBLIC_TRANSFER", "국고(공공 이전)", "s7b 국고→현금이 부족한 POP"),
     SAVINGS_LEVY: ("SAVINGS_LEVY", "POP 현금", "s7a 우주 POP 초과 저축→지역 소유국 국고"),
     POOL_RETURN: ("POOL_RETURN", "투자 풀", "s7a 투자 풀 초과분→국고"),
+    PERSONAL_TAX: ("PERSONAL_TAX", "POP 현금(실험 B05)", "s7 POP→지역 소유국 국고"),
+    INSURANCE_PREMIUM: ("INSURANCE_PREMIUM", "POP 현금(실험 C08)", "s7 POP→지역 소유국 보험 기금"),
+    SOCIAL_BENEFIT: ("SOCIAL_BENEFIT", "국고 또는 보험 기금(실험 C08)", "s7b 국고·보험 기금→POP"),
 }
 
 
