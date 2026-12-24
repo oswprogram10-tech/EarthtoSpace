@@ -17,6 +17,15 @@ The only place in the game that imports ``game.sky``. Rules:
   presentation circle for these moons: they never appear at an invented place. Positions: moon wrt its system
   barycentre from the satellite file + the barycentre from DE440 (the same anchor as the planets); the Uranus and
   Neptune files were made with DE442, which every label says.
+* Pluto system (M5-D 1.0 dated bodies P1, default OFF, its own switch): with ``EARTHTOSPACE_SKY_PLUTO=1`` and the
+  official NAIF ``plu060.bsp`` in ``EARTHTOSPACE_SKY_PLUTO_DIR``, Pluto (999) and Charon (901) are added through a
+  second ExtendedSky that serves only those two bodies (the 19-moon path above is not touched). The file holds both
+  bodies relative to the Pluto system barycentre (9); 9 itself comes from DE440, so 9, 999 and 901 are three
+  different points: Pluto's own centre is drawn at 9 + (999 wrt 9), Charon at 9 + (901 wrt 9), and Charon's offset
+  from Pluto is (901 wrt 9) - (999 wrt 9). Each body is drawn at an instant only with its own valid position (Charon
+  also needs Pluto drawn, as it is reached through Pluto); otherwise it is not drawn and the page says why. Their
+  orbit period for the path line is separate orbit information (``PLUTO_ORBIT_INFO``), never derived from the spin
+  rate (that shortcut is only for the 19 synchronous moons); rotation is pck00011's approximate IAU model.
 """
 
 from __future__ import annotations
@@ -68,6 +77,10 @@ REASON_KO = {"no_official_data": "그 날짜의 공식 자료가 없음", "file_
              "paper_values_not_approved": "논문 값만 있어 승인되지 않음",
              "rotation_not_decided": "자전 출처가 정해지지 않음", "meridian_unknown": "그 날짜의 본초자오선을 알 수 없음",
              "unexpected": "자료를 읽는 중 예기치 않은 오류"}
+PLU_REASON_KO = {**REASON_KO, "file_missing": "plu060 파일 없음",
+                 "file_rejected": "plu060 파일 검사 실패(손상되었거나 다른 파일)",
+                 "file_on_hold": "plu060의 부분 파일만 있음(해시가 확정되지 않아 보류)"}
+PARENT_MISSING_KO = "부모 명왕성의 위치가 없어 그리지 않음(카론은 명왕성을 거쳐 표시)"
 EVIDENCE_KO = {"observed": "관측", "fitted_unsplit": "관측에 맞춘 궤도 구간", "predicted": "예측(궤도 해 작성 이후)",
                "approximate": "근사 모델", "none": "없음"}
 
@@ -108,6 +121,65 @@ def open_satellites(provider, on: bool | None = None, folder=None, control=None)
         return SatelliteSource(state=SAT_FAILED, detail=type(exc).__name__)
 
 
+# ------------------------------------------------------------------------------------------------ Pluto system (P1)
+PLUTO_SYSTEM = ("pluto", "charon")
+PLUTO_FILES = ("plu060.bsp", "plu060_901_999.bsp")  # the official file; its local subset (manifest: on hold)
+ENV_PLUTO = "EARTHTOSPACE_SKY_PLUTO"  # "1" / "on": add Pluto and Charon; "0" / "off": do not
+ENV_PLUTO_DIR = "EARTHTOSPACE_SKY_PLUTO_DIR"  # folder with the official plu060.bsp (never downloaded)
+PLUTO_DEFAULT_ON = False  # P1: off unless switched on; a release candidate decides
+PLUTO_COLOR = (0.74, 0.66, 0.58)  # flat colour without a surface asset. TODO(balance): presentation
+CHARON_COLOR = (0.6, 0.6, 0.6)  # TODO(balance): presentation
+# Orbit information for the PATH LINE ONLY (how long a window of samples is drawn); never a position, never the spin.
+# Positions always come from plu060.bsp + DE440. Checked against the real file by tools/sky_pluto_system_check.py.
+PLUTO_ORBIT_INFO = {
+    "pluto": {"around": "sun", "period_d": 90560.0,
+              "source": "NASA NSSDCA Pluto Fact Sheet: sidereal orbit period 90,560 days (path window only)"},
+    "charon": {"around": "pluto", "period_d": 6.3872,
+               "source": "Charon's orbital period about Pluto, 6.3872 days (JPL SSD satellite mean elements; path "
+                         "window only)"},
+}
+PLU_STATE_KO = {SAT_OFF: "꺼짐(기본값) · 명왕성·카론은 그리지 않음",
+                SAT_NO_BASE: "켜짐 · 기본 천체력(DE440 등 4개 파일)이 없어 명왕성·카론도 그리지 않음",
+                SAT_NO_DIR: "켜짐 · plu060 폴더가 지정되지 않아 명왕성·카론은 그리지 않음",
+                SAT_OPEN: "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+                SAT_FAILED: "켜짐 · 명왕성계 자료 목록을 확인하지 못해 명왕성·카론은 그리지 않음"}
+
+
+@dataclass(frozen=True)
+class PlutoSource:
+    sky: object | None = None  # game.sky.ext_provider.ExtendedSky over PLUTO_SYSTEM only, open; None otherwise
+    state: str = SAT_OFF
+    detail: str = ""  # why FAILED (no folder path in it)
+
+    def reason(self) -> str:
+        return PLU_STATE_KO[self.state] + (f": {self.detail}" if self.detail else "")
+
+
+def pluto_switch() -> bool:
+    v = os.environ.get(ENV_PLUTO)
+    if v is None or not v.strip():
+        return PLUTO_DEFAULT_ON
+    return v.strip().lower() in ("1", "on", "true", "yes")
+
+
+def open_pluto(provider, on: bool | None = None, folder=None, control=None) -> PlutoSource:
+    """Never raises (but LoadCancelled when ``control`` is cancelled), never downloads, never opens a file of another
+    body than Pluto and Charon."""
+    if not (pluto_switch() if on is None else on):
+        return PlutoSource()
+    if provider is None:
+        return PlutoSource(state=SAT_NO_BASE)
+    folder = folder or os.environ.get(ENV_PLUTO_DIR) or ""
+    if not str(folder).strip():
+        return PlutoSource(state=SAT_NO_DIR)
+    try:
+        from game.sky.ext_provider import ExtendedSky
+
+        return PlutoSource(ExtendedSky(folder, provider, control=control, bodies=PLUTO_SYSTEM), SAT_OPEN)
+    except Exception as exc:  # noqa: BLE001 - an optional display must never stop the game
+        return PlutoSource(state=SAT_FAILED, detail=type(exc).__name__)
+
+
 # ------------------------------------------------------------------------------------------------ source
 @dataclass(frozen=True)
 class SkySource:
@@ -116,38 +188,57 @@ class SkySource:
     status: KernelStatus | None = None  # what was found per file
     satellites: SatelliteSource = field(default_factory=SatelliteSource)
     files: tuple = ()  # (path, file_id before the check) of every file looked for; never shown
+    pluto: PlutoSource = field(default_factory=PlutoSource)  # P1: Pluto and Charon (default off)
 
 
-def _looked_for(kernel_dir, satellites: bool | None, satellite_dir) -> tuple:
+def _looked_for(kernel_dir, satellites: bool | None, satellite_dir, pluto: bool | None = False, pluto_dir=None) -> tuple:
     base = kernel_dir if kernel_dir is not None else os.environ.get(ENV_KERNEL_DIR)
     sat = (satellite_dir or os.environ.get(ENV_SATELLITE_DIR) or "") if (
         satellites_switch() if satellites is None else satellites) else ""
+    plu = (pluto_dir or os.environ.get(ENV_PLUTO_DIR) or "") if (pluto_switch() if pluto is None else pluto) else ""
     paths = [Path(base) / n for n in REQUIRED_FILES] if base else []
     if base and str(sat).strip():
         paths += [Path(sat) / n for n in SATELLITE_FILES]
+    if base and str(plu).strip():
+        paths += [Path(plu) / n for n in PLUTO_FILES]
     return tuple((p, file_id(p)) for p in paths)
 
 
-def load_source(kernel_dir=None, satellites: bool | None = None, satellite_dir=None, control=None) -> SkySource:
+_CHANGED_KO = "확인하는 동안 파일이 바뀜 · 다시 열면 처음부터 확인"
+
+
+def load_source(kernel_dir=None, satellites: bool | None = None, satellite_dir=None, control=None,
+                pluto: bool | None = None, pluto_dir=None) -> SkySource:
     """The verified provider, or why there is none, with the state of each file. Never raises, never downloads.
-    ``satellites``: None follows EARTHTOSPACE_SKY_SATELLITES (default off). ``control``: a game.sky LoadControl for
-    progress and timings; once it is cancelled this raises LoadCancelled and leaves nothing open. A file that was
-    accepted and then changed before the end is not used, and the source says so."""
-    files = _looked_for(kernel_dir, satellites, satellite_dir)
+    ``satellites``: None follows EARTHTOSPACE_SKY_SATELLITES (default off); ``pluto``: None follows
+    EARTHTOSPACE_SKY_PLUTO (default off). ``control``: a game.sky LoadControl for progress and timings; once it is
+    cancelled this raises LoadCancelled and leaves nothing open. A file that was accepted and then changed before the
+    end is not used, and the source says so."""
+    files = _looked_for(kernel_dir, satellites, satellite_dir, pluto, pluto_dir)
     if control is not None:
         control.plan(sum(i[2] for _p, i in files if i is not None))
     provider, status = open_sky(kernel_dir, control)
     sat = open_satellites(provider, satellites, satellite_dir, control)
+    try:
+        plu = open_pluto(provider, pluto, pluto_dir, control)
+    except BaseException:
+        release_source(SkySource(None, satellites=sat))  # a cancelled load leaves nothing open
+        raise
     changed = {p.name for p, ident in files if file_id(p) != ident}
     if provider is not None and changed & set(REQUIRED_FILES):
-        release_source(SkySource(None, satellites=sat))
-        provider, sat = None, SatelliteSource(state=SAT_NO_BASE)
+        release_source(SkySource(None, satellites=sat, pluto=plu))
+        provider, sat, plu = None, SatelliteSource(state=SAT_NO_BASE), (PlutoSource(state=SAT_NO_BASE)
+                                                                         if plu.state != SAT_OFF else plu)
         status = KernelStatus("CHANGED", tuple(replace(f, state="CHANGED") if f.name in changed else f
                                                for f in status.files))
-    elif sat.sky is not None and any(sat.sky.files[n].status == "ok" for n in changed & set(sat.sky.files)):
-        sat.sky.close()
-        sat = SatelliteSource(state=SAT_FAILED, detail="확인하는 동안 파일이 바뀜 · 다시 열면 처음부터 확인")
-    return SkySource(provider, "" if provider is not None else reason(status), status, sat, files)
+    else:
+        if sat.sky is not None and any(sat.sky.files[n].status == "ok" for n in changed & set(sat.sky.files)):
+            sat.sky.close()
+            sat = SatelliteSource(state=SAT_FAILED, detail=_CHANGED_KO)
+        if plu.sky is not None and any(plu.sky.files[n].status == "ok" for n in changed & set(plu.sky.files)):
+            plu.sky.close()
+            plu = PlutoSource(state=SAT_FAILED, detail=_CHANGED_KO)
+    return SkySource(provider, "" if provider is not None else reason(status), status, sat, files, plu)
 
 
 def kernels_named() -> bool:
@@ -162,10 +253,11 @@ def source_unchanged(source: SkySource) -> bool:
 
 
 def release_source(source: SkySource | None) -> None:
-    """Close the satellite kernels (Windows can then move or replace them). Safe to call twice."""
-    sky = getattr(getattr(source, "satellites", None), "sky", None)
-    if sky is not None:
-        sky.close()
+    """Close the satellite and Pluto-system kernels (Windows can then move or replace them). Safe to call twice."""
+    for part in ("satellites", "pluto"):
+        sky = getattr(getattr(source, part, None), "sky", None)
+        if sky is not None:
+            sky.close()
 
 
 def satellite_bodies(source: SkySource, parents) -> dict[str, BodySpec]:
@@ -187,6 +279,28 @@ def satellite_bodies(source: SkySource, parents) -> dict[str, BodySpec]:
         out[k] = BodySpec(id=k, label=b["name_ko"], kind="satellite", radius_m=a * 1000.0, orbit_parent=b["parent_id"],
                           orbit=Orbit(0.0, period_d * 86400.0), flattening=(a - c) / a, surface="flat",
                           color=MOON_COLOR)
+    return out
+
+
+def pluto_bodies(source: SkySource, parents) -> dict[str, BodySpec]:
+    """Pluto (around the Sun) and Charon (around Pluto) to add to a scene: none unless plu060 was looked at. Radius:
+    the PHYSICAL radius from the catalogue (pck00011: 1188.3 km and 606.0 km); the overview's display size is the
+    renderer's compressed mapping, never written back here. ``Orbit`` carries no radius (0: no presentation circle)
+    and the separate orbit period of ``PLUTO_ORBIT_INFO`` (path window only); the spin rate is never used for it."""
+    sky = getattr(source.pluto, "sky", None)
+    if sky is None or source.provider is None:
+        return {}
+    from game.sky.ext_provider import size_of
+
+    out = {}
+    for k in PLUTO_SYSTEM:
+        b, info = sky.bodies[k], PLUTO_ORBIT_INFO[k]
+        if b["parent_id"] != info["around"] or (b["parent_id"] not in parents and b["parent_id"] not in out):
+            continue
+        a, _b, c = size_of(b)[0]
+        out[k] = BodySpec(id=k, label=b["name_ko"], kind="planet" if k == "pluto" else "satellite",
+                          radius_m=a * 1000.0, orbit_parent=b["parent_id"], orbit=Orbit(0.0, info["period_d"] * 86400.0),
+                          flattening=(a - c) / a, surface="flat", color=PLUTO_COLOR if k == "pluto" else CHARON_COLOR)
     return out
 
 
@@ -268,6 +382,7 @@ class DatedScene(Scene):
         got = _Instant(snap, {k: engine_world_m(b.position_km) for k, b in snap.bodies.items()},
                        {k: engine_body_to_world(b.icrf_to_body) for k, b in snap.bodies.items()})
         self._add_moons(got)
+        self._add_pluto(got)
         self._cache[t_s] = got
         while len(self._cache) > _SNAPSHOTS:
             self._cache.popitem(last=False)
@@ -291,28 +406,55 @@ class DatedScene(Scene):
                 if st.icrf_to_body is not None:
                     got.rot[k] = engine_body_to_world(st.icrf_to_body)
 
+    # -- Pluto system (P1): only from plu060 + DE440, never a presentation circle
+    def pluto_system(self) -> list[str]:
+        return [k for k in PLUTO_SYSTEM if k in self.bodies]
+
+    def _add_pluto(self, got: _Instant) -> None:
+        sky = getattr(self.source.pluto, "sky", None)
+        for k in self.pluto_system():
+            try:
+                st = sky.body_state(k, got.snap.et_tdb_s)
+            except Exception:  # noqa: BLE001 - an optional display must never stop the game
+                got.ext[k] = None
+                continue
+            got.ext[k] = st
+            if st.position_km is None:
+                continue
+            if k == "charon" and "pluto" not in got.pos:  # reached through Pluto: not drawn without it
+                continue
+            got.pos[k] = engine_world_m(st.position_km)
+            if st.icrf_to_body is not None:
+                got.rot[k] = engine_body_to_world(st.icrf_to_body)
+
     def moon_reason(self, body: str, t_s: float) -> str:
-        """Korean reason why a moon is not drawn at ``t_s``; empty when it is."""
+        """Korean reason why a moon (or Pluto / Charon) is not drawn at ``t_s``; empty when it is."""
         s = self.sky(t_s)
         if s is None:
             return self.fallback_reason(t_s)
         if body in s.pos:
             return ""
         st = s.ext.get(body)
-        return REASON_KO["unexpected"] if st is None else REASON_KO.get(st.position_reason, st.position_reason)
+        if st is None:
+            return REASON_KO["unexpected"]
+        if body in PLUTO_SYSTEM:
+            if st.position_km is not None:  # only Charon: it is drawn through Pluto
+                return PARENT_MISSING_KO
+            return PLU_REASON_KO.get(st.position_reason, st.position_reason)
+        return REASON_KO.get(st.position_reason, st.position_reason)
 
     # -- Scene interface
     def dated(self, t_s: float) -> bool:
         return self.sky(t_s) is not None
 
     def drawn(self, body: str, t_s: float) -> bool:
-        if body not in SATELLITES:
+        if body not in SATELLITES and body not in PLUTO_SYSTEM:
             return True
         s = self.sky(t_s)
         return s is not None and body in s.pos
 
     def rotation_known(self, body: str, t_s: float) -> bool:
-        if body not in SATELLITES:
+        if body not in SATELLITES and body not in PLUTO_SYSTEM:
             return True
         s = self.sky(t_s)
         return s is not None and body in s.rot
@@ -321,7 +463,7 @@ class DatedScene(Scene):
         s = self.sky(t_s)
         if s is None:
             return super().position(body, t_s)
-        if body not in s.pos:  # a moon without its position: not drawn; kept at its planet so nothing is invented
+        if body not in s.pos:  # a moon / Pluto / Charon without its position: not drawn; kept at its parent
             return self.position(self.bodies[body].orbit_parent, t_s)
         return s.pos[body].copy()
 
@@ -335,6 +477,8 @@ class DatedScene(Scene):
         p = self.source.provider
         if body in SATELLITES and p is not None:  # the published spin model's rate (pck00011 W1)
             return float(self.source.satellites.sky.bodies[body]["rotation"]["prime_meridian"][1])
+        if body in PLUTO_SYSTEM and p is not None:  # rotation information only (pck00011 W1); never the orbit period
+            return float(self.source.pluto.sky.bodies[body]["rotation"]["prime_meridian"][1])
         return super().spin_rate_deg_day(body) if p is None else float(p.models[body].spin_rate_deg_per_day())
 
     def guide_orbit(self, body: str, t_s: float) -> np.ndarray:
@@ -345,6 +489,8 @@ class DatedScene(Scene):
             return super().guide_orbit(body, t_s)
         if body in SATELLITES:
             return self._moon_path(body, s)
+        if body in PLUTO_SYSTEM:
+            return self._moon_path(body, s, self.source.pluto.sky)
         parent, et = self.bodies[body].orbit_parent, s.snap.et_tdb_s
         dt = self.bodies[body].orbit.period_s / GUIDE_N
         k0 = math.floor(et / dt) - GUIDE_N // 2
@@ -361,12 +507,13 @@ class DatedScene(Scene):
         return np.asarray(out, np.float64)
 
 
-    def _moon_path(self, body: str, s: _Instant) -> np.ndarray:
-        """As ``guide_orbit`` from the satellite file; empty (no line) when a sample has no position: a gap is never
-        bridged."""
+    def _moon_path(self, body: str, s: _Instant, sky=None) -> np.ndarray:
+        """As ``guide_orbit`` from the satellite file (or plu060 for Pluto and Charon: Pluto's centre from the Sun,
+        Charon from Pluto's centre); empty (no line) when a sample has no position: a gap is never bridged."""
         if body not in s.pos:
             return np.zeros((0, 3))
-        sky, parent, et = self.source.satellites.sky, self.bodies[body].orbit_parent, s.snap.et_tdb_s
+        sky = self.source.satellites.sky if sky is None else sky
+        parent, et = self.bodies[body].orbit_parent, s.snap.et_tdb_s
         dt = self.bodies[body].orbit.period_s / GUIDE_N
         k0 = math.floor(et / dt) - GUIDE_N // 2
         k0 = max(math.ceil(RANGE_START_ET / dt), min(k0, math.ceil(RANGE_END_ET / dt) - 1 - GUIDE_N))
@@ -464,6 +611,72 @@ def moon_lines(inst: _Instant, body: str) -> list[str]:
         out.append(f"자전 출처: {st.rotation_source} · {EVIDENCE_KO[st.rotation_evidence]}")
     else:
         out.append(f"자전: 표시 안 함 · {REASON_KO.get(st.rotation_reason, st.rotation_reason)}")
+    return out
+
+
+PLUTO_LIMITS_KO = (
+    "명왕성계: 9 = 계 질량중심(DE440), 999 = 명왕성 본체, 901 = 카론 본체. 본체 위치 = 9 + (본체 wrt 9, plu060)",
+    "카론-명왕성 상대 위치 = (901 wrt 9) - (999 wrt 9) · 기하학적 위치, 광행 시간 보정 없음, ICRF, TDB",
+    "자전: pck00011 IAU 근사 모델(극 방향·자전 위상 모두 근사, 자전 위상 오차 공개값 없음), 절대 위상 주장 안 함",
+    "plu060 자체의 극·자전 상수(133.0073°, -6.2449°, 56.36253°/일)는 pck00011(132.993°, -6.163°, 56.3625225°/일)과 "
+    "조금 다름: 게임은 pck00011을 씀",
+    "반지름은 물리값(1188.3 km, 606.0 km), 개요 화면의 크기는 압축한 표시값 · 빛은 태양만(명왕성·카론 서로의 그림자 없음)",
+    "궤도선 길이에만 쓰는 공전 주기(명왕성 90,560일, 카론 6.3872일)는 별도 정보이며 위치·자전에 쓰지 않음",
+)
+
+
+BACKWARD_KO = "과거 방향 역산(궤도 해의 관측 구간 {start} 이전 · 관측으로 확인되지 않은 시기)"
+
+
+def position_evidence_ko(word: str, spans, day: str) -> str:
+    """The evidence word in Korean. P1 R2: the catalogue calls both ends outside the fitted span "predicted"; a date
+    BEFORE the first fitted/observed span is a backward integration, not a forecast "after the orbit solution"."""
+    if word == "predicted" and spans:
+        start = min((s["from"] for s in spans if s["evidence"] in ("observed", "fitted_unsplit")), default=None)
+        if start is not None and day < start:
+            return BACKWARD_KO.format(start=start)
+    return EVIDENCE_KO[word]
+
+
+def pluto_lines(inst: _Instant, body: str, sky=None) -> list[str]:
+    """Where Pluto's or Charon's position and rotation come from, with the three points 9 / 999 / 901 kept apart.
+    ``sky``: the plu060 ExtendedSky (its catalogue spans tell a backward date from a forecast)."""
+    st = inst.ext[body]
+    spans = sky.bodies[body]["orbit"]["spans"] if sky is not None and body in getattr(sky, "bodies", {}) else None
+    word = position_evidence_ko(st.position_evidence, spans, st.day_tdb)
+    out = [f"위치 출처: {st.relative_source} + {st.anchor_source} · {word}"]
+    if st.offset_from_center_km is not None:  # P1 R2: no position = no distance line (never a crash)
+        out.append(f"계 질량중심(9)에서 {float(np.linalg.norm(st.offset_from_center_km)):,.1f} km")
+    if body == "charon" and st.offset_from_parent_km is not None:
+        out.append(f"명왕성 본체(999)에서 {float(np.linalg.norm(st.offset_from_parent_km)):,.1f} km")
+    if st.icrf_to_body is not None:
+        out.append(f"자전 출처: {st.rotation_source} · {EVIDENCE_KO[st.rotation_evidence]} · 자전 위상 오차 공개값 없음")
+    else:
+        out.append(f"자전: 표시 안 함 · {PLU_REASON_KO.get(st.rotation_reason, st.rotation_reason)}")
+    return out
+
+
+ECLIPTIC_POLE_ICRF = np.array([0.0, -0.3977771559319137, 0.9174820620691818])  # J2000 obliquity 23.4392911°
+
+
+def pole_note(inst: _Instant, body: str, rate_deg_day: float) -> str:
+    """How the spin of the drawn rotation (about its IAU pole) sits against the ecliptic north pole."""
+    pole = inst.ext[body].icrf_to_body[2] * (1.0 if rate_deg_day >= 0 else -1.0)  # the right-hand spin axis
+    ang = math.degrees(math.acos(max(-1.0, min(1.0, float(pole @ ECLIPTIC_POLE_ICRF)))))
+    return f"자전축(오른손 방향)이 황도 북극에서 {ang:.1f}° · 황도 기준 {'역행' if ang > 90.0 else '순행'}"
+
+
+def pluto_file_lines(plu: PlutoSource) -> list[str]:
+    """State of the switch and of plu060 once the switch is on. Off (the default) adds nothing, so the page of the
+    10 / 29 bodies stays byte for byte as before (the installer acceptance hashes that text)."""
+    if plu.state == SAT_OFF:
+        return []
+    out = [f"명왕성·카론 실제 위치(시험): {plu.reason()}"]
+    if plu.sky is not None:
+        for name in PLUTO_FILES:
+            f = plu.sky.files.get(name)
+            if f is not None or name == PLUTO_FILES[0]:
+                out.append(f"  {name} — {FILE_KO.get(f.status, f.status) if f is not None else '확인하지 않음'}")
     return out
 
 

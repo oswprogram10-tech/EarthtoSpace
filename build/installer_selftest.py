@@ -509,7 +509,14 @@ def _step_cache_finish(rep: _Report, env, first: bool, ctx: dict) -> dict:
 # ------------------------------------------------------------------------------------------------ acceptance matrix
 ENV_SKY_CASE = "EARTHTOSPACE_SELFTEST_SKY_CASE"  # one case of docs/installer_celestial_acceptance_matrix.md
 SKY_CASES = ("none", "base", "full", "sat-missing:<file>", "sat-rejected:<file>", "base-missing:<file>", "base-bad:<file>",
-             "pair-mismatch")
+             "pair-mismatch", "pluto-base", "pluto-full", "pluto-sat-missing:<file>", "pluto-sat-rejected:<file>",
+             "pluto-missing", "pluto-rejected")
+# P1 R2: the Pluto-system rows are SEPARATE cases. The rows above keep their numbers (none 0, base 10, full 29, one satellite
+# file missing or rejected 25..27) and now require the Pluto switch OFF; with it ON they fail and name the pluto-* row.
+# pluto-base 12, pluto-full 31, pluto-sat-*:<file> 31 minus that file's moons (jup365.bsp: 27); pluto-missing / pluto-rejected:
+# plu060.bsp absent or refused with the 19 moons on -> 29, and the overview has no empty orbit line and no Pluto target.
+PLUTO_BODIES = 2  # Pluto and Charon (plu060.bsp, dated_sky.PLUTO_SYSTEM)
+PLUTO_FILE = "plu060.bsp"
 BASE_BODIES = 10  # game.sky.provider.BODIES: Sun, 8 planets, Moon (DE440)
 SKY_DATE_LABELS = ("1836-01-01", "1957-10-04", "2035-01-01", "2100-12-31")
 # The evidence word each moon's position must carry on the four dates, from the committed S32 catalogue (its fitted arcs end at
@@ -522,6 +529,10 @@ SKY_EXPECTED_EVIDENCE: dict[str, tuple[str, str, str, str]] = {
     "tethys": (_F, _F, _P, _P), "dione": (_F, _F, _P, _P), "rhea": (_F, _F, _P, _P), "titan": (_F, _F, _P, _P),
     "iapetus": (_F, _F, _P, _P), "miranda": (_P, _F, _P, _P), "ariel": (_P, _F, _P, _P), "umbriel": (_P, _F, _P, _P),
     "titania": (_F, _F, _P, _P), "oberon": (_F, _F, _P, _P), "triton": (_P, _F, _P, _P)}
+# Pluto's and Charon's evidence word on the four dates, from the committed catalogue (fitted span 1978-01-01 .. 2024-04-03):
+# "predicted" on all four; the page tells the two before the fitted span (backward) from the two after it (forecast).
+SKY_EXPECTED_PLUTO: dict[str, tuple[str, str, str, str]] = {"pluto": (_P, _P, _P, _P), "charon": (_P, _P, _P, _P)}
+SKY_PLUTO_WORDING = ("backward", "backward", "forecast", "forecast")  # 1836 / 1957 before 1978-01-01; 2035 / 2100 after 2024-04-03
 
 
 def satellite_families() -> dict[str, tuple[str, ...]]:
@@ -560,13 +571,17 @@ def _step_sky_case(rep: _Report, env, case: str) -> dict:
 
     kind, file = _sky_case_parse(case)
     name = f"sky acceptance case {case}"
+    pluto_case = kind.startswith("pluto-")
     env = os.environ  # the game reads the process environment; so does this step
     info: dict = {"case": case, "kernel_dir_set": bool(str(env.get(ENV_KERNEL_DIR, "")).strip()),
                   "satellite_dir_set": bool(str(env.get(D.ENV_SATELLITE_DIR, "")).strip()),
                   "satellite_switch": D.satellites_switch()}
     known = {"none", "base", "full", "pair-mismatch"} | ({"sat-missing", "sat-rejected"} if file in D.SATELLITE_FILES else set()) \
-        | ({"base-missing", "base-bad"} if file in REQUIRED_FILES else set())
-    if kind not in known or (file and kind in ("none", "base", "full", "pair-mismatch")):
+        | ({"base-missing", "base-bad"} if file in REQUIRED_FILES else set()) \
+        | {"pluto-base", "pluto-full", "pluto-missing", "pluto-rejected"} \
+        | ({"pluto-sat-missing", "pluto-sat-rejected"} if file in D.SATELLITE_FILES else set())
+    no_file = ("none", "base", "full", "pair-mismatch", "pluto-base", "pluto-full", "pluto-missing", "pluto-rejected")
+    if kind not in known or (file and kind in no_file):
         rep.add(name, False, f"unknown case; use one of {', '.join(SKY_CASES)}")
         return info
     src = D.load_source()  # exactly what the game does (game/engine1/controller.py)
@@ -580,6 +595,15 @@ def _step_sky_case(rep: _Report, env, case: str) -> dict:
         info["satellite_files"] = {k: f.status for k, f in sorted(sky.files.items())} if sky is not None else {}
         problems: list[str] = []
         rows = []
+        plu_rows = []
+        if pluto_case:
+            info["pluto"] = {"switch": D.pluto_switch(), "dir_set": bool(str(env.get(D.ENV_PLUTO_DIR, "")).strip()),
+                             "state": src.pluto.state, "reason": src.pluto.reason(),
+                             "files": ({k: f.status for k, f in sorted(src.pluto.sky.files.items())}
+                                       if src.pluto.sky is not None else {})}
+        elif D.pluto_switch():
+            problems.append(f"{D.ENV_PLUTO} is on: case {kind} checks the sky without Pluto and Charon "
+                            f"(use the pluto-{kind} row for the switched-on numbers)")
         for d in SKY_DATES:
             ses = S.ExploreSession(source=src, start_year=d[0])
             sc = ses.scene
@@ -596,10 +620,14 @@ def _step_sky_case(rep: _Report, env, case: str) -> dict:
                     row["evidence"][e] = row["evidence"].get(e, 0) + 1
                     row["body_evidence"][b] = e
             rows.append(row)
+            if pluto_case:
+                plu_rows.append(_pluto_row(ses, t, inst, row["tdb"]))
             if d is SKY_DATES[0]:
                 info["report_text_sha256"] = hashlib.sha256(ses.sky_report().encode("utf-8")).hexdigest()
                 report = ses.sky_report()
         info["dates"] = rows
+        if pluto_case:
+            info["pluto"]["dates"] = plu_rows
         counts = {r["dated_bodies"] for r in rows}
         if [r["tdb"] for r in rows] != list(SKY_DATE_LABELS):
             problems.append(f"dates {[r['tdb'] for r in rows]}, expected exactly {list(SKY_DATE_LABELS)}")
@@ -679,6 +707,9 @@ def _step_sky_case(rep: _Report, env, case: str) -> dict:
             for r in rows:
                 if set(r["moon_reasons"]) != set(gone) or any(v != why for v in r["moon_reasons"].values()):
                     problems.append(f"{r['tdb']}: moons not drawn {r['moon_reasons']}, expected {list(gone)} with '{why}'")
+        elif pluto_case:
+            problems += _pluto_case_problems(kind, file, src, info, rows, fam, expect_counts, expect_moons,
+                                             expect_sat_reason)
         elif kind in ("base-missing", "base-bad"):
             states = info["kernel_status"]["files"]
             bad_states = ("MISSING",) if kind == "base-missing" else ("SIZE", "HASH")
@@ -715,6 +746,103 @@ def _step_sky_case(rep: _Report, env, case: str) -> dict:
         return info
     finally:
         D.release_source(src)
+
+
+def _pluto_row(ses, t: float, inst, tdb: str) -> dict:
+    """P1 R2: Pluto and Charon on one date (drawn, evidence word, backward/forecast wording or the reason they are not drawn)
+    and the overview of that instant as the page builds it: every orbit line has 2 points or more (an empty one closed the
+    page with "the buffer cannot be empty") and Pluto is a target only when it has a place."""
+    from game.engine1.adapters import dated_sky as D
+    from game.engine1.nav import BODY, View
+
+    sc = ses.scene
+    row: dict = {"tdb": tdb, "drawn": [], "evidence": {}, "wording": {}, "reasons": {}}
+    sky = ses.source.pluto.sky
+    for b in sc.pluto_system():
+        if not sc.drawn(b, t):
+            row["reasons"][b] = sc.moon_reason(b, t)
+            continue
+        row["drawn"].append(b)
+        st = inst.ext[b]
+        row["evidence"][b] = st.position_evidence
+        first = D.pluto_lines(inst, b, sky)[0]
+        row["wording"][b] = ("backward" if "과거 방향 역산" in first else
+                             "forecast" if first.endswith(D.EVIDENCE_KO["predicted"]) else "other")
+    keep = ses.hour
+    ses.hour = t / 3600.0  # the page at this instant (week 0 + hours: the same scene time)
+    try:
+        ses.reset_path()
+        fr = ses.frame(0.0, 320, 200)
+        targets = ses.nav.targets(t_s=ses.t_s)
+    finally:
+        ses.hour = keep  # the date report of the row is read at the session's own instant, as before
+    row["overview"] = {"orbit_lines": len(fr.orbit_lines),
+                       "shortest_line": min((len(x) for x in fr.orbit_lines), default=0),
+                       "targets": len(targets), "pluto_target": View(BODY, "pluto") in targets,
+                       "pluto_marker": any(m.view == View(BODY, "pluto") for m in fr.markers)}
+    return row
+
+
+def _pluto_case_problems(kind: str, file: str, src, info: dict, rows: list, fam: dict, expect_counts, expect_moons,
+                         expect_sat_reason) -> list[str]:
+    """P1 R2: what a pluto-* row must show. The 10 / 29 rows are untouched; this is an explicit second check."""
+    from game.engine1.adapters import dated_sky as D
+
+    p: list[str] = []
+    plu = info["pluto"]
+    sats_on = kind != "pluto-base"
+    plu_ok = kind not in ("pluto-missing", "pluto-rejected")
+    if not plu["switch"]:
+        p.append(f"{D.ENV_PLUTO} is off: case {kind} checks the switched-on path")
+    if src.provider is None:
+        p.append(f"no verified base set: {src.reason}")
+    if src.pluto.state != D.SAT_OPEN:
+        p.append(f"Pluto source {src.pluto.state} ({src.pluto.reason()}), expected OPEN")
+    want_file = "ok" if plu_ok else ("missing" if kind == "pluto-missing" else "rejected")
+    if plu["files"].get(PLUTO_FILE) != want_file:
+        p.append(f"{PLUTO_FILE} {plu['files'].get(PLUTO_FILE)}, expected {want_file}")
+    gone: tuple[str, ...] = ()
+    if sats_on:
+        want = {f: "ok" for f in D.SATELLITE_FILES}
+        if kind in ("pluto-sat-missing", "pluto-sat-rejected"):
+            want[file] = "missing" if kind == "pluto-sat-missing" else "rejected"
+            gone = fam[file]
+        got = {f: info["satellite_files"].get(f) for f in D.SATELLITE_FILES}
+        if src.satellites.state != D.SAT_OPEN or got != want:
+            p.append(f"satellites {src.satellites.state}, files {got}, expected OPEN with {want}")
+        expect_sat_reason(D.SAT_OPEN)
+        expect_moons(gone)
+    else:
+        if os.environ.get(D.ENV_SATELLITES, "").strip():
+            p.append(f"{D.ENV_SATELLITES} is set: case pluto-base checks the satellites at their default (off)")
+        expect_sat_reason(D.SAT_OFF)
+        expect_moons(None)
+    n = BASE_BODIES + (len(D.SATELLITES) - len(gone) if sats_on else 0) + (PLUTO_BODIES if plu_ok else 0)
+    expect_counts(n)
+    why = D.PLU_REASON_KO["file_missing" if kind == "pluto-missing" else "file_rejected"] if not plu_ok else ""
+    lines = 8 + (1 if plu_ok else 0)  # the eight planets, and Pluto's path (the official plu060 holds all of it)
+    for i, r in enumerate(plu.get("dates") or []):
+        want_drawn = list(D.PLUTO_SYSTEM) if plu_ok else []
+        if r["drawn"] != want_drawn:
+            p.append(f"{r['tdb']}: Pluto system drawn {r['drawn']}, expected {want_drawn}")
+        if plu_ok:
+            want_ev = {b: SKY_EXPECTED_PLUTO[b][i] for b in D.PLUTO_SYSTEM}
+            want_wd = {b: SKY_PLUTO_WORDING[i] for b in D.PLUTO_SYSTEM}
+            if r["evidence"] != want_ev or r["wording"] != want_wd:
+                p.append(f"{r['tdb']}: evidence {r['evidence']} / wording {r['wording']}, expected {want_ev} / {want_wd}")
+        elif set(r["reasons"]) != set(D.PLUTO_SYSTEM) or any(v != why for v in r["reasons"].values()):
+            p.append(f"{r['tdb']}: Pluto system not drawn {r['reasons']}, expected both with '{why}'")
+        ov = r["overview"]
+        if ov["orbit_lines"] != lines or ov["shortest_line"] < 2:
+            p.append(f"{r['tdb']}: overview {ov['orbit_lines']} orbit lines, shortest {ov['shortest_line']} points "
+                     f"(expected {lines}, each 2 points or more)")
+        if ov["pluto_target"] != plu_ok or ov["pluto_marker"] != plu_ok:
+            p.append(f"{r['tdb']}: Pluto target {ov['pluto_target']} / marker {ov['pluto_marker']}, expected {plu_ok}")
+        if ov["targets"] != 8 + (1 if plu_ok else 0):
+            p.append(f"{r['tdb']}: {ov['targets']} overview targets, expected {8 + (1 if plu_ok else 0)}")
+    if len(plu.get("dates") or []) != len(SKY_DATES):
+        p.append("the Pluto rows do not cover the four dates")
+    return p
 
 
 def resolve_app_root_path() -> Path:

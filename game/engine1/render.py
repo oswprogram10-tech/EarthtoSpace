@@ -747,6 +747,8 @@ class EngineRenderer:
         p["u_near"].value, p["u_far"].value = fr.near, fr.far
         p["u_over"].value = over
         for pts, color, width in lines:
+            if len(pts) < 2:  # P1 R2: no line (moderngl refuses an empty buffer: "the buffer cannot be empty")
+                continue
             p["u_color"].value = color
             buf = ctx.buffer(np.ascontiguousarray(pts, np.float32).tobytes())
             vao = ctx.vertex_array(p, [(buf, "3f", "in_pos")])

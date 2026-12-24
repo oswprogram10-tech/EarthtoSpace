@@ -279,7 +279,11 @@ def build_frame(nav: Navigator, view: View, cam: Camera, t_s: float, w: int, h: 
     # orbit guides: the overview in display space; around a body its satellites' real paths (dated only)
     if view.level == SYSTEM and isinstance(space, SystemSpace):
         for bid in sc.children(sc.star):
-            fr.orbit_lines.append((space.mapping.points(sc.guide_orbit(bid, t_s)) - eye).astype(np.float32))
+            # P1 R2: a body without a place now (Pluto with plu060 missing or not covering this date) or without every
+            # path sample (a gap is never bridged) has no line; an empty array never reaches the GPU
+            path = sc.guide_orbit(bid, t_s) if sc.drawn(bid, t_s) else ()
+            if len(path) >= 2:
+                fr.orbit_lines.append((space.mapping.points(path) - eye).astype(np.float32))
     elif view.level == BODY and fr.dated:
         c0 = space.point(sc.position(view.focus, t_s)) - eye
         for bid in sc.children(view.focus):
