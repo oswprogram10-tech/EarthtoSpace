@@ -5,7 +5,7 @@
   "seed": 203501,
   "era": 5,
   "max_routes": 128,
-  "max_escrows": 1024,
+  "max_escrows": 4096,
   "market_base_price_overrides": {
     "grain": 20.0,
     "iron": 40.0,

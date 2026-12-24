@@ -39,12 +39,19 @@ BOTH = "창고 재고도 이번 주 구매용으로 잡아 둔 돈도 모자람"
 NEUTRAL = "기록만으로 알 수 없음"
 
 
+def saved_w197(rules: bool):
+    """The review's own run: 197 AI weeks (2035, seed 1000), with or without the power rules.
+
+    Kept as a save written by commit aa3920c, not played again: figures in these tests hang on that week's fuel price, and
+    since trade routes count the cargo already in flight the same 197 weeks end with another price."""
+    name = f"w197_power_rules_{'on' if rules else 'off'}.sav"
+    return load_simulation(ROOT / "tests" / "data" / "plant_cause" / name, experiment=context_of(_core(rules, seed=1000)))
+
+
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def w197(request):
-    """The review's own run: 197 AI weeks. Tests work on copies."""
-    core = _core(request.param, seed=1000)
-    for _ in range(197):
-        _week(core)
+    """Tests work on copies."""
+    core = saved_w197(request.param)
     assert int(core.state.current_week) == 197
     return request.param, core
 

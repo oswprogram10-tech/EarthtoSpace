@@ -23,6 +23,7 @@ from game.core.constants import (
     MARKET_GOOD_COUNT,
     MAX_ROUTE_HOPS,
     OWNER_COUNTRY,
+    ROUTE_IGNORES_IN_FLIGHT_GOODS,
     STOCKPILE_COUNT,
     STOCKPILE_OFFSET,
     STRATEGIC_MARKET_END,
@@ -45,7 +46,7 @@ from game.economy.logistics import (
     build_region_path_tables,
     build_region_supply_lead_weeks,
 )
-from game.economy.orders import space_reorder_levels
+from game.economy.orders import route_supply_position, space_reorder_levels
 
 
 @njit(fastmath=False, nogil=True, cache=True)
@@ -1178,6 +1179,12 @@ def stage4_clear_markets_and_trade_kernel(
 
     # 5) Inter-Market TradeRoutes (General 0..46 + Strategic 47..56, full multi-hop & tariff fix)
     if n_markets >= 2 and n_edges > 0:
+        # After the reorders above, so this week's own cargo counts as well; each route dispatch below is added
+        supply_limit, in_flight = route_supply_position(
+            n_regions, n_buildings, bldg_region_id, bldg_in_good_ids, bldg_submitted_in_qty, region_has_atmosphere,
+            region_stockpile_max, region_supply_lead_weeks, edge_from_region, edge_to_region, edge_synodic_weeks,
+            edge_capacity_max, escrow_status, escrow_dest_region, escrow_good_id, escrow_qty,
+        )
         active_by_country = np.zeros(n_countries, dtype=np.int32)
         for tr in range(n_routes):
             if route_active[tr] == 1:
@@ -1443,6 +1450,7 @@ def stage4_clear_markets_and_trade_kernel(
                 if surplus <= 0.0:
                     continue
                 is_strat_g = gid >= STRATEGIC_MARKET_START
+                counts_flying = is_strat_g and gid not in ROUTE_IGNORES_IN_FLIGHT_GOODS
                 sp_idx = gid - STOCKPILE_OFFSET
 
                 req_sum = 0.0
@@ -1530,6 +1538,8 @@ def stage4_clear_markets_and_trade_kernel(
                                     continue
                                 rcap_db = region_stockpile_max[db, sp_idx]
                                 room_db = max(0.0, rcap_db - region_stockpile[db, sp_idx]) if rcap_db > 0.0 else 1000.0
+                                if counts_flying and rcap_db > 0.0:
+                                    room_db = max(0.0, supply_limit[db, sp_idx] - region_stockpile[db, sp_idx] - in_flight[db, sp_idx])
                                 if room_db < 1e-6:
                                     continue
                                 cand_len = int(reg_len_tbl[oa, db])
@@ -1645,6 +1655,8 @@ def stage4_clear_markets_and_trade_kernel(
                         dest_cap = region_stockpile_max[dest_r, sp_idx]
                         if dest_cap > 0.0:
                             room = max(0.0, dest_cap - region_stockpile[dest_r, sp_idx])
+                            if counts_flying:
+                                room = max(0.0, supply_limit[dest_r, sp_idx] - region_stockpile[dest_r, sp_idx] - in_flight[dest_r, sp_idx])
                             qty = min(qty, room)
                             if qty < 1e-6:
                                 continue
@@ -1712,6 +1724,7 @@ def stage4_clear_markets_and_trade_kernel(
                     if slot >= 0:
                         if is_strat_g:
                             region_stockpile[orig_r, sp_idx] -= qty
+                            in_flight[dest_r, sp_idx] += qty
                         else:
                             # Unconsumed export cargo leaves local general pool into IN_TRANSIT escrow
                             tick_goods_consumed[gid] -= qty

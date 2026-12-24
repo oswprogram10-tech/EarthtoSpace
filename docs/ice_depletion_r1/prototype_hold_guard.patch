@@ -1,0 +1,73 @@
+diff --git a/game/ai/layers.py b/game/ai/layers.py
+index 590f4b2..f579c5c 100644
+--- a/game/ai/layers.py
++++ b/game/ai/layers.py
+@@ -412,13 +412,26 @@ def _diagnose_space_colony(
+             for g in ls_starved:
+                 if g not in urgent_goods:
+                     urgent_goods.append(g)
+-        elif not upstream_bottleneck and not tier_understaffed.get(TIER_LIFE_SUPPORT, False):
++        elif not upstream_bottleneck and not tier_understaffed.get(TIER_LIFE_SUPPORT, False) and not _ice_store_too_small(snapshot, r):
+             mods_to_build.append("life_support")
+ 
+     in_crisis = (pwr_def > 0.05 or thm_def > 0.05 or o2_def > 0.05 or h2o_def > 0.05 or o2_low or h2o_low)
+     return in_crisis, mods_to_build, urgent_goods
+ 
+ 
++def _ice_store_too_small(snapshot, r: int) -> bool:
++    lead = float(snapshot.region_supply_lead_weeks[r]) if snapshot.region_supply_lead_weeks.shape[0] > r else 0.0
++    if lead < 100.0:
++        return False
++    use = 0.0
++    for b in range(snapshot.bldg_level.shape[0]):
++        if int(snapshot.bldg_region_id[b]) == r and int(snapshot.bldg_is_bankrupt[b]) == 0:
++            for k in range(4):
++                if int(snapshot.bldg_in_good_ids[b, k]) == 49:
++                    use += float(snapshot.bldg_level[b]) * float(snapshot.bldg_in_qty_per_lvl[b, k])
++    return float(snapshot.region_stockpile_max[r, 49 - STOCKPILE_OFFSET]) < 84.0 * (use + 8.0)
++
++
+ def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
+     if snapshot.region_has_atmosphere[r] != 0:
+         return False
+@@ -819,7 +832,7 @@ def evaluate_l2_economy(
+                 if (r, canon_key) in queued_targets:
+                     continue
+                 # Avoid prematurely doubling life-support or fission burn on space colonies without buffer or deficit
+-                if is_space and canon_key == "building.life_support_plant" and (space_ice_ratio < 0.55 or (space_o2_def <= 0.05 and space_h2o_def <= 0.05)):
++                if is_space and canon_key == "building.life_support_plant" and (_ice_store_too_small(snapshot, r) or space_ice_ratio < 0.55 or (space_o2_def <= 0.05 and space_h2o_def <= 0.05)):
+                     continue
+                 if is_space and canon_key == "building.space_reactor" and (space_nf_ratio < 0.70 or space_pwr_def <= 0.05):
+                     continue
+diff --git a/game/core/constants.py b/game/core/constants.py
+index 0e227a6..5a0a05b 100644
+--- a/game/core/constants.py
++++ b/game/core/constants.py
+@@ -24,7 +24,7 @@ LOCAL_INFRA_END = 66
+ # Trade routes for these goods look at the destination's store only, not at cargo already on its way: food (47, 48), ice (49),
+ # propellants (50) and nuclear fuel (52), what a base cannot do without. A caution, not a proven need: in 48 runs counting it
+ # for them too made no measurable difference to the bases lost (docs/cargo_table_full_r1_report.md, 7). TODO(balance)
+-ROUTE_IGNORES_IN_FLIGHT_GOODS = (47, 48, 49, 50, 52)
++ROUTE_IGNORES_IN_FLIGHT_GOODS = (-1,)
+ 
+ MARKET_GOOD_COUNT = 57  # 0..56 (47 general + 10 strategic)
+ STOCKPILE_COUNT = 12    # 47..58 (10 strategic + 2 life-support tanks)
+diff --git a/game/economy/escrow.py b/game/economy/escrow.py
+index 3a26616..8bae66a 100644
+--- a/game/economy/escrow.py
++++ b/game/economy/escrow.py
+@@ -185,6 +185,14 @@ def _stage1_apply_escrows_serial(
+                         cap = region_stockpile_max[r, sp_idx]
+                         if cap > 0.0:
+                             room = max(0.0, cap - region_stockpile[r, sp_idx])
++                            if 6 <= r and qty > room + 1e-6:
++                                if room > 1e-6:
++                                    part = money * room / qty
++                                    region_stockpile[r, sp_idx] += room
++                                    _credit_owner_entity(escrow_seller_entity_id[i], part, country_treasury, pop_cash, corp_capital)
++                                    escrow_amount_money[i] = money - part
++                                    escrow_qty[i] = qty - room
++                                continue
+                             stored = min(qty, room)
+                             overflow = qty - stored
+                             region_stockpile[r, sp_idx] += stored

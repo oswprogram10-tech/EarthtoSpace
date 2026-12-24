@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
 from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
+from test_plant_cause_r2 import saved_w197  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
 from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_RADIATOR  # noqa: E402
@@ -110,9 +111,7 @@ CURRENTS = {
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def last_weeks(request):
     """W198 finished in seven ways, each with the input ratio it really recorded."""
-    core = _core(request.param, seed=1000)
-    for _ in range(197):
-        _week(core)
+    core = saved_w197(request.param)
     base, out = Site(core), {}
     for name, change in PRIORS.items():
         s = base.copy()

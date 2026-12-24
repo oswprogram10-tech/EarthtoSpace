@@ -1,0 +1,60 @@
+diff --git a/game/economy/escrow.py b/game/economy/escrow.py
+index 3a26616..bea8f5e 100644
+--- a/game/economy/escrow.py
++++ b/game/economy/escrow.py
+@@ -135,6 +135,42 @@ def _stage1_advance_multihop_and_mark(
+                     ready_flags[i] = 1  # DELIVERED at final destination
+ 
+ 
++@njit(fastmath=False, nogil=True, cache=True)
++def _merge_waiting(
++    escrow_status, escrow_good_id, escrow_edge_id, escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop,
++    escrow_waiting_window, escrow_origin_region, escrow_dest_region, escrow_buyer_entity_id, escrow_seller_entity_id,
++    escrow_amount_money, edge_capacity_max, frac,
++):
++    """PROTOTYPE: two cargoes waiting at the same hub that agree in everything but quantity and price become one row."""
++    n = escrow_status.shape[0]
++    for i in range(n):
++        if escrow_status[i] != ESCROW_IN_TRANSIT or escrow_waiting_window[i] != 1:
++            continue
++        lim = frac * float(edge_capacity_max[escrow_edge_id[i]])
++        for j in range(i + 1, n):
++            if escrow_qty[i] >= lim:
++                break
++            if (
++                escrow_status[j] != ESCROW_IN_TRANSIT or escrow_waiting_window[j] != 1 or escrow_good_id[j] != escrow_good_id[i]
++                or escrow_dest_region[j] != escrow_dest_region[i] or escrow_origin_region[j] != escrow_origin_region[i]
++                or escrow_buyer_entity_id[j] != escrow_buyer_entity_id[i] or escrow_seller_entity_id[j] != escrow_seller_entity_id[i]
++                or escrow_path_len[j] != escrow_path_len[i] or escrow_current_hop[j] != escrow_current_hop[i]
++                or escrow_qty[i] + escrow_qty[j] > lim
++            ):
++                continue
++            same = True
++            for k in range(MAX_ROUTE_HOPS):
++                if escrow_path_edges[j, k] != escrow_path_edges[i, k]:
++                    same = False
++            if not same:
++                continue
++            escrow_qty[i] += escrow_qty[j]
++            escrow_amount_money[i] += escrow_amount_money[j]
++            escrow_qty[j] = 0.0
++            escrow_amount_money[j] = 0.0
++            escrow_status[j] = ESCROW_DELIVERED
++
++
+ @njit(fastmath=False, nogil=True, cache=True)
+ def _stage1_apply_escrows_serial(
+     n_regions: int,
+@@ -351,6 +387,12 @@ def stage1_clear_escrows(state: SimState) -> np.ndarray:
+         state.tick_goods_lost,
+         state.escrow_settled_count_by_region,
+     )
++    _merge_waiting(
++        state.escrow_status, state.escrow_good_id, state.escrow_edge_id, state.escrow_qty, state.escrow_path_edges,
++        state.escrow_path_len, state.escrow_current_hop, state.escrow_waiting_window, state.escrow_origin_region,
++        state.escrow_dest_region, state.escrow_buyer_entity_id, state.escrow_seller_entity_id, state.escrow_amount_money,
++        state.edge_capacity_max, 0.10,
++    )
+     return ready_flags
+ 
+ 

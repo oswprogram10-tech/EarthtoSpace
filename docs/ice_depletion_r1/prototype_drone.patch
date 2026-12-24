@@ -1,0 +1,12 @@
+diff --git a/game/economy/escrow.py b/game/economy/escrow.py
+index 3a26616..f3367a7 100644
+--- a/game/economy/escrow.py
++++ b/game/economy/escrow.py
+@@ -80,6 +80,7 @@ def _stage1_advance_multihop_and_mark(
+                 eg == 49  # goods.water_ice
+                 or eg == 52  # goods.nuclear_fuel
+                 or eg == 50  # goods.propellants
++                or eg == 56  # goods.drones
+                 or eg == 47  # goods.packaged_food
+                 or eg == 48  # goods.grain
+                 or eg == 57  # local.oxygen
