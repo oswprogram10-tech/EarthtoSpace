@@ -466,6 +466,32 @@ class SettlementCommand(Command):
                 f"{self.voyage_id}:{self.request_id}")
 
 
+@dataclass(frozen=True, slots=True)
+class DeliveryContractCommand(Command):
+    """ETS-M5C-D04-SETTLEMENT-A (opt-in test setting, OFF by default): the country that governs a space base signs
+    ("sign") a supply contract for oxygen or water with its life-support plant, or ends one ("end", contract_id). Region
+    and plant are permanent UIDs. Every value is the player's own: there are no defaults. Judged by
+    game.economy.delivery_settlement.apply_command; a refusal changes nothing."""
+
+    country_id: int
+    action: str
+    region_uid: int = -1
+    plant_uid: int = -1
+    good_id: int = -1
+    unit_price: float = 0.0
+    qty_limit: float = 0.0
+    budget: float = 0.0
+    weeks: int = 0
+    contract_id: int = -1
+    timeline: int = -1  # the load generation of the screen it was sent from (game.ui.worker drops a stale one)
+    priority: int = PRIORITY_L3
+    type_id: int = 53
+
+    def to_log_key(self) -> str:
+        return (f"DELIVERY:{self.country_id}:{self.action}:{self.region_uid}:{self.plant_uid}:{self.good_id}:"
+                f"{self.unit_price!r}:{self.qty_limit!r}:{self.budget!r}:{self.weeks}:{self.contract_id}")
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

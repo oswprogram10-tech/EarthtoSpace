@@ -45,6 +45,7 @@ from game.economy.logistics import compute_next_window_weeks, get_country_propul
 from game.economy import farm_pilot as _farm_mod
 from game.economy import life_support_account as _ls_account
 from game.economy import procurement_check as _procurement
+from game.economy import delivery_settlement as _delivery
 from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
@@ -685,6 +686,7 @@ class StateDiff:
     # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2: the UI worker's load generation of the game shown (game.ui.worker stamps it;
     # the engine never reads it). -1 = not from the worker.
     timeline: int = -1
+    delivery: Mapping[int, _delivery.BaseView] | None = None  # ETS-M5C-D04-SETTLEMENT-A: own space bases (None = OFF)
 
 
 def _ro(arr) -> np.ndarray:
@@ -1688,4 +1690,5 @@ def build_state_diff(
         polity=_polity.safe_view(st, p_cid) if _polity.enabled() else None,  # ETS-M5C: read-only, opt-in
         power_rules=_power_rules.status_text(st),
         life_support=MappingProxyType(_ls_account.accounts(st, p_cid)),
+        delivery=_delivery.views(st, p_cid),
     )

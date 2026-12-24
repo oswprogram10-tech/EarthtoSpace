@@ -37,6 +37,7 @@ from game.core.commands import (
     ReleaseRegionCommand,
     ProposeBillCommand,
     ProposeTreatyCommand,
+    DeliveryContractCommand,
     RespondMovementCommand,
     ProposeCustomsUnionCommand,
     ProposePeaceAgreementCommand,
@@ -86,6 +87,7 @@ from game.economy.logistics import find_market_connecting_path
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
+from game.economy import delivery_settlement as _delivery
 from game.economy import farm_pilot as _farm
 from game.economy import relief_pilot as _relief
 from game.history import civil_journal as _journal
@@ -106,6 +108,7 @@ from game.politics.permissions import (
     PERM_PRIVATE_INVESTMENT_FUNDS,
     PERM_PRIVATE_PRODUCTION_METHOD,
     PERM_PRODUCTION_TARGETS,
+    PERM_PUBLIC_INVESTMENT,
     building_action,
     decide,
 )
@@ -454,6 +457,7 @@ class SimulationCore:
         m5b_settlement: bool | str | None = None,
         m5b_power: bool | None = None,
         m5b_combined: bool | None = None,
+        m5c_delivery: bool | None = None,
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
     ) -> "SimulationCore":
@@ -463,6 +467,7 @@ class SimulationCore:
                                          ideology_diplomacy=ideology_diplomacy, relief_pilot=relief_pilot,
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
+                                         m5c_delivery=m5c_delivery,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
         return cls(state)
 
@@ -939,6 +944,17 @@ class SimulationCore:
                 # nothing changes). The base owner's passenger orders; one rule (game.space.settlement) the screen shows.
                 code, evs = _settle.apply_command(st, cid, self.player_country_id, cmd)
                 if code != _settle.OK:
+                    _reject(cmd, code)
+                    continue
+                self.last_week_events.extend(evs)
+                applied.append(cmd)
+
+            elif isinstance(cmd, DeliveryContractCommand):
+                # ETS-M5C-D04-SETTLEMENT-A (OFF: refused with M5C_OFF, nothing changes). One rule, which the screen shows.
+                if _refused(cmd, decide(st, cid, PERM_PUBLIC_INVESTMENT)):
+                    continue
+                code, evs = _delivery.apply_command(st, cid, cmd)
+                if code != _delivery.OK:
                     _reject(cmd, code)
                     continue
                 self.last_week_events.extend(evs)
@@ -1664,6 +1680,8 @@ class SimulationCore:
             # ETS-M45 relief pilot: the scheduled disaster and the jurisdiction check, after this week's commands
             self.last_week_events.extend(_relief.week_start(st))
             relief_pre = _relief.pre_arrivals(st)
+        if st.m5c_delivery:
+            _delivery.week_start(st)  # ETS-M5C-D04-SETTLEMENT-A: reservations (a ceiling; no money moves)
         self._update_country_construction_capacity()
         # Operating balance baseline: after command deposits (construction, missions, laws)
         treasury_ops_start = st.country_treasury.copy()
@@ -1735,7 +1753,11 @@ class SimulationCore:
         marks.append(("s4_market_trade", _now()))
 
         # Stage 5: Actual-input-constrained production finalization
+        if st.m5c_delivery:
+            _delivery.before_production(st)
         stage5_finalize_production(st)
+        if st.m5c_delivery:
+            _delivery.after_production(st)
         if flow is not None:
             flow.after_production(st)
         self._update_country_construction_capacity()
@@ -1744,6 +1766,9 @@ class SimulationCore:
         # Stage 6: Life-support O2/H2O draw + unspent reservedCash release
         stage6_life_support_judgment(st)
         stage6_release_reserved_cash(st)
+        if st.m5c_delivery:
+            # ETS-M5C-D04-SETTLEMENT-A: what the residents just received, by contract, once, before stage 7 closes the books
+            self.last_week_events.extend(_delivery.settle(st))
 
         # Advance queued construction projects using actual Stage 4 allocations, capacity & stockpiles
         treasury_pre_constr = st.country_treasury.copy()
