@@ -1,0 +1,28 @@
+                                                                 0            I5             G           I+G           all
+files                                                            1             1             1             1             4
+became: all over the limit                                      54            31             0            13            98
+became: market                                                   6             0             6             0            12
+became: part over the limit                                      3             2             3             0             8
+became: stored                                                  50            20             8             4            82
+odd: landed                                                342,564       347,006       251,613       263,051     1,204,234
+odd: lost                                                        0             0             0             0             0
+odd: lost, not marked so                                         0             0             0             0             0
+odd: not marked delivered                                        0             0             0             0             0
+odd: region changed owner on the way                           113            53            17            17           200
+odd: region the buyer's throughout                         342,451       346,953       251,596       263,034     1,204,034
+region changed owner on the way                                113            53            17            17           200
+settled money                                           346,064.07    246,599.35    170,478.51     30,460.85    793,602.78
+
+countries founded during the game (run, index, first week, treasury at the end; sum of all, sum of the first six)
+  0_3_2 6 W4155 7,200; 146,582,788, 146,575,584
+  I5_3_2 6 W4394 7,200; 163,976,834, 163,969,616
+  G_3_2 6 W6654 7,200; 143,242,741, 143,235,536
+  I+G_3_2 6 W5505 7,200; 128,871,417, 128,864,216
+
+loads for a store that landed 40+ weeks after the week expected when they left: 4969, [(50, 160), (48, 154), (51, 153), (52, 149), (47, 133), (49, 131), (45, 127), (46, 125)] (weeks, loads)
+
+the good of a load in ownership (game good id) and in slips (store index): {'same load, same good': 188, 'not in slips: civil good, no store': 12}
+old/0_3_2.npz -> new/0_3_2.npz: 48 columns, all the same
+old/I5_3_2.npz -> new/I5_3_2.npz: 48 columns, all the same
+old/G_3_2.npz -> new/G_3_2.npz: 48 columns, all the same
+old/I+G_3_2.npz -> new/I+G_3_2.npz: 48 columns, all the same

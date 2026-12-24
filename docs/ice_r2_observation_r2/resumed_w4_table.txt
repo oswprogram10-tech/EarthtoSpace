@@ -1,0 +1,18 @@
+                                                                 0           all
+files                                                            1             1
+became: all over the limit                                       1             1
+became: market                                                  18            18
+became: part over the limit                                      7             7
+became: stored                                                  49            49
+odd: landed                                                  1,336         1,336
+odd: lost                                                        0             0
+odd: lost, not marked so                                         0             0
+odd: not marked delivered                                        0             0
+odd: owner when it left unknown                                 75            75
+odd: region the buyer's throughout                           1,261         1,261
+owner when it left unknown                                      75            75
+settled money                                         2,324,824.77  2,324,824.77
+
+countries founded during the game (run, index, first week, treasury at the end; sum of all, sum of the first six)
+
+the good of a load in ownership (game good id) and in slips (store index): {'not in slips: civil good, no store': 18, 'not in slips: left before it was watched': 57}
