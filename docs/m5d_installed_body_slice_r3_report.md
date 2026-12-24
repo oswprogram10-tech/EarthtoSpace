@@ -99,7 +99,16 @@
   - R2의 "포함" 판정은 이것을 못 봤다.
   - 도구가 모든 OS에서 같은 LF 바이트를 쓰도록 고치고, 크기 유지 시험을 하나 추가했다(시험 171개).
   - 게임·자기 검사 코드 문제는 아니다.
-CI_PENDING
+- 고친 뒤 `43d4cb4`:
+  - CI(run 51496970115): **8/8 성공**.
+  - Installer foundation(run 51496972904): **2/2 성공**.
+    - Linux: 926 통과 / 12 건너뜀. native 그리기 시험도 CI Linux(EGL)에서 통과.
+    - Windows: 912 통과 / 27 건너뜀. 패키지 파일 486개.
+      - 일반 패키지: GLB 0, 커널 0, staged 205개. 합성 복사본을 돌린 뒤에도 원래 패키지는 그대로.
+      - 실제 Windows EXE 검사표 19줄: **19 PASS**. 그리기 8줄은 GL 3.3이 없어 native NOT_RUN(종료 3)이고, 통과로 세지 않는다.
+      - fallback 정확 목록 일치: junction 폴더, **ADS `lod0.glb:ets-extra:$DATA`**, 별칭, EXE 옆 사본, manifest+파일, LOD 맞바꿈.
+      - G1~G7 종료 2, L1·L2 종료 1(아무것도 안 씀), 배포 거절은 합성 GLB 3개뿐, C1 compare(nonce·commit 포함) 통과.
+- 최종 문서 판에서 다시 돈 결과는 최종 보고에 적는다(코드는 `43d4cb4`와 같음).
 
 ## 4. 남은 문제
 - **Windows WGL 실제 그리기는 D: 실기에서만 확인된다.** GitHub Windows 실행기는 OpenGL 3.3이 없어 그리기 줄이 NOT_RUN(종료 3)이고, 통과로 세지 않는다. R2 독립 검수에서는 실제 WGL로 24/25가 통과했다. R3 판정으로 다시 돌려 달라.
