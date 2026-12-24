@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+1836 취업자·실업자 분리 설계안 R1(2026-12-25, 문서만, 채택·구현 아님): **ETS-M5B-UNEMPLOYMENT-SPLIT-DESIGN-R1**(브랜치 `m5b/unemployment-split-design-r1`, main #83 `7f7f2ba` 위, 문서 `docs/m5b_unemployment_split_design_r1.md`). 일자리 밖의 96%는 가구원·자급 농민이 섞인 "구성 미상"이라 실업자로 세면 안 되고, 일자리를 잃고 같은 주에 돌아오지 못한 사람은 50년에 48명뿐. 제안은 일자리 가구/실업/일자리 밖 세 집단을 인구 행으로 나누는 것이며, 가구원 수와 일자리 밖 인구의 생계가 먼저 정해져야 함. 1836 일자리 배치가 1957 시설 구조를 줄인 것이라 직종 구성과 어긋남(일자리당 인구: 농민 94, 기술자 3). 다음 추천은 코드 없는 자료 조사.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.
