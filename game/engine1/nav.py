@@ -208,8 +208,8 @@ class Navigator:
         """With ``t_s``: only bodies the scene places at that instant (``Scene.drawn``)."""
         v = view or self.current
         sc = self.scene
-        if v.level == SYSTEM:
-            return [View(BODY, b) for b in sc.children(sc.star)]
+        if v.level == SYSTEM:  # P1 R2: Pluto without a place now is neither marked nor opened (the planets always are)
+            return [View(BODY, b) for b in sc.children(sc.star) if t_s is None or sc.drawn(b, t_s)]
         if v.level == BODY:
             out = [View(BODY, b) for b in sc.children(v.focus) if t_s is None or sc.drawn(b, t_s)]
             out += [View(SITE, s) for s in sorted(sc.sites) if sc.sites[s].body == v.focus]

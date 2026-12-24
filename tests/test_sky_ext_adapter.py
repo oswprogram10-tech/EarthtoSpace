@@ -614,7 +614,8 @@ def test_file_with_many_segments_in_several_summary_records(tmp_path):
 # ------------------------------------------------------------------------------------------- scope and tool
 def test_only_the_switched_satellite_path_of_the_dated_sky_uses_the_extended_sky():
     # Until S32 runtime R1 no game file used it. Now exactly one does: game/engine1/adapters/dated_sky.py, inside
-    # functions only (never at import), constructing ExtendedSky once, for the 19 moons, behind a default-off switch.
+    # functions only (never at import), constructing ExtendedSky exactly twice, each behind its own default-off switch:
+    # once for the 19 moons and once for Pluto and Charon only (M5-D 1.0 dated bodies P1).
     import ast
 
     users = []
@@ -630,10 +631,11 @@ def test_only_the_switched_satellite_path_of_the_dated_sky_uses_the_extended_sky
     top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
     assert not [n for n in top if "ext_provider" in ast.unparse(n)]  # importing the page never loads it
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func) == "ExtendedSky"]
-    assert len(calls) == 1 and ast.unparse(calls[0]).endswith("bodies=SATELLITES)")
+    assert sorted(ast.unparse(c).rsplit("bodies=", 1)[-1] for c in calls) == ["PLUTO_SYSTEM)", "SATELLITES)"]
     from game.engine1.adapters import dated_sky as D
 
     assert D.SATELLITES_DEFAULT_ON is False and len(D.SATELLITES) == 19
+    assert D.PLUTO_DEFAULT_ON is False and D.PLUTO_SYSTEM == ("pluto", "charon")
     assert set(D.SATELLITES) == {b["body_id"] for b in CAT["bodies"] if b["orbit"]["center_naif_id"] in (4, 5, 6, 7, 8)}
     assert not [p for p in ROOT.rglob("*.bsp") if ".git" not in p.parts]
 

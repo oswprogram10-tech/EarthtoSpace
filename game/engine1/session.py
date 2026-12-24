@@ -144,6 +144,16 @@ class ExploreSession:
             return [f"날짜 위치 없는 천체 {len(self.unsupported())}개는 그리지 않음(날짜 정보 참고)"]
         body = sc.sites[v.focus].body if v.level == SITE else v.focus
         rate = sc.spin_rate_deg_day(body)
+        if body in D.PLUTO_SYSTEM and not sc.drawn(body, t):  # P1 R2: no place now (the view steps back at once)
+            return [f"{sc.bodies[body].label}: 그리지 않음 · {sc.moon_reason(body, t) or '위치 없음'}"]
+        if body in D.PLUTO_SYSTEM and body in inst.ext:  # Pluto / Charon (their own switch): plu060 + pck00011
+            if not D.moon_has_rotation(inst, body):
+                return D.pluto_lines(inst, body, sc.source.pluto.sky)
+            lon, lat = D.subsolar(inst, body)
+            return ([f"자전 {360.0 / abs(rate):,.3f}일 · {D.pole_note(inst, body, rate)}",
+                     f"태양 직하점 {abs(lat):.1f}°{'N' if lat >= 0 else 'S'} {abs(lon):.1f}°{'E' if lon >= 0 else 'W'}"
+                     " (IAU 근사 자전 · 위상 오차 공개값 없음)"]
+                    + D.pluto_lines(inst, body, sc.source.pluto.sky) + self._hidden_moons_line(body))
         if body in inst.ext:  # a moon (satellite switch on): its own sources; no facing side without its rotation
             if not D.moon_has_rotation(inst, body):
                 return D.moon_lines(inst, body)
@@ -179,20 +189,26 @@ class ExploreSession:
         """In a planet's view: which of its moons are not drawn now and why (satellite switch on only)."""
         sc, t = self.scene, self.t_s
         why: dict[str, list[str]] = {}
-        for k in getattr(sc, "moons", list)():
+        for k in _extra_bodies(sc):
             if sc.bodies[k].orbit_parent == planet and not sc.drawn(k, t):
                 why.setdefault(sc.moon_reason(k, t), []).append(sc.bodies[k].label)
         return [f"위성 {len(v)}개 그리지 않음({', '.join(v)}) · {r}" for r, v in why.items()]
 
     def drawn_moons(self) -> list[str]:
-        """Labels of the moons drawn at ``t_s`` (only with the satellite switch on)."""
+        """Labels of the moons drawn at ``t_s`` (only with the satellite switch on), then Pluto and Charon when drawn
+        (only with the Pluto-system switch on)."""
         sc = self.scene
-        return [sc.bodies[k].label for k in getattr(sc, "moons", list)() if sc.drawn(k, self.t_s)]
+        return [sc.bodies[k].label for k in _extra_bodies(sc) if sc.drawn(k, self.t_s)]
 
     def unsupported(self) -> list[str]:
         shown = set(self.drawn_moons())
         return [n for k, v in self.spec.get("no_dated_position", {}).items() if not k.startswith("_") for n in v
                 if n not in shown]
+
+    def pluto_switch_on(self) -> bool:
+        """The Pluto-system switch is on (its page block and its date-dependent lines are shown)."""
+        src = getattr(self.scene, "source", None)
+        return src is not None and getattr(src, "pluto", None) is not None and src.pluto.state != D.SAT_OFF
 
     def sky_report(self) -> str:
         """The full list behind the "날짜 정보" button: source, approximations, what has no dated position."""
@@ -202,6 +218,11 @@ class ExploreSession:
                  *D.status_lines(self.scene.source, state, self.start_year, self.labels, self.unsupported(),
                                  self.drawn_moons()), ""]
         lines += [*D.satellite_file_lines(self.scene.source.satellites), *self._moon_report(), ""]
+        if self.scene.source.pluto.state != D.SAT_OFF:  # off (default): the page text stays byte for byte as before
+            lines += [*D.pluto_file_lines(self.scene.source.pluto), *self._moon_report(pluto=True)]
+            if getattr(self.scene, "pluto_system", list)():
+                lines += [f"  {x}" for x in D.PLUTO_LIMITS_KO]
+            lines.append("")
         if why:
             lines.append("지금은 기존 도식입니다. 행성 배치·자전·햇빛·달 위상은 실제 날짜와 관계없습니다.")
             if state == D.NO_DATA:
@@ -226,10 +247,11 @@ class ExploreSession:
                   "이 화면은 표시 전용이며 경제·52주 달력·저장 파일을 바꾸지 않습니다."]
         return "\n".join(lines)
 
-    def _moon_report(self) -> list[str]:
-        """One line per moon of the scene: drawn with its source, or why not (only with the satellite switch on)."""
+    def _moon_report(self, pluto: bool = False) -> list[str]:
+        """One line per moon of the scene (or per Pluto-system body with ``pluto``): drawn with its source, or why not
+        (only with its switch on)."""
         sc, t = self.scene, self.t_s
-        moons = getattr(sc, "moons", list)()
+        moons = getattr(sc, "pluto_system" if pluto else "moons", list)()
         inst = sc.sky(t) if moons else None
         out = []
         for k in moons:
@@ -237,7 +259,8 @@ class ExploreSession:
             if why:
                 out.append(f"  {sc.bodies[k].label}: 그리지 않음 · {why}")
             else:
-                out.append(f"  {sc.bodies[k].label}: " + " · ".join(D.moon_lines(inst, k)))
+                lines = D.pluto_lines(inst, k, sc.source.pluto.sky) if pluto else D.moon_lines(inst, k)
+                out.append(f"  {sc.bodies[k].label}: " + " · ".join(lines))
         return out
 
     def face_parent(self) -> bool:
@@ -286,6 +309,11 @@ class ExploreSession:
 
     def breadcrumb(self) -> list[str]:
         return [self.label(v) for v in self.nav.stack]
+
+
+def _extra_bodies(scene) -> list[str]:
+    """The bodies a switch adds to the dated scene (19 moons, then Pluto and Charon), in that order."""
+    return [*getattr(scene, "moons", list)(), *getattr(scene, "pluto_system", list)()]
 
 
 __all__ = ["ExploreSession", "SYSTEM", "BODY", "SITE", "View"]

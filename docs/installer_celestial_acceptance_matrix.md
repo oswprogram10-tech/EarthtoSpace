@@ -162,6 +162,29 @@ python tools/ci_celestial_acceptance.py --replay D:\ETS-accept\out\<경우>.json
   - 예: `jup365.bsp`를 뺀 폴더에 `sat-missing:mar099.bsp`를 넣으면 종료 코드 1이어야 한다.
 - `EARTHTOSPACE_SELFTEST_SKY_CASE`를 주지 않으면 예전 자가 시험 그대로다. 커널 폴더 둘이 모두 있을 때만 위성 단계를 돌린다.
 
+### 4-1. 명왕성·카론 행 (Pluto/Charon P1 R2, 따로 있는 행)
+
+위 A1~G1은 숫자(0·10·29·25 등)와 검사를 **그대로** 둔다. 대신 이 행들은 이제 `EARTHTOSPACE_SKY_PLUTO`가 꺼져 있어야 한다.
+켜진 채 A2·A3 등을 돌리면 종료 코드 1이고, "pluto-<경우> 행을 쓰라"는 이유가 나온다(29를 31로 몰래 바꾸지 않는다).
+
+명왕성 행 공통 변수: `EARTHTOSPACE_SKY_PLUTO=1`, `EARTHTOSPACE_SKY_PLUTO_DIR`=공식 `plu060.bsp`가 든 폴더(135,207,936 B, 게임이 내려받지 않음).
+
+| # | 경우 | 추가 환경 변수 | 기대 |
+|---|---|---|---|
+| P1 | `pluto-base` | A2 + 명왕성 변수(위성 스위치 없음) | 네 날짜 모두 **12**개. 위성 `OFF`. 명왕성 원본 `OPEN`, `plu060.bsp` `ok` |
+| P2 | `pluto-full` | A3 + 명왕성 변수 | 네 날짜 모두 **31**개. 개요의 궤도선 9개(각 2점 이상), 목표 9개(명왕성 포함) |
+| P3 | `pluto-sat-missing:jup365.bsp` | B1 + 명왕성 변수 | **27**개(31 − 갈릴레이 위성 4개) |
+| P4 | `pluto-sat-rejected:<파일>` | B2 방식 + 명왕성 변수 | 31 − 그 파일의 위성 수 |
+| P5 | `pluto-missing` | A3 + 명왕성 스위치, 명왕성 폴더는 `plu060.bsp`가 **없는** 빈 복사 폴더 | **29**개. 명왕성·카론 이유 "plu060 파일 없음". 개요 궤도선 **8**개(빈 선 없음), 명왕성 목표·표시 없음. 창이 닫히지 않음 |
+| P6 | `pluto-rejected` | P5인데 `plu060.bsp`를 같은 크기로 1바이트 바꾼 **복사본** | 29개. 이유 "plu060 파일 검사 실패(손상되었거나 다른 파일)" |
+
+- 네 날짜(1836-01-01, 1957-10-04, 2035-01-01, 2100-12-31)마다 명왕성·카론의 근거 단어는 `predicted`다. 화면 문구는
+  1836·1957은 "과거 방향 역산(궤도 해의 관측 구간 1978-01-01 이전…)", 2035·2100은 "예측(궤도 해 작성 이후)"이어야 한다
+  (`pluto.dates[].wording`이 backward·backward·forecast·forecast).
+- 판정은 3-1과 같다: `python tools\ci_celestial_acceptance.py --replay <보고서> --case pluto-full ...`. 명왕성 행은
+  보고서에 `pluto` 칸이 하나 더 있고, 옛 행에는 없다.
+- 소스 실행으로 공식 파일에서 만든 여섯 행의 기록: `tests/data/pluto_r2_sky_cases.json`(EXE 기록 아님, 개수·상태·문구만).
+
 ## 5. 설치된 자료 짝이 커밋된 바이트와 같은지 (원본 바이트 그대로 비교)
 
 JSON을 다시 쓰지 않고, 줄바꿈도 바꾸지 않은 원본 바이트로 비교한다.

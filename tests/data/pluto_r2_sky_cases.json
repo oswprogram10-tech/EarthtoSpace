@@ -1,0 +1,1441 @@
+{
+ "_note": "sky_case sections written by build/installer_selftest._step_sky_case from this checkout's SOURCE (not a frozen EXE) with the official DE440 set, the five satellite kernels and plu060.bsp on a developer machine; counts, states and Korean texts only, no file bytes and no folder path",
+ "cases": {
+  "pluto-base": {
+   "case": "pluto-base",
+   "kernel_dir_set": true,
+   "satellite_dir_set": false,
+   "satellite_switch": false,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OFF",
+   "satellite_reason": "꺼짐(기본값) · 위성 19개는 그리지 않음",
+   "satellite_files": {},
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "ok"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "98bd7850e9524ac7516d70c1f3ff7c65061101c57c77f9b1932724653a5e2ffe",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 12,
+     "moons_drawn": 0,
+     "moon_reasons": {},
+     "evidence": {},
+     "body_evidence": {}
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 12,
+     "moons_drawn": 0,
+     "moon_reasons": {},
+     "evidence": {},
+     "body_evidence": {}
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 12,
+     "moons_drawn": 0,
+     "moon_reasons": {},
+     "evidence": {},
+     "body_evidence": {}
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 12,
+     "moons_drawn": 0,
+     "moon_reasons": {},
+     "evidence": {},
+     "body_evidence": {}
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  },
+  "pluto-full": {
+   "case": "pluto-full",
+   "kernel_dir_set": true,
+   "satellite_dir_set": true,
+   "satellite_switch": true,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OPEN",
+   "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+   "satellite_files": {
+    "jup365.bsp": "ok",
+    "mar099.bsp": "ok",
+    "nep098_part-1.bsp": "ok",
+    "pck00011.tpc": "ok",
+    "sat441.bsp": "ok",
+    "ura184_part-3.bsp": "ok"
+   },
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "ok"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "9eb82064d6b32c8b5eb0218fb6530d994f4cd61846189f8593d55d07d77b7071",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 31,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 6,
+      "fitted_unsplit": 13
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 31,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "fitted_unsplit": 19
+     },
+     "body_evidence": {
+      "phobos": "fitted_unsplit",
+      "deimos": "fitted_unsplit",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "fitted_unsplit",
+      "ariel": "fitted_unsplit",
+      "umbriel": "fitted_unsplit",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "fitted_unsplit"
+     }
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 31,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 31,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  },
+  "pluto-sat-missing:jup365.bsp": {
+   "case": "pluto-sat-missing:jup365.bsp",
+   "kernel_dir_set": true,
+   "satellite_dir_set": true,
+   "satellite_switch": true,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OPEN",
+   "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+   "satellite_files": {
+    "jup365.bsp": "missing",
+    "mar099.bsp": "ok",
+    "nep098_part-1.bsp": "ok",
+    "pck00011.tpc": "ok",
+    "sat441.bsp": "ok",
+    "ura184_part-3.bsp": "ok"
+   },
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "ok"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "89bc5ee2b15df47a8b6cad5f2b2d91fd58ebf63dba82209b30ae08c0a7090340",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 없음",
+      "europa": "위성 커널 파일 없음",
+      "ganymede": "위성 커널 파일 없음",
+      "callisto": "위성 커널 파일 없음"
+     },
+     "evidence": {
+      "predicted": 6,
+      "fitted_unsplit": 9
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 없음",
+      "europa": "위성 커널 파일 없음",
+      "ganymede": "위성 커널 파일 없음",
+      "callisto": "위성 커널 파일 없음"
+     },
+     "evidence": {
+      "fitted_unsplit": 15
+     },
+     "body_evidence": {
+      "phobos": "fitted_unsplit",
+      "deimos": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "fitted_unsplit",
+      "ariel": "fitted_unsplit",
+      "umbriel": "fitted_unsplit",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "fitted_unsplit"
+     }
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 없음",
+      "europa": "위성 커널 파일 없음",
+      "ganymede": "위성 커널 파일 없음",
+      "callisto": "위성 커널 파일 없음"
+     },
+     "evidence": {
+      "predicted": 15
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 없음",
+      "europa": "위성 커널 파일 없음",
+      "ganymede": "위성 커널 파일 없음",
+      "callisto": "위성 커널 파일 없음"
+     },
+     "evidence": {
+      "predicted": 15
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  },
+  "pluto-sat-rejected:jup365.bsp": {
+   "case": "pluto-sat-rejected:jup365.bsp",
+   "kernel_dir_set": true,
+   "satellite_dir_set": true,
+   "satellite_switch": true,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OPEN",
+   "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+   "satellite_files": {
+    "jup365.bsp": "rejected",
+    "mar099.bsp": "ok",
+    "nep098_part-1.bsp": "ok",
+    "pck00011.tpc": "ok",
+    "sat441.bsp": "ok",
+    "ura184_part-3.bsp": "ok"
+   },
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "ok"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "backward",
+       "charon": "backward"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [
+       "pluto",
+       "charon"
+      ],
+      "evidence": {
+       "pluto": "predicted",
+       "charon": "predicted"
+      },
+      "wording": {
+       "pluto": "forecast",
+       "charon": "forecast"
+      },
+      "reasons": {},
+      "overview": {
+       "orbit_lines": 9,
+       "shortest_line": 194,
+       "targets": 9,
+       "pluto_target": true,
+       "pluto_marker": true
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "2b10e7b594cb5373e8171e54318bee364d7e66c9b22ce74a1c7c76cb4c0decdd",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "europa": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "ganymede": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "callisto": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)"
+     },
+     "evidence": {
+      "predicted": 6,
+      "fitted_unsplit": 9
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "europa": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "ganymede": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "callisto": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)"
+     },
+     "evidence": {
+      "fitted_unsplit": 15
+     },
+     "body_evidence": {
+      "phobos": "fitted_unsplit",
+      "deimos": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "fitted_unsplit",
+      "ariel": "fitted_unsplit",
+      "umbriel": "fitted_unsplit",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "fitted_unsplit"
+     }
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "europa": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "ganymede": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "callisto": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)"
+     },
+     "evidence": {
+      "predicted": 15
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 27,
+     "moons_drawn": 15,
+     "moon_reasons": {
+      "io": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "europa": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "ganymede": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)",
+      "callisto": "위성 커널 파일 검사 실패(손상되었거나 다른 파일)"
+     },
+     "evidence": {
+      "predicted": 15
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  },
+  "pluto-missing": {
+   "case": "pluto-missing",
+   "kernel_dir_set": true,
+   "satellite_dir_set": true,
+   "satellite_switch": true,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OPEN",
+   "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+   "satellite_files": {
+    "jup365.bsp": "ok",
+    "mar099.bsp": "ok",
+    "nep098_part-1.bsp": "ok",
+    "pck00011.tpc": "ok",
+    "sat441.bsp": "ok",
+    "ura184_part-3.bsp": "ok"
+   },
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "missing"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 없음",
+       "charon": "plu060 파일 없음"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 없음",
+       "charon": "plu060 파일 없음"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 없음",
+       "charon": "plu060 파일 없음"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 없음",
+       "charon": "plu060 파일 없음"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "1dc916140e542edea07d91b89069847dc582a72308d32912c4c4df20d1c4f2db",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 6,
+      "fitted_unsplit": 13
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "fitted_unsplit": 19
+     },
+     "body_evidence": {
+      "phobos": "fitted_unsplit",
+      "deimos": "fitted_unsplit",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "fitted_unsplit",
+      "ariel": "fitted_unsplit",
+      "umbriel": "fitted_unsplit",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "fitted_unsplit"
+     }
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  },
+  "pluto-rejected": {
+   "case": "pluto-rejected",
+   "kernel_dir_set": true,
+   "satellite_dir_set": true,
+   "satellite_switch": true,
+   "kernel_status": {
+    "code": "READY",
+    "files": {
+     "de440.bsp": "OK",
+     "pck00011.tpc": "OK",
+     "moon_pa_de440_200625.bpc": "OK",
+     "moon_de440_250416.tf": "OK"
+    }
+   },
+   "base_reason": "",
+   "satellite_state": "OPEN",
+   "satellite_reason": "켜짐 · 공식 위성 커널을 검사함(위성마다 아래 상태)",
+   "satellite_files": {
+    "jup365.bsp": "ok",
+    "mar099.bsp": "ok",
+    "nep098_part-1.bsp": "ok",
+    "pck00011.tpc": "ok",
+    "sat441.bsp": "ok",
+    "ura184_part-3.bsp": "ok"
+   },
+   "pluto": {
+    "switch": true,
+    "dir_set": true,
+    "state": "OPEN",
+    "reason": "켜짐 · 공식 NAIF plu060을 검사함(천체마다 아래 상태)",
+    "files": {
+     "pck00011.tpc": "ok",
+     "plu060.bsp": "rejected"
+    },
+    "dates": [
+     {
+      "tdb": "1836-01-01",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 검사 실패(손상되었거나 다른 파일)",
+       "charon": "plu060 파일 검사 실패(손상되었거나 다른 파일)"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "1957-10-04",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 검사 실패(손상되었거나 다른 파일)",
+       "charon": "plu060 파일 검사 실패(손상되었거나 다른 파일)"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "2035-01-01",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 검사 실패(손상되었거나 다른 파일)",
+       "charon": "plu060 파일 검사 실패(손상되었거나 다른 파일)"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     },
+     {
+      "tdb": "2100-12-31",
+      "drawn": [],
+      "evidence": {},
+      "wording": {},
+      "reasons": {
+       "pluto": "plu060 파일 검사 실패(손상되었거나 다른 파일)",
+       "charon": "plu060 파일 검사 실패(손상되었거나 다른 파일)"
+      },
+      "overview": {
+       "orbit_lines": 8,
+       "shortest_line": 194,
+       "targets": 8,
+       "pluto_target": false,
+       "pluto_marker": false
+      }
+     }
+    ]
+   },
+   "report_text_sha256": "77b5150c9fbb489816d5bb7834280991e4f06eeef6a88119350eeba219958a9e",
+   "dates": [
+    {
+     "tdb": "1836-01-01",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 6,
+      "fitted_unsplit": 13
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "1957-10-04",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "fitted_unsplit": 19
+     },
+     "body_evidence": {
+      "phobos": "fitted_unsplit",
+      "deimos": "fitted_unsplit",
+      "io": "fitted_unsplit",
+      "europa": "fitted_unsplit",
+      "ganymede": "fitted_unsplit",
+      "callisto": "fitted_unsplit",
+      "mimas": "fitted_unsplit",
+      "enceladus": "fitted_unsplit",
+      "tethys": "fitted_unsplit",
+      "dione": "fitted_unsplit",
+      "rhea": "fitted_unsplit",
+      "titan": "fitted_unsplit",
+      "iapetus": "fitted_unsplit",
+      "miranda": "fitted_unsplit",
+      "ariel": "fitted_unsplit",
+      "umbriel": "fitted_unsplit",
+      "titania": "fitted_unsplit",
+      "oberon": "fitted_unsplit",
+      "triton": "fitted_unsplit"
+     }
+    },
+    {
+     "tdb": "2035-01-01",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    },
+    {
+     "tdb": "2100-12-31",
+     "dated_bodies": 29,
+     "moons_drawn": 19,
+     "moon_reasons": {},
+     "evidence": {
+      "predicted": 19
+     },
+     "body_evidence": {
+      "phobos": "predicted",
+      "deimos": "predicted",
+      "io": "predicted",
+      "europa": "predicted",
+      "ganymede": "predicted",
+      "callisto": "predicted",
+      "mimas": "predicted",
+      "enceladus": "predicted",
+      "tethys": "predicted",
+      "dione": "predicted",
+      "rhea": "predicted",
+      "titan": "predicted",
+      "iapetus": "predicted",
+      "miranda": "predicted",
+      "ariel": "predicted",
+      "umbriel": "predicted",
+      "titania": "predicted",
+      "oberon": "predicted",
+      "triton": "predicted"
+     }
+    }
+   ],
+   "families": {
+    "mar099.bsp": 2,
+    "jup365.bsp": 4,
+    "sat441.bsp": 7,
+    "ura184_part-3.bsp": 5,
+    "nep098_part-1.bsp": 1
+   },
+   "problems": []
+  }
+ }
+}
