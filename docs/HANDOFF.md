@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+경제 순환 연결 비교 실험 R1(2026-12-25, 별도 후보, 채택 아님): **ETS-M5B-CIRCULATION-COMPARISON-R1 — A 생산계획, B 고용·임금과 지불능력 연결, C 직종 이동을 설정을 직접 넘길 때만 켜지는 격리 실험으로 구현, 기본 꺼짐**(브랜치 `m5b/economic-circulation-comparison-r1`, main #83 `7f7f2ba` 위, PR·병합 없음, 보고서 `docs/m5b_economic_circulation_r1_report.md`). 꺼진 상태는 기준 해시 7종과 저장 파일이 main과 같음. 1836 72판 × 2,600주, 1957·2035 72판 × 1,040주, 돈·재화·원장 오류 0. A는 실패(창고 초과 74→54%지만 식량 인도 1.82→1.67), B는 같은 주 재고용 99.9→43%지만 50년 생활수준은 그대로, C는 저소득 생활수준 1.02→4.91로 가장 크지만 일자리는 늘지 않고 상위 1% 현금 비중이 46→92%로 커져 HOLD. 시설 확장은 돈 있는 수요가 이미 100% 채워져 만들지 않음. **새로 찾은 main의 기존 약점: 2035 AI 끔에서 베누의 산소·물이 1,085주에 고갈되고 인구가 약 22% 줄어든다**(B를 켜면 1,010주로 빨라짐). 남은 결정: 빈 일자리 없는 직종 이동, 임금 회복 규칙, 1836 실업 집단 분리. Windows 미검증.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.
