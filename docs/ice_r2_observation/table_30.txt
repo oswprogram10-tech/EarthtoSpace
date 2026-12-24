@@ -1,0 +1,22 @@
+                                                                 0            I5             I             G           I+G           all
+files                                                            6             6             6             6             6            30
+became: all over the limit                                      54            31             0             0            13            98
+became: market                                                   6             0             0             6             0            12
+became: part over the limit                                      3             2             0             3             0             8
+became: stored                                                  50            20             0             8             4            82
+odd: landed                                              1,383,524     1,230,211     1,258,370     1,229,716     1,078,024     6,179,845
+odd: lost                                                        0             0             0             0             0             0
+odd: lost, not marked so                                         0             0             0             0             0             0
+odd: not marked delivered                                        0             0             0             0             0             0
+odd: region changed owner on the way                           113            53             0            17            17           200
+odd: region the buyer's throughout                       1,383,411     1,230,158     1,258,370     1,229,699     1,078,007     6,179,645
+region changed owner on the way                                113            53             0            17            17           200
+settled money                                           346,064.07    246,599.35          0.00    170,478.51     30,460.85    793,602.78
+
+countries founded during the game (run, index, first week, treasury at the end; sum of all, sum of the first six)
+  0_3_2 6 W4155 7,200; 146,582,788, 146,575,584
+  I5_3_2 6 W4394 7,200; 163,976,834, 163,969,616
+  G_3_2 6 W6654 7,200; 143,242,741, 143,235,536
+  I+G_3_2 6 W5505 7,200; 128,871,417, 128,864,216
+
+loads for a store that landed 40+ weeks after the week expected when they left: 21141, [(48, 983), (50, 936), (49, 904), (47, 838), (51, 836), (52, 717), (46, 704), (53, 662)] (weeks, loads)

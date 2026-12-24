@@ -1,0 +1,201 @@
+run,cargo,sent,landed,dest,good,qty,money,buyer,owner_sent,owner_landed,stored,wasted,class,became
+0_3_2,155948,4068,4155,asteroid_ceres,48,751.5245142,33889.44275,3,3,6,751.5245142,0,region changed owner on the way,stored
+0_3_2,156610,4087,4155,asteroid_ceres,49,18.50977154,1660.474998,3,3,6,0,18.50977154,region changed owner on the way,all over the limit
+0_3_2,156580,4086,4155,asteroid_ceres,49,6.094967613,554.5384357,3,3,6,0,6.094967613,region changed owner on the way,all over the limit
+0_3_2,156472,4083,4155,asteroid_ceres,49,211.4914175,10694.65198,3,3,6,0,211.4914175,region changed owner on the way,all over the limit
+0_3_2,156723,4090,4155,asteroid_ceres,51,0.1048024726,36.30284999,3,3,6,0.1048024726,0,region changed owner on the way,stored
+0_3_2,156659,4088,4155,asteroid_ceres,49,3.508289374,164.0700612,3,3,6,0,3.508289374,region changed owner on the way,all over the limit
+0_3_2,156487,4083,4155,asteroid_ceres,49,2.662454275,128.445392,3,3,6,0,2.662454275,region changed owner on the way,all over the limit
+0_3_2,156729,4090,4155,asteroid_ceres,49,2.841714393,133.0470955,3,3,6,0,2.841714393,region changed owner on the way,all over the limit
+0_3_2,156799,4092,4155,asteroid_ceres,51,0.1024723478,35.51251001,3,3,6,0.1024723478,0,region changed owner on the way,stored
+0_3_2,156696,4089,4155,asteroid_ceres,49,3.157460436,148.8575131,3,3,6,0,3.157460436,region changed owner on the way,all over the limit
+0_3_2,158499,4149,4155,asteroid_ceres,36,0.002014160156,0.07483843374,3,3,6,0,0,region changed owner on the way,market
+0_3_2,155920,4067,4156,asteroid_ceres,49,226.1149439,11466.74922,3,3,6,0,226.1149439,region changed owner on the way,all over the limit
+0_3_2,155926,4067,4156,asteroid_ceres,49,25,1204.649609,3,3,6,0,25,region changed owner on the way,all over the limit
+0_3_2,156652,4088,4156,asteroid_ceres,51,0.1309806237,45.35745109,3,3,6,0.1309806237,0,region changed owner on the way,stored
+0_3_2,156654,4088,4156,asteroid_ceres,49,20.34859669,959.4069074,3,3,6,0,20.34859669,region changed owner on the way,all over the limit
+0_3_2,156689,4089,4156,asteroid_ceres,51,0.1171649855,40.57831605,3,3,6,0.1171649855,0,region changed owner on the way,stored
+0_3_2,156691,4089,4156,asteroid_ceres,49,22.38345636,1054.147138,3,3,6,0,22.38345636,region changed owner on the way,all over the limit
+0_3_2,156481,4083,4156,asteroid_ceres,49,12.63487758,599.2024084,3,3,6,0,12.63487758,region changed owner on the way,all over the limit
+0_3_2,156725,4090,4156,asteroid_ceres,49,24.62180199,1159.01668,3,3,6,0,24.62180199,region changed owner on the way,all over the limit
+0_3_2,156588,4086,4156,asteroid_ceres,49,16.81702206,793.5376072,3,3,6,0,16.81702206,region changed owner on the way,all over the limit
+0_3_2,156619,4087,4156,asteroid_ceres,49,18.49872426,872.5274048,3,3,6,0,18.49872426,region changed owner on the way,all over the limit
+0_3_2,156591,4086,4156,asteroid_ceres,49,3.54372664,141.1502538,3,3,6,0,3.54372664,region changed owner on the way,all over the limit
+0_3_2,156622,4087,4156,asteroid_ceres,49,3.898099304,182.6987142,3,3,6,0,3.898099304,region changed owner on the way,all over the limit
+0_3_2,156835,4093,4156,asteroid_ceres,51,0.09164932914,31.77151996,3,3,6,0.09164932914,0,region changed owner on the way,stored
+0_3_2,156801,4092,4156,asteroid_ceres,49,16,754.405922,3,3,6,0,16,region changed owner on the way,all over the limit
+0_3_2,156763,4091,4156,asteroid_ceres,49,27.08398219,1275.702897,3,3,6,0,27.08398219,region changed owner on the way,all over the limit
+0_3_2,156837,4093,4156,asteroid_ceres,49,16,754.4636596,3,3,6,0,16,region changed owner on the way,all over the limit
+0_3_2,156872,4094,4156,asteroid_ceres,51,0.08196606742,28.42485871,3,3,6,0.08196606742,0,region changed owner on the way,stored
+0_3_2,156806,4092,4156,asteroid_ceres,49,2.301788658,109.4766197,3,3,6,0,2.301788658,region changed owner on the way,all over the limit
+0_3_2,156874,4094,4156,asteroid_ceres,49,16,754.8146803,3,3,6,0,16,region changed owner on the way,all over the limit
+0_3_2,156767,4091,4156,asteroid_ceres,49,2.557542954,120.0542964,3,3,6,0,2.557542954,region changed owner on the way,all over the limit
+0_3_2,156877,4094,4156,asteroid_ceres,51,0.808186289,281.0082084,3,3,6,0.808186289,0,region changed owner on the way,stored
+0_3_2,156842,4093,4156,asteroid_ceres,49,2.071609792,97.10719785,3,3,6,0,2.071609792,region changed owner on the way,all over the limit
+0_3_2,156878,4094,4156,asteroid_ceres,49,1.864448813,87.56376952,3,3,6,0,1.864448813,region changed owner on the way,all over the limit
+0_3_2,156908,4095,4156,asteroid_ceres,49,16,756.2939678,3,3,6,0,16,region changed owner on the way,all over the limit
+0_3_2,156679,4088,4156,asteroid_ceres,49,4.707364374,210.7952561,3,3,6,0,4.707364374,region changed owner on the way,all over the limit
+0_3_2,156944,4096,4156,asteroid_ceres,49,16,873.4972624,3,3,6,0,16,region changed owner on the way,all over the limit
+0_3_2,158529,4150,4156,asteroid_ceres,36,7.357046288,271.5314326,3,3,6,0,0,region changed owner on the way,market
+0_3_2,157013,4098,4156,asteroid_ceres,51,0.5302510242,184.610017,3,3,6,0.5302510242,0,region changed owner on the way,stored
+0_3_2,156642,4087,4156,asteroid_ceres,49,4.706135313,211.0410319,3,3,6,0,4.706135313,region changed owner on the way,all over the limit
+0_3_2,156506,4083,4156,asteroid_ceres,49,3.828088362,173.0208194,3,3,6,0,3.828088362,region changed owner on the way,all over the limit
+0_3_2,156949,4096,4156,asteroid_ceres,49,1.510203539,71.13832554,3,3,6,0,1.510203539,region changed owner on the way,all over the limit
+0_3_2,156913,4095,4156,asteroid_ceres,49,1.678003932,78.93393715,3,3,6,0,1.678003932,region changed owner on the way,all over the limit
+0_3_2,156984,4097,4156,asteroid_ceres,49,1.359183185,64.10883294,3,3,6,0,1.359183185,region changed owner on the way,all over the limit
+0_3_2,156751,4090,4156,asteroid_ceres,49,4.693165955,209.738143,3,3,6,0,4.693165955,region changed owner on the way,all over the limit
+0_3_2,157492,4115,4156,asteroid_ceres,52,301.5,76785.17535,3,3,6,301.5,0,region changed owner on the way,stored
+0_3_2,156789,4091,4156,asteroid_ceres,49,4.709973032,210.3763067,3,3,6,0,4.709973032,region changed owner on the way,all over the limit
+0_3_2,156827,4092,4156,asteroid_ceres,49,4.959093518,221.4585661,3,3,6,0,4.959093518,region changed owner on the way,all over the limit
+0_3_2,156862,4093,4156,asteroid_ceres,49,5.433584396,242.6824113,3,3,6,0,5.433584396,region changed owner on the way,all over the limit
+0_3_2,156898,4094,4156,asteroid_ceres,49,5.95686468,266.1854696,3,3,6,0,5.95686468,region changed owner on the way,all over the limit
+0_3_2,156933,4095,4156,asteroid_ceres,49,6.529761853,292.0336078,3,3,6,0,6.529761853,region changed owner on the way,all over the limit
+0_3_2,156969,4096,4156,asteroid_ceres,49,7.161315263,320.6641784,3,3,6,0,7.161315263,region changed owner on the way,all over the limit
+0_3_2,157001,4097,4156,asteroid_ceres,49,7.853734609,352.2138678,3,3,6,0,7.853734609,region changed owner on the way,all over the limit
+0_3_2,157379,4110,4156,asteroid_ceres,51,18,5688.650144,3,3,6,18,0,region changed owner on the way,stored
+0_3_2,157406,4111,4156,asteroid_ceres,51,3,948.1642162,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157435,4112,4156,asteroid_ceres,51,3,948.2544862,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157463,4113,4156,asteroid_ceres,51,3,948.3775471,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157520,4115,4156,asteroid_ceres,51,6,1897.428693,3,3,6,6,0,region changed owner on the way,stored
+0_3_2,157607,4118,4156,asteroid_ceres,51,3,949.4119845,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157548,4116,4156,asteroid_ceres,51,3,948.9236982,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158130,4136,4156,asteroid_ceres,51,3,954.5057063,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157635,4119,4156,asteroid_ceres,51,3,949.6855597,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157578,4117,4156,asteroid_ceres,51,3,949.1571171,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157722,4122,4156,asteroid_ceres,51,6,1901.179771,3,3,6,6,0,region changed owner on the way,stored
+0_3_2,157664,4120,4156,asteroid_ceres,51,3,949.9750081,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157748,4123,4156,asteroid_ceres,51,3,950.9094285,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157827,4126,4156,asteroid_ceres,51,3,951.8815308,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157775,4124,4156,asteroid_ceres,51,3,951.233129,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157800,4125,4156,asteroid_ceres,51,3,951.5581015,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157854,4127,4156,asteroid_ceres,51,3,952.2006963,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157943,4130,4156,asteroid_ceres,51,3,953.1072926,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157970,4131,4156,asteroid_ceres,51,3,953.3848564,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158188,4138,4156,asteroid_ceres,51,3,954.8064702,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157885,4128,4156,asteroid_ceres,51,3,952.5129947,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,157915,4129,4156,asteroid_ceres,51,3,952.8159621,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158160,4137,4156,asteroid_ceres,51,3,954.667458,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158005,4132,4156,asteroid_ceres,51,3,953.6467151,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158034,4133,4156,asteroid_ceres,51,3,953.891135,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158066,4134,4156,asteroid_ceres,51,3,954.1165979,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158098,4135,4156,asteroid_ceres,51,3,954.3218096,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,156657,4088,4157,asteroid_ceres,51,1.244245979,433.4800582,3,3,6,1.244245979,0,region changed owner on the way,stored
+0_3_2,158561,4151,4157,asteroid_ceres,36,7.413506222,272.4313331,3,3,6,0,0,region changed owner on the way,market
+0_3_2,156982,4097,4157,asteroid_ceres,51,0.5891678047,205.5443045,3,3,6,0.5891678047,0,region changed owner on the way,stored
+0_3_2,156716,4090,4158,asteroid_ceres,56,243,47764.15967,3,3,6,198,45,region changed owner on the way,part over the limit
+0_3_2,156728,4090,4158,asteroid_ceres,51,1.007839243,350.3607812,3,3,6,1.007839243,0,region changed owner on the way,stored
+0_3_2,156694,4089,4158,asteroid_ceres,51,1.119821381,390.4619564,3,3,6,1.119821381,0,region changed owner on the way,stored
+0_3_2,156804,4092,4158,asteroid_ceres,51,0.9977608507,347.4758835,3,3,6,0.9977608507,0,region changed owner on the way,stored
+0_3_2,158597,4152,4158,asteroid_ceres,36,5.910731983,215.4576469,3,3,6,0,0,region changed owner on the way,market
+0_3_2,156754,4091,4159,asteroid_ceres,51,159,58030.07794,3,3,6,95.0736916,63.9263084,region changed owner on the way,part over the limit
+0_3_2,158634,4153,4159,asteroid_ceres,36,6.949533358,252.0427359,3,3,6,0,0,region changed owner on the way,market
+0_3_2,156840,4093,4159,asteroid_ceres,51,0.8979847656,313.0447692,3,3,6,0,0.8979847656,region changed owner on the way,all over the limit
+0_3_2,156911,4095,4159,asteroid_ceres,51,0.7273676601,253.1701975,3,3,6,0,0.7273676601,region changed owner on the way,all over the limit
+0_3_2,156947,4096,4159,asteroid_ceres,51,0.6546308941,228.1083699,3,3,6,0,0.6546308941,region changed owner on the way,all over the limit
+0_3_2,158673,4154,4160,asteroid_ceres,36,6.859614541,247.502063,3,3,6,0,0,region changed owner on the way,market
+0_3_2,156681,4088,4160,asteroid_ceres,51,1.624773397,535.8175912,3,3,6,1.624773397,0,region changed owner on the way,stored
+0_3_2,156715,4089,4160,asteroid_ceres,51,1.763013633,581.3155248,3,3,6,1.375226603,0.3877870305,region changed owner on the way,part over the limit
+0_3_2,156753,4090,4160,asteroid_ceres,51,1.887358284,622.2433765,3,3,6,0,1.887358284,region changed owner on the way,all over the limit
+0_3_2,157207,4104,4160,asteroid_ceres,51,36.51856297,12077.07805,3,3,6,0,36.51856297,region changed owner on the way,all over the limit
+0_3_2,157973,4132,4160,asteroid_ceres,56,126,24816.53478,3,3,6,0,126,region changed owner on the way,all over the limit
+0_3_2,158381,4145,4160,asteroid_ceres,51,3,982.0697542,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158326,4143,4160,asteroid_ceres,51,3,984.2626886,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158353,4144,4160,asteroid_ceres,51,3,983.1596588,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158300,4142,4160,asteroid_ceres,51,3,985.3709608,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158217,4139,4160,asteroid_ceres,51,3,988.6498476,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158246,4140,4160,asteroid_ceres,51,3,987.5721204,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158273,4141,4160,asteroid_ceres,51,3,986.4766639,3,3,6,0,3,region changed owner on the way,all over the limit
+0_3_2,158412,4146,4161,asteroid_ceres,51,3,981.0008651,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158446,4147,4162,asteroid_ceres,51,3,979.9608258,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158481,4148,4163,asteroid_ceres,51,3,978.9573503,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158511,4149,4164,asteroid_ceres,51,3,977.997969,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158543,4150,4165,asteroid_ceres,51,3,977.0899666,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158578,4151,4166,asteroid_ceres,51,3,976.2403218,3,3,6,3,0,region changed owner on the way,stored
+0_3_2,158613,4152,4167,asteroid_ceres,51,3,975.455649,3,3,6,3,0,region changed owner on the way,stored
+I5_3_2,186955,4372,4423,asteroid_ceres,49,2.694889809,100.6384579,3,3,6,2.694889809,0,region changed owner on the way,stored
+I5_3_2,187583,4386,4423,asteroid_ceres,49,133.3922617,6672.160648,3,3,6,133.3922617,0,region changed owner on the way,stored
+I5_3_2,186830,4369,4423,asteroid_ceres,49,366.5320435,23814.94964,3,3,6,366.5320435,0,region changed owner on the way,stored
+I5_3_2,186791,4368,4423,asteroid_ceres,52,248.9780552,86615.9544,3,3,6,248.9780552,0,region changed owner on the way,stored
+I5_3_2,187500,4384,4423,asteroid_ceres,49,2.609138526,122.7008176,3,3,6,2.609138526,0,region changed owner on the way,stored
+I5_3_2,187141,4376,4423,asteroid_ceres,49,2.478133954,98.72823436,3,3,6,2.478133954,0,region changed owner on the way,stored
+I5_3_2,187543,4385,4423,asteroid_ceres,49,1.793062011,89.06292686,3,3,6,1.793062011,0,region changed owner on the way,stored
+I5_3_2,186960,4372,4423,asteroid_ceres,51,1.059778957,344.3507053,3,3,6,1.059778957,0,region changed owner on the way,stored
+I5_3_2,187046,4374,4423,asteroid_ceres,51,0.8584209551,279.2613452,3,3,6,0.8584209551,0,region changed owner on the way,stored
+I5_3_2,187758,4390,4423,asteroid_ceres,49,1.89253721,109.010359,3,3,6,1.89253721,0,region changed owner on the way,stored
+I5_3_2,187237,4378,4423,asteroid_ceres,51,0.5632099886,183.9179508,3,3,6,0.5632099886,0,region changed owner on the way,stored
+I5_3_2,187002,4373,4423,asteroid_ceres,51,0.9538010612,310.0926804,3,3,6,0.9538010612,0,region changed owner on the way,stored
+I5_3_2,187289,4379,4423,asteroid_ceres,51,0.5068889898,165.7192209,3,3,6,0.5068889898,0,region changed owner on the way,stored
+I5_3_2,187193,4377,4423,asteroid_ceres,51,0.6257888762,206.4498692,3,3,6,0.6257888762,0,region changed owner on the way,stored
+I5_3_2,187240,4378,4423,asteroid_ceres,51,0.5632099886,207.0049907,3,3,6,0.5632099886,0,region changed owner on the way,stored
+I5_3_2,187715,4389,4423,asteroid_ceres,49,1.824344574,104.6351342,3,3,6,1.824344574,0,region changed owner on the way,stored
+I5_3_2,187853,4392,4423,asteroid_ceres,49,1.277332194,74.15191415,3,3,6,1.277332194,0,region changed owner on the way,stored
+I5_3_2,186805,4368,4423,asteroid_ceres,52,56.31070126,14005.93706,3,3,6,56.31070126,0,region changed owner on the way,stored
+I5_3_2,187334,4380,4424,asteroid_ceres,56,243,47063.77835,3,3,6,42,201,region changed owner on the way,part over the limit
+I5_3_2,187098,4375,4424,asteroid_ceres,51,0.7725788596,251.7507056,3,3,6,0.7725788596,0,region changed owner on the way,stored
+I5_3_2,187147,4376,4424,asteroid_ceres,51,0.6953209736,227.9006441,3,3,6,0.6953209736,0,region changed owner on the way,stored
+I5_3_2,187714,4389,4424,asteroid_ceres,51,151.3626623,55011.24494,3,3,6,87.76547599,63.59718633,region changed owner on the way,part over the limit
+I5_3_2,187197,4377,4424,asteroid_ceres,51,0.6257888762,220.8802082,3,3,6,0,0.6257888762,region changed owner on the way,all over the limit
+I5_3_2,187294,4379,4424,asteroid_ceres,51,0.5068889898,178.4546525,3,3,6,0,0.5068889898,region changed owner on the way,all over the limit
+I5_3_2,186966,4372,4424,asteroid_ceres,51,1.059778957,372.3399228,3,3,6,0,1.059778957,region changed owner on the way,all over the limit
+I5_3_2,187102,4375,4424,asteroid_ceres,51,0.7725788596,271.2877391,3,3,6,0,0.7725788596,region changed owner on the way,all over the limit
+I5_3_2,187051,4374,4424,asteroid_ceres,51,0.8584209551,314.7816355,3,3,6,0,0.8584209551,region changed owner on the way,all over the limit
+I5_3_2,186877,4370,4424,asteroid_ceres,51,1.308369083,424.7340086,3,3,6,0,1.308369083,region changed owner on the way,all over the limit
+I5_3_2,187009,4373,4424,asteroid_ceres,51,0.9538010612,335.9201764,3,3,6,0,0.9538010612,region changed owner on the way,all over the limit
+I5_3_2,186918,4371,4424,asteroid_ceres,51,1.177532174,382.4223224,3,3,6,0,1.177532174,region changed owner on the way,all over the limit
+I5_3_2,187153,4376,4424,asteroid_ceres,51,0.6953209736,244.7710978,3,3,6,0,0.6953209736,region changed owner on the way,all over the limit
+I5_3_2,186834,4369,4424,asteroid_ceres,51,1.453743425,471.7666455,3,3,6,0,1.453743425,region changed owner on the way,all over the limit
+I5_3_2,187365,4380,4424,asteroid_ceres,51,1.302788505,429.189123,3,3,6,0,1.302788505,region changed owner on the way,all over the limit
+I5_3_2,187403,4381,4424,asteroid_ceres,51,1.16974957,385.6837122,3,3,6,0,1.16974957,region changed owner on the way,all over the limit
+I5_3_2,187490,4383,4424,asteroid_ceres,51,0.9429814063,311.4513175,3,3,6,0,0.9429814063,region changed owner on the way,all over the limit
+I5_3_2,186923,4371,4424,asteroid_ceres,51,1.177532174,412.7814482,3,3,6,0,1.177532174,region changed owner on the way,all over the limit
+I5_3_2,187445,4382,4424,asteroid_ceres,51,1.050273512,346.5872636,3,3,6,0,1.050273512,region changed owner on the way,all over the limit
+I5_3_2,187534,4384,4424,asteroid_ceres,51,0.8466338584,279.8733506,3,3,6,0,0.8466338584,region changed owner on the way,all over the limit
+I5_3_2,187663,4387,4424,asteroid_ceres,51,0.612673202,203.0551145,3,3,6,0,0.612673202,region changed owner on the way,all over the limit
+I5_3_2,186882,4370,4424,asteroid_ceres,51,1.308369083,479.1210281,3,3,6,0,1.308369083,region changed owner on the way,all over the limit
+I5_3_2,187575,4385,4424,asteroid_ceres,51,0.7601170103,251.4920442,3,3,6,0,0.7601170103,region changed owner on the way,all over the limit
+I5_3_2,187618,4386,4424,asteroid_ceres,51,0.6824299213,225.983037,3,3,6,0,0.6824299213,region changed owner on the way,all over the limit
+I5_3_2,186800,4368,4424,asteroid_ceres,51,1.384729528,486.1035083,3,3,6,0,1.384729528,region changed owner on the way,all over the limit
+I5_3_2,186840,4369,4424,asteroid_ceres,51,1.453743425,511.4156509,3,3,6,0,1.453743425,region changed owner on the way,all over the limit
+I5_3_2,187706,4388,4424,asteroid_ceres,51,0.5500387761,182.4467914,3,3,6,0,0.5500387761,region changed owner on the way,all over the limit
+I5_3_2,186994,4372,4424,asteroid_ceres,51,0.1325857502,43.65754346,3,3,6,0,0.1325857502,region changed owner on the way,all over the limit
+I5_3_2,187322,4379,4424,asteroid_ceres,51,1.450924299,477.6031603,3,3,6,0,1.450924299,region changed owner on the way,all over the limit
+I5_3_2,187223,4377,4424,asteroid_ceres,51,1.748422248,574.6588463,3,3,6,0,1.748422248,region changed owner on the way,all over the limit
+I5_3_2,187131,4375,4424,asteroid_ceres,51,0.9096550119,299.9671491,3,3,6,0,0.9096550119,region changed owner on the way,all over the limit
+I5_3_2,187035,4373,4424,asteroid_ceres,51,0.4193271752,138.1444177,3,3,6,0,0.4193271752,region changed owner on the way,all over the limit
+I5_3_2,187273,4378,4424,asteroid_ceres,51,1.615863204,531.4825568,3,3,6,0,1.615863204,region changed owner on the way,all over the limit
+I5_3_2,187080,4374,4424,asteroid_ceres,51,0.6773944576,223.2534101,3,3,6,0,0.6773944576,region changed owner on the way,all over the limit
+I5_3_2,187183,4376,4424,asteroid_ceres,51,1.609358053,528.6426307,3,3,6,0,1.609358053,region changed owner on the way,all over the limit
+G_3_2,189278,6648,6654,asteroid_ceres,49,213.8509799,4556.758262,3,3,6,213.8509799,0,region changed owner on the way,stored
+G_3_2,189284,6648,6654,asteroid_ceres,36,3.45945829,123.0771681,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189297,6649,6655,asteroid_ceres,49,192.4658819,4134.111754,3,3,6,192.4658819,0,region changed owner on the way,stored
+G_3_2,189302,6649,6655,asteroid_ceres,36,4.58675859,164.0213416,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189315,6650,6656,asteroid_ceres,49,211.7124701,4588.200386,3,3,6,211.7124701,0,region changed owner on the way,stored
+G_3_2,189320,6650,6656,asteroid_ceres,36,4.983799739,179.1798036,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189333,6651,6657,asteroid_ceres,49,232.8837171,5095.726446,3,3,6,232.8837171,0,region changed owner on the way,stored
+G_3_2,189338,6651,6657,asteroid_ceres,36,5.179741286,187.4470483,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189355,6652,6658,asteroid_ceres,49,256.1720888,5662.807363,3,3,6,168.0869512,88.08513759,region changed owner on the way,part over the limit
+G_3_2,189361,6652,6658,asteroid_ceres,36,4.651464247,169.3228722,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189376,6653,6659,asteroid_ceres,49,281.7892976,6296.181495,3,3,6,16,265.7892976,region changed owner on the way,part over the limit
+G_3_2,189381,6653,6659,asteroid_ceres,36,5.283544999,193.5032811,3,3,6,0,0,region changed owner on the way,market
+G_3_2,189159,6642,6724,asteroid_ceres,49,93.46983893,5947.187561,3,3,6,93.46983893,0,region changed owner on the way,stored
+G_3_2,189216,6645,6724,asteroid_ceres,49,245.5739561,13120.14914,3,3,6,245.5739561,0,region changed owner on the way,stored
+G_3_2,189291,6649,6725,asteroid_ceres,49,194.4099817,9580.624947,3,3,6,194.4099817,0,region changed owner on the way,stored
+G_3_2,189348,6652,6771,asteroid_ceres,56,243,47574.80827,3,3,6,9,234,region changed owner on the way,part over the limit
+G_3_2,189349,6652,6772,asteroid_ceres,51,168,62905.40358,3,3,6,168,0,region changed owner on the way,stored
+I+G_3_2,171679,5490,5505,asteroid_ceres,56,3,577.1001469,3,3,6,3,0,region changed owner on the way,stored
+I+G_3_2,171702,5491,5506,asteroid_ceres,56,3,576.1537918,3,3,6,3,0,region changed owner on the way,stored
+I+G_3_2,171728,5492,5507,asteroid_ceres,56,3,575.2700959,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171750,5493,5508,asteroid_ceres,56,3,574.4555889,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171775,5494,5509,asteroid_ceres,56,3,573.7163343,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171776,5494,5509,asteroid_ceres,51,30,11123.54437,3,3,6,30,0,region changed owner on the way,stored
+I+G_3_2,171797,5495,5510,asteroid_ceres,56,3,572.9990893,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171820,5496,5511,asteroid_ceres,56,3,572.4263502,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171843,5497,5512,asteroid_ceres,56,3,571.9437824,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171869,5498,5513,asteroid_ceres,56,3,571.5551315,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171892,5499,5514,asteroid_ceres,56,3,570.9065575,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171915,5500,5515,asteroid_ceres,56,3,570.7082258,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171939,5501,5516,asteroid_ceres,56,3,570.6109234,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171967,5502,5517,asteroid_ceres,56,3,570.6155845,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,171992,5503,5518,asteroid_ceres,56,3,570.722404,3,3,6,0,3,region changed owner on the way,all over the limit
+I+G_3_2,172015,5504,5519,asteroid_ceres,51,30,10747.18859,3,3,6,30,0,region changed owner on the way,stored
+I+G_3_2,172016,5504,5519,asteroid_ceres,56,3,570.9308362,3,3,6,0,3,region changed owner on the way,all over the limit

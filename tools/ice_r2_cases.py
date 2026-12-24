@@ -25,6 +25,7 @@ DRONES = 9
 
 def cases(path: Path) -> list[dict]:
     z = np.load(path)
+    treasury = z["treasury_each"] if "treasury_each" in z.files else z["treasury"]
     names, keys = [str(x) for x in z["regions"]], [str(x) for x in z["bldg_key"]]
     out = []
     for base, w, by_ice, _f in collapses(z, range(6, 14)):
@@ -50,7 +51,7 @@ def cases(path: Path) -> list[dict]:
             "wasted": whole["wasted"], "paid": whole["paid"], "paid_for_wasted": whole["paid_for_wasted"],
             "drone_floor_weeks": int((z["stock"][span, r, DRONES] <= floor).sum()), "drone_asked": float(z["ask"][span, r, DRONES].sum()),
             "drone_got": float(z["got"][span, r, DRONES].sum()), "drones_on_way": float(z["flying"][at, r, DRONES]),
-            "treasury_low": float(z["treasury"][span, int(z["owner"][at, r])].min()), "levels": int(z["levels"][at, plant].sum()),
+            "treasury_low": float(np.nanmin(treasury[span, int(z["owner"][at, r])])), "levels": int(z["levels"][at, plant].sum()),
             "levels_start": int(z["levels"][0, plant].sum()),
         })
     return out

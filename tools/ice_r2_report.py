@@ -81,8 +81,8 @@ def one(path: Path) -> dict:
     out |= {"ai_orders": len(orders), "ai_orders_three": sum(o[2] in three for o in orders), "ai_orders_space": sum(o[2] in space for o in orders)}
     r = Counter(z["refused"][:, 2].tolist())
     out |= {"g_asked": len(z["refused"]), "g_gap": r[1], "g_now": r[2], "g_cash": r[3]}
-    t = z["treasury"]
-    out |= {"treasury_end": float(t[-1].sum()), "treasury_min": float(t.min()), "broke_country_weeks": int((t <= 1.0).sum()),
+    t = z["treasury_each"] if "treasury_each" in z.files else z["treasury"]  # files of before the follow-up lack countries founded later
+    out |= {"treasury_end": float(np.nansum(t[-1])), "treasury_min": float(np.nanmin(t)), "broke_country_weeks": int((t <= 1.0).sum()),
             "space_people_end": float(z["people"][-1, space].sum()), "world_people_end": float(z["people"][-1].sum()),
             "space_deaths": float(z["deaths"][:, space].sum()), "space_wages": float(z["wages"][:, space].sum(1).mean()),
             "money_drift": float(z["money"][-1] / z["money"][0] - 1), "ms_week": 1000 * float(z["spent"][20:].mean()), "odd": str(z["odd"])}
