@@ -1,4 +1,4 @@
-"""TEST-ONLY installed body slice R2 (build/body_slice_selftest.py, tools/body_slice_fixture.py, tools/stage_body_slice_test.py).
+"""TEST-ONLY installed body slice R2/R3 (build/body_slice_selftest.py, tools/body_slice_fixture.py, tools/stage_body_slice_test.py).
 
 A synthetic Ceres at the canonical installed paths of a disposable copy: exact pinned files, isolated mode, the registry's
 own checks while drawing, fixed and automatic levels drawn natively, and the game's own model path untouched."""
@@ -203,7 +203,7 @@ def test_every_damage_is_refused_and_the_copy_restores_exactly(copy, kind):
     if not expect:
         pytest.skip(f"this host cannot make {kind} (Windows-only or case-insensitive)")
     problems = _check(copy)
-    assert any(expect in p for p in problems), problems
+    assert sorted(problems) == sorted(expect), problems  # R3: exactly the expected problems, nothing more or less
     assert T.restore(copy, pristine) == [] and _check(copy) == []
 
 
@@ -372,6 +372,11 @@ GATE_CASES = {
     "gate-other": ({S.ENV_SLICE: "ETS-M5D-BODY-SLICE-SYNTH-02"}, f"{S.ENV_SLICE} must be exactly"),
     "render-yes": ({S.ENV_RENDER: "yes"}, f"{S.ENV_RENDER} must be exactly 1"),
     "expect-in-draw": ({S.ENV_EXPECT: "x"}, "exactly for case fallback"),
+    "expect-empty-in-draw": ({S.ENV_EXPECT: ""}, "exactly for case fallback"),
+    # R3 (independent review 2): only the exact mode values; nothing is stripped or case-folded
+    **{f"mode-{n}": ({S.ENV_MODE: v}, "must be one of") for n, v in (
+        ("spaces-both", " draw "), ("space-after", "draw "), ("space-before", " draw"), ("tab", "\tdraw"),
+        ("newline", "draw\n"), ("upper", "Draw"), ("empty", ""), ("off-spaces", " off "), ("fallback-spaces", " fallback "))},
     "no-user-data": ({"EARTHTOSPACE_USER_DATA": None}, "isolated user-data folder"),
     **{f"mixed-{k}": ({k: "1"}, "mixed settings") for k in (
         "ETS_M5D_BODY_ASSETS", "EARTHTOSPACE_BODY_ASSET_DIR", "EARTHTOSPACE_BODY_ASSET_MANIFEST", "EARTHTOSPACE_SELFTEST_SKY_CASE",
@@ -391,7 +396,15 @@ def test_off_needs_both_switches_unset_and_fallback_needs_its_reason(copy, tmp_p
     assert S.gate_problems(_env(copy, tmp_path, "off"), "off", copy) == []
     assert S.gate_problems(_env(copy, tmp_path, "off", **{S.ENV_RENDER: "1"}), "off", copy)
     assert S.gate_problems(_env(copy, tmp_path, "fallback"), "fallback", copy)
-    assert S.gate_problems(_env(copy, tmp_path, "fallback", **{S.ENV_EXPECT: "modified"}), "fallback", copy) == []
+    ok = json.dumps(["missing file: assets/bodies/glb/ceres/lod1.glb"])
+    assert S.gate_problems(_env(copy, tmp_path, "fallback", **{S.ENV_EXPECT: ok}), "fallback", copy) == []
+
+
+@pytest.mark.parametrize("raw", ["modified", "", "[]", "{}", '{"a": 1}', '["x", "x"]', '[" x"]', '["x "]', '[""]', "[1]",
+                                 '"x"', '[["x"]]', '["x", {"a": 1}]'])
+def test_the_fallback_expectation_is_an_exact_list(copy, tmp_path, raw):
+    probs = S.gate_problems(_env(copy, tmp_path, "fallback", **{S.ENV_EXPECT: raw}), "fallback", copy)
+    assert any(S.ENV_EXPECT in x for x in probs), probs
 
 
 def test_user_data_and_package_must_be_apart(copy, tmp_path):
@@ -497,7 +510,9 @@ def _run(copy, tmp_path, mode, name, **kw):
     rep, result = Rep(), {}
     env = _env(copy, tmp_path, mode, EARTHTOSPACE_USER_DATA=str(tmp_path / f"ud-{name}"), **kw)
     code = S.run(env, rep, result, install_dir=copy, app_root=copy / "_internal", exe=copy / EXE)
-    result.update({"passed": code == 0, "exit_code": code, "checks": rep.checks})
+    # what installer_selftest.run_selftest adds around S.run in the packaged EXE
+    result.update({"nonce": env.get("EARTHTOSPACE_SELFTEST_NONCE", ""), "build": {"stage_manifest": {"source_commit": COMMIT}},
+                   "passed": code == 0, "exit_code": code, "checks": rep.checks})
     p = tmp_path / "reports" / f"{name}.json"
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps(result), encoding="utf-8")
@@ -517,21 +532,22 @@ def test_draw_off_and_fallback_through_the_selftest(gl, copy, tmp_path):
     assert code == 0, [c for c in off["checks"] if not c["ok"]]
     pristine = T.tree(copy)
     expect = T.damage(copy, "lod-swap")
-    code, fb, p3 = _run(copy, tmp_path, "fallback", "fallback", **{S.ENV_EXPECT: expect})
+    code, fb, p3 = _run(copy, tmp_path, "fallback", "fallback", **{S.ENV_EXPECT: json.dumps(list(expect))})
     assert code == 0, [c for c in fb["checks"] if not c["ok"]]
     assert T.restore(copy, pristine) == []
     assert off["game"] == draw["game"] == fb["game"]
-    assert T.compare([p1, p2, p3]) == []
+    assert fb["expected_problems"] == list(expect) and sorted(fb["slice_problems"]) == sorted(expect)
+    assert T.compare([p1, p2, p3], nonce="nonce-1", commit=COMMIT) == []
     bad = json.loads(p3.read_text())
     bad["native"]["fixed"][0]["image_sha256"] = "0" * 64
     p3.write_text(json.dumps(bad))
-    assert any("not the existing view" in x for x in T.compare([p1, p2, p3]))
-    assert any("need a draw and an off" in x for x in T.compare([p1]))
+    assert any("not the existing view" in x for x in T.compare([p1, p2, p3], nonce="nonce-1", commit=COMMIT))
+    assert any("exactly one draw and one off" in x for x in T.compare([p1], nonce="nonce-1", commit=COMMIT))
 
 
 def test_a_copy_next_to_the_exe_is_a_fallback_with_the_release_files_intact(gl, copy, tmp_path):
     expect = T.damage(copy, "twin-top")
-    code, res, _p = _run(copy, tmp_path, "fallback", "twin", **{S.ENV_EXPECT: expect})
+    code, res, _p = _run(copy, tmp_path, "fallback", "twin", **{S.ENV_EXPECT: json.dumps(list(expect))})
     assert code == 0, [c for c in res["checks"] if not c["ok"]]
     assert any(f.startswith("second copy outside the application folder: assets/") for f in res["bundle_findings"])
 
@@ -549,7 +565,7 @@ def test_a_refused_mode_reads_nothing_and_writes_no_user_data(copy, tmp_path):
 
 
 def test_the_selftest_fails_when_expectations_are_wrong(gl, copy, tmp_path):
-    code, res, _p = _run(copy, tmp_path, "fallback", "wrongfb", **{S.ENV_EXPECT: "modified"})
+    code, res, _p = _run(copy, tmp_path, "fallback", "wrongfb", **{S.ENV_EXPECT: json.dumps(["modified: x"])})
     assert code == 1  # the copy is intact: nothing to refuse
     T._flip(copy / T.GLB / S.LOD_REL[0])
     code, res, _p = _run(copy, tmp_path, "draw", "damaged-draw")
@@ -562,7 +578,8 @@ def test_no_gl_context_is_not_run_never_a_pass(copy, tmp_path, monkeypatch):
     assert code == S.EXIT_NOT_RUN and res["passed"] is False and res["native"] == {"status": "NOT_RUN", "why": "no OpenGL here"}
     code, _res, p2 = _run(copy, tmp_path, "off", "nogl-off")
     assert code == S.EXIT_NOT_RUN
-    assert T.compare([p, p2]) and T.compare([p, p2], allow_not_run=True) == []
+    assert T.compare([p, p2], nonce="nonce-1", commit=COMMIT)
+    assert T.compare([p, p2], allow_not_run=True, nonce="nonce-1", commit=COMMIT) == []
 
 
 def test_the_ci_runs_the_matrix_on_the_windows_package_and_keeps_it_unchanged():
@@ -580,3 +597,190 @@ def test_the_matrix_cli_refuses_unknown_damage_rows(tmp_path, capsys):
     if os.name != "nt":
         assert T.main(["damage", "--copy", str(tmp_path), "--kind", "ads"]) == 3  # NOT_RUN: no NTFS streams here
         assert "NOT_RUN" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------------------------- R3: judging (independent review)
+def test_a_second_problem_beside_the_expected_damage_fails_the_fallback_row(copy, tmp_path):
+    """Review finding 1: LOD1 missing AND an unexpected file was a passed fallback row. Only the one expected state passes."""
+    expect = T.damage(copy, "missing-lod1")
+    extra = copy / T.GLB / S.BODY / "notes.txt"
+    extra.write_bytes(b"x")
+    code, res, _p = _run(copy, tmp_path, "fallback", "compound", **{S.ENV_EXPECT: json.dumps(list(expect))})
+    chk = {c["name"]: c for c in res["checks"]}
+    assert code == 1 and chk[S.CHECK_EXPECTED]["ok"] is False, res["checks"]
+    assert sorted(res["slice_problems"]) == sorted([*expect, "unexpected file: assets/bodies/glb/ceres/notes.txt"])
+    assert res["native"]["status"] == "NOT_RUN"
+    extra.unlink()  # the single expected state again: the same expectation now matches exactly
+    code, res, _p = _run(copy, tmp_path, "fallback", "single", **{S.ENV_EXPECT: json.dumps(list(expect))})
+    assert {c["name"]: c["ok"] for c in res["checks"]}[S.CHECK_EXPECTED] is True
+
+
+@pytest.mark.parametrize("second", ["byte-lod0", "notice-edit", "extra-body", "alias-name", "twin-top", "size-lod2"])
+def test_two_damages_at_once_never_match_either_expectation(copy, second):
+    a, b = T.damage(copy, "missing-lod1"), T.damage(copy, second)
+    problems = _check(copy)
+    assert sorted(problems) == sorted(a + b)
+    assert sorted(problems) != sorted(a) and sorted(problems) != sorted(b)
+
+
+def test_a_subset_of_the_expected_problems_fails_too(copy, tmp_path):
+    expect = T.damage(copy, "lod-swap")  # two problems; expecting only one of them is not the exact state
+    code, res, _p = _run(copy, tmp_path, "fallback", "subset", **{S.ENV_EXPECT: json.dumps([expect[0]])})
+    assert code == 1 and {c["name"]: c["ok"] for c in res["checks"]}[S.CHECK_EXPECTED] is False
+
+
+@pytest.mark.parametrize("mode", [" draw ", "draw ", " off", "Fallback", "DRAW"])
+def test_a_padded_or_cased_mode_is_refused_before_anything_is_read(copy, tmp_path, mode):
+    """Review finding 2: ' draw ' ran as draw. Exact mode values only; the refusal reads nothing and writes no user data."""
+    code, res, _p = _run(copy, tmp_path, "draw", "padded", **{S.ENV_MODE: mode})
+    assert code == 2 and "must be one of" in res["checks"][-1]["detail"]
+    assert res["case"] == mode and "native" not in res and "game" not in res and not (tmp_path / "ud-padded").exists()
+
+
+# A complete, valid report set built by hand (no GL needed): the independent compare must accept it, and each single defect
+# the review found (and the neighbouring ones) must be refused.
+NONCE, H = "nonce-r3", ("e" * 64, "f" * 64, "1" * 64, "2" * 64)
+
+
+def _sha_of(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _native(case: str) -> dict:
+    draw = case == "draw"
+    ex = [_sha_of(f"existing-{i}") for i in range(3 + len(S.AUTO_PATH))]
+    near = _sha_of("near")
+    fixed = [{"level": k, "selector": "forced (model_view.FORCE): fixed level, not automatic", "lod": S.glb_lod(k) if draw else None,
+              "drawn": draw, "image_sha256": _sha_of(f"lod{k}") if draw else ex[k], "existing_view_sha256": ex[k]} for k in range(3)]
+    auto = [{"step": i, "distance_radii": d, "level": w, "selector": "automatic (frame.BODY_LOD_PX with hysteresis)",
+             "lod": S.glb_lod(w) if draw else None, "drawn": draw,
+             "image_sha256": (near if w == 2 else _sha_of(f"auto{i}")) if draw else ex[3 + i], "existing_view_sha256": ex[3 + i]}
+            for i, (d, w) in enumerate(S.AUTO_PATH)]
+    nat = {"status": "RUN", "fixed": fixed, "automatic": auto, "automatic_changes": 4}
+    if draw:
+        nat.update({"reads": 3, "expiry": {"drawn": False, "model": False, "same_as_existing_view": True, "live_keys": 0}})
+    return nat
+
+
+def _report(case: str, expected=None) -> dict:
+    need, nf, na = S.required_checks(case, True)
+    names = sorted(need) + [f"{S.CHECK_FIXED}{k}: x" for k in range(nf)] + [f"{S.CHECK_AUTO}{i} (x)" for i in range(na)]
+    r = {"selftest": S.SCHEMA, "case": case, "slice_id": S.SLICE_ID, "body": S.BODY, "frozen": True, "position": "catalogue",
+         "executable_sha256": H[0], "stage_manifest_sha256": H[1], "marker_sha256": H[2], "nonce": NONCE,
+         "build": {"stage_manifest": {"source_commit": COMMIT}}, "paths": {}, "game_path": {"ceres_levels": [False] * 3},
+         "game": {"state_hash": "s", "save_sha256": H[3], "week": 3}, "native": _native(case), "passed": True, "exit_code": 0,
+         "checks": [{"name": n, "ok": True, "detail": ""} for n in names],
+         "bundle_findings": sorted(S.bundle_lines(S.slice_rels())), "slice_problems": []}
+    if case == "draw":
+        r["credits"] = {S.BODY: S.CREDIT}
+    if case == "fallback":
+        r.update({"expected_problems": list(expected), "slice_problems": list(expected), "bundle_findings": ["x assets/bodies/"]})
+    return r
+
+
+def _write(tmp_path: Path, reps: dict) -> list[Path]:
+    out = []
+    for name, r in reps.items():
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps(r), encoding="utf-8")
+        out.append(p)
+    return out
+
+
+def _good():
+    return {"D1-draw": _report("draw"), "O1-off": _report("off"),
+            "F-missing-lod1": _report("fallback", ["missing file: assets/bodies/glb/ceres/lod1.glb"])}
+
+
+def test_compare_accepts_a_complete_valid_report_set(tmp_path):
+    assert T.compare(_write(tmp_path, _good()), nonce=NONCE, commit=COMMIT) == []
+
+
+def _drop_auto_step(r):
+    del r["native"]["automatic"][3]
+
+
+def _drop_auto_picture(r):
+    del r["native"]["automatic"][2]["image_sha256"]
+
+
+COMPARE_DEFECTS = {
+    # review finding 3a: a failed detailed check under a report that says passed
+    "detail-check-failed": ("D1-draw", lambda r: r["checks"][0].update(ok=False), "detailed checks failed"),
+    "detail-check-failed-fallback": ("F-missing-lod1", lambda r: r["checks"][-1].update(ok=False), "detailed checks failed"),
+    "detail-ok-not-bool": ("O1-off", lambda r: r["checks"][0].update(ok=1), "checks missing or malformed"),
+    "required-check-missing": ("D1-draw", lambda r: r.update(checks=[c for c in r["checks"] if c["name"] != S.CHECK_EXPIRY]),
+                               "required checks missing"),
+    "check-twice": ("O1-off", lambda r: r["checks"].append(dict(r["checks"][0])), "listed twice"),
+    # review finding 3b: nonce mismatch
+    "nonce-other": ("O1-off", lambda r: r.update(nonce="other"), "nonce"),
+    "nonce-empty": ("D1-draw", lambda r: r.update(nonce=""), "nonce"),
+    "commit-other": ("F-missing-lod1", lambda r: r["build"]["stage_manifest"].update(source_commit="b" * 40), "build commit"),
+    # review finding 3c: automatic render records missing
+    "auto-step-missing": ("D1-draw", _drop_auto_step, "automatic record is incomplete"),
+    "auto-all-missing": ("D1-draw", lambda r: r["native"].update(automatic=[]), "automatic record is incomplete"),
+    "auto-key-missing": ("D1-draw", lambda r: r["native"].pop("automatic"), "records missing"),
+    "auto-picture-missing": ("D1-draw", _drop_auto_picture, "lacks its pictures"),
+    "auto-off-missing": ("O1-off", lambda r: r["native"].update(automatic=r["native"]["automatic"][:-1]), "incomplete"),
+    "auto-fallback-missing": ("F-missing-lod1", lambda r: r["native"].pop("automatic"), "records missing"),
+    "auto-check-missing": ("D1-draw", lambda r: r.update(checks=[c for c in r["checks"] if not c["name"].startswith(S.CHECK_AUTO + "6")]),
+                           "automatic-step checks"),
+    "auto-not-drawn": ("D1-draw", lambda r: r["native"]["automatic"][5].update(drawn=False), "expected LOD at every step"),
+    "reentry-other-picture": ("D1-draw", lambda r: r["native"]["automatic"][6].update(image_sha256="3" * 64), "re-entry"),
+    "reads-missing": ("D1-draw", lambda r: r["native"].pop("reads"), "reads"),
+    "expiry-missing": ("D1-draw", lambda r: r["native"].pop("expiry"), "expiry"),
+    "fixed-missing": ("D1-draw", lambda r: r["native"].update(fixed=r["native"]["fixed"][:2]), "fixed levels"),
+    # neighbours: exact fields, exact expected problems, the same identity everywhere
+    "field-missing": ("O1-off", lambda r: r.pop("marker_sha256"), "required fields missing"),
+    "credits-missing": ("D1-draw", lambda r: r.pop("credits"), "required fields missing"),
+    "expected-missing": ("F-missing-lod1", lambda r: r.pop("expected_problems"), "required fields missing"),
+    "fallback-extra-problem": ("F-missing-lod1", lambda r: r["slice_problems"].append("unexpected file: x"), "exactly the expected"),
+    "draw-slice-problem": ("D1-draw", lambda r: r["slice_problems"].append("x"), "not exactly the staged release set"),
+    "exe-differs": ("O1-off", lambda r: r.update(executable_sha256="4" * 64), "executable_sha256 differs"),
+    "save-differs": ("F-missing-lod1", lambda r: r["game"].update(save_sha256="4" * 64), "game differs"),
+    "passed-exit-mismatch": ("O1-off", lambda r: r.update(exit_code=1), "not a passed"),
+    "game-path-ceres": ("O1-off", lambda r: r["game_path"].update(ceres_levels=[True, False, False]), "ceres level"),
+    "schema-old": ("D1-draw", lambda r: r.update(selftest="ets-body-slice-selftest/2"), "not a ets-body-slice-selftest/3"),
+    "case-padded": ("D1-draw", lambda r: r.update(case=" draw "), "not a ets-body-slice-selftest/3"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(COMPARE_DEFECTS))
+def test_compare_refuses_each_single_defect(tmp_path, name):
+    row, change, why = COMPARE_DEFECTS[name]
+    reps = _good()
+    change(reps[row])
+    problems = T.compare(_write(tmp_path, reps), nonce=NONCE, commit=COMMIT)
+    assert any(why in x for x in problems), problems
+
+
+def test_compare_needs_exactly_one_draw_and_one_off_and_this_runs_nonce(tmp_path):
+    good = _good()
+    two = {**good, "D2-draw": _report("draw")}
+    assert any("exactly one draw" in x for x in T.compare(_write(tmp_path, two), nonce=NONCE, commit=COMMIT))
+    paths = _write(tmp_path, good)
+    assert any("nonce" in x for x in T.compare(paths, nonce="another-run", commit=COMMIT))
+    assert T.compare(paths, nonce="", commit=COMMIT) and T.compare(paths, nonce=NONCE, commit="abc")
+
+
+def test_compare_with_native_not_run_still_checks_every_detail(tmp_path):
+    reps = _good()
+    for r in reps.values():
+        need, _f, _a = S.required_checks(r["case"], False)
+        r.update(native={"status": "NOT_RUN", "why": "no GL"}, passed=False, exit_code=S.EXIT_NOT_RUN,
+                 checks=[{"name": n, "ok": True, "detail": ""} for n in sorted(need)])
+    paths = _write(tmp_path, reps)
+    assert T.compare(paths, allow_not_run=True, nonce=NONCE, commit=COMMIT) == []
+    assert any("no draw report" in x for x in T.compare(paths, nonce=NONCE, commit=COMMIT))
+    reps["O1-off"]["checks"][0]["ok"] = False
+    reps["D1-draw"]["nonce"] = "x"
+    problems = T.compare(_write(tmp_path, reps), allow_not_run=True, nonce=NONCE, commit=COMMIT)
+    assert any("detailed checks failed" in x for x in problems) and any("nonce" in x for x in problems)
+
+
+def test_the_compare_cli_needs_the_nonce_and_the_commit(tmp_path, capsys):
+    paths = [str(p) for p in _write(tmp_path, _good())]
+    with pytest.raises(SystemExit):
+        T.main(["compare", *paths])
+    assert T.main(["compare", "--nonce", NONCE, "--commit", COMMIT, *paths]) == 0
+    assert T.main(["compare", "--nonce", "x", "--commit", COMMIT, *paths]) == 1

@@ -43,10 +43,49 @@ SLICE_ID = "ETS-M5D-BODY-SLICE-SYNTH-01"
 ENV_SLICE = "ETS_M5D_BODY_SLICE_TEST"
 ENV_RENDER = "ETS_M5D_BODY_RENDER"
 ENV_MODE = "EARTHTOSPACE_SELFTEST_BODY_SLICE"  # draw | fallback | off
-ENV_EXPECT = "EARTHTOSPACE_SELFTEST_BODY_SLICE_EXPECT"  # fallback: text the refusal must contain
+ENV_EXPECT = "EARTHTOSPACE_SELFTEST_BODY_SLICE_EXPECT"  # fallback: JSON list of the exact problems the damage must cause
 ENV_BUILD = "ETS_M5D_BODY_SLICE_BUILD"  # the exact build commit the caller expects (= marker = STAGE_MANIFEST)
-MODES = ("draw", "fallback", "off")
-SCHEMA = "ets-body-slice-selftest/2"
+MODES = ("draw", "fallback", "off")  # exact values only: no spaces, no other case (R3)
+
+# Check names the independent compare (tools/stage_body_slice_test.py compare) requires, per case (R3).
+CHECK_GATE = "isolated synthetic mode: exact gate, nonce, build, separate user data, no mixed settings"
+CHECK_EXPECTED = "the damaged copy is refused with exactly the expected problems, nothing more or less (existing view)"
+CHECK_INTACT = "the staged release files are intact; every bundle finding is the slice or its planted copy"
+CHECK_BUILD = "build = staged release set + exactly the synthetic files"
+CHECK_EXACT = "synthetic file set exact (pinned bytes, canonical paths, nothing else)"
+CHECK_SUPPLIER = "the registry passes all three levels and the synthetic record only"
+CHECK_CREDIT = "runtime registry credit is the synthetic test credit"
+CHECK_GAME_PATH = "the game's own model path ignores the slice (no ceres level handed out)"
+CHECK_SAVE = "representative game: save and load keep the state hash"
+CHECK_READS = "cold then warm: each of the three files read once for all fixed and automatic frames, then re-used"
+CHECK_EXPIRY = "rights expired while drawing: next recheck drops the model, the same frame is the existing view"
+CHECK_FIXED, CHECK_AUTO = "fixed level ", "automatic step "  # name prefixes: 3 fixed and len(AUTO_PATH) automatic checks
+
+
+def required_checks(case: str, native_run: bool) -> tuple[set[str], int, int]:
+    """(check names that must be present and passed, fixed-level checks, automatic-step checks) for a passed report."""
+    names = {CHECK_GATE, CHECK_GAME_PATH, CHECK_SAVE}
+    names |= {CHECK_EXPECTED, CHECK_INTACT} if case == "fallback" else {CHECK_BUILD, CHECK_EXACT}
+    if case == "draw":
+        names |= {CHECK_SUPPLIER, CHECK_CREDIT} | ({CHECK_READS, CHECK_EXPIRY} if native_run else set())
+    return names, (3 if native_run else 0), (len(AUTO_PATH) if native_run else 0)
+
+
+def parse_expected(raw) -> tuple[list[str] | None, str]:
+    """The fallback expectation: a JSON list of distinct, non-empty problem lines (exact text, nothing stripped)."""
+    if not isinstance(raw, str):
+        return None, f"{ENV_EXPECT} is not set"
+    def pairs(items):
+        raise ValueError("objects are not allowed")
+    try:
+        v = json.loads(raw, object_pairs_hook=pairs)
+    except ValueError as exc:
+        return None, f"{ENV_EXPECT} must be a JSON list of the exact expected problems ({exc})"
+    if (not isinstance(v, list) or not v or not all(isinstance(x, str) and x and x == x.strip() for x in v)
+            or len(set(v)) != len(v)):
+        return None, f"{ENV_EXPECT} must be a non-empty JSON list of distinct, exact problem lines"
+    return v, ""
+SCHEMA = "ets-body-slice-selftest/3"  # /3 (R3): fallback reports carry expected_problems (exact list)
 MARKER = "BODY_SLICE_TEST_BUILD.json"
 MARKER_SCHEMA = "ets-body-slice-test-build/1"
 MARKER_KEYS = ("schema", "test_only", "not_a_release", "slice_id", "body", "nonce", "build_commit", "exe_sha256",
@@ -245,9 +284,9 @@ def mixed_settings(env) -> list[str]:
     return [k for k in names if str(env.get(k, "")).strip()]
 
 
-def gate_problems(env, mode: str, install_dir: Path) -> list[str]:
+def gate_problems(env, mode, install_dir: Path) -> list[str]:
     out = []
-    if mode not in MODES:
+    if not isinstance(mode, str) or mode not in MODES:
         return [f"{ENV_MODE} must be one of {MODES}, got {mode!r}"]
     render, gate = env.get(ENV_RENDER), env.get(ENV_SLICE)
     if mode == "off":
@@ -258,7 +297,11 @@ def gate_problems(env, mode: str, install_dir: Path) -> list[str]:
             out.append(f"{ENV_RENDER} must be exactly 1")
         if gate != SLICE_ID:
             out.append(f"{ENV_SLICE} must be exactly {SLICE_ID}")
-    if (mode == "fallback") != bool(str(env.get(ENV_EXPECT, "")).strip()):
+    if mode == "fallback":
+        _v, why = parse_expected(env.get(ENV_EXPECT))
+        if why:
+            out.append(why)
+    elif env.get(ENV_EXPECT) is not None:
         out.append(f"{ENV_EXPECT} is set exactly for case fallback")
     mixed = mixed_settings(env)
     if mixed:
@@ -445,9 +488,9 @@ def native(rep, ms, mode: str, out: Path | None = None) -> dict:
             lod = glb_lod(k)
             if draw:
                 ok = drawn and ref is not None and ref.lod == lod and _colour_is(row, lod) and row["image_sha256"] != row["existing_view_sha256"]
-                rep.add(f"fixed level {k}: LOD{lod} at assets/bodies/glb/{LOD_REL[lod]} drawn natively in its own colour", ok, json.dumps(row))
+                rep.add(f"{CHECK_FIXED}{k}: LOD{lod} at assets/bodies/glb/{LOD_REL[lod]} drawn natively in its own colour", ok, json.dumps(row))
             else:
-                rep.add(f"fixed level {k}: the existing view, pixel for pixel", not drawn and row["image_sha256"] == row["existing_view_sha256"], json.dumps(row))
+                rep.add(f"{CHECK_FIXED}{k}: the existing view, pixel for pixel", not drawn and row["image_sha256"] == row["existing_view_sha256"], json.dumps(row))
             fixed.append(row)
         info["fixed"] = fixed
 
@@ -470,15 +513,14 @@ def native(rep, ms, mode: str, out: Path | None = None) -> dict:
                     ok = ok and row["image_sha256"] == first_near  # re-entry: the same picture as the first near frame
             else:
                 ok = ok and not drawn and row["image_sha256"] == row["existing_view_sha256"]
-            rep.add(f"automatic step {n} ({dist:g} radii, {row['projected_px']} px): engine level {want}"
+            rep.add(f"{CHECK_AUTO}{n} ({dist:g} radii, {row['projected_px']} px): engine level {want}"
                     + (f", LOD{glb_lod(want)} drawn" if draw else ", existing view"), ok, json.dumps(row))
             auto.append(row)
         info["automatic"] = auto
         info["automatic_changes"] = lod_m.body(BODY).changes
         if draw:
             info["reads"] = ms.reads - reads0
-            rep.add("cold then warm: each of the three files read once for all fixed and automatic frames, then re-used",
-                    info["reads"] == 3, str(info["reads"]))
+            rep.add(CHECK_READS, info["reads"] == 3, str(info["reads"]))
             info["expiry"] = _expire(rep, ms, render, lod_m)
     finally:
         r.release()
@@ -508,7 +550,7 @@ def _expire(rep, ms, render, lod_m) -> dict:
            "same_as_existing_view": hashlib.sha256(img.tobytes()).digest() == hashlib.sha256(base.tobytes()).digest(),
            "live_keys": len(ms.live_keys()), "status": ms.status(BODY), "registry": [w for w in why if "RIGHTS" in w]}
     ok = not drawn and not row["model"] and row["same_as_existing_view"] and row["live_keys"] == 0 and any("RIGHTS_EXPIRED" in w for w in why)
-    rep.add("rights expired while drawing: next recheck drops the model, the same frame is the existing view", ok, json.dumps(row, ensure_ascii=False))
+    rep.add(CHECK_EXPIRY, ok, json.dumps(row, ensure_ascii=False))
     return row
 
 
@@ -537,7 +579,7 @@ def game_and_save(rep, env, mode: str) -> dict:
     path = save_simulation(core, user_paths.saves_dir(env) / f"body_slice_{mode}.sgs")
     h = core.state.compute_state_hash()
     back = load_simulation(path).state.compute_state_hash()
-    rep.add("representative game: save and load keep the state hash", back == h, str(path))
+    rep.add(CHECK_SAVE, back == h, str(path))
     return {"state_hash": h, "save_sha256": _sha(path), "week": int(core.state.current_week)}
 
 
@@ -572,7 +614,7 @@ def run(env, rep, result: dict, *, install_dir: Path | None = None, app_root: Pa
 
         install_dir, app_root, exe = Path(sys.executable).resolve().parent, resolve_app_root(), Path(sys.executable)
     install_dir, app_root, exe = Path(install_dir), Path(app_root), Path(exe)
-    mode = str(env.get(ENV_MODE, "")).strip()
+    mode = env.get(ENV_MODE)  # exact: " draw " or "Draw" is refused by gate_problems, never normalised (R3)
     result.update({"selftest": SCHEMA, "case": mode, "slice_id": SLICE_ID, "body": BODY, "frozen": frozen,
                    "position": "inspection of one of the 42 catalogue bodies at 1 AU; not a dated sky position",
                    "executable_sha256": _sha(exe)})
@@ -582,7 +624,7 @@ def run(env, rep, result: dict, *, install_dir: Path | None = None, app_root: Pa
         gate += marker_problems(install_dir, env, result["executable_sha256"], manifest)
         result["stage_manifest_sha256"] = _sha(manifest)
     result["marker_sha256"] = _sha(install_dir / MARKER) if (install_dir / MARKER).is_file() else None
-    rep.add("isolated synthetic mode: exact gate, nonce, build, separate user data, no mixed settings", not gate,
+    rep.add(CHECK_GATE, not gate,
             "; ".join(gate) or f"case {mode}")
     if gate:
         return 2
@@ -593,27 +635,29 @@ def run(env, rep, result: dict, *, install_dir: Path | None = None, app_root: Pa
     problems = check(install_dir, app_root, staged)
     result["bundle_findings"], result["slice_problems"] = sorted(findings), problems
     if mode == "fallback":
-        expect = str(env[ENV_EXPECT]).strip()
-        rep.add("the damaged copy is refused with the expected reason (existing view)", any(expect in p for p in problems),
-                f"expected {expect!r}; problems {problems[:8]}")
+        expect, _why = parse_expected(env.get(ENV_EXPECT))
+        result["expected_problems"] = expect
+        # R3: exactly the one expected damage state. A second, unexpected problem (another damage at the same time) fails.
+        rep.add(CHECK_EXPECTED, sorted(problems) == sorted(expect) and len(problems) == len(expect),
+                json.dumps({"expected": expect, "problems": problems}, ensure_ascii=False)[:900])
         twin = "second copy outside the application folder: assets/"
-        rep.add("the staged release files are intact; every bundle finding is the slice or its planted copy",
+        rep.add(CHECK_INTACT,
                 bool(findings) and not any(f.startswith(("missing: ", "changed: ", "STAGE_MANIFEST")) for f in findings)
                 and all("assets/bodies/" in f or f.startswith(twin) for f in findings), "; ".join(findings)[:600])
     else:
-        rep.add("build = staged release set + exactly the synthetic files", set(findings) == want and len(findings) == len(want),
+        rep.add(CHECK_BUILD, set(findings) == want and len(findings) == len(want),
                 "; ".join(sorted(set(findings) ^ want))[:600] or f"exactly the {len(want)} slice findings")
-        rep.add("synthetic file set exact (pinned bytes, canonical paths, nothing else)", not problems, "; ".join(problems)[:600])
+        rep.add(CHECK_EXACT, not problems, "; ".join(problems)[:600])
     ms = None
     if mode == "draw" and not problems:
         ms, why = supplier(app_root)
-        rep.add("the registry passes all three levels and the synthetic record only", ms is not None, why)
+        rep.add(CHECK_SUPPLIER, ms is not None, why)
         if ms is not None:
             credit = {BODY: ms.registry.model(BODY, 2).credit}
-            rep.add("runtime registry credit is the synthetic test credit", credit == {BODY: CREDIT}, str(credit))
+            rep.add(CHECK_CREDIT, credit == {BODY: CREDIT}, str(credit))
             result["credits"] = credit
     result["game_path"] = game_path_ignores_slice(env)
-    rep.add("the game's own model path ignores the slice (no ceres level handed out)",
+    rep.add(CHECK_GAME_PATH,
             result["game_path"]["ceres_levels"] == [False, False, False] and result["game_path"]["release"] in (None, frozen),
             json.dumps(result["game_path"], ensure_ascii=False))
     result["game"] = game_and_save(rep, env, mode)

@@ -1,11 +1,11 @@
 """Make a TEST-ONLY copy of a built app with the synthetic body slice at its canonical paths, damage it on purpose, and run
-the packaged self-test matrix on it (ETS-M5D-INSTALLED-BODY-SYNTHETIC-R2). Never a release, never an installer.
+the packaged self-test matrix on it (ETS-M5D-INSTALLED-BODY-SYNTHETIC-R2, R3 judging). Never a release, never an installer.
 
   python tools/stage_body_slice_test.py stage  --dist dist/stable_app --out <new folder> --nonce <n> [--commit <sha>]
-  python tools/stage_body_slice_test.py damage --copy <staged folder> --kind <kind>        # prints the expected reason
+  python tools/stage_body_slice_test.py damage --copy <staged folder> --kind <kind>        # prints the exact expected problems
   python tools/stage_body_slice_test.py matrix --dist dist/stable_app --work <new folder> --commit <sha> [--allow-native-not-run]
                                               [--damages kind,kind,...] [--summary <file.json>]
-  python tools/stage_body_slice_test.py compare <self-test reports ...>
+  python tools/stage_body_slice_test.py compare --nonce <n> --commit <sha> [--allow-native-not-run] <self-test reports ...>
 
 * ``--dist`` is a finished PyInstaller one-folder build (the EXE, STAGE_MANIFEST.json and _internal). It is only read.
 * ``stage`` copies it to ``--out`` (new or empty, outside the repository and outside --dist), writes the five files of
@@ -113,72 +113,78 @@ def _link_dir(link: Path, target: Path) -> str:
         return f"{type(exc).__name__}: {exc}"
 
 
-def damage(copy: Path, kind: str) -> str:
-    """Apply one damage to a staged copy; -> the text the refusal must contain. '' = the host cannot make it (not run)."""
+def damage(copy: Path, kind: str) -> tuple[str, ...]:
+    """Apply one damage to a staged copy; -> the EXACT problem lines S.check must report for it, nothing more or less
+    (R3: a fallback row passes only in that one expected state). () = the host cannot make it (not run)."""
     copy = Path(copy)
     g = copy / GLB
     lod = {k: g / S.LOD_REL[k] for k in (0, 1, 2)}
     rel = {k: f"{S.GLB_ROOT}/{S.LOD_REL[k]}" for k in (0, 1, 2)}
+    size = {k: S.FILES[S.LOD_REL[k]][0] for k in (0, 1, 2)}
+    notice, manifest = f"{S.GLB_ROOT}/{S.NOTICE_REL}", f"{S.GLB_ROOT}/{S.MANIFEST_REL}"
+    pin = " is not the pinned synthetic file"
     if kind == "missing-lod1":
         lod[1].unlink()
-        return f"missing file: {rel[1]}"
+        return (f"missing file: {rel[1]}",)
     if kind == "byte-lod0":
         _flip(lod[0])
-        return f"modified: {rel[0]}"
+        return (f"modified: {rel[0]}{pin}",)
     if kind == "size-lod2":
         lod[2].write_bytes(lod[2].read_bytes() + b"\0")
-        return f"size: {rel[2]}"
+        return (f"size: {rel[2]} has {size[2] + 1} bytes, the pinned synthetic file {size[2]}",)
     if kind == "lod-swap":
         a, b = lod[0].read_bytes(), lod[2].read_bytes()
         lod[0].write_bytes(b)
         lod[2].write_bytes(a)
-        return f"size: {rel[0]}"
+        return (f"size: {rel[0]} has {size[2]} bytes, the pinned synthetic file {size[0]}",
+                f"size: {rel[2]} has {size[0]} bytes, the pinned synthetic file {size[2]}")
     if kind == "manifest-and-file":  # the file changed AND the manifest rewritten to match: the pins still refuse
         _flip(lod[1])
         m = g / S.MANIFEST_REL
         doc = json.loads(m.read_text(encoding="utf-8"))
         doc["models"][0]["lods"][1]["sha256"] = _sha(lod[1])
         m.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=True) + "\n", encoding="ascii")
-        return f"modified: {rel[1]}"
+        return (f"modified: {rel[1]}{pin}", f"modified: {manifest}{pin}")
     if kind == "notice-edit":
         p = g / S.NOTICE_REL
         p.write_bytes(p.read_bytes().replace(b"NONE:", b"DONE:"))
-        return f"modified: {S.GLB_ROOT}/{S.NOTICE_REL}"
+        return (f"modified: {notice}{pin}",)
     if kind == "extra-body":  # the synthetic bytes at another body's canonical path
         p = g / "eris" / "lod0.glb"
         p.parent.mkdir()
         p.write_bytes(lod[0].read_bytes())
-        return f"unexpected folder: {S.GLB_ROOT}/eris"
+        return (f"unexpected folder: {S.GLB_ROOT}/eris", f"unexpected file: {S.GLB_ROOT}/eris/lod0.glb")
     if kind == "alias-name":  # an 8.3-style alias next to the real file
         (g / S.BODY / "LOD0~1.GLB").write_bytes(lod[0].read_bytes())
-        return f"alias-like name: {S.GLB_ROOT}/{S.BODY}/LOD0~1.GLB"
+        return (f"alias-like name: {S.GLB_ROOT}/{S.BODY}/LOD0~1.GLB",)
     if kind == "case-twin":  # a case-sensitive file system only
         p = g / S.BODY / "LOD0.glb"
         if os.path.exists(p):
-            return ""
+            return ()
         p.write_bytes(lod[0].read_bytes())
         if not lod[0].is_file() or _sha(lod[0]) != S.FILES[S.LOD_REL[0]][1]:
-            return ""
-        return "found twice (by case)"
+            return ()
+        twin = f"{S.GLB_ROOT}/{S.BODY}/LOD0.glb"  # sorted first, so the real lod0.glb is the second name of the pair
+        return (f"unexpected file: {twin}", f"found twice (by case): {twin} and {rel[0]}", f"missing file: {rel[0]}")
     if kind == "twin-top":  # a second copy next to the EXE (outside _internal)
         p = copy / S.GLB_ROOT / S.LOD_REL[0]
         p.parent.mkdir(parents=True)
         p.write_bytes(lod[0].read_bytes())
-        return f"second copy or model file outside the canonical place: {S.GLB_ROOT}/{S.LOD_REL[0]}"
+        return (f"second copy or model file outside the canonical place: {S.GLB_ROOT}/{S.LOD_REL[0]}",)
     if kind == "linked-folder":  # the ceres folder replaced by a junction (Windows) / symlink to an identical copy outside
         outside = copy.parent / f"{copy.name}-linked-ceres"
         shutil.copytree(g / S.BODY, outside)
         shutil.rmtree(g / S.BODY)
         if _link_dir(g / S.BODY, outside):
             shutil.copytree(outside, g / S.BODY)
-            return ""
-        return f"link, junction or reparse point: {S.GLB_ROOT}/{S.BODY}"
+            return ()
+        return (f"link, junction or reparse point: {S.GLB_ROOT}/{S.BODY}",)
     if kind == "ads":  # Windows NTFS: an alternate data stream on lod0 (the main stream unchanged)
         if os.name != "nt":
-            return ""
+            return ()
         with open(f"{lod[0]}:ets-extra", "wb") as f:
             f.write(b"hidden")
-        return f"alternate data stream: {rel[0]}"
+        return (f"alternate data stream: {rel[0]}:ets-extra:$DATA",)
     raise SystemExit(f"unknown damage {kind!r}")
 
 
@@ -304,7 +310,8 @@ def matrix(dist: Path, work: Path, commit: str, allow_not_run: bool = False, dam
     for kind in damages:
         expect = damage(copy, kind)
         if expect:
-            judge(f"F-{kind}", {**gate, S.ENV_MODE: "fallback", S.ENV_EXPECT: expect}, native_ok, keep, slice_report("fallback"))
+            judge(f"F-{kind}", {**gate, S.ENV_MODE: "fallback", S.ENV_EXPECT: json.dumps(list(expect))}, native_ok, keep,
+                  slice_report("fallback"))
         else:
             rows.append({"row": f"F-{kind}", "verdict": "NOT_RUN", "problems": ["this host cannot make this damage"]})
             print(f"F-{kind}: NOT_RUN (this host cannot make it)", flush=True)
@@ -333,7 +340,7 @@ def matrix(dist: Path, work: Path, commit: str, allow_not_run: bool = False, dam
             raise SystemExit(f"the copy could not be restored after {name}: {diff[:5]}")
     rows.append(release_refusals(copy))
     reports = sorted(str(p) for p in (work / "reports").glob("[DOF]*.json") if p.is_file())
-    problems = compare([Path(p) for p in reports], allow_not_run)
+    problems = compare([Path(p) for p in reports], allow_not_run, nonce=nonce, commit=commit)
     rows.append({"row": "C1-compare", "verdict": "PASS" if not problems else "FAIL", "problems": problems})
     print(f"C1-compare: {'PASS' if not problems else 'FAIL'} " + "; ".join(problems), flush=True)
     return rows
@@ -362,46 +369,160 @@ def release_refusals(copy: Path) -> dict:
             "audit_exit": a.returncode, "allowlist_exit": b.returncode, "forbidden": forbidden, "refused": refused}
 
 
-def compare(reports: list[Path], allow_not_run: bool = False) -> list[str]:
-    """Across the draw, off and fallback reports of one copy: each passed (or, with ``allow_not_run``, every other check
-    passed and the native draw is NOT_RUN); the same EXE, state hash and save bytes; draw drew LOD2/1/0 at fixed levels
-    0/1/2 and followed the automatic path; off and every fallback drew exactly draw's existing view, frame for frame."""
+HEX64 = frozenset("0123456789abcdef")
+REPORT_KEYS = ("selftest", "case", "slice_id", "body", "frozen", "position", "executable_sha256", "stage_manifest_sha256",
+               "marker_sha256", "nonce", "build", "paths", "bundle_findings", "slice_problems", "game_path", "game", "native",
+               "passed", "exit_code", "checks")
+
+
+def _hex64(v) -> bool:
+    return isinstance(v, str) and len(v) == 64 and set(v) <= HEX64
+
+
+def _checks_problems(n: str, r: dict, native_run: bool) -> list[str]:
+    """Every check present, named once, passed (True itself); the case's required checks all there (R3)."""
+    out = []
+    checks = r.get("checks")
+    if not isinstance(checks, list) or not checks or not all(
+            isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("ok"), bool) for c in checks):
+        return [f"{n}: checks missing or malformed"]
+    names = [c["name"] for c in checks]
+    if len(set(names)) != len(names):
+        out.append(f"{n}: a check is listed twice")
+    failed = [c["name"] for c in checks if c["ok"] is not True]
+    if failed:
+        out.append(f"{n}: detailed checks failed: {failed[:4]}")
+    need, fixed, auto = S.required_checks(r.get("case"), native_run)
+    missing = sorted(need - set(names))
+    if missing:
+        out.append(f"{n}: required checks missing: {missing}")
+    if sum(x.startswith(S.CHECK_FIXED) for x in names) != fixed or sum(x.startswith(S.CHECK_AUTO) for x in names) != auto:
+        out.append(f"{n}: expected {fixed} fixed-level and {auto} automatic-step checks")
+    return out
+
+
+def _frames_problems(n: str, nat: dict, draw: bool, existing: list | None) -> list[str]:
+    """A native RUN record complete: 3 fixed levels 0/1/2 and every automatic step of S.AUTO_PATH in order, each frame with
+    its pictures; draw drew LOD 2/1/0 (fixed) and the expected automatic levels, re-entry = the first near picture; off and
+    fallback drew the existing view in every frame (= the draw report's existing views when there is one)."""
+    out = []
+    fixed, auto = nat.get("fixed"), nat.get("automatic")
+    if not isinstance(fixed, list) or not isinstance(auto, list) or not all(isinstance(x, dict) for x in fixed + auto):
+        return [f"{n}: native fixed/automatic records missing"]
+    if [x.get("level") for x in fixed] != [0, 1, 2]:
+        out.append(f"{n}: fixed levels are not exactly 0, 1, 2")
+    want = [(d, w) for d, w in S.AUTO_PATH]
+    got = [(x.get("distance_radii"), x.get("level")) for x in auto]
+    if [x.get("step") for x in auto] != list(range(len(want))) or got != want:
+        out.append(f"{n}: the automatic record is incomplete or out of order ({len(auto)} of {len(want)} steps)")
+    for x in fixed + auto:
+        if not (_hex64(x.get("image_sha256")) and _hex64(x.get("existing_view_sha256")) and isinstance(x.get("drawn"), bool)
+                and isinstance(x.get("selector"), str)):
+            out.append(f"{n}: a frame record lacks its pictures or draw flag")
+            break
+    if out:
+        return out
+    if any(not x["selector"].startswith("forced") for x in fixed) or any(not x["selector"].startswith("automatic") for x in auto):
+        out.append(f"{n}: fixed frames must be the forced selector, automatic steps the real selector")
+    if draw:
+        if [x.get("lod") for x in fixed] != [2, 1, 0] or not all(x["drawn"] for x in fixed) or len({x["image_sha256"] for x in fixed}) != 3:
+            out.append("draw: fixed levels did not draw LOD 2, 1, 0 in three different pictures")
+        if [x.get("lod") for x in auto] != [S.glb_lod(w) for _d, w in want] or not all(x["drawn"] for x in auto):
+            out.append("draw: the automatic run did not draw the expected LOD at every step")
+        if any(x["image_sha256"] == x["existing_view_sha256"] for x in fixed + auto):
+            out.append("draw: a model frame is the existing view")
+        near = [x["image_sha256"] for x, (_d, w) in zip(auto, want) if w == 2]
+        if len(set(near)) != 1:
+            out.append("draw: re-entry did not give the first near picture")
+        if nat.get("automatic_changes") != 4 or nat.get("reads") != 3:
+            out.append(f"draw: automatic changes {nat.get('automatic_changes')!r} (want 4), reads {nat.get('reads')!r} (want 3)")
+        e = nat.get("expiry") or {}
+        if not (e.get("drawn") is False and e.get("model") is False and e.get("same_as_existing_view") is True
+                and e.get("live_keys") == 0):
+            out.append("draw: the rights expiry did not fall back to the existing view")
+    else:
+        rows = fixed + auto
+        if any(x["drawn"] for x in rows) or any(x["image_sha256"] != x["existing_view_sha256"] for x in rows):
+            out.append(f"{n}: not the existing view in every frame")
+        elif existing is not None and [x["image_sha256"] for x in rows] != existing:
+            out.append(f"{n}: not the existing view of the draw report in every frame")
+    return out
+
+
+def compare(reports: list[Path], allow_not_run: bool = False, *, nonce: str, commit: str) -> list[str]:
+    """Across the draw, off and fallback reports of one copy (R3: an independent judge of the reports, not of the copy):
+    every report complete (exact required keys), this run's nonce and build commit, passed with EVERY detailed check passed
+    (with ``allow_not_run``, exit 3 and native NOT_RUN otherwise); exactly one draw and one off; the same EXE, STAGE_MANIFEST,
+    marker, state hash and save bytes; draw/off = exactly the slice, a fallback = exactly its expected problems; the native
+    records complete (3 fixed levels, every automatic step) and off/fallback frame for frame the draw report's existing view."""
     out: list[str] = []
+    if not (isinstance(nonce, str) and nonce) or not (isinstance(commit, str) and len(commit) == 40):
+        return ["compare needs this run's nonce and the exact 40-character build commit"]
     reps = {}
     for p in reports:
         try:
             reps[Path(p).name] = json.loads(Path(p).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             out.append(f"{p}: unreadable ({type(exc).__name__})")
-    for n, r in reps.items():
-        native = (r.get("native") or {}).get("status")
-        ok = r.get("passed") is True and r.get("exit_code") == 0 and native == "RUN"
-        nr = allow_not_run and r.get("exit_code") == S.EXIT_NOT_RUN and native == "NOT_RUN" and all(c["ok"] for c in r.get("checks", []))
-        if r.get("selftest") != S.SCHEMA or not (ok or nr):
-            out.append(f"{n}: not a passed body-slice self-test")
-    cases = sorted({r.get("case") for r in reps.values()})
-    if not {"draw", "off"} <= set(cases):
-        out.append(f"need a draw and an off report, got {cases}")
-    for key in ("executable_sha256", "game", "stage_manifest_sha256"):
-        if len({json.dumps(r.get(key), sort_keys=True) for r in reps.values()}) != 1:
-            out.append(f"{key} differs between the reports")
+    slice_lines = sorted(S.bundle_lines(S.slice_rels()))
+    for n, r in list(reps.items()):
+        if not isinstance(r, dict):
+            out.append(f"{n}: not a report")
+            del reps[n]
+            continue
+        need = REPORT_KEYS + {"draw": ("credits",), "fallback": ("expected_problems",)}.get(r.get("case"), ())
+        missing = [k for k in need if k not in r]
+        if missing:
+            out.append(f"{n}: required fields missing: {missing}")
+            continue
+        if r["selftest"] != S.SCHEMA or r["case"] not in S.MODES or r["slice_id"] != S.SLICE_ID or r["body"] != S.BODY:
+            out.append(f"{n}: not a {S.SCHEMA} report of {S.SLICE_ID}")
+            continue
+        if r["nonce"] != nonce:
+            out.append(f"{n}: nonce {r['nonce']!r} is not this run's")
+        build = r["build"] if isinstance(r["build"], dict) else {}
+        if (build.get("stage_manifest") or {}).get("source_commit") != commit:
+            out.append(f"{n}: build commit is not {commit}")
+        native = r["native"].get("status") if isinstance(r["native"], dict) else None
+        run_ok = r["passed"] is True and r["exit_code"] == 0 and native == "RUN"
+        nr_ok = allow_not_run and r["passed"] is False and r["exit_code"] == S.EXIT_NOT_RUN and native == "NOT_RUN"
+        if not (run_ok or nr_ok):
+            out.append(f"{n}: not a passed body-slice self-test (exit {r['exit_code']!r}, native {native!r})")
+        out += _checks_problems(n, r, native == "RUN")
+        if r["case"] == "fallback":
+            exp = r["expected_problems"]
+            if not (isinstance(exp, list) and exp and isinstance(r["slice_problems"], list)
+                    and sorted(r["slice_problems"]) == sorted(exp)):
+                out.append(f"{n}: the refusal is not exactly the expected problems")
+        elif r["slice_problems"] != [] or sorted(r["bundle_findings"] or []) != slice_lines:
+            out.append(f"{n}: the copy is not exactly the staged release set plus the synthetic files")
+        if r["case"] == "draw" and r["credits"] != {S.BODY: S.CREDIT}:
+            out.append(f"{n}: not the synthetic test credit")
+        if not isinstance(r["game_path"], dict) or r["game_path"].get("ceres_levels") != [False, False, False]:
+            out.append(f"{n}: the game's own model path handed out a ceres level")
+        g = r["game"] if isinstance(r["game"], dict) else {}
+        if not (_hex64(g.get("save_sha256")) and isinstance(g.get("state_hash"), str) and g.get("state_hash")):
+            out.append(f"{n}: the game record is incomplete")
+    cases = [r.get("case") for r in reps.values() if isinstance(r, dict)]
+    if cases.count("draw") != 1 or cases.count("off") != 1:
+        out.append(f"need exactly one draw and one off report, got {sorted(map(str, cases))}")
+    for key in ("executable_sha256", "stage_manifest_sha256", "marker_sha256", "game"):
+        vals = {json.dumps(r.get(key), sort_keys=True) for r in reps.values()}
+        if len(vals) != 1 or vals == {"null"}:
+            out.append(f"{key} differs between the reports or is missing")
     draws = [r for r in reps.values() if r.get("case") == "draw" and (r.get("native") or {}).get("status") == "RUN"]
+    existing = None
     if draws:
+        out += _frames_problems("draw", draws[0]["native"], True, None)
         nat = draws[0]["native"]
-        fixed, auto = nat.get("fixed", []), nat.get("automatic", [])
-        if [x.get("lod") for x in fixed] != [2, 1, 0] or not all(x.get("drawn") for x in fixed) or len({x.get("image_sha256") for x in fixed}) != 3:
-            out.append("draw: fixed levels did not draw LOD 2, 1, 0 in three different pictures")
-        if [x.get("level") for x in auto] != [w for _d, w in S.AUTO_PATH] or [x.get("lod") for x in auto] != [S.glb_lod(w) for _d, w in S.AUTO_PATH]:
-            out.append("draw: the automatic run did not follow the expected levels")
-        existing = [x.get("existing_view_sha256") for x in fixed + auto]
-        for n, r in reps.items():
-            nat2 = r.get("native") or {}
-            if r.get("case") in ("off", "fallback") and nat2.get("status") == "RUN":
-                rows = nat2.get("fixed", []) + nat2.get("automatic", [])
-                if [x.get("image_sha256") for x in rows] != existing or any(x.get("drawn") for x in rows):
-                    out.append(f"{n}: not the existing view of the draw report in every frame")
+        if isinstance(nat.get("fixed"), list) and isinstance(nat.get("automatic"), list):
+            existing = [x.get("existing_view_sha256") for x in nat["fixed"] + nat["automatic"] if isinstance(x, dict)]
     elif not allow_not_run:
         out.append("no draw report with the native draw run")
+    for n, r in reps.items():
+        nat2 = r.get("native") if isinstance(r, dict) else None
+        if isinstance(nat2, dict) and nat2.get("status") == "RUN" and r.get("case") in ("off", "fallback"):
+            out += _frames_problems(n, nat2, False, existing)
     return out
 
 
@@ -425,6 +546,8 @@ def main(argv=None) -> int:
     a3.add_argument("--damages", help=f"comma list of damage rows (default all: {','.join(DAMAGES)})")
     a4 = sub.add_parser("compare")
     a4.add_argument("reports", type=Path, nargs="+")
+    a4.add_argument("--nonce", required=True, help="the nonce of the staged copy (BODY_SLICE_TEST_BUILD.json)")
+    a4.add_argument("--commit", required=True, help="the exact build commit (STAGE_MANIFEST.json source_commit)")
     a4.add_argument("--allow-native-not-run", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "stage":
@@ -433,10 +556,10 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "damage":
         why = damage(a.copy, a.kind)
-        print(why or "NOT_RUN: this host cannot make this damage")
+        print(json.dumps(list(why)) if why else "NOT_RUN: this host cannot make this damage")
         return 0 if why else 3
     if a.cmd == "compare":
-        problems = compare(a.reports, a.allow_native_not_run)
+        problems = compare(a.reports, a.allow_native_not_run, nonce=a.nonce, commit=a.commit)
         print("\n".join(problems) or f"COMPARE OK: {len(a.reports)} reports agree")
         return 1 if problems else 0
     damages = tuple(x for x in (a.damages or "").split(",") if x) or DAMAGES
