@@ -1,0 +1,562 @@
+[
+{
+"seed": 1000,
+"player": 2,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 2686,
+"store": {
+"food": 1139,
+"ice": 1144,
+"modules": 297,
+"fuel": 581
+},
+"least_most_store_lately": {
+"ice": [
+1144,
+1514
+],
+"fuel": [
+534,
+780
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 4530,
+"weekly_wages": 3494,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 0,
+"weekly_wages": 0,
+"bankrupt": 1
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 1000,
+"player": 4,
+"mode": "P1",
+"base": "asteroid_ceres",
+"week_below_half": 2936,
+"store": {
+"food": 300,
+"ice": 0,
+"modules": 0,
+"fuel": 536
+},
+"least_most_store_lately": {
+"ice": [
+0,
+1891
+],
+"fuel": [
+539,
+804
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 493233,
+"weekly_wages": 239,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 474792,
+"weekly_wages": 269,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 1000,
+"player": 4,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 2956,
+"store": {
+"food": 409,
+"ice": 0,
+"modules": 0,
+"fuel": 794
+},
+"least_most_store_lately": {
+"ice": [
+0,
+1197
+],
+"fuel": [
+797,
+1053
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 494737,
+"weekly_wages": 213,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 478948,
+"weekly_wages": 304,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 1000,
+"player": 5,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 1947,
+"store": {
+"food": 1397,
+"ice": 2500,
+"modules": 330,
+"fuel": 583
+},
+"least_most_store_lately": {
+"ice": [
+1252,
+2500
+],
+"fuel": [
+583,
+821
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 168307,
+"weekly_wages": 1501,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 0,
+"weekly_wages": 3022,
+"bankrupt": 0
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 42,
+"player": 1,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 2692,
+"store": {
+"food": 531,
+"ice": 1250,
+"modules": 97,
+"fuel": 551
+},
+"least_most_store_lately": {
+"ice": [
+1250,
+2277
+],
+"fuel": [
+553,
+707
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 388083,
+"weekly_wages": 6284,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 18907,
+"weekly_wages": 38543,
+"bankrupt": 0
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 42,
+"player": 1,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 2658,
+"store": {
+"food": 1456,
+"ice": 1318,
+"modules": 417,
+"fuel": 876
+},
+"least_most_store_lately": {
+"ice": [
+1243,
+1998
+],
+"fuel": [
+586,
+1093
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 66414,
+"weekly_wages": 1773,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 0,
+"weekly_wages": 2608,
+"bankrupt": 0
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 42,
+"player": 2,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 2167,
+"store": {
+"food": 696,
+"ice": 0,
+"modules": 55,
+"fuel": 550
+},
+"least_most_store_lately": {
+"ice": [
+0,
+1285
+],
+"fuel": [
+553,
+797
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 494070,
+"weekly_wages": 273,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 482231,
+"weekly_wages": 310,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 42,
+"player": 2,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 2000,
+"store": {
+"food": 1286,
+"ice": 1368,
+"modules": 562,
+"fuel": 597
+},
+"least_most_store_lately": {
+"ice": [
+500,
+2165
+],
+"fuel": [
+597,
+848
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 0.32,
+"cash": 4908,
+"weekly_wages": 3550,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 0,
+"weekly_wages": 0,
+"bankrupt": 1
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 42,
+"player": 4,
+"mode": "P1",
+"base": "asteroid_ceres",
+"week_below_half": 2916,
+"store": {
+"food": 300,
+"ice": 0,
+"modules": 0,
+"fuel": 690
+},
+"least_most_store_lately": {
+"ice": [
+0,
+867
+],
+"fuel": [
+693,
+957
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 493554,
+"weekly_wages": 231,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 474408,
+"weekly_wages": 263,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 42,
+"player": 4,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 2940,
+"store": {
+"food": 300,
+"ice": 0,
+"modules": 0,
+"fuel": 764
+},
+"least_most_store_lately": {
+"ice": [
+0,
+1183
+],
+"fuel": [
+556,
+856
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 493980,
+"weekly_wages": 239,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 482855,
+"weekly_wages": 340,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 42,
+"player": 5,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 2280,
+"store": {
+"food": 1378,
+"ice": 1250,
+"modules": 301,
+"fuel": 597
+},
+"least_most_store_lately": {
+"ice": [
+1159,
+1250
+],
+"fuel": [
+589,
+1198
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 100049,
+"weekly_wages": 1351,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 321,
+"weekly_wages": 2505,
+"bankrupt": 0
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 777,
+"player": 2,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 2452,
+"store": {
+"food": 594,
+"ice": 0,
+"modules": 382,
+"fuel": 336
+},
+"least_most_store_lately": {
+"ice": [
+0,
+600
+],
+"fuel": [
+339,
+505
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 474931,
+"weekly_wages": 7586,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 380508,
+"weekly_wages": 37277,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+},
+{
+"seed": 777,
+"player": 3,
+"mode": "P1",
+"base": "neo_bennu",
+"week_below_half": 2523,
+"store": {
+"food": 897,
+"ice": 2500,
+"modules": 528,
+"fuel": 307
+},
+"least_most_store_lately": {
+"ice": [
+718,
+2500
+],
+"fuel": [
+0,
+311
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 85129,
+"weekly_wages": 2111,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 0,
+"weekly_wages": 0,
+"bankrupt": 1
+}
+],
+"cause": "no_money"
+},
+{
+"seed": 777,
+"player": 4,
+"mode": "P1",
+"base": "asteroid_psyche",
+"week_below_half": 1587,
+"store": {
+"food": 300,
+"ice": 0,
+"modules": 337,
+"fuel": 637
+},
+"least_most_store_lately": {
+"ice": [
+0,
+1774
+],
+"fuel": [
+640,
+905
+]
+},
+"facilities": [
+{
+"name": "space_reactor",
+"input_ratio": 1.0,
+"cash": 493972,
+"weekly_wages": 236,
+"bankrupt": 0
+},
+{
+"name": "life_support_plant",
+"input_ratio": 0.0,
+"cash": 482539,
+"weekly_wages": 336,
+"bankrupt": 0
+}
+],
+"cause": "goods_gone"
+}
+]

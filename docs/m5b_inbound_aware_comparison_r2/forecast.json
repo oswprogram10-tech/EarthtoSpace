@@ -1,0 +1,62 @@
+[
+{
+"code": "r1",
+"seed": 777,
+"player": 3,
+"weeks": 1500,
+"trade_cargo": 44402,
+"more_than_its_landing_week_holds": 23,
+"forecast_after_the_stage_not_the_cargo_rule": 14094,
+"landed_followed": 34331,
+"as_foreseen": 0.947,
+"late_1_5": 0.041,
+"late_6_20": 0.009,
+"late_over_20": 0,
+"early": 0.002
+},
+{
+"code": "r2",
+"seed": 777,
+"player": 3,
+"weeks": 1500,
+"trade_cargo": 43031,
+"more_than_its_landing_week_holds": 0,
+"forecast_after_the_stage_not_the_cargo_rule": 0,
+"landed_followed": 33363,
+"as_foreseen": 0.95,
+"late_1_5": 0.039,
+"late_6_20": 0.008,
+"late_over_20": 0,
+"early": 0.002
+},
+{
+"code": "r2",
+"seed": 1000,
+"player": 0,
+"weeks": 1500,
+"trade_cargo": 38296,
+"more_than_its_landing_week_holds": 0,
+"forecast_after_the_stage_not_the_cargo_rule": 0,
+"landed_followed": 28121,
+"as_foreseen": 0.937,
+"late_1_5": 0.047,
+"late_6_20": 0.012,
+"late_over_20": 0,
+"early": 0.003
+},
+{
+"code": "r2",
+"seed": 42,
+"player": 2,
+"weeks": 1500,
+"trade_cargo": 40028,
+"more_than_its_landing_week_holds": 0,
+"forecast_after_the_stage_not_the_cargo_rule": 0,
+"landed_followed": 30891,
+"as_foreseen": 0.942,
+"late_1_5": 0.046,
+"late_6_20": 0.01,
+"late_over_20": 0,
+"early": 0.003
+}
+]

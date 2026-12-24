@@ -1,0 +1,22 @@
+FIRST DIFFERENT WEEK 103 ['state hash', 'route_transport_cost', 'escrow_amount_money']
+first week with another state hash 103 ['state hash', 'route_transport_cost', 'escrow_amount_money']
+every field the same again in week 207 []
+weeks with another state hash: 2395 of 9000 ; last hash 2db8ff010b4c1dda0c45d91d39291607bf1ddbbad94c28097b2beab50849adc7 there 2db8ff010b4c1dda0c45d91d39291607bf1ddbbad94c28097b2beab50849adc7 SAME
+launch-window values that differ: 938 of 171019, largest difference 1.11e-16
+
+WEEK 103 (first)
+VALUE route_transport_cost [38] Windows 7.141568768139689 Linux 7.141568768139691
+VALUE route_transport_cost [39] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [50] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [51] Windows 7.141568768139689 Linux 7.141568768139691
+VALUES route_transport_cost 4 differ, by at most 1.7763568394002505e-15
+VALUE escrow_amount_money [400] Windows 881.2959857667242 Linux 881.2959857667244
+VALUES escrow_amount_money 1 differ, by at most 1.1368683772161603e-13
+WEEK 103 (first hash)
+VALUE route_transport_cost [38] Windows 7.141568768139689 Linux 7.141568768139691
+VALUE route_transport_cost [39] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [50] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [51] Windows 7.141568768139689 Linux 7.141568768139691
+VALUES route_transport_cost 4 differ, by at most 1.7763568394002505e-15
+VALUE escrow_amount_money [400] Windows 881.2959857667242 Linux 881.2959857667244
+VALUES escrow_amount_money 1 differ, by at most 1.1368683772161603e-13

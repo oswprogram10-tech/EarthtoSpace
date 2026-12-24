@@ -1,0 +1,31 @@
+FIRST DIFFERENT WEEK 103 ['route_transport_cost']
+state hash different for good from week 6300 ['state hash', 'escrow_amount_money']
+first week with another state hash 131 ['state hash', 'route_transport_cost', 'escrow_amount_money']
+every field the same again in week 135 []
+weeks with another state hash: 4264 of 9000 ; last hash 62a18787ccf0684198b76cd6c6f89b0617ddadf683146d646c4cce9e8aa499f8 there ca854b9f075b0b4977392274dec48b87c35e8945e0e4428327e3eeb74ab776de OTHER
+launch-window values that differ: 938 of 171019, largest difference 1.11e-16
+
+WEEK 103 (first)
+VALUE route_transport_cost [38] Windows 7.141568768139689 Linux 7.141568768139691
+VALUE route_transport_cost [39] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [50] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [51] Windows 7.141568768139689 Linux 7.141568768139691
+VALUES route_transport_cost 4 differ, by at most 1.7763568394002505e-15
+WEEK 131 (first hash)
+VALUE route_transport_cost [4] Windows 7.252431325348432 Linux 7.252431325348434
+VALUE route_transport_cost [16] Windows 20.196441430680764 Linux 20.196441430680768
+VALUE route_transport_cost [18] Windows 7.232355938708185 Linux 7.232355938708186
+VALUE route_transport_cost [25] Windows 19.633445921007624 Linux 19.633445921007628
+VALUE route_transport_cost [33] Windows 19.612478440478334 Linux 19.612478440478338
+VALUE route_transport_cost [45] Windows 7.252431325348432 Linux 7.252431325348434
+VALUE route_transport_cost [47] Windows 7.232355938708185 Linux 7.232355938708186
+VALUE route_transport_cost [48] Windows 20.196441430680764 Linux 20.196441430680768
+VALUES route_transport_cost 8 differ, by at most 3.552713678800501e-15
+VALUE escrow_amount_money [47] Windows 650.3988001867496 Linux 650.3988001867497
+VALUES escrow_amount_money 1 differ, by at most 1.1368683772161603e-13
+WEEK 6300 (for good)
+VALUE escrow_amount_money [8] Windows 892.5813673697774 Linux 892.5813673697771
+VALUE escrow_amount_money [50] Windows 38056.08910183083 Linux 38056.089101830825
+VALUE escrow_amount_money [57] Windows 13892.163982869804 Linux 13892.163982869799
+VALUE escrow_amount_money [64] Windows 33477.03002687079 Linux 33477.03002687077
+VALUES escrow_amount_money 4 differ, by at most 1.4551915228366852e-11

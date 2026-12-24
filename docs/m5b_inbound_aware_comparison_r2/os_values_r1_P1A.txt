@@ -1,0 +1,40 @@
+FIRST DIFFERENT WEEK 103 ['route_transport_cost']
+state hash different for good from week 8401 ['state hash', 'route_transport_cost', 'escrow_qty']
+first week with another state hash 131 ['state hash', 'route_transport_cost', 'escrow_amount_money']
+every field the same again in week 135 []
+weeks with another state hash: 1933 of 9000 ; last hash 91e2e85ffb411f853eb6a7f3517129c096ce451d1042961a1459366b030246b8 there f8131b3a1e96e028b6899ce8c455768bdc2bb1a5d60e41607f846fed85360a15 OTHER
+launch-window values that differ: 938 of 171019, largest difference 1.11e-16
+
+WEEK 103 (first)
+VALUE route_transport_cost [38] Windows 7.141568768139689 Linux 7.141568768139691
+VALUE route_transport_cost [39] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [50] Windows 7.155654068378281 Linux 7.155654068378283
+VALUE route_transport_cost [51] Windows 7.141568768139689 Linux 7.141568768139691
+VALUES route_transport_cost 4 differ, by at most 1.7763568394002505e-15
+WEEK 131 (first hash)
+VALUE route_transport_cost [4] Windows 7.252431325348432 Linux 7.252431325348434
+VALUE route_transport_cost [16] Windows 20.196441430680764 Linux 20.196441430680768
+VALUE route_transport_cost [18] Windows 7.232355938708185 Linux 7.232355938708186
+VALUE route_transport_cost [25] Windows 19.633445921007624 Linux 19.633445921007628
+VALUE route_transport_cost [33] Windows 19.612478440478334 Linux 19.612478440478338
+VALUE route_transport_cost [45] Windows 7.252431325348432 Linux 7.252431325348434
+VALUE route_transport_cost [47] Windows 7.232355938708185 Linux 7.232355938708186
+VALUE route_transport_cost [48] Windows 20.196441430680764 Linux 20.196441430680768
+VALUES route_transport_cost 8 differ, by at most 3.552713678800501e-15
+VALUE escrow_amount_money [47] Windows 650.3988001867496 Linux 650.3988001867497
+VALUES escrow_amount_money 1 differ, by at most 1.1368683772161603e-13
+WEEK 8401 (for good)
+VALUE route_transport_cost [11] Windows 26.836039133544066 Linux 26.836039133544062
+VALUE route_transport_cost [12] Windows 26.836039133544066 Linux 26.836039133544062
+VALUE route_transport_cost [42] Windows 21.965089790311666 Linux 21.965089790311662
+VALUE route_transport_cost [50] Windows 21.965089790311666 Linux 21.965089790311662
+VALUE route_transport_cost [67] Windows 15.112588759794766 Linux 15.112588759794765
+VALUE route_transport_cost [70] Windows 26.836039133544066 Linux 26.836039133544062
+VALUE route_transport_cost [77] Windows 15.079789526934844 Linux 15.079789526934842
+VALUE route_transport_cost [85] Windows 28.013616336740416 Linux 28.013616336740412
+VALUE route_transport_cost [86] Windows 21.965089790311666 Linux 21.965089790311662
+VALUE route_transport_cost [88] Windows 15.079789526934844 Linux 15.079789526934842
+VALUE route_transport_cost [96] Windows 28.013616336740416 Linux 28.013616336740412
+VALUES route_transport_cost 11 differ, by at most 3.552713678800501e-15
+VALUE escrow_qty [67] Windows 177.32121850442977 Linux 177.3212185044298
+VALUES escrow_qty 1 differ, by at most 2.842170943040401e-14
