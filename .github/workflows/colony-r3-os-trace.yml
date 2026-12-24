@@ -1,0 +1,83 @@
+# ETS-COLONY-LONGRUN-RULES-R3: diagnosis only. The same long 2035 games on Linux and Windows with three versions of the code (before
+# the colony rules, R2, this candidate), compared week by week and array by array (tools/colony_os_trace.py). Runs when this
+# file or the tool changes on the candidate branch; it gates nothing, builds nothing and publishes nothing.
+name: Colony R3 Linux-Windows trace
+
+on:
+  push:
+    branches: [ claude/colony-longrun-rules-r3 ]
+    paths: [ .github/workflows/colony-r3-os-trace.yml, tools/colony_os_trace.py ]
+
+permissions:
+  contents: read
+
+env:
+  EARTHTOSPACE_SIM_THREADS: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  play:
+    name: Play (${{ matrix.os }}, ${{ matrix.code }}, ai ${{ matrix.ai }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+        code: [ base, r2, r3 ]
+        ai: [ "", "--ai" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.code != 'r3'
+        with:
+          ref: ${{ matrix.code == 'base' && 'c2a42bf2f0aa5bfcf6f11abe0d9a46451f46af09' || 'f6d18bf539aa202d84ea773d03af951d0f5543b1' }}
+          path: other
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]"
+      - name: Launch windows and three seeds of 9,000 weeks
+        run: |
+          set -e
+          CODE=${{ matrix.code == 'r3' && '.' || 'other' }}
+          python tools/colony_os_trace.py phases --code $CODE --out phases.json
+          mkdir -p games
+          # the 120-week reference game of the independent review: no player, AI off
+          if [ -z "${{ matrix.ai }}" ]; then
+            python tools/colony_os_trace.py play --code $CODE --label ${{ matrix.code }} --seed 777 --weeks 120 --keep 85,86,87,102,103,104,120 --out games/ref120.npz
+          fi
+          for seed in 42 777 1000; do
+            python tools/colony_os_trace.py play --code $CODE --label ${{ matrix.code }} --seed $seed ${{ matrix.ai }} --player 4 --weeks 9000 --keep 86,103,104,120,400,1000,3000,5000,7000,9000 --out games/s$seed${{ matrix.ai }}.npz
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: "${{ runner.os }}-${{ matrix.code }}${{ matrix.ai }}"
+          path: |
+            games/
+            phases.json
+
+  compare:
+    name: Compare (${{ matrix.code }}, ai ${{ matrix.ai }})
+    needs: play
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [ base, r2, r3 ]
+        ai: [ "", "--ai" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "numpy==2.2.6"
+      - uses: actions/download-artifact@v4
+        with: { name: "Linux-${{ matrix.code }}${{ matrix.ai }}", path: linux }
+      - uses: actions/download-artifact@v4
+        with: { name: "Windows-${{ matrix.code }}${{ matrix.ai }}", path: windows }
+      - name: Every difference
+        run: |
+          python tools/colony_os_trace.py compare linux/phases.json windows/phases.json
+          for f in linux/games/*.npz; do python tools/colony_os_trace.py compare "$f" "windows/games/$(basename "$f")"; done
