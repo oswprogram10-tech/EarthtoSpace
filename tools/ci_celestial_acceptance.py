@@ -223,7 +223,59 @@ CASE_SETUP: dict[str, tuple[bool | None, bool | None, bool | None, tuple[str, ..
     "base-missing": (True, None, None, ("FILE_MISSING",)),
     "base-bad": (True, None, None, ("SIZE", "HASH")),
     "pair-mismatch": (None, None, True, ("READY", "DIR_NOT_SET")),
+    # P1 R2: explicit Pluto-system rows (separate from the 10 / 29 rows above, which stay as they were)
+    "pluto-base": (True, None, False, ("READY",)),
+    "pluto-full": (True, True, True, ("READY",)),
+    "pluto-sat-missing": (True, True, True, ("READY",)),
+    "pluto-sat-rejected": (True, True, True, ("READY",)),
+    "pluto-missing": (True, True, True, ("READY",)),
+    "pluto-rejected": (True, True, True, ("READY",)),
 }
+PLUTO_KEYS = frozenset({"switch", "dir_set", "state", "reason", "files", "dates"})
+PLUTO_DATE_KEYS = frozenset({"tdb", "drawn", "evidence", "wording", "reasons", "overview"})
+PLUTO_OVERVIEW_KEYS = frozenset({"orbit_lines", "shortest_line", "targets", "pluto_target", "pluto_marker"})
+
+
+def pluto_section_problems(sc: dict, kind: str) -> list[str]:
+    """P1 R2: the pluto section of a pluto-* row, recomputed from the committed catalogue words and the game's own texts."""
+    from game.engine1.adapters import dated_sky as D
+
+    pl = sc.get("pluto")
+    if not isinstance(pl, dict) or set(pl) != PLUTO_KEYS:
+        return [f"pluto section {sorted(pl) if isinstance(pl, dict) else pl!r}, expected exactly {sorted(PLUTO_KEYS)}"]
+    p: list[str] = []
+    ok_file = kind not in ("pluto-missing", "pluto-rejected")
+    want_file = "ok" if ok_file else ("missing" if kind == "pluto-missing" else "rejected")
+    if pl.get("switch") is not True or pl.get("dir_set") is not True:
+        p.append(f"pluto switch {pl.get('switch')} / folder set {pl.get('dir_set')}, expected both true")
+    if pl.get("state") != D.SAT_OPEN or pl.get("reason") != D.PLU_STATE_KO[D.SAT_OPEN]:
+        p.append(f"pluto state {pl.get('state')} '{str(pl.get('reason'))[:60]}', expected {D.SAT_OPEN} with its text")
+    files = pl.get("files") if isinstance(pl.get("files"), dict) else {}
+    if files.get(ST.PLUTO_FILE) != want_file or any(v != "ok" for f, v in files.items() if f != ST.PLUTO_FILE):
+        p.append(f"pluto files {files}, expected {ST.PLUTO_FILE} {want_file} (and any other file ok)")
+    dates = pl.get("dates") if isinstance(pl.get("dates"), list) else []
+    if [d.get("tdb") if isinstance(d, dict) else None for d in dates] != list(ST.SKY_DATE_LABELS):
+        return p + [f"pluto dates {[d.get('tdb') if isinstance(d, dict) else d for d in dates]}, expected {list(ST.SKY_DATE_LABELS)}"]
+    why = "" if ok_file else D.PLU_REASON_KO["file_missing" if kind == "pluto-missing" else "file_rejected"]
+    for i, d in enumerate(dates):
+        if set(d) != PLUTO_DATE_KEYS or not isinstance(d.get("overview"), dict) or set(d["overview"]) != PLUTO_OVERVIEW_KEYS:
+            p.append(f"{d.get('tdb')}: pluto row fields {sorted(d)}")
+            continue
+        want_drawn = list(D.PLUTO_SYSTEM) if ok_file else []
+        want_ev = {b: ST.SKY_EXPECTED_PLUTO[b][i] for b in want_drawn}
+        want_wd = {b: ST.SKY_PLUTO_WORDING[i] for b in want_drawn}
+        want_rs = {} if ok_file else {b: why for b in D.PLUTO_SYSTEM}
+        if d["drawn"] != want_drawn or not same(d["evidence"], want_ev) or not same(d["wording"], want_wd) \
+                or not same(d["reasons"], want_rs):
+            p.append(f"{d['tdb']}: Pluto system {d['drawn']} {d['evidence']} {d['wording']} {d['reasons']}, expected "
+                     f"{want_drawn} {want_ev} {want_wd} {want_rs}")
+        ov = d["overview"]
+        n = 8 + (1 if ok_file else 0)
+        if not all(is_int(ov.get(k)) for k in ("orbit_lines", "shortest_line", "targets")) \
+                or ov["orbit_lines"] != n or ov["shortest_line"] < 2 or ov["targets"] != n \
+                or ov.get("pluto_target") is not ok_file or ov.get("pluto_marker") is not ok_file:
+            p.append(f"{d['tdb']}: overview {ov}, expected {n} lines of 2 points or more, {n} targets, Pluto {ok_file}")
+    return p
 
 
 def expected_sky_metadata() -> dict:
@@ -251,7 +303,8 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
     from game.sky.provider import REQUIRED_FILES
 
     p: list[str] = []
-    want_keys = SKY_CASE_KEYS | ({"base_present"} if kind == "pair-mismatch" else set())
+    want_keys = SKY_CASE_KEYS | ({"base_present"} if kind == "pair-mismatch" else set()) \
+        | ({"pluto"} if kind.startswith("pluto-") else set())
     if set(sc) != want_keys:
         p.append(f"sky_case fields: missing {sorted(want_keys - set(sc))}, unexpected {sorted(set(sc) - want_keys)}")
     for k in ("kernel_dir_set", "satellite_dir_set", "satellite_switch") + (("base_present",) if kind == "pair-mismatch" else ()):
@@ -319,8 +372,8 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
     table = sc.get("satellite_files")
     if want_state == D.SAT_OPEN:
         want_table = {f: "ok" for f in D.SATELLITE_FILES + SAT_TABLE_EXTRA}
-        if kind in ("sat-missing", "sat-rejected"):
-            want_table[file] = "missing" if kind == "sat-missing" else "rejected"
+        if kind in ("sat-missing", "sat-rejected", "pluto-sat-missing", "pluto-sat-rejected"):
+            want_table[file] = "missing" if kind.endswith("sat-missing") else "rejected"
         if table != want_table:
             p.append(f"satellite files {table}, expected exactly {want_table}")
     elif table != {}:
@@ -328,6 +381,9 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
     if kind == "pair-mismatch" and isinstance(sc.get("base_present"), bool):
         if sc["base_present"] is not ready or sc["base_present"] is not sc.get("kernel_dir_set"):
             p.append(f"base_present {sc['base_present']} with kernel status {code} and kernel folder set {sc.get('kernel_dir_set')}")
+    pl = sc.get("pluto") if kind.startswith("pluto-") and isinstance(sc.get("pluto"), dict) else {}
+    plu_drawn = {r.get("tdb"): len(r.get("drawn") or []) for r in (pl.get("dates") if isinstance(pl.get("dates"), list) else [])
+                 if isinstance(r, dict)}
     # per date: the aggregates are the per-moon facts counted again
     for d in sc.get("dates") if isinstance(sc.get("dates"), list) else []:
         if not isinstance(d, dict) or set(d) != DATE_KEYS:
@@ -355,9 +411,10 @@ def sky_case_contract(sc: dict, kind: str, file: str) -> list[str]:
             p.append(f"{tdb}: moons listed while satellites are {want_state}")
         if not is_int(d.get("moons_drawn")) or d.get("moons_drawn") != len(be):
             p.append(f"{tdb}: moons_drawn {d.get('moons_drawn')} is not the {len(be)} moons with evidence")
-        if not is_int(d.get("dated_bodies")) or d.get("dated_bodies") != (ST.BASE_BODIES if ready else 0) + len(be):
-            p.append(f"{tdb}: {d.get('dated_bodies')} dated bodies, the base set and drawn moons give "
-                     f"{(ST.BASE_BODIES if ready else 0) + len(be)}")
+        extra = plu_drawn.get(tdb, 0)  # P1 R2: Pluto and Charon as drawn on that date (pluto-* rows only)
+        if not is_int(d.get("dated_bodies")) or d.get("dated_bodies") != (ST.BASE_BODIES if ready else 0) + len(be) + extra:
+            p.append(f"{tdb}: {d.get('dated_bodies')} dated bodies, the base set, drawn moons and Pluto system give "
+                     f"{(ST.BASE_BODIES if ready else 0) + len(be) + extra}")
     return p
 
 
@@ -442,12 +499,21 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
         want_state = {D.SAT_OFF, D.SAT_NO_BASE}
     elif kind == "base":
         dated, want_state = ST.BASE_BODIES, {D.SAT_OFF}
-    elif kind in ("full", "sat-missing", "sat-rejected"):
-        gone = () if kind == "full" else fam.get(file, ("?",))
+    elif kind == "pluto-base":  # P1 R2: the base set and Pluto / Charon, satellites at their default (off)
+        dated, want_state = ST.BASE_BODIES + ST.PLUTO_BODIES, {D.SAT_OFF}
+        p += pluto_section_problems(sc, kind)
+    elif kind in ("full", "sat-missing", "sat-rejected", "pluto-full", "pluto-sat-missing", "pluto-sat-rejected",
+                  "pluto-missing", "pluto-rejected"):
+        sat_kind = kind.removeprefix("pluto-") if kind.startswith("pluto-sat-") else ("full" if kind.startswith("pluto-") else kind)
+        gone = () if sat_kind == "full" else fam.get(file, ("?",))
         dated, want_state = ST.BASE_BODIES + len(D.SATELLITES) - len(gone), {D.SAT_OPEN}
+        if kind.startswith("pluto-"):
+            p += pluto_section_problems(sc, kind)
+            if kind not in ("pluto-missing", "pluto-rejected"):
+                dated += ST.PLUTO_BODIES
         want_files = {f: "ok" for f in D.SATELLITE_FILES}
-        if kind != "full":
-            want_files[file] = "missing" if kind == "sat-missing" else "rejected"
+        if sat_kind != "full":
+            want_files[file] = "missing" if sat_kind == "sat-missing" else "rejected"
         got_files = sc.get("satellite_files") if isinstance(sc.get("satellite_files"), dict) else {}
         others = {f: v for f, v in got_files.items() if f not in want_files}  # e.g. pck00011.tpc, read with the satellites
         if {f: got_files.get(f) for f in want_files} != want_files or any(v != "ok" for v in others.values()):
@@ -473,7 +539,7 @@ def evaluate(rep: dict, case: str, *, nonce: str, exe_sha256: str, commit: str, 
         return p + [f"unknown case {case!r}"], evidence
     if sat_state not in want_state or not sat_reason.startswith(D.SAT_STATE_KO.get(sat_state, "\0")):
         p.append(f"satellites {sat_state} '{sat_reason[:60]}', expected {sorted(want_state)} with its reason")
-    why = "" if not gone else D.REASON_KO["file_missing" if kind == "sat-missing" else "file_rejected"]
+    why = "" if not gone else D.REASON_KO["file_missing" if kind.endswith("sat-missing") else "file_rejected"]
     for i, d in enumerate(dates):
         want = {} if gone is None else {m: ST.SKY_EXPECTED_EVIDENCE[m][i] for m in D.SATELLITES if m not in gone}
         if not is_int(d.get("dated_bodies")) or d.get("dated_bodies") != dated:

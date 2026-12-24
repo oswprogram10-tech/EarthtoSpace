@@ -384,6 +384,30 @@ class Engine1Page(QWidget):
         self._sky_state = self.session.sky_state
         self.sky_panel.setPlainText(self.session.sky_report())
 
+    def _refill_panel_keeping_place(self) -> None:
+        """P1 R2 (Pluto switch on only): the report again for the new instant (Charon's distance from Pluto, the
+        evidence of the date, which of the two is drawn). Only the lines whose text changed are rewritten in place,
+        as ``_set_panel_date`` does, so the reader's place is kept; a report with another number of lines (a body
+        drawn or no longer drawn) is set whole. No kernel is hashed or listed again (the report reads the checked
+        status)."""
+        new = self.session.sky_report().split("\n")
+        old = self.sky_panel.toPlainText().split("\n")
+        if new == old:
+            return
+        bar = self.sky_panel.verticalScrollBar()
+        keep = bar.value()
+        if len(new) != len(old):
+            self.sky_panel.setPlainText("\n".join(new))
+            bar.setValue(min(keep, bar.maximum()))
+            return
+        doc = self.sky_panel.document()
+        for i, (a, b) in enumerate(zip(old, new)):
+            if a != b:
+                cur = QTextCursor(doc.findBlockByNumber(i))
+                cur.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+                cur.insertText(b)
+        bar.setValue(keep)
+
     def _set_panel_date(self, line: str) -> None:
         """Replace the open panel's first line (``sky_report`` starts with ``date_line``) without rebuilding the
         report: no kernel status or body list is recomputed, and the reader's scroll position is kept."""
@@ -467,6 +491,8 @@ class Engine1Page(QWidget):
         if self.sky_panel.isVisible():
             if self._sky_state != self.session.sky_state:
                 self._fill_panel()  # the picture went from dated to schematic or back while the panel was open
+            elif self.session.pluto_switch_on():
+                self._refill_panel_keeping_place()  # P1 R2: Pluto/Charon distances and evidence move with the date
             else:
                 self._set_panel_date(line)  # same state, new instant: only the date line moves
         h = int(self.session.hour)

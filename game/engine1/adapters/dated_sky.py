@@ -625,11 +625,28 @@ PLUTO_LIMITS_KO = (
 )
 
 
-def pluto_lines(inst: _Instant, body: str) -> list[str]:
-    """Where Pluto's or Charon's position and rotation come from, with the three points 9 / 999 / 901 kept apart."""
+BACKWARD_KO = "과거 방향 역산(궤도 해의 관측 구간 {start} 이전 · 관측으로 확인되지 않은 시기)"
+
+
+def position_evidence_ko(word: str, spans, day: str) -> str:
+    """The evidence word in Korean. P1 R2: the catalogue calls both ends outside the fitted span "predicted"; a date
+    BEFORE the first fitted/observed span is a backward integration, not a forecast "after the orbit solution"."""
+    if word == "predicted" and spans:
+        start = min((s["from"] for s in spans if s["evidence"] in ("observed", "fitted_unsplit")), default=None)
+        if start is not None and day < start:
+            return BACKWARD_KO.format(start=start)
+    return EVIDENCE_KO[word]
+
+
+def pluto_lines(inst: _Instant, body: str, sky=None) -> list[str]:
+    """Where Pluto's or Charon's position and rotation come from, with the three points 9 / 999 / 901 kept apart.
+    ``sky``: the plu060 ExtendedSky (its catalogue spans tell a backward date from a forecast)."""
     st = inst.ext[body]
-    out = [f"위치 출처: {st.relative_source} + {st.anchor_source} · {EVIDENCE_KO[st.position_evidence]}"]
-    out.append(f"계 질량중심(9)에서 {float(np.linalg.norm(st.offset_from_center_km)):,.1f} km")
+    spans = sky.bodies[body]["orbit"]["spans"] if sky is not None and body in getattr(sky, "bodies", {}) else None
+    word = position_evidence_ko(st.position_evidence, spans, st.day_tdb)
+    out = [f"위치 출처: {st.relative_source} + {st.anchor_source} · {word}"]
+    if st.offset_from_center_km is not None:  # P1 R2: no position = no distance line (never a crash)
+        out.append(f"계 질량중심(9)에서 {float(np.linalg.norm(st.offset_from_center_km)):,.1f} km")
     if body == "charon" and st.offset_from_parent_km is not None:
         out.append(f"명왕성 본체(999)에서 {float(np.linalg.norm(st.offset_from_parent_km)):,.1f} km")
     if st.icrf_to_body is not None:

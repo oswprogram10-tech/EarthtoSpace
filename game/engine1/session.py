@@ -144,14 +144,16 @@ class ExploreSession:
             return [f"날짜 위치 없는 천체 {len(self.unsupported())}개는 그리지 않음(날짜 정보 참고)"]
         body = sc.sites[v.focus].body if v.level == SITE else v.focus
         rate = sc.spin_rate_deg_day(body)
+        if body in D.PLUTO_SYSTEM and not sc.drawn(body, t):  # P1 R2: no place now (the view steps back at once)
+            return [f"{sc.bodies[body].label}: 그리지 않음 · {sc.moon_reason(body, t) or '위치 없음'}"]
         if body in D.PLUTO_SYSTEM and body in inst.ext:  # Pluto / Charon (their own switch): plu060 + pck00011
             if not D.moon_has_rotation(inst, body):
-                return D.pluto_lines(inst, body)
+                return D.pluto_lines(inst, body, sc.source.pluto.sky)
             lon, lat = D.subsolar(inst, body)
             return ([f"자전 {360.0 / abs(rate):,.3f}일 · {D.pole_note(inst, body, rate)}",
                      f"태양 직하점 {abs(lat):.1f}°{'N' if lat >= 0 else 'S'} {abs(lon):.1f}°{'E' if lon >= 0 else 'W'}"
                      " (IAU 근사 자전 · 위상 오차 공개값 없음)"]
-                    + D.pluto_lines(inst, body) + self._hidden_moons_line(body))
+                    + D.pluto_lines(inst, body, sc.source.pluto.sky) + self._hidden_moons_line(body))
         if body in inst.ext:  # a moon (satellite switch on): its own sources; no facing side without its rotation
             if not D.moon_has_rotation(inst, body):
                 return D.moon_lines(inst, body)
@@ -203,6 +205,11 @@ class ExploreSession:
         return [n for k, v in self.spec.get("no_dated_position", {}).items() if not k.startswith("_") for n in v
                 if n not in shown]
 
+    def pluto_switch_on(self) -> bool:
+        """The Pluto-system switch is on (its page block and its date-dependent lines are shown)."""
+        src = getattr(self.scene, "source", None)
+        return src is not None and getattr(src, "pluto", None) is not None and src.pluto.state != D.SAT_OFF
+
     def sky_report(self) -> str:
         """The full list behind the "날짜 정보" button: source, approximations, what has no dated position."""
         why = self.scene.fallback_reason(self.t_s)
@@ -252,7 +259,8 @@ class ExploreSession:
             if why:
                 out.append(f"  {sc.bodies[k].label}: 그리지 않음 · {why}")
             else:
-                out.append(f"  {sc.bodies[k].label}: " + " · ".join((D.pluto_lines if pluto else D.moon_lines)(inst, k)))
+                lines = D.pluto_lines(inst, k, sc.source.pluto.sky) if pluto else D.moon_lines(inst, k)
+                out.append(f"  {sc.bodies[k].label}: " + " · ".join(lines))
         return out
 
     def face_parent(self) -> bool:
