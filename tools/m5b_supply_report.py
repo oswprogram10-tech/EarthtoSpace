@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -28,18 +29,36 @@ ORDER = ("0", "P", "MINE,OXYGEN", "P,MINE,OXYGEN", "P,MINE", "P,OXYGEN", "DEMAND
 NOT_RUN = "NOT_RUN"  # the state of the game was never hashed at that week
 
 
+def _whole_hash(value) -> str:
+    """A state hash as ``SimState.compute_state_hash`` writes it: 64 lower-case hexadecimal signs."""
+    text = str(value)
+    if not re.fullmatch(r"[0-9a-f]{64}", text):
+        raise ValueError(f"no state hash: {text[:80]!r}")
+    return text
+
+
 def hashes_at(z, weeks: int) -> tuple[str, str]:
     """(hash, bare hash) of the game after ``weeks`` weeks, 16 signs each. A file holds the hashes of its last week; those of an earlier
     week only if they were written down when it was played (``hash_weeks`` with ``hashes`` and ``bare_hashes``, row by row). A game cut
-    short in a table never gets the hash of its end: it is NOT_RUN."""
+    short in a table never gets the hash of its end: it is NOT_RUN. A file whose marks are not whole weeks that were played, or not whole
+    hashes, is an error: nothing is rounded, guessed or passed on."""
     end = len(z["people"])
-    known = {end: (str(z["hash"]), str(z["bare_hash"]))}
-    if "hash_weeks" in z.files:
-        at = [int(w) for w in z["hash_weeks"]]
-        if not len(at) == len(set(at)) == len(z["hashes"]) == len(z["bare_hashes"]):
+    known = {end: (_whole_hash(z["hash"]), _whole_hash(z["bare_hash"]))}
+    there = [k for k in ("hash_weeks", "hashes", "bare_hashes") if k in z.files]
+    if there:
+        if len(there) != 3:
+            raise ValueError(f"only {', '.join(there)} of hash_weeks, hashes and bare_hashes")
+        at, full, bare = (z[k] for k in there)
+        if at.dtype.kind not in "iu" or not at.ndim == full.ndim == bare.ndim == 1:
+            raise ValueError(f"hash_weeks must be a list of whole weeks, not {at.dtype} {at.shape}")
+        at = [int(w) for w in at]
+        if not len(at) == len(set(at)) == len(full) == len(bare):
             raise ValueError("hash_weeks, hashes and bare_hashes do not belong together")
-        for w, h, b in zip(at, z["hashes"], z["bare_hashes"]):
-            if known.setdefault(w, (str(h), str(b))) != (str(h), str(b)):
+        for w, h, b in zip(at, full, bare):
+            if not 1 <= w <= end:
+                raise ValueError(f"a hash for week {w} of a game of {end} weeks")
+            pair = _whole_hash(h), _whole_hash(b)
+            if known.setdefault(w, pair) != pair:
                 raise ValueError(f"two different hashes for week {w}")
     full, bare = known.get(weeks, (NOT_RUN, NOT_RUN))
     return full[:16], bare[:16]

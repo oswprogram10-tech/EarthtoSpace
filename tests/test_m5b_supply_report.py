@@ -76,3 +76,41 @@ def test_the_csv_says_not_run_and_the_raw_file_stays(tmp_path):
     with open(out, encoding="utf-8") as f:
         assert [(r["weeks"], r["hash"]) for r in csv.DictReader(f)] == [("3380", R.NOT_RUN), ("3432", R.NOT_RUN), ("9000", END[:16])]
     assert p.read_bytes() == before
+
+
+# R2: what is written down must be whole weeks and whole hashes
+A, C = "a" * 64, "c" * 64
+
+
+def marks(weeks, full=(A,), bare=(C,)) -> dict:
+    return dict(hash_weeks=np.array(weeks), hashes=np.array(full), bare_hashes=np.array(bare))
+
+
+@pytest.mark.parametrize("weeks", ([3380.5], [3380.0], [float("nan")], [float("inf")], ["3380"], [True], [[3380]], [0], [-1], [9001]))
+def test_a_week_that_is_no_whole_played_week_is_an_error(tmp_path, weeks):
+    p = game(tmp_path / "long-P-all-777-0.npz", **marks(weeks))
+    for asked in (3380, 9000):  # also when the damaged mark is not the week asked for
+        with pytest.raises(ValueError):
+            R.one(p, asked)
+
+
+@pytest.mark.parametrize("bad", ("", "nan", "INVALID", "NOT_RUN", "a" * 63, "a" * 65, "A" * 64, "g" * 64, " " + "a" * 63, "a" * 64 + "\n"))
+def test_a_hash_that_is_none_is_an_error(tmp_path, bad):
+    p = tmp_path / "long-P-all-777-0.npz"
+    for more in (marks([3380], full=(bad,)), marks([3380], bare=(bad,)), dict(hash=bad), dict(bare_hash=bad)):
+        with pytest.raises(ValueError):
+            R.one(game(p, **more), 3380)
+
+
+def test_numbers_and_missing_lists_are_no_marks(tmp_path):
+    p = tmp_path / "long-P-all-777-0.npz"
+    for more in (marks([3380], full=(float("nan"),)), marks([3380], full=(1,)), dict(hash_weeks=np.array([3380])),
+                 dict(hashes=np.array([A]), bare_hashes=np.array([C]))):
+        with pytest.raises(ValueError):
+            R.one(game(p, **more), 3380)
+
+
+@pytest.mark.parametrize("kind", (np.int16, np.int64, np.uint32))
+def test_whole_weeks_of_any_integer_type_are_read(tmp_path, kind):
+    p = game(tmp_path / "long-P-all-777-0.npz", **marks(np.array([100, 3380, 3432], kind), (A, A, "d" * 64), (C, C, C)))
+    assert [R.one(p, w)["hash"] for w in (100, 3380, 3432, 3433)] == [A[:16], A[:16], "d" * 16, R.NOT_RUN]
