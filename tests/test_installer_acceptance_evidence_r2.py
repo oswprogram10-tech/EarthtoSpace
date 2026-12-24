@@ -358,9 +358,22 @@ def _ids():
     return json.loads((ROOT / "assets/bodies/body_asset_ids.json").read_text(encoding="utf-8"))
 
 
+# P0 (schema /2): an approved record must also link its required notice(s); one synthetic notice, made here, never shipped
+NOTICE_BYTES = b"Synthetic test notice (P0): not a real licence; approves nothing.\n"
+NOTICE = {"notice_id": "pack-t/license", "role": "license", "file_name": "LICENSE.txt",
+          "path": "assets/bodies/glb/notices/pack-t/LICENSE.txt", "bytes": len(NOTICE_BYTES),
+          "sha256": hashlib.sha256(NOTICE_BYTES).hexdigest()}
+
+
+def _with_notice(base):
+    f = base / NOTICE["path"]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(NOTICE_BYTES)
+
+
 def _approved(e, **kw):
     return {**e, "rights_status": "APPROVED", "evidence": "decision record X", "bytes": 10, "sha256": "a" * 64, "reuse_confirmed": True,
-            "source": "private pack v1", **kw}
+            "source": "private pack v1", "notices": [dict(NOTICE)], **kw}
 
 
 @pytest.mark.parametrize("src", ["tests\\pack\\body.glb", "tests/pack/body.glb", "TESTS/pack/body.glb", "Tests\\Pack", ".\\tests\\x",
@@ -391,6 +404,7 @@ def test_check_payload_needs_each_allowlisted_model_exactly_once_at_its_canonica
     doc, rel = _glb_doc(data)
     pay = tmp_path / "p"
     (pay / "_internal").mkdir(parents=True)
+    _with_notice(pay / "_internal")  # P0: the required notice is present, so only the model is counted here
     assert gl.check_payload(pay, doc) == [f"_internal/{rel}: allowlisted but found 0 times in the payload (exactly once required)"]
     (pay / "_internal" / rel).parent.mkdir(parents=True)
     (pay / "_internal" / rel).write_bytes(data)
@@ -407,6 +421,7 @@ def test_check_payload_refuses_a_model_only_at_the_wrong_place(tmp_path):
     doc, rel = _glb_doc(data)
     pay = tmp_path / "p"
     (pay / "_internal").mkdir(parents=True)
+    _with_notice(pay / "_internal")  # P0: the required notice is present, so only the model is judged here
     (pay / rel).parent.mkdir(parents=True)
     (pay / rel).write_bytes(data)
     assert sorted(gl.check_payload(pay, doc)) == sorted([f"{rel}: not at its canonical place _internal/{rel}",

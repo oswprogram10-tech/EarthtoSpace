@@ -1,7 +1,7 @@
 {
  "schema": "ets.body_assets.ids/1",
  "assembly_id": "ETS-GFX-S10-41-ASSEMBLY-01",
- "note": "Metadata only; no model, texture or link is in git. IDs and radii come from the source files named here (tools/body_asset_check.py ids). radius_kind mean: a round body; the source file does not say more. pack: only where the pack's own document names the body. lods: size and SHA-256 only of files somebody opened in this project; null = not checked.",
+ "note": "Metadata only; no model, texture or link is in git. IDs and radii come from the source files named here (tools/body_asset_check.py ids). radius_kind mean: a round body; the source file does not say more. area_equivalent / volume_equivalent: the radius of the sphere with the same surface area / volume as the source shape model (asteroid rows: recomputed from the mesh triangles, agreement within 0.001 m). pack: only where the pack's own document names the body. lods: size and SHA-256 only of files somebody opened in this project; null = not checked.",
  "bodies": [
   {
    "body_id": "sun",
@@ -538,7 +538,7 @@
    "name_ko": "베누",
    "source": "assets/maps/asteroids/index.json",
    "radius_m": 244.615,
-   "radius_kind": "area_equivalent",
+   "radius_kind": "volume_equivalent",
    "flattening": 0.0,
    "pack": null,
    "lods": {
@@ -552,7 +552,7 @@
    "name_ko": "류구",
    "source": "assets/maps/asteroids/index.json",
    "radius_m": 449.065,
-   "radius_kind": "area_equivalent",
+   "radius_kind": "volume_equivalent",
    "flattening": 0.0,
    "pack": null,
    "lods": {
@@ -566,7 +566,7 @@
    "name_ko": "베스타",
    "source": "assets/maps/asteroids/index.json",
    "radius_m": 261459.409,
-   "radius_kind": "area_equivalent",
+   "radius_kind": "volume_equivalent",
    "flattening": 0.0,
    "pack": null,
    "lods": {
@@ -580,7 +580,7 @@
    "name_ko": "프시케",
    "source": "assets/maps/asteroids/index.json",
    "radius_m": 111212.276,
-   "radius_kind": "area_equivalent",
+   "radius_kind": "volume_equivalent",
    "flattening": 0.0,
    "pack": null,
    "lods": {
@@ -594,7 +594,7 @@
    "name_ko": "아포피스",
    "source": "assets/maps/asteroids/index.json",
    "radius_m": 167.899,
-   "radius_kind": "area_equivalent",
+   "radius_kind": "volume_equivalent",
    "flattening": 0.0,
    "pack": null,
    "lods": {

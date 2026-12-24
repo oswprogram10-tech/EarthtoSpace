@@ -292,9 +292,22 @@ def test_the_glb_release_manifest_is_the_generated_bytes_126_pending_entries_and
     assert not gl.MANIFEST_PATH.relative_to(ROOT).as_posix().startswith(tuple(json.loads(POLICY.read_text(encoding="utf-8"))["roots"]))  # never staged
 
 
+# P0 (schema /2): an approved record must also link its required notice(s); one synthetic notice, made here, never shipped
+NOTICE_BYTES = b"Synthetic test notice (P0): not a real licence; approves nothing.\n"
+NOTICE = {"notice_id": "pack-t/license", "role": "license", "file_name": "LICENSE.txt",
+          "path": "assets/bodies/glb/notices/pack-t/LICENSE.txt", "bytes": len(NOTICE_BYTES),
+          "sha256": hashlib.sha256(NOTICE_BYTES).hexdigest()}
+
+
+def _with_notice(base):
+    f = base / NOTICE["path"]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(NOTICE_BYTES)
+
+
 def _approved(e, **kw):
     return {**e, "rights_status": "APPROVED", "evidence": "decision record X", "bytes": 10, "sha256": "a" * 64, "reuse_confirmed": True,
-            "source": "private pack v1", **kw}
+            "source": "private pack v1", "notices": [dict(NOTICE)], **kw}
 
 
 def test_only_a_fully_recorded_real_entry_is_releasable_and_synthetic_or_fixture_files_never_are():
@@ -302,7 +315,8 @@ def test_only_a_fully_recorded_real_entry_is_releasable_and_synthetic_or_fixture
     e0 = doc["entries"][0]
     assert gl.releasable(_approved(e0))
     for kw in ({"evidence": ""}, {"sha256": None, "bytes": None}, {"reuse_confirmed": False}, {"synthetic": True},
-               {"source": "tests/body_asset_fixtures.py"}, {"source": "synthetic sphere"}, {"bytes": True}, {"sha256": "A" * 64}):
+               {"source": "tests/body_asset_fixtures.py"}, {"source": "synthetic sphere"}, {"bytes": True}, {"sha256": "A" * 64},
+               {"notices": []}, {"notices": [{**NOTICE, "sha256": "A" * 64}]}):  # P0: no notice / a malformed notice
         assert not gl.releasable(_approved(e0, **kw)), kw
         bad = json.loads(json.dumps(doc))
         bad["entries"][0] = _approved(e0, **kw)
@@ -326,6 +340,7 @@ def test_check_payload_refuses_any_glb_not_on_the_allowlist_and_accepts_only_exa
     f.parent.mkdir(parents=True)
     f.write_bytes(b"glTF" + b"\0" * 6)
     assert gl.check_payload(pay, doc) == ["_internal/assets/bodies/glb/sun/lod0.glb: not on the GLB release allowlist"]
+    _with_notice(pay / "_internal")  # P0: the approved model's required notice is in the payload too
     data = f.read_bytes()
     doc["entries"][0] = _approved(doc["entries"][0], bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
     assert gl.check_payload(pay, doc) == []

@@ -50,6 +50,17 @@ class Issue:
     lod: int | None = None
 
 
+# What ``BodyRef.radius_m`` is, by ``radius_kind`` (P0: area and volume are told apart; the text is shown with the radius).
+RADIUS_KINDS = {
+    "equatorial": "equatorial radius of an oblate spheroid (the flattening is given)",
+    "mean": "mean radius of a round body; the source file does not say more",
+    "area_equivalent": "radius of the sphere with the same surface area as the source shape model",
+    "volume_equivalent": "radius of the sphere with the same volume as the source shape model",
+}
+EQUIVALENT_KINDS = ("area_equivalent", "volume_equivalent")  # of a non-spherical body: a representative radius
+SHAPE_MODEL_SOURCE = "assets/maps/asteroids/index.json"  # irregular DSK plate models (their radius is volume-equivalent)
+
+
 @dataclass(frozen=True)
 class BodyRef:
     """What main already knows about a body. ``radius_kind`` says which radius ``radius_m`` is."""
@@ -58,7 +69,7 @@ class BodyRef:
     name_ko: str
     source: str
     radius_m: float
-    radius_kind: str  # "equatorial" | "mean" | "area_equivalent" | "volume_equivalent"
+    radius_kind: str  # one of RADIUS_KINDS: "equatorial" | "mean" | "area_equivalent" | "volume_equivalent"
     flattening: float
     pack: str | None  # known only where the pack's own document names the body
     known: dict  # GLB LOD -> (bytes, sha256) seen in this project; empty where nobody has checked a file
@@ -70,12 +81,25 @@ class BodyRef:
             return self.radius_m * (1.0 - self.flattening) ** (1.0 / 3.0)
         return self.radius_m
 
+    @property
+    def radius_basis(self) -> str:
+        """What the radius is, in words (for reports next to the number)."""
+        return RADIUS_KINDS[self.radius_kind]
+
+    @property
+    def irregular_shape(self) -> bool:
+        """An irregular body whose shape model gives the radius: an area-equivalent catalogue row or a DSK model of the
+        asteroid index. A volume-equivalent triaxial approximation (Haumea) is not irregular: it is an ellipsoid."""
+        return self.radius_kind == "area_equivalent" or (self.radius_kind == "volume_equivalent" and self.source == SHAPE_MODEL_SOURCE)
+
 
 def parse_table(doc: dict) -> dict[str, BodyRef]:
     if doc.get("schema") != TABLE_SCHEMA or doc.get("assembly_id") != ASSEMBLY_ID:
         raise ValueError("body id table: wrong schema")
     out = {}
     for b in doc["bodies"]:
+        if b.get("radius_kind") not in RADIUS_KINDS:
+            raise ValueError(f"body id table: {b.get('body_id')!r} has radius_kind {b.get('radius_kind')!r}, not one of {sorted(RADIUS_KINDS)}")
         known = {int(k): (int(v["bytes"]), str(v["sha256"])) for k, v in b["lods"].items() if v}
         out[b["body_id"]] = BodyRef(b["body_id"], b["name_ko"], b["source"], float(b["radius_m"]), b["radius_kind"],
                                     float(b["flattening"]), b["pack"], known)

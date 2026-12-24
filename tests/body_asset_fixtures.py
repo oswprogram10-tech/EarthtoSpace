@@ -17,7 +17,14 @@ def pack_of(ref):
     """Test data only: which real pack holds a body outside P is not known yet."""
     if ref.pack:
         return ref.pack
-    return "S" if ref.radius_kind == "area_equivalent" else "M"
+    return "S" if _shape_model(ref) else "M"
+
+
+def _shape_model(ref):
+    """Test data only: the bodies whose radius comes from a shape model (area-equivalent catalogue rows and the asteroid
+    index). P0 relabelled the asteroid rows volume_equivalent (that is what their meshes give); the S/M split of the
+    synthetic packs stays exactly what it was."""
+    return ref.radius_kind == "area_equivalent" or ref.source == C.SHAPE_MODEL_SOURCE
 
 
 def glb(doc, blob=b""):
@@ -181,7 +188,7 @@ S_EXTRA = ("haumea", "makemake")  # arbitrary, to reach 12 S bodies
 def draft_pack_of(b, ref):
     if ref.pack:
         return ref.pack
-    return "S" if ref.radius_kind == "area_equivalent" or b in S_EXTRA else "M"
+    return "S" if _shape_model(ref) or b in S_EXTRA else "M"
 
 
 def draft_layout(root):

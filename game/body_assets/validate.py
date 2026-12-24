@@ -478,7 +478,7 @@ def _radii(bad, ref: BodyRef, eq: float | None, mean: float | None) -> None:
         return
     if eq is not None and mean is not None and eq < mean * 0.999:
         bad("RADIUS_MISMATCH", "the equatorial radius is smaller than the representative radius")
-    irregular = ref.radius_kind in ("area_equivalent", "volume_equivalent")
+    irregular = ref.radius_kind in C.EQUIVALENT_KINDS
     tol = IRREGULAR_TOL if irregular else SPHERE_TOL
     if mean is not None and abs(mean / ref.mean_radius_m - 1.0) > tol:
         bad("RADIUS_MISMATCH", f"representative {mean:g} m, main has {ref.mean_radius_m:g} m")

@@ -35,6 +35,39 @@ ASTEROIDS = "assets/maps/asteroids/index.json"
 
 
 # ---------------------------------------------------------------------- ids
+EQUIV_TOL_M = 0.001  # P0: the registered radius must be one of the two equivalent radii of the mesh within this
+
+
+def mesh_equivalent_radii_m(npz_path: Path, triangles_key: str) -> tuple[float, float]:
+    """(area-equivalent, volume-equivalent) radius in metres of a closed triangle mesh (vertices in km), computed
+    directly from its triangles: sqrt(A / 4 pi) and (3 |V| / 4 pi)^(1/3), V by the divergence theorem."""
+    import numpy as np
+
+    with np.load(npz_path) as z:
+        v = z["vertices_km"].astype(np.float64)
+        t = z[triangles_key].astype(np.int64)
+    a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    area = 0.5 * float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum())
+    vol = abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum())) / 6.0
+    return (area / (4.0 * np.pi)) ** 0.5 * 1000.0, (3.0 * vol / (4.0 * np.pi)) ** (1.0 / 3.0) * 1000.0
+
+
+def equivalent_kind(body: str, radius_m: float, area_m: float, volume_m: float) -> str:
+    """Which equivalent radius ``radius_m`` is. Exactly one must agree within EQUIV_TOL_M; otherwise there is no
+    evidence and the table is not written (a person decides, nothing is guessed)."""
+    a, v = abs(radius_m - area_m) <= EQUIV_TOL_M, abs(radius_m - volume_m) <= EQUIV_TOL_M
+    if a == v:
+        raise ValueError(f"{body}: radius {radius_m:.3f} m is {'both' if a else 'neither'} the area-equivalent "
+                         f"{area_m:.3f} m and the volume-equivalent {volume_m:.3f} m (tolerance {EQUIV_TOL_M} m)")
+    return "area_equivalent" if a else "volume_equivalent"
+
+
+def asteroid_radius_kind(body: str, radius_m: float) -> str:
+    """P0: the asteroid index rows were all labelled area_equivalent; their mesh says which they are."""
+    folder = ROOT / "assets/maps/asteroids" / body
+    return equivalent_kind(body, radius_m, *mesh_equivalent_radii_m(folder / "surface_provinces.npz", "triangles"))
+
+
 def build_ids(known: dict | None = None) -> dict:
     """The 42 IDs exactly as main spells them. ``known``: body -> {"pack", "lods"} kept from the present table."""
     def load(p):
@@ -54,7 +87,8 @@ def build_ids(known: dict | None = None) -> dict:
         rows.append((b, v["title"], CATALOG, m["radius_km"] * 1000.0, kind, 0.0))
     for b in load(ASTEROIDS)["bodies"]:
         m = load(f"assets/maps/asteroids/{b}/surface_runtime_manifest.json")
-        rows.append((b, m["source"]["ko"], ASTEROIDS, m["radius_km"] * 1000.0, "area_equivalent", 0.0))
+        r = m["radius_km"] * 1000.0
+        rows.append((b, m["source"]["ko"], ASTEROIDS, r, asteroid_radius_kind(b, r), 0.0))
     known = known or {}
     out = []
     for b, ko, src, r, kind, f in rows:
@@ -65,7 +99,9 @@ def build_ids(known: dict | None = None) -> dict:
     return {"schema": C.TABLE_SCHEMA, "assembly_id": C.ASSEMBLY_ID,
             "note": "Metadata only; no model, texture or link is in git. IDs and radii come from the source files "
                     "named here (tools/body_asset_check.py ids). radius_kind mean: a round body; the source file does "
-                    "not say more. pack: only where the pack's own document names the body. lods: size and SHA-256 "
+                    "not say more. area_equivalent / volume_equivalent: the radius of the sphere with the same "
+                    "surface area / volume as the source shape model (asteroid rows: recomputed from the mesh "
+                    "triangles, agreement within 0.001 m). pack: only where the pack's own document names the body. lods: size and SHA-256 "
                     "only of files somebody opened in this project; null = not checked.",
             "bodies": out}
 

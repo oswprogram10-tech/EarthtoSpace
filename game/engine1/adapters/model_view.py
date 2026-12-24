@@ -148,8 +148,9 @@ def scale_check(mesh: BodyMesh, metres_per_unit: float, ref) -> dict:
     else:
         axes, r_m, method = None, vm, "mean_vertex_distance"
     k = r_m / ref.mean_radius_m
-    lo, hi = IRREGULAR_SCALE if ref.radius_kind == "area_equivalent" else ROUND_SCALE
+    lo, hi = IRREGULAR_SCALE if ref.irregular_shape else ROUND_SCALE
     return {"radius_m": r_m, "method": method, "main_radius_m": ref.mean_radius_m, "main_radius_kind": ref.radius_kind,
+            "main_radius_basis": ref.radius_basis,
             "ratio": k, "ellipsoid_semi_axes_m": None if axes is None else [float(x) for x in axes],
             "ellipsoid_fit_rms": None if fit is None else fit["rms"], "mean_vertex_radius_m": vm,
             "mean_vertex_ratio": vm / ref.mean_radius_m,
