@@ -1,0 +1,3 @@
+building.space_smelter 50 exp4 smelter 1 seed 11 | th_leo_hub:K24/W61/pop0/dead4451 eo_station:K27/W67/pop140 shackleton:K55/W60/pop13959 uillitatis:K56/W61/pop17785 rs_arcadia:K41/W66/pop0/dead4501 roid_ceres:K56/W54/pop0/dead1601 oid_psyche:K32/W67/pop0/dead2001 neo_bennu:K71/W67/pop5801
+   events [(5035, 'INDEPENDENCE_CRISIS', 'neo_bennu'), (5069, 'INDEPENDENCE_UNILATERAL_DECLARATION', '근지구 소행성 베누 (미탐사) 자치정부')]
+   smelter emp [('shackleton', 0, 1.0, 0), ('uillitatis', 0, 1.0, 0), ('rs_arcadia', 0, 0.0, 0), ('roid_ceres', 0, 0.0, 0), ('oid_psyche', 0, 0.0, 0), ('neo_bennu', 1, 1.0, 599849)]

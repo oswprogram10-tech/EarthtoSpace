@@ -1,0 +1,11 @@
+   +100 pop 77 in space_rea=1.0 radiator_=0.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 420 mod 155 drone 325 ice 1999 rx cash 447726 tre 6520
+   +200 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +300 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 160 drone 325 ice 1250 rx cash 497120 tre 7200
+   +400 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +500 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +600 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +700 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +800 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 150 drone 325 ice 1250 rx cash 497120 tre 7200
+   +900 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 211 drone 325 ice 1250 rx cash 497120 tre 7200
+   +1000 pop 0 in space_rea=1.0 radiator_=1.0 space_hab=1.0 life_supp=1.0 radiation=1.0 space_isr=1.0 space_sme=1.0 emp_sm 0.00 fuel 300 mod 211 drone 325 ice 1250 rx cash 497120 tre 7200
+luna_shackleton        expC none B=1 smelter 1(lv1 emp 1.00) AI 0 seed 1000 | S 91 K 64 pop 3197 | +50 3244 +150 0 +300 0 +600 0 +1000 0 | first air/water short 84

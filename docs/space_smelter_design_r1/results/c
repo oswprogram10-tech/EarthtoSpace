@@ -1,0 +1,2 @@
+neo_bennu              expG none B=0 smelter 1(lv1 emp 0.30) AI 0 seed 1000 | S 87 K 64 pop 1252 | +50 1267 +150 1305 +300 1359 +600 1471 +1000 1635 | first air/water short None
+asteroid_ceres         expG none B=0 smelter 0(lv0 emp 1.00) AI 0 seed 1000 | S 77 K 56 pop 3173 | +50 3216 +150 3300 +300 3436 +600 3323 +1000 2923 | first air/water short None

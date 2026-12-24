@@ -1,0 +1,2 @@
+luna_shackleton        expG none B=0 smelter 1(lv1 emp 1.00) AI 0 seed 1000 | S 91 K 64 pop 3197 | +50 3245 +150 3333 +300 3463 +600 3741 +1000 4097 | first air/water short None
+asteroid_ceres         expG none B=0 smelter 1(lv1 emp 1.00) AI 0 seed 1000 | S 91 K 66 pop 3193 | +50 3235 +150 3320 +300 3456 +600 3716 +1000 3886 | first air/water short None

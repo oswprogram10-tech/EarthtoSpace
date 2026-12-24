@@ -1,0 +1,3 @@
+building.radiator_array 50 exp4 smelter 1 seed 1000 | th_leo_hub:K24/W62/pop0/dead4601 eo_station:K27/W65/pop0/dead4301 shackleton:K55/W62/pop14559 uillitatis:K56/W62/pop18586 rs_arcadia:K41/W64/pop0/dead4151 roid_ceres:K57/W60/pop8112 oid_psyche:K32/W68/pop1697 neo_bennu:K57/W65/pop5344
+   events []
+   smelter emp [('shackleton', 0, 1.0, 0), ('uillitatis', 0, 1.0, 0), ('rs_arcadia', 0, 0.0, 0), ('roid_ceres', 0, 1.0, 0), ('oid_psyche', 0, 1.0, 0), ('neo_bennu', 0, 1.0, 0)]

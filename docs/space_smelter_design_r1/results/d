@@ -1,0 +1,2 @@
+neo_bennu              expF none B=1 smelter 1(lv1 emp 0.30) AI 0 seed 1000 | S 87 K 64 pop 1252 | +50 1245 +150 0 +300 0 +600 0 +1000 0 | first air/water short 73
+mars_arcadia           expG none B=0 smelter 1(lv1 emp 1.00) AI 0 seed 1000 | S 63 K 46 pop 3227 | +50 3264 +150 3353 +300 3487 +600 3755 +1000 4131 | first air/water short None

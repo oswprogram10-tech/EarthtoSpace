@@ -1,0 +1,3 @@
+building.space_smelter 50 exp4 smelter 0 seed 7 | th_leo_hub:K24/W62/pop6849 eo_station:K27/W64/pop0/dead4451 shackleton:K55/W62/pop24269 uillitatis:K56/W61/pop25257 rs_arcadia:K41/W65/pop0/dead4251 roid_ceres:K56/W68/pop0/dead2951 oid_psyche:K32/W73/pop0/dead3201 neo_bennu:K57/W66/pop4880
+   events []
+   smelter emp [('shackleton', 0, 1.0, 0), ('uillitatis', 0, 1.0, 0), ('rs_arcadia', 0, 0.0, 0), ('roid_ceres', 0, 0.0, 0), ('oid_psyche', 0, 0.0, 0), ('neo_bennu', 0, 1.0, 0)]

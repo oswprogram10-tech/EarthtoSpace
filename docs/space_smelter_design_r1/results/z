@@ -1,0 +1,9 @@
+atchpad/head build 0 hash f565dce425501070 money drift -0.0 pop by base [3218, 3202, 3198, 3219, 3227, 3173, 3187, 1237] steel [52.9, 36.4, 57.2, 47.2, 57.1, 62.3] alloys [148.7, 120.4, 148.9, 169.1, 207.8, 145.2]
+atchpad/exp4 build 0 hash 1c01bafc3730a689 money drift -0.0 pop by base [3218, 3202, 3198, 3219, 3227, 3173, 3187, 1237] steel [52.9, 36.4, 57.2, 47.2, 57.1, 62.3] alloys [148.7, 120.4, 148.9, 169.1, 207.8, 145.2]
+atchpad/exp4 build 1 hash e3835d139aae9478 money drift -0.0 pop by base [3218, 3202, 3192, 3220, 3227, 3177, 3186, 1241] steel [50.3, 35.8, 53.9, 45.3, 55.8, 57.6] alloys [138.5, 113.6, 137.1, 151.8, 196.0, 133.0]
+   luna_shackleton emp 1.0 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 3], [600, 3]] rev 1151 wages 58 cash 184285
+   luna_tranquillitatis emp 1.0 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 3], [600, 3]] rev 590 wages 58 cash 92750
+   mars_arcadia emp 1.0 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 3], [600, 3]] rev 1194 wages 58 cash 194907
+   asteroid_ceres emp 1.0 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 3], [600, 2]] rev 1299 wages 58 cash 211699
+   asteroid_psyche emp 1.0 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 3], [600, 2]] rev 1204 wages 58 cash 191021
+   neo_bennu emp 0.28 eff 1.0 jobs [0, 0, 10, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0] local[elec,heat] sup/dem [[360, 1], [600, 2]] rev 823 wages 2 cash 35055
