@@ -16,6 +16,7 @@ from game.core.commands import (
     BuildModuleCommand,
     CancelReliefOrderCommand,
     Command,
+    DeliveryContractCommand,
     PlaceReliefOrderCommand,
     ReleaseRegionCommand,
     RenameRegionCommand,
@@ -267,6 +268,16 @@ class SimWorker(QThread):
                                  " — 필요하면 불러온 게임에서 다시 내리세요")
         return [c for c in cmds if not stale(c)]
 
+    def _drop_stale_delivery_commands(self, cmds: list[Command]) -> list[Command]:
+        """ETS-M5C-D04-SETTLEMENT-A: a supply contract signed or ended on the screen of a game that a successful load has
+        since replaced is dropped and reported (contract numbers of the loaded game may name another contract)."""
+        keep = [c for c in cmds if not (isinstance(c, DeliveryContractCommand) and int(c.timeline) >= 0
+                                        and int(c.timeline) != self._timeline)]
+        if len(keep) != len(cmds):
+            self.status_message.emit(f"불러오기 전 화면에서 낸 공급 계약 명령 {len(cmds) - len(keep)}건은 적용하지 않았습니다"
+                                     " — 불러온 게임에서 다시 확인하세요")
+        return keep
+
     def request_save(self, path: str | Path) -> bool:
         """Queue a manual save (written after the step in progress, once, in the order accepted). The same path asked again
         before it is written stays one request; a different path is a second request and is also written. False: the thread
@@ -362,6 +373,7 @@ class SimWorker(QThread):
         player_cmds = self._drop_stale_upgrades(player_cmds)
         player_cmds = self._drop_stale_edit_commands(self._drop_stale_relief_commands(player_cmds))
         player_cmds = self._drop_stale_independence_commands(player_cmds)
+        player_cmds = self._drop_stale_delivery_commands(player_cmds)
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 
@@ -449,6 +461,10 @@ class SimWorker(QThread):
                 from game.ui.panels.region_edit_dialog import reason_text
 
                 self._say_refused(f"주 편집 거부 — {reason_text(str(reason))}")
+            elif isinstance(cmd, DeliveryContractCommand):
+                from game.economy.delivery_settlement import REASON_KO as _DELIVERY_KO  # the text the window shows
+
+                self._say_refused(f"공급 계약 명령 거부 — {_DELIVERY_KO.get(str(reason), reason)}")
             elif isinstance(cmd, BuildModuleCommand):
                 self._say_refused(f"증설 거부 — {build_reject_text(str(reason))}")
             else:
@@ -477,7 +493,7 @@ class SimWorker(QThread):
             n_c_new = int(new_core.state.country_id.shape[0])
             if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
                     or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
-                    or new_core.state.m5b_power or new_core.state.m46_resources:
+                    or new_core.state.m5b_power or new_core.state.m5c_delivery or new_core.state.m46_resources:
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

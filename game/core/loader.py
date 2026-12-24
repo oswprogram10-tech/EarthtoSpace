@@ -116,6 +116,7 @@ def load_scenario_into_state(
     m5b_settlement: bool | str | None = None,
     m5b_power: bool | None = None,
     m5b_combined: bool | None = None,
+    m5c_delivery: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
 ) -> SimState:
@@ -607,6 +608,11 @@ def load_scenario_into_state(
 
     _power_maybe_enable(state, m5b_power, str(raw.get("scenario_id", "")), with_settlement=_pair.requested(m5b_combined))
     _pair.check_enabled(state, m5b_combined)
+    # ETS-M5C-D04-SETTLEMENT-A: payment for delivered oxygen/water by contract (OFF unless m5c_delivery=True or
+    # ETS_M5C_DELIVERY_SETTLEMENT=1); last, because it is never combined with any setting above
+    from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
+
+    _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
     return state
 
 

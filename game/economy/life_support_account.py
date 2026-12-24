@@ -44,6 +44,7 @@ class LifeSupportAccount:
     own_law_until: int  # the week tick (0-based) that exception ends (-1 = open end, or no exception)
     # the same week as the screen's date shows it ("2035년 W04"; "" = no end): the first week the country's law is used
     own_law_until_date: str = ""
+    delivery_rule: bool = False  # ETS-M5C-D04-SETTLEMENT-A is on: payments by contract are shown on their own lines
 
 
 def _own_law(st, r: int) -> tuple[bool, int]:
@@ -54,6 +55,15 @@ def _own_law(st, r: int) -> tuple[bool, int]:
         if int(st.lawovr_since_week[k]) <= week and (until < 0 or week < until):
             return True, until
     return False, -1
+
+
+def _delivered_payment(st, r: int) -> float:
+    """What supply contracts paid into these plants' income last week (0 while the setting is OFF)."""
+    if not st.m5c_delivery:
+        return 0.0
+    from game.economy.delivery_settlement import income_last_week
+
+    return income_last_week(st, r)
 
 
 def account(st, r: int) -> LifeSupportAccount:
@@ -73,9 +83,10 @@ def account(st, r: int) -> LifeSupportAccount:
         delivered=tuple(float(row[g, 0]) for g in GOODS),
         stock=tuple(float(st.region_stockpile[r, gid - STOCKPILE_OFFSET]) for gid in _GIDS),
         residents_paid=float(sum((st.pop_alloc_good_qty[here, gid] * row[g, 2]).sum() for g, gid in zip(GOODS, _GIDS))),
-        treasury_paid=None if mixed else float(st.bldg_revenue[plants].sum()),
+        treasury_paid=None if mixed else float(st.bldg_revenue[plants].sum()) - _delivered_payment(st, r),
         law="" if option is None else LAW_OPTION_BY_ID[option.id].name,
-        own_law=own, own_law_until=until, own_law_until_date=until_date)
+        own_law=own, own_law_until=until, own_law_until_date=until_date,
+        delivery_rule=bool(st.m5c_delivery))
 
 
 def accounts(st, p_cid: int) -> dict[int, LifeSupportAccount]:
@@ -113,5 +124,6 @@ def panel_text(a: LifeSupportAccount) -> str:
         where = "이 거점만의 법, 기한 없음"
     else:
         where = f"이 거점만의 법, {a.own_law_until_date}부터는 본국 법"
-    lines.append(f"생명유지 법: {a.law or '없음'} ({where}) — 위의 배분과 지급은 어느 법에서나 같음")
+    lines.append(f"생명유지 법: {a.law or '없음'} ({where}) — "
+                 + ("위의 배분과 운영 계약금은 어느 법에서나 같음" if a.delivery_rule else "위의 배분과 지급은 어느 법에서나 같음"))
     return "<br>".join(lines)

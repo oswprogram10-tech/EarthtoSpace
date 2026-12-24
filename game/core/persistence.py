@@ -137,6 +137,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _power_encode(state)
             continue
+        if f.name == "m5c_delivery":
+            if val:  # M5-C delivery settlement block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.economy.delivery_settlement import encode as _delivery_encode
+
+                payload[f.name] = _delivery_encode(state)
+            continue
         if f.name == "m46_resources":
             if val:  # M4-6 resource discovery block; OFF writes nothing (OFF saves stay byte-identical)
                 from game.history.resource_discovery import encode as _resource_encode
@@ -183,7 +189,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m46_resources"):
+                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources"):
             continue
         raw = payload[f.name]
         try:
@@ -260,6 +266,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m5b_power = _power_decode(payload["m5b_power"], state)
         except (PowerRulesError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"[잘못된 저장] 전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m5c_delivery"):
+        from game.economy.delivery_settlement import DeliveryError, decode as _delivery_decode
+
+        try:
+            state.m5c_delivery = _delivery_decode(payload["m5c_delivery"], state)
+        except (DeliveryError, KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise SaveLoadError(f"[잘못된 저장] 생명유지 실인도 정산 시험(M5-C) 저장 블록이 손상되었습니다 ({exc})") from exc
     if payload.get("m46_resources"):
         from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
 
@@ -573,6 +586,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.economy.power_rules import errors as power_errors
 
     errors.extend(power_errors(state))  # M5-B power rules block (empty when OFF)
+    from game.economy.delivery_settlement import errors as delivery_errors
+
+    errors.extend(delivery_errors(state))  # M5-C delivery settlement block (empty when OFF)
     from game.history.resource_discovery import errors as resource_errors
 
     errors.extend(resource_errors(state))  # M4-6 resource discovery block (empty when OFF)
@@ -650,6 +666,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.economy.power_rules import wrap as _power_wrap
 
         payload = _power_wrap(core, payload)
+    elif core.state.m5c_delivery:
+        # ETS-M5C-D04-SETTLEMENT-A: its own envelope too, so no version or session without it plays the game on
+        from game.economy.delivery_settlement import wrap as _delivery_wrap
+
+        payload = _delivery_wrap(core, payload)
     elif core.state.m46_resources:
         # ETS-M46-RESOURCE-DISCOVERY-R1: its own envelope too (never a normal format-6 save)
         from game.history.resource_discovery import wrap as _resource_wrap
@@ -715,6 +736,11 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _pair.is_payload(payload) or _pair.raw_marks_envelope(raw_bytes):
         # ETS-M5B combined tests: decoded again with the same repeated-key check (other saves: unchanged)
         payload = _pair.strict_unpack(raw_bytes)
+    from game.economy import delivery_settlement as _delivery
+
+    if _delivery.is_payload(payload) or _delivery.raw_marks_envelope(raw_bytes):
+        # ETS-M5C delivery settlement: decoded again with the same repeated-key check (other saves: unchanged)
+        payload = _delivery.strict_unpack(raw_bytes)
     from game.history import belgium_pilot as _bp
 
     if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
@@ -734,7 +760,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    resource_player = power_player = False
+    resource_player = power_player = delivery_player = False
     if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
@@ -755,6 +781,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         _pair.refuse_single(experiment)
         payload, player = _power.unwrap(payload, experiment)
         power_player = True
+    elif _delivery.is_payload(payload):  # ETS-M5C delivery settlement envelope: only a session started with it
+        payload, player = _delivery.unwrap(payload, experiment)
+        delivery_player = True
     elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
         payload, player = _relief.unwrap(payload, experiment)
         relief_player = True
@@ -787,6 +816,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not power_player and isinstance(payload, dict) and "m5b_power" in payload:
         # a power rules block outside its own envelope is never opened
         raise SaveLoadError(_power.MSG_PLAIN_BLOCK)
+    if not delivery_player and isinstance(payload, dict) and "m5c_delivery" in payload:
+        # a delivery settlement block outside its own envelope is never opened
+        raise SaveLoadError(_delivery.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -822,6 +854,8 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         player_row = _settle.resolve_player(state, player)
     elif power_player:
         player_row = _power.resolve_player(state, player)
+    elif delivery_player:
+        player_row = _delivery.resolve_player(state, player)
     elif relief_player:
         player_row = _relief.resolve_player(state, player)
     elif farm_player:
