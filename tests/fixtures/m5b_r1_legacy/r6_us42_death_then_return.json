@@ -12,7 +12,8 @@
  "next_week": 126,
  "next_week_site_wages_paid": 2401.1090785957244,
  "next_week_treasury_usa": 11730094.533160472,
- "next_week_state_hash": "51c43c4adae4d520fa2cf013f991372a3064fd60e5ddc265713ceb35efeea3a5",
+ "next_week_state_hash": "919eda48019d27357975d010d64dcca8863db45becaf1e370d8ec5c6b04cc05b",
+ "next_week_state_hash_before_routes_counted_cargo_in_flight": "51c43c4adae4d520fa2cf013f991372a3064fd60e5ddc265713ceb35efeea3a5",
  "sha256": "427458769979028a90f2785c531115f442c6461ebdbe8ee845b47e7093b61b93",
  "_made_by": {
   "code": "5d7ff9565ce5d1ba7f260fa64631020e6540ef46",

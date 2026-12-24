@@ -16,3 +16,5 @@ tests/data/m4_2_1a/** -text
 docs/sb05/*.tsv -text
 data/review/*.json -text
 tests/asset_credit_check_r3_dfc5e47.py -text
+# Saved games the plant-cause tests start from.
+tests/data/plant_cause/*.sav binary

@@ -21,6 +21,11 @@ LOCAL_TANK_END = 59
 LOCAL_INFRA_START = 59
 LOCAL_INFRA_END = 66
 
+# Trade routes for these goods look at the destination's store only, not at cargo already on its way: food (47, 48), ice (49),
+# propellants (50) and nuclear fuel (52), what a base cannot do without. A caution, not a proven need: in 48 runs counting it
+# for them too made no measurable difference to the bases lost (docs/cargo_table_full_r1_report.md, 7). TODO(balance)
+ROUTE_IGNORES_IN_FLIGHT_GOODS = (47, 48, 49, 50, 52)
+
 MARKET_GOOD_COUNT = 57  # 0..56 (47 general + 10 strategic)
 STOCKPILE_COUNT = 12    # 47..58 (10 strategic + 2 life-support tanks)
 STOCKPILE_OFFSET = 47

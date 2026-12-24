@@ -46,6 +46,67 @@ def space_reorder_levels(weekly_demand: float, max_cap: float, lead_weeks: float
 
 
 @njit(fastmath=False, nogil=True, cache=True)
+def route_supply_position(
+    n_regions: int,
+    n_buildings: int,
+    bldg_region_id: np.ndarray,
+    bldg_in_good_ids: np.ndarray,
+    bldg_submitted_in_qty: np.ndarray,
+    region_has_atmosphere: np.ndarray,
+    region_stockpile_max: np.ndarray,
+    region_supply_lead_weeks: np.ndarray,
+    edge_from_region: np.ndarray,
+    edge_to_region: np.ndarray,
+    edge_synodic_weeks: np.ndarray,
+    edge_capacity_max: np.ndarray,
+    escrow_status: np.ndarray,
+    escrow_dest_region: np.ndarray,
+    escrow_good_id: np.ndarray,
+    escrow_qty: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """(limit, in flight) [region, stock good]: up to where a trade route may fill a region, and what is already flying there.
+
+    A route used to see only the empty room of the store. While cargo waited for a launch window the store stayed empty, so
+    every route sent the same missing goods again every week: Mars had 31,051 modules in flight for a store of 600 and the
+    table of cargo in flight was full for hundreds of weeks. The limit is the one the region's own reorder fills up to (stage 3
+    below): the store, and for a space region that uses the good at least its use over the whole supply lead time.
+    """
+    n_sp = region_stockpile_max.shape[1]
+    in_flight = np.zeros((n_regions, n_sp), dtype=np.float64)
+    for es in range(escrow_status.shape[0]):
+        if escrow_status[es] != ESCROW_IN_TRANSIT:
+            continue
+        r = int(escrow_dest_region[es])
+        sp = int(escrow_good_id[es]) - STOCKPILE_OFFSET
+        if 0 <= r < n_regions and 0 <= sp < n_sp:
+            in_flight[r, sp] += escrow_qty[es]
+
+    demand = np.zeros((n_regions, n_sp), dtype=np.float64)
+    for b in range(n_buildings):
+        for slot in range(4):
+            sp = int(bldg_in_good_ids[b, slot]) - STOCKPILE_OFFSET
+            if 0 <= sp < n_sp:
+                demand[bldg_region_id[b], sp] += bldg_submitted_in_qty[b, slot]
+
+    limit = region_stockpile_max.astype(np.float64)
+    for r in range(n_regions):
+        if region_has_atmosphere[r] != 0:
+            continue
+        gap = -1.0  # as in stage 3: the shortest wait for a window among the region's open edges
+        for e in range(edge_capacity_max.shape[0]):
+            if edge_capacity_max[e] > 0.0 and (edge_from_region[e] == r or edge_to_region[e] == r):
+                syn = float(edge_synodic_weeks[e])
+                g = 0.65 * syn if syn > 1.0 else 0.0
+                if gap < 0.0 or g < gap:
+                    gap = g
+        lead = max(float(region_supply_lead_weeks[r]), gap, 0.0)
+        for sp in range(n_sp):
+            if demand[r, sp] > 0.0 and region_stockpile_max[r, sp] > 0.0:
+                limit[r, sp] = space_reorder_levels(demand[r, sp], float(region_stockpile_max[r, sp]), lead)[1]
+    return limit, in_flight
+
+
+@njit(fastmath=False, nogil=True, cache=True)
 def stage3_aggregate_orders_kernel(
     current_week: int,
     n_regions: int,

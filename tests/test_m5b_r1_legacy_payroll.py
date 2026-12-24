@@ -167,6 +167,9 @@ def test_windows_counterexample_loads_unchanged_and_pays_the_continuous_week(ctx
     assert int(core.state.current_week) == 126
     assert float(core.state.bldg_wages_paid[b].sum()) == CE_PAID
     assert float(core.state.country_treasury[0]) == CE["next_week_treasury_usa"]
+    # One cargo of that week differs from the continuous run of the time: trade routes now count the cargo already in flight,
+    # so one lot of modules goes to Mars, not to the GEO station that has some on the way (EUR pays 1.67 more freight). The
+    # settlement, its pay and the US treasury are the old ones; the JSON keeps the old hash next to this one.
     assert core.get_state_hash() == CE["next_week_state_hash"]
     assert float(old.state.bldg_wages_paid[b].sum()) == pytest.approx(CE_OLD_AUTO_PAID, abs=5e-7)
     assert old.get_state_hash() != CE["next_week_state_hash"]
